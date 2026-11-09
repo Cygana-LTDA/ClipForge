@@ -11,6 +11,11 @@
   revisão anterior.
 - Backfill dos projetos existentes sem Whisper e classificação explícita de
   transcripts legados sem timestamps por palavra.
+- Biblioteca pura `ClipForge.Core` para leitura/validação de revisões,
+  chunking com sobreposição e índices globais, mapeamento palavra → timestamp,
+  refinamento determinístico/idempotente e deduplicação temporal/textual.
+- Defaults de chunking em 7 minutos/75 segundos de sobreposição, limites
+  conjuntos de duração/tokens e fingerprint da configuração.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -25,8 +30,16 @@
 ## Validado
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
+- Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
 - 36 testes .NET aprovados, incluindo migrations sobre schema legado, backfill/classificação de revisões, promoção atômica, validação de URL, metadados JSON, erro do yt-dlp, progresso estruturado, cancelamento e compatibilidade com o pipeline de transcrição.
+- 33 novos testes xUnit do núcleo determinístico aprovados: fixtures
+  atual/legada, hash, schema, timestamps, índices, golden de sobreposição,
+  história entre janelas, budgets, boundaries, idempotência,
+  IoU/cobertura/Jaccard e desempate. A solução completa terminou com 69/69
+  testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
+- Build e lint atuais do frontend aprovados; 5 regressões Python atuais
+  aprovadas sem executar Whisper.
 - Migration validada primeiro numa cópia byte a byte do SQLite real e depois no
   banco de trabalho: `integrity_check` aprovado, nenhuma violação de chave
   estrangeira e contagens preservadas (3 projetos, 1 corte e 5 jobs).
@@ -47,6 +60,10 @@
   - inspeção visual de frame exportado.
 - Teste real de 30 segundos do vídeo importado: 81 palavras sincronizadas em 5,93 segundos com `small`; o `small.en` processou a inferência em 2,69 segundos após o download inicial.
 - O Defender bloqueou um novo artefato de execução da API com `0x800711C7`; a API ponta a ponta foi iniciada com o assembly já aprovado produzido pela execução dos testes, sem desativar a proteção.
+- Na validação do núcleo, tentativas iniciais voltaram a encontrar o bloqueio
+  `0x800711C7`. Sem criar exceção nem desativar proteção, a execução final em um
+  diretório novo de artefatos foi aceita pelo WDAC e aprovou os 33 testes novos
+  e as 36 regressões existentes.
 
 ## Benchmark real mais recente
 
@@ -78,10 +95,14 @@
 
 ## Próxima tarefa recomendada
 
-O núcleo funcional da Fase 1 está validado pelo usuário. Para continuar, escolher entre:
+O escopo determinístico desta etapa da Fase 2A está pronto. O próximo passo da
+trilha de IA é definir `ICandidateParserValidator` e o contrato JSON estrito por
+índices e, em seguida, implementar o provedor Ollama da Fase 2B. Persistência,
+fila e interface de candidatos continuam fora desta etapa.
 
-1. Hardening da Fase 1: editor/revisão de legendas, visualização por cue/palavra, progresso contínuo também para transcrição/renderização e edição de cortes.
-2. Iniciar Fase 2: Ollama, chunking da transcrição, candidatos estruturados, validação de timestamps e deduplicação.
+O hardening independente da Fase 1 continua disponível: editor/revisão de
+legendas, visualização por cue/palavra, progresso contínuo para
+transcrição/renderização e edição de cortes.
 
 Não trocar o modelo de transcrição antes de criar um benchmark comparável. Os candidatos futuros para inglês são `distil-large-v3.5` e `large-v3-turbo`, preferencialmente com aceleração AMD Vulkan/ROCm.
 

@@ -49,3 +49,17 @@ Deno 2+ é a recomendação upstream e a primeira opção. Como o frontend já r
 O startup usa `MigrateAsync`. Uma migration-base idempotente adota bancos criados por `EnsureCreated` sem recriar ou apagar tabelas; migrations seguintes passam a evoluir o schema normalmente. Antes da primeira aplicação no banco real, uma cópia byte a byte foi validada e um backup com integridade verificada foi preservado.
 
 Cada transcript passa a ter uma `TranscriptRevision` imutável. Os ponteiros JSON/SRT de `Project` permanecem durante a transição, mas só mudam junto com o indicador de revisão atual, dentro de uma transação. Novas retranscrições são escritas em diretórios próprios e precisam validar palavras e timestamps antes da promoção. Transcrições legadas são importadas sem Whisper e podem ser marcadas como incompatíveis com análise por palavra.
+
+## ADR-013 — Núcleo de seleção determinístico como biblioteca pura
+
+Leitura/validação de revisões, chunking, conversão de índices em timestamps,
+refinamento de boundaries e deduplicação pertencem a `ClipForge.Core`. A
+biblioteca não conhece banco, API, fila, mídia, rede nem provedor de LLM. O
+contrato temporal usa índices globais de palavras e nunca timestamps sugeridos
+por modelo.
+
+As janelas usam limites conjuntos de duração e tokens, sobreposição e preferência
+por pontuação. O refinamento usa apenas palavras, pontuação e pausas, precisa ser
+idempotente, e a deduplicação inicial combina métricas temporais com Jaccard
+textual. Esses algoritmos devem continuar determinísticos para que fingerprints,
+goldens e retomadas futuras sejam reproduzíveis.

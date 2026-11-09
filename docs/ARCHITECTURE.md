@@ -10,6 +10,22 @@ React 19 + TypeScript + Vite. Interface responsiva escura com dashboard, upload 
 
 ASP.NET Core 10 Minimal API. Responsável por validação, armazenamento controlado, metadados, SQLite, contratos HTTP e coordenação dos processos externos. Os argumentos de FFmpeg, Python e yt-dlp são enviados por `ProcessStartInfo.ArgumentList`, sem interpolação em shell. `IExternalProcessRunner` oferece execução capturada e streaming linha a linha com cancelamento da árvore do processo.
 
+### Núcleo determinístico
+
+`ClipForge.Core` é uma biblioteca .NET pura, sem referência à API, Entity
+Framework, FFmpeg, Whisper, Ollama, rede ou processos externos. Ela lê uma
+descrição imutável compatível com `TranscriptRevision`, verifica schema, hash,
+duração, contagem e timestamps, preserva transcripts legados como legíveis mas
+incompatíveis com análise por palavra e atribui índices globais estáveis.
+
+O chunker limita cada janela simultaneamente por duração e estimativa de tokens,
+prefere fronteiras de frase, usa sobreposição configurável e inclui toda a
+configuração em um fingerprint determinístico. O mapeador converte intervalos de
+palavras em timestamps medidos e rejeita índices inválidos ou de outra janela.
+O refinador expande para pontuação/pausas locais de forma idempotente. A
+deduplicação agrupa por IoU, cobertura do intervalo menor, proximidade de bordas
+e Jaccard textual normalizado, preservando o candidato de maior nota.
+
 ### Persistência
 
 Entity Framework Core + SQLite, evoluído por migrations. Entidades principais: `Project`, `TranscriptRevision`, `Clip` e `Job`. `Project` mantém temporariamente os ponteiros JSON/SRT para compatibilidade; a revisão imutável registra hash, fingerprint da origem, schema, modelo/configuração e compatibilidade com análise por palavra. O download guarda seu payload de recuperação em `download-request.json`. Jobs mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao iniciar, jobs deixados em `running` voltam para `queued` e são processados novamente.

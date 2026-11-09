@@ -161,53 +161,56 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 ### Contratos puros
 
-- [ ] Criar `ITranscriptSnapshotReader` para ler e validar uma revisão sem
+- [x] Criar `ITranscriptSnapshotReader` para ler e validar uma revisão sem
   modificar seus arquivos.
-- [ ] Criar `ITranscriptChunker` com índices globais de palavras.
+- [x] Criar `ITranscriptChunker` com índices globais de palavras.
+- [x] Criar conversor estrito de índices globais de palavras para timestamps
+  medidos.
 - [ ] Criar `ICandidateParserValidator` independente do provedor de LLM.
-- [ ] Criar `IBoundaryRefiner` baseado em palavras, pontuação e pausas.
+- [x] Criar `IBoundaryRefiner` baseado em palavras, pontuação e pausas.
 - [ ] Criar `IRankingPolicy` para pesos e rubricas substituíveis.
-- [ ] Criar `ICandidateDeduplicator` para redundância temporal e textual.
-- [ ] Manter esses componentes testáveis sem Ollama, FFmpeg ou acesso ao banco.
+- [x] Criar `ICandidateDeduplicator` para redundância temporal e textual.
+- [x] Manter esses componentes testáveis sem Ollama, FFmpeg ou acesso ao banco.
 
 ### Chunking de vídeos longos
 
-- [ ] Limitar cada janela por orçamento de tokens e duração aproximada, em vez
+- [x] Limitar cada janela por orçamento de tokens e duração aproximada, em vez
   de usar somente uma quantidade fixa de linhas.
-- [ ] Usar inicialmente janelas equivalentes a aproximadamente 6–8 minutos,
-  calibradas pelo orçamento real de contexto.
-- [ ] Usar sobreposição inicial de 60–90 segundos.
-- [ ] Preferir início/fim de frase ao estabelecer bordas de janela.
-- [ ] Preservar índices globais em todas as janelas.
-- [ ] Incluir um caso golden no qual uma história começa em uma janela e
+- [x] Usar inicialmente janelas equivalentes a aproximadamente 6–8 minutos;
+  o default atual é 7 minutos e será recalibrado com o contexto real do
+  provedor na Fase 2B.
+- [x] Usar sobreposição inicial de 60–90 segundos.
+- [x] Preferir início/fim de frase ao estabelecer bordas de janela.
+- [x] Preservar índices globais em todas as janelas.
+- [x] Incluir um caso golden no qual uma história começa em uma janela e
   termina na seguinte.
-- [ ] Tornar tamanho e sobreposição configuráveis e parte do fingerprint da
+- [x] Tornar tamanho e sobreposição configuráveis e parte do fingerprint da
   análise.
 
 ### Validação e boundaries
 
 - [ ] Exigir `startWordIndex` e `endWordIndex` no contrato do candidato.
 - [ ] Nunca aceitar timestamps fornecidos pelo LLM como fonte de verdade.
-- [ ] Rejeitar, em vez de limitar silenciosamente, índices inexistentes,
+- [x] Rejeitar, em vez de limitar silenciosamente, índices inexistentes,
   invertidos ou pertencentes a outra janela.
 - [ ] Verificar que o texto do gancho existe próximo ao início indicado.
 - [ ] Verificar limites mínimo/máximo de duração.
 - [ ] Verificar que o intervalo contém fala real suficiente e não apenas uma
   pausa.
-- [ ] Ajustar boundaries para início/fim de palavras, frases e pausas locais.
-- [ ] Garantir que o refinamento seja determinístico e idempotente.
+- [x] Ajustar boundaries para início/fim de palavras, frases e pausas locais.
+- [x] Garantir que o refinamento seja determinístico e idempotente.
 - [ ] Adiar cortes de cena e outros sinais visuais para a Fase 3.
 
 ### Deduplicação inicial
 
 - [ ] Executar a deduplicação depois do refinamento dos boundaries.
-- [ ] Detectar sobreposição por IoU e por proporção relativa ao intervalo mais
+- [x] Detectar sobreposição por IoU e por proporção relativa ao intervalo mais
   curto.
-- [ ] Considerar inicialmente duplicados trechos com forte sobreposição ou
+- [x] Considerar inicialmente duplicados trechos com forte sobreposição ou
   diferença de boundaries pequena, com limiares calibráveis.
-- [ ] Comparar texto normalizado por Jaccard ou TF-IDF para candidatos
+- [x] Comparar texto normalizado por Jaccard ou TF-IDF para candidatos
   semanticamente muito semelhantes.
-- [ ] Manter o candidato de maior nota e registrar o agrupamento dos demais.
+- [x] Manter o candidato de maior nota e registrar o agrupamento dos demais.
 - [ ] Avaliar embeddings/MMR apenas se a avaliação editorial demonstrar que a
   abordagem simples é insuficiente.
 
@@ -386,13 +389,13 @@ Dependências: candidatos persistidos e ranking explicável.
 
 - [ ] Provar que todo candidato persistido corresponde a palavras reais.
 - [ ] Provar que os endpoints permanecem dentro da duração do vídeo.
-- [ ] Provar o mapeamento exato de índices globais para timestamps.
-- [ ] Cobrir índices inexistentes, invertidos e pertencentes a outro chunk.
+- [x] Provar o mapeamento exato de índices globais para timestamps.
+- [x] Cobrir índices inexistentes, invertidos e pertencentes a outro chunk.
 - [ ] Cobrir JSON malformado, campos ausentes, tipos errados e texto adicional.
 - [ ] Cobrir gancho inventado ou inexistente no intervalo indicado.
 - [ ] Cobrir trechos curtos, longos, desconexos e dominados por pausas.
-- [ ] Cobrir momento relevante que atravessa duas janelas.
-- [ ] Cobrir deduplicação temporal e similaridade textual.
+- [x] Cobrir momento relevante que atravessa duas janelas.
+- [x] Cobrir deduplicação temporal e similaridade textual.
 - [ ] Garantir que nenhum candidato inválido seja persistido como válido.
 
 ### Resiliência

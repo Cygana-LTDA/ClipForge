@@ -1,0 +1,61 @@
+{
+  "language": "en",
+  "duration": 19.0,
+  "wordTimestamps": true,
+  "processing": {
+    "model": "small.en",
+    "device": "cpu",
+    "computeType": "int8",
+    "cpuThreads": 10,
+    "batchSize": 8
+  },
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 2.8,
+      "text": "Intro ends now.",
+      "words": [
+        { "start": 0.0, "end": 0.8, "text": "Intro", "probability": 0.99 },
+        { "start": 1.0, "end": 1.8, "text": "ends", "probability": 0.98 },
+        { "start": 2.0, "end": 2.8, "text": "now.", "probability": 0.97 }
+      ]
+    },
+    {
+      "start": 4.0,
+      "end": 7.8,
+      "text": "The stranded hiker found a light.",
+      "words": [
+        { "start": 4.0, "end": 4.5, "text": "The", "probability": 0.99 },
+        { "start": 4.6, "end": 5.4, "text": "stranded", "probability": 0.99 },
+        { "start": 5.5, "end": 6.1, "text": "hiker", "probability": 0.99 },
+        { "start": 6.2, "end": 6.7, "text": "found", "probability": 0.99 },
+        { "start": 6.8, "end": 7.0, "text": "a", "probability": 0.99 },
+        { "start": 7.1, "end": 7.8, "text": "light.", "probability": 0.99 }
+      ]
+    },
+    {
+      "start": 9.0,
+      "end": 13.3,
+      "text": "That signal brought rescuers before dawn.",
+      "words": [
+        { "start": 9.0, "end": 9.5, "text": "That", "probability": 0.96 },
+        { "start": 9.6, "end": 10.2, "text": "signal", "probability": 0.96 },
+        { "start": 10.3, "end": 10.9, "text": "brought", "probability": 0.96 },
+        { "start": 11.0, "end": 11.8, "text": "rescuers", "probability": 0.96 },
+        { "start": 11.9, "end": 12.5, "text": "before", "probability": 0.96 },
+        { "start": 12.6, "end": 13.3, "text": "dawn.", "probability": 0.96 }
+      ]
+    },
+    {
+      "start": 16.0,
+      "end": 18.8,
+      "text": "Everyone got home safely.",
+      "words": [
+        { "start": 16.0, "end": 16.7, "text": "Everyone", "probability": 0.95 },
+        { "start": 16.8, "end": 17.1, "text": "got", "probability": 0.95 },
+        { "start": 17.2, "end": 17.8, "text": "home", "probability": 0.95 },
+        { "start": 17.9, "end": 18.8, "text": "safely.", "probability": 0.95 }
+      ]
+    }
+  ]
+}

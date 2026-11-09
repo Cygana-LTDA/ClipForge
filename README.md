@@ -81,6 +81,10 @@ npm run build
 
 Os testes de mídia criam vídeos sintéticos com FFmpeg; nenhum material protegido é usado.
 Os testes do módulo YouTube usam um executor simulado para validar URLs, JSON de metadados/progresso, erros e cancelamento sem depender da rede. O teste manual documentado em `docs/YOUTUBE.md` usa a URL solicitada pelo projeto.
+Os testes do núcleo determinístico usam fixtures locais modernas e legadas, sem
+banco, FFmpeg, Whisper, Ollama, rede ou processos externos. Eles incluem um
+golden de sobreposição no qual uma história começa numa janela e termina na
+seguinte.
 O diretório temporário de artefatos reduz bloqueios do Windows Application Control sobre DLLs de teste. Dependendo da política ativa do Defender, DLLs xUnit recém-geradas ainda podem ser bloqueadas mesmo em `%TEMP%`; isso não indica erro de compilação ou da aplicação.
 
 ## Dados locais
