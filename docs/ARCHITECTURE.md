@@ -26,6 +26,15 @@ O refinador expande para pontuação/pausas locais de forma idempotente. A
 deduplicação agrupa por IoU, cobertura do intervalo menor, proximidade de bordas
 e Jaccard textual normalizado, preservando o candidato de maior nota.
 
+`ICandidateParserValidator` define o contrato JSON fechado e versionado que será
+compartilhado por qualquer provedor de highlights. Ele rejeita markdown, texto
+adicional, campos desconhecidos/duplicados, timestamps sugeridos, tipos errados
+e índices fora do chunk. Título, gancho, justificativa e componentes editoriais
+são obrigatórios; o gancho precisa existir próximo ao início nas palavras
+reais. Duração e cobertura de fala são calculadas localmente. A validação é
+atômica e devolve erros determinísticos com caminho JSON para uma futura
+tentativa de reparo.
+
 ### Persistência
 
 Entity Framework Core + SQLite, evoluído por migrations. Entidades principais: `Project`, `TranscriptRevision`, `Clip` e `Job`. `Project` mantém temporariamente os ponteiros JSON/SRT para compatibilidade; a revisão imutável registra hash, fingerprint da origem, schema, modelo/configuração e compatibilidade com análise por palavra. O download guarda seu payload de recuperação em `download-request.json`. Jobs mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao iniciar, jobs deixados em `running` voltam para `queued` e são processados novamente.

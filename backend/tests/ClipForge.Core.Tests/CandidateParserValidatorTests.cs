@@ -1,0 +1,348 @@
+using System.Text.Json;
+using ClipForge.Core.Transcripts;
+
+namespace ClipForge.Core.Tests;
+
+public sealed class CandidateParserValidatorTests
+{
+    [Fact]
+    public async Task Valid_response_maps_only_word_indexes_to_measured_timestamps()
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(Candidate()), snapshot, chunk);
+
+        Assert.True(result.IsValid);
+        var candidate = Assert.Single(result.Candidates);
+        Assert.Equal(new WordRange(3, 14), candidate.WordRange);
+        Assert.Equal(new TimestampRange(4, 13.3), candidate.TimeRange);
+        Assert.Equal("Hiker rescue", candidate.Title);
+        Assert.Equal("The stranded hiker", candidate.Hook);
+        Assert.Equal(12, candidate.SpokenWordCount);
+        Assert.InRange(candidate.SpeechCoverageRatio, 0.7, 0.8);
+        Assert.Equal(8, candidate.Scores.HookStrength);
+    }
+
+    [Fact]
+    public void Published_json_schema_is_valid_and_closed()
+    {
+        using var document = JsonDocument.Parse(CandidateJsonContract.JsonSchema);
+
+        Assert.Equal(CandidateJsonContract.SchemaVersion,
+            document.RootElement.GetProperty("properties").GetProperty("schemaVersion").GetProperty("const").GetInt32());
+        Assert.False(document.RootElement.GetProperty("additionalProperties").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("properties").GetProperty("candidates")
+            .GetProperty("items").GetProperty("additionalProperties").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("```json\n{\"schemaVersion\":1,\"candidates\":[]}\n```")]
+    [InlineData("{\"schemaVersion\":1,\"candidates\":[]} trailing")]
+    [InlineData("{\"schemaVersion\":1,\"candidates\":[],}")]
+    [InlineData("{/*comment*/\"schemaVersion\":1,\"candidates\":[]}")]
+    public async Task Malformed_wrapped_or_ambiguous_json_is_rejected(string response)
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(response, snapshot, chunk);
+
+        AssertError(result, "invalid_json", "$");
+    }
+
+    [Fact]
+    public async Task Empty_candidate_array_is_a_valid_result()
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(), snapshot, chunk);
+
+        Assert.True(result.IsValid);
+        Assert.Empty(result.Candidates);
+    }
+
+    [Theory]
+    [InlineData("[]", "invalid_root")]
+    [InlineData("{\"schemaVersion\":1}", "missing_property")]
+    [InlineData("{\"schemaVersion\":2,\"candidates\":[]}", "unsupported_schema")]
+    [InlineData("{\"schemaVersion\":1,\"candidates\":\"nope\"}", "invalid_type")]
+    [InlineData("{\"schemaVersion\":1,\"candidates\":[],\"extra\":true}", "unknown_property")]
+    [InlineData("{\"schemaVersion\":1,\"candidates\":[],\"candidates\":[]}", "duplicate_property")]
+    public async Task Root_contract_is_strict(string response, string errorCode)
+    {
+        var (snapshot, chunk) = await Context();
+
+        AssertError(Parse(response, snapshot, chunk), errorCode);
+    }
+
+    [Fact]
+    public async Task Timestamp_fields_are_rejected_as_unknown_instead_of_trusted()
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate().Replace("\"startWordIndex\"", "\"startSeconds\":4,\"startWordIndex\"");
+
+        var result = Parse(Response(candidate), snapshot, chunk);
+
+        AssertError(result, "unknown_property", "$.candidates[0].startSeconds");
+        Assert.Empty(result.Candidates);
+    }
+
+    [Theory]
+    [InlineData(4, 3, "index_inverted")]
+    [InlineData(2, 14, "index_out_of_chunk")]
+    [InlineData(3, 99, "index_out_of_range")]
+    public async Task Invalid_or_foreign_indexes_are_rejected(int start, int end, string errorCode)
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(Candidate(start, end)), snapshot, chunk);
+
+        AssertError(result, errorCode, "$.candidates[0]");
+    }
+
+    [Fact]
+    public async Task Non_integer_indexes_are_rejected()
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate().Replace("\"startWordIndex\":3", "\"startWordIndex\":3.5");
+
+        AssertError(Parse(Response(candidate), snapshot, chunk), "invalid_type",
+            "$.candidates[0].startWordIndex");
+    }
+
+    [Fact]
+    public async Task Invented_hook_is_rejected()
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(Candidate(hook: "A helicopter appeared")), snapshot, chunk);
+
+        AssertError(result, "hook_not_found", "$.candidates[0].hook");
+    }
+
+    [Fact]
+    public async Task Real_hook_too_far_from_the_start_is_rejected()
+    {
+        var (snapshot, chunk) = await Context();
+        var options = TestOptions() with { HookSearchWindowWords = 3 };
+
+        var result = Parse(Response(Candidate(hook: "That signal")), snapshot, chunk, options);
+
+        AssertError(result, "hook_not_found");
+    }
+
+    [Fact]
+    public async Task Hook_matching_normalizes_case_accents_and_punctuation()
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(Candidate(hook: "THE, STRÁNDED HIKER!")), snapshot, chunk);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(10, 20)]
+    [InlineData(0, 8)]
+    public async Task Duration_limits_use_derived_timestamps(double minimum, double maximum)
+    {
+        var (snapshot, chunk) = await Context();
+        var options = TestOptions() with { MinimumDurationSeconds = minimum, MaximumDurationSeconds = maximum };
+
+        var result = Parse(Response(Candidate()), snapshot, chunk, options);
+
+        AssertError(result, "duration_out_of_range");
+    }
+
+    [Fact]
+    public async Task Minimum_spoken_word_count_is_enforced()
+    {
+        var (snapshot, chunk) = await Context();
+        var options = TestOptions() with { MinimumSpokenWordCount = 13 };
+
+        AssertError(Parse(Response(Candidate()), snapshot, chunk, options), "insufficient_words");
+    }
+
+    [Fact]
+    public void Pause_dominated_interval_is_rejected_by_speech_coverage()
+    {
+        var words = new[]
+        {
+            new TranscriptWordSnapshot(0, 0, 0.1, "First", 1),
+            new TranscriptWordSnapshot(1, 9.9, 10, "ending", 1)
+        };
+        var snapshot = new TranscriptSnapshot(1, "en", 10, [], words, "hash", true, null);
+        var chunk = new TranscriptChunk(0, 0, 1, 0, 10, 2, words);
+        var options = TestOptions() with
+        {
+            MinimumDurationSeconds = 0,
+            MaximumDurationSeconds = 20,
+            MinimumSpokenWordCount = 2,
+            MinimumSpeechCoverageRatio = 0.5
+        };
+
+        var result = Parse(Response(Candidate(0, 1, hook: "First")), snapshot, chunk, options);
+
+        AssertError(result, "insufficient_speech");
+    }
+
+    [Fact]
+    public async Task Score_outside_zero_to_ten_is_rejected()
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate().Replace("\"hookStrength\":8", "\"hookStrength\":11");
+
+        AssertError(Parse(Response(candidate), snapshot, chunk), "score_out_of_range",
+            "$.candidates[0].scores.hookStrength");
+    }
+
+    [Fact]
+    public async Task Score_object_rejects_missing_unknown_and_wrong_types()
+    {
+        var (snapshot, chunk) = await Context();
+        var missing = Candidate().Replace("\"pacing\":7,", "");
+        var unknown = Candidate().Replace("\"pacing\":7", "\"energy\":7,\"pacing\":7");
+        var wrongType = Candidate().Replace("\"pacing\":7", "\"pacing\":\"fast\"");
+
+        AssertError(Parse(Response(missing), snapshot, chunk), "missing_property",
+            "$.candidates[0].scores.pacing");
+        AssertError(Parse(Response(unknown), snapshot, chunk), "unknown_property",
+            "$.candidates[0].scores.energy");
+        AssertError(Parse(Response(wrongType), snapshot, chunk), "invalid_type",
+            "$.candidates[0].scores.pacing");
+    }
+
+    [Fact]
+    public async Task Missing_unknown_and_duplicate_candidate_fields_are_reported()
+    {
+        var (snapshot, chunk) = await Context();
+        var missing = Candidate().Replace("\"title\":\"Hiker rescue\",", "");
+        var unknown = Candidate().Replace("\"title\"", "\"summary\":\"x\",\"title\"");
+        var duplicate = Candidate().Replace("\"title\":\"Hiker rescue\"",
+            "\"title\":\"first\",\"title\":\"Hiker rescue\"");
+
+        AssertError(Parse(Response(missing), snapshot, chunk), "missing_property", "$.candidates[0].title");
+        AssertError(Parse(Response(unknown), snapshot, chunk), "unknown_property", "$.candidates[0].summary");
+        AssertError(Parse(Response(duplicate), snapshot, chunk), "duplicate_property", "$.candidates[0].title");
+    }
+
+    [Theory]
+    [InlineData("title")]
+    [InlineData("hook")]
+    [InlineData("justification")]
+    public async Task Required_text_cannot_be_blank(string field)
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate().Replace($"\"{field}\":\"{FieldValue(field)}\"", $"\"{field}\":\"   \"");
+
+        AssertError(Parse(Response(candidate), snapshot, chunk), "invalid_text", $"$.candidates[0].{field}");
+    }
+
+    [Fact]
+    public async Task Text_length_limits_are_enforced()
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(Candidate(title: new string('x', CandidateJsonContract.MaximumTitleLength + 1))),
+            snapshot, chunk);
+
+        AssertError(result, "invalid_text", "$.candidates[0].title");
+    }
+
+    [Fact]
+    public async Task Candidate_and_response_size_limits_are_enforced()
+    {
+        var (snapshot, chunk) = await Context();
+        var twoCandidates = Response(Candidate(), Candidate());
+        var candidateLimit = TestOptions() with { MaximumCandidates = 1 };
+        var responseLimit = TestOptions() with { MaximumResponseCharacters = 10 };
+
+        AssertError(Parse(twoCandidates, snapshot, chunk, candidateLimit), "candidate_limit", "$.candidates");
+        AssertError(Parse(Response(), snapshot, chunk, responseLimit), "response_too_large", "$");
+    }
+
+    [Fact]
+    public async Task Invalid_validation_options_fail_fast()
+    {
+        var (snapshot, chunk) = await Context();
+        var options = TestOptions() with { MaximumDurationSeconds = 1, MinimumDurationSeconds = 2 };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new CandidateParserValidator().ParseAndValidate(Response(), snapshot, chunk, options));
+    }
+
+    [Fact]
+    public async Task Any_invalid_candidate_rejects_the_whole_response_atomically()
+    {
+        var (snapshot, chunk) = await Context();
+
+        var result = Parse(Response(Candidate(), Candidate(hook: "invented words")), snapshot, chunk);
+
+        Assert.False(result.IsValid);
+        Assert.Empty(result.Candidates);
+        AssertError(result, "hook_not_found", "$.candidates[1].hook");
+    }
+
+    [Fact]
+    public async Task Errors_are_deterministic_and_suitable_for_a_repair_prompt()
+    {
+        var (snapshot, chunk) = await Context();
+        var response = Response(Candidate(4, 3, hook: "invented"));
+        var validator = new CandidateParserValidator();
+
+        var first = validator.ParseAndValidate(response, snapshot, chunk, TestOptions());
+        var second = validator.ParseAndValidate(response, snapshot, chunk, TestOptions());
+
+        Assert.Equal(first.Errors, second.Errors);
+    }
+
+    private static CandidateValidationResult Parse(
+        string response,
+        TranscriptSnapshot snapshot,
+        TranscriptChunk chunk,
+        CandidateValidationOptions? options = null) =>
+        new CandidateParserValidator().ParseAndValidate(response, snapshot, chunk, options ?? TestOptions());
+
+    private static CandidateValidationOptions TestOptions() => new(
+        MinimumDurationSeconds: 5,
+        MaximumDurationSeconds: 20,
+        MinimumSpokenWordCount: 8,
+        MinimumSpeechCoverageRatio: 0.3,
+        HookSearchWindowWords: 6);
+
+    private static string Response(params string[] candidates) =>
+        $$$"""{"schemaVersion":1,"candidates":[{{{string.Join(',', candidates)}}}]}""";
+
+    private static string Candidate(
+        int start = 3,
+        int end = 14,
+        string title = "Hiker rescue",
+        string hook = "The stranded hiker",
+        string justification = "A complete rescue story with a clear payoff.") =>
+        $$$"""
+        {"startWordIndex":{{{start}}},"endWordIndex":{{{end}}},"title":{{{JsonSerializer.Serialize(title)}}},"hook":{{{JsonSerializer.Serialize(hook)}}},"justification":{{{JsonSerializer.Serialize(justification)}}},"scores":{"hookStrength":8,"selfContainment":9,"payoff":8,"clarity":9,"value":8,"pacing":7,"contentFit":9}}
+        """;
+
+    private static string FieldValue(string field) => field switch
+    {
+        "title" => "Hiker rescue",
+        "hook" => "The stranded hiker",
+        "justification" => "A complete rescue story with a clear payoff.",
+        _ => throw new ArgumentOutOfRangeException(nameof(field))
+    };
+
+    private static void AssertError(CandidateValidationResult result, string code, string? path = null)
+    {
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Code == code && (path is null || error.Path == path));
+    }
+
+    private static async Task<(TranscriptSnapshot Snapshot, TranscriptChunk Chunk)> Context()
+    {
+        var path = TranscriptSnapshotReaderTests.Fixture("transcript-current.json");
+        var snapshot = await new TranscriptSnapshotReader().ReadAsync(
+            await TranscriptSnapshotReaderTests.CurrentSource(path));
+        var chunk = new TranscriptChunker().Chunk(snapshot, new(10, 4, 100, 2, 0.6))[1];
+        return (snapshot, chunk);
+    }
+}

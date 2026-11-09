@@ -84,7 +84,8 @@ Os testes do módulo YouTube usam um executor simulado para validar URLs, JSON d
 Os testes do núcleo determinístico usam fixtures locais modernas e legadas, sem
 banco, FFmpeg, Whisper, Ollama, rede ou processos externos. Eles incluem um
 golden de sobreposição no qual uma história começa numa janela e termina na
-seguinte.
+seguinte, além do contrato JSON estrito documentado em
+[docs/CANDIDATE_CONTRACT.md](docs/CANDIDATE_CONTRACT.md).
 O diretório temporário de artefatos reduz bloqueios do Windows Application Control sobre DLLs de teste. Dependendo da política ativa do Defender, DLLs xUnit recém-geradas ainda podem ser bloqueadas mesmo em `%TEMP%`; isso não indica erro de compilação ou da aplicação.
 
 ## Dados locais

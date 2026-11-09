@@ -63,3 +63,10 @@ por pontuação. O refinamento usa apenas palavras, pontuação e pausas, precis
 idempotente, e a deduplicação inicial combina métricas temporais com Jaccard
 textual. Esses algoritmos devem continuar determinísticos para que fingerprints,
 goldens e retomadas futuras sejam reproduzíveis.
+
+O contrato de candidatos também pertence ao núcleo. Ele é um JSON fechado,
+versionado e atômico: exige índices, textos editoriais e componentes de nota,
+rejeita timestamps e qualquer propriedade não prevista e não libera resultados
+parciais quando há erros. Isso permite trocar ou reparar provedores sem mudar as
+regras de verdade temporal nem permitir que uma resposta ambígua chegue à
+persistência.

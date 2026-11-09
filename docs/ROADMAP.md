@@ -166,7 +166,7 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 - [x] Criar `ITranscriptChunker` com índices globais de palavras.
 - [x] Criar conversor estrito de índices globais de palavras para timestamps
   medidos.
-- [ ] Criar `ICandidateParserValidator` independente do provedor de LLM.
+- [x] Criar `ICandidateParserValidator` independente do provedor de LLM.
 - [x] Criar `IBoundaryRefiner` baseado em palavras, pontuação e pausas.
 - [ ] Criar `IRankingPolicy` para pesos e rubricas substituíveis.
 - [x] Criar `ICandidateDeduplicator` para redundância temporal e textual.
@@ -189,13 +189,13 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 ### Validação e boundaries
 
-- [ ] Exigir `startWordIndex` e `endWordIndex` no contrato do candidato.
-- [ ] Nunca aceitar timestamps fornecidos pelo LLM como fonte de verdade.
+- [x] Exigir `startWordIndex` e `endWordIndex` no contrato do candidato.
+- [x] Nunca aceitar timestamps fornecidos pelo LLM como fonte de verdade.
 - [x] Rejeitar, em vez de limitar silenciosamente, índices inexistentes,
   invertidos ou pertencentes a outra janela.
-- [ ] Verificar que o texto do gancho existe próximo ao início indicado.
-- [ ] Verificar limites mínimo/máximo de duração.
-- [ ] Verificar que o intervalo contém fala real suficiente e não apenas uma
+- [x] Verificar que o texto do gancho existe próximo ao início indicado.
+- [x] Verificar limites mínimo/máximo de duração.
+- [x] Verificar que o intervalo contém fala real suficiente e não apenas uma
   pausa.
 - [x] Ajustar boundaries para início/fim de palavras, frases e pausas locais.
 - [x] Garantir que o refinamento seja determinístico e idempotente.
@@ -391,9 +391,10 @@ Dependências: candidatos persistidos e ranking explicável.
 - [ ] Provar que os endpoints permanecem dentro da duração do vídeo.
 - [x] Provar o mapeamento exato de índices globais para timestamps.
 - [x] Cobrir índices inexistentes, invertidos e pertencentes a outro chunk.
-- [ ] Cobrir JSON malformado, campos ausentes, tipos errados e texto adicional.
-- [ ] Cobrir gancho inventado ou inexistente no intervalo indicado.
-- [ ] Cobrir trechos curtos, longos, desconexos e dominados por pausas.
+- [x] Cobrir JSON malformado, campos ausentes, tipos errados e texto adicional.
+- [x] Cobrir gancho inventado ou inexistente no intervalo indicado.
+- [x] Cobrir trechos curtos, longos, desconexos e dominados por pausas; o
+  contrato por intervalo contíguo torna trechos desconexos irrepresentáveis.
 - [x] Cobrir momento relevante que atravessa duas janelas.
 - [x] Cobrir deduplicação temporal e similaridade textual.
 - [ ] Garantir que nenhum candidato inválido seja persistido como válido.

@@ -16,6 +16,9 @@
   refinamento determinístico/idempotente e deduplicação temporal/textual.
 - Defaults de chunking em 7 minutos/75 segundos de sobreposição, limites
   conjuntos de duração/tokens e fingerprint da configuração.
+- `ICandidateParserValidator` com JSON Schema v1 fechado, índices obrigatórios,
+  timestamps derivados, gancho literal verificável, limites de duração,
+  densidade de fala e erros estruturados para reparo futuro.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -32,11 +35,11 @@
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
 - 36 testes .NET aprovados, incluindo migrations sobre schema legado, backfill/classificação de revisões, promoção atômica, validação de URL, metadados JSON, erro do yt-dlp, progresso estruturado, cancelamento e compatibilidade com o pipeline de transcrição.
-- 33 novos testes xUnit do núcleo determinístico aprovados: fixtures
-  atual/legada, hash, schema, timestamps, índices, golden de sobreposição,
-  história entre janelas, budgets, boundaries, idempotência,
-  IoU/cobertura/Jaccard e desempate. A solução completa terminou com 69/69
-  testes .NET aprovados.
+- 70 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
+  hash, schema, timestamps, índices, golden de sobreposição, história entre
+  janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
+  JSON estrito, hooks, durações, densidade de fala e atomicidade. Com as 36
+  regressões da API, são 106 testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -64,6 +67,10 @@
   `0x800711C7`. Sem criar exceção nem desativar proteção, a execução final em um
   diretório novo de artefatos foi aceita pelo WDAC e aprovou os 33 testes novos
   e as 36 regressões existentes.
+- Na validação do parser, os 70 testes do núcleo foram aceitos em artefatos
+  novos. O WDAC bloqueou inicialmente o assembly inalterado da API; as 36
+  regressões foram executadas pelo artefato já aprovado e passaram sem alterar
+  a proteção.
 
 ## Benchmark real mais recente
 
@@ -95,10 +102,10 @@
 
 ## Próxima tarefa recomendada
 
-O escopo determinístico desta etapa da Fase 2A está pronto. O próximo passo da
-trilha de IA é definir `ICandidateParserValidator` e o contrato JSON estrito por
-índices e, em seguida, implementar o provedor Ollama da Fase 2B. Persistência,
-fila e interface de candidatos continuam fora desta etapa.
+O contrato determinístico de candidatos da Fase 2A está pronto. O próximo passo
+da trilha de IA é iniciar a Fase 2B com `IHighlightProvider` e o provedor local
+Ollama, usando o JSON Schema v1 e os erros estruturados já definidos.
+Persistência, fila e interface de candidatos continuam fora desta etapa.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para
