@@ -1,0 +1,106 @@
+# ClipForge
+
+Aplicativo local para Windows que transforma vídeos longos em cortes verticais. O MVP importa arquivos ou baixa vídeos autorizados do YouTube com yt-dlp, valida a mídia, transcreve com Whisper local, permite definir um intervalo manual e renderiza um MP4 9:16 com áudio e legendas.
+
+Nenhuma API paga, telemetria ou hospedagem é necessária. Depois que dependências e o modelo forem baixados, o fluxo funciona sem internet.
+
+## Requisitos
+
+- Windows 10/11
+- .NET SDK 10
+- Node.js 22 ou superior
+- Python 3.12
+- FFmpeg e ffprobe no `PATH`
+- Deno 2 ou superior no `PATH` (recomendado para o yt-dlp); Node.js também é aceito como fallback
+
+Na máquina de desenvolvimento atual foram instalados .NET SDK 10.0.403 e Python 3.12.10. O FFmpeg 9 e o Node 26 já estavam disponíveis.
+
+## Preparação
+
+Abra um novo PowerShell após instalar runtimes e execute na raiz:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\setup.ps1
+```
+
+O script cria `.venv`, instala `faster-whisper`, PyAV compatível, `yt-dlp[default]` (incluindo `yt-dlp-ejs`) e pytest, restaura NuGet e instala os pacotes npm. O modelo Whisper `small.en` (aproximadamente 464 MB no cache) é baixado na primeira transcrição.
+
+Instalação recomendada das dependências externas no Windows:
+
+```powershell
+winget install --id DenoLand.Deno --source winget
+winget install --id Gyan.FFmpeg --source winget
+```
+
+O ClipForge executa o yt-dlp por `python -m yt_dlp`, evitando bloqueios do Windows Application Control sobre o launcher `yt-dlp.exe`. A tela de importação mostra o diagnóstico de yt-dlp, FFmpeg, ffprobe e runtimes JavaScript. Se Deno não estiver disponível, o backend seleciona Node explicitamente.
+
+## Executar
+
+```powershell
+.\scripts\start.ps1
+```
+
+Abra [http://127.0.0.1:5173](http://127.0.0.1:5173). A API usa `http://127.0.0.1:5187` e aceita CORS somente de `localhost`/`127.0.0.1`.
+O script compila a API em `%TEMP%\ClipForge-run-artifacts`, evitando bloqueios do Windows Defender Application Control sobre DLLs geradas dentro do OneDrive.
+
+### Importar do YouTube
+
+1. Clique em **Importar vídeo** e escolha **URL do YouTube**.
+2. Cole uma URL de vídeo. A consulta usa `--dump-single-json --skip-download`, portanto não baixa a mídia.
+3. Confira título, canal, duração e thumbnail; escolha a resolução máxima e confirme a autorização de uso.
+4. Acompanhe percentual, bytes, velocidade, ETA e etapa. O botão **Cancelar download** encerra o processo e remove arquivos parciais.
+
+O arquivo final fica em `data/projects/{id}/source.mp4` e entra automaticamente no mesmo pipeline de ffprobe, transcrição e geração de clips usado pelo upload. O ClipForge usa o ID canônico do vídeo para impedir importações duplicadas. Consulte [docs/YOUTUBE.md](docs/YOUTUBE.md) para contratos, atualização e solução de problemas.
+
+### Configuração de transcrição
+
+O perfil padrão atual é otimizado para o computador de desenvolvimento: inglês fixo, 10 threads de CPU, lote 8, `small.en/int8`, VAD e timestamps por palavra. As opções ficam em `backend/src/ClipForge.Api/appsettings.json`.
+
+Projetos já transcritos exibem o botão **Retranscrever**. A versão anterior permanece disponível durante o processamento e é substituída somente quando o novo worker termina com sucesso.
+
+Para desenvolvimento em terminais separados:
+
+```powershell
+dotnet run --artifacts-path "$env:TEMP\ClipForge-run-artifacts" --project backend/src/ClipForge.Api
+```
+
+```powershell
+Set-Location frontend
+npm run dev -- --host 127.0.0.1
+```
+
+## Testes
+
+```powershell
+dotnet test ClipForge.slnx --artifacts-path "$env:TEMP\ClipForge-test-artifacts"
+.\.venv\Scripts\python.exe -m pytest worker/tests -q
+Set-Location frontend
+npm run build
+```
+
+Os testes de mídia criam vídeos sintéticos com FFmpeg; nenhum material protegido é usado.
+Os testes do módulo YouTube usam um executor simulado para validar URLs, JSON de metadados/progresso, erros e cancelamento sem depender da rede. O teste manual documentado em `docs/YOUTUBE.md` usa a URL solicitada pelo projeto.
+O diretório temporário de artefatos reduz bloqueios do Windows Application Control sobre DLLs de teste. Dependendo da política ativa do Defender, DLLs xUnit recém-geradas ainda podem ser bloqueadas mesmo em `%TEMP%`; isso não indica erro de compilação ou da aplicação.
+
+## Dados locais
+
+- `data/projects/`: fontes importadas e transcrições
+- `data/exports/`: MP4 e SRT dos cortes
+- `data/database/clipforge.db`: projetos, cortes e jobs
+- `%USERPROFILE%\.cache\huggingface\hub`: pesos do Whisper
+
+Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
+
+## Limitações do MVP
+
+- Processamento por CPU e uma tarefa pesada por vez.
+- Seleção de intervalos manual; análise por LLM pertence à Fase 2.
+- Enquadramento usa imagem completa sobre fundo desfocado; ainda não há detecção de rosto.
+- O perfil atual força inglês; ainda não há seletor de idioma/modelo no frontend.
+- Nomes próprios ainda podem exigir correção; o campo opcional de contexto/hotwords está planejado.
+- MOV/MKV são importados pelo backend, mas a reprodução do original depende do suporte do navegador aos codecs do arquivo.
+- O cancelamento está disponível para downloads; transcrição e renderização ainda não expõem o botão na interface.
+- Autorização de uso é registrada, mas não constitui garantia de originalidade ou monetização.
+
+Consulte [docs/STATUS.md](docs/STATUS.md) para o estado detalhado.

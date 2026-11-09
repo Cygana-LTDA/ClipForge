@@ -1,0 +1,50 @@
+# Arquitetura
+
+## Componentes
+
+### Frontend
+
+React 19 + TypeScript + Vite. Interface responsiva escura com dashboard, upload ou importação por URL, consulta de metadados, progresso/cancelamento de download, player, transcrição, formulário de cortes, polling de jobs, prévia e exportação. Comunica-se somente com a API local em `127.0.0.1:5187`.
+
+### API
+
+ASP.NET Core 10 Minimal API. Responsável por validação, armazenamento controlado, metadados, SQLite, contratos HTTP e coordenação dos processos externos. Os argumentos de FFmpeg, Python e yt-dlp são enviados por `ProcessStartInfo.ArgumentList`, sem interpolação em shell. `IExternalProcessRunner` oferece execução capturada e streaming linha a linha com cancelamento da árvore do processo.
+
+### Persistência
+
+Entity Framework Core + SQLite. Entidades principais: `Project`, `Clip` e `Job`. O download reutiliza essas entidades e guarda seu payload de recuperação em `download-request.json`, evitando alterar o esquema existente. Jobs mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao iniciar, jobs deixados em `running` voltam para `queued` e são processados novamente.
+
+### Fila
+
+`JobQueue` é um `BackgroundService` com `Channel<Guid>` e leitor único. Isso serializa download, transcrição e renderização. Cada job em execução possui um `CancellationTokenSource`; o endpoint de cancelamento encerra o processo externo e a fila persiste o estado terminal.
+
+### Downloader
+
+`YoutubeDownloadService` encapsula exclusivamente a CLI oficial do yt-dlp. `--dump-single-json` fornece metadados sem mídia; `--progress-template %(progress)j` fornece eventos JSON. O serviço prioriza MP4 H.264/AAC, seleciona Deno e usa Node como fallback. A URL canônica evita duplicatas. Ao concluir, ffprobe preenche o `Project`, que passa a ser indistinguível de um projeto criado por upload para o restante do pipeline.
+
+### Worker
+
+Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en/cpu/int8` com 10 threads, lote 8, VAD e idioma inglês. Gera `transcript.json` com timestamps/confiança por palavra e um `transcript.srt` derivado das palavras. O processo é isolado: o modelo é liberado ao término do worker.
+
+### Mídia
+
+`ffprobe` lê duração, dimensões, FPS, codecs e trilhas. FFmpeg extrai WAV mono 16 kHz e renderiza H.264/AAC 1080×1920, `yuv420p`, `faststart`. A imagem inteira é centralizada sobre uma versão ampliada e desfocada. Legendas são recortadas, reposicionadas no tempo e gravadas no vídeo. Cada cue usa palavras reais, até 38 caracteres e no máximo 5 segundos; lacunas acima de 1 segundo iniciam outro cue.
+
+## Fluxo
+
+1. Upload multipart é copiado para `data/projects/{id}`; alternativamente, a URL é consultada sem download e um job yt-dlp é criado.
+2. O download produz `source.mp4`; ffprobe valida downloads e uploads.
+3. A API devolve HTTP 202 para operações assíncronas.
+4. A fila baixa a mídia, extrai áudio/inicia o worker Python ou inicia a renderização.
+5. O resultado e o estado são persistidos no SQLite; progresso contínuo do download fica no store em memória enquanto o processo executa.
+6. O frontend consulta o job e atualiza o projeto ao concluir.
+
+## Segurança local
+
+- API vinculada a `127.0.0.1`.
+- CORS somente para hosts locais.
+- Extensões permitidas: MP4, MOV e MKV.
+- Limite padrão de upload: 10 GiB, configurável.
+- Arquivos recebem nomes controlados dentro da raiz de dados.
+- `AppPaths.SafeUnderRoot` bloqueia path traversal.
+- Vídeos e textos não são enviados pelo ClipForge a serviços de processamento. A importação por URL acessa diretamente o YouTube/Google Video via yt-dlp; o download inicial do modelo acessa Hugging Face.

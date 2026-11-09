@@ -1,0 +1,199 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace ClipForge.Api.Services;
+
+public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration)
+{
+    private static readonly HashSet<string> YoutubeHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"
+    };
+
+    public static bool IsSupportedYoutubeUrl(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || !YoutubeHosts.Contains(uri.Host))
+            return false;
+        if (uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase))
+            return uri.AbsolutePath.Trim('/').Length > 0;
+        if (uri.AbsolutePath.Equals("/watch", StringComparison.OrdinalIgnoreCase))
+            return QueryHelpers.ParseQuery(uri.Query).TryGetValue("v", out var queryVideoId) && !string.IsNullOrWhiteSpace(queryVideoId);
+        return uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["shorts" or "live" or "embed", var pathVideoId, ..] && pathVideoId.Length > 0;
+    }
+
+    public async Task<IReadOnlyList<DependencyStatus>> CheckDependenciesAsync(CancellationToken ct)
+    {
+        var ytDlp = await TryVersionAsync(GetInvocation(), ["--version"], ct);
+        var ffmpeg = await TryVersionAsync(new("ffmpeg", []), ["-version"], ct);
+        var ffprobe = await TryVersionAsync(new("ffprobe", []), ["-version"], ct);
+        var deno = await TryVersionAsync(new("deno", []), ["--version"], ct);
+        var node = await TryVersionAsync(new("node", []), ["--version"], ct);
+        return
+        [
+            new("yt-dlp", true, ytDlp.Found, ytDlp.Version, null),
+            new("FFmpeg", true, ffmpeg.Found, ffmpeg.Version, null),
+            new("ffprobe", true, ffprobe.Found, ffprobe.Version, null),
+            new("Deno", false, deno.Found, deno.Version, "Runtime JavaScript recomendado"),
+            new("Node.js", !deno.Found, node.Found, node.Version, deno.Found ? "Fallback compatível" : "Fallback JavaScript em uso")
+        ];
+    }
+
+    public async Task<YoutubeVideoMetadata> GetMetadataAsync(string url, CancellationToken ct)
+    {
+        if (!IsSupportedYoutubeUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube.", nameof(url));
+        var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
+        var invocation = GetInvocation();
+        var arguments = invocation.Prefix.Concat([
+            "--no-config", "--no-playlist", "--skip-download", "--dump-single-json", "--no-warnings",
+            .. runtimeArgs, url
+        ]);
+        var result = await runner.RunAsync(invocation.Executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromMinutes(3));
+        try
+        {
+            using var document = JsonDocument.Parse(result.StandardOutput);
+            return ParseMetadata(document.RootElement);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException("O yt-dlp não retornou metadados JSON válidos.", ex);
+        }
+    }
+
+    public async Task<string> DownloadAsync(string url, string quality, string outputDirectory, Action<DownloadProgress> onProgress, CancellationToken ct)
+    {
+        if (!IsSupportedYoutubeUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube.", nameof(url));
+        if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
+        Directory.CreateDirectory(outputDirectory);
+        var target = Path.Combine(outputDirectory, "source.%(ext)s");
+        var finalPath = Path.Combine(outputDirectory, "source.mp4");
+        var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
+        var invocation = GetInvocation();
+        var arguments = invocation.Prefix.Concat([
+            "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
+            "--progress-template", "download:%(progress)j", "--progress-template", "postprocess:%(progress)j",
+            "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
+            "--format", BuildFormatSelector(quality), "--merge-output-format", "mp4", "--remux-video", "mp4",
+            "--output", target, .. runtimeArgs, url
+        ]);
+        await runner.RunStreamingAsync(invocation.Executable, arguments, line =>
+        {
+            if (TryParseProgress(line, out var progress)) onProgress(progress);
+        }, null, ct, paths.RepositoryRoot, TimeSpan.FromHours(12));
+        if (!File.Exists(finalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
+        onProgress(new("validating", 99, new FileInfo(finalPath).Length, new FileInfo(finalPath).Length, null, null));
+        return finalPath;
+    }
+
+    public static string BuildFormatSelector(string quality)
+    {
+        var height = quality == DownloadQualities.Best ? "" : $"[height<={quality[..^1]}]";
+        return $"bestvideo{height}[vcodec^=avc1][ext=mp4]+bestaudio[acodec^=mp4a]/" +
+               $"best{height}[vcodec^=avc1][ext=mp4]/" +
+               $"bestvideo{height}[ext=mp4]+bestaudio[ext=m4a]/best{height}[ext=mp4]/" +
+               $"bestvideo{height}+bestaudio/best{height}";
+    }
+
+    public static bool TryParseProgress(string line, out DownloadProgress progress)
+    {
+        progress = default!;
+        if (string.IsNullOrWhiteSpace(line) || line[0] != '{') return false;
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            var root = document.RootElement;
+            var status = String(root, "status") ?? "downloading";
+            var downloaded = Long(root, "downloaded_bytes");
+            var total = Long(root, "total_bytes") ?? Long(root, "total_bytes_estimate");
+            var percent = Double(root, "_percent") ?? (downloaded is not null && total > 0 ? downloaded.Value * 100d / total.Value : 0);
+            progress = new(status == "finished" ? "postprocessing" : status, Math.Clamp(percent, 0, 100), downloaded, total,
+                Double(root, "speed"), Int(root, "eta"));
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    private async Task<IReadOnlyList<string>> GetJavascriptRuntimeArgsAsync(CancellationToken ct)
+    {
+        var preferred = configuration["Youtube:JavascriptRuntime"]?.Trim().ToLowerInvariant();
+        if (preferred is "deno" or "node")
+        {
+            var selected = await TryVersionAsync(new(preferred, []), ["--version"], ct);
+            if (selected.Found) return ["--js-runtimes", preferred];
+        }
+        if ((await TryVersionAsync(new("deno", []), ["--version"], ct)).Found) return ["--js-runtimes", "deno"];
+        if ((await TryVersionAsync(new("node", []), ["--version"], ct)).Found) return ["--js-runtimes", "node"];
+        throw new InvalidOperationException("Nenhum runtime JavaScript compatível foi encontrado. Instale Deno 2+ (recomendado) ou Node.js.");
+    }
+
+    private ToolInvocation GetInvocation()
+    {
+        var executable = configuration["Youtube:Executable"] ?? ".venv/Scripts/python.exe";
+        if (!Path.IsPathRooted(executable) && (executable.Contains('/') || executable.Contains('\\')))
+            executable = Path.GetFullPath(Path.Combine(paths.RepositoryRoot, executable));
+        var usePythonModule = configuration.GetValue("Youtube:UsePythonModule", true);
+        return new(executable, usePythonModule ? ["-m", "yt_dlp"] : []);
+    }
+
+    private async Task<(bool Found, string? Version)> TryVersionAsync(ToolInvocation invocation, IReadOnlyList<string> arguments, CancellationToken ct)
+    {
+        try
+        {
+            var result = await runner.RunAsync(invocation.Executable, invocation.Prefix.Concat(arguments), ct, paths.RepositoryRoot, TimeSpan.FromSeconds(10));
+            var version = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
+            return (true, version);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return (false, null); }
+    }
+
+    private static YoutubeVideoMetadata ParseMetadata(JsonElement root)
+    {
+        var heights = root.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array
+            ? formats.EnumerateArray()
+                .Where(f => String(f, "vcodec") is { } codec && codec != "none")
+                .Select(f => Int(f, "height")).Where(h => h is > 0).Select(h => h!.Value).Distinct().OrderDescending().ToArray()
+            : [];
+        return new(
+            String(root, "id") ?? throw new InvalidOperationException("Metadados sem identificador de vídeo."),
+            String(root, "title") ?? "Vídeo do YouTube", Double(root, "duration") ?? 0,
+            String(root, "thumbnail"), String(root, "uploader") ?? String(root, "channel"),
+            String(root, "uploader_id") ?? String(root, "channel_id"), String(root, "description"),
+            String(root, "webpage_url") ?? String(root, "original_url") ?? "", String(root, "upload_date"),
+            Long(root, "view_count"), String(root, "live_status"), heights,
+            [DownloadQualities.Best, .. heights.Where(h => h is 2160 or 1440 or 1080 or 720 or 480 or 360).Select(h => $"{h}p")]);
+    }
+
+    private static string? String(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static long? Long(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.TryGetInt64(out var result) ? result : null;
+    private static int? Int(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.TryGetInt32(out var result) ? result : null;
+    private static double? Double(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.TryGetDouble(out var result) ? result : null;
+
+    private sealed record ToolInvocation(string Executable, IReadOnlyList<string> Prefix);
+}
+
+public static class DownloadQualities
+{
+    public const string Best = "best";
+    public static readonly HashSet<string> All = new(StringComparer.OrdinalIgnoreCase) { Best, "2160p", "1440p", "1080p", "720p", "480p", "360p" };
+}
+
+public sealed record YoutubeVideoMetadata(string Id, string Title, double DurationSeconds, string? ThumbnailUrl, string? Uploader,
+    string? UploaderId, string? Description, string WebpageUrl, string? UploadDate, long? ViewCount, string? LiveStatus,
+    IReadOnlyList<int> AvailableHeights, IReadOnlyList<string> AvailableQualities);
+
+public sealed record DependencyStatus(string Name, bool Required, bool Installed, string? Version, string? Note);
+public sealed record DownloadProgress(string Stage, double Percent, long? DownloadedBytes, long? TotalBytes, double? SpeedBytesPerSecond, int? EtaSeconds);
+
+public sealed class DownloadProgressStore
+{
+    private readonly ConcurrentDictionary<Guid, DownloadProgress> _items = new();
+    public DownloadProgress? Get(Guid jobId) => _items.GetValueOrDefault(jobId);
+    public void Set(Guid jobId, DownloadProgress progress) => _items[jobId] = progress;
+    public void Remove(Guid jobId) => _items.TryRemove(jobId, out _);
+}
+
+public sealed class DownloadCoordinator
+{
+    public SemaphoreSlim Gate { get; } = new(1, 1);
+}

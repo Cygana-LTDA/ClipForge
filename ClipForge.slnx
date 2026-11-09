@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/backend/" />
+  <Folder Name="/backend/src/">
+    <Project Path="backend/src/ClipForge.Api/ClipForge.Api.csproj" />
+  </Folder>
+  <Folder Name="/backend/tests/">
+    <Project Path="backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj" />
+  </Folder>
+</Solution>
