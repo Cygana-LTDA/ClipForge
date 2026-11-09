@@ -11,6 +11,8 @@ type Transcript = { language: string; wordTimestamps?: boolean; segments: Segmen
 type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number }
 type Dependency = { name: string; required: boolean; installed: boolean; version?: string; note?: string }
 type YoutubeMetadata = { id: string; title: string; durationSeconds: number; thumbnailUrl?: string; uploader?: string; description?: string; webpageUrl: string; viewCount?: number; availableQualities: string[] }
+type MonitoredChannel = { id: string; creatorName: string; name: string; canonicalUrl: string; isActive: boolean; pollIntervalMinutes: number; includeShorts: boolean; minimumDurationSeconds: number; nextPollAt: string; lastAttemptAt?: string; lastSuccessAt?: string; lastError?: string; consecutiveFailures: number }
+type Discovery = { id: string; monitoredChannelId: string; channelName: string; url: string; title: string; thumbnailUrl?: string; durationSeconds?: number; publishedAt?: string; mediaType: string; liveStatus: string; editorialState: string; priority: number; priorityReason: string; projectId?: string; lastJobId?: string; downloadStatus?: string }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${url}`, init)
@@ -50,6 +52,15 @@ function App() {
   const [youtubeMetadata, setYoutubeMetadata] = useState<YoutubeMetadata | null>(null)
   const [dependencies, setDependencies] = useState<Dependency[]>([])
   const [activeJob, setActiveJob] = useState<Job | null>(null)
+  const [view, setView] = useState<'studio' | 'monitoring'>('studio')
+  const [channels, setChannels] = useState<MonitoredChannel[]>([])
+  const [discoveries, setDiscoveries] = useState<Discovery[]>([])
+  const [discoveryState, setDiscoveryState] = useState('discovered')
+  const [discoveryType, setDiscoveryType] = useState('')
+  const [discoveryChannel, setDiscoveryChannel] = useState('')
+  const [discoveryMinimum, setDiscoveryMinimum] = useState('')
+  const [showChannelForm, setShowChannelForm] = useState(false)
+  const [approval, setApproval] = useState<Discovery | null>(null)
 
   const loadProjects = useCallback(async () => {
     try { setProjects(await request<Project[]>('/projects')) }
@@ -68,6 +79,76 @@ function App() {
   // Initial data loading is the external synchronization performed by this effect.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void loadProjects() }, [loadProjects])
+
+  const loadMonitoring = useCallback(async (state = discoveryState, type = discoveryType, channel = discoveryChannel, minimum = discoveryMinimum) => {
+    const params = new URLSearchParams()
+    if (state) params.set('state', state); if (type) params.set('type', type); if (channel) params.set('channelId', channel)
+    if (minimum) params.set('minimumDuration', minimum)
+    const [channelList, mediaList] = await Promise.all([
+      request<MonitoredChannel[]>('/monitoring/channels'),
+      request<Discovery[]>(`/discoveries${params.size ? `?${params}` : ''}`)
+    ])
+    setChannels(channelList); setDiscoveries(mediaList)
+  }, [discoveryState, discoveryType, discoveryChannel, discoveryMinimum])
+
+  async function openMonitoring() {
+    setView('monitoring'); setSelected(null); setError('')
+    try { await loadMonitoring() } catch (e) { setError((e as Error).message) }
+  }
+
+  async function addChannel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError('')
+    const data = new FormData(event.currentTarget)
+    try {
+      await request('/monitoring/channels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        url: data.get('url'), creatorName: data.get('creatorName'), includeShorts: data.get('includeShorts') === 'on',
+        pollIntervalMinutes: Number(data.get('pollIntervalMinutes')), minimumDurationSeconds: Number(data.get('minimumDurationSeconds'))
+      }) })
+      setShowChannelForm(false); setMessage('Canal adicionado e publicações recentes descobertas.'); await loadMonitoring()
+    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+
+  async function updateChannel(channel: MonitoredChannel, updates: Partial<MonitoredChannel>) {
+    setBusy(true); setError('')
+    try {
+      await request(`/monitoring/channels/${channel.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        isActive: updates.isActive ?? channel.isActive, includeShorts: updates.includeShorts ?? channel.includeShorts,
+        pollIntervalMinutes: updates.pollIntervalMinutes ?? channel.pollIntervalMinutes,
+        minimumDurationSeconds: updates.minimumDurationSeconds ?? channel.minimumDurationSeconds
+      }) }); await loadMonitoring()
+    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+
+  async function pollChannel(channel: MonitoredChannel) {
+    setBusy(true); setError(''); setMessage(`Consultando ${channel.name}…`)
+    try { await request(`/monitoring/channels/${channel.id}/poll`, { method: 'POST' }); setMessage('Consulta concluída.'); await loadMonitoring() }
+    catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+
+  async function decideDiscovery(item: Discovery, state: 'discovered' | 'ignored') {
+    setBusy(true); setError('')
+    try { await request(`/discoveries/${item.id}/decision`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state }) }); await loadMonitoring() }
+    catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+
+  async function approveDiscovery(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!approval) return
+    const data = new FormData(event.currentTarget); setBusy(true); setError('')
+    try {
+      let job = await request<Job>(`/discoveries/${approval.id}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        quality: data.get('quality'), authorizationConfirmed: data.get('authorizationConfirmed') === 'on',
+        authorizationType: data.get('authorizationType'), authorizationNotes: data.get('authorizationNotes')
+      }) })
+      setApproval(null); setMessage('Download autorizado e colocado na fila.'); setActiveJob(job); await loadMonitoring()
+      while (job.status === 'queued' || job.status === 'running') {
+        await new Promise(resolve => setTimeout(resolve, 700)); job = await request<Job>(`/jobs/${job.id}`); setActiveJob(job)
+      }
+      if (job.status === 'failed') throw new Error(job.errorMessage || 'O download falhou.')
+      if (job.status === 'cancelled') setMessage('Download cancelado; a descoberta pode ser tentada novamente.')
+      else setMessage('Download concluído e projeto criado.')
+      await loadMonitoring(); await loadProjects(); setActiveJob(null)
+    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
 
   async function openImport() {
     setShowImport(true); setError('')
@@ -161,10 +242,11 @@ function App() {
   return <div className="app-shell">
     <aside>
       <div className="brand"><span className="brand-mark">◆</span><span>ClipForge</span></div>
-      <button className="primary full" onClick={openImport}>＋ Importar vídeo</button>
+      <button className="primary full" onClick={() => { setView('studio'); void openImport() }}>＋ Importar vídeo</button>
+      <button className={`monitor-link ${view === 'monitoring' ? 'active' : ''}`} onClick={openMonitoring}>◎ Monitoramento</button>
       <div className="side-label">PROJETOS RECENTES</div>
       <nav>
-        {projects.map(project => <button key={project.id} className={selected?.id === project.id ? 'project active' : 'project'} onClick={() => loadProject(project.id)}>
+        {projects.map(project => <button key={project.id} className={view === 'studio' && selected?.id === project.id ? 'project active' : 'project'} onClick={() => { setView('studio'); void loadProject(project.id) }}>
           <span className="thumb">▶</span><span><strong>{project.name}</strong><small>{formatTime(project.durationSeconds)} · {project.width}×{project.height}</small></span>
         </button>)}
         {!projects.length && <p className="empty-side">Nenhum projeto ainda.</p>}
@@ -173,10 +255,27 @@ function App() {
     </aside>
 
     <main>
-      <header><div><span className="eyebrow">ESTÚDIO LOCAL</span><h1>{selected ? selected.name : 'Transforme vídeos longos em cortes verticais'}</h1></div><span className="online">● API local</span></header>
+      <header><div><span className="eyebrow">{view === 'monitoring' ? 'DESCOBERTA LOCAL' : 'ESTÚDIO LOCAL'}</span><h1>{view === 'monitoring' ? 'Monitoramento de criadores' : selected ? selected.name : 'Transforme vídeos longos em cortes verticais'}</h1></div><span className="online">● API local</span></header>
       {(error || message) && <div className={error ? 'notice error' : 'notice'}>{error || message}<button onClick={() => { setError(''); setMessage('') }}>×</button></div>}
 
-      {!selected ? <section className="welcome">
+      {view === 'monitoring' ? <section className="monitoring">
+        {activeJob && <div className="download-progress monitoring-progress"><div><strong>{activeJob.stage === 'postprocessing' ? 'Preparando MP4' : activeJob.stage === 'validating' ? 'Validando mídia' : 'Baixando publicação aprovada'}</strong><span>{activeJob.progress}%</span></div><progress max="100" value={activeJob.progress}/><p>{formatBytes(activeJob.downloadedBytes)}{activeJob.totalBytes ? ` de ${formatBytes(activeJob.totalBytes)}` : ''} · {activeJob.speedBytesPerSecond ? `${formatBytes(activeJob.speedBytesPerSecond)}/s` : 'aguardando progresso'}{activeJob.etaSeconds != null ? ` · ${activeJob.etaSeconds}s restantes` : ''}</p>{(activeJob.status === 'queued' || activeJob.status === 'running') && <button className="danger-button" type="button" onClick={cancelDownload}>Cancelar download</button>}</div>}
+        <div className="heading-row"><div><span className="section-kicker">CANAIS</span><h2>Fontes monitoradas</h2></div><button className="primary" onClick={() => setShowChannelForm(true)}>＋ Adicionar canal</button></div>
+        <div className="channel-grid">{channels.map(channel => <article className="card channel-card" key={channel.id}>
+          <div><span className={`status ${channel.isActive ? 'completed' : ''}`}>{channel.isActive ? 'ativo' : 'pausado'}</span><h3>{channel.name}</h3><p>{channel.creatorName} · a cada {channel.pollIntervalMinutes} min{channel.includeShorts ? ' · Shorts incluídos' : ''}</p></div>
+          <dl><div><dt>Última consulta</dt><dd>{channel.lastSuccessAt ? new Date(channel.lastSuccessAt).toLocaleString('pt-BR') : '—'}</dd></div><div><dt>Próxima</dt><dd>{new Date(channel.nextPollAt).toLocaleString('pt-BR')}</dd></div></dl>
+          {channel.lastError && <p className="channel-error">{channel.lastError}</p>}
+          <div className="channel-actions"><button className="secondary" disabled={busy} onClick={() => pollChannel(channel)}>Consultar agora</button><button className="mini-button" disabled={busy} onClick={() => updateChannel(channel, { isActive: !channel.isActive })}>{channel.isActive ? 'Pausar' : 'Ativar'}</button></div>
+        </article>)}{!channels.length && <div className="empty-monitor">Nenhum canal monitorado. Adicione uma URL para descobrir publicações sem baixar mídia.</div>}</div>
+
+        <div className="discoveries-heading"><div><span className="section-kicker">PUBLICAÇÕES</span><h2>Descobertas</h2></div><div className="discovery-filters"><select aria-label="Estado" value={discoveryState} onChange={async e => { const state = e.target.value; setDiscoveryState(state); try { await loadMonitoring(state, discoveryType, discoveryChannel, discoveryMinimum) } catch (error) { setError((error as Error).message) } }}><option value="discovered">Pendentes</option><option value="approved">Aprovadas</option><option value="ignored">Ignoradas</option><option value="">Todos os estados</option></select><select aria-label="Tipo" value={discoveryType} onChange={async e => { const type = e.target.value; setDiscoveryType(type); try { await loadMonitoring(discoveryState, type, discoveryChannel, discoveryMinimum) } catch (error) { setError((error as Error).message) } }}><option value="">Todos os tipos</option><option value="video">Vídeos</option><option value="replay">Replays</option><option value="short">Shorts</option><option value="live">Lives</option><option value="unknown">Desconhecidos</option></select><select aria-label="Canal" value={discoveryChannel} onChange={async e => { const channel = e.target.value; setDiscoveryChannel(channel); try { await loadMonitoring(discoveryState, discoveryType, channel, discoveryMinimum) } catch (error) { setError((error as Error).message) } }}><option value="">Todos os canais</option>{channels.map(channel => <option value={channel.id} key={channel.id}>{channel.name}</option>)}</select><select aria-label="Duração mínima" value={discoveryMinimum} onChange={async e => { const minimum = e.target.value; setDiscoveryMinimum(minimum); try { await loadMonitoring(discoveryState, discoveryType, discoveryChannel, minimum) } catch (error) { setError((error as Error).message) } }}><option value="">Qualquer duração</option><option value="300">5+ minutos</option><option value="600">10+ minutos</option><option value="1200">20+ minutos</option></select></div></div>
+        <div className="discovery-grid">{discoveries.map(item => <article className="card discovery-card" key={item.id}>
+          {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" /> : <div className="discovery-placeholder">▶</div>}
+          <div className="discovery-body"><div className="discovery-meta"><span className={`status ${item.editorialState === 'approved' ? 'completed' : ''}`}>{item.editorialState}</span><span>{item.mediaType} · {item.durationSeconds == null ? 'duração desconhecida' : formatTime(item.durationSeconds)}</span></div><h3>{item.title}</h3><p>{item.channelName} · {item.priorityReason}</p>
+            <div className="discovery-actions">{item.editorialState === 'discovered' && <><button className="primary" disabled={busy || item.liveStatus === 'is_live' || item.liveStatus === 'is_upcoming'} onClick={() => setApproval(item)}>Aprovar download</button><button className="mini-button" disabled={busy} onClick={() => decideDiscovery(item, 'ignored')}>Ignorar</button></>}{item.editorialState === 'ignored' && <button className="secondary" disabled={busy} onClick={() => decideDiscovery(item, 'discovered')}>Restaurar</button>}{item.editorialState === 'approved' && item.downloadStatus && <span className={`status ${item.downloadStatus}`}>download {item.downloadStatus}</span>}{item.editorialState === 'approved' && item.downloadStatus && ['failed','cancelled'].includes(item.downloadStatus) && <button className="secondary" onClick={() => setApproval(item)}>Tentar novamente</button>}</div>
+          </div>
+        </article>)}{!discoveries.length && <div className="empty-monitor">Nenhuma descoberta neste filtro.</div>}</div>
+      </section> : !selected ? <section className="welcome">
         <div className="orb">◆</div><h2>Seu fluxo de cortes, em um só lugar</h2>
         <p>Importe um arquivo ou uma URL do YouTube, transcreva, selecione e renderize — sem APIs pagas.</p>
         <button className="primary" onClick={openImport}>Importar primeiro vídeo</button>
@@ -216,6 +315,8 @@ function App() {
         {activeJob && <div className="download-progress"><div><strong>{activeJob.stage === 'postprocessing' ? 'Preparando MP4' : activeJob.stage === 'validating' ? 'Validando mídia' : 'Baixando vídeo'}</strong><span>{activeJob.progress}%</span></div><progress max="100" value={activeJob.progress}/><p>{formatBytes(activeJob.downloadedBytes)}{activeJob.totalBytes ? ` de ${formatBytes(activeJob.totalBytes)}` : ''} · {activeJob.speedBytesPerSecond ? `${formatBytes(activeJob.speedBytesPerSecond)}/s` : 'calculando velocidade'}{activeJob.etaSeconds != null ? ` · ${activeJob.etaSeconds}s restantes` : ''}</p>{(activeJob.status === 'queued' || activeJob.status === 'running') && <button className="danger-button" type="button" onClick={cancelDownload}>Cancelar download</button>}</div>}
       </>}
     </div></div>}
+    {showChannelForm && <div className="modal-backdrop" onMouseDown={() => !busy && setShowChannelForm(false)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setShowChannelForm(false)}>×</button><span className="section-kicker">MONITORAMENTO</span><h2>Adicionar canal do YouTube</h2><p>A consulta inicial lê no máximo 30 vídeos e 30 streams. Nada será baixado.</p><form onSubmit={addChannel}><label>URL ou handle do canal<input name="url" placeholder="https://www.youtube.com/@canal ou @canal" required /></label><label>Nome do criador ou grupo<input name="creatorName" placeholder="Opcional; usa o nome do canal" /></label><div className="form-two"><label>Intervalo<select name="pollIntervalMinutes" defaultValue="45"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">60 minutos</option></select></label><label>Duração mínima (segundos)<input name="minimumDurationSeconds" type="number" min="0" defaultValue="0" /></label></div><label className="check legal"><input name="includeShorts" type="checkbox"/><span>Incluir a aba Shorts nas reconciliações.</span></label><button className="primary full" disabled={busy}>{busy ? 'Consultando…' : 'Adicionar sem baixar'}</button></form></div></div>}
+    {approval && <div className="modal-backdrop" onMouseDown={() => !busy && setApproval(null)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setApproval(null)}>×</button><span className="section-kicker">AUTORIZAR IMPORTAÇÃO</span><h2>{approval.title}</h2><p>A aprovação cria um download na fila existente. Transcrição e análise continuam manuais.</p><form onSubmit={approveDiscovery}><div className="form-two"><label>Qualidade<select name="quality" defaultValue="1080p"><option value="best">Melhor disponível</option><option value="1080p">Até 1080p</option><option value="720p">Até 720p</option><option value="480p">Até 480p</option></select></label><label>Tipo de autorização<select name="authorizationType" required><option value="">Selecione</option><option>Conteúdo próprio</option><option>Licença do criador</option><option>Creative Commons</option><option>Domínio público</option><option>Outra</option></select></label></div><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3}/></label><label className="check legal"><input name="authorizationConfirmed" type="checkbox" required/><span>Confirmo que tenho autorização para baixar e usar este conteúdo.</span></label><button className="primary full" disabled={busy}>Autorizar download</button></form></div></div>}
   </div>
 }
 

@@ -3,7 +3,6 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +14,7 @@ var dataRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath
 Directory.CreateDirectory(dataRoot);
 
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
+builder.Services.Configure<DiscoveryOptions>(builder.Configuration.GetSection("Discovery"));
 builder.Services.AddSingleton(new AppPaths(dataRoot));
 builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite($"Data Source={Path.Combine(dataRoot, "database", "clipforge.db")}"));
 builder.Services.AddSingleton<ProcessRunner>();
@@ -25,8 +25,14 @@ builder.Services.AddSingleton<TranscriptRevisionService>();
 builder.Services.AddSingleton<YoutubeDownloadService>();
 builder.Services.AddSingleton<DownloadProgressStore>();
 builder.Services.AddSingleton<DownloadCoordinator>();
+builder.Services.AddSingleton<DownloadImportCoordinator>();
+builder.Services.AddHttpClient("youtube-feed", client => client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ChannelDiscoveryManager>();
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<JobQueue>());
+builder.Services.AddHostedService<ChannelMonitorService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -59,53 +65,135 @@ app.MapPost("/api/downloads/metadata", async (YoutubeMetadataRequest input, Yout
     catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
 });
 
-app.MapPost("/api/downloads", async (YoutubeDownloadRequest input, YoutubeDownloadService youtube, DownloadCoordinator coordinator,
-    AppPaths paths, IDbContextFactory<AppDbContext> factory, JobQueue queue, CancellationToken ct) =>
+app.MapPost("/api/downloads", async (YoutubeDownloadRequest input, DownloadImportCoordinator imports, CancellationToken ct) =>
 {
     if (!input.AuthorizationConfirmed) return Results.BadRequest(new { error = "Confirme que possui autorização para usar o conteúdo." });
-    if (string.IsNullOrWhiteSpace(input.AuthorizationType)) return Results.BadRequest(new { error = "Informe o tipo de autorização." });
-    if (!DownloadQualities.All.Contains(input.Quality)) return Results.BadRequest(new { error = "Qualidade de download inválida." });
-    YoutubeVideoMetadata metadata;
-    try { metadata = await youtube.GetMetadataAsync(input.Url, ct); }
-    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
-
-    await coordinator.Gate.WaitAsync(ct);
     try
     {
-        await using var db = await factory.CreateDbContextAsync(ct);
-        var canonicalUrl = string.IsNullOrWhiteSpace(metadata.WebpageUrl) ? input.Url : metadata.WebpageUrl;
-        var existing = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.SourceReference == canonicalUrl, ct);
-        if (existing is not null)
-        {
-            var active = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download &&
-                (j.Status == JobStatus.Queued || j.Status == JobStatus.Running), ct);
-            if (active is not null) return Results.Accepted($"/api/jobs/{active.Id}", JobDto.From(active));
-            if (File.Exists(existing.SourcePath)) return Results.Conflict(new { error = "Este vídeo já foi importado.", projectId = existing.Id });
-        }
-
-        var id = Guid.NewGuid();
-        var folder = paths.Project(id); Directory.CreateDirectory(folder);
-        var project = new Project
-        {
-            Id = id, Name = metadata.Title, OriginalFileName = $"{metadata.Id}.mp4", SourcePath = Path.Combine(folder, "source.mp4"),
-            DurationSeconds = metadata.DurationSeconds, OriginalCreator = metadata.Uploader ?? "",
-            SourceReference = canonicalUrl, AuthorizationType = input.AuthorizationType.Trim(), AuthorizationNotes = input.AuthorizationNotes?.Trim() ?? ""
-        };
-        var job = Job.Create(JobKinds.Download, projectId: id);
-        var requestPath = Path.Combine(folder, "download-request.json");
-        await File.WriteAllTextAsync(requestPath, JsonSerializer.Serialize(new DownloadJobPayload(canonicalUrl, input.Quality, metadata.Id)), ct);
-        try
-        {
-            db.Projects.Add(project); db.Jobs.Add(job); await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);
-            return Results.Accepted($"/api/jobs/{job.Id}", JobDto.From(job));
-        }
-        catch
-        {
-            try { Directory.Delete(folder, true); } catch { }
-            throw;
-        }
+        var result = await imports.CreateAsync(input.Url, input.Quality, input.AuthorizationType, input.AuthorizationNotes, null, ct);
+        return result.AlreadyImported
+            ? Results.Conflict(new { error = "Este vídeo já foi importado.", projectId = result.Job.ProjectId })
+            : Results.Accepted($"/api/jobs/{result.Job.Id}", JobDto.From(result.Job));
     }
-    finally { coordinator.Gate.Release(); }
+    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapPost("/api/discovery/preview", async (ChannelPreviewRequest input, IChannelDiscoverySource discovery, CancellationToken ct) =>
+{
+    try { return Results.Ok(await discovery.PreviewAsync(input.Url, input.IncludeShorts, input.Limit, ct)); }
+    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapGet("/api/monitoring/channels", async (IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    return Results.Ok((await db.MonitoredChannels.AsNoTracking().Include(c => c.Creator).OrderBy(c => c.Name).ToListAsync(ct)).Select(MonitoredChannelDto.From));
+});
+
+app.MapPost("/api/monitoring/channels", async (CreateMonitoredChannelRequest input, IChannelDiscoverySource discovery,
+    IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    if (input.PollIntervalMinutes is < 30 or > 60) return Results.BadRequest(new { error = "O intervalo deve ficar entre 30 e 60 minutos." });
+    if (input.MinimumDurationSeconds < 0) return Results.BadRequest(new { error = "A duração mínima não pode ser negativa." });
+    try
+    {
+        var preview = await discovery.PreviewAsync(input.Url, input.IncludeShorts, 30, ct);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        if (await db.MonitoredChannels.AnyAsync(c => c.Provider == preview.Provider && c.ExternalChannelId == preview.ExternalChannelId, ct))
+            return Results.Conflict(new { error = "Este canal já está sendo monitorado." });
+        var creatorName = string.IsNullOrWhiteSpace(input.CreatorName) ? preview.Name : input.CreatorName.Trim();
+        var creator = await db.Creators.FirstOrDefaultAsync(c => c.Name == creatorName, ct) ?? new Creator { Id = Guid.NewGuid(), Name = creatorName };
+        var channel = new MonitoredChannel
+        {
+            Id = Guid.NewGuid(),
+            Creator = creator,
+            Provider = preview.Provider,
+            ExternalChannelId = preview.ExternalChannelId,
+            CanonicalUrl = preview.CanonicalUrl,
+            Name = preview.Name,
+            IncludeShorts = input.IncludeShorts,
+            PollIntervalMinutes = input.PollIntervalMinutes,
+            MinimumDurationSeconds = input.MinimumDurationSeconds,
+            NextPollAt = DateTimeOffset.UtcNow.AddMinutes(input.PollIntervalMinutes),
+            LastAttemptAt = DateTimeOffset.UtcNow,
+            LastSuccessAt = DateTimeOffset.UtcNow,
+            LastReconciledAt = DateTimeOffset.UtcNow
+        };
+        db.MonitoredChannels.Add(channel);
+        foreach (var candidate in preview.Items)
+        {
+            var media = new DiscoveredMedia { Id = Guid.NewGuid(), MonitoredChannel = channel, Provider = preview.Provider, ExternalMediaId = candidate.ExternalMediaId };
+            ChannelDiscoveryManager.ApplyCandidate(media, candidate, channel, DateTimeOffset.UtcNow);
+            db.DiscoveredMedia.Add(media);
+        }
+        db.DiscoveryPolls.Add(new DiscoveryPoll { Id = Guid.NewGuid(), MonitoredChannel = channel, Source = "yt-dlp", Status = "completed", ItemsFound = preview.Items.Count, ItemsAdded = preview.Items.Count, CompletedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(ct);
+        return Results.Created($"/api/monitoring/channels/{channel.Id}", MonitoredChannelDto.From(channel));
+    }
+    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapPut("/api/monitoring/channels/{id:guid}", async (Guid id, UpdateMonitoredChannelRequest input, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    if (input.PollIntervalMinutes is < 30 or > 60) return Results.BadRequest(new { error = "O intervalo deve ficar entre 30 e 60 minutos." });
+    if (input.MinimumDurationSeconds < 0) return Results.BadRequest(new { error = "A duração mínima não pode ser negativa." });
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var channel = await db.MonitoredChannels.Include(c => c.Creator).FirstOrDefaultAsync(c => c.Id == id, ct);
+    if (channel is null) return Results.NotFound();
+    channel.IsActive = input.IsActive; channel.IncludeShorts = input.IncludeShorts; channel.PollIntervalMinutes = input.PollIntervalMinutes;
+    channel.MinimumDurationSeconds = input.MinimumDurationSeconds;
+    if (channel.IsActive && channel.NextPollAt < DateTimeOffset.UtcNow) channel.NextPollAt = DateTimeOffset.UtcNow;
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(MonitoredChannelDto.From(channel));
+});
+
+app.MapPost("/api/monitoring/channels/{id:guid}/poll", async (Guid id, ChannelDiscoveryManager manager, CancellationToken ct) =>
+{
+    try { var poll = await manager.PollAsync(id, true, ct); return Results.Ok(new { poll.Id, poll.Status, poll.ItemsFound, poll.ItemsAdded, poll.ItemsUpdated, poll.CompletedAt }); }
+    catch (InvalidOperationException ex) { return Results.Conflict(new { error = ex.Message }); }
+    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapGet("/api/discoveries", async (string? state, string? type, Guid? channelId, double? minimumDuration,
+    IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var query = db.DiscoveredMedia.AsNoTracking().Include(m => m.MonitoredChannel).Include(m => m.LastJob).AsQueryable();
+    if (!string.IsNullOrWhiteSpace(state)) query = query.Where(m => m.EditorialState == state);
+    if (!string.IsNullOrWhiteSpace(type)) query = query.Where(m => m.MediaType == type);
+    if (channelId is not null) query = query.Where(m => m.MonitoredChannelId == channelId);
+    if (minimumDuration is not null) query = query.Where(m => m.DurationSeconds == null || m.DurationSeconds >= minimumDuration);
+    var media = await query.OrderByDescending(m => m.Priority).Take(500).ToListAsync(ct);
+    return Results.Ok(DiscoveryOrdering.Order(media).Select(DiscoveredMediaDto.From));
+});
+
+app.MapPut("/api/discoveries/{id:guid}/decision", async (Guid id, DecideDiscoveryRequest input, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    if (input.State is not (DiscoveryStates.Discovered or DiscoveryStates.Ignored)) return Results.BadRequest(new { error = "Estado editorial inválido." });
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var media = await db.DiscoveredMedia.Include(m => m.MonitoredChannel).Include(m => m.LastJob).FirstOrDefaultAsync(m => m.Id == id, ct);
+    if (media is null) return Results.NotFound();
+    media.EditorialState = input.State; media.DecidedAt = input.State == DiscoveryStates.Discovered ? null : DateTimeOffset.UtcNow;
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(DiscoveredMediaDto.From(media));
+});
+
+app.MapPost("/api/discoveries/{id:guid}/approve", async (Guid id, ApproveDiscoveryRequest input, IDbContextFactory<AppDbContext> factory,
+    DownloadImportCoordinator imports, CancellationToken ct) =>
+{
+    if (!input.AuthorizationConfirmed) return Results.BadRequest(new { error = "Confirme que possui autorização para baixar e usar este conteúdo." });
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var media = await db.DiscoveredMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
+    if (media is null) return Results.NotFound();
+    if (media.LiveStatus is "is_live" or "is_upcoming" || media.MediaType == DiscoveredMediaTypes.Live)
+        return Results.BadRequest(new { error = "Lives agendadas ou em andamento não podem ser baixadas." });
+    try
+    {
+        var result = await imports.CreateAsync(media.Url, input.Quality, input.AuthorizationType, input.AuthorizationNotes, id, ct);
+        return result.AlreadyImported ? Results.Ok(JobDto.From(result.Job))
+            : Results.Accepted($"/api/jobs/{result.Job.Id}", JobDto.From(result.Job));
+    }
+    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
 });
 
 app.MapPost("/api/projects", async (HttpRequest request, AppPaths paths, MediaService media,
@@ -137,13 +225,22 @@ app.MapPost("/api/projects", async (HttpRequest request, AppPaths paths, MediaSe
 
         var project = new Project
         {
-            Id = id, Name = string.IsNullOrWhiteSpace(form["name"]) ? Path.GetFileNameWithoutExtension(file.FileName) : form["name"].ToString().Trim(),
-            OriginalFileName = Path.GetFileName(file.FileName), SourcePath = sourcePath,
-            DurationSeconds = probe.DurationSeconds, Width = probe.Width, Height = probe.Height,
-            Fps = probe.Fps, VideoCodec = probe.VideoCodec, AudioCodec = probe.AudioCodec,
-            HasAudio = probe.HasAudio, FileSizeBytes = file.Length,
-            OriginalCreator = form["originalCreator"].ToString().Trim(), SourceReference = form["sourceReference"].ToString().Trim(),
-            AuthorizationType = form["authorizationType"].ToString().Trim(), AuthorizationNotes = form["authorizationNotes"].ToString().Trim()
+            Id = id,
+            Name = string.IsNullOrWhiteSpace(form["name"]) ? Path.GetFileNameWithoutExtension(file.FileName) : form["name"].ToString().Trim(),
+            OriginalFileName = Path.GetFileName(file.FileName),
+            SourcePath = sourcePath,
+            DurationSeconds = probe.DurationSeconds,
+            Width = probe.Width,
+            Height = probe.Height,
+            Fps = probe.Fps,
+            VideoCodec = probe.VideoCodec,
+            AudioCodec = probe.AudioCodec,
+            HasAudio = probe.HasAudio,
+            FileSizeBytes = file.Length,
+            OriginalCreator = form["originalCreator"].ToString().Trim(),
+            SourceReference = form["sourceReference"].ToString().Trim(),
+            AuthorizationType = form["authorizationType"].ToString().Trim(),
+            AuthorizationNotes = form["authorizationNotes"].ToString().Trim()
         };
         await using var db = await factory.CreateDbContextAsync(ct);
         db.Projects.Add(project); await db.SaveChangesAsync(ct);

@@ -18,6 +18,8 @@ public sealed class Project
     public long FileSizeBytes { get; set; }
     public string OriginalCreator { get; set; } = "";
     public string SourceReference { get; set; } = "";
+    public string? ExternalProvider { get; set; }
+    public string? ExternalMediaId { get; set; }
     public string AuthorizationType { get; set; } = "";
     public string AuthorizationNotes { get; set; } = "";
     public string? TranscriptJsonPath { get; set; }
@@ -25,6 +27,79 @@ public sealed class Project
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<Clip> Clips { get; set; } = [];
     public List<TranscriptRevision> TranscriptRevisions { get; set; } = [];
+}
+
+public sealed class Creator
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<MonitoredChannel> Channels { get; set; } = [];
+}
+
+public sealed class MonitoredChannel
+{
+    public Guid Id { get; set; }
+    public Guid CreatorId { get; set; }
+    public Creator Creator { get; set; } = null!;
+    public string Provider { get; set; } = MediaProviders.Youtube;
+    public string ExternalChannelId { get; set; } = "";
+    public string CanonicalUrl { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public int PollIntervalMinutes { get; set; } = 45;
+    public bool IncludeShorts { get; set; }
+    public int MinimumDurationSeconds { get; set; }
+    public DateTimeOffset NextPollAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastAttemptAt { get; set; }
+    public DateTimeOffset? LastSuccessAt { get; set; }
+    public DateTimeOffset? LastReconciledAt { get; set; }
+    public string? LastError { get; set; }
+    public int ConsecutiveFailures { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<DiscoveredMedia> Media { get; set; } = [];
+    public List<DiscoveryPoll> Polls { get; set; } = [];
+}
+
+public sealed class DiscoveredMedia
+{
+    public Guid Id { get; set; }
+    public Guid MonitoredChannelId { get; set; }
+    public MonitoredChannel MonitoredChannel { get; set; } = null!;
+    public string Provider { get; set; } = MediaProviders.Youtube;
+    public string ExternalMediaId { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string? ThumbnailUrl { get; set; }
+    public double? DurationSeconds { get; set; }
+    public DateTimeOffset? PublishedAt { get; set; }
+    public string MediaType { get; set; } = DiscoveredMediaTypes.Unknown;
+    public string LiveStatus { get; set; } = "unknown";
+    public string EditorialState { get; set; } = DiscoveryStates.Discovered;
+    public int Priority { get; set; }
+    public string PriorityReason { get; set; } = "";
+    public DateTimeOffset FirstDiscoveredAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset LastSeenAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? DecidedAt { get; set; }
+    public Guid? ProjectId { get; set; }
+    public Project? Project { get; set; }
+    public Guid? LastJobId { get; set; }
+    public Job? LastJob { get; set; }
+}
+
+public sealed class DiscoveryPoll
+{
+    public Guid Id { get; set; }
+    public Guid MonitoredChannelId { get; set; }
+    public MonitoredChannel MonitoredChannel { get; set; } = null!;
+    public string Source { get; set; } = "";
+    public string Status { get; set; } = "running";
+    public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? CompletedAt { get; set; }
+    public int ItemsFound { get; set; }
+    public int ItemsAdded { get; set; }
+    public int ItemsUpdated { get; set; }
+    public string? ErrorMessage { get; set; }
 }
 
 public sealed class TranscriptRevision
@@ -81,9 +156,24 @@ public sealed class Job
 public static class JobStatus { public const string Queued = "queued"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; public const string Cancelled = "cancelled"; }
 public static class JobKinds { public const string Transcribe = "transcribe"; public const string Render = "render"; public const string Download = "download"; }
 
+public static class MediaProviders { public const string Youtube = "youtube"; }
+public static class DiscoveryStates { public const string Discovered = "discovered"; public const string Approved = "approved"; public const string Ignored = "ignored"; }
+public static class DiscoveredMediaTypes { public const string Video = "video"; public const string Short = "short"; public const string Live = "live"; public const string Replay = "replay"; public const string Unknown = "unknown"; }
+public static class DiscoveryOrdering
+{
+    public static IOrderedEnumerable<DiscoveredMedia> Order(IEnumerable<DiscoveredMedia> media) => media
+        .OrderByDescending(item => item.Priority)
+        .ThenByDescending(item => item.PublishedAt ?? item.FirstDiscoveredAt);
+}
+
 public sealed record CreateClipRequest(string Title, double StartSeconds, double EndSeconds, bool SubtitlesEnabled);
 public sealed record YoutubeMetadataRequest(string Url);
 public sealed record YoutubeDownloadRequest(string Url, string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
+public sealed record ChannelPreviewRequest(string Url, bool IncludeShorts = false, int Limit = 30);
+public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorName, bool IncludeShorts = false, int PollIntervalMinutes = 45, int MinimumDurationSeconds = 0);
+public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);
+public sealed record DecideDiscoveryRequest(string State);
+public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
 public sealed record ProjectDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt)
 {
     public static ProjectDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt);
@@ -102,4 +192,23 @@ public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId
     public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId,
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,
         download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds);
+}
+
+public sealed record ChannelPreviewDto(string Provider, string ExternalChannelId, string CanonicalUrl, string Name, IReadOnlyList<DiscoveredMediaPreviewDto> Items, IReadOnlyList<string> Warnings);
+public sealed record DiscoveredMediaPreviewDto(string ExternalMediaId, string Url, string Title, string? ThumbnailUrl, double? DurationSeconds, DateTimeOffset? PublishedAt, string MediaType, string LiveStatus);
+public sealed record MonitoredChannelDto(Guid Id, Guid CreatorId, string CreatorName, string Provider, string ExternalChannelId, string CanonicalUrl, string Name,
+    bool IsActive, int PollIntervalMinutes, bool IncludeShorts, int MinimumDurationSeconds, DateTimeOffset NextPollAt, DateTimeOffset? LastAttemptAt,
+    DateTimeOffset? LastSuccessAt, string? LastError, int ConsecutiveFailures)
+{
+    public static MonitoredChannelDto From(MonitoredChannel channel) => new(channel.Id, channel.CreatorId, channel.Creator.Name, channel.Provider,
+        channel.ExternalChannelId, channel.CanonicalUrl, channel.Name, channel.IsActive, channel.PollIntervalMinutes, channel.IncludeShorts,
+        channel.MinimumDurationSeconds, channel.NextPollAt, channel.LastAttemptAt, channel.LastSuccessAt, channel.LastError, channel.ConsecutiveFailures);
+}
+public sealed record DiscoveredMediaDto(Guid Id, Guid MonitoredChannelId, string ChannelName, string Provider, string ExternalMediaId, string Url, string Title,
+    string? ThumbnailUrl, double? DurationSeconds, DateTimeOffset? PublishedAt, string MediaType, string LiveStatus, string EditorialState, int Priority,
+    string PriorityReason, DateTimeOffset FirstDiscoveredAt, DateTimeOffset LastSeenAt, Guid? ProjectId, Guid? LastJobId, string? DownloadStatus)
+{
+    public static DiscoveredMediaDto From(DiscoveredMedia media) => new(media.Id, media.MonitoredChannelId, media.MonitoredChannel.Name, media.Provider,
+        media.ExternalMediaId, media.Url, media.Title, media.ThumbnailUrl, media.DurationSeconds, media.PublishedAt, media.MediaType, media.LiveStatus,
+        media.EditorialState, media.Priority, media.PriorityReason, media.FirstDiscoveredAt, media.LastSeenAt, media.ProjectId, media.LastJobId, media.LastJob?.Status);
 }

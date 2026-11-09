@@ -3,7 +3,12 @@ using System.Text;
 
 namespace ClipForge.Api.Services;
 
-public sealed record StorageOptions { public string DataRoot { get; init; } = "../../../data"; public long MaxUploadBytes { get; init; } = 10L * 1024 * 1024 * 1024; }
+public sealed record StorageOptions
+{
+    public string DataRoot { get; init; } = "../../../data";
+    public long MaxUploadBytes { get; init; } = 10L * 1024 * 1024 * 1024;
+    public long MinimumFreeSpaceBytes { get; init; } = 5L * 1024 * 1024 * 1024;
+}
 
 public sealed class AppPaths
 {

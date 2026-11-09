@@ -1,7 +1,7 @@
 # Roadmap do ClipForge
 
-Atualizado em 9 de novembro de 2026 após a análise da arquitetura atual e dos
-projetos AutoClip, ClipMint e Reframe.
+Atualizado em 9 de novembro de 2026 após a análise da arquitetura atual, dos
+projetos AutoClip, ClipMint e Reframe e da ingestão monitorada de criadores.
 
 ## Legenda e princípios
 
@@ -19,13 +19,27 @@ projetos AutoClip, ClipMint e Reframe.
 - Processamento local e gratuito é o padrão. APIs pagas não podem ser
   obrigatórias.
 - O trabalho de download por yt-dlp está em andamento e deve ser preservado.
+- Descobrir conteúdo público não autoriza download, reutilização ou
+  monetização; download automático deve permanecer desativado por padrão.
+- Descoberta, filtragem, autorização, download e processamento são etapas
+  separadas. Vídeos descobertos não devem criar `Project` antes da aprovação.
+- Downloads monitorados devem usar o downloader e o `JobQueue` existentes,
+  sem criar uma segunda fila ou pipeline de mídia.
+- Edições devem ser não destrutivas: vídeo de origem, decisões editoriais e
+  artefatos renderizados permanecem separados e versionáveis.
+- A prévia no navegador deve usar o mesmo contrato persistido da renderização;
+  FFmpeg continua sendo a fonte de verdade do arquivo final.
+- Código externo só pode ser incorporado após revisão de licença, dependências,
+  manutenção e compatibilidade com a arquitetura local.
 - Whisper, sincronismo de legendas e renderização só podem ser alterados com
   justificativa e testes de regressão específicos.
 
 ## Fluxo-alvo
 
 ```text
-Upload/importação ou yt-dlp
+Canais monitorados → descoberta → filtragem → aprovação
+        ↓
+Upload/importação manual ou yt-dlp autorizado
         ↓
 Project + vídeo original
         ↓
@@ -43,7 +57,9 @@ ClipCandidate persistido
         ↓ aprovação do usuário
 Clip existente
         ↓
-SRT e renderização existentes
+EditRevision + preview local
+        ↓
+SRT e renderização FFmpeg existentes
 ```
 
 ## Fase 1 — MVP funcional
@@ -121,6 +137,159 @@ Fase 1 seguros para serem consumidos pela Fase 2.
   pipeline de seleção por IA.
 - [x] Preservar os contratos e arquivos do yt-dlp durante migrations e
   refatorações da Fase 2.
+
+## Fase 1.5 — descoberta e ingestão monitorada
+
+Dependências: migrations da Fase 1, downloader yt-dlp protegido e fila
+persistente. Esta trilha pode ser executada após a Fase 2A já concluída e deve
+ser estabilizada antes da persistência da Fase 2C, pois ambas alteram o schema,
+os jobs e a interface.
+
+Objetivo: monitorar criadores, descobrir publicações sem baixar mídia,
+selecionar conteúdos relevantes e, somente após autorização, entregar o vídeo
+ao mesmo fluxo de importação que já cria `Project`.
+
+Status: concluída em 9 de novembro de 2026. A entrega mantém aprovação manual,
+download automático desativado e FFmpeg/Whisper fora da descoberta.
+
+### Princípios da ingestão
+
+- [x] Manter descoberta independente de download e processamento.
+- [x] Usar yt-dlp como fonte canônica para resolução, descoberta limitada,
+  reconciliação e enriquecimento de metadados.
+- [x] Usar o feed Atom/RSS do YouTube como sinal leve entre reconciliações,
+  sem tratá-lo como histórico completo ou fonte única de metadados.
+- [x] Não percorrer automaticamente todo o histórico de um canal.
+- [x] Manter aprovação manual como padrão e exigir política explícita de
+  autorização antes de habilitar download automático.
+- [x] Não iniciar Whisper, análise ou renderização apenas porque um vídeo foi
+  descoberto ou baixado.
+- [x] Preservar o fluxo manual por URL e suas mensagens, validações, progresso,
+  cancelamento e deduplicação.
+
+### 1. Descoberta manual sem download
+
+- [x] Criar validação separada para URLs de canal, sem ampliar o contrato que
+  hoje aceita somente URLs de vídeos individuais.
+- [x] Resolver URL, handle ou URL canônica para o ID estável do canal.
+- [x] Consultar yt-dlp com `--flat-playlist`, saída JSON e limite explícito de
+  itens, sem criar arquivos de mídia, `Project` ou `Job`.
+- [x] Consultar inicialmente as abas de vídeos e streams; manter Shorts
+  desativados por padrão e configuráveis por canal.
+- [x] Limitar a descoberta inicial aos 30 itens mais recentes por aba.
+- [x] Extrair, quando disponíveis, ID, URL, título, canal, data, duração,
+  thumbnail e estado de live.
+- [x] Tratar metadados ausentes como desconhecidos e enriquecer somente itens
+  novos com a consulta individual já existente.
+- [x] Tolerar abas inexistentes, itens privados, removidos ou indisponíveis sem
+  descartar os resultados válidos do canal.
+- [x] Expor uma consulta manual para validar o contrato antes de persistir
+  canais ou criar agendamento.
+
+### 2. Cadastro e persistência
+
+- [x] Criar entidade/tabela `Creator` para agrupar um ou mais canais da mesma
+  pessoa, marca ou organização.
+- [x] Criar entidade/tabela `MonitoredChannel` com provedor, ID externo
+  estável, URL canônica, nome, estado ativo, intervalo, preferências, próxima
+  consulta, última tentativa, último sucesso e erro.
+- [x] Garantir unicidade de canal por `(Provider, ExternalChannelId)`.
+- [x] Criar entidade/tabela `DiscoveredMedia` com canal, provedor, ID externo,
+  URL, metadados, tipo, estado de live, datas de descoberta e decisão.
+- [x] Garantir unicidade de mídia por `(Provider, ExternalMediaId)`.
+- [x] Relacionar opcionalmente uma descoberta ao `Project` e ao último `Job`
+  usados na importação, sem duplicar os estados persistidos da fila.
+- [x] Criar registro de consultas com origem, início/fim, status, quantidades e
+  erro para diagnóstico e auditoria.
+- [x] Validar a migration numa cópia do SQLite real e preservar projetos,
+  clips, jobs e revisões existentes.
+
+### 3. Monitoramento periódico
+
+- [x] Criar um `BackgroundService` leve no backend para consultar somente
+  canais ativos e vencidos enquanto o ClipForge estiver aberto.
+- [x] Usar 45 minutos como intervalo inicial, configurável entre 30 e 60
+  minutos, com jitter para evitar consultas simultâneas.
+- [x] Impedir duas consultas concorrentes para o mesmo canal.
+- [x] Usar Atom/RSS para a verificação frequente e executar reconciliação
+  limitada por yt-dlp a cada 6 horas, na inicialização e sob ação manual.
+- [x] Aplicar timeout, backoff exponencial e contador de falhas consecutivas.
+- [x] Persistir a próxima consulta para recuperar o monitoramento após reinício.
+- [x] Isolar falhas por canal; um erro não deve interromper os demais.
+- [x] Não usar o `JobQueue` pesado para consultas de descoberta.
+
+### 4. Filtros, deduplicação e priorização
+
+- [x] Fazer upsert idempotente por provedor e ID externo.
+- [x] Diferenciar, quando possível, vídeo convencional, Short, live agendada,
+  live em andamento e replay concluído; aceitar `unknown` quando ambíguo.
+- [x] Permitir filtros por duração, tipo e canal.
+- [x] Priorizar vídeos longos sem rotular o resultado como previsão de
+  viralização.
+- [x] Registrar motivo de inclusão, exclusão ou prioridade.
+- [x] Não baixar lives agendadas ou em andamento.
+- [x] Manter estados editoriais `discovered`, `approved` e `ignored`; derivar
+  os estados de download do `Job` associado.
+- [x] Impedir que consultas repetidas ou atualizações de título criem itens
+  duplicados.
+
+### 5. Integração com o downloader existente
+
+- [x] Extrair a criação de `Project`, `download-request.json` e `Job` do
+  endpoint atual para um coordenador comum, preservando seu contrato HTTP.
+- [x] Fazer a importação manual e a aprovação de uma descoberta usarem esse
+  mesmo coordenador.
+- [x] Manter `YoutubeDownloadService.DownloadAsync`, progresso, cancelamento,
+  ffprobe e recuperação após reinício como única implementação de download.
+- [x] Garantir que duas aprovações concorrentes criem no máximo uma importação
+  ativa para a mesma mídia.
+- [x] Permitir nova tentativa a partir da descoberta persistida quando um
+  download falhar ou for cancelado.
+- [x] Entregar o arquivo validado como `Project` normal e encerrar aí a
+  primeira versão da integração.
+- [x] Definir limite total de armazenamento ou reserva mínima de espaço livre
+  antes de oferecer download automático.
+- [x] Registrar tipo e observações da autorização usada em cada importação.
+
+### 6. Interface e testes
+
+- [x] Adicionar área de monitoramento sem remover ou esconder a importação
+  manual existente.
+- [x] Exibir criadores, canais, estado ativo, última consulta, próximo horário
+  e último erro.
+- [x] Permitir adicionar canal por URL, ativar/desativar e consultar agora.
+- [x] Exibir descobertas com filtros, metadados, prioridade, estado e ações de
+  aprovar, ignorar e tentar novamente.
+- [x] Reutilizar a apresentação de progresso e cancelamento do download atual.
+- [x] Cobrir parser JSON linha a linha, metadados ausentes, abas inexistentes,
+  erros parciais e cancelamento sem acessar a rede.
+- [x] Cobrir migrations, reinício, backoff, deduplicação e duas aprovações
+  concorrentes.
+- [x] Provar por regressão que o fluxo manual por URL continua inalterado.
+- [x] Provar que descoberta e monitoramento não iniciam download, Whisper,
+  análise, renderização ou publicação sem a ação/política correspondente.
+
+### Evidências da entrega
+
+- Migration aplicada com sucesso numa cópia do banco real, com 3 projetos
+  preservados e as 4 tabelas de descoberta criadas.
+- 120 testes .NET aprovados: 50 da API e 70 do núcleo determinístico, incluindo
+  migrations, parser, abas parciais, cancelamento, backoff, deduplicação,
+  isolamento da pipeline, ordenação SQLite e unicidade de importação.
+- 5 testes Python aprovados; build e lint do frontend aprovados; solução .NET
+  compilada sem avisos ou erros.
+- Inicialização real da API aprovada com as quatro migrations e consultas aos
+  endpoints de saúde, canais e descobertas.
+
+### Provedores futuros
+
+- [x] Manter o contrato de descoberta extensível por provedor, sem generalizar
+  prematuramente o downloader de YouTube.
+- [ ] Avaliar YouTube Data API v3 como alternativa opcional para instalações
+  com chave, usando a playlist de uploads em vez de busca genérica.
+- [ ] Avaliar Twitch Helix separadamente para VODs, highlights e uploads,
+  incluindo autenticação, paginação, retenção e regras de uso.
+- [x] Não implementar Twitch nem download de VODs na primeira entrega.
 
 ## Fase 2 — seleção local e explicável
 
@@ -432,6 +601,109 @@ Metas iniciais a validar e recalibrar no primeiro benchmark:
 - [ ] Zero regressões conhecidas nos testes da Fase 1.
 - [ ] Operação estável dentro dos recursos da máquina de referência.
 
+## Fase 2G — editor básico e modelo de edição
+
+Dependências: `Project`, `Clip`, revisões de transcrição, preview e renderização
+da Fase 1. Esta fase cria a fundação persistente que a edição inteligente da
+Fase 3 deverá consumir; não deve introduzir outro renderizador.
+
+Objetivo: permitir que o usuário ajuste o corte, as legendas, o enquadramento e
+o áudio antes de renderizar, sem alterar o vídeo original, repetir Whisper ou
+perder versões anteriores da edição.
+
+### Contrato e persistência
+
+- [ ] Criar entidade/tabela `EditRevision` vinculada a um `Clip`, com versão do
+  schema, estado, fingerprint, timestamps e indicador da revisão atual.
+- [ ] Persistir um documento de edição validado com canvas, intervalos da fonte,
+  ordem dos itens, transformações, legendas, textos e parâmetros de áudio.
+- [ ] Manter o arquivo de origem imutável e armazenar somente decisões
+  editoriais e referências aos arquivos existentes.
+- [ ] Vincular cada render ao fingerprint exato da revisão que o originou.
+- [ ] Preservar revisões anteriores e trocar a revisão atual somente após
+  validação completa.
+- [ ] Definir schema inicial simples e compatível com evolução futura, sem
+  implementar antecipadamente todo o formato OpenTimelineIO.
+- [ ] Permitir futura conversão para/de um formato de intercâmbio sem tornar
+  OpenTimelineIO uma dependência obrigatória do primeiro release.
+
+### Timeline e edição básica
+
+- [ ] Substituir o formulário isolado de início/fim por uma timeline visual com
+  playhead, régua de tempo, zoom, waveform e região redimensionável.
+- [ ] Permitir alterar título, início e fim de um `Clip` existente.
+- [ ] Permitir criar, dividir, unir, excluir e reordenar intervalos antes da
+  renderização, mantendo a primeira entrega limitada a uma faixa de vídeo.
+- [ ] Fazer snapping opcional para palavras, cues, frames e pausas conhecidas.
+- [ ] Permitir crop, escala e posição manual dentro do canvas 1080×1920.
+- [ ] Oferecer presets de enquadramento, incluindo imagem completa com fundo
+  desfocado, sem remover o comportamento atual.
+- [ ] Implementar undo/redo por comandos ou revisões locais antes de persistir.
+- [ ] Manter atalhos de reprodução, avanço por frame e reprodução em loop da
+  seleção ativa.
+
+### Editor de legendas
+
+- [ ] Exibir cues sobre a waveform e sincronizados com o playhead do vídeo.
+- [ ] Permitir corrigir texto, início e fim de cada cue.
+- [ ] Permitir dividir, unir, inserir e excluir cues sem modificar diretamente
+  a `TranscriptRevision` produzida pelo Whisper.
+- [ ] Definir se correções manuais formam uma camada de edição ou uma nova
+  revisão de transcrição; não sobrescrever JSON/SRT existentes.
+- [ ] Permitir estilo básico: fonte local, tamanho, cor, contorno, posição e
+  quantidade máxima de linhas.
+- [ ] Validar sobreposição, duração mínima/máxima, limites do clip e cues vazios.
+- [ ] Gerar o SRT/ASS de renderização a partir da revisão de edição aprovada.
+
+### Áudio, preview e renderização
+
+- [ ] Permitir volume, mute e fades simples por intervalo.
+- [ ] Usar preview no navegador para resposta imediata, deixando explícitas as
+  limitações de codecs e precisão do elemento `<video>`.
+- [ ] Compilar `EditRevision` validada para os argumentos/filtergraphs do
+  FFmpeg no backend.
+- [ ] Estender `MediaService` e o `JobQueue` existentes em vez de criar uma
+  segunda pipeline de renderização.
+- [ ] Reutilizar fonte, transcrição e análise já válidas sem executar novamente
+  yt-dlp, ffprobe, Whisper ou Ollama.
+- [ ] Tornar a renderização idempotente pelo fingerprint da revisão.
+- [ ] Preservar o último render válido quando uma nova renderização falhar ou
+  for cancelada.
+
+### Reaproveitamento open source
+
+- [ ] Avaliar WaveSurfer.js como componente padrão para waveform, timeline,
+  minimapa, regiões editáveis e envelope de volume.
+- [ ] Reaproveitar seletivamente do OpenCut somente componentes ou algoritmos
+  de timeline compatíveis com React, preservando o aviso MIT.
+- [ ] Usar Subtitle Edit como referência para operações de cues, timecodes,
+  split/merge, sincronização, waveform e atalhos; portar apenas código MIT que
+  não dependa da interface Avalonia completa.
+- [ ] Avaliar Mediabunny somente para preview, thumbnails e leitura de frames no
+  navegador; manter FFmpeg como renderizador final e cumprir a MPL-2.0.
+- [ ] Usar OpenTimelineIO como referência de modelo/intercâmbio, sem adicionar
+  Python/C++ ao caminho crítico do editor básico.
+- [ ] Não adotar inicialmente Remotion, DesignCombo, Etro, MLT ou libopenshot
+  sem nova decisão arquitetural e revisão específica de licença.
+- [ ] Registrar arquivos copiados, origem, commit, licença e alterações num
+  inventário de componentes de terceiros.
+
+### Testes e critérios de avanço
+
+- [ ] Testar conversão bidirecional entre pixels, frames, segundos e posição na
+  timeline.
+- [ ] Testar undo/redo, snapping, resize, split/merge e limites do vídeo.
+- [ ] Testar edição de legendas sem alterar a revisão Whisper original.
+- [ ] Criar goldens para o documento de edição e o filtergraph produzido.
+- [ ] Comparar frames de preview e render em casos de crop, escala, posição e
+  estilos de legenda.
+- [ ] Provar que uma edição salva e reaberta produz o mesmo fingerprint e o
+  mesmo comando de renderização.
+- [ ] Provar que falha ou cancelamento não elimina a revisão nem o último render
+  válido.
+- [ ] Executar regressões dos fluxos de upload, download, transcrição, criação
+  manual de corte e renderização atual.
+
 ## Referências externas e estratégia de reaproveitamento
 
 ### AutoClip
@@ -517,6 +789,92 @@ Fontes:
 - <https://github.com/Prekzursil/Reframe/blob/main/THIRD_PARTY_NOTICES.md>
 - <https://github.com/Prekzursil/Reframe/blob/main/NOTICE>
 
+### OpenCut e WaveSurfer.js
+
+Referências principais para:
+
+- timeline React, playhead, zoom, seleção e redimensionamento de itens;
+- waveform, regiões, minimapa, régua temporal e envelope de volume;
+- organização de estado e interações de trim.
+
+Adaptação necessária:
+
+- não incorporar o backend, banco, Redis, Docker ou núcleo Rust/WASM completo
+  do OpenCut;
+- acompanhar a reescrita atual do OpenCut e tratar a versão clássica arquivada
+  somente como referência de código;
+- manter o modelo persistido e a renderização do ClipForge como fontes de
+  verdade;
+- preservar avisos MIT do OpenCut e BSD-3-Clause do WaveSurfer.js.
+
+Fontes:
+
+- <https://github.com/OpenCut-app/OpenCut>
+- <https://github.com/OpenCut-app/OpenCut/blob/main/LICENSE>
+- <https://github.com/OpenCut-app/opencut-classic>
+- <https://github.com/katspaugh/wavesurfer.js>
+- <https://github.com/katspaugh/wavesurfer.js/blob/main/LICENSE>
+
+### Subtitle Edit
+
+Referência principal para:
+
+- edição e validação de texto e timecodes;
+- split, merge, inserção, exclusão e sincronização de cues;
+- waveform/spectrograma, atalhos e navegação precisa;
+- geração e conversão de formatos de legenda.
+
+Adaptação necessária:
+
+- não incorporar a aplicação Avalonia completa nem criar outro player;
+- portar apenas algoritmos ou comportamentos úteis para o backend/React;
+- preservar aviso e licença MIT ao copiar código substancial.
+
+Fontes:
+
+- <https://github.com/SubtitleEdit/subtitleedit>
+- <https://github.com/SubtitleEdit/subtitleedit/blob/main/installer/LICENSE.rtf>
+- <https://github.com/SubtitleEdit/subtitleedit/blob/main/docs/features/main-window.md>
+
+### Mediabunny e OpenTimelineIO
+
+Referências principais para:
+
+- preview, thumbnails, demux, frames e WebCodecs no navegador;
+- modelo de clips, tracks, transições, marcadores e metadados editoriais;
+- futura interoperabilidade com outras ferramentas de edição.
+
+Adaptação necessária:
+
+- limitar Mediabunny a recursos opcionais de preview e cumprir MPL-2.0,
+  publicando modificações distribuídas feitas nos arquivos da biblioteca;
+- não confiar em WebCodecs para formatos que o navegador não suporte;
+- não adicionar OpenTimelineIO ao caminho crítico enquanto o schema nativo
+  simples atender ao editor básico.
+
+Fontes:
+
+- <https://github.com/Vanilagy/mediabunny>
+- <https://github.com/AcademySoftwareFoundation/OpenTimelineIO>
+
+### Alternativas não adotadas inicialmente
+
+- Remotion e DesignCombo: licença especial/source-available e dependência de
+  uma segunda infraestrutura de composição/renderização.
+- Etro: GPLv3 e renderização orientada ao navegador.
+- MLT e libopenshot: C/C++ nativo, distribuição mais complexa e obrigações
+  LGPL que exigem avaliação própria.
+- Projetos completos de editor não devem substituir ASP.NET, React, SQLite,
+  `JobQueue`, FFmpeg ou os contratos persistidos do ClipForge.
+
+Fontes:
+
+- <https://www.remotion.dev/docs/terms>
+- <https://designcombo.dev/>
+- <https://github.com/etro-js/etro>
+- <https://mltframework.org/docs/framework/>
+- <https://github.com/OpenShot/libopenshot>
+
 ## Riscos e gates de avanço
 
 | Risco | Gate antes de avançar |
@@ -532,6 +890,14 @@ Fontes:
 | Regressão de SRT/render | Suíte da Fase 1 aprovada |
 | Candidatos redundantes | Deduplicação temporal e textual |
 | Trabalho do yt-dlp sobrescrito | Trilha e arquivos protegidos |
+| Consultas excessivas de canais | Poll leve, limites, jitter e backoff |
+| Vídeos descobertos duplicados | Índice único por provedor e ID externo |
+| Download automático sem autorização | Aprovação manual por padrão e registro da autorização |
+| Download excede o armazenamento | Quota ou reserva mínima antes de automatizar |
+| Editor altera ou perde a mídia original | Revisões não destrutivas e fonte imutável |
+| Preview diverge do MP4 final | Contrato único, goldens e FFmpeg como fonte de verdade |
+| Dependência de editor amplia a arquitetura | Reaproveitamento seletivo e gate de licença |
+| Codec não funciona no navegador | Preview degradável e renderização pelo FFmpeg |
 | Código externo incompatível | Revisão de licença e dependências |
 
 ## Ordem de execução e dependências
@@ -543,6 +909,8 @@ Migrations + TranscriptRevision + retranscrição atômica
         ↓
 Núcleo puro: leitura, chunking, validação, boundaries e dedupe
         ↓
+Descoberta monitorada + persistência + integração com downloader existente
+        ↓
 Provedor Ollama + benchmark inicial
         ↓
 AnalysisRun/AnalysisChunk/ClipCandidate + JobQueue
@@ -552,6 +920,8 @@ Ranking, tipos de conteúdo e áudio opcional
 Interface de revisão e promoção para Clip
         ↓
 Regressão completa + avaliação editorial + calibração
+        ↓
+Editor básico + EditRevision + renderização determinística
 ```
 
 Uma fase não deve avançar se seu gate de dados, migração ou regressão estiver
@@ -559,6 +929,7 @@ falhando.
 
 ## Fase 3 — edição inteligente
 
+- [ ] Consumir `EditRevision` e o mesmo compilador de renderização da Fase 2G.
 - [ ] Detecção/rastreamento de rostos
 - [ ] Enquadramento automático e prévia de templates
 - [ ] Detecção de cenas como sinal adicional de boundary

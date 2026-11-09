@@ -29,23 +29,37 @@
 - Scripts de setup e inicialização.
 - Importação do YouTube via yt-dlp com consulta prévia de metadados, seleção de qualidade, MP4, deduplicação, progresso contínuo e cancelamento.
 - Diagnóstico de yt-dlp, FFmpeg, ffprobe, Deno e Node na API/interface.
+- Fase 1.5 concluída: criadores e canais monitorados, descoberta sem download,
+  Atom/RSS entre reconciliações limitadas do yt-dlp, auditoria, backoff e
+  recuperação do agendamento após reinício.
+- Aprovação manual de descobertas integrada ao mesmo coordenador, `JobQueue` e
+  downloader da importação por URL, com unicidade por ID externo e reserva
+  mínima de 5 GB de espaço livre.
+- Área de monitoramento no React com canais, filtros, prioridade editorial,
+  aprovar/ignorar/tentar novamente, progresso e cancelamento do download.
 
 ## Validado
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 36 testes .NET aprovados, incluindo migrations sobre schema legado, backfill/classificação de revisões, promoção atômica, validação de URL, metadados JSON, erro do yt-dlp, progresso estruturado, cancelamento e compatibilidade com o pipeline de transcrição.
+- 50 testes atuais da API aprovados, incluindo migrations sobre schema legado,
+  descoberta parcial, metadados ausentes, cancelamento, backoff, upsert,
+  isolamento da pipeline, ordenação compatível com SQLite, unicidade de
+  importação e todas as regressões anteriores de mídia, transcrição e yt-dlp.
 - 70 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
   hash, schema, timestamps, índices, golden de sobreposição, história entre
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
   JSON estrito, hooks, durações, densidade de fala e atomicidade. Com as 36
-  regressões da API, são 106 testes .NET aprovados.
+  regressões atuais da API, totalizando 120 testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
 - Migration validada primeiro numa cópia byte a byte do SQLite real e depois no
   banco de trabalho: `integrity_check` aprovado, nenhuma violação de chave
   estrangeira e contagens preservadas (3 projetos, 1 corte e 5 jobs).
+- As migrations da Fase 1.5 também foram aplicadas numa nova cópia do SQLite
+  real: 4 migrations registradas, 3 projetos preservados e as tabelas
+  `Creators`, `MonitoredChannels`, `DiscoveredMedia` e `DiscoveryPolls` criadas.
 - Backfill real criou 2 revisões sem Whisper: uma compatível com 3.498 palavras
   e uma legada explicitamente incompatível com 0 palavras.
 - Teste real solicitado com `https://www.youtube.com/watch?v=qgnDbQ1aM54`:
