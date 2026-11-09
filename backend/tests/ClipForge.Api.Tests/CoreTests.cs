@@ -147,6 +147,140 @@ public sealed class PersistenceTests
     }
 }
 
+public sealed class TranscriptRevisionTests
+{
+    [Fact]
+    public async Task Migrations_upgrade_an_ensure_created_database()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-migration-" + Guid.NewGuid()); Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "legacy.db");
+        try
+        {
+            await using (var connection = new SqliteConnection($"Data Source={file}"))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE "Projects" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_Projects" PRIMARY KEY,
+                        "Name" TEXT NOT NULL, "OriginalFileName" TEXT NOT NULL, "SourcePath" TEXT NOT NULL,
+                        "DurationSeconds" REAL NOT NULL, "Width" INTEGER NOT NULL, "Height" INTEGER NOT NULL,
+                        "Fps" REAL NOT NULL, "VideoCodec" TEXT NOT NULL, "AudioCodec" TEXT NULL,
+                        "HasAudio" INTEGER NOT NULL, "FileSizeBytes" INTEGER NOT NULL,
+                        "OriginalCreator" TEXT NOT NULL, "SourceReference" TEXT NOT NULL,
+                        "AuthorizationType" TEXT NOT NULL, "AuthorizationNotes" TEXT NOT NULL,
+                        "TranscriptJsonPath" TEXT NULL, "TranscriptSrtPath" TEXT NULL, "CreatedAt" TEXT NOT NULL
+                    );
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
+            await using var db = new AppDbContext(options);
+            await db.Database.MigrateAsync();
+
+            Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.False(await db.TranscriptRevisions.AnyAsync());
+        }
+        finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task Existing_transcripts_are_backfilled_and_legacy_words_are_rejected()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-revisions-" + Guid.NewGuid()); Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "revisions.db");
+        try
+        {
+            var source = Path.Combine(folder, "source.mp4");
+            var modernJson = Path.Combine(folder, "modern.json");
+            var legacyJson = Path.Combine(folder, "legacy.json");
+            var modernSrt = Path.Combine(folder, "modern.srt");
+            var legacySrt = Path.Combine(folder, "legacy.srt");
+            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await File.WriteAllTextAsync(modernJson, """{"language":"en","duration":10,"wordTimestamps":true,"processing":{"model":"small.en","device":"cpu","computeType":"int8","cpuThreads":10,"batchSize":8},"segments":[{"start":0,"end":1,"text":"Hello","words":[{"start":0,"end":1,"text":"Hello","probability":0.99}]}]}""");
+            await File.WriteAllTextAsync(legacyJson, """{"language":"en","duration":10,"segments":[{"start":0,"end":1,"text":"Hello"}]}""");
+            await File.WriteAllTextAsync(modernSrt, "1\n00:00:00,000 --> 00:00:01,000\nHello\n");
+            await File.WriteAllTextAsync(legacySrt, "1\n00:00:00,000 --> 00:00:01,000\nHello\n");
+
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
+            await using (var db = new AppDbContext(options))
+            {
+                await db.Database.MigrateAsync();
+                db.Projects.AddRange(
+                    RevisionProject("Modern", source, modernJson, modernSrt),
+                    RevisionProject("Legacy", source, legacyJson, legacySrt));
+                await db.SaveChangesAsync();
+            }
+
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Worker:WhisperModel"] = "small.en", ["Worker:Language"] = "en"
+            }).Build();
+            var service = new TranscriptRevisionService(new TestDbContextFactory(options), configuration, NullLogger<TranscriptRevisionService>.Instance);
+            await service.BackfillExistingAsync(default);
+
+            await using var verification = new AppDbContext(options);
+            var revisions = await verification.TranscriptRevisions.Include(r => r.Project).OrderBy(r => r.Project.Name).ToListAsync();
+            Assert.Equal(2, revisions.Count);
+            var legacy = revisions[0]; var modern = revisions[1];
+            Assert.Equal("Legacy", legacy.Project.Name); Assert.True(legacy.IsCurrent); Assert.False(legacy.IsWordAnalysisCompatible); Assert.Equal(0, legacy.WordCount);
+            Assert.Contains("legada", legacy.IncompatibilityReason, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("Modern", modern.Project.Name); Assert.True(modern.IsCurrent); Assert.True(modern.IsWordAnalysisCompatible); Assert.Equal(1, modern.WordCount);
+            Assert.Equal("small.en", modern.Model);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.InspectAsync(
+                legacy.Project, Guid.NewGuid(), legacyJson, legacySrt, true, default));
+            Assert.Equal(2, await verification.TranscriptRevisions.CountAsync());
+        }
+        finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task Promotion_keeps_old_revision_and_switches_the_current_pointer()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-promotion-" + Guid.NewGuid()); Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "promotion.db");
+        try
+        {
+            var source = Path.Combine(folder, "source.mp4"); await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
+            var project = RevisionProject("Promotion", source, null!, null!);
+            await using (var setup = new AppDbContext(options))
+            {
+                await setup.Database.MigrateAsync(); setup.Projects.Add(project); await setup.SaveChangesAsync();
+            }
+            var service = new TranscriptRevisionService(new TestDbContextFactory(options), new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
+            var paths = new List<(string Json, string Srt)>();
+            for (var index = 1; index <= 2; index++)
+            {
+                var json = Path.Combine(folder, $"revision-{index}.json"); var srt = Path.Combine(folder, $"revision-{index}.srt");
+                await File.WriteAllTextAsync(json, $$"""{"language":"en","duration":10,"wordTimestamps":true,"segments":[{"start":0,"end":1,"text":"Word{{index}}","words":[{"start":0,"end":1,"text":"Word{{index}}"}]}]}""");
+                await File.WriteAllTextAsync(srt, $"1\n00:00:00,000 --> 00:00:01,000\nWord{index}\n"); paths.Add((json, srt));
+                await using var db = new AppDbContext(options);
+                var trackedProject = await db.Projects.FindAsync(project.Id) ?? throw new InvalidOperationException();
+                var revision = await service.InspectAsync(trackedProject, Guid.NewGuid(), json, srt, true, default);
+                await TranscriptRevisionService.PromoteAsync(db, trackedProject, revision, default);
+            }
+
+            await using var verification = new AppDbContext(options);
+            var revisions = (await verification.TranscriptRevisions.ToListAsync()).OrderBy(r => r.CreatedAt).ToList();
+            var storedProject = await verification.Projects.FindAsync(project.Id);
+            Assert.Equal(2, revisions.Count); Assert.Single(revisions, r => r.IsCurrent); Assert.False(revisions[0].IsCurrent); Assert.True(revisions[1].IsCurrent);
+            Assert.Equal(paths[1].Json, storedProject!.TranscriptJsonPath); Assert.Equal(paths[1].Srt, storedProject.TranscriptSrtPath);
+            Assert.All(paths, path => { Assert.True(File.Exists(path.Json)); Assert.True(File.Exists(path.Srt)); });
+        }
+        finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
+    }
+
+    private static Project RevisionProject(string name, string source, string json, string srt) => new()
+    {
+        Id = Guid.NewGuid(), Name = name, OriginalFileName = "source.mp4", SourcePath = source,
+        DurationSeconds = 10, HasAudio = true, FileSizeBytes = 4,
+        TranscriptJsonPath = json, TranscriptSrtPath = srt
+    };
+}
+
 public sealed class TranscriptTests
 {
     [Fact]
@@ -280,4 +414,10 @@ file sealed class StubProcessRunner(
         var materialized = arguments.ToArray(); Calls.Add((executable, materialized));
         return (stream ?? run)(executable, materialized, ct);
     }
+}
+
+file sealed class TestDbContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
+{
+    public AppDbContext CreateDbContext() => new(options);
+    public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) => Task.FromResult(CreateDbContext());
 }

@@ -125,6 +125,7 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
     }
 }
 
-public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false);
+public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false, TranscriptProcessing? Processing = null);
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);
 public sealed record TranscriptWord(double Start, double End, string Text, double Probability = 1);
+public sealed record TranscriptProcessing(string? Model, string? Device, string? ComputeType, int? CpuThreads, int? BatchSize);

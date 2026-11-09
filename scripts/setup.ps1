@@ -20,5 +20,8 @@ Push-Location (Join-Path $repo 'frontend')
 try { npm install } finally { Pop-Location }
 
 Push-Location $repo
-try { dotnet restore ClipForge.slnx } finally { Pop-Location }
+try {
+    dotnet tool restore
+    dotnet restore ClipForge.slnx
+} finally { Pop-Location }
 Write-Host 'Ambiente preparado com sucesso.' -ForegroundColor Green

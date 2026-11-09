@@ -14,7 +14,7 @@ Whisper usa `small.en`, `cpu`, `int8`, pois o conteúdo-alvo atual é inglês. N
 
 ## ADR-004 — SQLite com EnsureCreated no MVP
 
-O esquema é pequeno e novo. `EnsureCreated` reduz complexidade inicial. Antes de distribuir upgrades com dados reais, migrações EF deverão ser introduzidas.
+O esquema inicial usou `EnsureCreated`. Esta decisão foi substituída pela ADR-012 antes da Fase 2.
 
 ## ADR-005 — Imagem completa com fundo desfocado
 
@@ -43,3 +43,9 @@ Um download nasce como `Project` provisório mais `Job` e, depois do ffprobe, pr
 ## ADR-011 — Deno preferido, Node como fallback explícito
 
 Deno 2+ é a recomendação upstream e a primeira opção. Como o frontend já requer Node, o backend o habilita explicitamente com `--js-runtimes node` quando Deno não está disponível. A instalação Python usa o extra `yt-dlp[default]` para manter `yt-dlp-ejs` compatível.
+
+## ADR-012 — Migrations e revisões imutáveis de transcrição
+
+O startup usa `MigrateAsync`. Uma migration-base idempotente adota bancos criados por `EnsureCreated` sem recriar ou apagar tabelas; migrations seguintes passam a evoluir o schema normalmente. Antes da primeira aplicação no banco real, uma cópia byte a byte foi validada e um backup com integridade verificada foi preservado.
+
+Cada transcript passa a ter uma `TranscriptRevision` imutável. Os ponteiros JSON/SRT de `Project` permanecem durante a transição, mas só mudam junto com o indicador de revisão atual, dentro de uma transação. Novas retranscrições são escritas em diretórios próprios e precisam validar palavras e timestamps antes da promoção. Transcrições legadas são importadas sem Whisper e podem ser marcadas como incompatíveis com análise por palavra.

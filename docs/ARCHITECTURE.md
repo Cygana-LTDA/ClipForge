@@ -12,7 +12,7 @@ ASP.NET Core 10 Minimal API. Responsável por validação, armazenamento control
 
 ### Persistência
 
-Entity Framework Core + SQLite. Entidades principais: `Project`, `Clip` e `Job`. O download reutiliza essas entidades e guarda seu payload de recuperação em `download-request.json`, evitando alterar o esquema existente. Jobs mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao iniciar, jobs deixados em `running` voltam para `queued` e são processados novamente.
+Entity Framework Core + SQLite, evoluído por migrations. Entidades principais: `Project`, `TranscriptRevision`, `Clip` e `Job`. `Project` mantém temporariamente os ponteiros JSON/SRT para compatibilidade; a revisão imutável registra hash, fingerprint da origem, schema, modelo/configuração e compatibilidade com análise por palavra. O download guarda seu payload de recuperação em `download-request.json`. Jobs mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao iniciar, jobs deixados em `running` voltam para `queued` e são processados novamente.
 
 ### Fila
 
@@ -24,7 +24,7 @@ Entity Framework Core + SQLite. Entidades principais: `Project`, `Clip` e `Job`.
 
 ### Worker
 
-Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en/cpu/int8` com 10 threads, lote 8, VAD e idioma inglês. Gera `transcript.json` com timestamps/confiança por palavra e um `transcript.srt` derivado das palavras. O processo é isolado: o modelo é liberado ao término do worker.
+Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en/cpu/int8` com 10 threads, lote 8, VAD e idioma inglês. Gera `transcript.json` com timestamps/confiança por palavra e um `transcript.srt` derivado das palavras. O processo é isolado: o modelo é liberado ao término do worker. Cada retranscrição escreve em um novo diretório de revisão; somente após validação dos arquivos e timestamps a API promove a revisão numa transação. Falha ou cancelamento preserva a revisão anterior.
 
 ### Mídia
 
@@ -36,7 +36,7 @@ Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en
 2. O download produz `source.mp4`; ffprobe valida downloads e uploads.
 3. A API devolve HTTP 202 para operações assíncronas.
 4. A fila baixa a mídia, extrai áudio/inicia o worker Python ou inicia a renderização.
-5. O resultado e o estado são persistidos no SQLite; progresso contínuo do download fica no store em memória enquanto o processo executa.
+5. O resultado e o estado são persistidos no SQLite; transcrições legadas ganham uma revisão inicial sem executar Whisper, e as que não possuem palavras ficam explicitamente incompatíveis com análise automática.
 6. O frontend consulta o job e atualiza o projeto ao concluir.
 
 ## Segurança local

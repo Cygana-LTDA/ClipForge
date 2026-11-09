@@ -86,27 +86,27 @@ Fase 1 seguros para serem consumidos pela Fase 2.
   modelos e outros dados que não devem entrar no repositório.
 - [x] Registrar uma baseline dos testes atuais de .NET, Python, mídia, SRT e
   yt-dlp.
-- [ ] Substituir a evolução de schema baseada apenas em `EnsureCreated` por
+- [x] Substituir a evolução de schema baseada apenas em `EnsureCreated` por
   migrations EF Core.
-- [ ] Criar uma migration-base compatível com o schema SQLite já existente.
-- [ ] Testar migrations em uma cópia do banco real antes de aplicá-las ao banco
+- [x] Criar uma migration-base compatível com o schema SQLite já existente.
+- [x] Testar migrations em uma cópia do banco real antes de aplicá-las ao banco
   de trabalho.
-- [ ] Fazer backup recuperável do banco antes da primeira migration.
-- [ ] Introduzir revisões imutáveis de transcrição.
-- [ ] Fazer a retranscrição escrever em um novo diretório/revisão e trocar a
+- [x] Fazer backup recuperável do banco antes da primeira migration.
+- [x] Introduzir revisões imutáveis de transcrição.
+- [x] Fazer a retranscrição escrever em um novo diretório/revisão e trocar a
   revisão atual somente após validação completa e transação bem-sucedida.
-- [ ] Preservar a revisão anterior quando a retranscrição falhar ou for
+- [x] Preservar a revisão anterior quando a retranscrição falhar ou for
   cancelada.
-- [ ] Atribuir uma revisão inicial aos projetos existentes sem executar
+- [x] Atribuir uma revisão inicial aos projetos existentes sem executar
   Whisper novamente.
-- [ ] Detectar transcrições legadas sem timestamps por palavra e marcá-las como
+- [x] Detectar transcrições legadas sem timestamps por palavra e marcá-las como
   incompatíveis com a seleção automática, sem retranscrição silenciosa.
 - [ ] Definir como correções manuais de legenda criam uma nova revisão ou uma
   camada de edição versionada.
 - [ ] Manter análises antigas vinculadas à revisão que as originou.
 - [ ] Exibir candidatos antigos como desatualizados quando uma nova revisão se
   tornar atual.
-- [ ] Não alterar `transcribe.py`, o perfil `small.en` ou sua configuração como
+- [x] Não alterar `transcribe.py`, o perfil `small.en` ou sua configuração como
   parte da integração inicial da Fase 2.
 
 ### Trilha protegida — importação por yt-dlp
@@ -119,7 +119,7 @@ Fase 1 seguros para serem consumidos pela Fase 2.
   Fase 2
 - [ ] Continuar o hardening do downloader sem misturar suas mudanças com a
   pipeline de seleção por IA.
-- [ ] Preservar os contratos e arquivos do yt-dlp durante migrations e
+- [x] Preservar os contratos e arquivos do yt-dlp durante migrations e
   refatorações da Fase 2.
 
 ## Fase 2 — seleção local e explicável
@@ -144,7 +144,7 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 ### `TranscriptRevision`
 
-- [ ] Criar entidade/tabela `TranscriptRevision` com, no mínimo:
+- [x] Criar entidade/tabela `TranscriptRevision` com, no mínimo:
   - identificador e `ProjectId`;
   - versão do schema;
   - hash do conteúdo;
@@ -153,10 +153,10 @@ Dependência: hardening de transcrições e migrations da Fase 1.
   - idioma, duração e quantidade de palavras;
   - configuração/modelo de transcrição;
   - data de criação e indicador de revisão atual.
-- [ ] Manter temporariamente os ponteiros atuais de `Project` para
+- [x] Manter temporariamente os ponteiros atuais de `Project` para
   compatibilidade durante a migração.
-- [ ] Validar timestamps finitos, ordenados e dentro da duração do vídeo.
-- [ ] Validar a presença de palavras, texto e offsets utilizáveis antes de
+- [x] Validar timestamps finitos, ordenados e dentro da duração do vídeo.
+- [x] Validar a presença de palavras, texto e offsets utilizáveis antes de
   liberar uma revisão para análise.
 
 ### Contratos puros

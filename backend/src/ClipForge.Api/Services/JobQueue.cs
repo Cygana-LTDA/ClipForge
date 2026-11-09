@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ClipForge.Api.Services;
 
 public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths paths, MediaService media, TranscriptService transcripts,
+    TranscriptRevisionService transcriptRevisions,
     YoutubeDownloadService youtube, DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
 {
     private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
@@ -72,7 +73,10 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");
-            job.Status = JobStatus.Completed; job.Progress = 100; job.CompletedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(ct);
+            // Once the external work and any atomic promotion have committed,
+            // a late cancellation must not turn a completed result into a
+            // cancelled job.
+            job.Status = JobStatus.Completed; job.Progress = 100; job.CompletedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(CancellationToken.None);
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -102,11 +106,29 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     private async Task ProcessTranscriptionAsync(AppDbContext db, Job job, CancellationToken ct)
     {
         var project = await db.Projects.FindAsync([job.ProjectId!.Value], ct) ?? throw new InvalidOperationException("Projeto não encontrado.");
-        var folder = paths.Project(project.Id); var audio = Path.Combine(folder, "audio.wav"); var output = Path.Combine(folder, "transcript");
-        await media.ExtractAudioAsync(project.SourcePath, audio, ct); job.Progress = 25; await db.SaveChangesAsync(ct);
-        var result = await transcripts.TranscribeAsync(audio, output, ct);
-        project.TranscriptJsonPath = result.Json; project.TranscriptSrtPath = result.Srt; job.Progress = 95;
-        try { File.Delete(audio); } catch { }
+        var revisionId = Guid.NewGuid();
+        var folder = paths.Project(project.Id);
+        var audio = Path.Combine(folder, "audio.wav");
+        var output = Path.Combine(folder, "transcript", "revisions", revisionId.ToString("N"));
+        var promoted = false;
+        try
+        {
+            await media.ExtractAudioAsync(project.SourcePath, audio, ct); job.Progress = 25; await db.SaveChangesAsync(ct);
+            var result = await transcripts.TranscribeAsync(audio, output, ct);
+            var revision = await transcriptRevisions.InspectAsync(project, revisionId, result.Json, result.Srt, true, ct);
+            job.Progress = 95;
+            await TranscriptRevisionService.PromoteAsync(db, project, revision, ct);
+            promoted = true;
+        }
+        finally
+        {
+            try { File.Delete(audio); } catch { }
+            if (!promoted && Directory.Exists(output))
+            {
+                try { Directory.Delete(output, true); }
+                catch (Exception ex) { logger.LogWarning(ex, "Não foi possível limpar a revisão incompleta em {Folder}", output); }
+            }
+        }
     }
 
     private async Task ProcessRenderAsync(AppDbContext db, Job job, CancellationToken ct)

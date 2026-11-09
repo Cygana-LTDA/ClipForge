@@ -21,6 +21,7 @@ builder.Services.AddSingleton<ProcessRunner>();
 builder.Services.AddSingleton<IExternalProcessRunner>(sp => sp.GetRequiredService<ProcessRunner>());
 builder.Services.AddSingleton<MediaService>();
 builder.Services.AddSingleton<TranscriptService>();
+builder.Services.AddSingleton<TranscriptRevisionService>();
 builder.Services.AddSingleton<YoutubeDownloadService>();
 builder.Services.AddSingleton<DownloadProgressStore>();
 builder.Services.AddSingleton<DownloadCoordinator>();
@@ -42,7 +43,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
     Directory.CreateDirectory(Path.GetDirectoryName(db.Database.GetDbConnection().DataSource)!);
-    await db.Database.EnsureCreatedAsync();
+    await db.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<TranscriptRevisionService>().BackfillExistingAsync(default);
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));

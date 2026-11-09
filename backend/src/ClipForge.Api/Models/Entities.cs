@@ -24,6 +24,28 @@ public sealed class Project
     public string? TranscriptSrtPath { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<Clip> Clips { get; set; } = [];
+    public List<TranscriptRevision> TranscriptRevisions { get; set; } = [];
+}
+
+public sealed class TranscriptRevision
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public Project Project { get; set; } = null!;
+    public int SchemaVersion { get; set; } = 1;
+    public string ContentHash { get; set; } = "";
+    public string SourceFingerprint { get; set; } = "";
+    public string JsonPath { get; set; } = "";
+    public string SrtPath { get; set; } = "";
+    public string? Language { get; set; }
+    public double DurationSeconds { get; set; }
+    public int WordCount { get; set; }
+    public string? Model { get; set; }
+    public string ModelConfigurationJson { get; set; } = "{}";
+    public bool IsCurrent { get; set; }
+    public bool IsWordAnalysisCompatible { get; set; }
+    public string? IncompatibilityReason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class Clip

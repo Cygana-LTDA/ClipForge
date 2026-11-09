@@ -5,6 +5,12 @@
 - Fluxo completo importar → transcrever → selecionar → renderizar → visualizar → baixar.
 - API local com todos os endpoints principais da Fase 1.
 - SQLite para projetos, cortes e jobs.
+- Migrations EF Core compatíveis com o SQLite legado e `TranscriptRevision`
+  imutável com hash, fingerprint, modelo/configuração e revisão atual.
+- Retranscrição atômica em diretório novo; falha ou cancelamento preserva a
+  revisão anterior.
+- Backfill dos projetos existentes sem Whisper e classificação explícita de
+  transcripts legados sem timestamps por palavra.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -19,8 +25,13 @@
 ## Validado
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
-- 33 testes .NET aprovados, incluindo validação de URL, metadados JSON, erro do yt-dlp, progresso estruturado, cancelamento e compatibilidade com o pipeline de transcrição.
+- 36 testes .NET aprovados, incluindo migrations sobre schema legado, backfill/classificação de revisões, promoção atômica, validação de URL, metadados JSON, erro do yt-dlp, progresso estruturado, cancelamento e compatibilidade com o pipeline de transcrição.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
+- Migration validada primeiro numa cópia byte a byte do SQLite real e depois no
+  banco de trabalho: `integrity_check` aprovado, nenhuma violação de chave
+  estrangeira e contagens preservadas (3 projetos, 1 corte e 5 jobs).
+- Backfill real criou 2 revisões sem Whisper: uma compatível com 3.498 palavras
+  e uma legada explicitamente incompatível com 0 palavras.
 - Teste real solicitado com `https://www.youtube.com/watch?v=qgnDbQ1aM54`:
   - metadados: `5 Minute Timer`, 309 segundos, qualidades até 1080p;
   - download selecionado em 360p: 5.438.280 bytes, 640×360, H.264/AAC, MP4;
