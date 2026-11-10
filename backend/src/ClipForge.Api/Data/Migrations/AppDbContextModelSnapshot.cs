@@ -98,6 +98,15 @@ namespace ClipForge.Api.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AudioSignalError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AudioSignalStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("CandidateSchemaVersion")
                         .HasColumnType("INTEGER");
 
@@ -123,7 +132,17 @@ namespace ClipForge.Api.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ContentTypeSource")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EffectiveContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ErrorMessage")
@@ -138,6 +157,11 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<string>("ModelFingerprint")
                         .IsRequired()
                         .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ObjectiveSignalVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("ProjectId")
@@ -156,6 +180,21 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RankingPolicyFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RankingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RankingRubricVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("RawResponsePolicy")
@@ -323,6 +362,28 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<Guid?>("PromotedClipId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RankingExplanationJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RankingPolicyFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RankingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RankingPosition")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RankingState")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ReviewState")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -369,6 +430,8 @@ namespace ClipForge.Api.Data.Migrations
                     b.HasIndex("TranscriptRevisionId");
 
                     b.HasIndex("AnalysisRunId", "DeduplicationState");
+
+                    b.HasIndex("AnalysisRunId", "RankingState", "RankingPosition");
 
                     b.HasIndex("AnalysisRunId", "SourceChunkIndex", "SourceCandidateIndex")
                         .IsUnique();

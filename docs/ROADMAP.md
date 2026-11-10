@@ -1,8 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2C com
-persistência, checkpoints e fila de análise integrados ao provedor Ollama e ao
-Editorial Intelligence Harness da Fase 2B.
+Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2D com ranking
+editorial explicável, rubricas por tipo de conteúdo, sinais objetivos e áudio
+leve opcional integrados à persistência e à fila da Fase 2C.
 
 ## Legenda e princípios
 
@@ -338,7 +338,7 @@ Dependência: hardening de transcrições e migrations da Fase 1.
   medidos.
 - [x] Criar `ICandidateParserValidator` independente do provedor de LLM.
 - [x] Criar `IBoundaryRefiner` baseado em palavras, pontuação e pausas.
-- [ ] Criar `IRankingPolicy` para pesos e rubricas substituíveis.
+- [x] Criar `IRankingPolicy` para pesos e rubricas substituíveis.
 - [x] Criar `ICandidateDeduplicator` para redundância temporal e textual.
 - [x] Manter esses componentes testáveis sem Ollama, FFmpeg ou acesso ao banco.
 
@@ -542,35 +542,35 @@ As notas representam potencial editorial, não probabilidade estatística de vir
 
 ### Tipos de conteúdo
 
-- [ ] Oferecer seleção manual de tipo de conteúdo.
-- [ ] Considerar detecção automática apenas como sugestão substituível pelo usuário.
-- [ ] Criar rubricas iniciais para podcast/entrevista, tutorial, vlog, stream, esporte e conteúdo genérico.
-- [ ] Versionar as rubricas, receitas narrativas, pesos e limiares.
+- [x] Oferecer seleção manual de tipo de conteúdo.
+- [x] Considerar detecção automática apenas como sugestão substituível pelo usuário.
+- [x] Criar rubricas iniciais para podcast/entrevista, tutorial, vlog, stream, esporte e conteúdo genérico.
+- [x] Versionar as rubricas, receitas narrativas, pesos e limiares.
 
 ### Editorial Intelligence Harness
 
-- [ ] Consumir as avaliações narrativas estruturadas produzidas pela Fase 2B.
-- [ ] Implementar `IRankingPolicy` com regras configuráveis e substituíveis.
-- [ ] Definir receitas narrativas por categoria:
+- [x] Consumir as avaliações narrativas estruturadas produzidas pela Fase 2B.
+- [x] Implementar `IRankingPolicy` com regras configuráveis e substituíveis.
+- [x] Definir receitas narrativas por categoria:
   - Storytelling: gancho, contexto, conflito, desenvolvimento e resolução.
   - Humor/stream: preparação, surpresa, reação e consequência.
   - Informativo: pergunta ou problema, explicação e descoberta.
   - Tutorial: problema, demonstração e resultado.
   - Esporte: preparação, momento decisivo e consequência.
   - Genérico: gancho, progressão, clareza e conclusão.
-- [ ] Permitir que elementos narrativos sejam opcionais ou não aplicáveis conforme a categoria.
-- [ ] Não exigir conflito, surpresa ou payoff convencional em todos os cortes.
-- [ ] Avaliar presença, qualidade e coerência dos elementos narrativos.
-- [ ] Exigir evidências verificáveis na transcrição para os elementos identificados.
-- [ ] Diferenciar elementos ausentes de elementos não aplicáveis.
-- [ ] Penalizar trechos descontextualizados, incompletos ou sem conclusão necessária.
-- [ ] Permitir rejeitar candidatos sem qualidade editorial suficiente.
-- [ ] Manter separadas a identificação narrativa feita pelo LLM e a decisão de ranking executada pelo sistema.
+- [x] Permitir que elementos narrativos sejam opcionais ou não aplicáveis conforme a categoria.
+- [x] Não exigir conflito, surpresa ou payoff convencional em todos os cortes.
+- [x] Avaliar presença, qualidade e coerência dos elementos narrativos.
+- [x] Exigir evidências verificáveis na transcrição para os elementos identificados.
+- [x] Diferenciar elementos ausentes de elementos não aplicáveis.
+- [x] Penalizar trechos descontextualizados, incompletos ou sem conclusão necessária.
+- [x] Permitir rejeitar candidatos sem qualidade editorial suficiente.
+- [x] Manter separadas a identificação narrativa feita pelo LLM e a decisão de ranking executada pelo sistema.
 
 ### Nota editorial explicável
 
-- [ ] Separar critérios avaliados pelo LLM de sinais medidos localmente.
-- [ ] Componentes editoriais iniciais:
+- [x] Separar critérios avaliados pelo LLM de sinais medidos localmente.
+- [x] Componentes editoriais iniciais:
   - força do gancho;
   - clareza;
   - autossuficiência;
@@ -579,58 +579,73 @@ As notas representam potencial editorial, não probabilidade estatística de vir
   - ritmo narrativo;
   - adequação ao tipo de conteúdo;
   - coerência e completude narrativa.
-- [ ] Atribuir pesos configuráveis por categoria e receita narrativa.
-- [ ] Normalizar notas individuais para permitir comparação consistente.
-- [ ] Calcular a nota final por política determinística e versionada.
-- [ ] Exibir nota absoluta e componentes, não percentil relativo ao lote.
-- [ ] Não rotular a nota como "chance de viralizar".
-- [ ] Registrar a justificativa da nota e dos descartes.
-- [ ] Permitir retornar zero candidatos aprovados quando os critérios mínimos não forem atendidos.
+- [x] Atribuir pesos configuráveis por categoria e receita narrativa.
+- [x] Normalizar notas individuais para permitir comparação consistente.
+- [x] Calcular a nota final por política determinística e versionada.
+- [x] Exibir nota absoluta e componentes, não percentil relativo ao lote.
+- [x] Não rotular a nota como "chance de viralizar".
+- [x] Registrar a justificativa da nota e dos descartes.
+- [x] Permitir retornar zero candidatos aprovados quando os critérios mínimos não forem atendidos.
 
 ### Sinais objetivos
 
-- [ ] Medir duração do trecho.
-- [ ] Medir cobertura e densidade de fala.
-- [ ] Considerar confiança média das palavras.
-- [ ] Identificar pausas próximas às bordas.
-- [ ] Identificar repetição textual.
-- [ ] Considerar energia de áudio opcional.
-- [ ] Combinar sinais objetivos e avaliações editoriais com pesos configuráveis.
-- [ ] Não tratar intensidade sonora, duração ou densidade de fala isoladamente como evidência de viralização.
-- [ ] Reponderar a nota quando algum sinal opcional não estiver disponível.
+- [x] Medir duração do trecho.
+- [x] Medir cobertura e densidade de fala.
+- [x] Considerar confiança média das palavras.
+- [x] Identificar pausas próximas às bordas.
+- [x] Identificar repetição textual.
+- [x] Considerar energia de áudio opcional.
+- [x] Combinar sinais objetivos e avaliações editoriais com pesos configuráveis.
+- [x] Não tratar intensidade sonora, duração ou densidade de fala isoladamente como evidência de viralização.
+- [x] Reponderar a nota quando algum sinal opcional não estiver disponível.
 
 ### Áudio leve
 
-- [ ] Criar `IAudioSignalAnalyzer` independente do ranking.
-- [ ] Extrair uma representação mono de baixa taxa apenas uma vez por vídeo.
-- [ ] Calcular RMS/loudness em janelas curtas e normalizar por percentis do próprio vídeo.
-- [ ] Usar energia, picos e silêncio próximo às bordas somente como sinais auxiliares.
-- [ ] Reponderar a nota quando o sinal de áudio não estiver disponível.
-- [ ] Nunca bloquear a seleção por falha da análise acústica.
-- [ ] Adiar PANNs e outros modelos acústicos pesados.
+- [x] Criar `IAudioSignalAnalyzer` independente do ranking.
+- [x] Extrair uma representação mono de baixa taxa apenas uma vez por vídeo.
+- [x] Calcular RMS/loudness em janelas curtas e normalizar por percentis do próprio vídeo.
+- [x] Usar energia, picos e silêncio próximo às bordas somente como sinais auxiliares.
+- [x] Reponderar a nota quando o sinal de áudio não estiver disponível.
+- [x] Nunca bloquear a seleção por falha da análise acústica.
+- [x] Adiar PANNs e outros modelos acústicos pesados.
 
 ### Validação e testes
 
-- [ ] Testar todas as receitas narrativas com transcrições controladas.
-- [ ] Testar conteúdos válidos sem conflito ou estrutura narrativa convencional.
-- [ ] Testar rejeição de trechos com contexto insuficiente.
-- [ ] Testar candidatos com gancho forte, mas payoff ausente.
-- [ ] Garantir que rubricas e pesos produzam rankings determinísticos.
-- [ ] Garantir que critérios não aplicáveis não causem penalizações indevidas.
-- [ ] Testar reponderação quando sinais objetivos estiverem ausentes.
-- [ ] Garantir que candidatos inválidos não recebam promoção automática.
-- [ ] Preservar deduplicação e boundary refinement da Fase 2A.
-- [ ] Validar compatibilidade com os contratos e fingerprints das Fases 2B e 2C.
-- [ ] Deixar a calibração editorial com vídeos reais e comparação de modelos para a Fase 2F.
+- [x] Testar todas as receitas narrativas com transcrições controladas.
+- [x] Testar conteúdos válidos sem conflito ou estrutura narrativa convencional.
+- [x] Testar rejeição de trechos com contexto insuficiente.
+- [x] Testar candidatos com gancho forte, mas payoff ausente.
+- [x] Garantir que rubricas e pesos produzam rankings determinísticos.
+- [x] Garantir que critérios não aplicáveis não causem penalizações indevidas.
+- [x] Testar reponderação quando sinais objetivos estiverem ausentes.
+- [x] Garantir que candidatos inválidos não recebam promoção automática.
+- [x] Preservar deduplicação e boundary refinement da Fase 2A.
+- [x] Validar compatibilidade com os contratos e fingerprints das Fases 2B e 2C.
+- [x] Deixar a calibração editorial com vídeos reais e comparação de modelos para a Fase 2F.
 
 ### Critérios de conclusão
 
-- [ ] O sistema consegue avaliar diferentes tipos de conteúdo sem exigir uma única receita narrativa.
-- [ ] As notas são reproduzíveis, explicáveis e versionadas.
-- [ ] Os sinais objetivos complementam, mas não substituem, a interpretação narrativa.
-- [ ] Cortes incompletos ou descontextualizados podem ser rejeitados.
-- [ ] Nenhuma pontuação é apresentada como garantia ou previsão estatística de viralização.
-- [ ] Nenhuma infraestrutura paralela de IA, transcrição ou renderização é introduzida.
+- [x] O sistema consegue avaliar diferentes tipos de conteúdo sem exigir uma única receita narrativa.
+- [x] As notas são reproduzíveis, explicáveis e versionadas.
+- [x] Os sinais objetivos complementam, mas não substituem, a interpretação narrativa.
+- [x] Cortes incompletos ou descontextualizados podem ser rejeitados.
+- [x] Nenhuma pontuação é apresentada como garantia ou previsão estatística de viralização.
+- [x] Nenhuma infraestrutura paralela de IA, transcrição ou renderização é introduzida.
+
+### Evidências da entrega
+
+- Política `editorial-ranking-v1`, rubricas `content-rubrics-v1` e sinais
+  `objective-signals-v1` incluídos no fingerprint da análise.
+- Rubricas e receitas distintas para podcast/entrevista, tutorial, vlog,
+  stream, esporte e conteúdo genérico; seleção manual prevalece sobre a
+  sugestão automática.
+- Migration `AddEditorialRanking` validada numa cópia do SQLite real: 6
+  migrations, integridade aprovada, nenhuma violação de chave estrangeira e
+  3 projetos, 1 corte, 5 jobs e 2 revisões preservados.
+- 161 testes .NET aprovados (73 da API e 88 do núcleo), incluindo ranking,
+  rejeição, Top N, reponderação, cache/falha opcional de áudio e regressões das
+  fases anteriores; 5 testes Python, build/lint do frontend e formatação .NET
+  também aprovados.
 
 ## Fase 2E — interface de revisão e promoção
 

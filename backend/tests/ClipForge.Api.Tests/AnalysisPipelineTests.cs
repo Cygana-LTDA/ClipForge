@@ -39,6 +39,11 @@ public sealed class AnalysisPipelineTests
             Assert.Equal(AnalysisRetentionPolicies.DiscardRawResponses, run.RawResponsePolicy);
             Assert.Equal("highlight-v2", run.PromptVersion);
             Assert.Equal("narrative-rubric-v1", run.RubricVersion);
+            Assert.Equal(EditorialRankingOptions.CurrentPolicyVersion, run.RankingPolicyVersion);
+            Assert.Equal(EditorialRankingOptions.CurrentRubricVersion, run.RankingRubricVersion);
+            Assert.Equal(EditorialContentTypes.Vlog, run.EffectiveContentType);
+            Assert.Equal("automatic_suggestion", run.ContentTypeSource);
+            Assert.Equal(AudioSignalStatuses.Unavailable, run.AudioSignalStatus);
             Assert.Equal(CandidateJsonContract.SchemaVersion, run.CandidateSchemaVersion);
             Assert.Equal(run.Chunks.Count, callsAfterFirstPass);
             Assert.Equal(callsAfterFirstPass, fixture.Provider.Calls);
@@ -55,7 +60,11 @@ public sealed class AnalysisPipelineTests
                 Assert.Equal("storytelling", candidate.NarrativeRecipe);
                 Assert.Contains("selfContainment", candidate.NarrativeElementsJson);
                 Assert.Contains("word", candidate.EvidenceJson);
-                Assert.Null(candidate.EditorialScore);
+                Assert.NotNull(candidate.EditorialScore);
+                Assert.Equal(CandidateRankingStates.Selected, candidate.RankingState);
+                Assert.NotNull(candidate.RankingPosition);
+                Assert.Contains("policyVersion", candidate.RankingExplanationJson);
+                Assert.Contains("meanWordConfidence", candidate.ObjectiveSignalsJson);
                 Assert.Equal(CandidateReviewStates.Pending, candidate.ReviewState);
                 Assert.Equal(fixture.RevisionId, candidate.TranscriptRevisionId);
                 Assert.InRange(candidate.StartSeconds, 0, fixture.Duration);
@@ -85,6 +94,56 @@ public sealed class AnalysisPipelineTests
             Assert.Equal(run.Chunks.Count - 1, run.Candidates.Count);
             Assert.All(run.Chunks.Where(item => item.WindowIndex != 0), item =>
                 Assert.Equal(AnalysisChunkStatuses.Completed, item.Status));
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Manual_content_type_overrides_the_automatic_suggestion_and_top_n_is_enforced()
+    {
+        var fixture = await AnalysisFixture.CreateAsync();
+        try
+        {
+            var prepared = await fixture.Service.PrepareAsync(fixture.ProjectId, new(EditorialContentTypes.Sport, 1), default);
+            await fixture.Service.ProcessAsync(prepared.Run.Id, prepared.Job.Id, default);
+
+            await using var db = fixture.CreateDb();
+            var run = await db.AnalysisRuns.Include(item => item.Candidates)
+                .SingleAsync(item => item.Id == prepared.Run.Id);
+            Assert.Equal(EditorialContentTypes.Sport, run.EffectiveContentType);
+            Assert.Equal("manual", run.ContentTypeSource);
+            Assert.Single(run.Candidates, candidate => candidate.RankingState == CandidateRankingStates.Selected);
+            Assert.All(run.Candidates.Where(candidate => candidate.RankingState == CandidateRankingStates.Selected),
+                candidate => Assert.Equal(1, candidate.RankingPosition));
+            Assert.All(run.Candidates.Where(candidate => candidate.RankingState == CandidateRankingStates.NotSelected),
+                candidate => Assert.Null(candidate.RankingPosition));
+            Assert.All(run.Candidates, candidate => Assert.Equal(CandidateReviewStates.Pending, candidate.ReviewState));
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Audio_analysis_failure_is_optional_and_does_not_fail_the_run()
+    {
+        var fixture = await AnalysisFixture.CreateAsync(audioSignalAnalyzer: new ThrowingAudioSignalAnalyzer());
+        try
+        {
+            var prepared = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+            await fixture.Service.ProcessAsync(prepared.Run.Id, prepared.Job.Id, default);
+
+            await using var db = fixture.CreateDb();
+            var run = await db.AnalysisRuns.Include(item => item.Candidates)
+                .SingleAsync(item => item.Id == prepared.Run.Id);
+            Assert.Equal(AnalysisStatuses.Completed, run.Status);
+            Assert.Equal(AudioSignalStatuses.Failed, run.AudioSignalStatus);
+            Assert.Contains("fixture audio failure", run.AudioSignalError);
+            Assert.All(run.Candidates, candidate => Assert.NotNull(candidate.EditorialScore));
         }
         finally
         {
@@ -250,7 +309,8 @@ public sealed class AnalysisPipelineTests
         public static async Task<AnalysisFixture> CreateAsync(
             int? failChunk = null,
             int? hardFailChunk = null,
-            int? blockChunk = null)
+            int? blockChunk = null,
+            IAudioSignalAnalyzer? audioSignalAnalyzer = null)
         {
             var root = Path.Combine(Path.GetTempPath(), $"clipforge-analysis-{Guid.NewGuid():N}");
             Directory.CreateDirectory(root);
@@ -307,7 +367,8 @@ public sealed class AnalysisPipelineTests
             var factory = new TestDbContextFactory(options);
             var provider = new FakeHighlightProvider(failChunk, hardFailChunk, blockChunk);
             var service = new AnalysisService(factory, new TranscriptSnapshotReader(), new TranscriptChunker(),
-                new BoundaryRefiner(), new CandidateDeduplicator(), provider,
+                new BoundaryRefiner(), new CandidateDeduplicator(), new EditorialRankingPolicy(),
+                audioSignalAnalyzer ?? new UnavailableAudioSignalAnalyzer(), provider,
                 NullLogger<AnalysisService>.Instance);
             return new(root, options, projectId, revisionId, provider, service, duration);
         }
@@ -317,6 +378,12 @@ public sealed class AnalysisPipelineTests
             SqliteConnection.ClearAllPools();
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
+    }
+
+    private sealed class ThrowingAudioSignalAnalyzer : IAudioSignalAnalyzer
+    {
+        public Task<AudioSignalTimeline?> AnalyzeAsync(Project project, CancellationToken ct) =>
+            Task.FromException<AudioSignalTimeline?>(new InvalidOperationException("fixture audio failure"));
     }
 
     private sealed class FakeHighlightProvider(int? failChunk, int? hardFailChunk, int? blockChunk) : IHighlightProvider

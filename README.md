@@ -64,10 +64,30 @@ se ainda pertencem à revisão atual. O job de análise usa o mesmo consumidor
 propaga cancelamento ao Ollama.
 
 O fingerprint fixa revisão, transcript, modelo/configuração, chunking,
-`highlight-v2`, `narrative-rubric-v1` e JSON Schema v2. Respostas brutas são
-descartadas após validação; ficam somente candidatos validados, erros
+`highlight-v2`, `narrative-rubric-v1`, JSON Schema v2, política, rubricas,
+receitas, pesos e limiares do ranking. Respostas brutas são descartadas após
+validação; ficam somente candidatos validados, erros
 sanitizados e métricas de tokens/duração. A revisão visual e a promoção para
 `Clip` continuam reservadas à Fase 2E.
+
+### Ranking editorial explicável
+
+A Fase 2D executa o ranking depois do refinamento e da deduplicação. O request
+de análise aceita `auto`, `podcast_interview`, `tutorial`, `vlog`, `stream`,
+`sport` ou `generic`; uma escolha manual sempre prevalece, enquanto `auto`
+persiste apenas uma sugestão substituível. A política `editorial-ranking-v1`
+combina os sete scores estruturados do Ollama, coerência narrativa e sinais
+medidos localmente, produz uma nota absoluta de 0 a 10, registra componentes e
+motivos de rejeição e seleciona no máximo o Top N solicitado. A nota expressa
+potencial editorial, não probabilidade de viralização.
+
+Duração, cobertura/densidade de fala, confiança, pausas e repetição textual
+são calculadas da revisão imutável. Quando existe áudio, o FFmpeg extrai uma
+representação mono de 8 kHz uma única vez, calcula RMS em janelas de 100 ms e
+persiste somente o envelope normalizado em
+`data/projects/{id}/analysis/audio-signals-v1.json`. Falha ou ausência do sinal
+acústico apenas repondera os componentes disponíveis. Política, rubricas,
+receitas, limiares, pesos e versão dos sinais fazem parte do fingerprint.
 
 ## Executar
 
@@ -138,8 +158,9 @@ Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
 ## Limitações do MVP
 
 - Processamento por CPU e uma tarefa pesada por vez.
-- A análise por LLM já possui fila e persistência no backend; seleção/revisão
-  visual de candidatos ainda não está disponível no frontend.
+- A análise por LLM já possui fila, persistência e ranking explicável no
+  backend; seleção/revisão visual de candidatos ainda não está disponível no
+  frontend.
 - Enquadramento usa imagem completa sobre fundo desfocado; ainda não há detecção de rosto.
 - O perfil atual força inglês; ainda não há seletor de idioma/modelo no frontend.
 - Nomes próprios ainda podem exigir correção; o campo opcional de contexto/hotwords está planejado.

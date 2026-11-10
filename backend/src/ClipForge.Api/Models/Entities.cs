@@ -139,6 +139,14 @@ public sealed class AnalysisRun
     public string RubricVersion { get; set; } = "";
     public int CandidateSchemaVersion { get; set; }
     public string ContentType { get; set; } = "auto";
+    public string EffectiveContentType { get; set; } = "generic";
+    public string ContentTypeSource { get; set; } = "automatic_suggestion";
+    public string RankingPolicyVersion { get; set; } = "";
+    public string RankingRubricVersion { get; set; } = "";
+    public string ObjectiveSignalVersion { get; set; } = "";
+    public string RankingPolicyFingerprint { get; set; } = "";
+    public string AudioSignalStatus { get; set; } = AudioSignalStatuses.Pending;
+    public string? AudioSignalError { get; set; }
     public string ConfigurationJson { get; set; } = "{}";
     public int RequestedCandidateCount { get; set; }
     public string TranscriptFingerprint { get; set; } = "";
@@ -200,6 +208,11 @@ public sealed class ClipCandidate
     public string NarrativeElementsJson { get; set; } = "{}";
     public string EvidenceJson { get; set; } = "[]";
     public double? EditorialScore { get; set; }
+    public int? RankingPosition { get; set; }
+    public string RankingState { get; set; } = CandidateRankingStates.Pending;
+    public string RankingExplanationJson { get; set; } = "{}";
+    public string RankingPolicyVersion { get; set; } = "";
+    public string RankingPolicyFingerprint { get; set; } = "";
     public double HookStrengthScore { get; set; }
     public double SelfContainmentScore { get; set; }
     public double PayoffScore { get; set; }
@@ -256,6 +269,8 @@ public static class AnalysisStatuses { public const string Queued = "queued"; pu
 public static class AnalysisChunkStatuses { public const string Pending = "pending"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; }
 public static class CandidateReviewStates { public const string Pending = "pending"; public const string Approved = "approved"; public const string Rejected = "rejected"; }
 public static class CandidateDeduplicationStates { public const string Kept = "kept"; public const string Suppressed = "suppressed"; }
+public static class CandidateRankingStates { public const string Pending = "pending"; public const string Selected = "selected"; public const string Rejected = "rejected"; public const string NotSelected = "not_selected"; public const string Suppressed = "suppressed"; }
+public static class AudioSignalStatuses { public const string Pending = "pending"; public const string Completed = "completed"; public const string Unavailable = "unavailable"; public const string Failed = "failed_optional"; }
 public static class AnalysisRetentionPolicies { public const string DiscardRawResponses = "discard_raw_after_validation"; }
 
 public static class MediaProviders { public const string Youtube = "youtube"; }

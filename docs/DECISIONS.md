@@ -127,12 +127,39 @@ confiável em fonte paralela de dados.
 `ClipCandidate` permanece separado de `Clip`. Ele guarda índices e timestamps
 derivados, todo o harness narrativo, evidências materializadas, sete componentes
 de nota, sinais objetivos e estado de deduplicação/revisão. O campo
-`EditorialScore` fica anulável até a política de ranking da Fase 2D. A promoção
-continua explícita e um índice único sobre `PromotedClipId` impede que o mesmo
-clip seja atribuído a dois candidatos.
+`EditorialScore` nasceu anulável para compatibilidade com execuções da Fase 2C;
+as novas análises da Fase 2D o preenchem junto da explicação e do estado do
+ranking. A promoção continua explícita e um índice único sobre
+`PromotedClipId` impede que o mesmo clip seja atribuído a dois candidatos.
 
 O novo job `analyze` usa somente `AnalysisRunId` como payload persistente e o
 mesmo `JobQueue` de download, Whisper e FFmpeg. O consumidor continua único para
 evitar disputa de CPU, RAM e VRAM. Cancelamento é verificado entre chunks e
 propagado ao request do Ollama; falha ou cancelamento não altera vídeo,
 transcrição, clips ou renders existentes.
+
+## ADR-016 — Ranking editorial é determinístico e áudio é opcional
+
+O LLM identifica receita, elementos, evidências e sete avaliações independentes;
+ele não decide a nota final nem o Top N. `IRankingPolicy`, em
+`ClipForge.Core`, combina esses dados com sinais medidos localmente usando
+`editorial-ranking-v1`, `content-rubrics-v1` e `objective-signals-v1`. Tipo de
+conteúdo manual prevalece; `auto` gera somente uma sugestão persistida. As
+receitas mapeiam estágios próprios de storytelling, humor/stream, informativo,
+tutorial, esporte e genérico aos elementos estruturados existentes, excluindo
+`notApplicable` sem penalização.
+
+A política normaliza componentes para 0–10, renormaliza pesos indisponíveis e
+registra componentes, fontes, pesos efetivos, notas e códigos de rejeição.
+Contexto, clareza, conclusão quando exigida e limiar absoluto podem eliminar
+todos os candidatos. Apenas representantes mantidos pela deduplicação disputam
+o Top N, com desempate estável; `ReviewState` continua pendente e nenhuma
+promoção para `Clip` ocorre automaticamente. A nota descreve potencial
+editorial e nunca recebe rótulo de previsão de viralização.
+
+`IAudioSignalAnalyzer` permanece fora da política. FFmpeg extrai mono 8 kHz
+temporário uma vez por fingerprint do vídeo; o sistema persiste somente RMS de
+100 ms normalizado pelos percentis 10/95. Energia média, pico e silêncio nas
+bordas entram como auxiliares. Ausência ou falha de áudio é registrada e causa
+reponderação, não falha do job. Versões, configuração, pesos e limiares entram
+no fingerprint da análise, preservando idempotência e reprodutibilidade.

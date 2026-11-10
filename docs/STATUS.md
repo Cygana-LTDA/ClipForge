@@ -34,6 +34,16 @@
 - Job de análise integrado ao consumidor único, com cancelamento no request do
   Ollama, retomada somente de chunks pendentes, isolamento de falha inválida e
   nenhuma renderização automática.
+- Fase 2D concluída: `IRankingPolicy` puro e substituível, rubricas/receitas
+  versionadas para seis tipos de conteúdo, sugestão automática substituível por
+  seleção manual, nota absoluta explicável, rejeição editorial e Top N
+  determinístico após deduplicação.
+- Sinais objetivos locais de duração, cobertura/densidade, confiança, pausas e
+  repetição; `IAudioSignalAnalyzer` opcional com envelope RMS mono 8 kHz
+  cacheado por vídeo, normalização por percentis e reponderação em falhas.
+- Política, rubricas, receitas, pesos, limiares e sinais objetivos incluídos no
+  fingerprint; candidatos preservam componentes, explicação, estado e posição
+  sem promoção automática para `Clip`.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -57,16 +67,17 @@
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 69 testes atuais da API aprovados, incluindo o provedor Ollama simulado,
+- 73 testes atuais da API aprovados, incluindo o provedor Ollama simulado,
   migrations sobre schema legado,
   descoberta parcial, metadados ausentes, cancelamento, backoff, upsert,
   isolamento da pipeline, ordenação compatível com SQLite, unicidade de
   importação e todas as regressões anteriores de mídia, transcrição e yt-dlp.
-- 77 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
+- 88 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
   hash, schema, timestamps, índices, golden de sobreposição, história entre
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
-  JSON estrito, hooks, evidências, receitas, durações, densidade de fala e
-  atomicidade. Com os 69 testes da API, totalizam 146 testes .NET aprovados.
+  JSON estrito, hooks, evidências, receitas, durações, densidade de fala,
+  ranking das seis rubricas, critérios não aplicáveis, rejeição, reponderação e
+  atomicidade. Com os 73 testes da API, totalizam 161 testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -79,6 +90,9 @@
 - A migration da Fase 2C foi reaplicada numa cópia atual do SQLite real: 5
   migrations registradas, 3 projetos, 1 corte, 5 jobs e 2 revisões preservados,
   com `AnalysisRuns`, `AnalysisChunks` e `ClipCandidates` criadas.
+- A migration `AddEditorialRanking` foi aplicada numa nova cópia do SQLite
+  real: 6 migrations, `integrity_check` aprovado, nenhuma violação de chave
+  estrangeira e 3 projetos, 1 corte, 5 jobs e 2 revisões preservados.
 - Backfill real criou 2 revisões sem Whisper: uma compatível com 3.498 palavras
   e uma legada explicitamente incompatível com 0 palavras.
 - Teste real solicitado com `https://www.youtube.com/watch?v=qgnDbQ1aM54`:
@@ -133,15 +147,15 @@
 - A recuperação recomeça o job de modo seguro; não retoma o processo no ponto exato.
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
 - Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
-- Persistência, job de análise, refinamento e deduplicação estão concluídos; o
-  ranking explicável e a interface pertencem às fases 2D e 2E.
+- Persistência, job de análise, refinamento, deduplicação e ranking explicável
+  estão concluídos; a interface de revisão e promoção pertence à Fase 2E.
 
 ## Próxima tarefa recomendada
 
-A Fase 2C está concluída com persistência e fila de análise. O próximo passo da
-trilha de IA é a Fase 2D: implementar `IRankingPolicy`, compor uma nota
-explicável, adicionar sinais objetivos opcionais e selecionar o Top N após a
-deduplicação, sem chamar o resultado de previsão de viralização.
+A Fase 2D está concluída com ranking explicável e sinais objetivos opcionais. O
+próximo passo da trilha de IA é a Fase 2E: expor tipo de conteúdo, ranking,
+componentes, evidências e estados de descarte na interface, com revisão e
+promoção explícita de candidato para `Clip`.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para

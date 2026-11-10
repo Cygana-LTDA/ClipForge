@@ -22,6 +22,14 @@ public sealed record AnalysisRunDto(
     string RubricVersion,
     int CandidateSchemaVersion,
     string ContentType,
+    string EffectiveContentType,
+    string ContentTypeSource,
+    string RankingPolicyVersion,
+    string RankingRubricVersion,
+    string ObjectiveSignalVersion,
+    string RankingPolicyFingerprint,
+    string AudioSignalStatus,
+    string? AudioSignalError,
     int RequestedCandidateCount,
     string AnalysisFingerprint,
     string RawResponsePolicy,
@@ -37,6 +45,9 @@ public sealed record AnalysisRunDto(
     public static AnalysisRunDto From(AnalysisRun run) => new(
         run.Id, run.ProjectId, run.TranscriptRevisionId, run.Status, run.Provider, run.Model,
         run.PromptVersion, run.RubricVersion, run.CandidateSchemaVersion, run.ContentType,
+        run.EffectiveContentType, run.ContentTypeSource, run.RankingPolicyVersion,
+        run.RankingRubricVersion, run.ObjectiveSignalVersion, run.RankingPolicyFingerprint,
+        run.AudioSignalStatus, run.AudioSignalError,
         run.RequestedCandidateCount, run.AnalysisFingerprint, run.RawResponsePolicy, run.ErrorMessage,
         run.CreatedAt, run.StartedAt, run.CompletedAt, run.Chunks.Count,
         run.Chunks.Count(chunk => chunk.Status == AnalysisChunkStatuses.Completed),
@@ -58,6 +69,11 @@ public sealed record ClipCandidateDto(
     string NarrativeElementsJson,
     string EvidenceJson,
     double? EditorialScore,
+    int? RankingPosition,
+    string RankingState,
+    string RankingExplanationJson,
+    string RankingPolicyVersion,
+    string RankingPolicyFingerprint,
     double HookStrengthScore,
     double SelfContainmentScore,
     double PayoffScore,
@@ -78,6 +94,8 @@ public sealed record ClipCandidateDto(
         candidate.StartWordIndex, candidate.EndWordIndex, candidate.StartSeconds, candidate.EndSeconds,
         candidate.Title, candidate.Hook, candidate.Justification, candidate.NarrativeRecipe,
         candidate.NarrativeElementsJson, candidate.EvidenceJson, candidate.EditorialScore,
+        candidate.RankingPosition, candidate.RankingState, candidate.RankingExplanationJson,
+        candidate.RankingPolicyVersion, candidate.RankingPolicyFingerprint,
         candidate.HookStrengthScore, candidate.SelfContainmentScore, candidate.PayoffScore,
         candidate.ClarityScore, candidate.ValueScore, candidate.PacingScore, candidate.ContentFitScore,
         candidate.ObjectiveSignalsJson, candidate.DeduplicationGroupId, candidate.DeduplicationState,
@@ -91,6 +109,8 @@ public sealed class AnalysisService(
     ITranscriptChunker chunker,
     IBoundaryRefiner boundaryRefiner,
     ICandidateDeduplicator deduplicator,
+    IRankingPolicy rankingPolicy,
+    IAudioSignalAnalyzer audioSignalAnalyzer,
     IHighlightProvider provider,
     ILogger<AnalysisService> logger)
 {
@@ -100,19 +120,20 @@ public sealed class AnalysisService(
     };
     private static readonly TranscriptChunkingOptions DefaultChunking = new();
     private static readonly CandidateValidationOptions DefaultValidation = new(MaximumCandidates: 5);
-    private static readonly HashSet<string> ContentTypes =
-        ["auto", "storytelling", "humor_stream", "informative", "tutorial", "other"];
+    private static readonly HashSet<string> LegacyContentTypes =
+        ["storytelling", "humor_stream", "informative", "other"];
 
     public async Task<AnalysisEnqueueResult> PrepareAsync(
         Guid projectId,
         CreateAnalysisRequest request,
         CancellationToken ct)
     {
-        var contentType = string.IsNullOrWhiteSpace(request.ContentType)
+        var requestedContentType = string.IsNullOrWhiteSpace(request.ContentType)
             ? "auto"
             : request.ContentType.Trim().ToLowerInvariant();
-        if (!ContentTypes.Contains(contentType))
+        if (!EditorialContentTypes.Supported.Contains(requestedContentType) && !LegacyContentTypes.Contains(requestedContentType))
             throw new ArgumentException("Tipo de conteúdo inválido.", nameof(request));
+        var contentType = NormalizeContentType(requestedContentType);
         if (request.RequestedCandidateCount is <= 0 or > 100)
             throw new ArgumentException("A quantidade solicitada deve ficar entre 1 e 100.", nameof(request));
 
@@ -139,7 +160,8 @@ public sealed class AnalysisService(
         };
         var execution = new AnalysisExecutionConfiguration(
             contentType, request.RequestedCandidateCount, DefaultChunking, validation,
-            descriptor.ConfigurationJson);
+            descriptor.ConfigurationJson, rankingPolicy.PolicyVersion, rankingPolicy.RubricVersion,
+            rankingPolicy.ObjectiveSignalVersion, rankingPolicy.Fingerprint);
         var configurationJson = JsonSerializer.Serialize(execution, JsonOptions);
         var modelFingerprint = Hash($"{descriptor.Provider}\n{descriptor.Model}\n{descriptor.ConfigurationFingerprint}");
         var configurationFingerprint = Hash(configurationJson);
@@ -152,6 +174,7 @@ public sealed class AnalysisService(
             descriptor.CandidateSchemaVersion.ToString(),
             modelFingerprint,
             DefaultChunking.Fingerprint(),
+            rankingPolicy.Fingerprint,
             configurationFingerprint));
 
         var existing = await db.AnalysisRuns.AsSplitQuery().Include(run => run.Chunks).Include(run => run.Candidates)
@@ -170,6 +193,12 @@ public sealed class AnalysisService(
             RubricVersion = descriptor.RubricVersion,
             CandidateSchemaVersion = descriptor.CandidateSchemaVersion,
             ContentType = contentType,
+            EffectiveContentType = contentType == EditorialContentTypes.Auto ? EditorialContentTypes.Generic : contentType,
+            ContentTypeSource = contentType == EditorialContentTypes.Auto ? "automatic_suggestion" : "manual",
+            RankingPolicyVersion = rankingPolicy.PolicyVersion,
+            RankingRubricVersion = rankingPolicy.RubricVersion,
+            ObjectiveSignalVersion = rankingPolicy.ObjectiveSignalVersion,
+            RankingPolicyFingerprint = rankingPolicy.Fingerprint,
             ConfigurationJson = configurationJson,
             RequestedCandidateCount = request.RequestedCandidateCount,
             TranscriptFingerprint = snapshot.ContentHash,
@@ -204,13 +233,14 @@ public sealed class AnalysisService(
     public async Task ProcessAsync(Guid analysisRunId, Guid jobId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var run = await db.AnalysisRuns.AsSplitQuery().Include(item => item.TranscriptRevision)
+        var run = await db.AnalysisRuns.AsSplitQuery().Include(item => item.Project).Include(item => item.TranscriptRevision)
             .Include(item => item.Chunks).Include(item => item.Candidates)
             .FirstOrDefaultAsync(item => item.Id == analysisRunId, ct)
             ?? throw new InvalidOperationException("Execução de análise não encontrada.");
         var execution = JsonSerializer.Deserialize<AnalysisExecutionConfiguration>(run.ConfigurationJson, JsonOptions)
             ?? throw new InvalidOperationException("A configuração persistida da análise é inválida.");
         EnsureProviderCompatibility(run, provider.Descriptor, execution);
+        EnsureRankingCompatibility(run, execution);
         var snapshot = await ReadSnapshotAsync(run.TranscriptRevision, ct);
         if (!string.Equals(snapshot.ContentHash, run.TranscriptFingerprint, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("A transcrição mudou desde a criação da análise.");
@@ -291,6 +321,8 @@ public sealed class AnalysisService(
         }
 
         ApplyDeduplication(run, snapshot);
+        var audio = await AnalyzeAudioOptionalAsync(run, ct);
+        ApplyRanking(run, snapshot, audio);
         var failed = run.Chunks.Count(item => item.Status == AnalysisChunkStatuses.Failed);
         run.Status = failed == 0 ? AnalysisStatuses.Completed : AnalysisStatuses.CompletedWithErrors;
         run.ErrorMessage = failed == 0 ? null : $"{failed} de {run.Chunks.Count} chunks falharam após a tentativa de reparo.";
@@ -393,6 +425,77 @@ public sealed class AnalysisService(
         };
     }
 
+    private async Task<AudioSignalTimeline?> AnalyzeAudioOptionalAsync(AnalysisRun run, CancellationToken ct)
+    {
+        try
+        {
+            var timeline = await audioSignalAnalyzer.AnalyzeAsync(run.Project, ct);
+            run.AudioSignalStatus = timeline is null ? AudioSignalStatuses.Unavailable : AudioSignalStatuses.Completed;
+            run.AudioSignalError = null;
+            return timeline;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "O sinal de áudio opcional da análise {AnalysisRunId} não pôde ser calculado", run.Id);
+            run.AudioSignalStatus = AudioSignalStatuses.Failed;
+            run.AudioSignalError = Limit(exception.Message, 1000);
+            return null;
+        }
+    }
+
+    private void ApplyRanking(AnalysisRun run, TranscriptSnapshot snapshot, AudioSignalTimeline? audio)
+    {
+        var effectiveContentType = run.ContentType == EditorialContentTypes.Auto
+            ? SuggestContentType(run.Candidates.Where(candidate => candidate.DeduplicationState == CandidateDeduplicationStates.Kept))
+            : run.ContentType;
+        run.EffectiveContentType = effectiveContentType;
+        run.ContentTypeSource = run.ContentType == EditorialContentTypes.Auto ? "automatic_suggestion" : "manual";
+
+        foreach (var candidate in run.Candidates)
+        {
+            var range = new WordRange(candidate.StartWordIndex, candidate.EndWordIndex);
+            var timeRange = new TimestampRange(candidate.StartSeconds, candidate.EndSeconds);
+            var audioSignals = audio?.Measure(timeRange);
+            var objective = ObjectiveSignalCalculator.Calculate(snapshot, range, timeRange,
+                audioSignals?.EnergyPercentile, audioSignals?.PeakPercentile, audioSignals?.BoundarySilenceRatio);
+            var elements = JsonSerializer.Deserialize<CandidateNarrativeElements>(candidate.NarrativeElementsJson, JsonOptions)
+                ?? throw new InvalidOperationException("Os elementos narrativos persistidos são inválidos.");
+            var evidence = JsonSerializer.Deserialize<CandidateEvidence[]>(candidate.EvidenceJson, JsonOptions) ?? [];
+            var result = rankingPolicy.Evaluate(effectiveContentType, new(
+                new(candidate.HookStrengthScore, candidate.SelfContainmentScore, candidate.PayoffScore,
+                    candidate.ClarityScore, candidate.ValueScore, candidate.PacingScore, candidate.ContentFitScore),
+                elements, evidence.Length, objective));
+            candidate.EditorialScore = result.Score;
+            candidate.RankingPosition = null;
+            candidate.RankingState = candidate.DeduplicationState == CandidateDeduplicationStates.Suppressed
+                ? CandidateRankingStates.Suppressed
+                : result.MeetsMinimumQuality ? CandidateRankingStates.Pending : CandidateRankingStates.Rejected;
+            candidate.RankingExplanationJson = JsonSerializer.Serialize(result, JsonOptions);
+            candidate.RankingPolicyVersion = result.PolicyVersion;
+            candidate.RankingPolicyFingerprint = result.PolicyFingerprint;
+            candidate.SpokenWordCount = objective.SpokenWordCount;
+            candidate.SpeechCoverageRatio = objective.SpeechCoverageRatio;
+            candidate.ObjectiveSignalsJson = JsonSerializer.Serialize(objective, JsonOptions);
+        }
+
+        var eligible = run.Candidates
+            .Where(candidate => candidate.RankingState == CandidateRankingStates.Pending)
+            .OrderByDescending(candidate => candidate.EditorialScore)
+            .ThenBy(candidate => candidate.StartSeconds)
+            .ThenBy(candidate => candidate.Id)
+            .ToArray();
+        for (var index = 0; index < eligible.Length; index++)
+        {
+            var selected = index < run.RequestedCandidateCount;
+            eligible[index].RankingState = selected ? CandidateRankingStates.Selected : CandidateRankingStates.NotSelected;
+            eligible[index].RankingPosition = selected ? index + 1 : null;
+        }
+    }
+
     private void ApplyDeduplication(AnalysisRun run, TranscriptSnapshot snapshot)
     {
         foreach (var candidate in run.Candidates)
@@ -453,6 +556,19 @@ public sealed class AnalysisService(
             throw new InvalidOperationException("O provedor, modelo, prompt, rubrica, schema ou configuração mudou desde a criação da análise.");
     }
 
+    private void EnsureRankingCompatibility(AnalysisRun run, AnalysisExecutionConfiguration execution)
+    {
+        if (!string.Equals(run.RankingPolicyVersion, rankingPolicy.PolicyVersion, StringComparison.Ordinal) ||
+            !string.Equals(run.RankingRubricVersion, rankingPolicy.RubricVersion, StringComparison.Ordinal) ||
+            !string.Equals(run.ObjectiveSignalVersion, rankingPolicy.ObjectiveSignalVersion, StringComparison.Ordinal) ||
+            !string.Equals(run.RankingPolicyFingerprint, rankingPolicy.Fingerprint, StringComparison.Ordinal) ||
+            !string.Equals(execution.RankingPolicyVersion, rankingPolicy.PolicyVersion, StringComparison.Ordinal) ||
+            !string.Equals(execution.RankingRubricVersion, rankingPolicy.RubricVersion, StringComparison.Ordinal) ||
+            !string.Equals(execution.ObjectiveSignalVersion, rankingPolicy.ObjectiveSignalVersion, StringComparison.Ordinal) ||
+            !string.Equals(execution.RankingPolicyFingerprint, rankingPolicy.Fingerprint, StringComparison.Ordinal))
+            throw new InvalidOperationException("A política, rubrica, sinais objetivos ou pesos de ranking mudaram desde a criação da análise.");
+    }
+
     private static void EnsureResultCompatibility(AnalysisRun run, HighlightProviderResult result)
     {
         if (!string.Equals(run.Provider, result.Provider, StringComparison.Ordinal) ||
@@ -504,10 +620,41 @@ public sealed class AnalysisService(
 
     private static string Limit(string value, int length) => value.Length <= length ? value : value[..length];
 
+    private static string NormalizeContentType(string value) => value switch
+    {
+        "storytelling" => EditorialContentTypes.Vlog,
+        "humor_stream" => EditorialContentTypes.Stream,
+        "informative" => EditorialContentTypes.PodcastInterview,
+        "other" => EditorialContentTypes.Generic,
+        _ => value
+    };
+
+    private static string SuggestContentType(IEnumerable<ClipCandidate> candidates)
+    {
+        var suggestion = candidates
+            .GroupBy(candidate => candidate.NarrativeRecipe switch
+            {
+                "tutorial" => EditorialContentTypes.Tutorial,
+                "humor_stream" => EditorialContentTypes.Stream,
+                "storytelling" => EditorialContentTypes.Vlog,
+                "informative" => EditorialContentTypes.PodcastInterview,
+                _ => EditorialContentTypes.Generic
+            })
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => group.Key)
+            .FirstOrDefault();
+        return suggestion ?? EditorialContentTypes.Generic;
+    }
+
     private sealed record AnalysisExecutionConfiguration(
         string ContentType,
         int RequestedCandidateCount,
         TranscriptChunkingOptions Chunking,
         CandidateValidationOptions Validation,
-        string ProviderConfigurationJson);
+        string ProviderConfigurationJson,
+        string RankingPolicyVersion,
+        string RankingRubricVersion,
+        string ObjectiveSignalVersion,
+        string RankingPolicyFingerprint);
 }

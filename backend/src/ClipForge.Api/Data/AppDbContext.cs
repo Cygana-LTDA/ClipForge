@@ -67,6 +67,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<AnalysisRun>().Property(r => r.PromptVersion).HasMaxLength(100);
         model.Entity<AnalysisRun>().Property(r => r.RubricVersion).HasMaxLength(100);
         model.Entity<AnalysisRun>().Property(r => r.ContentType).HasMaxLength(50);
+        model.Entity<AnalysisRun>().Property(r => r.EffectiveContentType).HasMaxLength(50);
+        model.Entity<AnalysisRun>().Property(r => r.ContentTypeSource).HasMaxLength(30);
+        model.Entity<AnalysisRun>().Property(r => r.RankingPolicyVersion).HasMaxLength(100);
+        model.Entity<AnalysisRun>().Property(r => r.RankingRubricVersion).HasMaxLength(100);
+        model.Entity<AnalysisRun>().Property(r => r.ObjectiveSignalVersion).HasMaxLength(100);
+        model.Entity<AnalysisRun>().Property(r => r.RankingPolicyFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.AudioSignalStatus).HasMaxLength(30);
+        model.Entity<AnalysisRun>().Property(r => r.AudioSignalError).HasMaxLength(1000);
         model.Entity<AnalysisRun>().Property(r => r.TranscriptFingerprint).HasMaxLength(64);
         model.Entity<AnalysisRun>().Property(r => r.PromptFingerprint).HasMaxLength(64);
         model.Entity<AnalysisRun>().Property(r => r.ModelFingerprint).HasMaxLength(64);
@@ -89,12 +97,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<ClipCandidate>().Property(c => c.Hook).HasMaxLength(400);
         model.Entity<ClipCandidate>().Property(c => c.Justification).HasMaxLength(500);
         model.Entity<ClipCandidate>().Property(c => c.NarrativeRecipe).HasMaxLength(30);
+        model.Entity<ClipCandidate>().Property(c => c.RankingState).HasMaxLength(30);
+        model.Entity<ClipCandidate>().Property(c => c.RankingPolicyVersion).HasMaxLength(100);
+        model.Entity<ClipCandidate>().Property(c => c.RankingPolicyFingerprint).HasMaxLength(64);
         model.Entity<ClipCandidate>().Property(c => c.DeduplicationState).HasMaxLength(30);
         model.Entity<ClipCandidate>().Property(c => c.DeduplicationReason).HasMaxLength(200);
         model.Entity<ClipCandidate>().Property(c => c.ReviewState).HasMaxLength(30);
         model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.SourceChunkIndex, c.SourceCandidateIndex }).IsUnique();
         model.Entity<ClipCandidate>().HasIndex(c => c.PromotedClipId).IsUnique().HasFilter("\"PromotedClipId\" IS NOT NULL");
         model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.DeduplicationState });
+        model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.RankingState, c.RankingPosition });
 
         model.Entity<Job>().HasIndex(j => j.AnalysisRunId).IsUnique().HasFilter("\"AnalysisRunId\" IS NOT NULL");
     }

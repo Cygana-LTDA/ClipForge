@@ -48,7 +48,8 @@ duplicadas.
 `tutorial` ou `other`. Cada elemento editorial aceita `present`, `absent` ou
 `notApplicable`. As receitas são referências flexíveis, não requisitos para
 seleção. Os scores continuam observações independentes entre 0 e 10; pesos,
-nota total e ranking pertencem à Fase 2D.
+nota total e ranking são calculados depois, pela política determinística da
+Fase 2D, sem alterar a identificação produzida pelo modelo.
 
 O array de candidatos pode estar vazio. O limite do schema enviado ao modelo é
 reduzido dinamicamente ao limite efetivo da chamada. Evidências são intervalos
@@ -89,12 +90,17 @@ preservado. Timestamps persistidos continuam derivados de palavras reais.
 Cada `ClipCandidate` registra `AnalysisRunId`, `TranscriptRevisionId`, chunk e
 posição de origem, intervalo refinado, textos editoriais, receita, os seis
 estados narrativos, evidências materializadas, sete componentes de score,
-contagem/cobertura de fala e estados de deduplicação e revisão. O campo de nota
-editorial total permanece nulo até a Fase 2D.
+contagem/cobertura de fala e estados de deduplicação e revisão. Depois da
+deduplicação, `editorial-ranking-v1` persiste nota absoluta, posição/estado,
+componentes, pesos efetivos, versões, fingerprint e motivos de rejeição. Os
+sinais objetivos incluem duração, densidade/cobertura, confiança média,
+pausas, repetição e energia acústica quando disponível.
 
 A deduplicação ocorre depois do refinamento e mantém todos os candidatos
 auditáveis: o representante fica como `kept` e os demais como `suppressed`, com
-grupo e motivo. Um candidato não vira `Clip` automaticamente. A referência
+grupo e motivo. Somente representantes que atingem os limiares disputam o Top
+N; o resultado pode conter zero selecionados. Um candidato não vira `Clip`
+automaticamente. A referência
 opcional de promoção possui restrição única, e a API pode informar quando o
 candidato pertence a uma revisão antiga.
 

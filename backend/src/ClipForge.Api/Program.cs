@@ -35,8 +35,11 @@ builder.Services.AddSingleton<ITranscriptSnapshotReader, TranscriptSnapshotReade
 builder.Services.AddSingleton<ITranscriptChunker, TranscriptChunker>();
 builder.Services.AddSingleton<IBoundaryRefiner, BoundaryRefiner>();
 builder.Services.AddSingleton<ICandidateDeduplicator, CandidateDeduplicator>();
+builder.Services.AddSingleton<IRankingPolicy>(new EditorialRankingPolicy(
+    builder.Configuration.GetSection("Ranking").Get<EditorialRankingOptions>() ?? new EditorialRankingOptions()));
 builder.Services.AddSingleton<IHighlightPromptBuilder, HighlightPromptBuilder>();
 builder.Services.AddSingleton<IHighlightProvider, OllamaHighlightProvider>();
+builder.Services.AddSingleton<IAudioSignalAnalyzer, FfmpegAudioSignalAnalyzer>();
 builder.Services.AddSingleton<AnalysisService>();
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -111,9 +114,17 @@ app.MapGet("/api/analyses/{id:guid}/candidates", async (Guid id, IDbContextFacto
     if (run is null) return Results.NotFound();
     var currentRevisionId = await db.TranscriptRevisions.Where(item => item.ProjectId == run.ProjectId && item.IsCurrent)
         .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(ct);
-    var candidates = await db.ClipCandidates.AsNoTracking().Where(item => item.AnalysisRunId == id)
-        .OrderBy(item => item.DeduplicationState).ThenBy(item => item.StartSeconds).ToListAsync(ct);
-    return Results.Ok(candidates.Select(item => ClipCandidateDto.From(item, currentRevisionId)));
+    var candidates = await db.ClipCandidates.AsNoTracking().Where(item => item.AnalysisRunId == id).ToListAsync(ct);
+    return Results.Ok(candidates.OrderBy(item => item.RankingState switch
+        {
+            CandidateRankingStates.Selected => 0,
+            CandidateRankingStates.NotSelected => 1,
+            CandidateRankingStates.Rejected => 2,
+            CandidateRankingStates.Suppressed => 3,
+            _ => 4
+        }).ThenBy(item => item.RankingPosition ?? int.MaxValue)
+        .ThenByDescending(item => item.EditorialScore).ThenBy(item => item.StartSeconds)
+        .Select(item => ClipCandidateDto.From(item, currentRevisionId)));
 });
 
 app.MapGet("/api/downloads/dependencies", async (YoutubeDownloadService youtube, CancellationToken ct) =>

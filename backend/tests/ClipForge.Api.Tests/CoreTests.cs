@@ -340,7 +340,7 @@ public sealed class TranscriptRevisionTests
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
 
-            Assert.Equal(5, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
             Assert.False(await db.TranscriptRevisions.AnyAsync());
             Assert.False(await db.MonitoredChannels.AnyAsync());
         }

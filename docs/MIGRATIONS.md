@@ -3,9 +3,11 @@
 O ClipForge usa migrations EF Core desde a Fase 2. A migration `Baseline` adota
 bancos antigos criados por `EnsureCreated`; `AddTranscriptRevisions` adiciona o
 contrato imutável de transcrição; `AddMonitoredDiscovery` e
-`AddExternalMediaIdentity` adicionam descoberta e identidade externa; e
+`AddExternalMediaIdentity` adicionam descoberta e identidade externa;
 `AddAnalysisPipeline` cria `AnalysisRuns`, `AnalysisChunks` e
-`ClipCandidates`, além do payload `AnalysisRunId` em `Jobs`. A API aplica
+`ClipCandidates`, além do payload `AnalysisRunId` em `Jobs`; e
+`AddEditorialRanking` acrescenta versões/fingerprint da política, tipo efetivo,
+estado do áudio e explicação/posição/estado do ranking. A API aplica
 migrations com `MigrateAsync` na inicialização.
 
 ## Primeira migração validada
@@ -38,6 +40,15 @@ O schema impõe unicidade de fingerprint por `AnalysisRun`, de janela por
 `PromotedClipId` quando preenchido. Análises e candidatos permanecem vinculados
 à revisão que os originou, permitindo auditoria mesmo depois de uma nova
 retranscrição.
+
+## Validação da Fase 2D
+
+Em 10 de novembro de 2026, `AddEditorialRanking` foi aplicada numa nova cópia
+byte a byte do SQLite real. O ensaio chegou a 6 migrations, `integrity_check`
+retornou `ok`, `foreign_key_check` não encontrou violações e foram preservados
+3 projetos, 1 corte, 5 jobs e 2 revisões. As colunas de ranking foram
+confirmadas em `ClipCandidates`; a cópia temporária não substituiu o banco de
+trabalho.
 
 ## Restaurar o backup
 

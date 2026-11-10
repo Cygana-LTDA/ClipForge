@@ -26,6 +26,15 @@ O refinador expande para pontuação/pausas locais de forma idempotente. A
 deduplicação agrupa por IoU, cobertura do intervalo menor, proximidade de bordas
 e Jaccard textual normalizado, preservando o candidato de maior nota.
 
+`IRankingPolicy` também pertence ao núcleo puro. `editorial-ranking-v1` aplica
+rubricas e receitas versionadas para podcast/entrevista, tutorial, vlog,
+stream, esporte e conteúdo genérico. Scores do LLM e sinais medidos permanecem
+componentes separados; pesos disponíveis são normalizados, elementos
+`notApplicable` são excluídos e limiares explícitos podem rejeitar contexto,
+clareza ou conclusão insuficientes. O resultado inclui nota absoluta de 0 a
+10, componentes, pesos efetivos, notas e códigos de rejeição; não calcula
+percentil nem probabilidade de viralização.
+
 `ICandidateParserValidator` define o contrato JSON fechado e versionado que será
 compartilhado por qualquer provedor de highlights. Ele rejeita markdown, texto
 adicional, campos desconhecidos/duplicados, timestamps sugeridos, tipos errados
@@ -66,8 +75,18 @@ candidatos com a indicação de pertencerem ou não à revisão atual.
 
 Depois da validação do provider, boundaries são refinados contra a mesma
 snapshot e a deduplicação temporal/textual é aplicada ao conjunto persistido.
-O score médio usado apenas para escolher o representante do grupo duplicado não
-é publicado como nota editorial; ranking e Top N pertencem à Fase 2D.
+O score médio usado para escolher o representante do grupo duplicado continua
+interno. Em seguida, `IRankingPolicy` calcula sinais objetivos, aplica a rubrica
+do tipo manual ou sugerido, rejeita mínimos editoriais e seleciona o Top N de
+forma determinística. A identificação narrativa continua vindo do LLM; a
+decisão de ranking pertence ao sistema.
+
+`IAudioSignalAnalyzer` é independente do ranking. A implementação FFmpeg cria
+PCM mono de 8 kHz temporário, calcula RMS em janelas de 100 ms, normaliza pelos
+percentis 10/95 do próprio vídeo e persiste apenas o envelope versionado. O
+cache evita nova extração em análises seguintes. Energia, pico e silêncio nas
+bordas são auxiliares opcionais; falha acústica é registrada e nunca falha a
+análise editorial.
 
 ### Persistência
 
@@ -81,7 +100,10 @@ origem, schema, modelo/configuração e compatibilidade com análise por palavra
 e schema, configuração e fingerprints. `AnalysisChunk` é o checkpoint por
 janela e preserva checksum, tentativas, métricas e erro sanitizado.
 `ClipCandidate` guarda o resultado validado e refinado, o harness editorial,
-evidências materializadas, sinais objetivos e estados de deduplicação/revisão.
+evidências materializadas, sinais objetivos, nota/componentes explicáveis,
+posição/estado do ranking e estados de deduplicação/revisão. `AnalysisRun`
+também fixa tipo solicitado/efetivo, origem manual/automática e versões e
+fingerprint da política, rubricas e sinais.
 Ele não é um `Clip`; `PromotedClipId` é opcional e único. Respostas brutas do
 modelo e cópias do transcript não são armazenadas.
 
@@ -121,14 +143,14 @@ Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en
 4. A fila baixa a mídia, extrai áudio/inicia o worker Python, analisa uma revisão
    válida por chunks no Ollama ou inicia a renderização.
 5. Uma análise valida índices contra palavras reais, refina boundaries,
-   deduplica e persiste candidatos separados de `Clip`; nenhum candidato é
-   renderizado automaticamente.
+   deduplica, mede sinais, ranqueia e persiste candidatos separados de `Clip`;
+   nenhum candidato é promovido ou renderizado automaticamente.
 6. O resultado e o estado são persistidos no SQLite; transcrições legadas
    ganham uma revisão inicial sem executar Whisper, e as que não possuem
    palavras ficam explicitamente incompatíveis com análise automática.
 7. O frontend consulta jobs e atualiza o projeto. A revisão visual dos
-   candidatos permanece para a Fase 2E; os endpoints da 2C já permitem criar e
-   consultar análises.
+   candidatos permanece para a Fase 2E; os endpoints já permitem criar e
+   consultar análises e o ranking explicável.
 
 ## Segurança local
 
