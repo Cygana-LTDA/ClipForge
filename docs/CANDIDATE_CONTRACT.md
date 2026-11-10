@@ -104,6 +104,13 @@ automaticamente. A referência
 opcional de promoção possui restrição única, e a API pode informar quando o
 candidato pertence a uma revisão antiga.
 
+Na revisão manual, tempos ajustados não substituem o contrato por palavras: a
+API relê a revisão de origem, seleciona as palavras sobrepostas ao intervalo e
+materializa novamente `StartWordIndex`, `EndWordIndex`, `StartSeconds` e
+`EndSeconds`. Aprovação e rejeição são persistidas separadamente do ranking.
+Somente um candidato aprovado e pertencente à revisão atual pode ser promovido;
+a operação idempotente cria um único `Clip` `draft` e nunca inicia renderização.
+
 O JSON bruto do modelo não é persistido. Checkpoints guardam apenas tentativas,
 erros determinísticos sanitizados e métricas; o contrato validado e a
 transcrição versionada são as fontes auditáveis.

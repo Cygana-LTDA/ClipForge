@@ -41,6 +41,7 @@ builder.Services.AddSingleton<IHighlightPromptBuilder, HighlightPromptBuilder>()
 builder.Services.AddSingleton<IHighlightProvider, OllamaHighlightProvider>();
 builder.Services.AddSingleton<IAudioSignalAnalyzer, FfmpegAudioSignalAnalyzer>();
 builder.Services.AddSingleton<AnalysisService>();
+builder.Services.AddSingleton<CandidateReviewService>();
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -125,6 +126,38 @@ app.MapGet("/api/analyses/{id:guid}/candidates", async (Guid id, IDbContextFacto
         }).ThenBy(item => item.RankingPosition ?? int.MaxValue)
         .ThenByDescending(item => item.EditorialScore).ThenBy(item => item.StartSeconds)
         .Select(item => ClipCandidateDto.From(item, currentRevisionId)));
+});
+
+app.MapPut("/api/candidates/{id:guid}/review", async (Guid id, UpdateCandidateReviewRequest input,
+    CandidateReviewService reviews, CancellationToken ct) =>
+{
+    try
+    {
+        var result = await reviews.UpdateAsync(id, input, ct);
+        return Results.Ok(ClipCandidateDto.From(result.Candidate, result.CurrentRevisionId));
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or TranscriptValidationException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/api/candidates/{id:guid}/promote", async (Guid id, PromoteCandidateRequest input,
+    CandidateReviewService reviews, CancellationToken ct) =>
+{
+    try
+    {
+        var result = await reviews.PromoteAsync(id, input, ct);
+        return result.AlreadyPromoted
+            ? Results.Ok(ClipDto.From(result.Clip))
+            : Results.Created($"/api/clips/{result.Clip.Id}", ClipDto.From(result.Clip));
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
 });
 
 app.MapGet("/api/downloads/dependencies", async (YoutubeDownloadService youtube, CancellationToken ct) =>

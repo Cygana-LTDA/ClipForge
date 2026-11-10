@@ -292,6 +292,8 @@ public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeSh
 public sealed record DecideDiscoveryRequest(string State);
 public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
 public sealed record CreateAnalysisRequest(string ContentType = "auto", int RequestedCandidateCount = 10);
+public sealed record UpdateCandidateReviewRequest(string State, double StartSeconds, double EndSeconds);
+public sealed record PromoteCandidateRequest(bool SubtitlesEnabled = true);
 public sealed record ProjectDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt)
 {
     public static ProjectDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt);

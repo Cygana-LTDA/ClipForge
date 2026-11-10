@@ -1,8 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2D com ranking
-editorial explicável, rubricas por tipo de conteúdo, sinais objetivos e áudio
-leve opcional integrados à persistência e à fila da Fase 2C.
+Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2E com revisão
+visual, preview no vídeo original, decisões editoriais persistidas e promoção
+idempotente para o fluxo de cortes existente.
 
 ## Legenda e princípios
 
@@ -651,18 +651,33 @@ As notas representam potencial editorial, não probabilidade estatística de vir
 
 Dependências: candidatos persistidos e ranking explicável.
 
-- [ ] Adicionar uma área de candidatos ao projeto atual.
-- [ ] Mostrar título, intervalo, nota, componentes e justificativa.
-- [ ] Mostrar se o candidato pertence a uma revisão antiga da transcrição.
-- [ ] Permitir preview no vídeo original sem renderização prévia.
-- [ ] Permitir aprovar, rejeitar e ajustar início/fim.
-- [ ] Integrar futuras correções de legenda sem criar um segundo editor.
-- [ ] Adicionar a ação “Transformar em corte”.
-- [ ] Fazer a promoção criar exatamente um `Clip` usando as validações
+- [x] Adicionar uma área de candidatos ao projeto atual.
+- [x] Mostrar título, intervalo, nota, componentes e justificativa.
+- [x] Mostrar se o candidato pertence a uma revisão antiga da transcrição.
+- [x] Permitir preview no vídeo original sem renderização prévia.
+- [x] Permitir aprovar, rejeitar e ajustar início/fim.
+- [x] Integrar futuras correções de legenda sem criar um segundo editor.
+- [x] Adicionar a ação “Transformar em corte”.
+- [x] Fazer a promoção criar exatamente um `Clip` usando as validações
   existentes.
-- [ ] Manter renderização como uma ação posterior e explícita do usuário.
-- [ ] Reutilizar preview, SRT, render e download existentes.
-- [ ] Preservar o fluxo manual mesmo quando Ollama não estiver instalado.
+- [x] Manter renderização como uma ação posterior e explícita do usuário.
+- [x] Reutilizar preview, SRT, render e download existentes.
+- [x] Preservar o fluxo manual mesmo quando Ollama não estiver instalado.
+
+### Evidências da entrega
+
+- Área React integrada ao projeto com criação/reutilização de análise,
+  histórico, tipo solicitado/efetivo, ranking, componentes, evidências,
+  descartes, deduplicação e estado de revisão.
+- Preview limitado no `<video>` original; nenhum arquivo ou job de render é
+  criado antes da ação posterior no corte promovido.
+- Ajustes temporais convertidos novamente em índices e timestamps de palavras
+  da revisão de origem; candidatos antigos ficam auditáveis e não promovíveis.
+- Promoção serializada e transacional, idempotente sob chamadas concorrentes,
+  com exatamente um `Clip` em `draft` e sem job de render automático.
+- 165 testes .NET aprovados (77 da API e 88 do núcleo), incluindo 4 testes novos
+  de revisão, ajuste, staleness e promoção concorrente; 5 testes Python e
+  build/lint do frontend também aprovados.
 
 ## Fase 2F — testes, benchmark e avaliação editorial
 

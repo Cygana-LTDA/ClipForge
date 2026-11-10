@@ -68,7 +68,7 @@ O fingerprint fixa revisão, transcript, modelo/configuração, chunking,
 receitas, pesos e limiares do ranking. Respostas brutas são descartadas após
 validação; ficam somente candidatos validados, erros
 sanitizados e métricas de tokens/duração. A revisão visual e a promoção para
-`Clip` continuam reservadas à Fase 2E.
+`Clip` são explícitas na interface e nunca acontecem durante a análise.
 
 ### Ranking editorial explicável
 
@@ -88,6 +88,22 @@ persiste somente o envelope normalizado em
 `data/projects/{id}/analysis/audio-signals-v1.json`. Falha ou ausência do sinal
 acústico apenas repondera os componentes disponíveis. Política, rubricas,
 receitas, limiares, pesos e versão dos sinais fazem parte do fingerprint.
+
+### Revisar e transformar candidatos em cortes
+
+A Fase 2E adiciona ao projeto uma área de seleção local. Escolha o tipo de
+conteúdo e o Top N para iniciar ou reutilizar uma análise; depois consulte o
+histórico, a nota editorial, seus componentes e pesos, evidências literais,
+motivos de descarte e o estado de deduplicação. Candidatos de revisões antigas
+continuam visíveis para auditoria, mas não podem ser promovidos.
+
+O botão de preview posiciona e limita o player do vídeo original, sem criar um
+render. Ajustes de início e fim são encaixados pelo backend em palavras reais da
+mesma `TranscriptRevision`. Aprovar ou rejeitar apenas persiste a decisão do
+revisor. **Transformar em corte** cria de forma idempotente um único `Clip`
+`draft`; renderização, SRT, preview vertical e download continuam nas ações já
+existentes da Fase 1. O formulário manual de cortes permanece disponível mesmo
+sem Ollama.
 
 ## Executar
 
@@ -158,9 +174,9 @@ Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
 ## Limitações do MVP
 
 - Processamento por CPU e uma tarefa pesada por vez.
-- A análise por LLM já possui fila, persistência e ranking explicável no
-  backend; seleção/revisão visual de candidatos ainda não está disponível no
-  frontend.
+- A análise por LLM possui fila, persistência, ranking explicável, revisão e
+  promoção no frontend; calibração editorial com vídeos reais pertence à Fase
+  2F.
 - Enquadramento usa imagem completa sobre fundo desfocado; ainda não há detecção de rosto.
 - O perfil atual força inglês; ainda não há seletor de idioma/modelo no frontend.
 - Nomes próprios ainda podem exigir correção; o campo opcional de contexto/hotwords está planejado.

@@ -1,0 +1,146 @@
+using System.Collections.Concurrent;
+using System.Data;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Core.Transcripts;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services;
+
+public sealed record CandidateReviewResult(ClipCandidate Candidate, Guid? CurrentRevisionId);
+public sealed record CandidatePromotionResult(Clip Clip, bool AlreadyPromoted);
+
+public sealed class CandidateReviewService(
+    IDbContextFactory<AppDbContext> factory,
+    ITranscriptSnapshotReader snapshotReader)
+{
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _promotionLocks = new();
+
+    public async Task<CandidateReviewResult> UpdateAsync(
+        Guid candidateId,
+        UpdateCandidateReviewRequest request,
+        CancellationToken ct)
+    {
+        var state = string.IsNullOrWhiteSpace(request.State) ? "" : request.State.Trim().ToLowerInvariant();
+        if (state is not (CandidateReviewStates.Pending or CandidateReviewStates.Approved or CandidateReviewStates.Rejected))
+            throw new ArgumentException("Estado de revisão inválido.", nameof(request));
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var candidate = await db.ClipCandidates
+            .Include(item => item.AnalysisRun)
+            .Include(item => item.TranscriptRevision)
+            .FirstOrDefaultAsync(item => item.Id == candidateId, ct)
+            ?? throw new KeyNotFoundException("Candidato não encontrado.");
+        var project = await db.Projects.FindAsync([candidate.AnalysisRun.ProjectId], ct)
+            ?? throw new InvalidOperationException("O projeto do candidato não existe mais.");
+
+        if (candidate.PromotedClipId is not null &&
+            (state != CandidateReviewStates.Approved ||
+             Math.Abs(request.StartSeconds - candidate.StartSeconds) > 0.001 ||
+             Math.Abs(request.EndSeconds - candidate.EndSeconds) > 0.001))
+            throw new InvalidOperationException("Um candidato já promovido não pode mais ser alterado.");
+
+        var intervalError = ProjectValidation.ValidateInterval(request.StartSeconds, request.EndSeconds, project.DurationSeconds);
+        if (intervalError is not null) throw new ArgumentException(intervalError, nameof(request));
+
+        var snapshot = await snapshotReader.ReadAsync(ToSource(candidate.TranscriptRevision), ct);
+        var range = SnapToWords(snapshot, request.StartSeconds, request.EndSeconds);
+        var timestamps = WordTimestampMapper.Map(snapshot, range);
+        intervalError = ProjectValidation.ValidateInterval(timestamps.StartSeconds, timestamps.EndSeconds, project.DurationSeconds);
+        if (intervalError is not null) throw new ArgumentException(intervalError, nameof(request));
+
+        candidate.StartWordIndex = range.StartWordIndex;
+        candidate.EndWordIndex = range.EndWordIndex;
+        candidate.StartSeconds = timestamps.StartSeconds;
+        candidate.EndSeconds = timestamps.EndSeconds;
+        candidate.ReviewState = state;
+        await db.SaveChangesAsync(ct);
+
+        var currentRevisionId = await db.TranscriptRevisions
+            .Where(item => item.ProjectId == project.Id && item.IsCurrent)
+            .Select(item => (Guid?)item.Id)
+            .FirstOrDefaultAsync(ct);
+        return new(candidate, currentRevisionId);
+    }
+
+    public async Task<CandidatePromotionResult> PromoteAsync(
+        Guid candidateId,
+        PromoteCandidateRequest request,
+        CancellationToken ct)
+    {
+        var gate = _promotionLocks.GetOrAdd(candidateId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            await using var db = await factory.CreateDbContextAsync(ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var candidate = await db.ClipCandidates
+                .Include(item => item.AnalysisRun)
+                .FirstOrDefaultAsync(item => item.Id == candidateId, ct)
+                ?? throw new KeyNotFoundException("Candidato não encontrado.");
+
+            if (candidate.PromotedClipId is Guid existingId)
+            {
+                var existing = await db.Clips.FindAsync([existingId], ct)
+                    ?? throw new InvalidOperationException("O corte promovido não existe mais.");
+                await transaction.CommitAsync(ct);
+                return new(existing, true);
+            }
+
+            var currentRevisionId = await db.TranscriptRevisions
+                .Where(item => item.ProjectId == candidate.AnalysisRun.ProjectId && item.IsCurrent)
+                .Select(item => (Guid?)item.Id)
+                .FirstOrDefaultAsync(ct);
+            if (currentRevisionId != candidate.TranscriptRevisionId)
+                throw new InvalidOperationException("Este candidato pertence a uma revisão antiga da transcrição e não pode ser promovido.");
+            if (candidate.ReviewState != CandidateReviewStates.Approved)
+                throw new InvalidOperationException("Aprove o candidato antes de transformá-lo em corte.");
+
+            var projectDuration = await db.Projects.Where(item => item.Id == candidate.AnalysisRun.ProjectId)
+                .Select(item => (double?)item.DurationSeconds).FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("O projeto do candidato não existe mais.");
+            var intervalError = ProjectValidation.ValidateInterval(candidate.StartSeconds, candidate.EndSeconds, projectDuration);
+            if (intervalError is not null) throw new InvalidOperationException(intervalError);
+
+            var clip = new Clip
+            {
+                Id = Guid.NewGuid(),
+                ProjectId = candidate.AnalysisRun.ProjectId,
+                Title = string.IsNullOrWhiteSpace(candidate.Title) ? "Corte sugerido" : candidate.Title.Trim(),
+                StartSeconds = candidate.StartSeconds,
+                EndSeconds = candidate.EndSeconds,
+                SubtitlesEnabled = request.SubtitlesEnabled,
+                Status = "draft"
+            };
+            db.Clips.Add(clip);
+            candidate.PromotedClip = clip;
+            candidate.PromotedClipId = clip.Id;
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return new(clip, false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static WordRange SnapToWords(TranscriptSnapshot snapshot, double startSeconds, double endSeconds)
+    {
+        snapshot.EnsureWordAnalysisCompatible();
+        var start = snapshot.Words.FirstOrDefault(word => word.EndSeconds > startSeconds);
+        var end = snapshot.Words.LastOrDefault(word => word.StartSeconds < endSeconds);
+        if (start is null || end is null || end.Index < start.Index)
+            throw new ArgumentException("O intervalo ajustado precisa conter ao menos uma palavra transcrita.");
+        return new(start.Index, end.Index);
+    }
+
+    private static TranscriptRevisionSource ToSource(TranscriptRevision revision) => new(
+        revision.SchemaVersion,
+        revision.JsonPath,
+        revision.DurationSeconds,
+        revision.WordCount,
+        revision.IsWordAnalysisCompatible,
+        revision.IncompatibilityReason,
+        revision.ContentHash);
+}

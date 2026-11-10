@@ -44,6 +44,12 @@
 - Política, rubricas, receitas, pesos, limiares e sinais objetivos incluídos no
   fingerprint; candidatos preservam componentes, explicação, estado e posição
   sem promoção automática para `Clip`.
+- Fase 2E concluída: área React de candidatos com tipo de conteúdo, histórico,
+  ranking/componentes/evidências, descartes, staleness, preview no vídeo
+  original, aprovação, rejeição e ajuste temporal ancorado em palavras.
+- Promoção explícita e idempotente cria exatamente um `Clip` `draft`, bloqueia
+  revisões antigas e mantém renderização, SRT e download como ações posteriores
+  do fluxo existente; o formulário manual continua independente do Ollama.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -67,7 +73,8 @@
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 73 testes atuais da API aprovados, incluindo o provedor Ollama simulado,
+- 77 testes atuais da API aprovados, incluindo revisão e promoção concorrente,
+  o provedor Ollama simulado,
   migrations sobre schema legado,
   descoberta parcial, metadados ausentes, cancelamento, backoff, upsert,
   isolamento da pipeline, ordenação compatível com SQLite, unicidade de
@@ -77,7 +84,7 @@
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
   JSON estrito, hooks, evidências, receitas, durações, densidade de fala,
   ranking das seis rubricas, critérios não aplicáveis, rejeição, reponderação e
-  atomicidade. Com os 73 testes da API, totalizam 161 testes .NET aprovados.
+  atomicidade. Com os 77 testes da API, totalizam 165 testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -147,15 +154,14 @@
 - A recuperação recomeça o job de modo seguro; não retoma o processo no ponto exato.
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
 - Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
-- Persistência, job de análise, refinamento, deduplicação e ranking explicável
-  estão concluídos; a interface de revisão e promoção pertence à Fase 2E.
+- A calibração do ranking com um conjunto editorial real e comparação cega de
+  modelos ainda pertence à Fase 2F.
 
 ## Próxima tarefa recomendada
 
-A Fase 2D está concluída com ranking explicável e sinais objetivos opcionais. O
-próximo passo da trilha de IA é a Fase 2E: expor tipo de conteúdo, ranking,
-componentes, evidências e estados de descarte na interface, com revisão e
-promoção explícita de candidato para `Clip`.
+A Fase 2E está concluída com revisão visual e promoção explícita. O próximo
+passo da trilha de IA é exclusivamente a Fase 2F: regressão ampliada, benchmark
+comparável e avaliação editorial cega para calibrar ranking e modelo.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para

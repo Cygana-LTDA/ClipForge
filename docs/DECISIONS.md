@@ -163,3 +163,19 @@ temporário uma vez por fingerprint do vídeo; o sistema persiste somente RMS de
 bordas entram como auxiliares. Ausência ou falha de áudio é registrada e causa
 reponderação, não falha do job. Versões, configuração, pesos e limiares entram
 no fingerprint da análise, preservando idempotência e reprodutibilidade.
+
+## ADR-017 — Revisão ancora ajustes em palavras e promoção não renderiza
+
+A interface da Fase 2E usa o player do vídeo original para preview imediato e
+não cria proxy nem MP4 temporário. Início e fim escolhidos pelo usuário são
+tratados como intenção de edição: a API relê a revisão de origem, encaixa o
+intervalo nas palavras sobrepostas e persiste novamente índices e timestamps
+medidos. Isso preserva o contrato temporal da Fase 2A e deixa futuras correções
+de legenda para o editor versionado, sem introduzir uma segunda superfície.
+
+`pending`, `approved` e `rejected` são decisões humanas independentes do estado
+do ranking. Uma promoção exige `approved` e a revisão ainda atual, é serializada
+por candidato e executada numa transação. Ela cria ou devolve exatamente um
+`Clip` `draft`, sem `Job` de render. Assim, preview vertical, SRT, FFmpeg e
+download continuam sendo o pipeline da Fase 1 e o formulário manual permanece
+funcional sem Ollama.

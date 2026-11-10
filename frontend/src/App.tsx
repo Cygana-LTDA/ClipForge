@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
+import CandidateReviewPanel from './CandidateReviewPanel'
 
 const API = 'http://127.0.0.1:5187/api'
 
@@ -61,6 +62,8 @@ function App() {
   const [discoveryMinimum, setDiscoveryMinimum] = useState('')
   const [showChannelForm, setShowChannelForm] = useState(false)
   const [approval, setApproval] = useState<Discovery | null>(null)
+  const playerRef = useRef<HTMLVideoElement>(null)
+  const previewEndRef = useRef<number | null>(null)
 
   const loadProjects = useCallback(async () => {
     try { setProjects(await request<Project[]>('/projects')) }
@@ -68,6 +71,7 @@ function App() {
   }, [])
 
   const loadProject = useCallback(async (id: string) => {
+    previewEndRef.current = null
     const project = await request<Project>(`/projects/${id}`)
     setSelected(project)
     if (project.hasTranscript) {
@@ -239,6 +243,15 @@ function App() {
     finally { setBusy(false) }
   }
 
+  function previewCandidate(start: number, end: number) {
+    const player = playerRef.current
+    if (!player || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return
+    previewEndRef.current = end
+    player.currentTime = start
+    void player.play().catch(() => undefined)
+    player.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
   return <div className="app-shell">
     <aside>
       <div className="brand"><span className="brand-mark">◆</span><span>ClipForge</span></div>
@@ -282,11 +295,13 @@ function App() {
         <div className="steps"><span><b>01</b> Importe</span><i>→</i><span><b>02</b> Transcreva</span><i>→</i><span><b>03</b> Crie o corte</span><i>→</i><span><b>04</b> Exporte</span></div>
       </section> : <>
         <section className="workspace-grid">
-          <div className="card player-card"><div className="card-title"><span>Vídeo original</span><small>{selected.width}×{selected.height} · {selected.videoCodec}</small></div><video controls src={`${API}/projects/${selected.id}/video`} /></div>
+          <div className="card player-card"><div className="card-title"><span>Vídeo original</span><small>{selected.width}×{selected.height} · {selected.videoCodec}</small></div><video ref={playerRef} controls src={`${API}/projects/${selected.id}/video`} onTimeUpdate={event => { const end = previewEndRef.current; if (end !== null && event.currentTarget.currentTime >= end) { event.currentTarget.pause(); previewEndRef.current = null } }} /></div>
           <div className="card transcript-card"><div className="card-title"><span>Transcrição</span>{transcript && <div className="transcript-tools"><small>{transcript.language?.toUpperCase()} · {transcript.segments.length} segmentos{transcript.wordTimestamps ? ' · palavras sincronizadas' : ''}</small><button className="mini-button" disabled={busy} onClick={transcribe}>Retranscrever</button></div>}</div>
             {transcript ? <div className="segments">{transcript.segments.map((s, i) => <button key={i} onClick={() => navigator.clipboard.writeText(s.text)}><time>{formatTime(s.start)}</time><span>{s.text}</span></button>)}</div> : <div className="empty"><span>≋</span><h3>Transcrição ainda não criada</h3><p>Whisper será executado localmente em CPU.</p><button className="primary" disabled={busy || !selected.hasAudio} onClick={transcribe}>{selected.hasAudio ? 'Transcrever vídeo' : 'Vídeo sem áudio'}</button></div>}
           </div>
         </section>
+
+        <CandidateReviewPanel projectId={selected.id} hasTranscript={selected.hasTranscript} onPreview={previewCandidate} onPromoted={() => loadProject(selected.id)}/>
 
         <section className="card clip-form"><div><span className="section-kicker">NOVO CORTE</span><h2>Defina o trecho</h2><p>Escolha os timestamps e prepare um vídeo vertical 9:16.</p></div>
           <form onSubmit={createClip}><label>Título<input name="title" placeholder="Ex.: A decisão que mudou tudo" required /></label><label>Início (segundos)<input name="start" type="number" min="0" max={selected.durationSeconds} step="0.1" defaultValue="0" required /></label><label>Fim (segundos)<input name="end" type="number" min="0.1" max={selected.durationSeconds} step="0.1" defaultValue={Math.min(60, Math.floor(selected.durationSeconds))} required /></label><label className="check"><input name="subtitles" type="checkbox" defaultChecked disabled={!selected.hasTranscript}/><span>Incluir legendas{!selected.hasTranscript && <small> Transcreva primeiro</small>}</span></label><button className="primary" disabled={busy}>Criar corte</button></form>

@@ -4,7 +4,12 @@
 
 ### Frontend
 
-React 19 + TypeScript + Vite. Interface responsiva escura com dashboard, upload ou importação por URL, consulta de metadados, progresso/cancelamento de download, player, transcrição, formulário de cortes, polling de jobs, prévia e exportação. Comunica-se somente com a API local em `127.0.0.1:5187`.
+React 19 + TypeScript + Vite. Interface responsiva escura com dashboard, upload
+ou importação por URL, consulta de metadados, progresso/cancelamento, player,
+transcrição, formulário manual de cortes, revisão de candidatos, prévia e
+exportação. A área editorial cria/reutiliza análises, mostra o histórico e os
+componentes explicáveis e controla o mesmo player original para preview sem
+renderização. Comunica-se somente com a API local em `127.0.0.1:5187`.
 
 ### API
 
@@ -88,6 +93,19 @@ cache evita nova extração em análises seguintes. Energia, pico e silêncio na
 bordas são auxiliares opcionais; falha acústica é registrada e nunca falha a
 análise editorial.
 
+### Revisão e promoção
+
+`CandidateReviewService` persiste `pending`, `approved` ou `rejected` e ajusta
+o intervalo somente após reler a `TranscriptRevision` de origem. Tempos
+informados pela interface são encaixados nas palavras reais e novamente
+validados pelo contrato de clips. `PUT /api/candidates/{id}/review` registra a
+decisão; `POST /api/candidates/{id}/promote` exige aprovação e revisão atual.
+
+A promoção é serializada por candidato e transacional. Repetições retornam o
+mesmo `Clip`; chamadas concorrentes criam exatamente um registro `draft`.
+Nenhum job é criado nessa operação. O corte promovido entra no fluxo já
+existente, no qual renderização e download continuam explícitos.
+
 ### Persistência
 
 Entity Framework Core + SQLite, evoluído por migrations. Entidades principais:
@@ -104,8 +122,11 @@ evidências materializadas, sinais objetivos, nota/componentes explicáveis,
 posição/estado do ranking e estados de deduplicação/revisão. `AnalysisRun`
 também fixa tipo solicitado/efetivo, origem manual/automática e versões e
 fingerprint da política, rubricas e sinais.
-Ele não é um `Clip`; `PromotedClipId` é opcional e único. Respostas brutas do
-modelo e cópias do transcript não são armazenadas.
+Ele não é um `Clip`; `PromotedClipId` é opcional e único. Estado de revisão e
+boundaries ajustados permanecem no candidato, enquanto o `Clip` promovido é a
+entrada para o fluxo de produção atual. Respostas brutas do modelo e cópias do
+transcript não são armazenadas. A Fase 2E reutiliza as colunas já criadas na
+Fase 2C/2D e não requer nova migration.
 
 O download guarda seu payload de recuperação em `download-request.json`. Jobs
 mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao
@@ -148,9 +169,10 @@ Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en
 6. O resultado e o estado são persistidos no SQLite; transcrições legadas
    ganham uma revisão inicial sem executar Whisper, e as que não possuem
    palavras ficam explicitamente incompatíveis com análise automática.
-7. O frontend consulta jobs e atualiza o projeto. A revisão visual dos
-   candidatos permanece para a Fase 2E; os endpoints já permitem criar e
-   consultar análises e o ranking explicável.
+7. O frontend consulta jobs, revisa candidatos sobre o player original e
+   persiste aprovação, rejeição ou boundaries ajustados.
+8. Somente “Transformar em corte” promove um candidato atual e aprovado para
+   um único `Clip`; renderização continua sendo uma ação separada.
 
 ## Segurança local
 

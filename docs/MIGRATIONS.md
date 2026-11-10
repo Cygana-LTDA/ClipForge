@@ -50,6 +50,15 @@ retornou `ok`, `foreign_key_check` não encontrou violações e foram preservado
 confirmadas em `ClipCandidates`; a cópia temporária não substituiu o banco de
 trabalho.
 
+## Fase 2E sem alteração de schema
+
+A revisão e promoção reutilizam `ReviewState` e `PromotedClipId`, introduzidos
+por `AddAnalysisPipeline`, e os boundaries persistidos do candidato. Portanto a
+Fase 2E não adiciona migration. A garantia operacional de uma promoção por
+candidato combina serialização local, transação SQLite e a referência única já
+existente; os testes concorrentes confirmam um único `Clip` e nenhum job de
+render.
+
 ## Restaurar o backup
 
 Feche completamente a API antes de restaurar. Preserve o banco atual para
