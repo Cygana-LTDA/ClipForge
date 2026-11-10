@@ -353,15 +353,32 @@ public sealed class CandidateParserValidatorTests
     }
 
     [Fact]
-    public async Task Any_invalid_candidate_rejects_the_whole_response_atomically()
+    public async Task Invalid_candidate_keeps_verified_siblings_available_but_response_invalid()
     {
         var (snapshot, chunk) = await Context();
 
         var result = Parse(Response(Candidate(), Candidate(hook: "invented words")), snapshot, chunk);
 
         Assert.False(result.IsValid);
-        Assert.Empty(result.Candidates);
+        Assert.True(result.HasUsableCandidateSubset);
+        Assert.Single(result.Candidates);
         AssertError(result, "hook_not_found", "$.candidates[1].hook");
+    }
+
+    [Fact]
+    public async Task Root_contract_error_never_exposes_a_usable_subset()
+    {
+        var (snapshot, chunk) = await Context();
+        var response = Response(Candidate()).Replace(
+            "{\"schemaVersion\":2,",
+            "{\"schemaVersion\":2,\"unexpected\":true,");
+
+        var result = Parse(response, snapshot, chunk);
+
+        Assert.False(result.IsValid);
+        Assert.False(result.HasUsableCandidateSubset);
+        Assert.Empty(result.Candidates);
+        AssertError(result, "unknown_property", "$.unexpected");
     }
 
     [Fact]

@@ -81,20 +81,21 @@ separado desativado, uma janela por vez e nenhuma chave ou API paga.
 O transcript é dado não confiável, serializado com índices globais por palavra.
 Somente o JSON exato em `message.content` é aceito. O provider não extrai JSON de
 markdown ou prosa, não converte tipos e não corrige índices. O parser
-determinístico valida a resposta de forma atômica; uma única regeneração recebe
-somente códigos/caminhos e valores temporais calculados pelo servidor. Uma
-segunda falha descarta o chunk, sem transformar resposta ambígua em candidato.
+determinístico valida cada candidato e a raiz; uma única regeneração recebe
+somente códigos/caminhos e valores temporais calculados pelo servidor. Após o
+reparo, irmãos integralmente válidos podem sobreviver, mas erros de raiz/schema
+e todo candidato inválido continuam descartados.
 
-O harness editorial usa `highlight-v2` e `narrative-rubric-v1`. Receitas
+O harness editorial usa `highlight-v3` e `narrative-rubric-v1`. Receitas
 narrativas são referências flexíveis e os elementos editoriais distinguem
 presença, ausência e não aplicabilidade. Evidência não é texto livre do modelo:
 o contrato recebe intervalos de palavras e materializa o texto literal depois
 da validação. Isso torna fala inventada irrepresentável nesse campo.
 
 O teste real mostrou que a janela provisória de sete minutos induzia o modelo
-4B a selecionar todo o contexto. O default foi recalibrado para 90 segundos com
-30 segundos de sobreposição, alinhado ao maior candidato permitido. O schema
-enviado ao Ollama também reduz `maxItems` ao limite efetivo da chamada.
+4B a selecionar todo o contexto. Após o benchmark inicial, o default foi
+recalibrado para 120 segundos com 45 segundos de sobreposição e candidatos de
+15–75 segundos. O schema enviado ao Ollama reduz `maxItems` a três.
 
 Formato válido não significa boa escolha editorial. Os scores do modelo não são
 tratados como probabilidades e o modelo padrão poderá mudar somente após
@@ -189,8 +190,9 @@ o repositório guarda somente manifesto, agregados e hashes. A revisão recebe
 aliases determinísticos e a chave modelo/alias só é consultada depois das
 decisões editoriais.
 
-Respostas inválidas continuam atômicas e nunca são persistidas como
-candidatos. Para não perder observabilidade, o erro tipado do provider carrega
+Respostas com erro de raiz continuam atômicas. Em erros restritos a candidatos,
+somente irmãos que passaram por toda a validação podem sobreviver; o inválido
+nunca é persistido. Para não perder observabilidade, o erro tipado carrega
 quantidade de tentativas e uso acumulado das duas chamadas. Esses dados entram
 no `AnalysisChunk` e no benchmark, mas resposta bruta e prompt completo
 continuam descartados.
@@ -201,8 +203,8 @@ reexecução desnecessária sem tornar a chamada externa não cancelável: duran
 request, o token continua propagado normalmente.
 
 Metas editoriais exigem cobertura suficiente, não apenas percentuais
-condicionais favoráveis. A primeira execução manteve dois de dois candidatos,
-mas dois modelos produziram zero e 17 de 18 chunks foram rejeitados. Por isso
-as metas de `precision@5`, boundaries e redundância não foram consideradas
-validadas e a Fase 2G permanece bloqueada. O modelo padrão não muda antes de um
-novo benchmark com cobertura recuperada e fontes independentes.
+condicionais favoráveis. A repetição calibrada reduziu falhas de 17/18 para
+6/18 chunks, mas nenhum modelo combinou cobertura, precisão, boundaries e perda
+de borda aceitáveis. O corpus permaneceu em uma fonte independente. Por isso a
+Fase 2G continua bloqueada e o modelo padrão não muda antes de uma avaliação
+com fontes independentes suficientes.

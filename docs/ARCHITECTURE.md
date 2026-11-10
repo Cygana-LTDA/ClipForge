@@ -47,8 +47,9 @@ e índices fora do chunk. Título, gancho, receita, elementos narrativos,
 justificativa e componentes editoriais são obrigatórios; o gancho precisa
 existir próximo ao início nas palavras reais. Evidências usam intervalos de
 palavras e são materializadas localmente. Duração e cobertura de fala são
-calculadas pelo núcleo. A validação é atômica e devolve erros determinísticos
-com caminho JSON para reparo.
+calculadas pelo núcleo. Erros de raiz/schema invalidam toda a resposta; erros
+de candidato mantêm apenas irmãos integralmente verificados disponíveis para o
+provider. Todos devolvem caminhos JSON determinísticos para reparo.
 
 ### Provedor local de highlights
 
@@ -57,17 +58,19 @@ do núcleo determinístico. `OllamaHighlightProvider` usa `/api/tags` para healt
 check e descoberta do modelo e `/api/chat` para análise sequencial. URL, modelo,
 timeout, contexto, saída, temperatura e modo de raciocínio são configuráveis.
 
-O prompt `highlight-v2` e a rubrica `narrative-rubric-v1` são incorporados,
+O prompt `highlight-v3` e a rubrica `narrative-rubric-v1` são incorporados,
 versionados e identificados por SHA-256 junto do JSON Schema v2.
 Cada palavra do chunk mantém seu índice global e o transcript é delimitado como
 dado não confiável. A chamada usa o JSON Schema v2 no campo `format`; somente
 `message.content` é aceito. O parser do núcleo continua sendo a autoridade:
 nenhum JSON é extraído de prosa, nenhum tipo é convertido e nenhum índice é
 limitado silenciosamente. Uma falha permite uma regeneração com códigos/caminhos
-de validação; a segunda falha encerra apenas o chunk. Evidências são intervalos
+de validação. Depois dela, apenas irmãos que passaram integralmente pela
+validação podem sobreviver; erros de raiz/schema e candidatos inválidos nunca
+são aceitos. Evidências são intervalos
 de palavras materializados localmente como texto verbatim. As janelas padrão
-usam até 90 segundos com 30 segundos de sobreposição, recalibradas no hardware
-real.
+usam até 120 segundos com 45 segundos de sobreposição; candidatos ficam entre
+15 e 75 segundos e o prompt fornece um guia determinístico de boundaries.
 
 Falhas após a regeneração carregam tentativas, tokens e durações acumuladas no
 erro tipado. Assim, o checkpoint e o benchmark mantêm telemetria de chamadas

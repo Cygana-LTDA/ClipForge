@@ -100,7 +100,7 @@ public static class CandidateJsonContract
 
 public sealed record CandidateValidationOptions(
     double MinimumDurationSeconds = 15,
-    double MaximumDurationSeconds = 90,
+    double MaximumDurationSeconds = 75,
     int MinimumSpokenWordCount = 8,
     double MinimumSpeechCoverageRatio = 0.35,
     int HookSearchWindowWords = 24,
@@ -163,6 +163,10 @@ public sealed record CandidateValidationResult(
     IReadOnlyList<CandidateValidationError> Errors)
 {
     public bool IsValid => Errors.Count == 0;
+    public bool HasUsableCandidateSubset =>
+        Candidates.Count > 0 &&
+        Errors.Count > 0 &&
+        Errors.All(error => error.Path.StartsWith("$.candidates[", StringComparison.Ordinal));
 }
 
 public interface ICandidateParserValidator
@@ -229,6 +233,7 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             else if (schemaVersion != CandidateJsonContract.SchemaVersion)
                 errors.Add(new("unsupported_schema", "$.schemaVersion",
                     $"A versão de schema {schemaVersion} não é suportada."));
+            var hasRootErrors = errors.Count > 0;
 
             if (!TryGetUniqueProperty(root, "candidates", out var candidatesElement))
                 return new([], errors);
@@ -252,9 +257,11 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
                 index++;
             }
 
-            return errors.Count == 0
-                ? new(validated, [])
-                : new([], errors);
+            // Keep independently valid siblings available to the provider. The
+            // response is still invalid as a whole while Errors is non-empty;
+            // callers may only salvage this subset when every error is scoped
+            // to another candidate. Root/schema errors therefore remain fatal.
+            return new(hasRootErrors ? [] : validated, errors);
         }
     }
 

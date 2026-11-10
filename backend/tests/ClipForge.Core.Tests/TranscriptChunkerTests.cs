@@ -10,8 +10,8 @@ public sealed class TranscriptChunkerTests
     {
         var options = new TranscriptChunkingOptions();
 
-        Assert.Equal(90, options.MaximumDurationSeconds);
-        Assert.Equal(30, options.OverlapSeconds);
+        Assert.Equal(120, options.MaximumDurationSeconds);
+        Assert.Equal(45, options.OverlapSeconds);
         Assert.True(options.MaximumDurationSeconds > options.OverlapSeconds);
     }
 

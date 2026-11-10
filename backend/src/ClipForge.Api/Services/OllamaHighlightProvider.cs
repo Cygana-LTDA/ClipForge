@@ -105,8 +105,20 @@ public sealed class OllamaHighlightProvider(
             chunk, effectiveValidation, maximumCandidates, firstValidation.Errors);
         var repaired = await CompleteAsync(repairPrompt, maximumCandidates, cancellationToken);
         var repairedValidation = validator.ParseAndValidate(repaired.Content, snapshot, chunk, effectiveValidation);
-        if (repairedValidation.IsValid)
-            return Result(repairedValidation.Candidates, 2, firstValidation.Errors, Add(first.Usage, repaired.Usage));
+        if (repairedValidation.IsValid || repairedValidation.HasUsableCandidateSubset ||
+            firstValidation.HasUsableCandidateSubset)
+        {
+            var candidates = MergeVerifiedCandidates(
+                firstValidation.HasUsableCandidateSubset ? firstValidation.Candidates : [],
+                repairedValidation.IsValid || repairedValidation.HasUsableCandidateSubset
+                    ? repairedValidation.Candidates
+                    : [],
+                maximumCandidates);
+            logger.LogInformation(
+                "O chunk {ChunkIndex} preservou {CandidateCount} candidatos verificados após isolar irmãos inválidos.",
+                chunk.Index, candidates.Count);
+            return Result(candidates, 2, firstValidation.Errors, Add(first.Usage, repaired.Usage));
+        }
 
         throw new HighlightProviderException(
             HighlightProviderFailure.InvalidResponse,
@@ -115,6 +127,17 @@ public sealed class OllamaHighlightProvider(
             attempts: 2,
             usage: Add(first.Usage, repaired.Usage));
     }
+
+    private static IReadOnlyList<ValidatedCandidate> MergeVerifiedCandidates(
+        IReadOnlyList<ValidatedCandidate> first,
+        IReadOnlyList<ValidatedCandidate> repaired,
+        int maximumCandidates) =>
+        repaired.Concat(first)
+            .GroupBy(candidate => candidate.WordRange)
+            .Select(group => group.First())
+            .Take(maximumCandidates)
+            .Select((candidate, index) => candidate with { SourceIndex = index })
+            .ToArray();
 
     private HighlightProviderResult Result(
         IReadOnlyList<ValidatedCandidate> candidates,

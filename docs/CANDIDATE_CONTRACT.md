@@ -67,8 +67,11 @@ o texto literal da transcrição e o expõe como `CandidateEvidence`.
 - Duração, mínimo de palavras e cobertura real de fala são configuráveis.
 - Qualquer campo textual dentro de `evidence` é desconhecido e invalida a
   resposta, impedindo que uma fala inventada vire evidência.
-- Se qualquer candidato falhar, a resposta inteira é inválida. Os erros têm
-  código e caminho JSON determinísticos para uma única tentativa de reparo.
+- Qualquer erro mantém a resposta inteira marcada como inválida para acionar
+  um único reparo. O parser preserva separadamente irmãos já verificados; após
+  o reparo, o provider pode usar somente esses irmãos quando todos os erros
+  restantes estiverem dentro de outros `candidates[n]`. Erros de raiz/schema
+  continuam fatais para toda a resposta.
 
 O parser não acessa banco, rede, Ollama, FFmpeg ou processos externos.
 
@@ -77,8 +80,9 @@ O parser não acessa banco, rede, Ollama, FFmpeg ou processos externos.
 O mesmo schema fechado é enviado em `format` de `/api/chat` e no prompt
 versionado. O JSON Schema restringe a geração, mas o parser local continua sendo
 a autoridade. O reparo recebe códigos/caminhos e, somente para duração, valores
-numéricos derivados pelo servidor; nunca recebe a resposta bruta. Uma segunda
-falha descarta somente aquele chunk.
+numéricos derivados pelo servidor; nunca recebe a resposta bruta. Depois da
+segunda tentativa, candidatos inválidos são descartados individualmente; o
+chunk só sobrevive quando resta ao menos um irmão integralmente verificado.
 
 ## Materialização e persistência
 

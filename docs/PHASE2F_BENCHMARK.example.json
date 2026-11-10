@@ -7,16 +7,27 @@
     "gemma3:4b"
   ],
   "items": [
-    { "id": "sport-football", "title": "Football target challenge", "contentType": "sport", "startSeconds": 0, "endSeconds": 150 },
-    { "id": "vlog-skating", "title": "Figure skating challenge", "contentType": "vlog", "startSeconds": 151, "endSeconds": 240 },
-    { "id": "tutorial-cooking", "title": "Cooking challenge setup", "contentType": "tutorial", "startSeconds": 677, "endSeconds": 766 },
-    { "id": "tutorial-shopify", "title": "Shopify demonstration", "contentType": "tutorial", "startSeconds": 829, "endSeconds": 918 },
-    { "id": "sport-basketball", "title": "Basketball final challenge", "contentType": "sport", "startSeconds": 1249, "endSeconds": 1338 }
+    { "id": "sport-football", "title": "Football target challenge", "contentType": "sport", "startSeconds": 0, "endSeconds": 150, "independentSourceId": "authorized-mrbeast-local" },
+    { "id": "vlog-skating", "title": "Figure skating challenge", "contentType": "vlog", "startSeconds": 151, "endSeconds": 240, "independentSourceId": "authorized-mrbeast-local" },
+    { "id": "tutorial-cooking", "title": "Cooking challenge setup", "contentType": "tutorial", "startSeconds": 677, "endSeconds": 766, "independentSourceId": "authorized-mrbeast-local" },
+    { "id": "tutorial-shopify", "title": "Shopify demonstration", "contentType": "tutorial", "startSeconds": 829, "endSeconds": 918, "independentSourceId": "authorized-mrbeast-local" },
+    { "id": "sport-basketball", "title": "Basketball final challenge", "contentType": "sport", "startSeconds": 1249, "endSeconds": 1338, "independentSourceId": "authorized-mrbeast-local" }
   ],
   "ollamaBaseUrl": "http://127.0.0.1:11434",
   "timeoutSeconds": 900,
-  "maximumCandidatesPerChunk": 5,
+  "maximumCandidatesPerChunk": 3,
   "contextTokens": 8192,
   "maximumOutputTokens": 2048,
-  "blindSeed": "clipforge-phase2f-2026-11-10"
+  "blindSeed": "clipforge-phase2f-calibrated-2026-11-10",
+  "chunkMaximumDurationSeconds": 120,
+  "chunkOverlapSeconds": 45,
+  "chunkMaximumEstimatedTokens": 3500,
+  "chunkBoundarySearchWords": 24,
+  "chunkMinimumWindowFillRatio": 0.65,
+  "minimumCandidateDurationSeconds": 15,
+  "maximumCandidateDurationSeconds": 75,
+  "minimumSpokenWordCount": 8,
+  "minimumSpeechCoverageRatio": 0.35,
+  "hookSearchWindowWords": 24,
+  "unloadModelsBeforeRun": true
 }

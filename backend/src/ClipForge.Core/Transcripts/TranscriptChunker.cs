@@ -5,8 +5,8 @@ using System.Text;
 namespace ClipForge.Core.Transcripts;
 
 public sealed record TranscriptChunkingOptions(
-    double MaximumDurationSeconds = 90,
-    double OverlapSeconds = 30,
+    double MaximumDurationSeconds = 120,
+    double OverlapSeconds = 45,
     int MaximumEstimatedTokens = 3500,
     int BoundarySearchWords = 24,
     double MinimumWindowFillRatio = 0.65)

@@ -27,7 +27,7 @@ falta de memória, cancelamento, resposta truncada e erro de protocolo.
 
 ## Harness editorial
 
-O prompt incorporado `highlight-v2` usa a rubrica
+O prompt incorporado `highlight-v3` usa a rubrica
 `narrative-rubric-v1`. Versão do prompt, versão da rubrica e JSON Schema entram
 no SHA-256 retornado pelo provider. O resultado também preserva modelo, número
 de tentativas, tokens e durações informados pelo Ollama.
@@ -44,10 +44,11 @@ referências flexíveis; gancho, contexto, desenvolvimento, payoff,
 autossuficiência e clareza usam os estados presente, ausente e não aplicável.
 Uma janela pode retornar zero candidatos.
 
-Janelas padrão foram recalibradas para até 90 segundos com 30 segundos de
-sobreposição após o teste real mostrar que uma janela provisória de sete
-minutos induzia o modelo 4B a selecionar o intervalo inteiro. O schema de
-geração usa o limite efetivo de candidatos, evitando respostas excessivas.
+Janelas padrão foram recalibradas para até 120 segundos com 45 segundos de
+sobreposição e candidatos de 15–75 segundos. O prompt fornece índices mínimos
+e máximos válidos por início, e o schema de geração limita a três candidatos.
+Irmãos válidos podem sobreviver ao reparo de outro item, mas cada sobrevivente
+continua passando integralmente pela validação determinística.
 
 Evidências saem do modelo apenas como intervalos de palavras. O servidor valida
 esses intervalos e materializa o texto verbatim; portanto uma paráfrase ou fala
@@ -90,13 +91,15 @@ comparativo.
 
 ## Benchmark da Fase 2F
 
-O benchmark comparável está documentado em `docs/PHASE2F.md`. Nos mesmos 506 s
-de conteúdo, `qwen3.5:4b` levou 249,49 s, `qwen3:8b` 773,51 s e `gemma3:4b`
-158,53 s. Todos acionaram reparo em 6/6 chunks; somente `qwen3.5:4b` produziu
-candidatos válidos, dois no total. Não houve OOM, timeout ou falha de conexão,
-mas 17/18 chunks foram rejeitados deterministicamente.
+O benchmark comparável está documentado em `docs/PHASE2F.md`. Nos mesmos 506 s,
+`qwen3.5:4b` levou 189,18 s, `qwen3:8b` 246,19 s e `gemma3:4b` 144,47 s.
+As falhas caíram de 17/18 para 6/18 chunks, mas todos ainda exigiram reparo.
+A revisão cega encontrou precisão de 71,4%, 45,5% e 100% respectivamente; o
+último percentual tem apenas um item. Não houve OOM, timeout ou falha de
+conexão.
 
-O resultado não justifica trocar o modelo padrão. Duração mínima ignorada pelo
-modelo e gancho não literal foram os erros dominantes. A próxima calibração
-deve melhorar cobertura sem relaxar índices, timestamps derivados, gancho
-literal, validação atômica ou a retenção `discard_raw_after_validation`.
+O resultado não justifica trocar o modelo padrão. Completude, payoff e
+boundaries continuam abaixo do gate, e falta diversidade de fontes. A próxima
+avaliação deve melhorar qualidade sem relaxar índices, timestamps derivados,
+gancho literal, erros fatais de raiz/schema ou a retenção
+`discard_raw_after_validation`.

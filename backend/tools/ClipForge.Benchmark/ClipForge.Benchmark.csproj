@@ -9,4 +9,7 @@
     <ProjectReference Include="..\..\src\ClipForge.Api\ClipForge.Api.csproj" />
     <ProjectReference Include="..\..\src\ClipForge.Core\ClipForge.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="sample-ollama-memory.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

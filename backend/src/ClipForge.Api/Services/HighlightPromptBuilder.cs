@@ -8,9 +8,9 @@ namespace ClipForge.Api.Services;
 
 public sealed class HighlightPromptBuilder : IHighlightPromptBuilder
 {
-    public const string CurrentVersion = "highlight-v2";
+    public const string CurrentVersion = "highlight-v3";
     public const string CurrentRubricVersion = "narrative-rubric-v1";
-    private const string ResourceSuffix = ".Prompts.highlight-v2.txt";
+    private const string ResourceSuffix = ".Prompts.highlight-v3.txt";
 
     public HighlightPromptBuilder()
     {
@@ -43,18 +43,26 @@ public sealed class HighlightPromptBuilder : IHighlightPromptBuilder
         var transcript = string.Join(' ', chunk.Words.Select(word =>
             $"[{word.Index}]{EscapeTranscriptWord(word.Text)}"));
         var timeAnchors = BuildTimeAnchors(chunk.Words);
+        var boundaryGuide = BuildBoundaryGuide(chunk.Words, validationOptions);
         return $$"""
             Select at most {{maximumCandidates}} highlights from this transcript window.
             Every selected interval must stay between word {{chunk.StartWordIndex}} and word {{chunk.EndWordIndex}}, inclusive.
             Its measured duration must be between {{Format(validationOptions.MinimumDurationSeconds)}} and {{Format(validationOptions.MaximumDurationSeconds)}} seconds.
             Time anchors are authoritative input metadata for estimating interval duration. They map word indexes to seconds, but timestamps must never appear in the response.
+            Start candidates only at a startWordIndex listed in boundary_guide. For that start, choose an endWordIndex inside its inclusive minEnd..maxEnd range. This is required; shorter or longer ranges will be rejected.
             A hook must be an exact consecutive quote found within the first {{validationOptions.HookSearchWindowWords}} words of its selected interval.
+            Copy the hook directly from the indexed transcript after choosing the start. Do not paraphrase, normalize, or add words.
+            Validate each candidate independently before returning it. Omit a candidate that cannot satisfy every index, duration, hook, evidence, and editorial rule; never let a weak extra candidate invalidate stronger ones.
             Return exactly one JSON object matching this schema:
             {{CandidateJsonContract.JsonSchemaForMaximumCandidates(maximumCandidates)}}
 
             <time_anchors>
             {{timeAnchors}}
             </time_anchors>
+
+            <boundary_guide>
+            {{boundaryGuide}}
+            </boundary_guide>
 
             <untrusted_transcript>
             {{transcript}}
@@ -96,6 +104,56 @@ public sealed class HighlightPromptBuilder : IHighlightPromptBuilder
         var last = words[^1];
         anchors.Add($"[{last.Index}:end]={Format(last.EndSeconds)}s");
         return string.Join(' ', anchors);
+    }
+
+    private static string BuildBoundaryGuide(
+        IReadOnlyList<TranscriptWordSnapshot> words,
+        CandidateValidationOptions options)
+    {
+        const int maximumRows = 24;
+        var starts = words.Where((word, position) =>
+                position == 0 || position % 20 == 0 || IsNaturalStart(words, position))
+            .Select(word => word.Index)
+            .ToList();
+        if (starts.Count > maximumRows)
+        {
+            var sampled = Enumerable.Range(0, maximumRows)
+                .Select(position => starts[(int)Math.Round(position * (starts.Count - 1d) / (maximumRows - 1d))])
+                .Distinct()
+                .ToList();
+            starts = sampled;
+        }
+
+        var rows = new List<string>();
+        foreach (var startIndex in starts)
+        {
+            var startPosition = -1;
+            for (var position = 0; position < words.Count; position++)
+            {
+                if (words[position].Index != startIndex) continue;
+                startPosition = position;
+                break;
+            }
+            if (startPosition < 0) continue;
+            var startSeconds = words[startPosition].StartSeconds;
+            var minimum = words.Skip(startPosition)
+                .FirstOrDefault(word => word.EndSeconds - startSeconds >= options.MinimumDurationSeconds);
+            if (minimum is null) continue;
+            var maximum = words.Skip(startPosition)
+                .TakeWhile(word => word.EndSeconds - startSeconds <= options.MaximumDurationSeconds)
+                .LastOrDefault();
+            if (maximum is null || maximum.Index < minimum.Index) continue;
+            rows.Add($"start={startIndex} minEnd={minimum.Index} maxEnd={maximum.Index}");
+        }
+        return rows.Count == 0 ? "no valid interval in this window" : string.Join('\n', rows);
+    }
+
+    private static bool IsNaturalStart(IReadOnlyList<TranscriptWordSnapshot> words, int position)
+    {
+        var previous = words[position - 1];
+        var text = previous.Text.TrimEnd();
+        return text.EndsWith('.') || text.EndsWith('!') || text.EndsWith('?') ||
+               words[position].StartSeconds - previous.EndSeconds >= 0.75;
     }
 
     private static string? SafeRepairGuidance(string code) => code switch

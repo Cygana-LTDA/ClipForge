@@ -1,55 +1,40 @@
-# Fase 2F — regressão, benchmark e avaliação editorial
+# Fase 2F — calibração, regressão e avaliação editorial
 
-Data da execução: 10 de novembro de 2026.
+Data da repetição calibrada: 10 de novembro de 2026.
 
-Esta fase foi executada, mas o gate editorial não foi aprovado. A regressão e
-os limites de recursos passaram; a cobertura de candidatos reais foi baixa
-demais para validar as metas de qualidade. A Fase 2G permanece bloqueada.
+A continuação da Fase 2F recuperou cobertura sem aceitar palavras, hooks,
+evidências ou índices inventados. O gate editorial continua reprovado: a
+qualidade ficou desigual entre modelos e o corpus ainda tem uma única fonte
+independente. A Fase 2G permanece bloqueada.
 
-## Regressão e resiliência
+## Causa dos 17/18 chunks rejeitados
 
-- 173 testes .NET aprovados: 85 da API e 88 do núcleo determinístico.
-- 5 testes Python aprovados.
-- Build e lint do frontend aprovados.
-- Render sintético aprovado com áudio sem legendas e sem áudio com legendas.
-- Regressões de SRT, agrupamento, offsets, upload, clips manuais e yt-dlp
-  simulado aprovadas.
-- Análise de revisão válida comprovada sem job de Whisper ou render.
-- Falha/cancelamento antes da promoção conservam os arquivos e o ponteiro da
-  revisão anterior byte a byte.
-- Cancelamento durante o provider e entre chunks, retomada parcial, não
-  repetição de checkpoints concluídos e invalidação por transcript, prompt,
-  modelo e configuração foram cobertos.
-- Promoção concorrente continua criando um único `Clip` e nenhum job de render.
+A execução anterior pedia até cinco candidatos e tratava a resposta como uma
+unidade atômica. Um único candidato curto, com hook não literal ou índice
+inválido descartava também seus irmãos já verificados. A tentativa de reparo
+frequentemente repetia o mesmo padrão. Duração curta foi dominante em
+`qwen3.5:4b` e `gemma3:4b`; hook não literal dominou em `qwen3:8b`.
 
-O teste de cancelamento entre chunks encontrou e corrigiu uma janela: um
-resultado válido retornado pelo modelo podia ser perdido se o token fosse
-cancelado antes do `SaveChanges`. O checkpoint e seus candidatos agora são
-gravados como uma unidade local antes de respeitar o cancelamento na próxima
-janela.
+A calibração explícita fez quatro mudanças versionadas:
 
-O benchmark também revelou que uso e duração das duas tentativas inválidas
-eram descartados. `HighlightProviderException` agora transporta tentativas e
-telemetria acumulada, que são preservadas no `AnalysisChunk` e no harness.
+- `highlight-v3` inclui um guia determinístico de `start`, `minEnd` e `maxEnd`,
+  exige hook copiado literalmente e orienta o modelo a omitir extras fracos;
+- a janela passou de 90/30 para 120/45 segundos, mantendo mais conclusão dos
+  momentos nas bordas;
+- o máximo caiu de cinco para três candidatos por chunk;
+- o validador preserva irmãos válidos apenas quando todos os erros restantes
+  pertencem a outros candidatos. Erros de raiz/schema continuam fatais, e
+  nenhum candidato com falha é retornado ou persistido.
 
-## Migration real em cópia
+O intervalo permitido também ficou mais estrito no limite superior: 15–75 s,
+antes 15–90 s. JSON Schema v2, palavras reais, índices globais, hook literal,
+evidência dentro do candidato, mínimo de palavras e densidade de fala não foram
+afrouxados. Prompt, chunking e configuração continuam no fingerprint.
 
-O banco de trabalho foi aberto somente para leitura. Uma cópia com o mesmo
-SHA-256 recebeu as quatro migrations pendentes e foi iniciada pela API real.
-Depois da atualização:
+## Corpus e limitação de diversidade
 
-- 6 migrations registradas;
-- `integrity_check=ok` e zero violações de chave estrangeira;
-- 3 projetos, 1 corte, 5 jobs e 2 revisões preservados;
-- endpoint de saúde respondeu `ok` e `GET /api/projects` devolveu os 3 projetos.
-
-A cópia temporária não foi usada como banco de trabalho. O banco original não
-foi migrado nem escrito por esta validação.
-
-## Corpus e protocolo
-
-O corpus materializado em `data/benchmarks/phase2f/videos/` contém cinco MP4
-locais, derivados sem nova transcrição do vídeo autorizado já existente:
+Foram repetidos exatamente os mesmos 506 s e cinco recortes da execução
+anterior:
 
 | Item | Tipo | Intervalo avaliado |
 | --- | --- | ---: |
@@ -59,87 +44,103 @@ locais, derivados sem nova transcrição do vídeo autorizado já existente:
 | `tutorial-shopify` | tutorial | 89 s |
 | `sport-basketball` | esporte | 89 s |
 
-São cinco arquivos e três tipos, mas todos vêm de uma única fonte. Isso reduz a
-diversidade editorial e impede generalizar os resultados. O primeiro item
-atravessa duas janelas 90/30 e contém um momento editorial conhecido na janela
-sobreposta; os outros usam uma janela cada. Duração total avaliada: 506 s.
+Os cinco MP4 vêm do mesmo vídeo autorizado. A auditoria local encontrou outro
+projeto com transcript, mas seu `source.mp4` tem o mesmo SHA-256 do primeiro
+(`763E264C35F28559334EEF3002C47BCCC123DAB6EBE2FB792D997B10239765CC`);
+o terceiro vídeo local é um timer público sem fala/transcrição. Portanto não
+há segunda fonte local autorizada e editorialmente utilizável. O manifesto
+agora aceita `sourceTranscript` e `independentSourceId` por item para ampliar o
+corpus quando novas fontes autorizadas existirem, mas esta execução registra
+honestamente uma fonte, três tipos e seis chunks por modelo.
 
-Os três modelos começaram descarregados e usaram exatamente `highlight-v2`,
+## Protocolo reproduzível
+
+Os modelos `qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` foram descarregados antes de
+cada rodada e receberam os mesmos dados, `highlight-v3`,
 `narrative-rubric-v1`, JSON Schema v2, contexto 8192, temperatura zero,
-`think=false`, no máximo 2048 tokens de saída e até cinco candidatos por
-chunk. O ranking, refinamento e deduplicação são os mesmos do aplicativo.
-
-Comando reproduzível:
+`think=false`, até 2048 tokens de saída e até três candidatos por chunk.
+Refinamento, deduplicação e ranking foram os mesmos do aplicativo.
 
 ```powershell
 dotnet run --project backend/tools/ClipForge.Benchmark -- `
   run docs/PHASE2F_BENCHMARK.example.json `
-  data/benchmarks/phase2f/results.json
+  data/benchmarks/phase2f-calibrated/results.json
 ```
 
-O harness gera `results.json` e `blind-review.json`; a revisão preenchida é
-agregada com o subcomando `score`. Esses artefatos ficam em `data/`, fora do
-Git, porque contêm trechos literais do transcript. Os hashes da execução foram:
+O pacote cego foi preenchido sem consultar a chave de aliases e depois
+agregado pelo subcomando `score`. Os artefatos detalhados permanecem ignorados
+pelo Git porque contêm trechos literais do transcript. Hashes SHA-256:
 
-- `results.json`: `078347223BF774988E4CD95975AFFC465F42E5EB453BD040FF94E97D1DB8A186`
-- `blind-review.json`: `16D4BCF6268E471BD5AC39C1DC8C6F1B8D43011EE2EBDDF72D4614C9DB23EB7C`
-- `review-score.json`: `2DFC4CD8BA7D4C3E634D1845D3218CE66DE6E2F9C368F081897F389B0E50333C`
+- `results.json`: `94B4939CBE1661D50D02A3993F528362FF133577745CF78C2B7CEDD6F635FD63`
+- `blind-review.json`: `6DAA86CC0CB4A6D74AB3AA3B952FDF5209974F2B61309402D1C86F5BF8F594B9`
+- `review-score.json`: `C88C3D74C1E4293E2B22452967DEA2224364CEAF97F6D6F37A078261183DEA63`
 
-## Resultado comparativo
+## Cobertura, tempo e recursos
 
-| Modelo | Tempo | Tempo/h de vídeo | VRAM alocada | Reparos | Chunks rejeitados | Top final |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `qwen3.5:4b` | 249,49 s | 29min35s | 3,13 GiB | 6/6 | 5/6 | 2 |
-| `qwen3:8b` | 773,51 s | 91min43s | 5,77 GiB | 6/6 | 6/6 | 0 |
-| `gemma3:4b` | 158,53 s | 18min48s | 2,83 GiB | 6/6 | 6/6 | 0 |
+| Modelo | Tempo | Tempo/h de vídeo | Reparos | Falhas | Chunks c/ candidato | Verificados | Top |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.5:4b` | 189,18 s | 22min26s | 6/6 | 1/6 | 5/6 | 9 | 7 |
+| `qwen3:8b` | 246,19 s | 29min12s | 6/6 | 0/6 | 6/6 | 14 | 11 |
+| `gemma3:4b` | 144,47 s | 17min08s | 6/6 | 5/6 | 1/6 | 1 | 1 |
 
-Nenhum modelo teve OOM, timeout ou falha de conexão. O uso acumulado foi:
-
-A memória é a alocação do modelo observada em `/api/ps` ao fim de cada rodada.
-Ela comprova o tamanho carregado e a ausência de OOM, mas não é um pico de RAM
-e VRAM do processo inteiro amostrado pelo sistema operacional. Essa medição de
-pico permanece pendente no roadmap.
+Frente à execução anterior, as falhas caíram de 17/18 para 6/18 chunks. Todos
+os chunks ainda precisaram de reparo. Não houve OOM, timeout nem falha de
+conexão. O uso acumulado foi:
 
 | Modelo | Prompt | Prompt cacheado | Saída | Duração Ollama |
 | --- | ---: | ---: | ---: | ---: |
-| `qwen3.5:4b` | 51.875 | 19.087 | 16.247 | 249,42 s |
-| `qwen3:8b` | 49.392 | 27.325 | 15.816 | 773,49 s |
-| `gemma3:4b` | 53.710 | 25.315 | 10.405 | 158,52 s |
+| `qwen3.5:4b` | 58.885 | 22.799 | 11.696 | 189,09 s |
+| `qwen3:8b` | 55.786 | 31.415 | 9.978 | 246,17 s |
+| `gemma3:4b` | 61.276 | 30.061 | 9.351 | 144,46 s |
 
-As rejeições foram determinísticas e nenhum resultado inválido entrou no Top:
+Um sampler independente consultou todos os processos do Ollama e o contador
+`GPU Process Memory/Dedicated Usage` do Windows a cada 750 ms:
 
-- `qwen3.5:4b`: 11 durações curtas, 2 ganchos não literais e 1 trecho com fala
-  insuficiente;
-- `qwen3:8b`: 10 ganchos não literais, 3 durações curtas, 2 índices fora do
-  intervalo e 1 trecho com fala insuficiente;
-- `gemma3:4b`: 18 durações curtas, 1 índice fora do intervalo e 1 trecho com
-  fala insuficiente.
+| Modelo | Amostras | Pico working set | Pico private | Pico VRAM real | Alocação `/api/ps` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.5:4b` | 106 | 4,93 GiB | 3,58 GiB | 4,09 GiB | 3,13 GiB |
+| `qwen3:8b` | 138 | 7,19 GiB | 8,96 GiB | 6,09 GiB | 5,77 GiB |
+| `gemma3:4b` | 183 | 5,85 GiB | 3,88 GiB | indisponível | 2,83 GiB |
 
-## Revisão cega e gates
+O contador de GPU retornou uma amostra inválida durante `gemma3:4b`; zero não
+é tratado como pico. A RAM de processo foi medida, e a alocação final do
+Ollama é registrada separadamente. O sampler foi endurecido para tolerar
+falhas transitórias em execuções futuras.
 
-Os aliases foram definidos antes da revisão: A=`gemma3:4b`,
-B=`qwen3.5:4b`, C=`qwen3:8b`. Somente o alias B apresentou itens para revisar.
-Os dois candidatos foram mantidos, aceitaram os boundaries sem ajuste, não
-eram redundantes e receberam utilidade média 4,5/5 para as justificativas.
+## Revisão cega
 
-Isso produz `precision@5=100%`, boundaries aceitos=100% e redundância=0% apenas
-sobre `n=2`. Esses percentuais não validam as metas de 70%/80%/10%: 13 dos 15
-Top 5 possíveis por modelo ficaram vazios e dois modelos não produziram nenhum
-candidato válido. O momento conhecido da segunda janela sobreposta foi perdido
-pelos três modelos, portanto a perda medida nesse único caso de borda foi 3/3.
+A chave aberta somente após os julgamentos foi A=`qwen3.5:4b`,
+B=`qwen3:8b`, C=`gemma3:4b`.
 
-Conclusões honestas:
+| Modelo | n | Precision@5 | Boundaries ≤2 s | Redundância | Utilidade média |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.5:4b` | 7 | 71,4% | 71,4% | 0% | 3,71/5 |
+| `qwen3:8b` | 11 | 45,5% | 45,5% | 9,1% | 3,09/5 |
+| `gemma3:4b` | 1 | 100% | 100% | 0% | 5,00/5 |
 
-- zero candidatos inválidos foram aceitos ou persistidos;
-- a regressão da Fase 1 e a estabilidade de recursos passaram;
-- `qwen3.5:4b` continua sendo o único modelo utilizável entre os três neste
-  contrato, mas sua taxa de chunks válidos foi apenas 1/6;
-- `qwen3:8b` é mais lento que tempo real por hora de vídeo e não melhorou a
-  validade;
-- `gemma3:4b` foi o mais rápido e leve, porém não entregou candidato válido;
-- o gate editorial falhou por cobertura, tamanho amostral e perda do caso de
-  borda. Não há base para trocar o modelo padrão nem avançar à Fase 2G.
+As rejeições editoriais restantes foram principalmente setup sem payoff,
+término abrupto e trechos dependentes de contexto anterior. O momento conhecido
+na sobreposição do primeiro item foi recuperado apenas por `qwen3:8b`; a perda
+de borda foi 2/3 modelos. O 100% do Gemma é apenas `n=1` e não valida meta.
 
-Próximo trabalho dentro da própria Fase 2F: calibrar prompt/duração/quantidade
-por chunk sem afrouxar validação, repetir o benchmark e ampliar o corpus com
-cinco fontes independentes antes de considerar as metas validadas.
+## Regressões e decisão de gate
+
+- 175 testes .NET aprovados: 86 da API e 89 do núcleo.
+- 5 testes Python aprovados.
+- build e lint do frontend aprovados.
+- os testes da API incluem render sintético com/sem áudio/legendas, SRT,
+  offsets, uploads, cortes manuais, yt-dlp simulado, cancelamento, retomada,
+  fingerprints, promoção concorrente e ausência de Whisper/render na análise.
+- zero candidatos inválidos foram aceitos ou persistidos.
+
+O gate editorial permanece reprovado porque nenhum modelo comprovou ao mesmo
+tempo cobertura suficiente, `precision@5 ≥ 70%`, boundaries `≥ 80%`,
+redundância `≤ 10%` e perda de borda aceitável numa amostra diversa. O corpus
+tem apenas uma fonte; `qwen3.5:4b` falhou boundaries, `qwen3:8b` falhou precisão
+e boundaries, e `gemma3:4b` teve cobertura insuficiente. O modelo padrão não
+muda e a Fase 2G não pode começar.
+
+Próximo gargalo dentro da Fase 2F: obter pelo menos quatro novas fontes locais
+com autorização e transcripts por palavra, definir casos de borda esperados
+por fonte no manifesto e repetir a revisão. Depois disso, calibrar completude e
+payoff sem relaxar a validação factual.

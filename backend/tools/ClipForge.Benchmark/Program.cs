@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -39,7 +40,27 @@ if (manifest.Items.Count < 1 || manifest.Models.Count < 1)
 
 var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
 var sourceTranscript = Resolve(manifest.SourceTranscript, manifestDirectory);
-var source = await SourceTranscript.LoadAsync(sourceTranscript);
+var sources = new Dictionary<string, SourceTranscript>(StringComparer.OrdinalIgnoreCase);
+async Task<SourceTranscript> LoadSourceAsync(string path)
+{
+    if (sources.TryGetValue(path, out var cached)) return cached;
+    var loaded = await SourceTranscript.LoadAsync(path);
+    sources[path] = loaded;
+    return loaded;
+}
+var chunkingOptions = new TranscriptChunkingOptions(
+    manifest.ChunkMaximumDurationSeconds,
+    manifest.ChunkOverlapSeconds,
+    manifest.ChunkMaximumEstimatedTokens,
+    manifest.ChunkBoundarySearchWords,
+    manifest.ChunkMinimumWindowFillRatio);
+var validationOptions = new CandidateValidationOptions(
+    manifest.MinimumCandidateDurationSeconds,
+    manifest.MaximumCandidateDurationSeconds,
+    manifest.MinimumSpokenWordCount,
+    manifest.MinimumSpeechCoverageRatio,
+    manifest.HookSearchWindowWords,
+    manifest.MaximumCandidatesPerChunk);
 var promptBuilder = new HighlightPromptBuilder();
 var chunker = new TranscriptChunker();
 var refiner = new BoundaryRefiner();
@@ -71,19 +92,28 @@ foreach (var model in manifest.Models)
     if (!health.Available || !health.ModelAvailable)
         throw new InvalidOperationException(health.Detail);
 
+    if (manifest.UnloadModelsBeforeRun)
+        await UnloadModelsAsync(httpClient, manifest.OllamaBaseUrl, manifest.Models);
+    var memorySampler = OllamaMemorySampler.Start(model);
     var stopwatch = Stopwatch.StartNew();
     var itemResults = new List<ItemResult>();
     var totalUsage = new HighlightProviderUsage(0, 0, 0, 0, 0);
     var totalChunks = 0;
     var repairedChunks = 0;
     var failedChunks = 0;
+    var candidateBearingChunks = 0;
+    var verifiedCandidates = 0;
     foreach (var item in manifest.Items)
     {
         if (!EditorialContentTypes.Supported.Contains(item.ContentType) || item.ContentType == EditorialContentTypes.Auto)
             throw new InvalidOperationException($"Tipo editorial inválido no item {item.Id}: {item.ContentType}");
         Console.WriteLine($"  ITEM {item.Id}");
+        var itemTranscript = string.IsNullOrWhiteSpace(item.SourceTranscript)
+            ? sourceTranscript
+            : Resolve(item.SourceTranscript, manifestDirectory);
+        var source = await LoadSourceAsync(itemTranscript);
         var snapshot = source.Slice(item.StartSeconds, item.EndSeconds);
-        var chunks = chunker.Chunk(snapshot, new TranscriptChunkingOptions());
+        var chunks = chunker.Chunk(snapshot, chunkingOptions);
         var candidates = new List<BenchCandidate>();
         var itemFailures = new List<string>();
         foreach (var chunk in chunks)
@@ -92,9 +122,11 @@ foreach (var model in manifest.Models)
             try
             {
                 var result = await provider.AnalyzeChunkAsync(snapshot, chunk,
-                    new CandidateValidationOptions(MaximumCandidates: manifest.MaximumCandidatesPerChunk), default);
+                    validationOptions, default);
                 totalUsage = Add(totalUsage, result.Usage);
                 if (result.Attempts > 1) repairedChunks++;
+                if (result.Candidates.Count > 0) candidateBearingChunks++;
+                verifiedCandidates += result.Candidates.Count;
                 foreach (var candidate in result.Candidates)
                 {
                     var range = refiner.Refine(snapshot, candidate.WordRange);
@@ -137,10 +169,12 @@ foreach (var model in manifest.Models)
     }
     stopwatch.Stop();
     var memory = await ReadMemoryAsync(httpClient, manifest.OllamaBaseUrl, model);
+    var peakProcessMemory = await memorySampler.StopAsync();
     var videoSeconds = itemResults.Sum(item => item.DurationSeconds);
     results.Add(new ModelResult(model, stopwatch.Elapsed.TotalSeconds,
         videoSeconds <= 0 ? null : stopwatch.Elapsed.TotalSeconds / (videoSeconds / 3600d),
-        totalChunks, repairedChunks, failedChunks, totalUsage, memory, itemResults));
+        totalChunks, repairedChunks, failedChunks, candidateBearingChunks, verifiedCandidates,
+        totalUsage, memory, peakProcessMemory, itemResults));
 }
 
 var aliasOrder = results
@@ -156,7 +190,7 @@ var blindItems = results.SelectMany(result => result.Items.SelectMany(item => it
     null, null, null, null, null)))).ToArray();
 var report = new BenchmarkReport(DateTimeOffset.UtcNow, sourceTranscript, manifest.SourceVideo,
     promptBuilder.Version, promptBuilder.RubricVersion, CandidateJsonContract.SchemaVersion,
-    new TranscriptChunkingOptions(), manifest.Items, results,
+    chunkingOptions, validationOptions, manifest.Items, results,
     aliases.OrderBy(pair => pair.Value).Select(pair => new BlindAlias(pair.Value, pair.Key)).ToArray());
 Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 await File.WriteAllTextAsync(outputPath, JsonSerializer.Serialize(report, options));
@@ -229,6 +263,22 @@ static async Task<ModelMemory?> ReadMemoryAsync(HttpClient client, string baseUr
     return null;
 }
 
+static async Task UnloadModelsAsync(HttpClient client, string baseUrl, IReadOnlyList<string> models)
+{
+    var endpoint = new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), "api/generate");
+    foreach (var model in models)
+    {
+        using var response = await client.PostAsJsonAsync(endpoint, new
+        {
+            model,
+            prompt = "",
+            stream = false,
+            keep_alive = 0
+        });
+        response.EnsureSuccessStatusCode();
+    }
+}
+
 sealed class SingleHttpClientFactory(HttpClient client) : IHttpClientFactory
 {
     public HttpClient CreateClient(string name) => client;
@@ -241,12 +291,24 @@ sealed record BenchmarkManifest(
     IReadOnlyList<BenchmarkItem> Items,
     string OllamaBaseUrl = "http://127.0.0.1:11434",
     double TimeoutSeconds = 900,
-    int MaximumCandidatesPerChunk = 5,
+    int MaximumCandidatesPerChunk = 3,
     int ContextTokens = 8192,
     int MaximumOutputTokens = 2048,
-    string BlindSeed = "clipforge-phase2f-v1");
+    string BlindSeed = "clipforge-phase2f-v1",
+    double ChunkMaximumDurationSeconds = 120,
+    double ChunkOverlapSeconds = 45,
+    int ChunkMaximumEstimatedTokens = 3500,
+    int ChunkBoundarySearchWords = 24,
+    double ChunkMinimumWindowFillRatio = 0.65,
+    double MinimumCandidateDurationSeconds = 15,
+    double MaximumCandidateDurationSeconds = 75,
+    int MinimumSpokenWordCount = 8,
+    double MinimumSpeechCoverageRatio = 0.35,
+    int HookSearchWindowWords = 24,
+    bool UnloadModelsBeforeRun = true);
 
-sealed record BenchmarkItem(string Id, string Title, string ContentType, double StartSeconds, double EndSeconds);
+sealed record BenchmarkItem(string Id, string Title, string ContentType, double StartSeconds, double EndSeconds,
+    string? SourceTranscript = null, string? IndependentSourceId = null);
 sealed record BenchCandidate(string Id, WordRange Range, TimestampRange Time, string Title, string Hook,
     string Justification, CandidateNarrativeElements Elements, IReadOnlyList<CandidateEvidence> Evidence,
     CandidateEditorialScores Scores);
@@ -258,12 +320,22 @@ sealed record ModelMemory(long TotalBytes, long VramBytes)
 {
     public long RamBytes => Math.Max(0, TotalBytes - VramBytes);
 }
+sealed record PeakProcessMemory(
+    long PeakWorkingSetBytes,
+    long PeakPrivateBytes,
+    long PeakDedicatedGpuBytes,
+    int PeakProcessCount,
+    int SampleCount,
+    string Provider,
+    string? UnavailableReason);
 sealed record ModelResult(string Model, double WallSeconds, double? SecondsPerVideoHour, int ChunkCount,
-    int RepairedChunkCount, int FailedChunkCount, HighlightProviderUsage Usage, ModelMemory? Memory,
+    int RepairedChunkCount, int FailedChunkCount, int CandidateBearingChunkCount, int VerifiedCandidateCount,
+    HighlightProviderUsage Usage, ModelMemory? Memory, PeakProcessMemory PeakProcessMemory,
     IReadOnlyList<ItemResult> Items);
 sealed record BlindAlias(string Alias, string Model);
 sealed record BenchmarkReport(DateTimeOffset CreatedAt, string SourceTranscript, string? SourceVideo,
     string PromptVersion, string RubricVersion, int CandidateSchemaVersion, TranscriptChunkingOptions Chunking,
+    CandidateValidationOptions Validation,
     IReadOnlyList<BenchmarkItem> Corpus, IReadOnlyList<ModelResult> Models, IReadOnlyList<BlindAlias> BlindKey);
 sealed record BlindReview(string Seed, IReadOnlyList<BlindReviewItem> Items);
 sealed record BlindReviewItem(string Id, string ModelAlias, string CorpusItemId, string CorpusTitle,
@@ -274,6 +346,84 @@ sealed record BlindModelScore(string ModelAlias, int ReviewedCandidates, double 
     double BoundaryAcceptanceRate, double RedundancyRate, double EdgeMomentMissRate,
     double MeanJustificationUsefulness);
 sealed record BlindScoreReport(DateTimeOffset CreatedAt, IReadOnlyList<BlindModelScore> Models);
+
+sealed class OllamaMemorySampler
+{
+    private readonly Process? _process;
+    private readonly string? _outputPath;
+    private readonly string? _stopPath;
+    private readonly string? _unavailableReason;
+
+    private OllamaMemorySampler(Process? process, string? outputPath, string? stopPath, string? unavailableReason)
+    {
+        _process = process;
+        _outputPath = outputPath;
+        _stopPath = stopPath;
+        _unavailableReason = unavailableReason;
+    }
+
+    public static OllamaMemorySampler Start(string model)
+    {
+        if (!OperatingSystem.IsWindows())
+            return new(null, null, null, "Windows GPU Process Memory counters are unavailable on this OS.");
+        var script = Path.Combine(AppContext.BaseDirectory, "sample-ollama-memory.ps1");
+        if (!File.Exists(script))
+            return new(null, null, null, $"Memory sampler script not found: {script}");
+        var token = $"clipforge-{Environment.ProcessId}-{Guid.NewGuid():N}";
+        var output = Path.Combine(Path.GetTempPath(), token + ".json");
+        var stop = Path.Combine(Path.GetTempPath(), token + ".stop");
+        try
+        {
+            var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                ArgumentList =
+                {
+                    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
+                    "-OutputPath", output, "-StopPath", stop, "-Model", model
+                }
+            });
+            return process is null
+                ? new(null, null, null, "PowerShell memory sampler did not start.")
+                : new(process, output, stop, null);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return new(null, null, null, exception.Message);
+        }
+    }
+
+    public async Task<PeakProcessMemory> StopAsync()
+    {
+        if (_process is null || _outputPath is null || _stopPath is null)
+            return new(0, 0, 0, 0, 0, "Windows GPU Process Memory + Process", _unavailableReason);
+        await File.WriteAllTextAsync(_stopPath, "stop");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try
+        {
+            await _process.WaitForExitAsync(timeout.Token);
+            if (!File.Exists(_outputPath))
+                return new(0, 0, 0, 0, 0, "Windows GPU Process Memory + Process",
+                    $"Sampler exited with code {_process.ExitCode} without output.");
+            return JsonSerializer.Deserialize<PeakProcessMemory>(await File.ReadAllTextAsync(_outputPath),
+                       new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                   ?? new(0, 0, 0, 0, 0, "Windows GPU Process Memory + Process", "Sampler output was empty.");
+        }
+        catch (OperationCanceledException)
+        {
+            try { _process.Kill(true); } catch (InvalidOperationException) { }
+            return new(0, 0, 0, 0, 0, "Windows GPU Process Memory + Process", "Sampler did not stop within 15 seconds.");
+        }
+        finally
+        {
+            if (File.Exists(_outputPath)) File.Delete(_outputPath);
+            if (File.Exists(_stopPath)) File.Delete(_stopPath);
+            _process.Dispose();
+        }
+    }
+}
 
 sealed class SourceTranscript(string? language, double duration, IReadOnlyList<SourceWord> words, string hash)
 {

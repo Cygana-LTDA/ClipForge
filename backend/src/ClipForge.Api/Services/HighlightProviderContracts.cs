@@ -9,7 +9,7 @@ public sealed class OllamaOptions
     public string BaseUrl { get; set; } = "http://127.0.0.1:11434";
     public string Model { get; set; } = "qwen3.5:4b";
     public double TimeoutSeconds { get; set; } = 600;
-    public int MaximumCandidatesPerChunk { get; set; } = 5;
+    public int MaximumCandidatesPerChunk { get; set; } = 3;
     public int ContextTokens { get; set; } = 8192;
     public int MaximumOutputTokens { get; set; } = 2048;
     public double Temperature { get; set; }

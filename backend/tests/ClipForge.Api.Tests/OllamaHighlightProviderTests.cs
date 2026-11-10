@@ -85,7 +85,7 @@ public sealed class OllamaHighlightProviderTests
         Assert.Equal(8192, request.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32());
         Assert.Equal(2048, request.RootElement.GetProperty("options").GetProperty("num_predict").GetInt32());
         Assert.Equal(JsonValueKind.Object, request.RootElement.GetProperty("format").ValueKind);
-        Assert.Equal(5, request.RootElement.GetProperty("format").GetProperty("properties")
+        Assert.Equal(3, request.RootElement.GetProperty("format").GetProperty("properties")
             .GetProperty("candidates").GetProperty("maxItems").GetInt32());
         var messages = request.RootElement.GetProperty("messages");
         Assert.Equal("system", messages[0].GetProperty("role").GetString());
@@ -94,6 +94,8 @@ public sealed class OllamaHighlightProviderTests
         Assert.Contains("Return zero or more", messages[0].GetProperty("content").GetString());
         Assert.Contains("materialize their verbatim text", messages[0].GetProperty("content").GetString());
         Assert.Contains("[0]word0", messages[1].GetProperty("content").GetString());
+        Assert.Contains("<boundary_guide>", messages[1].GetProperty("content").GetString());
+        Assert.Contains("start=0 minEnd=15 maxEnd=19", messages[1].GetProperty("content").GetString());
     }
 
     [Fact]
@@ -141,6 +143,35 @@ public sealed class OllamaHighlightProviderTests
         Assert.True(exception.Usage.PromptTokens > 0);
         Assert.Contains("Somente este trecho", exception.Message);
         Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task Invalid_sibling_is_never_accepted_but_verified_candidate_survives_repair()
+    {
+        var mixed = ValidCandidates().Replace(
+            "]}",
+            ",{" +
+            "\"startWordIndex\":0,\"endWordIndex\":2,\"title\":\"Too short\",\"hook\":\"word0\"," +
+            "\"narrativeRecipe\":\"other\",\"narrativeElements\":{" +
+            "\"hook\":\"present\",\"context\":\"present\",\"development\":\"present\"," +
+            "\"payoff\":\"present\",\"selfContainment\":\"present\",\"clarity\":\"present\"}," +
+            "\"evidence\":[{\"startWordIndex\":0,\"endWordIndex\":1}]," +
+            "\"justification\":\"Invalid duration.\",\"scores\":{" +
+            "\"hookStrength\":5,\"selfContainment\":5,\"payoff\":5,\"clarity\":5," +
+            "\"value\":5,\"pacing\":5,\"contentFit\":5}}]}");
+        var responses = new Queue<HttpResponseMessage>([
+            JsonResponse(ChatEnvelope(mixed)),
+            JsonResponse(ChatEnvelope(mixed))
+        ]);
+        var provider = CreateProvider(new StubHttpHandler((_, _) => Task.FromResult(responses.Dequeue())));
+        var (snapshot, chunk) = Input();
+
+        var result = await provider.AnalyzeChunkAsync(snapshot, chunk, TestOptions(), default);
+
+        var candidate = Assert.Single(result.Candidates);
+        Assert.Equal(new WordRange(0, 19), candidate.WordRange);
+        Assert.Equal(2, result.Attempts);
+        Assert.Contains(result.FirstAttemptErrors, error => error.Code == "duration_out_of_range");
     }
 
     [Fact]

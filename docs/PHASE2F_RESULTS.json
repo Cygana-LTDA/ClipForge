@@ -1,80 +1,71 @@
 {
-  "executedAt": "2026-11-10T14:24:24.4769816-03:00",
+  "executedAt": "2026-11-10T19:49:49-03:00",
   "corpus": {
     "videoFiles": 5,
     "independentSources": 1,
     "contentTypes": ["sport", "vlog", "tutorial"],
     "evaluatedSeconds": 506,
-    "chunksPerModel": 6
+    "chunksPerModel": 6,
+    "limitation": "The only other word-timed local transcript is a byte-identical copy of the same source; the third local video is a silent timer without a transcript."
   },
   "configuration": {
-    "promptVersion": "highlight-v2",
+    "promptVersion": "highlight-v3",
     "rubricVersion": "narrative-rubric-v1",
     "candidateSchemaVersion": 2,
+    "chunkMaximumSeconds": 120,
+    "chunkOverlapSeconds": 45,
+    "candidateMinimumSeconds": 15,
+    "candidateMaximumSeconds": 75,
     "contextTokens": 8192,
     "maximumOutputTokens": 2048,
-    "maximumCandidatesPerChunk": 5,
+    "maximumCandidatesPerChunk": 3,
     "temperature": 0,
-    "think": false
+    "think": false,
+    "verifiedSiblingSalvage": true
   },
   "models": [
     {
-      "model": "qwen3.5:4b",
-      "wallSeconds": 249.491,
-      "secondsPerVideoHour": 1775.035,
-      "vramGiB": 3.134,
-      "repairChunks": 6,
-      "failedChunks": 5,
-      "promptTokens": 51875,
-      "cachedPromptTokens": 19087,
-      "outputTokens": 16247,
-      "validCandidates": 2
+      "model": "qwen3.5:4b", "wallSeconds": 189.180, "secondsPerVideoHour": 1345.944,
+      "repairChunks": 6, "failedChunks": 1, "candidateBearingChunks": 5,
+      "verifiedCandidates": 9, "topCandidates": 7, "promptTokens": 58885,
+      "cachedPromptTokens": 22799, "outputTokens": 11696, "ollamaAllocatedVramGiB": 3.134,
+      "peakWorkingSetGiB": 4.927, "peakPrivateGiB": 3.579, "peakVramGiB": 4.089, "memorySamples": 106
     },
     {
-      "model": "qwen3:8b",
-      "wallSeconds": 773.507,
-      "secondsPerVideoHour": 5503.212,
-      "vramGiB": 5.769,
-      "repairChunks": 6,
-      "failedChunks": 6,
-      "promptTokens": 49392,
-      "cachedPromptTokens": 27325,
-      "outputTokens": 15816,
-      "validCandidates": 0
+      "model": "qwen3:8b", "wallSeconds": 246.191, "secondsPerVideoHour": 1751.556,
+      "repairChunks": 6, "failedChunks": 0, "candidateBearingChunks": 6,
+      "verifiedCandidates": 14, "topCandidates": 11, "promptTokens": 55786,
+      "cachedPromptTokens": 31415, "outputTokens": 9978, "ollamaAllocatedVramGiB": 5.769,
+      "peakWorkingSetGiB": 7.190, "peakPrivateGiB": 8.964, "peakVramGiB": 6.092, "memorySamples": 138
     },
     {
-      "model": "gemma3:4b",
-      "wallSeconds": 158.531,
-      "secondsPerVideoHour": 1127.889,
-      "vramGiB": 2.833,
-      "repairChunks": 6,
-      "failedChunks": 6,
-      "promptTokens": 53710,
-      "cachedPromptTokens": 25315,
-      "outputTokens": 10405,
-      "validCandidates": 0
+      "model": "gemma3:4b", "wallSeconds": 144.471, "secondsPerVideoHour": 1027.860,
+      "repairChunks": 6, "failedChunks": 5, "candidateBearingChunks": 1,
+      "verifiedCandidates": 1, "topCandidates": 1, "promptTokens": 61276,
+      "cachedPromptTokens": 30061, "outputTokens": 9351, "ollamaAllocatedVramGiB": 2.833,
+      "peakWorkingSetGiB": 5.849, "peakPrivateGiB": 3.876, "peakVramGiB": null,
+      "peakVramUnavailableReason": "Windows GPU Process Memory returned an invalid counter sample.", "memorySamples": 183
     }
   ],
   "blindReview": {
-    "reviewedCandidates": 2,
-    "precisionAtFive": 1.0,
-    "boundaryAcceptanceRate": 1.0,
-    "redundancyRate": 0.0,
-    "edgeBoundaryMomentLossRate": 1.0,
-    "meanJustificationUsefulness": 4.5,
+    "aliases": {"model-A": "qwen3.5:4b", "model-B": "qwen3:8b", "model-C": "gemma3:4b"},
+    "models": [
+      {"model": "qwen3.5:4b", "reviewedCandidates": 7, "precisionAtFive": 0.7143, "boundaryAcceptanceRate": 0.7143, "redundancyRate": 0.0, "meanJustificationUsefulness": 3.714},
+      {"model": "qwen3:8b", "reviewedCandidates": 11, "precisionAtFive": 0.4545, "boundaryAcceptanceRate": 0.4545, "redundancyRate": 0.0909, "meanJustificationUsefulness": 3.091},
+      {"model": "gemma3:4b", "reviewedCandidates": 1, "precisionAtFive": 1.0, "boundaryAcceptanceRate": 1.0, "redundancyRate": 0.0, "meanJustificationUsefulness": 5.0}
+    ],
+    "edgeBoundaryMomentLossRate": 0.6667,
     "metricsValidated": false,
-    "reason": "Only two candidates from one model survived; two models returned no valid candidates and the corpus has one independent source."
+    "reason": "No model met coverage, precision, boundary and edge requirements on a corpus with sufficient independent sources."
   },
   "gates": {
-    "phase1Regression": "passed",
-    "invalidCandidatesPersisted": 0,
-    "resourceStability": "passed",
-    "editorialCoverage": "failed",
-    "phase2gAllowed": false
+    "phase1Regression": "passed", "invalidCandidatesPersisted": 0,
+    "resourceStability": "passed", "editorialCoverage": "failed",
+    "independentSourceCoverage": "failed", "phase2gAllowed": false
   },
   "artifactHashes": {
-    "resultsJsonSha256": "078347223BF774988E4CD95975AFFC465F42E5EB453BD040FF94E97D1DB8A186",
-    "blindReviewJsonSha256": "16D4BCF6268E471BD5AC39C1DC8C6F1B8D43011EE2EBDDF72D4614C9DB23EB7C",
-    "reviewScoreJsonSha256": "2DFC4CD8BA7D4C3E634D1845D3218CE66DE6E2F9C368F081897F389B0E50333C"
+    "resultsJsonSha256": "94B4939CBE1661D50D02A3993F528362FF133577745CF78C2B7CEDD6F635FD63",
+    "blindReviewJsonSha256": "6DAA86CC0CB4A6D74AB3AA3B952FDF5209974F2B61309402D1C86F5BF8F594B9",
+    "reviewScoreJsonSha256": "C88C3D74C1E4293E2B22452967DEA2224364CEAF97F6D6F37A078261183DEA63"
   }
 }

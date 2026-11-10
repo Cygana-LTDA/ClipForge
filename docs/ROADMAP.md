@@ -1,8 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após a execução da Fase 2F. A regressão e
-o limite de recursos passaram, mas o gate editorial falhou por baixa cobertura;
-a Fase 2G permanece bloqueada.
+Atualizado em 10 de novembro de 2026 após a repetição calibrada da Fase 2F. A
+cobertura melhorou e as regressões passaram, mas qualidade, boundaries e
+diversidade continuam insuficientes; a Fase 2G permanece bloqueada.
 
 ## Legenda e princípios
 
@@ -346,10 +346,8 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 - [x] Limitar cada janela por orçamento de tokens e duração aproximada, em vez
   de usar somente uma quantidade fixa de linhas.
-- [x] Recalibrar com o provedor real: o default passou de 7 minutos para até
-  90 segundos, alinhado ao máximo de um candidato.
-- [x] Usar 30 segundos de sobreposição para preservar histórias nas bordas sem
-  repetir quase toda a janela.
+- [x] Recalibrar com o provedor real: o default passou de 7 minutos para 90/30
+  e, após a Fase 2F, para janelas de 120 s com 45 s de sobreposição.
 - [x] Preferir início/fim de frase ao estabelecer bordas de janela.
 - [x] Preservar índices globais em todas as janelas.
 - [x] Incluir um caso golden no qual uma história começa em uma janela e
@@ -406,7 +404,7 @@ Dependência: núcleo determinístico da Fase 2A.
 
 ### Editorial Intelligence Harness
 
-- [x] Versionar `highlight-v2` e `narrative-rubric-v1`, incluindo ambos no
+- [x] Versionar `highlight-v3` e `narrative-rubric-v1`, incluindo ambos no
   fingerprint junto do JSON Schema v2.
 - [x] Classificar receitas flexíveis de storytelling, humor/stream,
   informativo, tutorial e `other`.
@@ -495,7 +493,7 @@ Dependências: migrations, revisões de transcrição e provedor funcional.
 
 ### Integração do Editorial Intelligence Harness da Fase 2B
 
-- [x] Fixar `highlight-v2`, `narrative-rubric-v1`, JSON Schema v2 e seus hashes
+- [x] Fixar `highlight-v3`, `narrative-rubric-v1`, JSON Schema v2 e seus hashes
   no fingerprint da análise e nos checkpoints reutilizáveis.
 - [x] Persistir a receita narrativa, os seis estados narrativos, evidências por
   intervalos de palavras e texto materializado localmente.
@@ -734,12 +732,14 @@ Dependências: candidatos persistidos e ranking explicável.
 - [x] Medir taxa de redundância no resultado final.
 - [x] Medir perda de momentos nas bordas das janelas.
 - [x] Avaliar utilidade das justificativas.
-- [ ] Registrar pico de RAM/VRAM do processo inteiro; tempo por hora, taxa de
-  reparos e alocação do modelo em `/api/ps` já foram registrados.
+- [x] Registrar pico de RAM e VRAM do processo inteiro quando o contador do SO
+  for confiável; VRAM real foi obtida para os dois Qwen e ficou explicitamente
+  indisponível para Gemma após amostra inválida do Windows.
 - [x] Comparar `qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` nos mesmos dados.
 
-O conjunto possui cinco MP4 e três tipos, mas deriva de uma única fonte local;
-essa limitação e o `n=2` da revisão impedem generalização. Consulte
+O conjunto possui cinco MP4 e três tipos, mas deriva de uma única fonte local.
+O outro transcript local aponta para um MP4 byte a byte idêntico, e o terceiro
+vídeo local é um timer sem fala. Essa limitação impede generalização. Consulte
 `docs/PHASE2F.md` para protocolo, hashes e resultados.
 
 Metas iniciais a validar e recalibrar no primeiro benchmark:
@@ -751,20 +751,20 @@ Metas iniciais a validar e recalibrar no primeiro benchmark:
 - [x] Zero regressões conhecidas nos testes da Fase 1.
 - [x] Operação estável dentro dos recursos da máquina de referência.
 
-As três metas editoriais continuam abertas: os dois candidatos revisáveis foram
-mantidos sem ajuste ou redundância, mas `qwen3.5:4b` validou apenas 1/6 chunks e
-os outros modelos validaram 0/6. O momento de borda conhecido foi perdido nos
-três modelos. Percentuais sobre dois itens não aprovam o gate editorial.
+As três metas editoriais continuam abertas. `qwen3.5:4b` teve 71,4% de precisão
+mas 71,4% de boundaries em sete itens; `qwen3:8b` cobriu 6/6 chunks mas teve
+45,5% de precisão/boundaries; `gemma3:4b` apresentou apenas um item. O momento
+de borda foi recuperado por um dos três modelos.
 
 ### Evidências da execução
 
-- 173 testes .NET, 5 testes Python, build e lint do frontend aprovados.
+- 175 testes .NET, 5 testes Python, build e lint do frontend aprovados.
 - Migration real ensaiada em cópia: 6 migrations, integridade aprovada, zero
   violações de FK e 3 projetos/1 corte/5 jobs/2 revisões preservados.
-- Benchmark comparável de 506 s: `qwen3.5:4b` 249,49 s e 2 candidatos;
-  `qwen3:8b` 773,51 s e zero; `gemma3:4b` 158,53 s e zero.
-- Zero OOM, timeout ou falha de conexão; alocação de VRAM reportada pelo Ollama
-  de 2,83 a 5,77 GiB. O pico do processo inteiro não foi medido.
+- Benchmark calibrado de 506 s: `qwen3.5:4b` 189,18 s/7 Top,
+  `qwen3:8b` 246,19 s/11 Top e `gemma3:4b` 144,47 s/1 Top.
+- Zero OOM, timeout ou falha de conexão; picos reais dos processos Qwen foram
+  4,93/4,09 GiB e 7,19/6,09 GiB de working set/VRAM, respectivamente.
 - Gate editorial reprovado; não avançar à Fase 2G.
 
 ## Fase 2G — editor básico e modelo de edição

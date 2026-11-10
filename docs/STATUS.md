@@ -14,17 +14,18 @@
 - Biblioteca pura `ClipForge.Core` para leitura/validação de revisões,
   chunking com sobreposição e índices globais, mapeamento palavra → timestamp,
   refinamento determinístico/idempotente e deduplicação temporal/textual.
-- Defaults de chunking recalibrados para 90 segundos/30 segundos de
-  sobreposição, limites conjuntos de duração/tokens e fingerprint da
-  configuração.
+- Defaults de chunking recalibrados para 120 segundos/45 segundos de
+  sobreposição, candidatos de 15–75 s, limites conjuntos de duração/tokens e
+  fingerprint da configuração.
 - `ICandidateParserValidator` com JSON Schema v2 fechado, índices obrigatórios,
   timestamps derivados, gancho verificável, receitas/elementos narrativos,
   evidências materializadas de intervalos de palavras, limites de duração,
   densidade de fala e erros estruturados para reparo.
 - Provedor local Ollama desacoplado por `IHighlightProvider`, health check,
   saída estruturada, timeout/cancelamento, uma tentativa de reparo e telemetria.
-- Harness editorial `highlight-v2`/`narrative-rubric-v1`, com rejeição explícita
-  e zero candidatos permitido, sem pesos ou ranking antecipados da Fase 2D.
+- Harness editorial `highlight-v3`/`narrative-rubric-v1`, com guia de
+  boundaries, rejeição explícita e zero candidatos permitido, sem pesos ou
+  ranking antecipados da Fase 2D.
 - Fase 2C concluída: `AnalysisRun`, `AnalysisChunk` e `ClipCandidate`
   persistidos, migration própria, fingerprint completo, checkpoints
   idempotentes e endpoints de criação/consulta.
@@ -53,6 +54,9 @@
 - Harness reproduzível da Fase 2F compara modelos no mesmo corpus, preserva
   telemetria também em respostas inválidas, gera pacote cego e agrega métricas
   editoriais sem guardar respostas brutas no repositório.
+- Candidatos são isolados após o reparo: apenas irmãos integralmente validados
+  sobrevivem; erros de raiz/schema e qualquer item inválido continuam fatais
+  para o conteúdo afetado.
 - Checkpoint de chunk validado agora é confirmado antes de respeitar um
   cancelamento tardio, evitando repetir uma chamada de modelo já concluída.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
@@ -78,18 +82,20 @@
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 85 testes atuais da API aprovados, incluindo revisão e promoção concorrente,
+- 86 testes atuais da API aprovados, incluindo isolamento de irmãos inválidos,
+  revisão e promoção concorrente,
   o provedor Ollama simulado,
   migrations sobre schema legado,
   descoberta parcial, metadados ausentes, cancelamento, backoff, upsert,
   isolamento da pipeline, ordenação compatível com SQLite, unicidade de
   importação e todas as regressões anteriores de mídia, transcrição e yt-dlp.
-- 88 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
+- 89 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
   hash, schema, timestamps, índices, golden de sobreposição, história entre
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
   JSON estrito, hooks, evidências, receitas, durações, densidade de fala,
   ranking das seis rubricas, critérios não aplicáveis, rejeição, reponderação e
-  atomicidade. Com os 85 testes da API, totalizam 173 testes .NET aprovados.
+  isolamento seguro de candidatos. Com os 86 testes da API, totalizam 175
+  testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -136,26 +142,24 @@
 - Migration atual ensaiada numa cópia byte a byte do banco real: 6 migrations,
   `integrity_check` aprovado, zero violações de FK e 3 projetos, 1 corte, 5 jobs
   e 2 revisões preservados; a API retornou os três projetos após o upgrade.
-- Benchmark comparativo executado nos mesmos 506 s e seis chunks por modelo:
-  `qwen3.5:4b` 249,49 s/3,13 GiB VRAM/2 candidatos, `qwen3:8b`
-  773,51 s/5,77 GiB/zero candidatos e `gemma3:4b` 158,53 s/2,83 GiB/zero
-  candidatos. Não houve OOM, timeout ou falha de conexão.
-- Revisão cega manteve os dois candidatos disponíveis, ambos sem ajuste maior
-  que dois segundos e sem redundância, mas o `n=2`, a fonte única e 17/18
-  chunks rejeitados impedem validar as metas editoriais.
+- Benchmark calibrado executado nos mesmos 506 s e seis chunks por modelo:
+  `qwen3.5:4b` 189,18 s/7 Top, `qwen3:8b` 246,19 s/11 Top e `gemma3:4b`
+  144,47 s/1 Top. Não houve OOM, timeout ou falha de conexão.
+- Revisão cega: `qwen3.5:4b` 71,4% de precisão e boundaries (`n=7`),
+  `qwen3:8b` 45,5%/45,5% (`n=11`) e `gemma3:4b` 100%/100% (`n=1`).
+  A fonte única e a desigualdade de qualidade impedem validar as metas.
 
 ## Benchmark real mais recente
 
 ### Seleção editorial — Fase 2F
 
 - Corpus: cinco MP4 locais, três tipos editoriais, uma fonte independente,
-  506 segundos e um caso que atravessa janelas 90/30.
+  506 segundos e um caso que atravessa janelas 120/45.
 - Todos os modelos acionaram reparo em 6/6 chunks.
-- `qwen3.5:4b`: 5/6 chunks rejeitados; 2 candidatos válidos.
-- `qwen3:8b` e `gemma3:4b`: 6/6 chunks rejeitados; nenhum candidato válido.
-- Principais erros: duração inferior a 15 s, gancho não literal, índice fora do
-  intervalo e fala insuficiente.
-- O momento conhecido na janela sobreposta foi perdido pelos três modelos.
+- `qwen3.5:4b`: 5/6 chunks com candidatos, 7 Top, precisão 71,4%.
+- `qwen3:8b`: 6/6 chunks com candidatos, 11 Top, precisão 45,5%.
+- `gemma3:4b`: 1/6 chunks com candidato, 1 Top; amostra insuficiente.
+- O momento conhecido na janela sobreposta foi recuperado por um modelo.
 - Resultado: regressão e recursos aprovados; gate editorial reprovado. Veja
   `docs/PHASE2F.md` e `docs/PHASE2F_RESULTS.json`.
 
@@ -186,15 +190,15 @@
 - A recuperação recomeça o job de modo seguro; não retoma o processo no ponto exato.
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
 - Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
-- A comparação cega inicial foi executada, mas ainda falta calibrar o contrato
-  para recuperar cobertura e repetir com cinco fontes independentes.
+- A calibração recuperou cobertura, mas ainda faltam quatro fontes autorizadas
+  independentes e melhora de completude/payoff sem relaxar a validação.
 
 ## Próxima tarefa recomendada
 
-A Fase 2F foi executada, mas não aprovada editorialmente. O próximo passo da
-trilha de IA continua dentro da 2F: calibrar prompt, duração e quantidade por
-chunk sem afrouxar a validação, repetir o benchmark e ampliar o corpus para
-cinco fontes independentes. A Fase 2G permanece bloqueada.
+A Fase 2F foi repetida, mas não aprovada editorialmente. O próximo passo
+continua dentro da 2F: obter quatro novas fontes autorizadas com timestamps por
+palavra, registrar casos de borda esperados e calibrar completude/payoff. A
+Fase 2G permanece bloqueada.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para
