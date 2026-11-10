@@ -105,6 +105,35 @@ revisor. **Transformar em corte** cria de forma idempotente um único `Clip`
 existentes da Fase 1. O formulário manual de cortes permanece disponível mesmo
 sem Ollama.
 
+### Benchmark editorial da Fase 2F
+
+O harness local usa o mesmo provider, prompt, schema, chunking, refinamento,
+deduplicação e ranking do aplicativo. O manifesto de exemplo compara
+`qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` no mesmo corpus:
+
+```powershell
+dotnet run --project backend/tools/ClipForge.Benchmark -- `
+  run docs/PHASE2F_BENCHMARK.example.json `
+  data/benchmarks/phase2f/results.json
+```
+
+O comando gera resultados e um pacote cego em `data/benchmarks/phase2f/`.
+Depois de preencher os cinco campos editoriais de cada item, agregue as
+métricas com:
+
+```powershell
+dotnet run --project backend/tools/ClipForge.Benchmark -- `
+  score data/benchmarks/phase2f/blind-review.json `
+  data/benchmarks/phase2f/review-score.json
+```
+
+A primeira execução comparável não aprovou o gate editorial: somente
+`qwen3.5:4b` produziu candidatos válidos (2), enquanto `qwen3:8b` e
+`gemma3:4b` produziram zero; 17 de 18 chunks foram rejeitados após reparo. A
+regressão e os recursos passaram, mas a baixa cobertura e o corpus de uma única
+fonte impedem avançar à Fase 2G. Consulte
+[docs/PHASE2F.md](docs/PHASE2F.md).
+
 ## Executar
 
 ```powershell
@@ -159,6 +188,10 @@ seguinte, além do contrato JSON estrito documentado em
 Os testes do provider usam um servidor HTTP simulado e cobrem JSON estruturado,
 reparo, cancelamento, timeout, servidor desligado, modelo ausente, falta de
 memória e respostas interrompidas sem depender do Ollama instalado.
+A regressão atual totaliza 173 testes .NET (85 API + 88 núcleo), além de 5
+testes Python; ela inclui cancelamento durante e entre chunks, retomada,
+fingerprints, preservação de revisão, promoção idempotente e render com/sem
+áudio e legendas.
 O diretório temporário de artefatos reduz bloqueios do Windows Application Control sobre DLLs de teste. Dependendo da política ativa do Defender, DLLs xUnit recém-geradas ainda podem ser bloqueadas mesmo em `%TEMP%`; isso não indica erro de compilação ou da aplicação.
 
 ## Dados locais
@@ -175,8 +208,8 @@ Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
 
 - Processamento por CPU e uma tarefa pesada por vez.
 - A análise por LLM possui fila, persistência, ranking explicável, revisão e
-  promoção no frontend; calibração editorial com vídeos reais pertence à Fase
-  2F.
+  promoção no frontend; o primeiro benchmark da Fase 2F encontrou cobertura
+  insuficiente e a calibração continua pendente antes da Fase 2G.
 - Enquadramento usa imagem completa sobre fundo desfocado; ainda não há detecção de rosto.
 - O perfil atual força inglês; ainda não há seletor de idioma/modelo no frontend.
 - Nomes próprios ainda podem exigir correção; o campo opcional de contexto/hotwords está planejado.

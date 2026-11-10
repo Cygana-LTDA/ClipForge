@@ -1,0 +1,80 @@
+{
+  "executedAt": "2026-11-10T14:24:24.4769816-03:00",
+  "corpus": {
+    "videoFiles": 5,
+    "independentSources": 1,
+    "contentTypes": ["sport", "vlog", "tutorial"],
+    "evaluatedSeconds": 506,
+    "chunksPerModel": 6
+  },
+  "configuration": {
+    "promptVersion": "highlight-v2",
+    "rubricVersion": "narrative-rubric-v1",
+    "candidateSchemaVersion": 2,
+    "contextTokens": 8192,
+    "maximumOutputTokens": 2048,
+    "maximumCandidatesPerChunk": 5,
+    "temperature": 0,
+    "think": false
+  },
+  "models": [
+    {
+      "model": "qwen3.5:4b",
+      "wallSeconds": 249.491,
+      "secondsPerVideoHour": 1775.035,
+      "vramGiB": 3.134,
+      "repairChunks": 6,
+      "failedChunks": 5,
+      "promptTokens": 51875,
+      "cachedPromptTokens": 19087,
+      "outputTokens": 16247,
+      "validCandidates": 2
+    },
+    {
+      "model": "qwen3:8b",
+      "wallSeconds": 773.507,
+      "secondsPerVideoHour": 5503.212,
+      "vramGiB": 5.769,
+      "repairChunks": 6,
+      "failedChunks": 6,
+      "promptTokens": 49392,
+      "cachedPromptTokens": 27325,
+      "outputTokens": 15816,
+      "validCandidates": 0
+    },
+    {
+      "model": "gemma3:4b",
+      "wallSeconds": 158.531,
+      "secondsPerVideoHour": 1127.889,
+      "vramGiB": 2.833,
+      "repairChunks": 6,
+      "failedChunks": 6,
+      "promptTokens": 53710,
+      "cachedPromptTokens": 25315,
+      "outputTokens": 10405,
+      "validCandidates": 0
+    }
+  ],
+  "blindReview": {
+    "reviewedCandidates": 2,
+    "precisionAtFive": 1.0,
+    "boundaryAcceptanceRate": 1.0,
+    "redundancyRate": 0.0,
+    "edgeBoundaryMomentLossRate": 1.0,
+    "meanJustificationUsefulness": 4.5,
+    "metricsValidated": false,
+    "reason": "Only two candidates from one model survived; two models returned no valid candidates and the corpus has one independent source."
+  },
+  "gates": {
+    "phase1Regression": "passed",
+    "invalidCandidatesPersisted": 0,
+    "resourceStability": "passed",
+    "editorialCoverage": "failed",
+    "phase2gAllowed": false
+  },
+  "artifactHashes": {
+    "resultsJsonSha256": "078347223BF774988E4CD95975AFFC465F42E5EB453BD040FF94E97D1DB8A186",
+    "blindReviewJsonSha256": "16D4BCF6268E471BD5AC39C1DC8C6F1B8D43011EE2EBDDF72D4614C9DB23EB7C",
+    "reviewScoreJsonSha256": "2DFC4CD8BA7D4C3E634D1845D3218CE66DE6E2F9C368F081897F389B0E50333C"
+  }
+}

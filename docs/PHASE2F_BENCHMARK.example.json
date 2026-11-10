@@ -1,0 +1,22 @@
+{
+  "sourceTranscript": "../data/projects/407a3c6a020a41e38feaec6ff0f93684/transcript/transcript.json",
+  "sourceVideo": "../data/projects/407a3c6a020a41e38feaec6ff0f93684/source.mp4",
+  "models": [
+    "qwen3.5:4b",
+    "qwen3:8b",
+    "gemma3:4b"
+  ],
+  "items": [
+    { "id": "sport-football", "title": "Football target challenge", "contentType": "sport", "startSeconds": 0, "endSeconds": 150 },
+    { "id": "vlog-skating", "title": "Figure skating challenge", "contentType": "vlog", "startSeconds": 151, "endSeconds": 240 },
+    { "id": "tutorial-cooking", "title": "Cooking challenge setup", "contentType": "tutorial", "startSeconds": 677, "endSeconds": 766 },
+    { "id": "tutorial-shopify", "title": "Shopify demonstration", "contentType": "tutorial", "startSeconds": 829, "endSeconds": 918 },
+    { "id": "sport-basketball", "title": "Basketball final challenge", "contentType": "sport", "startSeconds": 1249, "endSeconds": 1338 }
+  ],
+  "ollamaBaseUrl": "http://127.0.0.1:11434",
+  "timeoutSeconds": 900,
+  "maximumCandidatesPerChunk": 5,
+  "contextTokens": 8192,
+  "maximumOutputTokens": 2048,
+  "blindSeed": "clipforge-phase2f-2026-11-10"
+}

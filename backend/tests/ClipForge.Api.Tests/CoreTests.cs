@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -436,6 +437,86 @@ public sealed class TranscriptRevisionTests
         finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
     }
 
+    [Fact]
+    public async Task Failed_or_cancelled_revision_inspection_preserves_previous_revision_byte_for_byte()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"clipforge-revision-failure-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var source = Path.Combine(root, "source.mp4");
+            var currentJson = Path.Combine(root, "current.json");
+            var currentSrt = Path.Combine(root, "current.srt");
+            var invalidJson = Path.Combine(root, "invalid.json");
+            var invalidSrt = Path.Combine(root, "invalid.srt");
+            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await File.WriteAllTextAsync(currentJson, "{\"stable\":true}");
+            await File.WriteAllTextAsync(currentSrt, "stable srt");
+            await File.WriteAllTextAsync(invalidJson, "{not-json");
+            await File.WriteAllTextAsync(invalidSrt, "incomplete");
+            var jsonBefore = await File.ReadAllBytesAsync(currentJson);
+            var srtBefore = await File.ReadAllBytesAsync(currentSrt);
+
+            var database = Path.Combine(root, "test.db");
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={database}").Options;
+            var projectId = Guid.NewGuid();
+            var revisionId = Guid.NewGuid();
+            await using (var setup = new AppDbContext(options))
+            {
+                await setup.Database.MigrateAsync();
+                setup.Projects.Add(new Project
+                {
+                    Id = projectId,
+                    Name = "stable",
+                    SourcePath = source,
+                    DurationSeconds = 10,
+                    TranscriptJsonPath = currentJson,
+                    TranscriptSrtPath = currentSrt
+                });
+                setup.TranscriptRevisions.Add(new TranscriptRevision
+                {
+                    Id = revisionId,
+                    ProjectId = projectId,
+                    JsonPath = currentJson,
+                    SrtPath = currentSrt,
+                    ContentHash = "stable",
+                    DurationSeconds = 10,
+                    WordCount = 1,
+                    IsCurrent = true,
+                    IsWordAnalysisCompatible = true
+                });
+                await setup.SaveChangesAsync();
+            }
+
+            var service = new TranscriptRevisionService(new TestDbContextFactory(options),
+                new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
+            await using (var lookup = new AppDbContext(options))
+            {
+                var project = await lookup.Projects.AsNoTracking().SingleAsync();
+                await Assert.ThrowsAnyAsync<Exception>(() =>
+                    service.InspectAsync(project, Guid.NewGuid(), invalidJson, invalidSrt, true, default));
+                using var cancellation = new CancellationTokenSource();
+                cancellation.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                    service.InspectAsync(project, Guid.NewGuid(), invalidJson, invalidSrt, true, cancellation.Token));
+            }
+
+            Assert.Equal(jsonBefore, await File.ReadAllBytesAsync(currentJson));
+            Assert.Equal(srtBefore, await File.ReadAllBytesAsync(currentSrt));
+            await using var verification = new AppDbContext(options);
+            var current = Assert.Single(await verification.TranscriptRevisions.Where(item => item.IsCurrent).ToListAsync());
+            Assert.Equal(revisionId, current.Id);
+            var projectAfter = await verification.Projects.SingleAsync();
+            Assert.Equal(currentJson, projectAfter.TranscriptJsonPath);
+            Assert.Equal(currentSrt, projectAfter.TranscriptSrtPath);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(root, true);
+        }
+    }
+
     private static Project RevisionProject(string name, string source, string json, string srt) => new()
     {
         Id = Guid.NewGuid(),
@@ -559,6 +640,36 @@ public sealed class MediaIntegrationTests
             Assert.False((await new MediaService(_runner).ProbeAsync(source, default)).HasAudio);
         }
         finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task Silent_video_renders_with_subtitles_and_without_an_audio_track()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-silent-subtitles-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var source = Path.Combine(folder, "silent.mp4");
+            var subtitles = Path.Combine(folder, "captions.srt");
+            var output = Path.Combine(folder, "rendered.mp4");
+            await _runner.RunAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i",
+                "color=size=320x240:duration=1.5", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", source], default);
+            await File.WriteAllTextAsync(subtitles,
+                "1\n00:00:00,100 --> 00:00:01,000\nVisible subtitle\n", new UTF8Encoding(false));
+
+            var media = new MediaService(_runner);
+            await media.RenderVerticalAsync(source, output, 0, 1.2, subtitles, default);
+            var result = await media.ProbeAsync(output, default);
+
+            Assert.Equal(1080, result.Width);
+            Assert.Equal(1920, result.Height);
+            Assert.False(result.HasAudio);
+            Assert.Equal("h264", result.VideoCodec);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     [Fact]

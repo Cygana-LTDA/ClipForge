@@ -136,6 +136,9 @@ public sealed class OllamaHighlightProviderTests
             provider.AnalyzeChunkAsync(snapshot, chunk, TestOptions(), default));
 
         Assert.Equal(HighlightProviderFailure.InvalidResponse, exception.Failure);
+        Assert.Equal(2, exception.Attempts);
+        Assert.NotNull(exception.Usage);
+        Assert.True(exception.Usage.PromptTokens > 0);
         Assert.Contains("Somente este trecho", exception.Message);
         Assert.Equal(2, handler.CallCount);
     }

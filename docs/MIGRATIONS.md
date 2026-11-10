@@ -59,6 +59,15 @@ candidato combina serialização local, transação SQLite e a referência únic
 existente; os testes concorrentes confirmam um único `Clip` e nenhum job de
 render.
 
+## Regressão da Fase 2F
+
+Uma nova cópia byte a byte do banco de trabalho ainda com duas migrations
+recebeu, pelo startup real da API, as quatro migrations pendentes até
+`AddEditorialRanking`. A API respondeu `ok` e listou os três projetos. O
+resultado teve 6 migrations, `integrity_check=ok`, zero violações de chave
+estrangeira e preservou 3 projetos, 1 corte, 5 jobs e 2 revisões. O banco
+original foi aberto somente para leitura e não foi migrado.
+
 ## Restaurar o backup
 
 Feche completamente a API antes de restaurar. Preserve o banco atual para

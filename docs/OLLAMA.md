@@ -87,3 +87,16 @@ tentativa sobre uma transcrição real: 3.877 tokens de prompt, 400 de saída e
 44,9 s informados pelo Ollama. `ollama ps` confirmou contexto 8192 e `100% GPU`
 na RX 9060 XT. Esses números comprovam funcionamento, não constituem benchmark
 comparativo.
+
+## Benchmark da Fase 2F
+
+O benchmark comparável está documentado em `docs/PHASE2F.md`. Nos mesmos 506 s
+de conteúdo, `qwen3.5:4b` levou 249,49 s, `qwen3:8b` 773,51 s e `gemma3:4b`
+158,53 s. Todos acionaram reparo em 6/6 chunks; somente `qwen3.5:4b` produziu
+candidatos válidos, dois no total. Não houve OOM, timeout ou falha de conexão,
+mas 17/18 chunks foram rejeitados deterministicamente.
+
+O resultado não justifica trocar o modelo padrão. Duração mínima ignorada pelo
+modelo e gancho não literal foram os erros dominantes. A próxima calibração
+deve melhorar cobertura sem relaxar índices, timestamps derivados, gancho
+literal, validação atômica ou a retenção `discard_raw_after_validation`.

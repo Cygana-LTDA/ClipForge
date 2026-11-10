@@ -69,7 +69,40 @@ public sealed class AnalysisPipelineTests
                 Assert.Equal(fixture.RevisionId, candidate.TranscriptRevisionId);
                 Assert.InRange(candidate.StartSeconds, 0, fixture.Duration);
                 Assert.InRange(candidate.EndSeconds, candidate.StartSeconds, fixture.Duration);
+                Assert.Equal(candidate.StartWordIndex, candidate.StartSeconds, 6);
+                Assert.Equal(candidate.EndWordIndex + 0.8, candidate.EndSeconds, 6);
             });
+
+            var onlyJob = Assert.Single(await db.Jobs.ToListAsync());
+            Assert.Equal(JobKinds.Analyze, onlyJob.Kind);
+            Assert.Empty(await db.Clips.ToListAsync());
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Valid_revision_is_analyzed_without_whisper_or_rendering_side_effects()
+    {
+        var fixture = await AnalysisFixture.CreateAsync();
+        try
+        {
+            await using var beforeDb = fixture.CreateDb();
+            var revision = await beforeDb.TranscriptRevisions.AsNoTracking().SingleAsync();
+            var transcriptBytes = await File.ReadAllBytesAsync(revision.JsonPath);
+            var transcriptWriteTime = File.GetLastWriteTimeUtc(revision.JsonPath);
+
+            var prepared = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+            await fixture.Service.ProcessAsync(prepared.Run.Id, prepared.Job.Id, default);
+
+            await using var afterDb = fixture.CreateDb();
+            Assert.Equal(transcriptBytes, await File.ReadAllBytesAsync(revision.JsonPath));
+            Assert.Equal(transcriptWriteTime, File.GetLastWriteTimeUtc(revision.JsonPath));
+            Assert.Single(await afterDb.TranscriptRevisions.ToListAsync());
+            Assert.All(await afterDb.Jobs.ToListAsync(), job => Assert.Equal(JobKinds.Analyze, job.Kind));
+            Assert.Empty(await afterDb.Clips.ToListAsync());
         }
         finally
         {
@@ -90,7 +123,11 @@ public sealed class AnalysisPipelineTests
             var run = await db.AnalysisRuns.Include(item => item.Chunks).Include(item => item.Candidates)
                 .SingleAsync(item => item.Id == prepared.Run.Id);
             Assert.Equal(AnalysisStatuses.CompletedWithErrors, run.Status);
-            Assert.Single(run.Chunks, item => item.Status == AnalysisChunkStatuses.Failed);
+            var failed = Assert.Single(run.Chunks, item => item.Status == AnalysisChunkStatuses.Failed);
+            Assert.Equal(2, failed.Attempts);
+            Assert.Equal(200, failed.PromptTokens);
+            Assert.Equal(30, failed.OutputTokens);
+            Assert.Equal(100, failed.TotalDurationNanoseconds);
             Assert.Equal(run.Chunks.Count - 1, run.Candidates.Count);
             Assert.All(run.Chunks.Where(item => item.WindowIndex != 0), item =>
                 Assert.Equal(AnalysisChunkStatuses.Completed, item.Status));
@@ -244,6 +281,97 @@ public sealed class AnalysisPipelineTests
     }
 
     [Fact]
+    public async Task Cancellation_between_chunks_preserves_completed_checkpoint_and_stops_before_next_call()
+    {
+        var fixture = await AnalysisFixture.CreateAsync();
+        try
+        {
+            var prepared = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+            using var cancellation = new CancellationTokenSource();
+            fixture.Provider.AfterSuccessfulChunk = index =>
+            {
+                if (index == 0) cancellation.Cancel();
+            };
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                fixture.Service.ProcessAsync(prepared.Run.Id, prepared.Job.Id, cancellation.Token));
+
+            await using var db = fixture.CreateDb();
+            var run = await db.AnalysisRuns.Include(item => item.Chunks).Include(item => item.Candidates)
+                .SingleAsync(item => item.Id == prepared.Run.Id);
+            Assert.Equal(1, fixture.Provider.Calls);
+            Assert.Equal(AnalysisChunkStatuses.Completed, run.Chunks.Single(item => item.WindowIndex == 0).Status);
+            Assert.Single(run.Candidates, item => item.SourceChunkIndex == 0);
+            Assert.All(run.Chunks.Where(item => item.WindowIndex > 0),
+                item => Assert.Equal(AnalysisChunkStatuses.Pending, item.Status));
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    [Theory]
+    [InlineData("model")]
+    [InlineData("prompt")]
+    [InlineData("configuration")]
+    public async Task Model_prompt_or_configuration_change_creates_a_new_analysis_fingerprint(string dimension)
+    {
+        var fixture = await AnalysisFixture.CreateAsync();
+        try
+        {
+            var first = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+            fixture.Provider.Descriptor = dimension switch
+            {
+                "model" => fixture.Provider.Descriptor with
+                {
+                    Model = "fixture-model-v2",
+                    ConfigurationJson = "{\"model\":\"fixture-model-v2\",\"temperature\":0}",
+                    ConfigurationFingerprint = new string('c', 64)
+                },
+                "prompt" => fixture.Provider.Descriptor with { PromptFingerprint = new string('d', 64) },
+                "configuration" => fixture.Provider.Descriptor with
+                {
+                    ConfigurationJson = "{\"temperature\":0.1}",
+                    ConfigurationFingerprint = new string('e', 64)
+                },
+                _ => throw new ArgumentOutOfRangeException(nameof(dimension))
+            };
+
+            var changed = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+
+            Assert.False(changed.AlreadyExisted);
+            Assert.NotEqual(first.Run.Id, changed.Run.Id);
+            Assert.NotEqual(first.Run.AnalysisFingerprint, changed.Run.AnalysisFingerprint);
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task New_transcript_revision_creates_a_new_analysis_fingerprint()
+    {
+        var fixture = await AnalysisFixture.CreateAsync();
+        try
+        {
+            var first = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+            var newRevisionId = await fixture.CreateNewCurrentRevisionAsync();
+
+            var changed = await fixture.Service.PrepareAsync(fixture.ProjectId, new("auto", 5), default);
+
+            Assert.False(changed.AlreadyExisted);
+            Assert.Equal(newRevisionId, changed.Run.TranscriptRevisionId);
+            Assert.NotEqual(first.Run.AnalysisFingerprint, changed.Run.AnalysisFingerprint);
+        }
+        finally
+        {
+            fixture.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task A_promoted_clip_cannot_be_linked_to_two_candidates()
     {
         var fixture = await AnalysisFixture.CreateAsync();
@@ -305,6 +433,49 @@ public sealed class AnalysisPipelineTests
         public double Duration { get; }
 
         public AppDbContext CreateDb() => new(_options);
+
+        public async Task<Guid> CreateNewCurrentRevisionAsync()
+        {
+            var transcriptPath = Path.Combine(_root, "transcript-v2.json");
+            const int wordCount = 150;
+            var words = Enumerable.Range(0, wordCount).Select(index => new
+            {
+                start = (double)index,
+                end = index + 0.8,
+                text = index == 0 ? "updated" : $"word{index}",
+                probability = 0.99
+            }).ToArray();
+            await File.WriteAllTextAsync(transcriptPath, JsonSerializer.Serialize(new
+            {
+                language = "en",
+                duration = Duration,
+                wordTimestamps = true,
+                segments = new[] { new { start = 0d, end = Duration, text = "fixture updated", words } }
+            }));
+            var hash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(transcriptPath))).ToLowerInvariant();
+            var revisionId = Guid.NewGuid();
+            await using var db = CreateDb();
+            var current = await db.TranscriptRevisions.SingleAsync(item => item.IsCurrent);
+            current.IsCurrent = false;
+            db.TranscriptRevisions.Add(new TranscriptRevision
+            {
+                Id = revisionId,
+                ProjectId = ProjectId,
+                SchemaVersion = 1,
+                ContentHash = hash,
+                JsonPath = transcriptPath,
+                SrtPath = Path.Combine(_root, "transcript-v2.srt"),
+                DurationSeconds = Duration,
+                WordCount = wordCount,
+                IsCurrent = true,
+                IsWordAnalysisCompatible = true
+            });
+            var project = await db.Projects.SingleAsync(item => item.Id == ProjectId);
+            project.TranscriptJsonPath = transcriptPath;
+            project.TranscriptSrtPath = Path.Combine(_root, "transcript-v2.srt");
+            await db.SaveChangesAsync();
+            return revisionId;
+        }
 
         public static async Task<AnalysisFixture> CreateAsync(
             int? failChunk = null,
@@ -391,9 +562,10 @@ public sealed class AnalysisPipelineTests
         public int Calls { get; private set; }
         public int? HardFailChunk { get; set; } = hardFailChunk;
         public string Name => "fake";
-        public HighlightProviderDescriptor Descriptor { get; } = new(
+        public HighlightProviderDescriptor Descriptor { get; set; } = new(
             "fake", "fixture-model", "highlight-v2", "narrative-rubric-v1", new string('a', 64),
             CandidateJsonContract.SchemaVersion, "{\"temperature\":0}", new string('b', 64));
+        public Action<int>? AfterSuccessfulChunk { get; set; }
 
         public Task<HighlightProviderStatus> CheckHealthAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new HighlightProviderStatus(Name, true, true, Descriptor.Model, [Descriptor.Model], "ok"));
@@ -409,7 +581,8 @@ public sealed class AnalysisPipelineTests
             if (chunk.Index == blockChunk)
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             if (chunk.Index == failChunk)
-                throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse, "invalid fixture response");
+                throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse, "invalid fixture response",
+                    attempts: 2, usage: new(100, 10, 200, 20, 30));
             if (chunk.Index == HardFailChunk)
                 throw new HighlightProviderException(HighlightProviderFailure.ServerUnavailable, "fixture server unavailable");
             var end = Math.Min(chunk.StartWordIndex + 19, chunk.EndWordIndex);
@@ -425,6 +598,7 @@ public sealed class AnalysisPipelineTests
                 [new(new(chunk.StartWordIndex, chunk.StartWordIndex + 1),
                     $"word{chunk.StartWordIndex} word{chunk.StartWordIndex + 1}")],
                 "Complete narrative fixture.", new(8, 9, 8, 9, 7, 8, 9), range.Length, 0.8);
+            AfterSuccessfulChunk?.Invoke(chunk.Index);
             return new HighlightProviderResult([candidate], Descriptor.Provider, Descriptor.Model,
                 Descriptor.PromptVersion, Descriptor.RubricVersion, Descriptor.PromptFingerprint, 1, [],
                 new(100, 10, 200, 20, 30));

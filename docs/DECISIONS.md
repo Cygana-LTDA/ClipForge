@@ -179,3 +179,30 @@ por candidato e executada numa transação. Ela cria ou devolve exatamente um
 `Clip` `draft`, sem `Job` de render. Assim, preview vertical, SRT, FFmpeg e
 download continuam sendo o pipeline da Fase 1 e o formulário manual permanece
 funcional sem Ollama.
+
+## ADR-018 — Benchmark reutiliza produção e gates editoriais bloqueiam avanço
+
+O benchmark da Fase 2F é um executável local que referencia a API e o núcleo em
+vez de reimplementar prompt, schema, chunking, validação, refinamento,
+deduplicação ou ranking. O corpus aponta para dados locais ignorados pelo Git;
+o repositório guarda somente manifesto, agregados e hashes. A revisão recebe
+aliases determinísticos e a chave modelo/alias só é consultada depois das
+decisões editoriais.
+
+Respostas inválidas continuam atômicas e nunca são persistidas como
+candidatos. Para não perder observabilidade, o erro tipado do provider carrega
+quantidade de tentativas e uso acumulado das duas chamadas. Esses dados entram
+no `AnalysisChunk` e no benchmark, mas resposta bruta e prompt completo
+continuam descartados.
+
+Se o cancelamento chegar depois de uma resposta validada, o sistema confirma o
+checkpoint e seus candidatos antes de interromper a próxima janela. Isso evita
+reexecução desnecessária sem tornar a chamada externa não cancelável: durante o
+request, o token continua propagado normalmente.
+
+Metas editoriais exigem cobertura suficiente, não apenas percentuais
+condicionais favoráveis. A primeira execução manteve dois de dois candidatos,
+mas dois modelos produziram zero e 17 de 18 chunks foram rejeitados. Por isso
+as metas de `precision@5`, boundaries e redundância não foram consideradas
+validadas e a Fase 2G permanece bloqueada. O modelo padrão não muda antes de um
+novo benchmark com cobertura recuperada e fontes independentes.

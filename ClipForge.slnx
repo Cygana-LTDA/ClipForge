@@ -8,4 +8,7 @@
     <Project Path="backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj" />
     <Project Path="backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj" />
   </Folder>
+  <Folder Name="/backend/tools/">
+    <Project Path="backend/tools/ClipForge.Benchmark/ClipForge.Benchmark.csproj" />
+  </Folder>
 </Solution>

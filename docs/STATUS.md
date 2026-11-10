@@ -50,6 +50,11 @@
 - Promoção explícita e idempotente cria exatamente um `Clip` `draft`, bloqueia
   revisões antigas e mantém renderização, SRT e download como ações posteriores
   do fluxo existente; o formulário manual continua independente do Ollama.
+- Harness reproduzível da Fase 2F compara modelos no mesmo corpus, preserva
+  telemetria também em respostas inválidas, gera pacote cego e agrega métricas
+  editoriais sem guardar respostas brutas no repositório.
+- Checkpoint de chunk validado agora é confirmado antes de respeitar um
+  cancelamento tardio, evitando repetir uma chamada de modelo já concluída.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -73,7 +78,7 @@
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 77 testes atuais da API aprovados, incluindo revisão e promoção concorrente,
+- 85 testes atuais da API aprovados, incluindo revisão e promoção concorrente,
   o provedor Ollama simulado,
   migrations sobre schema legado,
   descoberta parcial, metadados ausentes, cancelamento, backoff, upsert,
@@ -84,7 +89,7 @@
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
   JSON estrito, hooks, evidências, receitas, durações, densidade de fala,
   ranking das seis rubricas, critérios não aplicáveis, rejeição, reponderação e
-  atomicidade. Com os 77 testes da API, totalizam 165 testes .NET aprovados.
+  atomicidade. Com os 85 testes da API, totalizam 173 testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -124,10 +129,37 @@
 - Teste integrado real do Ollama aprovado com `qwen3.5:4b`: um candidato válido
   na primeira tentativa, 3.877 tokens de prompt, 400 de saída e 44,9 s. O
   `ollama ps` confirmou contexto 8192 e execução `100% GPU` na RX 9060 XT.
-- O benchmark comparativo entre modelos foi explicitamente adiado; nenhum outro
-  modelo Ollama foi baixado.
+- Regressão da Fase 2F aprovada: análise sem Whisper/render, preservação byte a
+  byte da revisão anterior, cancelamento durante e entre chunks, retomada sem
+  repetir checkpoints, invalidação de fingerprints, render com/sem
+  áudio/legendas e ausência de promoção/render automáticos.
+- Migration atual ensaiada numa cópia byte a byte do banco real: 6 migrations,
+  `integrity_check` aprovado, zero violações de FK e 3 projetos, 1 corte, 5 jobs
+  e 2 revisões preservados; a API retornou os três projetos após o upgrade.
+- Benchmark comparativo executado nos mesmos 506 s e seis chunks por modelo:
+  `qwen3.5:4b` 249,49 s/3,13 GiB VRAM/2 candidatos, `qwen3:8b`
+  773,51 s/5,77 GiB/zero candidatos e `gemma3:4b` 158,53 s/2,83 GiB/zero
+  candidatos. Não houve OOM, timeout ou falha de conexão.
+- Revisão cega manteve os dois candidatos disponíveis, ambos sem ajuste maior
+  que dois segundos e sem redundância, mas o `n=2`, a fonte única e 17/18
+  chunks rejeitados impedem validar as metas editoriais.
 
 ## Benchmark real mais recente
+
+### Seleção editorial — Fase 2F
+
+- Corpus: cinco MP4 locais, três tipos editoriais, uma fonte independente,
+  506 segundos e um caso que atravessa janelas 90/30.
+- Todos os modelos acionaram reparo em 6/6 chunks.
+- `qwen3.5:4b`: 5/6 chunks rejeitados; 2 candidatos válidos.
+- `qwen3:8b` e `gemma3:4b`: 6/6 chunks rejeitados; nenhum candidato válido.
+- Principais erros: duração inferior a 15 s, gancho não literal, índice fora do
+  intervalo e fala insuficiente.
+- O momento conhecido na janela sobreposta foi perdido pelos três modelos.
+- Resultado: regressão e recursos aprovados; gate editorial reprovado. Veja
+  `docs/PHASE2F.md` e `docs/PHASE2F_RESULTS.json`.
+
+### Transcrição
 
 - Projeto: `407a3c6a-020a-41e3-8fea-ec6ff0f93684` (`MrBeast Teste 1`).
 - Vídeo: 1.347,338 s (22min27s), H.264/AAC, 640×360.
@@ -154,14 +186,15 @@
 - A recuperação recomeça o job de modo seguro; não retoma o processo no ponto exato.
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
 - Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
-- A calibração do ranking com um conjunto editorial real e comparação cega de
-  modelos ainda pertence à Fase 2F.
+- A comparação cega inicial foi executada, mas ainda falta calibrar o contrato
+  para recuperar cobertura e repetir com cinco fontes independentes.
 
 ## Próxima tarefa recomendada
 
-A Fase 2E está concluída com revisão visual e promoção explícita. O próximo
-passo da trilha de IA é exclusivamente a Fase 2F: regressão ampliada, benchmark
-comparável e avaliação editorial cega para calibrar ranking e modelo.
+A Fase 2F foi executada, mas não aprovada editorialmente. O próximo passo da
+trilha de IA continua dentro da 2F: calibrar prompt, duração e quantidade por
+chunk sem afrouxar a validação, repetir o benchmark e ampliar o corpus para
+cinco fontes independentes. A Fase 2G permanece bloqueada.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para

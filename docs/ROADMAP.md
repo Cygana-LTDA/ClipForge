@@ -1,8 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2E com revisão
-visual, preview no vídeo original, decisões editoriais persistidas e promoção
-idempotente para o fluxo de cortes existente.
+Atualizado em 10 de novembro de 2026 após a execução da Fase 2F. A regressão e
+o limite de recursos passaram, mas o gate editorial falhou por baixa cobertura;
+a Fase 2G permanece bloqueada.
 
 ## Legenda e princípios
 
@@ -683,21 +683,21 @@ Dependências: candidatos persistidos e ranking explicável.
 
 ### Proteção da Fase 1
 
-- [ ] Provar por teste que uma revisão válida é analisada sem iniciar Whisper.
-- [ ] Provar que falha/cancelamento de retranscrição conserva a revisão anterior
+- [x] Provar por teste que uma revisão válida é analisada sem iniciar Whisper.
+- [x] Provar que falha/cancelamento de retranscrição conserva a revisão anterior
   byte a byte.
-- [ ] Provar que projetos antigos continuam acessíveis após migrations.
-- [ ] Provar que transcrição legada é reportada como incompatível sem corrupção
+- [x] Provar que projetos antigos continuam acessíveis após migrations.
+- [x] Provar que transcrição legada é reportada como incompatível sem corrupção
   ou retranscrição silenciosa.
-- [ ] Executar os testes existentes de criação manual de cortes.
-- [ ] Executar regressões de SRT, agrupamento de legendas e offsets.
-- [ ] Executar regressões de renderização com e sem áudio/legendas.
-- [ ] Executar regressões de upload e yt-dlp.
+- [x] Executar os testes existentes de criação manual de cortes.
+- [x] Executar regressões de SRT, agrupamento de legendas e offsets.
+- [x] Executar regressões de renderização com e sem áudio/legendas.
+- [x] Executar regressões de upload e yt-dlp.
 
 ### Correção da seleção
 
-- [ ] Provar que todo candidato persistido corresponde a palavras reais.
-- [ ] Provar que os endpoints permanecem dentro da duração do vídeo.
+- [x] Provar que todo candidato persistido corresponde a palavras reais.
+- [x] Provar que os endpoints permanecem dentro da duração do vídeo.
 - [x] Provar o mapeamento exato de índices globais para timestamps.
 - [x] Cobrir índices inexistentes, invertidos e pertencentes a outro chunk.
 - [x] Cobrir JSON malformado, campos ausentes, tipos errados e texto adicional.
@@ -711,40 +711,61 @@ Dependências: candidatos persistidos e ranking explicável.
   contrato por intervalo contíguo torna trechos desconexos irrepresentáveis.
 - [x] Cobrir momento relevante que atravessa duas janelas.
 - [x] Cobrir deduplicação temporal e similaridade textual.
-- [ ] Garantir que nenhum candidato inválido seja persistido como válido.
+- [x] Garantir que nenhum candidato inválido seja persistido como válido.
 
 ### Resiliência
 
 - [x] Testar Ollama desligado, modelo ausente, timeout e resposta interrompida.
-- [ ] Testar cancelamento entre chunks e durante uma chamada ao modelo.
-- [ ] Testar reinício com análise parcialmente concluída.
-- [ ] Provar que chunks concluídos não são executados novamente sem necessidade.
-- [ ] Provar que mudança de transcript, prompt, modelo ou configuração invalida
+- [x] Testar cancelamento entre chunks e durante uma chamada ao modelo.
+- [x] Testar reinício com análise parcialmente concluída.
+- [x] Provar que chunks concluídos não são executados novamente sem necessidade.
+- [x] Provar que mudança de transcript, prompt, modelo ou configuração invalida
   corretamente o cache.
-- [ ] Provar que promoção repetida não cria clips duplicados.
-- [ ] Provar que nenhum candidato é renderizado antes da ação explícita.
+- [x] Provar que promoção repetida não cria clips duplicados.
+- [x] Provar que nenhum candidato é renderizado antes da ação explícita.
 
 ### Avaliação editorial manual
 
-- [ ] Montar conjunto com pelo menos cinco vídeos e três ou mais tipos de
+- [x] Montar conjunto com pelo menos cinco vídeos e três ou mais tipos de
   conteúdo.
-- [ ] Avaliar os resultados sem mostrar ao revisor qual modelo os produziu.
-- [ ] Medir `precision@5`: proporção dos cinco primeiros que um editor manteria.
-- [ ] Medir boundaries aceitos sem ajuste superior a dois segundos.
-- [ ] Medir taxa de redundância no resultado final.
-- [ ] Medir perda de momentos nas bordas das janelas.
-- [ ] Avaliar utilidade das justificativas.
-- [ ] Registrar tempo por hora de vídeo, pico de RAM/VRAM e taxa de reparos.
-- [ ] Comparar `qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` nos mesmos dados.
+- [x] Avaliar os resultados sem mostrar ao revisor qual modelo os produziu.
+- [x] Medir `precision@5`: proporção dos cinco primeiros que um editor manteria.
+- [x] Medir boundaries aceitos sem ajuste superior a dois segundos.
+- [x] Medir taxa de redundância no resultado final.
+- [x] Medir perda de momentos nas bordas das janelas.
+- [x] Avaliar utilidade das justificativas.
+- [ ] Registrar pico de RAM/VRAM do processo inteiro; tempo por hora, taxa de
+  reparos e alocação do modelo em `/api/ps` já foram registrados.
+- [x] Comparar `qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` nos mesmos dados.
+
+O conjunto possui cinco MP4 e três tipos, mas deriva de uma única fonte local;
+essa limitação e o `n=2` da revisão impedem generalização. Consulte
+`docs/PHASE2F.md` para protocolo, hashes e resultados.
 
 Metas iniciais a validar e recalibrar no primeiro benchmark:
 
 - [ ] Pelo menos 70% dos candidatos Top 5 considerados aproveitáveis.
 - [ ] Pelo menos 80% dos boundaries sem ajuste maior que dois segundos.
 - [ ] No máximo 10% de duplicatas na lista final.
-- [ ] Zero candidatos inválidos persistidos.
-- [ ] Zero regressões conhecidas nos testes da Fase 1.
-- [ ] Operação estável dentro dos recursos da máquina de referência.
+- [x] Zero candidatos inválidos persistidos.
+- [x] Zero regressões conhecidas nos testes da Fase 1.
+- [x] Operação estável dentro dos recursos da máquina de referência.
+
+As três metas editoriais continuam abertas: os dois candidatos revisáveis foram
+mantidos sem ajuste ou redundância, mas `qwen3.5:4b` validou apenas 1/6 chunks e
+os outros modelos validaram 0/6. O momento de borda conhecido foi perdido nos
+três modelos. Percentuais sobre dois itens não aprovam o gate editorial.
+
+### Evidências da execução
+
+- 173 testes .NET, 5 testes Python, build e lint do frontend aprovados.
+- Migration real ensaiada em cópia: 6 migrations, integridade aprovada, zero
+  violações de FK e 3 projetos/1 corte/5 jobs/2 revisões preservados.
+- Benchmark comparável de 506 s: `qwen3.5:4b` 249,49 s e 2 candidatos;
+  `qwen3:8b` 773,51 s e zero; `gemma3:4b` 158,53 s e zero.
+- Zero OOM, timeout ou falha de conexão; alocação de VRAM reportada pelo Ollama
+  de 2,83 a 5,77 GiB. O pico do processo inteiro não foi medido.
+- Gate editorial reprovado; não avançar à Fase 2G.
 
 ## Fase 2G — editor básico e modelo de edição
 

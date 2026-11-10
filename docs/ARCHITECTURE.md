@@ -69,6 +69,10 @@ de palavras materializados localmente como texto verbatim. As janelas padrão
 usam até 90 segundos com 30 segundos de sobreposição, recalibradas no hardware
 real.
 
+Falhas após a regeneração carregam tentativas, tokens e durações acumuladas no
+erro tipado. Assim, o checkpoint e o benchmark mantêm telemetria de chamadas
+inválidas sem reter a resposta bruta.
+
 ### Orquestração da análise
 
 `AnalysisService` lê somente a revisão atual compatível, cria o fingerprint e
@@ -92,6 +96,27 @@ percentis 10/95 do próprio vídeo e persiste apenas o envelope versionado. O
 cache evita nova extração em análises seguintes. Energia, pico e silêncio nas
 bordas são auxiliares opcionais; falha acústica é registrada e nunca falha a
 análise editorial.
+
+Quando o provider já devolveu um resultado validado, candidatos, métricas e o
+checkpoint concluído são confirmados com cancelamento localmente não
+interrompível. O token volta a ser observado antes da próxima janela. Isso
+impede que um cancelamento tardio transforme trabalho concluído em chunk falho
+e cause nova chamada ao modelo na retomada.
+
+### Harness de benchmark
+
+`backend/tools/ClipForge.Benchmark` é um executável local e reproduzível. Ele
+recorta snapshots em memória sem executar Whisper, usa o provider e os
+componentes determinísticos de produção e processa modelos sequencialmente. O
+resultado inclui tempo por hora de vídeo, tokens, reparos, falhas, RAM/VRAM
+reportadas pelo Ollama, candidatos, deduplicação e ranking.
+
+O pacote de revisão troca modelos por aliases determinísticos e omite a chave
+durante a avaliação. O subcomando `score` exige todos os campos editoriais e
+calcula `precision@5`, aceitação de boundaries, redundância, perda de borda e
+utilidade das justificativas. Resultados detalhados ficam em `data/`, ignorado
+pelo Git; somente configuração, agregados, hashes e conclusões entram em
+`docs/PHASE2F.md`.
 
 ### Revisão e promoção
 

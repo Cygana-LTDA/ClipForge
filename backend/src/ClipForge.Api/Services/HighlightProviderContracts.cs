@@ -65,9 +65,13 @@ public enum HighlightProviderFailure
 public sealed class HighlightProviderException(
     HighlightProviderFailure failure,
     string message,
-    Exception? innerException = null) : Exception(message, innerException)
+    Exception? innerException = null,
+    int attempts = 0,
+    HighlightProviderUsage? usage = null) : Exception(message, innerException)
 {
     public HighlightProviderFailure Failure { get; } = failure;
+    public int Attempts { get; } = attempts;
+    public HighlightProviderUsage? Usage { get; } = usage;
 }
 
 public interface IHighlightProvider

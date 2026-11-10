@@ -298,14 +298,26 @@ public sealed class AnalysisService(
                 checkpoint.CachedPromptTokens += result.Usage.CachedPromptTokens;
                 checkpoint.OutputTokens += result.Usage.OutputTokens;
                 checkpoint.CompletedAt = DateTimeOffset.UtcNow;
-                await UpdateJobProgressAsync(db, jobId, run.Chunks, ct);
+                // A valid provider result and its checkpoint are one atomic unit.
+                // If cancellation arrives after generation, finish this local
+                // commit and honor it before the next chunk instead of losing
+                // completed work and calling the model again on resume.
+                await UpdateJobProgressAsync(db, jobId, run.Chunks, CancellationToken.None);
             }
             catch (HighlightProviderException exception) when (
                 exception.Failure == HighlightProviderFailure.InvalidResponse)
             {
                 logger.LogWarning(exception, "Chunk {ChunkIndex} da análise {AnalysisRunId} foi rejeitado", chunk.Index, run.Id);
                 checkpoint.Status = AnalysisChunkStatuses.Failed;
-                checkpoint.Attempts += 2;
+                checkpoint.Attempts += exception.Attempts > 0 ? exception.Attempts : 2;
+                if (exception.Usage is { } usage)
+                {
+                    checkpoint.TotalDurationNanoseconds += usage.TotalDurationNanoseconds;
+                    checkpoint.LoadDurationNanoseconds += usage.LoadDurationNanoseconds;
+                    checkpoint.PromptTokens += usage.PromptTokens;
+                    checkpoint.CachedPromptTokens += usage.CachedPromptTokens;
+                    checkpoint.OutputTokens += usage.OutputTokens;
+                }
                 checkpoint.ErrorMessage = Limit(exception.Message, 2000);
                 checkpoint.CompletedAt = DateTimeOffset.UtcNow;
                 await UpdateJobProgressAsync(db, jobId, run.Chunks, ct);

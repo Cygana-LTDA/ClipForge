@@ -111,7 +111,9 @@ public sealed class OllamaHighlightProvider(
         throw new HighlightProviderException(
             HighlightProviderFailure.InvalidResponse,
             "O modelo retornou candidatos inválidos em duas tentativas. Somente este trecho deve ser ignorado. " +
-            Summarize(repairedValidation.Errors));
+            Summarize(repairedValidation.Errors),
+            attempts: 2,
+            usage: Add(first.Usage, repaired.Usage));
     }
 
     private HighlightProviderResult Result(
