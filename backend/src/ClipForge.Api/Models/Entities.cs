@@ -27,6 +27,7 @@ public sealed class Project
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<Clip> Clips { get; set; } = [];
     public List<TranscriptRevision> TranscriptRevisions { get; set; } = [];
+    public List<AnalysisRun> AnalysisRuns { get; set; } = [];
 }
 
 public sealed class Creator
@@ -121,6 +122,101 @@ public sealed class TranscriptRevision
     public bool IsWordAnalysisCompatible { get; set; }
     public string? IncompatibilityReason { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<AnalysisRun> AnalysisRuns { get; set; } = [];
+}
+
+public sealed class AnalysisRun
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public Project Project { get; set; } = null!;
+    public Guid TranscriptRevisionId { get; set; }
+    public TranscriptRevision TranscriptRevision { get; set; } = null!;
+    public string Status { get; set; } = AnalysisStatuses.Queued;
+    public string Provider { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string PromptVersion { get; set; } = "";
+    public string RubricVersion { get; set; } = "";
+    public int CandidateSchemaVersion { get; set; }
+    public string ContentType { get; set; } = "auto";
+    public string ConfigurationJson { get; set; } = "{}";
+    public int RequestedCandidateCount { get; set; }
+    public string TranscriptFingerprint { get; set; } = "";
+    public string PromptFingerprint { get; set; } = "";
+    public string ModelFingerprint { get; set; } = "";
+    public string ChunkingFingerprint { get; set; } = "";
+    public string ConfigurationFingerprint { get; set; } = "";
+    public string AnalysisFingerprint { get; set; } = "";
+    public string RawResponsePolicy { get; set; } = AnalysisRetentionPolicies.DiscardRawResponses;
+    public string? ErrorMessage { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<AnalysisChunk> Chunks { get; set; } = [];
+    public List<ClipCandidate> Candidates { get; set; } = [];
+}
+
+public sealed class AnalysisChunk
+{
+    public Guid Id { get; set; }
+    public Guid AnalysisRunId { get; set; }
+    public AnalysisRun AnalysisRun { get; set; } = null!;
+    public int WindowIndex { get; set; }
+    public int StartWordIndex { get; set; }
+    public int EndWordIndex { get; set; }
+    public string Status { get; set; } = AnalysisChunkStatuses.Pending;
+    public int Attempts { get; set; }
+    public string Checksum { get; set; } = "";
+    public int CandidateCount { get; set; }
+    public string? ValidationErrorsJson { get; set; }
+    public string? ErrorMessage { get; set; }
+    public long TotalDurationNanoseconds { get; set; }
+    public long LoadDurationNanoseconds { get; set; }
+    public int PromptTokens { get; set; }
+    public int CachedPromptTokens { get; set; }
+    public int OutputTokens { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+}
+
+public sealed class ClipCandidate
+{
+    public Guid Id { get; set; }
+    public Guid AnalysisRunId { get; set; }
+    public AnalysisRun AnalysisRun { get; set; } = null!;
+    public Guid TranscriptRevisionId { get; set; }
+    public TranscriptRevision TranscriptRevision { get; set; } = null!;
+    public int SourceChunkIndex { get; set; }
+    public int SourceCandidateIndex { get; set; }
+    public int StartWordIndex { get; set; }
+    public int EndWordIndex { get; set; }
+    public double StartSeconds { get; set; }
+    public double EndSeconds { get; set; }
+    public string Title { get; set; } = "";
+    public string Hook { get; set; } = "";
+    public string Justification { get; set; } = "";
+    public string NarrativeRecipe { get; set; } = "other";
+    public string NarrativeElementsJson { get; set; } = "{}";
+    public string EvidenceJson { get; set; } = "[]";
+    public double? EditorialScore { get; set; }
+    public double HookStrengthScore { get; set; }
+    public double SelfContainmentScore { get; set; }
+    public double PayoffScore { get; set; }
+    public double ClarityScore { get; set; }
+    public double ValueScore { get; set; }
+    public double PacingScore { get; set; }
+    public double ContentFitScore { get; set; }
+    public string ObjectiveSignalsJson { get; set; } = "{}";
+    public int SpokenWordCount { get; set; }
+    public double SpeechCoverageRatio { get; set; }
+    public Guid? DeduplicationGroupId { get; set; }
+    public string DeduplicationState { get; set; } = CandidateDeduplicationStates.Kept;
+    public string? DeduplicationReason { get; set; }
+    public string ReviewState { get; set; } = CandidateReviewStates.Pending;
+    public Guid? PromotedClipId { get; set; }
+    public Clip? PromotedClip { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class Clip
@@ -145,16 +241,22 @@ public sealed class Job
     public string Status { get; set; } = JobStatus.Queued;
     public Guid? ProjectId { get; set; }
     public Guid? ClipId { get; set; }
+    public Guid? AnalysisRunId { get; set; }
     public int Progress { get; set; }
     public string? ErrorMessage { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
-    public static Job Create(string kind, Guid? projectId = null, Guid? clipId = null) => new() { Id = Guid.NewGuid(), Kind = kind, ProjectId = projectId, ClipId = clipId };
+    public static Job Create(string kind, Guid? projectId = null, Guid? clipId = null, Guid? analysisRunId = null) => new() { Id = Guid.NewGuid(), Kind = kind, ProjectId = projectId, ClipId = clipId, AnalysisRunId = analysisRunId };
 }
 
 public static class JobStatus { public const string Queued = "queued"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; public const string Cancelled = "cancelled"; }
-public static class JobKinds { public const string Transcribe = "transcribe"; public const string Render = "render"; public const string Download = "download"; }
+public static class JobKinds { public const string Transcribe = "transcribe"; public const string Render = "render"; public const string Download = "download"; public const string Analyze = "analyze"; }
+public static class AnalysisStatuses { public const string Queued = "queued"; public const string Running = "running"; public const string Completed = "completed"; public const string CompletedWithErrors = "completed_with_errors"; public const string Failed = "failed"; public const string Cancelled = "cancelled"; }
+public static class AnalysisChunkStatuses { public const string Pending = "pending"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; }
+public static class CandidateReviewStates { public const string Pending = "pending"; public const string Approved = "approved"; public const string Rejected = "rejected"; }
+public static class CandidateDeduplicationStates { public const string Kept = "kept"; public const string Suppressed = "suppressed"; }
+public static class AnalysisRetentionPolicies { public const string DiscardRawResponses = "discard_raw_after_validation"; }
 
 public static class MediaProviders { public const string Youtube = "youtube"; }
 public static class DiscoveryStates { public const string Discovered = "discovered"; public const string Approved = "approved"; public const string Ignored = "ignored"; }
@@ -174,6 +276,7 @@ public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorNa
 public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);
 public sealed record DecideDiscoveryRequest(string State);
 public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
+public sealed record CreateAnalysisRequest(string ContentType = "auto", int RequestedCandidateCount = 10);
 public sealed record ProjectDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt)
 {
     public static ProjectDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt);
@@ -186,10 +289,10 @@ public sealed record ClipDto(Guid Id, Guid ProjectId, string Title, double Start
 {
     public static ClipDto From(Clip c) => new(c.Id, c.ProjectId, c.Title, c.StartSeconds, c.EndSeconds, c.SubtitlesEnabled, c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt);
 }
-public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
+public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, Guid? AnalysisRunId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
     string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null)
 {
-    public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId,
+    public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId, j.AnalysisRunId,
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,
         download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds);
 }

@@ -1,7 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2B com o provedor
-local Ollama e o Editorial Intelligence Harness.
+Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2C com
+persistência, checkpoints e fila de análise integrados ao provedor Ollama e ao
+Editorial Intelligence Harness da Fase 2B.
 
 ## Legenda e princípios
 
@@ -119,7 +120,7 @@ Fase 1 seguros para serem consumidos pela Fase 2.
   incompatíveis com a seleção automática, sem retranscrição silenciosa.
 - [ ] Definir como correções manuais de legenda criam uma nova revisão ou uma
   camada de edição versionada.
-- [ ] Manter análises antigas vinculadas à revisão que as originou.
+- [x] Manter análises antigas vinculadas à revisão que as originou.
 - [ ] Exibir candidatos antigos como desatualizados quando uma nova revisão se
   tornar atual.
 - [x] Não alterar `transcribe.py`, o perfil `small.en` ou sua configuração como
@@ -295,17 +296,17 @@ download automático desativado e FFmpeg/Whisper fora da descoberta.
 
 ### Decisões arquiteturais
 
-- [ ] Manter ASP.NET Core, React, SQLite e a fila atual como infraestrutura
+- [x] Manter ASP.NET Core, React, SQLite e a fila atual como infraestrutura
   principal.
-- [ ] Não instalar AutoClip, ClipMint ou Reframe como aplicações internas.
-- [ ] Implementar módulos nativos inspirados nesses projetos, reutilizando
+- [x] Não instalar AutoClip, ClipMint ou Reframe como aplicações internas.
+- [x] Implementar módulos nativos inspirados nesses projetos, reutilizando
   código direto apenas quando houver vantagem clara e atribuição de licença.
-- [ ] Manter inicialmente um único consumidor de jobs pesados para evitar a
+- [x] Manter inicialmente um único consumidor de jobs pesados para evitar a
   execução simultânea de Whisper, FFmpeg e Ollama.
-- [ ] Processar janelas do Ollama sequencialmente no primeiro release.
-- [ ] Persistir candidatos separadamente de `Clip`.
-- [ ] Não renderizar candidatos automaticamente.
-- [ ] Manter análise visual, faces e reframing fora da Fase 2.
+- [x] Processar janelas do Ollama sequencialmente no primeiro release.
+- [x] Persistir candidatos separadamente de `Clip`.
+- [x] Não renderizar candidatos automaticamente.
+- [x] Manter análise visual, faces e reframing fora da Fase 2.
 
 ## Fase 2A — contrato de transcrição e núcleo determinístico
 
@@ -372,7 +373,7 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 ### Deduplicação inicial
 
-- [ ] Executar a deduplicação depois do refinamento dos boundaries.
+- [x] Executar a deduplicação depois do refinamento dos boundaries.
 - [x] Detectar sobreposição por IoU e por proporção relativa ao intervalo mais
   curto.
 - [x] Considerar inicialmente duplicados trechos com forte sobreposição ou
@@ -461,26 +462,26 @@ Dependências: migrations, revisões de transcrição e provedor funcional.
 
 ### `AnalysisRun`
 
-- [ ] Criar entidade/tabela `AnalysisRun` com projeto, revisão, status,
+- [x] Criar entidade/tabela `AnalysisRun` com projeto, revisão, status,
   provedor, modelo, versão do prompt, tipo de conteúdo, configuração,
   quantidade solicitada, erro e timestamps.
-- [ ] Armazenar hash/fingerprint de transcript, prompt, modelo, chunking e
+- [x] Armazenar hash/fingerprint de transcript, prompt, modelo, chunking e
   configuração.
-- [ ] Não armazenar o transcript completo duplicado dentro da tabela.
+- [x] Não armazenar o transcript completo duplicado dentro da tabela.
 
 ### `AnalysisChunk`
 
-- [ ] Criar entidade/tabela `AnalysisChunk` com índice da janela, primeiras e
+- [x] Criar entidade/tabela `AnalysisChunk` com índice da janela, primeiras e
   últimas palavras, status, tentativas e checksum.
-- [ ] Persistir checkpoint de cada chunk concluído.
-- [ ] Reutilizar chunks apenas quando todo o fingerprint for compatível.
-- [ ] Retomar somente chunks pendentes depois de reinício.
-- [ ] Tornar repetição/reexecução idempotente.
-- [ ] Definir política explícita para limpar respostas brutas e temporários.
+- [x] Persistir checkpoint de cada chunk concluído.
+- [x] Reutilizar chunks apenas quando todo o fingerprint for compatível.
+- [x] Retomar somente chunks pendentes depois de reinício.
+- [x] Tornar repetição/reexecução idempotente.
+- [x] Definir política explícita para limpar respostas brutas e temporários.
 
 ### `ClipCandidate`
 
-- [ ] Criar entidade/tabela `ClipCandidate` com:
+- [x] Criar entidade/tabela `ClipCandidate` com:
   - `AnalysisRunId` e `TranscriptRevisionId`;
   - índices inicial/final e timestamps derivados;
   - título, gancho e justificativa;
@@ -489,21 +490,47 @@ Dependências: migrations, revisões de transcrição e provedor funcional.
   - grupo/estado de deduplicação;
   - estado de revisão do usuário;
   - `PromotedClipId` opcional.
-- [ ] Impedir que um candidato seja promovido duas vezes por acidente.
-- [ ] Manter candidatos antigos auditáveis mesmo depois de uma retranscrição.
+- [x] Impedir que um candidato seja promovido duas vezes por acidente.
+- [x] Manter candidatos antigos auditáveis mesmo depois de uma retranscrição.
+
+### Integração do Editorial Intelligence Harness da Fase 2B
+
+- [x] Fixar `highlight-v2`, `narrative-rubric-v1`, JSON Schema v2 e seus hashes
+  no fingerprint da análise e nos checkpoints reutilizáveis.
+- [x] Persistir a receita narrativa, os seis estados narrativos, evidências por
+  intervalos de palavras e texto materializado localmente.
+- [x] Persistir separadamente as sete notas do harness sem calcular antes da
+  Fase 2D um total ou ranking editorial; `EditorialScore` permanece anulável.
+- [x] Persistir tentativas, erros determinísticos sanitizados, tokens e
+  durações do Ollama por chunk para avaliação posterior.
+- [x] Permitir zero candidatos por chunk e tratar a segunda resposta inválida
+  como falha isolada daquele chunk.
+- [x] Descartar a resposta bruta após a validação; não persistir transcript,
+  prompt completo nem texto bruto retornado pelo modelo.
 
 ### Integração com `JobQueue`
 
-- [ ] Adicionar um novo tipo de job de análise, sem criar outro scheduler.
-- [ ] Usar `AnalysisRunId` como payload persistente do job.
-- [ ] Preservar o consumidor único no primeiro release.
-- [ ] Integrar cancelamento cooperativo entre chunks e durante o request do
+- [x] Adicionar um novo tipo de job de análise, sem criar outro scheduler.
+- [x] Usar `AnalysisRunId` como payload persistente do job.
+- [x] Preservar o consumidor único no primeiro release.
+- [x] Integrar cancelamento cooperativo entre chunks e durante o request do
   modelo.
-- [ ] Garantir que cancelamento ou falha não altere vídeo, transcript, clips ou
+- [x] Garantir que cancelamento ou falha não altere vídeo, transcript, clips ou
   renders existentes.
-- [ ] Manter a recuperação de jobs após reinício.
-- [ ] Evitar duplicar enqueues durante recuperação/reinício.
-- [ ] Considerar filas por classe de recurso somente após medições reais.
+- [x] Manter a recuperação de jobs após reinício.
+- [x] Evitar duplicar enqueues durante recuperação/reinício.
+- [x] Considerar filas por classe de recurso somente após medições reais.
+
+### Evidências da entrega
+
+- Migration `AddAnalysisPipeline` validada numa cópia do SQLite real: 3
+  projetos, 1 corte, 5 jobs e 2 revisões preservados; `AnalysisRuns`,
+  `AnalysisChunks` e `ClipCandidates` criadas; 5 migrations registradas.
+- 146 testes .NET aprovados (69 da API e 77 do núcleo), incluindo persistência
+  do harness, resposta inválida isolada, cancelamento cooperativo, retomada sem
+  reexecutar checkpoints concluídos, idempotência e migration.
+- 5 testes Python aprovados; build, lint e formatação verificada do frontend e
+  da solução .NET aprovados sem avisos ou alterações pendentes.
 
 ## Fase 2D — ranking editorial, receitas narrativas e sinais objetivos
 
@@ -572,7 +599,7 @@ As notas representam potencial editorial, não probabilidade estatística de vir
 - [ ] Não tratar intensidade sonora, duração ou densidade de fala isoladamente como evidência de viralização.
 - [ ] Reponderar a nota quando algum sinal opcional não estiver disponível.
 
-### Áudio leve e opcional
+### Áudio leve
 
 - [ ] Criar `IAudioSignalAnalyzer` independente do ranking.
 - [ ] Extrair uma representação mono de baixa taxa apenas uma vez por vídeo.

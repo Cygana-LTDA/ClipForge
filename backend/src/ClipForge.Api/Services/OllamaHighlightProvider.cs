@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Core.Transcripts;
@@ -19,6 +21,28 @@ public sealed class OllamaHighlightProvider(
     private readonly OllamaOptions _options = ValidateOptions(configuredOptions.Value);
 
     public string Name => "ollama";
+    public HighlightProviderDescriptor Descriptor
+    {
+        get
+        {
+            var configurationJson = JsonSerializer.Serialize(new
+            {
+                baseUrl = _options.BaseUrl,
+                model = _options.Model,
+                timeoutSeconds = _options.TimeoutSeconds,
+                maximumCandidatesPerChunk = _options.MaximumCandidatesPerChunk,
+                contextTokens = _options.ContextTokens,
+                maximumOutputTokens = _options.MaximumOutputTokens,
+                temperature = _options.Temperature,
+                think = _options.Think
+            }, SerializerOptions);
+            var configurationFingerprint = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(configurationJson))).ToLowerInvariant();
+            return new(Name, _options.Model, promptBuilder.Version, promptBuilder.RubricVersion,
+                promptBuilder.Fingerprint, CandidateJsonContract.SchemaVersion, configurationJson,
+                configurationFingerprint);
+        }
+    }
 
     public async Task<HighlightProviderStatus> CheckHealthAsync(CancellationToken cancellationToken)
     {

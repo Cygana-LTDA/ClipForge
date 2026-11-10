@@ -9,7 +9,7 @@ namespace ClipForge.Api.Services;
 
 public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths paths, MediaService media, TranscriptService transcripts,
     TranscriptRevisionService transcriptRevisions,
-    YoutubeDownloadService youtube, DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
+    YoutubeDownloadService youtube, AnalysisService analyses, DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
 {
     private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
@@ -24,6 +24,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         {
             job.Status = JobStatus.Cancelled; job.ErrorMessage = "Operação cancelada antes de iniciar."; job.CompletedAt = DateTimeOffset.UtcNow;
             await CleanupDownloadProjectAsync(db, job, ct);
+            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
             await db.SaveChangesAsync(ct);
             downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
         }
@@ -72,6 +73,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
+            else if (job.Kind == JobKinds.Analyze) await analyses.ProcessAsync(job.AnalysisRunId!.Value, job.Id, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");
             // Once the external work and any atomic promotion have committed,
             // a late cancellation must not turn a completed result into a
@@ -83,6 +85,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         {
             job.Status = JobStatus.Cancelled; job.ErrorMessage = "Operação cancelada pelo usuário."; job.CompletedAt = DateTimeOffset.UtcNow;
             await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
+            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, CancellationToken.None);
             await db.SaveChangesAsync(CancellationToken.None);
             downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));
         }
@@ -97,6 +100,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 if (clip is not null) { clip.Status = "failed"; clip.ErrorMessage = ex.Message; }
             }
             await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
+            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Failed, ex.Message, CancellationToken.None);
             await db.SaveChangesAsync(CancellationToken.None);
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
         }
@@ -177,6 +181,22 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             try { Directory.Delete(folder, true); }
             catch (Exception ex) { logger.LogWarning(ex, "Não foi possível limpar o download incompleto em {Folder}", folder); }
         }
+    }
+
+    private static async Task UpdateAnalysisStatusAsync(
+        AppDbContext db,
+        Job job,
+        string status,
+        string? error,
+        CancellationToken ct)
+    {
+        if (job.Kind != JobKinds.Analyze || job.AnalysisRunId is null) return;
+        var run = await db.AnalysisRuns.FindAsync([job.AnalysisRunId.Value], ct);
+        if (run is null) return;
+        run.Status = status;
+        run.ErrorMessage = error is null || error.Length <= 2000 ? error : error[..2000];
+        run.CompletedAt = DateTimeOffset.UtcNow;
+        run.UpdatedAt = DateTimeOffset.UtcNow;
     }
 }
 

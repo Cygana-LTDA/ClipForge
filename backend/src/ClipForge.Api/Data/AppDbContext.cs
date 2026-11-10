@@ -13,6 +13,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<MonitoredChannel> MonitoredChannels => Set<MonitoredChannel>();
     public DbSet<DiscoveredMedia> DiscoveredMedia => Set<DiscoveredMedia>();
     public DbSet<DiscoveryPoll> DiscoveryPolls => Set<DiscoveryPoll>();
+    public DbSet<AnalysisRun> AnalysisRuns => Set<AnalysisRun>();
+    public DbSet<AnalysisChunk> AnalysisChunks => Set<AnalysisChunk>();
+    public DbSet<ClipCandidate> ClipCandidates => Set<ClipCandidate>();
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
@@ -53,5 +56,46 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<DiscoveryPoll>().Property(p => p.Status).HasMaxLength(30);
         model.Entity<DiscoveryPoll>().Property(p => p.ErrorMessage).HasMaxLength(1000);
         model.Entity<DiscoveryPoll>().HasIndex(p => new { p.MonitoredChannelId, p.StartedAt });
+
+        model.Entity<AnalysisRun>().HasOne(r => r.Project).WithMany(p => p.AnalysisRuns).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<AnalysisRun>().HasOne(r => r.TranscriptRevision).WithMany(r => r.AnalysisRuns).HasForeignKey(r => r.TranscriptRevisionId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<AnalysisRun>().HasMany(r => r.Chunks).WithOne(c => c.AnalysisRun).HasForeignKey(c => c.AnalysisRunId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<AnalysisRun>().HasMany(r => r.Candidates).WithOne(c => c.AnalysisRun).HasForeignKey(c => c.AnalysisRunId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<AnalysisRun>().Property(r => r.Status).HasMaxLength(30);
+        model.Entity<AnalysisRun>().Property(r => r.Provider).HasMaxLength(50);
+        model.Entity<AnalysisRun>().Property(r => r.Model).HasMaxLength(150);
+        model.Entity<AnalysisRun>().Property(r => r.PromptVersion).HasMaxLength(100);
+        model.Entity<AnalysisRun>().Property(r => r.RubricVersion).HasMaxLength(100);
+        model.Entity<AnalysisRun>().Property(r => r.ContentType).HasMaxLength(50);
+        model.Entity<AnalysisRun>().Property(r => r.TranscriptFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.PromptFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.ModelFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.ChunkingFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.ConfigurationFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.AnalysisFingerprint).HasMaxLength(64);
+        model.Entity<AnalysisRun>().Property(r => r.RawResponsePolicy).HasMaxLength(50);
+        model.Entity<AnalysisRun>().Property(r => r.ErrorMessage).HasMaxLength(2000);
+        model.Entity<AnalysisRun>().HasIndex(r => r.AnalysisFingerprint).IsUnique();
+        model.Entity<AnalysisRun>().HasIndex(r => new { r.ProjectId, r.CreatedAt });
+
+        model.Entity<AnalysisChunk>().Property(c => c.Status).HasMaxLength(30);
+        model.Entity<AnalysisChunk>().Property(c => c.Checksum).HasMaxLength(64);
+        model.Entity<AnalysisChunk>().Property(c => c.ErrorMessage).HasMaxLength(2000);
+        model.Entity<AnalysisChunk>().HasIndex(c => new { c.AnalysisRunId, c.WindowIndex }).IsUnique();
+
+        model.Entity<ClipCandidate>().HasOne(c => c.TranscriptRevision).WithMany().HasForeignKey(c => c.TranscriptRevisionId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<ClipCandidate>().HasOne(c => c.PromotedClip).WithMany().HasForeignKey(c => c.PromotedClipId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<ClipCandidate>().Property(c => c.Title).HasMaxLength(120);
+        model.Entity<ClipCandidate>().Property(c => c.Hook).HasMaxLength(400);
+        model.Entity<ClipCandidate>().Property(c => c.Justification).HasMaxLength(500);
+        model.Entity<ClipCandidate>().Property(c => c.NarrativeRecipe).HasMaxLength(30);
+        model.Entity<ClipCandidate>().Property(c => c.DeduplicationState).HasMaxLength(30);
+        model.Entity<ClipCandidate>().Property(c => c.DeduplicationReason).HasMaxLength(200);
+        model.Entity<ClipCandidate>().Property(c => c.ReviewState).HasMaxLength(30);
+        model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.SourceChunkIndex, c.SourceCandidateIndex }).IsUnique();
+        model.Entity<ClipCandidate>().HasIndex(c => c.PromotedClipId).IsUnique().HasFilter("\"PromotedClipId\" IS NOT NULL");
+        model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.DeduplicationState });
+
+        model.Entity<Job>().HasIndex(j => j.AnalysisRunId).IsUnique().HasFilter("\"AnalysisRunId\" IS NOT NULL");
     }
 }

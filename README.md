@@ -53,6 +53,22 @@ palavras cujo texto é materializado localmente, portanto o modelo não pode
 inserir uma fala inventada nesse campo. Uma segunda resposta inválida falha
 somente aquele chunk. Consulte [docs/OLLAMA.md](docs/OLLAMA.md).
 
+### Fila e persistência de análise
+
+A Fase 2C persiste `AnalysisRun`, checkpoints `AnalysisChunk` e
+`ClipCandidate` sem duplicar a transcrição. `POST /api/projects/{id}/analyses`
+cria ou reutiliza uma execução idempotente; `GET /api/analyses/{id}` acompanha
+o estado e `GET /api/analyses/{id}/candidates` retorna os candidatos e informa
+se ainda pertencem à revisão atual. O job de análise usa o mesmo consumidor
+único de transcrição, render e download, retoma somente chunks pendentes e
+propaga cancelamento ao Ollama.
+
+O fingerprint fixa revisão, transcript, modelo/configuração, chunking,
+`highlight-v2`, `narrative-rubric-v1` e JSON Schema v2. Respostas brutas são
+descartadas após validação; ficam somente candidatos validados, erros
+sanitizados e métricas de tokens/duração. A revisão visual e a promoção para
+`Clip` continuam reservadas à Fase 2E.
+
 ## Executar
 
 ```powershell
@@ -113,7 +129,8 @@ O diretório temporário de artefatos reduz bloqueios do Windows Application Con
 
 - `data/projects/`: fontes importadas e transcrições
 - `data/exports/`: MP4 e SRT dos cortes
-- `data/database/clipforge.db`: projetos, cortes e jobs
+- `data/database/clipforge.db`: projetos, revisões, análises, candidatos,
+  cortes e jobs
 - `%USERPROFILE%\.cache\huggingface\hub`: pesos do Whisper
 
 Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
@@ -121,7 +138,8 @@ Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
 ## Limitações do MVP
 
 - Processamento por CPU e uma tarefa pesada por vez.
-- Seleção de intervalos manual; análise por LLM pertence à Fase 2.
+- A análise por LLM já possui fila e persistência no backend; seleção/revisão
+  visual de candidatos ainda não está disponível no frontend.
 - Enquadramento usa imagem completa sobre fundo desfocado; ainda não há detecção de rosto.
 - O perfil atual força inglês; ainda não há seletor de idioma/modelo no frontend.
 - Nomes próprios ainda podem exigir correção; o campo opcional de contexto/hotwords está planejado.

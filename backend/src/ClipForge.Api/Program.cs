@@ -31,8 +31,13 @@ builder.Services.AddSingleton<DownloadImportCoordinator>();
 builder.Services.AddHttpClient("youtube-feed", client => client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddHttpClient("ollama", client => client.Timeout = Timeout.InfiniteTimeSpan);
 builder.Services.AddSingleton<ICandidateParserValidator, CandidateParserValidator>();
+builder.Services.AddSingleton<ITranscriptSnapshotReader, TranscriptSnapshotReader>();
+builder.Services.AddSingleton<ITranscriptChunker, TranscriptChunker>();
+builder.Services.AddSingleton<IBoundaryRefiner, BoundaryRefiner>();
+builder.Services.AddSingleton<ICandidateDeduplicator, CandidateDeduplicator>();
 builder.Services.AddSingleton<IHighlightPromptBuilder, HighlightPromptBuilder>();
 builder.Services.AddSingleton<IHighlightProvider, OllamaHighlightProvider>();
+builder.Services.AddSingleton<AnalysisService>();
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -63,6 +68,53 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapGet("/api/highlights/provider", async (IHighlightProvider provider, CancellationToken ct) =>
     Results.Ok(await provider.CheckHealthAsync(ct)));
+
+app.MapPost("/api/projects/{id:guid}/analyses", async (Guid id, CreateAnalysisRequest input,
+    AnalysisService analyses, JobQueue queue, CancellationToken ct) =>
+{
+    try
+    {
+        var result = await analyses.PrepareAsync(id, input, ct);
+        if (result.ShouldEnqueue) queue.Enqueue(result.Job.Id);
+        var body = new { analysis = AnalysisRunDto.From(result.Run), job = JobDto.From(result.Job) };
+        return result.Run.Status is AnalysisStatuses.Completed or AnalysisStatuses.CompletedWithErrors
+            ? Results.Ok(body)
+            : Results.Accepted($"/api/analyses/{result.Run.Id}", body);
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapGet("/api/projects/{id:guid}/analyses", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var runs = await db.AnalysisRuns.AsNoTracking().AsSplitQuery().Where(run => run.ProjectId == id)
+        .Include(run => run.Chunks).Include(run => run.Candidates).ToListAsync(ct);
+    return Results.Ok(runs.OrderByDescending(run => run.CreatedAt).Select(AnalysisRunDto.From));
+});
+
+app.MapGet("/api/analyses/{id:guid}", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var run = await db.AnalysisRuns.AsNoTracking().AsSplitQuery().Include(item => item.Chunks).Include(item => item.Candidates)
+        .FirstOrDefaultAsync(item => item.Id == id, ct);
+    return run is null ? Results.NotFound() : Results.Ok(AnalysisRunDto.From(run));
+});
+
+app.MapGet("/api/analyses/{id:guid}/candidates", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var run = await db.AnalysisRuns.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
+    if (run is null) return Results.NotFound();
+    var currentRevisionId = await db.TranscriptRevisions.Where(item => item.ProjectId == run.ProjectId && item.IsCurrent)
+        .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(ct);
+    var candidates = await db.ClipCandidates.AsNoTracking().Where(item => item.AnalysisRunId == id)
+        .OrderBy(item => item.DeduplicationState).ThenBy(item => item.StartSeconds).ToListAsync(ct);
+    return Results.Ok(candidates.Select(item => ClipCandidateDto.From(item, currentRevisionId)));
+});
 
 app.MapGet("/api/downloads/dependencies", async (YoutubeDownloadService youtube, CancellationToken ct) =>
     Results.Ok(await youtube.CheckDependenciesAsync(ct)));

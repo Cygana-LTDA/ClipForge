@@ -42,6 +42,16 @@ public sealed record HighlightProviderResult(
     IReadOnlyList<CandidateValidationError> FirstAttemptErrors,
     HighlightProviderUsage Usage);
 
+public sealed record HighlightProviderDescriptor(
+    string Provider,
+    string Model,
+    string PromptVersion,
+    string RubricVersion,
+    string PromptFingerprint,
+    int CandidateSchemaVersion,
+    string ConfigurationJson,
+    string ConfigurationFingerprint);
+
 public enum HighlightProviderFailure
 {
     ServerUnavailable,
@@ -63,6 +73,7 @@ public sealed class HighlightProviderException(
 public interface IHighlightProvider
 {
     string Name { get; }
+    HighlightProviderDescriptor Descriptor { get; }
 
     Task<HighlightProviderStatus> CheckHealthAsync(CancellationToken cancellationToken);
 
