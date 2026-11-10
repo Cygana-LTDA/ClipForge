@@ -55,13 +55,51 @@ de palavras materializados localmente como texto verbatim. As janelas padrão
 usam até 90 segundos com 30 segundos de sobreposição, recalibradas no hardware
 real.
 
+### Orquestração da análise
+
+`AnalysisService` lê somente a revisão atual compatível, cria o fingerprint e
+os checkpoints antes do enqueue e usa `IHighlightProvider` de forma sequencial.
+`POST /api/projects/{id}/analyses` cria ou reutiliza idempotentemente a execução;
+`GET /api/projects/{id}/analyses` lista o histórico; `GET /api/analyses/{id}`
+expõe progresso agregado; e `GET /api/analyses/{id}/candidates` retorna os
+candidatos com a indicação de pertencerem ou não à revisão atual.
+
+Depois da validação do provider, boundaries são refinados contra a mesma
+snapshot e a deduplicação temporal/textual é aplicada ao conjunto persistido.
+O score médio usado apenas para escolher o representante do grupo duplicado não
+é publicado como nota editorial; ranking e Top N pertencem à Fase 2D.
+
 ### Persistência
 
-Entity Framework Core + SQLite, evoluído por migrations. Entidades principais: `Project`, `TranscriptRevision`, `Clip` e `Job`. `Project` mantém temporariamente os ponteiros JSON/SRT para compatibilidade; a revisão imutável registra hash, fingerprint da origem, schema, modelo/configuração e compatibilidade com análise por palavra. O download guarda seu payload de recuperação em `download-request.json`. Jobs mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao iniciar, jobs deixados em `running` voltam para `queued` e são processados novamente.
+Entity Framework Core + SQLite, evoluído por migrations. Entidades principais:
+`Project`, `TranscriptRevision`, `AnalysisRun`, `AnalysisChunk`,
+`ClipCandidate`, `Clip` e `Job`. `Project` mantém temporariamente os ponteiros
+JSON/SRT para compatibilidade; a revisão imutável registra hash, fingerprint da
+origem, schema, modelo/configuração e compatibilidade com análise por palavra.
+
+`AnalysisRun` fixa projeto, revisão, provider/modelo, versões do prompt, rubrica
+e schema, configuração e fingerprints. `AnalysisChunk` é o checkpoint por
+janela e preserva checksum, tentativas, métricas e erro sanitizado.
+`ClipCandidate` guarda o resultado validado e refinado, o harness editorial,
+evidências materializadas, sinais objetivos e estados de deduplicação/revisão.
+Ele não é um `Clip`; `PromotedClipId` é opcional e único. Respostas brutas do
+modelo e cópias do transcript não são armazenadas.
+
+O download guarda seu payload de recuperação em `download-request.json`. Jobs
+mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao
+iniciar, jobs deixados em `running` voltam para `queued` e são processados
+novamente.
 
 ### Fila
 
-`JobQueue` é um `BackgroundService` com `Channel<Guid>` e leitor único. Isso serializa download, transcrição e renderização. Cada job em execução possui um `CancellationTokenSource`; o endpoint de cancelamento encerra o processo externo e a fila persiste o estado terminal.
+`JobQueue` é um `BackgroundService` com `Channel<Guid>` e leitor único. Isso
+serializa download, transcrição, análise Ollama e renderização. O job `analyze`
+carrega `AnalysisRunId`; a execução processa chunks sequencialmente, persiste
+cada checkpoint e não repete os concluídos numa retomada compatível. Uma segunda
+resposta inválida falha somente o chunk; falhas do provider encerram o job para
+nova tentativa explícita. Cada job em execução possui um
+`CancellationTokenSource`; o endpoint de cancelamento encerra processos ou
+requests externos e a fila persiste o estado terminal.
 
 ### Downloader
 
@@ -80,9 +118,17 @@ Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en
 1. Upload multipart é copiado para `data/projects/{id}`; alternativamente, a URL é consultada sem download e um job yt-dlp é criado.
 2. O download produz `source.mp4`; ffprobe valida downloads e uploads.
 3. A API devolve HTTP 202 para operações assíncronas.
-4. A fila baixa a mídia, extrai áudio/inicia o worker Python ou inicia a renderização.
-5. O resultado e o estado são persistidos no SQLite; transcrições legadas ganham uma revisão inicial sem executar Whisper, e as que não possuem palavras ficam explicitamente incompatíveis com análise automática.
-6. O frontend consulta o job e atualiza o projeto ao concluir.
+4. A fila baixa a mídia, extrai áudio/inicia o worker Python, analisa uma revisão
+   válida por chunks no Ollama ou inicia a renderização.
+5. Uma análise valida índices contra palavras reais, refina boundaries,
+   deduplica e persiste candidatos separados de `Clip`; nenhum candidato é
+   renderizado automaticamente.
+6. O resultado e o estado são persistidos no SQLite; transcrições legadas
+   ganham uma revisão inicial sem executar Whisper, e as que não possuem
+   palavras ficam explicitamente incompatíveis com análise automática.
+7. O frontend consulta jobs e atualiza o projeto. A revisão visual dos
+   candidatos permanece para a Fase 2E; os endpoints da 2C já permitem criar e
+   consultar análises.
 
 ## Segurança local
 
@@ -92,4 +138,9 @@ Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en
 - Limite padrão de upload: 10 GiB, configurável.
 - Arquivos recebem nomes controlados dentro da raiz de dados.
 - `AppPaths.SafeUnderRoot` bloqueia path traversal.
-- Vídeos e textos não são enviados pelo ClipForge a serviços remotos de processamento. A importação por URL acessa diretamente o YouTube/Google Video via yt-dlp; os downloads iniciais de modelos acessam Hugging Face e Ollama. A seleção da Fase 2B envia somente o transcript ao servidor Ollama configurado, local por padrão.
+- Vídeos e textos não são enviados por padrão a serviços remotos de
+  processamento. A importação por URL acessa diretamente YouTube/Google Video
+  via yt-dlp; downloads iniciais de modelos acessam Hugging Face e Ollama. A
+  seleção envia somente o chunk do transcript ao endpoint Ollama configurado,
+  local por padrão. Alterar `Ollama:BaseUrl` para um host remoto muda essa
+  premissa e é responsabilidade explícita da instalação.

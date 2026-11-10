@@ -2,8 +2,11 @@
 
 O ClipForge usa migrations EF Core desde a Fase 2. A migration `Baseline` adota
 bancos antigos criados por `EnsureCreated`; `AddTranscriptRevisions` adiciona o
-contrato imutável de transcrição. A API aplica migrations com `MigrateAsync` na
-inicialização.
+contrato imutável de transcrição; `AddMonitoredDiscovery` e
+`AddExternalMediaIdentity` adicionam descoberta e identidade externa; e
+`AddAnalysisPipeline` cria `AnalysisRuns`, `AnalysisChunks` e
+`ClipCandidates`, além do payload `AnalysisRunId` em `Jobs`. A API aplica
+migrations com `MigrateAsync` na inicialização.
 
 ## Primeira migração validada
 
@@ -22,6 +25,20 @@ Em 9 de novembro de 2026, antes de alterar o banco de trabalho:
 Todo o diretório `data/` é ignorado pelo Git. O backup é local e não deve ser
 movido para o repositório.
 
+## Validação da Fase 2C
+
+Em 10 de novembro de 2026, `AddAnalysisPipeline` foi aplicada primeiro numa
+cópia atual do SQLite real. A migration registrou o total de 5 migrations,
+criou as três tabelas da análise e preservou 3 projetos, 1 corte, 5 jobs e 2
+revisões de transcrição. O ensaio não alterou o banco de trabalho e a cópia
+temporária foi removida depois da verificação.
+
+O schema impõe unicidade de fingerprint por `AnalysisRun`, de janela por
+`(AnalysisRunId, WindowIndex)`, de candidato por origem no chunk e de
+`PromotedClipId` quando preenchido. Análises e candidatos permanecem vinculados
+à revisão que os originou, permitindo auditoria mesmo depois de uma nova
+retranscrição.
+
 ## Restaurar o backup
 
 Feche completamente a API antes de restaurar. Preserve o banco atual para
@@ -35,3 +52,10 @@ o backfill.
 O manifesto `dotnet-tools.json` fixa `dotnet-ef` 10.0.14. `scripts/setup.ps1`
 executa `dotnet tool restore`. Para gerar uma migration, use a ferramenta local
 e mantenha a versão alinhada aos pacotes EF da API.
+
+```powershell
+dotnet tool run dotnet-ef migrations add NomeDaMigration `
+  --project backend/src/ClipForge.Api/ClipForge.Api.csproj `
+  --startup-project backend/src/ClipForge.Api/ClipForge.Api.csproj `
+  --output-dir Data/Migrations
+```

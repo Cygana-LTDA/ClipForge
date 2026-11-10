@@ -100,3 +100,39 @@ Formato válido não significa boa escolha editorial. Os scores do modelo não s
 tratados como probabilidades e o modelo padrão poderá mudar somente após
 benchmark cego nos mesmos transcripts. Telemetria de tokens e duração é mantida
 no resultado para essa avaliação futura.
+
+## ADR-015 — Análises persistidas usam checkpoints na fila existente
+
+Uma análise é uma `AnalysisRun` vinculada ao `Project` e à
+`TranscriptRevision` exata que a originou. Seu fingerprint combina ID e hash da
+revisão, prompt, rubrica, JSON Schema, provedor/modelo, configuração do modelo,
+chunking, tipo de conteúdo, validação e quantidade solicitada. A unicidade desse
+fingerprint torna a criação idempotente e impede misturar resultados produzidos
+por contratos diferentes.
+
+Cada janela possui um `AnalysisChunk` com limites de palavras, checksum, estado,
+tentativas, erros sanitizados e métricas do provider. O checkpoint é gravado
+depois que candidatos validados são persistidos. Em retomadas, chunks concluídos
+e compatíveis não são chamados novamente; um chunk interrompido volta a
+`pending`. Uma segunda resposta editorial inválida falha somente a janela,
+enquanto indisponibilidade do provider ou erro de infraestrutura falha o job e
+permite nova tentativa explícita.
+
+Respostas brutas do modelo, prompts completos e cópias do transcript não são
+persistidos. A política `discard_raw_after_validation` conserva apenas o
+resultado validado, erros determinísticos e métricas necessárias para auditoria
+e benchmark. Isso reduz retenção de texto e evita transformar uma resposta não
+confiável em fonte paralela de dados.
+
+`ClipCandidate` permanece separado de `Clip`. Ele guarda índices e timestamps
+derivados, todo o harness narrativo, evidências materializadas, sete componentes
+de nota, sinais objetivos e estado de deduplicação/revisão. O campo
+`EditorialScore` fica anulável até a política de ranking da Fase 2D. A promoção
+continua explícita e um índice único sobre `PromotedClipId` impede que o mesmo
+clip seja atribuído a dois candidatos.
+
+O novo job `analyze` usa somente `AnalysisRunId` como payload persistente e o
+mesmo `JobQueue` de download, Whisper e FFmpeg. O consumidor continua único para
+evitar disputa de CPU, RAM e VRAM. Cancelamento é verificado entre chunks e
+propagado ao request do Ollama; falha ou cancelamento não altera vídeo,
+transcrição, clips ou renders existentes.

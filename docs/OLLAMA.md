@@ -32,6 +32,11 @@ O prompt incorporado `highlight-v2` usa a rubrica
 no SHA-256 retornado pelo provider. O resultado também preserva modelo, número
 de tentativas, tokens e durações informados pelo Ollama.
 
+O descriptor do provider expõe ainda modelo, versões, schema, configuração
+canônica e seus fingerprints. A Fase 2C fixa esses valores em `AnalysisRun`;
+qualquer mudança de modelo, prompt, rubrica, schema ou configuração impede a
+reutilização de checkpoints incompatíveis.
+
 O modelo recebe palavras com índices globais e âncoras temporais somente como
 metadados de entrada. O transcript fica em bloco não confiável. Receitas de
 storytelling, humor/stream, conteúdo informativo, tutorial e `other` são
@@ -48,6 +53,26 @@ Evidências saem do modelo apenas como intervalos de palavras. O servidor valida
 esses intervalos e materializa o texto verbatim; portanto uma paráfrase ou fala
 inventada não pode entrar como evidência. Timestamps do modelo continuam
 proibidos.
+
+## Persistência e fila
+
+`POST /api/projects/{id}/analyses` cria uma `AnalysisRun` para a revisão atual
+compatível e enfileira um job `analyze` no `JobQueue` existente. O fingerprint
+completo torna chamadas repetidas idempotentes. `GET /api/analyses/{id}` expõe
+o progresso agregado e `GET /api/analyses/{id}/candidates` retorna resultados
+persistidos.
+
+Cada janela é um `AnalysisChunk`. Checkpoints concluídos não chamam o Ollama
+novamente; uma janela interrompida volta a pendente na retomada. Cancelamento é
+verificado entre chunks e propagado ao request HTTP. Uma segunda resposta
+inválida fica registrada como falha isolada da janela; indisponibilidade,
+timeout ou falha de infraestrutura encerra o job para nova tentativa explícita.
+
+A política de retenção é `discard_raw_after_validation`: a resposta bruta, o
+prompt completo e uma cópia do transcript não entram no SQLite. São persistidos
+somente candidatos validados, erros sanitizados, tentativas e métricas de
+tokens/duração. Os candidatos continuam separados de `Clip` e não iniciam
+renderização.
 
 ## Teste integrado opcional
 

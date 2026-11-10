@@ -78,3 +78,26 @@ versionado. O JSON Schema restringe a geração, mas o parser local continua sen
 a autoridade. O reparo recebe códigos/caminhos e, somente para duração, valores
 numéricos derivados pelo servidor; nunca recebe a resposta bruta. Uma segunda
 falha descarta somente aquele chunk.
+
+## Materialização e persistência
+
+Depois de uma resposta válida, o servidor refina o intervalo somente contra
+palavras, pontuação e pausas da mesma `TranscriptRevision`. Se a expansão
+ultrapassar os limites de duração configurados, o intervalo validado original é
+preservado. Timestamps persistidos continuam derivados de palavras reais.
+
+Cada `ClipCandidate` registra `AnalysisRunId`, `TranscriptRevisionId`, chunk e
+posição de origem, intervalo refinado, textos editoriais, receita, os seis
+estados narrativos, evidências materializadas, sete componentes de score,
+contagem/cobertura de fala e estados de deduplicação e revisão. O campo de nota
+editorial total permanece nulo até a Fase 2D.
+
+A deduplicação ocorre depois do refinamento e mantém todos os candidatos
+auditáveis: o representante fica como `kept` e os demais como `suppressed`, com
+grupo e motivo. Um candidato não vira `Clip` automaticamente. A referência
+opcional de promoção possui restrição única, e a API pode informar quando o
+candidato pertence a uma revisão antiga.
+
+O JSON bruto do modelo não é persistido. Checkpoints guardam apenas tentativas,
+erros determinísticos sanitizados e métricas; o contrato validado e a
+transcrição versionada são as fontes auditáveis.
