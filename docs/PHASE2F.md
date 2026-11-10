@@ -1,6 +1,7 @@
 # Fase 2F — calibração, regressão e avaliação editorial
 
 Data da repetição calibrada: 10 de novembro de 2026.
+Continuação do harness sem nova inferência: 10 de novembro de 2026.
 
 A continuação da Fase 2F recuperou cobertura sem aceitar palavras, hooks,
 evidências ou índices inventados. O gate editorial continua reprovado: a
@@ -52,6 +53,67 @@ há segunda fonte local autorizada e editorialmente utilizável. O manifesto
 agora aceita `sourceTranscript` e `independentSourceId` por item para ampliar o
 corpus quando novas fontes autorizadas existirem, mas esta execução registra
 honestamente uma fonte, três tipos e seis chunks por modelo.
+
+A auditoria de continuação repetiu os hashes dos arquivos locais: os dois
+projetos com transcrição por palavra continuam apontando para MP4s idênticos
+(`763E264C35F28559334EEF3002C47BCCC123DAB6EBE2FB792D997B10239765CC`).
+Uma consulta SQLite somente-leitura confirmou que ambos mantêm o registro de
+autorização exigido na importação (`Domínio público` e `Outra`); isso registra
+a declaração local, sem reclassificar ou ampliar direitos de uso.
+O único outro vídeo-fonte é o timer público de cinco minutos, sem fala ou
+transcrição editorial utilizável. Os cinco MP4 do corpus são recortes do
+primeiro arquivo, não fontes independentes. Nenhuma nova diversidade foi
+contabilizada e o benchmark de modelos não foi repetido.
+
+## Protocolo editorial v2 preparado
+
+O harness agora separa cobertura de momentos esperados da avaliação dos
+candidatos. O manifesto `phase2f-benchmark-v2` registra intervalos absolutos,
+tipo e descrição de cada momento revisado previamente. O caso já conhecido e
+confirmado no corpus atual ficou explícito como
+`nolan-confidence-to-miss`, de 72,06 s a 88,26 s: preparação, escalada e a fala
+de que o alvo foi perdido atravessam as janelas sobrepostas e devem formar uma
+unidade autossuficiente.
+
+Para cada modelo, inclusive quando ele não produz candidato, o pacote cego
+agora cria uma observação separada do momento esperado. O revisor registra
+`recovered` e, somente quando recuperado, o ajuste total de boundaries. Isso
+substitui no protocolo novo o antigo `edgeMomentMissed` por candidato, que não
+conseguia representar corretamente um momento totalmente ausente.
+
+Cada candidato do pacote cego v2 também exige:
+
+- completude de 1 a 5, com âncoras para setup isolado, unidade parcial e
+  unidade autossuficiente;
+- indicação explícita de aplicabilidade do payoff e, quando aplicável, nota de
+  1 a 5 para resolução;
+- motivo categórico para toda rejeição (`incomplete`, `missing_payoff`,
+  `abrupt_ending`, `context_dependency`, `weak_editorial_value`,
+  `inaccurate_justification`, `redundant` ou `other`).
+
+O agregador passa a informar aceitação e média de completude/payoff,
+distribuição dos motivos de rejeição e recall/boundaries dos momentos
+esperados por modelo. Revisões legadas continuam pontuáveis como schema v1;
+os novos campos são obrigatórios apenas no schema v2. O JSON Schema dos
+candidatos continua na versão 2, e prompt, palavras, índices, hooks,
+evidências e validação factual não foram alterados.
+
+Antes de chamar qualquer modelo, o comando abaixo valida estrutura, arquivos,
+identidades independentes e cobertura do corpus:
+
+```powershell
+dotnet run --project backend/tools/ClipForge.Benchmark -- `
+  validate docs/PHASE2F_BENCHMARK.example.json
+```
+
+No corpus atual ele retorna manifesto estruturalmente válido, mas gate
+inapto: `1/5` fontes independentes, `3/3` tipos e `1/5` momentos esperados.
+Cada nova fonte deverá trazer ao menos um momento esperado revisado; nomes de
+arquivo ou recortes nunca contam como diversidade por inferência. O subcomando
+`run` recusa iniciar inferência enquanto esse preflight estiver reprovado. O
+score também marca as métricas como inelegíveis para o gate quando o corpus não
+está pronto, a revisão não usa o protocolo v2, algum modelo tem menos de cinco
+candidatos revisados ou menos de cinco observações de momentos esperados.
 
 ## Protocolo reproduzível
 
@@ -125,7 +187,8 @@ de borda foi 2/3 modelos. O 100% do Gemma é apenas `n=1` e não valida meta.
 
 ## Regressões e decisão de gate
 
-- 175 testes .NET aprovados: 86 da API e 89 do núcleo.
+- 180 testes .NET aprovados: 86 da API, 89 do núcleo e 5 do protocolo de
+  benchmark.
 - 5 testes Python aprovados.
 - build e lint do frontend aprovados.
 - os testes da API incluem render sintético com/sem áudio/legendas, SRT,
@@ -140,7 +203,14 @@ tem apenas uma fonte; `qwen3.5:4b` falhou boundaries, `qwen3:8b` falhou precisã
 e boundaries, e `gemma3:4b` teve cobertura insuficiente. O modelo padrão não
 muda e a Fase 2G não pode começar.
 
+Os resultados e hashes da rodada calibrada continuam sendo os anteriores; a
+continuação não os reescreveu porque não apareceu base comparável nova. A
+validação do protocolo também confirmou que o pacote cego v1 anterior ainda
+produz as mesmas métricas agregadas de precisão, boundaries, redundância e
+utilidade.
+
 Próximo gargalo dentro da Fase 2F: obter pelo menos quatro novas fontes locais
-com autorização e transcripts por palavra, definir casos de borda esperados
-por fonte no manifesto e repetir a revisão. Depois disso, calibrar completude e
-payoff sem relaxar a validação factual.
+com autorização e transcripts por palavra, registrar ao menos um caso de borda
+esperado por fonte no manifesto e só então repetir a revisão v2. Depois disso,
+calibrar a seleção com base nas medidas de completude e payoff, sem relaxar a
+validação factual.

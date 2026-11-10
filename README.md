@@ -188,10 +188,10 @@ seguinte, além do contrato JSON estrito documentado em
 Os testes do provider usam um servidor HTTP simulado e cobrem JSON estruturado,
 reparo, cancelamento, timeout, servidor desligado, modelo ausente, falta de
 memória e respostas interrompidas sem depender do Ollama instalado.
-A regressão atual totaliza 175 testes .NET (86 API + 89 núcleo), além de 5
-testes Python; ela inclui cancelamento durante e entre chunks, retomada,
-fingerprints, preservação de revisão, promoção idempotente e render com/sem
-áudio e legendas.
+A regressão atual totaliza 180 testes .NET (86 API + 89 núcleo + 5 protocolo
+de benchmark), além de 5 testes Python; ela inclui cancelamento durante e entre
+chunks, retomada, fingerprints, preservação de revisão, promoção idempotente,
+render com/sem áudio e legendas e validação mensurável do corpus editorial.
 O diretório temporário de artefatos reduz bloqueios do Windows Application Control sobre DLLs de teste. Dependendo da política ativa do Defender, DLLs xUnit recém-geradas ainda podem ser bloqueadas mesmo em `%TEMP%`; isso não indica erro de compilação ou da aplicação.
 
 ## Dados locais

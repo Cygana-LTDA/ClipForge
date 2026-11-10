@@ -5,9 +5,26 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Api.Services;
+using ClipForge.Benchmarking;
 using ClipForge.Core.Transcripts;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+
+var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+{
+    WriteIndented = true,
+    Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) }
+};
+
+if (args.Length >= 2 && args[0] is "validate")
+{
+    var validateManifestPath = Path.GetFullPath(args[1]);
+    var validateManifest = JsonSerializer.Deserialize<BenchmarkManifest>(await File.ReadAllTextAsync(validateManifestPath), options)
+        ?? throw new InvalidOperationException("Manifesto de benchmark vazio.");
+    var validation = ValidateManifestAndFiles(validateManifest, Path.GetDirectoryName(validateManifestPath)!);
+    Console.WriteLine(JsonSerializer.Serialize(validation, options));
+    return validation.Errors.Count == 0 ? 0 : 1;
+}
 
 if (args.Length >= 2 && args[0] is "score")
 {
@@ -20,7 +37,7 @@ if (args.Length >= 2 && args[0] is "score")
 
 if (args.Length < 2 || args[0] is not "run")
 {
-    Console.Error.WriteLine("Uso: ClipForge.Benchmark run <manifest.json> [output.json] | score <blind-review.json> [score.json]");
+    Console.Error.WriteLine("Uso: ClipForge.Benchmark validate <manifest.json> | run <manifest.json> [output.json] | score <blind-review.json> [score.json]");
     return 2;
 }
 
@@ -28,17 +45,15 @@ var manifestPath = Path.GetFullPath(args[1]);
 var outputPath = args.Length >= 3
     ? Path.GetFullPath(args[2])
     : Path.Combine(Path.GetDirectoryName(manifestPath)!, "results.json");
-var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-{
-    WriteIndented = true,
-    Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) }
-};
 var manifest = JsonSerializer.Deserialize<BenchmarkManifest>(await File.ReadAllTextAsync(manifestPath), options)
     ?? throw new InvalidOperationException("Manifesto de benchmark vazio.");
-if (manifest.Items.Count < 1 || manifest.Models.Count < 1)
-    throw new InvalidOperationException("O manifesto precisa informar itens e modelos.");
-
 var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
+var manifestValidation = ValidateManifestAndFiles(manifest, manifestDirectory);
+if (manifestValidation.Errors.Count > 0)
+    throw new InvalidOperationException("Manifesto inválido: " + string.Join(" ", manifestValidation.Errors));
+if (!manifestValidation.Readiness.ReadyForEditorialGate)
+    throw new InvalidOperationException("Corpus sem cobertura comparável; a inferência não será iniciada. " +
+        string.Join("; ", manifestValidation.Readiness.Reasons) + ". Use o subcomando validate para inspecionar o manifesto.");
 var sourceTranscript = Resolve(manifest.SourceTranscript, manifestDirectory);
 var sources = new Dictionary<string, SourceTranscript>(StringComparer.OrdinalIgnoreCase);
 async Task<SourceTranscript> LoadSourceAsync(string path)
@@ -187,15 +202,37 @@ var blindItems = results.SelectMany(result => result.Items.SelectMany(item => it
     index + 1, candidate.Candidate.Time.StartSeconds + item.SourceStartSeconds,
     candidate.Candidate.Time.EndSeconds + item.SourceStartSeconds, candidate.Candidate.Title,
     candidate.Candidate.Hook, candidate.Candidate.Justification, candidate.TranscriptText,
-    null, null, null, null, null)))).ToArray();
+    null, null, null, null, null, null, null, null, null)))).ToArray();
+var blindMoments = results.SelectMany(result => result.Items.SelectMany(item =>
+{
+    var corpusItem = manifest.Items.Single(source => string.Equals(source.Id, item.Id, StringComparison.Ordinal));
+    return (corpusItem.ExpectedMoments ?? []).Select(moment =>
+    {
+        var overlappingIds = item.TopCandidates.Select((candidate, index) => new
+        {
+            Id = $"{aliases[result.Model]}:{item.Id}:{index + 1}",
+            Start = candidate.Candidate.Time.StartSeconds + item.SourceStartSeconds,
+            End = candidate.Candidate.Time.EndSeconds + item.SourceStartSeconds
+        })
+            .Where(candidate => candidate.End > moment.StartSeconds && candidate.Start < moment.EndSeconds)
+            .Select(candidate => candidate.Id).ToArray();
+        return new BlindExpectedMoment(
+            $"{aliases[result.Model]}:{item.Id}:expected:{moment.Id}", aliases[result.Model], item.Id, item.Title,
+            moment.Id, moment.Label, moment.Kind, moment.Description, moment.StartSeconds, moment.EndSeconds,
+            overlappingIds, null, null, null);
+    });
+})).ToArray();
 var report = new BenchmarkReport(DateTimeOffset.UtcNow, sourceTranscript, manifest.SourceVideo,
     promptBuilder.Version, promptBuilder.RubricVersion, CandidateJsonContract.SchemaVersion,
+    BenchmarkProtocol.CurrentVersion, manifestValidation.Readiness,
     chunkingOptions, validationOptions, manifest.Items, results,
     aliases.OrderBy(pair => pair.Value).Select(pair => new BlindAlias(pair.Value, pair.Key)).ToArray());
 Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 await File.WriteAllTextAsync(outputPath, JsonSerializer.Serialize(report, options));
 var blindPath = Path.Combine(Path.GetDirectoryName(outputPath)!, "blind-review.json");
-await File.WriteAllTextAsync(blindPath, JsonSerializer.Serialize(new BlindReview(manifest.BlindSeed, blindItems), options));
+await File.WriteAllTextAsync(blindPath, JsonSerializer.Serialize(new BlindReview(
+    manifest.BlindSeed, blindItems, BenchmarkProtocol.CurrentReviewSchemaVersion,
+    BenchmarkProtocol.CurrentVersion, BenchmarkProtocol.CreateRubric(), manifestValidation.Readiness, blindMoments), options));
 Console.WriteLine($"RESULTS {outputPath}");
 Console.WriteLine($"BLIND {blindPath}");
 return 0;
@@ -222,26 +259,29 @@ static async Task<int> ScoreAsync(string reviewPath, string scorePath)
     var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
     var review = JsonSerializer.Deserialize<BlindReview>(await File.ReadAllTextAsync(reviewPath), jsonOptions)
         ?? throw new InvalidOperationException("Revisão cega vazia.");
-    var incomplete = review.Items.Where(item => item.Keep is null || item.BoundaryAdjustmentSeconds is null ||
-        item.Redundant is null || item.EdgeMomentMissed is null || item.JustificationUsefulness is null).ToArray();
-    if (incomplete.Length > 0)
-        throw new InvalidOperationException($"A revisão possui {incomplete.Length} itens incompletos.");
-    var scores = review.Items.GroupBy(item => item.ModelAlias, StringComparer.Ordinal)
-        .OrderBy(group => group.Key, StringComparer.Ordinal)
-        .Select(group =>
-        {
-            var items = group.ToArray();
-            return new BlindModelScore(group.Key, items.Length,
-                items.Count(item => item.Keep!.Value) / (double)items.Length,
-                items.Count(item => item.BoundaryAdjustmentSeconds!.Value <= 2) / (double)items.Length,
-                items.Count(item => item.Redundant!.Value) / (double)items.Length,
-                items.Count(item => item.EdgeMomentMissed!.Value) / (double)items.Length,
-                items.Average(item => item.JustificationUsefulness!.Value));
-        }).ToArray();
+    var validation = BenchmarkProtocol.Score(review);
+    if (validation.Errors.Count > 0)
+        throw new InvalidOperationException($"A revisão está incompleta ou inválida: {string.Join(" ", validation.Errors)}");
     Directory.CreateDirectory(Path.GetDirectoryName(scorePath)!);
-    await File.WriteAllTextAsync(scorePath, JsonSerializer.Serialize(new BlindScoreReport(DateTimeOffset.UtcNow, scores), jsonOptions));
+    await File.WriteAllTextAsync(scorePath, JsonSerializer.Serialize(validation.Report, jsonOptions));
     Console.WriteLine($"SCORE {scorePath}");
     return 0;
+}
+
+static ManifestValidation ValidateManifestAndFiles(BenchmarkManifest manifest, string manifestDirectory)
+{
+    var validation = BenchmarkProtocol.ValidateManifest(manifest);
+    var errors = validation.Errors.ToList();
+    if (!string.IsNullOrWhiteSpace(manifest.SourceTranscript) && !File.Exists(Resolve(manifest.SourceTranscript, manifestDirectory)))
+        errors.Add($"sourceTranscript does not exist: {Resolve(manifest.SourceTranscript, manifestDirectory)}");
+    if (!string.IsNullOrWhiteSpace(manifest.SourceVideo) && !File.Exists(Resolve(manifest.SourceVideo, manifestDirectory)))
+        errors.Add($"sourceVideo does not exist: {Resolve(manifest.SourceVideo, manifestDirectory)}");
+    foreach (var item in manifest.Items.Where(item => !string.IsNullOrWhiteSpace(item.SourceTranscript)))
+    {
+        var path = Resolve(item.SourceTranscript!, manifestDirectory);
+        if (!File.Exists(path)) errors.Add($"sourceTranscript for item '{item.Id}' does not exist: {path}");
+    }
+    return validation with { Errors = errors };
 }
 
 static async Task<ModelMemory?> ReadMemoryAsync(HttpClient client, string baseUrl, string model)
@@ -284,31 +324,6 @@ sealed class SingleHttpClientFactory(HttpClient client) : IHttpClientFactory
     public HttpClient CreateClient(string name) => client;
 }
 
-sealed record BenchmarkManifest(
-    string SourceTranscript,
-    string? SourceVideo,
-    IReadOnlyList<string> Models,
-    IReadOnlyList<BenchmarkItem> Items,
-    string OllamaBaseUrl = "http://127.0.0.1:11434",
-    double TimeoutSeconds = 900,
-    int MaximumCandidatesPerChunk = 3,
-    int ContextTokens = 8192,
-    int MaximumOutputTokens = 2048,
-    string BlindSeed = "clipforge-phase2f-v1",
-    double ChunkMaximumDurationSeconds = 120,
-    double ChunkOverlapSeconds = 45,
-    int ChunkMaximumEstimatedTokens = 3500,
-    int ChunkBoundarySearchWords = 24,
-    double ChunkMinimumWindowFillRatio = 0.65,
-    double MinimumCandidateDurationSeconds = 15,
-    double MaximumCandidateDurationSeconds = 75,
-    int MinimumSpokenWordCount = 8,
-    double MinimumSpeechCoverageRatio = 0.35,
-    int HookSearchWindowWords = 24,
-    bool UnloadModelsBeforeRun = true);
-
-sealed record BenchmarkItem(string Id, string Title, string ContentType, double StartSeconds, double EndSeconds,
-    string? SourceTranscript = null, string? IndependentSourceId = null);
 sealed record BenchCandidate(string Id, WordRange Range, TimestampRange Time, string Title, string Hook,
     string Justification, CandidateNarrativeElements Elements, IReadOnlyList<CandidateEvidence> Evidence,
     CandidateEditorialScores Scores);
@@ -334,19 +349,10 @@ sealed record ModelResult(string Model, double WallSeconds, double? SecondsPerVi
     IReadOnlyList<ItemResult> Items);
 sealed record BlindAlias(string Alias, string Model);
 sealed record BenchmarkReport(DateTimeOffset CreatedAt, string SourceTranscript, string? SourceVideo,
-    string PromptVersion, string RubricVersion, int CandidateSchemaVersion, TranscriptChunkingOptions Chunking,
+    string PromptVersion, string RubricVersion, int CandidateSchemaVersion, string BenchmarkProtocolVersion,
+    CorpusReadiness CorpusReadiness, TranscriptChunkingOptions Chunking,
     CandidateValidationOptions Validation,
     IReadOnlyList<BenchmarkItem> Corpus, IReadOnlyList<ModelResult> Models, IReadOnlyList<BlindAlias> BlindKey);
-sealed record BlindReview(string Seed, IReadOnlyList<BlindReviewItem> Items);
-sealed record BlindReviewItem(string Id, string ModelAlias, string CorpusItemId, string CorpusTitle,
-    string ContentType, int Rank, double StartSeconds, double EndSeconds, string Title, string Hook,
-    string Justification, string TranscriptText, bool? Keep, double? BoundaryAdjustmentSeconds,
-    bool? Redundant, bool? EdgeMomentMissed, int? JustificationUsefulness);
-sealed record BlindModelScore(string ModelAlias, int ReviewedCandidates, double PrecisionAtFive,
-    double BoundaryAcceptanceRate, double RedundancyRate, double EdgeMomentMissRate,
-    double MeanJustificationUsefulness);
-sealed record BlindScoreReport(DateTimeOffset CreatedAt, IReadOnlyList<BlindModelScore> Models);
-
 sealed class OllamaMemorySampler
 {
     private readonly Process? _process;

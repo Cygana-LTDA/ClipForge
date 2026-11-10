@@ -54,6 +54,12 @@
 - Harness reproduzível da Fase 2F compara modelos no mesmo corpus, preserva
   telemetria também em respostas inválidas, gera pacote cego e agrega métricas
   editoriais sem guardar respostas brutas no repositório.
+- Protocolo editorial `phase2f-benchmark-v2` com preflight de diversidade,
+  tipos e momentos esperados; o pacote cego mede recall de cada momento mesmo
+  sem candidatos e exige completude, payoff e motivo de rejeição por candidato.
+  O comando `run` não inicia inferência enquanto o corpus não for comparável.
+- Scorer v2 agrega aceitação/média de completude e payoff, motivos de rejeição
+  e recall/boundaries dos momentos esperados, mantendo leitura do pacote v1.
 - Candidatos são isolados após o reparo: apenas irmãos integralmente validados
   sobrevivem; erros de raiz/schema e qualquer item inválido continuam fatais
   para o conteúdo afetado.
@@ -96,6 +102,10 @@
   ranking das seis rubricas, critérios não aplicáveis, rejeição, reponderação e
   isolamento seguro de candidatos. Com os 86 testes da API, totalizam 175
   testes .NET aprovados.
+- 5 testes xUnit adicionais do protocolo de benchmark aprovados: readiness
+  honesta de corpus pequeno, identidade de fonte obrigatória, intervalo de
+  momento esperado, completude/payoff/rejeições, recall e compatibilidade v1.
+  O total atual é 180 testes .NET.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -148,6 +158,10 @@
 - Revisão cega: `qwen3.5:4b` 71,4% de precisão e boundaries (`n=7`),
   `qwen3:8b` 45,5%/45,5% (`n=11`) e `gemma3:4b` 100%/100% (`n=1`).
   A fonte única e a desigualdade de qualidade impedem validar as metas.
+- Auditoria de continuação: os dois projetos com transcript por palavra têm o
+  mesmo SHA-256 de vídeo; o terceiro vídeo é um timer sem fala. O benchmark não
+  foi repetido. O preflight v2 registrou `1/5` fontes independentes, `3/3`
+  tipos e `1/5` momentos esperados, mantendo o gate reprovado.
 
 ## Benchmark real mais recente
 
@@ -191,14 +205,15 @@
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
 - Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
 - A calibração recuperou cobertura, mas ainda faltam quatro fontes autorizadas
-  independentes e melhora de completude/payoff sem relaxar a validação.
+  independentes. A instrumentação de completude/payoff está pronta, mas ainda
+  precisa de uma revisão v2 sobre corpus comparável, sem relaxar a validação.
 
 ## Próxima tarefa recomendada
 
 A Fase 2F foi repetida, mas não aprovada editorialmente. O próximo passo
 continua dentro da 2F: obter quatro novas fontes autorizadas com timestamps por
-palavra, registrar casos de borda esperados e calibrar completude/payoff. A
-Fase 2G permanece bloqueada.
+palavra, registrar ao menos um caso de borda esperado por fonte e então aplicar
+a revisão v2 de completude/payoff. A Fase 2G permanece bloqueada.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para

@@ -1,8 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após a repetição calibrada da Fase 2F. A
-cobertura melhorou e as regressões passaram, mas qualidade, boundaries e
-diversidade continuam insuficientes; a Fase 2G permanece bloqueada.
+Atualizado em 10 de novembro de 2026 após preparar o protocolo editorial v2 da
+Fase 2F. A cobertura do corpus continua insuficiente (`1/5` fontes e `1/5`
+momentos esperados); a Fase 2G permanece bloqueada.
 
 ## Legenda e princípios
 
@@ -736,6 +736,12 @@ Dependências: candidatos persistidos e ranking explicável.
   for confiável; VRAM real foi obtida para os dois Qwen e ficou explicitamente
   indisponível para Gemma após amostra inválida do Windows.
 - [x] Comparar `qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` nos mesmos dados.
+- [x] Versionar o manifesto/harness como `phase2f-benchmark-v2` e validar a
+  cobertura antes de executar inferência, bloqueando `run` sem base comparável.
+- [x] Registrar momentos esperados por intervalo absoluto e medi-los por
+  modelo mesmo quando nenhum candidato for produzido.
+- [x] Tornar completude, aplicabilidade/qualidade do payoff e motivo de
+  rejeição campos obrigatórios e agregáveis na revisão cega v2.
 
 O conjunto possui cinco MP4 e três tipos, mas deriva de uma única fonte local.
 O outro transcript local aponta para um MP4 byte a byte idêntico, e o terceiro
@@ -756,9 +762,10 @@ mas 71,4% de boundaries em sete itens; `qwen3:8b` cobriu 6/6 chunks mas teve
 45,5% de precisão/boundaries; `gemma3:4b` apresentou apenas um item. O momento
 de borda foi recuperado por um dos três modelos.
 
-### Evidências da execução
+### Evidências da execução e continuação
 
-- 175 testes .NET, 5 testes Python, build e lint do frontend aprovados.
+- 180 testes .NET (86 API, 89 núcleo e 5 protocolo de benchmark), 5 testes
+  Python, build e lint do frontend aprovados.
 - Migration real ensaiada em cópia: 6 migrations, integridade aprovada, zero
   violações de FK e 3 projetos/1 corte/5 jobs/2 revisões preservados.
 - Benchmark calibrado de 506 s: `qwen3.5:4b` 189,18 s/7 Top,
@@ -766,6 +773,12 @@ de borda foi recuperado por um dos três modelos.
 - Zero OOM, timeout ou falha de conexão; picos reais dos processos Qwen foram
   4,93/4,09 GiB e 7,19/6,09 GiB de working set/VRAM, respectivamente.
 - Gate editorial reprovado; não avançar à Fase 2G.
+- A auditoria local continuou encontrando uma única fonte falada independente;
+  o segundo projeto tem MP4 byte a byte idêntico e o terceiro é um timer sem
+  transcript utilizável. Por isso a rodada de modelos não foi repetida.
+- O preflight do manifesto v2 registrou `1/5` fontes, `3/3` tipos e `1/5`
+  momentos esperados. O caso conhecido de 72,06–88,26 s agora é mensurável por
+  modelo, e o scorer legado reproduziu as métricas da revisão v1.
 
 ## Fase 2G — editor básico e modelo de edição
 

@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/backend/tests/">
     <Project Path="backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj" />
+    <Project Path="backend/tests/ClipForge.Benchmark.Tests/ClipForge.Benchmark.Tests.csproj" />
     <Project Path="backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj" />
   </Folder>
   <Folder Name="/backend/tools/">

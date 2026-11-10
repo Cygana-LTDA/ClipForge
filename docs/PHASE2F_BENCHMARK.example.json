@@ -1,4 +1,5 @@
 {
+  "protocolVersion": "phase2f-benchmark-v2",
   "sourceTranscript": "../data/projects/407a3c6a020a41e38feaec6ff0f93684/transcript/transcript.json",
   "sourceVideo": "../data/projects/407a3c6a020a41e38feaec6ff0f93684/source.mp4",
   "models": [
@@ -7,7 +8,24 @@
     "gemma3:4b"
   ],
   "items": [
-    { "id": "sport-football", "title": "Football target challenge", "contentType": "sport", "startSeconds": 0, "endSeconds": 150, "independentSourceId": "authorized-mrbeast-local" },
+    {
+      "id": "sport-football",
+      "title": "Football target challenge",
+      "contentType": "sport",
+      "startSeconds": 0,
+      "endSeconds": 150,
+      "independentSourceId": "authorized-mrbeast-local",
+      "expectedMoments": [
+        {
+          "id": "nolan-confidence-to-miss",
+          "label": "Nolan confidence setup through missed target",
+          "startSeconds": 72.06,
+          "endSeconds": 88.26,
+          "kind": "cross_chunk_story",
+          "description": "Independent review expects the confidence setup, escalating reaction and spoken missed-target payoff to survive as one self-contained moment across the overlapping windows."
+        }
+      ]
+    },
     { "id": "vlog-skating", "title": "Figure skating challenge", "contentType": "vlog", "startSeconds": 151, "endSeconds": 240, "independentSourceId": "authorized-mrbeast-local" },
     { "id": "tutorial-cooking", "title": "Cooking challenge setup", "contentType": "tutorial", "startSeconds": 677, "endSeconds": 766, "independentSourceId": "authorized-mrbeast-local" },
     { "id": "tutorial-shopify", "title": "Shopify demonstration", "contentType": "tutorial", "startSeconds": 829, "endSeconds": 918, "independentSourceId": "authorized-mrbeast-local" },
