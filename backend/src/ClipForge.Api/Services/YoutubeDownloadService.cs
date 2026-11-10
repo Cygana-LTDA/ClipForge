@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -69,17 +70,51 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var finalPath = Path.Combine(outputDirectory, "source.mp4");
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
+        var socketTimeoutSeconds = PositiveDouble("Youtube:DownloadSocketTimeoutSeconds", 15);
+        var inactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 60));
+        var maximumAttempts = Math.Clamp(configuration.GetValue("Youtube:DownloadAttempts", 3), 1, 10);
         var arguments = invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
-            "--progress-template", "download:%(progress)j", "--progress-template", "postprocess:%(progress)j",
+            "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
+            "--progress-template", "postprocess:{\"phase\":\"postprocess\",\"progress\":%(progress)j}",
+            "--socket-timeout", socketTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
+            "--retries", "5", "--fragment-retries", "5", "--retry-sleep", "http:linear=1::3",
+            "--http-chunk-size", "10M",
             "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
             "--format", BuildFormatSelector(quality), "--merge-output-format", "mp4", "--remux-video", "mp4",
             "--output", target, .. runtimeArgs, url
         ]);
-        await runner.RunStreamingAsync(invocation.Executable, arguments, line =>
+
+        DownloadProgress? lastProgress = null;
+        for (var attempt = 1; attempt <= maximumAttempts; attempt++)
         {
-            if (TryParseProgress(line, out var progress)) onProgress(progress);
-        }, null, ct, paths.RepositoryRoot, TimeSpan.FromHours(12));
+            using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            inactivity.CancelAfter(inactivityTimeout);
+            void HandleLine(string line)
+            {
+                if (!TryParseProgress(line, out var progress)) return;
+                lastProgress = progress;
+                inactivity.CancelAfter(inactivityTimeout);
+                onProgress(progress);
+            }
+
+            try
+            {
+                await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
+                    inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
+                break;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException) when (inactivity.IsCancellationRequested && attempt < maximumAttempts)
+            {
+                onProgress(new("retrying", lastProgress?.Percent ?? 1, lastProgress?.DownloadedBytes,
+                    lastProgress?.TotalBytes, null, null));
+            }
+            catch (OperationCanceledException) when (inactivity.IsCancellationRequested)
+            {
+                throw new TimeoutException($"O download ficou {inactivityTimeout.TotalSeconds:0.#} segundos sem receber dados após {maximumAttempts} tentativas.");
+            }
+        }
         if (!File.Exists(finalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
         onProgress(new("validating", 99, new FileInfo(finalPath).Length, new FileInfo(finalPath).Length, null, null));
         return finalPath;
@@ -101,16 +136,26 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         try
         {
             using var document = JsonDocument.Parse(line);
-            var root = document.RootElement;
+            var envelope = document.RootElement;
+            var phase = String(envelope, "phase");
+            var root = envelope.TryGetProperty("progress", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : envelope;
             var status = String(root, "status") ?? "downloading";
             var downloaded = Long(root, "downloaded_bytes");
             var total = Long(root, "total_bytes") ?? Long(root, "total_bytes_estimate");
             var percent = Double(root, "_percent") ?? (downloaded is not null && total > 0 ? downloaded.Value * 100d / total.Value : 0);
-            progress = new(status == "finished" ? "postprocessing" : status, Math.Clamp(percent, 0, 100), downloaded, total,
+            var stage = phase == "postprocess" ? "postprocessing" : phase == "download" ? "downloading" : status == "finished" ? "postprocessing" : status;
+            if (phase == "postprocess") percent = 98;
+            progress = new(stage, Math.Clamp(percent, 0, 100), downloaded, total,
                 Double(root, "speed"), Int(root, "eta"));
             return true;
         }
         catch (JsonException) { return false; }
+    }
+
+    private double PositiveDouble(string key, double fallback)
+    {
+        var value = configuration.GetValue(key, fallback);
+        return double.IsFinite(value) && value > 0 ? value : fallback;
     }
 
     private async Task<IReadOnlyList<string>> GetJavascriptRuntimeArgsAsync(CancellationToken ct)

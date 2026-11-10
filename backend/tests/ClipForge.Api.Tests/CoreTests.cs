@@ -113,6 +113,59 @@ public sealed class YoutubeDownloadTests
     }
 
     [Fact]
+    public void Phase_envelope_distinguishes_download_from_postprocessing()
+    {
+        Assert.True(YoutubeDownloadService.TryParseProgress(
+            """{"phase":"download","progress":{"status":"finished","downloaded_bytes":200,"total_bytes":200,"_percent":100.0}}""", out var download));
+        Assert.Equal("downloading", download.Stage);
+
+        Assert.True(YoutubeDownloadService.TryParseProgress(
+            """{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""", out var postprocess));
+        Assert.Equal("postprocessing", postprocess.Stage); Assert.Equal(98, postprocess.Percent);
+    }
+
+    [Fact]
+    public async Task Stalled_transfer_is_restarted_in_place_with_bounded_http_chunks()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-resume-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        var streamCalls = 0;
+        var runner = new StubProcessRunner(
+            (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
+            streamWithCallbacks: async (_, _, onOutput, onError, ct) =>
+            {
+                streamCalls++;
+                if (streamCalls == 1)
+                {
+                    onOutput?.Invoke("""{"phase":"download","progress":{"status":"downloading","downloaded_bytes":72,"total_bytes":100,"_percent":72.0}}""");
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                }
+                File.WriteAllBytes(Path.Combine(folder, "source.mp4"), [0, 1, 2, 3]);
+                onError?.Invoke("""{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""");
+                return new ProcessResult(0, "", "");
+            });
+        var reported = new List<DownloadProgress>();
+        try
+        {
+            var service = CreateService(runner, new()
+            {
+                ["Youtube:DownloadInactivityTimeoutSeconds"] = "0.05",
+                ["Youtube:DownloadAttempts"] = "2"
+            });
+
+            var result = await service.DownloadAsync("https://youtu.be/abc123", "1080p", folder, reported.Add, default);
+
+            Assert.Equal(Path.Combine(folder, "source.mp4"), result); Assert.Equal(2, streamCalls);
+            Assert.Contains(reported, item => item.Stage == "retrying" && item.Percent == 72);
+            Assert.Contains(reported, item => item.Stage == "postprocessing");
+            var downloadCalls = runner.Calls.Where(call => call.Arguments.Contains("--http-chunk-size")).ToArray();
+            Assert.Equal(2, downloadCalls.Length);
+            Assert.All(downloadCalls, call => Assert.True(call.Arguments.Contains("10M") && call.Arguments.Contains("--socket-timeout")));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public async Task Downloaded_mp4_is_accepted_by_the_existing_transcription_pipeline()
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipforge-download-pipeline-" + Guid.NewGuid()); Directory.CreateDirectory(folder);
@@ -130,15 +183,18 @@ public sealed class YoutubeDownloadTests
         finally { Directory.Delete(folder, true); }
     }
 
-    private static YoutubeDownloadService CreateService(IExternalProcessRunner runner)
+    private static YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "clipforge-service-" + Guid.NewGuid(), "data");
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>
         {
             ["Youtube:Executable"] = "python",
             ["Youtube:UsePythonModule"] = "true",
             ["Youtube:JavascriptRuntime"] = "deno"
-        }).Build();
+        };
+        if (overrides is not null)
+            foreach (var pair in overrides) settings[pair.Key] = pair.Value;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         return new(runner, new AppPaths(root), configuration);
     }
 }
@@ -678,7 +734,8 @@ public sealed class MediaIntegrationTests
 
 file sealed class StubProcessRunner(
     Func<string, IReadOnlyList<string>, CancellationToken, Task<ProcessResult>> run,
-    Func<string, IReadOnlyList<string>, CancellationToken, Task<ProcessResult>>? stream = null) : IExternalProcessRunner
+    Func<string, IReadOnlyList<string>, CancellationToken, Task<ProcessResult>>? stream = null,
+    Func<string, IReadOnlyList<string>, Action<string>?, Action<string>?, CancellationToken, Task<ProcessResult>>? streamWithCallbacks = null) : IExternalProcessRunner
 {
     public List<(string Executable, IReadOnlyList<string> Arguments)> Calls { get; } = [];
 
@@ -692,7 +749,9 @@ file sealed class StubProcessRunner(
         Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
     {
         var materialized = arguments.ToArray(); Calls.Add((executable, materialized));
-        return (stream ?? run)(executable, materialized, ct);
+        return streamWithCallbacks is null
+            ? (stream ?? run)(executable, materialized, ct)
+            : streamWithCallbacks(executable, materialized, onStandardOutput, onStandardError, ct);
     }
 }
 
