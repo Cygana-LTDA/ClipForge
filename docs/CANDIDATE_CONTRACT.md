@@ -1,21 +1,34 @@
 # Contrato de candidatos da Fase 2
 
-O contrato de resposta de candidatos é independente do provedor de LLM e está
-versionado como schema 1 em `CandidateJsonContract`. O parser aceita exatamente
-um objeto JSON, sem markdown, code fences, comentários, texto antes/depois,
-propriedades desconhecidas ou propriedades duplicadas.
+O contrato é independente do provedor de LLM e está versionado como schema 2
+em `CandidateJsonContract`. O parser aceita exatamente um objeto JSON, sem
+markdown, comentários, texto adicional, propriedades desconhecidas ou chaves
+duplicadas.
 
 ## Formato
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "candidates": [
     {
       "startWordIndex": 120,
       "endWordIndex": 245,
       "title": "Título curto",
       "hook": "Trecho literal próximo ao início",
+      "narrativeRecipe": "storytelling",
+      "narrativeElements": {
+        "hook": "present",
+        "context": "present",
+        "development": "present",
+        "payoff": "present",
+        "selfContainment": "present",
+        "clarity": "present"
+      },
+      "evidence": [
+        { "startWordIndex": 120, "endWordIndex": 128 },
+        { "startWordIndex": 232, "endWordIndex": 245 }
+      ],
       "justification": "Por que o momento funciona editorialmente.",
       "scores": {
         "hookStrength": 8,
@@ -31,26 +44,37 @@ propriedades desconhecidas ou propriedades duplicadas.
 }
 ```
 
-Todos os componentes de nota ficam entre 0 e 10. O array pode estar vazio e
-aceita no máximo 20 candidatos. O JSON Schema completo fica disponível em
-`CandidateJsonContract.JsonSchema` para uso futuro com saídas estruturadas.
+`narrativeRecipe` aceita `storytelling`, `humor_stream`, `informative`,
+`tutorial` ou `other`. Cada elemento editorial aceita `present`, `absent` ou
+`notApplicable`. As receitas são referências flexíveis, não requisitos para
+seleção. Os scores continuam observações independentes entre 0 e 10; pesos,
+nota total e ranking pertencem à Fase 2D.
+
+O array de candidatos pode estar vazio. O limite do schema enviado ao modelo é
+reduzido dinamicamente ao limite efetivo da chamada. Evidências são intervalos
+de palavras, nunca texto livre do modelo: depois da validação o servidor copia
+o texto literal da transcrição e o expõe como `CandidateEvidence`.
 
 ## Regras determinísticas
 
-- `startWordIndex` e `endWordIndex` são obrigatórios, inteiros, existentes,
-  ordenados e pertencentes integralmente ao chunk analisado.
-- Campos de timestamp, como `startSeconds` e `endSeconds`, não pertencem ao
-  contrato e invalidam a resposta.
-- Início, fim e duração são sempre derivados das palavras reais do transcript.
-- O gancho precisa reproduzir uma sequência textual existente próxima ao início
-  indicado; normalização ignora caixa, acentos e pontuação, mas não permite
-  paráfrase ou texto inventado.
-- Limites de duração, quantidade mínima de palavras e cobertura mínima de fala
-  são configuráveis. A cobertura usa a união dos intervalos das palavras para
-  não contar sobreposições duas vezes.
-- Se qualquer candidato falhar, a resposta inteira é inválida e nenhum
-  candidato é devolvido como válido. Os erros têm código e caminho JSON
-  determinísticos para uma futura tentativa de reparo pelo provedor.
+- Índices do candidato e de suas evidências devem existir, estar ordenados e
+  pertencer integralmente ao intervalo analisado.
+- Campos de timestamp não pertencem ao contrato; início, fim e duração são
+  derivados localmente das palavras reais.
+- O gancho precisa reproduzir palavras consecutivas próximas ao início;
+  normalização tolera caixa, acentos e pontuação, mas não paráfrase.
+- Duração, mínimo de palavras e cobertura real de fala são configuráveis.
+- Qualquer campo textual dentro de `evidence` é desconhecido e invalida a
+  resposta, impedindo que uma fala inventada vire evidência.
+- Se qualquer candidato falhar, a resposta inteira é inválida. Os erros têm
+  código e caminho JSON determinísticos para uma única tentativa de reparo.
 
-O parser não acessa banco, rede, Ollama, FFmpeg ou processos externos e não
-persiste resultados.
+O parser não acessa banco, rede, Ollama, FFmpeg ou processos externos.
+
+## Uso pelo provider Ollama
+
+O mesmo schema fechado é enviado em `format` de `/api/chat` e no prompt
+versionado. O JSON Schema restringe a geração, mas o parser local continua sendo
+a autoridade. O reparo recebe códigos/caminhos e, somente para duração, valores
+numéricos derivados pelo servidor; nunca recebe a resposta bruta. Uma segunda
+falha descarta somente aquele chunk.

@@ -1,16 +1,18 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace ClipForge.Core.Transcripts;
 
 public static class CandidateJsonContract
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public const int MaximumCandidates = 20;
     public const int MaximumTitleLength = 120;
     public const int MaximumHookLength = 400;
     public const int MaximumJustificationLength = 500;
+    public const int MaximumEvidenceItems = 4;
 
     public const string JsonSchema = """
         {
@@ -19,19 +21,50 @@ public static class CandidateJsonContract
           "additionalProperties": false,
           "required": ["schemaVersion", "candidates"],
           "properties": {
-            "schemaVersion": { "const": 1 },
+            "schemaVersion": { "const": 2 },
             "candidates": {
               "type": "array",
               "maxItems": 20,
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["startWordIndex", "endWordIndex", "title", "hook", "justification", "scores"],
+                "required": ["startWordIndex", "endWordIndex", "title", "hook", "narrativeRecipe", "narrativeElements", "evidence", "justification", "scores"],
                 "properties": {
                   "startWordIndex": { "type": "integer", "minimum": 0 },
                   "endWordIndex": { "type": "integer", "minimum": 0 },
                   "title": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "hook": { "type": "string", "minLength": 1, "maxLength": 400 },
+                  "narrativeRecipe": {
+                    "type": "string",
+                    "enum": ["storytelling", "humor_stream", "informative", "tutorial", "other"]
+                  },
+                  "narrativeElements": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["hook", "context", "development", "payoff", "selfContainment", "clarity"],
+                    "properties": {
+                      "hook": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
+                      "context": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
+                      "development": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
+                      "payoff": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
+                      "selfContainment": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
+                      "clarity": { "type": "string", "enum": ["present", "absent", "notApplicable"] }
+                    }
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["startWordIndex", "endWordIndex"],
+                      "properties": {
+                        "startWordIndex": { "type": "integer", "minimum": 0 },
+                        "endWordIndex": { "type": "integer", "minimum": 0 }
+                      }
+                    }
+                  },
                   "justification": { "type": "string", "minLength": 1, "maxLength": 500 },
                   "scores": {
                     "type": "object",
@@ -53,6 +86,16 @@ public static class CandidateJsonContract
           }
         }
         """;
+
+    public static string JsonSchemaForMaximumCandidates(int maximumCandidates)
+    {
+        if (maximumCandidates is <= 0 or > MaximumCandidates)
+            throw new ArgumentOutOfRangeException(nameof(maximumCandidates));
+        var root = JsonNode.Parse(JsonSchema)?.AsObject()
+            ?? throw new InvalidOperationException("O schema de candidatos é inválido.");
+        root["properties"]!.AsObject()["candidates"]!.AsObject()["maxItems"] = maximumCandidates;
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
 }
 
 public sealed record CandidateValidationOptions(
@@ -73,12 +116,41 @@ public sealed record CandidateEditorialScores(
     double Pacing,
     double ContentFit);
 
+public enum CandidateNarrativeRecipe
+{
+    Storytelling,
+    HumorStream,
+    Informative,
+    Tutorial,
+    Other
+}
+
+public enum CandidateNarrativeElementStatus
+{
+    Present,
+    Absent,
+    NotApplicable
+}
+
+public sealed record CandidateNarrativeElements(
+    CandidateNarrativeElementStatus Hook,
+    CandidateNarrativeElementStatus Context,
+    CandidateNarrativeElementStatus Development,
+    CandidateNarrativeElementStatus Payoff,
+    CandidateNarrativeElementStatus SelfContainment,
+    CandidateNarrativeElementStatus Clarity);
+
+public sealed record CandidateEvidence(WordRange WordRange, string Text);
+
 public sealed record ValidatedCandidate(
     int SourceIndex,
     WordRange WordRange,
     TimestampRange TimeRange,
     string Title,
     string Hook,
+    CandidateNarrativeRecipe NarrativeRecipe,
+    CandidateNarrativeElements NarrativeElements,
+    IReadOnlyList<CandidateEvidence> Evidence,
     string Justification,
     CandidateEditorialScores Scores,
     int SpokenWordCount,
@@ -106,7 +178,10 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
 {
     private static readonly string[] RootProperties = ["schemaVersion", "candidates"];
     private static readonly string[] CandidateProperties =
-        ["startWordIndex", "endWordIndex", "title", "hook", "justification", "scores"];
+        ["startWordIndex", "endWordIndex", "title", "hook", "narrativeRecipe", "narrativeElements", "evidence", "justification", "scores"];
+    private static readonly string[] NarrativeElementProperties =
+        ["hook", "context", "development", "payoff", "selfContainment", "clarity"];
+    private static readonly string[] EvidenceProperties = ["startWordIndex", "endWordIndex"];
     private static readonly string[] ScoreProperties =
         ["hookStrength", "selfContainment", "payoff", "clarity", "value", "pacing", "contentFit"];
 
@@ -205,11 +280,15 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
         var hasEnd = TryReadInteger(element, "endWordIndex", $"{path}.endWordIndex", errors, out var end);
         var hasTitle = TryReadText(element, "title", $"{path}.title", CandidateJsonContract.MaximumTitleLength, errors, out var title);
         var hasHook = TryReadText(element, "hook", $"{path}.hook", CandidateJsonContract.MaximumHookLength, errors, out var hook);
+        var hasRecipe = TryReadNarrativeRecipe(element, path, errors, out var narrativeRecipe);
+        var hasElements = TryReadNarrativeElements(element, path, errors, out var narrativeElements);
+        var hasEvidence = TryReadEvidence(element, path, errors, out var evidenceRanges);
         var hasJustification = TryReadText(element, "justification", $"{path}.justification",
             CandidateJsonContract.MaximumJustificationLength, errors, out var justification);
         var hasScores = TryReadScores(element, path, errors, out var scores);
 
-        if (!hasStart || !hasEnd || !hasTitle || !hasHook || !hasJustification || !hasScores ||
+        if (!hasStart || !hasEnd || !hasTitle || !hasHook || !hasRecipe || !hasElements || !hasEvidence ||
+            !hasJustification || !hasScores ||
             errors.Count != initialErrorCount)
             return;
 
@@ -235,7 +314,8 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             timeRange.DurationSeconds > options.MaximumDurationSeconds)
         {
             errors.Add(new("duration_out_of_range", path,
-                $"A duração derivada deve ficar entre {options.MinimumDurationSeconds:R} e {options.MaximumDurationSeconds:R} segundos."));
+                $"A duração derivada foi {Invariant(timeRange.DurationSeconds)} segundos e deve ficar entre " +
+                $"{Invariant(options.MinimumDurationSeconds)} e {Invariant(options.MaximumDurationSeconds)} segundos."));
             return;
         }
 
@@ -262,8 +342,171 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             return;
         }
 
-        validated.Add(new(sourceIndex, wordRange, timeRange, title, hook, justification, scores,
+        var evidence = new List<CandidateEvidence>(evidenceRanges.Count);
+        for (var evidenceIndex = 0; evidenceIndex < evidenceRanges.Count; evidenceIndex++)
+        {
+            var evidenceRange = evidenceRanges[evidenceIndex];
+            if (evidenceRange.EndWordIndex < evidenceRange.StartWordIndex ||
+                evidenceRange.StartWordIndex < start || evidenceRange.EndWordIndex > end)
+            {
+                errors.Add(new("evidence_out_of_candidate", $"{path}.evidence[{evidenceIndex}]",
+                    "O intervalo de evidência deve ser ordenado e ficar dentro do candidato."));
+                continue;
+            }
+            var evidenceText = string.Join(' ', snapshot.Words.Skip(evidenceRange.StartWordIndex)
+                .Take(evidenceRange.Length).Select(word => word.Text));
+            evidence.Add(new(evidenceRange, evidenceText));
+        }
+        if (errors.Count != initialErrorCount) return;
+
+        validated.Add(new(sourceIndex, wordRange, timeRange, title, hook, narrativeRecipe, narrativeElements,
+            evidence, justification, scores,
             words.Length, coverage));
+    }
+
+    private static string Invariant(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+
+    private static bool TryReadNarrativeRecipe(
+        JsonElement candidate,
+        string candidatePath,
+        List<CandidateValidationError> errors,
+        out CandidateNarrativeRecipe recipe)
+    {
+        recipe = CandidateNarrativeRecipe.Other;
+        var path = $"{candidatePath}.narrativeRecipe";
+        if (!TryGetUniqueProperty(candidate, "narrativeRecipe", out var element)) return false;
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            errors.Add(new("invalid_type", path, "A receita narrativa deve ser texto."));
+            return false;
+        }
+        var value = element.GetString();
+        var parsed = value switch
+        {
+            "storytelling" => CandidateNarrativeRecipe.Storytelling,
+            "humor_stream" => CandidateNarrativeRecipe.HumorStream,
+            "informative" => CandidateNarrativeRecipe.Informative,
+            "tutorial" => CandidateNarrativeRecipe.Tutorial,
+            "other" => CandidateNarrativeRecipe.Other,
+            _ => (CandidateNarrativeRecipe?)null
+        };
+        if (parsed is null)
+        {
+            errors.Add(new("invalid_enum", path, "A receita narrativa não pertence ao contrato."));
+            return false;
+        }
+        recipe = parsed.Value;
+        return true;
+    }
+
+    private static bool TryReadNarrativeElements(
+        JsonElement candidate,
+        string candidatePath,
+        List<CandidateValidationError> errors,
+        out CandidateNarrativeElements elements)
+    {
+        elements = new(
+            CandidateNarrativeElementStatus.Absent,
+            CandidateNarrativeElementStatus.Absent,
+            CandidateNarrativeElementStatus.Absent,
+            CandidateNarrativeElementStatus.Absent,
+            CandidateNarrativeElementStatus.Absent,
+            CandidateNarrativeElementStatus.Absent);
+        var path = $"{candidatePath}.narrativeElements";
+        if (!TryGetUniqueProperty(candidate, "narrativeElements", out var element)) return false;
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new("invalid_type", path, "Os elementos narrativos devem formar um objeto."));
+            return false;
+        }
+
+        var initialErrorCount = errors.Count;
+        ValidateObjectShape(element, path, NarrativeElementProperties, errors);
+        var values = new CandidateNarrativeElementStatus[NarrativeElementProperties.Length];
+        for (var index = 0; index < NarrativeElementProperties.Length; index++)
+        {
+            var property = NarrativeElementProperties[index];
+            TryReadNarrativeElementStatus(element, property, $"{path}.{property}", errors, out values[index]);
+        }
+        if (errors.Count != initialErrorCount) return false;
+
+        elements = new(values[0], values[1], values[2], values[3], values[4], values[5]);
+        return true;
+    }
+
+    private static bool TryReadNarrativeElementStatus(
+        JsonElement parent,
+        string name,
+        string path,
+        List<CandidateValidationError> errors,
+        out CandidateNarrativeElementStatus status)
+    {
+        status = CandidateNarrativeElementStatus.Absent;
+        if (!TryGetUniqueProperty(parent, name, out var element)) return false;
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            errors.Add(new("invalid_type", path, "O estado do elemento narrativo deve ser texto."));
+            return false;
+        }
+        var parsed = element.GetString() switch
+        {
+            "present" => CandidateNarrativeElementStatus.Present,
+            "absent" => CandidateNarrativeElementStatus.Absent,
+            "notApplicable" => CandidateNarrativeElementStatus.NotApplicable,
+            _ => (CandidateNarrativeElementStatus?)null
+        };
+        if (parsed is null)
+        {
+            errors.Add(new("invalid_enum", path, "O estado deve ser present, absent ou notApplicable."));
+            return false;
+        }
+        status = parsed.Value;
+        return true;
+    }
+
+    private static bool TryReadEvidence(
+        JsonElement candidate,
+        string candidatePath,
+        List<CandidateValidationError> errors,
+        out IReadOnlyList<WordRange> evidence)
+    {
+        evidence = [];
+        var path = $"{candidatePath}.evidence";
+        if (!TryGetUniqueProperty(candidate, "evidence", out var element)) return false;
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add(new("invalid_type", path, "O campo evidence deve ser um array."));
+            return false;
+        }
+        if (element.GetArrayLength() is < 1 or > CandidateJsonContract.MaximumEvidenceItems)
+        {
+            errors.Add(new("evidence_limit", path,
+                $"O candidato deve conter entre 1 e {CandidateJsonContract.MaximumEvidenceItems} evidências."));
+            return false;
+        }
+
+        var values = new List<WordRange>(element.GetArrayLength());
+        var index = 0;
+        foreach (var item in element.EnumerateArray())
+        {
+            var itemPath = $"{path}[{index}]";
+            if (item.ValueKind != JsonValueKind.Object)
+                errors.Add(new("invalid_type", itemPath, "Cada evidência deve ser um intervalo de palavras."));
+            else
+            {
+                var initialErrorCount = errors.Count;
+                ValidateObjectShape(item, itemPath, EvidenceProperties, errors);
+                var hasStart = TryReadInteger(item, "startWordIndex", $"{itemPath}.startWordIndex", errors,
+                    out var start);
+                var hasEnd = TryReadInteger(item, "endWordIndex", $"{itemPath}.endWordIndex", errors,
+                    out var end);
+                if (hasStart && hasEnd && errors.Count == initialErrorCount)
+                    values.Add(new(start, end));
+            }
+            index++;
+        }
+        evidence = values;
+        return values.Count == element.GetArrayLength();
     }
 
     private static bool TryReadScores(
@@ -415,22 +658,27 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
     private static bool HookExistsNearStart(
         string hook,
         IReadOnlyList<TranscriptWordSnapshot> words,
-        int searchWindowWords)
+        int searchWindowWords) => TextExists(hook, words, searchWindowWords);
+
+    private static bool TextExists(
+        string text,
+        IReadOnlyList<TranscriptWordSnapshot> words,
+        int maximumStartWord)
     {
-        var hookTokens = Tokenize(hook).ToArray();
-        if (hookTokens.Length == 0) return false;
+        var expectedTokens = Tokenize(text).ToArray();
+        if (expectedTokens.Length == 0) return false;
 
         var transcriptTokens = words
             .SelectMany((word, relativeWordIndex) =>
                 Tokenize(word.Text).Select(token => new IndexedToken(token, relativeWordIndex)))
             .ToArray();
-        for (var start = 0; start + hookTokens.Length <= transcriptTokens.Length; start++)
+        for (var start = 0; start + expectedTokens.Length <= transcriptTokens.Length; start++)
         {
-            if (transcriptTokens[start].RelativeWordIndex >= searchWindowWords) break;
+            if (transcriptTokens[start].RelativeWordIndex >= maximumStartWord) break;
             var matches = true;
-            for (var offset = 0; offset < hookTokens.Length; offset++)
+            for (var offset = 0; offset < expectedTokens.Length; offset++)
             {
-                if (string.Equals(transcriptTokens[start + offset].Value, hookTokens[offset], StringComparison.Ordinal)) continue;
+                if (string.Equals(transcriptTokens[start + offset].Value, expectedTokens[offset], StringComparison.Ordinal)) continue;
                 matches = false;
                 break;
             }

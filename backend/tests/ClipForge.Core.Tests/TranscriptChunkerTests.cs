@@ -6,6 +6,16 @@ namespace ClipForge.Core.Tests;
 public sealed class TranscriptChunkerTests
 {
     [Fact]
+    public void Default_window_is_calibrated_to_the_candidate_duration_budget()
+    {
+        var options = new TranscriptChunkingOptions();
+
+        Assert.Equal(90, options.MaximumDurationSeconds);
+        Assert.Equal(30, options.OverlapSeconds);
+        Assert.True(options.MaximumDurationSeconds > options.OverlapSeconds);
+    }
+
+    [Fact]
     public async Task Overlap_and_global_indexes_match_the_golden_file()
     {
         var snapshot = await ReadCurrent();

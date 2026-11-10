@@ -18,6 +18,12 @@ public sealed class CandidateParserValidatorTests
         Assert.Equal(new TimestampRange(4, 13.3), candidate.TimeRange);
         Assert.Equal("Hiker rescue", candidate.Title);
         Assert.Equal("The stranded hiker", candidate.Hook);
+        Assert.Equal(CandidateNarrativeRecipe.Storytelling, candidate.NarrativeRecipe);
+        Assert.Equal(CandidateNarrativeElementStatus.Present, candidate.NarrativeElements.Payoff);
+        Assert.Equal(["The stranded hiker", "brought rescuers before dawn."],
+            candidate.Evidence.Select(item => item.Text));
+        Assert.Equal([new WordRange(3, 5), new WordRange(11, 14)],
+            candidate.Evidence.Select(item => item.WordRange));
         Assert.Equal(12, candidate.SpokenWordCount);
         Assert.InRange(candidate.SpeechCoverageRatio, 0.7, 0.8);
         Assert.Equal(8, candidate.Scores.HookStrength);
@@ -33,14 +39,18 @@ public sealed class CandidateParserValidatorTests
         Assert.False(document.RootElement.GetProperty("additionalProperties").GetBoolean());
         Assert.False(document.RootElement.GetProperty("properties").GetProperty("candidates")
             .GetProperty("items").GetProperty("additionalProperties").GetBoolean());
+
+        using var limited = JsonDocument.Parse(CandidateJsonContract.JsonSchemaForMaximumCandidates(3));
+        Assert.Equal(3, limited.RootElement.GetProperty("properties").GetProperty("candidates")
+            .GetProperty("maxItems").GetInt32());
     }
 
     [Theory]
     [InlineData("not json")]
-    [InlineData("```json\n{\"schemaVersion\":1,\"candidates\":[]}\n```")]
-    [InlineData("{\"schemaVersion\":1,\"candidates\":[]} trailing")]
-    [InlineData("{\"schemaVersion\":1,\"candidates\":[],}")]
-    [InlineData("{/*comment*/\"schemaVersion\":1,\"candidates\":[]}")]
+    [InlineData("```json\n{\"schemaVersion\":2,\"candidates\":[]}\n```")]
+    [InlineData("{\"schemaVersion\":2,\"candidates\":[]} trailing")]
+    [InlineData("{\"schemaVersion\":2,\"candidates\":[],}")]
+    [InlineData("{/*comment*/\"schemaVersion\":2,\"candidates\":[]}")]
     public async Task Malformed_wrapped_or_ambiguous_json_is_rejected(string response)
     {
         var (snapshot, chunk) = await Context();
@@ -63,11 +73,11 @@ public sealed class CandidateParserValidatorTests
 
     [Theory]
     [InlineData("[]", "invalid_root")]
-    [InlineData("{\"schemaVersion\":1}", "missing_property")]
-    [InlineData("{\"schemaVersion\":2,\"candidates\":[]}", "unsupported_schema")]
-    [InlineData("{\"schemaVersion\":1,\"candidates\":\"nope\"}", "invalid_type")]
-    [InlineData("{\"schemaVersion\":1,\"candidates\":[],\"extra\":true}", "unknown_property")]
-    [InlineData("{\"schemaVersion\":1,\"candidates\":[],\"candidates\":[]}", "duplicate_property")]
+    [InlineData("{\"schemaVersion\":2}", "missing_property")]
+    [InlineData("{\"schemaVersion\":1,\"candidates\":[]}", "unsupported_schema")]
+    [InlineData("{\"schemaVersion\":2,\"candidates\":\"nope\"}", "invalid_type")]
+    [InlineData("{\"schemaVersion\":2,\"candidates\":[],\"extra\":true}", "unknown_property")]
+    [InlineData("{\"schemaVersion\":2,\"candidates\":[],\"candidates\":[]}", "duplicate_property")]
     public async Task Root_contract_is_strict(string response, string errorCode)
     {
         var (snapshot, chunk) = await Context();
@@ -121,6 +131,61 @@ public sealed class CandidateParserValidatorTests
     }
 
     [Fact]
+    public async Task Model_cannot_supply_invented_editorial_evidence_text()
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate().Replace(
+            "{\"startWordIndex\":3,\"endWordIndex\":5}",
+            "{\"startWordIndex\":3,\"endWordIndex\":5,\"text\":\"a helicopter landed\"}");
+
+        var result = Parse(Response(candidate), snapshot, chunk);
+
+        AssertError(result, "unknown_property", "$.candidates[0].evidence[0].text");
+    }
+
+    [Fact]
+    public async Task Evidence_word_range_must_stay_inside_the_candidate()
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate().Replace(
+            "{\"startWordIndex\":11,\"endWordIndex\":14}",
+            "{\"startWordIndex\":15,\"endWordIndex\":18}");
+
+        var result = Parse(Response(candidate), snapshot, chunk);
+
+        AssertError(result, "evidence_out_of_candidate", "$.candidates[0].evidence[1]");
+    }
+
+    [Theory]
+    [InlineData("mystery", "narrativeRecipe")]
+    [InlineData("unknown", "narrativeElements.payoff")]
+    public async Task Narrative_recipe_and_element_states_are_closed_enums(string value, string path)
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = path == "narrativeRecipe"
+            ? Candidate().Replace("\"storytelling\"", JsonSerializer.Serialize(value))
+            : Candidate().Replace("\"payoff\":\"present\"", $"\"payoff\":{JsonSerializer.Serialize(value)}");
+
+        AssertError(Parse(Response(candidate), snapshot, chunk), "invalid_enum", $"$.candidates[0].{path}");
+    }
+
+    [Fact]
+    public async Task Informative_candidate_can_mark_conflict_as_not_applicable()
+    {
+        var (snapshot, chunk) = await Context();
+        var candidate = Candidate()
+            .Replace("\"storytelling\"", "\"informative\"")
+            .Replace("\"development\":\"present\"", "\"development\":\"notApplicable\"");
+
+        var result = Parse(Response(candidate), snapshot, chunk);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(CandidateNarrativeRecipe.Informative, result.Candidates[0].NarrativeRecipe);
+        Assert.Equal(CandidateNarrativeElementStatus.NotApplicable,
+            result.Candidates[0].NarrativeElements.Development);
+    }
+
+    [Fact]
     public async Task Real_hook_too_far_from_the_start_is_rejected()
     {
         var (snapshot, chunk) = await Context();
@@ -152,6 +217,7 @@ public sealed class CandidateParserValidatorTests
         var result = Parse(Response(Candidate()), snapshot, chunk, options);
 
         AssertError(result, "duration_out_of_range");
+        Assert.Contains("9.3 segundos", result.Errors.Single(error => error.Code == "duration_out_of_range").Message);
     }
 
     [Fact]
@@ -262,6 +328,21 @@ public sealed class CandidateParserValidatorTests
     }
 
     [Fact]
+    public async Task Evidence_array_is_required_bounded_and_strict()
+    {
+        var (snapshot, chunk) = await Context();
+        var empty = Candidate().Replace(
+            "\"evidence\":[{\"startWordIndex\":3,\"endWordIndex\":5},{\"startWordIndex\":11,\"endWordIndex\":14}]",
+            "\"evidence\":[]");
+        var wrongType = Candidate().Replace(
+            "\"evidence\":[{\"startWordIndex\":3,\"endWordIndex\":5},{\"startWordIndex\":11,\"endWordIndex\":14}]",
+            "\"evidence\":\"The stranded hiker\"");
+
+        AssertError(Parse(Response(empty), snapshot, chunk), "evidence_limit", "$.candidates[0].evidence");
+        AssertError(Parse(Response(wrongType), snapshot, chunk), "invalid_type", "$.candidates[0].evidence");
+    }
+
+    [Fact]
     public async Task Invalid_validation_options_fail_fast()
     {
         var (snapshot, chunk) = await Context();
@@ -311,7 +392,7 @@ public sealed class CandidateParserValidatorTests
         HookSearchWindowWords: 6);
 
     private static string Response(params string[] candidates) =>
-        $$$"""{"schemaVersion":1,"candidates":[{{{string.Join(',', candidates)}}}]}""";
+        $$$"""{"schemaVersion":2,"candidates":[{{{string.Join(',', candidates)}}}]}""";
 
     private static string Candidate(
         int start = 3,
@@ -320,7 +401,7 @@ public sealed class CandidateParserValidatorTests
         string hook = "The stranded hiker",
         string justification = "A complete rescue story with a clear payoff.") =>
         $$$"""
-        {"startWordIndex":{{{start}}},"endWordIndex":{{{end}}},"title":{{{JsonSerializer.Serialize(title)}}},"hook":{{{JsonSerializer.Serialize(hook)}}},"justification":{{{JsonSerializer.Serialize(justification)}}},"scores":{"hookStrength":8,"selfContainment":9,"payoff":8,"clarity":9,"value":8,"pacing":7,"contentFit":9}}
+        {"startWordIndex":{{{start}}},"endWordIndex":{{{end}}},"title":{{{JsonSerializer.Serialize(title)}}},"hook":{{{JsonSerializer.Serialize(hook)}}},"narrativeRecipe":"storytelling","narrativeElements":{"hook":"present","context":"present","development":"present","payoff":"present","selfContainment":"present","clarity":"present"},"evidence":[{"startWordIndex":3,"endWordIndex":5},{"startWordIndex":11,"endWordIndex":14}],"justification":{{{JsonSerializer.Serialize(justification)}}},"scores":{"hookStrength":8,"selfContainment":9,"payoff":8,"clarity":9,"value":8,"pacing":7,"contentFit":9}}
         """;
 
     private static string FieldValue(string field) => field switch

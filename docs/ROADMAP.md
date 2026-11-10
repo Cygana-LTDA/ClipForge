@@ -1,7 +1,7 @@
 # Roadmap do ClipForge
 
-Atualizado em 9 de novembro de 2026 após a análise da arquitetura atual, dos
-projetos AutoClip, ClipMint e Reframe e da ingestão monitorada de criadores.
+Atualizado em 10 de novembro de 2026 após a conclusão da Fase 2B com o provedor
+local Ollama e o Editorial Intelligence Harness.
 
 ## Legenda e princípios
 
@@ -345,10 +345,10 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 - [x] Limitar cada janela por orçamento de tokens e duração aproximada, em vez
   de usar somente uma quantidade fixa de linhas.
-- [x] Usar inicialmente janelas equivalentes a aproximadamente 6–8 minutos;
-  o default atual é 7 minutos e será recalibrado com o contexto real do
-  provedor na Fase 2B.
-- [x] Usar sobreposição inicial de 60–90 segundos.
+- [x] Recalibrar com o provedor real: o default passou de 7 minutos para até
+  90 segundos, alinhado ao máximo de um candidato.
+- [x] Usar 30 segundos de sobreposição para preservar histórias nas bordas sem
+  repetir quase toda a janela.
 - [x] Preferir início/fim de frase ao estabelecer bordas de janela.
 - [x] Preservar índices globais em todas as janelas.
 - [x] Incluir um caso golden no qual uma história começa em uma janela e
@@ -387,43 +387,73 @@ Dependência: hardening de transcrições e migrations da Fase 1.
 
 Dependência: núcleo determinístico da Fase 2A.
 
-- [ ] Criar `IHighlightProvider` para desacoplar seleção e modelo local.
-- [ ] Implementar provedor Ollama com URL, modelo e timeout configuráveis.
-- [ ] Adicionar health check e descoberta/validação do modelo configurado.
-- [ ] Usar saída JSON estruturada e schema explícito.
-- [ ] Lidar com blocos de raciocínio ou texto adicional sem aceitar JSON
+- [x] Criar `IHighlightProvider` para desacoplar seleção e modelo local.
+- [x] Implementar provedor Ollama com URL, modelo e timeout configuráveis.
+- [x] Adicionar health check e descoberta/validação do modelo configurado.
+- [x] Usar saída JSON estruturada e schema explícito.
+- [x] Lidar com blocos de raciocínio ou texto adicional sem aceitar JSON
   ambíguo.
-- [ ] Permitir uma tentativa de reparo com os erros de validação.
-- [ ] Depois da tentativa de reparo, falhar somente o chunk inválido.
-- [ ] Propagar cancelamento ao request do Ollama.
-- [ ] Tratar servidor desligado, modelo ausente, timeout e falta de memória com
+- [x] Permitir uma tentativa de reparo com os erros de validação.
+- [x] Depois da tentativa de reparo, falhar somente o chunk inválido.
+- [x] Propagar cancelamento ao request do Ollama.
+- [x] Tratar servidor desligado, modelo ausente, timeout e falta de memória com
   mensagens acionáveis.
-- [ ] Não exigir chave ou API paga.
+- [x] Não exigir chave ou API paga.
+- [x] Tratar o transcript como dado não confiável e não reenviar texto do
+  modelo dentro das instruções de reparo.
+- [x] Preservar tokens e durações informados pelo Ollama para benchmark futuro.
+
+### Editorial Intelligence Harness
+
+- [x] Versionar `highlight-v2` e `narrative-rubric-v1`, incluindo ambos no
+  fingerprint junto do JSON Schema v2.
+- [x] Classificar receitas flexíveis de storytelling, humor/stream,
+  informativo, tutorial e `other`.
+- [x] Avaliar gancho, contexto, desenvolvimento, payoff, autossuficiência e
+  clareza como `present`, `absent` ou `notApplicable`.
+- [x] Permitir zero candidatos e rejeitar reação sem contexto, história sem
+  conclusão, dependência externa, fala sem desenvolvimento e promessa sem
+  entrega.
+- [x] Restringir a análise à transcrição e proibir inferências visuais.
+- [x] Representar evidências por intervalos de palavras e materializar o texto
+  localmente, impedindo fala inventada ou parafraseada.
+- [x] Manter notas individuais sem total, pesos ou ranking da Fase 2D.
+- [x] Cobrir com transcrições controladas história completa, reação sem
+  contexto, informativo sem conflito, gancho sem conclusão, janela vazia,
+  evidência inventada e história entre duas janelas.
 
 ### Modelos e recursos
 
-- [ ] Adotar `qwen3:4b` como candidato inicial ao perfil padrão.
+- [x] Adotar `qwen3.5:4b` como perfil padrão inicial, substituindo o candidato
+  `qwen3:4b` após a revisão de modelos disponíveis em novembro de 2026.
 - [ ] Avaliar `qwen3:8b` como perfil de maior qualidade.
 - [ ] Avaliar `gemma3:4b` como fallback.
-- [ ] Não adotar modelo 12B como padrão na máquina de 16 GB sem benchmark.
-- [ ] Verificar a VRAM real por ferramenta/driver AMD; não confiar apenas no
-  valor exposto pelo WMI.
-- [ ] Verificar funcionalmente se o Ollama usa GPU AMD no Windows e medir o
-  fallback em CPU.
-- [ ] Comparar os modelos com os mesmos transcripts e configurações.
+- [x] Não adotar modelo 9B/12B como padrão na máquina de 16 GB sem benchmark.
+- [x] Verificar a VRAM real pelo registro do driver AMD; a RX 9060 XT possui
+  aproximadamente 8 GB, enquanto o WMI truncou o valor para 4 GB.
+- [x] Verificar funcionalmente o Ollama na GPU AMD no Windows: `ollama ps`
+  confirmou `qwen3.5:4b`, contexto 8192 e `100% GPU` na RX 9060 XT.
+- [ ] Medir o fallback em CPU somente no benchmark futuro.
+- [ ] Comparar os modelos com os mesmos transcripts e configurações; benchmark
+  entre modelos adiado por decisão do projeto após a entrega funcional de 2B.
 - [ ] Medir validade do JSON, preferência editorial, reparos, latência, RAM,
   VRAM e estabilidade.
 
 ### Prompt inicial
 
-- [ ] Versionar o prompt e incluir sua versão no fingerprint da análise.
-- [ ] Solicitar somente índices verificáveis, título, gancho, justificativa e
+- [x] Versionar o prompt e incluir sua versão e SHA-256 no resultado do
+  provider para compor o fingerprint da análise na Fase 2C.
+- [x] Solicitar somente índices verificáveis, título, gancho, justificativa e
   componentes de nota.
-- [ ] Avaliar força do gancho, autossuficiência, payoff, clareza, valor
+- [x] Avaliar força do gancho, autossuficiência, payoff, clareza, valor
   informativo/emocional e adequação ao tipo de conteúdo.
-- [ ] Proibir alegações de previsão estatística de viralização.
-- [ ] Informar ao modelo que falas não presentes não podem ser completadas ou
+- [x] Proibir alegações de previsão estatística de viralização.
+- [x] Informar ao modelo que falas não presentes não podem ser completadas ou
   reescritas como fatos.
+- [x] Enviar âncoras temporais apenas como metadados de entrada; a saída aceita
+  somente índices e o servidor continua sendo a autoridade dos timestamps.
+- [x] Limitar dinamicamente o `maxItems` do schema à quantidade efetiva pedida
+  ao modelo para evitar respostas prolixas ou truncadas.
 
 ## Fase 2C — persistência e fila de análise
 
@@ -475,20 +505,42 @@ Dependências: migrations, revisões de transcrição e provedor funcional.
 - [ ] Evitar duplicar enqueues durante recuperação/reinício.
 - [ ] Considerar filas por classe de recurso somente após medições reais.
 
-## Fase 2D — ranking editorial e sinais objetivos
+## Fase 2D — ranking editorial, receitas narrativas e sinais objetivos
 
-Dependência: candidatos válidos e persistência da Fase 2C.
+Dependências: candidatos válidos, persistência da Fase 2C e contrato editorial estruturado da Fase 2B.
+
+Objetivo: transformar as avaliações narrativas do Ollama em um ranking editorial explicável, adaptável ao tipo de conteúdo e complementado por sinais objetivos.
+
+As notas representam potencial editorial, não probabilidade estatística de viralização.
 
 ### Tipos de conteúdo
 
 - [ ] Oferecer seleção manual de tipo de conteúdo.
-- [ ] Considerar detecção automática apenas como sugestão substituível pelo
-  usuário.
-- [ ] Criar rubricas iniciais para podcast/entrevista, tutorial, vlog, stream,
-  esporte e conteúdo genérico.
-- [ ] Versionar as rubricas e pesos.
+- [ ] Considerar detecção automática apenas como sugestão substituível pelo usuário.
+- [ ] Criar rubricas iniciais para podcast/entrevista, tutorial, vlog, stream, esporte e conteúdo genérico.
+- [ ] Versionar as rubricas, receitas narrativas, pesos e limiares.
 
-### Nota explicável
+### Editorial Intelligence Harness
+
+- [ ] Consumir as avaliações narrativas estruturadas produzidas pela Fase 2B.
+- [ ] Implementar `IRankingPolicy` com regras configuráveis e substituíveis.
+- [ ] Definir receitas narrativas por categoria:
+  - Storytelling: gancho, contexto, conflito, desenvolvimento e resolução.
+  - Humor/stream: preparação, surpresa, reação e consequência.
+  - Informativo: pergunta ou problema, explicação e descoberta.
+  - Tutorial: problema, demonstração e resultado.
+  - Esporte: preparação, momento decisivo e consequência.
+  - Genérico: gancho, progressão, clareza e conclusão.
+- [ ] Permitir que elementos narrativos sejam opcionais ou não aplicáveis conforme a categoria.
+- [ ] Não exigir conflito, surpresa ou payoff convencional em todos os cortes.
+- [ ] Avaliar presença, qualidade e coerência dos elementos narrativos.
+- [ ] Exigir evidências verificáveis na transcrição para os elementos identificados.
+- [ ] Diferenciar elementos ausentes de elementos não aplicáveis.
+- [ ] Penalizar trechos descontextualizados, incompletos ou sem conclusão necessária.
+- [ ] Permitir rejeitar candidatos sem qualidade editorial suficiente.
+- [ ] Manter separadas a identificação narrativa feita pelo LLM e a decisão de ranking executada pelo sistema.
+
+### Nota editorial explicável
 
 - [ ] Separar critérios avaliados pelo LLM de sinais medidos localmente.
 - [ ] Componentes editoriais iniciais:
@@ -498,29 +550,60 @@ Dependência: candidatos válidos e persistência da Fase 2C.
   - payoff/força do momento;
   - valor informativo ou emocional;
   - ritmo narrativo;
-  - adequação ao tipo de conteúdo.
-- [ ] Sinais objetivos iniciais:
-  - duração;
-  - cobertura e densidade de fala;
-  - confiança média das palavras;
-  - pausas próximas às bordas;
-  - repetição textual;
-  - energia de áudio opcional.
+  - adequação ao tipo de conteúdo;
+  - coerência e completude narrativa.
+- [ ] Atribuir pesos configuráveis por categoria e receita narrativa.
+- [ ] Normalizar notas individuais para permitir comparação consistente.
+- [ ] Calcular a nota final por política determinística e versionada.
 - [ ] Exibir nota absoluta e componentes, não percentil relativo ao lote.
-- [ ] Não rotular a nota como “chance de viralizar”.
+- [ ] Não rotular a nota como "chance de viralizar".
 - [ ] Registrar a justificativa da nota e dos descartes.
+- [ ] Permitir retornar zero candidatos aprovados quando os critérios mínimos não forem atendidos.
+
+### Sinais objetivos
+
+- [ ] Medir duração do trecho.
+- [ ] Medir cobertura e densidade de fala.
+- [ ] Considerar confiança média das palavras.
+- [ ] Identificar pausas próximas às bordas.
+- [ ] Identificar repetição textual.
+- [ ] Considerar energia de áudio opcional.
+- [ ] Combinar sinais objetivos e avaliações editoriais com pesos configuráveis.
+- [ ] Não tratar intensidade sonora, duração ou densidade de fala isoladamente como evidência de viralização.
+- [ ] Reponderar a nota quando algum sinal opcional não estiver disponível.
 
 ### Áudio leve e opcional
 
 - [ ] Criar `IAudioSignalAnalyzer` independente do ranking.
 - [ ] Extrair uma representação mono de baixa taxa apenas uma vez por vídeo.
-- [ ] Calcular RMS/loudness em janelas curtas e normalizar por percentis do
-  próprio vídeo.
-- [ ] Usar energia, picos e silêncio próximo às bordas somente como sinais
-  auxiliares.
+- [ ] Calcular RMS/loudness em janelas curtas e normalizar por percentis do próprio vídeo.
+- [ ] Usar energia, picos e silêncio próximo às bordas somente como sinais auxiliares.
 - [ ] Reponderar a nota quando o sinal de áudio não estiver disponível.
 - [ ] Nunca bloquear a seleção por falha da análise acústica.
 - [ ] Adiar PANNs e outros modelos acústicos pesados.
+
+### Validação e testes
+
+- [ ] Testar todas as receitas narrativas com transcrições controladas.
+- [ ] Testar conteúdos válidos sem conflito ou estrutura narrativa convencional.
+- [ ] Testar rejeição de trechos com contexto insuficiente.
+- [ ] Testar candidatos com gancho forte, mas payoff ausente.
+- [ ] Garantir que rubricas e pesos produzam rankings determinísticos.
+- [ ] Garantir que critérios não aplicáveis não causem penalizações indevidas.
+- [ ] Testar reponderação quando sinais objetivos estiverem ausentes.
+- [ ] Garantir que candidatos inválidos não recebam promoção automática.
+- [ ] Preservar deduplicação e boundary refinement da Fase 2A.
+- [ ] Validar compatibilidade com os contratos e fingerprints das Fases 2B e 2C.
+- [ ] Deixar a calibração editorial com vídeos reais e comparação de modelos para a Fase 2F.
+
+### Critérios de conclusão
+
+- [ ] O sistema consegue avaliar diferentes tipos de conteúdo sem exigir uma única receita narrativa.
+- [ ] As notas são reproduzíveis, explicáveis e versionadas.
+- [ ] Os sinais objetivos complementam, mas não substituem, a interpretação narrativa.
+- [ ] Cortes incompletos ou descontextualizados podem ser rejeitados.
+- [ ] Nenhuma pontuação é apresentada como garantia ou previsão estatística de viralização.
+- [ ] Nenhuma infraestrutura paralela de IA, transcrição ou renderização é introduzida.
 
 ## Fase 2E — interface de revisão e promoção
 
@@ -562,6 +645,11 @@ Dependências: candidatos persistidos e ranking explicável.
 - [x] Cobrir índices inexistentes, invertidos e pertencentes a outro chunk.
 - [x] Cobrir JSON malformado, campos ausentes, tipos errados e texto adicional.
 - [x] Cobrir gancho inventado ou inexistente no intervalo indicado.
+- [x] Cobrir evidência inventada: texto de evidência não pertence ao schema e
+  o conteúdo verbatim é materializado a partir de intervalos validados.
+- [x] Cobrir reação sem contexto, gancho sem payoff e janela sem candidato com
+  resposta vazia válida.
+- [x] Cobrir conteúdo informativo sem conflito usando `notApplicable`.
 - [x] Cobrir trechos curtos, longos, desconexos e dominados por pausas; o
   contrato por intervalo contíguo torna trechos desconexos irrepresentáveis.
 - [x] Cobrir momento relevante que atravessa duas janelas.
@@ -570,7 +658,7 @@ Dependências: candidatos persistidos e ranking explicável.
 
 ### Resiliência
 
-- [ ] Testar Ollama desligado, modelo ausente, timeout e resposta interrompida.
+- [x] Testar Ollama desligado, modelo ausente, timeout e resposta interrompida.
 - [ ] Testar cancelamento entre chunks e durante uma chamada ao modelo.
 - [ ] Testar reinício com análise parcialmente concluída.
 - [ ] Provar que chunks concluídos não são executados novamente sem necessidade.
@@ -590,7 +678,7 @@ Dependências: candidatos persistidos e ranking explicável.
 - [ ] Medir perda de momentos nas bordas das janelas.
 - [ ] Avaliar utilidade das justificativas.
 - [ ] Registrar tempo por hora de vídeo, pico de RAM/VRAM e taxa de reparos.
-- [ ] Comparar `qwen3:4b`, `qwen3:8b` e `gemma3:4b` nos mesmos dados.
+- [ ] Comparar `qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` nos mesmos dados.
 
 Metas iniciais a validar e recalibrar no primeiro benchmark:
 

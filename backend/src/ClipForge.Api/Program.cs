@@ -1,6 +1,7 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
+using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +16,7 @@ Directory.CreateDirectory(dataRoot);
 
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
 builder.Services.Configure<DiscoveryOptions>(builder.Configuration.GetSection("Discovery"));
+builder.Services.Configure<OllamaOptions>(builder.Configuration.GetSection(OllamaOptions.SectionName));
 builder.Services.AddSingleton(new AppPaths(dataRoot));
 builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite($"Data Source={Path.Combine(dataRoot, "database", "clipforge.db")}"));
 builder.Services.AddSingleton<ProcessRunner>();
@@ -27,6 +29,10 @@ builder.Services.AddSingleton<DownloadProgressStore>();
 builder.Services.AddSingleton<DownloadCoordinator>();
 builder.Services.AddSingleton<DownloadImportCoordinator>();
 builder.Services.AddHttpClient("youtube-feed", client => client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHttpClient("ollama", client => client.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddSingleton<ICandidateParserValidator, CandidateParserValidator>();
+builder.Services.AddSingleton<IHighlightPromptBuilder, HighlightPromptBuilder>();
+builder.Services.AddSingleton<IHighlightProvider, OllamaHighlightProvider>();
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -54,6 +60,9 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+
+app.MapGet("/api/highlights/provider", async (IHighlightProvider provider, CancellationToken ct) =>
+    Results.Ok(await provider.CheckHealthAsync(ct)));
 
 app.MapGet("/api/downloads/dependencies", async (YoutubeDownloadService youtube, CancellationToken ct) =>
     Results.Ok(await youtube.CheckDependenciesAsync(ct)));

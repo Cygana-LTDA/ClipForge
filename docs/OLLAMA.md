@@ -1,0 +1,64 @@
+# Provedor local Ollama
+
+O provider da Fase 2B é uma fronteira da API. `ClipForge.Core` permanece puro e
+fornece chunking, JSON Schema e validação determinística; a API cuida de HTTP,
+configuração, prompt, timeout e diagnóstico.
+
+## Instalação
+
+```powershell
+winget install --id Ollama.Ollama --source winget
+ollama pull qwen3.5:4b
+```
+
+Somente `qwen3.5:4b` integra o perfil atual. O benchmark entre modelos foi
+adiado. O fluxo manual continua funcionando se o Ollama estiver desligado.
+
+## Configuração e saúde
+
+A seção `Ollama` de `appsettings.json` define `BaseUrl`, `Model`,
+`TimeoutSeconds`, `MaximumCandidatesPerChunk`, `ContextTokens`,
+`MaximumOutputTokens`, `Temperature` e `Think`. O perfil reproduzível usa
+localhost, contexto 8192, temperatura zero e raciocínio separado desativado.
+
+`GET /api/highlights/provider` consulta `/api/tags` e diferencia servidor
+indisponível de modelo ausente. Também há mensagens próprias para timeout,
+falta de memória, cancelamento, resposta truncada e erro de protocolo.
+
+## Harness editorial
+
+O prompt incorporado `highlight-v2` usa a rubrica
+`narrative-rubric-v1`. Versão do prompt, versão da rubrica e JSON Schema entram
+no SHA-256 retornado pelo provider. O resultado também preserva modelo, número
+de tentativas, tokens e durações informados pelo Ollama.
+
+O modelo recebe palavras com índices globais e âncoras temporais somente como
+metadados de entrada. O transcript fica em bloco não confiável. Receitas de
+storytelling, humor/stream, conteúdo informativo, tutorial e `other` são
+referências flexíveis; gancho, contexto, desenvolvimento, payoff,
+autossuficiência e clareza usam os estados presente, ausente e não aplicável.
+Uma janela pode retornar zero candidatos.
+
+Janelas padrão foram recalibradas para até 90 segundos com 30 segundos de
+sobreposição após o teste real mostrar que uma janela provisória de sete
+minutos induzia o modelo 4B a selecionar o intervalo inteiro. O schema de
+geração usa o limite efetivo de candidatos, evitando respostas excessivas.
+
+Evidências saem do modelo apenas como intervalos de palavras. O servidor valida
+esses intervalos e materializa o texto verbatim; portanto uma paráfrase ou fala
+inventada não pode entrar como evidência. Timestamps do modelo continuam
+proibidos.
+
+## Teste integrado opcional
+
+```powershell
+$env:CLIPFORGE_OLLAMA_E2E = "1"
+$env:CLIPFORGE_OLLAMA_E2E_TRANSCRIPT = "C:\caminho\transcript.json"
+dotnet test backend/tests/ClipForge.Api.Tests --filter "Category=OllamaE2E"
+```
+
+Na validação da Fase 2B, `qwen3.5:4b` produziu um candidato válido na primeira
+tentativa sobre uma transcrição real: 3.877 tokens de prompt, 400 de saída e
+44,9 s informados pelo Ollama. `ollama ps` confirmou contexto 8192 e `100% GPU`
+na RX 9060 XT. Esses números comprovam funcionamento, não constituem benchmark
+comparativo.

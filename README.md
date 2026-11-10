@@ -12,6 +12,7 @@ Nenhuma API paga, telemetria ou hospedagem é necessária. Depois que dependênc
 - Python 3.12
 - FFmpeg e ffprobe no `PATH`
 - Deno 2 ou superior no `PATH` (recomendado para o yt-dlp); Node.js também é aceito como fallback
+- Ollama com `qwen3.5:4b` para a seleção local da Fase 2B; o fluxo manual continua disponível sem ele
 
 Na máquina de desenvolvimento atual foram instalados .NET SDK 10.0.403 e Python 3.12.10. O FFmpeg 9 e o Node 26 já estavam disponíveis.
 
@@ -31,9 +32,26 @@ Instalação recomendada das dependências externas no Windows:
 ```powershell
 winget install --id DenoLand.Deno --source winget
 winget install --id Gyan.FFmpeg --source winget
+winget install --id Ollama.Ollama --source winget
+ollama pull qwen3.5:4b
 ```
 
 O ClipForge executa o yt-dlp por `python -m yt_dlp`, evitando bloqueios do Windows Application Control sobre o launcher `yt-dlp.exe`. A tela de importação mostra o diagnóstico de yt-dlp, FFmpeg, ffprobe e runtimes JavaScript. Se Deno não estiver disponível, o backend seleciona Node explicitamente.
+
+### Provedor local Ollama
+
+A configuração fica na seção `Ollama` de `backend/src/ClipForge.Api/appsettings.json`.
+O padrão usa `http://127.0.0.1:11434`, `qwen3.5:4b`, contexto de 8.192 tokens,
+temperatura zero e raciocínio separado desativado. O endpoint
+`GET /api/highlights/provider` informa se o servidor responde, quais modelos
+estão instalados e se o modelo configurado está disponível.
+
+O provider envia o JSON Schema v2 fechado ao Ollama, aceita somente o conteúdo
+JSON exato e tenta uma única regeneração com erros determinísticos. Receitas e
+elementos editoriais seguem a rubrica versionada; evidências são intervalos de
+palavras cujo texto é materializado localmente, portanto o modelo não pode
+inserir uma fala inventada nesse campo. Uma segunda resposta inválida falha
+somente aquele chunk. Consulte [docs/OLLAMA.md](docs/OLLAMA.md).
 
 ## Executar
 
@@ -86,6 +104,9 @@ banco, FFmpeg, Whisper, Ollama, rede ou processos externos. Eles incluem um
 golden de sobreposição no qual uma história começa numa janela e termina na
 seguinte, além do contrato JSON estrito documentado em
 [docs/CANDIDATE_CONTRACT.md](docs/CANDIDATE_CONTRACT.md).
+Os testes do provider usam um servidor HTTP simulado e cobrem JSON estruturado,
+reparo, cancelamento, timeout, servidor desligado, modelo ausente, falta de
+memória e respostas interrompidas sem depender do Ollama instalado.
 O diretório temporário de artefatos reduz bloqueios do Windows Application Control sobre DLLs de teste. Dependendo da política ativa do Defender, DLLs xUnit recém-geradas ainda podem ser bloqueadas mesmo em `%TEMP%`; isso não indica erro de compilação ou da aplicação.
 
 ## Dados locais

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ClipForge.Api\ClipForge.Api.csproj" />
+    <ProjectReference Include="..\..\src\ClipForge.Core\ClipForge.Core.csproj" />
   </ItemGroup>
 
 </Project>

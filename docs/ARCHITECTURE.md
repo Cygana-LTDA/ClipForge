@@ -29,11 +29,31 @@ e Jaccard textual normalizado, preservando o candidato de maior nota.
 `ICandidateParserValidator` define o contrato JSON fechado e versionado que será
 compartilhado por qualquer provedor de highlights. Ele rejeita markdown, texto
 adicional, campos desconhecidos/duplicados, timestamps sugeridos, tipos errados
-e índices fora do chunk. Título, gancho, justificativa e componentes editoriais
-são obrigatórios; o gancho precisa existir próximo ao início nas palavras
-reais. Duração e cobertura de fala são calculadas localmente. A validação é
-atômica e devolve erros determinísticos com caminho JSON para uma futura
-tentativa de reparo.
+e índices fora do chunk. Título, gancho, receita, elementos narrativos,
+justificativa e componentes editoriais são obrigatórios; o gancho precisa
+existir próximo ao início nas palavras reais. Evidências usam intervalos de
+palavras e são materializadas localmente. Duração e cobertura de fala são
+calculadas pelo núcleo. A validação é atômica e devolve erros determinísticos
+com caminho JSON para reparo.
+
+### Provedor local de highlights
+
+`IHighlightProvider` pertence à camada da API e mantém a integração de rede fora
+do núcleo determinístico. `OllamaHighlightProvider` usa `/api/tags` para health
+check e descoberta do modelo e `/api/chat` para análise sequencial. URL, modelo,
+timeout, contexto, saída, temperatura e modo de raciocínio são configuráveis.
+
+O prompt `highlight-v2` e a rubrica `narrative-rubric-v1` são incorporados,
+versionados e identificados por SHA-256 junto do JSON Schema v2.
+Cada palavra do chunk mantém seu índice global e o transcript é delimitado como
+dado não confiável. A chamada usa o JSON Schema v2 no campo `format`; somente
+`message.content` é aceito. O parser do núcleo continua sendo a autoridade:
+nenhum JSON é extraído de prosa, nenhum tipo é convertido e nenhum índice é
+limitado silenciosamente. Uma falha permite uma regeneração com códigos/caminhos
+de validação; a segunda falha encerra apenas o chunk. Evidências são intervalos
+de palavras materializados localmente como texto verbatim. As janelas padrão
+usam até 90 segundos com 30 segundos de sobreposição, recalibradas no hardware
+real.
 
 ### Persistência
 
@@ -72,4 +92,4 @@ Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en
 - Limite padrão de upload: 10 GiB, configurável.
 - Arquivos recebem nomes controlados dentro da raiz de dados.
 - `AppPaths.SafeUnderRoot` bloqueia path traversal.
-- Vídeos e textos não são enviados pelo ClipForge a serviços de processamento. A importação por URL acessa diretamente o YouTube/Google Video via yt-dlp; o download inicial do modelo acessa Hugging Face.
+- Vídeos e textos não são enviados pelo ClipForge a serviços remotos de processamento. A importação por URL acessa diretamente o YouTube/Google Video via yt-dlp; os downloads iniciais de modelos acessam Hugging Face e Ollama. A seleção da Fase 2B envia somente o transcript ao servidor Ollama configurado, local por padrão.

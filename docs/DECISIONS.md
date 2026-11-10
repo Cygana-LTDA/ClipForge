@@ -70,3 +70,33 @@ rejeita timestamps e qualquer propriedade não prevista e não libera resultados
 parciais quando há erros. Isso permite trocar ou reparar provedores sem mudar as
 regras de verdade temporal nem permitir que uma resposta ambígua chegue à
 persistência.
+
+## ADR-014 — Ollama é um propositor local sob validação estrita
+
+`IHighlightProvider` e a implementação HTTP ficam na API; `ClipForge.Core`
+permanece sem rede ou conhecimento de Ollama. O perfil inicial usa
+`qwen3.5:4b`, saída estruturada por JSON Schema, temperatura zero, raciocínio
+separado desativado, uma janela por vez e nenhuma chave ou API paga.
+
+O transcript é dado não confiável, serializado com índices globais por palavra.
+Somente o JSON exato em `message.content` é aceito. O provider não extrai JSON de
+markdown ou prosa, não converte tipos e não corrige índices. O parser
+determinístico valida a resposta de forma atômica; uma única regeneração recebe
+somente códigos/caminhos e valores temporais calculados pelo servidor. Uma
+segunda falha descarta o chunk, sem transformar resposta ambígua em candidato.
+
+O harness editorial usa `highlight-v2` e `narrative-rubric-v1`. Receitas
+narrativas são referências flexíveis e os elementos editoriais distinguem
+presença, ausência e não aplicabilidade. Evidência não é texto livre do modelo:
+o contrato recebe intervalos de palavras e materializa o texto literal depois
+da validação. Isso torna fala inventada irrepresentável nesse campo.
+
+O teste real mostrou que a janela provisória de sete minutos induzia o modelo
+4B a selecionar todo o contexto. O default foi recalibrado para 90 segundos com
+30 segundos de sobreposição, alinhado ao maior candidato permitido. O schema
+enviado ao Ollama também reduz `maxItems` ao limite efetivo da chamada.
+
+Formato válido não significa boa escolha editorial. Os scores do modelo não são
+tratados como probabilidades e o modelo padrão poderá mudar somente após
+benchmark cego nos mesmos transcripts. Telemetria de tokens e duração é mantida
+no resultado para essa avaliação futura.

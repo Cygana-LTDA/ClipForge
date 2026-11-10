@@ -1,4 +1,4 @@
-# Status — 9 de novembro de 2026
+# Status — 10 de novembro de 2026
 
 ## Implementado
 
@@ -14,11 +14,17 @@
 - Biblioteca pura `ClipForge.Core` para leitura/validação de revisões,
   chunking com sobreposição e índices globais, mapeamento palavra → timestamp,
   refinamento determinístico/idempotente e deduplicação temporal/textual.
-- Defaults de chunking em 7 minutos/75 segundos de sobreposição, limites
-  conjuntos de duração/tokens e fingerprint da configuração.
-- `ICandidateParserValidator` com JSON Schema v1 fechado, índices obrigatórios,
-  timestamps derivados, gancho literal verificável, limites de duração,
-  densidade de fala e erros estruturados para reparo futuro.
+- Defaults de chunking recalibrados para 90 segundos/30 segundos de
+  sobreposição, limites conjuntos de duração/tokens e fingerprint da
+  configuração.
+- `ICandidateParserValidator` com JSON Schema v2 fechado, índices obrigatórios,
+  timestamps derivados, gancho verificável, receitas/elementos narrativos,
+  evidências materializadas de intervalos de palavras, limites de duração,
+  densidade de fala e erros estruturados para reparo.
+- Provedor local Ollama desacoplado por `IHighlightProvider`, health check,
+  saída estruturada, timeout/cancelamento, uma tentativa de reparo e telemetria.
+- Harness editorial `highlight-v2`/`narrative-rubric-v1`, com rejeição explícita
+  e zero candidatos permitido, sem pesos ou ranking antecipados da Fase 2D.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -42,15 +48,16 @@
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 50 testes atuais da API aprovados, incluindo migrations sobre schema legado,
+- 64 testes atuais da API aprovados, incluindo o provedor Ollama simulado,
+  migrations sobre schema legado,
   descoberta parcial, metadados ausentes, cancelamento, backoff, upsert,
   isolamento da pipeline, ordenação compatível com SQLite, unicidade de
   importação e todas as regressões anteriores de mídia, transcrição e yt-dlp.
-- 70 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
+- 77 testes xUnit do núcleo determinístico aprovados: fixtures atual/legada,
   hash, schema, timestamps, índices, golden de sobreposição, história entre
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
-  JSON estrito, hooks, durações, densidade de fala e atomicidade. Com as 36
-  regressões atuais da API, totalizando 120 testes .NET aprovados.
+  JSON estrito, hooks, evidências, receitas, durações, densidade de fala e
+  atomicidade. Com os 64 testes da API, totalizam 141 testes .NET aprovados.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -81,10 +88,11 @@
   `0x800711C7`. Sem criar exceção nem desativar proteção, a execução final em um
   diretório novo de artefatos foi aceita pelo WDAC e aprovou os 33 testes novos
   e as 36 regressões existentes.
-- Na validação do parser, os 70 testes do núcleo foram aceitos em artefatos
-  novos. O WDAC bloqueou inicialmente o assembly inalterado da API; as 36
-  regressões foram executadas pelo artefato já aprovado e passaram sem alterar
-  a proteção.
+- Teste integrado real do Ollama aprovado com `qwen3.5:4b`: um candidato válido
+  na primeira tentativa, 3.877 tokens de prompt, 400 de saída e 44,9 s. O
+  `ollama ps` confirmou contexto 8192 e execução `100% GPU` na RX 9060 XT.
+- O benchmark comparativo entre modelos foi explicitamente adiado; nenhum outro
+  modelo Ollama foi baixado.
 
 ## Benchmark real mais recente
 
@@ -112,14 +120,16 @@
 - O endpoint de cancelamento funciona para todos os jobs, mas a interface o expõe somente durante downloads.
 - A recuperação recomeça o job de modo seguro; não retoma o processo no ponto exato.
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
-- Sem detecção de rosto, IA de seleção, lotes ou métricas.
+- Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
+- O provedor seleciona candidatos por chunk, mas persistência, job de análise,
+  deduplicação orquestrada, ranking e interface pertencem às fases 2C–2E.
 
 ## Próxima tarefa recomendada
 
-O contrato determinístico de candidatos da Fase 2A está pronto. O próximo passo
-da trilha de IA é iniciar a Fase 2B com `IHighlightProvider` e o provedor local
-Ollama, usando o JSON Schema v1 e os erros estruturados já definidos.
-Persistência, fila e interface de candidatos continuam fora desta etapa.
+A Fase 2B está concluída com o provedor local e o harness editorial. O próximo
+passo da trilha de IA é a Fase 2C: persistir `AnalysisRun`, `AnalysisChunk` e
+`ClipCandidate`, integrar um job de análise à fila existente e compor o
+fingerprint completo sem criar infraestrutura paralela.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para
