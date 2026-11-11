@@ -33,7 +33,8 @@ public sealed class AnalysisPipelineTests
             await fixture.Service.ProcessAsync(first.Run.Id, first.Job.Id, default);
 
             await using var db = fixture.CreateDb();
-            var run = await db.AnalysisRuns.Include(item => item.Chunks).Include(item => item.Candidates)
+            var run = await db.AnalysisRuns.Include(item => item.Chunks).ThenInclude(chunk => chunk.InferenceAttempts)
+                .Include(item => item.Candidates)
                 .SingleAsync(item => item.Id == first.Run.Id);
             Assert.Equal(AnalysisStatuses.Completed, run.Status);
             Assert.Equal(AnalysisRetentionPolicies.DiscardRawResponses, run.RawResponsePolicy);
@@ -53,6 +54,11 @@ public sealed class AnalysisPipelineTests
                 Assert.Equal(64, chunk.Checksum.Length);
                 Assert.Equal(1, chunk.Attempts);
                 Assert.True(chunk.PromptTokens > 0);
+                var attempt = Assert.Single(chunk.InferenceAttempts);
+                Assert.Equal(50, attempt.PromptEvalDurationNanoseconds);
+                Assert.Equal(30, attempt.EvalDurationNanoseconds);
+                Assert.Equal(2_000_000_000, attempt.DecodeTokensPerSecond);
+                Assert.Equal(10, attempt.OverheadDurationNanoseconds);
             });
             Assert.Equal(run.Chunks.Count, run.Candidates.Count);
             Assert.All(run.Candidates, candidate =>
@@ -127,7 +133,7 @@ public sealed class AnalysisPipelineTests
             Assert.Equal(2, failed.Attempts);
             Assert.Equal(200, failed.PromptTokens);
             Assert.Equal(30, failed.OutputTokens);
-            Assert.Equal(100, failed.TotalDurationNanoseconds);
+            Assert.Equal(200, failed.TotalDurationNanoseconds);
             Assert.Equal(run.Chunks.Count - 1, run.Candidates.Count);
             Assert.All(run.Chunks.Where(item => item.WindowIndex != 0), item =>
                 Assert.Equal(AnalysisChunkStatuses.Completed, item.Status));
@@ -582,7 +588,9 @@ public sealed class AnalysisPipelineTests
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             if (chunk.Index == failChunk)
                 throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse, "invalid fixture response",
-                    attempts: 2, usage: new(100, 10, 200, 20, 30));
+                    attempts: 2, usage: HighlightProviderUsage.Add(
+                        Usage(1, "initial", 100, 10, 50, 30, 100, 10, 15),
+                        Usage(2, "repair", 100, 10, 50, 30, 100, 10, 15)));
             if (chunk.Index == HardFailChunk)
                 throw new HighlightProviderException(HighlightProviderFailure.ServerUnavailable, "fixture server unavailable");
             var end = Math.Min(chunk.StartWordIndex + 19, chunk.EndWordIndex);
@@ -601,8 +609,14 @@ public sealed class AnalysisPipelineTests
             AfterSuccessfulChunk?.Invoke(chunk.Index);
             return new HighlightProviderResult([candidate], Descriptor.Provider, Descriptor.Model,
                 Descriptor.PromptVersion, Descriptor.RubricVersion, Descriptor.PromptFingerprint, 1, [],
-                new(100, 10, 200, 20, 30));
+                Usage(1, "initial", 100, 10, 50, 30, 200, 20, 60));
         }
+
+        private static HighlightProviderUsage Usage(
+            int attempt, string kind, long total, long load, long promptDuration, long evalDuration,
+            int promptTokens, int cachedTokens, int outputTokens) => HighlightProviderUsage.FromCall(new(
+                attempt, kind, total, load, promptDuration, evalDuration,
+                promptTokens, cachedTokens, outputTokens, "stop"));
     }
 
     private sealed class TestDbContextFactory(DbContextOptions<AppDbContext> options)

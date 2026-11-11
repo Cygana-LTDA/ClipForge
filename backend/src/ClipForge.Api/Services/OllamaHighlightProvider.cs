@@ -33,6 +33,8 @@ public sealed class OllamaHighlightProvider(
                 maximumCandidatesPerChunk = _options.MaximumCandidatesPerChunk,
                 contextTokens = _options.ContextTokens,
                 maximumOutputTokens = _options.MaximumOutputTokens,
+                keepAlive = _options.KeepAlive,
+                batchSize = _options.BatchSize,
                 temperature = _options.Temperature,
                 think = _options.Think
             }, SerializerOptions);
@@ -95,7 +97,7 @@ public sealed class OllamaHighlightProvider(
         var effectiveValidation = validationOptions with { MaximumCandidates = maximumCandidates };
         var firstPrompt = promptBuilder.BuildUserPrompt(chunk, effectiveValidation, maximumCandidates);
 
-        var first = await CompleteAsync(firstPrompt, maximumCandidates, cancellationToken);
+        var first = await CompleteAsync(firstPrompt, maximumCandidates, 1, "initial", cancellationToken);
         var firstValidation = validator.ParseAndValidate(first.Content, snapshot, chunk, effectiveValidation);
         if (firstValidation.IsValid)
             return Result(firstValidation.Candidates, 1, [], first.Usage);
@@ -103,7 +105,16 @@ public sealed class OllamaHighlightProvider(
         logger.LogWarning("Ollama retornou resposta inválida para o chunk {ChunkIndex}; tentando um reparo.", chunk.Index);
         var repairPrompt = promptBuilder.BuildRepairPrompt(
             chunk, effectiveValidation, maximumCandidates, firstValidation.Errors);
-        var repaired = await CompleteAsync(repairPrompt, maximumCandidates, cancellationToken);
+        Completion repaired;
+        try
+        {
+            repaired = await CompleteAsync(repairPrompt, maximumCandidates, 2, "repair", cancellationToken);
+        }
+        catch (HighlightProviderException exception) when (exception.Usage is null)
+        {
+            throw new HighlightProviderException(exception.Failure, exception.Message, exception,
+                attempts: 1, usage: first.Usage);
+        }
         var repairedValidation = validator.ParseAndValidate(repaired.Content, snapshot, chunk, effectiveValidation);
         if (repairedValidation.IsValid || repairedValidation.HasUsableCandidateSubset ||
             firstValidation.HasUsableCandidateSubset)
@@ -150,6 +161,8 @@ public sealed class OllamaHighlightProvider(
     private async Task<Completion> CompleteAsync(
         string userPrompt,
         int maximumCandidates,
+        int attempt,
+        string kind,
         CancellationToken cancellationToken)
     {
         using var schema = JsonDocument.Parse(CandidateJsonContract.JsonSchemaForMaximumCandidates(maximumCandidates));
@@ -159,7 +172,8 @@ public sealed class OllamaHighlightProvider(
             false,
             schema.RootElement.Clone(),
             _options.Think,
-            new(_options.Temperature, _options.ContextTokens, _options.MaximumOutputTokens));
+            _options.KeepAlive,
+            new(_options.Temperature, _options.ContextTokens, _options.MaximumOutputTokens, _options.BatchSize));
 
         using var response = await SendAsync(HttpMethod.Post, "api/chat", request, cancellationToken);
         var body = await ReadBodyAsync(response, cancellationToken);
@@ -178,12 +192,18 @@ public sealed class OllamaHighlightProvider(
             throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse,
                 "O Ollama concluiu a chamada sem retornar candidatos em message.content.");
 
-        return new(envelope.Message.Content, new(
+        var call = new HighlightProviderCallUsage(
+            attempt,
+            kind,
             envelope.TotalDuration,
             envelope.LoadDuration,
+            envelope.PromptEvalDuration,
+            envelope.EvalDuration,
             envelope.PromptEvalCount,
             envelope.PromptEvalCachedCount,
-            envelope.EvalCount));
+            envelope.EvalCount,
+            envelope.DoneReason);
+        return new(envelope.Message.Content, HighlightProviderUsage.FromCall(call));
     }
 
     private async Task<HttpResponseMessage> SendAsync(
@@ -273,11 +293,7 @@ public sealed class OllamaHighlightProvider(
         (!configured.Contains(':') && string.Equals(configured + ":latest", installed, StringComparison.OrdinalIgnoreCase));
 
     private static HighlightProviderUsage Add(HighlightProviderUsage left, HighlightProviderUsage right) =>
-        new(left.TotalDurationNanoseconds + right.TotalDurationNanoseconds,
-            left.LoadDurationNanoseconds + right.LoadDurationNanoseconds,
-            left.PromptTokens + right.PromptTokens,
-            left.CachedPromptTokens + right.CachedPromptTokens,
-            left.OutputTokens + right.OutputTokens);
+        HighlightProviderUsage.Add(left, right);
 
     private static string Summarize(IReadOnlyList<CandidateValidationError> errors) =>
         string.Join("; ", errors.Take(5).Select(error => error.Code == "duration_out_of_range"
@@ -301,6 +317,7 @@ public sealed class OllamaHighlightProvider(
             string.IsNullOrWhiteSpace(options.Model) || !double.IsFinite(options.TimeoutSeconds) || options.TimeoutSeconds <= 0 ||
             options.MaximumCandidatesPerChunk is <= 0 or > CandidateJsonContract.MaximumCandidates ||
             options.ContextTokens < 1024 || options.MaximumOutputTokens <= 0 ||
+            string.IsNullOrWhiteSpace(options.KeepAlive) || options.BatchSize is <= 0 ||
             !double.IsFinite(options.Temperature) || options.Temperature is < 0 or > 2)
             throw new InvalidOperationException("A configuração do provedor Ollama é inválida.");
         return options;
@@ -312,6 +329,7 @@ public sealed class OllamaHighlightProvider(
         bool Stream,
         JsonElement Format,
         bool Think,
+        [property: JsonPropertyName("keep_alive")] string KeepAlive,
         ChatOptions Options);
 
     private sealed record ChatMessage(string Role, string Content);
@@ -319,7 +337,8 @@ public sealed class OllamaHighlightProvider(
     private sealed record ChatOptions(
         double Temperature,
         [property: JsonPropertyName("num_ctx")] int ContextTokens,
-        [property: JsonPropertyName("num_predict")] int MaximumOutputTokens);
+        [property: JsonPropertyName("num_predict")] int MaximumOutputTokens,
+        [property: JsonPropertyName("num_batch"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BatchSize);
 
     private sealed record TagsEnvelope(IReadOnlyList<ModelEnvelope>? Models);
     private sealed record ModelEnvelope(string Name, string Model);
@@ -331,6 +350,8 @@ public sealed class OllamaHighlightProvider(
         [property: JsonPropertyName("done_reason")] string? DoneReason,
         [property: JsonPropertyName("total_duration")] long TotalDuration,
         [property: JsonPropertyName("load_duration")] long LoadDuration,
+        [property: JsonPropertyName("prompt_eval_duration")] long PromptEvalDuration,
+        [property: JsonPropertyName("eval_duration")] long EvalDuration,
         [property: JsonPropertyName("prompt_eval_count")] int PromptEvalCount,
         [property: JsonPropertyName("prompt_eval_cached_count")] int PromptEvalCachedCount,
         [property: JsonPropertyName("eval_count")] int EvalCount);

@@ -428,9 +428,10 @@ public sealed class TranscriptRevisionTests
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
 
-            Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
             Assert.False(await db.TranscriptRevisions.AnyAsync());
             Assert.False(await db.MonitoredChannels.AnyAsync());
+            Assert.False(await db.AnalysisInferenceAttempts.AnyAsync());
         }
         finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
     }

@@ -96,14 +96,17 @@ app.MapGet("/api/projects/{id:guid}/analyses", async (Guid id, IDbContextFactory
 {
     await using var db = await factory.CreateDbContextAsync(ct);
     var runs = await db.AnalysisRuns.AsNoTracking().AsSplitQuery().Where(run => run.ProjectId == id)
-        .Include(run => run.Chunks).Include(run => run.Candidates).ToListAsync(ct);
+        .Include(run => run.Chunks).ThenInclude(chunk => chunk.InferenceAttempts)
+        .Include(run => run.Candidates).ToListAsync(ct);
     return Results.Ok(runs.OrderByDescending(run => run.CreatedAt).Select(AnalysisRunDto.From));
 });
 
 app.MapGet("/api/analyses/{id:guid}", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
 {
     await using var db = await factory.CreateDbContextAsync(ct);
-    var run = await db.AnalysisRuns.AsNoTracking().AsSplitQuery().Include(item => item.Chunks).Include(item => item.Candidates)
+    var run = await db.AnalysisRuns.AsNoTracking().AsSplitQuery()
+        .Include(item => item.Chunks).ThenInclude(chunk => chunk.InferenceAttempts)
+        .Include(item => item.Candidates)
         .FirstOrDefaultAsync(item => item.Id == id, ct);
     return run is null ? Results.NotFound() : Results.Ok(AnalysisRunDto.From(run));
 });

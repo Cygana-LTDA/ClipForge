@@ -50,10 +50,16 @@ namespace ClipForge.Api.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("EvalDurationNanoseconds")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("LoadDurationNanoseconds")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("OutputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("PromptEvalDurationNanoseconds")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("PromptTokens")
@@ -85,6 +91,77 @@ namespace ClipForge.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("AnalysisChunks");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.AnalysisInferenceAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AnalysisChunkId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("CacheHitRatio")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("CachedPromptTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("DecodeMillisecondsPerToken")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("DecodeTokensPerSecond")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("DoneReason")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("EvalDurationNanoseconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LoadDurationNanoseconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("OverheadDurationNanoseconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("PrefillTokensPerSecond")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("PromptEvalDurationNanoseconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PromptTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalDurationNanoseconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UncachedPromptTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnalysisChunkId", "Attempt")
+                        .IsUnique();
+
+                    b.ToTable("AnalysisInferenceAttempts");
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.AnalysisRun", b =>
@@ -883,6 +960,17 @@ namespace ClipForge.Api.Data.Migrations
                     b.Navigation("AnalysisRun");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.AnalysisInferenceAttempt", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.AnalysisChunk", "AnalysisChunk")
+                        .WithMany("InferenceAttempts")
+                        .HasForeignKey("AnalysisChunkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AnalysisChunk");
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.AnalysisRun", b =>
                 {
                     b.HasOne("ClipForge.Api.Models.Project", "Project")
@@ -995,6 +1083,11 @@ namespace ClipForge.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.AnalysisChunk", b =>
+                {
+                    b.Navigation("InferenceAttempts");
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.AnalysisRun", b =>

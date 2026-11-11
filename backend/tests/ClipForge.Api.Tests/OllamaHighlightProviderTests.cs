@@ -77,6 +77,14 @@ public sealed class OllamaHighlightProviderTests
         Assert.Equal(1, result.Attempts);
         Assert.Equal(4321, result.Usage.PromptTokens);
         Assert.Equal(123, result.Usage.OutputTokens);
+        Assert.Equal(200_000_000, result.Usage.PromptEvalDurationNanoseconds);
+        Assert.Equal(600_000_000, result.Usage.EvalDurationNanoseconds);
+        var call = Assert.Single(result.Usage.Calls);
+        Assert.Equal("initial", call.Kind);
+        Assert.Equal(1, call.Attempt);
+        Assert.Equal("stop", call.DoneReason);
+        Assert.Equal(205, call.DecodeTokensPerSecond);
+        Assert.Equal(600d / 123d, call.DecodeMillisecondsPerToken);
 
         using var request = JsonDocument.Parse(requestBody!);
         Assert.False(request.RootElement.GetProperty("stream").GetBoolean());
@@ -84,6 +92,8 @@ public sealed class OllamaHighlightProviderTests
         Assert.Equal(0, request.RootElement.GetProperty("options").GetProperty("temperature").GetDouble());
         Assert.Equal(8192, request.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32());
         Assert.Equal(2048, request.RootElement.GetProperty("options").GetProperty("num_predict").GetInt32());
+        Assert.Equal("5m", request.RootElement.GetProperty("keep_alive").GetString());
+        Assert.False(request.RootElement.GetProperty("options").TryGetProperty("num_batch", out _));
         Assert.Equal(JsonValueKind.Object, request.RootElement.GetProperty("format").ValueKind);
         Assert.Equal(3, request.RootElement.GetProperty("format").GetProperty("properties")
             .GetProperty("candidates").GetProperty("maxItems").GetInt32());
@@ -120,6 +130,9 @@ public sealed class OllamaHighlightProviderTests
         Assert.Contains(result.FirstAttemptErrors, error => error.Code == "invalid_json");
         Assert.Equal(22, result.Usage.PromptTokens);
         Assert.Equal(6, result.Usage.OutputTokens);
+        Assert.Collection(result.Usage.Calls,
+            call => Assert.Equal("initial", call.Kind),
+            call => Assert.Equal("repair", call.Kind));
         using var repairRequest = JsonDocument.Parse(bodies[1]);
         var repairPrompt = repairRequest.RootElement.GetProperty("messages")[1].GetProperty("content").GetString();
         Assert.Contains("invalid_json at $", repairPrompt);
@@ -384,8 +397,10 @@ public sealed class OllamaHighlightProviderTests
             message = new { role = "assistant", thinking = "internal reasoning stays outside content", content },
             done = true,
             done_reason = "stop",
-            total_duration = 100L,
-            load_duration = 10L,
+            total_duration = 1_000_000_000L,
+            load_duration = 100_000_000L,
+            prompt_eval_duration = 200_000_000L,
+            eval_duration = 600_000_000L,
             prompt_eval_count = promptTokens,
             prompt_eval_cached_count = 2,
             eval_count = outputTokens

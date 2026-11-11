@@ -15,6 +15,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<DiscoveryPoll> DiscoveryPolls => Set<DiscoveryPoll>();
     public DbSet<AnalysisRun> AnalysisRuns => Set<AnalysisRun>();
     public DbSet<AnalysisChunk> AnalysisChunks => Set<AnalysisChunk>();
+    public DbSet<AnalysisInferenceAttempt> AnalysisInferenceAttempts => Set<AnalysisInferenceAttempt>();
     public DbSet<ClipCandidate> ClipCandidates => Set<ClipCandidate>();
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -90,6 +91,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<AnalysisChunk>().Property(c => c.Checksum).HasMaxLength(64);
         model.Entity<AnalysisChunk>().Property(c => c.ErrorMessage).HasMaxLength(2000);
         model.Entity<AnalysisChunk>().HasIndex(c => new { c.AnalysisRunId, c.WindowIndex }).IsUnique();
+        model.Entity<AnalysisChunk>().HasMany(c => c.InferenceAttempts).WithOne(a => a.AnalysisChunk)
+            .HasForeignKey(a => a.AnalysisChunkId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<AnalysisInferenceAttempt>().Property(a => a.Kind).HasMaxLength(30);
+        model.Entity<AnalysisInferenceAttempt>().Property(a => a.DoneReason).HasMaxLength(50);
+        model.Entity<AnalysisInferenceAttempt>().HasIndex(a => new { a.AnalysisChunkId, a.Attempt }).IsUnique();
 
         model.Entity<ClipCandidate>().HasOne(c => c.TranscriptRevision).WithMany().HasForeignKey(c => c.TranscriptRevisionId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<ClipCandidate>().HasOne(c => c.PromotedClip).WithMany().HasForeignKey(c => c.PromotedClipId).OnDelete(DeleteBehavior.SetNull);

@@ -181,11 +181,38 @@ public sealed class AnalysisChunk
     public string? ErrorMessage { get; set; }
     public long TotalDurationNanoseconds { get; set; }
     public long LoadDurationNanoseconds { get; set; }
+    public long PromptEvalDurationNanoseconds { get; set; }
+    public long EvalDurationNanoseconds { get; set; }
     public int PromptTokens { get; set; }
     public int CachedPromptTokens { get; set; }
     public int OutputTokens { get; set; }
+    public List<AnalysisInferenceAttempt> InferenceAttempts { get; set; } = [];
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+}
+
+public sealed class AnalysisInferenceAttempt
+{
+    public Guid Id { get; set; }
+    public Guid AnalysisChunkId { get; set; }
+    public AnalysisChunk AnalysisChunk { get; set; } = null!;
+    public int Attempt { get; set; }
+    public string Kind { get; set; } = "initial";
+    public string? DoneReason { get; set; }
+    public long TotalDurationNanoseconds { get; set; }
+    public long LoadDurationNanoseconds { get; set; }
+    public long PromptEvalDurationNanoseconds { get; set; }
+    public long EvalDurationNanoseconds { get; set; }
+    public long OverheadDurationNanoseconds { get; set; }
+    public int PromptTokens { get; set; }
+    public int CachedPromptTokens { get; set; }
+    public int UncachedPromptTokens { get; set; }
+    public int OutputTokens { get; set; }
+    public double? CacheHitRatio { get; set; }
+    public double? PrefillTokensPerSecond { get; set; }
+    public double? DecodeTokensPerSecond { get; set; }
+    public double? DecodeMillisecondsPerToken { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class ClipCandidate

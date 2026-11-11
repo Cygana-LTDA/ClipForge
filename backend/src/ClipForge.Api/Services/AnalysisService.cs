@@ -294,9 +294,12 @@ public sealed class AnalysisService(
                     : JsonSerializer.Serialize(result.FirstAttemptErrors, JsonOptions);
                 checkpoint.TotalDurationNanoseconds += result.Usage.TotalDurationNanoseconds;
                 checkpoint.LoadDurationNanoseconds += result.Usage.LoadDurationNanoseconds;
+                checkpoint.PromptEvalDurationNanoseconds += result.Usage.PromptEvalDurationNanoseconds;
+                checkpoint.EvalDurationNanoseconds += result.Usage.EvalDurationNanoseconds;
                 checkpoint.PromptTokens += result.Usage.PromptTokens;
                 checkpoint.CachedPromptTokens += result.Usage.CachedPromptTokens;
                 checkpoint.OutputTokens += result.Usage.OutputTokens;
+                PersistInferenceAttempts(db, checkpoint, result.Usage);
                 checkpoint.CompletedAt = DateTimeOffset.UtcNow;
                 // A valid provider result and its checkpoint are one atomic unit.
                 // If cancellation arrives after generation, finish this local
@@ -314,9 +317,12 @@ public sealed class AnalysisService(
                 {
                     checkpoint.TotalDurationNanoseconds += usage.TotalDurationNanoseconds;
                     checkpoint.LoadDurationNanoseconds += usage.LoadDurationNanoseconds;
+                    checkpoint.PromptEvalDurationNanoseconds += usage.PromptEvalDurationNanoseconds;
+                    checkpoint.EvalDurationNanoseconds += usage.EvalDurationNanoseconds;
                     checkpoint.PromptTokens += usage.PromptTokens;
                     checkpoint.CachedPromptTokens += usage.CachedPromptTokens;
                     checkpoint.OutputTokens += usage.OutputTokens;
+                    PersistInferenceAttempts(db, checkpoint, usage);
                 }
                 checkpoint.ErrorMessage = Limit(exception.Message, 2000);
                 checkpoint.CompletedAt = DateTimeOffset.UtcNow;
@@ -341,6 +347,39 @@ public sealed class AnalysisService(
         run.CompletedAt = DateTimeOffset.UtcNow;
         run.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+    }
+
+    private static void PersistInferenceAttempts(
+        AppDbContext db,
+        AnalysisChunk checkpoint,
+        HighlightProviderUsage usage)
+    {
+        foreach (var call in usage.Calls)
+        {
+            var entity = new AnalysisInferenceAttempt
+            {
+                Id = Guid.NewGuid(),
+                AnalysisChunkId = checkpoint.Id,
+                Attempt = checkpoint.Attempts - usage.Calls.Count + call.Attempt,
+                Kind = call.Kind,
+                DoneReason = call.DoneReason,
+                TotalDurationNanoseconds = call.TotalDurationNanoseconds,
+                LoadDurationNanoseconds = call.LoadDurationNanoseconds,
+                PromptEvalDurationNanoseconds = call.PromptEvalDurationNanoseconds,
+                EvalDurationNanoseconds = call.EvalDurationNanoseconds,
+                OverheadDurationNanoseconds = call.OverheadDurationNanoseconds,
+                PromptTokens = call.PromptTokens,
+                CachedPromptTokens = call.CachedPromptTokens,
+                UncachedPromptTokens = call.UncachedPromptTokens,
+                OutputTokens = call.OutputTokens,
+                CacheHitRatio = call.CacheHitRatio,
+                PrefillTokensPerSecond = call.PrefillTokensPerSecond,
+                DecodeTokensPerSecond = call.DecodeTokensPerSecond,
+                DecodeMillisecondsPerToken = call.DecodeMillisecondsPerToken
+            };
+            checkpoint.InferenceAttempts.Add(entity);
+            db.AnalysisInferenceAttempts.Add(entity);
+        }
     }
 
     private static AnalysisChunk CreateChunk(Guid runId, TranscriptChunk chunk, string analysisFingerprint) => new()
