@@ -5,6 +5,14 @@ namespace ClipForge.Benchmark.Tests;
 public sealed class BenchmarkProtocolTests
 {
     [Fact]
+    public void Harness_http_client_defers_timeout_to_the_versioned_provider_option()
+    {
+        using var client = BenchmarkProtocol.CreateHttpClient();
+
+        Assert.Equal(Timeout.InfiniteTimeSpan, client.Timeout);
+    }
+
+    [Fact]
     public void Manifest_reports_honest_gate_readiness_without_rejecting_small_corpus()
     {
         var manifest = Manifest([

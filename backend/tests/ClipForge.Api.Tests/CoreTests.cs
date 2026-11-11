@@ -368,6 +368,37 @@ public sealed class PersistenceTests
 public sealed class TranscriptRevisionTests
 {
     [Fact]
+    public async Task Small_word_timestamp_jitter_matches_core_tolerance_but_larger_regression_is_rejected()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-word-jitter-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var source = Path.Combine(folder, "source.mp4");
+            var acceptedJson = Path.Combine(folder, "accepted.json");
+            var rejectedJson = Path.Combine(folder, "rejected.json");
+            var srt = Path.Combine(folder, "transcript.srt");
+            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await File.WriteAllTextAsync(srt, "1\n00:00:00,000 --> 00:00:02,000\nFirst second\n");
+            await File.WriteAllTextAsync(acceptedJson,
+                """{"language":"en","duration":10,"wordTimestamps":true,"segments":[{"start":0,"end":2,"text":"First second","words":[{"start":1.0,"end":1.2,"text":"First"},{"start":0.99,"end":1.4,"text":"second"}]}]}""");
+            await File.WriteAllTextAsync(rejectedJson,
+                """{"language":"en","duration":10,"wordTimestamps":true,"segments":[{"start":0,"end":2,"text":"First second","words":[{"start":1.0,"end":1.2,"text":"First"},{"start":0.9,"end":1.4,"text":"second"}]}]}""");
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite("Data Source=:memory:").Options;
+            var service = new TranscriptRevisionService(new TestDbContextFactory(options),
+                new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
+            var project = new Project { Id = Guid.NewGuid(), SourcePath = source, DurationSeconds = 10 };
+
+            var accepted = await service.InspectAsync(project, Guid.NewGuid(), acceptedJson, srt, true, default);
+            Assert.True(accepted.IsWordAnalysisCompatible);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.InspectAsync(project, Guid.NewGuid(), rejectedJson, srt, true, default));
+            Assert.Contains("fora de ordem", error.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public async Task Migrations_upgrade_an_ensure_created_database()
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipforge-migration-" + Guid.NewGuid()); Directory.CreateDirectory(folder);

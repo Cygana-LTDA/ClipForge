@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Core.Transcripts;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -134,7 +135,8 @@ public sealed class TranscriptRevisionService(
         foreach (var word in words)
         {
             if (string.IsNullOrWhiteSpace(word.Text) || !double.IsFinite(word.Start) || !double.IsFinite(word.End) ||
-                word.Start < 0 || word.End < word.Start || word.End > maximumDuration || word.Start < previousStart)
+                word.Start < 0 || word.End < word.Start || word.End > maximumDuration ||
+                word.Start + TranscriptTimingContract.TimestampToleranceSeconds < previousStart)
                 return "Timestamps por palavra ausentes, fora de ordem ou fora da duração do vídeo.";
             previousStart = word.Start;
         }

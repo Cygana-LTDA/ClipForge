@@ -1,5 +1,47 @@
 {
   "executedAt": "2026-11-10T19:49:49-03:00",
+  "latestExploratoryRun": {
+    "executedAt": "2026-11-11",
+    "model": "qwen3.5:4b",
+    "corpus": {
+      "items": 8,
+      "independentSources": 4,
+      "contentTypes": 4,
+      "expectedMoments": 4,
+      "evaluatedSeconds": 751.202,
+      "automaticGateReady": false,
+      "projectApprovedExploratoryRun": true
+    },
+    "runtime": {
+      "wallSeconds": 2018.8128422,
+      "secondsPerVideoHour": 9674.796169232775,
+      "chunks": 9,
+      "repairedChunks": 8,
+      "failedChunks": 1,
+      "candidateBearingChunks": 8,
+      "verifiedCandidates": 16,
+      "topCandidates": 14
+    },
+    "blindReview": {
+      "reviewedCandidates": 14,
+      "precisionAtFive": 0.7142857142857143,
+      "boundaryAcceptanceRate": 0.7142857142857143,
+      "redundancyRate": 0.0,
+      "completenessAcceptanceRate": 0.6428571428571429,
+      "payoffAcceptanceRate": 0.42857142857142855,
+      "meanJustificationUsefulness": 3.2857142857142856,
+      "expectedMomentRecall": 0.0
+    },
+    "decision": {
+      "phase2gAllowed": false,
+      "reason": "Precision passed narrowly, but boundaries, completeness, payoff and expected-moment recall did not demonstrate acceptable editorial quality."
+    },
+    "artifactHashes": {
+      "resultsJsonSha256": "4CEA24BFF862C9AE85C71D20DD690C75F48BA90EA40F1F9422999EF1AB5CEDCA",
+      "blindReviewJsonSha256": "933D3373B8E820EFBA5407C4095D4F6FFFD4C77DBFD694B6ECE3DA5C7909E5D7",
+      "reviewScoreJsonSha256": "B4DB196888DACED5680E306B0880D6C554AECC41585EB1805C19B5D111665F18"
+    }
+  },
   "followUp": {
     "documentedAt": "2026-11-10T20:09:52-03:00",
     "benchmarkRepeated": false,

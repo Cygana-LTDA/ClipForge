@@ -1,12 +1,63 @@
 # Fase 2F — calibração, regressão e avaliação editorial
 
 Data da repetição calibrada: 10 de novembro de 2026.
-Continuação do harness sem nova inferência: 10 de novembro de 2026.
+Repetição exploratória com novas fontes: 11 de novembro de 2026.
 
 A continuação da Fase 2F recuperou cobertura sem aceitar palavras, hooks,
 evidências ou índices inventados. O gate editorial continua reprovado: a
 qualidade ficou desigual entre modelos e o corpus ainda tem uma única fonte
-independente. A Fase 2G permanece bloqueada.
+independente. A repetição exploratória ampliou a base para quatro fontes, mas
+o modelo ainda perdeu todos os quatro momentos esperados completos. A Fase 2G
+permanece bloqueada por qualidade, não apenas pelo tamanho do corpus.
+
+## Repetição exploratória de 11 de novembro
+
+Por decisão do projeto, a rodada final usou somente o modelo mais promissor da
+avaliação anterior, `qwen3.5:4b`, e removeu o vídeo Fireship de 333 s que
+dominava o tempo de execução. O corpus final reuniu 751,202 s em oito itens,
+quatro fontes independentes e quatro tipos editoriais: uma fonte local já
+autorizada e três vídeos oficiais da NASA importados e transcritos por palavra.
+
+O manifesto ficou explicitamente marcado como exploratório
+(`requireEditorialGateReadiness=false`). Isso permite medir uma rodada aceita
+pelo projeto com 4/5 fontes e 4/5 momentos sem fingir que o preflight automático
+foi aprovado. A execução gerou checkpoint após o modelo, preservando tempo e
+candidatos mesmo se uma rodada posterior for interrompida.
+
+| Medida | `qwen3.5:4b` |
+| --- | ---: |
+| Vídeo avaliado | 751,202 s (12min31s) |
+| Tempo de execução | 2.018,813 s (33min39s) |
+| Tempo por hora de vídeo | 9.674,796 s (2h41min15s) |
+| Chunks | 9 |
+| Chunks reparados | 8/9 |
+| Falhas | 1/9 (`sport-basketball`) |
+| Chunks com candidato | 8/9 |
+| Candidatos verificados / Top | 16 / 14 |
+| Prompt / cache / saída | 78.944 / 28.927 / 16.323 tokens |
+| Pico working set / private | 4,31 / 4,58 GiB |
+| Pico VRAM real / alocada | 1,63 / 3,13 GiB |
+
+A revisão cega v2 foi preenchida antes de abrir a chave A=`qwen3.5:4b`:
+
+| n | Precisão | Boundaries ≤2 s | Redundância | Completude aceita | Payoff aceito | Utilidade |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 14 | 71,4% | 71,4% | 0% | 64,3% | 42,9% | 3,29/5 |
+
+Nenhum dos quatro momentos esperados foi recuperado como unidade completa:
+o futebol parou 1,04 s antes do payoff; `MAX POWER` omitiu o anúncio de Cape
+Week; a chamada de astronautas foi fragmentada em três candidatos; e o corte
+lunar terminou antes dos parceiros e do propósito de presença humana de longo
+prazo. A precisão atingiu a meta de 70% e a redundância ficou dentro do limite,
+mas boundaries ficaram abaixo de 80%, completude/payoff foram insuficientes e o
+recall dos momentos foi 0%. Portanto a condição “se os resultados forem bons”
+não foi satisfeita e a Fase 2G não é liberada por esta rodada.
+
+Hashes SHA-256 dos artefatos locais ignorados pelo Git:
+
+- `results.json`: `4CEA24BFF862C9AE85C71D20DD690C75F48BA90EA40F1F9422999EF1AB5CEDCA`
+- `blind-review.json`: `933D3373B8E820EFBA5407C4095D4F6FFFD4C77DBFD694B6ECE3DA5C7909E5D7`
+- `review-score.json`: `B4DB196888DACED5680E306B0880D6C554AECC41585EB1805C19B5D111665F18`
 
 ## Causa dos 17/18 chunks rejeitados
 
@@ -106,11 +157,14 @@ dotnet run --project backend/tools/ClipForge.Benchmark -- `
   validate docs/PHASE2F_BENCHMARK.example.json
 ```
 
-No corpus atual ele retorna manifesto estruturalmente válido, mas gate
-inapto: `1/5` fontes independentes, `3/3` tipos e `1/5` momentos esperados.
+No corpus exploratório mais recente ele retorna manifesto estruturalmente
+válido, mas gate inapto: `4/5` fontes independentes, `4/3` tipos e `4/5`
+momentos esperados.
 Cada nova fonte deverá trazer ao menos um momento esperado revisado; nomes de
-arquivo ou recortes nunca contam como diversidade por inferência. O subcomando
-`run` recusa iniciar inferência enquanto esse preflight estiver reprovado. O
+arquivo ou recortes nunca contam como diversidade por inferência. Por padrão o
+subcomando `run` recusa iniciar inferência enquanto esse preflight estiver
+reprovado; uma rodada exploratória precisa declarar explicitamente a exceção e
+continua inelegível para o gate automático. O
 score também marca as métricas como inelegíveis para o gate quando o corpus não
 está pronto, a revisão não usa o protocolo v2, algum modelo tem menos de cinco
 candidatos revisados ou menos de cinco observações de momentos esperados.
@@ -187,7 +241,7 @@ de borda foi 2/3 modelos. O 100% do Gemma é apenas `n=1` e não valida meta.
 
 ## Regressões e decisão de gate
 
-- 180 testes .NET aprovados: 86 da API, 89 do núcleo e 5 do protocolo de
+- 184 testes .NET aprovados: 89 da API, 89 do núcleo e 6 do protocolo de
   benchmark.
 - 5 testes Python aprovados.
 - build e lint do frontend aprovados.
@@ -196,21 +250,15 @@ de borda foi 2/3 modelos. O 100% do Gemma é apenas `n=1` e não valida meta.
   fingerprints, promoção concorrente e ausência de Whisper/render na análise.
 - zero candidatos inválidos foram aceitos ou persistidos.
 
-O gate editorial permanece reprovado porque nenhum modelo comprovou ao mesmo
-tempo cobertura suficiente, `precision@5 ≥ 70%`, boundaries `≥ 80%`,
-redundância `≤ 10%` e perda de borda aceitável numa amostra diversa. O corpus
-tem apenas uma fonte; `qwen3.5:4b` falhou boundaries, `qwen3:8b` falhou precisão
-e boundaries, e `gemma3:4b` teve cobertura insuficiente. O modelo padrão não
-muda e a Fase 2G não pode começar.
+O gate editorial permanece reprovado. A rodada de 11/11 comprovou
+`precision@5 ≥ 70%` e redundância `≤ 10%`, mas boundaries ficaram em 71,4%,
+completude em 64,3%, payoff em 42,9% e recall dos momentos esperados em 0%.
+Mesmo aceitando quatro fontes por decisão do projeto, a condição de qualidade
+para iniciar a Fase 2G não foi satisfeita. O modelo padrão continua sendo
+`qwen3.5:4b`.
 
-Os resultados e hashes da rodada calibrada continuam sendo os anteriores; a
-continuação não os reescreveu porque não apareceu base comparável nova. A
-validação do protocolo também confirmou que o pacote cego v1 anterior ainda
-produz as mesmas métricas agregadas de precisão, boundaries, redundância e
-utilidade.
-
-Próximo gargalo dentro da Fase 2F: obter pelo menos quatro novas fontes locais
-com autorização e transcripts por palavra, registrar ao menos um caso de borda
-esperado por fonte no manifesto e só então repetir a revisão v2. Depois disso,
-calibrar a seleção com base nas medidas de completude e payoff, sem relaxar a
-validação factual.
+Próximo gargalo dentro da Fase 2F: ajustar o prompt/refinamento para preservar
+o encerramento de histórias e não fragmentar um momento longo em vários cortes.
+Depois, repetir os quatro casos atuais antes de ampliar novamente o corpus. A
+validação factual, hooks literais, timestamps medidos e limites de duração não
+devem ser relaxados.

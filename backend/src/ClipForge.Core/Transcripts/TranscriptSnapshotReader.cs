@@ -11,7 +11,6 @@ public interface ITranscriptSnapshotReader
 public sealed class TranscriptSnapshotReader : ITranscriptSnapshotReader
 {
     private const int SupportedSchemaVersion = 1;
-    private const double TimestampToleranceSeconds = 0.05;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     public async Task<TranscriptSnapshot> ReadAsync(
@@ -55,7 +54,7 @@ public sealed class TranscriptSnapshotReader : ITranscriptSnapshotReader
         foreach (var segment in document.Segments)
         {
             ValidateTimeRange(segment.Start, segment.End, document.Duration, "segmento");
-            if (segment.Start + TimestampToleranceSeconds < previousSegmentStart)
+            if (segment.Start + TranscriptTimingContract.TimestampToleranceSeconds < previousSegmentStart)
                 throw new TranscriptValidationException("Os segmentos da transcrição estão fora de ordem.");
             previousSegmentStart = segment.Start;
 
@@ -64,7 +63,7 @@ public sealed class TranscriptSnapshotReader : ITranscriptSnapshotReader
             foreach (var word in segment.Words ?? [])
             {
                 ValidateTimeRange(word.Start, word.End, document.Duration, "palavra");
-                if (word.Start + TimestampToleranceSeconds < previousWordStart)
+                if (word.Start + TranscriptTimingContract.TimestampToleranceSeconds < previousWordStart)
                     throw new TranscriptValidationException("As palavras da transcrição estão fora de ordem.");
                 if (string.IsNullOrWhiteSpace(word.Text))
                     throw new TranscriptValidationException("A transcrição contém uma palavra sem texto utilizável.");
@@ -120,14 +119,14 @@ public sealed class TranscriptSnapshotReader : ITranscriptSnapshotReader
             throw new TranscriptValidationException("O JSON da transcrição não contém segmentos.");
         if (!double.IsFinite(document.Duration) || document.Duration < 0)
             throw new TranscriptValidationException("O JSON da transcrição possui duração inválida.");
-        if (Math.Abs(document.Duration - revision.DurationSeconds) > TimestampToleranceSeconds)
+        if (Math.Abs(document.Duration - revision.DurationSeconds) > TranscriptTimingContract.TimestampToleranceSeconds)
             throw new TranscriptValidationException("A duração do JSON não corresponde à duração registrada na revisão.");
     }
 
     private static void ValidateTimeRange(double start, double end, double duration, string kind)
     {
         if (!double.IsFinite(start) || !double.IsFinite(end) || start < 0 || end < start ||
-            end > duration + TimestampToleranceSeconds)
+            end > duration + TranscriptTimingContract.TimestampToleranceSeconds)
             throw new TranscriptValidationException($"A transcrição contém timestamp de {kind} inválido.");
     }
 

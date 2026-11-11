@@ -1,4 +1,4 @@
-# Status — 10 de novembro de 2026
+# Status — 11 de novembro de 2026
 
 ## Implementado
 
@@ -57,7 +57,9 @@
 - Protocolo editorial `phase2f-benchmark-v2` com preflight de diversidade,
   tipos e momentos esperados; o pacote cego mede recall de cada momento mesmo
   sem candidatos e exige completude, payoff e motivo de rejeição por candidato.
-  O comando `run` não inicia inferência enquanto o corpus não for comparável.
+  Por padrão o comando `run` não inicia inferência enquanto o corpus não for
+  comparável; uma exceção exploratória explícita continua inelegível para o
+  gate automático.
 - Scorer v2 agrega aceitação/média de completude e payoff, motivos de rejeição
   e recall/boundaries dos momentos esperados, mantendo leitura do pacote v1.
 - Candidatos são isolados após o reparo: apenas irmãos integralmente validados
@@ -65,6 +67,11 @@
   para o conteúdo afetado.
 - Checkpoint de chunk validado agora é confirmado antes de respeitar um
   cancelamento tardio, evitando repetir uma chamada de modelo já concluída.
+- O benchmark grava checkpoint completo após cada modelo e usa o timeout
+  versionado do provider, sem o limite implícito de 100 s do `HttpClient`.
+- O contrato compartilhado de timestamps tolera jitter regressivo de até 50 ms
+  tanto na inspeção da API quanto na leitura do núcleo; regressões maiores
+  continuam rejeitadas.
 - Fila persistente com um trabalho pesado por vez e recuperação de jobs interrompidos.
 - faster-whisper `small.en/cpu/int8`, JSON e SRT.
 - Timestamps e confiança por palavra; retranscrição de projetos existentes.
@@ -88,7 +95,8 @@
 
 - Build .NET e frontend sem avisos; lint do frontend aprovado.
 - Build atual da solução, incluindo `ClipForge.Core`, aprovado sem avisos.
-- 86 testes atuais da API aprovados, incluindo isolamento de irmãos inválidos,
+- 89 testes atuais da API aprovados, incluindo jitter pequeno de timestamps,
+  isolamento de irmãos inválidos,
   revisão e promoção concorrente,
   o provedor Ollama simulado,
   migrations sobre schema legado,
@@ -100,12 +108,12 @@
   janelas, budgets, boundaries, idempotência, IoU/cobertura/Jaccard, contrato
   JSON estrito, hooks, evidências, receitas, durações, densidade de fala,
   ranking das seis rubricas, critérios não aplicáveis, rejeição, reponderação e
-  isolamento seguro de candidatos. Com os 86 testes da API, totalizam 175
+  isolamento seguro de candidatos. Com os 89 testes da API, totalizam 178
   testes .NET aprovados.
-- 5 testes xUnit adicionais do protocolo de benchmark aprovados: readiness
+- 6 testes xUnit adicionais do protocolo de benchmark aprovados: readiness
   honesta de corpus pequeno, identidade de fonte obrigatória, intervalo de
-  momento esperado, completude/payoff/rejeições, recall e compatibilidade v1.
-  O total atual é 180 testes .NET.
+  momento esperado, completude/payoff/rejeições, recall, timeout delegado ao
+  provider e compatibilidade v1. O total atual é 184 testes .NET.
 - 5 testes Python aprovados, cobrindo SRT, agrupamento por palavras, pontuação e quebras de legenda.
 - Build e lint atuais do frontend aprovados; 5 regressões Python atuais
   aprovadas sem executar Whisper.
@@ -167,14 +175,16 @@
 
 ### Seleção editorial — Fase 2F
 
-- Corpus: cinco MP4 locais, três tipos editoriais, uma fonte independente,
-  506 segundos e um caso que atravessa janelas 120/45.
-- Todos os modelos acionaram reparo em 6/6 chunks.
-- `qwen3.5:4b`: 5/6 chunks com candidatos, 7 Top, precisão 71,4%.
-- `qwen3:8b`: 6/6 chunks com candidatos, 11 Top, precisão 45,5%.
-- `gemma3:4b`: 1/6 chunks com candidato, 1 Top; amostra insuficiente.
-- O momento conhecido na janela sobreposta foi recuperado por um modelo.
-- Resultado: regressão e recursos aprovados; gate editorial reprovado. Veja
+- Corpus exploratório: oito itens, quatro tipos, quatro fontes independentes,
+  751,202 s e quatro momentos esperados.
+- Somente o modelo mais promissor anterior foi repetido: `qwen3.5:4b`.
+- Execução: 2.018,813 s (33min39s), 9 chunks, 8 reparos, 1 falha,
+  16 candidatos verificados e 14 Top.
+- Revisão cega: precisão 71,4%, boundaries 71,4%, redundância 0%, completude
+  64,3%, payoff 42,9% e utilidade 3,29/5.
+- Nenhum dos quatro momentos esperados foi recuperado como unidade completa.
+- Resultado: regressão e recursos aprovados; gate editorial reprovado por
+  qualidade. Veja
   `docs/PHASE2F.md` e `docs/PHASE2F_RESULTS.json`.
 
 ### Transcrição
@@ -204,16 +214,17 @@
 - A recuperação recomeça o job de modo seguro; não retoma o processo no ponto exato.
 - A prévia de MOV/MKV depende dos codecs aceitos pelo navegador.
 - Sem detecção de rosto, sinais visuais ou métricas de redes sociais.
-- A calibração recuperou cobertura, mas ainda faltam quatro fontes autorizadas
-  independentes. A instrumentação de completude/payoff está pronta, mas ainda
-  precisa de uma revisão v2 sobre corpus comparável, sem relaxar a validação.
+- A base agora contém quatro fontes independentes e revisão v2 real. O gargalo
+  principal passou a ser editorial: momentos longos são encurtados ou
+  fragmentados, mesmo quando os candidatos isolados parecem aproveitáveis.
 
 ## Próxima tarefa recomendada
 
 A Fase 2F foi repetida, mas não aprovada editorialmente. O próximo passo
-continua dentro da 2F: obter quatro novas fontes autorizadas com timestamps por
-palavra, registrar ao menos um caso de borda esperado por fonte e então aplicar
-a revisão v2 de completude/payoff. A Fase 2G permanece bloqueada.
+continua dentro da 2F: ajustar seleção/refinamento para preservar o encerramento
+e evitar fragmentar histórias entre candidatos, depois repetir os quatro
+momentos atuais. Uma quinta fonte melhora a confiança, mas não resolve o 0% de
+recall observado. A Fase 2G permanece bloqueada.
 
 O hardening independente da Fase 1 continua disponível: editor/revisão de
 legendas, visualização por cue/palavra, progresso contínuo para

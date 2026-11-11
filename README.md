@@ -108,30 +108,29 @@ sem Ollama.
 ### Benchmark editorial da Fase 2F
 
 O harness local usa o mesmo provider, prompt, schema, chunking, refinamento,
-deduplicação e ranking do aplicativo. O manifesto de exemplo compara
-`qwen3.5:4b`, `qwen3:8b` e `gemma3:4b` no mesmo corpus:
+deduplicação e ranking do aplicativo. O manifesto atual executa somente o
+modelo mais promissor da rodada anterior, `qwen3.5:4b`, em quatro fontes:
 
 ```powershell
 dotnet run --project backend/tools/ClipForge.Benchmark -- `
   run docs/PHASE2F_BENCHMARK.example.json `
-  data/benchmarks/phase2f-calibrated/results.json
+  data/benchmarks/phase2f-diverse/results.json
 ```
 
-O comando gera resultados e um pacote cego em `data/benchmarks/phase2f-calibrated/`.
+O comando gera resultados, checkpoint e pacote cego em `data/benchmarks/phase2f-diverse/`.
 Depois de preencher os cinco campos editoriais de cada item, agregue as
 métricas com:
 
 ```powershell
 dotnet run --project backend/tools/ClipForge.Benchmark -- `
-  score data/benchmarks/phase2f-calibrated/blind-review.json `
-  data/benchmarks/phase2f-calibrated/review-score.json
+  score data/benchmarks/phase2f-diverse/blind-review.json `
+  data/benchmarks/phase2f-diverse/review-score.json
 ```
 
-A repetição calibrada reduziu as falhas de 17/18 para 6/18 chunks sem aceitar
-candidatos inválidos. `qwen3.5:4b` atingiu 71,4% de precisão mas 71,4% de
-boundaries; `qwen3:8b` cobriu 6/6 chunks porém teve 45,5% de precisão;
-`gemma3:4b` produziu somente um item. O corpus continua limitado a uma fonte,
-portanto o gate editorial falhou e a Fase 2G permanece bloqueada. Consulte
+A repetição exploratória mais recente avaliou 751,202 s em quatro fontes.
+`qwen3.5:4b` atingiu 71,4% de precisão, 71,4% de boundaries, 64,3% de
+completude, 42,9% de payoff e 0/4 momentos esperados recuperados. O gate
+editorial continua reprovado e a Fase 2G permanece bloqueada. Consulte
 [docs/PHASE2F.md](docs/PHASE2F.md).
 
 ## Executar
@@ -188,7 +187,7 @@ seguinte, além do contrato JSON estrito documentado em
 Os testes do provider usam um servidor HTTP simulado e cobrem JSON estruturado,
 reparo, cancelamento, timeout, servidor desligado, modelo ausente, falta de
 memória e respostas interrompidas sem depender do Ollama instalado.
-A regressão atual totaliza 180 testes .NET (86 API + 89 núcleo + 5 protocolo
+A regressão atual totaliza 184 testes .NET (89 API + 89 núcleo + 6 protocolo
 de benchmark), além de 5 testes Python; ela inclui cancelamento durante e entre
 chunks, retomada, fingerprints, preservação de revisão, promoção idempotente,
 render com/sem áudio e legendas e validação mensurável do corpus editorial.
@@ -208,8 +207,9 @@ Vídeos, banco, cache, ambiente virtual e builds estão ignorados pelo Git.
 
 - Processamento por CPU e uma tarefa pesada por vez.
 - A análise por LLM possui fila, persistência, ranking explicável, revisão e
-  promoção no frontend; a calibração recuperou cobertura, mas qualidade,
-  boundaries e diversidade ainda bloqueiam a Fase 2G.
+  promoção no frontend; precisão e redundância passaram na rodada mais recente,
+  mas boundaries, completude, payoff e recall dos momentos ainda bloqueiam a
+  Fase 2G.
 - Enquadramento usa imagem completa sobre fundo desfocado; ainda não há detecção de rosto.
 - O perfil atual força inglês; ainda não há seletor de idioma/modelo no frontend.
 - Nomes próprios ainda podem exigir correção; o campo opcional de contexto/hotwords está planejado.

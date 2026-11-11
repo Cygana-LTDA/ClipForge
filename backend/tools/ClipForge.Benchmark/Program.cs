@@ -51,9 +51,12 @@ var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
 var manifestValidation = ValidateManifestAndFiles(manifest, manifestDirectory);
 if (manifestValidation.Errors.Count > 0)
     throw new InvalidOperationException("Manifesto inválido: " + string.Join(" ", manifestValidation.Errors));
-if (!manifestValidation.Readiness.ReadyForEditorialGate)
+if (!manifestValidation.Readiness.ReadyForEditorialGate && manifest.RequireEditorialGateReadiness)
     throw new InvalidOperationException("Corpus sem cobertura comparável; a inferência não será iniciada. " +
         string.Join("; ", manifestValidation.Readiness.Reasons) + ". Use o subcomando validate para inspecionar o manifesto.");
+if (!manifestValidation.Readiness.ReadyForEditorialGate)
+    Console.WriteLine("WARNING exploratory run below the editorial-gate corpus minimum: " +
+        string.Join("; ", manifestValidation.Readiness.Reasons));
 var sourceTranscript = Resolve(manifest.SourceTranscript, manifestDirectory);
 var sources = new Dictionary<string, SourceTranscript>(StringComparer.OrdinalIgnoreCase);
 async Task<SourceTranscript> LoadSourceAsync(string path)
@@ -81,7 +84,7 @@ var chunker = new TranscriptChunker();
 var refiner = new BoundaryRefiner();
 var deduplicator = new CandidateDeduplicator();
 var ranking = new EditorialRankingPolicy();
-var httpClient = new HttpClient();
+using var httpClient = BenchmarkProtocol.CreateHttpClient();
 var results = new List<ModelResult>();
 
 foreach (var model in manifest.Models)
@@ -109,7 +112,7 @@ foreach (var model in manifest.Models)
 
     if (manifest.UnloadModelsBeforeRun)
         await UnloadModelsAsync(httpClient, manifest.OllamaBaseUrl, manifest.Models);
-    var memorySampler = OllamaMemorySampler.Start(model);
+    await using var memorySampler = OllamaMemorySampler.Start(model);
     var stopwatch = Stopwatch.StartNew();
     var itemResults = new List<ItemResult>();
     var totalUsage = new HighlightProviderUsage(0, 0, 0, 0, 0);
@@ -190,6 +193,13 @@ foreach (var model in manifest.Models)
         videoSeconds <= 0 ? null : stopwatch.Elapsed.TotalSeconds / (videoSeconds / 3600d),
         totalChunks, repairedChunks, failedChunks, candidateBearingChunks, verifiedCandidates,
         totalUsage, memory, peakProcessMemory, itemResults));
+    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+    var checkpointPath = Path.Combine(Path.GetDirectoryName(outputPath)!,
+        Path.GetFileNameWithoutExtension(outputPath) + ".checkpoint.json");
+    await File.WriteAllTextAsync(checkpointPath, JsonSerializer.Serialize(new BenchmarkCheckpoint(
+        DateTimeOffset.UtcNow, manifestPath, BenchmarkProtocol.CurrentVersion,
+        manifestValidation.Readiness, results), options));
+    Console.WriteLine($"CHECKPOINT {checkpointPath}");
 }
 
 var aliasOrder = results
@@ -281,6 +291,30 @@ static ManifestValidation ValidateManifestAndFiles(BenchmarkManifest manifest, s
         var path = Resolve(item.SourceTranscript!, manifestDirectory);
         if (!File.Exists(path)) errors.Add($"sourceTranscript for item '{item.Id}' does not exist: {path}");
     }
+    var sourceIdsByVideoHash = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+    foreach (var item in manifest.Items)
+    {
+        var declaredVideo = string.IsNullOrWhiteSpace(item.SourceVideo) ? manifest.SourceVideo : item.SourceVideo;
+        if (string.IsNullOrWhiteSpace(declaredVideo))
+        {
+            errors.Add($"sourceVideo for item '{item.Id}' is required to verify independent source identity.");
+            continue;
+        }
+        var path = Resolve(declaredVideo, manifestDirectory);
+        if (!File.Exists(path))
+        {
+            errors.Add($"sourceVideo for item '{item.Id}' does not exist: {path}");
+            continue;
+        }
+        using var stream = File.OpenRead(path);
+        var hash = Convert.ToHexString(SHA256.HashData(stream));
+        if (!sourceIdsByVideoHash.TryGetValue(hash, out var sourceIds))
+            sourceIdsByVideoHash[hash] = sourceIds = new(StringComparer.Ordinal);
+        sourceIds.Add(item.IndependentSourceId ?? "");
+    }
+    foreach (var duplicate in sourceIdsByVideoHash.Where(pair => pair.Value.Count > 1))
+        errors.Add($"sourceVideo SHA-256 {duplicate.Key} is assigned to multiple independentSourceIds: " +
+            string.Join(", ", duplicate.Value.Order(StringComparer.Ordinal)) + ".");
     return validation with { Errors = errors };
 }
 
@@ -353,12 +387,15 @@ sealed record BenchmarkReport(DateTimeOffset CreatedAt, string SourceTranscript,
     CorpusReadiness CorpusReadiness, TranscriptChunkingOptions Chunking,
     CandidateValidationOptions Validation,
     IReadOnlyList<BenchmarkItem> Corpus, IReadOnlyList<ModelResult> Models, IReadOnlyList<BlindAlias> BlindKey);
-sealed class OllamaMemorySampler
+sealed record BenchmarkCheckpoint(DateTimeOffset UpdatedAt, string ManifestPath, string ProtocolVersion,
+    CorpusReadiness CorpusReadiness, IReadOnlyList<ModelResult> CompletedModels);
+sealed class OllamaMemorySampler : IAsyncDisposable
 {
     private readonly Process? _process;
     private readonly string? _outputPath;
     private readonly string? _stopPath;
     private readonly string? _unavailableReason;
+    private bool _stopped;
 
     private OllamaMemorySampler(Process? process, string? outputPath, string? stopPath, string? unavailableReason)
     {
@@ -403,6 +440,9 @@ sealed class OllamaMemorySampler
 
     public async Task<PeakProcessMemory> StopAsync()
     {
+        if (_stopped)
+            return new(0, 0, 0, 0, 0, "Windows GPU Process Memory + Process", "Sampler was already stopped.");
+        _stopped = true;
         if (_process is null || _outputPath is null || _stopPath is null)
             return new(0, 0, 0, 0, 0, "Windows GPU Process Memory + Process", _unavailableReason);
         await File.WriteAllTextAsync(_stopPath, "stop");
@@ -428,6 +468,11 @@ sealed class OllamaMemorySampler
             if (File.Exists(_stopPath)) File.Delete(_stopPath);
             _process.Dispose();
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!_stopped) _ = await StopAsync();
     }
 }
 

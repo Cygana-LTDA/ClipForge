@@ -1,5 +1,10 @@
 namespace ClipForge.Core.Transcripts;
 
+public static class TranscriptTimingContract
+{
+    public const double TimestampToleranceSeconds = 0.05;
+}
+
 public sealed record TranscriptRevisionSource(
     int SchemaVersion,
     string JsonPath,

@@ -1,8 +1,8 @@
 # Roadmap do ClipForge
 
-Atualizado em 10 de novembro de 2026 após preparar o protocolo editorial v2 da
-Fase 2F. A cobertura do corpus continua insuficiente (`1/5` fontes e `1/5`
-momentos esperados); a Fase 2G permanece bloqueada.
+Atualizado em 11 de novembro de 2026 após a repetição exploratória do protocolo
+editorial v2. O projeto aceitou medir `4/5` fontes e `4/5` momentos, mas
+boundaries, completude, payoff e recall ainda bloqueiam a Fase 2G.
 
 ## Legenda e princípios
 
@@ -750,21 +750,21 @@ vídeo local é um timer sem fala. Essa limitação impede generalização. Cons
 
 Metas iniciais a validar e recalibrar no primeiro benchmark:
 
-- [ ] Pelo menos 70% dos candidatos Top 5 considerados aproveitáveis.
+- [x] Pelo menos 70% dos candidatos Top 5 considerados aproveitáveis.
 - [ ] Pelo menos 80% dos boundaries sem ajuste maior que dois segundos.
 - [ ] No máximo 10% de duplicatas na lista final.
 - [x] Zero candidatos inválidos persistidos.
 - [x] Zero regressões conhecidas nos testes da Fase 1.
 - [x] Operação estável dentro dos recursos da máquina de referência.
 
-As três metas editoriais continuam abertas. `qwen3.5:4b` teve 71,4% de precisão
-mas 71,4% de boundaries em sete itens; `qwen3:8b` cobriu 6/6 chunks mas teve
-45,5% de precisão/boundaries; `gemma3:4b` apresentou apenas um item. O momento
-de borda foi recuperado por um dos três modelos.
+Precisão e redundância atingiram as metas na rodada exploratória mais recente,
+mas boundaries continuam em 71,4%. Em 14 candidatos, completude aceita ficou
+em 64,3%, payoff em 42,9% e nenhum dos quatro momentos esperados foi recuperado
+como unidade completa. A Fase 2G continua bloqueada por qualidade editorial.
 
 ### Evidências da execução e continuação
 
-- 180 testes .NET (86 API, 89 núcleo e 5 protocolo de benchmark), 5 testes
+- 184 testes .NET (89 API, 89 núcleo e 6 protocolo de benchmark), 5 testes
   Python, build e lint do frontend aprovados.
 - Migration real ensaiada em cópia: 6 migrations, integridade aprovada, zero
   violações de FK e 3 projetos/1 corte/5 jobs/2 revisões preservados.
@@ -779,6 +779,12 @@ de borda foi recuperado por um dos três modelos.
 - O preflight do manifesto v2 registrou `1/5` fontes, `3/3` tipos e `1/5`
   momentos esperados. O caso conhecido de 72,06–88,26 s agora é mensurável por
   modelo, e o scorer legado reproduziu as métricas da revisão v1.
+- A repetição exploratória de 11/11 usou `qwen3.5:4b` em 751,202 s, oito itens,
+  quatro fontes, quatro tipos e quatro momentos. Levou 2.018,813 s, produziu 14
+  Top e confirmou 71,4% de precisão/boundaries, 0% de redundância, 64,3% de
+  completude, 42,9% de payoff e 0/4 momentos recuperados.
+- A cobertura de 4/5 foi aceita para medição por decisão do projeto, mas o
+  resultado não satisfez a condição de qualidade para liberar a Fase 2G.
 
 ## Fase 2G — editor básico e modelo de edição
 
@@ -882,6 +888,37 @@ perder versões anteriores da edição.
   válido.
 - [ ] Executar regressões dos fluxos de upload, download, transcrição, criação
   manual de corte e renderização atual.
+
+## Fase 2H — geração automática de cortes em lote
+
+Dependências: seleção editorial calibrada da Fase 2F, promoção idempotente da
+Fase 2E e documento/renderização determinística da Fase 2G.
+
+Objetivo: oferecer um modo opcional que percorra análise → seleção → promoção
+→ renderização e download sem exigir ações repetitivas por candidato, mantendo
+a revisão humana como padrão e preservando rastreabilidade e controle de custo.
+
+- [ ] Adicionar configuração explícita por projeto para modo `revisar antes de
+  renderizar` ou `autoaprovar e renderizar`; nunca ativar autoaprovação por
+  padrão nem alterar projetos existentes silenciosamente.
+- [ ] Permitir critérios configuráveis de quantidade máxima, nota mínima,
+  duração, tipos de conteúdo, redundância e diversidade entre cortes.
+- [ ] Promover em lote somente candidatos válidos da revisão atual, usando a
+  idempotência existente para não duplicar `Clip`, jobs ou arquivos.
+- [ ] Enfileirar renders com limite de concorrência, progresso agregado,
+  cancelamento, retomada e isolamento de falha por corte.
+- [ ] Reutilizar transcrição, análise, `EditRevision` e artefatos válidos sem
+  repetir Whisper, Ollama ou FFmpeg desnecessariamente.
+- [ ] Exibir antes da execução a lista prevista de cortes, duração total,
+  estimativa de tempo/recursos e destino dos arquivos.
+- [ ] Gerar relatório final com candidatos aceitos/rejeitados, regras aplicadas,
+  fingerprints, renders concluídos, falhas e caminhos de download.
+- [ ] Manter um modo sem autoaprovação que selecione e prepare o lote, mas exija
+  uma confirmação única do usuário antes da promoção e renderização.
+- [ ] Testar duplicidade, cancelamento, retomada, falha parcial, revisão obsoleta,
+  mudança de critérios e repetição do mesmo lote.
+- [ ] Liberar a autoaprovação somente após métricas editoriais aceitáveis e uma
+  decisão explícita do projeto; o fluxo manual deve continuar disponível.
 
 ## Referências externas e estratégia de reaproveitamento
 
@@ -1101,6 +1138,8 @@ Interface de revisão e promoção para Clip
 Regressão completa + avaliação editorial + calibração
         ↓
 Editor básico + EditRevision + renderização determinística
+        ↓
+Geração automática opcional de cortes em lote
 ```
 
 Uma fase não deve avançar se seu gate de dados, migração ou regressão estiver

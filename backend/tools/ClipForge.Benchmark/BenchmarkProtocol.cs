@@ -244,6 +244,8 @@ public static class BenchmarkProtocol
         "Measure the total absolute trim/extension needed at both boundaries; acceptance is at most 2 seconds.",
         RejectionReasons.Order(StringComparer.Ordinal).ToArray());
 
+    public static HttpClient CreateHttpClient() => new() { Timeout = Timeout.InfiniteTimeSpan };
+
     private static double Ratio(int numerator, int denominator) => denominator == 0 ? 0 : numerator / (double)denominator;
 }
 
@@ -269,11 +271,12 @@ public sealed record BenchmarkManifest(
     double MinimumSpeechCoverageRatio = 0.35,
     int HookSearchWindowWords = 24,
     bool UnloadModelsBeforeRun = true,
+    bool RequireEditorialGateReadiness = true,
     string ProtocolVersion = BenchmarkProtocol.CurrentVersion);
 
 public sealed record BenchmarkItem(string Id, string Title, string ContentType, double StartSeconds, double EndSeconds,
     string? SourceTranscript = null, string? IndependentSourceId = null,
-    IReadOnlyList<ExpectedMoment>? ExpectedMoments = null);
+    IReadOnlyList<ExpectedMoment>? ExpectedMoments = null, string? SourceVideo = null);
 
 public sealed record ExpectedMoment(string Id, string Label, double StartSeconds, double EndSeconds,
     string Kind, string Description);
