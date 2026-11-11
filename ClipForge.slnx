@@ -8,8 +8,10 @@
     <Project Path="backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj" />
     <Project Path="backend/tests/ClipForge.Benchmark.Tests/ClipForge.Benchmark.Tests.csproj" />
     <Project Path="backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj" />
+    <Project Path="backend/tests/ClipForge.InferenceBenchmark.Tests/ClipForge.InferenceBenchmark.Tests.csproj" />
   </Folder>
   <Folder Name="/backend/tools/">
     <Project Path="backend/tools/ClipForge.Benchmark/ClipForge.Benchmark.csproj" />
+    <Project Path="backend/tools/ClipForge.InferenceBenchmark/ClipForge.InferenceBenchmark.csproj" />
   </Folder>
 </Solution>
