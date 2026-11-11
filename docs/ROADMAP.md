@@ -1,8 +1,10 @@
 # Roadmap do ClipForge
 
 Atualizado em 11 de novembro de 2026 após a repetição exploratória do protocolo
-editorial v2. O projeto aceitou medir `4/5` fontes e `4/5` momentos, mas
-boundaries, completude, payoff e recall ainda bloqueiam a Fase 2G.
+editorial v2 e a auditoria de inferência local. O projeto aceitou medir `4/5`
+fontes e `4/5` momentos, mas boundaries, completude, payoff e recall ainda
+bloqueiam a Fase 2G. A regressão de velocidade foi localizada no decode, sem
+causa atribuída; nenhum ajuste de inferência está concluído sem microbenchmark.
 
 ## Legenda e princípios
 
@@ -785,6 +787,86 @@ como unidade completa. A Fase 2G continua bloqueada por qualidade editorial.
   completude, 42,9% de payoff e 0/4 momentos recuperados.
 - A cobertura de 4/5 foi aceita para medição por decisão do projeto, mas o
   resultado não satisfez a condição de qualidade para liberar a Fase 2G.
+
+## Trilha de desempenho de inferência — antes de nova rodada editorial
+
+Status em 11 de novembro de 2026: a auditoria confirmou Ollama `0.40.16`,
+backend ROCm/gfx1200, 33/33 camadas do `qwen3.5:4b` Q4_K_M na RX 9060 XT de
+8 GiB, Flash Attention habilitado por auto-detecção, KV F16, prompt cache ativo,
+contexto 8192, batch automático 1024 e um slot. A execução de 33min39s não foi
+causada por carregamento: foram 14,821 s de load em 2.018,632 s informados pelo
+Ollama. Os logs mostram prefill ainda rápido e decode perto de 8–9,4 tok/s,
+contra cerca de 71–72 tok/s na rodada calibrada anterior. Isso localiza o
+gargalo, mas não prova sua causa.
+
+Relatório, fontes e protocolo completo:
+[investigação de otimização de inferência](INFERENCE_OPTIMIZATION.md).
+
+### P0 — medição e ajustes simples
+
+- [ ] Persistir por chamada `prompt_eval_duration`, `eval_duration`, contagens,
+  cache hit e taxas, que o Ollama já retorna, sem alterar o resultado editorial.
+- [ ] Criar microbenchmark técnico separado do harness editorial, com payloads
+  fixos, estado frio/quente, metadados do backend/driver/runner e mediana/p95.
+- [ ] Reproduzir a queda de decode após reinício e em pelo menos dois ciclos
+  independentes antes de atribuir causa ou promover configuração.
+- [ ] Comparar Flash Attention `auto/1/0` apenas como diagnóstico e
+  `num_batch` automático/512/1024, alterando uma variável por vez.
+- [ ] Testar tetos `num_predict` 1536/1280 contra 2048, exigindo zero
+  truncamento, zero JSON inválido e nenhum aumento de reparos.
+- [ ] Manter `num_ctx=8192`: prompts observados chegaram perto de 6,7k tokens e
+  saídas perto de 1,1k; 4k não comporta o contrato atual.
+- [ ] Registrar `keep_alive` explicitamente para reprodução, mantendo o modelo
+  entre chunks e descarregando deliberadamente entre modelos do benchmark.
+
+Critério de aceite dos ajustes simples: ganho mediano de pelo menos 10% na
+métrica-alvo em dois ciclos, p95 no máximo 5% pior, estabilidade de 30 minutos,
+100% GPU, pelo menos 1 GiB de folga de VRAM, zero erro e nenhuma regressão do
+contrato. Prefill e decode devem ser julgados por suas durações próprias, não
+somente por tempo total.
+
+### P1 — melhorias de software
+
+- [ ] Comparar Q4_K_M e Q5_K_M do mesmo `qwen3.5:4b`; desempenho vem do
+  microbenchmark e qualidade de revisão editorial cega posterior.
+- [ ] Fazer A/B de compactação do prompt/schema textual sem remover o JSON
+  Schema v2 enviado ao runtime, a defesa contra transcript não confiável ou a
+  validação determinística.
+- [ ] Prototipar provider llama.cpp direto atrás de `IHighlightProvider`,
+  primeiro ROCm e depois Vulkan, usando o mesmo GGUF, prompt, schema e sampler.
+- [ ] Exigir do provider alternativo os mesmos fingerprints, cancelamento,
+  timeout, erros, checkpoints, SQLite, telemetria e execução local antes de
+  compará-lo ao Ollama.
+- [ ] Executar benchmark de transcrição AMD em venv isolado: faster-whisper com
+  CTranslate2 ROCm/gfx1200; whisper.cpp Vulkan/HIP somente como segunda opção.
+  Não alterar o worker `small.en/cpu/int8`, timestamps, confiança ou SRT.
+
+Critério de aceite de modelo, prompt ou provider: além do gate técnico, passar
+por avaliação editorial cega com o protocolo vigente. Ganho de velocidade não
+autoriza regressão de validade, reparos, boundaries, completude ou payoff.
+
+### P2 — mudanças arquiteturais condicionais
+
+- [ ] Testar Q6_K 4B somente se Q5_K_M justificar a troca e ainda houver
+  pelo menos 1 GiB de folga sem CPU offload. Não priorizar Q5/Q6 de 8B nesta
+  GPU; o 8B Q4_K_M já chegou a 6,09 GiB de pico confiável.
+- [ ] Avaliar speculative decoding somente após estabilizar o decode, começando
+  por ngram sem segundo modelo e medindo taxa de aceitação e VRAM.
+- [ ] Avaliar batching/mais slots somente quando houver concorrência real; a
+  pipeline atual é sequencial e a técnica aumenta contexto e consumo de VRAM.
+- [ ] Manter vLLM/PagedAttention e ONNX/WinML fora do caminho crítico. vLLM não
+  suporta Windows nativo e prefix caching reduz prefill, não o decode que
+  domina a regressão; ONNX exigiria conversão e novo contrato sem ganho provado.
+
+### Invariantes e dependências
+
+- [ ] Não promover nada medido somente em log ou em uma única execução.
+- [ ] Não substituir Ollama antes da comparação pareada com o provider
+  experimental.
+- [ ] Preservar `IHighlightProvider`, fingerprints, checkpoints, cancelamento,
+  SQLite, execução local, JSON Schema v2 e validação determinística.
+- [ ] Não misturar esta trilha com chunking, Whisper atual, legendas ou
+  renderização; chunking permanece em trabalho separado.
 
 ## Fase 2G — editor básico e modelo de edição
 
