@@ -1,10 +1,12 @@
 # Roadmap do ClipForge
 
-Atualizado em 11 de novembro de 2026 após a repetição exploratória do protocolo
+Atualizado em 12 de novembro de 2026 após a repetição exploratória do protocolo
 editorial v2 e a auditoria de inferência local. O projeto aceitou medir `4/5`
 fontes e `4/5` momentos, mas boundaries, completude, payoff e recall ainda
-bloqueiam a Fase 2G. A regressão de velocidade foi localizada no decode, sem
-causa atribuída; nenhum ajuste de inferência está concluído sem microbenchmark.
+bloqueiam a Fase 2G. O P0 de observabilidade foi entregue e reproduziu a
+regressão de decode, mas **não corrigiu o desempenho**: Flash, batch, teto de
+saída e reinício apenas do Ollama não resolveram. A causa e a correção
+operacional permanecem abertas.
 
 ## Legenda e princípios
 
@@ -828,11 +830,37 @@ Evidência estruturada e decisões:
 [microbenchmark de inferência](INFERENCE_BENCHMARK.md) e
 [resumo medido](inference-benchmark/results/2026-11-12-summary.md).
 
+Os itens `[x]` acima significam que instrumentação, reprodução e experimentos
+foram executados; não significam que a regressão foi corrigida. O único evento
+que recuperou o patamar rápido foi o reboot completo do PC, e a recuperação não
+foi demonstrada como permanente.
+
 Critério de aceite dos ajustes simples: ganho mediano de pelo menos 10% na
 métrica-alvo em dois ciclos, p95 no máximo 5% pior, estabilidade de 30 minutos,
 100% GPU, pelo menos 1 GiB de folga de VRAM, zero erro e nenhuma regressão do
 contrato. Prefill e decode devem ser julgados por suas durações próprias, não
 somente por tempo total.
+
+### P0.1 — isolamento causal da regressão ainda aberta
+
+- [ ] Repetir o baseline quando o usuário observar lentidão, antes de reiniciar,
+  preservando o estado lento como evidência em vez de tentar corrigi-lo por
+  configuração.
+- [ ] Capturar de forma sincronizada clocks, potência, temperatura, utilização,
+  limite térmico/energético, VRAM, paginação e processos concorrentes durante a
+  transição rápido → lento. Registrar indisponibilidade de contador; não inferir
+  valores ausentes.
+- [ ] Comparar ROCm e Vulkan na mesma dGPU, com payload, modelo, digest e
+  parâmetros iguais e reboot/ordem controlados. CPU serve apenas como controle.
+- [ ] Executar llama.cpp direto primeiro como braço do microbenchmark, usando o
+  mesmo GGUF, template, schema e sampler. Só depois considerar o provider atrás
+  de `IHighlightProvider`.
+- [ ] Usar os braços para localizar, sem antecipar causa: Ollama lento e
+  llama.cpp rápido sugere lifecycle/política do Ollama; ROCm lento e Vulkan
+  rápido sugere trilha ROCm/driver; todos lentos sugerem estado externo comum.
+  Cada leitura continua sendo hipótese até repetir em dois ciclos.
+- [ ] Manter defaults produtivos atuais enquanto o isolamento não produzir uma
+  correção repetível. Reboot pode ser mitigação temporária, nunca solução.
 
 ### P1 — melhorias de software
 
@@ -845,6 +873,8 @@ somente por tempo total.
   validação determinística.
 - [ ] Prototipar provider llama.cpp direto atrás de `IHighlightProvider`,
   primeiro ROCm e depois Vulkan, usando o mesmo GGUF, prompt, schema e sampler.
+  Antes do provider, concluir o braço direto de P0.1 para separar runtime de
+  integração e evitar construir uma alternativa sobre uma baseline instável.
 - [ ] Exigir do provider alternativo os mesmos fingerprints, cancelamento,
   timeout, erros, checkpoints, SQLite, telemetria e execução local antes de
   compará-lo ao Ollama.

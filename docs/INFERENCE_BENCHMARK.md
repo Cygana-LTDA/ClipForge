@@ -5,6 +5,11 @@ do Ollama com payloads sintéticos fixos e nunca grava prompt, transcript ou
 resposta bruta. O relatório contém somente IDs, hashes, contadores, durações,
 estado frio/quente, recursos e estatísticas agregadas.
 
+Status em 12/11/2026: o harness funcionou e reproduziu a queda, mas os ajustes
+testados não a corrigiram. “P0 concluído” refere-se à observabilidade e à matriz,
+não à resolução da regressão. Reboot completo recuperou temporariamente o
+decode; reinício do Ollama e tuning de Flash/batch/saída não resolveram.
+
 ## Baseline reproduzível
 
 O manifesto observado nesta máquina está em
@@ -61,3 +66,9 @@ harness. Não baixe o peso Q5 apenas para preencher a matriz: primeiro obtenha o
 artefato aprovado e registre seu digest. Um provider llama.cpp direto deve
 emitir exatamente este contrato de relatório e preservar os contratos de
 produção antes de entrar em comparação.
+
+Antes de baixar outra quantização ou construir o provider, use o mesmo harness
+para comparar llama.cpp direto e Ollama, e ROCm e Vulkan, no estado rápido e no
+estado lento. A finalidade inicial desses braços é localizar a camada da falha,
+não promover uma substituição. Se a lentidão reaparecer, execute o baseline e
+capture a telemetria antes de reiniciar o PC.

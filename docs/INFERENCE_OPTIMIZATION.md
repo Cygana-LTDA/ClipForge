@@ -153,13 +153,13 @@ Referências primárias para esta matriz:
    a política efetiva de manter o modelo entre chunks e descarregar entre
    modelos do benchmark.
 
-### Resultado implementado em 12/11/2026
+### Resultado do P0 em 12/11/2026: medição concluída, correção pendente
 
-O P0 foi implementado sem mudar os defaults produtivos. A telemetria agora é
-persistida por chamada/tentativa com durações separadas de load, prefill e
-decode, contagens, cache hit, tok/s, ms/token e overhead; prompt, transcript e
-resposta bruta continuam descartados. `keep_alive=5m` e `num_batch` opcional
-entram no request, configuração e fingerprint.
+O P0 de observabilidade foi implementado sem mudar os defaults produtivos. A
+telemetria agora é persistida por chamada/tentativa com durações separadas de
+load, prefill e decode, contagens, cache hit, tok/s, ms/token e overhead;
+prompt, transcript e resposta bruta continuam descartados. `keep_alive=5m` e
+`num_batch` opcional entram no request, configuração e fingerprint.
 
 O harness `inference-benchmark-v1` usa payloads sintéticos fixos, distingue
 cold/warm, alterna a ordem, descarrega entre braços e registra versões,
@@ -176,6 +176,28 @@ melhorou apenas 0,5% contra auto; Flash off piorou; batch 512/1024 não trouxe
 ganho. Os tetos 1536/1280 passaram somente o gate técnico, durante o estado
 lento, e não o editorial. Assim, Flash auto, batch auto, `num_predict=2048`,
 `num_ctx=8192`, KV F16 e Ollama permanecem inalterados.
+
+Isso não deve ser descrito como correção de desempenho. O trabalho tornou a
+falha reproduzível e rejeitou ajustes que não funcionaram, mas não eliminou a
+queda. Flash `auto/1/0`, batch auto/512/1024, `num_predict` 2048/1536/1280 e
+reinício apenas do Ollama não produziram recuperação causal. O reboot completo
+recuperou o patamar rápido naquela execução, porém a duração dessa recuperação
+não foi provada e reboot é somente mitigação temporária.
+
+Dar continuidade ao plano é apropriado, mas a próxima etapa deve isolar o
+runtime antes de otimizar prompt ou quantização. A ordem recomendada é:
+
+1. capturar o estado rápido e lento com clocks, energia, temperatura,
+   utilização, VRAM, paginação e processos concorrentes sincronizados às
+   métricas por chamada;
+2. comparar ROCm e Vulkan na mesma dGPU, uma variável por vez;
+3. executar llama.cpp direto como braço técnico com o mesmo GGUF/payload;
+4. somente depois implementar o provider experimental atrás de
+   `IHighlightProvider` e avançar para Q5_K_M ou A/B de prompt.
+
+Essa sequência permite testar onde o problema pode estar sem atribuição
+prematura: Ollama, backend ROCm/driver ou estado externo comum. Nenhuma dessas
+causas está confirmada hoje.
 
 A infraestrutura já permite um futuro braço Q5_K_M pelo mesmo contrato de
 modelo/digest/quantização. Os demais P1 não foram iniciados: não há peso Q5
