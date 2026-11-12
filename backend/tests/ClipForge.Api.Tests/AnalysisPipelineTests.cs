@@ -251,9 +251,12 @@ public sealed class AnalysisPipelineTests
             Assert.Equal(3, fixture.Provider.Calls);
             await using var verification = fixture.CreateDb();
             var completed = await verification.AnalysisRuns.Include(item => item.Chunks)
+                .ThenInclude(chunk => chunk.InferenceAttempts)
                 .SingleAsync(item => item.Id == prepared.Run.Id);
             Assert.Equal(AnalysisStatuses.Completed, completed.Status);
             Assert.All(completed.Chunks, item => Assert.Equal(AnalysisChunkStatuses.Completed, item.Status));
+            Assert.Equal(completed.Chunks.Count + 1, completed.Chunks.Sum(item => item.InferenceAttempts.Count));
+            Assert.Equal(2, completed.Chunks.Single(item => item.WindowIndex == 1).InferenceAttempts.Count);
         }
         finally
         {
@@ -592,7 +595,9 @@ public sealed class AnalysisPipelineTests
                         Usage(1, "initial", 100, 10, 50, 30, 100, 10, 15),
                         Usage(2, "repair", 100, 10, 50, 30, 100, 10, 15)));
             if (chunk.Index == HardFailChunk)
-                throw new HighlightProviderException(HighlightProviderFailure.ServerUnavailable, "fixture server unavailable");
+                throw new HighlightProviderException(HighlightProviderFailure.ServerUnavailable,
+                    "fixture server unavailable", attempts: 1,
+                    usage: Usage(1, "initial", 100, 10, 50, 30, 200, 20, 60));
             var end = Math.Min(chunk.StartWordIndex + 19, chunk.EndWordIndex);
             var range = new WordRange(chunk.StartWordIndex, end);
             var time = WordTimestampMapper.Map(snapshot, range, chunk);

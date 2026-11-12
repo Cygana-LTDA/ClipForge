@@ -181,17 +181,6 @@ public sealed class OllamaHighlightProvider(
             throw MapHttpError(response.StatusCode, body);
 
         var envelope = Deserialize<ChatEnvelope>(body, "A resposta do Ollama não corresponde ao protocolo esperado.");
-        if (!envelope.Done)
-            throw new HighlightProviderException(HighlightProviderFailure.ProtocolError,
-                "O Ollama encerrou a resposta antes de concluí-la. Tente novamente ou aumente o timeout configurado.");
-        if (!string.Equals(envelope.DoneReason, "stop", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(envelope.DoneReason))
-            throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse,
-                $"O Ollama encerrou a geração por '{envelope.DoneReason}' antes de produzir uma resposta completa.");
-        if (string.IsNullOrWhiteSpace(envelope.Message?.Content))
-            throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse,
-                "O Ollama concluiu a chamada sem retornar candidatos em message.content.");
-
         var call = new HighlightProviderCallUsage(
             attempt,
             kind,
@@ -203,7 +192,22 @@ public sealed class OllamaHighlightProvider(
             envelope.PromptEvalCachedCount,
             envelope.EvalCount,
             envelope.DoneReason);
-        return new(envelope.Message.Content, HighlightProviderUsage.FromCall(call));
+        var usage = HighlightProviderUsage.FromCall(call);
+        if (!envelope.Done)
+            throw new HighlightProviderException(HighlightProviderFailure.ProtocolError,
+                "O Ollama encerrou a resposta antes de concluí-la. Tente novamente ou aumente o timeout configurado.",
+                attempts: attempt, usage: usage);
+        if (!string.Equals(envelope.DoneReason, "stop", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(envelope.DoneReason))
+            throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse,
+                $"O Ollama encerrou a geração por '{envelope.DoneReason}' antes de produzir uma resposta completa.",
+                attempts: attempt, usage: usage);
+        if (string.IsNullOrWhiteSpace(envelope.Message?.Content))
+            throw new HighlightProviderException(HighlightProviderFailure.InvalidResponse,
+                "O Ollama concluiu a chamada sem retornar candidatos em message.content.",
+                attempts: attempt, usage: usage);
+
+        return new(envelope.Message.Content, usage);
     }
 
     private async Task<HttpResponseMessage> SendAsync(

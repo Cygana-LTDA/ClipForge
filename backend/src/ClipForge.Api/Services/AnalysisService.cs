@@ -328,6 +328,26 @@ public sealed class AnalysisService(
                 checkpoint.CompletedAt = DateTimeOffset.UtcNow;
                 await UpdateJobProgressAsync(db, jobId, run.Chunks, ct);
             }
+            catch (HighlightProviderException exception)
+            {
+                checkpoint.Status = AnalysisChunkStatuses.Failed;
+                checkpoint.Attempts += exception.Attempts;
+                if (exception.Usage is { } usage)
+                {
+                    checkpoint.TotalDurationNanoseconds += usage.TotalDurationNanoseconds;
+                    checkpoint.LoadDurationNanoseconds += usage.LoadDurationNanoseconds;
+                    checkpoint.PromptEvalDurationNanoseconds += usage.PromptEvalDurationNanoseconds;
+                    checkpoint.EvalDurationNanoseconds += usage.EvalDurationNanoseconds;
+                    checkpoint.PromptTokens += usage.PromptTokens;
+                    checkpoint.CachedPromptTokens += usage.CachedPromptTokens;
+                    checkpoint.OutputTokens += usage.OutputTokens;
+                    PersistInferenceAttempts(db, checkpoint, usage);
+                }
+                checkpoint.ErrorMessage = Limit(exception.Message, 2000);
+                checkpoint.CompletedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
             catch
             {
                 checkpoint.Status = AnalysisChunkStatuses.Failed;

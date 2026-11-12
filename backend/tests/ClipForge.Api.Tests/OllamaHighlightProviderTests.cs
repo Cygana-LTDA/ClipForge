@@ -159,6 +159,49 @@ public sealed class OllamaHighlightProviderTests
     }
 
     [Fact]
+    public async Task Repair_transport_failure_preserves_metrics_from_the_completed_first_call()
+    {
+        var calls = 0;
+        var handler = new StubHttpHandler((_, _) =>
+        {
+            calls++;
+            return calls == 1
+                ? Task.FromResult(JsonResponse(ChatEnvelope("not json", promptTokens: 17, outputTokens: 3)))
+                : throw new HttpRequestException("fixture connection failure");
+        });
+        var provider = CreateProvider(handler);
+        var (snapshot, chunk) = Input();
+
+        var exception = await Assert.ThrowsAsync<HighlightProviderException>(() =>
+            provider.AnalyzeChunkAsync(snapshot, chunk, TestOptions(), default));
+
+        Assert.Equal(HighlightProviderFailure.ServerUnavailable, exception.Failure);
+        Assert.Equal(1, exception.Attempts);
+        var usage = Assert.IsType<HighlightProviderUsage>(exception.Usage);
+        Assert.Equal(17, usage.PromptTokens);
+        Assert.Equal(3, usage.OutputTokens);
+        Assert.Equal("initial", Assert.Single(usage.Calls).Kind);
+    }
+
+    [Fact]
+    public async Task Truncated_response_preserves_returned_timing_and_counts()
+    {
+        var body = ChatEnvelope(ValidCandidates(), promptTokens: 31, outputTokens: 9)
+            .Replace("\"done_reason\":\"stop\"", "\"done_reason\":\"length\"");
+        var provider = CreateProvider(new StubHttpHandler((_, _) => Task.FromResult(JsonResponse(body))));
+        var (snapshot, chunk) = Input();
+
+        var exception = await Assert.ThrowsAsync<HighlightProviderException>(() =>
+            provider.AnalyzeChunkAsync(snapshot, chunk, TestOptions(), default));
+
+        Assert.Equal(HighlightProviderFailure.InvalidResponse, exception.Failure);
+        var usage = Assert.IsType<HighlightProviderUsage>(exception.Usage);
+        Assert.Equal(200_000_000, usage.PromptEvalDurationNanoseconds);
+        Assert.Equal(600_000_000, usage.EvalDurationNanoseconds);
+        Assert.Equal("length", Assert.Single(usage.Calls).DoneReason);
+    }
+
+    [Fact]
     public async Task Invalid_sibling_is_never_accepted_but_verified_candidate_survives_repair()
     {
         var mixed = ValidCandidates().Replace(
