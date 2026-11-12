@@ -22,6 +22,11 @@ public static class InferenceBenchmarkProtocol
             errors.Add($"protocolVersion must be '{CurrentVersion}'.");
         if (!Uri.TryCreate(manifest.OllamaBaseUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             errors.Add("ollamaBaseUrl must be an absolute HTTP(S) URL.");
+        if (manifest.Engine is not null &&
+            (!Uri.TryCreate(manifest.Engine.BaseUrl, UriKind.Absolute, out var engineUri) || engineUri.Scheme is not ("http" or "https")))
+            errors.Add("engine.baseUrl must be an absolute HTTP(S) URL.");
+        if (manifest.Engine?.Kind is not (null or BenchmarkEngineKinds.Ollama or BenchmarkEngineKinds.LlamaCppOpenAi))
+            errors.Add("engine.kind must be 'ollama' or 'llama.cpp-openai'.");
         if (!IsSha256(manifest.ClipForgeCommit)) errors.Add("clipForgeCommit must be a 40 or 64 character hexadecimal revision/hash.");
         if (manifest.Cycles < 2) errors.Add("cycles must be at least 2 so regressions are not inferred from one cycle.");
         if (manifest.WarmupRuns < 1) errors.Add("warmupRuns must be at least 1.");
@@ -58,7 +63,8 @@ public static class InferenceBenchmarkProtocol
             if (!string.Equals(actual, item.PayloadSha256, StringComparison.OrdinalIgnoreCase))
                 errors.Add($"Case '{item.Id}' payload hash mismatch: expected {item.PayloadSha256}, got {actual}.");
         }
-        if (!manifest.Cases.Any(item => item.State == BenchmarkStates.Cold))
+        if (manifest.Engine?.Kind is not BenchmarkEngineKinds.LlamaCppOpenAi &&
+            !manifest.Cases.Any(item => item.State == BenchmarkStates.Cold))
             errors.Add("At least one cold case is required.");
         if (!manifest.Cases.Any(item => item.State == BenchmarkStates.Warm))
             errors.Add("At least one warm case is required.");
@@ -81,6 +87,22 @@ public static class InferenceBenchmarkProtocol
                 request.EvalDurationNanoseconds < 0)
                 errors.Add($"Request {request.CaseId} has a negative duration.");
             if (request.OverheadDurationNanoseconds < 0) errors.Add($"Request {request.CaseId} has negative overhead.");
+            if (request.StartedAt is not null && request.CompletedAt is not null && request.CompletedAt < request.StartedAt)
+                errors.Add($"Request {request.CaseId} completed before it started.");
+        }
+        if (report.SystemTelemetry is { } telemetry)
+        {
+            if (telemetry.Samples.Count == 0 && string.IsNullOrWhiteSpace(telemetry.Error))
+                errors.Add("System telemetry has no samples and no explicit error.");
+            var required = new[]
+            {
+                "gpu.engine_utilization_percent", "gpu.dedicated_bytes", "gpu.clock_mhz", "gpu.power_watts",
+                "gpu.temperature_celsius", "gpu.thermal_limit_celsius", "gpu.power_limit_watts",
+                "memory.available_bytes", "memory.committed_bytes", "memory.pages_per_second"
+            };
+            if (telemetry.Availability.Count > 0)
+                foreach (var metric in required.Where(metric => telemetry.Availability.All(item => item.Metric != metric)))
+                    errors.Add($"System telemetry availability is missing '{metric}'.");
         }
         var expected = report.Requests.GroupBy(item => new { item.CaseId, item.State })
             .Select(group => Summarize(group.Key.CaseId, group.Key.State, group.ToArray())).ToArray();
@@ -210,6 +232,14 @@ public static class InferenceBenchmarkProtocol
         if (!double.IsFinite(value.Temperature) || value.Temperature != 0) errors.Add("runner.temperature must remain 0 for the baseline matrix.");
         if (value.Think) errors.Add("runner.think must remain false for the baseline matrix.");
         if (value.GpuLayers < 0 || value.CpuLayers < 0) errors.Add("runner GPU/CPU layers cannot be negative.");
+        if (value.Sampler is { } sampler)
+        {
+            if (sampler.TopK < 0) errors.Add("runner.sampler.topK cannot be negative.");
+            if (sampler.TopP is < 0 or > 1 || sampler.MinP is < 0 or > 1)
+                errors.Add("runner sampler probabilities must be between zero and one.");
+            if (!double.IsFinite(sampler.PresencePenalty) || !double.IsFinite(sampler.RepeatPenalty))
+                errors.Add("runner sampler penalties must be finite.");
+        }
     }
 
     private static bool IsSha256(string? value) => value is { Length: 40 or 64 } && value.All(Uri.IsHexDigit);
@@ -219,6 +249,12 @@ public static class BenchmarkStates
 {
     public const string Cold = "cold";
     public const string Warm = "warm";
+}
+
+public static class BenchmarkEngineKinds
+{
+    public const string Ollama = "ollama";
+    public const string LlamaCppOpenAi = "llama.cpp-openai";
 }
 
 public sealed record InferenceBenchmarkManifest(
@@ -232,7 +268,10 @@ public sealed record InferenceBenchmarkManifest(
     int Cycles = 2,
     int WarmupRuns = 1,
     double TimeoutSeconds = 600,
-    string OllamaBaseUrl = "http://127.0.0.1:11434");
+    string OllamaBaseUrl = "http://127.0.0.1:11434",
+    BenchmarkEngine? Engine = null);
+
+public sealed record BenchmarkEngine(string Kind, string BaseUrl);
 
 public sealed record BenchmarkEnvironment(
     string OperatingSystem,
@@ -267,7 +306,17 @@ public sealed record BenchmarkRunner(
     double Temperature,
     bool Think,
     int GpuLayers,
-    int CpuLayers);
+    int CpuLayers,
+    BenchmarkSampler? Sampler = null);
+
+public sealed record BenchmarkSampler(
+    int TopK = 20,
+    double TopP = 0.95,
+    double MinP = 0,
+    double PresencePenalty = 1.5,
+    double RepeatPenalty = 1,
+    int RepeatLastN = 64,
+    int? Seed = null);
 
 public sealed record InferenceBenchmarkCase(
     string Id,
@@ -296,7 +345,8 @@ public sealed record InferenceBenchmarkReport(
     ResourceSnapshot Peak,
     ResourceSnapshot After,
     IReadOnlyList<InferenceRequestMeasurement> Requests,
-    IReadOnlyList<InferenceCaseSummary> Summaries);
+    IReadOnlyList<InferenceCaseSummary> Summaries,
+    SystemTelemetryCapture? SystemTelemetry = null);
 
 public sealed record InferenceRequestMeasurement(
     string CaseId,
@@ -324,7 +374,9 @@ public sealed record InferenceRequestMeasurement(
     bool JsonValid,
     bool RepairRequired,
     string? ResponseSha256,
-    string? Error);
+    string? Error,
+    DateTimeOffset? StartedAt = null,
+    DateTimeOffset? CompletedAt = null);
 
 public sealed record ResourceSnapshot(
     long WorkingSetBytes,
@@ -332,7 +384,48 @@ public sealed record ResourceSnapshot(
     long ModelTotalBytes,
     long ModelVramBytes,
     int ProcessCount,
-    string? UnavailableReason);
+    string? UnavailableReason,
+    long? AvailableRamBytes = null,
+    long? CommittedBytes = null,
+    long? CommitLimitBytes = null);
+
+public sealed record SystemTelemetryCapture(
+    string Source,
+    int IntervalMilliseconds,
+    IReadOnlyList<TelemetryCounterStatus> Availability,
+    IReadOnlyList<SystemTelemetrySample> Samples,
+    string? Error = null);
+
+public sealed record TelemetryCounterStatus(string Metric, bool Available, string Source, string? Reason);
+public sealed record SystemTelemetrySample(
+    DateTimeOffset Timestamp,
+    MemoryTelemetry Memory,
+    IReadOnlyList<GpuAdapterTelemetry> GpuAdapters,
+    IReadOnlyList<GpuEngineTelemetry> GpuEngines,
+    IReadOnlyList<ConcurrentProcessTelemetry> Processes);
+public sealed record MemoryTelemetry(
+    long AvailableBytes,
+    long CommittedBytes,
+    long CommitLimitBytes,
+    double PagesPerSecond,
+    double PageReadsPerSecond,
+    double PageWritesPerSecond);
+public sealed record GpuAdapterTelemetry(
+    string AdapterLuid,
+    long DedicatedBytes,
+    long SharedBytes,
+    long TotalCommittedBytes);
+public sealed record GpuEngineTelemetry(
+    int? ProcessId,
+    string? AdapterLuid,
+    string? EngineType,
+    double UtilizationPercent);
+public sealed record ConcurrentProcessTelemetry(
+    int ProcessId,
+    string Name,
+    double CpuUtilizationPercent,
+    long WorkingSetBytes,
+    long PrivateBytes);
 
 public sealed record InferenceCaseSummary(
     string CaseId,

@@ -56,6 +56,19 @@ public sealed class InferenceBenchmarkProtocolTests
     }
 
     [Fact]
+    public void Direct_llama_cpp_decode_arm_does_not_require_a_cold_case()
+    {
+        var baseline = Manifest(new string('a', 64));
+        var direct = baseline with
+        {
+            Cases = [baseline.Cases.Single(item => item.State == BenchmarkStates.Warm)],
+            Engine = new(BenchmarkEngineKinds.LlamaCppOpenAi, "http://127.0.0.1:59321")
+        };
+
+        Assert.Empty(InferenceBenchmarkProtocol.Validate(direct));
+    }
+
+    [Fact]
     public void Distribution_uses_median_and_nearest_rank_p95()
     {
         var summary = InferenceBenchmarkProtocol.Distribution(Enumerable.Range(1, 20).Select(value => (double)value));
@@ -95,6 +108,31 @@ public sealed class InferenceBenchmarkProtocolTests
         var json = JsonSerializer.Serialize(report, InferenceBenchmarkProtocol.JsonOptions);
         Assert.DoesNotContain("fixed synthetic input", json, StringComparison.Ordinal);
         Assert.DoesNotContain("message.content", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Telemetry_report_records_unavailable_counters_without_sensitive_text()
+    {
+        var capture = new SystemTelemetryCapture(
+            "test", 1000,
+            [
+                new("gpu.engine_utilization_percent", true, "WDDM", null),
+                new("gpu.dedicated_bytes", true, "WDDM", null),
+                new("gpu.clock_mhz", false, "unavailable", "no provider"),
+                new("gpu.power_watts", false, "unavailable", "no provider"),
+                new("gpu.temperature_celsius", false, "unavailable", "no provider"),
+                new("gpu.thermal_limit_celsius", false, "unavailable", "no provider"),
+                new("gpu.power_limit_watts", false, "unavailable", "no provider"),
+                new("memory.available_bytes", true, "CIM", null),
+                new("memory.committed_bytes", true, "CIM", null),
+                new("memory.pages_per_second", true, "CIM", null)
+            ],
+            [new(DateTimeOffset.UtcNow, new(1, 2, 3, 0, 0, 0), [], [], [new(123, "llama-server", 50, 4, 5)])]);
+        var json = JsonSerializer.Serialize(capture, InferenceBenchmarkProtocol.JsonOptions);
+
+        Assert.Contains("gpu.clock_mhz", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("commandLine", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Return the integers", json, StringComparison.Ordinal);
     }
 
     [Fact]

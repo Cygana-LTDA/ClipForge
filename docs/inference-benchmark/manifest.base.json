@@ -1,7 +1,7 @@
 {
   "protocolVersion": "inference-benchmark-v1",
   "armId": "baseline-auto-batch-auto-predict-2048",
-  "clipForgeCommit": "e016af01f6d3ac13f4d8bd7400a07c36bbc5fe10",
+  "clipForgeCommit": "49ddb050fc108a49d4cdbc0fe9d131e9a41e9955",
   "environment": {
     "operatingSystem": "Windows 11",
     "backend": "ROCm/HIP gfx1200",
@@ -12,7 +12,7 @@
     "totalVramBytes": 8589934592,
     "gpuClockMegahertz": null,
     "gpuUtilizationPercent": null,
-    "gpuTelemetryUnavailableReason": "Reliable GPU clock/utilization counters are not exposed to the harness on this Windows installation; capture them externally if an auditable counter becomes available.",
+    "gpuTelemetryUnavailableReason": "Clock, power, temperature and limit counters are unavailable; synchronized WDDM utilization/VRAM and system memory/paging are captured in systemTelemetry.",
     "concurrentProcesses": ["ChatGPT", "brave", "Discord", "MsMpEng"]
   },
   "model": {
@@ -35,7 +35,16 @@
     "temperature": 0,
     "think": false,
     "gpuLayers": 33,
-    "cpuLayers": 0
+    "cpuLayers": 0,
+    "sampler": {
+      "topK": 20,
+      "topP": 0.95,
+      "minP": 0,
+      "presencePenalty": 1.5,
+      "repeatPenalty": 1,
+      "repeatLastN": 64,
+      "seed": null
+    }
   },
   "cases": [
     {
