@@ -845,22 +845,34 @@ somente por tempo total.
 
 - [ ] Repetir o baseline quando o usuário observar lentidão, antes de reiniciar,
   preservando o estado lento como evidência em vez de tentar corrigi-lo por
-  configuração.
-- [ ] Capturar de forma sincronizada clocks, potência, temperatura, utilização,
+  configuração. Em 12/11 o llama.cpp direto reproduziu 8,00–8,92 tok/s sob
+  jogo/vídeo e pressão severa de RAM, mas o baseline Ollama não foi repetido
+  nesse mesmo intervalo; a recorrência não controlada continua pendente.
+- [x] Capturar de forma sincronizada clocks, potência, temperatura, utilização,
   limite térmico/energético, VRAM, paginação e processos concorrentes durante a
   transição rápido → lento. Registrar indisponibilidade de contador; não inferir
-  valores ausentes.
+  valores ausentes. O harness agora alinha chamadas com WDDM, VRAM, RAM,
+  commit/paginação e processos; clock, potência, temperatura e limites foram
+  registrados honestamente como indisponíveis nesta instalação.
 - [ ] Comparar ROCm e Vulkan na mesma dGPU, com payload, modelo, digest e
   parâmetros iguais e reboot/ordem controlados. CPU serve apenas como controle.
-- [ ] Executar llama.cpp direto primeiro como braço do microbenchmark, usando o
+  Os braços foram executados na RX 9060 XT e Vulkan repetiu 82,56/83,61 tok/s,
+  mas a repetição ROCm foi contaminada por jogo/vídeo e paginação; falta o par
+  limpo em ordem invertida para concluir.
+- [x] Executar llama.cpp direto primeiro como braço do microbenchmark, usando o
   mesmo GGUF, template, schema e sampler. Só depois considerar o provider atrás
-  de `IHighlightProvider`.
-- [ ] Usar os braços para localizar, sem antecipar causa: Ollama lento e
+  de `IHighlightProvider`. O braço direto usa o GGUF/projector locais do Ollama,
+  ChatML, schema, contexto 8k e sampler efetivo, sem provider novo.
+- [x] Usar os braços para localizar, sem antecipar causa: Ollama lento e
   llama.cpp rápido sugere lifecycle/política do Ollama; ROCm lento e Vulkan
   rápido sugere trilha ROCm/driver; todos lentos sugerem estado externo comum.
   Cada leitura continua sendo hipótese até repetir em dois ciclos.
-- [ ] Manter defaults produtivos atuais enquanto o isolamento não produzir uma
+  Em 12/11 ambos os backends diretos ficaram lentos sob contenção, compatível
+  com estado externo comum, sem provar causa.
+- [x] Manter defaults produtivos atuais enquanto o isolamento não produzir uma
   correção repetível. Reboot pode ser mitigação temporária, nunca solução.
+
+Evidência e limites: [resultado P0.1 de 12/11](inference-benchmark/results/2026-11-12-p01-causal-isolation.md).
 
 ### P1 — melhorias de software
 

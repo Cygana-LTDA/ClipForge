@@ -89,6 +89,18 @@ public sealed class InferenceBenchmarkProtocolTests
     }
 
     [Fact]
+    public void Summary_counts_deterministic_semantic_failures()
+    {
+        var measurement = new InferenceRequestMeasurement(
+            "decode-fixed", "warm", new string('a', 64), 1, 1,
+            1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, null, 1, 1,
+            200, true, "stop", true, false, new string('b', 64), null,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, false);
+
+        Assert.Equal(1, InferenceBenchmarkProtocol.Summarize("decode-fixed", "warm", [measurement]).SemanticInvalidCount);
+    }
+
+    [Fact]
     public void Structured_report_validates_without_prompt_or_raw_response()
     {
         var manifest = Manifest(new string('a', 64));

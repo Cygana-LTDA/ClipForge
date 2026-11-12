@@ -205,6 +205,24 @@ aprovado localmente, a regressão intermitente ainda não tem causa, e prompt,
 provider ou transcrição alternativos exigiriam novos artefatos e gates. Nenhum
 modelo grande foi baixado e nenhum provider ou worker foi alterado.
 
+### Resultado parcial do P0.1 em 12/11/2026
+
+O braço llama.cpp direto foi implementado antes de qualquer provider, usando o
+GGUF/projector locais, ChatML, JSON Schema, sampler efetivo e contexto 8.192.
+Em baixa concorrência, ROCm mediu 71,04 tok/s e Vulkan 82,56/83,61 tok/s. Sob
+jogo, vídeo, commit próximo do limite e paginação, ROCm caiu para 8,18 tok/s e
+Vulkan para 16,97 tok/s. Portanto o regime lento não depende da API externa do
+Ollama e é compatível com estado externo comum. A carga não foi controlada e os
+contadores de clock/potência/temperatura não existem nesta instalação, então
+isso não demonstra mecanismo nem exclui sensibilidade diferente dos backends.
+
+A repetição ROCm limpa em ordem invertida continua pendente; logo Vulkan não é
+promovido. Os hashes de resposta também diferiram por backend, embora fossem
+estáveis dentro de cada braço, de modo que equivalência semântica não foi
+aprovada. A validação exata do payload sintético passou a ser calculada em
+memória nas campanhas futuras. Evidência completa:
+[resultado P0.1](inference-benchmark/results/2026-11-12-p01-causal-isolation.md).
+
 ### P1 — melhorias de software comparáveis
 
 1. Comparar Q4_K_M e Q5_K_M do mesmo Qwen 3.5 4B, primeiro tecnicamente e

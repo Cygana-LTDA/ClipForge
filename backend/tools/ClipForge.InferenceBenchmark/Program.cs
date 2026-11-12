@@ -183,6 +183,7 @@ static async Task<InferenceRequestMeasurement> MeasureAsync(
         string? responseHash = null;
         try { responseHash = InferenceBenchmarkProtocol.CanonicalJsonHash(content); }
         catch (JsonException) { jsonValid = false; }
+        var semanticValid = ValidateSyntheticCase(item.Configuration.Id, content, jsonValid);
         var uncached = Math.Max(0, envelope.PromptEvalCount - envelope.PromptEvalCachedCount);
         return new(item.Configuration.Id, item.Configuration.State, item.Configuration.PayloadSha256,
             cycle, repetition, elapsed.Ticks * 100L,
@@ -194,7 +195,7 @@ static async Task<InferenceRequestMeasurement> MeasureAsync(
             envelope.EvalDuration > 0 ? envelope.EvalCount * 1_000_000_000d / envelope.EvalDuration : null,
             envelope.EvalCount > 0 ? envelope.EvalDuration / 1_000_000d / envelope.EvalCount : null,
             (int)response.StatusCode, envelope.Done, envelope.DoneReason, jsonValid,
-            item.Configuration.RepairRequired, responseHash, null, startedAt, DateTimeOffset.UtcNow);
+            item.Configuration.RepairRequired, responseHash, null, startedAt, DateTimeOffset.UtcNow, semanticValid);
     }
     catch (OperationCanceledException)
     {
@@ -260,6 +261,7 @@ static async Task<InferenceRequestMeasurement> MeasureLlamaCppAsync(
         string? responseHash = null;
         try { responseHash = InferenceBenchmarkProtocol.CanonicalJsonHash(content); }
         catch (JsonException) { jsonValid = false; }
+        var semanticValid = ValidateSyntheticCase(item.Configuration.Id, content, jsonValid);
         return new(item.Configuration.Id, item.Configuration.State, item.Configuration.PayloadSha256,
             cycle, repetition, wallNanoseconds, promptNanoseconds + predictedNanoseconds, 0,
             promptNanoseconds, predictedNanoseconds,
@@ -269,7 +271,7 @@ static async Task<InferenceRequestMeasurement> MeasureLlamaCppAsync(
             predictedMilliseconds > 0 ? outputTokens * 1_000d / predictedMilliseconds : null,
             outputTokens > 0 ? predictedMilliseconds / outputTokens : null,
             (int)response.StatusCode, true, finishReason, jsonValid, item.Configuration.RepairRequired,
-            responseHash, null, startedAt, DateTimeOffset.UtcNow);
+            responseHash, null, startedAt, DateTimeOffset.UtcNow, semanticValid);
     }
     catch (OperationCanceledException)
     {
@@ -279,6 +281,30 @@ static async Task<InferenceRequestMeasurement> MeasureLlamaCppAsync(
     {
         return Failed(item, cycle, repetition, Stopwatch.GetElapsedTime(started), 0,
             "invalid_llama_cpp_response:" + exception.GetType().Name, startedAt);
+    }
+}
+
+static bool? ValidateSyntheticCase(string caseId, string content, bool jsonValid)
+{
+    if (caseId != "decode-fixed") return null;
+    if (!jsonValid) return false;
+    try
+    {
+        using var document = JsonDocument.Parse(content);
+        if (!document.RootElement.TryGetProperty("values", out var values) ||
+            values.ValueKind != JsonValueKind.Array || values.GetArrayLength() != 256)
+            return false;
+        var expected = 0;
+        foreach (var value in values.EnumerateArray())
+        {
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var actual) || actual != expected++)
+                return false;
+        }
+        return expected == 256;
+    }
+    catch (JsonException)
+    {
+        return false;
     }
 }
 

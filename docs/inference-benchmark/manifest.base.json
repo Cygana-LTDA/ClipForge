@@ -1,7 +1,7 @@
 {
   "protocolVersion": "inference-benchmark-v1",
   "armId": "baseline-auto-batch-auto-predict-2048",
-  "clipForgeCommit": "49ddb050fc108a49d4cdbc0fe9d131e9a41e9955",
+  "clipForgeCommit": "08a389ee8934640617732567c06cc3929582bcec",
   "environment": {
     "operatingSystem": "Windows 11",
     "backend": "ROCm/HIP gfx1200",

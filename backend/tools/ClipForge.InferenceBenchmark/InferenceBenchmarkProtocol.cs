@@ -125,7 +125,8 @@ public static class InferenceBenchmarkProtocol
             requests.Count(item => item.DoneReason == "length"),
             requests.Count(item => !item.JsonValid),
             requests.Count(item => item.RepairRequired),
-            requests.Count(item => item.Error is not null));
+            requests.Count(item => item.Error is not null),
+            requests.Count(item => item.SemanticValid is false));
     }
 
     public static DistributionSummary? Distribution(IEnumerable<double> source)
@@ -376,7 +377,8 @@ public sealed record InferenceRequestMeasurement(
     string? ResponseSha256,
     string? Error,
     DateTimeOffset? StartedAt = null,
-    DateTimeOffset? CompletedAt = null);
+    DateTimeOffset? CompletedAt = null,
+    bool? SemanticValid = null);
 
 public sealed record ResourceSnapshot(
     long WorkingSetBytes,
@@ -438,7 +440,8 @@ public sealed record InferenceCaseSummary(
     int TruncationCount,
     int InvalidJsonCount,
     int RepairCount,
-    int ErrorCount);
+    int ErrorCount,
+    int SemanticInvalidCount = 0);
 
 public sealed record DistributionSummary(
     int Count,

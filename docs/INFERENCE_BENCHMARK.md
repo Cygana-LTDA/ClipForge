@@ -72,3 +72,31 @@ para comparar llama.cpp direto e Ollama, e ROCm e Vulkan, no estado rápido e no
 estado lento. A finalidade inicial desses braços é localizar a camada da falha,
 não promover uma substituição. Se a lentidão reaparecer, execute o baseline e
 capture a telemetria antes de reiniciar o PC.
+
+## P0.1: llama.cpp direto e estado sincronizado
+
+O harness também aceita `engine.kind=llama.cpp-openai`. Os manifestos
+`manifest.direct-rocm.json` e `manifest.direct-vulkan.json` fixam o mesmo GGUF,
+projector, ChatML, JSON Schema, contexto 8192, batch/ubatch, Flash auto e
+sampler observado no slot do Ollama. O launcher usa apenas os binários e pesos
+locais, fixa `ROCm0` ou `Vulkan0` e não altera o provider produtivo:
+
+```powershell
+./scripts/run-direct-llama-benchmark.ps1 -Backend rocm `
+  -ManifestPath docs/inference-benchmark/manifest.direct-rocm.json `
+  -OutputPath artifacts/inference/p01/direct-rocm.json
+./scripts/run-direct-llama-benchmark.ps1 -Backend vulkan `
+  -ManifestPath docs/inference-benchmark/manifest.direct-vulkan.json `
+  -OutputPath artifacts/inference/p01/direct-vulkan.json
+```
+
+Cada chamada recebe timestamps e é correlacionada com amostras de WDDM/Windows:
+utilização por engine, PID e LUID; memória dedicada/compartilhada; RAM, commit,
+paginação e processos concorrentes. Clock, potência, temperatura e limites são
+gravados como indisponíveis quando não existe provider auditável. Não preencha
+esses campos por inferência.
+
+Jogo, vídeo, navegador ou outra carga na dGPU/RAM invalidam uma comparação
+pareada, mas a rodada deve ser preservada como observação contended. Repita os
+braços em ambas as ordens sob baixa concorrência antes de promover qualquer
+backend. Resultado atual: [P0.1 em 12/11/2026](inference-benchmark/results/2026-11-12-p01-causal-isolation.md).
