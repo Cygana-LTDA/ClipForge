@@ -153,6 +153,36 @@ Referências primárias para esta matriz:
    a política efetiva de manter o modelo entre chunks e descarregar entre
    modelos do benchmark.
 
+### Resultado implementado em 12/11/2026
+
+O P0 foi implementado sem mudar os defaults produtivos. A telemetria agora é
+persistida por chamada/tentativa com durações separadas de load, prefill e
+decode, contagens, cache hit, tok/s, ms/token e overhead; prompt, transcript e
+resposta bruta continuam descartados. `keep_alive=5m` e `num_batch` opcional
+entram no request, configuração e fingerprint.
+
+O harness `inference-benchmark-v1` usa payloads sintéticos fixos, distingue
+cold/warm, alterna a ordem, descarrega entre braços e registra versões,
+backend, modelo/digest/quantização, runner, RAM/VRAM, medianas e p95. Os testes
+validam tanto o protocolo quanto os relatórios versionados. Protocolo e uso:
+[INFERENCE_BENCHMARK.md](INFERENCE_BENCHMARK.md). Resultados:
+[2026-11-12-summary.md](inference-benchmark/results/2026-11-12-summary.md).
+
+A queda foi reproduzida como uma transição dentro do mesmo servidor: o decode
+fixo saiu de aproximadamente 75 tok/s para 9,5 tok/s, permaneceu lento após
+reinício apenas do Ollama e voltou a 73,87 tok/s após reboot completo do PC.
+Isso confirma a intermitência e o local do gargalo, não a causa. Flash `on`
+melhorou apenas 0,5% contra auto; Flash off piorou; batch 512/1024 não trouxe
+ganho. Os tetos 1536/1280 passaram somente o gate técnico, durante o estado
+lento, e não o editorial. Assim, Flash auto, batch auto, `num_predict=2048`,
+`num_ctx=8192`, KV F16 e Ollama permanecem inalterados.
+
+A infraestrutura já permite um futuro braço Q5_K_M pelo mesmo contrato de
+modelo/digest/quantização. Os demais P1 não foram iniciados: não há peso Q5
+aprovado localmente, a regressão intermitente ainda não tem causa, e prompt,
+provider ou transcrição alternativos exigiriam novos artefatos e gates. Nenhum
+modelo grande foi baixado e nenhum provider ou worker foi alterado.
+
 ### P1 — melhorias de software comparáveis
 
 1. Comparar Q4_K_M e Q5_K_M do mesmo Qwen 3.5 4B, primeiro tecnicamente e

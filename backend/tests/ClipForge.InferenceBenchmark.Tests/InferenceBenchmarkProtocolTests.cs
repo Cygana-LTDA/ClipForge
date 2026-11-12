@@ -97,7 +97,36 @@ public sealed class InferenceBenchmarkProtocolTests
         Assert.DoesNotContain("message.content", json, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Committed_measurement_artifacts_are_valid_and_do_not_embed_payload_text()
+    {
+        var root = FindRepositoryRoot();
+        var results = Path.Combine(root, "docs", "inference-benchmark", "results");
+        var reports = Directory.GetFiles(results, "*.json");
+
+        Assert.NotEmpty(reports);
+        foreach (var path in reports)
+        {
+            var json = File.ReadAllText(path);
+            var report = JsonSerializer.Deserialize<InferenceBenchmarkReport>(
+                json, InferenceBenchmarkProtocol.JsonOptions);
+            Assert.NotNull(report);
+            Assert.Empty(InferenceBenchmarkProtocol.ValidateReport(report));
+            Assert.DoesNotContain("timer drifted because two clocks", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("Return the integers from 0 through 255", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("<sample>", json, StringComparison.Ordinal);
+        }
+    }
+
     private static ResourceSnapshot Resource() => new(1, 1, 1, 1, 1, null);
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new DirectoryNotFoundException("ClipForge repository root not found.");
+    }
 
     private static InferenceBenchmarkManifest Manifest(string payloadHash) => new(
         InferenceBenchmarkProtocol.CurrentVersion,

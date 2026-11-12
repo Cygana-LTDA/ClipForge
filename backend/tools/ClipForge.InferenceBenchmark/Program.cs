@@ -308,7 +308,9 @@ sealed class ResourceSampler : IAsyncDisposable
         _peak = initial;
         _task = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+            // /api/ps is intentionally sampled at a low rate. Faster polling
+            // adds server/log contention to the workload being measured.
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             try
             {
                 while (await timer.WaitForNextTickAsync(_stop.Token))

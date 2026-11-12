@@ -804,20 +804,29 @@ Relatório, fontes e protocolo completo:
 
 ### P0 — medição e ajustes simples
 
-- [ ] Persistir por chamada `prompt_eval_duration`, `eval_duration`, contagens,
-  cache hit e taxas, que o Ollama já retorna, sem alterar o resultado editorial.
-- [ ] Criar microbenchmark técnico separado do harness editorial, com payloads
-  fixos, estado frio/quente, metadados do backend/driver/runner e mediana/p95.
-- [ ] Reproduzir a queda de decode após reinício e em pelo menos dois ciclos
-  independentes antes de atribuir causa ou promover configuração.
-- [ ] Comparar Flash Attention `auto/1/0` apenas como diagnóstico e
-  `num_batch` automático/512/1024, alterando uma variável por vez.
-- [ ] Testar tetos `num_predict` 1536/1280 contra 2048, exigindo zero
-  truncamento, zero JSON inválido e nenhum aumento de reparos.
-- [ ] Manter `num_ctx=8192`: prompts observados chegaram perto de 6,7k tokens e
+- [x] Persistir por chamada `prompt_eval_duration`, `eval_duration`, contagens,
+  cache hit, taxas e overhead, sem prompt, transcript ou resposta bruta.
+- [x] Criar microbenchmark técnico separado do harness editorial, com payloads
+  sintéticos fixos, cold/warm, metadados do backend/driver/runner, RAM/VRAM,
+  mediana/p95 e validação dos artefatos em testes.
+- [x] Reproduzir a queda de decode em dois ciclos e repetir após reinício do
+  Ollama e do PC. A transição 74,40 → 8,48 tok/s ocorreu dentro de um ciclo;
+  reinício só do Ollama não recuperou, enquanto reboot completo restaurou
+  73,87 tok/s. A causa permanece aberta.
+- [x] Comparar Flash Attention `auto/1/0` e `num_batch` auto/512/1024, uma
+  variável por braço. Nenhum atingiu ganho mediano de 10%; `auto` foi mantido.
+- [x] Testar `num_predict` 1536/1280 contra 2048. O corpus técnico teve zero
+  truncamento, JSON inválido ou erro e hashes iguais, mas os braços foram
+  contaminados pela transição lenta e não passaram pelo gate editorial; 2048
+  permanece o default.
+- [x] Manter `num_ctx=8192`: prompts observados chegaram perto de 6,7k tokens e
   saídas perto de 1,1k; 4k não comporta o contrato atual.
-- [ ] Registrar `keep_alive` explicitamente para reprodução, mantendo o modelo
-  entre chunks e descarregando deliberadamente entre modelos do benchmark.
+- [x] Registrar `keep_alive=5m` explicitamente para reprodução, mantendo o
+  modelo entre chunks e descarregando deliberadamente entre braços.
+
+Evidência estruturada e decisões:
+[microbenchmark de inferência](INFERENCE_BENCHMARK.md) e
+[resumo medido](inference-benchmark/results/2026-11-12-summary.md).
 
 Critério de aceite dos ajustes simples: ganho mediano de pelo menos 10% na
 métrica-alvo em dois ciclos, p95 no máximo 5% pior, estabilidade de 30 minutos,
@@ -828,7 +837,9 @@ somente por tempo total.
 ### P1 — melhorias de software
 
 - [ ] Comparar Q4_K_M e Q5_K_M do mesmo `qwen3.5:4b`; desempenho vem do
-  microbenchmark e qualidade de revisão editorial cega posterior.
+  microbenchmark e qualidade de revisão editorial cega posterior. O manifesto
+  já versiona digest/arquitetura/quantização, mas o peso Q5_K_M não está
+  instalado e não foi baixado apenas para este experimento.
 - [ ] Fazer A/B de compactação do prompt/schema textual sem remover o JSON
   Schema v2 enviado ao runtime, a defesa contra transcript não confiável ou a
   validação determinística.
