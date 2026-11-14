@@ -1,0 +1,4 @@
+interface:
+  display_name: "ClipForge Clip Producer"
+  short_description: "Promove candidatos e renderiza cortes autorizados"
+  default_prompt: "Use $clipforge-clip-producer para criar cortes a partir dos candidatos importados deste projeto do ClipForge."
