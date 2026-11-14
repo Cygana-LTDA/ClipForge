@@ -49,6 +49,22 @@ public sealed class CandidateReviewService(
         intervalError = ProjectValidation.ValidateInterval(timestamps.StartSeconds, timestamps.EndSeconds, project.DurationSeconds);
         if (intervalError is not null) throw new ArgumentException(intervalError, nameof(request));
 
+        db.CandidateReviewEvents.Add(new CandidateReviewEvent
+        {
+            Id = Guid.NewGuid(),
+            ClipCandidateId = candidate.Id,
+            PreviousState = candidate.ReviewState,
+            NewState = state,
+            PreviousStartWordIndex = candidate.StartWordIndex,
+            PreviousEndWordIndex = candidate.EndWordIndex,
+            NewStartWordIndex = range.StartWordIndex,
+            NewEndWordIndex = range.EndWordIndex,
+            PreviousStartSeconds = candidate.StartSeconds,
+            PreviousEndSeconds = candidate.EndSeconds,
+            NewStartSeconds = timestamps.StartSeconds,
+            NewEndSeconds = timestamps.EndSeconds
+        });
+
         candidate.StartWordIndex = range.StartWordIndex;
         candidate.EndWordIndex = range.EndWordIndex;
         candidate.StartSeconds = timestamps.StartSeconds;

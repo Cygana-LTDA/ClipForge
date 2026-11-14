@@ -30,7 +30,7 @@ O frontend usa fontes do Windows e assets locais para continuar funcional sem in
 
 ## ADR-008 — Timestamps por palavra e CPU em lote
 
-O worker usa `word_timestamps`, idioma inglês fixo, 10 das 12 threads lógicas e lote 8 no Ryzen 5 7600X. As palavras guardam início, fim e confiança. As legendas são reconstruídas em grupos de até 38 caracteres/5 segundos e separadas quando há mais de um segundo de silêncio. Dois threads ficam livres para a interface e o Windows.
+O worker usa `word_timestamps`, idioma inglês fixo, 10 das 12 threads lógicas e lote 8 no Ryzen 5 7600X. As palavras guardam início, fim e confiança. As legendas são reconstruídas em grupos de até 32 caracteres/5 segundos e separadas quando há mais de um segundo de silêncio. Dois threads ficam livres para a interface e o Windows. O limite menor favorece leitura em 9:16 sem aumentar a fonte nem criar blocos densos.
 
 ## ADR-009 — yt-dlp pela CLI com contratos JSON
 
@@ -208,3 +208,112 @@ condicionais favoráveis. A repetição calibrada reduziu falhas de 17/18 para
 de borda aceitáveis. O corpus permaneceu em uma fonte independente. Por isso a
 Fase 2G continua bloqueada e o modelo padrão não muda antes de uma avaliação
 com fontes independentes suficientes.
+
+## ADR-019 — Seleção local removida e dados históricos preservados
+
+Em 12 de novembro de 2026, as partes operacionais das ADR-014, ADR-015,
+ADR-016 e ADR-018 relacionadas a Ollama, execução de análise e benchmark local
+foram substituídas. O provider, health check, prompt, análise de áudio,
+orquestração e ferramentas de benchmark deixam o produto e a instalação.
+
+`ClipForge.Core` continua contendo os contratos determinísticos independentes
+de provider. `AnalysisRun`, `AnalysisChunk`, `AnalysisInferenceAttempt`,
+`ClipCandidate`, suas migrations e campos legados de `Job` permanecem no modelo
+para abrir bancos existentes e permitir consulta, revisão e promoção dos
+candidatos históricos. Não há migration destrutiva.
+
+O `JobQueue` não executa mais `analyze`. Se encontrar um job antigo pendente,
+marca job e execução como cancelados com uma explicação, sem apagar checkpoints
+ou candidatos. A geração de novos candidatos será redesenhada depois como
+intercâmbio explícito de arquivos; esse fluxo não faz parte do P0.
+
+## ADR-020 — Intercâmbio com GPT usa arquivos versionados e identidade forte
+
+O primeiro incremento do P1 não integra uma API nem reintroduz provider de LLM.
+`clipforge.analysis-package` v1 exporta a snapshot da revisão atual com projeto,
+revisão, SHA-256, contexto, limites e palavras indexadas. O retorno usa
+`clipforge.candidate-import` v1, que fixa a mesma identidade e encapsula o
+`candidateDocument` v2 já validado pelo núcleo.
+
+O envelope v1 permanece como compatibilidade histórica; a proveniência
+comparável foi adicionada depois pela ADR-022 no envelope v2.
+
+Projeto, revisão atual e hash são gates anteriores à persistência. O contrato
+externo não aceita timestamps de candidatos; `WordTimestampMapper`,
+`BoundaryRefiner` e `CandidateDeduplicator` continuam sendo as autoridades
+locais. Erros de raiz/identidade são atômicos. Erros exclusivamente locais a um
+candidato podem preservar irmãos válidos, mas o candidato inválido nunca é
+corrigido, limitado ou persistido silenciosamente.
+
+Lotes aceitos reutilizam `AnalysisRun` e `ClipCandidate` com provider
+`gpt-file-import`, sem migration e sem `Job`. Um fingerprint do contrato,
+identidade e documento torna a importação idempotente. Scores editoriais são
+preservados como componentes; o ranking legado não é executado neste incremento
+e revisão/promoção continuam explícitas.
+
+## ADR-021 — Skill editorial é versionada e não replica o núcleo determinístico
+
+A primeira Skill editorial fica versionada como
+`clipforge-editorial-selection` 1.0.0 no repositório. Ela aceita exclusivamente
+`clipforge.analysis-package` v1 e produz exclusivamente
+`clipforge.candidate-import` v1 com `candidateDocument` v2. A responsabilidade
+da Skill termina na seleção e descrição editorial de intervalos de palavras;
+schema, identidade, duração, cobertura, timestamps, boundaries, deduplicação,
+persistência e revisão continuam no ClipForge.
+
+Gancho, contexto, desenvolvimento e payoff são avaliados conforme a receita do
+conteúdo e o objetivo informado. Sem objetivo explícito, a Skill procura os
+melhores trechos autossuficientes sem inventar audiência ou campanha. O gancho
+é literal, evidências são somente intervalos internos e candidatos incompletos,
+redundantes, inventados ou dependentes de contexto ausente são omitidos. Zero
+candidatos permanece uma resposta válida.
+
+Pesquisa externa é opcional e limitada a conferir afirmações factuais
+materiais. Ela não vira evidência, não altera a transcrição e não pode justificar
+previsões de viralização. Dois fixtures positivos e um catálogo de rejeições
+mantêm a rubrica observável; os positivos passam pelo parser real do núcleo para
+evitar uma segunda implementação das regras determinísticas.
+
+Esta primeira versão permanece arquivada. A ADR-022 define a evolução 1.1.0 do
+envelope, sem mudar a rubrica editorial 1.0.0.
+
+## ADR-022 — Qualidade usa avaliações humanas append-only e comparação pareada
+
+O P3 introduz `clipforge.candidate-import` v2 com proveniência fechada da Skill
+e da rubrica. A v1 continua aceita, mas é identificada como `unreported-v1`:
+nenhuma versão histórica é adivinhada. A Skill 1.1.0 altera apenas o envelope e
+mantém a rubrica 1.0.0; a Skill 1.0.0 foi arquivada.
+
+Revisões operacionais geram `CandidateReviewEvent` com estado e boundaries
+anteriores e novos. Notas de completude, gancho, payoff, bordas e redundância
+existem somente quando um humano envia `EditorialQualityEvaluation`. Registros
+são append-only e relatórios usam a última revisão por candidato/avaliador,
+mantendo as anteriores auditáveis. Comparações entre versões só são chamadas de
+pareadas quando compartilham revisões de transcrição; amostras pequenas recebem
+aviso e não alimentam aprendizado automático.
+
+## ADR-023 — EditRevision é a fonte única do preview e do render editado
+
+O P4 usa `clipforge.edit-document` v1 persistido em `EditRevision` imutável.
+Salvar cria um novo nó; undo/redo move o ponteiro de `Clip` sem reescrever
+revisões, transcrição ou mídia original. O documento contém intervalo, crop,
+escala, posição, volume, fades e cues relativos ao corte.
+
+Preview e FFmpeg derivam desse mesmo documento. Um job fixa `EditRevisionId` e
+grava a saída em diretório da revisão; se o ponteiro mudar durante o trabalho,
+o resultado antigo não substitui o atual. O formato legado de `Clip` continua
+funcional para registros sem revisão de edição.
+
+## ADR-024 — P5 começa por arquivos autorizados e preparação sem execução externa
+
+Métricas reais entram por `clipforge.performance-import` v1 fechado, atômico e
+idempotente. Cada origem carrega referências de conta e autorização; cada
+observação aponta para um `Clip` local. A relação com candidato e versão da
+Skill é preservada quando o corte nasceu de promoção, mas desempenho observado
+não é tratado como previsão de viralização.
+
+A automação interna pode sugerir projetos elegíveis e preparar um ZIP com
+pacotes existentes somente após aprovação humana explícita. Ela não chama GPT,
+não baixa mídia e não publica. Conectores diretos, visão computacional e
+publicação exigem decisão posterior de provedor, conta, escopo, credenciais e
+política de aprovação.

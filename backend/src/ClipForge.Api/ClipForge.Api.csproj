@@ -19,8 +19,4 @@
     <ProjectReference Include="..\ClipForge.Core\ClipForge.Core.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Include="Prompts\*.txt" />
-  </ItemGroup>
-
 </Project>

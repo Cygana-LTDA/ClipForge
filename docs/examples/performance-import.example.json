@@ -1,0 +1,28 @@
+{
+  "contract": "clipforge.performance-import",
+  "schemaVersion": 1,
+  "source": {
+    "provider": "manual-export",
+    "accountReference": "conta-ou-workspace-autorizado",
+    "authorizationReference": "exportação aprovada pelo responsável"
+  },
+  "observations": [
+    {
+      "clipId": "11111111-1111-4111-8111-111111111111",
+      "campaignId": "campanha-opcional",
+      "assetId": "criativo-opcional",
+      "observedAt": "2026-11-13T12:00:00-03:00",
+      "metrics": {
+        "views": 0,
+        "impressions": 0,
+        "clicks": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "watchTimeSeconds": null,
+        "spend": null,
+        "currency": null
+      }
+    }
+  ]
+}

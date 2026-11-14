@@ -1,0 +1,4 @@
+interface:
+  display_name: "Seleção editorial ClipForge"
+  short_description: "Seleciona cortes editoriais de pacotes ClipForge"
+  default_prompt: "Use $clipforge-editorial-selection com este pacote de análise e gere o JSON de importação."

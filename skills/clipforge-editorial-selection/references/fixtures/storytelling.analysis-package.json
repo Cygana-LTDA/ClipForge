@@ -1,0 +1,84 @@
+{
+  "contract": "clipforge.analysis-package",
+  "schemaVersion": 1,
+  "exportedAt": "2026-11-13T12:05:00Z",
+  "project": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "name": "A reunião perdida",
+    "originalFileName": "reuniao.mp4"
+  },
+  "transcriptRevision": {
+    "id": "44444444-4444-4444-8444-444444444444",
+    "schemaVersion": 1,
+    "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "language": "pt",
+    "durationSeconds": 20.5,
+    "wordCount": 34
+  },
+  "context": {
+    "originalCreator": "Fixture ClipForge",
+    "sourceReference": null
+  },
+  "candidateLimits": {
+    "minimumDurationSeconds": 15.0,
+    "maximumDurationSeconds": 75.0,
+    "minimumSpokenWordCount": 8,
+    "minimumSpeechCoverageRatio": 0.35,
+    "maximumCandidates": 20,
+    "candidateSchemaVersion": 2
+  },
+  "instructions": [
+    "Use índices globais de palavras e evidências literais da transcrição.",
+    "Não envie timestamps; o ClipForge deriva os tempos das palavras locais.",
+    "Devolva clipforge.candidate-import v2 para este projeto, revisão e hash."
+  ],
+  "expectedImportIdentity": {
+    "contract": "clipforge.candidate-import",
+    "schemaVersion": 2,
+    "projectId": "33333333-3333-4333-8333-333333333333",
+    "transcriptRevisionId": "44444444-4444-4444-8444-444444444444",
+    "transcriptContentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "producer": {
+      "skillName": "clipforge-editorial-selection",
+      "skillVersion": "1.1.0",
+      "rubricVersion": "1.0.0"
+    },
+    "candidateDocument": { "schemaVersion": 2, "candidates": [] }
+  },
+  "words": [
+    { "index": 0, "startSeconds": 0.0, "endSeconds": 0.35, "text": "Perdi", "probability": 0.99 },
+    { "index": 1, "startSeconds": 0.6, "endSeconds": 0.95, "text": "o", "probability": 0.99 },
+    { "index": 2, "startSeconds": 1.2, "endSeconds": 1.55, "text": "cliente", "probability": 0.99 },
+    { "index": 3, "startSeconds": 1.8, "endSeconds": 2.15, "text": "na", "probability": 0.99 },
+    { "index": 4, "startSeconds": 2.4, "endSeconds": 2.75, "text": "primeira", "probability": 0.99 },
+    { "index": 5, "startSeconds": 3.0, "endSeconds": 3.35, "text": "reunião", "probability": 0.99 },
+    { "index": 6, "startSeconds": 3.6, "endSeconds": 3.95, "text": "porque", "probability": 0.99 },
+    { "index": 7, "startSeconds": 4.2, "endSeconds": 4.55, "text": "respondi", "probability": 0.99 },
+    { "index": 8, "startSeconds": 4.8, "endSeconds": 5.15, "text": "antes", "probability": 0.99 },
+    { "index": 9, "startSeconds": 5.4, "endSeconds": 5.75, "text": "de", "probability": 0.99 },
+    { "index": 10, "startSeconds": 6.0, "endSeconds": 6.35, "text": "ouvir", "probability": 0.99 },
+    { "index": 11, "startSeconds": 6.6, "endSeconds": 6.95, "text": "Quando", "probability": 0.99 },
+    { "index": 12, "startSeconds": 7.2, "endSeconds": 7.55, "text": "pedi", "probability": 0.99 },
+    { "index": 13, "startSeconds": 7.8, "endSeconds": 8.15, "text": "que", "probability": 0.99 },
+    { "index": 14, "startSeconds": 8.4, "endSeconds": 8.75, "text": "ele", "probability": 0.99 },
+    { "index": 15, "startSeconds": 9.0, "endSeconds": 9.35, "text": "explicasse", "probability": 0.99 },
+    { "index": 16, "startSeconds": 9.6, "endSeconds": 9.95, "text": "o", "probability": 0.99 },
+    { "index": 17, "startSeconds": 10.2, "endSeconds": 10.55, "text": "problema", "probability": 0.99 },
+    { "index": 18, "startSeconds": 10.8, "endSeconds": 11.15, "text": "descobri", "probability": 0.99 },
+    { "index": 19, "startSeconds": 11.4, "endSeconds": 11.75, "text": "que", "probability": 0.99 },
+    { "index": 20, "startSeconds": 12.0, "endSeconds": 12.35, "text": "a", "probability": 0.99 },
+    { "index": 21, "startSeconds": 12.6, "endSeconds": 12.95, "text": "solução", "probability": 0.99 },
+    { "index": 22, "startSeconds": 13.2, "endSeconds": 13.55, "text": "era", "probability": 0.99 },
+    { "index": 23, "startSeconds": 13.8, "endSeconds": 14.15, "text": "simples", "probability": 0.99 },
+    { "index": 24, "startSeconds": 14.4, "endSeconds": 14.75, "text": "Escutar", "probability": 0.99 },
+    { "index": 25, "startSeconds": 15.0, "endSeconds": 15.35, "text": "salvou", "probability": 0.99 },
+    { "index": 26, "startSeconds": 15.6, "endSeconds": 15.95, "text": "a", "probability": 0.99 },
+    { "index": 27, "startSeconds": 16.2, "endSeconds": 16.55, "text": "negociação", "probability": 0.99 },
+    { "index": 28, "startSeconds": 16.8, "endSeconds": 17.15, "text": "e", "probability": 0.99 },
+    { "index": 29, "startSeconds": 17.4, "endSeconds": 17.75, "text": "mudou", "probability": 0.99 },
+    { "index": 30, "startSeconds": 18.0, "endSeconds": 18.35, "text": "meu", "probability": 0.99 },
+    { "index": 31, "startSeconds": 18.6, "endSeconds": 18.95, "text": "trabalho", "probability": 0.99 },
+    { "index": 32, "startSeconds": 19.2, "endSeconds": 19.55, "text": "para", "probability": 0.99 },
+    { "index": 33, "startSeconds": 19.8, "endSeconds": 20.15, "text": "sempre", "probability": 0.99 }
+  ]
+}

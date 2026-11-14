@@ -4,215 +4,189 @@
 
 ### Frontend
 
-React 19 + TypeScript + Vite. Interface responsiva escura com dashboard, upload
-ou importação por URL, consulta de metadados, progresso/cancelamento, player,
-transcrição, formulário manual de cortes, revisão de candidatos, prévia e
-exportação. A área editorial cria/reutiliza análises, mostra o histórico e os
-componentes explicáveis e controla o mesmo player original para preview sem
-renderização. Comunica-se somente com a API local em `127.0.0.1:5187`.
+React/Vite oferece importação, monitoramento, player, transcrição, criação
+manual de cortes, histórico de candidatos, preview, revisão, promoção e
+renderização. Na área editorial, baixa o pacote da revisão atual, importa um
+arquivo de candidatos e distingue lotes externos de históricos. A interface
+não possui formulário ou health check de modelo local. O P3 acrescenta
+avaliações humanas e relatório por coorte; o P4 acrescenta editor visual com
+timeline, waveform, revisões e cues; o P5 acrescenta preparação aprovada de
+lotes e importação manual de desempenho.
 
 ### API
 
-ASP.NET Core 10 Minimal API. Responsável por validação, armazenamento controlado, metadados, SQLite, contratos HTTP e coordenação dos processos externos. Os argumentos de FFmpeg, Python e yt-dlp são enviados por `ProcessStartInfo.ArgumentList`, sem interpolação em shell. `IExternalProcessRunner` oferece execução capturada e streaming linha a linha com cancelamento da árvore do processo.
+ASP.NET Core coordena SQLite, filesystem, yt-dlp, worker Python e FFmpeg. A API
+não possui provider de LLM nem cria jobs de análise editorial. O intercâmbio
+usa `GET /api/projects/{id}/analysis-package` e
+`POST /api/projects/{id}/candidate-imports`; ambos são operações síncronas de
+arquivo e não acessam o GPT.
+
+Os endpoints de leitura de `AnalysisRun` e `ClipCandidate`, revisão e promoção
+continuam ativos para dados históricos. O endpoint que criava uma análise foi
+removido.
 
 ### Núcleo determinístico
 
-`ClipForge.Core` é uma biblioteca .NET pura, sem referência à API, Entity
-Framework, FFmpeg, Whisper, Ollama, rede ou processos externos. Ela lê uma
-descrição imutável compatível com `TranscriptRevision`, verifica schema, hash,
-duração, contagem e timestamps, preserva transcripts legados como legíveis mas
-incompatíveis com análise por palavra e atribui índices globais estáveis.
+`ClipForge.Core` permanece uma biblioteca pura, sem banco, rede, FFmpeg,
+Whisper ou provider editorial. Ela contém:
 
-O chunker limita cada janela simultaneamente por duração e estimativa de tokens,
-prefere fronteiras de frase, usa sobreposição configurável e inclui toda a
-configuração em um fingerprint determinístico. O mapeador converte intervalos de
-palavras em timestamps medidos e rejeita índices inválidos ou de outra janela.
-O refinador expande para pontuação/pausas locais de forma idempotente. A
-deduplicação agrupa por IoU, cobertura do intervalo menor, proximidade de bordas
-e Jaccard textual normalizado, preservando o candidato de maior nota.
+- leitura e validação de snapshots de transcrição;
+- chunking com sobreposição e índices globais de palavras;
+- contrato e validação estrita de candidatos;
+- conversão de intervalos de palavras em timestamps medidos;
+- refinamento idempotente de boundaries;
+- deduplicação temporal e textual;
+- ranking determinístico e explicável.
 
-`IRankingPolicy` também pertence ao núcleo puro. `editorial-ranking-v1` aplica
-rubricas e receitas versionadas para podcast/entrevista, tutorial, vlog,
-stream, esporte e conteúdo genérico. Scores do LLM e sinais medidos permanecem
-componentes separados; pesos disponíveis são normalizados, elementos
-`notApplicable` são excluídos e limiares explícitos podem rejeitar contexto,
-clareza ou conclusão insuficientes. O resultado inclui nota absoluta de 0 a
-10, componentes, pesos efetivos, notas e códigos de rejeição; não calcula
-percentil nem probabilidade de viralização.
+O P1 reutiliza esse núcleo no fluxo de exportação/importação. O envelope
+`clipforge.candidate-import` v2 fixa projeto, revisão, hash e proveniência da
+Skill/rubrica e contém um
+`candidateDocument` no schema v2 existente. A validação do envelope é atômica;
+erros restritos a candidatos permitem persistir somente irmãos que passaram
+integralmente pelo contrato, com seus diagnósticos originais. A v1 permanece
+aceita sem proveniência inventada.
 
-`ICandidateParserValidator` define o contrato JSON fechado e versionado que será
-compartilhado por qualquer provedor de highlights. Ele rejeita markdown, texto
-adicional, campos desconhecidos/duplicados, timestamps sugeridos, tipos errados
-e índices fora do chunk. Título, gancho, receita, elementos narrativos,
-justificativa e componentes editoriais são obrigatórios; o gancho precisa
-existir próximo ao início nas palavras reais. Evidências usam intervalos de
-palavras e são materializadas localmente. Duração e cobertura de fala são
-calculadas pelo núcleo. Erros de raiz/schema invalidam toda a resposta; erros
-de candidato mantêm apenas irmãos integralmente verificados disponíveis para o
-provider. Todos devolvem caminhos JSON determinísticos para reparo.
+### Intercâmbio externo
 
-### Provedor local de highlights
+```text
+TranscriptRevision atual + snapshot validada
+        ↓
+clipforge.analysis-package v1
+        ↓ arquivo manual
+GPT + Skill editorial (fora do runtime do ClipForge)
+        ↓ arquivo manual
+clipforge.candidate-import v2 + producer + candidateDocument v2
+        ↓
+identidade/hash → validação por palavra → tempos locais → boundaries → dedup
+        ↓
+AnalysisRun provider=gpt-file-import + ClipCandidate pending
+```
 
-`IHighlightProvider` pertence à camada da API e mantém a integração de rede fora
-do núcleo determinístico. `OllamaHighlightProvider` usa `/api/tags` para health
-check e descoberta do modelo e `/api/chat` para análise sequencial. URL, modelo,
-timeout, contexto, saída, temperatura e modo de raciocínio são configuráveis.
+O pacote inclui timestamps das palavras porque eles são medições locais da
+revisão. O contrato de retorno não aceita timestamps: somente índices globais
+podem determinar as bordas. Falhas de identidade/raiz ou um documento inválido
+sem candidatos utilizáveis encerram a operação sem escrita; uma lista vazia
+válida continua representável. O fingerprint torna a reimportação idempotente.
 
-O prompt `highlight-v3` e a rubrica `narrative-rubric-v1` são incorporados,
-versionados e identificados por SHA-256 junto do JSON Schema v2.
-Cada palavra do chunk mantém seu índice global e o transcript é delimitado como
-dado não confiável. A chamada usa o JSON Schema v2 no campo `format`; somente
-`message.content` é aceito. O parser do núcleo continua sendo a autoridade:
-nenhum JSON é extraído de prosa, nenhum tipo é convertido e nenhum índice é
-limitado silenciosamente. Uma falha permite uma regeneração com códigos/caminhos
-de validação. Depois dela, apenas irmãos que passaram integralmente pela
-validação podem sobreviver; erros de raiz/schema e candidatos inválidos nunca
-são aceitos. Evidências são intervalos
-de palavras materializados localmente como texto verbatim. As janelas padrão
-usam até 120 segundos com 45 segundos de sobreposição; candidatos ficam entre
-15 e 75 segundos e o prompt fornece um guia determinístico de boundaries.
+### Skill editorial
 
-Falhas após a regeneração carregam tentativas, tokens e durações acumuladas no
-erro tipado. Assim, o checkpoint e o benchmark mantêm telemetria de chamadas
-inválidas sem reter a resposta bruta.
+`skills/clipforge-editorial-selection` é um artefato versionado e externo ao
+runtime. A versão atual 1.1.0 aceita somente `clipforge.analysis-package` v1 e
+produz `clipforge.candidate-import` v2 com proveniência e `candidateDocument`
+v2. A versão 1.0.0 está arquivada para comparação e compatibilidade. A Skill
+interpreta tipo, objetivo, gancho, contexto, desenvolvimento e payoff; ela não
+executa nem replica mapeamento temporal, validação de schema, refinamento de
+boundaries, deduplicação, ranking ou persistência.
 
-### Orquestração da análise
+A rubrica exige intervalos contíguos, gancho literal e evidências por índices,
+rejeita candidatos incompletos, redundantes, inventados ou dependentes de
+contexto ausente e permite lista vazia. Pesquisa externa só pode conferir
+contexto factual material: não vira evidência da transcrição nem previsão de
+viralização. Fixtures positivas são validadas pelo mesmo parser do produto;
+casos negativos documentam decisões editoriais que não devem ser transferidas
+para regras determinísticas do backend.
 
-`AnalysisService` lê somente a revisão atual compatível, cria o fingerprint e
-os checkpoints antes do enqueue e usa `IHighlightProvider` de forma sequencial.
-`POST /api/projects/{id}/analyses` cria ou reutiliza idempotentemente a execução;
-`GET /api/projects/{id}/analyses` lista o histórico; `GET /api/analyses/{id}`
-expõe progresso agregado; e `GET /api/analyses/{id}/candidates` retorna os
-candidatos com a indicação de pertencerem ou não à revisão atual.
+### Qualidade editorial
 
-Depois da validação do provider, boundaries são refinados contra a mesma
-snapshot e a deduplicação temporal/textual é aplicada ao conjunto persistido.
-O score médio usado para escolher o representante do grupo duplicado continua
-interno. Em seguida, `IRankingPolicy` calcula sinais objetivos, aplica a rubrica
-do tipo manual ou sugerido, rejeita mínimos editoriais e seleciona o Top N de
-forma determinística. A identificação narrativa continua vindo do LLM; a
-decisão de ranking pertence ao sistema.
+`CandidateReviewEvent` registra cada transição e ajuste de boundaries de forma
+append-only. `EditorialQualityEvaluation` registra notas humanas versionadas,
+coorte, avaliador, redundância, motivos e observações sem derivá-las dos scores
+da Skill. Relatórios usam a avaliação mais recente por candidato/avaliador,
+preservam o histórico e só chamam uma comparação de pareada quando versões
+compartilham revisões de transcrição.
 
-`IAudioSignalAnalyzer` é independente do ranking. A implementação FFmpeg cria
-PCM mono de 8 kHz temporário, calcula RMS em janelas de 100 ms, normaliza pelos
-percentis 10/95 do próprio vídeo e persiste apenas o envelope versionado. O
-cache evita nova extração em análises seguintes. Energia, pico e silêncio nas
-bordas são auxiliares opcionais; falha acústica é registrada e nunca falha a
-análise editorial.
+### Editor não destrutivo
 
-Quando o provider já devolveu um resultado validado, candidatos, métricas e o
-checkpoint concluído são confirmados com cancelamento localmente não
-interrompível. O token volta a ser observado antes da próxima janela. Isso
-impede que um cancelamento tardio transforme trabalho concluído em chunk falho
-e cause nova chamada ao modelo na retomada.
+`EditRevision` guarda `clipforge.edit-document` v1 imutável e encadeado. O
+`Clip` aponta para a revisão atual; undo/redo move esse ponteiro. Browser e
+FFmpeg consomem o mesmo documento para intervalo, crop, escala, posição,
+volume, fades e cues. Jobs de render fixam `EditRevisionId`, evitando que um
+resultado de revisão antiga substitua a edição corrente.
 
-### Harness de benchmark
+### Desempenho e preparação segura
 
-`backend/tools/ClipForge.Benchmark` é um executável local e reproduzível. Ele
-recorta snapshots em memória sem executar Whisper, usa o provider e os
-componentes determinísticos de produção e processa modelos sequencialmente. O
-resultado inclui tempo por hora de vídeo, tokens, reparos, falhas, RAM/VRAM
-reportadas pelo Ollama, candidatos, deduplicação e ranking.
+`clipforge.performance-import` v1 vincula observações reais a `Clip` existente
+por arquivo fechado, atômico e idempotente. A origem inclui referência de conta
+e autorização. Clips promovidos mantêm relação com candidato e versão da Skill.
 
-O pacote de revisão troca modelos por aliases determinísticos e omite a chave
-durante a avaliação. O subcomando `score` exige todos os campos editoriais e
-calcula `precision@5`, aceitação de boundaries, redundância, perda de borda e
-utilidade das justificativas. Resultados detalhados ficam em `data/`, ignorado
-pelo Git; somente configuração, agregados, hashes e conclusões entram em
-`docs/PHASE2F.md`.
+A preparação editorial lista projetos elegíveis e só produz um ZIP de pacotes
+quando a solicitação confirma aprovação humana. Ela não chama GPT, não baixa e
+não publica mídia. Integrações diretas e publicação continuam desativadas até
+existirem provedor, conta, escopo e autorização específicos.
 
-### Revisão e promoção
+### Persistência e compatibilidade
 
-`CandidateReviewService` persiste `pending`, `approved` ou `rejected` e ajusta
-o intervalo somente após reler a `TranscriptRevision` de origem. Tempos
-informados pela interface são encaixados nas palavras reais e novamente
-validados pelo contrato de clips. `PUT /api/candidates/{id}/review` registra a
-decisão; `POST /api/candidates/{id}/promote` exige aprovação e revisão atual.
+SQLite armazena `Project`, `TranscriptRevision`, `Clip`, `Job`, monitoramento e
+as entidades históricas `AnalysisRun`, `AnalysisChunk`,
+`AnalysisInferenceAttempt` e `ClipCandidate`, além dos registros aditivos de
+qualidade, edição e desempenho.
 
-A promoção é serializada por candidato e transacional. Repetições retornam o
-mesmo `Clip`; chamadas concorrentes criam exatamente um registro `draft`.
-Nenhum job é criado nessa operação. O corte promovido entra no fluxo já
-existente, no qual renderização e download continuam explícitos.
+Migrations e o modelo dessas entidades são preservados para abrir bancos
+existentes sem perda. `Job.AnalysisRunId`, o valor legado `analyze` e os campos
+de provider/modelo também permanecem como dados históricos; nenhum deles
+aciona inferência.
 
-### Persistência
-
-Entity Framework Core + SQLite, evoluído por migrations. Entidades principais:
-`Project`, `TranscriptRevision`, `AnalysisRun`, `AnalysisChunk`,
-`ClipCandidate`, `Clip` e `Job`. `Project` mantém temporariamente os ponteiros
-JSON/SRT para compatibilidade; a revisão imutável registra hash, fingerprint da
-origem, schema, modelo/configuração e compatibilidade com análise por palavra.
-
-`AnalysisRun` fixa projeto, revisão, provider/modelo, versões do prompt, rubrica
-e schema, configuração e fingerprints. `AnalysisChunk` é o checkpoint por
-janela e preserva checksum, tentativas, métricas e erro sanitizado.
-`ClipCandidate` guarda o resultado validado e refinado, o harness editorial,
-evidências materializadas, sinais objetivos, nota/componentes explicáveis,
-posição/estado do ranking e estados de deduplicação/revisão. `AnalysisRun`
-também fixa tipo solicitado/efetivo, origem manual/automática e versões e
-fingerprint da política, rubricas e sinais.
-Ele não é um `Clip`; `PromotedClipId` é opcional e único. Estado de revisão e
-boundaries ajustados permanecem no candidato, enquanto o `Clip` promovido é a
-entrada para o fluxo de produção atual. Respostas brutas do modelo e cópias do
-transcript não são armazenadas. A Fase 2E reutiliza as colunas já criadas na
-Fase 2C/2D e não requer nova migration.
-
-O download guarda seu payload de recuperação em `download-request.json`. Jobs
-mantêm os estados `queued`, `running`, `completed`, `failed` e `cancelled`. Ao
-iniciar, jobs deixados em `running` voltam para `queued` e são processados
-novamente.
+No startup, jobs legados `analyze` ainda pendentes são marcados como
+`cancelled`, e a execução correspondente recebe o mesmo estado. Registros
+concluídos, candidatos, revisões e clips não são alterados.
 
 ### Fila
 
-`JobQueue` é um `BackgroundService` com `Channel<Guid>` e leitor único. Isso
-serializa download, transcrição, análise Ollama e renderização. O job `analyze`
-carrega `AnalysisRunId`; a execução processa chunks sequencialmente, persiste
-cada checkpoint e não repete os concluídos numa retomada compatível. Uma segunda
-resposta inválida falha somente o chunk; falhas do provider encerram o job para
-nova tentativa explícita. Cada job em execução possui um
-`CancellationTokenSource`; o endpoint de cancelamento encerra processos ou
-requests externos e a fila persiste o estado terminal.
+`JobQueue` possui um consumidor para os trabalhos pesados ainda suportados:
 
-### Downloader
+```text
+download → transcrição → renderização
+```
 
-`YoutubeDownloadService` encapsula exclusivamente a CLI oficial do yt-dlp. `--dump-single-json` fornece metadados sem mídia; `--progress-template %(progress)j` fornece eventos JSON. O serviço prioriza MP4 H.264/AAC, seleciona Deno e usa Node como fallback. A URL canônica evita duplicatas. Ao concluir, ffprobe preenche o `Project`, que passa a ser indistinguível de um projeto criado por upload para o restante do pipeline.
+Download, Whisper e FFmpeg não concorrem entre si dentro do processo. A fila
+mantém cancelamento, recuperação após reinício e limpeza específica de
+downloads incompletos.
 
-### Worker
+### Transcrição
 
-Python + faster-whisper. Recebe caminhos e opções validados, executa `small.en/cpu/int8` com 10 threads, lote 8, VAD e idioma inglês. Gera `transcript.json` com timestamps/confiança por palavra e um `transcript.srt` derivado das palavras. O processo é isolado: o modelo é liberado ao término do worker. Cada retranscrição escreve em um novo diretório de revisão; somente após validação dos arquivos e timestamps a API promove a revisão numa transação. Falha ou cancelamento preserva a revisão anterior.
+O worker Python usa faster-whisper com timestamps e confiança por palavra. Uma
+retranscrição escreve uma nova revisão em diretório próprio; só depois de
+validada ela se torna atual. Falha ou cancelamento preserva a revisão anterior.
 
-### Mídia
+### Mídia e download
 
-`ffprobe` lê duração, dimensões, FPS, codecs e trilhas. FFmpeg extrai WAV mono 16 kHz e renderiza H.264/AAC 1080×1920, `yuv420p`, `faststart`. A imagem inteira é centralizada sobre uma versão ampliada e desfocada. Legendas são recortadas, reposicionadas no tempo e gravadas no vídeo. Cada cue usa palavras reais, até 38 caracteres e no máximo 5 segundos; lacunas acima de 1 segundo iniciam outro cue.
+FFmpeg/ffprobe inspecionam, extraem áudio, criam SRT e renderizam H.264/AAC em
+1080×1920. yt-dlp usa contratos JSON e entrega o arquivo validado ao mesmo
+modelo `Project` do upload. Descoberta não autoriza nem inicia download.
 
-## Fluxo
+## Fluxos atuais
 
-1. Upload multipart é copiado para `data/projects/{id}`; alternativamente, a URL é consultada sem download e um job yt-dlp é criado.
-2. O download produz `source.mp4`; ffprobe valida downloads e uploads.
-3. A API devolve HTTP 202 para operações assíncronas.
-4. A fila baixa a mídia, extrai áudio/inicia o worker Python, analisa uma revisão
-   válida por chunks no Ollama ou inicia a renderização.
-5. Uma análise valida índices contra palavras reais, refina boundaries,
-   deduplica, mede sinais, ranqueia e persiste candidatos separados de `Clip`;
-   nenhum candidato é promovido ou renderizado automaticamente.
-6. O resultado e o estado são persistidos no SQLite; transcrições legadas
-   ganham uma revisão inicial sem executar Whisper, e as que não possuem
-   palavras ficam explicitamente incompatíveis com análise automática.
-7. O frontend consulta jobs, revisa candidatos sobre o player original e
-   persiste aprovação, rejeição ou boundaries ajustados.
-8. Somente “Transformar em corte” promove um candidato atual e aprovado para
-   um único `Clip`; renderização continua sendo uma ação separada.
+```text
+Upload ou YouTube autorizado
+        ↓
+Project + mídia original
+        ↓
+TranscriptRevision por Whisper
+        ↓
+Criação manual de Clip
+        ↓
+Preview, SRT e renderização FFmpeg
+```
 
-## Segurança local
+Compatibilidade editorial:
 
-- API vinculada a `127.0.0.1`.
-- CORS somente para hosts locais.
-- Extensões permitidas: MP4, MOV e MKV.
-- Limite padrão de upload: 10 GiB, configurável.
-- Arquivos recebem nomes controlados dentro da raiz de dados.
-- `AppPaths.SafeUnderRoot` bloqueia path traversal.
-- Vídeos e textos não são enviados por padrão a serviços remotos de
-  processamento. A importação por URL acessa diretamente YouTube/Google Video
-  via yt-dlp; downloads iniciais de modelos acessam Hugging Face e Ollama. A
-  seleção envia somente o chunk do transcript ao endpoint Ollama configurado,
-  local por padrão. Alterar `Ollama:BaseUrl` para um host remoto muda essa
-  premissa e é responsabilidade explícita da instalação.
+```text
+AnalysisRun histórico + ClipCandidate
+        ↓
+Preview e ajuste ancorado em palavras
+        ↓
+Aprovação explícita
+        ↓
+Promoção idempotente para Clip draft
+        ↓
+Renderização manual existente
+```
+
+## Limites de confiança
+
+- o vídeo original é imutável;
+- timestamps confiáveis vêm das palavras da revisão local;
+- candidatos nunca sobrescrevem transcrições;
+- revisão antiga não pode ser promovida contra uma transcrição atual diferente;
+- promoção não renderiza automaticamente;
+- mídia só é baixada após autorização explícita.

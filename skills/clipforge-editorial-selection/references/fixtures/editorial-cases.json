@@ -1,0 +1,61 @@
+{
+  "fixtureVersion": 1,
+  "cases": [
+    {
+      "id": "informative-complete",
+      "package": "informative.analysis-package.json",
+      "classification": "positive",
+      "select": true,
+      "startWordIndex": 0,
+      "endWordIndex": 37,
+      "reason": "The hook, decision sequence, and consequence form a complete informative excerpt."
+    },
+    {
+      "id": "storytelling-complete",
+      "package": "storytelling.analysis-package.json",
+      "classification": "positive",
+      "select": true,
+      "startWordIndex": 0,
+      "endWordIndex": 33,
+      "reason": "The mistake, change, discovery, and lesson are all present."
+    },
+    {
+      "id": "incomplete-before-payoff",
+      "package": "informative.analysis-package.json",
+      "classification": "incomplete",
+      "select": false,
+      "startWordIndex": 0,
+      "endWordIndex": 26,
+      "reason": "The process is stated, but the consequence that completes the promise is cut off."
+    },
+    {
+      "id": "redundant-shifted-copy",
+      "package": "informative.analysis-package.json",
+      "classification": "redundant",
+      "select": false,
+      "startWordIndex": 2,
+      "endWordIndex": 37,
+      "duplicates": "informative-complete",
+      "reason": "It delivers the same development and payoff with a weaker opening."
+    },
+    {
+      "id": "invented-hook",
+      "package": "informative.analysis-package.json",
+      "classification": "invented",
+      "select": false,
+      "startWordIndex": 0,
+      "endWordIndex": 37,
+      "proposedHook": "Automatize tudo imediatamente",
+      "reason": "The proposed hook is not a literal sequence in the transcript."
+    },
+    {
+      "id": "missing-prior-context",
+      "package": "informative.analysis-package.json",
+      "classification": "missing_context",
+      "select": false,
+      "startWordIndex": 12,
+      "endWordIndex": 37,
+      "reason": "The ordered steps no longer identify what decision they are meant to guide."
+    }
+  ]
+}

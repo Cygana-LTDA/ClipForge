@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
 
 const API = 'http://127.0.0.1:5187/api'
 
 type AnalysisRun = {
-  id: string; status: string; model: string; contentType: string; effectiveContentType: string
+  id: string; status: string; provider: string; model: string; contentType: string; effectiveContentType: string
   contentTypeSource: string; requestedCandidateCount: number; candidateCount: number; completedChunks: number
   totalChunks: number; failedChunks: number; audioSignalStatus: string; errorMessage?: string; createdAt: string
+  validationErrors: ValidationError[]
 }
-type Job = { id: string; status: string; progress: number; errorMessage?: string }
 type Candidate = {
   id: string; startSeconds: number; endSeconds: number; title: string; hook: string; justification: string
   narrativeRecipe: string; evidenceJson: string; editorialScore?: number; rankingPosition?: number
@@ -18,17 +17,20 @@ type Candidate = {
 type RankingComponent = { name: string; score: number; effectiveWeight: number; source: string; available: boolean }
 type RankingExplanation = { components?: RankingComponent[]; rejectionReasons?: string[]; notes?: string[] }
 type Evidence = { text?: string; wordRange?: { startWordIndex: number; endWordIndex: number } }
-
-const contentTypes = [
-  ['auto', 'Sugerir automaticamente'], ['podcast_interview', 'Podcast / entrevista'], ['tutorial', 'Tutorial'],
-  ['vlog', 'Vlog / storytelling'], ['stream', 'Stream / humor'], ['sport', 'Esporte'], ['generic', 'Genérico']
-]
+type ValidationError = { code: string; path: string; message: string }
+type ImportResponse = { analysis: AnalysisRun; errors: ValidationError[]; alreadyImported: boolean }
+type QualityEvaluationInput = {
+  schemaVersion: 1; cohort: string; evaluator: string; completenessScore: number; hookStrengthScore: number
+  payoffScore: number; boundaryScore: number; redundancyState: string; redundantWithCandidateId: string | null
+  reasonCodes: string[]; notes: string | null
+}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${url}`, init)
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}))
-    throw new Error(body.error || body.detail || `Falha na requisição (${response.status})`)
+    const body = await response.json().catch(() => ({})) as { error?: string; detail?: string; errors?: ValidationError[] }
+    const details = body.errors?.slice(0, 3).map(item => `${item.path}: ${item.message}`).join(' · ')
+    throw new Error([body.error || body.detail || `Falha na requisição (${response.status})`, details].filter(Boolean).join(' — '))
   }
   return response.json() as Promise<T>
 }
@@ -50,15 +52,29 @@ const labels: Record<string, string> = {
   word_confidence: 'Confiança', boundary_pause: 'Pausas', textual_variety: 'Variedade', audio_energy: 'Energia de áudio'
 }
 
-function CandidateCard({ candidate, busy, onPreview, onReview, onPromote }: {
+const qualityReasonLabels: Record<string, string> = {
+  missing_context: 'Contexto ausente', weak_hook: 'Gancho fraco', missing_payoff: 'Payoff ausente',
+  start_too_early: 'Início cedo', start_too_late: 'Início tarde', end_too_early: 'Fim cedo',
+  end_too_late: 'Fim tarde', redundant: 'Redundante', unclear: 'Pouco claro', low_value: 'Baixo valor', other: 'Outro'
+}
+
+function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEvaluate }: {
   candidate: Candidate; busy: boolean
   onPreview: (start: number, end: number) => void
   onReview: (candidate: Candidate, state: string, start: number, end: number) => Promise<void>
   onPromote: (candidate: Candidate, subtitles: boolean) => Promise<void>
+  onEvaluate: (candidate: Candidate, input: QualityEvaluationInput) => Promise<void>
 }) {
   const [start, setStart] = useState(candidate.startSeconds)
   const [end, setEnd] = useState(candidate.endSeconds)
   const [subtitles, setSubtitles] = useState(true)
+  const [cohort, setCohort] = useState('p3-pilot-v1')
+  const [evaluator, setEvaluator] = useState('human')
+  const [qualityScores, setQualityScores] = useState({ completeness: '', hook: '', payoff: '', boundary: '' })
+  const [redundancy, setRedundancy] = useState('distinct')
+  const [reasonCodes, setReasonCodes] = useState<string[]>([])
+  const [qualityNotes, setQualityNotes] = useState('')
+  const [qualitySaved, setQualitySaved] = useState(false)
   const explanation = parseJson<RankingExplanation>(candidate.rankingExplanationJson, {})
   const evidence = parseJson<Evidence[]>(candidate.evidenceJson, [])
   const promoted = Boolean(candidate.promotedClipId)
@@ -87,11 +103,31 @@ function CandidateCard({ candidate, busy, onPreview, onReview, onPromote }: {
       {candidate.reviewState === 'rejected' && !promoted && <button className="mini-button" disabled={busy} onClick={() => onReview(candidate, 'pending', start, end)}>Restaurar revisão</button>}
       {promoted && <span className="promoted-label">✓ Corte criado · renderização continua manual</span>}
     </div>
+    <details className="quality-evaluation">
+      <summary>Avaliação humana P3 {qualitySaved && <span>✓ registrada</span>}</summary>
+      <p>Preencha somente após assistir ao trecho. Cada envio cria uma revisão imutável; o relatório usa a avaliação mais recente deste avaliador.</p>
+      <div className="quality-meta"><label>Coorte<input value={cohort} onChange={event => setCohort(event.target.value)}/></label><label>Avaliador<input value={evaluator} onChange={event => setEvaluator(event.target.value)}/></label></div>
+      <div className="quality-scores">{([
+        ['completeness', 'Completude'], ['hook', 'Gancho'], ['payoff', 'Payoff'], ['boundary', 'Bordas']
+      ] as const).map(([key, label]) => <label key={key}>{label}<select value={qualityScores[key]} onChange={event => setQualityScores(current => ({ ...current, [key]: event.target.value }))}><option value="">—</option>{[1, 2, 3, 4, 5].map(score => <option value={score} key={score}>{score}</option>)}</select></label>)}</div>
+      <label>Redundância<select value={redundancy} onChange={event => setRedundancy(event.target.value)}><option value="distinct">Distinto</option><option value="redundant">Redundante</option><option value="uncertain">Incerto</option></select></label>
+      <fieldset><legend>Motivos observados</legend>{Object.entries(qualityReasonLabels).map(([code, label]) => <label className="check" key={code}><input type="checkbox" checked={reasonCodes.includes(code)} onChange={event => setReasonCodes(current => event.target.checked ? [...current, code] : current.filter(item => item !== code))}/><span>{label}</span></label>)}</fieldset>
+      <label>Observações<textarea value={qualityNotes} maxLength={2000} onChange={event => setQualityNotes(event.target.value)} placeholder="Exemplo concreto do que funcionou ou falhou"/></label>
+      <button className="secondary" type="button" disabled={busy || !cohort || !evaluator || Object.values(qualityScores).some(value => !value)} onClick={async () => {
+        await onEvaluate(candidate, {
+          schemaVersion: 1, cohort, evaluator,
+          completenessScore: Number(qualityScores.completeness), hookStrengthScore: Number(qualityScores.hook),
+          payoffScore: Number(qualityScores.payoff), boundaryScore: Number(qualityScores.boundary),
+          redundancyState: redundancy, redundantWithCandidateId: null, reasonCodes, notes: qualityNotes.trim() || null
+        })
+        setQualitySaved(true)
+      }}>Registrar avaliação</button>
+    </details>
   </article>
 }
 
-export default function CandidateReviewPanel({ projectId, hasTranscript, onPreview, onPromoted }: {
-  projectId: string; hasTranscript: boolean
+export default function CandidateReviewPanel({ projectId, onPreview, onPromoted }: {
+  projectId: string
   onPreview: (start: number, end: number) => void
   onPromoted: () => Promise<void>
 }) {
@@ -99,53 +135,27 @@ export default function CandidateReviewPanel({ projectId, hasTranscript, onPrevi
   const [activeRunId, setActiveRunId] = useState('')
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [working, setWorking] = useState(false)
-  const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState('')
+  const [importNotice, setImportNotice] = useState('')
+  const [importErrors, setImportErrors] = useState<ValidationError[]>([])
 
   const loadCandidates = useCallback(async (runId: string) => {
     setCandidates(runId ? await request<Candidate[]>(`/analyses/${runId}/candidates`) : [])
   }, [])
 
   const refresh = useCallback(async (preferredRunId?: string) => {
-    if (!hasTranscript) { setRuns([]); setCandidates([]); setActiveRunId(''); return }
     const list = await request<AnalysisRun[]>(`/projects/${projectId}/analyses`)
     setRuns(list)
     const nextId = preferredRunId && list.some(run => run.id === preferredRunId) ? preferredRunId : list[0]?.id || ''
     setActiveRunId(nextId)
     await loadCandidates(nextId)
-  }, [hasTranscript, loadCandidates, projectId])
+  }, [loadCandidates, projectId])
 
   useEffect(() => {
     // Loading the selected project's persisted analyses is the external synchronization for this effect.
     // oxlint-disable-next-line react/set-state-in-effect
     void refresh().catch(reason => setError((reason as Error).message))
   }, [refresh])
-
-  async function createAnalysis(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setWorking(true); setError('')
-    const data = new FormData(event.currentTarget)
-    try {
-      const result = await request<{ analysis: AnalysisRun; job: Job }>(`/projects/${projectId}/analyses`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contentType: data.get('contentType'), requestedCandidateCount: Number(data.get('candidateCount')) })
-      })
-      let current = result.job; setJob(current)
-      while (current.status === 'queued' || current.status === 'running') {
-        await new Promise(resolve => setTimeout(resolve, 1200))
-        current = await request<Job>(`/jobs/${current.id}`); setJob(current)
-      }
-      if (current.status === 'failed') throw new Error(current.errorMessage || 'A análise falhou.')
-      if (current.status === 'cancelled') throw new Error('A análise foi cancelada.')
-      await refresh(result.analysis.id)
-    } catch (reason) { setError((reason as Error).message) }
-    finally { setWorking(false); setJob(null) }
-  }
-
-  async function cancelAnalysis() {
-    if (!job) return
-    try { setJob(await request<Job>(`/jobs/${job.id}/cancel`, { method: 'POST' })) }
-    catch (reason) { setError((reason as Error).message) }
-  }
 
   async function review(candidate: Candidate, state: string, start: number, end: number) {
     setWorking(true); setError('')
@@ -165,16 +175,42 @@ export default function CandidateReviewPanel({ projectId, hasTranscript, onPrevi
     finally { setWorking(false) }
   }
 
+  async function evaluate(candidate: Candidate, input: QualityEvaluationInput) {
+    setWorking(true); setError('')
+    try {
+      await request(`/candidates/${candidate.id}/quality-evaluations`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input)
+      })
+    } catch (reason) { setError((reason as Error).message); throw reason }
+    finally { setWorking(false) }
+  }
+
+  async function importCandidates(file: File) {
+    setWorking(true); setError(''); setImportNotice(''); setImportErrors([])
+    try {
+      const response = await fetch(`${API}/projects/${projectId}/candidate-imports`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await file.text()
+      })
+      const result = await response.json() as ImportResponse & { error?: string; detail?: string }
+      setImportErrors(result.errors || [])
+      if (!response.ok) throw new Error(result.error || result.detail || `Falha na importação (${response.status})`)
+      await refresh(result.analysis.id)
+      const rejected = result.errors.length ? ` ${result.errors.length} item(ns) inválido(s) foram rejeitados e permanecem listados no diagnóstico do lote.` : ''
+      setImportNotice(result.alreadyImported ? `Este arquivo já havia sido importado; o lote existente foi aberto.${rejected}` : `Lote externo importado com ${result.analysis.candidateCount} candidato(s).${rejected}`)
+    } catch (reason) { setError((reason as Error).message) }
+    finally { setWorking(false) }
+  }
+
   const activeRun = runs.find(run => run.id === activeRunId)
+  const displayedImportErrors = importErrors.length ? importErrors : activeRun?.validationErrors || []
   return <section className="candidate-section">
-    <div className="candidate-section-heading"><div><span className="section-kicker">SELEÇÃO LOCAL</span><h2>Candidatos editoriais</h2><p>Notas explicam potencial editorial; não são previsão de viralização.</p></div>
-      {hasTranscript && <form className="analysis-form" onSubmit={createAnalysis}><label>Tipo de conteúdo<select name="contentType" defaultValue="auto">{contentTypes.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label>Top N<input name="candidateCount" type="number" min="1" max="25" defaultValue="10"/></label><button className="primary" disabled={working}>{working ? 'Processando…' : 'Analisar transcrição'}</button></form>}
-    </div>
+    <div className="candidate-section-heading"><div><span className="section-kicker">INTERCÂMBIO COM GPT</span><h2>Pacotes e candidatos</h2><p>Baixe a transcrição indexada, use-a com a Skill editorial e importe o JSON resultante. Os tempos serão sempre recalculados localmente.</p></div><div className="exchange-actions"><a className="secondary" href={`${API}/projects/${projectId}/analysis-package`} download>↓ Baixar pacote</a><label className="primary exchange-upload">↑ Importar candidatos<input type="file" accept="application/json,.json" disabled={working} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importCandidates(file) }}/></label></div></div>
     {error && <div className="notice error">{error}<button onClick={() => setError('')}>×</button></div>}
-    {job && <div className="analysis-progress"><div><strong>Análise local em andamento</strong><span>{job.progress}%</span></div><progress max="100" value={job.progress}/><button className="danger-button" onClick={cancelAnalysis}>Cancelar análise</button></div>}
-    {!hasTranscript ? <div className="empty-clips">Transcreva o projeto para habilitar a análise por palavras.</div> : <>
-      {!!runs.length && <div className="analysis-history"><label>Execução<select value={activeRunId} onChange={async event => { setActiveRunId(event.target.value); try { await loadCandidates(event.target.value) } catch (reason) { setError((reason as Error).message) } }}>{runs.map(run => <option value={run.id} key={run.id}>{new Date(run.createdAt).toLocaleString('pt-BR')} · {run.status} · {run.effectiveContentType}</option>)}</select></label>{activeRun && <div><span className={`status ${activeRun.status}`}>{activeRun.status.replaceAll('_', ' ')}</span><span>{activeRun.contentTypeSource === 'manual' ? 'tipo manual' : 'sugestão automática'}: <b>{activeRun.effectiveContentType}</b></span><span>{activeRun.completedChunks}/{activeRun.totalChunks} janelas · {activeRun.candidateCount} candidatos</span>{activeRun.failedChunks > 0 && <span>{activeRun.failedChunks} janelas com erro</span>}</div>}</div>}
-      <div className="candidate-grid">{candidates.map(candidate => <CandidateCard key={`${candidate.id}-${candidate.reviewState}-${candidate.startSeconds}-${candidate.promotedClipId || ''}`} candidate={candidate} busy={working} onPreview={onPreview} onReview={review} onPromote={promote}/>)}{!runs.length && <div className="empty-clips">Nenhuma análise ainda. Escolha o tipo de conteúdo e execute o Ollama local.</div>}{!!runs.length && !candidates.length && <div className="empty-clips">Esta execução não produziu candidatos válidos.</div>}</div>
-    </>}
+    {importNotice && <div className="notice">{importNotice}<button onClick={() => setImportNotice('')}>×</button></div>}
+    {!!displayedImportErrors.length && <details className="import-diagnostics" open={importErrors.length > 0}><summary><strong>Diagnóstico da importação</strong><span>{displayedImportErrors.length} erro(s) rejeitado(s), sem correção automática.</span></summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><code>{item.path}</code><span>{item.message}</span><small>{item.code}</small></li>)}</ul></details>}
+    <>
+      {!!runs.length && <div className="analysis-history"><label>Lote<select value={activeRunId} onChange={async event => { setActiveRunId(event.target.value); try { await loadCandidates(event.target.value) } catch (reason) { setError((reason as Error).message) } }}>{runs.map(run => <option value={run.id} key={run.id}>{new Date(run.createdAt).toLocaleString('pt-BR')} · {run.provider === 'gpt-file-import' ? 'importado' : 'histórico'} · {run.status}</option>)}</select></label>{activeRun && <div><span className={`status ${activeRun.status}`}>{activeRun.status.replaceAll('_', ' ')}</span><span>{activeRun.provider === 'gpt-file-import' ? 'origem: arquivo externo validado' : <>tipo: <b>{activeRun.effectiveContentType}</b></>}</span><span>{activeRun.candidateCount} candidatos</span>{activeRun.failedChunks > 0 && <span>{activeRun.failedChunks} janelas com erro</span>}</div>}</div>}
+      <div className="candidate-grid">{candidates.map(candidate => <CandidateCard key={`${candidate.id}-${candidate.reviewState}-${candidate.startSeconds}-${candidate.promotedClipId || ''}`} candidate={candidate} busy={working} onPreview={onPreview} onReview={review} onPromote={promote} onEvaluate={evaluate}/>)}{!runs.length && <div className="empty-clips">Não há lotes editoriais históricos neste projeto.</div>}{!!runs.length && !candidates.length && <div className="empty-clips">Esta execução não produziu candidatos válidos.</div>}</div>
+    </>
   </section>
 }

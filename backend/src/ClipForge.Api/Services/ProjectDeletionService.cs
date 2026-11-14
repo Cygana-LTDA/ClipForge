@@ -1,0 +1,72 @@
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services;
+
+public sealed record ProjectDeletionResult(string Name, int RemovedClips, bool FilesRemoved, string? Warning);
+
+public sealed class ProjectDeletionService(
+    IDbContextFactory<AppDbContext> factory,
+    AppPaths paths,
+    ILogger<ProjectDeletionService> logger)
+{
+    public async Task<ProjectDeletionResult> DeleteAsync(Guid projectId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var project = await db.Projects.AsNoTracking()
+            .Where(item => item.Id == projectId)
+            .Select(item => new { item.Id, item.Name })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new KeyNotFoundException("Projeto não encontrado.");
+
+        var clipIds = await db.Clips.AsNoTracking().Where(item => item.ProjectId == projectId)
+            .Select(item => item.Id).ToArrayAsync(ct);
+        var analysisRunIds = await db.AnalysisRuns.AsNoTracking().Where(item => item.ProjectId == projectId)
+            .Select(item => item.Id).ToArrayAsync(ct);
+        var hasActiveWork = await db.Jobs.AsNoTracking().AnyAsync(item =>
+            (item.ProjectId == projectId || (item.ClipId != null && clipIds.Contains(item.ClipId.Value))) &&
+            (item.Status == JobStatus.Queued || item.Status == JobStatus.Running), ct);
+        if (hasActiveWork)
+            throw new InvalidOperationException("Aguarde o processamento em andamento terminar ou cancele-o antes de excluir o projeto.");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Jobs.Where(item => item.ProjectId == projectId ||
+            (item.ClipId != null && clipIds.Contains(item.ClipId.Value)) ||
+            (item.AnalysisRunId != null && analysisRunIds.Contains(item.AnalysisRunId.Value)))
+            .ExecuteDeleteAsync(ct);
+
+        // Runs and candidates reference transcript revisions with RESTRICT. Remove
+        // them before the project cascade reaches the revisions.
+        await db.AnalysisRuns.Where(item => item.ProjectId == projectId).ExecuteDeleteAsync(ct);
+
+        // Edit revisions form a self-referencing chain. Break the pointers before
+        // deleting the clips so the cascade remains deterministic in SQLite.
+        await db.Clips.Where(item => item.ProjectId == projectId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.CurrentEditRevisionId, (Guid?)null), ct);
+        await db.EditRevisions.Where(item => clipIds.Contains(item.ClipId))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ParentRevisionId, (Guid?)null), ct);
+
+        await db.Projects.Where(item => item.Id == projectId).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        var failedPaths = new List<string>();
+        foreach (var path in clipIds.Select(paths.Clip).Append(paths.Project(projectId)))
+        {
+            try
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            }
+            catch (Exception exception)
+            {
+                failedPaths.Add(path);
+                logger.LogWarning(exception, "Projeto {ProjectId} foi removido do banco, mas a pasta {Path} não pôde ser apagada.", projectId, path);
+            }
+        }
+
+        var warning = failedPaths.Count == 0
+            ? null
+            : "O projeto foi removido, mas alguns arquivos locais não puderam ser apagados. Feche programas que estejam usando esses arquivos e remova as pastas manualmente.";
+        return new(project.Name, clipIds.Length, failedPaths.Count == 0, warning);
+    }
+}

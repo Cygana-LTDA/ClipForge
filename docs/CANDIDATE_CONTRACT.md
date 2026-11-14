@@ -1,4 +1,4 @@
-# Contrato de candidatos da Fase 2
+# Contrato de candidatos
 
 O contrato é independente do provedor de LLM e está versionado como schema 2
 em `CandidateJsonContract`. O parser aceita exatamente um objeto JSON, sem
@@ -51,10 +51,9 @@ seleção. Os scores continuam observações independentes entre 0 e 10; pesos,
 nota total e ranking são calculados depois, pela política determinística da
 Fase 2D, sem alterar a identificação produzida pelo modelo.
 
-O array de candidatos pode estar vazio. O limite do schema enviado ao modelo é
-reduzido dinamicamente ao limite efetivo da chamada. Evidências são intervalos
-de palavras, nunca texto livre do modelo: depois da validação o servidor copia
-o texto literal da transcrição e o expõe como `CandidateEvidence`.
+O array de candidatos pode estar vazio. Evidências são intervalos de palavras,
+nunca texto livre externo: depois da validação o servidor copia o texto literal
+da transcrição e o expõe como `CandidateEvidence`.
 
 ## Regras determinísticas
 
@@ -67,22 +66,66 @@ o texto literal da transcrição e o expõe como `CandidateEvidence`.
 - Duração, mínimo de palavras e cobertura real de fala são configuráveis.
 - Qualquer campo textual dentro de `evidence` é desconhecido e invalida a
   resposta, impedindo que uma fala inventada vire evidência.
-- Qualquer erro mantém a resposta inteira marcada como inválida para acionar
-  um único reparo. O parser preserva separadamente irmãos já verificados; após
-  o reparo, o provider pode usar somente esses irmãos quando todos os erros
-  restantes estiverem dentro de outros `candidates[n]`. Erros de raiz/schema
-  continuam fatais para toda a resposta.
+- Erros de raiz ou schema invalidam o documento. Erros localizados mantêm
+  códigos e caminhos estruturados para que o futuro importador apresente um
+  diagnóstico por candidato sem corrigir dados silenciosamente.
 
-O parser não acessa banco, rede, Ollama, FFmpeg ou processos externos.
+O parser não acessa banco, rede, FFmpeg ou processos externos. No P1 ele é
+reutilizado pelo endpoint de importação versionada.
 
-## Uso pelo provider Ollama
+## Envelope de importação
 
-O mesmo schema fechado é enviado em `format` de `/api/chat` e no prompt
-versionado. O JSON Schema restringe a geração, mas o parser local continua sendo
-a autoridade. O reparo recebe códigos/caminhos e, somente para duração, valores
-numéricos derivados pelo servidor; nunca recebe a resposta bruta. Depois da
-segunda tentativa, candidatos inválidos são descartados individualmente; o
-chunk só sobrevive quando resta ao menos um irmão integralmente verificado.
+O arquivo externo atual usa `clipforge.candidate-import` v2. O documento acima fica
+integralmente dentro de `candidateDocument`:
+
+```json
+{
+  "contract": "clipforge.candidate-import",
+  "schemaVersion": 2,
+  "projectId": "00000000-0000-0000-0000-000000000000",
+  "transcriptRevisionId": "00000000-0000-0000-0000-000000000000",
+  "transcriptContentHash": "sha256-em-hexadecimal",
+  "producer": {
+    "skillName": "clipforge-editorial-selection",
+    "skillVersion": "1.1.0",
+    "rubricVersion": "1.0.0"
+  },
+  "candidateDocument": {
+    "schemaVersion": 2,
+    "candidates": []
+  }
+}
+```
+
+Envelope e documento são fechados: propriedades desconhecidas, duplicadas,
+comentários, trailing commas e versões diferentes são rejeitados. Projeto,
+revisão atual e hash precisam coincidir com o banco e com o JSON local. Campos
+de timestamp dentro de candidatos são desconhecidos e, portanto, inválidos.
+
+Erros de envelope, identidade ou raiz não escrevem lote. Quando os erros ficam
+restritos a candidatos individuais, irmãos integralmente válidos podem ser
+persistidos em um lote `gpt-file-import`; cada erro mantém código e caminho sob
+`$.candidateDocument.candidates[n]`. Um documento inválido sem nenhum irmão
+utilizável não é persistido; a lista vazia válida continua aceita. O mesmo
+arquivo é idempotente por fingerprint. A v1 permanece aceita para
+compatibilidade, sem `producer`; esses lotes recebem a proveniência honesta
+`unreported-v1` em vez de uma versão inferida.
+
+## Produção pela Skill editorial
+
+A Skill `clipforge-editorial-selection` v1.1.0 consome o pacote de análise v1 e
+preenche o envelope v2 sem alterar identidade nem proveniência. A v1.0.0 está
+arquivada e continua compatível com o importador v1. Seu papel é escolher
+intervalos completos e distintos, classificar a estrutura narrativa e
+justificar scores editoriais. O ClipForge continua sendo a única autoridade
+para schema, índices, duração, cobertura, timestamps, refinamento e
+deduplicação.
+
+A Skill nunca emite timestamps, texto livre em `evidence`, citações externas ou
+campos adicionais. Pesquisa externa pode eliminar uma seleção factual duvidosa,
+mas não substitui fala literal nem sustenta previsão de alcance ou viralização.
+Os exemplos versionados ficam em
+`skills/clipforge-editorial-selection/references/fixtures`.
 
 ## Materialização e persistência
 
@@ -115,6 +158,6 @@ materializa novamente `StartWordIndex`, `EndWordIndex`, `StartSeconds` e
 Somente um candidato aprovado e pertencente à revisão atual pode ser promovido;
 a operação idempotente cria um único `Clip` `draft` e nunca inicia renderização.
 
-O JSON bruto do modelo não é persistido. Checkpoints guardam apenas tentativas,
-erros determinísticos sanitizados e métricas; o contrato validado e a
-transcrição versionada são as fontes auditáveis.
+Dados históricos continuam persistidos nas tabelas existentes. Em fluxos
+futuros, o contrato validado e a transcrição versionada continuarão sendo as
+fontes auditáveis.

@@ -9,7 +9,7 @@ namespace ClipForge.Api.Services;
 
 public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths paths, MediaService media, TranscriptService transcripts,
     TranscriptRevisionService transcriptRevisions,
-    YoutubeDownloadService youtube, AnalysisService analyses, DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
+    YoutubeDownloadService youtube, DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
 {
     private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
@@ -40,10 +40,25 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     public override async Task StartAsync(CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var interrupted = await db.Jobs.Where(j => j.Status == JobStatus.Running).ToListAsync(ct);
+        var legacyAnalyses = await db.Jobs
+            .Where(j => j.Kind == JobKinds.Analyze &&
+                (j.Status == JobStatus.Queued || j.Status == JobStatus.Running))
+            .ToListAsync(ct);
+        foreach (var job in legacyAnalyses)
+        {
+            job.Status = JobStatus.Cancelled;
+            job.ErrorMessage = "A seleção editorial local foi removida; este job histórico não será retomado.";
+            job.CompletedAt = DateTimeOffset.UtcNow;
+            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
+        }
+        var interrupted = await db.Jobs
+            .Where(j => j.Status == JobStatus.Running && j.Kind != JobKinds.Analyze)
+            .ToListAsync(ct);
         foreach (var job in interrupted) { job.Status = JobStatus.Queued; job.ErrorMessage = "Recuperado após interrupção da aplicação."; }
         await db.SaveChangesAsync(ct);
-        var queued = await db.Jobs.Where(j => j.Status == JobStatus.Queued).ToListAsync(ct);
+        var queued = await db.Jobs
+            .Where(j => j.Status == JobStatus.Queued && j.Kind != JobKinds.Analyze)
+            .ToListAsync(ct);
         foreach (var id in queued.OrderBy(j => j.CreatedAt).Select(j => j.Id)) Enqueue(id);
         await base.StartAsync(ct);
     }
@@ -73,7 +88,6 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
-            else if (job.Kind == JobKinds.Analyze) await analyses.ProcessAsync(job.AnalysisRunId!.Value, job.Id, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");
             // Once the external work and any atomic promotion have committed,
             // a late cancellation must not turn a completed result into a
@@ -97,7 +111,11 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             if (job.ClipId is not null)
             {
                 var clip = await db.Clips.FindAsync([job.ClipId.Value], ct);
-                if (clip is not null) { clip.Status = "failed"; clip.ErrorMessage = ex.Message; }
+                if (clip is not null && clip.CurrentEditRevisionId == job.EditRevisionId)
+                {
+                    clip.Status = "failed";
+                    clip.ErrorMessage = ex.Message;
+                }
             }
             await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
             await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Failed, ex.Message, CancellationToken.None);
@@ -139,15 +157,45 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     {
         var clip = await db.Clips.Include(c => c.Project).FirstOrDefaultAsync(c => c.Id == job.ClipId, ct) ?? throw new InvalidOperationException("Corte não encontrado.");
         clip.Status = "rendering"; clip.ErrorMessage = null; await db.SaveChangesAsync(ct);
-        var folder = paths.Clip(clip.Id); Directory.CreateDirectory(folder); var output = Path.Combine(folder, "clip.mp4"); string? srt = null;
-        if (clip.SubtitlesEnabled)
+        var editRevision = job.EditRevisionId is Guid revisionId
+            ? await db.EditRevisions.AsNoTracking().FirstOrDefaultAsync(item => item.Id == revisionId && item.ClipId == clip.Id, ct)
+                ?? throw new InvalidOperationException("A revisão de edição usada pelo job não existe mais.")
+            : null;
+        var edit = editRevision is null ? null : EditRevisionService.Parse(editRevision);
+        if (edit is not null) EditRevisionService.Validate(edit, clip.Project.DurationSeconds);
+        var folder = editRevision is null
+            ? paths.Clip(clip.Id)
+            : Path.Combine(paths.Clip(clip.Id), "revisions", editRevision.Id.ToString("N"));
+        Directory.CreateDirectory(folder);
+        var output = Path.Combine(folder, "clip.mp4");
+        string? srt = null;
+        if (edit?.Captions.Enabled == true && edit.Captions.Cues.Count > 0)
+        {
+            srt = Path.Combine(folder, "subtitles.srt");
+            await TranscriptService.WriteSrtAsync(srt,
+                edit.Captions.Cues.Select(cue => new TranscriptSegment(cue.StartSeconds, cue.EndSeconds, cue.Text)), ct);
+        }
+        else if (edit is null && clip.SubtitlesEnabled)
         {
             if (clip.Project.TranscriptJsonPath is null || !File.Exists(clip.Project.TranscriptJsonPath)) throw new InvalidOperationException("Transcreva o projeto antes de renderizar com legendas.");
             srt = Path.Combine(folder, "subtitles.srt");
             if (!await TranscriptService.CreateClipSrtAsync(clip.Project.TranscriptJsonPath, srt, clip.StartSeconds, clip.EndSeconds, ct)) srt = null;
         }
-        await media.RenderVerticalAsync(clip.Project.SourcePath, output, clip.StartSeconds, clip.EndSeconds, srt, ct);
-        clip.OutputPath = output; clip.Status = "completed"; job.Progress = 95;
+        if (edit is null)
+            await media.RenderVerticalAsync(clip.Project.SourcePath, output, clip.StartSeconds, clip.EndSeconds, srt, ct);
+        else
+            await media.RenderEditAsync(clip.Project.SourcePath, output, edit, srt, clip.Project.HasAudio, ct);
+        if (clip.CurrentEditRevisionId == job.EditRevisionId)
+        {
+            clip.OutputPath = output;
+            clip.Status = "completed";
+        }
+        else
+        {
+            clip.Status = "draft";
+            clip.ErrorMessage = "A edição mudou durante a renderização; o resultado histórico não substituiu a revisão atual.";
+        }
+        job.Progress = 95;
     }
 
     private async Task ProcessDownloadAsync(AppDbContext db, Job job, CancellationToken ct)

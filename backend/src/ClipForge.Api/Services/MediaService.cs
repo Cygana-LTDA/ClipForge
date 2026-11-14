@@ -5,6 +5,13 @@ namespace ClipForge.Api.Services;
 
 public sealed class MediaService(IExternalProcessRunner runner)
 {
+    // libass maps SRT cues onto its 384x288 script canvas. These values render at
+    // roughly 55 px on a 1080x1920 frame, with 90 px side gutters and a 420 px
+    // bottom safe area for short-form player chrome.
+    private const string BurnedCaptionStyle =
+        "FontName=Arial,FontSize=8.25,Bold=-1,PrimaryColour=&H00FFFFFF,OutlineColour=&H20000000," +
+        "BorderStyle=1,Outline=0.55,Shadow=0.25,Alignment=2,MarginL=32,MarginR=32,MarginV=63";
+
     public async Task<MediaProbe> ProbeAsync(string path, CancellationToken ct)
     {
         var result = await runner.RunAsync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", path], ct, timeout: TimeSpan.FromMinutes(2));
@@ -36,7 +43,7 @@ public sealed class MediaService(IExternalProcessRunner runner)
         if (subtitlesPath is not null)
         {
             var escaped = EscapeFilterPath(subtitlesPath);
-            filter += $";[composed]subtitles='{escaped}':force_style='FontName=Arial,FontSize=12,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=110'[final]";
+            filter += $";[composed]subtitles='{escaped}':force_style='{BurnedCaptionStyle}'[final]";
             outputLabel = "final";
         }
         var args = new List<string> { "-y", "-v", "error", "-ss", start.ToString("0.###", CultureInfo.InvariantCulture), "-i", source, "-t", duration,
@@ -45,7 +52,69 @@ public sealed class MediaService(IExternalProcessRunner runner)
         await runner.RunAsync("ffmpeg", args, ct, timeout: TimeSpan.FromHours(4));
     }
 
+    public async Task RenderEditAsync(
+        string source,
+        string output,
+        EditDocument edit,
+        string? subtitlesPath,
+        bool hasAudio,
+        CancellationToken ct)
+    {
+        var durationValue = edit.EndSeconds - edit.StartSeconds;
+        var duration = Number(durationValue);
+        var scale = Number(edit.Layout.Scale);
+        var x = Number(edit.Layout.PositionX * 540);
+        var y = Number(edit.Layout.PositionY * 960);
+        var cropWidth = Number(edit.Layout.CropWidth);
+        var cropHeight = Number(edit.Layout.CropHeight);
+        var cropX = Number(edit.Layout.CropX);
+        var cropY = Number(edit.Layout.CropY);
+        var filter = "[0:v]split=2[base][front];" +
+                     "[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[bg];" +
+                     $"[front]crop=iw*{cropWidth}:ih*{cropHeight}:iw*{cropX}:ih*{cropY},scale=1080:1920:force_original_aspect_ratio=decrease,scale=iw*{scale}:ih*{scale}[fg];" +
+                     $"[bg][fg]overlay=(W-w)/2+{x}:(H-h)/2+{y}[composed]";
+        var videoLabel = "composed";
+        if (subtitlesPath is not null)
+        {
+            var escaped = EscapeFilterPath(subtitlesPath);
+            filter += $";[{videoLabel}]subtitles='{escaped}':force_style='{BurnedCaptionStyle}'[captioned]";
+            videoLabel = "captioned";
+        }
+        var videoEffects = new List<string>();
+        if (edit.Audio.FadeInSeconds > 0) videoEffects.Add($"fade=t=in:st=0:d={Number(edit.Audio.FadeInSeconds)}");
+        if (edit.Audio.FadeOutSeconds > 0) videoEffects.Add($"fade=t=out:st={Number(durationValue - edit.Audio.FadeOutSeconds)}:d={Number(edit.Audio.FadeOutSeconds)}");
+        if (videoEffects.Count > 0)
+        {
+            filter += $";[{videoLabel}]{string.Join(',', videoEffects)}[video]";
+            videoLabel = "video";
+        }
+
+        var audioLabel = "";
+        if (hasAudio)
+        {
+            var audioEffects = new List<string> { $"volume={Number(edit.Audio.Volume)}" };
+            if (edit.Audio.FadeInSeconds > 0) audioEffects.Add($"afade=t=in:st=0:d={Number(edit.Audio.FadeInSeconds)}");
+            if (edit.Audio.FadeOutSeconds > 0) audioEffects.Add($"afade=t=out:st={Number(durationValue - edit.Audio.FadeOutSeconds)}:d={Number(edit.Audio.FadeOutSeconds)}");
+            filter += $";[0:a]{string.Join(',', audioEffects)}[audio]";
+            audioLabel = "audio";
+        }
+
+        var args = new List<string>
+        {
+            "-y", "-v", "error", "-ss", Number(edit.StartSeconds), "-i", source, "-t", duration,
+            "-filter_complex", filter, "-map", $"[{videoLabel}]"
+        };
+        if (hasAudio) args.AddRange(["-map", $"[{audioLabel}]", "-c:a", "aac", "-b:a", "192k"]);
+        args.AddRange(["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output]);
+        await runner.RunAsync("ffmpeg", args, ct, timeout: TimeSpan.FromHours(4));
+    }
+
+    public Task GenerateWaveformAsync(string source, string output, CancellationToken ct) => runner.RunAsync("ffmpeg",
+        ["-y", "-v", "error", "-i", source, "-filter_complex", "aformat=channel_layouts=mono,showwavespic=s=1600x160:colors=0xb8ff3d", "-frames:v", "1", output],
+        ct, timeout: TimeSpan.FromMinutes(10)).AsTask();
+
     private static string EscapeFilterPath(string path) => Path.GetFullPath(path).Replace("\\", "/").Replace(":", "\\:").Replace("'", "\\'");
+    private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     private static double ParseRate(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return 0;

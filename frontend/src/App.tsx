@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import CandidateReviewPanel from './CandidateReviewPanel'
+import ClipEditor from './ClipEditor'
+import AutomationPanel from './AutomationPanel'
 
 const API = 'http://127.0.0.1:5187/api'
 
@@ -40,6 +42,24 @@ function formatBytes(value?: number) {
 
 const jobLabel = (kind: string) => kind === 'transcribe' ? 'Transcrição' : kind === 'render' ? 'Renderização' : 'Download'
 
+type AppView = 'dashboard' | 'projects' | 'editor' | 'monitoring'
+
+function Icon({ name }: { name: 'dashboard' | 'projects' | 'monitoring' | 'import' | 'spark' | 'video' | 'captions' | 'export' | 'back' | 'trash' }) {
+  const paths = {
+    dashboard: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
+    projects: <><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="m10 11 5 3-5 3z"/></>,
+    monitoring: <><path d="M4 17v-5a8 8 0 0 1 16 0v5"/><path d="M8 17v-5a4 4 0 0 1 8 0v5"/><path d="M12 17v.01"/></>,
+    import: <><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 15v4h14v-4"/></>,
+    spark: <path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/>,
+    video: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></>,
+    captions: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 10a2 2 0 1 0 0 4m6-4a2 2 0 1 0 0 4"/></>,
+    export: <><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M5 18v2h14v-2"/></>,
+    back: <path d="m15 18-6-6 6-6"/>,
+    trash: <><path d="M4 7h16"/><path d="m9 7 .5-3h5l.5 3"/><path d="m6.5 7 .8 13h9.4l.8-13"/><path d="M10 11v5m4-5v5"/></>
+  }
+  return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([])
   const [selected, setSelected] = useState<Project | null>(null)
@@ -53,7 +73,7 @@ function App() {
   const [youtubeMetadata, setYoutubeMetadata] = useState<YoutubeMetadata | null>(null)
   const [dependencies, setDependencies] = useState<Dependency[]>([])
   const [activeJob, setActiveJob] = useState<Job | null>(null)
-  const [view, setView] = useState<'studio' | 'monitoring'>('studio')
+  const [view, setView] = useState<AppView>('dashboard')
   const [channels, setChannels] = useState<MonitoredChannel[]>([])
   const [discoveries, setDiscoveries] = useState<Discovery[]>([])
   const [discoveryState, setDiscoveryState] = useState('discovered')
@@ -62,6 +82,8 @@ function App() {
   const [discoveryMinimum, setDiscoveryMinimum] = useState('')
   const [showChannelForm, setShowChannelForm] = useState(false)
   const [approval, setApproval] = useState<Discovery | null>(null)
+  const [editingClipId, setEditingClipId] = useState('')
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const playerRef = useRef<HTMLVideoElement>(null)
   const previewEndRef = useRef<number | null>(null)
 
@@ -79,6 +101,11 @@ function App() {
       setTranscript(response.ok ? await response.json() : null)
     } else setTranscript(null)
   }, [])
+
+  async function openProject(id: string) {
+    setView('editor'); setEditingClipId(''); setError('')
+    try { await loadProject(id) } catch (reason) { setError((reason as Error).message) }
+  }
 
   // Initial data loading is the external synchronization performed by this effect.
   // oxlint-disable-next-line react/set-state-in-effect
@@ -194,7 +221,7 @@ function App() {
       if (current.status === 'failed') throw new Error(current.errorMessage || 'O download falhou.')
       if (current.status === 'cancelled') { setMessage('Download cancelado.'); setActiveJob(null); return }
       setMessage('Download concluído e projeto criado.'); setShowImport(false); setYoutubeMetadata(null); setYoutubeUrl(''); setActiveJob(null)
-      await loadProjects(); if (current.projectId) await loadProject(current.projectId)
+      await loadProjects(); if (current.projectId) await openProject(current.projectId)
     } catch (e) { setError((e as Error).message); setActiveJob(null) }
     finally { setBusy(false) }
   }
@@ -211,7 +238,7 @@ function App() {
       const data = new FormData(event.currentTarget)
       data.set('authorizationConfirmed', String(data.get('authorizationConfirmed') === 'on'))
       const project = await request<Project>('/projects', { method: 'POST', body: data })
-      setShowImport(false); await loadProjects(); await loadProject(project.id); setMessage('Projeto criado com sucesso.')
+      setShowImport(false); await loadProjects(); await openProject(project.id); setMessage('Projeto criado com sucesso.')
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
   }
@@ -235,6 +262,18 @@ function App() {
     finally { setBusy(false) }
   }
 
+  async function deleteProject() {
+    if (!deletingProject) return
+    setBusy(true); setError('')
+    try {
+      const result = await request<{ name: string; filesRemoved: boolean; warning?: string }>(`/projects/${deletingProject.id}`, { method: 'DELETE' })
+      setDeletingProject(null); setSelected(null); setView('projects')
+      setMessage(result.warning || `Projeto “${result.name}” excluído permanentemente.`)
+      await loadProjects()
+    } catch (reason) { setError((reason as Error).message) }
+    finally { setBusy(false) }
+  }
+
   async function render(clip: Clip) {
     if (!selected) return
     setBusy(true); setError('')
@@ -252,26 +291,53 @@ function App() {
     player.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
+  const clipCount = projects.reduce((total, project) => total + (project.clips?.length ?? 0), 0)
+  const renderedCount = projects.reduce((total, project) => total + (project.clips?.filter(clip => clip.hasOutput).length ?? 0), 0)
+  const transcribedCount = projects.filter(project => project.hasTranscript).length
+  const pageTitle = view === 'dashboard' ? 'Visão geral' : view === 'projects' ? 'Projetos' : view === 'monitoring' ? 'Monitoramento' : selected?.name ?? 'Edição'
+
   return <div className="app-shell">
-    <aside>
-      <div className="brand"><span className="brand-mark">◆</span><span>ClipForge</span></div>
-      <button className="primary full" onClick={() => { setView('studio'); void openImport() }}>＋ Importar vídeo</button>
-      <button className={`monitor-link ${view === 'monitoring' ? 'active' : ''}`} onClick={openMonitoring}>◎ Monitoramento</button>
-      <div className="side-label">PROJETOS RECENTES</div>
-      <nav>
-        {projects.map(project => <button key={project.id} className={view === 'studio' && selected?.id === project.id ? 'project active' : 'project'} onClick={() => { setView('studio'); void loadProject(project.id) }}>
-          <span className="thumb">▶</span><span><strong>{project.name}</strong><small>{formatTime(project.durationSeconds)} · {project.width}×{project.height}</small></span>
-        </button>)}
-        {!projects.length && <p className="empty-side">Nenhum projeto ainda.</p>}
+    <aside className="sidebar">
+      <button className="brand" onClick={() => { setView('dashboard'); setSelected(null) }}><span className="brand-mark"><Icon name="spark"/></span><span>ClipForge</span></button>
+      <nav className="main-nav" aria-label="Navegação principal">
+        <button className={view === 'dashboard' ? 'active' : ''} onClick={() => { setView('dashboard'); setSelected(null) }}><Icon name="dashboard"/><span>Visão geral</span></button>
+        <button className={view === 'projects' || view === 'editor' ? 'active' : ''} onClick={() => { setView('projects'); setSelected(null) }}><Icon name="projects"/><span>Projetos</span><small>{projects.length}</small></button>
+        <button className={view === 'monitoring' ? 'active' : ''} onClick={openMonitoring}><Icon name="monitoring"/><span>Monitoramento</span></button>
       </nav>
-      <div className="privacy">⌂ Processamento local<br/><small>Downloads vão direto da fonte para este computador.</small></div>
+      <button className="primary import-button" onClick={openImport}><Icon name="import"/>Importar vídeo</button>
+      <div className="sidebar-status"><span className="status-dot"/><div><strong>Processamento local</strong><small>API conectada em 127.0.0.1</small></div></div>
     </aside>
 
     <main>
-      <header><div><span className="eyebrow">{view === 'monitoring' ? 'DESCOBERTA LOCAL' : 'ESTÚDIO LOCAL'}</span><h1>{view === 'monitoring' ? 'Monitoramento de criadores' : selected ? selected.name : 'Transforme vídeos longos em cortes verticais'}</h1></div><span className="online">● API local</span></header>
+      <header className="topbar"><div><span className="eyebrow">ESTÚDIO LOCAL</span><h1>{pageTitle}</h1></div><button className="topbar-import" onClick={openImport}><Icon name="import"/>Novo projeto</button></header>
       {(error || message) && <div className={error ? 'notice error' : 'notice'}>{error || message}<button onClick={() => { setError(''); setMessage('') }}>×</button></div>}
 
-      {view === 'monitoring' ? <section className="monitoring">
+      {view === 'dashboard' && <section className="dashboard-page">
+        <div className="dashboard-hero">
+          <div><span className="section-kicker">CLIPFORGE STUDIO</span><h2>Do vídeo longo ao corte pronto.</h2><p>Organize projetos, revise sugestões editoriais e finalize vídeos verticais sem sair do seu computador.</p><div className="hero-actions"><button className="primary" onClick={openImport}><Icon name="import"/>Importar vídeo</button><button className="secondary" onClick={() => setView('projects')}>Abrir projetos</button></div></div>
+          <div className="hero-visual" aria-hidden="true"><div className="frame frame-back"/><div className="frame frame-front"><span>9:16</span><i/><b/></div></div>
+        </div>
+        <div className="metric-grid">
+          <article><span><Icon name="projects"/></span><div><strong>{projects.length}</strong><small>projetos</small></div></article>
+          <article><span><Icon name="captions"/></span><div><strong>{transcribedCount}</strong><small>transcritos</small></div></article>
+          <article><span><Icon name="video"/></span><div><strong>{clipCount}</strong><small>cortes criados</small></div></article>
+          <article><span><Icon name="export"/></span><div><strong>{renderedCount}</strong><small>prontos para exportar</small></div></article>
+        </div>
+        <div className="dashboard-grid">
+          <section className="card workflow-card"><span className="section-kicker">FLUXO DE TRABALHO</span><h2>Produção em quatro etapas</h2><div className="workflow-steps"><article><b>01</b><span><strong>Importe</strong><small>Arquivo local, YouTube ou fonte monitorada.</small></span></article><article><b>02</b><span><strong>Transcreva</strong><small>Whisper local com palavras sincronizadas.</small></span></article><article><b>03</b><span><strong>Revise e edite</strong><small>Candidatos P3 e editor não destrutivo P4.</small></span></article><article><b>04</b><span><strong>Renderize</strong><small>1080×1920 com FFmpeg e legendas.</small></span></article></div></section>
+          <section className="card next-card"><span className="section-kicker">CONTINUE PRODUZINDO</span>{projects[0] ? <><div className="mini-project-visual"><Icon name="video"/></div><h2>{projects[0].name}</h2><p>{formatTime(projects[0].durationSeconds)} · {projects[0].hasTranscript ? 'transcrição pronta' : 'aguardando transcrição'} · {projects[0].clips?.length ?? 0} cortes</p><button className="secondary full" onClick={() => openProject(projects[0].id)}>Abrir projeto <span>→</span></button></> : <><div className="mini-project-visual empty"><Icon name="video"/></div><h2>Seu primeiro projeto começa aqui</h2><p>Importe um vídeo autorizado para iniciar o fluxo local.</p><button className="secondary full" onClick={openImport}>Importar vídeo <span>→</span></button></>}</section>
+        </div>
+      </section>}
+
+      {view === 'projects' && <section className="projects-page">
+        <div className="page-intro"><div><span className="section-kicker">BIBLIOTECA LOCAL</span><h2>Projetos recentes</h2><p>Cada vídeo mantém sua transcrição, candidatos, cortes, revisões e métricas em um espaço próprio.</p></div><button className="primary" onClick={openImport}><Icon name="import"/>Importar vídeo</button></div>
+        <div className="project-grid">{projects.map(project => <article className="project-card" key={project.id}>
+          <button className="project-cover" onClick={() => openProject(project.id)} aria-label={`Abrir ${project.name}`}><span className="project-format">{project.width && project.height ? `${project.width}×${project.height}` : 'VÍDEO'}</span><span className="play-button">▶</span><div className="cover-lines"><i/><i/><i/></div></button>
+          <div className="project-card-body"><div className="project-title-row"><div><h3>{project.name}</h3><p>{project.originalCreator || project.originalFileName}</p></div><span>{formatTime(project.durationSeconds)}</span></div><div className="project-progress"><span className={project.hasTranscript ? 'done' : ''}>Transcrição</span><span className={(project.clips?.length ?? 0) > 0 ? 'done' : ''}>{project.clips?.length ?? 0} cortes</span><span className={project.clips?.some(clip => clip.hasOutput) ? 'done' : ''}>Exportação</span></div><div className="project-card-actions"><button className="secondary" onClick={() => openProject(project.id)}>Abrir e editar <span>→</span></button><button className="delete-project-button" onClick={() => setDeletingProject(project)} aria-label={`Excluir ${project.name}`} title="Excluir projeto"><Icon name="trash"/></button></div></div>
+        </article>)}{!projects.length && <div className="empty-projects"><span><Icon name="projects"/></span><h2>Nenhum projeto ainda</h2><p>Importe um arquivo local ou uma URL autorizada para começar.</p><button className="primary" onClick={openImport}>Importar primeiro vídeo</button></div>}</div>
+      </section>}
+
+      {view === 'monitoring' && <section className="monitoring">
         {activeJob && <div className="download-progress monitoring-progress"><div><strong>{activeJob.stage === 'postprocessing' ? 'Preparando MP4' : activeJob.stage === 'validating' ? 'Validando mídia' : 'Baixando publicação aprovada'}</strong><span>{activeJob.progress}%</span></div><progress max="100" value={activeJob.progress}/><p>{formatBytes(activeJob.downloadedBytes)}{activeJob.totalBytes ? ` de ${formatBytes(activeJob.totalBytes)}` : ''} · {activeJob.speedBytesPerSecond ? `${formatBytes(activeJob.speedBytesPerSecond)}/s` : 'aguardando progresso'}{activeJob.etaSeconds != null ? ` · ${activeJob.etaSeconds}s restantes` : ''}</p>{(activeJob.status === 'queued' || activeJob.status === 'running') && <button className="danger-button" type="button" onClick={cancelDownload}>Cancelar download</button>}</div>}
         <div className="heading-row"><div><span className="section-kicker">CANAIS</span><h2>Fontes monitoradas</h2></div><button className="primary" onClick={() => setShowChannelForm(true)}>＋ Adicionar canal</button></div>
         <div className="channel-grid">{channels.map(channel => <article className="card channel-card" key={channel.id}>
@@ -288,12 +354,11 @@ function App() {
             <div className="discovery-actions">{item.editorialState === 'discovered' && <><button className="primary" disabled={busy || item.liveStatus === 'is_live' || item.liveStatus === 'is_upcoming'} onClick={() => setApproval(item)}>Aprovar download</button><button className="mini-button" disabled={busy} onClick={() => decideDiscovery(item, 'ignored')}>Ignorar</button></>}{item.editorialState === 'ignored' && <button className="secondary" disabled={busy} onClick={() => decideDiscovery(item, 'discovered')}>Restaurar</button>}{item.editorialState === 'approved' && item.downloadStatus && <span className={`status ${item.downloadStatus}`}>download {item.downloadStatus}</span>}{item.editorialState === 'approved' && item.downloadStatus && ['failed','cancelled'].includes(item.downloadStatus) && <button className="secondary" onClick={() => setApproval(item)}>Tentar novamente</button>}</div>
           </div>
         </article>)}{!discoveries.length && <div className="empty-monitor">Nenhuma descoberta neste filtro.</div>}</div>
-      </section> : !selected ? <section className="welcome">
-        <div className="orb">◆</div><h2>Seu fluxo de cortes, em um só lugar</h2>
-        <p>Importe um arquivo ou uma URL do YouTube, transcreva, selecione e renderize — sem APIs pagas.</p>
-        <button className="primary" onClick={openImport}>Importar primeiro vídeo</button>
-        <div className="steps"><span><b>01</b> Importe</span><i>→</i><span><b>02</b> Transcreva</span><i>→</i><span><b>03</b> Crie o corte</span><i>→</i><span><b>04</b> Exporte</span></div>
-      </section> : <>
+      </section>}
+
+      {view === 'editor' && selected && <section className="editor-page">
+        <button className="back-link" onClick={() => { setView('projects'); setSelected(null) }}><Icon name="back"/>Todos os projetos</button>
+        <div className="project-summary"><div><span className="section-kicker">PROJETO ATIVO</span><h2>{selected.name}</h2><p>{selected.originalCreator || selected.originalFileName} · {formatTime(selected.durationSeconds)} · {selected.width}×{selected.height}</p></div><div className="project-summary-status"><span className={selected.hasTranscript ? 'ready' : ''}>{selected.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</span><span>{selected.clips?.length || 0} cortes</span></div></div>
         <section className="workspace-grid">
           <div className="card player-card"><div className="card-title"><span>Vídeo original</span><small>{selected.width}×{selected.height} · {selected.videoCodec}</small></div><video ref={playerRef} controls src={`${API}/projects/${selected.id}/video`} onTimeUpdate={event => { const end = previewEndRef.current; if (end !== null && event.currentTarget.currentTime >= end) { event.currentTarget.pause(); previewEndRef.current = null } }} /></div>
           <div className="card transcript-card"><div className="card-title"><span>Transcrição</span>{transcript && <div className="transcript-tools"><small>{transcript.language?.toUpperCase()} · {transcript.segments.length} segmentos{transcript.wordTimestamps ? ' · palavras sincronizadas' : ''}</small><button className="mini-button" disabled={busy} onClick={transcribe}>Retranscrever</button></div>}</div>
@@ -301,20 +366,21 @@ function App() {
           </div>
         </section>
 
-        <CandidateReviewPanel projectId={selected.id} hasTranscript={selected.hasTranscript} onPreview={previewCandidate} onPromoted={() => loadProject(selected.id)}/>
+        <CandidateReviewPanel projectId={selected.id} onPreview={previewCandidate} onPromoted={() => loadProject(selected.id)}/>
 
         <section className="card clip-form"><div><span className="section-kicker">NOVO CORTE</span><h2>Defina o trecho</h2><p>Escolha os timestamps e prepare um vídeo vertical 9:16.</p></div>
           <form onSubmit={createClip}><label>Título<input name="title" placeholder="Ex.: A decisão que mudou tudo" required /></label><label>Início (segundos)<input name="start" type="number" min="0" max={selected.durationSeconds} step="0.1" defaultValue="0" required /></label><label>Fim (segundos)<input name="end" type="number" min="0.1" max={selected.durationSeconds} step="0.1" defaultValue={Math.min(60, Math.floor(selected.durationSeconds))} required /></label><label className="check"><input name="subtitles" type="checkbox" defaultChecked disabled={!selected.hasTranscript}/><span>Incluir legendas{!selected.hasTranscript && <small> Transcreva primeiro</small>}</span></label><button className="primary" disabled={busy}>Criar corte</button></form>
         </section>
 
         <section className="clips-section"><div className="heading-row"><div><span className="section-kicker">PRODUÇÃO</span><h2>Cortes do projeto</h2></div><span>{selected.clips?.length || 0} cortes</span></div>
-          <div className="clips-grid">{selected.clips?.map(clip => <article className="card clip" key={clip.id}>
+          <div className="clips-grid">{selected.clips?.map(clip => <Fragment key={clip.id}><article className="card clip">
             {clip.hasOutput ? <video controls src={`${API}/clips/${clip.id}/preview`} /> : <div className="clip-placeholder"><span>9:16</span></div>}
             <div className="clip-body"><span className={`status ${clip.status}`}>{clip.status}</span><h3>{clip.title}</h3><p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'com legendas' : 'sem legendas'}</p>{clip.errorMessage && <p className="clip-error">{clip.errorMessage}</p>}
-              {clip.hasOutput ? <a className="primary button-link" href={`${API}/clips/${clip.id}/download`}>Baixar MP4</a> : <button className="secondary" disabled={busy} onClick={() => render(clip)}>Renderizar corte</button>}
-            </div></article>)}{!selected.clips?.length && <div className="empty-clips">Nenhum corte criado. Use o formulário acima para começar.</div>}</div>
+              <div className="clip-actions"><button className="mini-button" onClick={() => setEditingClipId(current => current === clip.id ? '' : clip.id)}>{editingClipId === clip.id ? 'Fechar editor' : 'Editar'}</button>{clip.hasOutput ? <a className="primary button-link" href={`${API}/clips/${clip.id}/download`}>Baixar MP4</a> : <button className="secondary" disabled={busy} onClick={() => render(clip)}>Renderizar corte</button>}</div>
+            </div></article>{editingClipId === clip.id && <ClipEditor clipId={clip.id} projectId={selected.id} projectDuration={selected.durationSeconds} hasAudio={selected.hasAudio} onChanged={() => loadProject(selected.id)}/>}</Fragment>)}{!selected.clips?.length && <div className="empty-clips">Nenhum corte criado. Use o formulário acima para começar.</div>}</div>
         </section>
-      </>}
+        <AutomationPanel clipIds={selected.clips?.map(clip => clip.id) ?? []} />
+      </section>}
     </main>
 
     {showImport && <div className="modal-backdrop" onMouseDown={() => !busy && setShowImport(false)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setShowImport(false)}>×</button><span className="section-kicker">NOVO PROJETO</span><h2>Importar vídeo</h2>
@@ -331,6 +397,7 @@ function App() {
       </>}
     </div></div>}
     {showChannelForm && <div className="modal-backdrop" onMouseDown={() => !busy && setShowChannelForm(false)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setShowChannelForm(false)}>×</button><span className="section-kicker">MONITORAMENTO</span><h2>Adicionar canal do YouTube</h2><p>A consulta inicial lê no máximo 30 vídeos e 30 streams. Nada será baixado.</p><form onSubmit={addChannel}><label>URL ou handle do canal<input name="url" placeholder="https://www.youtube.com/@canal ou @canal" required /></label><label>Nome do criador ou grupo<input name="creatorName" placeholder="Opcional; usa o nome do canal" /></label><div className="form-two"><label>Intervalo<select name="pollIntervalMinutes" defaultValue="45"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">60 minutos</option></select></label><label>Duração mínima (segundos)<input name="minimumDurationSeconds" type="number" min="0" defaultValue="0" /></label></div><label className="check legal"><input name="includeShorts" type="checkbox"/><span>Incluir a aba Shorts nas reconciliações.</span></label><button className="primary full" disabled={busy}>{busy ? 'Consultando…' : 'Adicionar sem baixar'}</button></form></div></div>}
+    {deletingProject && <div className="modal-backdrop" onMouseDown={() => !busy && setDeletingProject(null)}><div className="modal delete-project-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" onMouseDown={event => event.stopPropagation()}><button className="close" disabled={busy} onClick={() => setDeletingProject(null)}>×</button><span className="delete-modal-icon"><Icon name="trash"/></span><span className="section-kicker">EXCLUSÃO PERMANENTE</span><h2 id="delete-project-title">Excluir “{deletingProject.name}”?</h2><p>O vídeo original, a transcrição, os candidatos, cortes, revisões, renders e métricas vinculadas serão removidos deste computador. Esta ação não pode ser desfeita.</p><div className="delete-modal-actions"><button className="secondary" disabled={busy} onClick={() => setDeletingProject(null)}>Cancelar</button><button className="danger-confirm" disabled={busy} onClick={deleteProject}>{busy ? 'Excluindo…' : 'Excluir projeto'}</button></div></div></div>}
     {approval && <div className="modal-backdrop" onMouseDown={() => !busy && setApproval(null)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setApproval(null)}>×</button><span className="section-kicker">AUTORIZAR IMPORTAÇÃO</span><h2>{approval.title}</h2><p>A aprovação cria um download na fila existente. Transcrição e análise continuam manuais.</p><form onSubmit={approveDiscovery}><div className="form-two"><label>Qualidade<select name="quality" defaultValue="1080p"><option value="best">Melhor disponível</option><option value="1080p">Até 1080p</option><option value="720p">Até 720p</option><option value="480p">Até 480p</option></select></label><label>Tipo de autorização<select name="authorizationType" required><option value="">Selecione</option><option>Conteúdo próprio</option><option>Licença do criador</option><option>Creative Commons</option><option>Domínio público</option><option>Outra</option></select></label></div><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3}/></label><label className="check legal"><input name="authorizationConfirmed" type="checkbox" required/><span>Confirmo que tenho autorização para baixar e usar este conteúdo.</span></label><button className="primary full" disabled={busy}>Autorizar download</button></form></div></div>}
   </div>
 }

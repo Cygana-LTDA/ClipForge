@@ -1,0 +1,47 @@
+{
+  "contract": "clipforge.candidate-import",
+  "schemaVersion": 2,
+  "projectId": "33333333-3333-4333-8333-333333333333",
+  "transcriptRevisionId": "44444444-4444-4444-8444-444444444444",
+  "transcriptContentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "producer": {
+    "skillName": "clipforge-editorial-selection",
+    "skillVersion": "1.1.0",
+    "rubricVersion": "1.0.0"
+  },
+  "candidateDocument": {
+    "schemaVersion": 2,
+    "candidates": [
+      {
+        "startWordIndex": 0,
+        "endWordIndex": 33,
+        "title": "O erro de responder antes de ouvir",
+        "hook": "Perdi o cliente na primeira reunião",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 0, "endWordIndex": 10 },
+          { "startWordIndex": 11, "endWordIndex": 23 },
+          { "startWordIndex": 24, "endWordIndex": 33 }
+        ],
+        "justification": "O trecho apresenta o erro, mostra a mudança de abordagem e encerra com a consequência e a lição duradoura.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 9,
+          "payoff": 8,
+          "clarity": 9,
+          "value": 8,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      }
+    ]
+  }
+}

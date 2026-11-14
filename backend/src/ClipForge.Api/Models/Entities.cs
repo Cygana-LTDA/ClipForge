@@ -257,6 +257,45 @@ public sealed class ClipCandidate
     public Guid? PromotedClipId { get; set; }
     public Clip? PromotedClip { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<CandidateReviewEvent> ReviewEvents { get; set; } = [];
+    public List<EditorialQualityEvaluation> QualityEvaluations { get; set; } = [];
+}
+
+public sealed class CandidateReviewEvent
+{
+    public Guid Id { get; set; }
+    public Guid ClipCandidateId { get; set; }
+    public ClipCandidate ClipCandidate { get; set; } = null!;
+    public string PreviousState { get; set; } = CandidateReviewStates.Pending;
+    public string NewState { get; set; } = CandidateReviewStates.Pending;
+    public int PreviousStartWordIndex { get; set; }
+    public int PreviousEndWordIndex { get; set; }
+    public int NewStartWordIndex { get; set; }
+    public int NewEndWordIndex { get; set; }
+    public double PreviousStartSeconds { get; set; }
+    public double PreviousEndSeconds { get; set; }
+    public double NewStartSeconds { get; set; }
+    public double NewEndSeconds { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class EditorialQualityEvaluation
+{
+    public Guid Id { get; set; }
+    public Guid ClipCandidateId { get; set; }
+    public ClipCandidate ClipCandidate { get; set; } = null!;
+    public int SchemaVersion { get; set; } = 1;
+    public string Cohort { get; set; } = "p3-pilot-v1";
+    public string Evaluator { get; set; } = "human";
+    public int CompletenessScore { get; set; }
+    public int HookStrengthScore { get; set; }
+    public int PayoffScore { get; set; }
+    public int BoundaryScore { get; set; }
+    public string RedundancyState { get; set; } = EditorialRedundancyStates.Distinct;
+    public Guid? RedundantWithCandidateId { get; set; }
+    public string ReasonCodesJson { get; set; } = "[]";
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class Clip
@@ -271,6 +310,55 @@ public sealed class Clip
     public string Status { get; set; } = "draft";
     public string? OutputPath { get; set; }
     public string? ErrorMessage { get; set; }
+    public Guid? CurrentEditRevisionId { get; set; }
+    public EditRevision? CurrentEditRevision { get; set; }
+    public List<EditRevision> EditRevisions { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class EditRevision
+{
+    public Guid Id { get; set; }
+    public Guid ClipId { get; set; }
+    public Clip Clip { get; set; } = null!;
+    public Guid? ParentRevisionId { get; set; }
+    public EditRevision? ParentRevision { get; set; }
+    public int RevisionNumber { get; set; }
+    public int DocumentSchemaVersion { get; set; } = 1;
+    public string DocumentJson { get; set; } = "{}";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class PerformanceImportBatch
+{
+    public Guid Id { get; set; }
+    public string Provider { get; set; } = "";
+    public string AccountReference { get; set; } = "";
+    public string AuthorizationReference { get; set; } = "";
+    public string Fingerprint { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<ClipPerformanceObservation> Observations { get; set; } = [];
+}
+
+public sealed class ClipPerformanceObservation
+{
+    public Guid Id { get; set; }
+    public Guid PerformanceImportBatchId { get; set; }
+    public PerformanceImportBatch PerformanceImportBatch { get; set; } = null!;
+    public Guid ClipId { get; set; }
+    public Clip Clip { get; set; } = null!;
+    public string? CampaignId { get; set; }
+    public string? AssetId { get; set; }
+    public DateTimeOffset ObservedAt { get; set; }
+    public long Views { get; set; }
+    public long Impressions { get; set; }
+    public long Clicks { get; set; }
+    public long Likes { get; set; }
+    public long Comments { get; set; }
+    public long Shares { get; set; }
+    public double? WatchTimeSeconds { get; set; }
+    public decimal? Spend { get; set; }
+    public string? Currency { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
@@ -282,6 +370,7 @@ public sealed class Job
     public Guid? ProjectId { get; set; }
     public Guid? ClipId { get; set; }
     public Guid? AnalysisRunId { get; set; }
+    public Guid? EditRevisionId { get; set; }
     public int Progress { get; set; }
     public string? ErrorMessage { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -291,12 +380,20 @@ public sealed class Job
 }
 
 public static class JobStatus { public const string Queued = "queued"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; public const string Cancelled = "cancelled"; }
-public static class JobKinds { public const string Transcribe = "transcribe"; public const string Render = "render"; public const string Download = "download"; public const string Analyze = "analyze"; }
+public static class JobKinds
+{
+    public const string Transcribe = "transcribe";
+    public const string Render = "render";
+    public const string Download = "download";
+    // Kept only to recognize and terminate persisted jobs created before local selection was removed.
+    public const string Analyze = "analyze";
+}
 public static class AnalysisStatuses { public const string Queued = "queued"; public const string Running = "running"; public const string Completed = "completed"; public const string CompletedWithErrors = "completed_with_errors"; public const string Failed = "failed"; public const string Cancelled = "cancelled"; }
 public static class AnalysisChunkStatuses { public const string Pending = "pending"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; }
 public static class CandidateReviewStates { public const string Pending = "pending"; public const string Approved = "approved"; public const string Rejected = "rejected"; }
 public static class CandidateDeduplicationStates { public const string Kept = "kept"; public const string Suppressed = "suppressed"; }
 public static class CandidateRankingStates { public const string Pending = "pending"; public const string Selected = "selected"; public const string Rejected = "rejected"; public const string NotSelected = "not_selected"; public const string Suppressed = "suppressed"; }
+public static class EditorialRedundancyStates { public const string Distinct = "distinct"; public const string Redundant = "redundant"; public const string Uncertain = "uncertain"; }
 public static class AudioSignalStatuses { public const string Pending = "pending"; public const string Completed = "completed"; public const string Unavailable = "unavailable"; public const string Failed = "failed_optional"; }
 public static class AnalysisRetentionPolicies { public const string DiscardRawResponses = "discard_raw_after_validation"; }
 
@@ -318,12 +415,23 @@ public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorNa
 public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);
 public sealed record DecideDiscoveryRequest(string State);
 public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
-public sealed record CreateAnalysisRequest(string ContentType = "auto", int RequestedCandidateCount = 10);
 public sealed record UpdateCandidateReviewRequest(string State, double StartSeconds, double EndSeconds);
 public sealed record PromoteCandidateRequest(bool SubtitlesEnabled = true);
-public sealed record ProjectDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt)
+public sealed record SubmitEditorialQualityEvaluationRequest(
+    int SchemaVersion,
+    string Cohort,
+    string Evaluator,
+    int CompletenessScore,
+    int HookStrengthScore,
+    int PayoffScore,
+    int BoundaryScore,
+    string RedundancyState,
+    Guid? RedundantWithCandidateId,
+    IReadOnlyList<string> ReasonCodes,
+    string? Notes);
+public sealed record ProjectDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt, IEnumerable<ClipDto> Clips)
 {
-    public static ProjectDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt);
+    public static ProjectDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt, p.Clips.OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
 }
 public sealed record ProjectDetailsDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt, string OriginalCreator, string SourceReference, string AuthorizationType, string AuthorizationNotes, IEnumerable<ClipDto> Clips)
 {

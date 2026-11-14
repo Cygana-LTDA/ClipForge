@@ -160,7 +160,13 @@ public sealed class YoutubeDownloadTests
             Assert.Contains(reported, item => item.Stage == "postprocessing");
             var downloadCalls = runner.Calls.Where(call => call.Arguments.Contains("--http-chunk-size")).ToArray();
             Assert.Equal(2, downloadCalls.Length);
-            Assert.All(downloadCalls, call => Assert.True(call.Arguments.Contains("10M") && call.Arguments.Contains("--socket-timeout")));
+            Assert.All(downloadCalls, call =>
+            {
+                Assert.True(call.Arguments.Contains("10M") && call.Arguments.Contains("--socket-timeout"));
+                var concurrentFragmentsIndex = call.Arguments.ToList().IndexOf("--concurrent-fragments");
+                Assert.True(concurrentFragmentsIndex >= 0);
+                Assert.Equal("4", call.Arguments[concurrentFragmentsIndex + 1]);
+            });
         }
         finally { Directory.Delete(folder, true); }
     }
@@ -428,7 +434,7 @@ public sealed class TranscriptRevisionTests
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
 
-            Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(10, (await db.Database.GetAppliedMigrationsAsync()).Count());
             Assert.False(await db.TranscriptRevisions.AnyAsync());
             Assert.False(await db.MonitoredChannels.AnyAsync());
             Assert.False(await db.AnalysisInferenceAttempts.AnyAsync());
@@ -660,7 +666,7 @@ public sealed class TranscriptTests
     {
         var parts = TranscriptService.SplitForCaptions(new TranscriptSegment(0, 5, "Estas palavras curtas devem aparecer juntas na legenda vertical")).ToArray();
         Assert.Contains(' ', parts[0].Text);
-        Assert.All(parts, part => Assert.True(part.Text.Length <= 38));
+        Assert.All(parts, part => Assert.True(part.Text.Length <= 32));
     }
 
     [Fact]
@@ -706,13 +712,15 @@ public sealed class MediaIntegrationTests
         var folder = Path.Combine(Path.GetTempPath(), "ClipForge espaço ç " + Guid.NewGuid()); Directory.CreateDirectory(folder);
         try
         {
-            var source = Path.Combine(folder, "vídeo origem.mp4"); var output = Path.Combine(folder, "corte final.mp4");
+            var source = Path.Combine(folder, "vídeo origem.mp4"); var output = Path.Combine(folder, "corte final.mp4"); var waveform = Path.Combine(folder, "waveform.png");
             await _runner.RunAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "2", "-c:v", "libx264", "-c:a", "aac", "-pix_fmt", "yuv420p", source], default);
             var media = new MediaService(_runner); var sourceProbe = await media.ProbeAsync(source, default);
             Assert.True(sourceProbe.HasVideo); Assert.True(sourceProbe.HasAudio); Assert.Equal(640, sourceProbe.Width);
             await media.RenderVerticalAsync(source, output, 0.2, 1.7, null, default);
+            await media.GenerateWaveformAsync(source, waveform, default);
             var result = await media.ProbeAsync(output, default);
             Assert.Equal(1080, result.Width); Assert.Equal(1920, result.Height); Assert.True(result.HasAudio); Assert.Equal("h264", result.VideoCodec); Assert.Equal("aac", result.AudioCodec);
+            Assert.True(new FileInfo(waveform).Length > 0);
         }
         finally { Directory.Delete(folder, true); }
     }
@@ -758,6 +766,54 @@ public sealed class MediaIntegrationTests
         {
             Directory.Delete(folder, true);
         }
+    }
+
+    [Fact]
+    public async Task Caption_render_uses_the_same_mobile_safe_style_in_manual_and_edit_flows()
+    {
+        var runner = new StubProcessRunner((_, _, _) => Task.FromResult(new ProcessResult(0, "", "")));
+        var media = new MediaService(runner);
+        await media.RenderVerticalAsync("source.mp4", "manual.mp4", 0, 2, "captions.srt", default);
+        var document = new EditDocument(1, 0, 2, new(), new(), new(true, [new("cue-1", 0, 1, "Caption")]));
+        await media.RenderEditAsync("source.mp4", "edited.mp4", document, "captions.srt", false, default);
+
+        Assert.Equal(2, runner.Calls.Count);
+        foreach (var call in runner.Calls)
+        {
+            var filter = call.Arguments[Array.IndexOf(call.Arguments.ToArray(), "-filter_complex") + 1];
+            Assert.Contains("FontSize=8.25", filter);
+            Assert.Contains("Outline=0.55", filter);
+            Assert.Contains("MarginL=32,MarginR=32,MarginV=63", filter);
+        }
+    }
+
+    [Fact]
+    public async Task Edit_document_drives_layout_volume_fades_and_caption_render()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-edit-render-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var source = Path.Combine(folder, "source.mp4");
+            var subtitles = Path.Combine(folder, "captions.srt");
+            var output = Path.Combine(folder, "edited.mp4");
+            await _runner.RunAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i",
+                "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+                "-t", "2", "-c:v", "libx264", "-c:a", "aac", "-pix_fmt", "yuv420p", source], default);
+            await TranscriptService.WriteSrtAsync(subtitles, [new TranscriptSegment(.1, 1, "Edited subtitle")], default);
+            var document = new EditDocument(1, .2, 1.7, new(1.15, .2, -.1), new(.7, .2, .2),
+                new(true, [new("cue-1", .1, 1, "Edited subtitle")]));
+
+            var media = new MediaService(_runner);
+            await media.RenderEditAsync(source, output, document, subtitles, true, default);
+            var result = await media.ProbeAsync(output, default);
+
+            Assert.Equal(1080, result.Width);
+            Assert.Equal(1920, result.Height);
+            Assert.True(result.HasAudio);
+            Assert.InRange(result.DurationSeconds, 1.3, 1.7);
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]

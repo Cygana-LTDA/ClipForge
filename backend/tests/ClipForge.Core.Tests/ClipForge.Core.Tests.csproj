@@ -23,6 +23,9 @@
 
   <ItemGroup>
     <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\skills\clipforge-editorial-selection\references\fixtures\*.json"
+          Link="Fixtures\EditorialSkill\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

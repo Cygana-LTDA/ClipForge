@@ -25,6 +25,14 @@ public sealed class CandidateReviewServiceTests
         Assert.Equal(1, result.Candidate.StartSeconds);
         Assert.Equal(4.8, result.Candidate.EndSeconds);
         Assert.Equal(fixture.RevisionId, result.CurrentRevisionId);
+        await using var db = fixture.CreateDb();
+        var audit = await db.CandidateReviewEvents.SingleAsync();
+        Assert.Equal(CandidateReviewStates.Pending, audit.PreviousState);
+        Assert.Equal(CandidateReviewStates.Approved, audit.NewState);
+        Assert.Equal(1, audit.PreviousStartWordIndex);
+        Assert.Equal(3, audit.PreviousEndWordIndex);
+        Assert.Equal(1, audit.NewStartWordIndex);
+        Assert.Equal(4, audit.NewEndWordIndex);
     }
 
     [Fact]

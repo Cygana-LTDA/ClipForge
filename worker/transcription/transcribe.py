@@ -39,7 +39,7 @@ def join_words(words: list[dict]) -> str:
     return re.sub(r"\s*([-’'])\s*", r"\1", text)
 
 
-def captions_from_words(words: list[dict], max_characters: int = 38, max_duration: float = 5.0) -> list[dict]:
+def captions_from_words(words: list[dict], max_characters: int = 32, max_duration: float = 5.0) -> list[dict]:
     """Groups word timestamps into short, readable subtitle cues."""
     captions: list[dict] = []
     current: list[dict] = []

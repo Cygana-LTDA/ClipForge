@@ -31,11 +31,23 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
 
     public static async Task<bool> CreateClipSrtAsync(string transcriptJson, string outputSrt, double clipStart, double clipEnd, CancellationToken ct)
     {
+        var captions = await CreateClipCaptionsAsync(transcriptJson, clipStart, clipEnd, ct);
+        if (captions.Count == 0) return false;
+        await WriteSrtAsync(outputSrt, captions, ct);
+        return true;
+    }
+
+    public static async Task<IReadOnlyList<TranscriptSegment>> CreateClipCaptionsAsync(
+        string transcriptJson,
+        double clipStart,
+        double clipEnd,
+        CancellationToken ct)
+    {
         await using var stream = File.OpenRead(transcriptJson);
         var transcript = await JsonSerializer.DeserializeAsync<TranscriptDocument>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
-        if (transcript?.Segments is null) return false;
+        if (transcript?.Segments is null) return [];
         var selected = transcript.Segments.Where(s => s.End > clipStart && s.Start < clipEnd).ToArray();
-        if (selected.Length == 0) return false;
+        if (selected.Length == 0) return [];
         var words = selected.SelectMany(s => s.Words ?? []).Where(w => w.End > clipStart && w.Start < clipEnd)
             .Select(w => new TranscriptWord(Math.Max(0, w.Start - clipStart), Math.Min(clipEnd - clipStart, w.End - clipStart), w.Text, w.Probability))
             .OrderBy(w => w.Start).ToArray();
@@ -47,10 +59,11 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
             var shifted = selected.Select(s => new TranscriptSegment(Math.Max(0, s.Start - clipStart), Math.Min(clipEnd - clipStart, s.End - clipStart), s.Text));
             captions = shifted.SelectMany(segment => SplitForCaptions(segment));
         }
-        var text = BuildSrt(captions);
-        await File.WriteAllTextAsync(outputSrt, text, new UTF8Encoding(false), ct);
-        return true;
+        return captions.Where(item => item.End > item.Start).ToArray();
     }
+
+    public static Task WriteSrtAsync(string outputSrt, IEnumerable<TranscriptSegment> captions, CancellationToken ct) =>
+        File.WriteAllTextAsync(outputSrt, BuildSrt(captions), new UTF8Encoding(false), ct);
 
     public static string BuildSrt(IEnumerable<TranscriptSegment> segments)
     {
@@ -64,7 +77,7 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         return builder.ToString();
     }
 
-    public static IEnumerable<TranscriptSegment> BuildCaptionsFromWords(IEnumerable<TranscriptWord> source, int maxCharacters = 38, double maxDuration = 5, double maxGap = 1)
+    public static IEnumerable<TranscriptSegment> BuildCaptionsFromWords(IEnumerable<TranscriptWord> source, int maxCharacters = 32, double maxDuration = 5, double maxGap = 1)
     {
         var words = source.OrderBy(w => w.Start).Where(w => !string.IsNullOrWhiteSpace(w.Text)).ToArray();
         var current = new List<TranscriptWord>();
@@ -93,7 +106,7 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         return Regex.Replace(text, @"\s*([-’'])\s*", "$1");
     }
 
-    public static IEnumerable<TranscriptSegment> SplitForCaptions(TranscriptSegment segment, int maxCharacters = 38, double maxDuration = 5)
+    public static IEnumerable<TranscriptSegment> SplitForCaptions(TranscriptSegment segment, int maxCharacters = 32, double maxDuration = 5)
     {
         var words = segment.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (words.Length == 0) yield break;

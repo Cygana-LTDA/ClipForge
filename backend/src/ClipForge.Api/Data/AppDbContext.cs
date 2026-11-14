@@ -17,6 +17,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<AnalysisChunk> AnalysisChunks => Set<AnalysisChunk>();
     public DbSet<AnalysisInferenceAttempt> AnalysisInferenceAttempts => Set<AnalysisInferenceAttempt>();
     public DbSet<ClipCandidate> ClipCandidates => Set<ClipCandidate>();
+    public DbSet<CandidateReviewEvent> CandidateReviewEvents => Set<CandidateReviewEvent>();
+    public DbSet<EditorialQualityEvaluation> EditorialQualityEvaluations => Set<EditorialQualityEvaluation>();
+    public DbSet<EditRevision> EditRevisions => Set<EditRevision>();
+    public DbSet<PerformanceImportBatch> PerformanceImportBatches => Set<PerformanceImportBatch>();
+    public DbSet<ClipPerformanceObservation> ClipPerformanceObservations => Set<ClipPerformanceObservation>();
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
@@ -26,6 +31,27 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<Project>().Property(p => p.ExternalMediaId).HasMaxLength(200);
         model.Entity<Project>().HasIndex(p => new { p.ExternalProvider, p.ExternalMediaId }).IsUnique().HasFilter("\"ExternalMediaId\" IS NOT NULL");
         model.Entity<Clip>().Property(c => c.Title).HasMaxLength(200);
+        model.Entity<Clip>().HasMany(c => c.EditRevisions).WithOne(r => r.Clip).HasForeignKey(r => r.ClipId)
+            .OnDelete(DeleteBehavior.Cascade);
+        model.Entity<Clip>().HasOne(c => c.CurrentEditRevision).WithMany().HasForeignKey(c => c.CurrentEditRevisionId)
+            .OnDelete(DeleteBehavior.SetNull);
+        model.Entity<EditRevision>().HasOne(r => r.ParentRevision).WithMany().HasForeignKey(r => r.ParentRevisionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        model.Entity<EditRevision>().HasIndex(r => new { r.ClipId, r.RevisionNumber }).IsUnique();
+        model.Entity<EditRevision>().HasIndex(r => new { r.ClipId, r.ParentRevisionId });
+        model.Entity<PerformanceImportBatch>().Property(b => b.Provider).HasMaxLength(50);
+        model.Entity<PerformanceImportBatch>().Property(b => b.AccountReference).HasMaxLength(200);
+        model.Entity<PerformanceImportBatch>().Property(b => b.AuthorizationReference).HasMaxLength(500);
+        model.Entity<PerformanceImportBatch>().Property(b => b.Fingerprint).HasMaxLength(64);
+        model.Entity<PerformanceImportBatch>().HasIndex(b => b.Fingerprint).IsUnique();
+        model.Entity<PerformanceImportBatch>().HasMany(b => b.Observations).WithOne(o => o.PerformanceImportBatch)
+            .HasForeignKey(o => o.PerformanceImportBatchId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<ClipPerformanceObservation>().HasOne(o => o.Clip).WithMany().HasForeignKey(o => o.ClipId)
+            .OnDelete(DeleteBehavior.Cascade);
+        model.Entity<ClipPerformanceObservation>().Property(o => o.CampaignId).HasMaxLength(200);
+        model.Entity<ClipPerformanceObservation>().Property(o => o.AssetId).HasMaxLength(200);
+        model.Entity<ClipPerformanceObservation>().Property(o => o.Currency).HasMaxLength(3);
+        model.Entity<ClipPerformanceObservation>().HasIndex(o => new { o.ClipId, o.ObservedAt });
         model.Entity<Job>().HasIndex(j => new { j.Status, j.CreatedAt });
         model.Entity<TranscriptRevision>().Property(r => r.ContentHash).HasMaxLength(64);
         model.Entity<TranscriptRevision>().Property(r => r.SourceFingerprint).HasMaxLength(64);
@@ -114,6 +140,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.DeduplicationState });
         model.Entity<ClipCandidate>().HasIndex(c => new { c.AnalysisRunId, c.RankingState, c.RankingPosition });
 
+        model.Entity<CandidateReviewEvent>().HasOne(e => e.ClipCandidate).WithMany(c => c.ReviewEvents)
+            .HasForeignKey(e => e.ClipCandidateId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<CandidateReviewEvent>().Property(e => e.PreviousState).HasMaxLength(30);
+        model.Entity<CandidateReviewEvent>().Property(e => e.NewState).HasMaxLength(30);
+        model.Entity<CandidateReviewEvent>().HasIndex(e => new { e.ClipCandidateId, e.CreatedAt });
+
+        model.Entity<EditorialQualityEvaluation>().HasOne(e => e.ClipCandidate).WithMany(c => c.QualityEvaluations)
+            .HasForeignKey(e => e.ClipCandidateId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<EditorialQualityEvaluation>().Property(e => e.Cohort).HasMaxLength(100);
+        model.Entity<EditorialQualityEvaluation>().Property(e => e.Evaluator).HasMaxLength(100);
+        model.Entity<EditorialQualityEvaluation>().Property(e => e.RedundancyState).HasMaxLength(20);
+        model.Entity<EditorialQualityEvaluation>().Property(e => e.Notes).HasMaxLength(2000);
+        model.Entity<EditorialQualityEvaluation>().HasIndex(e => new { e.Cohort, e.ClipCandidateId, e.Evaluator, e.CreatedAt });
+
         model.Entity<Job>().HasIndex(j => j.AnalysisRunId).IsUnique().HasFilter("\"AnalysisRunId\" IS NOT NULL");
+        model.Entity<Job>().HasIndex(j => j.EditRevisionId);
     }
 }

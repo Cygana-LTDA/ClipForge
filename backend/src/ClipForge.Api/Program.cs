@@ -4,6 +4,7 @@ using ClipForge.Api.Services;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,7 +17,6 @@ Directory.CreateDirectory(dataRoot);
 
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
 builder.Services.Configure<DiscoveryOptions>(builder.Configuration.GetSection("Discovery"));
-builder.Services.Configure<OllamaOptions>(builder.Configuration.GetSection(OllamaOptions.SectionName));
 builder.Services.AddSingleton(new AppPaths(dataRoot));
 builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite($"Data Source={Path.Combine(dataRoot, "database", "clipforge.db")}"));
 builder.Services.AddSingleton<ProcessRunner>();
@@ -29,19 +29,19 @@ builder.Services.AddSingleton<DownloadProgressStore>();
 builder.Services.AddSingleton<DownloadCoordinator>();
 builder.Services.AddSingleton<DownloadImportCoordinator>();
 builder.Services.AddHttpClient("youtube-feed", client => client.Timeout = TimeSpan.FromSeconds(30));
-builder.Services.AddHttpClient("ollama", client => client.Timeout = Timeout.InfiniteTimeSpan);
-builder.Services.AddSingleton<ICandidateParserValidator, CandidateParserValidator>();
 builder.Services.AddSingleton<ITranscriptSnapshotReader, TranscriptSnapshotReader>();
-builder.Services.AddSingleton<ITranscriptChunker, TranscriptChunker>();
+builder.Services.AddSingleton<ICandidateParserValidator, CandidateParserValidator>();
 builder.Services.AddSingleton<IBoundaryRefiner, BoundaryRefiner>();
 builder.Services.AddSingleton<ICandidateDeduplicator, CandidateDeduplicator>();
-builder.Services.AddSingleton<IRankingPolicy>(new EditorialRankingPolicy(
-    builder.Configuration.GetSection("Ranking").Get<EditorialRankingOptions>() ?? new EditorialRankingOptions()));
-builder.Services.AddSingleton<IHighlightPromptBuilder, HighlightPromptBuilder>();
-builder.Services.AddSingleton<IHighlightProvider, OllamaHighlightProvider>();
-builder.Services.AddSingleton<IAudioSignalAnalyzer, FfmpegAudioSignalAnalyzer>();
-builder.Services.AddSingleton<AnalysisService>();
+builder.Services.AddSingleton<AnalysisExchangeService>();
 builder.Services.AddSingleton<CandidateReviewService>();
+builder.Services.AddSingleton<EditorialQualityService>();
+builder.Services.AddSingleton<EditRevisionService>();
+builder.Services.AddSingleton<WaveformService>();
+builder.Services.AddSingleton<PerformanceImportService>();
+builder.Services.AddSingleton<SandboxPerformanceProviderService>();
+builder.Services.AddSingleton<EditorialPreparationService>();
+builder.Services.AddSingleton<ProjectDeletionService>();
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -70,23 +70,50 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
-app.MapGet("/api/highlights/provider", async (IHighlightProvider provider, CancellationToken ct) =>
-    Results.Ok(await provider.CheckHealthAsync(ct)));
-
-app.MapPost("/api/projects/{id:guid}/analyses", async (Guid id, CreateAnalysisRequest input,
-    AnalysisService analyses, JobQueue queue, CancellationToken ct) =>
+app.MapGet("/api/projects/{id:guid}/analysis-package", async (
+    Guid id, AnalysisExchangeService exchange, CancellationToken ct) =>
 {
     try
     {
-        var result = await analyses.PrepareAsync(id, input, ct);
-        if (result.ShouldEnqueue) queue.Enqueue(result.Job.Id);
-        var body = new { analysis = AnalysisRunDto.From(result.Run), job = JobDto.From(result.Job) };
-        return result.Run.Status is AnalysisStatuses.Completed or AnalysisStatuses.CompletedWithErrors
-            ? Results.Ok(body)
-            : Results.Accepted($"/api/analyses/{result.Run.Id}", body);
+        var package = await exchange.ExportPackageAsync(id, ct);
+        return Results.File(package.Content, "application/json; charset=utf-8", package.FileName);
     }
     catch (KeyNotFoundException) { return Results.NotFound(); }
-    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+    catch (Exception ex) when (ex is InvalidOperationException or TranscriptValidationException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/api/projects/{id:guid}/candidate-imports", async (
+    Guid id, HttpRequest request, AnalysisExchangeService exchange, CancellationToken ct) =>
+{
+    if (request.ContentType is null || !request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { error = "Envie o arquivo de candidatos como application/json." });
+    if (request.ContentLength > AnalysisExchangeContract.MaximumImportCharacters * 4L)
+        return Results.BadRequest(new { error = "O arquivo de candidatos excede o limite permitido." });
+
+    using var reader = new StreamReader(request.Body, Encoding.UTF8, true, leaveOpen: true);
+    var json = await reader.ReadToEndAsync(ct);
+    try
+    {
+        var result = await exchange.ImportCandidatesAsync(id, json, ct);
+        var body = new
+        {
+            analysis = AnalysisRunDto.From(result.Run),
+            errors = result.Errors,
+            alreadyImported = result.AlreadyImported
+        };
+        return result.AlreadyImported
+            ? Results.Ok(body)
+            : Results.Created($"/api/analyses/{result.Run.Id}", body);
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (CandidateImportRejectedException ex)
+    {
+        return Results.UnprocessableEntity(new { error = ex.Message, errors = ex.Errors });
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or TranscriptValidationException)
     {
         return Results.BadRequest(new { error = ex.Message });
     }
@@ -158,6 +185,160 @@ app.MapPost("/api/candidates/{id:guid}/promote", async (Guid id, PromoteCandidat
     }
     catch (KeyNotFoundException) { return Results.NotFound(); }
     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/api/candidates/{id:guid}/quality-evaluations", async (
+    Guid id,
+    SubmitEditorialQualityEvaluationRequest input,
+    EditorialQualityService quality,
+    CancellationToken ct) =>
+{
+    try
+    {
+        var evaluation = await quality.SubmitAsync(id, input, ct);
+        return Results.Created($"/api/candidates/{id}/quality-evaluations/{evaluation.Id}",
+            EditorialQualityEvaluationDto.From(evaluation));
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapGet("/api/candidates/{id:guid}/quality-evaluations", async (
+    Guid id,
+    EditorialQualityService quality,
+    CancellationToken ct) =>
+{
+    try { return Results.Ok(await quality.GetCandidateHistoryAsync(id, ct)); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+});
+
+app.MapGet("/api/editorial-quality/cohorts", async (EditorialQualityService quality, CancellationToken ct) =>
+    Results.Ok(await quality.ListCohortsAsync(ct)));
+
+app.MapGet("/api/editorial-quality/cohorts/{cohort}", async (
+    string cohort,
+    EditorialQualityService quality,
+    CancellationToken ct) =>
+{
+    try { return Results.Ok(await quality.BuildReportAsync(cohort, ct)); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapGet("/api/clips/{id:guid}/edit", async (Guid id, EditRevisionService edits, CancellationToken ct) =>
+{
+    try { return Results.Ok(await edits.GetCurrentAsync(id, ct)); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapGet("/api/clips/{id:guid}/edit-revisions", async (Guid id, EditRevisionService edits, CancellationToken ct) =>
+{
+    try { return Results.Ok(await edits.GetHistoryAsync(id, ct)); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+});
+
+app.MapPost("/api/clips/{id:guid}/edit-revisions", async (
+    Guid id,
+    CreateEditRevisionRequest input,
+    EditRevisionService edits,
+    CancellationToken ct) =>
+{
+    try
+    {
+        var revision = await edits.CreateAsync(id, input, ct);
+        return Results.Created($"/api/clips/{id}/edit-revisions/{revision.Id}", revision);
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPut("/api/clips/{id:guid}/edit", async (
+    Guid id,
+    SelectEditRevisionRequest input,
+    EditRevisionService edits,
+    CancellationToken ct) =>
+{
+    try { return Results.Ok(await edits.SelectAsync(id, input, ct)); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (InvalidOperationException ex) { return Results.Conflict(new { error = ex.Message }); }
+});
+
+app.MapGet("/api/projects/{id:guid}/waveform", async (Guid id, WaveformService waveforms, CancellationToken ct) =>
+{
+    try { return Results.File(await waveforms.GetOrCreateAsync(id, ct), "image/png"); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapPost("/api/performance-imports", async (
+    HttpRequest request,
+    PerformanceImportService performance,
+    CancellationToken ct) =>
+{
+    if (request.ContentType is null || !request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { error = "Envie as métricas como application/json." });
+    if (request.ContentLength > PerformanceImportContract.MaximumCharacters * 4L)
+        return Results.BadRequest(new { error = "O arquivo de métricas excede o limite permitido." });
+    using var reader = new StreamReader(request.Body, Encoding.UTF8, true, leaveOpen: true);
+    var json = await reader.ReadToEndAsync(ct);
+    try
+    {
+        var result = await performance.ImportAsync(json, ct);
+        var body = new { batchId = result.Batch.Id, observationCount = result.Batch.Observations.Count, result.AlreadyImported };
+        return result.AlreadyImported ? Results.Ok(body) : Results.Created($"/api/performance-imports/{result.Batch.Id}", body);
+    }
+    catch (PerformanceImportRejectedException ex)
+    {
+        return Results.UnprocessableEntity(new { error = ex.Message, errors = ex.Errors });
+    }
+});
+
+app.MapGet("/api/clips/{id:guid}/performance", async (Guid id, PerformanceImportService performance, CancellationToken ct) =>
+{
+    try { return Results.Ok(await performance.GetClipHistoryAsync(id, ct)); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+});
+
+app.MapPost("/api/test-providers/sandbox/performance-imports", async (
+    CreateSandboxPerformanceRequest input,
+    SandboxPerformanceProviderService sandbox,
+    CancellationToken ct) =>
+{
+    try
+    {
+        var result = await sandbox.GenerateAsync(input, ct);
+        return result.AlreadyImported
+            ? Results.Ok(result)
+            : Results.Created($"/api/performance-imports/{result.BatchId}", result);
+    }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    catch (PerformanceImportRejectedException ex)
+    {
+        return Results.UnprocessableEntity(new { error = ex.Message, errors = ex.Errors });
+    }
+});
+
+app.MapGet("/api/editorial-preparation/proposals", async (EditorialPreparationService preparation, CancellationToken ct) =>
+    Results.Ok(await preparation.ProposeAsync(ct)));
+
+app.MapPost("/api/editorial-preparation/batches", async (
+    PrepareEditorialBatchRequest input,
+    EditorialPreparationService preparation,
+    CancellationToken ct) =>
+{
+    try
+    {
+        var batch = await preparation.PrepareAsync(input, ct);
+        return Results.File(batch.Content, "application/zip", batch.FileName);
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or TranscriptValidationException)
     {
         return Results.BadRequest(new { error = ex.Message });
     }
@@ -365,7 +546,7 @@ app.MapGet("/api/projects", async (IDbContextFactory<AppDbContext> factory, Canc
 {
     await using var db = await factory.CreateDbContextAsync(ct);
     var incompleteDownloads = db.Jobs.Where(j => j.Kind == JobKinds.Download && j.Status != JobStatus.Completed && j.ProjectId != null).Select(j => j.ProjectId!.Value);
-    return Results.Ok((await db.Projects.AsNoTracking().Where(p => !incompleteDownloads.Contains(p.Id)).ToListAsync(ct)).OrderByDescending(p => p.CreatedAt).Select(ProjectDto.From));
+    return Results.Ok((await db.Projects.AsNoTracking().Include(p => p.Clips).Where(p => !incompleteDownloads.Contains(p.Id)).ToListAsync(ct)).OrderByDescending(p => p.CreatedAt).Select(ProjectDto.From));
 });
 
 app.MapGet("/api/projects/{id:guid}", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
@@ -373,6 +554,13 @@ app.MapGet("/api/projects/{id:guid}", async (Guid id, IDbContextFactory<AppDbCon
     await using var db = await factory.CreateDbContextAsync(ct);
     var project = await db.Projects.AsNoTracking().Include(p => p.Clips).FirstOrDefaultAsync(p => p.Id == id, ct);
     return project is null ? Results.NotFound() : Results.Ok(ProjectDetailsDto.From(project));
+});
+
+app.MapDelete("/api/projects/{id:guid}", async (Guid id, ProjectDeletionService projects, CancellationToken ct) =>
+{
+    try { return Results.Ok(await projects.DeleteAsync(id, ct)); }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (InvalidOperationException exception) { return Results.Conflict(new { error = exception.Message }); }
 });
 
 app.MapGet("/api/projects/{id:guid}/video", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
@@ -426,7 +614,7 @@ app.MapPost("/api/clips/{id:guid}/render", async (Guid id, IDbContextFactory<App
     var clip = await db.Clips.FindAsync([id], ct); if (clip is null) return Results.NotFound();
     var active = await db.Jobs.FirstOrDefaultAsync(j => j.ClipId == id && j.Kind == JobKinds.Render && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running), ct);
     if (active is not null) return Results.Accepted($"/api/jobs/{active.Id}", JobDto.From(active));
-    var job = Job.Create(JobKinds.Render, clip.ProjectId, id); db.Jobs.Add(job); clip.Status = "queued"; await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);
+    var job = Job.Create(JobKinds.Render, clip.ProjectId, id); job.EditRevisionId = clip.CurrentEditRevisionId; db.Jobs.Add(job); clip.Status = "queued"; await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);
     return Results.Accepted($"/api/jobs/{job.Id}", JobDto.From(job));
 });
 

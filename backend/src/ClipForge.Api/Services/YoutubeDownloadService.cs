@@ -73,12 +73,14 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var socketTimeoutSeconds = PositiveDouble("Youtube:DownloadSocketTimeoutSeconds", 15);
         var inactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 60));
         var maximumAttempts = Math.Clamp(configuration.GetValue("Youtube:DownloadAttempts", 3), 1, 10);
+        var concurrentFragments = Math.Clamp(configuration.GetValue("Youtube:ConcurrentFragments", 4), 1, 8);
         var arguments = invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
             "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
             "--progress-template", "postprocess:{\"phase\":\"postprocess\",\"progress\":%(progress)j}",
             "--socket-timeout", socketTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
             "--retries", "5", "--fragment-retries", "5", "--retry-sleep", "http:linear=1::3",
+            "--concurrent-fragments", concurrentFragments.ToString(CultureInfo.InvariantCulture),
             "--http-chunk-size", "10M",
             "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
             "--format", BuildFormatSelector(quality), "--merge-output-format", "mp4", "--remux-video", "mp4",
