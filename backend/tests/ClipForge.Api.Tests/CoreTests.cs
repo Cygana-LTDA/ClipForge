@@ -132,7 +132,7 @@ public sealed class YoutubeDownloadTests
         var streamCalls = 0;
         var runner = new StubProcessRunner(
             (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
-            streamWithCallbacks: async (_, _, onOutput, onError, ct) =>
+            streamWithCallbacks: async (_, arguments, onOutput, onError, ct) =>
             {
                 streamCalls++;
                 if (streamCalls == 1)
@@ -140,7 +140,9 @@ public sealed class YoutubeDownloadTests
                     onOutput?.Invoke("""{"phase":"download","progress":{"status":"downloading","downloaded_bytes":72,"total_bytes":100,"_percent":72.0}}""");
                     await Task.Delay(Timeout.InfiniteTimeSpan, ct);
                 }
-                File.WriteAllBytes(Path.Combine(folder, "source.mp4"), [0, 1, 2, 3]);
+                var output = DownloadOutputPath(arguments);
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                File.WriteAllBytes(output, [0, 1, 2, 3]);
                 onError?.Invoke("""{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""");
                 return new ProcessResult(0, "", "");
             });
@@ -163,9 +165,16 @@ public sealed class YoutubeDownloadTests
             Assert.All(downloadCalls, call =>
             {
                 Assert.True(call.Arguments.Contains("10M") && call.Arguments.Contains("--socket-timeout"));
+                var throttledRateIndex = call.Arguments.ToList().IndexOf("--throttled-rate");
+                Assert.True(throttledRateIndex >= 0);
+                Assert.Equal("500K", call.Arguments[throttledRateIndex + 1]);
                 var concurrentFragmentsIndex = call.Arguments.ToList().IndexOf("--concurrent-fragments");
                 Assert.True(concurrentFragmentsIndex >= 0);
                 Assert.Equal("4", call.Arguments[concurrentFragmentsIndex + 1]);
+                var outputIndex = call.Arguments.ToList().IndexOf("--output");
+                Assert.True(outputIndex >= 0);
+                Assert.StartsWith(Path.GetTempPath(), call.Arguments[outputIndex + 1], StringComparison.OrdinalIgnoreCase);
+                Assert.False(call.Arguments[outputIndex + 1].StartsWith(folder, StringComparison.OrdinalIgnoreCase));
             });
         }
         finally { Directory.Delete(folder, true); }
@@ -179,13 +188,15 @@ public sealed class YoutubeDownloadTests
         var streamCalls = 0;
         var runner = new StubProcessRunner(
             (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
-            streamWithCallbacks: async (_, _, onOutput, onError, ct) =>
+            streamWithCallbacks: async (_, arguments, onOutput, onError, ct) =>
             {
                 streamCalls++;
                 onOutput?.Invoke("""{"phase":"download","progress":{"status":"finished","downloaded_bytes":100,"total_bytes":100,"_percent":100.0}}""");
                 onError?.Invoke("""{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""");
                 await Task.Delay(150, ct);
-                File.WriteAllBytes(Path.Combine(folder, "source.mp4"), [0, 1, 2, 3]);
+                var output = DownloadOutputPath(arguments);
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                File.WriteAllBytes(output, [0, 1, 2, 3]);
                 onError?.Invoke("""{"phase":"postprocess","progress":{"status":"finished","postprocessor":"Merger"}}""");
                 return new ProcessResult(0, "", "");
             });
@@ -204,6 +215,13 @@ public sealed class YoutubeDownloadTests
             Assert.Equal(1, streamCalls);
         }
         finally { Directory.Delete(folder, true); }
+    }
+
+    private static string DownloadOutputPath(IReadOnlyList<string> arguments)
+    {
+        var outputIndex = arguments.ToList().IndexOf("--output");
+        Assert.True(outputIndex >= 0);
+        return arguments[outputIndex + 1].Replace("%(ext)s", "mp4", StringComparison.Ordinal);
     }
 
     [Fact]

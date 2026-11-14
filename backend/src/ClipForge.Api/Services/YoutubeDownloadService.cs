@@ -66,21 +66,33 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         if (!IsSupportedYoutubeUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube.", nameof(url));
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
         Directory.CreateDirectory(outputDirectory);
-        var target = Path.Combine(outputDirectory, "source.%(ext)s");
         var finalPath = Path.Combine(outputDirectory, "source.mp4");
+        if (File.Exists(finalPath))
+        {
+            var existingLength = new FileInfo(finalPath).Length;
+            onProgress(new("validating", 99, existingLength, existingLength, null, null));
+            return finalPath;
+        }
+        var stagingDirectory = GetDownloadStagingDirectory(outputDirectory);
+        Directory.CreateDirectory(stagingDirectory);
+        var target = Path.Combine(stagingDirectory, "source.%(ext)s");
+        var stagedFinalPath = Path.Combine(stagingDirectory, "source.mp4");
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
         var socketTimeoutSeconds = PositiveDouble("Youtube:DownloadSocketTimeoutSeconds", 15);
-        var downloadInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 60));
+        var downloadInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 180));
         var postprocessInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:PostprocessInactivityTimeoutSeconds", 1800));
         var maximumAttempts = Math.Clamp(configuration.GetValue("Youtube:DownloadAttempts", 3), 1, 10);
         var concurrentFragments = Math.Clamp(configuration.GetValue("Youtube:ConcurrentFragments", 4), 1, 8);
+        var throttledRate = configuration["Youtube:ThrottledRate"]?.Trim();
+        if (string.IsNullOrWhiteSpace(throttledRate)) throttledRate = "500K";
         var arguments = invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
             "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
             "--progress-template", "postprocess:{\"phase\":\"postprocess\",\"progress\":%(progress)j}",
             "--socket-timeout", socketTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
-            "--retries", "5", "--fragment-retries", "5", "--retry-sleep", "http:linear=1::3",
+            "--retries", "20", "--fragment-retries", "20", "--retry-sleep", "http:linear=1::5",
+            "--throttled-rate", throttledRate,
             "--concurrent-fragments", concurrentFragments.ToString(CultureInfo.InvariantCulture),
             "--http-chunk-size", "10M",
             "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
@@ -88,43 +100,57 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             "--output", target, .. runtimeArgs, url
         ]);
 
-        DownloadProgress? lastProgress = null;
-        for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+        try
         {
-            using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var currentStage = "downloading";
-            inactivity.CancelAfter(downloadInactivityTimeout);
-            void HandleLine(string line)
+            DownloadProgress? lastProgress = null;
+            for (var attempt = 1; attempt <= maximumAttempts; attempt++)
             {
-                if (!TryParseProgress(line, out var progress)) return;
-                lastProgress = progress;
-                currentStage = progress.Stage;
-                inactivity.CancelAfter(progress.Stage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout);
-                onProgress(progress);
-            }
+                using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var currentStage = "downloading";
+                inactivity.CancelAfter(downloadInactivityTimeout);
+                void HandleLine(string line)
+                {
+                    if (!TryParseProgress(line, out var progress)) return;
+                    lastProgress = progress;
+                    currentStage = progress.Stage;
+                    inactivity.CancelAfter(progress.Stage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout);
+                    onProgress(progress);
+                }
 
-            try
-            {
-                await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
-                    inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
-                break;
+                try
+                {
+                    await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
+                        inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
+                    break;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (OperationCanceledException) when (inactivity.IsCancellationRequested && attempt < maximumAttempts)
+                {
+                    onProgress(new("retrying", lastProgress?.Percent ?? 1, lastProgress?.DownloadedBytes,
+                        lastProgress?.TotalBytes, null, null));
+                }
+                catch (OperationCanceledException) when (inactivity.IsCancellationRequested)
+                {
+                    var timeout = currentStage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout;
+                    var operation = currentStage == "postprocessing" ? "O pós-processamento" : "O download";
+                    throw new TimeoutException($"{operation} ficou {timeout.TotalSeconds:0.#} segundos sem emitir progresso após {maximumAttempts} tentativas.");
+                }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (OperationCanceledException) when (inactivity.IsCancellationRequested && attempt < maximumAttempts)
+            if (!File.Exists(stagedFinalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
+            File.Move(stagedFinalPath, finalPath, true);
+            var stagedInfoPath = Path.Combine(stagingDirectory, "source.info.json");
+            if (File.Exists(stagedInfoPath)) File.Move(stagedInfoPath, Path.Combine(outputDirectory, "source.info.json"), true);
+            onProgress(new("validating", 99, new FileInfo(finalPath).Length, new FileInfo(finalPath).Length, null, null));
+            return finalPath;
+        }
+        finally
+        {
+            if (Directory.Exists(stagingDirectory))
             {
-                onProgress(new("retrying", lastProgress?.Percent ?? 1, lastProgress?.DownloadedBytes,
-                    lastProgress?.TotalBytes, null, null));
-            }
-            catch (OperationCanceledException) when (inactivity.IsCancellationRequested)
-            {
-                var timeout = currentStage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout;
-                var operation = currentStage == "postprocessing" ? "O pós-processamento" : "O download";
-                throw new TimeoutException($"{operation} ficou {timeout.TotalSeconds:0.#} segundos sem emitir progresso após {maximumAttempts} tentativas.");
+                try { Directory.Delete(stagingDirectory, true); }
+                catch { }
             }
         }
-        if (!File.Exists(finalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
-        onProgress(new("validating", 99, new FileInfo(finalPath).Length, new FileInfo(finalPath).Length, null, null));
-        return finalPath;
     }
 
     public static string BuildFormatSelector(string quality)
@@ -163,6 +189,25 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     {
         var value = configuration.GetValue(key, fallback);
         return double.IsFinite(value) && value > 0 ? value : fallback;
+    }
+
+    private string GetDownloadStagingDirectory(string outputDirectory)
+    {
+        var configuredRoot = configuration["Youtube:DownloadTempRoot"];
+        var root = string.IsNullOrWhiteSpace(configuredRoot)
+            ? Path.Combine(Path.GetTempPath(), "ClipForge", "downloads")
+            : Path.IsPathRooted(configuredRoot)
+                ? configuredRoot
+                : Path.Combine(paths.RepositoryRoot, configuredRoot);
+        root = Path.GetFullPath(root);
+        var leaf = new DirectoryInfo(Path.GetFullPath(outputDirectory)).Name;
+        if (string.IsNullOrWhiteSpace(leaf) || leaf is "." or "..")
+            throw new InvalidOperationException("Diretório de download inválido.");
+        var staging = Path.GetFullPath(Path.Combine(root, leaf));
+        var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!staging.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Diretório temporário de download inválido.");
+        return staging;
     }
 
     private async Task<IReadOnlyList<string>> GetJavascriptRuntimeArgsAsync(CancellationToken ct)
