@@ -7,6 +7,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time
 from pathlib import Path
 
 
@@ -61,6 +63,30 @@ def captions_from_words(words: list[dict], max_characters: int = 32, max_duratio
     return captions
 
 
+_progress_lock = threading.Lock()
+_progress_state: dict = {"type": "progress", "stage": "starting", "percent": 0.0}
+
+
+def report_progress(stage: str, percent: float, eta_seconds: int | None = None) -> None:
+    event = {
+        "type": "progress",
+        "stage": stage,
+        "percent": round(max(0.0, min(100.0, percent)), 2),
+    }
+    if eta_seconds is not None:
+        event["etaSeconds"] = max(0, eta_seconds)
+    with _progress_lock:
+        _progress_state.clear()
+        _progress_state.update(event)
+        print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def heartbeat(stop: threading.Event) -> None:
+    while not stop.wait(10):
+        with _progress_lock:
+            print(json.dumps(_progress_state, ensure_ascii=False), flush=True)
+
+
 def main() -> int:
     args = parse_args()
     audio = args.audio.resolve()
@@ -69,6 +95,10 @@ def main() -> int:
         raise FileNotFoundError(f"Áudio não encontrado: {audio}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    heartbeat_stop = threading.Event()
+    heartbeat_thread = threading.Thread(target=heartbeat, args=(heartbeat_stop,), daemon=True)
+    heartbeat_thread.start()
+    report_progress("loading_model", 0)
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     model = WhisperModel(
@@ -79,6 +109,8 @@ def main() -> int:
         num_workers=1,
     )
     pipeline = BatchedInferencePipeline(model=model)
+    report_progress("transcribing", 0)
+    transcription_started = time.monotonic()
     generated, info = pipeline.transcribe(
         str(audio),
         language=args.language or None,
@@ -87,11 +119,12 @@ def main() -> int:
         vad_filter=True,
         word_timestamps=True,
         condition_on_previous_text=False,
-        log_progress=True,
+        log_progress=False,
         hotwords=args.hotwords or None,
     )
     segments = []
     all_words = []
+    furthest_end = 0.0
     for segment in generated:
         text = segment.text.strip()
         if text:
@@ -108,7 +141,13 @@ def main() -> int:
                     words.append(item)
                     all_words.append(item)
             segments.append({"start": round(segment.start, 3), "end": round(segment.end, 3), "text": text, "words": words})
+        furthest_end = max(furthest_end, float(segment.end))
+        percent = 100.0 if info.duration <= 0 else min(99.5, furthest_end * 100.0 / info.duration)
+        elapsed = time.monotonic() - transcription_started
+        eta = round(elapsed * (100.0 - percent) / percent) if percent > 0 else None
+        report_progress("transcribing", percent, eta)
 
+    report_progress("finalizing", 100, 0)
     document = {
         "language": info.language,
         "languageProbability": round(info.language_probability, 5),
@@ -133,6 +172,7 @@ def main() -> int:
             [str(index), f"{srt_time(segment['start'])} --> {srt_time(segment['end'])}", segment["text"], ""]
         )
     (output_dir / "transcript.srt").write_text("\n".join(lines), encoding="utf-8")
+    heartbeat_stop.set()
     print(json.dumps({"ok": True, "segments": len(segments), "words": len(all_words), "language": info.language}))
     return 0
 

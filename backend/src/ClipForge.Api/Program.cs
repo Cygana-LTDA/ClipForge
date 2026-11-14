@@ -591,6 +591,18 @@ app.MapGet("/api/projects/{id:guid}/transcript", async (Guid id, IDbContextFacto
     return Results.File(project.TranscriptJsonPath, "application/json");
 });
 
+app.MapGet("/api/projects/{id:guid}/jobs/active", async (Guid id, IDbContextFactory<AppDbContext> factory,
+    DownloadProgressStore progress, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var jobs = await db.Jobs.AsNoTracking()
+        .Where(item => item.ProjectId == id && (item.Status == JobStatus.Queued || item.Status == JobStatus.Running))
+        .ToListAsync(ct);
+    var job = jobs.MaxBy(item => item.CreatedAt);
+    JobDto? result = job is null ? null : JobDto.From(job, progress.Get(job.Id));
+    return Results.Ok(new { job = result });
+});
+
 app.MapPost("/api/projects/{id:guid}/clips", async (Guid id, CreateClipRequest input, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
 {
     await using var db = await factory.CreateDbContextAsync(ct);

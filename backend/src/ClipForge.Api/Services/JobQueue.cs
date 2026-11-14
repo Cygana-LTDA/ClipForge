@@ -27,7 +27,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await CleanupDownloadProjectAsync(db, job, ct);
             await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
             await db.SaveChangesAsync(ct);
-            downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
+            if (job.Kind == JobKinds.Download) downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
+            else downloadProgress.Remove(id);
         }
         else if (_running.TryGetValue(id, out var cancellation))
         {
@@ -95,6 +96,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             // cancelled job.
             job.Status = JobStatus.Completed; job.Progress = 100; job.CompletedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(CancellationToken.None);
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
+            else downloadProgress.Remove(job.Id);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -102,7 +104,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
             await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, CancellationToken.None);
             await db.SaveChangesAsync(CancellationToken.None);
-            downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));
+            if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));
+            else downloadProgress.Remove(job.Id);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
@@ -122,6 +125,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Failed, ex.Message, CancellationToken.None);
             await db.SaveChangesAsync(CancellationToken.None);
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
+            else downloadProgress.Remove(job.Id);
         }
         finally { _running.TryRemove(id, out _); }
     }
@@ -136,8 +140,20 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var promoted = false;
         try
         {
+            downloadProgress.Set(job.Id, new("extracting_audio", 5, null, null, null, null));
             await media.ExtractAudioAsync(project.SourcePath, audio, ct); job.Progress = 25; await db.SaveChangesAsync(ct);
-            var result = await transcripts.TranscribeAsync(audio, output, ct);
+            downloadProgress.Set(job.Id, new("loading_model", 25, null, null, null, null));
+            var result = await transcripts.TranscribeAsync(audio, output, ct, progress =>
+            {
+                var overall = progress.Stage switch
+                {
+                    "loading_model" => 25,
+                    "finalizing" => 95,
+                    _ => 25 + progress.Percent * 0.68
+                };
+                downloadProgress.Set(job.Id, new(progress.Stage, Math.Clamp(overall, 25, 95), null, null, null, progress.EtaSeconds));
+            });
+            downloadProgress.Set(job.Id, new("finalizing", 96, null, null, null, null));
             var revision = await transcriptRevisions.InspectAsync(project, revisionId, result.Json, result.Srt, true, ct);
             job.Progress = 95;
             await TranscriptRevisionService.PromoteAsync(db, project, revision, ct);

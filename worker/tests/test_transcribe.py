@@ -1,4 +1,6 @@
-from transcription.transcribe import captions_from_words, join_words, srt_time
+import json
+
+from transcription.transcribe import captions_from_words, join_words, report_progress, srt_time
 
 
 def test_srt_time():
@@ -7,6 +9,12 @@ def test_srt_time():
 
 def test_srt_time_never_negative():
     assert srt_time(-2) == "00:00:00,000"
+
+
+def test_progress_is_machine_readable_and_bounded(capsys):
+    report_progress("transcribing", 140, 12)
+    event = json.loads(capsys.readouterr().out)
+    assert event == {"type": "progress", "stage": "transcribing", "percent": 100.0, "etaSeconds": 12}
 
 
 def test_word_captions_are_short_and_follow_real_timestamps():

@@ -295,13 +295,15 @@ public sealed record YoutubeVideoMetadata(string Id, string Title, double Durati
     IReadOnlyList<int> AvailableHeights, IReadOnlyList<string> AvailableQualities);
 
 public sealed record DependencyStatus(string Name, bool Required, bool Installed, string? Version, string? Note);
-public sealed record DownloadProgress(string Stage, double Percent, long? DownloadedBytes, long? TotalBytes, double? SpeedBytesPerSecond, int? EtaSeconds);
+public sealed record DownloadProgress(string Stage, double Percent, long? DownloadedBytes, long? TotalBytes, double? SpeedBytesPerSecond, int? EtaSeconds,
+    DateTimeOffset? ActivityAt = null);
 
 public sealed class DownloadProgressStore
 {
     private readonly ConcurrentDictionary<Guid, DownloadProgress> _items = new();
     public DownloadProgress? Get(Guid jobId) => _items.GetValueOrDefault(jobId);
-    public void Set(Guid jobId, DownloadProgress progress) => _items[jobId] = progress;
+    public void Set(Guid jobId, DownloadProgress progress) =>
+        _items[jobId] = progress with { ActivityAt = progress.ActivityAt ?? DateTimeOffset.UtcNow };
     public void Remove(Guid jobId) => _items.TryRemove(jobId, out _);
 }
 

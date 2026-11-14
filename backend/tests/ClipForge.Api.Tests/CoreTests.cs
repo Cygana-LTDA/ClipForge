@@ -703,6 +703,17 @@ public sealed class TranscriptRevisionTests
 public sealed class TranscriptTests
 {
     [Fact]
+    public void Structured_transcription_progress_is_parsed()
+    {
+        Assert.True(TranscriptService.TryParseProgress(
+            """{"type":"progress","stage":"transcribing","percent":42.75,"etaSeconds":180}""", out var progress));
+        Assert.Equal("transcribing", progress.Stage);
+        Assert.Equal(42.75, progress.Percent);
+        Assert.Equal(180, progress.EtaSeconds);
+        Assert.False(TranscriptService.TryParseProgress("not-json", out _));
+    }
+
+    [Fact]
     public void Srt_has_expected_format_and_utf8_text()
     {
         var srt = TranscriptService.BuildSrt([new TranscriptSegment(1.25, 3.5, "Olá, ClipForge!")]);

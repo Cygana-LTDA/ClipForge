@@ -7,7 +7,8 @@ namespace ClipForge.Api.Services;
 
 public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration)
 {
-    public async Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, CancellationToken ct)
+    public async Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, CancellationToken ct,
+        Action<TranscriptionProgress>? onProgress = null)
     {
         Directory.CreateDirectory(outputDirectory);
         var configuredPython = configuration["Worker:PythonExecutable"] ?? "python";
@@ -20,13 +21,38 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         var cpuThreads = configuration.GetValue("Worker:CpuThreads", Math.Max(1, Environment.ProcessorCount - 2));
         var batchSize = configuration.GetValue("Worker:BatchSize", 8);
         var hotwords = configuration["Worker:Hotwords"] ?? "";
-        await runner.RunAsync(python, [paths.WorkerScript, "--audio", audioPath, "--output-dir", outputDirectory,
+        await runner.RunStreamingAsync(python, [paths.WorkerScript, "--audio", audioPath, "--output-dir", outputDirectory,
             "--model", model, "--device", "cpu", "--compute-type", "int8", "--language", language,
             "--cpu-threads", cpuThreads.ToString(CultureInfo.InvariantCulture), "--batch-size", batchSize.ToString(CultureInfo.InvariantCulture),
-            "--hotwords", hotwords], ct, timeout: TimeSpan.FromHours(12));
+            "--hotwords", hotwords], line =>
+            {
+                if (TryParseProgress(line, out var progress)) onProgress?.Invoke(progress);
+            }, null, ct, paths.RepositoryRoot, TimeSpan.FromHours(12));
         var json = Path.Combine(outputDirectory, "transcript.json"); var srt = Path.Combine(outputDirectory, "transcript.srt");
         if (!File.Exists(json) || !File.Exists(srt)) throw new InvalidOperationException("O worker não gerou os arquivos de transcrição esperados.");
         return (json, srt);
+    }
+
+    public static bool TryParseProgress(string line, out TranscriptionProgress progress)
+    {
+        progress = default!;
+        if (string.IsNullOrWhiteSpace(line) || line[0] != '{') return false;
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("type", out var type) || type.GetString() != "progress" ||
+                !root.TryGetProperty("stage", out var stage) || !root.TryGetProperty("percent", out var percent) ||
+                percent.ValueKind != JsonValueKind.Number)
+                return false;
+            var stageValue = stage.GetString();
+            if (string.IsNullOrWhiteSpace(stageValue)) return false;
+            var eta = root.TryGetProperty("etaSeconds", out var etaElement) && etaElement.TryGetInt32(out var etaValue)
+                ? etaValue : (int?)null;
+            progress = new(stageValue, Math.Clamp(percent.GetDouble(), 0, 100), eta);
+            return true;
+        }
+        catch (JsonException) { return false; }
     }
 
     public static async Task<bool> CreateClipSrtAsync(string transcriptJson, string outputSrt, double clipStart, double clipEnd, CancellationToken ct)
@@ -137,6 +163,8 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         return $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00},{time.Milliseconds:000}";
     }
 }
+
+public sealed record TranscriptionProgress(string Stage, double Percent, int? EtaSeconds);
 
 public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false, TranscriptProcessing? Processing = null);
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);

@@ -442,11 +442,12 @@ public sealed record ClipDto(Guid Id, Guid ProjectId, string Title, double Start
     public static ClipDto From(Clip c) => new(c.Id, c.ProjectId, c.Title, c.StartSeconds, c.EndSeconds, c.SubtitlesEnabled, c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt);
 }
 public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, Guid? AnalysisRunId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
-    string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null)
+    string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null,
+    DateTimeOffset? ActivityAt = null)
 {
     public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId, j.AnalysisRunId,
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,
-        download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds);
+        download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds, download?.ActivityAt);
 }
 
 public sealed record ChannelPreviewDto(string Provider, string ExternalChannelId, string CanonicalUrl, string Name, IReadOnlyList<DiscoveredMediaPreviewDto> Items, IReadOnlyList<string> Warnings);

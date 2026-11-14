@@ -11,7 +11,7 @@ type Clip = { id: string; title: string; startSeconds: number; endSeconds: numbe
 type Project = { id: string; name: string; originalFileName: string; durationSeconds: number; width: number; height: number; fps: number; videoCodec: string; audioCodec?: string; hasAudio: boolean; fileSizeBytes: number; hasTranscript: boolean; originalCreator?: string; sourceReference?: string; authorizationType?: string; authorizationNotes?: string; clips?: Clip[] }
 type Segment = { start: number; end: number; text: string }
 type Transcript = { language: string; wordTimestamps?: boolean; segments: Segment[] }
-type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number }
+type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; activityAt?: string }
 type Dependency = { name: string; required: boolean; installed: boolean; version?: string; note?: string }
 type YoutubeMetadata = { id: string; title: string; durationSeconds: number; thumbnailUrl?: string; uploader?: string; description?: string; webpageUrl: string; viewCount?: number; availableQualities: string[] }
 type MonitoredChannel = { id: string; creatorName: string; name: string; canonicalUrl: string; isActive: boolean; pollIntervalMinutes: number; includeShorts: boolean; minimumDurationSeconds: number; nextPollAt: string; lastAttemptAt?: string; lastSuccessAt?: string; lastError?: string; consecutiveFailures: number }
@@ -41,6 +41,8 @@ function formatBytes(value?: number) {
 }
 
 const jobLabel = (kind: string) => kind === 'transcribe' ? 'Transcrição' : kind === 'render' ? 'Renderização' : 'Download'
+const transcriptionStage = (stage?: string) => stage === 'extracting_audio' ? 'Extraindo áudio' : stage === 'loading_model' ? 'Carregando modelo Whisper' : stage === 'finalizing' ? 'Finalizando arquivos' : 'Transcrevendo áudio'
+const activityLabel = (value?: string) => value ? `último sinal às ${new Date(value).toLocaleTimeString('pt-BR')}` : 'aguardando primeiro sinal'
 
 type AppView = 'dashboard' | 'projects' | 'editor' | 'monitoring'
 
@@ -73,6 +75,7 @@ function App() {
   const [youtubeMetadata, setYoutubeMetadata] = useState<YoutubeMetadata | null>(null)
   const [dependencies, setDependencies] = useState<Dependency[]>([])
   const [activeJob, setActiveJob] = useState<Job | null>(null)
+  const [processingJob, setProcessingJob] = useState<Job | null>(null)
   const [view, setView] = useState<AppView>('dashboard')
   const [channels, setChannels] = useState<MonitoredChannel[]>([])
   const [discoveries, setDiscoveries] = useState<Discovery[]>([])
@@ -94,8 +97,12 @@ function App() {
 
   const loadProject = useCallback(async (id: string) => {
     previewEndRef.current = null
-    const project = await request<Project>(`/projects/${id}`)
+    const [project, active] = await Promise.all([
+      request<Project>(`/projects/${id}`),
+      request<{ job: Job | null }>(`/projects/${id}/jobs/active`)
+    ])
     setSelected(project)
+    setProcessingJob(active.job)
     if (project.hasTranscript) {
       const response = await fetch(`${API}/projects/${id}/transcript`)
       setTranscript(response.ok ? await response.json() : null)
@@ -110,6 +117,36 @@ function App() {
   // Initial data loading is the external synchronization performed by this effect.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void loadProjects() }, [loadProjects])
+
+  useEffect(() => {
+    if (!processingJob || busy || !['queued', 'running'].includes(processingJob.status)) return
+    let stopped = false
+    let timer = 0
+    const poll = async () => {
+      timer = window.setTimeout(async () => {
+        try {
+          const current = await request<Job>(`/jobs/${processingJob.id}`)
+          if (stopped) return
+          setProcessingJob(current)
+          if (['queued', 'running'].includes(current.status)) void poll()
+          else {
+            setProcessingJob(null)
+            if (current.status === 'failed') setError(current.errorMessage || 'O processamento falhou.')
+            else if (current.status === 'cancelled') setMessage(`${jobLabel(current.kind)} cancelada.`)
+            else {
+              setMessage('Processamento concluído.')
+              if (current.projectId) await loadProject(current.projectId)
+              await loadProjects()
+            }
+          }
+        } catch (reason) {
+          if (!stopped) { setProcessingJob(null); setError((reason as Error).message) }
+        }
+      }, 1200)
+    }
+    void poll()
+    return () => { stopped = true; window.clearTimeout(timer) }
+  }, [processingJob, busy, loadProject, loadProjects])
 
   const loadMonitoring = useCallback(async (state = discoveryState, type = discoveryType, channel = discoveryChannel, minimum = discoveryMinimum) => {
     const params = new URLSearchParams()
@@ -189,13 +226,17 @@ function App() {
 
   async function watchJob(job: Job, projectId: string) {
     let current = job
+    setProcessingJob(current)
     setMessage(`${jobLabel(job.kind)}: na fila`)
     while (current.status === 'queued' || current.status === 'running') {
       await new Promise(resolve => setTimeout(resolve, 1200))
       current = await request<Job>(`/jobs/${current.id}`)
+      setProcessingJob(current)
       setMessage(`${jobLabel(current.kind)}: ${current.status} (${current.progress}%)`)
     }
-    if (current.status === 'failed') throw new Error(current.errorMessage || 'O processamento falhou.')
+    if (current.status === 'failed') { setProcessingJob(null); throw new Error(current.errorMessage || 'O processamento falhou.') }
+    if (current.status === 'cancelled') { setProcessingJob(null); setMessage(`${jobLabel(current.kind)} cancelada.`); return }
+    setProcessingJob(null)
     setMessage('Processamento concluído.')
     await loadProject(projectId)
     await loadProjects()
@@ -251,6 +292,14 @@ function App() {
     finally { setBusy(false) }
   }
 
+  async function cancelProcessing() {
+    if (!processingJob) return
+    try {
+      const updated = await request<Job>(`/jobs/${processingJob.id}/cancel`, { method: 'POST' })
+      setProcessingJob(updated); setMessage('Cancelamento solicitado…')
+    } catch (e) { setError((e as Error).message) }
+  }
+
   async function createClip(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!selected) return
     setBusy(true); setError('')
@@ -294,6 +343,7 @@ function App() {
   const clipCount = projects.reduce((total, project) => total + (project.clips?.length ?? 0), 0)
   const renderedCount = projects.reduce((total, project) => total + (project.clips?.filter(clip => clip.hasOutput).length ?? 0), 0)
   const transcribedCount = projects.filter(project => project.hasTranscript).length
+  const transcriptionJob = processingJob?.kind === 'transcribe' && processingJob.projectId === selected?.id ? processingJob : null
   const pageTitle = view === 'dashboard' ? 'Visão geral' : view === 'projects' ? 'Projetos' : view === 'monitoring' ? 'Monitoramento' : selected?.name ?? 'Edição'
 
   return <div className="app-shell">
@@ -362,7 +412,8 @@ function App() {
         <section className="workspace-grid">
           <div className="card player-card"><div className="card-title"><span>Vídeo original</span><small>{selected.width}×{selected.height} · {selected.videoCodec}</small></div><video ref={playerRef} controls src={`${API}/projects/${selected.id}/video`} onTimeUpdate={event => { const end = previewEndRef.current; if (end !== null && event.currentTarget.currentTime >= end) { event.currentTarget.pause(); previewEndRef.current = null } }} /></div>
           <div className="card transcript-card"><div className="card-title"><span>Transcrição</span>{transcript && <div className="transcript-tools"><small>{transcript.language?.toUpperCase()} · {transcript.segments.length} segmentos{transcript.wordTimestamps ? ' · palavras sincronizadas' : ''}</small><button className="mini-button" disabled={busy} onClick={transcribe}>Retranscrever</button></div>}</div>
-            {transcript ? <div className="segments">{transcript.segments.map((s, i) => <button key={i} onClick={() => navigator.clipboard.writeText(s.text)}><time>{formatTime(s.start)}</time><span>{s.text}</span></button>)}</div> : <div className="empty"><span>≋</span><h3>Transcrição ainda não criada</h3><p>Whisper será executado localmente em CPU.</p><button className="primary" disabled={busy || !selected.hasAudio} onClick={transcribe}>{selected.hasAudio ? 'Transcrever vídeo' : 'Vídeo sem áudio'}</button></div>}
+            {transcriptionJob && <div className="transcription-progress"><div><strong>{transcriptionStage(transcriptionJob.stage)}</strong><span>{transcriptionJob.progress}%</span></div><progress max="100" value={transcriptionJob.progress}/><p><span className="activity-dot"/>Processo ativo · {activityLabel(transcriptionJob.activityAt)}{transcriptionJob.etaSeconds != null ? ` · cerca de ${formatTime(transcriptionJob.etaSeconds)} restantes` : ''}</p><button className="danger-button" type="button" onClick={cancelProcessing}>Cancelar transcrição</button></div>}
+            {transcript ? <div className="segments">{transcript.segments.map((s, i) => <button key={i} onClick={() => navigator.clipboard.writeText(s.text)}><time>{formatTime(s.start)}</time><span>{s.text}</span></button>)}</div> : transcriptionJob ? <div className="transcription-waiting"><span>≋</span><p>A transcrição aparecerá aqui assim que for finalizada.</p></div> : <div className="empty"><span>≋</span><h3>Transcrição ainda não criada</h3><p>Whisper será executado localmente em CPU.</p><button className="primary" disabled={busy || !selected.hasAudio} onClick={transcribe}>{selected.hasAudio ? 'Transcrever vídeo' : 'Vídeo sem áudio'}</button></div>}
           </div>
         </section>
 
