@@ -172,6 +172,41 @@ public sealed class YoutubeDownloadTests
     }
 
     [Fact]
+    public async Task Long_postprocessing_uses_its_own_timeout_instead_of_the_download_watchdog()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-postprocess-timeout-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        var streamCalls = 0;
+        var runner = new StubProcessRunner(
+            (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
+            streamWithCallbacks: async (_, _, onOutput, onError, ct) =>
+            {
+                streamCalls++;
+                onOutput?.Invoke("""{"phase":"download","progress":{"status":"finished","downloaded_bytes":100,"total_bytes":100,"_percent":100.0}}""");
+                onError?.Invoke("""{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""");
+                await Task.Delay(150, ct);
+                File.WriteAllBytes(Path.Combine(folder, "source.mp4"), [0, 1, 2, 3]);
+                onError?.Invoke("""{"phase":"postprocess","progress":{"status":"finished","postprocessor":"Merger"}}""");
+                return new ProcessResult(0, "", "");
+            });
+        try
+        {
+            var service = CreateService(runner, new()
+            {
+                ["Youtube:DownloadInactivityTimeoutSeconds"] = "0.05",
+                ["Youtube:PostprocessInactivityTimeoutSeconds"] = "1",
+                ["Youtube:DownloadAttempts"] = "1"
+            });
+
+            var result = await service.DownloadAsync("https://youtu.be/abc123", "1080p", folder, _ => { }, default);
+
+            Assert.Equal(Path.Combine(folder, "source.mp4"), result);
+            Assert.Equal(1, streamCalls);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public async Task Downloaded_mp4_is_accepted_by_the_existing_transcription_pipeline()
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipforge-download-pipeline-" + Guid.NewGuid()); Directory.CreateDirectory(folder);

@@ -71,7 +71,8 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
         var socketTimeoutSeconds = PositiveDouble("Youtube:DownloadSocketTimeoutSeconds", 15);
-        var inactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 60));
+        var downloadInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 60));
+        var postprocessInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:PostprocessInactivityTimeoutSeconds", 1800));
         var maximumAttempts = Math.Clamp(configuration.GetValue("Youtube:DownloadAttempts", 3), 1, 10);
         var concurrentFragments = Math.Clamp(configuration.GetValue("Youtube:ConcurrentFragments", 4), 1, 8);
         var arguments = invocation.Prefix.Concat([
@@ -91,12 +92,14 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         for (var attempt = 1; attempt <= maximumAttempts; attempt++)
         {
             using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            inactivity.CancelAfter(inactivityTimeout);
+            var currentStage = "downloading";
+            inactivity.CancelAfter(downloadInactivityTimeout);
             void HandleLine(string line)
             {
                 if (!TryParseProgress(line, out var progress)) return;
                 lastProgress = progress;
-                inactivity.CancelAfter(inactivityTimeout);
+                currentStage = progress.Stage;
+                inactivity.CancelAfter(progress.Stage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout);
                 onProgress(progress);
             }
 
@@ -114,7 +117,9 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             }
             catch (OperationCanceledException) when (inactivity.IsCancellationRequested)
             {
-                throw new TimeoutException($"O download ficou {inactivityTimeout.TotalSeconds:0.#} segundos sem receber dados após {maximumAttempts} tentativas.");
+                var timeout = currentStage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout;
+                var operation = currentStage == "postprocessing" ? "O pós-processamento" : "O download";
+                throw new TimeoutException($"{operation} ficou {timeout.TotalSeconds:0.#} segundos sem emitir progresso após {maximumAttempts} tentativas.");
             }
         }
         if (!File.Exists(finalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
