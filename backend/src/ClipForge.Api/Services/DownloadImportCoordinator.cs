@@ -10,6 +10,7 @@ public sealed record DownloadImportResult(Job Job, bool AlreadyImported);
 
 public sealed class DownloadImportCoordinator(
     YoutubeDownloadService youtube,
+    DownloadedVideoStorage downloadedVideos,
     DownloadCoordinator coordinator,
     AppPaths paths,
     IDbContextFactory<AppDbContext> factory,
@@ -59,7 +60,7 @@ public sealed class DownloadImportCoordinator(
                 Id = id,
                 Name = metadata.Title,
                 OriginalFileName = $"{metadata.Id}.mp4",
-                SourcePath = Path.Combine(folder, "source.mp4"),
+                SourcePath = downloadedVideos.PathFor(metadata.Id),
                 DurationSeconds = metadata.DurationSeconds,
                 OriginalCreator = metadata.Uploader ?? "",
                 SourceReference = canonicalUrl,

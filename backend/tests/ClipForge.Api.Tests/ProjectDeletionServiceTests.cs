@@ -3,6 +3,7 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
@@ -14,6 +15,8 @@ public sealed class ProjectDeletionServiceTests
     {
         var root = Path.Combine(Path.GetTempPath(), "clipforge-delete-" + Guid.NewGuid());
         var paths = new AppPaths(root);
+        var downloadedVideos = CreateDownloadedVideoStorage(paths, root);
+        var downloadedVideo = downloadedVideos.PathFor("delete-video");
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite($"Data Source={Path.Combine(root, "database", "delete.db")}").Options;
         var projectId = Guid.NewGuid();
@@ -25,7 +28,7 @@ public sealed class ProjectDeletionServiceTests
             await using (var setup = new AppDbContext(options))
             {
                 await setup.Database.MigrateAsync();
-                setup.Projects.Add(new Project { Id = projectId, Name = "Excluir", SourcePath = Path.Combine(paths.Project(projectId), "source.mp4") });
+                setup.Projects.Add(new Project { Id = projectId, Name = "Excluir", SourcePath = downloadedVideo });
                 setup.TranscriptRevisions.Add(new TranscriptRevision
                 {
                     Id = transcriptId, ProjectId = projectId, ContentHash = "hash", SourceFingerprint = "source",
@@ -53,12 +56,13 @@ public sealed class ProjectDeletionServiceTests
 
             Directory.CreateDirectory(paths.Project(projectId));
             Directory.CreateDirectory(paths.Clip(clipId));
-            await File.WriteAllTextAsync(Path.Combine(paths.Project(projectId), "source.mp4"), "owned");
+            await File.WriteAllTextAsync(Path.Combine(paths.Project(projectId), "download-request.json"), "owned");
+            await File.WriteAllTextAsync(downloadedVideo, "owned");
             await File.WriteAllTextAsync(Path.Combine(paths.Clip(clipId), "clip.mp4"), "owned");
             var unrelated = Path.Combine(root, "unrelated.txt");
             await File.WriteAllTextAsync(unrelated, "keep");
 
-            var service = new ProjectDeletionService(new TestFactory(options), paths, NullLogger<ProjectDeletionService>.Instance);
+            var service = new ProjectDeletionService(new TestFactory(options), paths, downloadedVideos, NullLogger<ProjectDeletionService>.Instance);
             var result = await service.DeleteAsync(projectId, default);
 
             Assert.Equal("Excluir", result.Name);
@@ -66,6 +70,7 @@ public sealed class ProjectDeletionServiceTests
             Assert.True(result.FilesRemoved);
             Assert.False(Directory.Exists(paths.Project(projectId)));
             Assert.False(Directory.Exists(paths.Clip(clipId)));
+            Assert.False(File.Exists(downloadedVideo));
             Assert.True(File.Exists(unrelated));
             await using var verification = new AppDbContext(options);
             Assert.Empty(await verification.Projects.ToListAsync());
@@ -86,6 +91,7 @@ public sealed class ProjectDeletionServiceTests
     {
         var root = Path.Combine(Path.GetTempPath(), "clipforge-delete-active-" + Guid.NewGuid());
         var paths = new AppPaths(root);
+        var downloadedVideos = CreateDownloadedVideoStorage(paths, root);
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite($"Data Source={Path.Combine(root, "database", "active.db")}").Options;
         var projectId = Guid.NewGuid();
@@ -98,7 +104,7 @@ public sealed class ProjectDeletionServiceTests
                 setup.Jobs.Add(Job.Create(JobKinds.Transcribe, projectId));
                 await setup.SaveChangesAsync();
             }
-            var service = new ProjectDeletionService(new TestFactory(options), paths, NullLogger<ProjectDeletionService>.Instance);
+            var service = new ProjectDeletionService(new TestFactory(options), paths, downloadedVideos, NullLogger<ProjectDeletionService>.Instance);
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(projectId, default));
             await using var verification = new AppDbContext(options);
             Assert.True(await verification.Projects.AnyAsync(item => item.Id == projectId));
@@ -108,6 +114,15 @@ public sealed class ProjectDeletionServiceTests
             SqliteConnection.ClearAllPools();
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static DownloadedVideoStorage CreateDownloadedVideoStorage(AppPaths paths, string root)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Youtube:DownloadDirectory"] = Path.Combine(root, "videos")
+        }).Build();
+        return new(paths, configuration);
     }
 
     private sealed class TestFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>

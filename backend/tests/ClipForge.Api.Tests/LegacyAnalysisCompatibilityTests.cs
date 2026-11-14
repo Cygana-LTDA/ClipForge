@@ -63,8 +63,11 @@ public sealed class LegacyAnalysisCompatibilityTests
                 await setup.SaveChangesAsync();
             }
 
-            var configuration = new ConfigurationBuilder().Build();
             var paths = new AppPaths(root);
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Youtube:DownloadDirectory"] = Path.Combine(root, "videos")
+            }).Build();
             var runner = new UnexpectedProcessRunner();
             var queue = new JobQueue(
                 factory,
@@ -74,6 +77,7 @@ public sealed class LegacyAnalysisCompatibilityTests
                 new TranscriptRevisionService(factory, configuration,
                     NullLogger<TranscriptRevisionService>.Instance),
                 new YoutubeDownloadService(runner, paths, configuration),
+                new DownloadedVideoStorage(paths, configuration),
                 new DownloadProgressStore(),
                 NullLogger<JobQueue>.Instance);
 

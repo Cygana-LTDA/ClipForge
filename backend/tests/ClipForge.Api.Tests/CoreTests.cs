@@ -67,6 +67,26 @@ public sealed class ValidationTests
 public sealed class YoutubeDownloadTests
 {
     [Fact]
+    public void Downloaded_video_path_uses_the_configured_videos_directory()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "clipforge-video-path-" + Guid.NewGuid());
+        try
+        {
+            var paths = new AppPaths(Path.Combine(root, "data"));
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Youtube:DownloadDirectory"] = Path.Combine(root, "videos")
+            }).Build();
+            var storage = new DownloadedVideoStorage(paths, configuration);
+
+            Assert.Equal(Path.Combine(root, "videos", "MX8wnu3xXeM.mp4"), storage.PathFor("MX8wnu3xXeM"));
+            Assert.True(Directory.Exists(Path.Combine(root, "videos")));
+            Assert.Throws<InvalidOperationException>(() => storage.PathFor(".."));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public async Task Metadata_is_read_from_yt_dlp_json_without_downloading()
     {
         var json = """{"id":"abc123","title":"Título","duration":125.5,"thumbnail":"https://img.test/thumb.jpg","uploader":"Canal","webpage_url":"https://www.youtube.com/watch?v=abc123","formats":[{"vcodec":"avc1.4d401f","height":720},{"vcodec":"none","height":null}]}""";
@@ -184,6 +204,7 @@ public sealed class YoutubeDownloadTests
     public async Task Long_postprocessing_uses_its_own_timeout_instead_of_the_download_watchdog()
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipforge-postprocess-timeout-" + Guid.NewGuid());
+        var destination = Path.Combine(folder, "videos", "abc123.mp4");
         Directory.CreateDirectory(folder);
         var streamCalls = 0;
         var runner = new StubProcessRunner(
@@ -209,9 +230,10 @@ public sealed class YoutubeDownloadTests
                 ["Youtube:DownloadAttempts"] = "1"
             });
 
-            var result = await service.DownloadAsync("https://youtu.be/abc123", "1080p", folder, _ => { }, default);
+            var result = await service.DownloadToFileAsync("https://youtu.be/abc123", "1080p", destination, _ => { }, default);
 
-            Assert.Equal(Path.Combine(folder, "source.mp4"), result);
+            Assert.Equal(destination, result);
+            Assert.True(File.Exists(destination));
             Assert.Equal(1, streamCalls);
         }
         finally { Directory.Delete(folder, true); }

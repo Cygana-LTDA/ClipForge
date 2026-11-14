@@ -9,6 +9,7 @@ public sealed record ProjectDeletionResult(string Name, int RemovedClips, bool F
 public sealed class ProjectDeletionService(
     IDbContextFactory<AppDbContext> factory,
     AppPaths paths,
+    DownloadedVideoStorage downloadedVideos,
     ILogger<ProjectDeletionService> logger)
 {
     public async Task<ProjectDeletionResult> DeleteAsync(Guid projectId, CancellationToken ct)
@@ -16,7 +17,7 @@ public sealed class ProjectDeletionService(
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking()
             .Where(item => item.Id == projectId)
-            .Select(item => new { item.Id, item.Name })
+            .Select(item => new { item.Id, item.Name, item.SourcePath })
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException("Projeto não encontrado.");
 
@@ -62,6 +63,12 @@ public sealed class ProjectDeletionService(
                 failedPaths.Add(path);
                 logger.LogWarning(exception, "Projeto {ProjectId} foi removido do banco, mas a pasta {Path} não pôde ser apagada.", projectId, path);
             }
+        }
+        try { downloadedVideos.DeleteIfManaged(project.SourcePath); }
+        catch (Exception exception)
+        {
+            failedPaths.Add(project.SourcePath);
+            logger.LogWarning(exception, "Projeto {ProjectId} foi removido do banco, mas o vídeo {Path} não pôde ser apagado.", projectId, project.SourcePath);
         }
 
         var warning = failedPaths.Count == 0

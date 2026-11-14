@@ -9,7 +9,8 @@ namespace ClipForge.Api.Services;
 
 public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths paths, MediaService media, TranscriptService transcripts,
     TranscriptRevisionService transcriptRevisions,
-    YoutubeDownloadService youtube, DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
+    YoutubeDownloadService youtube, DownloadedVideoStorage downloadedVideos,
+    DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
 {
     private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
@@ -208,7 +209,10 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var payload = await JsonSerializer.DeserializeAsync<DownloadJobPayload>(requestStream, cancellationToken: ct)
             ?? throw new InvalidOperationException("Configuração do download inválida.");
         downloadProgress.Set(job.Id, new("starting", 1, null, null, null, null));
-        var source = await youtube.DownloadAsync(payload.Url, payload.Quality, folder, p => downloadProgress.Set(job.Id, p), ct);
+        var destination = downloadedVideos.PathFor(payload.VideoId);
+        var destinationExisted = File.Exists(destination);
+        var source = await youtube.DownloadToFileAsync(payload.Url, payload.Quality, destination, p => downloadProgress.Set(job.Id, p), ct);
+        if (!destinationExisted) await File.WriteAllTextAsync(Path.Combine(folder, "download-created-source"), source, ct);
         var probe = await media.ProbeAsync(source, ct);
         if (!probe.HasVideo) throw new InvalidOperationException("O arquivo baixado não contém uma trilha de vídeo válida.");
         project.SourcePath = source; project.OriginalFileName = $"{payload.VideoId}.mp4";
@@ -222,6 +226,11 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     {
         if (job.Kind != JobKinds.Download || job.ProjectId is null) return;
         var project = await db.Projects.FindAsync([job.ProjectId.Value], ct);
+        if (project is not null && File.Exists(Path.Combine(paths.Project(job.ProjectId.Value), "download-created-source")))
+        {
+            try { downloadedVideos.DeleteIfManaged(project.SourcePath); }
+            catch (Exception ex) { logger.LogWarning(ex, "Não foi possível limpar o vídeo incompleto em {Path}", project.SourcePath); }
+        }
         if (project is not null) db.Projects.Remove(project);
         var folder = paths.Project(job.ProjectId.Value);
         if (Directory.Exists(folder))

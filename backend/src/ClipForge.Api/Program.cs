@@ -25,6 +25,7 @@ builder.Services.AddSingleton<MediaService>();
 builder.Services.AddSingleton<TranscriptService>();
 builder.Services.AddSingleton<TranscriptRevisionService>();
 builder.Services.AddSingleton<YoutubeDownloadService>();
+builder.Services.AddSingleton<DownloadedVideoStorage>();
 builder.Services.AddSingleton<DownloadProgressStore>();
 builder.Services.AddSingleton<DownloadCoordinator>();
 builder.Services.AddSingleton<DownloadImportCoordinator>();

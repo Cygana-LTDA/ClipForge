@@ -63,17 +63,31 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
 
     public async Task<string> DownloadAsync(string url, string quality, string outputDirectory, Action<DownloadProgress> onProgress, CancellationToken ct)
     {
+        var fullOutputDirectory = Path.GetFullPath(outputDirectory);
+        var stagingKey = new DirectoryInfo(fullOutputDirectory).Name;
+        return await DownloadToFileCoreAsync(url, quality, Path.Combine(fullOutputDirectory, "source.mp4"), stagingKey, onProgress, ct);
+    }
+
+    public async Task<string> DownloadToFileAsync(string url, string quality, string destinationPath, Action<DownloadProgress> onProgress, CancellationToken ct)
+    {
+        var finalPath = Path.GetFullPath(destinationPath);
+        return await DownloadToFileCoreAsync(url, quality, finalPath, Path.GetFileNameWithoutExtension(finalPath), onProgress, ct);
+    }
+
+    private async Task<string> DownloadToFileCoreAsync(string url, string quality, string finalPath, string stagingKey,
+        Action<DownloadProgress> onProgress, CancellationToken ct)
+    {
         if (!IsSupportedYoutubeUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube.", nameof(url));
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
+        var outputDirectory = Path.GetDirectoryName(finalPath) ?? throw new InvalidOperationException("Destino de download inválido.");
         Directory.CreateDirectory(outputDirectory);
-        var finalPath = Path.Combine(outputDirectory, "source.mp4");
         if (File.Exists(finalPath))
         {
             var existingLength = new FileInfo(finalPath).Length;
             onProgress(new("validating", 99, existingLength, existingLength, null, null));
             return finalPath;
         }
-        var stagingDirectory = GetDownloadStagingDirectory(outputDirectory);
+        var stagingDirectory = GetDownloadStagingDirectory(stagingKey);
         Directory.CreateDirectory(stagingDirectory);
         var target = Path.Combine(stagingDirectory, "source.%(ext)s");
         var stagedFinalPath = Path.Combine(stagingDirectory, "source.mp4");
@@ -139,7 +153,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             if (!File.Exists(stagedFinalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
             File.Move(stagedFinalPath, finalPath, true);
             var stagedInfoPath = Path.Combine(stagingDirectory, "source.info.json");
-            if (File.Exists(stagedInfoPath)) File.Move(stagedInfoPath, Path.Combine(outputDirectory, "source.info.json"), true);
+            if (File.Exists(stagedInfoPath)) File.Move(stagedInfoPath, Path.ChangeExtension(finalPath, ".info.json"), true);
             onProgress(new("validating", 99, new FileInfo(finalPath).Length, new FileInfo(finalPath).Length, null, null));
             return finalPath;
         }
@@ -191,7 +205,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         return double.IsFinite(value) && value > 0 ? value : fallback;
     }
 
-    private string GetDownloadStagingDirectory(string outputDirectory)
+    private string GetDownloadStagingDirectory(string stagingKey)
     {
         var configuredRoot = configuration["Youtube:DownloadTempRoot"];
         var root = string.IsNullOrWhiteSpace(configuredRoot)
@@ -200,10 +214,11 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 ? configuredRoot
                 : Path.Combine(paths.RepositoryRoot, configuredRoot);
         root = Path.GetFullPath(root);
-        var leaf = new DirectoryInfo(Path.GetFullPath(outputDirectory)).Name;
-        if (string.IsNullOrWhiteSpace(leaf) || leaf is "." or "..")
+        if (string.IsNullOrWhiteSpace(stagingKey) || stagingKey is "." or ".." ||
+            stagingKey.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || stagingKey.Contains(Path.DirectorySeparatorChar) ||
+            stagingKey.Contains(Path.AltDirectorySeparatorChar))
             throw new InvalidOperationException("Diretório de download inválido.");
-        var staging = Path.GetFullPath(Path.Combine(root, leaf));
+        var staging = Path.GetFullPath(Path.Combine(root, stagingKey));
         var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!staging.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Diretório temporário de download inválido.");
