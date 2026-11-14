@@ -1,0 +1,4 @@
+interface:
+  display_name: "ClipForge Candidate Importer"
+  short_description: "Importa candidatos validados pela API local"
+  default_prompt: "Use $clipforge-candidate-importer para validar e importar este JSON de candidatos no projeto correspondente do ClipForge."
