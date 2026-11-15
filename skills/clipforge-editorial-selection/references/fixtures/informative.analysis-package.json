@@ -40,7 +40,7 @@
     "transcriptContentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "producer": {
       "skillName": "clipforge-editorial-selection",
-      "skillVersion": "1.1.0",
+      "skillVersion": "1.2.0",
       "rubricVersion": "1.0.0"
     },
     "candidateDocument": { "schemaVersion": 2, "candidates": [] }

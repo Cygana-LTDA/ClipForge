@@ -10,11 +10,25 @@ namespace ClipForge.Api.Services;
 public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths paths, MediaService media, TranscriptService transcripts,
     TranscriptRevisionService transcriptRevisions,
     YoutubeDownloadService youtube, DownloadedVideoStorage downloadedVideos,
-    DownloadProgressStore downloadProgress, ILogger<JobQueue> logger) : BackgroundService
+    TranscriptionAudioCache audioCache, RenderValidationService renderValidation,
+    DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<JobQueue> logger) : BackgroundService
 {
-    private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+    private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+    private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
+    private readonly Channel<Guid> _transcriptions = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
+    private readonly Channel<Guid> _renders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
-    public bool Enqueue(Guid id) => _channel.Writer.TryWrite(id);
+    private readonly ConcurrentDictionary<Guid, byte> _scheduled = new();
+    private readonly JobQueueOptions _options = JobQueueOptions.From(configuration);
+    private readonly HeavyWorkGate _heavyWork = new(JobQueueOptions.From(configuration).HeavyWorkSlots);
+
+    public bool Enqueue(Guid id)
+    {
+        if (!_scheduled.TryAdd(id, 0)) return false;
+        if (_intake.Writer.TryWrite(id)) return true;
+        _scheduled.TryRemove(id, out _);
+        return false;
+    }
 
     public async Task<Job?> CancelAsync(Guid id, CancellationToken ct)
     {
@@ -24,6 +38,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         if (job.Status == JobStatus.Queued)
         {
             job.Status = JobStatus.Cancelled; job.ErrorMessage = "Operação cancelada antes de iniciar."; job.CompletedAt = DateTimeOffset.UtcNow;
+            PipelineTimings.Record(job, "queue_wait", job.CompletedAt.Value - job.CreatedAt, "cancelled_before_start");
             await CleanupDownloadProjectAsync(db, job, ct);
             await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
             await db.SaveChangesAsync(ct);
@@ -56,7 +71,13 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var interrupted = await db.Jobs
             .Where(j => j.Status == JobStatus.Running && j.Kind != JobKinds.Analyze)
             .ToListAsync(ct);
-        foreach (var job in interrupted) { job.Status = JobStatus.Queued; job.ErrorMessage = "Recuperado após interrupção da aplicação."; }
+        foreach (var job in interrupted)
+        {
+            job.Status = JobStatus.Queued;
+            job.StartedAt = null;
+            job.CompletedAt = null;
+            job.ErrorMessage = "Recuperado após interrupção da aplicação.";
+        }
         await db.SaveChangesAsync(ct);
         var queued = await db.Jobs
             .Where(j => j.Status == JobStatus.Queued && j.Kind != JobKinds.Analyze)
@@ -67,7 +88,47 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var id in _channel.Reader.ReadAllAsync(stoppingToken))
+        var workers = new List<Task>
+        {
+            DispatchAsync(stoppingToken)
+        };
+        workers.AddRange(Enumerable.Range(0, _options.DownloadWorkers).Select(_ => ConsumeAsync(_downloads.Reader, stoppingToken)));
+        workers.AddRange(Enumerable.Range(0, _options.TranscriptionWorkers).Select(_ => ConsumeAsync(_transcriptions.Reader, stoppingToken)));
+        workers.AddRange(Enumerable.Range(0, _options.RenderWorkers).Select(_ => ConsumeAsync(_renders.Reader, stoppingToken)));
+        await Task.WhenAll(workers);
+    }
+
+    private async Task DispatchAsync(CancellationToken ct)
+    {
+        await foreach (var id in _intake.Reader.ReadAllAsync(ct))
+        {
+            await using var db = await factory.CreateDbContextAsync(ct);
+            var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
+            if (job is null || job.Status != JobStatus.Queued)
+            {
+                _scheduled.TryRemove(id, out _);
+                continue;
+            }
+            var writer = job.Kind switch
+            {
+                JobKinds.Download => _downloads.Writer,
+                JobKinds.Transcribe => _transcriptions.Writer,
+                JobKinds.Render => _renders.Writer,
+                _ => null
+            };
+            if (writer is null)
+            {
+                _scheduled.TryRemove(id, out _);
+                logger.LogWarning("Job {JobId} de tipo desconhecido {Kind} não foi encaminhado.", id, job.Kind);
+                continue;
+            }
+            await writer.WriteAsync(id, ct);
+        }
+    }
+
+    private async Task ConsumeAsync(ChannelReader<Guid> reader, CancellationToken stoppingToken)
+    {
+        await foreach (var id in reader.ReadAllAsync(stoppingToken))
         {
             try { await ProcessAsync(id, stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
@@ -77,14 +138,38 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
 
     private async Task ProcessAsync(Guid id, CancellationToken stoppingToken)
     {
+        await using var initialDb = await factory.CreateDbContextAsync(stoppingToken);
+        var initialJob = await initialDb.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, stoppingToken);
+        if (initialJob is null || initialJob.Status != JobStatus.Queued)
+        {
+            _scheduled.TryRemove(id, out _);
+            return;
+        }
+        using var resource = await _heavyWork.AcquireAsync(initialJob.Kind, stoppingToken);
         await using var db = await factory.CreateDbContextAsync(stoppingToken);
         var job = await db.Jobs.FirstOrDefaultAsync(j => j.Id == id, stoppingToken);
-        if (job is null || job.Status != JobStatus.Queued) return;
+        if (job is null || job.Status != JobStatus.Queued)
+        {
+            _scheduled.TryRemove(id, out _);
+            return;
+        }
         using var cancellation = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancellation.Token);
-        if (!_running.TryAdd(id, cancellation)) return;
+        if (!_running.TryAdd(id, cancellation))
+        {
+            _scheduled.TryRemove(id, out _);
+            return;
+        }
         var ct = linked.Token;
-        job.Status = JobStatus.Running; job.StartedAt = DateTimeOffset.UtcNow; job.Progress = 5; job.ErrorMessage = null; await db.SaveChangesAsync(stoppingToken);
+        job.Status = JobStatus.Running; job.StartedAt = DateTimeOffset.UtcNow; job.Progress = 5; job.ErrorMessage = null;
+        PipelineTimings.Record(job, "queue_wait", job.StartedAt.Value - job.CreatedAt);
+        try { await db.SaveChangesAsync(stoppingToken); }
+        catch
+        {
+            _running.TryRemove(id, out _);
+            _scheduled.TryRemove(id, out _);
+            throw;
+        }
         try
         {
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
@@ -127,7 +212,11 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
             else downloadProgress.Remove(job.Id);
         }
-        finally { _running.TryRemove(id, out _); }
+        finally
+        {
+            _running.TryRemove(id, out _);
+            _scheduled.TryRemove(id, out _);
+        }
     }
 
     private async Task ProcessTranscriptionAsync(AppDbContext db, Job job, CancellationToken ct)
@@ -135,15 +224,21 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var project = await db.Projects.FindAsync([job.ProjectId!.Value], ct) ?? throw new InvalidOperationException("Projeto não encontrado.");
         var revisionId = Guid.NewGuid();
         var folder = paths.Project(project.Id);
-        var audio = Path.Combine(folder, "audio.wav");
         var output = Path.Combine(folder, "transcript", "revisions", revisionId.ToString("N"));
         var promoted = false;
         try
         {
             downloadProgress.Set(job.Id, new("extracting_audio", 5, null, null, null, null));
-            await media.ExtractAudioAsync(project.SourcePath, audio, ct); job.Progress = 25; await db.SaveChangesAsync(ct);
+            var cachedAudio = await audioCache.GetOrCreateAsync(project, ct);
+            PipelineTimings.Record(job, "source_fingerprint", cachedAudio.FingerprintDuration, cachedAudio.SourceFingerprint);
+            PipelineTimings.Record(job, "audio_extraction", cachedAudio.ExtractionDuration,
+                cachedAudio.Reused ? "cache_hit" : "cache_miss");
+            PipelineTimings.Record(job, "audio_cache_validation", cachedAudio.ValidationDuration, cachedAudio.SourceFingerprint);
+            job.Progress = 25;
+            await db.SaveChangesAsync(ct);
             downloadProgress.Set(job.Id, new("loading_model", 25, null, null, null, null));
-            var result = await transcripts.TranscribeAsync(audio, output, ct, progress =>
+            var transcriptionTimer = PipelineTimings.Start();
+            var result = await transcripts.TranscribeAsync(cachedAudio.AudioPath, output, ct, progress =>
             {
                 var overall = progress.Stage switch
                 {
@@ -153,15 +248,17 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 };
                 downloadProgress.Set(job.Id, new(progress.Stage, Math.Clamp(overall, 25, 95), null, null, null, progress.EtaSeconds));
             });
+            PipelineTimings.Record(job, "transcription", transcriptionTimer.Elapsed);
             downloadProgress.Set(job.Id, new("finalizing", 96, null, null, null, null));
+            var validationTimer = PipelineTimings.Start();
             var revision = await transcriptRevisions.InspectAsync(project, revisionId, result.Json, result.Srt, true, ct);
+            PipelineTimings.Record(job, "transcript_validation", validationTimer.Elapsed);
             job.Progress = 95;
             await TranscriptRevisionService.PromoteAsync(db, project, revision, ct);
             promoted = true;
         }
         finally
         {
-            try { File.Delete(audio); } catch { }
             if (!promoted && Directory.Exists(output))
             {
                 try { Directory.Delete(output, true); }
@@ -184,33 +281,54 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             ? paths.Clip(clip.Id)
             : Path.Combine(paths.Clip(clip.Id), "revisions", editRevision.Id.ToString("N"));
         Directory.CreateDirectory(folder);
-        var output = Path.Combine(folder, "clip.mp4");
-        string? srt = null;
-        if (edit?.Captions.Enabled == true && edit.Captions.Cues.Count > 0)
-        {
-            srt = Path.Combine(folder, "subtitles.srt");
-            await TranscriptService.WriteSrtAsync(srt,
-                edit.Captions.Cues.Select(cue => new TranscriptSegment(cue.StartSeconds, cue.EndSeconds, cue.Text)), ct);
-        }
-        else if (edit is null && clip.SubtitlesEnabled)
-        {
-            if (clip.Project.TranscriptJsonPath is null || !File.Exists(clip.Project.TranscriptJsonPath)) throw new InvalidOperationException("Transcreva o projeto antes de renderizar com legendas.");
-            srt = Path.Combine(folder, "subtitles.srt");
-            if (!await TranscriptService.CreateClipSrtAsync(clip.Project.TranscriptJsonPath, srt, clip.StartSeconds, clip.EndSeconds, ct)) srt = null;
-        }
+        var temporaryOutput = Path.Combine(folder, "rendering.mp4");
+        var output = paths.ClipOutput(clip.Project.Name, clip.SequenceNumber, clip.Title);
+        var start = edit?.StartSeconds ?? clip.StartSeconds;
+        var end = edit?.EndSeconds ?? clip.EndSeconds;
+        var ass = Path.Combine(folder, "captions-and-motion.ass");
+        var captionOptions = edit?.Captions.StyleOptions ?? CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson);
+        var captionStyle = edit?.Captions.Style ?? clip.CaptionStyle;
+        var captionsExpected = edit?.Captions.Enabled ?? clip.SubtitlesEnabled;
+        var captionsGenerated = await TranscriptService.CreateAnimatedClipAssAsync(
+            clip.Project.TranscriptJsonPath,
+            ass,
+            start,
+            end,
+            clip.SequenceNumber,
+            clip.Title,
+            ct,
+            captionsExpected,
+            captionStyle,
+            captionOptions);
+        if (captionsExpected && !captionsGenerated)
+            throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
+        var renderTimer = PipelineTimings.Start();
         if (edit is null)
-            await media.RenderVerticalAsync(clip.Project.SourcePath, output, clip.StartSeconds, clip.EndSeconds, srt, ct);
+            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct);
         else
-            await media.RenderEditAsync(clip.Project.SourcePath, output, edit, srt, clip.Project.HasAudio, ct);
+            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct);
+        PipelineTimings.Record(job, "render", renderTimer.Elapsed);
+        var validationTimer = PipelineTimings.Start();
+        await renderValidation.ValidateAsync(temporaryOutput, end - start, clip.Project.HasAudio,
+            captionsExpected, ass, captionStyle, captionOptions, ct);
+        PipelineTimings.Record(job, "validation", validationTimer.Elapsed);
+        await db.Entry(clip).ReloadAsync(ct);
         if (clip.CurrentEditRevisionId == job.EditRevisionId)
         {
+            File.Move(temporaryOutput, output, true);
             clip.OutputPath = output;
             clip.Status = "completed";
+            clip.ErrorMessage = null;
         }
         else
         {
-            clip.Status = "draft";
-            clip.ErrorMessage = "A edição mudou durante a renderização; o resultado histórico não substituiu a revisão atual.";
+            File.Delete(temporaryOutput);
+            var currentRenderPending = await db.Jobs.AsNoTracking().AnyAsync(item =>
+                item.Id != job.Id && item.ClipId == clip.Id && item.Kind == JobKinds.Render &&
+                item.EditRevisionId == clip.CurrentEditRevisionId &&
+                (item.Status == JobStatus.Queued || item.Status == JobStatus.Running), ct);
+            clip.Status = currentRenderPending ? "queued" : clip.OutputPath is not null ? "completed" : "draft";
+            clip.ErrorMessage = null;
         }
         job.Progress = 95;
     }
@@ -227,10 +345,14 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         downloadProgress.Set(job.Id, new("starting", 1, null, null, null, null));
         var destination = downloadedVideos.PathFor(payload.VideoId);
         var destinationExisted = File.Exists(destination);
+        var downloadTimer = PipelineTimings.Start();
         var source = await youtube.DownloadToFileAsync(payload.Url, payload.Quality, destination, p => downloadProgress.Set(job.Id, p), ct);
+        PipelineTimings.Record(job, "download", downloadTimer.Elapsed, destinationExisted ? "existing_destination" : null);
         if (!destinationExisted) await File.WriteAllTextAsync(Path.Combine(folder, "download-created-source"), source, ct);
+        var validationTimer = PipelineTimings.Start();
         var probe = await media.ProbeAsync(source, ct);
         if (!probe.HasVideo) throw new InvalidOperationException("O arquivo baixado não contém uma trilha de vídeo válida.");
+        PipelineTimings.Record(job, "validation", validationTimer.Elapsed);
         project.SourcePath = source; project.OriginalFileName = $"{payload.VideoId}.mp4";
         project.DurationSeconds = probe.DurationSeconds; project.Width = probe.Width; project.Height = probe.Height;
         project.Fps = probe.Fps; project.VideoCodec = probe.VideoCodec; project.AudioCodec = probe.AudioCodec;

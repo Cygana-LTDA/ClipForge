@@ -14,21 +14,40 @@ public sealed class MediaService(IExternalProcessRunner runner)
 
     public async Task<MediaProbe> ProbeAsync(string path, CancellationToken ct)
     {
+        var inspection = await InspectAsync(path, ct);
+        return new(inspection.HasVideo, inspection.HasAudio, inspection.DurationSeconds,
+            inspection.Width, inspection.Height, inspection.Fps, inspection.VideoCodec ?? "", inspection.AudioCodec);
+    }
+
+    public async Task<MediaInspection> InspectAsync(string path, CancellationToken ct)
+    {
         var result = await runner.RunAsync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", path], ct, timeout: TimeSpan.FromMinutes(2));
         using var document = JsonDocument.Parse(result.StandardOutput);
         var root = document.RootElement;
         var streams = root.GetProperty("streams").EnumerateArray().ToArray();
         var video = streams.FirstOrDefault(s => s.TryGetProperty("codec_type", out var t) && t.GetString() == "video");
         var audio = streams.FirstOrDefault(s => s.TryGetProperty("codec_type", out var t) && t.GetString() == "audio");
-        if (video.ValueKind == JsonValueKind.Undefined) return new(false, false, 0, 0, 0, 0, "", null);
         var duration = 0d;
         if (root.TryGetProperty("format", out var format) && format.TryGetProperty("duration", out var d))
             double.TryParse(d.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out duration);
-        var fps = ParseRate(video.TryGetProperty("avg_frame_rate", out var rate) ? rate.GetString() : null);
-        return new MediaProbe(true, audio.ValueKind != JsonValueKind.Undefined, duration,
-            video.GetProperty("width").GetInt32(), video.GetProperty("height").GetInt32(), fps,
-            video.GetProperty("codec_name").GetString() ?? "unknown",
-            audio.ValueKind == JsonValueKind.Undefined ? null : audio.GetProperty("codec_name").GetString());
+        var hasVideo = video.ValueKind != JsonValueKind.Undefined;
+        var hasAudio = audio.ValueKind != JsonValueKind.Undefined;
+        var fps = hasVideo && video.TryGetProperty("avg_frame_rate", out var rate) ? ParseRate(rate.GetString()) : 0;
+        var channels = hasAudio && audio.TryGetProperty("channels", out var channelValue) ? channelValue.GetInt32() : (int?)null;
+        int? sampleRate = null;
+        if (hasAudio && audio.TryGetProperty("sample_rate", out var sampleRateValue))
+        {
+            if (sampleRateValue.ValueKind == JsonValueKind.String && int.TryParse(sampleRateValue.GetString(), out var parsed)) sampleRate = parsed;
+            else if (sampleRateValue.TryGetInt32(out parsed)) sampleRate = parsed;
+        }
+        return new(hasVideo, hasAudio, duration,
+            hasVideo ? video.GetProperty("width").GetInt32() : 0,
+            hasVideo ? video.GetProperty("height").GetInt32() : 0,
+            fps,
+            hasVideo ? video.GetProperty("codec_name").GetString() : null,
+            hasAudio ? audio.GetProperty("codec_name").GetString() : null,
+            channels,
+            sampleRate);
     }
 
     public Task ExtractAudioAsync(string source, string output, CancellationToken ct) => runner.RunAsync("ffmpeg",
@@ -43,12 +62,14 @@ public sealed class MediaService(IExternalProcessRunner runner)
         if (subtitlesPath is not null)
         {
             var escaped = EscapeFilterPath(subtitlesPath);
-            filter += $";[composed]subtitles='{escaped}':force_style='{BurnedCaptionStyle}'[final]";
+            var style = Path.GetExtension(subtitlesPath).Equals(".ass", StringComparison.OrdinalIgnoreCase)
+                ? "" : $":force_style='{BurnedCaptionStyle}'";
+            filter += $";[composed]subtitles='{escaped}'{style}[final]";
             outputLabel = "final";
         }
         var args = new List<string> { "-y", "-v", "error", "-ss", start.ToString("0.###", CultureInfo.InvariantCulture), "-i", source, "-t", duration,
             "-filter_complex", filter, "-map", $"[{outputLabel}]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-            "-c:a", "aac", "-b:a", "192k", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output };
+            "-c:a", "aac", "-b:a", "192k", "-r", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output };
         await runner.RunAsync("ffmpeg", args, ct, timeout: TimeSpan.FromHours(4));
     }
 
@@ -77,7 +98,9 @@ public sealed class MediaService(IExternalProcessRunner runner)
         if (subtitlesPath is not null)
         {
             var escaped = EscapeFilterPath(subtitlesPath);
-            filter += $";[{videoLabel}]subtitles='{escaped}':force_style='{BurnedCaptionStyle}'[captioned]";
+            var style = Path.GetExtension(subtitlesPath).Equals(".ass", StringComparison.OrdinalIgnoreCase)
+                ? "" : $":force_style='{BurnedCaptionStyle}'";
+            filter += $";[{videoLabel}]subtitles='{escaped}'{style}[captioned]";
             videoLabel = "captioned";
         }
         var videoEffects = new List<string>();
@@ -105,9 +128,13 @@ public sealed class MediaService(IExternalProcessRunner runner)
             "-filter_complex", filter, "-map", $"[{videoLabel}]"
         };
         if (hasAudio) args.AddRange(["-map", $"[{audioLabel}]", "-c:a", "aac", "-b:a", "192k"]);
-        args.AddRange(["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output]);
+        args.AddRange(["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-r", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output]);
         await runner.RunAsync("ffmpeg", args, ct, timeout: TimeSpan.FromHours(4));
     }
+
+    public Task VerifyDecodableAsync(string path, CancellationToken ct) => runner.RunAsync("ffmpeg",
+        ["-v", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-f", "null", "-"],
+        ct, timeout: TimeSpan.FromHours(1)).AsTask();
 
     public Task GenerateWaveformAsync(string source, string output, CancellationToken ct) => runner.RunAsync("ffmpeg",
         ["-y", "-v", "error", "-i", source, "-filter_complex", "aformat=channel_layouts=mono,showwavespic=s=1600x160:colors=0xb8ff3d", "-frames:v", "1", output],
@@ -124,6 +151,8 @@ public sealed class MediaService(IExternalProcessRunner runner)
 }
 
 public sealed record MediaProbe(bool HasVideo, bool HasAudio, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec);
+public sealed record MediaInspection(bool HasVideo, bool HasAudio, double DurationSeconds, int Width, int Height, double Fps,
+    string? VideoCodec, string? AudioCodec, int? AudioChannels, int? AudioSampleRate);
 
 file static class TaskExtensions
 {

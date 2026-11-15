@@ -1,37 +1,70 @@
 ---
 name: clipforge-clip-producer
-description: Promote reviewed ClipForge candidates into draft clips and optionally render their MP4 files through the local API. Use when the user asks to create cuts from imported candidates or render those cuts; do not select moments, import candidate JSON, alter timestamps, or delete project data.
+description: Create and automatically render ClipForge cuts through the local API from reviewed candidates or user-specified timestamps, including batches, animated caption presets, word highlights, motion graphics, and custom caption styling. Use when the user asks to create, approve, render, export, or restyle ClipForge clips; do not choose editorial moments without supplied candidates or intervals, import candidate JSON, alter the source transcript, or delete project data.
 ---
 
 # ClipForge clip producer
 
-Turn persisted candidates into ClipForge `Clip` records without browser automation or direct database writes. Promotion and rendering are separate mutations and require separate user intent.
+Operate ClipForge through its local API and the deterministic helper script. Never write directly to SQLite or reproduce the FFmpeg/ASS pipeline outside ClipForge.
+
+Creating or approving a cut now enqueues its render automatically. Do not ask for a second render confirmation. A saved edit revision also enqueues a replacement render; obsolete revisions must not replace the current output.
 
 ## Workflow
 
-1. Require a project ID. Candidate selection and import must already be complete; use the corresponding skills first when they are not.
-2. Run a dry-run for either all eligible candidates or an explicit candidate list:
+1. Confirm that `GET http://127.0.0.1:5187/api/health` is healthy. Start the repository with `scripts/start.ps1` only when the user asked to operate the local system and it is not running.
+2. Resolve the intended project from `GET /api/projects`. Use an explicit project ID/name when supplied; if multiple projects are plausible, report them and ask which one.
+3. Choose the source mode:
+   - **Reviewed candidates:** use `--all-eligible` or repeat `--candidate-id`, optionally fixing a historical `--analysis-id`.
+   - **Explicit intervals:** repeat `--clip "START|END|TITLE"`. Omit the title after the second `|` to derive it from the transcript.
+4. Run the helper without `--apply` first. Report the project, selected batch when applicable, intervals, eligibility/skips, caption style, and expected mutations.
+5. Run the same command with `--apply` only when the current request authorizes creating/approving the listed cuts. Add `--wait` when the user wants the completed MP4 in this turn.
+6. Report clip numbers, IDs, titles, final states, failures, and the output folder. A failed item may be retried; do not conceal partial results.
 
-   ```powershell
-   & .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --all-eligible
-   ```
+The helper supplies a deterministic request ID for explicit batches. Successful items are persisted and enqueued one at a time, so a later preparation failure does not discard earlier clips and rendering may overlap the remaining preparation.
 
-   Or repeat `--candidate-id <id>` for a subset. Add `--analysis-id <id>` when the user identifies a historical batch; otherwise the script uses the newest batch containing candidates.
-3. Report the selected analysis, candidate titles and intervals, candidates skipped as ineligible, and already-promoted cuts. The script never changes editorial boundaries.
-4. Promote only when the current request explicitly authorizes creating the cuts. “Crie todos/todas” authorizes approval and promotion of every item listed by the `--all-eligible` dry-run. It does not authorize rendering.
-5. Promotion uses subtitles by default. Honor an explicit request without subtitles with `--no-subtitles`. Run once with `--apply`:
+## Commands
 
-   ```powershell
-   & .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --all-eligible --apply
-   ```
+Reviewed candidates:
 
-6. Render only when the user explicitly asks to render/export the cuts. Add `--render --wait` to the authorized apply command. Rendering may be slow and is not implied by “criar cortes”.
-7. Report every created or existing clip ID, every skipped candidate, and any failure. If one mutation fails, the script stops and reports the partial result; do not conceal or automatically repair it.
+```powershell
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --all-eligible --caption-style gaming
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --all-eligible --caption-style gaming --apply --wait
+```
 
-## Eligibility and boundaries
+Explicit interval or batch:
 
-- `--all-eligible` includes candidates from the chosen batch that belong to the current transcript, are deduplication-kept, are ranked `selected` or `not_selected`, are not human-rejected, and have not already been promoted.
-- Approval preserves the candidate's current start/end values, then promotion calls `POST /api/candidates/{id}/promote`.
-- Already-promoted candidates are reported but never duplicated. Stale, suppressed, ranking-rejected, and human-rejected candidates remain untouched.
-- Do not create clips directly from timestamps, modify candidate reviews beyond the approval required for promotion, or promote candidates from a different project/batch.
-- Do not render, cancel jobs, delete, or edit clips unless the user separately requests that action.
+```powershell
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --clip "12.5|39.8|Título opcional" --clip "85|112|Segundo corte" --caption-style tiktok
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --clip "12.5|39.8|Título opcional" --clip "85|112|Segundo corte" --caption-style tiktok --apply --wait
+```
+
+Personalized captions:
+
+```powershell
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --clip "12.5|39.8|Título" --caption-style custom --font-name "Montserrat" --text-color "#FFFFFF" --highlight-color "#39FF88" --font-size 72 --position center --apply --wait
+```
+
+Use `--no-subtitles` only when explicitly requested. Motion graphics remain enabled even without captions.
+
+## Candidate eligibility
+
+- The default candidate set is current-transcript, deduplication-kept, ranked `selected` or `not_selected`, not human-rejected, and not already promoted.
+- `--approve-pending` is allowed only with an explicit `--analysis-id` from `gpt-file-import`. It adds otherwise eligible `pending` candidates because the user explicitly approved that batch; it never rewrites `rankingState`.
+- Preserve candidate boundaries. Approval uses the current start/end values and the API performs promotion idempotently.
+- Already-promoted, stale, suppressed, ranking-rejected, ranking-suppressed, or human-rejected candidates are reported and left untouched.
+
+## Rendering and outputs
+
+- The API generates numbered clips, transcript-derived metadata when needed, animated ASS captions, word highlighting, the numbered badge/title, and progress motion graphics.
+- A render is complete only after MP4 stream, duration, resolution, FPS, codec, caption artifact, and requested style validation. Job reports include queue, preparation, render, and validation timings.
+- Final MP4 files belong in `Clips\{Project Name}\{Number} - {Title}.mp4`.
+- Available styles are `karaoke`, `minimal`, `tiktok`, `gaming`, `mrbeast`, `clean`, and `custom`.
+- For style behavior and customization constraints, read [references/caption-styles.md](references/caption-styles.md).
+- For endpoint contracts or when changing the helper, read [references/api.md](references/api.md).
+
+## Boundaries
+
+- Do not infer moments from raw media. Require reviewed candidates or intervals explicitly supplied by the user.
+- A dry-run is read-only. `--apply` is the mutation boundary.
+- Creation implies automatic rendering because this is ClipForge product behavior; it does not authorize publication, upload, deletion, or external sharing.
+- Never modify transcript JSON, candidate timestamps, ranking fields, source video, or project authorization metadata.

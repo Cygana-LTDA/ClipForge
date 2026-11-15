@@ -13,7 +13,7 @@ public sealed record EditorialPreparationProposal(
     string Reason,
     DateTimeOffset? LastExternalBatchAt);
 public sealed record PrepareEditorialBatchRequest(IReadOnlyList<Guid> ProjectIds, bool ApprovedByUser, string? Purpose);
-public sealed record PreparedEditorialBatch(string FileName, byte[] Content, int ProjectCount);
+public sealed record PreparedEditorialBatch(string FileName, byte[] Content, int ProjectCount, long PreparationMilliseconds);
 
 public sealed class EditorialPreparationService(
     IDbContextFactory<AppDbContext> factory,
@@ -39,6 +39,7 @@ public sealed class EditorialPreparationService(
 
     public async Task<PreparedEditorialBatch> PrepareAsync(PrepareEditorialBatchRequest request, CancellationToken ct)
     {
+        var timer = PipelineTimings.Start();
         if (!request.ApprovedByUser)
             throw new ArgumentException("Confirme a aprovação humana antes de preparar o lote.", nameof(request));
         var projectIds = request.ProjectIds.Distinct().ToArray();
@@ -66,9 +67,11 @@ public sealed class EditorialPreparationService(
                 schemaVersion = 1,
                 approvedByUser = true,
                 purpose = string.IsNullOrWhiteSpace(request.Purpose) ? null : request.Purpose.Trim(),
+                preparationMilliseconds = Math.Max(0, (long)Math.Round(timer.Elapsed.TotalMilliseconds)),
                 projects = packages.Select(item => new { projectId = item.ProjectId, file = $"packages/{item.ProjectId:N}-{item.Package.FileName}" })
             }, cancellationToken: ct);
         }
-        return new($"clipforge-editorial-batch-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.zip", buffer.ToArray(), packages.Count);
+        return new($"clipforge-editorial-batch-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.zip", buffer.ToArray(), packages.Count,
+            Math.Max(0, (long)Math.Round(timer.Elapsed.TotalMilliseconds)));
     }
 }

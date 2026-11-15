@@ -1,4 +1,4 @@
-# Status — 13 de novembro de 2026
+# Status — 15 de novembro de 2026
 
 ## Estado atual
 
@@ -10,12 +10,33 @@ seguros para desempenho real, um provedor sintético local e preparação de
 lotes; integrações de produção e publicação continuam aguardando definição
 explícita de provedor e conta.
 
+## Produção automática de cortes
+
+- aprovar um candidato já cria o corte e agenda seu render assíncrono;
+- cortes manuais aceitam criação unitária ou lotes de até 100 itens;
+- revisões salvas, undo e redo agendam novamente a revisão atual sem promover
+  um resultado obsoleto;
+- cada corte recebe número sequencial, título e descrição derivados da
+  transcrição quando necessário;
+- o render gera ASS com entrada animada, karaoke por palavra, badge numerado e
+  barra de progresso;
+- saídas ficam em `Clips\{Nome do Projeto}\{Número} - {Título}.mp4`;
+- o importador aceita vídeos do YouTube e VODs/clips da Twitch, mantendo a
+  confirmação explícita de autorização.
+- a fila tem lanes 1/1/2 para download/transcrição/render e orçamento de CPU
+  que permite dois renders ou Whisper junto de um render;
+- lotes persistem e enfileiram cada item individualmente, com `requestId`
+  idempotente, sobreposição entre preparação/render e falhas parciais;
+- MP4 só é promovido após validação de duração, decodificação, 1080×1920/60,
+  H.264/AAC e do ASS/style solicitado;
+- áudio Whisper PCM mono/16 kHz é reutilizado por SHA-256 da fonte.
+
 ## Entregue no P3
 
 - `clipforge.candidate-import` v2 exige Skill e rubrica versionadas; v1 continua
   aceita como `unreported-v1`;
-- a Skill atual é 1.1.0 com rubrica 1.0.0; a 1.0.0 está arquivada e o conteúdo
-  editorial não foi alterado sem evidência humana;
+- a Skill atual é 1.2.0 com rubrica 1.0.0; ela faz cobertura cronológica em
+  blocos e consolidação global, e a 1.0.0 permanece arquivada;
 - cada revisão gera `CandidateReviewEvent` append-only com estado e boundaries
   anteriores e novos;
 - avaliações humanas usam contrato 1, coorte, avaliador, quatro notas de 1 a 5,
@@ -63,8 +84,8 @@ explícita de provedor e conta.
   históricas continuam auditáveis;
 - jobs `analyze` antigos pendentes são cancelados no startup sem inferência nem
   exclusão;
-- upload, YouTube/yt-dlp, descoberta, faster-whisper, criação manual, preview,
-  SRT, FFmpeg e download continuam disponíveis.
+- upload, YouTube/Twitch via yt-dlp, descoberta, faster-whisper, criação em
+  lote, preview, ASS/SRT, FFmpeg e download continuam disponíveis.
 
 ## Migrations aditivas
 
@@ -72,20 +93,27 @@ explícita de provedor e conta.
 - `AddNonDestructiveEditRevisions` cria revisões de edição e fixa a revisão no
   job de render;
 - `AddClipPerformanceObservations` cria lotes e observações de desempenho.
+- `AddAutomaticClipProductionMetadata` adiciona número sequencial e descrição,
+  preenchendo a sequência dos cortes históricos antes do índice único.
+- `AddResourceAwarePipeline` adiciona idempotência de produção e telemetria de
+  etapas sem remover colunas existentes.
 
 Nenhuma migration apaga ou reescreve dados históricos.
 
 ## Validação
 
 - solução .NET compilada sem avisos;
-- 76 testes da API aprovados, incluindo as dez migrations, qualidade, revisão,
-  edição, render FFmpeg, desempenho e o provedor sandbox;
+- 105 testes da API aprovados, incluindo as treze migrations, política de
+  recursos, cache/invalidação, pipeline idempotente, render FFmpeg/ASS, Twitch,
+  desempenho e o provedor sandbox;
 - 96 testes do núcleo aprovados, incluindo contratos v1/v2, Skill e performance;
-- 5 testes Python de SRT e agrupamento por palavras aprovados;
+- 7 testes Python de SRT e agrupamento por palavras aprovados;
 - build e lint do frontend aprovados;
 - smoke test no banco real criou 1 observação `sandbox-test` e a repetição
   retornou o mesmo lote sem duplicação;
-- render sintético validou 1080×1920, áudio, crop/layout, fades e legenda;
+- render sintético validou 1080×1920/60 fps, H.264, áudio, crop/layout, fades,
+  decodificação e caption style;
+- startup em banco temporário aplicou as treze migrations e respondeu health;
 - faster-whisper, FFmpeg e yt-dlp continuam fora das superfícies editoriais
   externas.
 

@@ -87,7 +87,7 @@ integralmente dentro de `candidateDocument`:
   "transcriptContentHash": "sha256-em-hexadecimal",
   "producer": {
     "skillName": "clipforge-editorial-selection",
-    "skillVersion": "1.1.0",
+    "skillVersion": "1.2.0",
     "rubricVersion": "1.0.0"
   },
   "candidateDocument": {
@@ -113,11 +113,12 @@ compatibilidade, sem `producer`; esses lotes recebem a proveniência honesta
 
 ## Produção pela Skill editorial
 
-A Skill `clipforge-editorial-selection` v1.1.0 consome o pacote de análise v1 e
+A Skill `clipforge-editorial-selection` v1.2.0 consome o pacote de análise v1 e
 preenche o envelope v2 sem alterar identidade nem proveniência. A v1.0.0 está
-arquivada e continua compatível com o importador v1. Seu papel é escolher
-intervalos completos e distintos, classificar a estrutura narrativa e
-justificar scores editoriais. O ClipForge continua sendo a única autoridade
+arquivada e continua compatível com o importador v1. A seleção cobre toda a
+cronologia em blocos e consolida globalmente boundaries, redundância,
+diversidade e ordem final. Seu papel é escolher intervalos completos e
+distintos, classificar a estrutura narrativa e justificar scores editoriais. O ClipForge continua sendo a única autoridade
 para schema, índices, duração, cobertura, timestamps, refinamento e
 deduplicação.
 

@@ -69,16 +69,20 @@ public sealed class LegacyAnalysisCompatibilityTests
                 ["Youtube:DownloadDirectory"] = Path.Combine(root, "videos")
             }).Build();
             var runner = new UnexpectedProcessRunner();
+            var media = new MediaService(runner);
             var queue = new JobQueue(
                 factory,
                 paths,
-                new MediaService(runner),
+                media,
                 new TranscriptService(runner, paths, configuration),
                 new TranscriptRevisionService(factory, configuration,
                     NullLogger<TranscriptRevisionService>.Instance),
                 new YoutubeDownloadService(runner, paths, configuration),
                 new DownloadedVideoStorage(paths, configuration),
+                new TranscriptionAudioCache(media, paths, NullLogger<TranscriptionAudioCache>.Instance),
+                new RenderValidationService(media),
                 new DownloadProgressStore(),
+                configuration,
                 NullLogger<JobQueue>.Instance);
 
             await queue.StartAsync(default);

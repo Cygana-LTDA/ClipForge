@@ -1,15 +1,27 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using ClipForge.Api.Models;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace ClipForge.Api.Services;
 
 public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration)
 {
+    private static readonly Regex FfmpegDurationPattern = new(
+        @"Duration:\s*(?<hours>\d+):(?<minutes>\d{2}):(?<seconds>\d{2}(?:\.\d+)?)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex FfmpegProgressPattern = new(
+        @"size=\s*(?<size>\d+)KiB.*?time=(?<hours>\d+):(?<minutes>\d{2}):(?<seconds>\d{2}(?:\.\d+)?).*?speed=\s*(?<speed>\d+(?:\.\d+)?)x",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly HashSet<string> YoutubeHosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"
+    };
+    private static readonly HashSet<string> TwitchHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv"
     };
 
     public static bool IsSupportedYoutubeUrl(string? value)
@@ -22,6 +34,19 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             return QueryHelpers.ParseQuery(uri.Query).TryGetValue("v", out var queryVideoId) && !string.IsNullOrWhiteSpace(queryVideoId);
         return uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["shorts" or "live" or "embed", var pathVideoId, ..] && pathVideoId.Length > 0;
     }
+
+    public static bool IsSupportedTwitchUrl(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || !TwitchHosts.Contains(uri.Host))
+            return false;
+        var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (uri.Host.Equals("clips.twitch.tv", StringComparison.OrdinalIgnoreCase)) return parts.Length == 1;
+        return parts is ["videos", var videoId, ..] && videoId.All(char.IsDigit) ||
+               parts is [_, "clip", var clipSlug, ..] && !string.IsNullOrWhiteSpace(clipSlug);
+    }
+
+    public static bool IsSupportedVideoUrl(string? value) => IsSupportedYoutubeUrl(value) || IsSupportedTwitchUrl(value);
+    public static string ProviderFor(string url) => IsSupportedTwitchUrl(url) ? MediaProviders.Twitch : MediaProviders.Youtube;
 
     public async Task<IReadOnlyList<DependencyStatus>> CheckDependenciesAsync(CancellationToken ct)
     {
@@ -42,7 +67,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
 
     public async Task<YoutubeVideoMetadata> GetMetadataAsync(string url, CancellationToken ct)
     {
-        if (!IsSupportedYoutubeUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube.", nameof(url));
+        if (!IsSupportedVideoUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube ou da Twitch.", nameof(url));
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
         var arguments = invocation.Prefix.Concat([
@@ -53,7 +78,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         try
         {
             using var document = JsonDocument.Parse(result.StandardOutput);
-            return ParseMetadata(document.RootElement);
+            return ParseMetadata(document.RootElement, ProviderFor(url));
         }
         catch (JsonException ex)
         {
@@ -77,7 +102,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     private async Task<string> DownloadToFileCoreAsync(string url, string quality, string finalPath, string stagingKey,
         Action<DownloadProgress> onProgress, CancellationToken ct)
     {
-        if (!IsSupportedYoutubeUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube.", nameof(url));
+        if (!IsSupportedVideoUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube ou da Twitch.", nameof(url));
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
         var outputDirectory = Path.GetDirectoryName(finalPath) ?? throw new InvalidOperationException("Destino de download inválido.");
         Directory.CreateDirectory(outputDirectory);
@@ -96,20 +121,36 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var socketTimeoutSeconds = PositiveDouble("Youtube:DownloadSocketTimeoutSeconds", 15);
         var downloadInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 180));
         var postprocessInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:PostprocessInactivityTimeoutSeconds", 1800));
+        var isTwitch = IsSupportedTwitchUrl(url);
+        var startupInactivityTimeout = isTwitch
+            ? TimeSpan.FromSeconds(PositiveDouble("Youtube:TwitchStartupInactivityTimeoutSeconds", 20))
+            : downloadInactivityTimeout;
         var maximumAttempts = Math.Clamp(configuration.GetValue("Youtube:DownloadAttempts", 3), 1, 10);
         var concurrentFragments = Math.Clamp(configuration.GetValue("Youtube:ConcurrentFragments", 4), 1, 8);
+        var effectiveConcurrentFragments = isTwitch ? 1 : concurrentFragments;
         var throttledRate = configuration["Youtube:ThrottledRate"]?.Trim();
         if (string.IsNullOrWhiteSpace(throttledRate)) throttledRate = "500K";
+        // Twitch VODs are HLS streams. yt-dlp's throttling detector can keep
+        // re-extracting their initial concurrent fragments before any bytes
+        // are committed, leaving the import at 1% indefinitely. The detector
+        // is useful for YouTube's CDN URLs, but it must not be enabled here.
+        var throttlingArgs = isTwitch
+            ? Array.Empty<string>()
+            : new[] { "--throttled-rate", throttledRate };
+        var downloaderArgs = isTwitch
+            ? new[] { "--downloader", "m3u8:ffmpeg" }
+            : Array.Empty<string>();
         var arguments = invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
             "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
             "--progress-template", "postprocess:{\"phase\":\"postprocess\",\"progress\":%(progress)j}",
             "--socket-timeout", socketTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
             "--retries", "20", "--fragment-retries", "20", "--retry-sleep", "http:linear=1::5",
-            "--throttled-rate", throttledRate,
-            "--concurrent-fragments", concurrentFragments.ToString(CultureInfo.InvariantCulture),
+            .. throttlingArgs,
+            "--concurrent-fragments", effectiveConcurrentFragments.ToString(CultureInfo.InvariantCulture),
             "--http-chunk-size", "10M",
             "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
+            .. downloaderArgs,
             "--format", BuildFormatSelector(quality), "--merge-output-format", "mp4", "--remux-video", "mp4",
             "--output", target, .. runtimeArgs, url
         ]);
@@ -117,17 +158,23 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         try
         {
             DownloadProgress? lastProgress = null;
+            double? ffmpegDurationSeconds = null;
             for (var attempt = 1; attempt <= maximumAttempts; attempt++)
             {
                 using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var currentStage = "downloading";
-                inactivity.CancelAfter(downloadInactivityTimeout);
+                var currentInactivityTimeout = startupInactivityTimeout;
+                inactivity.CancelAfter(currentInactivityTimeout);
                 void HandleLine(string line)
                 {
-                    if (!TryParseProgress(line, out var progress)) return;
+                    if (TryParseFfmpegDuration(line, out var duration)) ffmpegDurationSeconds = duration;
+                    if (!TryParseProgress(line, out var progress) &&
+                        !(ffmpegDurationSeconds is > 0 && TryParseFfmpegProgress(line, ffmpegDurationSeconds.Value, out progress)))
+                        return;
                     lastProgress = progress;
                     currentStage = progress.Stage;
-                    inactivity.CancelAfter(progress.Stage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout);
+                    currentInactivityTimeout = progress.Stage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout;
+                    inactivity.CancelAfter(currentInactivityTimeout);
                     onProgress(progress);
                 }
 
@@ -145,9 +192,8 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 }
                 catch (OperationCanceledException) when (inactivity.IsCancellationRequested)
                 {
-                    var timeout = currentStage == "postprocessing" ? postprocessInactivityTimeout : downloadInactivityTimeout;
                     var operation = currentStage == "postprocessing" ? "O pós-processamento" : "O download";
-                    throw new TimeoutException($"{operation} ficou {timeout.TotalSeconds:0.#} segundos sem emitir progresso após {maximumAttempts} tentativas.");
+                    throw new TimeoutException($"{operation} ficou {currentInactivityTimeout.TotalSeconds:0.#} segundos sem emitir progresso após {maximumAttempts} tentativas.");
                 }
             }
             if (!File.Exists(stagedFinalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
@@ -179,10 +225,12 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     public static bool TryParseProgress(string line, out DownloadProgress progress)
     {
         progress = default!;
-        if (string.IsNullOrWhiteSpace(line) || line[0] != '{') return false;
+        if (string.IsNullOrWhiteSpace(line)) return false;
+        var jsonStart = line.IndexOf('{');
+        if (jsonStart < 0) return false;
         try
         {
-            using var document = JsonDocument.Parse(line);
+            using var document = JsonDocument.Parse(line[jsonStart..]);
             var envelope = document.RootElement;
             var phase = String(envelope, "phase");
             var root = envelope.TryGetProperty("progress", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : envelope;
@@ -197,6 +245,44 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             return true;
         }
         catch (JsonException) { return false; }
+    }
+
+    public static bool TryParseFfmpegDuration(string line, out double durationSeconds)
+    {
+        durationSeconds = 0;
+        var match = FfmpegDurationPattern.Match(line);
+        if (!match.Success) return false;
+        return TryParseClock(match, out durationSeconds) && durationSeconds > 0;
+    }
+
+    public static bool TryParseFfmpegProgress(string line, double durationSeconds, out DownloadProgress progress)
+    {
+        progress = default!;
+        if (!double.IsFinite(durationSeconds) || durationSeconds <= 0) return false;
+        var match = FfmpegProgressPattern.Match(line);
+        if (!match.Success || !TryParseClock(match, out var mediaSeconds) || mediaSeconds <= 0 ||
+            !long.TryParse(match.Groups["size"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var sizeKiB) ||
+            !double.TryParse(match.Groups["speed"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var speedMultiplier) ||
+            speedMultiplier <= 0)
+            return false;
+        var downloadedBytes = checked(sizeKiB * 1024L);
+        var percent = Math.Clamp(mediaSeconds * 100d / durationSeconds, 0, 98);
+        var totalBytes = percent > 0 ? (long?)Math.Round(downloadedBytes * 100d / percent) : null;
+        var speedBytesPerSecond = downloadedBytes / mediaSeconds * speedMultiplier;
+        var etaSeconds = (int?)Math.Max(0, Math.Round((durationSeconds - mediaSeconds) / speedMultiplier));
+        progress = new("downloading", percent, downloadedBytes, totalBytes, speedBytesPerSecond, etaSeconds);
+        return true;
+    }
+
+    private static bool TryParseClock(Match match, out double seconds)
+    {
+        seconds = 0;
+        if (!int.TryParse(match.Groups["hours"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var hours) ||
+            !int.TryParse(match.Groups["minutes"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) ||
+            !double.TryParse(match.Groups["seconds"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var clockSeconds))
+            return false;
+        seconds = hours * 3600d + minutes * 60d + clockSeconds;
+        return double.IsFinite(seconds);
     }
 
     private double PositiveDouble(string key, double fallback)
@@ -259,7 +345,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         catch { return (false, null); }
     }
 
-    private static YoutubeVideoMetadata ParseMetadata(JsonElement root)
+    private static YoutubeVideoMetadata ParseMetadata(JsonElement root, string provider)
     {
         var heights = root.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array
             ? formats.EnumerateArray()
@@ -267,8 +353,9 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 .Select(f => Int(f, "height")).Where(h => h is > 0).Select(h => h!.Value).Distinct().OrderDescending().ToArray()
             : [];
         return new(
+            provider,
             String(root, "id") ?? throw new InvalidOperationException("Metadados sem identificador de vídeo."),
-            String(root, "title") ?? "Vídeo do YouTube", Double(root, "duration") ?? 0,
+            String(root, "title") ?? "Vídeo importado", Double(root, "duration") ?? 0,
             String(root, "thumbnail"), String(root, "uploader") ?? String(root, "channel"),
             String(root, "uploader_id") ?? String(root, "channel_id"), String(root, "description"),
             String(root, "webpage_url") ?? String(root, "original_url") ?? "", String(root, "upload_date"),
@@ -290,7 +377,7 @@ public static class DownloadQualities
     public static readonly HashSet<string> All = new(StringComparer.OrdinalIgnoreCase) { Best, "2160p", "1440p", "1080p", "720p", "480p", "360p" };
 }
 
-public sealed record YoutubeVideoMetadata(string Id, string Title, double DurationSeconds, string? ThumbnailUrl, string? Uploader,
+public sealed record YoutubeVideoMetadata(string Provider, string Id, string Title, double DurationSeconds, string? ThumbnailUrl, string? Uploader,
     string? UploaderId, string? Description, string WebpageUrl, string? UploadDate, long? ViewCount, string? LiveStatus,
     IReadOnlyList<int> AvailableHeights, IReadOnlyList<string> AvailableQualities);
 

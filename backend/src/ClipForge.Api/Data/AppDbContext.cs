@@ -31,6 +31,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<Project>().Property(p => p.ExternalMediaId).HasMaxLength(200);
         model.Entity<Project>().HasIndex(p => new { p.ExternalProvider, p.ExternalMediaId }).IsUnique().HasFilter("\"ExternalMediaId\" IS NOT NULL");
         model.Entity<Clip>().Property(c => c.Title).HasMaxLength(200);
+        model.Entity<Clip>().Property(c => c.Description).HasMaxLength(1000);
+        model.Entity<Clip>().Property(c => c.CaptionStyle).HasMaxLength(30);
+        model.Entity<Clip>().Property(c => c.CaptionStyleOptionsJson).HasMaxLength(1000);
+        model.Entity<Clip>().Property(c => c.ProductionKey).HasMaxLength(64);
+        model.Entity<Clip>().HasIndex(c => new { c.ProjectId, c.SequenceNumber }).IsUnique();
+        model.Entity<Clip>().HasIndex(c => c.ProductionKey).IsUnique().HasFilter("\"ProductionKey\" IS NOT NULL");
         model.Entity<Clip>().HasMany(c => c.EditRevisions).WithOne(r => r.Clip).HasForeignKey(r => r.ClipId)
             .OnDelete(DeleteBehavior.Cascade);
         model.Entity<Clip>().HasOne(c => c.CurrentEditRevision).WithMany().HasForeignKey(c => c.CurrentEditRevisionId)
@@ -110,6 +116,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<AnalysisRun>().Property(r => r.AnalysisFingerprint).HasMaxLength(64);
         model.Entity<AnalysisRun>().Property(r => r.RawResponsePolicy).HasMaxLength(50);
         model.Entity<AnalysisRun>().Property(r => r.ErrorMessage).HasMaxLength(2000);
+        model.Entity<AnalysisRun>().Property(r => r.StageTimingsJson).HasMaxLength(4000);
         model.Entity<AnalysisRun>().HasIndex(r => r.AnalysisFingerprint).IsUnique();
         model.Entity<AnalysisRun>().HasIndex(r => new { r.ProjectId, r.CreatedAt });
 
@@ -156,5 +163,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         model.Entity<Job>().HasIndex(j => j.AnalysisRunId).IsUnique().HasFilter("\"AnalysisRunId\" IS NOT NULL");
         model.Entity<Job>().HasIndex(j => j.EditRevisionId);
+        model.Entity<Job>().Property(j => j.StageTimingsJson).HasMaxLength(4000);
     }
 }

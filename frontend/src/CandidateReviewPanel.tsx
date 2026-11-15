@@ -24,6 +24,8 @@ type QualityEvaluationInput = {
   payoffScore: number; boundaryScore: number; redundancyState: string; redundantWithCandidateId: string | null
   reasonCodes: string[]; notes: string | null
 }
+type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean'
+const captionStyleLabels: Record<CaptionStyle, string> = { karaoke: 'Karaoke', minimal: 'Minimalista', tiktok: 'TikTok', gaming: 'Gaming', mrbeast: 'MrBeast', clean: 'Clean' }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${url}`, init)
@@ -61,13 +63,14 @@ const qualityReasonLabels: Record<string, string> = {
 function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEvaluate }: {
   candidate: Candidate; busy: boolean
   onPreview: (start: number, end: number) => void
-  onReview: (candidate: Candidate, state: string, start: number, end: number) => Promise<void>
-  onPromote: (candidate: Candidate, subtitles: boolean) => Promise<void>
+  onReview: (candidate: Candidate, state: string, start: number, end: number, captionStyle: CaptionStyle) => Promise<void>
+  onPromote: (candidate: Candidate, subtitles: boolean, captionStyle: CaptionStyle) => Promise<void>
   onEvaluate: (candidate: Candidate, input: QualityEvaluationInput) => Promise<void>
 }) {
   const [start, setStart] = useState(candidate.startSeconds)
   const [end, setEnd] = useState(candidate.endSeconds)
   const [subtitles, setSubtitles] = useState(true)
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>('karaoke')
   const [cohort, setCohort] = useState('p3-pilot-v1')
   const [evaluator, setEvaluator] = useState('human')
   const [qualityScores, setQualityScores] = useState({ completeness: '', hook: '', payoff: '', boundary: '' })
@@ -94,14 +97,14 @@ function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEval
       <label>Início<input type="number" min="0" step="0.1" value={start} disabled={promoted} onChange={event => setStart(Number(event.target.value))}/></label>
       <label>Fim<input type="number" min="0.1" step="0.1" value={end} disabled={promoted} onChange={event => setEnd(Number(event.target.value))}/></label>
       <button className="secondary" type="button" onClick={() => onPreview(start, end)}>▶ Preview {formatTime(start)}–{formatTime(end)}</button>
-      {changed && <button className="mini-button" type="button" disabled={busy || promoted} onClick={() => onReview(candidate, candidate.reviewState, start, end)}>Salvar ajuste</button>}
+      {changed && <button className="mini-button" type="button" disabled={busy || promoted} onClick={() => onReview(candidate, candidate.reviewState, start, end, captionStyle)}>Salvar ajuste</button>}
     </div>
     <div className="candidate-actions">
-      {!promoted && candidate.reviewState !== 'approved' && <button className="approve-button" disabled={busy} onClick={() => onReview(candidate, 'approved', start, end)}>✓ Aprovar</button>}
-      {!promoted && candidate.reviewState !== 'rejected' && <button className="reject-button" disabled={busy} onClick={() => onReview(candidate, 'rejected', start, end)}>× Rejeitar</button>}
-      {candidate.reviewState === 'approved' && !promoted && <><label className="check"><input type="checkbox" checked={subtitles} onChange={event => setSubtitles(event.target.checked)}/><span>Legendas</span></label><button className="primary" disabled={busy || !candidate.isFromCurrentTranscript} onClick={() => onPromote(candidate, subtitles)}>Transformar em corte</button></>}
-      {candidate.reviewState === 'rejected' && !promoted && <button className="mini-button" disabled={busy} onClick={() => onReview(candidate, 'pending', start, end)}>Restaurar revisão</button>}
-      {promoted && <span className="promoted-label">✓ Corte criado · renderização continua manual</span>}
+      {!promoted && candidate.reviewState !== 'approved' && <><label>Layout<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><button className="approve-button" disabled={busy} onClick={() => onReview(candidate, 'approved', start, end, captionStyle)}>✓ Aprovar e renderizar</button></>}
+      {!promoted && candidate.reviewState !== 'rejected' && <button className="reject-button" disabled={busy} onClick={() => onReview(candidate, 'rejected', start, end, captionStyle)}>× Rejeitar</button>}
+      {candidate.reviewState === 'approved' && !promoted && <><label className="check"><input type="checkbox" checked={subtitles} onChange={event => setSubtitles(event.target.checked)}/><span>Legendas animadas</span></label><label>Layout<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><button className="primary" disabled={busy || !candidate.isFromCurrentTranscript} onClick={() => onPromote(candidate, subtitles, captionStyle)}>Criar e renderizar</button></>}
+      {candidate.reviewState === 'rejected' && !promoted && <button className="mini-button" disabled={busy} onClick={() => onReview(candidate, 'pending', start, end, captionStyle)}>Restaurar revisão</button>}
+      {promoted && <span className="promoted-label">✓ Corte criado · renderização automática na fila</span>}
     </div>
     <details className="quality-evaluation">
       <summary>Avaliação humana P3 {qualitySaved && <span>✓ registrada</span>}</summary>
@@ -157,19 +160,19 @@ export default function CandidateReviewPanel({ projectId, onPreview, onPromoted 
     void refresh().catch(reason => setError((reason as Error).message))
   }, [refresh])
 
-  async function review(candidate: Candidate, state: string, start: number, end: number) {
+  async function review(candidate: Candidate, state: string, start: number, end: number, captionStyle: CaptionStyle) {
     setWorking(true); setError('')
     try {
-      await request(`/candidates/${candidate.id}/review`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state, startSeconds: start, endSeconds: end }) })
-      await loadCandidates(activeRunId)
+      await request(`/candidates/${candidate.id}/review`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state, startSeconds: start, endSeconds: end, captionStyle }) })
+      await Promise.all([loadCandidates(activeRunId), state === 'approved' ? onPromoted() : Promise.resolve()])
     } catch (reason) { setError((reason as Error).message) }
     finally { setWorking(false) }
   }
 
-  async function promote(candidate: Candidate, subtitlesEnabled: boolean) {
+  async function promote(candidate: Candidate, subtitlesEnabled: boolean, captionStyle: CaptionStyle) {
     setWorking(true); setError('')
     try {
-      await request(`/candidates/${candidate.id}/promote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subtitlesEnabled }) })
+      await request(`/candidates/${candidate.id}/promote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subtitlesEnabled, captionStyle }) })
       await Promise.all([loadCandidates(activeRunId), onPromoted()])
     } catch (reason) { setError((reason as Error).message) }
     finally { setWorking(false) }

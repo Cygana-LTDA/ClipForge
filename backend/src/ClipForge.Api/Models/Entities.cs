@@ -157,6 +157,7 @@ public sealed class AnalysisRun
     public string AnalysisFingerprint { get; set; } = "";
     public string RawResponsePolicy { get; set; } = AnalysisRetentionPolicies.DiscardRawResponses;
     public string? ErrorMessage { get; set; }
+    public string StageTimingsJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
@@ -303,7 +304,12 @@ public sealed class Clip
     public Guid Id { get; set; }
     public Guid ProjectId { get; set; }
     public Project Project { get; set; } = null!;
+    public int SequenceNumber { get; set; }
     public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string CaptionStyle { get; set; } = CaptionStyles.Karaoke;
+    public string CaptionStyleOptionsJson { get; set; } = "{}";
+    public string? ProductionKey { get; set; }
     public double StartSeconds { get; set; }
     public double EndSeconds { get; set; }
     public bool SubtitlesEnabled { get; set; }
@@ -373,6 +379,7 @@ public sealed class Job
     public Guid? EditRevisionId { get; set; }
     public int Progress { get; set; }
     public string? ErrorMessage { get; set; }
+    public string StageTimingsJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
@@ -397,7 +404,11 @@ public static class EditorialRedundancyStates { public const string Distinct = "
 public static class AudioSignalStatuses { public const string Pending = "pending"; public const string Completed = "completed"; public const string Unavailable = "unavailable"; public const string Failed = "failed_optional"; }
 public static class AnalysisRetentionPolicies { public const string DiscardRawResponses = "discard_raw_after_validation"; }
 
-public static class MediaProviders { public const string Youtube = "youtube"; }
+public static class MediaProviders
+{
+    public const string Youtube = "youtube";
+    public const string Twitch = "twitch";
+}
 public static class DiscoveryStates { public const string Discovered = "discovered"; public const string Approved = "approved"; public const string Ignored = "ignored"; }
 public static class DiscoveredMediaTypes { public const string Video = "video"; public const string Short = "short"; public const string Live = "live"; public const string Replay = "replay"; public const string Unknown = "unknown"; }
 public static class DiscoveryOrdering
@@ -407,7 +418,10 @@ public static class DiscoveryOrdering
         .ThenByDescending(item => item.PublishedAt ?? item.FirstDiscoveredAt);
 }
 
-public sealed record CreateClipRequest(string Title, double StartSeconds, double EndSeconds, bool SubtitlesEnabled);
+public sealed record CaptionStyleOptions(string? FontName = null, string? TextColor = null, string? HighlightColor = null, int? FontSize = null, string? Position = null);
+public sealed record CreateClipRequest(string? Title, double StartSeconds, double EndSeconds, bool SubtitlesEnabled = true,
+    string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null);
+public sealed record CreateClipBatchRequest(IReadOnlyList<CreateClipRequest> Clips, string? RequestId = null);
 public sealed record YoutubeMetadataRequest(string Url);
 public sealed record YoutubeDownloadRequest(string Url, string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
 public sealed record ChannelPreviewRequest(string Url, bool IncludeShorts = false, int Limit = 30);
@@ -415,8 +429,10 @@ public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorNa
 public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);
 public sealed record DecideDiscoveryRequest(string State);
 public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
-public sealed record UpdateCandidateReviewRequest(string State, double StartSeconds, double EndSeconds);
-public sealed record PromoteCandidateRequest(bool SubtitlesEnabled = true);
+public sealed record UpdateCandidateReviewRequest(string State, double StartSeconds, double EndSeconds,
+    bool SubtitlesEnabled = true, string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null);
+public sealed record PromoteCandidateRequest(bool SubtitlesEnabled = true, string CaptionStyle = CaptionStyles.Karaoke,
+    CaptionStyleOptions? CaptionStyleOptions = null);
 public sealed record SubmitEditorialQualityEvaluationRequest(
     int SchemaVersion,
     string Cohort,
@@ -437,17 +453,20 @@ public sealed record ProjectDetailsDto(Guid Id, string Name, string OriginalFile
 {
     public static ProjectDetailsDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt, p.OriginalCreator, p.SourceReference, p.AuthorizationType, p.AuthorizationNotes, p.Clips.OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
 }
-public sealed record ClipDto(Guid Id, Guid ProjectId, string Title, double StartSeconds, double EndSeconds, bool SubtitlesEnabled, string Status, bool HasOutput, string? ErrorMessage, DateTimeOffset CreatedAt)
+public sealed record ClipDto(Guid Id, Guid ProjectId, int SequenceNumber, string Title, string Description, double StartSeconds, double EndSeconds,
+    bool SubtitlesEnabled, string CaptionStyle, CaptionStyleOptions CaptionStyleOptions, string Status, bool HasOutput, string? ErrorMessage, DateTimeOffset CreatedAt)
 {
-    public static ClipDto From(Clip c) => new(c.Id, c.ProjectId, c.Title, c.StartSeconds, c.EndSeconds, c.SubtitlesEnabled, c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt);
+    public static ClipDto From(Clip c) => new(c.Id, c.ProjectId, c.SequenceNumber, c.Title, c.Description, c.StartSeconds, c.EndSeconds,
+        c.SubtitlesEnabled, c.CaptionStyle, CaptionStyles.ParseOptions(c.CaptionStyleOptionsJson), c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt);
 }
 public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, Guid? AnalysisRunId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
     string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null,
-    DateTimeOffset? ActivityAt = null)
+    DateTimeOffset? ActivityAt = null, IReadOnlyDictionary<string, PipelineStageTiming>? Timings = null)
 {
     public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId, j.AnalysisRunId,
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,
-        download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds, download?.ActivityAt);
+        download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds, download?.ActivityAt,
+        PipelineTimings.Read(j.StageTimingsJson));
 }
 
 public sealed record ChannelPreviewDto(string Provider, string ExternalChannelId, string CanonicalUrl, string Name, IReadOnlyList<DiscoveredMediaPreviewDto> Items, IReadOnlyList<string> Warnings);

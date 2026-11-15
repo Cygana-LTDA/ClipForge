@@ -10,6 +10,20 @@ contrato imutável de transcrição; `AddMonitoredDiscovery` e
 estado do áudio e explicação/posição/estado do ranking. A API aplica
 migrations com `MigrateAsync` na inicialização.
 
+## Pipeline consciente de recursos
+
+`AddResourceAwarePipeline` é a 13ª migration. Ela adiciona
+`Clips.ProductionKey` com índice único filtrado para retries idempotentes e
+`StageTimingsJson` em `Jobs` e `AnalysisRuns`. As colunas de telemetria recebem
+`{}` nos registros existentes; nenhuma mídia, transcrição ou linha histórica é
+movida ou removida. O smoke test de 15 de novembro de 2026 aplicou as treze
+migrations num banco vazio temporário e a API respondeu `health=ok`.
+
+A mudança de armazenamento não é uma migration de banco: downloads novos usam
+`Youtube:DownloadDirectory = Clips/Originais`. Fontes antigas referenciadas em
+`videos/` continuam aceitas pelo gerenciador. Não mova os arquivos antigos;
+altere a configuração apenas se quiser manter outro destino explícito.
+
 ## Primeira migração validada
 
 Em 9 de novembro de 2026, antes de alterar o banco de trabalho:

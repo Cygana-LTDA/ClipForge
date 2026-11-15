@@ -1,0 +1,437 @@
+{
+  "contract": "clipforge.candidate-import",
+  "schemaVersion": 2,
+  "projectId": "187c6423-0746-4508-8962-db7e94540072",
+  "transcriptRevisionId": "c049f220-7597-49fd-bd75-55f8025f1cf5",
+  "transcriptContentHash": "97d98bbc5c0887ba3de46affb1249c4abcfe8c3d7d8a44f6f4242f25d60384f6",
+  "producer": {
+    "skillName": "clipforge-editorial-selection",
+    "skillVersion": "1.1.0",
+    "rubricVersion": "1.0.0"
+  },
+  "candidateDocument": {
+    "schemaVersion": 2,
+    "candidates": [
+      {
+        "startWordIndex": 229,
+        "endWordIndex": 355,
+        "title": "Três anos no topo graças à comunidade",
+        "hook": "I mean that's three years in a row I want it",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 229, "endWordIndex": 245 },
+          { "startWordIndex": 272, "endWordIndex": 316 },
+          { "startWordIndex": 317, "endWordIndex": 355 }
+        ],
+        "justification": "A abertura traz a conquista de três anos seguidos, o meio credita a motivação à comunidade e o final fecha com agradecimento direto.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 4870,
+        "endWordIndex": 4924,
+        "title": "A skin chegou, mas faltaram V-Bucks",
+        "hook": "Hold on, chat. We gotta do it with my skin.",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 4870, "endWordIndex": 4889 },
+          { "startWordIndex": 4890, "endWordIndex": 4915 },
+          { "startWordIndex": 4916, "endWordIndex": 4924 }
+        ],
+        "justification": "A primeira reação à própria skin vira uma quebra cômica imediata quando ele percebe que não tem V-Bucks suficientes.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 9,
+          "payoff": 10,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 10
+        }
+      },
+      {
+        "startWordIndex": 5545,
+        "endWordIndex": 5679,
+        "title": "O primeiro fã com a skin vira desafio",
+        "hook": "he bought my skin. Oh Thank you, bro",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 5545, "endWordIndex": 5575 },
+          { "startWordIndex": 5576, "endWordIndex": 5622 },
+          { "startWordIndex": 5658, "endWordIndex": 5679 }
+        ],
+        "justification": "Ele reconhece um jogador usando sua skin, transforma a celebração na meta de vencer e fecha colocando a própria habilidade em jogo.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 8,
+          "clarity": 8,
+          "value": 8,
+          "pacing": 7,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 6782,
+        "endWordIndex": 6915,
+        "title": "Cem mil baús e nenhum Pirate Token",
+        "hook": "Wait, so you really unboxed almost a hundred thousand chests",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 6782, "endWordIndex": 6810 },
+          { "startWordIndex": 6826, "endWordIndex": 6871 },
+          { "startWordIndex": 6872, "endWordIndex": 6915 }
+        ],
+        "justification": "A pergunta absurda estabelece o número de baús, a reação aumenta a incredulidade e a teoria de conta marcada encerra a piada.",
+        "scores": {
+          "hookStrength": 10,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 10
+        }
+      },
+      {
+        "startWordIndex": 7950,
+        "endWordIndex": 8173,
+        "title": "Fortnite foi o primeiro jogo da carreira",
+        "hook": "Is Fortnite your first game you ever streamed, ever?",
+        "narrativeRecipe": "informative",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 7950, "endWordIndex": 7974 },
+          { "startWordIndex": 7975, "endWordIndex": 8080 },
+          { "startWordIndex": 8081, "endWordIndex": 8173 }
+        ],
+        "justification": "A pergunta é clara, ele confirma Fortnite como primeiro jogo transmitido e amplia a resposta com a origem da carreira e sua preferência em 2K.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 8,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 8406,
+        "endWordIndex": 8477,
+        "title": "Por que os prêmios ficam com os pais",
+        "hook": "Oh my god. You have your award with you",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 8406, "endWordIndex": 8423 },
+          { "startWordIndex": 8424, "endWordIndex": 8448 },
+          { "startWordIndex": 8449, "endWordIndex": 8477 }
+        ],
+        "justification": "A pergunta sobre o troféu recebe uma resposta afetiva e autossuficiente: ele entrega seus prêmios aos pais, seguida pela reação dos amigos.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 10,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 16074,
+        "endWordIndex": 16246,
+        "title": "A vitória são os amigos do caminho",
+        "hook": "Hey, look bro in life, bro. We can't bring anything to our grave",
+        "narrativeRecipe": "informative",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 16074, "endWordIndex": 16120 },
+          { "startWordIndex": 16121, "endWordIndex": 16164 },
+          { "startWordIndex": 16165, "endWordIndex": 16246 }
+        ],
+        "justification": "A fala começa com uma reflexão sobre memórias, conecta isso à partida e conclui que encontrar amigos já é uma forma de vitória.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 8,
+          "value": 9,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 16347,
+        "endWordIndex": 16497,
+        "title": "O bidê que parecia bebedouro",
+        "hook": "Bro, god chat, JC do not wash his ass, bro.",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 16347, "endWordIndex": 16412 },
+          { "startWordIndex": 16413, "endWordIndex": 16457 },
+          { "startWordIndex": 16458, "endWordIndex": 16497 }
+        ],
+        "justification": "A discussão de higiene cresce até a experiência no Japão e termina na revelação de que ele confundiu um bidê com um bebedouro.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 9,
+          "payoff": 10,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 10
+        }
+      },
+      {
+        "startWordIndex": 16758,
+        "endWordIndex": 16894,
+        "title": "Qual foi a melhor temporada de Fortnite",
+        "hook": "I got a question for you, bro.",
+        "narrativeRecipe": "informative",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 16758, "endWordIndex": 16810 },
+          { "startWordIndex": 16811, "endWordIndex": 16859 },
+          { "startWordIndex": 16860, "endWordIndex": 16894 }
+        ],
+        "justification": "A pergunta sobre a temporada favorita abre uma comparação clara entre Midas, o capítulo original e Marvel, fechando com a escolha da temporada Stark.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 8,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 17162,
+        "endWordIndex": 17328,
+        "title": "A nostalgia do Fortnite OG e o título da FNCS",
+        "hook": "Yeah, if you play og right now it's in season X",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 17162, "endWordIndex": 17206 },
+          { "startWordIndex": 17207, "endWordIndex": 17251 },
+          { "startWordIndex": 17252, "endWordIndex": 17328 }
+        ],
+        "justification": "A conversa contrasta a nostalgia que não volta igual, relembra o remix em que veio a vitória na FNCS e termina em orgulho seguido de uma provocação.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 9,
+          "clarity": 8,
+          "value": 9,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 18731,
+        "endWordIndex": 18877,
+        "title": "A primeira vitória com a própria skin",
+        "hook": "Bro, there's one more person left. He's right here.",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 18731, "endWordIndex": 18769 },
+          { "startWordIndex": 18770, "endWordIndex": 18851 },
+          { "startWordIndex": 18852, "endWordIndex": 18877 }
+        ],
+        "justification": "O trecho começa no último adversário, passa pelo caos de escolher entre baú e eliminação e entrega a primeira vitória usando a própria skin.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 9,
+          "payoff": 10,
+          "clarity": 8,
+          "value": 10,
+          "pacing": 9,
+          "contentFit": 10
+        }
+      },
+      {
+        "startWordIndex": 19015,
+        "endWordIndex": 19161,
+        "title": "O recado para dar uma skin ao Stable Ronaldo",
+        "hook": "before you leave, though, you could send a voice note",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 19015, "endWordIndex": 19063 },
+          { "startWordIndex": 19064, "endWordIndex": 19118 },
+          { "startWordIndex": 19119, "endWordIndex": 19161 }
+        ],
+        "justification": "O pedido de mensagem para a Epic recebe resposta imediata, relembra a ajuda na vitória e culmina na recomendação de uma skin para Stable Ronaldo.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 8,
+          "value": 8,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 20613,
+        "endWordIndex": 20725,
+        "title": "A teoria da conspiração do Pirate Token",
+        "hook": "We're not gonna get the pirate token, bro. Chat, I'm officially negative now.",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 20613, "endWordIndex": 20657 },
+          { "startWordIndex": 20658, "endWordIndex": 20702 },
+          { "startWordIndex": 20703, "endWordIndex": 20725 }
+        ],
+        "justification": "O desânimo com o token vira acusação de espionagem e conta marcada, e o grupo encerra admitindo que a teoria parece plausível.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 10
+        }
+      },
+      {
+        "startWordIndex": 21176,
+        "endWordIndex": 21242,
+        "title": "Ele abandonou Attack on Titan no episódio 3",
+        "hook": "I stopped watching attack on Titan when the main character died",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 21176, "endWordIndex": 21190 },
+          { "startWordIndex": 21191, "endWordIndex": 21218 },
+          { "startWordIndex": 21219, "endWordIndex": 21242 }
+        ],
+        "justification": "A afirmação de que o protagonista morreu cedo cria o gancho, a correção aumenta a confusão e o motivo para abandonar a série fecha a piada.",
+        "scores": {
+          "hookStrength": 10,
+          "selfContainment": 10,
+          "payoff": 10,
+          "clarity": 9,
+          "value": 10,
+          "pacing": 9,
+          "contentFit": 10
+        }
+      }
+    ]
+  }
+}

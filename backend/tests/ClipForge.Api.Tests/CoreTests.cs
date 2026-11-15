@@ -38,6 +38,20 @@ public sealed class ValidationTests
         Assert.Throws<InvalidOperationException>(() => paths.SafeUnderRoot(Path.Combine(root, "..", "outside.mp4")));
     }
 
+    [Fact]
+    public void Rendered_clip_path_is_grouped_by_project_name()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "clipforge-paths-" + Guid.NewGuid());
+        try
+        {
+            var paths = new AppPaths(Path.Combine(root, "data"));
+            var output = paths.ClipOutput("Meu Projeto", 4, "Título: principal");
+            Assert.Equal(Path.Combine(root, "Clips", "Meu Projeto", "004 - Título_ principal.mp4"), output);
+            Assert.True(Directory.Exists(Path.Combine(root, "Clips", "Meu Projeto")));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
     [Theory]
     [InlineData("https://www.youtube.com/watch?v=qgnDbQ1aM54")]
     [InlineData("https://youtu.be/qgnDbQ1aM54")]
@@ -49,6 +63,17 @@ public sealed class ValidationTests
     [InlineData("https://www.youtube.com/playlist?list=abc")]
     [InlineData("not-a-url")]
     public void Non_video_urls_are_rejected(string url) => Assert.False(YoutubeDownloadService.IsSupportedYoutubeUrl(url));
+
+    [Theory]
+    [InlineData("https://www.twitch.tv/videos/123456789")]
+    [InlineData("https://clips.twitch.tv/FriendlyClipSlug")]
+    [InlineData("https://www.twitch.tv/clipforge/clip/FriendlyClipSlug")]
+    public void Twitch_vods_and_clips_are_accepted(string url) => Assert.True(YoutubeDownloadService.IsSupportedTwitchUrl(url));
+
+    [Theory]
+    [InlineData("https://www.twitch.tv/clipforge")]
+    [InlineData("https://example.com/videos/123456789")]
+    public void Twitch_channels_and_external_urls_are_rejected(string url) => Assert.False(YoutubeDownloadService.IsSupportedTwitchUrl(url));
 
     [Theory]
     [InlineData("https://www.youtube.com/@clipforge")]
@@ -102,6 +127,20 @@ public sealed class YoutubeDownloadTests
     }
 
     [Fact]
+    public async Task Twitch_metadata_uses_the_same_yt_dlp_pipeline_and_keeps_provider_identity()
+    {
+        var json = """{"id":"vod123","title":"VOD Twitch","duration":30,"webpage_url":"https://www.twitch.tv/videos/123456789","formats":[{"vcodec":"avc1.4d401f","height":720}]}""";
+        var runner = new StubProcessRunner((executable, arguments, ct) => Task.FromResult(
+            executable == "deno" ? new ProcessResult(0, "deno 2.5.0\n", "") : new ProcessResult(0, json, "")));
+
+        var metadata = await CreateService(runner).GetMetadataAsync("https://www.twitch.tv/videos/123456789", default);
+
+        Assert.Equal(MediaProviders.Twitch, metadata.Provider);
+        Assert.Equal("VOD Twitch", metadata.Title);
+        Assert.Contains(runner.Calls, call => call.Arguments.Contains("--skip-download"));
+    }
+
+    [Fact]
     public async Task Yt_dlp_errors_are_propagated()
     {
         var runner = new StubProcessRunner((executable, arguments, ct) => executable == "deno"
@@ -126,10 +165,54 @@ public sealed class YoutubeDownloadTests
     }
 
     [Fact]
+    public async Task Twitch_hls_download_does_not_enable_the_throttling_reextractor()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-twitch-download-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        var runner = new StubProcessRunner(
+            (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
+            streamWithCallbacks: (_, arguments, _, _, _) =>
+            {
+                var output = DownloadOutputPath(arguments);
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                File.WriteAllBytes(output, [0, 1, 2, 3]);
+                return Task.FromResult(new ProcessResult(0, "", ""));
+            });
+        try
+        {
+            await CreateService(runner).DownloadAsync(
+                "https://www.twitch.tv/videos/123456789", "1080p", folder, _ => { }, default);
+
+            var download = Assert.Single(runner.Calls, call => call.Arguments.Contains("--output"));
+            Assert.DoesNotContain("--throttled-rate", download.Arguments);
+            Assert.Contains("m3u8:ffmpeg", download.Arguments);
+            var concurrentFragmentsIndex = download.Arguments.ToList().IndexOf("--concurrent-fragments");
+            Assert.True(concurrentFragmentsIndex >= 0);
+            Assert.Equal("1", download.Arguments[concurrentFragmentsIndex + 1]);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void Structured_progress_json_is_parsed()
     {
         Assert.True(YoutubeDownloadService.TryParseProgress("""{"status":"downloading","downloaded_bytes":50,"total_bytes":200,"speed":1000.5,"eta":3,"_percent":25.0}""", out var progress));
         Assert.Equal(25, progress.Percent); Assert.Equal(1000.5, progress.SpeedBytesPerSecond); Assert.Equal(3, progress.EtaSeconds);
+    }
+
+    [Fact]
+    public void Ffmpeg_hls_progress_is_converted_to_download_progress()
+    {
+        Assert.True(YoutubeDownloadService.TryParseFfmpegDuration(
+            "Duration: 02:43:43.55, start: 62.033000, bitrate: 0 kb/s", out var duration));
+        Assert.True(YoutubeDownloadService.TryParseFfmpegProgress(
+            "frame= 5487 fps=463 q=-1.0 size=   79360KiB time=00:01:31.61 bitrate=7096.6kbits/s speed=7.73x elapsed=0:00:11.85",
+            duration, out var progress));
+        Assert.Equal("downloading", progress.Stage);
+        Assert.InRange(progress.Percent, .9, 1);
+        Assert.Equal(79_360L * 1024, progress.DownloadedBytes);
+        Assert.True(progress.SpeedBytesPerSecond > 6_000_000);
+        Assert.True(progress.EtaSeconds is > 1_000 and < 1_500);
     }
 
     [Fact]
@@ -509,7 +592,7 @@ public sealed class TranscriptRevisionTests
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
 
-            Assert.Equal(10, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(13, (await db.Database.GetAppliedMigrationsAsync()).Count());
             Assert.False(await db.TranscriptRevisions.AnyAsync());
             Assert.False(await db.MonitoredChannels.AnyAsync());
             Assert.False(await db.AnalysisInferenceAttempts.AnyAsync());
@@ -786,11 +869,90 @@ public sealed class TranscriptTests
         var captions = TranscriptService.BuildCaptionsFromWords([new(0, 1, new string('A', 38)), new(1, 1.1, "-class")]).ToArray();
         Assert.Single(captions); Assert.EndsWith("-class", captions[0].Text);
     }
+
+    [Fact]
+    public async Task Animated_ass_contains_word_highlights_title_badge_and_progress_motion()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-ass-" + Guid.NewGuid()); Directory.CreateDirectory(folder);
+        try
+        {
+            var transcript = Path.Combine(folder, "transcript.json");
+            var ass = Path.Combine(folder, "clip.ass");
+            await File.WriteAllTextAsync(transcript, JsonSerializer.Serialize(new TranscriptDocument("pt", 4,
+                [new(0, 4, "Palavras em destaque", [new(0.2, 0.8, "Palavras"), new(0.9, 1.3, "em"), new(1.4, 2.2, "destaque")])], true)));
+
+            Assert.True(await TranscriptService.CreateAnimatedClipAssAsync(transcript, ass, 0, 4, 3, "Título do corte", default));
+            var content = await File.ReadAllTextAsync(ass);
+            Assert.Contains("Style: Caption", content);
+            Assert.Contains("\\kf", content);
+            Assert.Contains("Título do corte", content);
+            Assert.Contains("#03", content);
+            Assert.Contains("\\p1", content);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData(CaptionStyles.Karaoke)]
+    [InlineData(CaptionStyles.Minimal)]
+    [InlineData(CaptionStyles.Tiktok)]
+    [InlineData(CaptionStyles.Gaming)]
+    [InlineData(CaptionStyles.MrBeast)]
+    [InlineData(CaptionStyles.Clean)]
+    public void Caption_presets_resolve_to_valid_visual_styles(string style)
+    {
+        var visual = CaptionStyles.Resolve(style, null);
+        Assert.InRange(visual.FontSize, 32, 100);
+        Assert.Matches("^#[0-9A-F]{6}$", visual.TextColor);
+        Assert.Matches("^#[0-9A-F]{6}$", visual.HighlightColor);
+        Assert.InRange(visual.PositionY, 1, 1919);
+    }
+
+    [Fact]
+    public void Custom_caption_style_validates_and_normalizes_options()
+    {
+        var options = CaptionStyles.NormalizeOptions(CaptionStyles.Custom,
+            new("Montserrat", "#abcdef", "#12AB34", 120, "center"));
+        Assert.Equal("Montserrat", options.FontName);
+        Assert.Equal("#ABCDEF", options.TextColor);
+        Assert.Equal(100, options.FontSize);
+        Assert.Equal("center", options.Position);
+        Assert.Throws<ArgumentException>(() => CaptionStyles.Normalize("unknown"));
+        Assert.Throws<ArgumentException>(() => CaptionStyles.NormalizeOptions(CaptionStyles.Custom, new("Arial{bad}")));
+    }
 }
 
 public sealed class MediaIntegrationTests
 {
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);
+
+    [Fact]
+    public async Task Generated_animated_ass_renders_with_ffmpeg()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-animated-render-" + Guid.NewGuid()); Directory.CreateDirectory(folder);
+        try
+        {
+            var source = Path.Combine(folder, "source.mp4");
+            var transcript = Path.Combine(folder, "transcript.json");
+            var ass = Path.Combine(folder, "motion.ass");
+            var output = Path.Combine(folder, "output.mp4");
+            await _runner.RunAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "color=size=320x180:duration=1.5", "-an", "-c:v", "libx264", source], default);
+            await File.WriteAllTextAsync(transcript, JsonSerializer.Serialize(new TranscriptDocument("pt", 1.5,
+                [new(0, 1.5, "Teste animado", [new(.1, .5, "Teste"), new(.6, 1.1, "animado")])], true)));
+            await TranscriptService.CreateAnimatedClipAssAsync(transcript, ass, 0, 1.5, 1, "Título", default);
+
+            await new MediaService(_runner).RenderVerticalAsync(source, output, 0, 1.4, ass, default);
+            var media = new MediaService(_runner);
+            var probe = await media.ProbeAsync(output, default);
+            Assert.Equal(1080, probe.Width); Assert.Equal(1920, probe.Height);
+            Assert.InRange(probe.Fps, 59, 61);
+            var validation = await new RenderValidationService(media).ValidateAsync(
+                output, 1.4, false, true, ass, CaptionStyles.Karaoke, null, default);
+            Assert.True(validation.CaptionsValidated);
+            Assert.Equal("h264", validation.VideoCodec);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
 
     [Fact]
     public async Task Synthetic_video_renders_vertical_and_preserves_audio()

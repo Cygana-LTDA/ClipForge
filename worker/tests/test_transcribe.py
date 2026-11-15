@@ -1,6 +1,6 @@
 import json
 
-from transcription.transcribe import captions_from_words, join_words, report_progress, srt_time
+from transcription.transcribe import captions_from_words, join_words, report_progress, segments_from_words, srt_time
 
 
 def test_srt_time():
@@ -37,3 +37,16 @@ def test_word_joining_repairs_punctuation_spacing():
 def test_caption_never_starts_with_attached_punctuation():
     words = [{"start": 0, "end": 1, "text": "A" * 38}, {"start": 1, "end": 1.1, "text": "-class"}]
     assert captions_from_words(words)[0]["text"].endswith("-class")
+
+
+def test_transcript_segments_order_overlapping_batched_words_chronologically():
+    words = [
+        {"start": 648.74, "end": 649.0, "text": "later", "probability": 0.9},
+        {"start": 648.14, "end": 648.5, "text": "earlier", "probability": 0.8},
+    ]
+
+    segments = segments_from_words(words)
+    flattened = [word for segment in segments for word in segment["words"]]
+
+    assert [word["text"] for word in flattened] == ["earlier", "later"]
+    assert [word["start"] for word in flattened] == [648.14, 648.74]

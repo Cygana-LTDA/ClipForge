@@ -23,6 +23,8 @@ public sealed class ProjectDeletionService(
 
         var clipIds = await db.Clips.AsNoTracking().Where(item => item.ProjectId == projectId)
             .Select(item => item.Id).ToArrayAsync(ct);
+        var sharedOutputDirectory = await db.Projects.AsNoTracking().AnyAsync(item =>
+            item.Id != projectId && item.Name == project.Name, ct);
         var analysisRunIds = await db.AnalysisRuns.AsNoTracking().Where(item => item.ProjectId == projectId)
             .Select(item => item.Id).ToArrayAsync(ct);
         var hasActiveWork = await db.Jobs.AsNoTracking().AnyAsync(item =>
@@ -52,7 +54,10 @@ public sealed class ProjectDeletionService(
         await transaction.CommitAsync(ct);
 
         var failedPaths = new List<string>();
-        foreach (var path in clipIds.Select(paths.Clip).Append(paths.Project(projectId)))
+        var managedPaths = clipIds.Select(paths.Clip).Append(paths.Project(projectId));
+        if (!sharedOutputDirectory && !AppPaths.IsReservedProjectClipsName(project.Name))
+            managedPaths = managedPaths.Append(paths.ProjectClipsPath(project.Name));
+        foreach (var path in managedPaths)
         {
             try
             {

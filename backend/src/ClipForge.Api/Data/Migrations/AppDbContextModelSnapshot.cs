@@ -287,6 +287,11 @@ namespace ClipForge.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("StageTimingsJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("TEXT");
 
@@ -377,10 +382,25 @@ namespace ClipForge.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CaptionStyle")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CaptionStyleOptionsJson")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("CurrentEditRevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
                     b.Property<double>("EndSeconds")
@@ -392,8 +412,15 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<string>("OutputPath")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProductionKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("SequenceNumber")
+                        .HasColumnType("INTEGER");
 
                     b.Property<double>("StartSeconds")
                         .HasColumnType("REAL");
@@ -414,7 +441,12 @@ namespace ClipForge.Api.Data.Migrations
 
                     b.HasIndex("CurrentEditRevisionId");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProductionKey")
+                        .IsUnique()
+                        .HasFilter("\"ProductionKey\" IS NOT NULL");
+
+                    b.HasIndex("ProjectId", "SequenceNumber")
+                        .IsUnique();
 
                     b.ToTable("Clips");
                 });
@@ -922,6 +954,11 @@ namespace ClipForge.Api.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StageTimingsJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset?>("StartedAt")

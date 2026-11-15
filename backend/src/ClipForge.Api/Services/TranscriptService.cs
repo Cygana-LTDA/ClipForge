@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClipForge.Api.Models;
 
 namespace ClipForge.Api.Services;
 
@@ -88,6 +89,127 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         return captions.Where(item => item.End > item.Start).ToArray();
     }
 
+    public static async Task<GeneratedClipMetadata> CreateClipMetadataAsync(
+        string? transcriptJson,
+        double clipStart,
+        double clipEnd,
+        string? requestedTitle,
+        CancellationToken ct)
+    {
+        var captions = transcriptJson is not null && File.Exists(transcriptJson)
+            ? await CreateClipCaptionsAsync(transcriptJson, clipStart, clipEnd, ct)
+            : [];
+        var excerpt = string.Join(' ', captions.Select(item => item.Text.Trim()));
+        excerpt = Regex.Replace(excerpt, @"\s+", " ").Trim();
+        var title = string.IsNullOrWhiteSpace(requestedTitle) ? BuildTitle(excerpt) : requestedTitle.Trim();
+        if (title.Length > 200) title = title[..200].TrimEnd();
+        var description = excerpt.Length == 0
+            ? $"Trecho de {FormatReadableTime(clipStart)} a {FormatReadableTime(clipEnd)}."
+            : excerpt.Length <= 500 ? excerpt : excerpt[..497].TrimEnd() + "...";
+        return new(title, description);
+    }
+
+    public static async Task<bool> CreateAnimatedClipAssAsync(
+        string? transcriptJson,
+        string outputAss,
+        double clipStart,
+        double clipEnd,
+        int sequenceNumber,
+        string title,
+        CancellationToken ct,
+        bool includeCaptions = true,
+        string captionStyle = CaptionStyles.Karaoke,
+        CaptionStyleOptions? captionStyleOptions = null)
+    {
+        var visualStyle = CaptionStyles.Resolve(captionStyle, captionStyleOptions);
+        TranscriptDocument? transcript = null;
+        if (includeCaptions && transcriptJson is not null && File.Exists(transcriptJson))
+        {
+            await using var stream = File.OpenRead(transcriptJson);
+            transcript = await JsonSerializer.DeserializeAsync<TranscriptDocument>(stream,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
+        }
+        var words = transcript?.Segments
+            .SelectMany(segment => segment.Words ?? [])
+            .Where(word => word.End > clipStart && word.Start < clipEnd && !string.IsNullOrWhiteSpace(word.Text))
+            .Select(word => new TranscriptWord(
+                Math.Max(0, word.Start - clipStart),
+                Math.Min(clipEnd - clipStart, word.End - clipStart),
+                word.Text,
+                word.Probability))
+            .Where(word => word.End > word.Start)
+            .OrderBy(word => word.Start)
+            .ToArray() ?? [];
+        var captions = words.Length > 0
+            ? BuildCaptionWordGroups(words).ToArray()
+            : includeCaptions && transcriptJson is not null && File.Exists(transcriptJson)
+                ? (await CreateClipCaptionsAsync(transcriptJson, clipStart, clipEnd, ct))
+                    .Select(caption => new CaptionWordGroup(caption.Start, caption.End,
+                        [new TranscriptWord(caption.Start, caption.End, caption.Text)])).ToArray()
+                : [];
+        var duration = Math.Max(0.01, clipEnd - clipStart);
+        var builder = new StringBuilder();
+        builder.AppendLine("[Script Info]")
+            .AppendLine("ScriptType: v4.00+")
+            .AppendLine("PlayResX: 1080")
+            .AppendLine("PlayResY: 1920")
+            .AppendLine("ScaledBorderAndShadow: yes")
+            .AppendLine("WrapStyle: 2")
+            .AppendLine()
+            .AppendLine("[V4+ Styles]")
+            .AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding")
+            .Append("Style: Caption,").Append(visualStyle.FontName).Append(',').Append(visualStyle.FontSize).Append(',')
+            .Append(CaptionStyles.ToAssColor(visualStyle.HighlightColor)).Append(',')
+            .Append(CaptionStyles.ToAssColor(visualStyle.TextColor))
+            .Append(",&H90000000,&H78000000,-1,0,0,0,100,100,0,0,").Append(visualStyle.BorderStyle).Append(',')
+            .Append(visualStyle.Outline).Append(",1,2,70,70,365,1").AppendLine()
+            .AppendLine("Style: Title,Arial,42,&H00FFFFFF,&H00FFFFFF,&H80000000,&H70000000,-1,0,0,0,100,100,0,0,3,2,0,8,90,90,150,1")
+            .AppendLine("Style: Badge,Arial,34,&H00101010,&H00101010,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1")
+            .AppendLine()
+            .AppendLine("[Events]")
+            .AppendLine("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text");
+
+        var introEnd = Math.Min(duration, 4.5);
+        var safeTitle = FormatAssTitle(title);
+        builder.Append("Dialogue: 2,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
+            .Append(",Title,,0,0,0,,{\\fad(180,350)\\move(540,115,540,155,0,350)\\fscx92\\fscy92\\t(0,300,\\fscx100\\fscy100)}")
+            .AppendLine(safeTitle);
+        builder.Append("Dialogue: 3,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
+            .Append(",Badge,,0,0,0,,{\\an7\\pos(72,84)\\fad(120,300)\\c&H00E8FF&\\p1}m 0 0 l 148 0 148 62 0 62")
+            .AppendLine();
+        builder.Append("Dialogue: 4,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
+            .Append(",Badge,,0,0,0,,{\\an5\\pos(146,115)\\fad(120,300)\\c&H101010&}#")
+            .AppendLine(Math.Max(1, sequenceNumber).ToString("00", CultureInfo.InvariantCulture));
+
+        foreach (var group in captions)
+        {
+            builder.Append("Dialogue: 5,").Append(FormatAssTime(group.Start)).Append(',').Append(FormatAssTime(group.End))
+                .Append(",Caption,,0,0,0,,").Append(visualStyle.Animation)
+                .Append("{\\an2\\pos(540,").Append(visualStyle.PositionY).Append(")}");
+            foreach (var word in group.Words)
+            {
+                var centiseconds = Math.Max(1, (int)Math.Round((word.End - word.Start) * 100));
+                var text = visualStyle.Uppercase ? word.Text.Trim().ToUpperInvariant() : word.Text.Trim();
+                builder.Append(visualStyle.HighlightWords ? "{\\kf" : "{\\k").Append(centiseconds).Append('}')
+                    .Append(EscapeAssText(text)).Append(' ');
+            }
+            builder.AppendLine();
+        }
+
+        const int progressSteps = 40;
+        for (var index = 0; index < progressSteps; index++)
+        {
+            var start = duration * index / progressSteps;
+            var end = duration * (index + 1) / progressSteps;
+            var width = Math.Max(8, (int)Math.Round(1080d * (index + 1) / progressSteps));
+            builder.Append("Dialogue: 1,").Append(FormatAssTime(start)).Append(',').Append(FormatAssTime(end))
+                .Append(",Badge,,0,0,0,,{\\an7\\pos(0,34)\\p1\\c&H00E8FF&}m 0 0 l ")
+                .Append(width).Append(" 0 ").Append(width).Append(" 9 0 9").AppendLine();
+        }
+        await File.WriteAllTextAsync(outputAss, builder.ToString(), new UTF8Encoding(false), ct);
+        return captions.Length > 0;
+    }
+
     public static Task WriteSrtAsync(string outputSrt, IEnumerable<TranscriptSegment> captions, CancellationToken ct) =>
         File.WriteAllTextAsync(outputSrt, BuildSrt(captions), new UTF8Encoding(false), ct);
 
@@ -162,6 +284,69 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         var time = TimeSpan.FromMilliseconds(Math.Max(0, Math.Round(seconds * 1000)));
         return $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00},{time.Milliseconds:000}";
     }
+
+    private static IEnumerable<CaptionWordGroup> BuildCaptionWordGroups(IReadOnlyList<TranscriptWord> words)
+    {
+        var current = new List<TranscriptWord>();
+        foreach (var word in words)
+        {
+            var text = JoinWords(current.Append(word));
+            var duration = current.Count == 0 ? 0 : word.End - current[0].Start;
+            var gap = current.Count == 0 ? 0 : word.Start - current[^1].End;
+            if (current.Count > 0 && (text.Length > 34 || duration > 3.6 || gap > .75))
+            {
+                yield return new(current[0].Start, current[^1].End, current.ToArray());
+                current.Clear();
+            }
+            current.Add(word);
+        }
+        if (current.Count > 0) yield return new(current[0].Start, current[^1].End, current.ToArray());
+    }
+
+    private static string BuildTitle(string excerpt)
+    {
+        if (string.IsNullOrWhiteSpace(excerpt)) return "Novo corte";
+        var sentence = Regex.Split(excerpt, @"(?<=[.!?])\s+")[0].Trim();
+        var words = sentence.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(10);
+        var title = string.Join(' ', words).Trim(' ', '.', ',', ';', ':', '!', '?');
+        if (title.Length > 90) title = title[..90].TrimEnd();
+        return string.IsNullOrWhiteSpace(title) ? "Novo corte" : title;
+    }
+
+    private static string FormatReadableTime(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds)).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
+    private static string FormatAssTime(double seconds)
+    {
+        var time = TimeSpan.FromMilliseconds(Math.Max(0, Math.Round(seconds * 1000)));
+        return $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}.{time.Milliseconds / 10:00}";
+    }
+    private static string EscapeAssText(string value) => value.Replace("\\", "\\\\", StringComparison.Ordinal)
+        .Replace("{", "\\{", StringComparison.Ordinal).Replace("}", "\\}", StringComparison.Ordinal)
+        .Replace("\r", " ", StringComparison.Ordinal).Replace("\n", "\\N", StringComparison.Ordinal);
+
+    private static string FormatAssTitle(string value)
+    {
+        var words = Regex.Replace(value, @"\s+", " ").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var lines = new List<string>();
+        var current = new StringBuilder();
+        foreach (var word in words)
+        {
+            if (lines.Count == 2) break;
+            if (current.Length > 0 && current.Length + word.Length + 1 > 28)
+            {
+                lines.Add(current.ToString()); current.Clear();
+                if (lines.Count == 2) break;
+            }
+            if (current.Length > 0) current.Append(' ');
+            current.Append(word);
+        }
+        if (current.Length > 0 && lines.Count < 2) lines.Add(current.ToString());
+        var title = string.Join("\\N", lines);
+        if (words.Length > string.Join(' ', lines).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length)
+            title += "...";
+        return EscapeAssText(title).Replace("\\\\N", "\\N", StringComparison.Ordinal);
+    }
+
+    private sealed record CaptionWordGroup(double Start, double End, IReadOnlyList<TranscriptWord> Words);
 }
 
 public sealed record TranscriptionProgress(string Stage, double Percent, int? EtaSeconds);
@@ -170,3 +355,4 @@ public sealed record TranscriptDocument(string? Language, double Duration, List<
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);
 public sealed record TranscriptWord(double Start, double End, string Text, double Probability = 1);
 public sealed record TranscriptProcessing(string? Model, string? Device, string? ComputeType, int? CpuThreads, int? BatchSize);
+public sealed record GeneratedClipMetadata(string Title, string Description);

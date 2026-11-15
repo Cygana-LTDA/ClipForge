@@ -45,6 +45,9 @@ public sealed class EditorialSkillFixtureTests
         Assert.Equal(package.GetProperty("project").GetProperty("id").GetGuid(), envelope.Reference!.ProjectId);
         Assert.Equal(transcript.GetProperty("id").GetGuid(), envelope.Reference.TranscriptRevisionId);
         Assert.Equal(transcript.GetProperty("contentHash").GetString(), envelope.Reference.TranscriptContentHash);
+        Assert.Equal(AnalysisExchangeContract.CurrentEditorialSkillVersion,
+            package.GetProperty("expectedImportIdentity").GetProperty("producer").GetProperty("skillVersion").GetString());
+        Assert.Equal(AnalysisExchangeContract.CurrentEditorialSkillVersion, envelope.Reference.Producer!.SkillVersion);
 
         var limits = package.GetProperty("candidateLimits");
         var options = new CandidateValidationOptions(

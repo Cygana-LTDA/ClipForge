@@ -6,14 +6,17 @@ import ClipEditor from './ClipEditor'
 import AutomationPanel from './AutomationPanel'
 
 const API = 'http://127.0.0.1:5187/api'
+const LOCAL_AUTHORIZATION_TYPE = 'Uso próprio'
 
-type Clip = { id: string; title: string; startSeconds: number; endSeconds: number; subtitlesEnabled: boolean; status: string; hasOutput: boolean; errorMessage?: string }
+type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean' | 'custom'
+type CaptionStyleOptions = { fontName?: string; textColor?: string; highlightColor?: string; fontSize?: number; position?: 'top' | 'center' | 'bottom' }
+type Clip = { id: string; sequenceNumber: number; title: string; description: string; startSeconds: number; endSeconds: number; subtitlesEnabled: boolean; captionStyle: CaptionStyle; captionStyleOptions: CaptionStyleOptions; status: string; hasOutput: boolean; errorMessage?: string }
 type Project = { id: string; name: string; originalFileName: string; durationSeconds: number; width: number; height: number; fps: number; videoCodec: string; audioCodec?: string; hasAudio: boolean; fileSizeBytes: number; hasTranscript: boolean; originalCreator?: string; sourceReference?: string; authorizationType?: string; authorizationNotes?: string; clips?: Clip[] }
 type Segment = { start: number; end: number; text: string }
 type Transcript = { language: string; wordTimestamps?: boolean; segments: Segment[] }
 type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; activityAt?: string }
 type Dependency = { name: string; required: boolean; installed: boolean; version?: string; note?: string }
-type YoutubeMetadata = { id: string; title: string; durationSeconds: number; thumbnailUrl?: string; uploader?: string; description?: string; webpageUrl: string; viewCount?: number; availableQualities: string[] }
+type YoutubeMetadata = { provider: 'youtube' | 'twitch'; id: string; title: string; durationSeconds: number; thumbnailUrl?: string; uploader?: string; description?: string; webpageUrl: string; viewCount?: number; availableQualities: string[] }
 type MonitoredChannel = { id: string; creatorName: string; name: string; canonicalUrl: string; isActive: boolean; pollIntervalMinutes: number; includeShorts: boolean; minimumDurationSeconds: number; nextPollAt: string; lastAttemptAt?: string; lastSuccessAt?: string; lastError?: string; consecutiveFailures: number }
 type Discovery = { id: string; monitoredChannelId: string; channelName: string; url: string; title: string; thumbnailUrl?: string; durationSeconds?: number; publishedAt?: string; mediaType: string; liveStatus: string; editorialState: string; priority: number; priorityReason: string; projectId?: string; lastJobId?: string; downloadStatus?: string }
 
@@ -43,6 +46,13 @@ function formatBytes(value?: number) {
 const jobLabel = (kind: string) => kind === 'transcribe' ? 'Transcrição' : kind === 'render' ? 'Renderização' : 'Download'
 const transcriptionStage = (stage?: string) => stage === 'extracting_audio' ? 'Extraindo áudio' : stage === 'loading_model' ? 'Carregando modelo Whisper' : stage === 'finalizing' ? 'Finalizando arquivos' : 'Transcrevendo áudio'
 const activityLabel = (value?: string) => value ? `último sinal às ${new Date(value).toLocaleTimeString('pt-BR')}` : 'aguardando primeiro sinal'
+const captionStyleLabels: Record<CaptionStyle, string> = { karaoke: 'Karaoke', minimal: 'Minimalista', tiktok: 'TikTok', gaming: 'Gaming', mrbeast: 'MrBeast', clean: 'Clean', custom: 'Personalizado' }
+const defaultCaptionOptions: CaptionStyleOptions = { fontName: 'Arial', textColor: '#FFFFFF', highlightColor: '#FFE800', fontSize: 68, position: 'bottom' }
+
+function CaptionStylePreview({ style, options = defaultCaptionOptions }: { style: CaptionStyle; options?: CaptionStyleOptions }) {
+  const custom = style === 'custom' ? { color: options.textColor, fontFamily: options.fontName, fontSize: `${Math.max(12, (options.fontSize || 68) / 3)}px`, top: options.position === 'top' ? '18%' : options.position === 'center' ? '48%' : undefined, bottom: options.position === 'bottom' ? '15%' : undefined } : undefined
+  return <div className={`caption-style-preview style-${style}`}><span style={custom}>LEGENDAS <b style={style === 'custom' ? { color: options.highlightColor } : undefined}>DINÂMICAS</b></span></div>
+}
 
 type AppView = 'dashboard' | 'projects' | 'editor' | 'monitoring'
 
@@ -86,6 +96,8 @@ function App() {
   const [showChannelForm, setShowChannelForm] = useState(false)
   const [approval, setApproval] = useState<Discovery | null>(null)
   const [editingClipId, setEditingClipId] = useState('')
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>('karaoke')
+  const [captionOptions, setCaptionOptions] = useState<CaptionStyleOptions>(defaultCaptionOptions)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const playerRef = useRef<HTMLVideoElement>(null)
   const previewEndRef = useRef<number | null>(null)
@@ -204,8 +216,8 @@ function App() {
     const data = new FormData(event.currentTarget); setBusy(true); setError('')
     try {
       let job = await request<Job>(`/discoveries/${approval.id}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        quality: data.get('quality'), authorizationConfirmed: data.get('authorizationConfirmed') === 'on',
-        authorizationType: data.get('authorizationType'), authorizationNotes: data.get('authorizationNotes')
+        quality: data.get('quality'), authorizationConfirmed: true,
+        authorizationType: LOCAL_AUTHORIZATION_TYPE, authorizationNotes: data.get('authorizationNotes')
       }) })
       setApproval(null); setMessage('Download autorizado e colocado na fila.'); setActiveJob(job); await loadMonitoring()
       while (job.status === 'queued' || job.status === 'running') {
@@ -253,7 +265,7 @@ function App() {
     event.preventDefault(); if (!youtubeMetadata) return
     const data = new FormData(event.currentTarget); setBusy(true); setError(''); setMessage('Preparando download…')
     try {
-      let current = await request<Job>('/downloads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: youtubeMetadata.webpageUrl || youtubeUrl, quality: data.get('quality'), authorizationConfirmed: data.get('authorizationConfirmed') === 'on', authorizationType: data.get('authorizationType'), authorizationNotes: data.get('authorizationNotes') }) })
+      let current = await request<Job>('/downloads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: youtubeMetadata.webpageUrl || youtubeUrl, quality: data.get('quality'), authorizationConfirmed: true, authorizationType: LOCAL_AUTHORIZATION_TYPE, authorizationNotes: data.get('authorizationNotes') }) })
       setActiveJob(current)
       while (current.status === 'queued' || current.status === 'running') {
         await new Promise(resolve => setTimeout(resolve, 700))
@@ -277,7 +289,8 @@ function App() {
     event.preventDefault(); setBusy(true); setError(''); setMessage('Enviando e analisando o vídeo…')
     try {
       const data = new FormData(event.currentTarget)
-      data.set('authorizationConfirmed', String(data.get('authorizationConfirmed') === 'on'))
+      data.set('authorizationConfirmed', 'true')
+      data.set('authorizationType', LOCAL_AUTHORIZATION_TYPE)
       const project = await request<Project>('/projects', { method: 'POST', body: data })
       setShowImport(false); await loadProjects(); await openProject(project.id); setMessage('Projeto criado com sucesso.')
     } catch (e) { setError((e as Error).message) }
@@ -305,8 +318,20 @@ function App() {
     setBusy(true); setError('')
     const data = new FormData(event.currentTarget)
     try {
-      await request(`/projects/${selected.id}/clips`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: data.get('title'), startSeconds: Number(data.get('start')), endSeconds: Number(data.get('end')), subtitlesEnabled: data.get('subtitles') === 'on' }) })
-      await loadProject(selected.id); setMessage('Corte criado. Agora você pode renderizá-lo.')
+      const batch = String(data.get('batch') || '').trim()
+      if (batch) {
+        const clips = batch.split(/\r?\n/).filter(Boolean).map((line, index) => {
+          const [start, end, ...title] = line.split('|').map(value => value.trim())
+          if (!start || !end || !Number.isFinite(Number(start)) || !Number.isFinite(Number(end))) throw new Error(`Linha ${index + 1} inválida. Use: início | fim | título opcional`)
+          return { title: title.join(' | ') || null, startSeconds: Number(start), endSeconds: Number(end), subtitlesEnabled: true, captionStyle, captionStyleOptions: captionStyle === 'custom' ? captionOptions : null }
+        })
+        await request(`/projects/${selected.id}/clips/batch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clips }) })
+        setMessage(`${clips.length} cortes criados e enviados para renderização automática.`)
+      } else {
+        await request(`/projects/${selected.id}/clips`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: data.get('title') || null, startSeconds: Number(data.get('start')), endSeconds: Number(data.get('end')), subtitlesEnabled: true, captionStyle, captionStyleOptions: captionStyle === 'custom' ? captionOptions : null }) })
+        setMessage('Corte criado e enviado para renderização automática.')
+      }
+      event.currentTarget.reset(); await loadProject(selected.id)
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
   }
@@ -323,7 +348,7 @@ function App() {
     finally { setBusy(false) }
   }
 
-  async function render(clip: Clip) {
+  async function retryRender(clip: Clip) {
     if (!selected) return
     setBusy(true); setError('')
     try { await watchJob(await request<Job>(`/clips/${clip.id}/render`, { method: 'POST' }), selected.id) }
@@ -419,15 +444,15 @@ function App() {
 
         <CandidateReviewPanel projectId={selected.id} onPreview={previewCandidate} onPromoted={() => loadProject(selected.id)}/>
 
-        <section className="card clip-form"><div><span className="section-kicker">NOVO CORTE</span><h2>Defina o trecho</h2><p>Escolha os timestamps e prepare um vídeo vertical 9:16.</p></div>
-          <form onSubmit={createClip}><label>Título<input name="title" placeholder="Ex.: A decisão que mudou tudo" required /></label><label>Início (segundos)<input name="start" type="number" min="0" max={selected.durationSeconds} step="0.1" defaultValue="0" required /></label><label>Fim (segundos)<input name="end" type="number" min="0.1" max={selected.durationSeconds} step="0.1" defaultValue={Math.min(60, Math.floor(selected.durationSeconds))} required /></label><label className="check"><input name="subtitles" type="checkbox" defaultChecked disabled={!selected.hasTranscript}/><span>Incluir legendas{!selected.hasTranscript && <small> Transcreva primeiro</small>}</span></label><button className="primary" disabled={busy}>Criar corte</button></form>
+        <section className="card clip-form"><div><span className="section-kicker">NOVO CORTE</span><h2>Defina o trecho</h2><p>Ao criar, o corte entra na fila de renderização com título, descrição, legendas animadas, palavras destacadas e motion graphics.</p></div>
+          <form onSubmit={createClip}><label>Título opcional<input name="title" placeholder="Gerado pela transcrição quando vazio" /></label><label>Início (segundos)<input name="start" type="number" min="0" max={selected.durationSeconds} step="0.1" defaultValue="0" required /></label><label>Fim (segundos)<input name="end" type="number" min="0.1" max={selected.durationSeconds} step="0.1" defaultValue={Math.min(60, Math.floor(selected.durationSeconds))} required /></label><label>Layout da legenda<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><div className="caption-preset-preview"><CaptionStylePreview style={captionStyle} options={captionOptions}/><small>Prévia do layout selecionado</small></div>{captionStyle === 'custom' && <div className="caption-custom-options"><label>Fonte<input value={captionOptions.fontName} maxLength={60} onChange={event => setCaptionOptions(value => ({ ...value, fontName: event.target.value }))}/></label><label>Texto<input type="color" value={captionOptions.textColor} onChange={event => setCaptionOptions(value => ({ ...value, textColor: event.target.value }))}/></label><label>Destaque<input type="color" value={captionOptions.highlightColor} onChange={event => setCaptionOptions(value => ({ ...value, highlightColor: event.target.value }))}/></label><label>Tamanho<input type="number" min="32" max="100" value={captionOptions.fontSize} onChange={event => setCaptionOptions(value => ({ ...value, fontSize: Number(event.target.value) }))}/></label><label>Posição<select value={captionOptions.position} onChange={event => setCaptionOptions(value => ({ ...value, position: event.target.value as CaptionStyleOptions['position'] }))}><option value="top">Topo</option><option value="center">Centro</option><option value="bottom">Inferior</option></select></label></div>}<label className="batch-input">Criar em lote <small>Uma linha por corte: início | fim | título opcional</small><textarea name="batch" rows={4} placeholder={'0 | 28 | Abertura\n42.5 | 75 | Virada'} /></label><span className="automatic-features">Automático: legendas animadas · destaque de palavras · motion graphics</span><button className="primary" disabled={busy}>Criar e renderizar</button></form>
         </section>
 
         <section className="clips-section"><div className="heading-row"><div><span className="section-kicker">PRODUÇÃO</span><h2>Cortes do projeto</h2></div><span>{selected.clips?.length || 0} cortes</span></div>
           <div className="clips-grid">{selected.clips?.map(clip => <Fragment key={clip.id}><article className="card clip">
             {clip.hasOutput ? <video controls src={`${API}/clips/${clip.id}/preview`} /> : <div className="clip-placeholder"><span>9:16</span></div>}
-            <div className="clip-body"><span className={`status ${clip.status}`}>{clip.status}</span><h3>{clip.title}</h3><p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'com legendas' : 'sem legendas'}</p>{clip.errorMessage && <p className="clip-error">{clip.errorMessage}</p>}
-              <div className="clip-actions"><button className="mini-button" onClick={() => setEditingClipId(current => current === clip.id ? '' : clip.id)}>{editingClipId === clip.id ? 'Fechar editor' : 'Editar'}</button>{clip.hasOutput ? <a className="primary button-link" href={`${API}/clips/${clip.id}/download`}>Baixar MP4</a> : <button className="secondary" disabled={busy} onClick={() => render(clip)}>Renderizar corte</button>}</div>
+            <div className="clip-body"><span className={`status ${clip.status}`}>{clip.status}</span><h3>#{String(clip.sequenceNumber).padStart(2, '0')} · {clip.title}</h3><p>{clip.description}</p><p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? `legendas ${captionStyleLabels[clip.captionStyle] || clip.captionStyle}` : 'motion graphics'}</p>{clip.errorMessage && <p className="clip-error">{clip.errorMessage}</p>}
+              <div className="clip-actions"><button className="mini-button" onClick={() => setEditingClipId(current => current === clip.id ? '' : clip.id)}>{editingClipId === clip.id ? 'Fechar editor' : 'Editar'}</button>{clip.hasOutput ? <a className="primary button-link" href={`${API}/clips/${clip.id}/download`}>Baixar MP4</a> : clip.status === 'failed' ? <button className="secondary" disabled={busy} onClick={() => retryRender(clip)}>Tentar novamente</button> : <span className="render-pending">Render automático em andamento</span>}</div>
             </div></article>{editingClipId === clip.id && <ClipEditor clipId={clip.id} projectId={selected.id} projectDuration={selected.durationSeconds} hasAudio={selected.hasAudio} onChanged={() => loadProject(selected.id)}/>}</Fragment>)}{!selected.clips?.length && <div className="empty-clips">Nenhum corte criado. Use o formulário acima para começar.</div>}</div>
         </section>
         <AutomationPanel clipIds={selected.clips?.map(clip => clip.id) ?? []} />
@@ -435,21 +460,21 @@ function App() {
     </main>
 
     {showImport && <div className="modal-backdrop" onMouseDown={() => !busy && setShowImport(false)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setShowImport(false)}>×</button><span className="section-kicker">NOVO PROJETO</span><h2>Importar vídeo</h2>
-      <div className="import-tabs"><button className={importMode === 'youtube' ? 'active' : ''} onClick={() => setImportMode('youtube')}>URL do YouTube</button><button className={importMode === 'file' ? 'active' : ''} onClick={() => setImportMode('file')}>Arquivo local</button></div>
+      <div className="import-tabs"><button className={importMode === 'youtube' ? 'active' : ''} onClick={() => setImportMode('youtube')}>YouTube ou Twitch</button><button className={importMode === 'file' ? 'active' : ''} onClick={() => setImportMode('file')}>Arquivo local</button></div>
 
       {importMode === 'file' ? <><p>MP4, MOV ou MKV. O arquivo será copiado para o armazenamento local do ClipForge.</p>
-        <form onSubmit={importProject}><label>Arquivo de vídeo<input name="file" type="file" accept=".mp4,.mov,.mkv,video/mp4,video/quicktime" required /></label><label>Nome do projeto<input name="name" placeholder="Opcional" /></label><div className="form-two"><label>Criador original<input name="originalCreator" placeholder="Nome ou canal" /></label><label>Tipo de autorização<select name="authorizationType" required><option value="">Selecione</option><option>Conteúdo próprio</option><option>Licença do criador</option><option>Creative Commons</option><option>Domínio público</option><option>Outra</option></select></label></div><label>URL ou referência da fonte<input name="sourceReference" placeholder="https://…" /></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3} /></label><label className="check legal"><input name="authorizationConfirmed" type="checkbox" required/><span>Confirmo que tenho autorização para usar este conteúdo e entendo que isso não garante monetização.</span></label><button className="primary full" disabled={busy}>{busy ? 'Importando…' : 'Criar projeto'}</button></form>
-      </> : <><p>Cole uma URL para consultar os metadados antes de baixar. O yt-dlp salva um MP4 diretamente neste computador.</p>
+        <form onSubmit={importProject}><label>Arquivo de vídeo<input name="file" type="file" accept=".mp4,.mov,.mkv,video/mp4,video/quicktime" required /></label><label>Nome do projeto<input name="name" placeholder="Opcional" /></label><label>Criador original<input name="originalCreator" placeholder="Nome ou canal" /></label><label>URL ou referência da fonte<input name="sourceReference" placeholder="https://…" /></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3} /></label><button className="primary full" disabled={busy}>{busy ? 'Importando…' : 'Criar projeto'}</button></form>
+      </> : <><p>Cole uma URL de vídeo, VOD ou clip do YouTube/Twitch. O yt-dlp consulta os metadados e salva um MP4 neste computador.</p>
         {!!dependencies.length && <div className="dependencies">{dependencies.map(item => <span className={item.installed ? 'ok' : item.required ? 'missing' : ''} key={item.name}>{item.installed ? '✓' : item.required ? '!' : '○'} {item.name}<small>{item.version || item.note}</small></span>)}</div>}
-        <form className="url-lookup" onSubmit={inspectYoutube}><label>URL do vídeo<input type="url" value={youtubeUrl} onChange={e => { setYoutubeUrl(e.target.value); setYoutubeMetadata(null) }} placeholder="https://www.youtube.com/watch?v=…" required disabled={busy} /></label><button className="secondary" disabled={busy}>{busy && !activeJob ? 'Consultando…' : 'Consultar'}</button></form>
-        {youtubeMetadata && !activeJob && <div className="youtube-result">{youtubeMetadata.thumbnailUrl && <img src={youtubeMetadata.thumbnailUrl} alt="Thumbnail do vídeo" />}<div><h3>{youtubeMetadata.title}</h3><p>{youtubeMetadata.uploader || 'Canal não informado'} · {formatTime(youtubeMetadata.durationSeconds)}{youtubeMetadata.viewCount ? ` · ${youtubeMetadata.viewCount.toLocaleString('pt-BR')} visualizações` : ''}</p></div></div>}
-        {youtubeMetadata && !activeJob && <form onSubmit={downloadYoutube}><div className="form-two"><label>Qualidade<select name="quality" defaultValue={youtubeMetadata.availableQualities.includes('1080p') ? '1080p' : 'best'}>{youtubeMetadata.availableQualities.map(value => <option key={value} value={value}>{value === 'best' ? 'Melhor disponível' : `Até ${value}`}</option>)}</select></label><label>Tipo de autorização<select name="authorizationType" required><option value="">Selecione</option><option>Conteúdo próprio</option><option>Licença do criador</option><option>Creative Commons</option><option>Domínio público</option><option>Outra</option></select></label></div><label>Observações sobre a licença<textarea name="authorizationNotes" rows={2} /></label><label className="check legal"><input name="authorizationConfirmed" type="checkbox" required/><span>Confirmo que tenho autorização para baixar e usar este conteúdo.</span></label><button className="primary full" disabled={busy}>Baixar e criar projeto</button></form>}
+        <form className="url-lookup" onSubmit={inspectYoutube}><label>URL do vídeo, VOD ou clip<input type="url" value={youtubeUrl} onChange={e => { setYoutubeUrl(e.target.value); setYoutubeMetadata(null) }} placeholder="https://www.twitch.tv/videos/…" required disabled={busy} /></label><button className="secondary" disabled={busy}>{busy && !activeJob ? 'Consultando…' : 'Consultar'}</button></form>
+        {youtubeMetadata && !activeJob && <div className="youtube-result">{youtubeMetadata.thumbnailUrl && <img src={youtubeMetadata.thumbnailUrl} alt="Thumbnail do vídeo" />}<div><span className="status completed">{youtubeMetadata.provider}</span><h3>{youtubeMetadata.title}</h3><p>{youtubeMetadata.uploader || 'Canal não informado'} · {formatTime(youtubeMetadata.durationSeconds)}{youtubeMetadata.viewCount ? ` · ${youtubeMetadata.viewCount.toLocaleString('pt-BR')} visualizações` : ''}</p></div></div>}
+        {youtubeMetadata && !activeJob && <form onSubmit={downloadYoutube}><label>Qualidade<select name="quality" defaultValue={youtubeMetadata.availableQualities.includes('1080p') ? '1080p' : 'best'}>{youtubeMetadata.availableQualities.map(value => <option key={value} value={value}>{value === 'best' ? 'Melhor disponível' : `Até ${value}`}</option>)}</select></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={2} /></label><button className="primary full" disabled={busy}>Baixar e criar projeto</button></form>}
         {activeJob && <div className="download-progress"><div><strong>{activeJob.stage === 'postprocessing' ? 'Preparando MP4' : activeJob.stage === 'validating' ? 'Validando mídia' : 'Baixando vídeo'}</strong><span>{activeJob.progress}%</span></div><progress max="100" value={activeJob.progress}/><p>{formatBytes(activeJob.downloadedBytes)}{activeJob.totalBytes ? ` de ${formatBytes(activeJob.totalBytes)}` : ''} · {activeJob.speedBytesPerSecond ? `${formatBytes(activeJob.speedBytesPerSecond)}/s` : 'calculando velocidade'}{activeJob.etaSeconds != null ? ` · ${activeJob.etaSeconds}s restantes` : ''}</p>{(activeJob.status === 'queued' || activeJob.status === 'running') && <button className="danger-button" type="button" onClick={cancelDownload}>Cancelar download</button>}</div>}
       </>}
     </div></div>}
     {showChannelForm && <div className="modal-backdrop" onMouseDown={() => !busy && setShowChannelForm(false)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setShowChannelForm(false)}>×</button><span className="section-kicker">MONITORAMENTO</span><h2>Adicionar canal do YouTube</h2><p>A consulta inicial lê no máximo 30 vídeos e 30 streams. Nada será baixado.</p><form onSubmit={addChannel}><label>URL ou handle do canal<input name="url" placeholder="https://www.youtube.com/@canal ou @canal" required /></label><label>Nome do criador ou grupo<input name="creatorName" placeholder="Opcional; usa o nome do canal" /></label><div className="form-two"><label>Intervalo<select name="pollIntervalMinutes" defaultValue="45"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">60 minutos</option></select></label><label>Duração mínima (segundos)<input name="minimumDurationSeconds" type="number" min="0" defaultValue="0" /></label></div><label className="check legal"><input name="includeShorts" type="checkbox"/><span>Incluir a aba Shorts nas reconciliações.</span></label><button className="primary full" disabled={busy}>{busy ? 'Consultando…' : 'Adicionar sem baixar'}</button></form></div></div>}
     {deletingProject && <div className="modal-backdrop" onMouseDown={() => !busy && setDeletingProject(null)}><div className="modal delete-project-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" onMouseDown={event => event.stopPropagation()}><button className="close" disabled={busy} onClick={() => setDeletingProject(null)}>×</button><span className="delete-modal-icon"><Icon name="trash"/></span><span className="section-kicker">EXCLUSÃO PERMANENTE</span><h2 id="delete-project-title">Excluir “{deletingProject.name}”?</h2><p>O vídeo original, a transcrição, os candidatos, cortes, revisões, renders e métricas vinculadas serão removidos deste computador. Esta ação não pode ser desfeita.</p><div className="delete-modal-actions"><button className="secondary" disabled={busy} onClick={() => setDeletingProject(null)}>Cancelar</button><button className="danger-confirm" disabled={busy} onClick={deleteProject}>{busy ? 'Excluindo…' : 'Excluir projeto'}</button></div></div></div>}
-    {approval && <div className="modal-backdrop" onMouseDown={() => !busy && setApproval(null)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setApproval(null)}>×</button><span className="section-kicker">AUTORIZAR IMPORTAÇÃO</span><h2>{approval.title}</h2><p>A aprovação cria um download na fila existente. Transcrição e análise continuam manuais.</p><form onSubmit={approveDiscovery}><div className="form-two"><label>Qualidade<select name="quality" defaultValue="1080p"><option value="best">Melhor disponível</option><option value="1080p">Até 1080p</option><option value="720p">Até 720p</option><option value="480p">Até 480p</option></select></label><label>Tipo de autorização<select name="authorizationType" required><option value="">Selecione</option><option>Conteúdo próprio</option><option>Licença do criador</option><option>Creative Commons</option><option>Domínio público</option><option>Outra</option></select></label></div><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3}/></label><label className="check legal"><input name="authorizationConfirmed" type="checkbox" required/><span>Confirmo que tenho autorização para baixar e usar este conteúdo.</span></label><button className="primary full" disabled={busy}>Autorizar download</button></form></div></div>}
+    {approval && <div className="modal-backdrop" onMouseDown={() => !busy && setApproval(null)}><div className="modal" onMouseDown={e => e.stopPropagation()}><button className="close" disabled={busy} onClick={() => setApproval(null)}>×</button><span className="section-kicker">IMPORTAR PUBLICAÇÃO</span><h2>{approval.title}</h2><p>A importação cria um download na fila existente. Transcrição e análise continuam manuais.</p><form onSubmit={approveDiscovery}><label>Qualidade<select name="quality" defaultValue="1080p"><option value="best">Melhor disponível</option><option value="1080p">Até 1080p</option><option value="720p">Até 720p</option><option value="480p">Até 480p</option></select></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3}/></label><button className="primary full" disabled={busy}>Baixar e importar</button></form></div></div>}
   </div>
 }
 

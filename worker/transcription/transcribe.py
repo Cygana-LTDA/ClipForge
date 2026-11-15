@@ -41,7 +41,12 @@ def join_words(words: list[dict]) -> str:
     return re.sub(r"\s*([-’'])\s*", r"\1", text)
 
 
-def captions_from_words(words: list[dict], max_characters: int = 32, max_duration: float = 5.0) -> list[dict]:
+def captions_from_words(
+    words: list[dict],
+    max_characters: int = 32,
+    max_duration: float = 5.0,
+    include_words: bool = False,
+) -> list[dict]:
     """Groups word timestamps into short, readable subtitle cues."""
     captions: list[dict] = []
     current: list[dict] = []
@@ -55,12 +60,38 @@ def captions_from_words(words: list[dict], max_characters: int = 32, max_duratio
         duration = float(normalized["end"]) - float(current[0]["start"]) if current else 0.0
         attaches_to_previous = bool(re.match(r"^[,.;:!?%\)\]\}’'\-]", text))
         if current and not attaches_to_previous and (len(candidate) > max_characters or duration > max_duration or gap > 1.0):
-            captions.append({"start": current[0]["start"], "end": current[-1]["end"], "text": join_words(current)})
+            caption = {
+                "start": current[0]["start"],
+                "end": max(float(item["end"]) for item in current),
+                "text": join_words(current),
+            }
+            if include_words:
+                caption["words"] = list(current)
+            captions.append(caption)
             current = []
         current.append(normalized)
     if current:
-        captions.append({"start": current[0]["start"], "end": current[-1]["end"], "text": join_words(current)})
+        caption = {
+            "start": current[0]["start"],
+            "end": max(float(item["end"]) for item in current),
+            "text": join_words(current),
+        }
+        if include_words:
+            caption["words"] = list(current)
+        captions.append(caption)
     return captions
+
+
+def segments_from_words(words: list[dict]) -> list[dict]:
+    """Builds transcript segments from measured words in chronological order.
+
+    Batched Whisper windows can overlap, so a word from the next generated
+    segment may start slightly before the final word of the preceding segment.
+    Sorting the measured words before regrouping preserves every timestamp while
+    producing the monotonic global word order required by ClipForge.
+    """
+    ordered = sorted(words, key=lambda item: float(item["start"]))
+    return captions_from_words(ordered, include_words=True)
 
 
 _progress_lock = threading.Lock()
@@ -148,6 +179,12 @@ def main() -> int:
         report_progress("transcribing", percent, eta)
 
     report_progress("finalizing", 100, 0)
+    if all_words:
+        segments = segments_from_words(all_words)
+        all_words = [word for segment in segments for word in segment["words"]]
+    else:
+        segments.sort(key=lambda item: float(item["start"]))
+
     document = {
         "language": info.language,
         "languageProbability": round(info.language_probability, 5),

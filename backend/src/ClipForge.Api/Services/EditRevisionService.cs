@@ -16,7 +16,8 @@ public sealed record EditLayout(
     double CropHeight = 1);
 public sealed record EditAudio(double Volume = 1, double FadeInSeconds = 0, double FadeOutSeconds = 0);
 public sealed record EditCaptionCue(string Id, double StartSeconds, double EndSeconds, string Text);
-public sealed record EditCaptions(bool Enabled, IReadOnlyList<EditCaptionCue> Cues);
+public sealed record EditCaptions(bool Enabled, IReadOnlyList<EditCaptionCue> Cues,
+    string Style = CaptionStyles.Karaoke, CaptionStyleOptions? StyleOptions = null);
 public sealed record EditDocument(
     int SchemaVersion,
     double StartSeconds,
@@ -159,6 +160,8 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
             document.Audio.FadeInSeconds + document.Audio.FadeOutSeconds > duration)
             throw new ArgumentException("Os fades não podem ser negativos nem ultrapassar juntos a duração do corte.");
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        var captionStyle = CaptionStyles.Normalize(document.Captions.Style);
+        CaptionStyles.NormalizeOptions(captionStyle, document.Captions.StyleOptions);
         foreach (var cue in document.Captions.Cues)
         {
             if (string.IsNullOrWhiteSpace(cue.Id) || !ids.Add(cue.Id))
@@ -202,6 +205,6 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
             clip.EndSeconds,
             new(),
             new(),
-            new(clip.SubtitlesEnabled, cues));
+            new(clip.SubtitlesEnabled, cues, clip.CaptionStyle, CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson)));
     }
 }

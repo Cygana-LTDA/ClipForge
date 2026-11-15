@@ -14,15 +14,48 @@ public sealed class AppPaths
 {
     public string Root { get; }
     public string RepositoryRoot => Directory.GetParent(Root)?.FullName ?? throw new InvalidOperationException("Raiz do repositório não encontrada.");
+    public string ClipsRoot => Path.Combine(RepositoryRoot, "Clips");
     public string WorkerScript => Path.Combine(RepositoryRoot, "worker", "transcription", "transcribe.py");
-    public AppPaths(string root) { Root = Path.GetFullPath(root); Directory.CreateDirectory(Path.Combine(Root, "database")); Directory.CreateDirectory(Path.Combine(Root, "projects")); Directory.CreateDirectory(Path.Combine(Root, "exports")); }
+    public AppPaths(string root) { Root = Path.GetFullPath(root); Directory.CreateDirectory(Path.Combine(Root, "database")); Directory.CreateDirectory(Path.Combine(Root, "projects")); Directory.CreateDirectory(Path.Combine(Root, "exports")); Directory.CreateDirectory(ClipsRoot); }
     public string Project(Guid id) => SafeUnderRoot(Path.Combine(Root, "projects", id.ToString("N")));
     public string Clip(Guid id) => SafeUnderRoot(Path.Combine(Root, "exports", id.ToString("N")));
+    public string ProjectClips(string projectName)
+    {
+        var candidate = ProjectClipsPath(projectName);
+        Directory.CreateDirectory(candidate);
+        return candidate;
+    }
+    public string ProjectClipsPath(string projectName)
+    {
+        var safeName = SanitizeDirectoryName(projectName);
+        if (IsReservedProjectClipsName(safeName))
+            throw new InvalidOperationException("'Originais' é reservado para vídeos-fonte; use outro nome de projeto para renderizar clips.");
+        var candidate = Path.GetFullPath(Path.Combine(ClipsRoot, safeName));
+        var root = Path.GetFullPath(ClipsRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Caminho de clips fora da área autorizada.");
+        return candidate;
+    }
+    public static bool IsReservedProjectClipsName(string projectName) =>
+        string.Equals(SanitizeDirectoryName(projectName), "Originais", StringComparison.OrdinalIgnoreCase);
+    public string ClipOutput(string projectName, int sequenceNumber, string title)
+    {
+        var fileName = $"{Math.Max(1, sequenceNumber):000} - {SanitizeDirectoryName(title)}.mp4";
+        return Path.Combine(ProjectClips(projectName), fileName);
+    }
     public string SafeUnderRoot(string candidate)
     {
         var full = Path.GetFullPath(candidate); var root = Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Caminho fora da área autorizada.");
         return full;
+    }
+
+    private static string SanitizeDirectoryName(string value)
+    {
+        var sanitized = string.Concat((string.IsNullOrWhiteSpace(value) ? "Projeto" : value.Trim())
+            .Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim().TrimEnd('.');
+        if (string.IsNullOrWhiteSpace(sanitized)) sanitized = "Projeto";
+        return sanitized.Length <= 120 ? sanitized : sanitized[..120].TrimEnd();
     }
 }
 

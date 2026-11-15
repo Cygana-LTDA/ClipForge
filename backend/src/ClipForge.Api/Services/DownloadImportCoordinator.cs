@@ -29,7 +29,7 @@ public sealed class DownloadImportCoordinator(
             await using var db = await factory.CreateDbContextAsync(ct);
             var canonicalUrl = string.IsNullOrWhiteSpace(metadata.WebpageUrl) ? url : metadata.WebpageUrl;
             var existing = await db.Projects.FirstOrDefaultAsync(p =>
-                (p.ExternalProvider == MediaProviders.Youtube && p.ExternalMediaId == metadata.Id) || p.SourceReference == canonicalUrl, ct);
+                (p.ExternalProvider == metadata.Provider && p.ExternalMediaId == metadata.Id) || p.SourceReference == canonicalUrl, ct);
             if (existing is not null)
             {
                 var active = await db.Jobs.FirstOrDefaultAsync(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download &&
@@ -55,22 +55,24 @@ public sealed class DownloadImportCoordinator(
 
             var id = Guid.NewGuid();
             var folder = paths.Project(id); Directory.CreateDirectory(folder);
+            var storageKey = metadata.Provider == MediaProviders.Youtube ? metadata.Id : $"{metadata.Provider}-{metadata.Id}";
+            var projectName = AppPaths.IsReservedProjectClipsName(metadata.Title) ? metadata.Title + " - Projeto" : metadata.Title;
             var project = new Project
             {
                 Id = id,
-                Name = metadata.Title,
-                OriginalFileName = $"{metadata.Id}.mp4",
-                SourcePath = downloadedVideos.PathFor(metadata.Id),
+                Name = projectName,
+                OriginalFileName = $"{storageKey}.mp4",
+                SourcePath = downloadedVideos.PathFor(storageKey),
                 DurationSeconds = metadata.DurationSeconds,
                 OriginalCreator = metadata.Uploader ?? "",
                 SourceReference = canonicalUrl,
-                ExternalProvider = MediaProviders.Youtube,
+                ExternalProvider = metadata.Provider,
                 ExternalMediaId = metadata.Id,
                 AuthorizationType = authorizationType.Trim(),
                 AuthorizationNotes = authorizationNotes?.Trim() ?? ""
             };
             var job = Job.Create(JobKinds.Download, projectId: id);
-            await File.WriteAllTextAsync(Path.Combine(folder, "download-request.json"), JsonSerializer.Serialize(new DownloadJobPayload(canonicalUrl, quality, metadata.Id)), ct);
+            await File.WriteAllTextAsync(Path.Combine(folder, "download-request.json"), JsonSerializer.Serialize(new DownloadJobPayload(canonicalUrl, quality, storageKey)), ct);
             try
             {
                 db.Projects.Add(project); db.Jobs.Add(job);

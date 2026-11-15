@@ -34,10 +34,13 @@ Abra `http://127.0.0.1:5173`. A API usa
 ## Fluxos preservados
 
 - upload de MP4, MOV ou MKV com confirmação de autorização;
-- consulta e importação autorizada do YouTube por yt-dlp;
+- consulta e importação autorizada do YouTube e de VODs/clips da Twitch por yt-dlp;
 - descoberta e aprovação manual de mídia monitorada;
 - transcrição e retranscrição atômica com timestamps por palavra;
-- criação manual de cortes, preview, SRT e renderização vertical;
+- cache PCM mono/16 kHz do áudio do Whisper, identificado por SHA-256 do vídeo-fonte e reutilizado entre tentativas e reinicializações;
+- criação unitária ou em lote de cortes com renderização assíncrona automática;
+- numeração, título e descrição derivados da transcrição quando não informados;
+- legendas ASS animadas, destaque sincronizado de palavras e motion graphics;
 - consulta de lotes editoriais históricos;
 - ajuste ancorado em palavras, aprovação, rejeição e promoção de candidatos
   históricos para `Clip`;
@@ -51,6 +54,12 @@ Abra `http://127.0.0.1:5173`. A API usa
 - preparação aprovada de lotes editoriais e importação manual de métricas reais;
 - download do resultado renderizado.
 
+Os MP4 finais são organizados automaticamente em
+`Clips\{Nome do Projeto}\{Número} - {Título}.mp4`. A pasta do projeto é criada
+no primeiro render e não há uma etapa manual de confirmação da renderização.
+Vídeos baixados ficam em `Clips\Originais`; instalações antigas que já apontam
+para `videos\` continuam válidas e nenhum arquivo é movido automaticamente.
+
 Análises antigas e seus candidatos continuam no SQLite. Novos lotes só nascem
 de importação explícita de arquivo; não há inferência local. Jobs `analyze`
 deixados como `queued` ou `running` por uma versão anterior são encerrados como
@@ -60,7 +69,9 @@ deixados como `queued` ou `running` por uma versão anterior são encerrados com
 
 A Skill versionada está em
 `skills/clipforge-editorial-selection/SKILL.md`. Use-a com o arquivo baixado na
-área **Pacotes e candidatos**. A versão atual 1.1.0 aceita
+área **Pacotes e candidatos**. A versão atual 1.2.0 faz cobertura cronológica
+completa em blocos e uma segunda passagem global para boundaries, diversidade,
+deduplicação e ranking; ela aceita
 `clipforge.analysis-package` v1 e responde somente com
 `clipforge.candidate-import` v2 contendo proveniência e `candidateDocument` v2;
 depois, importe esse JSON na mesma área. A v1.0.0 está arquivada para comparação.
@@ -77,6 +88,8 @@ A configuração principal fica em
 - `Storage`: raiz dos dados e limites de armazenamento;
 - `Youtube` e `Discovery`: yt-dlp, runtime JavaScript e monitoramento;
 - `Worker`: Python, modelo Whisper, idioma, threads, lote e hotwords.
+- `JobQueue`: um download, uma transcrição e até dois renders; o orçamento
+  pesado permite dois renders ou uma transcrição junto de um render.
 
 O perfil padrão usa `small.en`, inglês, 10 threads e lote 8. Não altere o
 modelo sem uma regressão comparável de qualidade e sincronismo.
@@ -104,7 +117,9 @@ transcrição real.
 
 ## Dados locais
 
-Banco, vídeos, transcrições, modelos e renders ficam fora do Git. O SQLite é
+Banco, vídeos, transcrições, modelos e renders ficam fora do Git. Os renders
+finais ficam em `Clips\{Nome do Projeto}` e os downloads novos em
+`Clips\Originais`. O SQLite é
 evoluído por migrations; as tabelas e colunas de análises locais permanecem
 para compatibilidade histórica e não devem ser removidas de forma destrutiva.
 

@@ -22,6 +22,8 @@ builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite($"Data Sourc
 builder.Services.AddSingleton<ProcessRunner>();
 builder.Services.AddSingleton<IExternalProcessRunner>(sp => sp.GetRequiredService<ProcessRunner>());
 builder.Services.AddSingleton<MediaService>();
+builder.Services.AddSingleton<TranscriptionAudioCache>();
+builder.Services.AddSingleton<RenderValidationService>();
 builder.Services.AddSingleton<TranscriptService>();
 builder.Services.AddSingleton<TranscriptRevisionService>();
 builder.Services.AddSingleton<YoutubeDownloadService>();
@@ -38,6 +40,7 @@ builder.Services.AddSingleton<AnalysisExchangeService>();
 builder.Services.AddSingleton<CandidateReviewService>();
 builder.Services.AddSingleton<EditorialQualityService>();
 builder.Services.AddSingleton<EditRevisionService>();
+builder.Services.AddSingleton<ClipProductionService>();
 builder.Services.AddSingleton<WaveformService>();
 builder.Services.AddSingleton<PerformanceImportService>();
 builder.Services.AddSingleton<SandboxPerformanceProviderService>();
@@ -160,11 +163,18 @@ app.MapGet("/api/analyses/{id:guid}/candidates", async (Guid id, IDbContextFacto
 });
 
 app.MapPut("/api/candidates/{id:guid}/review", async (Guid id, UpdateCandidateReviewRequest input,
-    CandidateReviewService reviews, CancellationToken ct) =>
+    CandidateReviewService reviews, ClipProductionService production, CancellationToken ct) =>
 {
     try
     {
         var result = await reviews.UpdateAsync(id, input, ct);
+        if (result.Candidate.ReviewState == CandidateReviewStates.Approved)
+        {
+            var promotion = await reviews.PromoteAsync(id,
+                new PromoteCandidateRequest(input.SubtitlesEnabled, input.CaptionStyle, input.CaptionStyleOptions), ct);
+            await production.ScheduleRenderAsync(promotion.Clip.Id, ct);
+            result.Candidate.PromotedClipId = promotion.Clip.Id;
+        }
         return Results.Ok(ClipCandidateDto.From(result.Candidate, result.CurrentRevisionId));
     }
     catch (KeyNotFoundException) { return Results.NotFound(); }
@@ -175,11 +185,12 @@ app.MapPut("/api/candidates/{id:guid}/review", async (Guid id, UpdateCandidateRe
 });
 
 app.MapPost("/api/candidates/{id:guid}/promote", async (Guid id, PromoteCandidateRequest input,
-    CandidateReviewService reviews, CancellationToken ct) =>
+    CandidateReviewService reviews, ClipProductionService production, CancellationToken ct) =>
 {
     try
     {
         var result = await reviews.PromoteAsync(id, input, ct);
+        await production.ScheduleRenderAsync(result.Clip.Id, ct);
         return result.AlreadyPromoted
             ? Results.Ok(ClipDto.From(result.Clip))
             : Results.Created($"/api/clips/{result.Clip.Id}", ClipDto.From(result.Clip));
@@ -245,11 +256,13 @@ app.MapPost("/api/clips/{id:guid}/edit-revisions", async (
     Guid id,
     CreateEditRevisionRequest input,
     EditRevisionService edits,
+    ClipProductionService production,
     CancellationToken ct) =>
 {
     try
     {
         var revision = await edits.CreateAsync(id, input, ct);
+        await production.ScheduleRenderAsync(id, ct);
         return Results.Created($"/api/clips/{id}/edit-revisions/{revision.Id}", revision);
     }
     catch (KeyNotFoundException) { return Results.NotFound(); }
@@ -263,9 +276,15 @@ app.MapPut("/api/clips/{id:guid}/edit", async (
     Guid id,
     SelectEditRevisionRequest input,
     EditRevisionService edits,
+    ClipProductionService production,
     CancellationToken ct) =>
 {
-    try { return Results.Ok(await edits.SelectAsync(id, input, ct)); }
+    try
+    {
+        var revision = await edits.SelectAsync(id, input, ct);
+        await production.ScheduleRenderAsync(id, ct);
+        return Results.Ok(revision);
+    }
     catch (KeyNotFoundException) { return Results.NotFound(); }
     catch (InvalidOperationException ex) { return Results.Conflict(new { error = ex.Message }); }
 });
@@ -331,11 +350,13 @@ app.MapGet("/api/editorial-preparation/proposals", async (EditorialPreparationSe
 app.MapPost("/api/editorial-preparation/batches", async (
     PrepareEditorialBatchRequest input,
     EditorialPreparationService preparation,
+    HttpResponse response,
     CancellationToken ct) =>
 {
     try
     {
         var batch = await preparation.PrepareAsync(input, ct);
+        response.Headers["X-ClipForge-Preparation-Milliseconds"] = batch.PreparationMilliseconds.ToString();
         return Results.File(batch.Content, "application/zip", batch.FileName);
     }
     catch (KeyNotFoundException) { return Results.NotFound(); }
@@ -513,10 +534,13 @@ app.MapPost("/api/projects", async (HttpRequest request, AppPaths paths, MediaSe
         var probe = await media.ProbeAsync(sourcePath, ct);
         if (!probe.HasVideo) throw new InvalidOperationException("O arquivo não contém uma trilha de vídeo válida.");
 
+        var projectName = string.IsNullOrWhiteSpace(form["name"]) ? Path.GetFileNameWithoutExtension(file.FileName) : form["name"].ToString().Trim();
+        if (AppPaths.IsReservedProjectClipsName(projectName))
+            throw new InvalidOperationException("'Originais' é reservado para vídeos-fonte; escolha outro nome para o projeto.");
         var project = new Project
         {
             Id = id,
-            Name = string.IsNullOrWhiteSpace(form["name"]) ? Path.GetFileNameWithoutExtension(file.FileName) : form["name"].ToString().Trim(),
+            Name = projectName,
             OriginalFileName = Path.GetFileName(file.FileName),
             SourcePath = sourcePath,
             DurationSeconds = probe.DurationSeconds,
@@ -603,16 +627,31 @@ app.MapGet("/api/projects/{id:guid}/jobs/active", async (Guid id, IDbContextFact
     return Results.Ok(new { job = result });
 });
 
-app.MapPost("/api/projects/{id:guid}/clips", async (Guid id, CreateClipRequest input, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
+app.MapPost("/api/projects/{id:guid}/clips", async (Guid id, CreateClipRequest input, ClipProductionService production, CancellationToken ct) =>
 {
-    await using var db = await factory.CreateDbContextAsync(ct);
-    var project = await db.Projects.FindAsync([id], ct);
-    if (project is null) return Results.NotFound();
-    var error = ProjectValidation.ValidateInterval(input.StartSeconds, input.EndSeconds, project.DurationSeconds);
-    if (error is not null) return Results.BadRequest(new { error });
-    var clip = new Clip { Id = Guid.NewGuid(), ProjectId = id, Title = string.IsNullOrWhiteSpace(input.Title) ? "Novo corte" : input.Title.Trim(), StartSeconds = input.StartSeconds, EndSeconds = input.EndSeconds, SubtitlesEnabled = input.SubtitlesEnabled };
-    db.Clips.Add(clip); await db.SaveChangesAsync(ct);
-    return Results.Created($"/api/clips/{clip.Id}", ClipDto.From(clip));
+    try
+    {
+        var result = (await production.CreateAsync(id, [input], ct))[0];
+        return Results.Created($"/api/clips/{result.Clip.Id}", ClipDto.From(result.Clip));
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+app.MapPost("/api/projects/{id:guid}/clips/batch", async (Guid id, CreateClipBatchRequest input, ClipProductionService production, CancellationToken ct) =>
+{
+    try
+    {
+        var result = await production.CreatePipelineAsync(id, input.Clips, input.RequestId, stopOnFailure: false, ct);
+        return Results.Accepted($"/api/projects/{id}/clips", new
+        {
+            clips = result.Created.Select(item => ClipDto.From(item.Clip)),
+            jobs = result.Created.Select(item => JobDto.From(item.Job)),
+            failures = result.Failures
+        });
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
 });
 
 app.MapGet("/api/projects/{id:guid}/clips", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
@@ -621,14 +660,14 @@ app.MapGet("/api/projects/{id:guid}/clips", async (Guid id, IDbContextFactory<Ap
     return Results.Ok((await db.Clips.AsNoTracking().Where(c => c.ProjectId == id).ToListAsync(ct)).OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
 });
 
-app.MapPost("/api/clips/{id:guid}/render", async (Guid id, IDbContextFactory<AppDbContext> factory, JobQueue queue, CancellationToken ct) =>
+app.MapPost("/api/clips/{id:guid}/render", async (Guid id, ClipProductionService production, CancellationToken ct) =>
 {
-    await using var db = await factory.CreateDbContextAsync(ct);
-    var clip = await db.Clips.FindAsync([id], ct); if (clip is null) return Results.NotFound();
-    var active = await db.Jobs.FirstOrDefaultAsync(j => j.ClipId == id && j.Kind == JobKinds.Render && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running), ct);
-    if (active is not null) return Results.Accepted($"/api/jobs/{active.Id}", JobDto.From(active));
-    var job = Job.Create(JobKinds.Render, clip.ProjectId, id); job.EditRevisionId = clip.CurrentEditRevisionId; db.Jobs.Add(job); clip.Status = "queued"; await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);
-    return Results.Accepted($"/api/jobs/{job.Id}", JobDto.From(job));
+    try
+    {
+        var job = await production.ScheduleRenderAsync(id, ct);
+        return Results.Accepted($"/api/jobs/{job.Id}", JobDto.From(job));
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
 });
 
 app.MapGet("/api/clips/{id:guid}/download", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>

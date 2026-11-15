@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Data;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -14,7 +13,7 @@ public sealed class CandidateReviewService(
     IDbContextFactory<AppDbContext> factory,
     ITranscriptSnapshotReader snapshotReader)
 {
-    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _promotionLocks = new();
+    private readonly SemaphoreSlim _promotionLock = new(1, 1);
 
     public async Task<CandidateReviewResult> UpdateAsync(
         Guid candidateId,
@@ -84,8 +83,7 @@ public sealed class CandidateReviewService(
         PromoteCandidateRequest request,
         CancellationToken ct)
     {
-        var gate = _promotionLocks.GetOrAdd(candidateId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(ct);
+        await _promotionLock.WaitAsync(ct);
         try
         {
             await using var db = await factory.CreateDbContextAsync(ct);
@@ -112,17 +110,29 @@ public sealed class CandidateReviewService(
             if (candidate.ReviewState != CandidateReviewStates.Approved)
                 throw new InvalidOperationException("Aprove o candidato antes de transformá-lo em corte.");
 
-            var projectDuration = await db.Projects.Where(item => item.Id == candidate.AnalysisRun.ProjectId)
-                .Select(item => (double?)item.DurationSeconds).FirstOrDefaultAsync(ct)
+            var project = await db.Projects.FirstOrDefaultAsync(item => item.Id == candidate.AnalysisRun.ProjectId, ct)
                 ?? throw new InvalidOperationException("O projeto do candidato não existe mais.");
-            var intervalError = ProjectValidation.ValidateInterval(candidate.StartSeconds, candidate.EndSeconds, projectDuration);
+            var intervalError = ProjectValidation.ValidateInterval(candidate.StartSeconds, candidate.EndSeconds, project.DurationSeconds);
             if (intervalError is not null) throw new InvalidOperationException(intervalError);
+
+            var sequenceNumber = (await db.Clips.Where(item => item.ProjectId == project.Id)
+                .Select(item => (int?)item.SequenceNumber).MaxAsync(ct) ?? 0) + 1;
+            var metadata = await TranscriptService.CreateClipMetadataAsync(
+                project.TranscriptJsonPath, candidate.StartSeconds, candidate.EndSeconds, candidate.Title, ct);
+            var candidateDescription = string.Join(" ", new[] { candidate.Hook, candidate.Justification }
+                .Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim()));
+            var captionStyle = CaptionStyles.Normalize(request.CaptionStyle);
+            var captionStyleOptions = CaptionStyles.NormalizeOptions(captionStyle, request.CaptionStyleOptions);
 
             var clip = new Clip
             {
                 Id = Guid.NewGuid(),
                 ProjectId = candidate.AnalysisRun.ProjectId,
-                Title = string.IsNullOrWhiteSpace(candidate.Title) ? "Corte sugerido" : candidate.Title.Trim(),
+                SequenceNumber = sequenceNumber,
+                Title = metadata.Title,
+                Description = string.IsNullOrWhiteSpace(candidateDescription) ? metadata.Description : candidateDescription[..Math.Min(1000, candidateDescription.Length)],
+                CaptionStyle = captionStyle,
+                CaptionStyleOptionsJson = CaptionStyles.SerializeOptions(captionStyleOptions),
                 StartSeconds = candidate.StartSeconds,
                 EndSeconds = candidate.EndSeconds,
                 SubtitlesEnabled = request.SubtitlesEnabled,
@@ -137,7 +147,7 @@ public sealed class CandidateReviewService(
         }
         finally
         {
-            gate.Release();
+            _promotionLock.Release();
         }
     }
 

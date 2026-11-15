@@ -132,12 +132,19 @@ public sealed class TranscriptRevisionService(
 
         var maximumDuration = Math.Max(document.Duration, projectDuration) + 1;
         double previousStart = -1;
-        foreach (var word in words)
+        for (var index = 0; index < words.Count; index++)
         {
-            if (string.IsNullOrWhiteSpace(word.Text) || !double.IsFinite(word.Start) || !double.IsFinite(word.End) ||
-                word.Start < 0 || word.End < word.Start || word.End > maximumDuration ||
-                word.Start + TranscriptTimingContract.TimestampToleranceSeconds < previousStart)
-                return "Timestamps por palavra ausentes, fora de ordem ou fora da duração do vídeo.";
+            var word = words[index];
+            if (string.IsNullOrWhiteSpace(word.Text))
+                return $"A palavra {index} não possui texto utilizável.";
+            if (!double.IsFinite(word.Start) || !double.IsFinite(word.End))
+                return $"A palavra {index} possui timestamp não finito (início {word.Start:R}, fim {word.End:R}).";
+            if (word.Start < 0 || word.End < word.Start)
+                return $"A palavra {index} possui intervalo inválido (início {word.Start:R}, fim {word.End:R}).";
+            if (word.End > maximumDuration)
+                return $"A palavra {index} termina fora da duração do vídeo (fim {word.End:R}, limite {maximumDuration:R}).";
+            if (word.Start + TranscriptTimingContract.TimestampToleranceSeconds < previousStart)
+                return $"As palavras estão fora de ordem na posição {index} (início {word.Start:R}, início anterior {previousStart:R}).";
             previousStart = word.Start;
         }
         return null;

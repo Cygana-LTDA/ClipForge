@@ -71,12 +71,14 @@ válida continua representável. O fingerprint torna a reimportação idempotent
 ### Skill editorial
 
 `skills/clipforge-editorial-selection` é um artefato versionado e externo ao
-runtime. A versão atual 1.1.0 aceita somente `clipforge.analysis-package` v1 e
+runtime. A versão atual 1.2.0 aceita somente `clipforge.analysis-package` v1 e
 produz `clipforge.candidate-import` v2 com proveniência e `candidateDocument`
-v2. A versão 1.0.0 está arquivada para comparação e compatibilidade. A Skill
-interpreta tipo, objetivo, gancho, contexto, desenvolvimento e payoff; ela não
-executa nem replica mapeamento temporal, validação de schema, refinamento de
-boundaries, deduplicação, ranking ou persistência.
+v2. A primeira passagem cobre cronologicamente todas as palavras em blocos e
+extrai um pool provisório; a segunda compara o pool completo, ajusta limites por
+índices oficiais, remove redundância, aumenta diversidade e ordena o conjunto
+final. A versão 1.0.0 está arquivada para comparação e compatibilidade. O
+backend ainda executa validação, mapeamento temporal, refinamento e
+deduplicação determinísticos antes de persistir.
 
 A rubrica exige intervalos contíguos, gancho literal e evidências por índices,
 rejeita candidatos incompletos, redundantes, inventados ou dependentes de
@@ -132,27 +134,53 @@ concluídos, candidatos, revisões e clips não são alterados.
 
 ### Fila
 
-`JobQueue` possui um consumidor para os trabalhos pesados ainda suportados:
+`JobQueue` despacha jobs persistidos para três lanes independentes:
 
 ```text
-download → transcrição → renderização
+download (1) ────────────────────────────────────────────────
+transcrição (1) ──┐
+                  ├─ orçamento pesado: 2 slots
+renderização (2) ─┘
 ```
 
-Download, Whisper e FFmpeg não concorrem entre si dentro do processo. A fila
-mantém cancelamento, recuperação após reinício e limpeza específica de
-downloads incompletos.
+Com a configuração padrão, dois renders podem coexistir; uma transcrição
+reserva um slot e pode coexistir com um render, mas nunca com dois. Transcrição
+em espera tem precedência no próximo slot para evitar starvation. Download tem
+limite próprio e não bloqueia as lanes de CPU. Jobs `running` voltam a `queued`
+no startup, cancelamentos são persistidos e IDs duplicados não são novamente
+despachados. Os limites ficam em `JobQueue` no `appsettings.json` e são
+restringidos aos máximos seguros 1/1/2.
 
 ### Transcrição
 
-O worker Python usa faster-whisper com timestamps e confiança por palavra. Uma
-retranscrição escreve uma nova revisão em diretório próprio; só depois de
-validada ela se torna atual. Falha ou cancelamento preserva a revisão anterior.
+O worker Python usa faster-whisper com timestamps e confiança por palavra. O
+áudio exato de entrada é PCM s16le mono/16 kHz, armazenado no cache do projeto
+sob o SHA-256 completo do vídeo-fonte. Manifesto, hash do áudio e ffprobe são
+revalidados após reinicializações; mudança da fonte cria outra identidade e
+remove apenas caches antigos gerenciados. Uma retranscrição escreve uma nova
+revisão em diretório próprio; só depois de validada ela se torna atual. Falha de
+worker ou validação preserva a revisão anterior e o cache de áudio.
 
 ### Mídia e download
 
-FFmpeg/ffprobe inspecionam, extraem áudio, criam SRT e renderizam H.264/AAC em
-1080×1920. yt-dlp usa contratos JSON e entrega o arquivo validado ao mesmo
-modelo `Project` do upload. Descoberta não autoriza nem inicia download.
+FFmpeg/ffprobe inspecionam, extraem áudio, criam SRT e renderizam com libx264
+medium/CRF 20, AAC 192k, 1080×1920 e 60 fps. Antes da promoção atômica do MP4,
+o validador confere arquivo/tamanho, duração, decodificação de vídeo e áudio,
+orientação, codecs e o ASS que materializa legendas e caption style. yt-dlp usa
+contratos JSON e entrega fontes novas em `Clips/Originais`; caminhos antigos em
+`videos/` continuam reconhecidos sem movimentação automática.
+
+### Pipeline de produção e métricas
+
+Cada item de um lote recebe número, metadados, `Clip` e `Job` em um commit
+próprio. Só então é enfileirado, permitindo sobrepor o primeiro render à
+preparação dos itens seguintes. `requestId` gera `ProductionKey` estável para
+repetições idempotentes; falhas posteriores são relatadas por item. Aprovação
+explícita e dry-run permanecem no helper da Skill.
+
+`Job.StageTimingsJson` mede espera, preparação, extração/cache, transcrição,
+render e validação. `AnalysisRun.StageTimingsJson` mede importação/seleção e o
+ZIP editorial registra o tempo de preparação no manifesto e no header HTTP.
 
 ## Fluxos atuais
 
@@ -188,5 +216,5 @@ Renderização manual existente
 - timestamps confiáveis vêm das palavras da revisão local;
 - candidatos nunca sobrescrevem transcrições;
 - revisão antiga não pode ser promovida contra uma transcrição atual diferente;
-- promoção não renderiza automaticamente;
+- promoção aprovada agenda render automaticamente, sem autorizar publicação;
 - mídia só é baixada após autorização explícita.

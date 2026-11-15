@@ -10,7 +10,7 @@ public static class AnalysisExchangeContract
     public const int LegacyCandidateImportSchemaVersion = 1;
     public const int CandidateImportSchemaVersion = 2;
     public const string EditorialSkillName = "clipforge-editorial-selection";
-    public const string CurrentEditorialSkillVersion = "1.1.0";
+    public const string CurrentEditorialSkillVersion = "1.2.0";
     public const string CurrentEditorialRubricVersion = "1.0.0";
     public const int MaximumImportCharacters = 262_144;
 }

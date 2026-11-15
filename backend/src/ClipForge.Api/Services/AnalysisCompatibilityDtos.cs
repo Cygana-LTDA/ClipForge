@@ -36,7 +36,8 @@ public sealed record AnalysisRunDto(
     int CompletedChunks,
     int FailedChunks,
     int CandidateCount,
-    IReadOnlyList<CandidateValidationError> ValidationErrors)
+    IReadOnlyList<CandidateValidationError> ValidationErrors,
+    IReadOnlyDictionary<string, PipelineStageTiming> Timings)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -50,7 +51,7 @@ public sealed record AnalysisRunDto(
         run.CreatedAt, run.StartedAt, run.CompletedAt, run.Chunks.Count,
         run.Chunks.Count(chunk => chunk.Status == AnalysisChunkStatuses.Completed),
         run.Chunks.Count(chunk => chunk.Status == AnalysisChunkStatuses.Failed), run.Candidates.Count,
-        ReadValidationErrors(run));
+        ReadValidationErrors(run), PipelineTimings.Read(run.StageTimingsJson));
 
     private static IReadOnlyList<CandidateValidationError> ReadValidationErrors(AnalysisRun run)
     {

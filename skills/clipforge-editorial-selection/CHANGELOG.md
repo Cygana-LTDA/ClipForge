@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Adds complete chronological block coverage followed by a global consolidation pass.
+- Makes global boundary adjustment, semantic deduplication, diversity, and final ordering explicit while preserving word-index-only output.
+
 ## 1.1.0
 
 - Changes the output envelope from `clipforge.candidate-import` v1 to v2.

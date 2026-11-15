@@ -1,0 +1,377 @@
+{
+  "contract": "clipforge.candidate-import",
+  "schemaVersion": 2,
+  "projectId": "9dfbc846-f856-4952-919a-df8709555b12",
+  "transcriptRevisionId": "22661aad-de33-4679-8ae0-5a770da235fe",
+  "transcriptContentHash": "08bb91714ab88ffe9c5afa58b9f51d04da190df8f26a8e927782046f3d3e9937",
+  "producer": {
+    "skillName": "clipforge-editorial-selection",
+    "skillVersion": "1.1.0",
+    "rubricVersion": "1.0.0"
+  },
+  "candidateDocument": {
+    "schemaVersion": 2,
+    "candidates": [
+      {
+        "startWordIndex": 650,
+        "endWordIndex": 690,
+        "title": "O golpe de US$ 200 milhões e a aposentadoria",
+        "hook": "$200 million, almost a quarter billion dollars.",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 650, "endWordIndex": 656 },
+          { "startWordIndex": 657, "endWordIndex": 668 },
+          { "startWordIndex": 673, "endWordIndex": 689 }
+        ],
+        "justification": "A cifra abre o trecho com impacto, a conversa estabelece que esse será o último trabalho e a observação sobre o risco de morrer cedo depois da aposentadoria fecha a piada.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 8,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 1154,
+        "endWordIndex": 1324,
+        "title": "A discussão pós-golpe vira guerra de costas",
+        "hook": "Really? Now? Yeah. Now, sugar.",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 1154, "endWordIndex": 1185 },
+          { "startWordIndex": 1202, "endWordIndex": 1256 },
+          { "startWordIndex": 1268, "endWordIndex": 1314 }
+        ],
+        "justification": "A abertura já instala o conflito, as provocações escalam até o insulto sobre a Costa Oeste e o trecho termina com Franklin saindo irritado enquanto tentam chamá-lo de volta.",
+        "scores": {
+          "hookStrength": 7,
+          "selfContainment": 8,
+          "payoff": 8,
+          "clarity": 8,
+          "value": 8,
+          "pacing": 8,
+          "contentFit": 8
+        }
+      },
+      {
+        "startWordIndex": 1477,
+        "endWordIndex": 1602,
+        "title": "A escolha A, B ou C de Franklin",
+        "hook": "But the feds, man. The feds have told me to kill Trevor.",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 1477, "endWordIndex": 1495 },
+          { "startWordIndex": 1524, "endWordIndex": 1580 },
+          { "startWordIndex": 1581, "endWordIndex": 1602 }
+        ],
+        "justification": "O trecho apresenta imediatamente a ordem para matar Trevor, transforma o dilema em três opções com contagem regressiva e entrega a resposta desafiadora de Franklin seguida pela reação sarcástica.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 8,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 1626,
+        "endWordIndex": 1772,
+        "title": "A defesa de Trevor antes da decisão final",
+        "hook": "Trevor is very crazy He is very insane",
+        "narrativeRecipe": "informative",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 1626, "endWordIndex": 1652 },
+          { "startWordIndex": 1671, "endWordIndex": 1701 },
+          { "startWordIndex": 1702, "endWordIndex": 1772 }
+        ],
+        "justification": "A opinião começa com o contraste entre a loucura e o bom coração de Trevor, compara as falhas de Michael e conclui que não faz sentido matar nenhum integrante do trio principal.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 9,
+          "clarity": 7,
+          "value": 9,
+          "pacing": 7,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 2015,
+        "endWordIndex": 2076,
+        "title": "Lamar é a escolha certa no caos",
+        "hook": "What's up, homie? Man, things are kinda fucked up right now, dawg.",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 2015, "endWordIndex": 2026 },
+          { "startWordIndex": 2027, "endWordIndex": 2055 },
+          { "startWordIndex": 2056, "endWordIndex": 2076 }
+        ],
+        "justification": "Franklin apresenta a crise, Lamar responde com lealdade e humor e a reação final confirma o valor da parceria sem exigir contexto adicional.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 8,
+          "clarity": 9,
+          "value": 8,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 2082,
+        "endWordIndex": 2134,
+        "title": "A declaração de lealdade sai do controle",
+        "hook": "So you ain't the Mercurio motherfucker you frontin' ass, huh?",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 2082, "endWordIndex": 2091 },
+          { "startWordIndex": 2092, "endWordIndex": 2114 },
+          { "startWordIndex": 2115, "endWordIndex": 2134 }
+        ],
+        "justification": "A provocação inicial leva Franklin a reafirmar a importância dos amigos e da família, e a emoção de Lamar vira uma quebra cômica inesperada com reação imediata.",
+        "scores": {
+          "hookStrength": 7,
+          "selfContainment": 8,
+          "payoff": 9,
+          "clarity": 8,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 2234,
+        "endWordIndex": 2277,
+        "title": "O poder da amizade contra Trevor",
+        "hook": "You gotta do it for your friend, it's all about friendship, chat!",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 2234, "endWordIndex": 2245 },
+          { "startWordIndex": 2246, "endWordIndex": 2267 },
+          { "startWordIndex": 2268, "endWordIndex": 2277 }
+        ],
+        "justification": "A abertura transforma a ação em uma missão de amizade, a repetição aumenta a energia e o grito final para Trevor funciona como virada cômica e encerramento.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 7,
+          "payoff": 7,
+          "clarity": 6,
+          "value": 8,
+          "pacing": 7,
+          "contentFit": 8
+        }
+      },
+      {
+        "startWordIndex": 2290,
+        "endWordIndex": 2469,
+        "title": "O plano para eliminar todas as pontas soltas",
+        "hook": "You got a lot of old friends I think need to be re -educated.",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 2290, "endWordIndex": 2323 },
+          { "startWordIndex": 2330, "endWordIndex": 2429 },
+          { "startWordIndex": 2430, "endWordIndex": 2469 }
+        ],
+        "justification": "A ameaça de reeducar velhos amigos instala o problema, o grupo enumera os alvos e justifica as pontas soltas, e o fechamento transforma a conversa em um plano de ação com Lester.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 8,
+          "clarity": 8,
+          "value": 8,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 2664,
+        "endWordIndex": 2752,
+        "title": "O trio lendário e a lealdade de Lamar",
+        "hook": "The trio is so legendary, bro.",
+        "narrativeRecipe": "storytelling",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 2664, "endWordIndex": 2688 },
+          { "startWordIndex": 2691, "endWordIndex": 2724 },
+          { "startWordIndex": 2731, "endWordIndex": 2752 }
+        ],
+        "justification": "O comentário inicial valoriza a dificuldade de contar três histórias, a cena demonstra a lealdade entre os personagens e o afeto por Lamar entrega um fechamento emocional claro.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 9,
+          "clarity": 8,
+          "value": 9,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 3237,
+        "endWordIndex": 3397,
+        "title": "A lição de capitalismo antes do adeus",
+        "hook": "Ain't that a bitch? You know, Devin, the way I see it,",
+        "narrativeRecipe": "humor_stream",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 3237, "endWordIndex": 3279 },
+          { "startWordIndex": 3280, "endWordIndex": 3316 },
+          { "startWordIndex": 3320, "endWordIndex": 3397 }
+        ],
+        "justification": "O monólogo promete duas críticas ao capitalismo, desenvolve outsourcing e offshoring com ironia e converte a segunda ideia em uma despedida sombria e completa para Devin.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 9,
+          "value": 9,
+          "pacing": 9,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 3496,
+        "endWordIndex": 3589,
+        "title": "San Andreas foi o ponto de virada",
+        "hook": "I can feel the difference in each game, literally, bro.",
+        "narrativeRecipe": "informative",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 3496, "endWordIndex": 3518 },
+          { "startWordIndex": 3519, "endWordIndex": 3539 },
+          { "startWordIndex": 3569, "endWordIndex": 3589 }
+        ],
+        "justification": "A abertura propõe comparar a evolução entre os jogos, o meio destaca os saltos entre GTA III, Vice City e GTA IV, e o final define San Andreas como o ponto de virada com exemplos concretos.",
+        "scores": {
+          "hookStrength": 8,
+          "selfContainment": 8,
+          "payoff": 8,
+          "clarity": 7,
+          "value": 8,
+          "pacing": 7,
+          "contentFit": 9
+        }
+      },
+      {
+        "startWordIndex": 3618,
+        "endWordIndex": 3724,
+        "title": "Por que GTA V levou a série ao mainstream",
+        "hook": "GTA 5 was the game that steals the motherfucking cake.",
+        "narrativeRecipe": "informative",
+        "narrativeElements": {
+          "hook": "present",
+          "context": "present",
+          "development": "present",
+          "payoff": "present",
+          "selfContainment": "present",
+          "clarity": "present"
+        },
+        "evidence": [
+          { "startWordIndex": 3618, "endWordIndex": 3640 },
+          { "startWordIndex": 3641, "endWordIndex": 3677 },
+          { "startWordIndex": 3693, "endWordIndex": 3724 }
+        ],
+        "justification": "A afirmação de que GTA V supera os anteriores funciona como gancho, a comparação com San Andreas explica a escala do salto e o trecho conclui com a chegada ao mainstream e a avaliação de que o jogo ainda se sustenta.",
+        "scores": {
+          "hookStrength": 9,
+          "selfContainment": 9,
+          "payoff": 9,
+          "clarity": 8,
+          "value": 9,
+          "pacing": 8,
+          "contentFit": 9
+        }
+      }
+    ]
+  }
+}

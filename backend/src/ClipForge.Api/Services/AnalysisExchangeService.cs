@@ -128,6 +128,7 @@ public sealed class AnalysisExchangeService(
         string importJson,
         CancellationToken ct)
     {
+        var importTimer = PipelineTimings.Start();
         var envelope = CandidateImportEnvelopeParser.Parse(importJson);
         if (!envelope.IsValid)
             throw Rejected("O envelope de importação é inválido.", envelope.Errors);
@@ -251,6 +252,8 @@ public sealed class AnalysisExchangeService(
         foreach (var candidate in validation.Candidates)
             run.Candidates.Add(Materialize(run, snapshot, candidate));
         ApplyDeduplication(run, snapshot);
+        run.StageTimingsJson = PipelineTimings.Record(run.StageTimingsJson, "selection_import", importTimer.Elapsed,
+            $"accepted={run.Candidates.Count};rejected={validation.Errors.Count}");
 
         db.AnalysisRuns.Add(run);
         try
