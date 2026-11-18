@@ -1,0 +1,4 @@
+interface:
+  display_name: "ClipForge End to End"
+  short_description: "Execute o pipeline completo do ClipForge"
+  default_prompt: "Use $clipforge-end-to-end para transformar um projeto autorizado em clipes verticais validados."

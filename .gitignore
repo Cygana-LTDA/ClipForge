@@ -33,4 +33,6 @@ data/*
 *.pth
 *.log
 .DS_Store
-/videos
+/Clips/
+/videos/
+/pacotes/

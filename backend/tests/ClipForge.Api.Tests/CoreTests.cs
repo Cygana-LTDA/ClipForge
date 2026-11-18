@@ -194,6 +194,41 @@ public sealed class YoutubeDownloadTests
     }
 
     [Fact]
+    public async Task Live_download_from_start_passes_the_experimental_flag_to_every_attempt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-live-download-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        var runner = new StubProcessRunner(
+            (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
+            streamWithCallbacks: (_, arguments, _, _, _) =>
+            {
+                var output = DownloadOutputPath(arguments);
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                File.WriteAllBytes(output, [0, 1, 2, 3]);
+                return Task.FromResult(new ProcessResult(0, "", ""));
+            });
+        try
+        {
+            await CreateService(runner).DownloadAsync(
+                "https://www.youtube.com/live/abc123", "1080p", folder, _ => { }, default, liveFromStart: true);
+
+            var download = Assert.Single(runner.Calls, call => call.Arguments.Contains("--output"));
+            Assert.Contains("--live-from-start", download.Arguments);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public void Historical_download_payload_defaults_live_from_start_to_false()
+    {
+        var payload = JsonSerializer.Deserialize<DownloadJobPayload>(
+            """{"Url":"https://youtu.be/abc123","Quality":"720p","VideoId":"abc123"}""");
+
+        Assert.NotNull(payload);
+        Assert.False(payload.LiveFromStart);
+    }
+
+    [Fact]
     public void Structured_progress_json_is_parsed()
     {
         Assert.True(YoutubeDownloadService.TryParseProgress("""{"status":"downloading","downloaded_bytes":50,"total_bytes":200,"speed":1000.5,"eta":3,"_percent":25.0}""", out var progress));
@@ -265,6 +300,13 @@ public sealed class YoutubeDownloadTests
             Assert.Contains(reported, item => item.Stage == "postprocessing");
             var downloadCalls = runner.Calls.Where(call => call.Arguments.Contains("--http-chunk-size")).ToArray();
             Assert.Equal(2, downloadCalls.Length);
+            var firstFormatIndex = downloadCalls[0].Arguments.ToList().IndexOf("--format");
+            var retryFormatIndex = downloadCalls[1].Arguments.ToList().IndexOf("--format");
+            Assert.True(firstFormatIndex >= 0 && retryFormatIndex >= 0);
+            Assert.DoesNotContain("protocol=m3u8_native", downloadCalls[0].Arguments[firstFormatIndex + 1]);
+            Assert.Contains("protocol=m3u8_native", downloadCalls[1].Arguments[retryFormatIndex + 1]);
+            Assert.DoesNotContain("m3u8:ffmpeg", downloadCalls[0].Arguments);
+            Assert.Contains("m3u8:ffmpeg", downloadCalls[1].Arguments);
             Assert.All(downloadCalls, call =>
             {
                 Assert.True(call.Arguments.Contains("10M") && call.Arguments.Contains("--socket-timeout"));

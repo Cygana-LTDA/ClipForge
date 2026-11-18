@@ -496,8 +496,8 @@ app.MapPost("/api/discoveries/{id:guid}/approve", async (Guid id, ApproveDiscove
     await using var db = await factory.CreateDbContextAsync(ct);
     var media = await db.DiscoveredMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
     if (media is null) return Results.NotFound();
-    if (media.LiveStatus is "is_live" or "is_upcoming" || media.MediaType == DiscoveredMediaTypes.Live)
-        return Results.BadRequest(new { error = "Lives agendadas ou em andamento não podem ser baixadas." });
+    if (media.LiveStatus == "is_upcoming")
+        return Results.BadRequest(new { error = "A live ainda não começou. Tente novamente quando ela estiver ao vivo." });
     try
     {
         var result = await imports.CreateAsync(media.Url, input.Quality, input.AuthorizationType, input.AuthorizationNotes, id, ct);

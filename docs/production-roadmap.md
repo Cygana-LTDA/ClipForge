@@ -1,0 +1,900 @@
+# ClipForge — Roadmap de Produção Narrativa Automatizada
+
+Status: proposta técnica para decisão e implementação incremental  
+Atualizado em: 18 de novembro de 2026  
+Escopo: vídeos narrativos originais para YouTube, com aprovação humana e execução local sempre que viável
+
+## 1. Objetivo e decisão de idioma
+
+Este roadmap orienta a expansão do ClipForge para um modo separado de produção
+de vídeos narrativos. Ele não altera o fluxo atual de importação, transcrição,
+seleção editorial e renderização de clips.
+
+A decisão inicial de produto é produzir conteúdo para uma audiência global:
+
+- roteiro final em inglês;
+- narração em inglês, inicialmente com sotaque norte-americano neutro;
+- legendas e metadados em inglês;
+- fontes de pesquisa podem estar em qualquer idioma, mas cada afirmação usada no
+  roteiro precisa manter vínculo com a fonte original;
+- tradução, quando necessária, é uma transformação auditável e não substitui a
+  fonte;
+- outros idiomas e variantes de voz ficam fora do primeiro MVP.
+
+Não será escolhida uma voz definitiva antes de um teste auditivo comparável.
+Clareza, naturalidade, consistência entre segmentos e adequação ao formato do
+canal têm prioridade sobre expressividade extrema ou clonagem de voz.
+
+## 2. Resultado esperado
+
+Ao final do MVP, o usuário deve conseguir:
+
+1. selecionar uma oportunidade ou cadastrar um tema manualmente;
+2. exportar um pacote de pesquisa e importar um dossiê com fontes;
+3. revisar e aprovar um roteiro em inglês;
+4. gerar, ouvir e regenerar a narração por trecho;
+5. pesquisar e aprovar imagens e vídeos de apoio;
+6. revisar uma timeline composta por várias cenas;
+7. renderizar um vídeo 16:9 com narração, música, movimentos simples e legendas;
+8. exportar vídeo, thumbnail proposta, metadados e relatório de proveniência;
+9. retomar o trabalho após reinício sem repetir etapas já concluídas.
+
+O mesmo fluxo deve poder ser operado por uma pessoa ou por um agente de IA,
+sempre sob os mesmos contratos, validações, permissões e gates. O agente pode
+trabalhar em background pela API e por metadados estruturados ou usar a
+interface no navegador quando a tarefa exigir julgamento visual. Esses dois
+caminhos não podem produzir estados incompatíveis.
+
+Publicação automática, clonagem de voz e otimização orientada por analytics não
+fazem parte do primeiro MVP.
+
+## 3. Princípios que permanecem obrigatórios
+
+- Local-first: mídia, projetos, vozes geradas, caches e renders permanecem no
+  computador do usuário.
+- O GPT continua trocando dados com o ClipForge por arquivos versionados; não há
+  chamada GPT no runtime.
+- Entradas externas são validadas antes da persistência e nunca são reparadas
+  silenciosamente.
+- Roteiros, narrações, planos de cena e timelines usam revisões imutáveis.
+- Preview e render consomem o mesmo documento de timeline.
+- Cada ação externa mantém proveniência, custos observados e autorização.
+- Aprovação de uma etapa não autoriza publicação.
+- Projetos e bancos históricos continuam compatíveis.
+- Um modelo de GPU por vez; a fila deve impedir concorrência incompatível entre
+  TTS, geração de imagem, Whisper e render.
+- Automação não elimina os gates humanos de tema, roteiro, voz, assets e vídeo
+  final.
+- Cada capacidade destinada a agentes é entregue junto com uma Skill versionada,
+  criada ou atualizada na mesma mudança que implementa a capacidade.
+- Skills e agentes usam a API local e os contratos públicos; não acessam SQLite
+  diretamente nem contornam validações, estados ou aprovações.
+
+## 4. Arquitetura-alvo
+
+O modo narrativo deve ser um agregado novo, adjacente ao `Project` atual:
+
+```text
+Opportunity
+    -> aprovação do tema
+ProductionProject
+    -> ResearchDossierRevision
+    -> aprovação factual
+ScriptRevision
+    -> aprovação editorial
+NarrationRevision + NarrationSegments
+    -> aprovação da voz
+ScenePlanRevision + VisualAssets
+    -> aprovação dos assets
+TimelineRevision
+    -> preview e render
+PublicationPackage
+    -> exportação
+    -> publicação futura, sempre mediante nova aprovação
+```
+
+### 4.1. Entidades propostas
+
+`ProductionProject`
+
+- título de trabalho, idioma, audiência, formato e duração-alvo;
+- estado atual e ponteiros para as revisões aprovadas;
+- separado do `Project` baseado em uma mídia original.
+
+`Opportunity`
+
+- fonte, termo, região, idioma, instante observado e métricas disponíveis;
+- payload bruto preservado fora do banco;
+- fingerprint para evitar duplicidade;
+- avaliação humana e motivo da decisão.
+
+`ResearchDossierRevision`
+
+- fontes, datas de acesso e trechos usados;
+- claims classificados como verificados, conflitantes, hipótese ou conteúdo
+  criativo;
+- vínculo de cada claim com uma ou mais fontes;
+- lacunas e conflitos que exigem revisão.
+
+`ScriptRevision`
+
+- roteiro em inglês dividido em blocos narrativos;
+- gancho, desenvolvimento, payoff e conclusão;
+- pronúncia opcional de nomes e siglas;
+- estimativa de duração;
+- vínculo entre parágrafos e claims do dossiê.
+
+`NarrationRevision` e `NarrationSegment`
+
+- provider local, modelo, versão, voz e parâmetros;
+- um segmento por parágrafo ou unidade regenerável;
+- hash do texto normalizado e do perfil de voz;
+- WAV imutável, duração medida e estado de validação;
+- reutilização de segmentos cujo texto e perfil não mudaram.
+
+`VisualAsset`
+
+- arquivo local, hash, origem, autor, URL e fornecedor;
+- licença observada, data da consulta e atribuição sugerida;
+- restrições de uso e decisão humana;
+- relação com cenas sem transformar o arquivo remoto em autoridade permanente.
+
+`ScenePlanRevision`
+
+- intervalo da narração, intenção visual e palavras-chave;
+- assets candidatos, asset aprovado e fallback;
+- movimento, crop, duração e transição sugeridos.
+
+`TimelineRevision`
+
+- documento único usado por preview e FFmpeg;
+- resolução, frame rate e aspect ratio;
+- cenas, camadas, áudio, música, legendas e transições;
+- referências somente a revisões e assets imutáveis.
+
+`PublicationPackage`
+
+- vídeo, thumbnail, título, descrição e palavras-chave;
+- disclosure de conteúdo sintético quando necessário;
+- fontes e créditos;
+- status de aprovação, sem publicar por conta própria.
+
+### 4.2. Estratégia de frontend e editor long-form
+
+O `ClipEditor` atual deve permanecer dedicado a cortes curtos de uma única
+mídia. Estendê-lo diretamente para vídeos longos criaria uma interface difícil
+de manter e misturaria dois modelos editoriais distintos.
+
+O modo narrativo precisa de um design próprio, orientado primeiro ao roteiro e
+às cenas, com duas visualizações sincronizadas:
+
+- `Story view`: roteiro, blocos narrativos, claims, narração e cenas em ordem;
+- `Timeline view`: trilhas de vídeo, narração, música, legendas e overlays.
+
+A interface long-form deve considerar desde o início:
+
+- timeline multitrilha virtualizada, sem renderizar milhares de elementos DOM;
+- zoom temporal, scroll horizontal, snapping, ripple edit e seleção múltipla;
+- thumbnails, waveform e proxies gerados em segundo plano;
+- marcadores de roteiro, claims, cenas e problemas de licença;
+- biblioteca de assets com busca, filtros, proveniência e estado de download;
+- canvas de preview separado do estado persistido da timeline;
+- inspector contextual para cena, asset, áudio, legenda e transição;
+- atalhos de teclado, undo/redo por comandos e autosave versionado;
+- carregamento preguiçoso de mídia e descarte de recursos fora da viewport;
+- indicação clara de jobs, proxies ausentes, render pendente e assets offline;
+- revisão por cena e por bloco, sem exigir que o usuário manipule frames para
+  todas as correções simples;
+- acessibilidade e operação possível sem drag-and-drop obrigatório.
+
+A operação por navegador também é um contrato de produto. A UI deve expor
+rotas e deep links estáveis, nomes e papéis semânticos, foco previsível,
+atalhos documentados e equivalentes por formulário ou teclado para ações de
+arrastar. Erros devem identificar o objeto e a ação afetados; estados de
+loading, progresso, falha, cancelamento e conclusão precisam ser observáveis.
+Ações irreversíveis ou que cruzem um gate exigem confirmação explícita e
+leitura posterior do estado persistido. Identificadores exclusivos para
+automação só devem complementar a semântica quando papéis e nomes acessíveis
+não forem suficientes; coordenadas fixas não podem ser o meio oficial de uso.
+
+O documento persistido no backend continua sendo a fonte de verdade. Estado de
+canvas, caches de waveform, thumbnails e proxies não pode se tornar autoridade
+sobre a edição.
+
+#### Avaliação de projetos open source e source-available
+
+Antes de implementar a UI long-form, será executado um design spike para
+comparar adoção, extração de componentes e implementação própria.
+
+| Candidato | Licença/estado observado | Potencial | Risco para o ClipForge |
+|---|---|---|---|
+| OpenCut | MIT; reescrita ativa, com Editor API e headless ainda anunciados como futuros | Referência de UX e possível reaproveitamento de componentes quando a nova arquitetura estabilizar | A versão atual está em transição e a clássica foi arquivada; não adotar como dependência central sem PoC |
+| OpenTimelineIO | Apache 2.0; modelo de timeline mantido pela Academy Software Foundation | Referência forte para tracks, clips, gaps, transitions, ranges e interoperabilidade | Não fornece editor React nem render; efeitos e metadados específicos do ClipForge ainda precisam de contrato próprio |
+| libopenshot | LGPL 3.0; biblioteca madura C++ com timeline JSON, composição, preview e áudio | Pode reduzir trabalho do engine NLE e oferece recursos long-form consolidados | Introduz runtime nativo, bindings e outra engine além do FFmpeg; aumenta instalação, distribuição e diagnóstico no Windows |
+| MLT Framework | LGPL no framework, licenças variadas nos módulos | Engine comprovada por editores como Shotcut e Kdenlive | Integração nativa e licenças por módulo; UI não é React e a adoção mudaria significativamente a arquitetura atual |
+| Remotion | Source-available, não OSI; licença gratuita condicionada ao perfil da organização | Player React e composição programática com bom preview | Licença comercial pode ser necessária; render frame a frame pode duplicar ou divergir do pipeline FFmpeg |
+| React video editors menores | Variável ou não esclarecida | Componentes de timeline e canvas podem acelerar protótipos | Maturidade, manutenção, licenças e contratos de estado precisam de auditoria individual |
+
+Diretriz inicial:
+
+1. estudar OpenCut como referência de produto, sem copiar a aplicação inteira;
+2. modelar o `clipforge.timeline-document` com conceitos compatíveis com
+   OpenTimelineIO onde isso não enfraquecer invariantes locais;
+3. prototipar uma timeline React sobre o documento do ClipForge;
+4. comparar esse protótipo com uma integração mínima de libopenshot;
+5. somente então escolher entre engine própria sobre FFmpeg, biblioteca nativa
+   ou reaproveitamento de componentes externos.
+
+Qualquer código incorporado exige inventário de licença, dependências,
+atividade do projeto, suporte a Windows, política de atualizações e testes que
+provem que preview e render continuam alinhados.
+
+### 4.3. Contratos versionados propostos
+
+- `clipforge.opportunity-import` v1;
+- `clipforge.research-package` v1;
+- `clipforge.research-import` v1;
+- `clipforge.script-package` v1;
+- `clipforge.script-import` v1;
+- `clipforge.scene-plan` v1;
+- `clipforge.timeline-document` v1;
+- `clipforge.publication-package` v1.
+
+Nenhum contrato deve ser criado antes de existirem fixtures positivas e
+negativas, limites de tamanho, regras de compatibilidade e documentação do que
+é ou não autoridade.
+
+### 4.4. Superfície agent-first e ciclo de vida das Skills
+
+Agentes de IA são consumidores oficiais do sistema, não uma integração
+paralela. A arquitetura deve oferecer duas superfícies complementares:
+
+- `API/background`: para orquestração, jobs longos, importação, geração,
+  validação e retomada idempotente;
+- `browser/visual`: para comparação de voz, composição, enquadramento,
+  timeline e outras decisões em que a representação visual ou auditiva é parte
+  do trabalho.
+
+As duas superfícies operam sobre as mesmas revisões e não concedem permissões
+diferentes. Uma ação iniciada no navegador pode ser retomada pela API, e o
+inverso, sem duplicar jobs nem perder proveniência.
+
+#### Metadados necessários para agentes
+
+As respostas e projeções de estado devem permitir que uma Skill descubra o que
+existe e qual ação é segura sem inferir isso pela aparência da tela. Devem
+incluir, conforme o recurso:
+
+- IDs estáveis, revisão atual e revisões aprovadas;
+- estado, capacidades disponíveis e próximos comandos permitidos;
+- aprovações presentes, pendentes e bloqueios;
+- jobs relacionados, progresso, cancelamento e resultado;
+- artefatos, hashes, proveniência, custos observados e avisos de licença;
+- erros estruturados, possibilidade de retry e impacto de repetir a requisição;
+- `agentRunId`, nome e versão da Skill e `requestId` para auditoria.
+
+Isso pode ser exposto por endpoints de detalhe e por uma projeção de
+`state/capabilities`; não deve duplicar regras do domínio no frontend ou nas
+Skills.
+
+#### Regra de co-desenvolvimento
+
+Uma funcionalidade utilizável por agentes não está pronta quando apenas a API
+ou a tela funciona. Na mesma entrega, enquanto o contexto de implementação
+ainda está disponível, o agente desenvolvedor deve criar ou atualizar a Skill
+correspondente, seus exemplos e seus testes. A revisão da funcionalidade e da
+Skill ocorre em conjunto.
+
+Cada Skill especializada deve declarar:
+
+- gatilhos de uso, exclusões e pré-condições;
+- endpoints, contratos e versões aceitas;
+- invariantes e gates que nunca pode contornar;
+- como inspecionar estado, iniciar, acompanhar, cancelar e retomar o trabalho;
+- modos `dry-run` e `apply` quando houver mutação relevante;
+- limites de autorização e o ponto exato de handoff humano;
+- comportamento idempotente, recuperação de falha e prevenção de duplicidade;
+- formato do relatório final, inclusive para execução parcial;
+- referências, scripts auxiliares, fixtures e testes realmente necessários.
+
+As Skills orquestram capacidades; não copiam schemas nem reimplementam regras
+de domínio. Quando houver script auxiliar, ele deve chamar a API pública e
+falhar de forma explícita diante de contrato incompatível.
+
+O padrão já usado por `clipforge-editorial-selection`,
+`clipforge-candidate-importer`, `clipforge-clip-producer` e pela orquestração
+`clipforge-end-to-end` serve de baseline: responsabilidades especializadas,
+handoffs explícitos e retomada sem acesso direto ao banco.
+
+#### Catálogo inicial de Skills
+
+| Skill | Responsabilidade |
+|---|---|
+| `clipforge-production-manager` | Criar, inspecionar e retomar projetos narrativos e seus gates |
+| `clipforge-opportunity-researcher` | Importar oportunidades e preparar a decisão humana de tema |
+| `clipforge-research-dossier` | Exportar pacote, validar e importar dossiê com claims e fontes |
+| `clipforge-english-scriptwriter` | Trocar e validar revisões de roteiro em inglês |
+| `clipforge-narration-producer` | Gerar, comparar, regenerar e aprovar segmentos de voz em inglês |
+| `clipforge-visual-asset-curator` | Buscar, baixar, registrar proveniência e propor assets por cena |
+| `clipforge-timeline-editor` | Criar e revisar a timeline pelo documento versionado ou navegador |
+| `clipforge-production-renderer` | Validar prontidão, renderizar, acompanhar e recuperar jobs |
+| `clipforge-publication-packager` | Montar e verificar o pacote para upload manual |
+| `clipforge-youtube-publisher` | Futuro: publicar somente após aprovação específica |
+| `clipforge-performance-analyst` | Futuro: importar métricas e preparar recomendações auditáveis |
+| `clipforge-production-end-to-end` | Orquestrar as Skills especializadas e parar em cada gate humano |
+
+A Skill end-to-end não substitui as especializadas nem ganha permissões
+adicionais. Ela mantém um ledger de execução, delega cada etapa e registra onde
+parou, por quê e como retomar.
+
+#### Gate de qualidade para uma Skill
+
+Antes de concluir a funcionalidade associada, devem existir testes ou cenários
+reproduzíveis para início limpo, retomada após interrupção, repetição sem
+duplicidade, rejeição de contrato incompatível, parada em aprovação e relato
+de resultado parcial ou final. Skills que usam o navegador devem localizar
+ações por rotas, papéis e nomes semânticos, nunca por coordenadas fixas. Uma
+mudança de contrato só pode ser entregue com Skill, fixtures, compatibilidade e
+documentação atualizadas de forma atômica.
+
+## 5. Roadmap incremental
+
+As etapas abaixo representam dependências técnicas, não estimativas de
+calendário. Uma etapa só avança após cumprir seu gate de saída.
+
+### Marco 0 — Baseline e provas de conceito
+
+Complexidade: média  
+Risco: alto, porém isolado  
+Mudanças de produção: nenhuma
+
+Objetivos:
+
+- medir Kokoro ONNX em CPU com vozes inglesas;
+- medir Qwen3-TTS 0.6B na RX 9060 XT com PyTorch/ROCm no Windows;
+- criar um render descartável com dez cenas, narração, música e legendas;
+- verificar RSS do Google Trends por região;
+- confirmar autenticação, saldo, ferramentas e custos reais do vidIQ;
+- validar pesquisa, download e proveniência de Pexels e Pixabay;
+- medir memória quando TTS, FFmpeg e Whisper são executados separadamente.
+
+Corpus de voz:
+
+- pelo menos 30 minutos de texto em inglês;
+- notícias, storytelling, números, datas, nomes próprios e siglas;
+- segmentos curtos, médios e longos;
+- frases emocionalmente neutras e dramáticas;
+- um conjunto fixo para regressões futuras.
+
+Métricas mínimas:
+
+- tempo de carregamento;
+- real-time factor;
+- pico de RAM e VRAM;
+- tamanho do modelo e do cache;
+- estabilidade em geração prolongada;
+- omissões, repetições e palavras inventadas;
+- consistência de timbre e volume entre segmentos;
+- avaliação humana cega de naturalidade, clareza, ritmo e credibilidade.
+
+Candidatos iniciais:
+
+- Kokoro ONNX: `af_heart`, `af_bella`, `bf_emma` e vozes masculinas de melhor
+  resultado no teste;
+- Qwen3-TTS 0.6B CustomVoice: `Ryan` e `Aiden`;
+- Chatterbox apenas como experimento comparativo, pois o projeto está arquivado.
+
+Gate de saída:
+
+- ao menos um modelo gera voz inglesa aceitável sem esgotar a máquina;
+- o vídeo multiscene é reproduzível e decodificável;
+- limites e políticas das fontes externas estão registrados;
+- nenhuma dependência foi adicionada ao ambiente principal do worker.
+
+### Marco 0B — Design spike do editor long-form
+
+Complexidade: média  
+Risco: alto se adiado  
+Dependência: entendimento inicial do `TimelineRevision`
+
+Objetivos:
+
+- mapear tarefas reais de edição para vídeos de 5, 15 e 30 minutos;
+- criar wireframes de `Story view`, `Timeline view`, biblioteca e inspector;
+- testar timeline virtualizada com centenas de cenas e milhares de cues;
+- medir seek, geração de thumbnails, waveform e preview com proxies;
+- avaliar OpenCut, OpenTimelineIO, libopenshot, MLT e Remotion;
+- auditar licença, dependências, atividade e distribuição no Windows;
+- construir um protótipo descartável de uma sequência com múltiplas trilhas;
+- testar um fluxo completo por teclado e por automação baseada na árvore de
+  acessibilidade do navegador;
+- decidir o limite entre UI React, API ASP.NET, worker e FFmpeg.
+
+Critérios de comparação:
+
+- compatibilidade com React/Vite e a API local;
+- funcionamento offline;
+- licença compatível com distribuição e monetização;
+- capacidade de persistir o documento versionado do ClipForge;
+- preview determinístico e reproduzível no FFmpeg;
+- desempenho em vídeos longos;
+- acessibilidade e atalhos;
+- custo de manter um fork;
+- superfície de dependências nativas;
+- capacidade de testar sem browser ou mídia real em toda a suíte.
+
+Gate de saída:
+
+- decisão registrada entre construir, incorporar componentes ou integrar engine;
+- wireframe aprovado antes da implementação visual definitiva;
+- protótipo mantém interação fluida no corpus de teste;
+- riscos de licença e distribuição estão resolvidos;
+- o `ClipEditor` atual não precisa ser reescrito para suportar o novo modo.
+- as ações críticas do protótipo são identificáveis por rota, papel e nome
+  acessível, sem coordenadas fixas ou drag-and-drop obrigatório.
+
+### Marco 1 — Fundação do domínio narrativo
+
+Complexidade: alta  
+Dependência: Marco 0
+
+Entregas:
+
+- entidades e migrations aditivas para `ProductionProject` e revisões;
+- armazenamento separado de artefatos narrativos;
+- estados explícitos por etapa;
+- fingerprint e idempotência por operação;
+- API local para criar, consultar, revisar e cancelar uma produção;
+- projeção de estado e capacidades permitidas para clientes humanos e agentes;
+- auditoria com `agentRunId`, Skill, versão e `requestId` quando aplicável;
+- tela inicial do modo de produção narrativa;
+- Skill `clipforge-production-manager`, com fixtures e cenários de retomada;
+- testes de migrations sobre cópia de banco histórico.
+
+Gate de saída:
+
+- bancos existentes abrem sem perda;
+- o fluxo atual de clips permanece inalterado;
+- uma produção vazia pode ser criada, fechada e retomada;
+- revisões aprovadas não são sobrescritas.
+
+### Marco 2 — Oportunidades e descoberta
+
+Complexidade: média  
+Dependência: Marco 1
+
+Entregas do MVP:
+
+- cadastro manual de tema;
+- coleta agendada do RSS do Google Trends;
+- filtro por região e idioma quando fornecido pela fonte;
+- histórico, normalização e deduplicação;
+- importação de `clipforge.opportunity-import` com dados observados no vidIQ;
+- ranking explicável, sem promessa de viralização;
+- aprovação ou rejeição humana;
+- Skill `clipforge-opportunity-researcher`, criada com os endpoints e contratos
+  deste marco.
+
+Fora deste marco:
+
+- chamada direta do MCP pelo backend;
+- scraping de interfaces não documentadas;
+- uso obrigatório da API alpha do Google Trends.
+
+Gate de saída:
+
+- repetição da coleta não cria duplicatas;
+- cada score informa quais sinais foram usados;
+- ausência do vidIQ não impede o uso manual do sistema;
+- custos/créditos nunca são inferidos ou ocultados.
+
+### Marco 3 — Pesquisa e roteiro em inglês
+
+Complexidade: alta  
+Dependência: Marco 2
+
+Entregas:
+
+- exportação de pacote de pesquisa;
+- importação atômica de dossiê com fontes e claims;
+- tela para revisar conflitos, evidências e lacunas;
+- exportação de pacote de roteiro;
+- importação de roteiro estruturado em inglês;
+- versionamento, comparação e aprovação manual;
+- glossário de pronúncia para nomes, siglas e termos estrangeiros;
+- estimativa de duração baseada em palavras e pausas;
+- Skills `clipforge-research-dossier` e `clipforge-english-scriptwriter`, com
+  fixtures válidas, inválidas e de compatibilidade.
+
+Regras de qualidade:
+
+- nenhuma afirmação factual sem claim vinculado;
+- hipóteses e dramatizações precisam estar marcadas;
+- o texto deve soar originalmente escrito em inglês, não como tradução literal;
+- palavras-chave não podem degradar a legibilidade ou naturalidade;
+- o gancho não pode prometer algo que o roteiro não entrega.
+
+Gate de saída:
+
+- um revisor consegue rastrear cada afirmação até sua fonte;
+- JSON desconhecido ou inconsistente é rejeitado sem escrita parcial;
+- o roteiro aprovado permanece imutável;
+- duração prevista fica dentro de uma tolerância definida após o primeiro TTS.
+
+### Marco 4 — Narração local em inglês
+
+Complexidade: alta  
+Dependências: Marcos 0, 1 e 3
+
+Entregas do MVP:
+
+- worker TTS isolado do worker Whisper;
+- provider Kokoro ONNX em CPU como baseline, salvo resultado contrário do
+  benchmark;
+- catálogo local de modelos e vozes instalados;
+- perfil de voz versionado;
+- geração por segmentos;
+- reprodução e aprovação por trecho;
+- regeneração seletiva;
+- concatenação sem clicks, saltos de volume ou pausas artificiais;
+- normalização e loudness medido;
+- cancelamento e limpeza de resultados incompletos;
+- Skill `clipforge-narration-producer`, incluindo comparação auditiva no
+  navegador e retomada de jobs em background.
+
+Extensão opcional:
+
+- provider Qwen3-TTS 0.6B com lane GPU exclusiva, somente se o benchmark for
+  aprovado;
+- estilos de narração controlados, mas versionados e limitados a presets
+  reproduzíveis.
+
+Fora do MVP:
+
+- clonagem de voz;
+- treino ou fine-tuning;
+- alternância automática entre várias vozes;
+- geração simultânea com Whisper ou geração de imagem na GPU.
+
+Gate de saída:
+
+- regenerar um parágrafo não altera os demais WAVs;
+- a voz permanece consistente durante um vídeo completo;
+- falha ou cancelamento não promove uma revisão parcial;
+- modelo, versão, voz e parâmetros podem ser reproduzidos;
+- revisão humana aprova inglês, pronúncia e ritmo.
+
+### Marco 5 — Assets visuais e proveniência
+
+Complexidade: média-alta  
+Dependências: Marcos 1 e 3
+
+Entregas:
+
+- geração de palavras-chave por cena;
+- adapters Pexels e Pixabay;
+- cache obrigatório de respostas quando exigido pela fonte;
+- download para armazenamento local antes do uso permanente;
+- registro de autor, página de origem, licença, data e hash;
+- filtros de orientação, duração e resolução;
+- seleção e substituição manual;
+- relatório de créditos e restrições;
+- Skill `clipforge-visual-asset-curator`, com proveniência e limites de
+  autorização explícitos.
+
+Gate de saída:
+
+- nenhum asset entra na timeline sem proveniência;
+- remoção ou expiração de URL remota não quebra um projeto aprovado;
+- o usuário consegue substituir qualquer sugestão;
+- marcas, pessoas reconhecíveis e conteúdo sensível recebem alerta de revisão.
+
+### Marco 6 — Timeline multiscene, preview e render
+
+Complexidade: muito alta  
+Dependências: Marcos 4 e 5
+
+Entregas:
+
+- `clipforge.timeline-document` v1;
+- compilador determinístico de timeline para FFmpeg;
+- vídeo inicial 1920x1080, 16:9;
+- imagens estáticas com pan/zoom moderado;
+- clips de apoio com crop e trim;
+- transições simples e limitadas;
+- narração como áudio principal;
+- música local licenciada com ducking;
+- legendas em inglês sincronizadas pela narração;
+- preview baseado na mesma revisão usada no render;
+- render intermediário retomável por cena;
+- validação de duração, codecs, resolução, áudio e decodificação;
+- Skills `clipforge-timeline-editor` e `clipforge-production-renderer`, com
+  operação por API e, onde necessário, pela UI semântica.
+
+Decisão de implementação:
+
+- evitar um único `filter_complex` crescente para o vídeo inteiro;
+- materializar cenas intermediárias determinísticas;
+- concatenar apenas cenas validadas;
+- reutilizar cenas cujo conteúdo e configuração não mudaram.
+
+Gate de saída:
+
+- preview e render têm a mesma ordem, texto e duração de cenas;
+- uma mudança em uma cena não obriga refazer todas as outras;
+- o MP4 final passa pela validação completa;
+- interrupção durante o render não sobrescreve a última saída aprovada.
+
+### Marco 7 — Empacotamento editorial e exportação
+
+Complexidade: média  
+Dependências: Marcos 3 e 6
+
+Entregas do MVP:
+
+- variantes de título e descrição em inglês;
+- palavras-chave sugeridas sem stuffing;
+- propostas de thumbnail;
+- exportação do vídeo final;
+- exportação de fontes, créditos e licenças;
+- manifesto com hashes e revisões usadas;
+- checklist humano de copyright, factualidade, thumbnail e metadados;
+- pacote pronto para upload manual;
+- Skill `clipforge-publication-packager` e Skill
+  `clipforge-production-end-to-end`, que compõe as especializadas e encerra a
+  execução em cada gate humano.
+
+Gate de saída do MVP:
+
+- uma produção completa pode ser repetida a partir de seus artefatos;
+- todas as decisões humanas ficam registradas;
+- o pacote final não publica nem agenda conteúdo;
+- o fluxo atual de clips continua passando por toda a suíte de regressão.
+
+### Marco 8 — Publicação e analytics
+
+Complexidade: alta  
+Dependência: MVP aprovado em uso real
+
+Entregas futuras:
+
+- OAuth 2.0 do Google fora do repositório;
+- upload privado ou não listado por padrão;
+- edição de metadados e agendamento com aprovação exata;
+- readback após cada alteração;
+- coleta de views, impressões, CTR, watch time e retenção;
+- importação idempotente no histórico do ClipForge;
+- comparação por tema, duração, voz, estrutura, template e thumbnail;
+- Skills futuras `clipforge-youtube-publisher` e
+  `clipforge-performance-analyst`, entregues junto com essas capacidades.
+
+Gate de saída:
+
+- nenhuma ação externa ocorre sem aprovação explícita;
+- tokens podem ser revogados e não aparecem em logs;
+- métricas ausentes permanecem ausentes, nunca são estimadas;
+- recomendações distinguem correlação de causalidade.
+
+### Marco 9 — Otimização e geração visual local
+
+Complexidade: alta  
+Dependência: dados reais de uso e capacidade disponível
+
+Possibilidades:
+
+- geração local de imagens com provider substituível;
+- Qwen3-TTS como provider principal, se estável;
+- derivação automática de Shorts pelo fluxo atual;
+- testes de títulos e thumbnails;
+- recomendações baseadas no histórico do próprio canal;
+- pré-carregamento controlado de modelos;
+- limpeza de cache com política explícita e recuperável.
+
+Este marco não deve começar apenas porque a tecnologia cabe na VRAM. Ele exige
+ganho comprovado de qualidade ou produtividade sobre o MVP.
+
+## 6. Política de filas e recursos
+
+A fila atual deve evoluir para classes de recurso, mantendo jobs persistidos
+antes do dispatch:
+
+| Classe | Exemplos | Concorrência inicial |
+|---|---|---:|
+| `network` | Trends, vidIQ, Pexels, Pixabay | 2, com limites por provider |
+| `cpu-heavy` | Kokoro, análise de áudio | 1 |
+| `transcription` | Whisper | 1 |
+| `render` | FFmpeg | 1 durante o MVP narrativo |
+| `gpu-exclusive` | Qwen TTS, imagem local | 1 global |
+
+Regras:
+
+- GPU nunca executa dois modelos simultaneamente;
+- a fila considera RAM disponível antes de iniciar trabalho pesado;
+- cancelamento chega até o processo filho;
+- cada job registra tempo de fila, carregamento, inferência, pós-processamento e
+  validação;
+- retries só repetem operações idempotentes;
+- arquivos temporários pertencem a um job e somente esse job pode removê-los.
+
+## 7. Estratégia de testes
+
+### Domínio e contratos
+
+- schemas fechados e propriedades desconhecidas;
+- chaves duplicadas, valores não finitos e limites de tamanho;
+- identidade, fingerprint e idempotência;
+- compatibilidade de versões;
+- proveniência obrigatória;
+- revisão imutável e concorrência otimista.
+
+### Workers e processos
+
+- cancelamento e timeout;
+- processo com saída malformada;
+- arquivo parcial e retomada;
+- cache válido, ausente e corrompido;
+- indisponibilidade de modelo;
+- falta de RAM/VRAM;
+- regeneração seletiva de narração;
+- normalização e concatenação de áudio.
+
+### Mídia
+
+- imagem, vídeo, ausência de áudio e codecs variados;
+- cenas curtas e longas;
+- orientação e resolução inconsistentes;
+- legendas e música;
+- validação do resultado completo;
+- comparação de preview com timeline e render.
+
+### Integrações
+
+- sandbox ou fixtures gravadas, sem depender da rede na suíte normal;
+- rate limiting, backoff e `Retry-After`;
+- autenticação expirada;
+- crédito insuficiente;
+- resposta parcial ou campos novos;
+- licença ou URL ausente;
+- auditoria de chamadas e custos observados.
+
+### Skills e agentes
+
+- frontmatter, gatilhos, exclusões e referências de versão válidos;
+- fixtures compatíveis e incompatíveis com cada contrato consumido;
+- início limpo, retomada, cancelamento e relatório de execução parcial;
+- `dry-run` e `apply`, quando houver mutação relevante;
+- repetição idempotente sem criar revisões, jobs ou downloads duplicados;
+- proibição de escrita direta no SQLite e uso exclusivo da API pública;
+- smoke tests dos scripts auxiliares e erros explícitos por incompatibilidade;
+- navegação por rotas, papéis e nomes acessíveis, sem coordenadas fixas;
+- parada obrigatória nos gates e readback após mutações;
+- delegação da Skill end-to-end às especializadas, preservando o ledger.
+
+### Regressão
+
+Antes de concluir qualquer marco:
+
+```powershell
+dotnet build ClipForge.slnx
+dotnet test ClipForge.slnx --no-build
+
+Push-Location frontend
+npm run build
+npm run lint
+Pop-Location
+
+& .venv/Scripts/python.exe -m pytest worker/tests
+```
+
+Mudanças de mídia, TTS e timeline também exigem um corpus de regressão real,
+pois testes sintéticos não medem naturalidade, pronúncia ou qualidade visual.
+
+## 8. Riscos e mitigação
+
+| Risco | Mitigação inicial |
+|---|---|
+| Voz inglesa artificial ou inconsistente | Benchmark cego, segmentos versionados e aprovação antes da timeline |
+| Qwen não operar de forma estável em AMD/Windows | Kokoro CPU permanece provider suportado do MVP |
+| Exaustão de RAM ou VRAM | Lane GPU exclusiva, descarregamento de modelos e telemetria de pico |
+| Conteúdo repetitivo ou pouco original | Gates editoriais, fontes, variação estrutural e revisão humana |
+| Informação incorreta | Claims vinculados a fontes e revisão factual separada |
+| Direitos sobre stock, música ou voz | Proveniência por asset e bloqueio sem licença registrada |
+| Dependência do vidIQ | Importação opcional por arquivo e funcionamento sem o provider |
+| Mudança de API ou custo | Adapters substituíveis, orçamento por provider e circuit breaker |
+| Divergência entre preview e render | Um único `TimelineRevision` como fonte de verdade |
+| Editor long-form lento ou complexo | Story view, virtualização, proxies e design spike antes da implementação final |
+| Fork open source difícil de manter | Preferir componentes isolados e contratos próprios; medir custo de atualização antes de adotar |
+| Licença incompatível de editor ou engine | Auditoria de licença e dependências como gate do Marco 0B |
+| Agente executar uma mutação insegura ou duplicada | Projeção de capacidades, idempotência, `dry-run`, auditoria e readback obrigatório |
+| Automação visual quebrar com mudanças de layout | Rotas, semântica acessível e alternativas por teclado/formulário; proibir coordenadas como contrato |
+| Skill ficar desatualizada em relação à funcionalidade | Criar e revisar Skill, fixtures, testes e documentação na mesma entrega |
+| Agente contornar uma aprovação | Mesma máquina de estados e permissões para API e UI; Skill end-to-end sempre para no gate |
+| Regressão em projetos existentes | Agregado separado, migrations aditivas e suíte histórica completa |
+
+## 9. Decisões já tomadas
+
+- O modo narrativo será separado do fluxo atual de clips.
+- A narração e o roteiro do MVP serão em inglês.
+- O sotaque inicial desejado é inglês norte-americano neutro, sujeito a teste.
+- Kokoro ONNX/CPU é o baseline de implementação, não a voz final presumida.
+- Qwen3-TTS 0.6B depende de PoC no hardware real.
+- Chatterbox não será dependência principal por estar sem manutenção.
+- Pesquisa e roteiro continuarão usando intercâmbio por arquivos versionados.
+- vidIQ é opcional e não bloqueia o produto.
+- O MVP exporta para upload manual.
+- Preview e render usarão a mesma revisão de timeline.
+- O editor long-form terá design próprio e não substituirá o `ClipEditor` atual.
+- Nenhum editor externo será incorporado antes do design spike e da auditoria de
+  licença.
+- Agentes de IA serão consumidores oficiais pelas mesmas APIs, revisões e
+  permissões usadas pela interface.
+- Cada capacidade agent-facing será entregue junto com sua Skill, e não em uma
+  fase posterior de documentação.
+- Haverá Skills especializadas por domínio e uma Skill end-to-end apenas para
+  orquestração e retomada.
+
+## 10. Decisões pendentes
+
+- duração e nicho do primeiro canal piloto;
+- voz inglesa escolhida após benchmark;
+- sotaque `en-US` exclusivo ou opção `en-GB` já no MVP;
+- catálogo e licença da música de fundo;
+- necessidade de um revisor humano fluente em inglês;
+- política de retenção dos assets baixados e caches de modelos;
+- limite mensal aceitável de créditos vidIQ;
+- resolução e frame rate finais após benchmark de render;
+- critérios quantitativos mínimos para promover Qwen a provider suportado;
+- política de disclosure para conteúdo sintético e voz gerada;
+- construir a timeline React internamente, incorporar componentes do OpenCut ou
+  integrar uma engine como libopenshot/MLT;
+- adotar OpenTimelineIO apenas como formato de intercâmbio ou também alinhar o
+  modelo interno aos seus conceitos;
+- usar Remotion no preview, sujeito à licença, ou manter preview próprio alinhado
+  ao FFmpeg;
+- granularidade final das Skills quando dois marcos compartilham o mesmo
+  contrato;
+- formato exato da projeção de estado e capacidades para agentes;
+- política de retenção de `agentRunId`, versão da Skill e trilha de auditoria.
+
+## 11. Definição de pronto do MVP
+
+O MVP estará pronto somente quando:
+
+1. produzir um vídeo narrativo completo em inglês a partir de um tema aprovado;
+2. permitir revisão e regeneração seletiva da voz;
+3. manter fontes e licenças rastreáveis;
+4. usar o mesmo documento para preview e render;
+5. sobreviver a cancelamento e reinício sem corromper o projeto;
+6. passar por validação técnica e revisão humana de inglês, fatos e direitos;
+7. exportar todos os artefatos necessários para upload manual;
+8. preservar integralmente bancos e fluxos históricos do ClipForge;
+9. passar pelas suítes .NET, frontend e Python;
+10. registrar benchmarks e limitações do provider de voz escolhido;
+11. possuir uma Skill testada para cada etapa operável por agentes;
+12. permitir que a Skill end-to-end retome o fluxo e pare corretamente em cada
+    gate humano;
+13. permitir operação pelo navegador sem seletores frágeis, coordenadas fixas
+    ou dependência exclusiva de drag-and-drop;
+14. registrar em cada mutação feita por agente a execução, Skill, versão e
+    requisição de origem.
+
+## 12. Referências técnicas externas
+
+- Google Trends API Alpha: <https://developers.google.com/search/apis/trends>
+- vidIQ MCP: <https://support.vidiq.com/en/articles/15082430-vidiq-mcp>
+- AMD ROCm/PyTorch no Windows: <https://rocm.docs.amd.com/projects/radeon-ryzen/en/docs-7.1/docs/compatibility/compatibilityrad/windows/windows_compatibility.html>
+- Kokoro ONNX: <https://github.com/thewh1teagle/kokoro-onnx>
+- Kokoro voices: <https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md>
+- Qwen3-TTS: <https://github.com/QwenLM/Qwen3-TTS>
+- Chatterbox: <https://github.com/resemble-ai/chatterbox>
+- Pexels API: <https://www.pexels.com/api/documentation/>
+- Pixabay API: <https://pixabay.com/api/docs/>
+- YouTube Data API: <https://developers.google.com/youtube/v3>
+- YouTube Analytics API: <https://developers.google.com/youtube/analytics>
+- YouTube monetization policies: <https://support.google.com/youtube/answer/1311392>
+- OpenCut: <https://github.com/OpenCut-app/OpenCut>
+- OpenCut Classic: <https://github.com/OpenCut-app/opencut-classic>
+- OpenTimelineIO: <https://github.com/AcademySoftwareFoundation/OpenTimelineIO>
+- libopenshot: <https://github.com/OpenShot/libopenshot>
+- MLT Framework: <https://github.com/mltframework/mlt>
+- Remotion license: <https://github.com/remotion-dev/remotion/blob/main/LICENSE.md>

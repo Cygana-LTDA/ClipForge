@@ -80,6 +80,16 @@ A Skill escolhe trechos e evidências por índices de palavras. O aplicativo
 valida o resultado, deriva os tempos localmente e mantém preview e aprovação
 humana antes de qualquer corte ou renderização.
 
+## Skill end-to-end
+
+A orquestração completa está em
+`skills/clipforge-end-to-end/SKILL.md`. Use-a quando o pedido incluir o fluxo
+inteiro de um projeto autorizado: retomada de estado, transcrição, exportação
+do pacote, seleção editorial em duas passagens, importação auditável, produção
+em pipeline, espera dos jobs e validação final dos MP4s. Ela encaminha cada
+etapa para as skills editorial, importadora e produtora sem duplicar seus
+contratos ou contornar a API local.
+
 ## Configuração
 
 A configuração principal fica em

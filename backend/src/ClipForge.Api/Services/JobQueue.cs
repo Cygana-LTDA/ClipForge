@@ -346,7 +346,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var destination = downloadedVideos.PathFor(payload.VideoId);
         var destinationExisted = File.Exists(destination);
         var downloadTimer = PipelineTimings.Start();
-        var source = await youtube.DownloadToFileAsync(payload.Url, payload.Quality, destination, p => downloadProgress.Set(job.Id, p), ct);
+        var source = await youtube.DownloadToFileAsync(payload.Url, payload.Quality, destination,
+            p => downloadProgress.Set(job.Id, p), ct, payload.LiveFromStart);
         PipelineTimings.Record(job, "download", downloadTimer.Elapsed, destinationExisted ? "existing_destination" : null);
         if (!destinationExisted) await File.WriteAllTextAsync(Path.Combine(folder, "download-created-source"), source, ct);
         var validationTimer = PipelineTimings.Start();
@@ -395,4 +396,6 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     }
 }
 
-public sealed record DownloadJobPayload(string Url, string Quality, string VideoId);
+// The default preserves compatibility with download-request.json files queued
+// before live-from-start support was introduced.
+public sealed record DownloadJobPayload(string Url, string Quality, string VideoId, bool LiveFromStart = false);

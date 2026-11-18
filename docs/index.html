@@ -470,6 +470,8 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
         <li>Deno é o runtime JavaScript preferido; Node.js é o fallback;</li>
         <li>download e pós-processamento têm fases separadas na interface;</li>
         <li>watchdogs detectam transferência parada, preservam cancelamento e permitem retomada;</li>
+        <li>uma live do YouTube já iniciada usa <code>--live-from-start</code> para tentar recuperar o histórico ainda exposto pela plataforma; o modo é experimental, pode ficar limitado pela janela DVR e pode acompanhar a transmissão até ela terminar;</li>
+        <li>lives agendadas continuam bloqueadas até entrarem no estado <code>is_live</code>;</li>
         <li>arquivos novos terminam em <code>Clips\Originais\{videoId}.mp4</code>; fontes antigas em <code>videos\</code> continuam válidas.</li>
       </ul>
       <p>A escrita intermediária ocorre em <code>%TEMP%\ClipForge\downloads\{videoId}</code>. Só o MP4 final e o <code>info.json</code> são promovidos ao destino. URL canônica e identidade externa bloqueiam duplicatas.</p>
@@ -643,6 +645,7 @@ deno --version</code></pre></div>
         <li><strong>FFmpeg não encontrado:</strong> abra outro terminal depois da instalação e confirme <code>ffmpeg</code> e <code>ffprobe</code> no PATH.</li>
         <li><strong>Mídia privada, removida ou regional:</strong> o erro é exibido no job; forneça outra fonte autorizada.</li>
         <li><strong>Job interrompido pelo reinício:</strong> ele volta para a fila; downloads compatíveis reutilizam o <code>.part</code>.</li>
+        <li><strong>Live em andamento:</strong> o ClipForge fixa no job o uso de <code>--live-from-start</code>; falhas em segmentos antigos podem indicar que a plataforma já não mantém toda a janela DVR.</li>
         <li><strong>Importação editorial rejeitada:</strong> confira contrato, schema, IDs, hash e propriedades extras; timestamps não são aceitos em candidatos.</li>
       </ul>
       <h3>Atualização do yt-dlp</h3>

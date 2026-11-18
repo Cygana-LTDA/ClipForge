@@ -1,0 +1,4 @@
+interface:
+  display_name: "ClipForge Marco 0 Benchmarks"
+  short_description: "Execute provas isoladas do Marco 0"
+  default_prompt: "Use $clipforge-milestone-zero-benchmarks para executar ou retomar o baseline isolado do Marco 0 e relatar cada gate."

@@ -9,7 +9,7 @@ metadata:
 
 # ClipForge editorial selection
 
-Turn one supported analysis package into one import-ready JSON object. Make editorial judgments; leave validation, timestamps, boundary refinement, deduplication, ranking, persistence, review, and rendering to ClipForge.
+Turn one supported analysis package into one import-ready JSON object. Make the editorial boundary, deduplication, diversity, and global-ranking judgments in the required two-pass workflow. Leave deterministic schema/index validation, timestamp derivation, local safety refinement, persistence, human review, and rendering to ClipForge.
 
 Before selecting candidates, read [references/editorial-rubric.md](references/editorial-rubric.md) and [references/two-pass-workflow.md](references/two-pass-workflow.md). Read [references/examples.md](references/examples.md) when calibrating a new content type, resolving an ambiguous boundary, or checking a rejected pattern.
 

@@ -86,21 +86,23 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         }
     }
 
-    public async Task<string> DownloadAsync(string url, string quality, string outputDirectory, Action<DownloadProgress> onProgress, CancellationToken ct)
+    public async Task<string> DownloadAsync(string url, string quality, string outputDirectory, Action<DownloadProgress> onProgress, CancellationToken ct,
+        bool liveFromStart = false)
     {
         var fullOutputDirectory = Path.GetFullPath(outputDirectory);
         var stagingKey = new DirectoryInfo(fullOutputDirectory).Name;
-        return await DownloadToFileCoreAsync(url, quality, Path.Combine(fullOutputDirectory, "source.mp4"), stagingKey, onProgress, ct);
+        return await DownloadToFileCoreAsync(url, quality, Path.Combine(fullOutputDirectory, "source.mp4"), stagingKey, onProgress, ct, liveFromStart);
     }
 
-    public async Task<string> DownloadToFileAsync(string url, string quality, string destinationPath, Action<DownloadProgress> onProgress, CancellationToken ct)
+    public async Task<string> DownloadToFileAsync(string url, string quality, string destinationPath, Action<DownloadProgress> onProgress, CancellationToken ct,
+        bool liveFromStart = false)
     {
         var finalPath = Path.GetFullPath(destinationPath);
-        return await DownloadToFileCoreAsync(url, quality, finalPath, Path.GetFileNameWithoutExtension(finalPath), onProgress, ct);
+        return await DownloadToFileCoreAsync(url, quality, finalPath, Path.GetFileNameWithoutExtension(finalPath), onProgress, ct, liveFromStart);
     }
 
     private async Task<string> DownloadToFileCoreAsync(string url, string quality, string finalPath, string stagingKey,
-        Action<DownloadProgress> onProgress, CancellationToken ct)
+        Action<DownloadProgress> onProgress, CancellationToken ct, bool liveFromStart)
     {
         if (!IsSupportedVideoUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube ou da Twitch.", nameof(url));
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
@@ -137,10 +139,16 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var throttlingArgs = isTwitch
             ? Array.Empty<string>()
             : new[] { "--throttled-rate", throttledRate };
-        var downloaderArgs = isTwitch
-            ? new[] { "--downloader", "m3u8:ffmpeg" }
-            : Array.Empty<string>();
-        var arguments = invocation.Prefix.Concat([
+        // This experimental yt-dlp mode is persisted with the job so retries
+        // keep the same temporal boundary: the oldest DVR segment still
+        // exposed by the platform, rather than the retry's current live edge.
+        var liveArgs = liveFromStart ? new[] { "--live-from-start" } : Array.Empty<string>();
+        string[] BuildArguments(bool preferResilientYoutubeHls)
+        {
+            var downloaderArgs = isTwitch || preferResilientYoutubeHls
+                ? new[] { "--downloader", "m3u8:ffmpeg" }
+                : Array.Empty<string>();
+            return invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
             "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
             "--progress-template", "postprocess:{\"phase\":\"postprocess\",\"progress\":%(progress)j}",
@@ -150,10 +158,12 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             "--concurrent-fragments", effectiveConcurrentFragments.ToString(CultureInfo.InvariantCulture),
             "--http-chunk-size", "10M",
             "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
+            .. liveArgs,
             .. downloaderArgs,
-            "--format", BuildFormatSelector(quality), "--merge-output-format", "mp4", "--remux-video", "mp4",
+            "--format", BuildFormatSelector(quality, preferResilientYoutubeHls), "--merge-output-format", "mp4", "--remux-video", "mp4",
             "--output", target, .. runtimeArgs, url
-        ]);
+            ]).ToArray();
+        }
 
         try
         {
@@ -161,6 +171,11 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             double? ffmpegDurationSeconds = null;
             for (var attempt = 1; attempt <= maximumAttempts; attempt++)
             {
+                // Long YouTube replays can expose a large progressive MP4 whose CDN
+                // connection repeatedly stalls while an equivalent HLS AVC stream
+                // remains healthy. Preserve the requested quality and codec, but use
+                // the fragment-retryable HLS representation after the first stall.
+                var arguments = BuildArguments(preferResilientYoutubeHls: !isTwitch && attempt > 1);
                 using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var currentStage = "downloading";
                 var currentInactivityTimeout = startupInactivityTimeout;
@@ -213,13 +228,15 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         }
     }
 
-    public static string BuildFormatSelector(string quality)
+    public static string BuildFormatSelector(string quality, bool preferResilientYoutubeHls = false)
     {
         var height = quality == DownloadQualities.Best ? "" : $"[height<={quality[..^1]}]";
-        return $"bestvideo{height}[vcodec^=avc1][ext=mp4]+bestaudio[acodec^=mp4a]/" +
+        var standard = $"bestvideo{height}[vcodec^=avc1][ext=mp4]+bestaudio[acodec^=mp4a]/" +
                $"best{height}[vcodec^=avc1][ext=mp4]/" +
                $"bestvideo{height}[ext=mp4]+bestaudio[ext=m4a]/best{height}[ext=mp4]/" +
                $"bestvideo{height}+bestaudio/best{height}";
+        if (!preferResilientYoutubeHls) return standard;
+        return $"bestvideo{height}[protocol=m3u8_native][vcodec^=avc1][ext=mp4]+bestaudio[acodec^=mp4a]/" + standard;
     }
 
     public static bool TryParseProgress(string line, out DownloadProgress progress)

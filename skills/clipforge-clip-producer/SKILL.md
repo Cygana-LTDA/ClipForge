@@ -58,6 +58,7 @@ Use `--no-subtitles` only when explicitly requested. Motion graphics remain enab
 - The API generates numbered clips, transcript-derived metadata when needed, animated ASS captions, word highlighting, the numbered badge/title, and progress motion graphics.
 - A render is complete only after MP4 stream, duration, resolution, FPS, codec, caption artifact, and requested style validation. Job reports include queue, preparation, render, and validation timings.
 - Final MP4 files belong in `Clips\{Project Name}\{Number} - {Title}.mp4`.
+- Downloaded source videos belong in `Clips\Originais`; treat them as inputs, never as completed clip outputs.
 - Available styles are `karaoke`, `minimal`, `tiktok`, `gaming`, `mrbeast`, `clean`, and `custom`.
 - For style behavior and customization constraints, read [references/caption-styles.md](references/caption-styles.md).
 - For endpoint contracts or when changing the helper, read [references/api.md](references/api.md).

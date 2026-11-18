@@ -23,6 +23,9 @@ public sealed class DownloadImportCoordinator(
         if (string.IsNullOrWhiteSpace(authorizationType)) throw new ArgumentException("Informe o tipo de autorização.");
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.");
         var metadata = await youtube.GetMetadataAsync(url, ct);
+        if (metadata.LiveStatus == "is_upcoming")
+            throw new InvalidOperationException("A live ainda não começou. Tente novamente quando ela estiver ao vivo.");
+        var liveFromStart = metadata.Provider == MediaProviders.Youtube && metadata.LiveStatus == "is_live";
         await coordinator.Gate.WaitAsync(ct);
         try
         {
@@ -72,7 +75,8 @@ public sealed class DownloadImportCoordinator(
                 AuthorizationNotes = authorizationNotes?.Trim() ?? ""
             };
             var job = Job.Create(JobKinds.Download, projectId: id);
-            await File.WriteAllTextAsync(Path.Combine(folder, "download-request.json"), JsonSerializer.Serialize(new DownloadJobPayload(canonicalUrl, quality, storageKey)), ct);
+            await File.WriteAllTextAsync(Path.Combine(folder, "download-request.json"),
+                JsonSerializer.Serialize(new DownloadJobPayload(canonicalUrl, quality, storageKey, liveFromStart)), ct);
             try
             {
                 db.Projects.Add(project); db.Jobs.Add(job);
