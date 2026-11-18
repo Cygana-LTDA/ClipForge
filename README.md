@@ -123,6 +123,5 @@ finais ficam em `Clips\{Nome do Projeto}` e os downloads novos em
 evoluído por migrations; as tabelas e colunas de análises locais permanecem
 para compatibilidade histórica e não devem ser removidas de forma destrutiva.
 
-Consulte [arquitetura](docs/ARCHITECTURE.md),
-[status](docs/STATUS.md), [decisões](docs/DECISIONS.md) e
-[roadmap](docs/ROADMAP.md).
+Consulte a [documentação consolidada](docs/index.html) para arquitetura,
+fluxos, contratos, referência da API, operação e manutenção.

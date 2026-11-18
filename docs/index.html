@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080b10">
+  <title>ClipForge — Documentação</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b10;
+      --surface: #0e131b;
+      --surface-2: #141b25;
+      --surface-3: #1a2330;
+      --text: #e8edf5;
+      --muted: #94a3b8;
+      --faint: #64748b;
+      --border: #263244;
+      --accent: #78d4ff;
+      --accent-2: #9b8cff;
+      --success: #5ee6a8;
+      --warning: #f4c96b;
+      --danger: #ff8f9b;
+      --code: #0a0f16;
+      --sidebar: 18rem;
+      --radius: 14px;
+      --shadow: 0 18px 50px rgb(0 0 0 / 24%);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 2rem; }
+    body {
+      margin: 0;
+      min-width: 20rem;
+      background:
+        radial-gradient(circle at 90% -10%, rgb(120 212 255 / 10%), transparent 30rem),
+        radial-gradient(circle at 10% 15%, rgb(155 140 255 / 8%), transparent 28rem),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.7 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: .2em; }
+    code, pre { font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace; }
+    code { color: #c9eaff; font-size: .92em; }
+    strong { color: #fff; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .skip-link {
+      position: fixed;
+      top: .75rem;
+      left: .75rem;
+      z-index: 100;
+      padding: .65rem 1rem;
+      border-radius: .55rem;
+      background: var(--accent);
+      color: #051018;
+      transform: translateY(-160%);
+      transition: transform .15s ease;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      width: var(--sidebar);
+      padding: 1.5rem 1.15rem;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+      background: rgb(8 11 16 / 92%);
+      backdrop-filter: blur(18px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin: 0 .35rem 1.25rem;
+      color: var(--text);
+    }
+    .brand:hover { text-decoration: none; }
+    .brand-mark {
+      display: grid;
+      width: 2.2rem;
+      height: 2.2rem;
+      place-items: center;
+      border: 1px solid rgb(120 212 255 / 38%);
+      border-radius: .7rem;
+      background: linear-gradient(135deg, rgb(120 212 255 / 18%), rgb(155 140 255 / 18%));
+      color: var(--accent);
+      box-shadow: inset 0 1px rgb(255 255 255 / 8%);
+      font-weight: 800;
+    }
+    .brand strong { display: block; font-size: 1rem; line-height: 1.25; }
+    .brand span:last-child { display: block; color: var(--muted); font-size: .72rem; }
+    .search {
+      width: 100%;
+      margin-bottom: 1rem;
+      padding: .72rem .8rem;
+      border: 1px solid var(--border);
+      border-radius: .65rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .search::placeholder { color: var(--faint); }
+    .nav-label {
+      margin: 1rem .55rem .4rem;
+      color: var(--faint);
+      font-size: .68rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    nav a {
+      display: block;
+      margin: .12rem 0;
+      padding: .48rem .65rem;
+      border-left: 2px solid transparent;
+      border-radius: .4rem;
+      color: var(--muted);
+      font-size: .86rem;
+      transition: .15s ease;
+    }
+    nav a:hover, nav a.active {
+      border-left-color: var(--accent);
+      background: rgb(120 212 255 / 7%);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .sidebar-foot {
+      margin: 1.2rem .55rem 0;
+      color: var(--faint);
+      font-size: .72rem;
+    }
+
+    main {
+      width: min(74rem, calc(100% - var(--sidebar)));
+      margin-left: var(--sidebar);
+      padding: 3.2rem clamp(1.25rem, 4vw, 4.5rem) 6rem;
+    }
+    .hero {
+      position: relative;
+      margin-bottom: 3rem;
+      padding: clamp(1.5rem, 4vw, 3.5rem);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 6px);
+      background: linear-gradient(145deg, rgb(20 27 37 / 92%), rgb(10 15 22 / 92%));
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      position: absolute;
+      right: -6rem;
+      bottom: -8rem;
+      width: 22rem;
+      height: 22rem;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgb(120 212 255 / 18%), transparent 66%);
+      content: "";
+      pointer-events: none;
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .75rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, h4 { color: #f7f9fc; line-height: 1.22; letter-spacing: -.02em; }
+    h1 { max-width: 14ch; margin: .6rem 0 1rem; font-size: clamp(2.2rem, 6vw, 4.5rem); }
+    h2 { margin: 0 0 1rem; font-size: clamp(1.65rem, 3vw, 2.35rem); }
+    h3 { margin: 2rem 0 .75rem; font-size: 1.25rem; }
+    h4 { margin: 1.4rem 0 .4rem; font-size: 1rem; }
+    .lead { max-width: 67ch; color: #bec9d9; font-size: 1.05rem; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.4rem; }
+    .pill {
+      padding: .35rem .7rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgb(8 11 16 / 55%);
+      color: var(--muted);
+      font-size: .76rem;
+    }
+    .pill.ok { border-color: rgb(94 230 168 / 25%); color: var(--success); }
+
+    section.doc-section {
+      margin: 0 0 2.2rem;
+      padding: clamp(1.25rem, 3vw, 2.35rem);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgb(14 19 27 / 86%);
+      box-shadow: 0 10px 35px rgb(0 0 0 / 12%);
+    }
+    section.doc-section.search-hidden { display: none; }
+    .section-kicker { margin-bottom: .35rem; color: var(--accent-2); font-size: .72rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
+    p, ul, ol { max-width: 78ch; }
+    ul, ol { padding-left: 1.25rem; }
+    li + li { margin-top: .3rem; }
+    hr { margin: 2rem 0; border: 0; border-top: 1px solid var(--border); }
+
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1rem; margin: 1.25rem 0; }
+    .card {
+      grid-column: span 4;
+      padding: 1.05rem;
+      border: 1px solid var(--border);
+      border-radius: .8rem;
+      background: var(--surface-2);
+    }
+    .card h3, .card h4 { margin-top: 0; }
+    .card p:last-child { margin-bottom: 0; }
+    .card.wide { grid-column: span 6; }
+    .card.full { grid-column: 1 / -1; }
+    .muted { color: var(--muted); }
+    .small { font-size: .86rem; }
+
+    .callout {
+      margin: 1.25rem 0;
+      padding: 1rem 1.1rem;
+      border: 1px solid rgb(120 212 255 / 22%);
+      border-left: 3px solid var(--accent);
+      border-radius: .65rem;
+      background: rgb(120 212 255 / 6%);
+    }
+    .callout.warning { border-color: rgb(244 201 107 / 24%); border-left-color: var(--warning); background: rgb(244 201 107 / 6%); }
+    .callout.danger { border-color: rgb(255 143 155 / 24%); border-left-color: var(--danger); background: rgb(255 143 155 / 6%); }
+    .callout p:first-child { margin-top: 0; }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .code-wrap { position: relative; margin: 1rem 0; }
+    pre {
+      margin: 0;
+      padding: 1rem 1.1rem;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: .7rem;
+      background: var(--code);
+      color: #d6e2f0;
+      font-size: .82rem;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+    .copy {
+      position: absolute;
+      top: .5rem;
+      right: .5rem;
+      padding: .3rem .55rem;
+      border: 1px solid var(--border);
+      border-radius: .45rem;
+      background: var(--surface-3);
+      color: var(--muted);
+      cursor: pointer;
+      font: inherit;
+      font-size: .68rem;
+    }
+
+    .flow {
+      display: flex;
+      align-items: stretch;
+      gap: .55rem;
+      margin: 1.25rem 0;
+      overflow-x: auto;
+      padding: .25rem .15rem .75rem;
+    }
+    .flow-step {
+      display: grid;
+      min-width: 9rem;
+      flex: 1;
+      place-content: center;
+      padding: .85rem;
+      border: 1px solid var(--border);
+      border-radius: .7rem;
+      background: linear-gradient(145deg, var(--surface-3), var(--surface-2));
+      text-align: center;
+    }
+    .flow-step b { display: block; color: #fff; font-size: .88rem; }
+    .flow-step span { display: block; margin-top: .2rem; color: var(--muted); font-size: .72rem; line-height: 1.35; }
+    .flow-arrow { display: grid; flex: 0 0 auto; place-items: center; color: var(--accent); font-size: 1.25rem; }
+
+    .table-wrap { margin: 1rem 0; overflow-x: auto; border: 1px solid var(--border); border-radius: .7rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    th, td { padding: .75rem .85rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--surface-3); color: #fff; font-size: .73rem; letter-spacing: .05em; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgb(120 212 255 / 3%); }
+
+    .tag { display: inline-block; margin: .1rem .2rem .1rem 0; padding: .12rem .4rem; border: 1px solid var(--border); border-radius: .35rem; color: var(--muted); font-size: .7rem; }
+    .endpoint { white-space: nowrap; color: #c9eaff; }
+    .method { display: inline-block; min-width: 3.2rem; margin-right: .45rem; font-weight: 800; }
+    .get { color: var(--success); }
+    .post { color: var(--accent); }
+    .put { color: var(--warning); }
+    .delete { color: var(--danger); }
+
+    .back-top { display: inline-block; margin-top: 1rem; color: var(--faint); font-size: .75rem; }
+    footer { padding: 1rem 0 0; color: var(--faint); font-size: .78rem; text-align: center; }
+    .menu-button { display: none; }
+
+    @media (max-width: 980px) {
+      .sidebar { transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow); }
+      body.nav-open .sidebar { transform: translateX(0); }
+      main { width: 100%; margin-left: 0; padding-top: 4.5rem; }
+      .menu-button {
+        position: fixed;
+        top: .8rem;
+        left: .8rem;
+        z-index: 30;
+        display: block;
+        padding: .55rem .75rem;
+        border: 1px solid var(--border);
+        border-radius: .55rem;
+        background: rgb(14 19 27 / 95%);
+        color: var(--text);
+        cursor: pointer;
+      }
+    }
+    @media (max-width: 720px) {
+      .card, .card.wide { grid-column: 1 / -1; }
+      section.doc-section { padding: 1.1rem; }
+      .flow { flex-direction: column; overflow: visible; }
+      .flow-step { min-width: 0; }
+      .flow-arrow { transform: rotate(90deg); }
+    }
+    @media print {
+      :root { color-scheme: light; }
+      body { background: #fff; color: #111; }
+      .sidebar, .menu-button, .copy, .back-top { display: none !important; }
+      main { width: 100%; margin: 0; padding: 0; }
+      .hero, section.doc-section, .card, pre, .flow-step { break-inside: avoid; border-color: #ccc; background: #fff; box-shadow: none; color: #111; }
+      h1, h2, h3, h4, strong, th { color: #111; }
+      code { color: #134e66; }
+      .muted, .lead, .flow-step span { color: #444; }
+      a { color: #134e66; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <button class="menu-button" type="button" aria-label="Abrir navegação" aria-expanded="false">☰ Sumário</button>
+
+  <aside class="sidebar" aria-label="Navegação da documentação">
+    <a class="brand" href="#top">
+      <span class="brand-mark">CF</span>
+      <span><strong>ClipForge</strong><span>Documentação técnica</span></span>
+    </a>
+    <input class="search" id="doc-search" type="search" placeholder="Filtrar seções…" aria-label="Filtrar documentação">
+    <nav>
+      <p class="nav-label">Comece aqui</p>
+      <a href="#visao-geral">Visão geral</a>
+      <a href="#inicio-rapido">Início rápido</a>
+      <a href="#arquitetura">Arquitetura</a>
+      <p class="nav-label">Fluxos</p>
+      <a href="#midia">Entrada de mídia</a>
+      <a href="#transcricao">Transcrição</a>
+      <a href="#editorial">Seleção editorial</a>
+      <a href="#producao">Edição e produção</a>
+      <p class="nav-label">Referência</p>
+      <a href="#contratos">Contratos</a>
+      <a href="#api">API local</a>
+      <a href="#dados">Dados e migrations</a>
+      <a href="#configuracao">Configuração</a>
+      <a href="#operacao">Operação e diagnóstico</a>
+      <a href="#validacao">Validação</a>
+      <a href="#decisoes">Decisões vigentes</a>
+    </nav>
+    <p class="sidebar-foot">Documento consolidado e independente de serviços externos.</p>
+  </aside>
+
+  <main id="conteudo">
+    <header class="hero">
+      <div class="eyebrow">Referência consolidada</div>
+      <h1>ClipForge</h1>
+      <p class="lead">Aplicação local para importar mídia autorizada, transcrever, selecionar momentos editoriais com intercâmbio de arquivos, revisar e renderizar cortes verticais com legendas.</p>
+      <div class="meta-row">
+        <span class="pill ok">Estado: finalizado e testado</span>
+        <span class="pill">API: ASP.NET Core / .NET 10</span>
+        <span class="pill">UI: React 19 + Vite</span>
+        <span class="pill">Dados: SQLite</span>
+        <span class="pill">Mídia: FFmpeg + yt-dlp</span>
+      </div>
+    </header>
+
+    <section class="doc-section" id="visao-geral" data-title="Visão geral estado atual limites">
+      <div class="section-kicker">01 · Produto</div>
+      <h2>Visão geral</h2>
+      <p>O ClipForge mantém todo o processamento sensível na máquina local. A API coordena armazenamento, fila, transcrição e renderização; o navegador oferece importação, monitoramento, revisão editorial, editor não destrutivo e acompanhamento dos jobs.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Local por padrão</h3>
+          <p class="muted">SQLite, mídia, transcrições, caches e renders ficam fora do Git. Whisper e FFmpeg rodam localmente.</p>
+        </article>
+        <article class="card">
+          <h3>Tempo confiável</h3>
+          <p class="muted">As bordas editoriais usam índices de palavras; timestamps são sempre derivados da revisão local.</p>
+        </article>
+        <article class="card">
+          <h3>Humano no controle</h3>
+          <p class="muted">Download exige autorização. Candidatos precisam de revisão; publicação externa não faz parte do produto.</p>
+        </article>
+      </div>
+      <h3>Capacidades atuais</h3>
+      <ul>
+        <li>upload de MP4, MOV ou MKV e importação autorizada de YouTube e Twitch;</li>
+        <li>monitoramento de canais e aprovação manual de mídia descoberta;</li>
+        <li>transcrição atômica com <code>faster-whisper</code>, timestamps por palavra e cache de áudio;</li>
+        <li>intercâmbio editorial por <code>clipforge.analysis-package</code> e <code>clipforge.candidate-import</code>;</li>
+        <li>revisão, ajuste ancorado em palavras, avaliação humana e promoção de candidatos;</li>
+        <li>criação unitária ou em lote, editor versionado, legendas animadas e render assíncrono;</li>
+        <li>importação auditável de métricas reais e preparação aprovada de lotes editoriais.</li>
+      </ul>
+      <div class="callout warning"><p><strong>Fora de escopo:</strong> o runtime não instala nem consulta Ollama, não chama GPT diretamente, não coleta cookies, não contorna restrições de mídia e não publica em plataformas externas.</p></div>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="inicio-rapido" data-title="Início rápido requisitos instalação executar setup start">
+      <div class="section-kicker">02 · Execução</div>
+      <h2>Início rápido</h2>
+      <h3>Requisitos</h3>
+      <div class="grid">
+        <div class="card wide"><strong>Base</strong><p class="muted small">Windows 10/11, .NET SDK 10, Python 3.12, Node.js e npm.</p></div>
+        <div class="card wide"><strong>Mídia</strong><p class="muted small">FFmpeg e ffprobe no <code>PATH</code>; Deno 2+ recomendado para o yt-dlp, com Node.js como fallback.</p></div>
+      </div>
+      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
+      <p>Abra <a href="http://127.0.0.1:5173">http://127.0.0.1:5173</a>. A API responde em <a href="http://127.0.0.1:5187/api/health">http://127.0.0.1:5187</a>.</p>
+      <div class="callout"><p>O perfil padrão usa Whisper <code>small.en</code>, idioma inglês, CPU/int8, 10 threads e lote 8. O primeiro uso baixa o modelo.</p></div>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="arquitetura" data-title="Arquitetura componentes frontend api core worker sqlite ffmpeg fila">
+      <div class="section-kicker">03 · Sistema</div>
+      <h2>Arquitetura</h2>
+      <div class="flow" role="img" aria-label="Frontend chama a API, que coordena o núcleo, o banco e os processos de mídia">
+        <div class="flow-step"><b>React / Vite</b><span>Operação, revisão e editor</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>ASP.NET API</b><span>Contratos, serviços e fila</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Core puro</b><span>Validação e regras determinísticas</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>SQLite + disco</b><span>Estado, mídia e revisões</span></div>
+      </div>
+      <div class="grid">
+        <article class="card wide"><h3>Frontend</h3><p class="muted">Importação, monitoramento, player, transcrição, histórico editorial, avaliação, editor visual, lotes e acompanhamento da fila.</p></article>
+        <article class="card wide"><h3>API</h3><p class="muted">Coordena SQLite, filesystem, yt-dlp, worker Python e FFmpeg. O intercâmbio editorial por arquivo é síncrono; jobs pesados são persistidos.</p></article>
+        <article class="card wide"><h3>ClipForge.Core</h3><p class="muted">Biblioteca sem banco, rede ou processos externos. Valida snapshots e candidatos, mapeia palavras, refina bordas, deduplica e ranqueia.</p></article>
+        <article class="card wide"><h3>Processos</h3><p class="muted"><code>faster-whisper</code> transcreve; FFmpeg inspeciona, extrai áudio, gera legendas e renderiza; yt-dlp consulta e baixa mídia autorizada.</p></article>
+      </div>
+      <h3>Fila consciente de recursos</h3>
+      <div class="table-wrap"><table><thead><tr><th>Lane</th><th>Workers</th><th>Regra</th></tr></thead><tbody>
+        <tr><td>Download</td><td>1</td><td>Limite próprio; não consome o orçamento pesado.</td></tr>
+        <tr><td>Transcrição</td><td>1</td><td>Consome um dos dois slots pesados e tem precedência para evitar starvation.</td></tr>
+        <tr><td>Render</td><td>2</td><td>Até dois simultâneos, ou um junto de uma transcrição.</td></tr>
+      </tbody></table></div>
+      <p>Jobs em execução voltam para <code>queued</code> após reinício. Jobs legados <code>analyze</code> pendentes são cancelados sem apagar análises ou candidatos históricos.</p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="midia" data-title="Entrada mídia upload youtube twitch download yt-dlp autorização monitoramento">
+      <div class="section-kicker">04 · Fluxo</div>
+      <h2>Entrada de mídia</h2>
+      <div class="flow" role="img" aria-label="Fluxo de entrada autorizada de mídia">
+        <div class="flow-step"><b>Fonte autorizada</b><span>Arquivo, YouTube ou Twitch</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Inspeção</b><span>Metadados e dependências</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Job persistido</b><span>Progresso e cancelamento</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Project</b><span>Mídia validada e imutável</span></div>
+      </div>
+      <h3>Upload</h3>
+      <p>O upload aceita MP4, MOV e MKV mediante confirmação de autorização. O backend inspeciona o arquivo e cria o projeto apenas dentro dos limites configurados.</p>
+      <h3>YouTube e Twitch</h3>
+      <ul>
+        <li>yt-dlp roda com <code>--no-config</code> e contratos JSON para metadados e progresso;</li>
+        <li>Deno é o runtime JavaScript preferido; Node.js é o fallback;</li>
+        <li>download e pós-processamento têm fases separadas na interface;</li>
+        <li>watchdogs detectam transferência parada, preservam cancelamento e permitem retomada;</li>
+        <li>arquivos novos terminam em <code>Clips\Originais\{videoId}.mp4</code>; fontes antigas em <code>videos\</code> continuam válidas.</li>
+      </ul>
+      <p>A escrita intermediária ocorre em <code>%TEMP%\ClipForge\downloads\{videoId}</code>. Só o MP4 final e o <code>info.json</code> são promovidos ao destino. URL canônica e identidade externa bloqueiam duplicatas.</p>
+      <div class="callout danger"><p><strong>Responsabilidade de uso:</strong> importe somente conteúdo que você pode baixar e reutilizar conforme os termos da fonte e a legislação aplicável. O ClipForge não usa cookies nem tenta contornar login, região ou remoção.</p></div>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="transcricao" data-title="Transcrição whisper revisão cache áudio timestamps palavras atômica">
+      <div class="section-kicker">05 · Fluxo</div>
+      <h2>Transcrição</h2>
+      <div class="flow" role="img" aria-label="Fluxo atômico de transcrição">
+        <div class="flow-step"><b>Vídeo-fonte</b><span>SHA-256 completo</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Áudio PCM</b><span>mono, 16 kHz, s16le</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Whisper</b><span>palavras, tempos e confiança</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Revisão validada</b><span>promovida como atual</span></div>
+      </div>
+      <p>O cache de áudio usa a identidade SHA-256 do vídeo e é revalidado por manifesto, hash e ffprobe. Uma mudança na fonte cria outra identidade. Retranscrições escrevem em diretório próprio e só substituem o ponteiro da revisão atual depois de passarem pela validação.</p>
+      <ul>
+        <li>falha do worker ou snapshot inválida preserva a revisão anterior;</li>
+        <li>revisões são imutáveis e mantêm índices globais de palavras;</li>
+        <li>transcrições e caches não entram no Git;</li>
+        <li>hotwords, modelo, idioma, threads e lote ficam no bloco <code>Worker</code>.</li>
+      </ul>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="editorial" data-title="Seleção editorial GPT arquivo análise candidatos revisão aprovação promoção qualidade">
+      <div class="section-kicker">06 · Fluxo</div>
+      <h2>Seleção editorial</h2>
+      <div class="flow" role="img" aria-label="Intercâmbio editorial por arquivos">
+        <div class="flow-step"><b>Revisão atual</b><span>snapshot validada</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>analysis-package v1</b><span>download manual</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Skill 1.2.0</b><span>seleção em duas passagens</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>candidate-import v2</b><span>importação manual</span></div><div class="flow-arrow">→</div>
+        <div class="flow-step"><b>Revisão humana</b><span>aprovar, rejeitar ou ajustar</span></div>
+      </div>
+      <p>O pacote leva palavras indexadas e seus timestamps medidos. O retorno informa apenas índices globais; o backend confere identidade, revisão e hash antes de derivar tempos, refinar bordas, deduplicar e persistir.</p>
+      <h3>Responsabilidades</h3>
+      <div class="grid">
+        <article class="card wide"><h4>Skill editorial</h4><p class="muted small">Cobre a cronologia, escolhe intervalos autossuficientes, classifica a estrutura narrativa, apresenta evidências internas e justifica scores.</p></article>
+        <article class="card wide"><h4>ClipForge</h4><p class="muted small">É autoridade sobre schema, identidade, palavras, duração, timestamps, bordas, deduplicação, persistência, revisão e renderização.</p></article>
+      </div>
+      <h3>Revisão e qualidade</h3>
+      <p>Cada alteração de estado ou borda cria um <code>CandidateReviewEvent</code> append-only. Avaliações humanas usam notas de 1 a 5 para completude, gancho, payoff e bordas, além de redundância e motivos fechados. Relatórios usam a avaliação mais recente por candidato e avaliador, mas preservam o histórico.</p>
+      <div class="callout"><p>Somente um candidato aprovado e pertencente à revisão atual pode ser promovido. A promoção é idempotente, cria um único <code>Clip</code> e os endpoints de aprovação ou promoção agendam seu render automaticamente, sem autorizar publicação externa.</p></div>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="producao" data-title="Edição produção render clip lote legendas captions motion graphics FFmpeg">
+      <div class="section-kicker">07 · Fluxo</div>
+      <h2>Edição e produção</h2>
+      <h3>Documento não destrutivo</h3>
+      <p><code>clipforge.edit-document</code> v1 é persistido em <code>EditRevision</code> imutável. Salvar cria um novo nó; undo e redo movem o ponteiro do <code>Clip</code>. O documento reúne intervalo absoluto, crop normalizado, escala, posição, volume, fades e cues de legenda relativos ao corte.</p>
+      <p>Preview e FFmpeg consomem a mesma revisão. Cada job fixa <code>EditRevisionId</code>; se a edição mudar durante o render, a saída antiga não substitui a revisão atual.</p>
+      <h3>Render</h3>
+      <ul>
+        <li>saída vertical 1080×1920, 60 fps, H.264 <code>medium</code>/CRF 20 e AAC 192 kbps;</li>
+        <li>presets de legenda: <span class="tag">karaoke</span><span class="tag">minimal</span><span class="tag">tiktok</span><span class="tag">gaming</span><span class="tag">mrbeast</span><span class="tag">clean</span><span class="tag">custom</span>;</li>
+        <li>validação final de tamanho, duração, decodificação, orientação, codecs, áudio e materialização das legendas;</li>
+        <li>saída em <code>Clips\{Nome do Projeto}\{Número} - {Título}.mp4</code>.</li>
+      </ul>
+      <p>Em lotes, cada item recebe número, metadados, <code>Clip</code> e <code>Job</code> em commit próprio antes de ser enfileirado. <code>requestId</code> produz uma chave estável para repetição idempotente.</p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="contratos" data-title="Contratos JSON schema candidate import performance edit document exemplos">
+      <div class="section-kicker">08 · Referência</div>
+      <h2>Contratos versionados</h2>
+      <div class="table-wrap"><table><thead><tr><th>Contrato</th><th>Versão</th><th>Uso</th><th>Compatibilidade</th></tr></thead><tbody>
+        <tr><td><code>clipforge.analysis-package</code></td><td>1</td><td>Exporta contexto e palavras da revisão atual.</td><td>Atual.</td></tr>
+        <tr><td><code>clipforge.candidate-import</code></td><td>2</td><td>Importa proveniência e <code>candidateDocument</code>.</td><td>v1 aceita para histórico.</td></tr>
+        <tr><td><code>candidateDocument</code></td><td>2</td><td>Intervalos, evidências e avaliação editorial.</td><td>Schema fechado.</td></tr>
+        <tr><td><code>clipforge.edit-document</code></td><td>1</td><td>Fonte única de preview e render editado.</td><td>Clips legados continuam válidos.</td></tr>
+        <tr><td><code>clipforge.performance-import</code></td><td>1</td><td>Métricas observadas vinculadas a clips.</td><td>Importação atômica.</td></tr>
+      </tbody></table></div>
+
+      <h3>Candidato editorial</h3>
+      <p>O parser aceita exatamente um objeto JSON: sem markdown, comentários, trailing commas, propriedades desconhecidas ou chaves duplicadas. Índices e evidências precisam estar ordenados, existir na revisão e permanecer dentro do intervalo analisado. O gancho deve reproduzir palavras consecutivas próximas ao início.</p>
+      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>{
+  "contract": "clipforge.candidate-import",
+  "schemaVersion": 2,
+  "projectId": "00000000-0000-0000-0000-000000000000",
+  "transcriptRevisionId": "00000000-0000-0000-0000-000000000000",
+  "transcriptContentHash": "sha256-em-hexadecimal",
+  "producer": {
+    "skillName": "clipforge-editorial-selection",
+    "skillVersion": "1.2.0",
+    "rubricVersion": "1.0.0"
+  },
+  "candidateDocument": {
+    "schemaVersion": 2,
+    "candidates": []
+  }
+}</code></pre></div>
+      <p>Erros de envelope, identidade ou raiz impedem qualquer escrita. Erros restritos a um candidato podem preservar irmãos totalmente válidos; o inválido nunca é corrigido silenciosamente. O fingerprint torna a reimportação idempotente.</p>
+
+      <h3>Métricas de desempenho</h3>
+      <p>O contrato aceita de 1 a 500 observações de clips existentes: views, impressões, cliques, likes, comentários, compartilhamentos, tempo assistido e, opcionalmente, gasto e moeda. Valores negativos, clips inexistentes ou campos desconhecidos rejeitam o lote inteiro. Veja o <a href="examples/performance-import.example.json">arquivo de exemplo</a>.</p>
+      <p>O endpoint de teste <code>/api/test-providers/sandbox/performance-imports</code> gera dados sintéticos determinísticos somente após <code>testModeConfirmed=true</code>. Esses valores não são métricas reais nem previsão de alcance.</p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="api" data-title="API endpoints rotas projetos clips jobs downloads editorial performance">
+      <div class="section-kicker">09 · Referência</div>
+      <h2>API local</h2>
+      <p>Base padrão: <code>http://127.0.0.1:5187</code>. A tabela agrupa a superfície pública atual; os contratos exatos vivem nos records de request e nos serviços da API.</p>
+      <div class="table-wrap"><table><thead><tr><th>Área</th><th>Rotas principais</th><th>Finalidade</th></tr></thead><tbody>
+        <tr><td>Sistema</td><td class="endpoint"><span class="method get">GET</span>/api/health</td><td>Disponibilidade da API.</td></tr>
+        <tr><td>Projetos</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects</div><div class="endpoint"><span class="method get">GET</span>/api/projects[/{id}]</div><div class="endpoint"><span class="method delete">DELETE</span>/api/projects/{id}</div></td><td>Criar, listar, consultar e excluir projeto.</td></tr>
+        <tr><td>Transcrição</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects/{id}/transcribe</div><div class="endpoint"><span class="method get">GET</span>/api/projects/{id}/transcript</div><div class="endpoint"><span class="method get">GET</span>/api/projects/{id}/waveform</div></td><td>Job de transcrição, revisão atual e waveform.</td></tr>
+        <tr><td>Editorial</td><td><div class="endpoint"><span class="method get">GET</span>/api/projects/{id}/analysis-package</div><div class="endpoint"><span class="method post">POST</span>/api/projects/{id}/candidate-imports</div><div class="endpoint"><span class="method put">PUT</span>/api/candidates/{id}/review</div><div class="endpoint"><span class="method post">POST</span>/api/candidates/{id}/promote</div></td><td>Exportar, importar, revisar e promover candidatos.</td></tr>
+        <tr><td>Clips</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects/{id}/clips[/batch]</div><div class="endpoint"><span class="method post">POST</span>/api/clips/{id}/render</div><div class="endpoint"><span class="method get">GET</span>/api/clips/{id}/preview|download</div></td><td>Criação, produção e acesso ao resultado.</td></tr>
+        <tr><td>Edição</td><td><div class="endpoint"><span class="method get">GET</span>/api/clips/{id}/edit[-revisions]</div><div class="endpoint"><span class="method post">POST</span>/api/clips/{id}/edit-revisions</div><div class="endpoint"><span class="method put">PUT</span>/api/clips/{id}/edit</div></td><td>Revisões imutáveis e navegação do ponteiro atual.</td></tr>
+        <tr><td>Downloads</td><td><div class="endpoint"><span class="method get">GET</span>/api/downloads/dependencies</div><div class="endpoint"><span class="method post">POST</span>/api/downloads/metadata</div><div class="endpoint"><span class="method post">POST</span>/api/downloads</div></td><td>Diagnóstico, consulta e importação autorizada.</td></tr>
+        <tr><td>Monitoramento</td><td><div class="endpoint"><span class="method get">GET</span>/api/monitoring/channels</div><div class="endpoint"><span class="method post">POST</span>/api/monitoring/channels</div><div class="endpoint"><span class="method get">GET</span>/api/discoveries</div></td><td>Canais monitorados e decisões sobre descobertas.</td></tr>
+        <tr><td>Qualidade</td><td><div class="endpoint"><span class="method post">POST</span>/api/candidates/{id}/quality-evaluations</div><div class="endpoint"><span class="method get">GET</span>/api/editorial-quality/cohorts/{cohort}</div></td><td>Avaliação humana e relatórios por coorte.</td></tr>
+        <tr><td>Desempenho</td><td><div class="endpoint"><span class="method post">POST</span>/api/performance-imports</div><div class="endpoint"><span class="method get">GET</span>/api/clips/{id}/performance</div><div class="endpoint"><span class="method post">POST</span>/api/editorial-preparation/batches</div></td><td>Métricas observadas e pacotes aprovados.</td></tr>
+        <tr><td>Jobs</td><td><div class="endpoint"><span class="method get">GET</span>/api/jobs/{id}</div><div class="endpoint"><span class="method post">POST</span>/api/jobs/{id}/cancel</div></td><td>Estado, progresso, tempos e cancelamento.</td></tr>
+      </tbody></table></div>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="dados" data-title="Dados armazenamento SQLite migrations backup recuperação diretórios compatibilidade">
+      <div class="section-kicker">10 · Manutenção</div>
+      <h2>Dados, armazenamento e migrations</h2>
+      <div class="table-wrap"><table><thead><tr><th>Local</th><th>Conteúdo</th><th>Política</th></tr></thead><tbody>
+        <tr><td><code>data/</code></td><td>SQLite, projetos, transcrições, manifests, revisões e caches.</td><td>Ignorado pelo Git; faça backup antes de migrations.</td></tr>
+        <tr><td><code>Clips/Originais/</code></td><td>Mídia importada por yt-dlp.</td><td>Arquivos finais; fontes antigas em <code>videos/</code> são aceitas.</td></tr>
+        <tr><td><code>Clips/{Projeto}/</code></td><td>Renders finais numerados.</td><td>Criado no primeiro render.</td></tr>
+        <tr><td><code>%TEMP%\ClipForge/</code></td><td>Downloads e trabalho intermediário.</td><td>Somente artefatos incompletos pertencentes ao job são limpos.</td></tr>
+      </tbody></table></div>
+      <p>O schema evolui por migrations aditivas do Entity Framework. Entidades históricas de análise e campos legados permanecem para abrir bancos antigos sem perda. O startup aplica migrations; não use <code>EnsureCreated</code> sobre bancos reais.</p>
+      <h3>Procedimento seguro</h3>
+      <ol>
+        <li>pare API e frontend;</li>
+        <li>copie o SQLite real, incluindo arquivos <code>-wal</code> e <code>-shm</code> se existirem;</li>
+        <li>teste a versão nova sobre outra cópia;</li>
+        <li>valide projetos, revisão atual, clips, candidatos e jobs;</li>
+        <li>só então abra o banco de produção.</li>
+      </ol>
+      <p>Para restaurar, pare a API e devolva o conjunto completo do backup. Nunca misture o arquivo principal de uma data com WAL/SHM de outra.</p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="configuracao" data-title="Configuração appsettings storage youtube discovery worker jobqueue">
+      <div class="section-kicker">11 · Manutenção</div>
+      <h2>Configuração</h2>
+      <p>A configuração principal está em <code>backend/src/ClipForge.Api/appsettings.json</code>.</p>
+      <div class="table-wrap"><table><thead><tr><th>Bloco</th><th>Responsabilidade</th><th>Padrões relevantes</th></tr></thead><tbody>
+        <tr><td><code>Storage</code></td><td>Raiz dos dados, upload e espaço livre.</td><td><code>data/</code>, upload até 10 GiB, reserva de 5 GiB.</td></tr>
+        <tr><td><code>Youtube</code></td><td>yt-dlp, runtime JS, diretórios, fragmentos e watchdogs.</td><td>Deno, 4 fragmentos, 3 tentativas, destino <code>Clips/Originais</code>.</td></tr>
+        <tr><td><code>Discovery</code></td><td>Monitoramento e reconciliação.</td><td>45 min, limitado entre 30 e 60 min.</td></tr>
+        <tr><td><code>Worker</code></td><td>Python e Whisper.</td><td><code>small.en</code>, inglês, 10 threads, lote 8.</td></tr>
+        <tr><td><code>JobQueue</code></td><td>Concorrência por lane e orçamento pesado.</td><td>1 download, 1 transcrição, 2 renders, 2 slots.</td></tr>
+      </tbody></table></div>
+      <div class="callout warning"><p>Não altere o modelo Whisper, codecs, FPS ou limites de concorrência sem uma regressão comparável de qualidade, sincronismo e uso de recursos.</p></div>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="operacao" data-title="Operação diagnóstico solução problemas yt-dlp ffmpeg deno node falhas">
+      <div class="section-kicker">12 · Manutenção</div>
+      <h2>Operação e diagnóstico</h2>
+      <h3>Dependências de download</h3>
+      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>.\.venv\Scripts\python.exe -m yt_dlp --version
+ffmpeg -version
+ffprobe -version
+deno --version</code></pre></div>
+      <ul>
+        <li><strong>Launcher bloqueado:</strong> execute o yt-dlp como módulo Python, que já é o padrão da API.</li>
+        <li><strong>Desafio JavaScript ou formatos ausentes:</strong> instale/atualize Deno e atualize <code>yt-dlp[default]</code> junto de <code>yt-dlp-ejs</code>.</li>
+        <li><strong>FFmpeg não encontrado:</strong> abra outro terminal depois da instalação e confirme <code>ffmpeg</code> e <code>ffprobe</code> no PATH.</li>
+        <li><strong>Mídia privada, removida ou regional:</strong> o erro é exibido no job; forneça outra fonte autorizada.</li>
+        <li><strong>Job interrompido pelo reinício:</strong> ele volta para a fila; downloads compatíveis reutilizam o <code>.part</code>.</li>
+        <li><strong>Importação editorial rejeitada:</strong> confira contrato, schema, IDs, hash e propriedades extras; timestamps não são aceitos em candidatos.</li>
+      </ul>
+      <h3>Atualização do yt-dlp</h3>
+      <p>Atualize o pin em <code>worker/requirements.txt</code>, execute o setup e rode toda a validação. Registre a versão aprovada para manter instalações reproduzíveis.</p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="validacao" data-title="Validação testes build lint pytest dotnet npm qualidade">
+      <div class="section-kicker">13 · Qualidade</div>
+      <h2>Validação</h2>
+      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>dotnet build ClipForge.slnx
+dotnet test ClipForge.slnx --no-build
+
+Push-Location frontend
+npm run build
+npm run lint
+Pop-Location
+
+&amp; .venv/Scripts/python.exe -m pytest worker/tests</code></pre></div>
+      <div class="grid">
+        <article class="card"><h4>Core</h4><p class="muted small">Snapshots, chunking, índices, contratos, tempos, bordas, deduplicação, ranking e fixtures da Skill.</p></article>
+        <article class="card"><h4>API</h4><p class="muted small">Migrations, importações, mídia, revisão, promoção, edição, desempenho, produção, exclusão e fila.</p></article>
+        <article class="card"><h4>Worker/UI</h4><p class="muted small">Agrupamento e SRT no Python; typecheck, bundle de produção e lint no frontend.</p></article>
+      </div>
+      <p>Testes de mídia podem usar FFmpeg para gerar arquivos sintéticos temporários. A suíte do worker não executa uma transcrição real nem baixa o modelo Whisper.</p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="decisoes" data-title="Decisões vigentes ADR segurança confiança compatibilidade design">
+      <div class="section-kicker">14 · Contexto</div>
+      <h2>Decisões técnicas vigentes</h2>
+      <p>Este resumo conserva decisões que ainda orientam manutenção. Experimentos substituídos com seleção local e marcos de fases encerradas não fazem parte da operação atual.</p>
+      <div class="table-wrap"><table><thead><tr><th>Decisão</th><th>Consequência</th></tr></thead><tbody>
+        <tr><td>ASP.NET coordena processos locais</td><td>Uma API mantém o estado transacional e trata Python/FFmpeg/yt-dlp como workers com contratos explícitos.</td></tr>
+        <tr><td>Núcleo determinístico e puro</td><td>Validação editorial não depende de banco, rede, mídia ou provedor de LLM.</td></tr>
+        <tr><td>Revisões imutáveis</td><td>Transcrição e edição são auditáveis; ponteiros atuais mudam apenas após validação.</td></tr>
+        <tr><td>Intercâmbio editorial por arquivo</td><td>Não há credenciais ou chamadas GPT no runtime; identidade e proveniência viajam no contrato.</td></tr>
+        <tr><td>Palavras são a autoridade temporal</td><td>Candidatos externos não fornecem timestamps; bordas são materializadas localmente.</td></tr>
+        <tr><td>Histórico é preservado</td><td>Entidades e campos legados continuam legíveis, mas não reativam análise local removida.</td></tr>
+        <tr><td>Preview e render compartilham a edição</td><td><code>EditRevision</code> evita divergência entre o navegador e o FFmpeg.</td></tr>
+        <tr><td>Automação exige aprovação</td><td>Lotes podem ser preparados, mas download, promoção e futuras ações externas mantêm gates humanos.</td></tr>
+        <tr><td>Métricas não são previsão</td><td>Desempenho observado é ligado ao clip e à proveniência sem alegar causalidade ou viralização.</td></tr>
+      </tbody></table></div>
+      <h3>Limites de confiança</h3>
+      <ul>
+        <li>o vídeo original é imutável;</li>
+        <li>candidatos nunca sobrescrevem transcrições;</li>
+        <li>uma revisão antiga não pode ser promovida contra outra revisão atual;</li>
+        <li>resultados de render antigos não substituem a edição corrente;</li>
+        <li>download e preparação dependem de autorização explícita;</li>
+        <li>nenhum fluxo autoriza publicação externa.</li>
+      </ul>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <footer>ClipForge · documentação consolidada · atualizada em 18 de novembro de 2026</footer>
+  </main>
+
+  <script>
+    const body = document.body;
+    const menuButton = document.querySelector('.menu-button');
+    const sidebar = document.querySelector('.sidebar');
+    const links = [...document.querySelectorAll('nav a')];
+    const sections = [...document.querySelectorAll('.doc-section')];
+    const search = document.querySelector('#doc-search');
+
+    menuButton.addEventListener('click', () => {
+      const open = body.classList.toggle('nav-open');
+      menuButton.setAttribute('aria-expanded', String(open));
+    });
+    sidebar.addEventListener('click', event => {
+      if (event.target.closest('a') && innerWidth <= 980) {
+        body.classList.remove('nav-open');
+        menuButton.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (!visible) return;
+      links.forEach(link => link.classList.toggle('active', link.hash === `#${visible.target.id}`));
+    }, { rootMargin: '-18% 0px -65% 0px', threshold: [0, .15, .5] });
+    sections.forEach(section => observer.observe(section));
+
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLocaleLowerCase('pt-BR');
+      sections.forEach(section => {
+        const haystack = `${section.dataset.title || ''} ${section.textContent}`.toLocaleLowerCase('pt-BR');
+        section.classList.toggle('search-hidden', query && !haystack.includes(query));
+      });
+    });
+
+    document.querySelectorAll('.copy').forEach(button => {
+      button.addEventListener('click', async () => {
+        const code = button.parentElement.querySelector('code').innerText;
+        await navigator.clipboard.writeText(code);
+        const original = button.textContent;
+        button.textContent = 'Copiado';
+        setTimeout(() => { button.textContent = original; }, 1200);
+      });
+    });
+  </script>
+</body>
+</html>
