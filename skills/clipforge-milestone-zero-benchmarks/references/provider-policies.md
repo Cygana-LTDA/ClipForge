@@ -1,4 +1,4 @@
-# Provider policies observed on 2026-11-18
+# Provider policies reviewed on 2026-11-28
 
 Revalidate these primary sources because limits, pricing, support matrices, and licenses can change.
 
@@ -31,6 +31,6 @@ Revalidate these primary sources because limits, pricing, support matrices, and 
 
 ## AMD ROCm and Qwen3-TTS
 
-- AMD's Windows support matrix lists the RX 9060 XT for PyTorch on Windows. The complete ROCm stack is not implied; verify the exact driver and wheel pair and then test `torch.cuda.is_available()`.
+- The RX 9060 XT uses `gfx1200`. AMD lists Windows 11 25H2, the Radeon RX 9000 series and Adrenalin 26.11.2 in its ROCm 10.2.0 matrix. The current machine's driver store version `32.0.32029.2010` matches that Adrenalin release. Verify the exact driver and wheel pair, then run the FP16 probe. The older ROCm 7.2.1 PyTorch installation guide specifies driver 26.2.2.
 - Qwen3-TTS 0.6B CustomVoice lists Ryan and Aiden as native English voices. Its upstream repository is Apache-2.0, but model-card terms and downloaded-file licenses must also be retained with the cache.
-- Primary sources: <https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/windows/windows_compatibility.html>, <https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/windows/install-pytorch.html>, <https://github.com/QwenLM/Qwen3-TTS>
+- Primary sources: <https://rocm.docs.amd.com/en/docs-10.2.0/compatibility/compatibility-matrix.html>, <https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/frameworks/pytorch/install.html?rocm-ver=10.2.0>, <https://www.amd.com/pt/resources/support-articles/release-notes/RN-RAD-WIN-26-11-2.html>, <https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/windows/install-pytorch.html>, <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice>

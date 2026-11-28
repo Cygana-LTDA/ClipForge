@@ -1,7 +1,7 @@
 # ClipForge — Roadmap de Produção Narrativa Automatizada
 
-Status: proposta técnica para decisão e implementação incremental  
-Atualizado em: 18 de novembro de 2026  
+Status: roteiro em execução, com aprovações por marco\
+Atualizado em: 28 de novembro de 2026\
 Escopo: vídeos narrativos originais para YouTube, com aprovação humana e execução local sempre que viável
 
 ## 1. Objetivo e decisão de idioma
@@ -203,8 +203,10 @@ sobre a edição.
 
 #### Avaliação de projetos open source e source-available
 
-Antes de implementar a UI long-form, será executado um design spike para
-comparar adoção, extração de componentes e implementação própria.
+O design spike do [Marco 0B](#marco-0b--design-spike-do-editor-long-form)
+comparou adoção, extração de componentes e implementação própria. A validação
+incluiu um protótipo em React e uma prova de composição com libopenshot no
+Windows.
 
 | Candidato | Licença/estado observado | Potencial | Risco para o ClipForge |
 |---|---|---|---|
@@ -215,15 +217,10 @@ comparar adoção, extração de componentes e implementação própria.
 | Remotion | Source-available, não OSI; licença gratuita condicionada ao perfil da organização | Player React e composição programática com bom preview | Licença comercial pode ser necessária; render frame a frame pode duplicar ou divergir do pipeline FFmpeg |
 | React video editors menores | Variável ou não esclarecida | Componentes de timeline e canvas podem acelerar protótipos | Maturidade, manutenção, licenças e contratos de estado precisam de auditoria individual |
 
-Diretriz inicial:
-
-1. estudar OpenCut como referência de produto, sem copiar a aplicação inteira;
-2. modelar o `clipforge.timeline-document` com conceitos compatíveis com
-   OpenTimelineIO onde isso não enfraquecer invariantes locais;
-3. prototipar uma timeline React sobre o documento do ClipForge;
-4. comparar esse protótipo com uma integração mínima de libopenshot;
-5. somente então escolher entre engine própria sobre FFmpeg, biblioteca nativa
-   ou reaproveitamento de componentes externos.
+O resultado do spike orienta a implementação própria em React/Vite com FFmpeg.
+OpenCut serve de referência de interação. Track, clip, lacuna e transição do
+OpenTimelineIO orientam o futuro documento de timeline. Os wireframes aprovados
+em 28/11/2026 orientam o desenho visual definitivo.
 
 Qualquer código incorporado exige inventário de licença, dependências,
 atividade do projeto, suporte a Windows, política de atualizações e testes que
@@ -384,6 +381,37 @@ Candidatos iniciais:
 - Qwen3-TTS 0.6B CustomVoice: `Ryan` e `Aiden`;
 - Chatterbox apenas como experimento comparativo, pois o projeto está arquivado.
 
+#### Baseline aceito em 28/11/2026
+
+O corpus fixo contém 99 segmentos, 4.841 palavras e 32m16s de leitura
+estimada. O Kokoro ONNX em CPU gerou 35m52s com `af_heart`, RTF 0,226 e pico de
+1.680 MiB de RAM. O modelo e o arquivo de vozes somam 337 MiB. O carregamento
+levou 0,71 s, e o desvio de nível entre segmentos foi 0,16 dBFS. Quatro vozes
+do Kokoro foram medidas em 12 segmentos comuns. Após a audição cega de cinco
+passagens por voz, o operador aprovou a amostra `V01` (`am_michael`) como voz
+inglesa aceitável para o baseline. A escolha da voz definitiva segue no Marco 4.
+
+O PyTorch 2.13 com ROCm 10.2 reconheceu a RX 9060 XT no Windows e executou
+um kernel FP16. O Qwen3-TTS 0.6B carregou o checkpoint, mas as três tentativas
+interrompidas aos 172 s, 260 s e 93 s não produziram um WAV do primeiro
+parágrafo. O pico observado foi 2.640 MiB de RAM. Ficaram pendentes o RTF do
+Qwen, o pico de VRAM durante a geração e a comparação de Ryan e Aiden com as
+vozes do Kokoro. O ensaio usou um ambiente isolado do worker principal.
+
+O FFmpeg gerou e decodificou um MP4 de 4m20s com dez cenas sintéticas,
+narração, música e 123 legendas gravadas na imagem, com pico isolado de 339 MiB
+de RAM. O Whisper small CPU/int8 rodou isoladamente em 25,58 s, com pico de
+1.480 MiB. A divergência de 7,82% com o texto de referência é um diagnóstico
+de reconhecimento que orienta a audição.
+
+O Google Trends RSS respondeu para BR, GB e US com dez itens por região.
+As políticas de Pexels, Pixabay e vidIQ estão documentadas. As chamadas
+autenticadas dependem de credenciais e o download de stock permanece sujeito
+à autorização do ativo. O vidIQ é opcional para o MVP.
+
+[Skill, métodos e retomada](../skills/clipforge-milestone-zero-benchmarks/SKILL.md) ·
+[Políticas das fontes](../skills/clipforge-milestone-zero-benchmarks/references/provider-policies.md)
+
 Gate de saída:
 
 - ao menos um modelo gera voz inglesa aceitável sem esgotar a máquina;
@@ -422,6 +450,39 @@ Critérios de comparação:
 - custo de manter um fork;
 - superfície de dependências nativas;
 - capacidade de testar sem browser ou mídia real em toda a suíte.
+
+#### Resultado do spike em 28/11/2026
+
+**Marco concluído.** O protótipo descartável em React exercitou
+Story view, Timeline view, biblioteca e inspetor. O teste por teclado e árvore
+de acessibilidade abriu uma cena por deep link, trocou seu asset, conferiu a
+seleção nas duas visualizações e navegou pela timeline usando teclas e papéis
+semânticos. O operador aprovou os wireframes em 28/11/2026.
+
+| Projeto de teste | Cenas / cues | Máximo de itens de timeline no DOM | Seek p95 | Scroll até atualização do DOM e próximo frame p95 |
+|---|---:|---:|---:|---:|
+| 5 min | 60 / 600 | 71 | 10,0 ms | 9,7 ms |
+| 15 min | 180 / 1.800 | 70 | 8,6 ms | 10,0 ms |
+| 30 min | 360 / 3.600 | 71 | 9,8 ms | 10,2 ms |
+
+Chrome 157, viewport 1280×1000, oito seeks e sete rolagens por duração. O
+FFmpeg gerou um proxy de 15 s em 553 ms, três miniaturas em 48–73 ms cada e
+waveform em 74 ms. O teste usa três trechos do mesmo proxy sintético e mede
+virtualização, navegação e seek. A paridade de áudio, efeitos e composição de
+projetos longos precisa de validação no fluxo definitivo.
+
+**Decisão de arquitetura.** Construir o editor narrativo em React/Vite. A API
+ASP.NET valida comandos, persiste revisões e coordena jobs. O Core mantém as
+regras determinísticas e o FFmpeg executa o mesmo plano de composição para o
+preview de aprovação e o render. A navegação rápida pode usar proxies. O
+`ClipEditor` segue dedicado ao fluxo de cortes e o OpenTimelineIO serve como
+referência de modelagem. O probe nativo da libopenshot 1.1.1 reproduziu um corte
+e um overlay em quatro posições e conferiu 24 amostras entre prévia e renders.
+A escolha reaproveita o pipeline de mídia e o perfil de instalação atuais.
+
+[Skill e reprodução](../skills/clipforge-long-form-design-spike/SKILL.md) ·
+[Wireframes](../skills/clipforge-long-form-design-spike/references/wireframes.md) ·
+[Auditoria das cinco opções e probe Windows](../skills/clipforge-long-form-design-spike/references/engine-comparison.md)
 
 Gate de saída:
 
@@ -816,7 +877,8 @@ pois testes sintéticos não medem naturalidade, pronúncia ou qualidade visual.
 - O modo narrativo será separado do fluxo atual de clips.
 - A narração e o roteiro do MVP serão em inglês.
 - O sotaque inicial desejado é inglês norte-americano neutro, sujeito a teste.
-- Kokoro ONNX/CPU é o baseline de implementação, não a voz final presumida.
+- Kokoro ONNX/CPU é o baseline de implementação. A voz `am_michael` foi
+  aprovada como referência após a audição cega.
 - Qwen3-TTS 0.6B depende de PoC no hardware real.
 - Chatterbox não será dependência principal por estar sem manutenção.
 - Pesquisa e roteiro continuarão usando intercâmbio por arquivos versionados.
@@ -824,8 +886,9 @@ pois testes sintéticos não medem naturalidade, pronúncia ou qualidade visual.
 - O MVP exporta para upload manual.
 - Preview e render usarão a mesma revisão de timeline.
 - O editor long-form terá design próprio e não substituirá o `ClipEditor` atual.
-- Nenhum editor externo será incorporado antes do design spike e da auditoria de
-  licença.
+- O design spike selecionou React/Vite e FFmpeg para o editor narrativo. Os
+  conceitos do OpenTimelineIO orientam o domínio, com intercâmbio a avaliar
+  quando houver um caso concreto.
 - Agentes de IA serão consumidores oficiais pelas mesmas APIs, revisões e
   permissões usadas pela interface.
 - Cada capacidade agent-facing será entregue junto com sua Skill, e não em uma
@@ -845,12 +908,8 @@ pois testes sintéticos não medem naturalidade, pronúncia ou qualidade visual.
 - resolução e frame rate finais após benchmark de render;
 - critérios quantitativos mínimos para promover Qwen a provider suportado;
 - política de disclosure para conteúdo sintético e voz gerada;
-- construir a timeline React internamente, incorporar componentes do OpenCut ou
-  integrar uma engine como libopenshot/MLT;
-- adotar OpenTimelineIO apenas como formato de intercâmbio ou também alinhar o
-  modelo interno aos seus conceitos;
-- usar Remotion no preview, sujeito à licença, ou manter preview próprio alinhado
-  ao FFmpeg;
+- formato de intercâmbio a oferecer quando houver necessidade de interoperar
+  com outro editor;
 - granularidade final das Skills quando dois marcos compartilham o mesmo
   contrato;
 - formato exato da projeção de estado e capacidades para agentes;

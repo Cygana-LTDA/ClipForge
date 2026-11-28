@@ -2,7 +2,7 @@
 name: clipforge-milestone-zero-benchmarks
 description: Run or resume ClipForge Marco 0 proof-of-concept benchmarks for local TTS, isolated memory use, disposable multiscene rendering, and read-only external-source validation. Use for the production-roadmap baseline; do not change production code, public contracts, the worker environment, protected user media, or publish/download stock assets without explicit authorization.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # ClipForge Marco 0 benchmarks
@@ -26,11 +26,12 @@ The benchmark scripts are deterministic helpers, not production workers:
 
 - `generate_voice_corpus.py` materializes the fixed English regression corpus and refuses a conflicting existing corpus unless `--force` is supplied;
 - `benchmark_kokoro.py` resumes from per-segment WAV fragments and replaces only derived aggregate files;
-- `benchmark_qwen.py` refuses to load the model unless the isolated official PyTorch/ROCm wheel exposes the AMD GPU;
-- `render_multiscene.py` creates synthetic scene media and validates the final MP4 without using user media;
+- `benchmark_qwen.py` probes FP16 on the AMD GPU, then measures Ryan and Aiden on a pinned local model snapshot and the same corpus prefix as Kokoro;
+- `render_multiscene.py` creates synthetic scene media and validates the final MP4 without using user media. Supply the SRT from a separate Whisper run to burn in narration captions;
 - `check_sources.py` checks regional Trends RSS and optionally authenticated stock search. `--download-stock-assets` is the explicit stock-download boundary.
 - `run_measured_process.py` records process-tree peak RSS for one non-overlapping external worker, including Whisper.
 - `compare_transcript.py` computes diagnostic insertions, deletions, substitutions, and WER against a known corpus prefix without treating ASR as ground truth.
+- `build_listening_review.py` prepares a local browser listening panel, a scorecard, and a separate answer key. Preserve the scorecard on repeat runs and reveal the key only after the reviewer scores the clips.
 
 ## Workflow
 
@@ -38,11 +39,11 @@ The benchmark scripts are deterministic helpers, not production workers:
 2. Reuse `artifacts/milestone-0/` when its manifest and input hashes match. A completed output with a matching SHA-256 is success; do not generate a duplicate. Preserve partial results and record why a stage stopped.
 3. Materialize a corpus of at least 30 estimated minutes containing news, storytelling, numbers, dates, names, acronyms, varied lengths, and neutral/dramatic delivery. Keep the corpus hash stable for later regressions.
 4. Run one heavy process at a time. Benchmark Kokoro on CPU first. Measure load time, generated duration, wall time, RTF, peak RSS, model/cache size, failures, and segment volume consistency. Human listening scores remain pending until a blind review is actually performed.
-5. Evaluate Qwen3-TTS only against the installed AMD driver and an official Windows PyTorch/ROCm wheel. Record `torch.cuda.is_available()`, reported device, allocation, and a minimal Ryan/Aiden generation. Do not infer compatibility from the support matrix alone.
-6. Use one generated narration fragment for the ten-scene disposable render. Create synthetic visuals and music, then validate decode, duration, video/audio streams, and subtitle presence. Record FFmpeg peak RSS separately.
-7. Run Whisper only after TTS and FFmpeg exit. Measure its load/transcription peak RSS separately and use its transcript only as diagnostic evidence for omissions/repetitions; do not treat ASR disagreement as a definitive TTS defect.
+5. Evaluate Qwen3-TTS only against the installed AMD driver and an official Windows PyTorch/ROCm wheel. Record `torch.cuda.is_available()`, reported device, FP16 probe result, allocation, and Ryan/Aiden generation for the same corpus passages. Start with a short passage and a recorded token cap. Extend to the 12-segment prefix if runtime is practical. Follow the [run commands](references/validation-scenarios.md#repeatable-run-commands) and keep each model-generation measurement separate.
+6. Run Whisper only after the TTS process exits. Measure its load/transcription peak RSS separately and use its transcript as diagnostic evidence for omissions and repetitions. Human listening is required to attribute any disagreement to TTS.
+7. Use the generated narration and its SRT for the ten-scene disposable render, after Whisper exits. Create synthetic visuals and music, then validate decode, duration, video/audio streams, and a captioned frame. Record FFmpeg peak RSS separately.
 8. Validate Trends RSS for at least two regions. For Pexels and Pixabay, record authentication, quota headers, one search result's provenance fields, and—only when separately authorized—one isolated download plus hash. For vidIQ, use an available official integration; otherwise report authentication, balance, tools, and real cost as blocked rather than guessing.
-9. Produce a final matrix for every objective and exit gate: `passed`, `partial`, `blocked`, or `failed`, with evidence paths, measured values, limitations, and the exact safe resume command.
+9. Prepare the listening panel. Report the voice quality gate as pending until the reviewer submits results. Produce a final matrix for every objective and exit gate with evidence paths, measured values, limitations, and the exact safe resume command.
 
 ## Recovery and idempotency
 

@@ -3,53 +3,17 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import math
 import os
 import statistics
-import threading
 import time
 from pathlib import Path
 
 import numpy as np
-import psutil
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-class RssSampler:
-    def __init__(self) -> None:
-        self._stop = threading.Event()
-        self.peak = 0
-        self._thread = threading.Thread(target=self._run, daemon=True)
-
-    def _run(self) -> None:
-        process = psutil.Process()
-        while not self._stop.wait(0.05):
-            self.peak = max(self.peak, process.memory_info().rss)
-
-    def __enter__(self) -> "RssSampler":
-        self._thread.start()
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        self.peak = max(self.peak, psutil.Process().memory_info().rss)
-        self._stop.set()
-        self._thread.join()
-
-
-def dbfs(samples: np.ndarray) -> float:
-    rms = float(np.sqrt(np.mean(np.square(samples.astype(np.float64)))))
-    return -120.0 if rms <= 0 else 20 * math.log10(rms)
+from voice_benchmark import RssSampler, dbfs, load_corpus, sha256
 
 
 def main() -> int:
@@ -62,12 +26,9 @@ def main() -> int:
     parser.add_argument("--max-segments", type=int)
     args = parser.parse_args()
 
-    corpus = json.loads(args.corpus.read_text(encoding="utf-8"))
-    if corpus.get("schema") != "clipforge.milestone-zero.voice-corpus" or corpus.get("version") != 1:
-        raise ValueError("Unsupported corpus contract")
-    segments = corpus["segments"][: args.max_segments]
+    digest, segments = load_corpus(args.corpus, args.max_segments)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    identity = {"corpusSha256": corpus["sha256"], "modelSha256": sha256(args.model), "voicesSha256": sha256(args.voices), "voices": args.voice, "segmentCount": len(segments)}
+    identity = {"corpusSha256": digest, "modelSha256": sha256(args.model), "voicesSha256": sha256(args.voices), "voices": args.voice, "segmentCount": len(segments)}
     identity_path = args.output_dir / "identity.json"
     if identity_path.exists() and json.loads(identity_path.read_text(encoding="utf-8")) != identity:
         raise RuntimeError("Existing fragments belong to incompatible benchmark inputs")

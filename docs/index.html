@@ -450,6 +450,9 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
         <tr><td>Render</td><td>2</td><td>Até dois simultâneos, ou um junto de uma transcrição.</td></tr>
       </tbody></table></div>
       <p>Jobs em execução voltam para <code>queued</code> após reinício. Jobs legados <code>analyze</code> pendentes são cancelados sem apagar análises ou candidatos históricos.</p>
+      <h3>Experimentos de produção narrativa</h3>
+      <p>O <a href="production-roadmap.md">roadmap de produção narrativa</a> registra as decisões, medições e aprovações de cada marco. O <a href="../skills/clipforge-milestone-zero-benchmarks/SKILL.md">Marco 0</a> mede voz e processamento de mídia em <code>artifacts/milestone-0/</code>. O <a href="../skills/clipforge-long-form-design-spike/SKILL.md">Marco 0B</a> exercita um editor descartável em <code>artifacts/milestone-0b/</code>.</p>
+      <p>O protótipo narrativo usa Story view e Timeline view em React, com proxies e mídias de teste locais. A arquitetura proposta atribui à API a validação e persistência das revisões. O preview de aprovação e o render usam o mesmo plano de composição executado pelo FFmpeg. Os comandos de reprodução dos experimentos estão nas Skills.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
@@ -701,7 +704,7 @@ Pop-Location
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
-    <footer>ClipForge · documentação consolidada · atualizada em 18 de novembro de 2026</footer>
+    <footer>ClipForge · documentação consolidada · atualizada em 28 de novembro de 2026</footer>
   </main>
 
   <script>
