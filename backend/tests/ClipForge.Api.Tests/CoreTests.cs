@@ -634,7 +634,9 @@ public sealed class TranscriptRevisionTests
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
 
-            Assert.Equal(13, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            var migrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+            Assert.Equal(db.Database.GetMigrations().ToArray(), migrations);
+            Assert.Contains(migrations, id => id.EndsWith("_AddNarrativeProductionFoundation", StringComparison.Ordinal));
             Assert.False(await db.TranscriptRevisions.AnyAsync());
             Assert.False(await db.MonitoredChannels.AnyAsync());
             Assert.False(await db.AnalysisInferenceAttempts.AnyAsync());

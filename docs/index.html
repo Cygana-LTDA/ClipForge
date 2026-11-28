@@ -452,7 +452,9 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
       <p>Jobs em execução voltam para <code>queued</code> após reinício. Jobs legados <code>analyze</code> pendentes são cancelados sem apagar análises ou candidatos históricos.</p>
       <h3>Experimentos de produção narrativa</h3>
       <p>O <a href="production-roadmap.md">roadmap de produção narrativa</a> registra as decisões, medições e aprovações de cada marco. O <a href="../skills/clipforge-milestone-zero-benchmarks/SKILL.md">Marco 0</a> mede voz e processamento de mídia em <code>artifacts/milestone-0/</code>. O <a href="../skills/clipforge-long-form-design-spike/SKILL.md">Marco 0B</a> exercita um editor descartável em <code>artifacts/milestone-0b/</code>.</p>
-      <p>O protótipo narrativo usa Story view e Timeline view em React, com proxies e mídias de teste locais. A arquitetura proposta atribui à API a validação e persistência das revisões. O preview de aprovação e o render usam o mesmo plano de composição executado pelo FFmpeg. Os comandos de reprodução dos experimentos estão nas Skills.</p>
+      <p>O protótipo narrativo usa Story view e Timeline view em React, com proxies e mídias de teste locais. O <a href="../skills/clipforge-vertical-pilot/SKILL.md">piloto vertical 0C</a> exercita corte, enquadramento, música e legendas por uma API isolada em <code>artifacts/milestone-0c/</code>. O mesmo plano FFmpeg gera prévia, folha de contato e render a partir de uma revisão imutável.</p>
+      <h3>Fundação da produção narrativa</h3>
+      <p>No menu, abra <strong>Produção narrativa</strong> em <code>/production</code>. Crie um briefing com título, audiência e duração-alvo. O formato inicial é 16:9 em inglês. Reabra por <code>/production/{id}</code> para revisar, aprovar, rejeitar ou cancelar conforme as capacidades indicadas pela API. Uma nova revisão conserva a última aprovação, e uma produção cancelada continua disponível para consulta. A <a href="../skills/clipforge-production-manager/SKILL.md">Skill de produção</a> descreve o fluxo por API, a retomada e a revisão humana.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
@@ -549,6 +551,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
         <tr><td><code>candidateDocument</code></td><td>2</td><td>Intervalos, evidências e avaliação editorial.</td><td>Schema fechado.</td></tr>
         <tr><td><code>clipforge.edit-document</code></td><td>1</td><td>Fonte única de preview e render editado.</td><td>Clips legados continuam válidos.</td></tr>
         <tr><td><code>clipforge.performance-import</code></td><td>1</td><td>Métricas observadas vinculadas a clips.</td><td>Importação atômica.</td></tr>
+        <tr><td><code>clipforge.production-state</code> e <code>clipforge.production-brief</code></td><td>1</td><td>Projeção de estado da produção narrativa e artefato de briefing imutável.</td><td>Revisões identificadas por ID e conteúdo por SHA-256.</td></tr>
       </tbody></table></div>
 
       <h3>Candidato editorial</h3>
@@ -584,6 +587,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
       <div class="table-wrap"><table><thead><tr><th>Área</th><th>Rotas principais</th><th>Finalidade</th></tr></thead><tbody>
         <tr><td>Sistema</td><td class="endpoint"><span class="method get">GET</span>/api/health</td><td>Disponibilidade da API.</td></tr>
         <tr><td>Projetos</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects</div><div class="endpoint"><span class="method get">GET</span>/api/projects[/{id}]</div><div class="endpoint"><span class="method delete">DELETE</span>/api/projects/{id}</div></td><td>Criar, listar, consultar e excluir projeto.</td></tr>
+        <tr><td>Produção narrativa</td><td><div class="endpoint"><span class="method get">GET</span>/api/production-projects[/{id}[/state]]</div><div class="endpoint"><span class="method post">POST</span>/api/production-projects</div><div class="endpoint"><span class="method post">POST</span>/api/production-projects/{id}/revisions</div><div class="endpoint"><span class="method post">POST</span>/api/production-projects/{id}/revisions/{revisionId}/review</div><div class="endpoint"><span class="method post">POST</span>/api/production-projects/{id}/cancel</div></td><td>Criar, inspecionar, revisar e cancelar produções. Mutações requerem <code>Idempotency-Key</code>. O detalhe inclui revisões e auditoria. <a href="../skills/clipforge-production-manager/references/production-api.md">Contrato e exemplos</a>.</td></tr>
         <tr><td>Transcrição</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects/{id}/transcribe</div><div class="endpoint"><span class="method get">GET</span>/api/projects/{id}/transcript</div><div class="endpoint"><span class="method get">GET</span>/api/projects/{id}/waveform</div></td><td>Job de transcrição, revisão atual e waveform.</td></tr>
         <tr><td>Editorial</td><td><div class="endpoint"><span class="method get">GET</span>/api/projects/{id}/analysis-package</div><div class="endpoint"><span class="method post">POST</span>/api/projects/{id}/candidate-imports</div><div class="endpoint"><span class="method put">PUT</span>/api/candidates/{id}/review</div><div class="endpoint"><span class="method post">POST</span>/api/candidates/{id}/promote</div></td><td>Exportar, importar, revisar e promover candidatos.</td></tr>
         <tr><td>Clips</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects/{id}/clips[/batch]</div><div class="endpoint"><span class="method post">POST</span>/api/clips/{id}/render</div><div class="endpoint"><span class="method get">GET</span>/api/clips/{id}/preview|download</div></td><td>Criação, produção e acesso ao resultado.</td></tr>
@@ -602,6 +606,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
       <h2>Dados, armazenamento e migrations</h2>
       <div class="table-wrap"><table><thead><tr><th>Local</th><th>Conteúdo</th><th>Política</th></tr></thead><tbody>
         <tr><td><code>data/</code></td><td>SQLite, projetos, transcrições, manifests, revisões e caches.</td><td>Ignorado pelo Git; faça backup antes de migrations.</td></tr>
+        <tr><td><code>data/production/brief-artifacts/</code></td><td>Briefings narrativos identificados pelo SHA-256.</td><td>Preserve os arquivos com o banco para manter a rastreabilidade das revisões.</td></tr>
         <tr><td><code>Clips/Originais/</code></td><td>Mídia importada por yt-dlp.</td><td>Arquivos finais; fontes antigas em <code>videos/</code> são aceitas.</td></tr>
         <tr><td><code>Clips/{Projeto}/</code></td><td>Renders finais numerados.</td><td>Criado no primeiro render.</td></tr>
         <tr><td><code>%TEMP%\ClipForge/</code></td><td>Downloads e trabalho intermediário.</td><td>Somente artefatos incompletos pertencentes ao job são limpos.</td></tr>

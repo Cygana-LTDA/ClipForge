@@ -22,8 +22,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<EditRevision> EditRevisions => Set<EditRevision>();
     public DbSet<PerformanceImportBatch> PerformanceImportBatches => Set<PerformanceImportBatch>();
     public DbSet<ClipPerformanceObservation> ClipPerformanceObservations => Set<ClipPerformanceObservation>();
+    public DbSet<ProductionProject> ProductionProjects => Set<ProductionProject>();
+    public DbSet<ProductionRevision> ProductionRevisions => Set<ProductionRevision>();
+    public DbSet<ProductionRevisionReview> ProductionRevisionReviews => Set<ProductionRevisionReview>();
+    public DbSet<ProductionOperation> ProductionOperations => Set<ProductionOperation>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
+        ProductionModelConfiguration.Configure(model);
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.TranscriptRevisions).WithOne(r => r.Project).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().Property(p => p.Name).HasMaxLength(200);

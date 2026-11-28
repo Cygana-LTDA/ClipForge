@@ -378,6 +378,7 @@ function App() {
         <button className={view === 'dashboard' ? 'active' : ''} onClick={() => { setView('dashboard'); setSelected(null) }}><Icon name="dashboard"/><span>Visão geral</span></button>
         <button className={view === 'projects' || view === 'editor' ? 'active' : ''} onClick={() => { setView('projects'); setSelected(null) }}><Icon name="projects"/><span>Projetos</span><small>{projects.length}</small></button>
         <button className={view === 'monitoring' ? 'active' : ''} onClick={openMonitoring}><Icon name="monitoring"/><span>Monitoramento</span></button>
+        <a className="production-mode-link" href="/production"><Icon name="video"/><span>Produção narrativa</span></a>
       </nav>
       <button className="primary import-button" onClick={openImport}><Icon name="import"/>Importar vídeo</button>
       <div className="sidebar-status"><span className="status-dot"/><div><strong>Processamento local</strong><small>API conectada em 127.0.0.1</small></div></div>

@@ -1,6 +1,7 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
+using ClipForge.Api.Services.Production;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,8 @@ builder.Services.AddSingleton<PerformanceImportService>();
 builder.Services.AddSingleton<SandboxPerformanceProviderService>();
 builder.Services.AddSingleton<EditorialPreparationService>();
 builder.Services.AddSingleton<ProjectDeletionService>();
+builder.Services.AddSingleton<ProductionArtifactStore>();
+builder.Services.AddSingleton<ProductionProjectService>();
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -73,6 +76,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+app.MapProductionEndpoints();
 
 app.MapGet("/api/projects/{id:guid}/analysis-package", async (
     Guid id, AnalysisExchangeService exchange, CancellationToken ct) =>

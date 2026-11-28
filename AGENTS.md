@@ -45,6 +45,8 @@ Current contracts and versions:
 - `candidateDocument` v2;
 - `clipforge.edit-document` v1;
 - `clipforge.performance-import` v1;
+- `clipforge.production-state` v1;
+- `clipforge.production-brief` v1;
 - editorial Skill v1.2.0;
 - editorial rubric v1.0.0.
 

@@ -7,8 +7,9 @@ Escopo: vídeos narrativos originais para YouTube, com aprovação humana e exec
 ## 1. Objetivo e decisão de idioma
 
 Este roadmap orienta a expansão do ClipForge para um modo separado de produção
-de vídeos narrativos. Ele não altera o fluxo atual de importação, transcrição,
-seleção editorial e renderização de clips.
+de vídeos narrativos. O Marco 0C usa um corte vertical para testar capacidades
+de edição que poderão ser reaproveitadas no modo narrativo. O piloto ocorre em
+um projeto isolado, com mídia autorizada.
 
 A decisão inicial de produto é produzir conteúdo para uma audiência global:
 
@@ -227,6 +228,8 @@ atividade do projeto, suporte a Windows, política de atualizações e testes qu
 provem que preview e render continuam alinhados.
 
 ### 4.3. Contratos versionados propostos
+
+O Marco 1 já emite `clipforge.production-state` v1 e guarda `clipforge.production-brief` v1. Os demais contratos propostos são:
 
 - `clipforge.opportunity-import` v1;
 - `clipforge.research-package` v1;
@@ -494,6 +497,63 @@ Gate de saída:
 - as ações críticas do protótipo são identificáveis por rota, papel e nome
   acessível, sem coordenadas fixas ou drag-and-drop obrigatório.
 
+### Marco 0C — Piloto de edição em um corte vertical
+
+O editor atual já oferece legendas animadas, render em lote, revisões e ajustes
+de enquadramento e áudio sobre um intervalo contínuo. A prioridade deste piloto
+é montar e revisar uma sequência com várias faixas pela API local, reaproveitando
+o FFmpeg para gerar a prévia e a saída final a partir da mesma revisão.
+
+| Ordem | Ferramenta a prototipar | Referência e aplicação |
+|---|---|---|
+| 1 | Timeline com faixas e edição por API | Usar o OpenCut Classic como referência de interface e o OpenTimelineIO como referência para modelar faixas, trechos, lacunas e transições. Montar dois trechos da fonte, com faixas independentes para fala, B-roll, música e gráficos. |
+| 2 | Enquadramento com keyframes e revisão visual | Usar a libopenshot como referência para animar posição e escala. Gerar uma folha de contato com frames logo antes e depois de cortes e mudanças de enquadramento para conferir rosto, texto e legendas. |
+| 3 | Mixagem de voz e música | Usar o MLT como referência para composição e filtros. Medir o nível da voz e testar a redução automática do volume da música durante a fala com FFmpeg. |
+| 4 | Busca e biblioteca de B-roll | Testar a busca de fotos e vídeos no Pexels e no Pixabay por cena, orientação e duração. Para o primeiro corte, usar um asset local autorizado e aplicar os metadados de proveniência do Marco 5. A integração com as APIs fica no Marco 5. |
+
+O Remotion fica como opção posterior para composições gráficas reutilizáveis em
+React, condicionada à licença e à validação de paridade com a saída final. A API
+de edição e o modo headless anunciados para a reescrita do OpenCut ficam fora
+das dependências do piloto. A escolha de engine para o modo narrativo continua
+no Marco 0B.
+
+#### Resultado do piloto em 28/11/2026
+
+**Validação técnica concluída em sandbox.** Uma API ASP.NET isolada criou
+uma sequência de 121 frames a 30 fps em 360×640, com dois trechos ancorados
+na revisão de palavras, B-roll com proveniência local, gráfico, keyframes de
+posição e escala e música atenuada durante a fala. Prévia, folha de contato de
+22 frames e MP4 final foram verificados para cada revisão. Repetição e
+reinício recuperaram a mesma revisão e as mesmas saídas.
+
+O ensaio comparou o resultado com uma composição de referência independente.
+A diferença máxima do marcador entre prévia e final foi 0,29 pixel na amostra
+redimensionada para 144×256. O áudio coincidiu com as palavras nas janelas de
+medição e o ducking reduziu a música em 15,76 dB durante a fala. Ajustar o
+primeiro trecho preservou as demais decisões de edição. Na revisão visual,
+o B-roll ficou próximo do rosto em alguns frames.
+
+A comparação técnica rodou sem intervenção manual. A composição original
+levou 469 ms e a folha de contato, 62 ms. O tempo ativo e as intervenções de um
+editor humano sobre um corte real continuam pendentes. A prova usou B-roll
+sintético próprio. As buscas autenticadas em Pexels e Pixabay seguem pendentes
+de credenciais e a integração está no Marco 5.
+
+[Skill e reprodução](../skills/clipforge-vertical-pilot/SKILL.md)
+
+Gate de saída:
+
+- produzir um corte vertical com dois trechos, uma inserção de B-roll, duas
+  mudanças de enquadramento e uma faixa musical reduzida durante a fala;
+- aplicar e revisar as operações pela API, com seleção pela revisão correta da
+  transcrição quando os trechos forem definidos por palavras;
+- gerar a prévia, a folha de contato e o MP4 final a partir da mesma revisão e
+  conferir ordem dos trechos, duração, enquadramento e sincronismo das legendas;
+- comparar com um corte de referência e registrar tempo ativo de edição,
+  intervenções manuais e problemas de imagem ou áudio que a revisão revelou;
+- ajustar um único trecho pela API e confirmar que as demais decisões de edição
+  foram preservadas.
+
 ### Marco 1 — Fundação do domínio narrativo
 
 Complexidade: alta  
@@ -511,6 +571,24 @@ Entregas:
 - tela inicial do modo de produção narrativa;
 - Skill `clipforge-production-manager`, com fixtures e cenários de retomada;
 - testes de migrations sobre cópia de banco histórico.
+
+#### Resultado em 28/11/2026
+
+**Marco concluído.** O modo Produção narrativa abre em `/production` e retoma
+projetos por `/production/{id}`. A API cria produções sem mídia, registra
+versões imutáveis do briefing, expõe decisões pendentes e conserva a última
+aprovação quando uma nova revisão é criada. O cancelamento deixa o histórico
+disponível. A auditoria liga cada mutação ao `requestId` e registra a identidade
+do agente quando fornecida. Repetições usando o mesmo `Idempotency-Key`
+retornam o estado atual sem repetir o efeito original.
+
+A migration aditiva foi validada em cópias de bancos antigos. No ensaio com o
+binário anterior, o projeto, o documento de edição e o mesmo MP4 binário
+continuaram acessíveis após a atualização. O navegador confirmou criação,
+aprovação humana, nova revisão, cancelamento e retomada após reinício da API.
+Os cenários `dry-run` e `apply` da Skill passaram na instância descartável.
+
+[Skill de produção e contrato da API](../skills/clipforge-production-manager/SKILL.md)
 
 Gate de saída:
 
@@ -662,6 +740,8 @@ Entregas:
 - vídeo inicial 1920x1080, 16:9;
 - imagens estáticas com pan/zoom moderado;
 - clips de apoio com crop e trim;
+- enquadramento com posição e escala por keyframe, com revisão visual nos
+  pontos de mudança conforme o piloto do Marco 0C;
 - transições simples e limitadas;
 - narração como áudio principal;
 - música local licenciada com ducking;
