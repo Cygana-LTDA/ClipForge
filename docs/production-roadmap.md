@@ -855,10 +855,12 @@ três WAVs. O navegador confirmou reprodução disponível, histórico e os
 controles de aprovação por trecho e da narração completa. Testes isolados de
 falha e cancelamento verificaram que a revisão anterior continuava acessível.
 
-A aprovação auditiva de inglês, pronúncia, ritmo e consistência em um vídeo
-piloto real está pendente do operador. Essa decisão libera o gate do Marco 4
-e a próxima rodada de timeline no Marco 6. O ensaio sintético exercitou o
-controle de aprovação com dados do sandbox.
+O operador ouviu e avaliou positivamente a amostra curta de 11,504 s.
+Para a revisão de inglês, pronúncia, ritmo e consistência ao longo do piloto,
+mesmo perfil `am_michael` foi usado na montagem de 12 trechos do corpus de
+referência do Marco 0, com pausas explícitas de 400 ms. O WAV final tem
+285,504 s, −16,40 LUFS e pico verdadeiro de −1,42 dBTP. A aprovação auditiva
+da sequência completa encerra o gate do Marco 4 e libera o Marco 6.
 
 [Skill de narração](../skills/clipforge-narration-producer/SKILL.md)
 
