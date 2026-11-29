@@ -1,11 +1,13 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
+using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Opportunities;
 using ClipForge.Api.Services.Planning;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Research;
 using ClipForge.Api.Services.Scriptwriting;
+using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +59,9 @@ builder.Services.AddOpportunities(builder.Configuration);
 builder.Services.AddSingleton<VideoPlanService>();
 builder.Services.AddSingleton<ResearchDossierService>();
 builder.Services.AddSingleton<EnglishScriptService>();
+builder.Services.AddSingleton<INarrationWorker, NarrationWorker>();
+builder.Services.AddSingleton<NarrationService>();
+builder.Services.AddVisualAssets(builder.Configuration);
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -89,6 +94,8 @@ app.MapOpportunityEndpoints();
 app.MapVideoPlanEndpoints();
 app.MapResearchDossierEndpoints();
 app.MapEnglishScriptEndpoints();
+app.MapNarrationEndpoints();
+app.MapVisualAssetEndpoints();
 
 app.MapGet("/api/projects/{id:guid}/analysis-package", async (
     Guid id, AnalysisExchangeService exchange, CancellationToken ct) =>

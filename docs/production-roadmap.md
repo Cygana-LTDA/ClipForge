@@ -845,6 +845,23 @@ Gate de saída:
 - modelo, versão, voz e parâmetros podem ser reproduzidos;
 - revisão humana aprova inglês, pronúncia e ritmo.
 
+#### Resultado em 29/11/2026
+
+**Implementação validada em sandbox.** O Kokoro ONNX em CPU gerou quatro
+parágrafos de um roteiro de teste com a voz `am_michael`. A montagem de
+11,504 s mediu −16,49 LUFS e pico verdadeiro de −1,46 dBTP. Após reiniciar a
+API, a regeneração de um parágrafo preservou os hashes e o conteúdo dos outros
+três WAVs. O navegador confirmou reprodução disponível, histórico e os
+controles de aprovação por trecho e da narração completa. Testes isolados de
+falha e cancelamento verificaram que a revisão anterior continuava acessível.
+
+A aprovação auditiva de inglês, pronúncia, ritmo e consistência em um vídeo
+piloto real está pendente do operador. Essa decisão libera o gate do Marco 4
+e a próxima rodada de timeline no Marco 6. O ensaio sintético exercitou o
+controle de aprovação com dados do sandbox.
+
+[Skill de narração](../skills/clipforge-narration-producer/SKILL.md)
+
 ### Marco 5 — Assets visuais e proveniência
 
 Complexidade: média-alta  
@@ -869,6 +886,23 @@ Gate de saída:
 - remoção ou expiração de URL remota não quebra um projeto aprovado;
 - o usuário consegue substituir qualquer sugestão;
 - marcas, pessoas reconhecíveis e conteúdo sensível recebem alerta de revisão.
+
+#### Resultado em 29/11/2026
+
+**Marco concluído em sandbox.** As cenas derivam dos parágrafos do roteiro
+vigente aprovado. O acervo aceita JPEG, PNG, WebP e MP4/H.264 com licença e
+autorização registradas. O teste integrado confirmou importação com FFmpeg
+real, substituição e remoção de escolhas, revisão humana de alertas e
+relatório de créditos. Após reiniciar, o material selecionado e a cópia
+local recuperaram o mesmo hash. As escolhas preservam a revisão de roteiro
+e a identidade da cena para a integração da timeline no Marco 6.
+
+A busca e a aquisição por Pexels e Pixabay foram validadas com fixtures,
+incluindo cache de 24 horas e acesso à cópia local após expiração do cache.
+Consultas autenticadas com os provedores dependem das credenciais opcionais.
+A operação manual foi validada em uma instância sem credenciais.
+
+[Skill de curadoria visual](../skills/clipforge-visual-asset-curator/SKILL.md)
 
 ### Marco 6 — Timeline multiscene, preview e render
 

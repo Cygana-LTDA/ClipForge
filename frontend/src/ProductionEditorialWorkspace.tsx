@@ -286,8 +286,8 @@ function ReviewHistory({ stage, projectId, revisions, current, approvedId }: {
   </details>
 }
 
-function StagePanel({ stage, projectId, refreshKey, disabled, onResearchChange }: {
-  stage: EditorialStage; projectId: string; refreshKey?: string; disabled: boolean; onResearchChange?: () => void;
+function StagePanel({ stage, projectId, refreshKey, disabled, onChange }: {
+  stage: EditorialStage; projectId: string; refreshKey?: string; disabled: boolean; onChange?: () => void;
 }) {
   const [state, setState] = useState<ResearchDetail | ScriptDetail>()
   const [loading, setLoading] = useState(true)
@@ -342,7 +342,7 @@ function StagePanel({ stage, projectId, refreshKey, disabled, onResearchChange }
       setState(result)
       setFeedback({ kind: 'success', message: 'Operação registrada e confirmada no histórico.' })
       storePending(null)
-      onResearchChange?.()
+      onChange?.()
       return true
     } catch (failure) {
       if (failure instanceof ProductionApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408 && failure.status !== 429) {
@@ -399,8 +399,8 @@ function StagePanel({ stage, projectId, refreshKey, disabled, onResearchChange }
   </section>
 }
 
-export default function ProductionEditorialWorkspace({ projectId, refreshKey, disabled = false }: {
-  projectId: string; refreshKey?: string; disabled?: boolean;
+export default function ProductionEditorialWorkspace({ projectId, refreshKey, disabled = false, onChange }: {
+  projectId: string; refreshKey?: string; disabled?: boolean; onChange?: () => void;
 }) {
   const [researchChange, setResearchChange] = useState(0)
   return <section className="editorial-workspace" aria-label="Pesquisa e roteiro">
@@ -408,7 +408,7 @@ export default function ProductionEditorialWorkspace({ projectId, refreshKey, di
       <a href="#editorial-research">Pesquisa</a><a href="#editorial-script">Roteiro em inglês</a>
     </nav>
     <StagePanel key={`${projectId}:research`} stage="research" projectId={projectId} refreshKey={refreshKey} disabled={disabled}
-      onResearchChange={() => setResearchChange(value => value + 1)} />
-    <StagePanel key={`${projectId}:script`} stage="script" projectId={projectId} refreshKey={`${refreshKey ?? ''}:${researchChange}`} disabled={disabled} />
+      onChange={() => { setResearchChange(value => value + 1); onChange?.() }} />
+    <StagePanel key={`${projectId}:script`} stage="script" projectId={projectId} refreshKey={`${refreshKey ?? ''}:${researchChange}`} disabled={disabled} onChange={onChange} />
   </section>
 }

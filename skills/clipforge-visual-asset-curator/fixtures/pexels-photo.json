@@ -1,0 +1,16 @@
+{
+  "photos": [
+    {
+      "id": 101,
+      "width": 1920,
+      "height": 1080,
+      "url": "https://www.pexels.com/photo/sandbox-101/",
+      "photographer": "Synthetic fixture creator",
+      "alt": "Estuary at twilight",
+      "src": {
+        "medium": "https://images.pexels.com/photos/101/preview.jpeg",
+        "original": "https://images.pexels.com/photos/101/original.jpeg"
+      }
+    }
+  ]
+}

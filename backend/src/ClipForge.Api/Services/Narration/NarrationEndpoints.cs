@@ -1,0 +1,53 @@
+using ClipForge.Api.Services.Production;
+
+namespace ClipForge.Api.Services.Narration;
+
+internal static class NarrationEndpoints
+{
+    internal static void MapNarrationEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/narration-models", (NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetCatalogAsync(ct)));
+        var group = endpoints.MapGroup("/api/production-projects/{id:guid}/narration");
+        group.MapGet("", (Guid id, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetAsync(id, ct)));
+        group.MapGet("/revisions/{revisionId:guid}", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetRevisionAsync(id, revisionId, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/audio", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetAudioAsync(id, revisionId, null, ct), AudioResult));
+        group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/audio",
+            (Guid id, Guid revisionId, Guid segmentId, NarrationService service, CancellationToken ct) =>
+                ProductionEditorialHttp.ReadAsync(() => service.GetAudioAsync(id, revisionId, segmentId, ct), AudioResult));
+        group.MapPost("/profiles", (Guid id, HttpRequest request, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.WriteAsync<CreateNarrationProfileRequest, NarrationVoiceProfile>(request,
+                (input, key) => service.CreateProfileAsync(id, input, key, ct), ct))
+            .Accepts<CreateNarrationProfileRequest>("application/json");
+        group.MapPost("/jobs", (Guid id, HttpRequest request, bool? dryRun, NarrationService service, JobQueue queue, CancellationToken ct) =>
+            dryRun == true
+                ? ProductionEditorialHttp.WithBodyAsync<EnqueueNarrationRequest>(request,
+                    async input => Results.Ok(await service.PreviewJobAsync(id, input, ct)), ct)
+                : ProductionEditorialHttp.WriteAsync<EnqueueNarrationRequest, NarrationJobDetail>(request,
+                    async (input, key) =>
+                    {
+                        var job = await service.EnqueueAsync(id, input, key, ct);
+                        // Persist before dispatch. An interrupted response can safely dispatch its queued receipt again.
+                        if (job.Status == Models.JobStatus.Queued)
+                            queue.Enqueue(job.Id);
+                        return job;
+                    }, ct))
+            .Accepts<EnqueueNarrationRequest>("application/json");
+        group.MapPost("/revisions/{revisionId:guid}/review",
+            (Guid id, Guid revisionId, HttpRequest request, NarrationService service, CancellationToken ct) =>
+                ProductionEditorialHttp.WriteAsync<ReviewNarrationRequest, NarrationState>(request,
+                    (input, key) => service.ReviewAsync(id, revisionId, null, input, key, ct), ct))
+            .Accepts<ReviewNarrationRequest>("application/json");
+        group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/review",
+            (Guid id, Guid revisionId, Guid segmentId, HttpRequest request, NarrationService service, CancellationToken ct) =>
+                ProductionEditorialHttp.WriteAsync<ReviewNarrationRequest, NarrationState>(request,
+                    (input, key) => service.ReviewAsync(id, revisionId, segmentId, input, key, ct), ct))
+            .Accepts<ReviewNarrationRequest>("application/json");
+    }
+
+    private static IResult AudioResult(NarrationAudioFile file) => Results.File(file.Path, "audio/wav",
+        entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.Sha256}\""), enableRangeProcessing: true);
+}

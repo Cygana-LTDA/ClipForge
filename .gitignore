@@ -1,4 +1,5 @@
 .venv/
+.venv-narration/
 .pytest_cache/
 **/__pycache__/
 *.py[cod]

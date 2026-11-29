@@ -1,0 +1,19 @@
+{
+  "hits": [
+    {
+      "id": 125,
+      "pageURL": "https://pixabay.com/videos/id-125/",
+      "tags": "estuary, coast",
+      "duration": 12,
+      "user": "Synthetic fixture creator",
+      "videos": {
+        "large": {
+          "url": "https://cdn.pixabay.com/video/sandbox-large.mp4",
+          "width": 1920,
+          "height": 1080,
+          "thumbnail": "https://cdn.pixabay.com/video/sandbox-large.jpg"
+        }
+      }
+    }
+  ]
+}

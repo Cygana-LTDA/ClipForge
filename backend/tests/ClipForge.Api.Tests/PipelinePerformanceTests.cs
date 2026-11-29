@@ -31,6 +31,19 @@ public sealed class HeavyWorkGateTests
     }
 
     [Fact]
+    public async Task Narration_and_transcription_share_one_speech_reservation()
+    {
+        var gate = new HeavyWorkGate(2);
+        var transcription = await gate.AcquireAsync(JobKinds.Transcribe, default);
+        using var simultaneousRender = await gate.AcquireAsync(JobKinds.Render, default);
+        var waitingNarration = gate.AcquireAsync(JobKinds.Narrate, default);
+        Assert.False(waitingNarration.IsCompleted);
+        transcription.Dispose();
+        using var narration = await waitingNarration.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal((1, 1, 0), gate.Snapshot());
+    }
+
+    [Fact]
     public async Task Cancelled_waiter_never_consumes_a_slot()
     {
         var gate = new HeavyWorkGate(1);

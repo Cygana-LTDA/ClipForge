@@ -1,3 +1,5 @@
+using ClipForge.Api.Models;
+
 namespace ClipForge.Api.Services;
 
 public sealed record JobQueueOptions
@@ -17,10 +19,9 @@ public sealed record JobQueueOptions
 }
 
 /// <summary>
-/// Shares the CPU-heavy budget between Whisper and FFmpeg. A waiting
-/// transcription reserves one slot, so a continuous stream of renders cannot
-/// starve it. With the defaults this permits either two renders, or one render
-/// beside one transcription.
+/// Shares the CPU-heavy budget between Whisper, Kokoro and FFmpeg. A waiting
+/// speech job reserves one slot, so continuous renders cannot starve it.
+/// Whisper and Kokoro share one reservation because both load large models.
 /// </summary>
 public sealed class HeavyWorkGate
 {
@@ -34,7 +35,9 @@ public sealed class HeavyWorkGate
 
     public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct)
     {
-        if (kind is not ("render" or "transcribe"))
+        if (kind == JobKinds.Narrate)
+            kind = JobKinds.Transcribe;
+        if (kind is not (JobKinds.Render or JobKinds.Transcribe))
             return Task.FromResult<IDisposable>(NoopLease.Instance);
 
         lock (_sync)
