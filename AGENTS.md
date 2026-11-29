@@ -49,6 +49,8 @@ Current contracts and versions:
 - `clipforge.production-brief` v1;
 - `clipforge.opportunity-import` v1;
 - `clipforge.video-plan-package` v1;
+- `clipforge.research-package` e `clipforge.research-import` v1;
+- `clipforge.script-package` e `clipforge.script-import` v1;
 - editorial Skill v1.2.0;
 - editorial rubric v1.0.0.
 

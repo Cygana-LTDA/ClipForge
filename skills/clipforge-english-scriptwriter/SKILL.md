@@ -1,0 +1,20 @@
+---
+name: clipforge-english-scriptwriter
+description: Prepara, valida e importa revisões de roteiro narrativo em inglês para o ClipForge usando o dossiê aprovado e o rascunho vinculado, quando disponível. Use para escrever, comparar e retomar roteiros pela API local.
+metadata:
+  version: "1.0.0"
+---
+
+# Preparar roteiro narrativo em inglês
+
+Leia a [referência do contrato](references/script-api.md) e consulte `GET /api/production-projects/{id}/script` na instância ClipForge indicada. Use o ID estável da produção e da revisão para retomar. Se o estado bloquear a importação, exponha o briefing ou dossiê que aguarda revisão humana e pare nesse ponto.
+
+1. Exporte `clipforge.script-package` v1. Use `workingDraft.revision.document` como ponto de partida editorial quando o projeto veio de Planejamento. As notas, materiais e rascunho de trabalho podem estar no idioma do editor. Use o briefing para orientar duração e público e o dossiê aprovado para as afirmações.
+2. Monte `clipforge.script-import` v1, com gancho, desenvolvimento, payoff e conclusão. Escreva texto narrável em inglês natural. Divida trechos que misturam afirmações factuais, hipótese e dramatização. Inclua os IDs dos claims em cada parágrafo factual e marque hipóteses e dramatizações também nas palavras que o público vai ouvir. Reserve o tipo editorial para transições sem afirmações. Use o glossário para casos de pronúncia que precisem de orientação e preserve IDs de blocos e parágrafos que continuam representando o mesmo conteúdo narrativo.
+3. Em `dry-run`, envie o pacote a `POST /imports/preview`. Confira as revisões de origem, a revisão esperada, o hash e a duração estimada. Compare a duração com o briefing e indique diferenças relevantes. A calibração de referência usa Kokoro `am_michael` a 165 palavras por minuto e as pausas explícitas. Prévia e estimativa não materializam áudio.
+4. Em `apply`, guarde o corpo exato e o `Idempotency-Key` antes de chamar `POST /imports/apply`. Inclua `actor.requestId`, `actor.agentRunId`, `actor.skill=clipforge-english-scriptwriter` e `actor.skillVersion=1.0.0`. Após a escrita, releia a revisão e o estado. Confira hash, IDs de origem e `audit.requestId`. Em caso de resposta perdida, reenvie a mesma intenção com a chave original. Para um conflito de revisão, releia o contexto e faça outra prévia.
+5. Entregue o link da produção, ID e número da revisão e as fontes correspondentes. Pare em `pendingHumanGate.kind=script_review`. A pessoa compara fatos e evidências, lê o roteiro em inglês, inspeciona a entrega do gancho, o uso editorial do glossário e registra sua decisão em sua própria sessão. Retome pelo campo `effectiveApprovedRevisionId` e pela auditoria. A aprovação histórica fica visível ainda que uma substituição reabra o gate.
+
+No navegador, abra `/production/{id}` e a área de roteiro para comparar com o dossiê de origem e consultar revisões. Use controles pelos seus nomes semânticos. A Skill usa a API pública para confirmar todos os efeitos persistidos.
+
+Informe modo, IDs de produção, briefing, pesquisa e roteiro, versão da Skill, efeito confirmado e próximo gate humano. Ao parar com trabalho parcial, indique o estado observado e os dados necessários para retomada.

@@ -1,0 +1,71 @@
+{
+  "contract": "clipforge.script-import",
+  "version": 1,
+  "productionProjectId": "10000000-0000-4000-8000-000000000000",
+  "briefRevisionId": "20000000-0000-4000-8000-000000000000",
+  "researchRevisionId": "30000000-0000-4000-8000-000000000000",
+  "expectedRevisionId": null,
+  "actor": {
+    "requestId": "script-fixture-request",
+    "agentRunId": "script-fixture-run",
+    "skill": "clipforge-english-scriptwriter",
+    "skillVersion": "1.0.0"
+  },
+  "document": {
+    "title": "The motion behind the tides",
+    "language": "en",
+    "sections": [
+      {
+        "id": "40000000-0000-4000-8000-000000000000",
+        "title": "A moving shoreline",
+        "kind": "hook",
+        "paragraphs": [{
+          "id": "40000000-0000-4000-8000-000000000001",
+          "text": "What moves the tide? Let's look closer.",
+          "kind": "editorial",
+          "claimIds": [],
+          "pauseAfterMilliseconds": 500
+        }]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "title": "Follow the Moon",
+        "kind": "development",
+        "paragraphs": [{
+          "id": "40000000-0000-4000-8000-000000000003",
+          "text": "The Moon contributes to the tides.",
+          "kind": "factual",
+          "claimIds": ["50000000-0000-4000-8000-000000000000"],
+          "pauseAfterMilliseconds": 250
+        }]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000004",
+        "title": "Picture the motion",
+        "kind": "payoff",
+        "paragraphs": [{
+          "id": "40000000-0000-4000-8000-000000000005",
+          "text": "Imagine the shoreline watching the Moon.",
+          "kind": "dramatization",
+          "claimIds": [],
+          "pauseAfterMilliseconds": 0
+        }]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000006",
+        "title": "Return to the shore",
+        "kind": "conclusion",
+        "paragraphs": [{
+          "id": "40000000-0000-4000-8000-000000000007",
+          "text": "Keep that question in mind.",
+          "kind": "editorial",
+          "claimIds": [],
+          "pauseAfterMilliseconds": 0
+        }]
+      }
+    ],
+    "glossary": [
+      {"term": "Moon", "pronunciation": "MOON", "note": "One syllable."}
+    ]
+  }
+}

@@ -6,6 +6,7 @@ import {
 } from './productionApi'
 import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './productionApi'
 import ProductionNavigation from './ProductionNavigation'
+import ProductionEditorialWorkspace from './ProductionEditorialWorkspace'
 import './ProductionStudio.css'
 
 const emptyBrief: Brief = { title: '', audience: '', language: 'en', format: '16:9', targetDurationSeconds: 600 }
@@ -250,6 +251,8 @@ function ProductionWorkspace({ project, locked, mutate }: {
         </li>)}
       </ol>
     </section>
+    <ProductionEditorialWorkspace key={project.id} projectId={project.id} disabled={locked}
+      refreshKey={`${project.currentRevisionId}:${project.stageStatus}:${project.status}`} />
     {confirmation && <ConfirmProductionAction action={confirmation} onClose={() => setConfirmation(null)} onConfirm={mutate} />}
   </>
 }

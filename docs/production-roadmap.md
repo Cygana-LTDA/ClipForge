@@ -248,12 +248,11 @@ provem que preview e render continuam alinhados.
 O Marco 1 já emite `clipforge.production-state` v1 e guarda
 `clipforge.production-brief` v1. O Marco 2 aceita
 `clipforge.opportunity-import` v1 e o Marco 2B troca
-`clipforge.video-plan-package` v1. Os próximos contratos propostos são:
+`clipforge.video-plan-package` v1. No Marco 3, `clipforge.research-package`
+e `clipforge.script-package` v1 exportam contexto e `clipforge.research-import`
+e `clipforge.script-import` v1 importam revisões. Os próximos contratos
+propostos são:
 
-- `clipforge.research-package` v1;
-- `clipforge.research-import` v1;
-- `clipforge.script-package` v1;
-- `clipforge.script-import` v1;
 - `clipforge.scene-plan` v1;
 - `clipforge.timeline-document` v1;
 - `clipforge.publication-package` v1.
@@ -774,6 +773,34 @@ Gate de saída:
 - JSON desconhecido ou inconsistente é rejeitado sem escrita parcial;
 - o roteiro aprovado permanece imutável;
 - duração prevista fica dentro de uma tolerância definida após o primeiro TTS.
+
+#### Calibração da estimativa de duração
+
+O Kokoro ONNX v1.0 em CPU, com voz `am_michael`, idioma `en-us` e velocidade
+1,0, gerou dois blocos de calibração com 95 palavras em 34,454 s de fala.
+A estimativa usa 165 palavras por minuto e soma as pausas explícitas. Em
+quatro blocos separados de teste, com 191 palavras, a previsão total foi
+72,055 s e a medição por amostras de WAV, incluindo pausas, foi 72,296 s.
+O erro total de 0,33% ficou dentro da tolerância inicial de 10%. O erro de
+um bloco chegou a 15,51%. O ensaio usou texto sintético em inglês e a revisão
+de pronúncia, ritmo e duração de um vídeo real ocorre na etapa de narração.
+
+#### Resultado em 28/11/2026
+
+**Marco concluído em sandbox.** O detalhe de produção exporta a pauta
+encaminhada para pesquisa e roteiro, mostra fontes, evidências, conflitos e
+lacunas e conserva a trilha das revisões. O roteiro fixa o dossiê aprovado que
+fundamenta os trechos factuais. No navegador é possível comparar revisões e
+consultar a fonte usada pelo roteiro, inclusive no histórico.
+
+A verificação integrada incluiu prévia, rejeição de contrato incompatível e
+de claim desconhecido, repetição de importação, bloqueio por lacuna, decisões
+humanas simuladas no navegador e retomada após reinício. A migração em cópia
+preservou a pauta, o vínculo, as oportunidades e o MP4 histórico. As decisões
+factuais e editoriais de cada produção ficam a cargo do operador.
+
+[Skill de pesquisa](../skills/clipforge-research-dossier/SKILL.md) ·
+[Skill de roteiro](../skills/clipforge-english-scriptwriter/SKILL.md)
 
 ### Marco 4 — Narração local em inglês
 
