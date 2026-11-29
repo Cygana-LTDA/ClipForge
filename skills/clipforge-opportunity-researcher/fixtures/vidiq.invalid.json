@@ -1,0 +1,20 @@
+{
+  "contract": "clipforge.opportunity-import",
+  "schemaVersion": 1,
+  "source": "vidiq",
+  "observations": [
+    {
+      "term": "Microbial fuel cells",
+      "observedAt": "2026-11-20T12:40:00Z",
+      "searchVolume": 120,
+      "sourceReference": "Sandbox fixture"
+    },
+    {
+      "term": "Rainwater treatment",
+      "observedAt": "2026-11-20T12:40:00Z",
+      "competitionScore": 110,
+      "observedCost": 0.5,
+      "sourceReference": "Sandbox fixture with invalid competition and missing currency"
+    }
+  ]
+}

@@ -74,6 +74,11 @@
 .production-panel h3 { margin: 0 0 8px; font-size: 16px; }
 .production-panel-heading { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 8px; }
 .production-history { margin-top: 16px; }
+.production-linked-plan .production-back { margin: 0; }
+.production-linked-plan details { margin-top: 12px; }
+.production-linked-plan summary { cursor: pointer; }
+.production-linked-plan .production-list { margin-top: 10px; }
+.production-plan-script { white-space: pre-wrap; overflow-wrap: anywhere; }
 .production-empty { margin: 0; padding: 20px 12px; border: 1px dashed var(--studio-line); border-radius: 8px; }
 
 .production-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

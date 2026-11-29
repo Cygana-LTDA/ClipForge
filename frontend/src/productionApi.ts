@@ -40,6 +40,27 @@ export type ProductionDetail = ProductionState & {
   audit: { action: string; requestId: string; revisionId: string | null }[]
 }
 
+export type ProductionPlanSource = {
+  planId: string
+  revision: {
+    number: number
+    document: {
+      title: string
+      theme: string
+      script: string | null
+      materials: {
+        id: string
+        title: string
+        description?: string | null
+        reference?: string | null
+        source?: string | null
+        license?: string | null
+        authorization?: string | null
+      }[]
+    }
+  }
+}
+
 export type ProductionMutation =
   | { operation: 'create'; brief: Brief }
   | { operation: 'revise'; projectId: string; expectedRevisionId: string; brief: Brief }
@@ -105,6 +126,15 @@ export async function listProductions(signal?: AbortSignal) {
 
 export async function readProduction(projectId: string, signal?: AbortSignal) {
   return verifyVersion(await request<ProductionDetail>(`${projectsEndpoint}/${projectId}`, { signal }))
+}
+
+export async function readProductionPlanSource(projectId: string, signal?: AbortSignal) {
+  try {
+    return await request<ProductionPlanSource>(`${projectsEndpoint}/${projectId}/video-plan`, { signal })
+  } catch (error) {
+    if (error instanceof ProductionApiError && error.status === 404) return null
+    throw error
+  }
 }
 
 export async function submitProduction({ key, mutation }: PendingMutation) {

@@ -1,0 +1,37 @@
+{
+  "contract": "clipforge.video-plan-package",
+  "version": 1,
+  "planId": "cb287a28-cf22-4979-a1ad-21649a31410d",
+  "expectedRevisionId": "868f0ed9-a726-47d3-830a-03c334b6d319",
+  "document": {
+    "title": "Por que o nível do mar muda?",
+    "theme": "Ciclos de maré",
+    "audience": "Estudantes curiosos sobre o oceano",
+    "format": "16:9",
+    "language": "en",
+    "targetDurationSeconds": 240,
+    "series": "Ciência cotidiana",
+    "priority": "high",
+    "targetDate": "2027-01-10",
+    "script": "# Abertura\nComeçar com duas imagens da mesma praia em horários diferentes.",
+    "notes": "Conferir a tabela de marés antes de citar horários.",
+    "status": "planning",
+    "materials": [
+      {
+        "id": "aaa031fc-8426-4b05-9ade-9c66ae1dda43",
+        "title": "Fotos da praia",
+        "kind": "local_file",
+        "reference": "C:\\Referencias\\praia.jpg",
+        "source": "Acervo do editor",
+        "authorization": "Referência de edição autorizada"
+      }
+    ],
+    "checklist": [
+      {
+        "id": "86768ee7-58cb-4e3e-9fe4-89598a811957",
+        "label": "Conferir o horário das fotos",
+        "done": false
+      }
+    ]
+  }
+}

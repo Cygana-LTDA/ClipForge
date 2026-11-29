@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  ProductionApiError, listProductions, loadPendingProduction, productionPath, readProduction,
+  ProductionApiError, listProductions, loadPendingProduction, productionPath, readProduction, readProductionPlanSource,
   storePendingProduction, verifyProductionMutation,
 } from './productionApi'
-import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionState } from './productionApi'
+import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './productionApi'
+import ProductionNavigation from './ProductionNavigation'
 import './ProductionStudio.css'
 
 const emptyBrief: Brief = { title: '', audience: '', language: 'en', format: '16:9', targetDurationSeconds: 600 }
@@ -141,6 +142,49 @@ function ProductionLibrary({ projects, locked, onCreate }: {
   </div>
 }
 
+function LinkedPlan({ projectId }: { projectId: string }) {
+  const [source, setSource] = useState<ProductionPlanSource | null>()
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    readProductionPlanSource(projectId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setSource(result)
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setError(errorMessage(failure))
+    })
+    return () => controller.abort()
+  }, [projectId, retry])
+
+  if (source === null) return null
+  if (error) return <section className="production-panel production-history" aria-label="Pauta vinculada">
+    <p role="alert">Não foi possível consultar a pauta. {error}</p>
+    <button className="production-button" type="button" onClick={() => { setError(''); setRetry(value => value + 1) }}>Tentar novamente</button>
+  </section>
+  if (!source) return <p className="production-feedback" role="status">Consultando pauta vinculada…</p>
+
+  const { document, number } = source.revision
+  return <section className="production-panel production-history production-linked-plan" aria-labelledby="production-linked-plan-title">
+    <h2 id="production-linked-plan-title">Pauta vinculada</h2>
+    <p><a className="production-back" href={`${productionPath}/planning/${source.planId}`}>{document.title}</a></p>
+    <p>Revisão encaminhada {number} · {document.theme}</p>
+    {document.script && <details><summary>Roteiro de trabalho</summary><p className="production-plan-script">{document.script}</p></details>}
+    {document.materials.length > 0 && <details><summary>Materiais ({document.materials.length})</summary>
+      <ul className="production-list">{document.materials.map(material => <li key={material.id} className="production-project">
+        <div><strong>{material.title}</strong>
+          {material.description && <span>{material.description}</span>}
+          {material.reference && <span>{material.reference}</span>}
+          {material.source && <span>Origem · {material.source}</span>}
+          {material.license && <span>Licença · {material.license}</span>}
+          {material.authorization && <span>Autorização · {material.authorization}</span>}
+          {(!material.source || (!material.license && !material.authorization)) && <span>Conferir proveniência</span>}
+        </div>
+      </li>)}</ul>
+    </details>}
+  </section>
+}
+
 function ProductionWorkspace({ project, locked, mutate }: {
   project: ProductionDetail
   locked: boolean
@@ -195,6 +239,7 @@ function ProductionWorkspace({ project, locked, mutate }: {
           onClick={() => setConfirmation({ operation: 'cancel', projectId: project.id })}>Cancelar produção</button>}
       </section>
     </div>
+    <LinkedPlan projectId={project.id} />
     <section className="production-panel production-history" aria-labelledby="production-history-title">
       <h2 id="production-history-title">Histórico de revisões</h2>
       <ol className="production-list">
@@ -308,15 +353,7 @@ export default function ProductionStudio() {
   const locked = busy || pending !== null || loading || !!loadError
 
   return <div className="production-studio">
-    <header className="production-header">
-      <div className="production-header-inner">
-        <a className="production-brand" href="/">ClipForge</a>
-        <nav aria-label="Navegação principal">
-          <a href="/">Cortes verticais</a>
-          <a href={productionPath} aria-current={route === null ? 'page' : undefined}>Produção narrativa</a>
-        </nav>
-      </div>
-    </header>
+    <ProductionNavigation section="projects" />
     <main className="production-main">
       {route !== null && <a className="production-back" href={productionPath}>← Todas as produções</a>}
       <div className="production-intro">

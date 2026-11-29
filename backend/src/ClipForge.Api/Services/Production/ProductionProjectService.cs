@@ -48,12 +48,20 @@ public sealed class ProductionProjectService(
         return MutateAsync("create_project", key, null, brief, input.Actor, null, null,
             async (db, now, token) =>
             {
-                var project = new ProductionProject { Id = Guid.NewGuid(), Status = Active, CreatedAt = now, UpdatedAt = now };
-                var revision = await MakeRevisionAsync(project.Id, 1, brief, now, token);
-                db.ProductionProjects.Add(project);
-                db.ProductionRevisions.Add(revision);
-                return new MutationTarget(project.Id, revision.Id);
+                var revision = await StageInitialProjectAsync(db, brief, now, token);
+                return new MutationTarget(revision.ProductionProjectId, revision.Id);
             }, ct);
+    }
+
+    // Planning handoff participates in the same SQLite transaction as project creation and its source link.
+    internal async Task<ProductionRevision> StageInitialProjectAsync(AppDbContext db, ProductionBrief brief,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var project = new ProductionProject { Id = Guid.NewGuid(), Status = Active, CreatedAt = now, UpdatedAt = now };
+        var revision = await MakeRevisionAsync(project.Id, 1, ValidateBrief(brief), now, ct);
+        db.ProductionProjects.Add(project);
+        db.ProductionRevisions.Add(revision);
+        return revision;
     }
 
     public Task<ProductionMutation> CreateRevisionAsync(Guid id, CreateProductionRevisionRequest input, string key,
@@ -245,7 +253,7 @@ public sealed class ProductionProjectService(
         return brief;
     }
 
-    private static void ValidateActor(ProductionActor? actor)
+    internal static void ValidateActor(ProductionActor? actor)
     {
         if (actor is null)
             return;
@@ -256,7 +264,7 @@ public sealed class ProductionProjectService(
             throw BadRequest("invalid_actor", "Identifique a ação do agente com requestId, agentRunId, skill e skillVersion.");
     }
 
-    private static void ValidateConfirmation(bool confirmed, string? reason)
+    internal static void ValidateConfirmation(bool confirmed, string? reason)
     {
         if (!confirmed)
             throw BadRequest("confirmation_required", "Confirme a ação com confirmed=true.");
@@ -266,7 +274,7 @@ public sealed class ProductionProjectService(
 
     private static bool HasText(string? value, int length) => !string.IsNullOrWhiteSpace(value) && value.Length <= length;
 
-    private static bool IsIdentifier(string? value, bool allowPlus = false) =>
+    internal static bool IsIdentifier(string? value, bool allowPlus = false) =>
         value is { Length: > 0 and <= 128 }
         && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or ':'
             || (allowPlus && character == '+'));

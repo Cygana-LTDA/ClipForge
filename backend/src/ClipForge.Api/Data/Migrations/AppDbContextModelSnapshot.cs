@@ -1055,6 +1055,178 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("MonitoredChannels");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.Opportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("DecidedAtMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedTerm")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReviewedObservationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fingerprint")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "Source", "Region", "Language");
+
+                    b.ToTable("Opportunities", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.OpportunityObservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CompetitionScore")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ObservedAtMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("ObservedCost")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ObservedCredits")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ProviderOverallScore")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RankScore")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("RecordedAtMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("SearchVolume")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fingerprint")
+                        .IsUnique();
+
+                    b.HasIndex("OpportunityId", "ObservedAtMs", "RecordedAtMs");
+
+                    b.ToTable("OpportunityObservations", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.OpportunityOperation", b =>
+                {
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AgentRunId")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OpportunityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReceiptJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Skill")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SkillVersion")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("IdempotencyKey");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.ToTable("OpportunityOperations", (string)null);
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.PerformanceImportBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1402,6 +1574,187 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("TranscriptRevisions");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("VideoPlans", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanOperation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AgentRunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("Confirmed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Skill")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SkillVersion")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("VideoPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("VideoPlanId", "Id");
+
+                    b.HasIndex("VideoPlanId", "RevisionId");
+
+                    b.ToTable("VideoPlanOperations", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanProductionLink", b =>
+                {
+                    b.Property<Guid>("VideoPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProductionProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("VideoPlanRevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("VideoPlanId");
+
+                    b.HasIndex("ProductionProjectId")
+                        .IsUnique();
+
+                    b.HasIndex("VideoPlanId", "VideoPlanRevisionId");
+
+                    b.ToTable("VideoPlanProductionLinks", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DocumentJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("OpportunityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Priority")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Series")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SeriesKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("VideoPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("VideoPlanId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "SeriesKey", "TargetDate");
+
+                    b.ToTable("VideoPlanRevisions", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanThemeReview", b =>
+                {
+                    b.Property<Guid>("VideoPlanRevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("VideoPlanRevisionId");
+
+                    b.ToTable("VideoPlanThemeReviews", (string)null);
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.AnalysisChunk", b =>
                 {
                     b.HasOne("ClipForge.Api.Models.AnalysisRun", "AnalysisRun")
@@ -1593,6 +1946,23 @@ namespace ClipForge.Api.Data.Migrations
                     b.Navigation("Creator");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.OpportunityObservation", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Opportunity", null)
+                        .WithMany("Observations")
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.OpportunityOperation", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.ProductionOperation", b =>
                 {
                     b.HasOne("ClipForge.Api.Models.ProductionProject", null)
@@ -1637,6 +2007,61 @@ namespace ClipForge.Api.Data.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanOperation", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.VideoPlanRevision", null)
+                        .WithMany()
+                        .HasForeignKey("VideoPlanId", "RevisionId")
+                        .HasPrincipalKey("VideoPlanId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanProductionLink", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.ProductionProject", null)
+                        .WithOne()
+                        .HasForeignKey("ClipForge.Api.Models.VideoPlanProductionLink", "ProductionProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClipForge.Api.Models.VideoPlan", null)
+                        .WithOne("Link")
+                        .HasForeignKey("ClipForge.Api.Models.VideoPlanProductionLink", "VideoPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClipForge.Api.Models.VideoPlanRevision", null)
+                        .WithMany()
+                        .HasForeignKey("VideoPlanId", "VideoPlanRevisionId")
+                        .HasPrincipalKey("VideoPlanId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanRevision", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ClipForge.Api.Models.VideoPlan", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("VideoPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanThemeReview", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.VideoPlanRevision", null)
+                        .WithOne("ThemeReview")
+                        .HasForeignKey("ClipForge.Api.Models.VideoPlanThemeReview", "VideoPlanRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.AnalysisChunk", b =>
                 {
                     b.Navigation("InferenceAttempts");
@@ -1673,6 +2098,11 @@ namespace ClipForge.Api.Data.Migrations
                     b.Navigation("Polls");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.Opportunity", b =>
+                {
+                    b.Navigation("Observations");
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.PerformanceImportBatch", b =>
                 {
                     b.Navigation("Observations");
@@ -1700,6 +2130,18 @@ namespace ClipForge.Api.Data.Migrations
             modelBuilder.Entity("ClipForge.Api.Models.TranscriptRevision", b =>
                 {
                     b.Navigation("AnalysisRuns");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlan", b =>
+                {
+                    b.Navigation("Link");
+
+                    b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VideoPlanRevision", b =>
+                {
+                    b.Navigation("ThemeReview");
                 });
 #pragma warning restore 612, 618
         }

@@ -30,15 +30,17 @@ canal têm prioridade sobre expressividade extrema ou clonagem de voz.
 
 Ao final do MVP, o usuário deve conseguir:
 
-1. selecionar uma oportunidade ou cadastrar um tema manualmente;
-2. exportar um pacote de pesquisa e importar um dossiê com fontes;
-3. revisar e aprovar um roteiro em inglês;
-4. gerar, ouvir e regenerar a narração por trecho;
-5. pesquisar e aprovar imagens e vídeos de apoio;
-6. revisar uma timeline composta por várias cenas;
-7. renderizar um vídeo 16:9 com narração, música, movimentos simples e legendas;
-8. exportar vídeo, thumbnail proposta, metadados e relatório de proveniência;
-9. retomar o trabalho após reinício sem repetir etapas já concluídas.
+1. organizar pautas e vídeos em um espaço de planejamento, a partir de uma ideia
+   manual ou oportunidade, com roteiros, materiais e próximos passos;
+2. encaminhar uma pauta aprovada a uma produção e acompanhar seu andamento;
+3. exportar um pacote de pesquisa e importar um dossiê com fontes;
+4. revisar e aprovar um roteiro em inglês;
+5. gerar, ouvir e regenerar a narração por trecho;
+6. pesquisar e aprovar imagens e vídeos de apoio;
+7. revisar uma timeline composta por várias cenas;
+8. renderizar um vídeo 16:9 com narração, música, movimentos simples e legendas;
+9. exportar vídeo, thumbnail proposta, metadados e relatório de proveniência;
+10. retomar o trabalho após reinício sem repetir etapas já concluídas.
 
 O mesmo fluxo deve poder ser operado por uma pessoa ou por um agente de IA,
 sempre sob os mesmos contratos, validações, permissões e gates. O agente pode
@@ -76,8 +78,9 @@ fazem parte do primeiro MVP.
 O modo narrativo deve ser um agregado novo, adjacente ao `Project` atual:
 
 ```text
-Opportunity
-    -> aprovação do tema
+Ideia manual ou Opportunity
+    -> VideoPlan: pauta, rascunho, materiais e próximos passos
+    -> aprovação do tema e encaminhamento explícito
 ProductionProject
     -> ResearchDossierRevision
     -> aprovação factual
@@ -95,6 +98,19 @@ PublicationPackage
 ```
 
 ### 4.1. Entidades propostas
+
+`VideoPlan`
+
+- ID estável, título de trabalho, tema, objetivo, audiência, formato e idioma
+  pretendidos. Série, prioridade, data-alvo e responsável podem ser adicionados;
+- registros de planejamento incluem sinopse, roteiro em texto ou Markdown,
+  notas, checklist, próximos passos e materiais com descrição e origem;
+- vínculos opcionais para a oportunidade e para a produção criada da pauta;
+- guardar a revisão do plano usada no encaminhamento. O roteiro de trabalho
+  fica disponível no Marco 3 para revisão e aprovação editorial como
+  `ScriptRevision`;
+- a API oferece caminho de retorno da produção à pauta e leva ao projeto
+  existente quando o mesmo encaminhamento é repetido.
 
 `ProductionProject`
 
@@ -229,9 +245,11 @@ provem que preview e render continuam alinhados.
 
 ### 4.3. Contratos versionados propostos
 
-O Marco 1 já emite `clipforge.production-state` v1 e guarda `clipforge.production-brief` v1. Os demais contratos propostos são:
+O Marco 1 já emite `clipforge.production-state` v1 e guarda
+`clipforge.production-brief` v1. O Marco 2 aceita
+`clipforge.opportunity-import` v1 e o Marco 2B troca
+`clipforge.video-plan-package` v1. Os próximos contratos propostos são:
 
-- `clipforge.opportunity-import` v1;
 - `clipforge.research-package` v1;
 - `clipforge.research-import` v1;
 - `clipforge.script-package` v1;
@@ -312,6 +330,7 @@ handoffs explícitos e retomada sem acesso direto ao banco.
 |---|---|
 | `clipforge-production-manager` | Criar, inspecionar e retomar projetos narrativos e seus gates |
 | `clipforge-opportunity-researcher` | Importar oportunidades e preparar a decisão humana de tema |
+| `clipforge-video-planner` | Cadastrar, organizar e retomar pautas, roteiros de trabalho, materiais e pendências; acompanhar o encaminhamento à produção |
 | `clipforge-research-dossier` | Exportar pacote, validar e importar dossiê com claims e fontes |
 | `clipforge-english-scriptwriter` | Trocar e validar revisões de roteiro em inglês |
 | `clipforge-narration-producer` | Gerar, comparar, regenerar e aprovar segmentos de voz em inglês |
@@ -627,10 +646,105 @@ Gate de saída:
 - ausência do vidIQ não impede o uso manual do sistema;
 - custos/créditos nunca são inferidos ou ocultados.
 
+#### Resultado em 28/11/2026
+
+**Marco concluído.** A tela Oportunidades aceita temas manuais, filtra
+observações e explica os sinais de cada score. A decisão humana fica ligada à
+observação revisada. A coleta manual do RSS em sandbox recebeu dez observações
+por região em BR, GB e US. Cada repetição reconheceu as dez já gravadas. A
+agenda tem configuração local e começa desativada. O idioma fica ausente
+quando a fonte só informa o idioma da página.
+
+A prévia e a importação vidIQ foram validadas com fixtures, inclusive custo,
+créditos explícitos e replay. O payload original fica no armazenamento local
+por hash. A consulta autenticada ao vidIQ segue opcional e depende de
+credenciais. A operação manual funciona de forma independente.
+
+[Skill e exemplos](../skills/clipforge-opportunity-researcher/SKILL.md)
+
+### Marco 2B — Planejamento de vídeos
+
+Complexidade: média-alta\
+Dependência: Marco 1. Pode ser implementado em paralelo ao Marco 2. O vínculo
+com uma oportunidade é opcional e pode ser ligado depois.
+
+Entregas do MVP:
+
+- tela **Planejamento** dentro do modo Produção narrativa, com quadro Kanban
+  por estado, busca, filtros por série e data-alvo e link direto para cada
+  pauta. O estado pode ser alterado pelo teclado no cartão ou na ficha;
+- ficha por vídeo com tema, objetivo, público, formato, duração estimada,
+  prioridade e data-alvo. Entrada por título e tema para registrar uma ideia
+  rapidamente e preencher os outros campos ao longo do trabalho;
+- editor para colar ou escrever roteiro de trabalho e notas, com revisões
+  recuperáveis. Campos de planejamento e rascunhos aceitam o idioma do editor;
+  o roteiro aprovado do MVP segue em inglês;
+- lista de materiais por pauta para links, pesquisas, textos, referências
+  visuais, arquivos locais e ideias de B-roll. Registrar origem, tipo e licença
+  ou autorização quando conhecidas e destacar o que precisar de conferência;
+- checklist ordenável por formulário, com pendências, próximos passos e estados
+  `ideia`, `em planejamento`, `pronto para revisão`, `em produção` e `arquivado`.
+  A data-alvo serve ao planejamento editorial;
+- encaminhar a pauta após a aprovação humana do tema na revisão atual. Usar
+  o mesmo padrão de confirmação explícita da revisão do briefing. Criar ou
+  recuperar a produção vinculada e registrar qual revisão da pauta foi usada;
+- ao abrir uma produção vinculada, consultar a pauta, os materiais e o roteiro
+  de trabalho. Pesquisa, claims, aprovação editorial e roteiro para TTS seguem
+  o fluxo do Marco 3.
+
+Operação pelo Codex e por outros agentes:
+
+- disponibilizar API local para listar e filtrar pautas, ler detalhes por ID e
+  registrar atualizações no roteiro, materiais e checklist. A resposta de
+  detalhe inclui revisão atual, vínculos, últimas mudanças, pendências e ações
+  permitidas. A UI usa a mesma API;
+- permitir exportação de contexto em Markdown legível e exportação de um
+  pacote estruturado versionado para intercâmbio com GPT. Alterações vindas de
+  pacote passam por validação e prévia antes de serem aplicadas pela API;
+- permitir que uma Skill localize uma pauta pelo ID ou pela busca, preserve o
+  histórico, indique o que falta e retome o trabalho. O `dry-run` mostra os
+  efeitos propostos. Mutações usam revisão esperada, `Idempotency-Key` e
+  identidade do agente, com consulta de confirmação após a escrita;
+- rotas previstas em `/production/planning` e `/production/planning/{id}`,
+  com rótulos semânticos e equivalentes por teclado para ordenação e edição;
+- entregar a Skill `clipforge-video-planner` no mesmo marco, com exemplos de
+  planejamento por API e navegador, instruções de retomada e parada para as
+  decisões humanas de tema e roteiro.
+
+Gate de saída:
+
+- o usuário cria uma pauta sem depender de uma oportunidade, guarda um roteiro,
+  anexa materiais, define próximos passos e retoma tudo após reinício;
+- um agente encontra a mesma pauta pela API, exporta o contexto, aplica uma
+  alteração autorizada, confirma o resultado e reenvia o comando sem criar
+  duplicatas;
+- uma edição concorrente retorna conflito. A revisão salva permanece
+  disponível e o editor pode recuperar o rascunho local para comparar;
+- o encaminhamento aprovado cria uma única produção vinculada, registra a
+  revisão da pauta utilizada e deixa o rascunho disponível no Marco 3.
+
+#### Resultado em 28/11/2026
+
+**Marco concluído.** Planejamento abre em `/production/planning` com um Kanban
+de cinco estados. Os cartões podem ser movidos por arraste ou por controle de
+teclado. A ficha mantém revisões imutáveis e recebe um vínculo opcional com
+uma oportunidade. Arquivos locais são registrados pelo caminho de referência.
+O encaminhamento exige a aprovação da revisão atual e cria um único briefing
+com a revisão de origem fixada.
+
+Em sandbox, navegador e API compartilharam a mesma pauta. Foram confirmados
+criação manual, roteiros, materiais, ordenação do checklist, exportação,
+prévia de pacote, replay, conflito com recuperação do rascunho e encaminhamento
+humano. Depois de reiniciar a API, a pauta e a produção mantiveram suas revisões
+e vínculos. A migração de uma cópia do Marco 1 preservou o briefing, o
+documento de edição e o arquivo MP4 histórico byte por byte.
+
+[Skill e exemplos](../skills/clipforge-video-planner/SKILL.md)
+
 ### Marco 3 — Pesquisa e roteiro em inglês
 
 Complexidade: alta  
-Dependência: Marco 2
+Dependências: Marcos 2 e 2B
 
 Entregas:
 
@@ -638,6 +752,7 @@ Entregas:
 - importação atômica de dossiê com fontes e claims;
 - tela para revisar conflitos, evidências e lacunas;
 - exportação de pacote de roteiro;
+- iniciar uma revisão a partir do roteiro de trabalho e dos materiais da pauta;
 - importação de roteiro estruturado em inglês;
 - versionamento, comparação e aprovação manual;
 - glossário de pronúncia para nomes, siglas e termos estrangeiros;
@@ -1016,6 +1131,8 @@ O MVP estará pronto somente quando:
     ou dependência exclusiva de drag-and-drop;
 14. registrar em cada mutação feita por agente a execução, Skill, versão e
     requisição de origem.
+15. permitir que pessoas e agentes retomem a mesma pauta, encontrem roteiro,
+    materiais e pendências e consultem a produção vinculada.
 
 ## 12. Referências técnicas externas
 

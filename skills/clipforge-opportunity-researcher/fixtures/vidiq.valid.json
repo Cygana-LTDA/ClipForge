@@ -1,0 +1,24 @@
+{
+  "contract": "clipforge.opportunity-import",
+  "schemaVersion": 1,
+  "source": "vidiq",
+  "producer": {
+    "requestId": "opportunity-fixture-request",
+    "agentRunId": "opportunity-fixture-run",
+    "skill": "clipforge-opportunity-researcher",
+    "skillVersion": "1.0.0"
+  },
+  "observations": [
+    {
+      "term": "Microbial fuel cells",
+      "region": "US",
+      "language": "en",
+      "observedAt": "2026-11-20T12:40:00Z",
+      "searchVolume": 99999,
+      "competitionScore": 25,
+      "providerOverallScore": 62,
+      "observedCredits": 0,
+      "sourceReference": "Sandbox fixture for a vidIQ keyword observation"
+    }
+  ]
+}
