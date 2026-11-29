@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ClipForge.Core\ClipForge.Core.csproj" />
+    <InternalsVisibleTo Include="ClipForge.Api.Tests" />
   </ItemGroup>
 
 </Project>

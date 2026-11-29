@@ -1,0 +1,35 @@
+{
+  "productionProjectId": "3240de33-5b11-455d-8519-e05d0af31e5a",
+  "revisionId": "719e017e-83f6-4995-a19d-c3fb44cdd261",
+  "editorialDocumentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "briefRevisionId": "1f2dc72f-8937-46a6-a0b3-0981b6b7ceb5",
+  "researchRevisionId": "b8ec1551-234e-45a9-ad63-fdf21ef08de6",
+  "scriptRevisionId": "18b5ee44-9989-41fc-8e97-59071117250a",
+  "narrationRevisionId": "2d02c452-326d-488c-b11b-c33286ec69ef",
+  "timelineRevisionId": "8f443929-3079-43a7-8aed-d88492633708",
+  "outputId": "06962fff-962b-4624-996c-038ac963c98e",
+  "timelineDocumentSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "width": 1920,
+  "height": 1080,
+  "framesPerSecond": 30,
+  "durationFrames": 3600,
+  "thumbnailFrame": 45,
+  "thumbnailParagraphId": "eb1d6795-9614-4762-884d-66f49a83055e",
+  "videoReviewedAt": "2026-11-29T12:30:00+00:00",
+  "editorialReview": {
+    "outputId": "06962fff-962b-4624-996c-038ac963c98e",
+    "decision": "approved",
+    "checklist": {"copyright": true, "factuality": true, "thumbnail": true, "metadata": true},
+    "reason": "Reviewed the local editorial package.",
+    "reviewedAt": "2026-11-29T12:34:00+00:00"
+  },
+  "files": [
+    {"path": "video.mp4", "mediaType": "video/mp4", "bytes": 42, "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+    {"path": "metadata.json", "mediaType": "application/json", "bytes": 42, "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
+    {"path": "thumbnail.png", "mediaType": "image/png", "bytes": 42, "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+    {"path": "provenance.json", "mediaType": "application/json", "bytes": 42, "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
+  ],
+  "contract": "clipforge.publication-package",
+  "version": 1,
+  "destination": "manual_upload"
+}

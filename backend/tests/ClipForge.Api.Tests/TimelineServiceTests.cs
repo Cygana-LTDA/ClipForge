@@ -1,0 +1,248 @@
+using System.Security.Cryptography;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Api.Services;
+using ClipForge.Api.Services.Narration;
+using ClipForge.Api.Services.Planning;
+using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.Research;
+using ClipForge.Api.Services.Scriptwriting;
+using ClipForge.Api.Services.Timeline;
+using ClipForge.Api.Services.VisualAssets;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace ClipForge.Api.Tests;
+
+public sealed class TimelineServiceTests
+{
+    private static readonly CancellationToken Ct = CancellationToken.None;
+
+    [Fact]
+    public async Task Jobs_pin_revisions_and_failed_or_cancelled_attempts_keep_previous_reviewed_video()
+    {
+        using var fixture = new TimelineSandbox();
+        var id = await fixture.SeedAsync();
+        var timeline = fixture.Timeline;
+        var template = await timeline.GetTemplateAsync(id, Ct);
+        Assert.Equal(4, template.SceneSpans.Count);
+        Assert.Equal([0, 9, 18, 27], template.SceneSpans.Select(scene => scene.StartFrame));
+        Assert.All(template.SceneSpans, scene => Assert.Equal(6, scene.SpeechFrameCount));
+        var firstInput = new CreateTimelineRevisionRequest(null, template.Document);
+        var first = await timeline.CreateRevisionAsync(id, firstInput, "create", Ct);
+        Assert.Equal(first.Id, (await timeline.CreateRevisionAsync(id, firstInput, "create", Ct)).Id);
+        Assert.Equal("stale_timeline_revision", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            timeline.CreateRevisionAsync(id, firstInput, "create-again", Ct))).Code);
+        var final = new EnqueueTimelineJobRequest(first.Id, "final");
+        Assert.Equal(36, (await timeline.PreviewJobAsync(id, final, Ct)).DurationFrames);
+        Assert.Empty((await timeline.GetAsync(id, Ct)).Jobs);
+        var preview = await timeline.EnqueueAsync(id, final with { Mode = "preview" }, "preview", Ct);
+        var job = await timeline.EnqueueAsync(id, final, "final", Ct);
+        Assert.Equal(job.Id, (await timeline.EnqueueAsync(id, final, "other-request", Ct)).Id);
+
+        await fixture.CompleteAsync(preview.Id);
+        await fixture.CompleteAsync(job.Id);
+        var jobs = (await timeline.GetAsync(id, Ct)).Jobs;
+        var previewId = jobs.Single(row => row.Id == preview.Id).OutputId!.Value;
+        var outputId = jobs.Single(row => row.Id == job.Id).OutputId!.Value;
+        var decision = new ReviewTimelineOutputRequest("approved", true);
+        Assert.Equal("timeline_output_not_reviewable", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            timeline.ReviewOutputAsync(id, previewId, decision, "review-preview", Ct))).Code);
+        Assert.Equal("human_review_required", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            timeline.ReviewOutputAsync(id, outputId, decision with { Actor = new("trace", "sandbox", "timeline-test", "1.0.0") }, "agent", Ct))).Code);
+        await timeline.ReviewOutputAsync(id, outputId, decision, "approve-final", Ct);
+        var historical = await timeline.GetApprovedOutputAsync(id, Ct);
+        Assert.Equal(first.Id, historical.TimelineRevisionId);
+        Assert.Equal(first.DocumentSha256, historical.DocumentSha256);
+        Assert.All(fixture.Renderer.Requests, request => Assert.Equal(first.Id, request.RevisionId));
+
+        var revisedScenes = template.Document.Scenes.ToArray();
+        revisedScenes[1] = revisedScenes[1] with { ImageMotion = "zoom-in" };
+        var second = await timeline.CreateRevisionAsync(id, new(first.Id, template.Document with { Scenes = revisedScenes }), "revise", Ct);
+        var attempt = await timeline.EnqueueAsync(id, new(second.Id, "final"), "interrupted", Ct);
+        await fixture.UpdateStatusAsync(attempt.Id, JobStatus.Running);
+        using var cancellation = new CancellationTokenSource();
+        fixture.Renderer.BeforePublish = cancellation.Cancel;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Timeline.ProcessJobAsync(attempt.Id, cancellation.Token));
+        await fixture.UpdateStatusAsync(attempt.Id, JobStatus.Cancelled);
+        fixture.Renderer.BeforePublish = null;
+
+        var retry = await timeline.EnqueueAsync(id, new(second.Id, "final"), "retry", Ct);
+        Assert.NotEqual(attempt.Id, retry.Id);
+        await fixture.UpdateStatusAsync(retry.Id, JobStatus.Running);
+        fixture.Renderer.ReportWrongFrames = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Timeline.ProcessJobAsync(retry.Id, Ct));
+        await fixture.UpdateStatusAsync(retry.Id, JobStatus.Failed);
+        var state = await fixture.Timeline.GetAsync(id, Ct);
+        Assert.Null(state.EffectiveApprovedOutputId);
+        Assert.Equal(2, state.Outputs.Count);
+        Assert.Equal(historical.VideoSha256, (await fixture.Timeline.ReadApprovedOutputAsync(id, outputId, Ct)).VideoSha256);
+        Assert.Equal(historical.AbsolutePath, (await fixture.Timeline.ReadVideoAsync(id, outputId, Ct)).AbsolutePath);
+    }
+
+    private sealed class TimelineSandbox : IDisposable
+    {
+        private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-timeline-test-");
+        private readonly AppPaths paths;
+        private readonly Factory factory;
+        private readonly Probe probe = new();
+
+        public TimelineSandbox()
+        {
+            paths = new AppPaths(Path.Combine(root.FullName, "data"));
+            var connection = new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
+            };
+            factory = new Factory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+            Renderer = new FakeRenderer(paths);
+        }
+
+        public FakeRenderer Renderer { get; }
+        public TimelineService Timeline => new(factory, paths, TimeProvider.System, Renderer, new VisualAssetStorage(paths, probe), probe);
+
+        public async Task<Guid> SeedAsync()
+        {
+            await using (var db = factory.CreateDbContext())
+                await db.Database.MigrateAsync(Ct);
+            var clock = TimeProvider.System;
+            var production = new ProductionProjectService(factory, new ProductionArtifactStore(paths), clock);
+            var brief = (await production.CreateAsync(new(new("Timeline Test", "en", "Viewers", "16:9", 30), null), "project", Ct)).Detail;
+            await production.ReviewAsync(brief.Id, brief.CurrentRevisionId, new("approved", true, null, null), "brief", Ct);
+            var planning = new VideoPlanService(factory, production, clock);
+            var research = new ResearchDossierService(factory, planning, clock);
+            var dossier = await research.ImportAsync(brief.Id, new(new("clipforge.research-import", 1, brief.Id, brief.CurrentRevisionId,
+                null, new([], [new(Guid.NewGuid(), "An imagined town.", "creative", [])], []))), "research", Ct);
+            await research.ReviewAsync(brief.Id, dossier.CurrentRevisionId!.Value, new("approved", true), "approve-research", Ct);
+            var scriptService = new EnglishScriptService(factory, planning, clock);
+            var sections = new[] { "hook", "development", "payoff", "conclusion" }.Select(kind => new EnglishScriptSection(Guid.NewGuid(), kind, kind,
+                [new(Guid.NewGuid(), "The town is quiet.", "editorial", [], 100)])).ToArray();
+            var script = await scriptService.ImportAsync(brief.Id, new("clipforge.script-import", 1, brief.Id, brief.CurrentRevisionId,
+                dossier.CurrentRevisionId.Value, null, new("Town", "en", sections, [])), "script", Ct);
+            await scriptService.ReviewAsync(brief.Id, script.Revision.Id, new("approved", true), "approve-script", Ct);
+            var narration = new NarrationService(factory, new FakeNarration(), paths, clock);
+            var profile = await narration.CreateProfileAsync(brief.Id, new(script.Revision.Id, "kokoro", "am_michael", 1), "profile", Ct);
+            var job = await narration.EnqueueAsync(brief.Id, new(script.Revision.Id, profile.Id, null), "speak", Ct);
+            await UpdateStatusAsync(job.Id, JobStatus.Running);
+            await narration.ProcessJobAsync(job.Id, Ct);
+            await UpdateStatusAsync(job.Id, JobStatus.Completed);
+            var voice = (await narration.GetAsync(brief.Id, Ct)).CurrentRevision!;
+            foreach (var segment in voice.Segments)
+                await narration.ReviewAsync(brief.Id, voice.Id, segment.Id, new("approved", true), $"approve-{segment.Id:N}", Ct);
+            Assert.Equal("approved_narration_required", (await Assert.ThrowsAsync<ProductionRequestException>(
+                () => Timeline.GetTemplateAsync(brief.Id, Ct))).Code);
+            await narration.ReviewAsync(brief.Id, voice.Id, null, new("approved", true), "approve-voice", Ct);
+
+            var visual = new VisualAssetService(factory, new VisualAssetStorage(paths, probe),
+                new VisualAssetProviderService(factory, new OfflineClient(), Options.Create(new VisualAssetProviderOptions()), clock), clock);
+            var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1sAAAAASUVORK5CYII=");
+            await using var image = new MemoryStream(png);
+            var result = await visual.ImportLocalAsync(brief.Id, new("Local", "Fixture", null, "Own", null,
+                DateOnly.FromDateTime(clock.GetUtcNow().DateTime), "Synthetic test asset", true), image, "asset", Ct);
+            foreach (var scene in sections.SelectMany(section => section.Paragraphs))
+                await visual.SelectAsync(brief.Id, scene.Id, new(script.Revision.Id, null, result.Asset.Id, true), $"select-{scene.Id:N}", Ct);
+            return brief.Id;
+        }
+
+        public async Task CompleteAsync(Guid id)
+        {
+            await UpdateStatusAsync(id, JobStatus.Running);
+            await Timeline.ProcessJobAsync(id, Ct);
+            await Timeline.ProcessJobAsync(id, Ct);
+            await UpdateStatusAsync(id, JobStatus.Completed);
+        }
+
+        public async Task UpdateStatusAsync(Guid id, string status)
+        {
+            await using var db = factory.CreateDbContext();
+            await db.Jobs.Where(row => row.Id == id).ExecuteUpdateAsync(setter => setter.SetProperty(row => row.Status, status), Ct);
+        }
+
+        public void Dispose() => root.Delete(recursive: true);
+    }
+
+    private sealed class Factory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
+    {
+        public AppDbContext CreateDbContext() => new(options);
+    }
+
+    private sealed class FakeRenderer(AppPaths paths) : INarrativeRenderer
+    {
+        public List<NarrativeRenderRequest> Requests { get; } = [];
+        public Action? BeforePublish { get; set; }
+        public bool ReportWrongFrames { get; set; }
+
+        public async Task<NarrativeRenderResult> RenderAsync(NarrativeRenderRequest request, Func<int, CancellationToken, Task> progress, CancellationToken ct)
+        {
+            Requests.Add(request);
+            await progress(65, ct);
+            BeforePublish?.Invoke();
+            ct.ThrowIfCancellationRequested();
+            var directory = Directory.CreateDirectory(Path.Combine(paths.Root, "production", "timeline", "outputs"));
+            var path = Path.Combine(directory.FullName, $"{request.RevisionId:N}-{request.Mode}.mp4");
+            var media = System.Text.Encoding.UTF8.GetBytes($"{request.RevisionId}-{request.Mode}");
+            await File.WriteAllBytesAsync(path, media, ct);
+            var preview = request.Mode == "preview";
+            return new(path, Convert.ToHexStringLower(SHA256.HashData(media)), request.Scenes.Sum(row => row.FrameCount) + (ReportWrongFrames ? 1 : 0),
+                0, preview ? 960 : 1920, preview ? 540 : 1080);
+        }
+    }
+
+    private sealed class FakeNarration : INarrationWorker
+    {
+        private const int Frames = 4800;
+        private const int Rate = 24000;
+
+        public Task<IReadOnlyList<NarrationModel>> GetCatalogAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<NarrationModel>>([new("kokoro", "1", "kokoro-onnx", new('a', 64), new('b', 64), ["am_michael"])]);
+
+        public Task<NarrationAudioMeasurement> RenderAsync(NarrationVoiceProfileDocument profile, string text, string outputPath, CancellationToken ct)
+        {
+            WriteWav(outputPath, Frames);
+            return Task.FromResult(new NarrationAudioMeasurement(Frames, Rate, null, null));
+        }
+
+        public Task<NarrationAudioMeasurement> AssembleAsync(IReadOnlyList<NarrationAssemblyPart> segments, string outputPath, CancellationToken ct)
+        {
+            var frames = segments.Sum(segment => Frames + segment.PauseAfterMilliseconds * 24);
+            WriteWav(outputPath, frames);
+            return Task.FromResult(new NarrationAudioMeasurement(frames, Rate, -16, -2));
+        }
+
+        private static void WriteWav(string path, int frames)
+        {
+            using var writer = new BinaryWriter(File.Create(path));
+            writer.Write("RIFF"u8);
+            writer.Write(36 + frames * 2);
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((ushort)1);
+            writer.Write((ushort)1);
+            writer.Write(Rate);
+            writer.Write(Rate * 2);
+            writer.Write((ushort)2);
+            writer.Write((ushort)16);
+            writer.Write("data"u8);
+            writer.Write(frames * 2);
+            for (var i = 0; i < frames; i++)
+                writer.Write((short)100);
+        }
+    }
+
+    private sealed class OfflineClient : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => throw new NotSupportedException();
+    }
+
+    private sealed class Probe : IExternalProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct,
+            string? workingDirectory = null, TimeSpan? timeout = null) => Task.FromResult(new ProcessResult(0,
+                """{"streams":[{"codec_name":"png","width":1,"height":1}],"format":{}}""", ""));
+
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
+            Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+            => throw new NotSupportedException();
+    }
+}

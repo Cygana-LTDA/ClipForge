@@ -250,12 +250,10 @@ O Marco 1 já emite `clipforge.production-state` v1 e guarda
 `clipforge.opportunity-import` v1 e o Marco 2B troca
 `clipforge.video-plan-package` v1. No Marco 3, `clipforge.research-package`
 e `clipforge.script-package` v1 exportam contexto e `clipforge.research-import`
-e `clipforge.script-import` v1 importam revisões. Os próximos contratos
-propostos são:
-
-- `clipforge.scene-plan` v1;
-- `clipforge.timeline-document` v1;
-- `clipforge.publication-package` v1.
+e `clipforge.script-import` v1 importam revisões. O Marco 6 implementa
+`clipforge.timeline-document` v1. O Marco 7 exporta o ZIP com manifesto
+`clipforge.publication-package` v1. O contrato `clipforge.scene-plan` v1
+continua proposto.
 
 Nenhum contrato deve ser criado antes de existirem fixtures positivas e
 negativas, limites de tamanho, regras de compatibilidade e documentação do que
@@ -944,6 +942,28 @@ Gate de saída:
 - o MP4 final passa pela validação completa;
 - interrupção durante o render não sobrescreve a última saída aprovada.
 
+#### Resultado em 29/11/2026
+
+Implementação integrada e validada em sandbox a partir de uma cópia do banco
+dos Marcos 4 e 5. A fixture usou narração em inglês, seleções visuais e música
+com autorização registradas para o teste. Prévia a 960×540 e render a
+1920×1080 partiram da mesma revisão de quatro cenas e 346 frames a 30 fps.
+O render verificou os intermediários e o MP4 final. Ao alterar o movimento
+de uma cena, três intermediários foram reaproveitados. O render anterior
+continuou acessível após a edição e o reinício do serviço.
+
+Os jobs guardam a revisão antes do despacho. O vídeo final só se torna
+elegível ao pacote quando uma pessoa aprova a saída da revisão vigente.
+No sandbox, a tentativa por ator de agente foi rejeitada. A aprovação
+registrada durante o teste vale para a fixture sintética.
+
+O MVP sincroniza a legenda com o início e fim da fala de cada parágrafo.
+A ordem e as durações vêm da narração aprovada. Transições para preto
+ocorrem dentro da própria cena e mantêm sua duração.
+
+[Skill de timeline](../skills/clipforge-timeline-editor/SKILL.md) ·
+[Skill de render narrativo](../skills/clipforge-production-renderer/SKILL.md)
+
 ### Marco 7 — Empacotamento editorial e exportação
 
 Complexidade: média  
@@ -969,6 +989,27 @@ Gate de saída do MVP:
 - todas as decisões humanas ficam registradas;
 - o pacote final não publica nem agenda conteúdo;
 - o fluxo atual de clips continua passando por toda a suíte de regressão.
+
+#### Resultado em 29/11/2026
+
+O painel **Pacote editorial** e a API local preparam variantes em inglês,
+palavras-chave, proposta de thumbnail e créditos a partir do roteiro aprovado.
+A exportação exige um vídeo final vigente aprovado e o checklist humano de
+copyright, factualidade, thumbnail e metadados para essa saída. O ZIP reúne MP4,
+metadata, PNG e proveniência. O manifesto fixa as revisões usadas e identifica
+cada arquivo por SHA-256. Revisões, decisões e pacotes anteriores continuam
+disponíveis após edição e reinício.
+
+No sandbox, a cópia do banco do Marco 6 migrou sem perder o histórico. Os
+testes verificaram rejeição de aprovação por agente, checklist incompleto,
+revisão desatualizada e tentativa de usar um vídeo aprovado histórico. O
+navegador gerou uma nova revisão e baixou o ZIP após a decisão registrada para
+a fixture sintética. A verificação confirmou os hashes, o MP4 original byte a
+byte, o PNG de 1280×720, quatro créditos visuais e a licença da trilha. A
+aprovação do MVP em uma produção real segue pendente do operador.
+
+[Skill de empacotamento](../skills/clipforge-publication-packager/SKILL.md) ·
+[Skill do fluxo completo](../skills/clipforge-production-end-to-end/SKILL.md)
 
 ### Marco 8 — Publicação e analytics
 

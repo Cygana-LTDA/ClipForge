@@ -1,0 +1,17 @@
+# API de empacotamento editorial v1
+
+Nas rotas relativas, `P` é `/api/production-projects/{projectId}/publication`.
+
+- `GET P` projeta roteiro efetivamente aprovado, vídeo vigente aprovado, revisões, pacotes, auditoria e capacidades.
+- `GET P/proposals` oferece variantes derivadas do roteiro aprovado e fontes e créditos já disponíveis. `selectedTitle`, `selectedDescription` e `selectedThumbnail` são índices de base zero. A proposta de thumbnail fixa um `paragraphId` e inclui `overlay` e `direction`, ambos textos editoriais. O PNG exportado é o frame central da cena selecionada. O texto sugerido segue nos metadados.
+- `POST P/revisions?dryRun=true` valida a [entrada de exemplo](../fixtures/publication-revision.example.json) e devolve o número seguinte e o hash esperado. Use `POST P/revisions` para gravar. A primeira revisão exige `expectedRevisionId: null`. Fixe as revisões vigentes em todas as edições.
+- `GET P/revisions/{revisionId}` consulta uma revisão imutável. `GET P/revisions/{revisionId}/thumbnail/{outputId}.png` serve a imagem derivada do vídeo vigente aprovado. `GET P/outputs/{outputId}/provenance` lê as seleções e fontes fixadas no render aprovado.
+- `POST P/revisions/{revisionId}/review` é a decisão humana. A pessoa informa `expectedOutputId`, `decision`, `confirmed: true` e o objeto `checklist` com `copyright`, `factuality`, `thumbnail` e `metadata`. A aprovação exige os quatro itens verdadeiros e o MP4 final vigente aprovado. Um ator de agente recebe HTTP 403. Rejeição precisa de checklist registrado e pode ser feita antes de haver vídeo aprovado.
+- `POST P/packages?dryRun=true` confirma elegibilidade e arquivos previstos sem gravar. `POST P/packages` exporta a revisão e o render identificados por `expectedRevisionId` e `expectedOutputId`. A repetição dos mesmos IDs reaproveita o artefato. Os registros anteriores permanecem consultáveis depois de mudanças editoriais.
+- `GET P/packages/{packageId}` lê recibo e manifesto. `GET P/packages/{packageId}/download` baixa o ZIP e verifica os bytes contra o hash registrado. Use o recibo para obter a confirmação do download.
+
+Mutações usam `Idempotency-Key`. Registre primeiro chave, rota, corpo e o manifesto do comando local. Agentes usam `actor.requestId` igual à chave e incluem `agentRunId`, `skill=clipforge-publication-packager` e `skillVersion=1.0.0`. O evento de auditoria fixa o ID resultante. Para erro transitório ou resposta perdida, consulte e repita o mesmo comando. Em conflito de versão, recarregue a produção antes de propor outra revisão. Nunca reclassifique vídeo histórico como vigente.
+
+O ZIP guarda `video.mp4`, `metadata.json`, `thumbnail.png`, `provenance.json` e `manifest.json`. O [manifesto v1](../fixtures/publication-manifest.example.json) fixa as revisões editoriais, o hash do documento da timeline, o output, a aprovação de vídeo, checklist e aprovação editorial e os hashes SHA-256 das quatro entradas referenciadas. O recibo registra o hash do ZIP inteiro, pois este não pode fazer parte do conteúdo que ele próprio identifica. Use `python scripts/check_package.py pacote.zip --sha256 HASH_DO_RECIBO` em uma pasta local.
+
+No navegador, abra **Pacote editorial** para editar variantes a partir do roteiro vigente. Com o render aprovado, use **Visualizar thumbnail** e **Inspecionar fontes e créditos do vídeo**. O controle **Aprovar revisão editorial** apresenta o checklist humano. Após a decisão, **Gerar pacote para upload manual** entrega o link **Baixar pacote ZIP**.

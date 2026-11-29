@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Narration;
+using ClipForge.Api.Services.Timeline;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -13,12 +14,13 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     YoutubeDownloadService youtube, DownloadedVideoStorage downloadedVideos,
     TranscriptionAudioCache audioCache, RenderValidationService renderValidation,
     DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<JobQueue> logger,
-    NarrationService? narration = null) : BackgroundService
+    NarrationService? narration = null, TimelineService? narrativeTimeline = null) : BackgroundService
 {
     private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly Channel<Guid> _transcriptions = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly Channel<Guid> _narrations = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+    private readonly Channel<Guid> _narrativeRenders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly Channel<Guid> _renders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<Guid, byte> _scheduled = new();
@@ -98,6 +100,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         workers.AddRange(Enumerable.Range(0, _options.DownloadWorkers).Select(_ => ConsumeAsync(_downloads.Reader, stoppingToken)));
         workers.AddRange(Enumerable.Range(0, _options.TranscriptionWorkers).Select(_ => ConsumeAsync(_transcriptions.Reader, stoppingToken)));
         workers.Add(ConsumeAsync(_narrations.Reader, stoppingToken));
+        workers.Add(ConsumeAsync(_narrativeRenders.Reader, stoppingToken));
         workers.AddRange(Enumerable.Range(0, _options.RenderWorkers).Select(_ => ConsumeAsync(_renders.Reader, stoppingToken)));
         await Task.WhenAll(workers);
     }
@@ -118,6 +121,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.Download => _downloads.Writer,
                 JobKinds.Transcribe => _transcriptions.Writer,
                 JobKinds.Narrate => _narrations.Writer,
+                JobKinds.NarrativeRender => _narrativeRenders.Writer,
                 JobKinds.Render => _renders.Writer,
                 _ => null
             };
@@ -179,6 +183,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         {
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
             else if (job.Kind == JobKinds.Narrate && narration is not null) await narration.ProcessJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");

@@ -210,8 +210,8 @@ function RevisionAudio({ projectId, revision, previous, profile, canReviewSegmen
   </div>
 }
 
-export default function ProductionNarrationPanel({ projectId, refreshKey, disabled = false }: {
-  projectId: string; refreshKey?: string; disabled?: boolean;
+export default function ProductionNarrationPanel({ projectId, refreshKey, disabled = false, onTimelineSourceChange }: {
+  projectId: string; refreshKey?: string; disabled?: boolean; onTimelineSourceChange?: () => void;
 }) {
   const [state, setState] = useState<NarrationState>()
   const [models, setModels] = useState<NarrationModel[]>([])
@@ -296,6 +296,7 @@ export default function ProductionNarrationPanel({ projectId, refreshKey, disabl
     setFeedback(undefined)
     try {
       setState(await writeNarration(projectId, operation))
+      onTimelineSourceChange?.()
       storePending(null)
       setFeedback({ message: 'Operação registrada e confirmada no histórico da narração.' })
     } catch (failure) {

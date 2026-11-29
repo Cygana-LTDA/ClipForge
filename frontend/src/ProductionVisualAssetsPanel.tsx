@@ -322,8 +322,8 @@ function Credits({ projectId, revisionId }: { projectId: string; revisionId: str
   </section>
 }
 
-export default function ProductionVisualAssetsPanel({ projectId, refreshKey, disabled = false }: {
-  projectId: string; refreshKey?: string; disabled?: boolean;
+export default function ProductionVisualAssetsPanel({ projectId, refreshKey, disabled = false, onTimelineSourceChange }: {
+  projectId: string; refreshKey?: string; disabled?: boolean; onTimelineSourceChange?: () => void;
 }) {
   const [state, setState] = useState<VisualAssetsState>()
   const [refresh, setRefresh] = useState(0)
@@ -376,6 +376,7 @@ export default function ProductionVisualAssetsPanel({ projectId, refreshKey, dis
         : command.kind === 'download' ? await downloadVisualAsset(projectId, command.value, key, controller.signal)
           : await chooseVisualAsset(projectId, command.value, key)
       setState(result)
+      if (command.kind === 'select') onTimelineSourceChange?.()
       setPending(undefined)
       setFeedback({ message: command.kind === 'select' ? 'Escolha confirmada no histórico da cena.' : 'Material confirmado no acervo local.' })
     } catch (failure) {

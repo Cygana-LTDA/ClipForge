@@ -9,6 +9,8 @@ import ProductionNavigation from './ProductionNavigation'
 import ProductionEditorialWorkspace from './ProductionEditorialWorkspace'
 import ProductionNarrationPanel from './ProductionNarrationPanel'
 import ProductionVisualAssetsPanel from './ProductionVisualAssetsPanel'
+import ProductionTimelinePanel from './ProductionTimelinePanel'
+import ProductionPublicationPanel from './ProductionPublicationPanel'
 import './ProductionStudio.css'
 
 const emptyBrief: Brief = { title: '', audience: '', language: 'en', format: '16:9', targetDurationSeconds: 600 }
@@ -196,8 +198,12 @@ function ProductionWorkspace({ project, locked, mutate }: {
   const [editingRevisionId, setEditingRevisionId] = useState<string>()
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [editorialChanges, setEditorialChanges] = useState(0)
+  const [timelineChanges, setTimelineChanges] = useState(0)
+  const [timelineSourceChanges, setTimelineSourceChanges] = useState(0)
   const editorialRefreshKey = `${project.currentRevisionId}:${project.stageStatus}:${project.status}`
   const mediaRefreshKey = `${editorialRefreshKey}:${editorialChanges}`
+  const timelineRefreshKey = `${mediaRefreshKey}:${timelineSourceChanges}`
+  const refreshTimelineSources = () => setTimelineSourceChanges(value => value + 1)
   const currentRevision = project.revisions.find(revision => revision.id === project.currentRevisionId)
   const approvedRevision = project.revisions.find(revision => revision.id === project.approvedRevisionId)
   const gate = project.pendingHumanGate
@@ -258,8 +264,11 @@ function ProductionWorkspace({ project, locked, mutate }: {
     </section>
     <ProductionEditorialWorkspace key={project.id} projectId={project.id} disabled={locked}
       refreshKey={editorialRefreshKey} onChange={() => setEditorialChanges(value => value + 1)} />
-    <ProductionNarrationPanel projectId={project.id} refreshKey={mediaRefreshKey} disabled={locked} />
-    <ProductionVisualAssetsPanel projectId={project.id} refreshKey={mediaRefreshKey} disabled={locked} />
+    <ProductionNarrationPanel projectId={project.id} refreshKey={mediaRefreshKey} disabled={locked} onTimelineSourceChange={refreshTimelineSources} />
+    <ProductionVisualAssetsPanel projectId={project.id} refreshKey={mediaRefreshKey} disabled={locked} onTimelineSourceChange={refreshTimelineSources} />
+    <ProductionTimelinePanel projectId={project.id} refreshKey={timelineRefreshKey} disabled={locked}
+      onChange={() => setTimelineChanges(value => value + 1)} />
+    <ProductionPublicationPanel projectId={project.id} refreshKey={`${timelineRefreshKey}:${timelineChanges}`} disabled={locked} />
     {confirmation && <ConfirmProductionAction action={confirmation} onClose={() => setConfirmation(null)} onConfirm={mutate} />}
   </>
 }

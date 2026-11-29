@@ -392,6 +392,7 @@ public static class JobKinds
     public const string Transcribe = "transcribe";
     public const string Narrate = "narrate";
     public const string Render = "render";
+    public const string NarrativeRender = "narrative_render";
     public const string Download = "download";
     // Kept only to recognize and terminate persisted jobs created before local selection was removed.
     public const string Analyze = "analyze";

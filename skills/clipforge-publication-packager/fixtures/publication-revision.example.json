@@ -1,0 +1,17 @@
+{
+  "expectedScriptRevisionId": "18b5ee44-9989-41fc-8e97-59071117250a",
+  "expectedRevisionId": null,
+  "document": {
+    "language": "en",
+    "titles": ["A Harbor at Work", "Keeping a Harbor Moving"],
+    "descriptions": ["Follow a quay at the center of a working harbor.", "A short look at the people and places behind the daily harbor schedule."],
+    "keywords": ["harbor", "quay", "maritime work"],
+    "thumbnails": [
+      { "paragraphId": "eb1d6795-9614-4762-884d-66f49a83055e", "overlay": "The Working Harbor", "direction": "Use the frame from the quay scene." }
+    ],
+    "selectedTitle": 0,
+    "selectedDescription": 1,
+    "selectedThumbnail": 0,
+    "disclosure": "Narration is synthetic."
+  }
+}

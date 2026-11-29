@@ -37,6 +37,8 @@ public sealed class HeavyWorkGate
     {
         if (kind == JobKinds.Narrate)
             kind = JobKinds.Transcribe;
+        if (kind == JobKinds.NarrativeRender)
+            kind = JobKinds.Render;
         if (kind is not (JobKinds.Render or JobKinds.Transcribe))
             return Task.FromResult<IDisposable>(NoopLease.Instance);
 

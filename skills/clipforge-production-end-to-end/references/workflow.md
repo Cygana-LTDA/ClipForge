@@ -1,0 +1,9 @@
+# Fluxo narrativo retomável
+
+1. **Pauta e briefing.** Use `clipforge-video-planner` com o ID da pauta ou `clipforge-production-manager` com o ID de produção. Pare para aprovação humana de pauta e briefing quando pendentes. Encaminhe a pauta só com a decisão e confirmação exigidas pela API. Registre o briefing vinculado.
+2. **Pesquisa e roteiro.** Use `clipforge-research-dossier` e `clipforge-english-scriptwriter`. Exporte os contextos correspondentes e importe respostas por arquivo versionado. Após a revisão factual da pesquisa, prepare o roteiro em inglês. Aguarde revisão editorial e verifique os IDs atuais de briefing, pesquisa e roteiro.
+3. **Narração e acervo.** Use `clipforge-narration-producer` e `clipforge-visual-asset-curator` após aprovação do roteiro. A narração espera audição e decisão humana de cada trecho e da saída completa. Aquisição e seleção dos materiais respeitam autorização e registros de proveniência. As escolhas das cenas esperam confirmação humana individual.
+4. **Timeline e render.** Use `clipforge-timeline-editor` após aprovação da narração e das seleções de cena. Prepare uma revisão da timeline. Use `clipforge-production-renderer` para conferir a prévia e renderizar a revisão autorizada. Entregue o vídeo final para inspeção humana e confirme a decisão pelo estado. Uma prévia jamais conta como saída final aprovada.
+5. **Pacote local.** Use `clipforge-publication-packager`. Consulte as propostas assim que tiver o roteiro aprovado. A aprovação do vídeo e do checklist editorial para aquele output liberam gerar e verificar o ZIP.
+
+Registre o ID de cada entidade e revisão, o tipo de ação, `requestId`, chave idempotente e última confirmação. Para jobs, guarde também o ID do job e consulte `/api/jobs/{id}`. Caso a API sinalize que uma revisão de origem mudou, volte ao primeiro gate afetado e preserve os resultados anteriores para auditoria. Os modos `dry-run` das Skills não registram aprovação nem persistem alterações.
