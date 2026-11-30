@@ -1,0 +1,4 @@
+interface:
+  display_name: "ClipForge Vertical Ad"
+  short_description: "Edita anúncios verticais no padrão Lotus"
+  default_prompt: "Use $clipforge-vertical-ad para editar o anúncio vertical a partir do bruto, do roteiro e da referência, no padrão aprovado do IRISAC 003."

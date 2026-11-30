@@ -1,0 +1,8 @@
+{
+  "name": "clipforge-vertical-ad-renderer",
+  "private": true,
+  "description": "Renders the vertical-ad UI layer frame by frame with alpha using the locally installed Chrome or Edge.",
+  "dependencies": {
+    "puppeteer-core": "23.11.1"
+  }
+}

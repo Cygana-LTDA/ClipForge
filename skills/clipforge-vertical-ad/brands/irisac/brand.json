@@ -1,0 +1,27 @@
+{
+  "name": "IRISAC",
+  "source": "Manual da Marca IRISAC 2027 (C:\\Users\\user\\Downloads\\Manual\\Manual da Marca - IRISAC.pdf), received 2026-11-30",
+  "colors": {
+    "accent": "#DA4A61",
+    "accentDeep": "#C63651",
+    "accentHi": "#F07A8D",
+    "accentLight": "#FF8FA3",
+    "problem": "#1FAF54",
+    "bg": "#0A0A0A"
+  },
+  "font": {
+    "family": "Urbanist",
+    "file": "fonts/Urbanist-VF.ttf",
+    "license": "SIL Open Font License 1.1 (fonts/OFL.txt), from github.com/google/fonts/ofl/urbanist"
+  },
+  "logos": {
+    "vertical": "logo-vertical.svg",
+    "symbol": "logo-symbol.svg"
+  },
+  "notes": [
+    "Write the name as IRISAC in caps, masculine (o IRISAC, do IRISAC).",
+    "#BE1622 is the Lotus Squad red, not an IRISAC colour.",
+    "Green (problem) is the functional WhatsApp/online colour, never a brand colour.",
+    "Logos were extracted as vectors from page 2 of the manual; the gradient star was redrawn."
+  ]
+}

@@ -53,6 +53,7 @@ Current contracts and versions:
 - `clipforge.script-package` e `clipforge.script-import` v1;
 - `clipforge.timeline-document` v1;
 - `clipforge.publication-package` v1;
+- `clipforge.vertical-ad-edit` v1 (local file of the `clipforge-vertical-ad` Skill);
 - editorial Skill v1.2.0;
 - editorial rubric v1.0.0.
 

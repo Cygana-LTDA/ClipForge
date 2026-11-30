@@ -1,0 +1,202 @@
+<!doctype html>
+<!--
+  Transparent 1080x1920 UI layer for the vertical-ad pipeline.
+  build.py copies this file next to brand.css (generated from brands/<brand>/brand.json), the brand
+  logos, captions.js and timing.js (generated) and the video's own timeline.js (CONTENT + render(t)).
+  renderer/frames.js calls window.render(t) for every frame and screenshots with alpha, so every
+  animation here must be a pure function of t: no CSS transitions, timers or randomness.
+  Texts come from CONTENT through data-k keys and the list builders in engine.js.
+-->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="brand.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font-family:var(--font),'Segoe UI',sans-serif;color:#fff}
+.abs{position:absolute}
+#stage{position:absolute;inset:0;overflow:hidden}
+.full{position:absolute;inset:0}
+#s1bg{background:radial-gradient(900px 700px at 50% 62%,rgba(var(--problemRgb),.20),transparent 70%),radial-gradient(700px 500px at 50% 10%,rgba(255,255,255,.06),transparent 70%),var(--bg)}
+#endbg{background:radial-gradient(800px 800px at 50% 40%,rgba(var(--accentRgb),.38),transparent 70%),radial-gradient(1200px 900px at 50% 100%,rgba(var(--accentDeepRgb),.28),transparent 70%),var(--bg)}
+.curves{position:absolute;inset:0;opacity:.07}
+#vignette{background:radial-gradient(130% 85% at 58% 42%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#glowProblem{background:radial-gradient(700px 600px at 10% 22%,rgba(var(--problemRgb),.20),transparent 70%)}
+#glowBrand{background:radial-gradient(760px 680px at 6% 24%,rgba(var(--accentRgb),.26),transparent 70%),radial-gradient(500px 900px at 100% 100%,rgba(var(--accentDeepRgb),.10),transparent 70%)}
+#leak{background:linear-gradient(100deg,transparent 0%,rgba(var(--accentLightRgb),0) 30%,rgba(var(--accentLightRgb),.45) 45%,rgba(255,235,238,.55) 50%,rgba(var(--accentLightRgb),.35) 56%,transparent 75%)}
+.hl{font-weight:800;font-size:92px;line-height:1.08;text-align:center;letter-spacing:-1px;text-shadow:0 6px 24px rgba(0,0,0,.5)}
+.w{display:inline-block;margin:0 10px;transform-origin:50% 70%}
+.pill{padding:0 18px 6px;border-radius:18px;text-shadow:none}
+.pill.g{background:var(--problem)}
+.pill.p{background:var(--accentDeep);box-shadow:0 6px 24px rgba(var(--accentRgb),.45)}
+/* phone (WhatsApp-style chat; fictitious data only) */
+#phone{left:0;top:0;width:600px;height:1080px;transform-origin:0 0;border-radius:66px;background:#050505;padding:14px;box-shadow:0 40px 120px rgba(0,0,0,.65),0 0 0 2px rgba(255,255,255,.10) inset}
+#screen{position:relative;width:100%;height:100%;border-radius:54px;overflow:hidden;background:#0B141A}
+.sb{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;font-weight:700;font-size:24px;background:#1F2C34}
+.sbIcons{display:flex;gap:8px;align-items:center}
+.bars i{display:inline-block;width:5px;margin-left:3px;background:#fff;border-radius:2px}
+.batt{width:38px;height:18px;border:2px solid #fff;border-radius:5px;padding:2px}.batt b{display:block;height:100%;width:70%;background:#fff;border-radius:2px}
+.wah{height:100px;background:#1F2C34;display:flex;align-items:center;gap:18px;padding:0 22px;border-bottom:1px solid rgba(255,255,255,.04)}
+.av{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;flex:none}
+.wah .nm{font-size:30px;font-weight:700}.wah .sub{font-size:20px;color:#8696A0;margin-top:2px}
+#chat{position:absolute;left:0;right:0;top:154px;bottom:104px;display:flex;flex-direction:column;justify-content:flex-end;padding:18px 22px;gap:12px;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.025) 0 2px,transparent 3px) 0 0/46px 46px,#0B141A}
+.dchip{align-self:center;background:#182229;color:#8696A0;font-size:19px;font-weight:700;letter-spacing:1px;padding:6px 16px;border-radius:10px}
+.bub{max-width:82%;padding:14px 18px 10px;border-radius:18px;font-size:31px;line-height:1.22;font-weight:500;position:relative}
+.bub .t{font-size:17px;color:rgba(255,255,255,.6);text-align:right;margin-top:4px;font-weight:600}
+.out{align-self:flex-end;background:#005C4B;border-top-right-radius:4px}
+.in{align-self:flex-start;background:#202C33;border-top-left-radius:4px}
+.lbl{font-size:18px;font-weight:800;letter-spacing:.3px;color:var(--accentLight);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.dots{display:flex;gap:8px;padding:6px 4px}.dots i{width:12px;height:12px;border-radius:50%;background:#8696A0;display:block}
+#wait{align-self:center;font-size:21px;color:#8696A0;font-weight:600;display:flex;gap:8px;align-items:center}
+.inbar{position:absolute;left:0;right:0;bottom:0;height:104px;background:#0B141A;display:flex;align-items:center;gap:14px;padding:0 18px 14px}
+.field{flex:1;height:70px;border-radius:35px;background:#2A3942;display:flex;align-items:center;padding:0 26px;font-size:25px;color:#E9EDEF;white-space:nowrap;overflow:hidden}
+.field .ph{color:#8696A0}
+.send{width:70px;height:70px;border-radius:50%;background:#00A884;display:flex;align-items:center;justify-content:center;flex:none}
+.caret{display:inline-block;width:2px;height:30px;background:#00A884;margin-left:2px;vertical-align:middle}
+/* chips & cards */
+.chip{display:flex;align-items:center;gap:10px;padding:10px 20px;border-radius:40px;font-weight:800;font-size:25px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.card{background:rgba(16,16,18,.94);border:1px solid rgba(255,255,255,.10);border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
+.muted{color:rgba(255,255,255,.62)}
+.foot{font-size:15px;color:rgba(255,255,255,.42);letter-spacing:.4px;padding:10px 20px 14px;font-weight:600}
+.row{display:flex;align-items:center;gap:14px;padding:14px 18px;border-top:1px solid rgba(255,255,255,.06);position:relative}
+.row .n{font-size:23px;font-weight:800}.row .pv{font-size:18px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:250px;margin-top:2px}
+.row .meta{margin-left:auto;text-align:right;font-size:16px;color:rgba(255,255,255,.55);font-weight:700}
+.tag{display:inline-block;margin-top:6px;font-size:14px;font-weight:800;padding:3px 10px;border-radius:20px;background:rgba(var(--accentRgb),.18);color:var(--accentLight)}
+.tabs{display:flex;gap:8px;padding:0 18px 14px}
+.tab{font-size:18px;font-weight:800;padding:7px 14px;border-radius:20px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.6)}
+.tab.on{background:var(--accentDeep);color:#fff}
+.ph2{display:flex;align-items:center;gap:10px;padding:16px 18px 12px}
+.cb{max-width:86%;padding:12px 16px 8px;border-radius:16px;font-size:21px;line-height:1.25;font-weight:500}
+.cb .t{font-size:14px;color:rgba(255,255,255,.55);text-align:right;margin-top:3px;font-weight:700}
+.cin{align-self:flex-start;background:#22262B;border-top-left-radius:4px}
+.cout{align-self:flex-end;background:rgba(var(--accentDeepRgb),.22);border:1px solid rgba(var(--accentRgb),.35);border-top-right-radius:4px}
+.cdiv{align-self:center;font-size:14px;font-weight:800;letter-spacing:1.5px;color:rgba(255,255,255,.45);text-transform:uppercase}
+.clbl{font-size:13px;font-weight:800;color:var(--accentLight);margin-bottom:3px}
+.tog{width:64px;height:36px;border-radius:18px;background:rgba(255,255,255,.14);position:relative;flex:none}
+.tog b{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff}
+.hl-accent{color:var(--accentHi)}
+/* caption: 1-3 words at 65% height (y=1250), centred on the frame */
+#cap{left:0;right:0;top:1250px;height:0;display:flex;justify-content:center}
+#capLine{position:absolute;transform:translateY(-50%);white-space:nowrap;font-weight:800;font-size:64px;letter-spacing:-.5px;text-shadow:0 4px 14px rgba(0,0,0,.75),0 0 3px rgba(0,0,0,.6)}
+#capLine .w{margin:0 9px}
+.gbar{position:absolute;left:0;right:0}
+</style></head>
+<body><div id="stage">
+
+<div id="s1bg" class="full"></div>
+<div id="vignette" class="full"></div>
+<div id="glowProblem" class="full"></div>
+<div id="glowBrand" class="full"></div>
+<div id="leak" class="full"></div>
+
+<!-- Intro headline (CONTENT.hook); doubles as the cover on frame 0 -->
+<div id="hook" class="abs hl" style="left:0;right:0;top:228px"></div>
+
+<!-- Phone: full size in the intro, then shrinks into the top-left mini phone -->
+<div id="phone" class="abs"><div id="screen">
+  <div class="sb"><span data-k="phoneClock"></span><span class="sbIcons"><span class="bars"><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:20px"></i></span><span class="batt"><b></b></span></span></div>
+  <div class="wah"><span style="font-size:40px;color:#AEBAC1;margin-right:-4px">‹</span><div class="av" id="storeAv" data-k="storeInitials"></div><div><div class="nm" data-k="storeName"></div><div class="sub" data-k="storeSub"></div></div></div>
+  <div id="chat">
+    <div id="chatHistory" style="display:contents"></div>
+    <div class="bub out" id="mOut"><span data-k="customerMessage"></span><div class="t"><span data-k="customerTime"></span> <span style="color:#8696A0">✓✓</span></div></div>
+    <div id="wait"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#8696A0" stroke-width="2.4"/><path d="M12 6v6l4 2" stroke="#8696A0" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span data-k="waitText"></span></div>
+    <div id="replyWrap" style="overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end">
+      <div class="bub in" id="mTyping"><div class="dots"><i id="d1"></i><i id="d2"></i><i id="d3"></i></div></div>
+      <div class="bub in" id="mReply"><div class="lbl"><img src="logo-symbol.svg" style="width:26px"><span data-k="replyLabel"></span></div><span data-k="replyText"></span><div class="t" data-k="replyTime"></div></div>
+    </div>
+  </div>
+  <div class="inbar"><div class="field" id="field"></div><div class="send"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="#fff"/></svg></div></div>
+</div></div>
+
+<!-- Chips around the mini phone -->
+<div id="chipProblem" class="abs chip" style="left:44px;top:230px;background:rgba(var(--problemRgb),.22);border:2px solid var(--problem);color:#fff">
+  <svg width="26" height="26" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#fff"/></svg><span data-k="chipProblem"></span></div>
+<div id="chipBrand" class="abs chip" style="left:44px;top:230px;background:rgba(16,16,18,.92);border:2px solid var(--accent)">
+  <img src="logo-symbol.svg" style="width:40px"><span data-k="brandName"></span><span style="color:var(--accentLight);font-weight:700" data-k="chipBrandSub"></span></div>
+<div id="logoFlash" class="abs" style="left:40px;top:330px;width:440px;height:420px;display:flex;align-items:center;justify-content:center">
+  <div class="abs" style="inset:-120px;background:radial-gradient(circle,rgba(var(--accentRgb),.55),transparent 62%)"></div>
+  <img src="logo-vertical.svg" style="width:330px;position:relative">
+</div>
+<div id="chipNext" class="abs chip" style="left:60px;top:930px;background:#fff;color:#111;font-size:26px">
+  <svg width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="var(--accentDeep)" stroke-width="2.6"/><path d="M12 6.5v5.8l3.8 2.2" stroke="var(--accentDeep)" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
+  <span data-k="chipNext"></span></div>
+
+<!-- Full-screen backdrop + time card (time-jump transition; also hides head turns and cuts) -->
+<div id="tcBack" class="full" style="background:radial-gradient(700px 600px at 50% 45%,rgba(var(--accentRgb),.30),transparent 70%),var(--bg)"></div>
+<div id="timecard" class="abs card" style="left:44px;top:360px;width:460px;height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center">
+  <div style="position:relative;height:60px;width:100%;overflow:hidden">
+    <div id="tdA" class="abs" style="left:0;right:0;text-align:center;font-size:36px;font-weight:800;letter-spacing:6px;color:rgba(255,255,255,.6)" data-k="timeDayA"></div>
+    <div id="tdB" class="abs" style="left:0;right:0;text-align:center;font-size:36px;font-weight:800;letter-spacing:6px;color:var(--accentLight)" data-k="timeDayB"></div>
+  </div>
+  <div style="position:relative;height:120px;width:100%;overflow:hidden">
+    <div id="ttA" class="abs" style="left:0;right:0;text-align:center;font-size:112px;font-weight:800;line-height:120px" data-k="timeA"></div>
+    <div id="ttB" class="abs" style="left:0;right:0;text-align:center;font-size:112px;font-weight:800;line-height:120px" data-k="timeB"></div>
+  </div>
+</div>
+
+<!-- Brand panel: queue view, then conversation view -->
+<div id="panel" class="abs card" style="left:44px;top:290px;width:470px;transform-origin:0 0">
+  <div class="ph2"><img src="logo-symbol.svg" style="width:38px"><b style="font-size:24px;letter-spacing:.5px" data-k="brandName"></b><span style="margin-left:auto;font-size:17px;font-weight:800;padding:6px 12px;border-radius:14px;background:rgba(255,255,255,.07)" data-k="panelTime"></span></div>
+  <div id="vQueue">
+    <div style="padding:0 18px 10px;font-size:15px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.5)" data-k="queueTitle"></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="rows"></div>
+    <div id="r1ring" class="abs" style="left:8px;right:8px;top:0;height:0;border:3px solid var(--accent);border-radius:16px;box-shadow:0 0 24px rgba(var(--accentRgb),.6)"></div>
+  </div>
+  <div id="vConv" style="display:none">
+    <div style="display:flex;align-items:center;gap:12px;padding:4px 18px 12px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <div class="av" id="convAv" style="width:50px;height:50px;font-size:19px"></div>
+      <div><div style="font-size:23px;font-weight:800" data-k="convName"></div><div style="font-size:16px" class="muted" data-k="convSub"></div></div>
+      <div id="stAgent" style="margin-left:auto;font-size:15px;font-weight:800;padding:6px 12px;border-radius:14px;background:rgba(var(--problemRgb),.18);color:#fff;display:flex;gap:6px;align-items:center"><i style="width:9px;height:9px;border-radius:50%;background:var(--problem);display:block"></i><span data-k="convStatus"></span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;padding:14px 18px 6px">
+      <div id="hist" style="align-self:center;font-size:15px;font-weight:800;padding:5px 12px;border-radius:14px;background:rgba(var(--accentRgb),.16);color:var(--accentLight)" data-k="convHistory"></div>
+      <div class="cdiv" data-k="convDayA"></div>
+      <div class="cb cin" id="cQ" style="position:relative"><span data-k="customerMessage"></span><div class="t" data-k="customerTime"></div>
+        <div id="cQring" class="abs" style="inset:-6px;border:3px solid var(--accent);border-radius:20px;box-shadow:0 0 26px rgba(var(--accentRgb),.65)"></div></div>
+      <div class="cb cout" style="opacity:.75"><div class="clbl" data-k="convAutoLabel"></div><span data-k="convAutoText"></span><div class="t" data-k="replyTime"></div></div>
+      <div class="cdiv" data-k="convDayB"></div>
+      <div id="cTypeWrap" style="overflow:hidden;display:flex;flex-direction:column">
+        <div class="cb cout" id="cType" style="align-self:flex-end"><div class="dots" style="padding:2px"><i id="e1" style="background:var(--accentHi)"></i><i id="e2" style="background:var(--accentHi)"></i><i id="e3" style="background:var(--accentHi)"></i></div></div>
+        <div class="cb cout" id="cAgent" style="align-self:flex-end"><div class="clbl" data-k="agentLabel"></div><span data-k="agentText"></span><div class="t" data-k="agentTime"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot" data-k="fictitiousNote"></div>
+</div>
+<div id="badgeOk" class="abs chip" style="left:190px;top:0;background:var(--problem);font-size:27px">
+  <svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-k="badgeOk"></span></div>
+
+<!-- CTA card -->
+<div id="cta" class="abs card" style="left:44px;top:300px;width:470px;transform-origin:0 0">
+  <div style="padding:22px 22px 6px;display:flex;gap:12px;align-items:center"><img src="logo-symbol.svg" style="width:46px"><div style="font-size:34px;font-weight:800" data-k="ctaTitle"></div></div>
+  <div style="padding:0 22px 12px;font-size:19px" class="muted" data-k="ctaSub"></div>
+  <div id="toggles"></div>
+  <div style="padding:16px 22px 22px"><div id="ctaBtn" style="background:var(--accent);border-radius:40px;text-align:center;font-size:24px;font-weight:800;padding:16px 0;box-shadow:0 10px 30px rgba(var(--accentRgb),.45)" data-k="ctaButton"></div>
+  <div style="text-align:center;font-size:18px;margin-top:10px" class="muted" data-k="ctaUrl"></div></div>
+</div>
+
+<!-- End card -->
+<div id="endbg" class="full">
+  <svg class="curves" viewBox="0 0 1080 1920" preserveAspectRatio="none"><path d="M-100 700 Q540 420 1180 700" stroke="#fff" stroke-width="3" fill="none"/><path d="M-100 1000 Q540 1280 1180 1000" stroke="#fff" stroke-width="3" fill="none"/><path d="M-100 560 Q540 1100 1180 560" stroke="#fff" stroke-width="2" fill="none"/><path d="M-100 1150 Q540 610 1180 1150" stroke="#fff" stroke-width="2" fill="none"/></svg>
+</div>
+<div id="end" class="full">
+  <img id="eLogo" src="logo-vertical.svg" class="abs" style="left:360px;top:400px;width:360px">
+  <div id="eT1" class="abs" style="left:0;right:0;top:820px;text-align:center;font-size:66px;font-weight:800;line-height:1.1;letter-spacing:-.5px" data-k="endTitle"></div>
+  <div id="eBtn" class="abs" style="left:290px;top:1060px;width:500px;height:104px;border-radius:52px;background:var(--accent);display:flex;align-items:center;justify-content:center;gap:14px;font-size:38px;font-weight:800;box-shadow:0 16px 50px rgba(var(--accentRgb),.55)">
+    <svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.5l1.9 6.6 6.6 1.9-6.6 1.9L12 19.5l-1.9-6.6L3.5 11l6.6-1.9z" fill="#fff"/></svg><span data-k="endButton"></span>
+    <div id="eRing" style="position:absolute;inset:-16px;border-radius:68px;border:2px solid rgba(var(--accentLightRgb),.55);box-shadow:0 0 34px rgba(var(--accentRgb),.45),inset 0 0 18px rgba(var(--accentRgb),.25)"></div></div>
+  <div id="eRipple" class="abs" style="left:540px;top:1112px;width:0;height:0;border-radius:50%;border:4px solid rgba(255,255,255,.8)"></div>
+  <div id="eSub" class="abs" style="left:0;right:0;top:1200px;text-align:center;font-size:34px;font-weight:700" data-k="endSub"></div>
+  <svg id="eChev" class="abs" style="left:500px;top:1290px" width="80" height="90" viewBox="0 0 80 90"><path d="M14 14l26 22 26-22M14 48l26 22 26-22" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+
+<svg id="cursor" class="abs" width="54" height="64" viewBox="0 0 24 28" style="left:0;top:0"><path d="M3 2l16 13-7 1.2 4.2 8.3-3.2 1.6-4.2-8.4L3 22z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+
+<div id="cap" class="abs"><div id="capLine"></div></div>
+<div id="glitch" class="full"></div>
+</div>
+
+<script src="timing.js"></script>
+<script src="captions.js"></script>
+<script src="engine.js"></script>
+<script src="timeline.js"></script>
+</body></html>
