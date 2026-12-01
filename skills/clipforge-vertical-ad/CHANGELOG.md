@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `music` is optional in `edit.json`: without it, `build.py` renders a silent `music.wav` and mixes voice and SFX only (Lote 30-11, music added later by the user). Older edits with `music` behave as before.
+- Brand kits `brands/atomx`, `brands/cygana`, `brands/pixel` and `brands/shiva-labs` (logos extracted from each manual, Exo 2 under OFL).
+
 ## 1.0.0
 
 - First version, packaged from the IRISAC "Quem responde no sábado?" pilot (003, approved 2026-11-30).

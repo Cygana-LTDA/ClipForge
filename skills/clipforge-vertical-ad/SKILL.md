@@ -35,7 +35,7 @@ Trabalhe numa pasta em `artifacts/vertical-ad/<slug>/` (ignorada pelo Git). Rode
    ```
    Abra as tiras em `gaze/`. Se o apresentador não gravou uma frase do roteiro, use a versão que ele falou e avise o usuário; nunca use o ditado. A legenda segue a fala real.
 4. **Plano para aprovação.** Monte a tabela de [references/plan-template.md](references/plan-template.md) com tempo, fala, legenda, elemento visual, efeito sonoro e cor. Diga o que falta (trilha, fonte, dados) e **espere a aprovação do usuário antes de renderizar**.
-5. **Trilha.** Ofereça até três faixas populares do Pixabay sem o selo "Content ID Registered" e deixe o usuário escolher. Pergunte antes de baixar. Guarde a faixa e uma nota de licença em `Clips\_trilhas\`. Sem licença confirmada, não há trilha.
+5. **Trilha.** Ofereça até três faixas populares do Pixabay sem o selo "Content ID Registered" e deixe o usuário escolher. Pergunte antes de baixar. Guarde a faixa e uma nota de licença em `Clips\_trilhas\`. Sem licença confirmada, não há trilha. Se o usuário preferir pôr a música depois, no app de publicação, omita `music` no `edit.json`: o vídeo sai só com voz e efeitos.
 6. **`edit.json` e `timeline.js`.** Copie `examples/irisac-003/` e ajuste:
    - **trechos:** com o texto verificado, `|` para quebrar a legenda e `*` para marcar a palavra-chave;
    - **zoom por trecho**, **virada da trilha** e **efeitos sonoros** ancorados em palavras;

@@ -17,7 +17,7 @@ O exemplo completo está em `examples/irisac-003/edit.json`. Caminhos relativos 
 | `endCard.seconds` | Duração da tela final. |
 | `captions` | `maxWords` (3) e `problemUntil` (âncora; grupos antes dela usam a pílula da fase do problema). |
 | `glitch[]` | `{at, before, after}`: janelas de glitch no vídeo e na UI. |
-| `music` | `file`, `license`, `bpm`, `dropAt` (segundo da virada na faixa) e `dropOn` (âncora onde a virada cai). `ending` é opcional: `{start, at, gainDb, fadeOutAfter, fadeDur}`; com `bpm`, `start` é alinhado ao compasso. |
+| `music` | Opcional. `file`, `license`, `bpm`, `dropAt` (segundo da virada na faixa) e `dropOn` (âncora onde a virada cai). `ending` é opcional: `{start, at, gainDb, fadeOutAfter, fadeDur}`; com `bpm`, `start` é alinhado ao compasso. Sem `music`, o build gera um `music.wav` silencioso e o `mix.wav` sai só com voz e efeitos. Use isso quando ainda não houver trilha licenciada ou quando a música entrar depois, no app de publicação. |
 | `mix` | `lufs`, `truePeak`, `musicDb`, `sfxDb`, `duckThreshold`, `duckRatio`. |
 | `sfx[]` | `{type, at, pan, gain, ...}`. Tipos e parâmetros em `scripts/sfx.py`. `typing` usa `until`. |
 | `overlay.timeline` | O `timeline.js` do vídeo (`CONTENT` + `scene(t)` + `setup(CONTENT, scene)`). |

@@ -1,0 +1,33 @@
+{
+  "name": "Cygana",
+  "source": "Manual da Marca Cygana, versão 2027 (C:\\Users\\user\\Downloads\\Manual\\Manual da Marca - Cygana.pdf), received 2026-11-30",
+  "colors": {
+    "accent": "#BE1622",
+    "accentDeep": "#A2131D",
+    "accentHi": "#EB7B88",
+    "accentLight": "#F1A3AC",
+    "problem": "#1FAF54",
+    "bg": "#0A0A0A"
+  },
+  "font": {
+    "family": "Exo 2",
+    "file": "fonts/Exo2-VF.ttf",
+    "license": "SIL Open Font License 1.1 (fonts/OFL.txt), from github.com/google/fonts/ofl/exo2 (Exo2[wght].ttf, v2.010)"
+  },
+  "logos": {
+    "vertical": "logo-vertical.svg",
+    "symbol": "logo-symbol.svg"
+  },
+  "notes": [
+    "Write the name as Cygana in running text, feminine (a Cygana, da Cygana); CYGANA in caps only inside the logo. Slogan: «Chega de adivinhações».",
+    "Ad destination is lotussquad.com/cygana (decision of 2026-11-30 in lotus-brain wiki/servicos/cygana.md); the manual's cygana.com.br is not used as a destination.",
+    "accent #BE1622 is «Vermelho Cygana», manual page 2 (Paleta de cores, Cores principais). The manual states that Cygana shares the Lotus Squad palette, so this red is intentionally the same hex as the Lotus red.",
+    "accentHi #EB7B88 is «Rosa Destaque», manual page 2 (Cores principais): the digital highlight colour for keywords, numbers and links on dark backgrounds.",
+    "accentDeep #A2131D is derived: #BE1622 mixed with 15% black, for keyword pills with white text. Not a manual swatch.",
+    "accentLight #F1A3AC is derived: #EB7B88 mixed with 30% white, a point on the manual's white-to-pink title gradient (page 2, Estilo visual). Not a manual swatch.",
+    "bg #0A0A0A is «Preto», manual page 2 (Cores principais and Estilo visual: base em #0A0A0A).",
+    "problem #1FAF54 is the functional WhatsApp/online green, never a brand colour. Do not use red for the problem phase: red is the Cygana signature.",
+    "Logos were extracted as vectors from the hero logo on manual page 2 (Colorida, fundo escuro: eye in Cinza Claro #DDDDDD, name in #BE1622). The logo has no gradient; the red glow behind it on the page is a separate shading.",
+    "Manual typography is Exo 2 (titles SemiBold, text Regular); the variable file covers weights 100-900, including the ExtraBold 800 used by the template."
+  ]
+}

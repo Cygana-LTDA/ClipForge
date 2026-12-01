@@ -1,0 +1,39 @@
+{
+  "name": "Pixel",
+  "source": "Manual da Marca Pixel, versão 2027 (C:\\Users\\user\\Downloads\\Manual\\Manual da Marca - Pixel.pdf), received 2026-11-30",
+  "colors": {
+    "accent": "#BE1622",
+    "accentDeep": "#A2131D",
+    "accentHi": "#EB7B88",
+    "accentLight": "#F1A3AC",
+    "problem": "#0078D7",
+    "bg": "#0A0A0A"
+  },
+  "font": {
+    "family": "Exo 2",
+    "file": "fonts/Exo2-VF.ttf",
+    "license": "SIL Open Font License 1.1 (fonts/OFL.txt), from github.com/google/fonts/ofl/exo2 (Exo2[wght].ttf, wght 100-900)"
+  },
+  "logos": {
+    "vertical": "logo-vertical.svg",
+    "symbol": "logo-symbol.svg",
+    "horizontalColorida": "logo-horizontal-colorida.svg",
+    "horizontalVermelha": "logo-horizontal-vermelha.svg"
+  },
+  "notes": [
+    "Write the name as Pixel in running text (a Pixel, da Pixel); the logotype reads PIXEL. Plans keep the prefix: Pixel Starter, Pixel Business, Pixel Enterprise, Pixel Partner, Pixel Black.",
+    "Slogan: «Pequenos detalhes, grandes soluções» (manual p. 1, Slogan, and p. 3 footer).",
+    "accent #BE1622 is «Vermelho Pixel» (manual p. 2, Paleta de cores › Cores principais). The manual states that Pixel uses the same palette as the Lotus Squad ecosystem, so here, unlike IRISAC, this red IS the client colour.",
+    "accentHi #EB7B88 is «Rosa Destaque» (manual p. 2, Cores principais): the digital highlight for keywords, numbers and links on dark backgrounds (7.3:1 on black).",
+    "accentDeep #A2131D is derived (Vermelho Pixel x0.85) for pills and active tabs with white text; it is not a manual swatch.",
+    "accentLight #F1A3AC is derived (Rosa Destaque mixed 30% with white) for small labels, rings and the light leak; it is not a manual swatch.",
+    "bg #0A0A0A is «Preto» (manual p. 2, Cores principais, and Estilo visual › 1 · Fundo escuro: «Base em #0A0A0A»).",
+    "Other manual swatches (p. 2): Cinza Claro #DDDDDD (symbol colour), Grafite #272727, Cinza 600 #494949, Cinza 300 #AAAAAA, Branco #FFFFFF. Usage ratio: black 60%, greys 25%, red 15%.",
+    "Blue (problem) is a functional 'system error / tela azul' colour for the problem phase, never a Pixel brand colour. The manual's 'Não trocar as cores' example shows a blue logo: never apply it to the logo.",
+    "Typeface per manual p. 2 (Tipografia) is Exo 2; the manual specifies SemiBold for titles, the template's 800 ExtraBold is from the same family.",
+    "Pixel has only a horizontal logo (manual p. 2, Versão horizontal). logo-vertical.svg holds the horizontal lockup because the Skill expects that file name; it is about 4.2:1, so it renders shorter than the IRISAC stacked logo.",
+    "logo-vertical.svg is «Monocromática clara · fundo escuro» (#DDDDDD) because the template places the logo over a red glow, where the red versions lose contrast. The manual prefers «Toda vermelha» on dark; logo-horizontal-vermelha.svg and logo-horizontal-colorida.svg (P in #DDDDDD, IXEL in #BE1622) are kept for plain dark backgrounds.",
+    "logo-symbol.svg is the isolated «P» icon in Cinza Claro #DDDDDD (manual p. 2, Ícone isolado, dark card). Minimum sizes: logo 32 px high, icon 24 px; clear space equals the height of the P.",
+    "All logos were extracted as vectors from page 2 of the manual with PyMuPDF (no gradients in the Pixel logo) and compared with the manual render (artifacts/vertical-ad/pixel/kit/compare/)."
+  ]
+}

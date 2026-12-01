@@ -224,30 +224,15 @@ def stage_audio(ed: adlib.Edit, work: Path):
     chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"[se]concat=n={n + 2}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
     adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])
 
-    # music: start so the track's drop lands on an anchor word; splice the track ending (bar-aligned
-    # when bpm is given) so the video ends on a real musical ending instead of a fade.
-    m = d["music"]
-    mfile = str(ed.rel(m["file"]))
-    drop_on = adlib.resolve(ed, m["dropOn"])
-    start = float(m["dropAt"]) - drop_on
-    if start < 0:
-        raise ValueError("music.dropAt is earlier than the anchor: pick a later drop or an earlier anchor")
-    end_cfg = m.get("ending")
-    filt = [f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06"]
-    if end_cfg:
-        xf = adlib.resolve(ed, end_cfg["at"])
-        es = float(end_cfg["start"])
-        if m.get("bpm"):
-            bar = 4 * 60 / float(m["bpm"]); pos = start + xf
-            es = pos + round((es - pos) / bar) * bar
-        filt[0] += f",afade=t=out:st={xf:.3f}:d=0.55[m1]"
-        filt.append(f"[0]atrim={es:.3f}:{es + ed.total:.3f},asetpts=PTS-STARTPTS,volume={end_cfg.get('gainDb', 0)}dB,afade=t=in:d=0.4,"
-                    f"afade=t=out:st={end_cfg.get('fadeOutAfter', 3.4)}:d={end_cfg.get('fadeDur', 0.6)},adelay={int(xf * 1000)}|{int(xf * 1000)}[m2]")
-        filt.append(f"[m1][m2]amix=inputs=2:normalize=0,atrim=0:{ed.total:.4f},aresample=48000[m]")
-        adlib.log(f"music: start {start:.2f}s, ending splice at {xf:.2f}s from track {es:.2f}s")
+    # music is optional: without a licensed track (e.g. the user adds music later in the publishing
+    # app) render a silent music.wav so the mix keeps the same three-input graph and loudness target.
+    m = d.get("music")
+    if not m:
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                   "-t", f"{ed.total:.4f}", "-c:a", "pcm_s16le", str(work / "music.wav")])
+        adlib.log("music: none in edit.json, silent music.wav (voice + sfx only)")
     else:
-        filt[0] += f",afade=t=out:st={ed.total - 1.0:.3f}:d=1.0,atrim=0:{ed.total:.4f},aresample=48000[m]"
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", mfile, "-filter_complex", ";".join(filt), "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
+        stage_music(ed, m, work)
 
     # sfx
     evs = []
@@ -271,6 +256,32 @@ def stage_audio(ed: adlib.Edit, work: Path):
                f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000",
                "-c:a", "pcm_s16le", str(work / "mix.wav")])
     adlib.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
+
+
+def stage_music(ed: adlib.Edit, m: dict, work: Path):
+    # music: start so the track's drop lands on an anchor word; splice the track ending (bar-aligned
+    # when bpm is given) so the video ends on a real musical ending instead of a fade.
+    mfile = str(ed.rel(m["file"]))
+    drop_on = adlib.resolve(ed, m["dropOn"])
+    start = float(m["dropAt"]) - drop_on
+    if start < 0:
+        raise ValueError("music.dropAt is earlier than the anchor: pick a later drop or an earlier anchor")
+    end_cfg = m.get("ending")
+    filt = [f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06"]
+    if end_cfg:
+        xf = adlib.resolve(ed, end_cfg["at"])
+        es = float(end_cfg["start"])
+        if m.get("bpm"):
+            bar = 4 * 60 / float(m["bpm"]); pos = start + xf
+            es = pos + round((es - pos) / bar) * bar
+        filt[0] += f",afade=t=out:st={xf:.3f}:d=0.55[m1]"
+        filt.append(f"[0]atrim={es:.3f}:{es + ed.total:.3f},asetpts=PTS-STARTPTS,volume={end_cfg.get('gainDb', 0)}dB,afade=t=in:d=0.4,"
+                    f"afade=t=out:st={end_cfg.get('fadeOutAfter', 3.4)}:d={end_cfg.get('fadeDur', 0.6)},adelay={int(xf * 1000)}|{int(xf * 1000)}[m2]")
+        filt.append(f"[m1][m2]amix=inputs=2:normalize=0,atrim=0:{ed.total:.4f},aresample=48000[m]")
+        adlib.log(f"music: start {start:.2f}s, ending splice at {xf:.2f}s from track {es:.2f}s")
+    else:
+        filt[0] += f",afade=t=out:st={ed.total - 1.0:.3f}:d=1.0,atrim=0:{ed.total:.4f},aresample=48000[m]"
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", mfile, "-filter_complex", ";".join(filt), "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
 
 
 # ------------------------------------------------------------------ frames / compose
