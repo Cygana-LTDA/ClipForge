@@ -1,0 +1,33 @@
+{
+ "schema": "clipforge.listening-decisions",
+ "version": 1,
+ "decisions": [
+  {
+   "itemId": "R6:caption:0",
+   "decision": "replace-caption",
+   "caption": "É essa a decisão",
+   "expected": "É essa decisão",
+   "heard": "É essa a decisão",
+   "decidedAt": "2026-12-01T12:05:00Z",
+   "requestId": "req-1"
+  },
+  {
+   "itemId": "R2:cut-edge:0",
+   "decision": "skip",
+   "caption": null,
+   "expected": null,
+   "heard": "fala abaixo do apresentador a 0.12 s antes do corte",
+   "decidedAt": "2026-12-01T12:06:00.250Z",
+   "requestId": "req-2"
+  },
+  {
+   "itemId": "R6:caption:0",
+   "decision": "confirmed",
+   "caption": null,
+   "expected": "É essa decisão",
+   "heard": "É essa a decisão",
+   "decidedAt": "2026-12-01T12:07:00Z",
+   "requestId": "req-3"
+  }
+ ]
+}

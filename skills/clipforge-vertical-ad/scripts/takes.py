@@ -5,16 +5,106 @@ For each START:END range (seconds in the raw file, give ~0.5 s of slack around t
 - measures each word's level and flags words below the presenter threshold (off-camera voice);
 - finds the real speech onset/offset from the energy envelope and suggests cut points with
   silence margins, warning when the margin would include another voice;
-- writes a gaze strip (4 fps face crops) so you can confirm the presenter looks at the camera.
+- writes a gaze strip (4 fps crops CENTRED ON THE FACE, 10 per row) so you can confirm the
+  presenter looks at the camera, and measures mouth motion per word when the face is known.
+
+Face (see face.py): ``--face x,y`` > ``--edit edit.json`` (frame.face) > the face in
+``<work>/speakers.json`` for the same source > heuristic detection > the legacy fixed crop.
+Threshold: ``--threshold`` > ``<work>/speakers.json`` for the same source (its threshold when
+split, else its floor: a one-voice take only flags words below the floor) > -27 dB.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/takes.py SOURCE --work DIR
-       59.5:64.5 82.3:86.2 [--threshold -27] [--hotwords "IRISAC"]
+       59.5:64.5 82.3:86.2 [--threshold -27] [--hotwords "IRISAC"] [--face x,y | --edit edit.json [--take R1]]
 """
 import argparse
 import json
 from pathlib import Path
 
 import adlib
+import face as facelib
+from speakers import measure_levels
+
+MOTION_CONTEXT = 3.0
+
+LEGACY_THRESHOLD = -27.0
+# Pre-face-detection crop, kept only for when no face position is available at all.
+LEGACY_STRIP = "fps=4,crop=iw*0.5:ih*0.2:iw*0.25:ih*0.3,scale=128:-1,tile={n}x1"
+
+
+def parse_range(rng: str) -> tuple[float, float]:
+    try:
+        t0, t1 = (float(x) for x in rng.split(":"))
+    except ValueError:
+        raise SystemExit(f"range must be START:END in seconds (got {rng!r})")
+    if t1 <= t0 or t0 < 0:
+        raise SystemExit(f"range {rng!r}: END must be after START and START >= 0")
+    return t0, t1
+
+
+def speaker_map(work: Path, source: str) -> dict | None:
+    """The speakers.json of this work dir when it is a v1 map of the same source (else None)."""
+    p = work / "speakers.json"
+    if not p.exists():
+        return None
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if d.get("schema") != "clipforge.speaker-map" or d.get("version") != 1:
+        return None      # legacy maps had no split/floor/face: their threshold may be a bad split
+    try:
+        same = Path(d["source"]).resolve() == Path(source).resolve()
+    except (KeyError, TypeError, OSError):
+        same = False
+    return d if same else None
+
+
+def pick_threshold(arg: float | None, smap: dict | None) -> tuple[float, str]:
+    if arg is not None:
+        return arg, "--threshold"
+    if smap and isinstance(smap.get("threshold"), (int, float)) and isinstance(smap.get("split"), bool):
+        if smap["split"]:
+            return float(smap["threshold"]), "speakers.json (two voices)"
+        if isinstance(smap.get("floorDb"), (int, float)):
+            return float(smap["floorDb"]), "speakers.json floor (one voice)"
+    return LEGACY_THRESHOLD, "default"
+
+
+def pick_face(args, smap: dict | None, window: tuple[float, float]) -> dict:
+    """The face for the whole run when one is given (--face / --edit, with the size measured
+    once), else ``{"method": "per-range"}``: each range then gets its own (range_face)."""
+    if args.face or args.edit:
+        return facelib.resolve_face(args.source, args.face, args.edit, window, measure_size=True, take=args.take)
+    return {"x": None, "y": None, "method": "per-range"}
+
+
+def _valid(f) -> bool:
+    return isinstance(f, dict) and isinstance(f.get("x"), (int, float)) and isinstance(f.get("y"), (int, float))
+
+
+def range_face(args, fc: dict, smap: dict | None, t0: float, t1: float, auto=None) -> dict:
+    """Face for one range. --face: as given. --edit: the take overlapping THIS range (v2 frames
+    can differ per take); the size measured for the run is kept only for the same position.
+    Otherwise: the speakers.json of the same source (its faceTrack block, else its face), else the
+    heuristic on this range (+-2 s), else method none (legacy crop). A presenter who moves between
+    takes (AtomX 14 s vs 212 s) is followed range by range."""
+    if args.face:
+        return fc
+    if args.edit:
+        rf = facelib.face_from_edit(args.edit, args.source, args.take, (t0, t1))
+        if fc.get("size") and (rf["x"], rf["y"]) == (fc.get("x"), fc.get("y")):
+            rf["size"] = fc["size"]
+        return rf
+    if smap:
+        track = [b for b in smap.get("faceTrack") or [] if _valid(b)]
+        b = facelib.face_at(track, t0, t1) if track else None
+        f = b or smap.get("face")
+        if _valid(f):
+            return {**f, "method": f.get("method", "auto"), "from": "speakers.json"}
+    if args.no_auto_face:
+        return {"x": None, "y": None, "method": "none"}
+    auto = auto or facelib.auto_face
+    return auto(args.source, max(0.0, t0 - 2.0), t1 + 2.0) or {"x": None, "y": None, "method": "none"}
 
 
 def main():
@@ -22,27 +112,41 @@ def main():
     ap.add_argument("source")
     ap.add_argument("ranges", nargs="+")
     ap.add_argument("--work", required=True)
-    ap.add_argument("--threshold", type=float, default=-27.0)
+    ap.add_argument("--threshold", type=float, default=None,
+                    help="flag words below this dB (default: from speakers.json of the same source, else -27)")
     ap.add_argument("--margin", type=float, default=0.3, help="silence kept before/after the speech")
     ap.add_argument("--hotwords", default="")
     ap.add_argument("--language", default="pt")
+    ap.add_argument("--face", default=None, help="x,y of the face in the decoded (rotated) raw frame")
+    ap.add_argument("--edit", default=None, help="edit.json whose frame.face locates the face (per range: the take it overlaps)")
+    ap.add_argument("--take", default=None, help="with --edit: use this take's frame for every range")
+    ap.add_argument("--no-auto-face", action="store_true", help="do not run the heuristic face detection")
+    ap.add_argument("--strip-frac", type=float, default=None, help="gaze strip side as a fraction of the frame height")
+    ap.add_argument("--no-motion", action="store_true", help="skip the mouth-motion measurement")
     args = ap.parse_args()
 
     work = Path(args.work); (work / "gaze").mkdir(parents=True, exist_ok=True)
+    ranges = [parse_range(r) for r in args.ranges]
+    smap = speaker_map(work, args.source)
+    threshold, thr_from = pick_threshold(args.threshold, smap)
+    fw, fh, hdr = facelib.probe_frame(args.source)
+    fc = pick_face(args, smap, (min(r[0] for r in ranges), max(r[1] for r in ranges)))
+    adlib.log(f"threshold {threshold:.1f} dB ({thr_from}); face: "
+              + (f"{fc['x']:.0f},{fc['y']:.0f} ({fc['method']})" if fc.get("x") is not None else "per range"))
+
     full = work / "source16k.wav"
     if not full.exists():
         adlib.extract_wav(args.source, full)
     a, sr = adlib.read_wav(full)
     report = []
-    for rng in args.ranges:
-        t0, t1 = map(float, rng.split(":"))
+    for rng, (t0, t1) in zip(args.ranges, ranges):
         clip = a[int(t0 * sr):int(t1 * sr)]
         words = adlib.transcribe(clip, args.hotwords, args.language)
         for w in words:
             w["start"] += t0; w["end"] += t0
-        adlib.word_levels(words, a, sr)
+        measure_levels(words, a, sr)
         on, off = adlib.speech_edges(clip, sr, thr=-38.0)
-        item = {"range": rng, "words": words}
+        item = {"range": rng, "words": words, "threshold": threshold}
         if on is None:
             item["warning"] = "no speech above -38 dB"
         else:
@@ -58,18 +162,33 @@ def main():
                 warn.append("speech inside the lead-in margin: shrink it or check for dictation")
             if loud(off + 0.05, e):
                 warn.append("speech inside the tail margin: shrink it or check for dictation")
-            low = [w["text"] for w in words if w["db"] < args.threshold]
+            low = [w["text"] for w in words if w["db"] < threshold]
             if low:
-                warn.append(f"words below {args.threshold} dB (possible off-camera voice): {' '.join(low)}")
+                warn.append(f"words below {threshold:.1f} dB (possible off-camera voice): {' '.join(low)}")
             item.update({"onset": round(on, 2), "offset": round(off, 2), "suggestStart": round(s, 2), "suggestEnd": round(e, 2), "warnings": warn})
         strip = work / "gaze" / f"gaze_{t0:.1f}-{t1:.1f}.png"
-        n = max(1, int((t1 - t0) * 4))
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", args.source, "-vf",
-                   f"fps=4,crop=iw*0.5:ih*0.2:iw*0.25:ih*0.3,scale=128:-1,tile={n}x1", "-frames:v", "1", str(strip)])
+        rfc = range_face(args, fc, smap, t0, t1)
+        if rfc.get("x") is not None:
+            rbox = facelib.strip_box(rfc["x"], rfc["y"], fw, fh, args.strip_frac, rfc.get("size"))
+            facelib.write_strip(args.source, t0, t1, rbox, strip, hdr=hdr)
+            if not args.no_motion:
+                # the relative scale needs still moments: measure with MOTION_CONTEXT s around the
+                # range, where the presenter usually listens to the next dictated line
+                motion = facelib.mouth_motion(args.source, max(0.0, t0 - MOTION_CONTEXT), t1 + MOTION_CONTEXT, rfc, fh)
+                for w in words:
+                    v = facelib.span_mean(motion, w["start"], w["end"])
+                    w["mouthMotion"] = None if v is None else round(v, 2)
+        else:
+            n = max(1, int((t1 - t0) * 4))
+            adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", args.source, "-vf",
+                       LEGACY_STRIP.format(n=n), "-frames:v", "1", str(strip)])
         item["gaze"] = str(strip)
+        item["face"] = rfc
         report.append(item)
         adlib.log(f"\n== {rng}")
-        adlib.log("   " + " ".join(f"{w['text']}[{w['start']:.2f} {w['db']:.0f}]" for w in words))
+        adlib.log("   " + " ".join(f"{w['text']}[{w['start']:.2f} {w['db']:.0f}"
+                                    + (f" m{w['mouthMotion']:.1f}" if w.get("mouthMotion") is not None else "") + "]"
+                                    for w in words))
         if "onset" in item:
             adlib.log(f"   speech {item['onset']}-{item['offset']}  -> suggested take {item['suggestStart']}-{item['suggestEnd']}")
         for wmsg in item.get("warnings", []) + ([item["warning"]] if "warning" in item else []):

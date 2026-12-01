@@ -1,0 +1,20 @@
+{
+ "schema": "clipforge.vertical-ad-stems",
+ "version": 1,
+ "video": "stems/video.mp4",
+ "voice": "voice.wav",
+ "sfx": "sfx.wav",
+ "fps": 30,
+ "frames": 671,
+ "total": 30.0,
+ "mix": {
+  "lufs": -14,
+  "truePeak": -1.5,
+  "musicDb": -5,
+  "sfxDb": -3,
+  "duckThreshold": 0.022,
+  "duckRatio": 4.5
+ },
+ "output": "C:/repo/Clips/Lote 30-11/Cygana/001 - Antes de automatizar.mp4",
+ "createdAt": "2026-12-01T12:00:00Z"
+}

@@ -1,0 +1,158 @@
+# Biblioteca de cenas (`template/scenes/`)
+
+Cenas de interface reutilizáveis, extraídas dos vídeos do lote 30/11 (AtomX, Cygana, Pixel e Shiva Labs), para o `timeline.js` não precisar escrever DOM à mão. O exemplo completo está em `examples/scenes-demo/`, que refaz a Cygana 001 com a biblioteca.
+
+## Como funciona
+
+- **Carregamento:** `overlay.html` carrega `scenes/scenes.css` e `scenes/*.js` depois do `engine.js` e antes do `timeline.js`. O build copia a pasta `template/` inteira, então nada muda no `edit.json`.
+- **Sob demanda:** os scripts só definem funções. Uma cena só cria DOM quando o `timeline.js` chama a fábrica dela. Vídeos que não usam a biblioteca renderizam exatamente como antes.
+- **Uma fábrica por cena:** `const x = Scenes.<cena>(root, dados, opts)` devolve `{el, render(t, marcos)}`. Chame a fábrica uma vez, no topo do `timeline.js`, antes de `setup(CONTENT, scene)`. Chame `x.render(t, {...})` dentro de `scene(t)` em todo quadro.
+- **Puro em t:** `render` escreve tudo o que anima em cada quadro visível. Não há transição CSS, timer nem estado entre quadros.
+- **Textos:** vêm dos dados (o `CONTENT` do vídeo) e entram como HTML, como os campos `data-k` do template. Por isso `<b>` e `<span class="hl-accent">` funcionam. A biblioteca não guarda texto de cliente.
+- **Cores:** só as variáveis do `brand.css`: `--accent`, `--accentDeep`, `--accentHi`, `--accentLight`, `--problem` e as versões `...Rgb`. Para trocar a cor do problema num vídeo, use `colors` no `edit.json`.
+- **Isolamento:** a biblioteca exporta só o global `Scenes` (cada arquivo é uma IIFE), e todas as classes começam com `scn-`. Ela não colide com o DOM escrito à mão nos timelines antigos.
+
+## `root` e camadas
+
+- **Sem `root` (`null`):** a cena entra numa camada `#scnLayer`, criada no primeiro uso logo antes do card de CTA. CTA, tela final, cursor, legenda e glitch ficam por cima.
+- **Com `root`:** use o id de um contêiner do `scene.html` do vídeo (`edit.json` → `overlay.html`), por exemplo `<div id="demoScenes" class="full"></div>`. O build injeta esse arquivo no marcador `SCENE` do `overlay.html`, que fica no mesmo ponto da pilha.
+- **Template:** os elementos do template que o vídeo não usa (`phone`, `panel`, `cta`...) continuam existindo. Esconda-os com `S($(id), 0)` em todo quadro, como nos timelines do lote.
+
+## Opções e marcos comuns
+
+Todas as cenas de card aceitam estas `opts`:
+
+| Opção | Padrão | Uso |
+|---|---|---|
+| `x`, `y`, `scale` | coluna esquerda (`x` 40–44, `y` 280–300) | Posição do canto superior esquerdo do card, em pixels do quadro. |
+| `width` | depende da cena | Largura do card. |
+| `intro` | — | `{x, y, scale, push}`: posição grande na abertura (capa). Com o marco `dock`, o card encolhe até `x/y/scale`. `push` é o zoom lento até o `dock` (0,04 no IRISAC). |
+| `exit` | `'left'` | Saída no marco `out`: `'left'`, `'right'`, `'fade'` ou `'none'`. |
+| `marks` | — | Marcos padrão; os passados para `render` têm prioridade. |
+
+E estes marcos (segundos de saída; use `word('R1','x')`, `take('R2')`, `TIMING.endCard`):
+
+| Marco | Efeito |
+|---|---|
+| `in` | Entrada com pop (0,3 s). Sem `in`, a cena aparece desde o quadro 0, que é o caso da capa. |
+| `dock` | Da posição `intro` para a coluna (0,45 s). |
+| `out` | Saída (0,35 s). Depois disso a cena some. |
+| `alpha` | Multiplicador de opacidade, por exemplo para escurecer o card sob o logo do glitch. |
+| `shake` | Tremida horizontal de 0,35 s. |
+
+Marcos ausentes deixam a parte correspondente parada ou escondida, sem erro.
+
+## Catálogo
+
+### `Scenes.floorplan`: planta de escritório (AtomX)
+
+As mesas mudam de lugar e os pontos antigos ficam onde estavam (o problema). As mesas sem ponto ganham um X. Depois entram pinos, pontos da sala e dos equipamentos e os cabos novos.
+
+- **Dados:** `title`, `note {before, after}` (selo no cabeçalho), `size [w,h]` (padrão 460×520, em unidades do SVG), `rack {x, y, label}`, `desks [{at:[x,y], to:[x,y], lost}]`, `room {x, y, w, h, points}`, `equipment [{at:[x,y], icon:'printer'|'tv'|'wifi'|'camera', label}]`, `footnote`.
+- **Marcos:** `move`, `lost`, `clear` (apaga cabos, pontos antigos e X), `desks`, `room`, `equipment`, `cables` e `oldCables` (início dos cabos antigos; padrão `in` ou 0).
+- **Padrão:** `{x:44, y:280, width:500}`.
+
+### `Scenes.lane`: esteira de pedidos (Cygana)
+
+Itens correm do início até o nó final e são contados. Um item de exceção para antes do fim, treme, e a linha quebra (tracejado na cor do problema e "!").
+
+- **Dados:** `title`, `tag`, `startLabel`, `endLabel`, `count` (contagem inicial), `items [{label, sub, exception}]`, `footnote`.
+- **Marcos:**
+  - `pass: [[item, t0, t1], ...]`: o item corre de `t0` a `t1` e entra na contagem em `t1`;
+  - `stuck: [[item, at, stop, leave?], ...]`: o item corre até a quebra em `stop` e sai em `leave`.
+- **Padrão:** card de 640×400 com `{x:40, y:280, scale:.72}`. Na Cygana, a abertura usa `intro {x:92, y:560, scale:1.4}`.
+
+### `Scenes.flowchart`: fluxograma de aprovação (Cygana)
+
+O pedido comum segue direto pelo "sim". A exceção desce pelo "não" até o card de quem aprova, é aprovada (clique) e chega ao destino.
+
+- **Dados:** `title`, `start`, `question`, `yes`, `no`, `target`, `targetDone`, `approver {initials, color, name, role}`, `approve`, `reject`, `approved`, `tags []`, `badge`, `tokens {pass, exception, approved}`, `footnote`.
+- **Marcos:** `pass {at, down, right}`, `done` (padrão `pass.right + 0.2`), `no` (desenha o ramo), `exception {at, down, no}`, `approver`, `approve`, `decision` (anel no losango), `tags [t...]` e `badge`.
+- **Padrão:** card de 460×745 em `{x:40, y:280}`. No clique em `approve`, o cursor do template vai de (560, 1080) até (165, 790).
+
+### `Scenes.thermometer`: termômetro (Shiva Labs)
+
+O medidor enche enquanto o número sobe. Acima de `hot`, o número fica na cor do problema. Há uma linha opcional de ruído com barras animadas.
+
+- **Dados:** `title`, `from`, `to`, `unit` (padrão `' °C'`), `hot` (fração, padrão 0,8), `sub`, `noiseLabel`, `footnote`.
+- **Marcos:** `rise: [t0, t1]` (ou um número) e `noise`.
+- **Padrão:** `{x:44, y:290, width:500}`.
+
+### `Scenes.explorer`: explorador de arquivos com arquivo que some (Pixel)
+
+A linha do arquivo perdido pisca, se desfaz em pixels e some com desfoque. Um aviso de erro aparece abaixo da janela.
+
+- **Dados:** `title`, `files [{name, meta, type:'folder'|'xls'|'doc'|'pdf'|'file', lost}]`, `toast`, `footnote`.
+- **Marcos:** `lost` (a linha pisca 0,45 s antes), `toast` e `toastOut` (padrão `out`).
+- **Opções:** `toastX` e `toastY` fixam o aviso. Sem elas, o aviso fica centrado 40 px abaixo da janela, em coordenadas do quadro.
+- **Padrão:** `{x:90, y:540, width:900}`. É grande, para a abertura; na coluna, use `scale` ~0,5.
+
+### `Scenes.chat`: conversa genérica
+
+Card com balões na cor da marca, diferente do celular WhatsApp do template. As mensagens entram nos marcos e empurram o histórico para cima. Mensagens `in` mostram os pontinhos de digitação antes.
+
+- **Dados:** `title`, `sub`, `status`, `avatar {initials, color}` ou `logo: true`, `messages [{from:'in'|'out'|'day', text, time, label, typing}]`, `height` (área das mensagens, padrão 300), `footnote`.
+- **Marcos:** `msgs [t por mensagem]`. Uma mensagem sem tempo, ou com tempo ≤ `in`, é histórico e aparece desde o início.
+- **Opções:** `typing` (padrão 0,4 s).
+- **Padrão:** `{x:44, y:290, width:470}`.
+
+### `Scenes.checklist`: checklist (Shiva Labs)
+
+- **Dados:** `title`, `items []`, `badge` (chip branco sob o card), `footnote`.
+- **Marcos:** `checks [t por item]` e `badge`.
+- **Opções:** `tone: 'accent'` (padrão) ou `'problem'`, a cor dos itens marcados.
+- **Padrão:** `{x:44, y:690, width:500}`.
+
+### `Scenes.service`: card de serviço (AtomX, etapas)
+
+Logo, título, subtítulo e etapas numeradas que viram ✓ nos marcos, com botão opcional que pulsa. Serve para "como fazemos" ou "o que está incluído". O card de CTA do template, com toggles, continua sendo a oferta do trecho D. No `scenes-demo`, o card de serviço o substitui.
+
+- **Dados:** `title`, `sub`, `logo` (`false` esconde o símbolo), `steps []`, `button`, `footnote`.
+- **Marcos:** `steps [t...]` e `button`.
+- **Padrão:** `{x:44, y:860, width:500}`.
+
+### `Scenes.pending`: card de pendências (Cygana)
+
+As linhas entram nos marcos com uma idade que continua contando ("parado há 52 h"). No marco `lock`, o cadeado fecha e o card treme.
+
+- **Dados:** `title`, `items [{title, sub, hours}]`, `label` (com `{n}`, padrão `'{n} h'`), `rate` (horas por segundo de vídeo, padrão 6), `lock` (`false` esconde o cadeado), `footnote`.
+- **Marcos:** `items [t...]` e `lock`.
+- **Padrão:** `{x:40, y:300, width:460}`.
+
+### `Scenes.chip`: chip avulso
+
+- **Dados:** uma string ou `{text, icon, tone}`. `icon` aceita `'check'`, `'alert'`, `'clock'`, `'error'`, `'thermo'`, `'x'` ou HTML. `tone` aceita `'problem'` (padrão), `'brand'`, `'light'` ou `'solid'`.
+- **Marcos:** `in` (obrigatório para aparecer), `out` e `alpha`.
+- **Padrão:** `{x:44, y:1010}`.
+
+## Exemplo
+
+```js
+const plan = Scenes.floorplan(null, CONTENT.plan, { x: 44, y: 280, intro: { x: 110, y: 560, scale: 1.25 } });
+const noPoint = Scenes.chip(null, { text: CONTENT.chipNoPoint, tone: 'problem' }, { x: 60, y: 1010 });
+
+function scene(t) {
+  plan.render(t, {
+    dock: INTRO_OUT, out: T_D - 0.1,
+    move: word('H', 'mudar'), lost: word('H', 'chegar'), clear: T_M1,
+    desks: word('M1', 'mesas'), room: word('M1', 'reunião'), equipment: word('M1', 'equipamentos'), cables: word('M1', 'cabo'),
+  });
+  noPoint.render(t, { in: word('H', 'chegar') + 0.35, out: T_M1 - 0.45 });
+  // ... fundo, hook, logo, cursor e tela final como no exemplo irisac-003
+}
+setup(CONTENT, scene);
+```
+
+## Onde pôr na tela
+
+As áreas do Reels estão em [style.md](style.md).
+
+- **Topo:** comece os cards em y ≥ 250. O topo de 220 px fica coberto. Na abertura, a cena grande vai abaixo do título (`intro.y` ~560).
+- **Base:** termine os cards antes de y 1180, para não encostar na legenda (y 1250). Nada fica abaixo de y 1500.
+- **Lateral:** use a coluna esquerda (x 40–590), longe do rosto e da coluna de botões (x ≥ 940, y 1000–1500). Se o apresentador estiver à esquerda, ponha a cena à direita com `x` ~560 e `exit: 'right'`.
+- **Altura:** cards altos, como o fluxograma (745 px) e o explorador (~470 px em escala 1), ocupam a coluna inteira. Não empilhe outro card embaixo; use um chip.
+- **Capa:** o quadro 0 é a capa. Para a cena aparecer nele, não passe `in` e use `intro`.
+
+## Tela final
+
+O `#eBtn` tem largura automática: mínimo de 500 px, 24 px de respiro nas laterais e texto sem quebra. O `engine.js` o recentraliza em x 540 a cada quadro. Rótulos que cabem nos 500 px saem idênticos aos dos vídeos aprovados. Rótulos longos, como "Solicite um diagnóstico" ou "Conte onde a exceção trava", alargam o botão em vez de quebrar a linha. Timelines antigos que fixam `left`/`width` (AtomX, Shiva Labs) continuam iguais.

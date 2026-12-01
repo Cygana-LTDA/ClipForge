@@ -1,0 +1,32 @@
+{
+ "schema": "clipforge.track-catalog",
+ "version": 1,
+ "tracks": [
+  {
+   "id": "party-pop",
+   "file": "kulakovka-party-pop-624646.mp3",
+   "title": "Party Pop",
+   "author": "kulakovka",
+   "sourceUrl": "https://pixabay.com/music/party-pop-624646/",
+   "licenseNote": "kulakovka-party-pop-624646 - licença.txt",
+   "contentIdFree": true,
+   "duration": 148.2,
+   "bpm": 120.0,
+   "dropAt": 31.95,
+   "measuredAt": "2026-12-01T10:00:00Z"
+  },
+  {
+   "id": "sem-licenca",
+   "file": "sem-licenca.wav",
+   "title": null,
+   "author": null,
+   "sourceUrl": null,
+   "licenseNote": null,
+   "contentIdFree": null,
+   "duration": 60.0,
+   "bpm": 98.5,
+   "dropAt": 12.0,
+   "measuredAt": "2026-12-01T10:00:00Z"
+  }
+ ]
+}

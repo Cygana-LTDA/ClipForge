@@ -1,0 +1,4 @@
+/* scenes-demo: per-video rules, linked after the template and scene-library styles
+   (edit.json overlay.css). The amber problem colour comes from edit.json "colors", not from here. */
+#hook.hl{font-size:78px}
+.pill.g{color:#1B1200}

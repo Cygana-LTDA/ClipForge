@@ -1,0 +1,68 @@
+{
+ "schema": "clipforge.speaker-map",
+ "version": 2,
+ "source": "../_brutos/cygana/IMG_0031.MOV",
+ "language": "pt",
+ "threshold": -27.0,
+ "floorDb": -30.0,
+ "split": true,
+ "face": {
+  "x": 640,
+  "y": 700,
+  "method": "edit"
+ },
+ "words": [
+  {
+   "text": "Seu",
+   "start": 10.71,
+   "end": 10.9,
+   "p": 0.98,
+   "db": -21.4,
+   "speaker": "presenter",
+   "gaze": "camera"
+  },
+  {
+   "text": "fluxo",
+   "start": 10.9,
+   "end": 11.3,
+   "p": 0.97,
+   "db": -21.0,
+   "speaker": "presenter",
+   "gaze": "camera"
+  },
+  {
+   "text": "bem",
+   "start": 12.5,
+   "end": 12.88,
+   "p": 0.9,
+   "db": -33.0,
+   "speaker": "offscreen",
+   "gaze": "unknown"
+  }
+ ],
+ "phrases": [
+  {
+   "speaker": "presenter",
+   "start": 10.7,
+   "end": 11.3,
+   "text": "Seu fluxo",
+   "db": -21.2,
+   "gazeStrip": "gaze/p_0003.png"
+  },
+  {
+   "speaker": "offscreen",
+   "start": 12.5,
+   "end": 12.88,
+   "text": "bem",
+   "db": -33.0,
+   "gazeStrip": null
+  }
+ ],
+ "regions": [
+  {
+   "start": 10.6,
+   "end": 13.0,
+   "p85": -19.5
+  }
+ ]
+}

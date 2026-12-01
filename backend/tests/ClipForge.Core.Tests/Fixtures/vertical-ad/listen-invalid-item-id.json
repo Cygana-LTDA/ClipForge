@@ -1,0 +1,53 @@
+{
+ "schema": "clipforge.listening-queue",
+ "version": 1,
+ "edit": "C:/repo/artifacts/vertical-ad/cygana/edit.json",
+ "video": "C:/repo/artifacts/vertical-ad/cygana/001 - Antes de automatizar.mp4",
+ "createdAt": "2026-12-01T12:00:00Z",
+ "items": [
+  {
+   "id": "R6/caption/0",
+   "kind": "caption",
+   "take": "R6",
+   "start": 21.3,
+   "end": 24.0,
+   "expected": "É essa decisão",
+   "heard": "É essa a decisão",
+   "note": "retranscrição diverge da legenda",
+   "resolved": false
+  },
+  {
+   "id": "R4:elision:0",
+   "kind": "elision",
+   "take": "R4",
+   "start": 14.1,
+   "end": 15.9,
+   "expected": "vai para a pessoa",
+   "heard": "vai pra pessoa",
+   "note": "elisão coberta pela tabela",
+   "resolved": true
+  },
+  {
+   "id": "R2:cut-edge:0",
+   "kind": "cut-edge",
+   "take": "R2",
+   "start": 5.4,
+   "end": 5.9,
+   "expected": null,
+   "heard": "fala abaixo do apresentador a 0.12 s antes do corte",
+   "note": "possível ditado perto do corte",
+   "resolved": false
+  },
+  {
+   "id": "_:cover:0",
+   "kind": "cover",
+   "take": null,
+   "start": 2.0,
+   "end": 2.0,
+   "expected": "capa em 2.00 s (quadro 60)",
+   "heard": "interface em animação no quadro da capa",
+   "note": "aviso não bloqueante",
+   "resolved": false
+  }
+ ]
+}

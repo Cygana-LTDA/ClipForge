@@ -1,0 +1,355 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 1,
+  "title": "001 - Você já testou seu backup (Pixel)",
+  "brand": "pixel",
+  "source": "fonte/pixel-takes.mov",
+  "language": "pt",
+  "hotwords": "Pixel backup arquivo de teste restaurar escritório acesso remoto celular revisão gratuita 19 de dezembro WhatsApp",
+  "fps": 30,
+  "frame": {
+    "scale": 1.1,
+    "cropX": 54,
+    "cropY": 120,
+    "face": [
+      560,
+      700
+    ]
+  },
+  "tonemap": "auto",
+  "grade": "lotus-dark",
+  "intro": {
+    "seconds": 2.6,
+    "videoLead": 0.2333
+  },
+  "takes": [
+    {
+      "id": "R1",
+      "start": 4.894,
+      "end": 8.094,
+      "zoom": 1.0,
+      "text": "Se um *arquivo|*sumir,|você consegue|*recuperar?",
+      "raw": "IMG_0016.MOV 4.85-8.05"
+    },
+    {
+      "id": "R2",
+      "start": 45.694,
+      "end": 50.094,
+      "zoom": 1.06,
+      "text": "Antes de fechar|o *escritório,|abre um|*arquivo de teste|e tenta|*restaurar ele.",
+      "raw": "IMG_0018.MOV 37.05-41.45"
+    },
+    {
+      "id": "R3",
+      "start": 54.947,
+      "end": 62.397,
+      "zoom": 1.0,
+      "text": "Faça o mesmo|com *acesso remoto:|saiu do escritório,|testa|no seu *celular.|Se der *erro,|vai ter alguém|para te *ajudar.",
+      "raw": "IMG_0020.MOV 1.90-9.35"
+    },
+    {
+      "id": "R4",
+      "start": 63.264,
+      "end": 69.764,
+      "zoom": 1.04,
+      "text": "Até dia|*19 de dezembro,|a *Pixel|vai dar|pra você|uma *revisão gratuita.|Então vem|e chama|a gente|no *WhatsApp.",
+      "raw": "IMG_0030.MOV 0.55-7.05"
+    }
+  ],
+  "endCard": {
+    "seconds": 3.2
+  },
+  "captions": {
+    "maxWords": 3,
+    "problemUntil": "R4:Pixel-0.1"
+  },
+  "glitch": [
+    {
+      "at": "R4:Pixel",
+      "before": 0.09,
+      "after": 0.19
+    },
+    {
+      "at": "end",
+      "before": 0.2,
+      "after": 0.12
+    }
+  ],
+  "mix": {
+    "lufs": -14,
+    "truePeak": -1.5,
+    "musicDb": -5,
+    "sfxDb": -3,
+    "duckThreshold": 0.022,
+    "duckRatio": 4.5
+  },
+  "sfx": [
+    {
+      "type": "click",
+      "at": 0.55,
+      "gain": 0.3,
+      "pan": -0.1
+    },
+    {
+      "type": "tick",
+      "at": 0.75
+    },
+    {
+      "type": "tick",
+      "at": 0.95
+    },
+    {
+      "type": "pop",
+      "at": 1.15,
+      "freq": 260,
+      "dur": 0.18,
+      "gain": 0.4
+    },
+    {
+      "type": "glitch",
+      "at": 1.12,
+      "dur": 0.2,
+      "gain": 0.22
+    },
+    {
+      "type": "pop",
+      "at": 1.55,
+      "freq": 420,
+      "dur": 0.14,
+      "gain": 0.38
+    },
+    {
+      "type": "whoosh",
+      "at": "R1-0.4",
+      "dur": 0.5,
+      "gain": 0.4,
+      "up": false,
+      "pan": 0.3
+    },
+    {
+      "type": "pop",
+      "at": "R1:arquivo",
+      "freq": 900,
+      "gain": 0.28,
+      "pan": 0.4
+    },
+    {
+      "type": "glitch",
+      "at": "R1:sumir-0.05",
+      "dur": 0.35,
+      "gain": 0.26,
+      "pan": 0.4
+    },
+    {
+      "type": "pop",
+      "at": "R1:você",
+      "freq": 1100,
+      "dur": 0.07,
+      "gain": 0.2,
+      "pan": 0.4
+    },
+    {
+      "type": "tick",
+      "at": "R1:recuperar"
+    },
+    {
+      "type": "tick",
+      "at": "R1:recuperar+0.3"
+    },
+    {
+      "type": "whoosh",
+      "at": "R2-0.2",
+      "dur": 0.4,
+      "gain": 0.35,
+      "pan": -0.2
+    },
+    {
+      "type": "pop",
+      "at": "R2:Antes",
+      "freq": 700,
+      "gain": 0.28,
+      "pan": -0.3
+    },
+    {
+      "type": "pop",
+      "at": "R2:abre-0.05",
+      "freq": 1000,
+      "dur": 0.08,
+      "gain": 0.26
+    },
+    {
+      "type": "typing",
+      "at": "R2:arquivo",
+      "until": "R2:teste+0.2",
+      "gain": 0.45
+    },
+    {
+      "type": "ticks",
+      "at": "R2:restaurar",
+      "count": 6,
+      "step": 0.06
+    },
+    {
+      "type": "ding",
+      "at": "R2:ele+0.02",
+      "gain": 0.3
+    },
+    {
+      "type": "whoosh",
+      "at": "R3:acesso-0.3",
+      "dur": 0.45,
+      "gain": 0.4,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "R3:acesso",
+      "gain": 0.3,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R3:saiu",
+      "freq": 800,
+      "gain": 0.26,
+      "pan": -0.4
+    },
+    {
+      "type": "ticks",
+      "at": "R3:testa",
+      "count": 4,
+      "step": 0.12
+    },
+    {
+      "type": "ding",
+      "at": "R3:celular",
+      "gain": 0.28,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R3:erro",
+      "freq": 260,
+      "dur": 0.18,
+      "gain": 0.38,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R3:alguém-0.1",
+      "freq": 650,
+      "dur": 0.1,
+      "gain": 0.28,
+      "pan": -0.4
+    },
+    {
+      "type": "typing",
+      "at": "R3:alguém+0.15",
+      "until": "R3:ajudar-0.03",
+      "gain": 0.5,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R3:ajudar",
+      "freq": 1200,
+      "dur": 0.08,
+      "gain": 0.24,
+      "pan": -0.4
+    },
+    {
+      "type": "whoosh",
+      "at": "R4-0.1",
+      "dur": 0.4,
+      "gain": 0.35
+    },
+    {
+      "type": "pop",
+      "at": "R4:19",
+      "freq": 1000,
+      "gain": 0.3
+    },
+    {
+      "type": "glitch",
+      "at": "R4:Pixel-0.09",
+      "dur": 0.3,
+      "gain": 0.4
+    },
+    {
+      "type": "impact",
+      "at": "R4:Pixel",
+      "gain": 0.62
+    },
+    {
+      "type": "pop",
+      "at": "R4:revisão-0.1",
+      "freq": 650,
+      "dur": 0.1,
+      "gain": 0.3,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "R4:gratuita",
+      "gain": 0.25,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "R4:então",
+      "gain": 0.25,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "R4:chama",
+      "gain": 0.25,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R4:WhatsApp",
+      "freq": 1200,
+      "dur": 0.08,
+      "gain": 0.22,
+      "pan": -0.4
+    },
+    {
+      "type": "whoosh",
+      "at": "end-0.23",
+      "dur": 0.5,
+      "gain": 0.45
+    },
+    {
+      "type": "glitch",
+      "at": "end-0.15",
+      "dur": 0.3,
+      "gain": 0.36
+    },
+    {
+      "type": "impact",
+      "at": "end",
+      "gain": 0.7
+    },
+    {
+      "type": "click",
+      "at": "end+1.69",
+      "gain": 0.5
+    },
+    {
+      "type": "pop",
+      "at": "end+1.73",
+      "freq": 500,
+      "dur": 0.14,
+      "gain": 0.3
+    }
+  ],
+  "overlay": {
+    "timeline": "timeline.js"
+  },
+  "cover": {
+    "at": 1.6,
+    "output": "Clips/Lote 30-11/Pixel - Teste antes do recesso/001 - capa.png"
+  },
+  "output": "Clips/Lote 30-11/Pixel - Teste antes do recesso/001 - Você já testou seu backup.mp4"
+}

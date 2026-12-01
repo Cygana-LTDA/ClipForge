@@ -1,0 +1,184 @@
+"""Tests for the scene library (template/scenes/, item 3; catalogue in references/scenes.md).
+
+Static checks always run: overlay.html wiring (SCENE marker, scene scripts/styles, auto-width end
+button) and the isolation rules that keep the approved videos rendering identically (one global,
+`.scn`-prefixed CSS). The render checks build a minimal page per scene and run renderer/frames.js;
+they skip when Node, Chrome/Edge or the renderer's node_modules are missing.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SKILL = Path(__file__).resolve().parents[1]
+TEMPLATE = SKILL / "template"
+SCENES_DIR = TEMPLATE / "scenes"
+FRAMES_JS = SKILL / "renderer" / "frames.js"
+OVERLAY = (TEMPLATE / "overlay.html").read_text(encoding="utf-8")
+SCENE_SCRIPTS = sorted(p.name for p in SCENES_DIR.glob("*.js"))
+
+
+# ------------------------------------------------------------------ static wiring
+
+def test_overlay_has_exactly_one_scene_marker_inside_stage_before_cta():
+    # build.py replaces every occurrence, so the marker must appear once (never inside a comment)
+    assert OVERLAY.count("<!--SCENE-->") == 1
+    i = OVERLAY.index("<!--SCENE-->")
+    assert OVERLAY.index('<div id="stage">') < i < OVERLAY.index('<div id="cta"')
+
+
+def test_overlay_loads_every_scene_script_after_engine_and_before_timeline():
+    assert SCENE_SCRIPTS, "template/scenes has no scripts"
+    pos = {name: OVERLAY.find(f'<script src="scenes/{name}"></script>') for name in SCENE_SCRIPTS}
+    missing = [n for n, p in pos.items() if p < 0]
+    assert not missing, f"overlay.html does not load {missing}"
+    engine, timeline = OVERLAY.index('<script src="engine.js">'), OVERLAY.index('<script src="timeline.js">')
+    assert all(engine < p < timeline for p in pos.values())
+    assert pos["core.js"] == min(pos.values()), "core.js must load before the scenes that use it"
+
+
+def test_overlay_links_scene_styles_after_brand_css_in_head():
+    head = OVERLAY[:OVERLAY.index("</head>")]
+    assert head.index('href="brand.css"') < head.index('href="scenes/scenes.css"')
+
+
+def test_end_button_has_auto_width_and_never_wraps():
+    tag = re.search(r'<div id="eBtn"[^>]*>', OVERLAY).group(0)
+    assert "min-width:500px" in tag and "white-space:nowrap" in tag
+    assert not re.search(r"[^-]width:\d", tag), "a fixed width would wrap long labels again"
+    engine = (TEMPLATE / "engine.js").read_text(encoding="utf-8")
+    assert "centerEndButton()" in engine
+
+
+def test_scene_scripts_only_export_the_scenes_global():
+    # Hand-written timelines (lote 30/11) declare top-level consts such as CSS, HTML or laneChip; a
+    # top-level declaration here would collide with them, so every file is a single IIFE.
+    for name in SCENE_SCRIPTS:
+        src = (SCENES_DIR / name).read_text(encoding="utf-8")
+        code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("//")).strip()
+        assert code.startswith("(function () {") and code.endswith("})();"), name
+        assert "'use strict'" in code, name
+
+
+def test_scene_css_only_styles_scn_classes():
+    css = re.sub(r"/\*.*?\*/", "", (SCENES_DIR / "scenes.css").read_text(encoding="utf-8"), flags=re.S)
+    selectors = [s.strip() for block in re.findall(r"([^{}]+)\{", css) for s in block.split(",")]
+    assert selectors
+    bad = [s for s in selectors if not s.startswith(".scn")]
+    assert not bad, f"selectors outside the .scn namespace: {bad}"
+    assert "transition" not in css and "animation" not in css and "@keyframes" not in css
+
+
+def test_scene_files_hold_no_client_text():
+    # texts come from data/CONTENT; the library must not carry a client's copy or palette
+    # (comments may cite the video a scene was extracted from; code and styles may not)
+    for name in SCENE_SCRIPTS + ["scenes.css"]:
+        src = re.sub(r"/\*.*?\*/", "", (SCENES_DIR / name).read_text(encoding="utf-8"), flags=re.S)
+        code = "\n".join(l.split("//")[0] if not l.lstrip().startswith("//") else "" for l in src.splitlines()).lower()
+        for word in ("cygana", "atomx", "shiva", "irisac", "lotus", "renata", "boa safra", "#be1622", "#f2a93b"):
+            assert word not in code, (name, word)
+
+
+# ------------------------------------------------------------------ render checks
+
+def _browser():
+    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
+         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+         "/usr/bin/google-chrome", "/usr/bin/chromium"]
+    return next((p for p in c if p and Path(p).exists()), None)
+
+
+needs_renderer = [
+    pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH"),
+    pytest.mark.skipif(not (SKILL / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing (npm install)"),
+    pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found"),
+]
+
+BRAND = (":root{--font:'Segoe UI';--accent:#3D7BFF;--accentRgb:61,123,255;--accentDeep:#2A5CD0;--accentDeepRgb:42,92,208;"
+         "--accentHi:#8FB3FF;--accentHiRgb:143,179,255;--accentLight:#B9CEFF;--accentLightRgb:185,206,255;"
+         "--problem:#F2A93B;--problemRgb:242,169,59;--bg:#0A0A0A;--bgRgb:10,10,10}")
+
+# (factory, data, opts, marks): neutral fictitious data; every scene enters at t=0.3 so frame 0 must
+# be fully transparent (nothing shown before `in`) and frame 60 (t=2.0) must show the scene.
+CASES = {
+    "floorplan": ("floorplan", {"title": "Planta", "note": {"before": "Antes", "after": "Depois"}, "rack": {"x": 30, "y": 470, "label": "Rack"},
+                   "desks": [{"at": [40, 250], "to": [250, 300], "lost": True}, {"at": [130, 250], "to": [340, 300]}],
+                   "room": {"x": 270, "y": 30, "w": 170, "h": 170}, "equipment": [{"at": [60, 150], "icon": "printer", "label": "Impressora"}],
+                   "footnote": "Simulação"}, {}, {"in": .3, "move": .5, "lost": .8, "clear": 1.2, "desks": 1.3, "room": 1.4, "equipment": 1.5, "cables": 1.6}),
+    "lane": ("lane", {"title": "Fila", "startLabel": "novo", "endLabel": "Feito", "count": 3,
+                      "items": [{"label": "#1", "sub": "ok"}, {"label": "#2", "sub": "fora", "exception": True}], "footnote": "Simulação"},
+             {"intro": {"x": 92, "y": 560, "scale": 1.4}}, {"in": .3, "dock": 1.0, "pass": [[0, .3, 1.2]], "stuck": [[1, .5, 1.0]]}),
+    "flowchart": ("flowchart", {"title": "Aprovação", "start": "Novo", "question": "Regra?", "yes": "Sim", "no": "Não", "target": "Feito",
+                                "targetDone": "✓", "approver": {"initials": "AB", "name": "Ana B.", "role": "aprova"}, "approve": "Aprovar",
+                                "reject": "Recusar", "approved": "✓ Aprovado", "tags": ["A", "B"], "badge": "1º",
+                                "tokens": {"pass": "#1", "exception": "#2", "approved": "#2 ✓"}}, {},
+                  {"in": .3, "pass": {"at": .4, "down": .5, "right": .7}, "no": .8, "exception": {"at": .9, "down": 1.0, "no": 1.1},
+                   "approver": 1.2, "approve": 1.5, "decision": 1.6, "tags": [1.7, 1.8], "badge": 1.9}),
+    "thermometer": ("thermometer", {"title": "QUENTE?", "from": 60, "to": 90, "sub": "na mesa", "noiseLabel": "Ruído", "footnote": "Simulação"},
+                    {}, {"in": .3, "rise": [.5, 1.5], "noise": 1.0}),
+    "explorer": ("explorer", {"title": "Arquivos", "toast": "Arquivo não encontrado", "footnote": "Simulação",
+                              "files": [{"name": "a.xlsx", "meta": "ontem", "type": "xls"}, {"name": "b.docx", "meta": "hoje", "type": "doc", "lost": True}]},
+                 {}, {"in": .3, "lost": 1.0, "toast": 1.3}),
+    "chat": ("chat", {"title": "Suporte", "sub": "online", "avatar": {"initials": "SP"}, "footnote": "Simulação",
+                      "messages": [{"from": "day", "text": "hoje"}, {"from": "in", "text": "Oi?", "time": "10:00"}, {"from": "out", "text": "Olá!", "label": "EQUIPE"}]},
+             {}, {"in": .3, "msgs": [None, .8, 1.5]}),
+    "checklist": ("checklist", {"title": "Confira", "items": ["Um", "Dois"], "badge": "Pronto", "footnote": "Simulação"}, {}, {"in": .3, "checks": [.6, .9], "badge": 1.2}),
+    "service": ("service", {"title": "Serviço", "sub": "como fazemos", "steps": ["Planejar", "Executar"], "button": "Agendar"}, {}, {"in": .3, "steps": [.6, 1.0], "button": 1.4}),
+    "pending": ("pending", {"title": "Pendentes", "label": "há {n} h", "items": [{"title": "#1", "sub": "x", "hours": 5}]}, {}, {"in": .3, "items": [.5], "lock": 1.2}),
+    "chip": ("chip", {"text": "Chip", "icon": "check", "tone": "light"}, {"x": 44, "y": 600}, {"in": .3, "out": 5}),
+}
+
+
+def _page(tmp: Path, factory: str, data, opts, marks) -> Path:
+    shutil.copy2(TEMPLATE / "engine.js", tmp / "engine.js")
+    shutil.copytree(SCENES_DIR, tmp / "scenes")
+    (tmp / "logo-symbol.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#fff"/></svg>', encoding="utf-8")
+    scripts = "".join(f'<script src="scenes/{n}"></script>' for n in ["core.js"] + [n for n in SCENE_SCRIPTS if n != "core.js"])
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BRAND}</style>
+<link rel="stylesheet" href="scenes/scenes.css">
+<style>*{{box-sizing:border-box;margin:0;padding:0}}html,body{{width:1080px;height:1920px;background:transparent;overflow:hidden;font-family:'Segoe UI',sans-serif;color:#fff}}</style>
+</head><body><div id="stage" style="position:absolute;inset:0;overflow:hidden"></div>
+<script src="engine.js"></script>{scripts}
+<script>
+if (document.querySelector('.scn, .scn-layer')) throw new Error('scene DOM exists before any factory call');
+const sc = Scenes.{factory}(null, {json.dumps(data, ensure_ascii=False)}, {json.dumps(opts)});
+const marks = {json.dumps(marks)};
+window.render = t => sc.render(t, marks);
+window.render(0);
+</script></body></html>"""
+    page = tmp / "scene.html"
+    page.write_text(html, encoding="utf-8")
+    return page
+
+
+def _alpha_max(png: Path) -> int:
+    av = pytest.importorskip("av")
+    with av.open(str(png)) as c:
+        return int(next(c.decode(video=0)).to_ndarray(format="rgba")[..., 3].max())
+
+
+@pytest.mark.parametrize("name", sorted(CASES))
+@needs_renderer[0]
+@needs_renderer[1]
+@needs_renderer[2]
+def test_scene_renders_without_page_errors(name, tmp_path):
+    factory, data, opts, marks = CASES[name]
+    page = _page(tmp_path, factory, data, opts, marks)
+    out = tmp_path / "png"
+    r = subprocess.run(["node", str(FRAMES_JS), str(page), str(out), "--fps", "30", "--list", "0,60"],
+                       capture_output=True, text=True, timeout=180)
+    assert r.returncode == 0, r.stdout + r.stderr          # frames.js exits 2 on any page error
+    assert (out / "o_0000.png").exists() and (out / "o_0060.png").exists()
+    assert _alpha_max(out / "o_0000.png") == 0, "scene visible before its `in` mark"
+    assert _alpha_max(out / "o_0060.png") > 0, "scene not visible after its `in` mark"
+
+
+def test_every_factory_has_a_render_case():
+    factories = set()
+    for name in SCENE_SCRIPTS:
+        factories |= set(re.findall(r"NS\.(\w+) = function \(root, data, opts\)", (SCENES_DIR / name).read_text(encoding="utf-8")))
+    assert factories == {c[0] for c in CASES.values()}

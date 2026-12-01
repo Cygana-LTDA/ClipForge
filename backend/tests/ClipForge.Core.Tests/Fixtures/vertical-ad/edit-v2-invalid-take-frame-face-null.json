@@ -1,0 +1,13 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "Fixture de frame",
+  "brand": "pixel",
+  "sources": { "A": { "file": "../_brutos/pixel/IMG_0016.MOV" } },
+  "frame": { "scale": 1.1 },
+  "intro": { "seconds": 1.0 },
+  "takes": [ { "id": "R1", "source": "A", "start": 0.5, "end": 2.5, "text": "Teste de frame", "frame": { "face": null } } ],
+  "endCard": { "seconds": 1.0 },
+  "overlay": { "timeline": "timeline.js" },
+  "output": "Clips/Lote/001 - Fixture.mp4"
+}

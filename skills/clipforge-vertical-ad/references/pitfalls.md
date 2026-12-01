@@ -6,8 +6,12 @@ Cada item abaixo custou uma refação ou uma iteração no piloto IRISAC.
    - **O que acontece:** o diretor dita cada frase e o apresentador repete. No 002, os takes do recado e da fila eram o ditado, e o usuário pediu para refazer.
    - **Como separar:**
      - pelo nível de cada palavra: o apresentador, na lapela, fica perto de −20 dB; quem dita fica perto de −32 dB;
-     - pelo olhar: ele olha para o lado enquanto ouve e para a câmera quando fala.
+     - pelo olhar: ele olha para o lado enquanto ouve e para a câmera quando fala;
+     - pela boca: na Cygana, a apresentadora olha para a câmera enquanto ouve o ditado, então o olhar não basta. A boca parada durante uma voz é o sinal (`mouthMotion` do `speakers.py --gaze`). É indício, não prova: na AtomX, em plano aberto, ele mexe a boca acompanhando o ditado de cabeça baixa.
    - **Como conferir:** `speakers.py`, `takes.py` e, no fim, a retranscrição de `voice.wav` em `review.py`.
+   - **Limiar sem piso parte uma voz só:** num take curto só com o apresentador (Pixel IMG_0016), os dois grupos do k-means eram as palavras fortes e fracas dele, e metade da fala saiu como ditado. O `speakers.py` só separa quando o grupo baixo fica abaixo de −30 dB e a 6 dB ou mais do alto.
+   - **Uma passada do Whisper junta ditado e repetição:** quando o apresentador repete a frase ditada, a passada única transcreve a frase uma vez só e estica uma palavra sobre as duas leituras (Shiva Labs: "manda" de 91,5 a 95,6 s, cobrindo o ditado). Dentro de um mesmo trecho, o Whisper também pula a voz baixa logo depois da alta. O `speakers.py` transcreve isolada cada região de fala, partida onde o nível cruza o piso por 0,8 s ou mais.
+   - **Tira de olhar com recorte fixo:** o recorte `ih*0.3` cortava o rosto de quem senta mais baixo (Cygana) e deixava o rosto minúsculo em plano aberto (AtomX). As tiras agora são centradas no rosto; a detecção automática é aproximada (cor de pele e movimento) e erra com câmera em movimento sobre fundo cor de pele, mão cobrindo o rosto ou mais de uma pessoa. Nesses casos, passe `--face x,y` ou `--edit`.
 2. **A transcrição do ClipForge perde a fala do apresentador.**
    - **O que acontece:** o worker usa `vad_filter=True`. No IRISAC isso descartou 29–35, 48–52, 64–70 e 141–143 s e manteve o ditado.
    - **Solução:** transcrever sem VAD, cada trecho isolado.
@@ -26,3 +30,7 @@ Cada item abaixo custou uma refação ou uma iteração no piloto IRISAC.
 11. **Trilha em alta e conta comercial.** As músicas em alta do Instagram não são liberadas para conta comercial nem para anúncio. Use faixas do Pixabay sem Content ID, escolhidas pelo usuário, e guarde a licença.
 12. **Primaries "unknown".** As opções do x264 sozinhas não gravaram o BT.709. O build aplica `h264_metadata` no bitstream.
 13. **Bash no Windows.** Escreva scripts com a ferramenta de arquivo, não com heredoc. Barras invertidas em heredoc quebraram o JavaScript. O `drawtext` do FFmpeg dá segfault sem fontconfig, então as pranchas não usam texto do FFmpeg.
+14. **PNGs da interface com formatos misturados.**
+    - **O que acontece:** o Chrome grava quadros 100% opacos como `rgb24` e os outros como `rgba`. A cada troca de formato, o FFmpeg reconfigura a composição e, de forma aleatória (duas composições iguais saem diferentes), repete, pula ou atrasa um quadro da interface, ou solta um quadro preto. No lote 30/11, isso aconteceu na Shiva Labs (quadro preto e atraso) e também, sem ninguém notar, nas entregas da AtomX, da Cygana e da Pixel.
+    - **Como conferir:** o `review.py` compara cada quadro de saída com `base.mp4` + `ov/` e acusa quadro preto e overlay fora de sincronia. As pranchas de 2 qps não mostram isso.
+15. **Whisper e silêncio.** Numa passada única sobre `voice.wav`, o Whisper pulou o gancho da AtomX depois de 2 s de abertura silenciosa. O `review.py` retranscreve cada trecho isolado; elisões como "usa assim"/"usa sim" e "é essa decisão"/"é essa a decisão" vão para a fila de escuta, não para os problemas.

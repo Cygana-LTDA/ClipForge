@@ -2509,6 +2509,89 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("TranscriptRevisions");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.VerticalAdMusicWork", b =>
+                {
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("DropAt")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("DropOn")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EditRelativePath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Lufs")
+                        .HasColumnType("REAL");
+
+                    b.Property<long?>("OutputBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OutputName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("OutputRegisteredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OutputRelativePath")
+                        .IsRequired()
+                        .HasMaxLength(1200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OutputSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrackId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("TruePeak")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("WorkRelativePath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("JobId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("OutputRelativePath");
+
+                    b.HasIndex("Slug", "CreatedAt");
+
+                    b.ToTable("VerticalAdMusicWorks", (string)null);
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.VideoPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3489,6 +3572,17 @@ namespace ClipForge.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.VerticalAdMusicWork", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Job", "Job")
+                        .WithOne()
+                        .HasForeignKey("ClipForge.Api.Models.VerticalAdMusicWork", "JobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Job");
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.VideoPlanOperation", b =>

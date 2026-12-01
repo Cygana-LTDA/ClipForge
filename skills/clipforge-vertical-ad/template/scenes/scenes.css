@@ -1,0 +1,81 @@
+/* Scene library styles (item 3; catalogue in references/scenes.md).
+   Every selector is prefixed with .scn so this file can never restyle the template's own elements
+   or the DOM that the lote 30/11 timelines inject by hand: those videos must keep rendering
+   identically. Colours come from brand.css variables (--accent, --problem, ...), never from a
+   client palette. No transitions or animations: scenes are driven by render(t). */
+.scn-layer{position:absolute;inset:0}
+.scn{position:absolute;left:0;top:0;transform-origin:0 0}
+.scn-abs{position:absolute}
+.scn-card{position:relative;background:rgba(16,16,18,.94);border:1px solid rgba(255,255,255,.10);border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.scn-head{display:flex;align-items:center;gap:10px;padding:16px 20px 8px}
+.scn-title{font-size:22px;font-weight:800}
+.scn-pill{margin-left:auto;font-size:17px;font-weight:800;padding:6px 12px;border-radius:14px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8);white-space:nowrap}
+.scn-lab{font-size:15px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.55)}
+.scn-foot{font-size:15px;color:rgba(255,255,255,.42);letter-spacing:.4px;padding:10px 20px 14px;font-weight:600}
+.scn-muted{color:rgba(255,255,255,.62)}
+.scn-av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none}
+.scn-node{position:absolute;border-radius:16px;background:#202024;border:2px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800}
+
+/* chip */
+.scn-chip{display:flex;align-items:center;gap:10px;padding:10px 20px;border-radius:40px;font-weight:800;font-size:25px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.scn.scn-chip{transform-origin:50% 50%}
+.scn-tone-problem{background:rgba(var(--problemRgb),.22);border:2px solid var(--problem);color:#fff}
+.scn-tone-brand{background:rgba(16,16,18,.92);border:2px solid var(--accent);color:#fff}
+.scn-tone-light{background:#fff;color:#111}
+.scn-tone-solid{background:var(--problem);color:#fff}
+
+/* lane (order pipeline) */
+.scn-lane-card{width:640px;height:400px;border-radius:24px}
+.scn-lane-gap{left:350px;top:150px;width:40px;height:40px;border-radius:50%;background:var(--problem);color:#1B1200;font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 0 26px rgba(var(--problemRgb),.7)}
+.scn-lane-item{position:absolute;top:0;left:0;width:150px;height:66px;border-radius:16px;background:#26262B;border:2px solid rgba(255,255,255,.14);padding:7px 14px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.scn-lane-item b{display:block;font-size:22px;font-weight:800;white-space:nowrap}
+.scn-lane-item span{font-size:16px;color:rgba(255,255,255,.62);font-weight:600;white-space:nowrap}
+.scn-lane-item.x{border-color:var(--problem);background:rgba(var(--problemRgb),.18)}
+.scn-lane-item.x span{color:var(--problem);font-weight:800}
+
+/* flowchart (approval) */
+.scn-fc-card{width:460px;height:745px;border-radius:24px}
+.scn-fc-ring{transform:rotate(45deg)}
+.scn-fc-appr{left:20px;top:404px;width:420px;height:170px;border-radius:18px;background:#1C1C20;border:2px solid rgba(var(--problemRgb),.6);padding:16px 18px}
+.scn-tok{position:absolute;left:0;top:0;padding:6px 12px;border-radius:14px;font-size:17px;font-weight:800;white-space:nowrap;transform-origin:50% 50%;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.scn-tagchip{padding:7px 12px;border-radius:14px;font-size:17px;font-weight:800;background:rgba(255,255,255,.07);color:rgba(255,255,255,.55);border:2px solid transparent;display:inline-block}
+.scn-tagchip.on{background:rgba(var(--accentRgb),.22);color:#fff;border-color:var(--accent)}
+
+/* thermometer */
+.scn-th-nb{width:12px;height:8px;border-radius:6px;background:var(--problem);display:inline-block;margin-right:6px;vertical-align:bottom}
+
+/* explorer */
+.scn-ex-bar{height:58px;display:flex;align-items:center;gap:10px;padding:0 20px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.06);border-radius:22px 22px 0 0;font-size:21px;font-weight:700;color:rgba(255,255,255,.75)}
+.scn-ex-bar i{width:14px;height:14px;border-radius:50%;display:block;background:rgba(255,255,255,.22)}
+.scn-ex-row{display:flex;align-items:center;gap:18px;padding:14px 24px;border-top:1px solid rgba(255,255,255,.05);font-size:27px;font-weight:700}
+.scn-ex-meta{margin-left:auto;font-size:19px;color:rgba(255,255,255,.5);font-weight:600;white-space:nowrap}
+.scn-ex-doc{width:46px;height:54px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex:none}
+.scn-ex-pxwrap{left:0;top:0;width:60px;height:60px;pointer-events:none}
+.scn-ex-px{position:absolute;width:9px;height:10px;border-radius:2px;background:#fff}
+.scn-ex-toast{display:flex;align-items:center;gap:12px;padding:18px 30px;border-radius:18px;font-weight:800;font-size:38px;white-space:nowrap;background:var(--problem);box-shadow:0 14px 40px rgba(0,0,0,.5);transform-origin:50% 50%}
+
+/* chat */
+.scn-chat-list{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:0 18px 8px;border-top:1px solid rgba(255,255,255,.06)}
+.scn-chat-w{overflow:hidden;display:flex;flex-direction:column;flex:none}
+.scn-bub{max-width:86%;padding:12px 16px 8px;border-radius:16px;font-size:21px;line-height:1.25;font-weight:500}
+.scn-in{align-self:flex-start;background:#22262B;border-top-left-radius:4px}
+.scn-out{align-self:flex-end;background:rgba(var(--accentDeepRgb),.22);border:1px solid rgba(var(--accentRgb),.35);border-top-right-radius:4px}
+.scn-bub-lbl{font-size:13px;font-weight:800;color:var(--accentLight);margin-bottom:3px;letter-spacing:.3px}
+.scn-bub-t{font-size:14px;color:rgba(255,255,255,.55);text-align:right;margin-top:3px;font-weight:700}
+.scn-chat-day{align-self:center;font-size:14px;font-weight:800;letter-spacing:1.5px;color:rgba(255,255,255,.45);text-transform:uppercase;padding:4px 0}
+.scn-dots{display:flex;gap:8px;padding:6px 4px}
+.scn-dots i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.55);display:block}
+
+/* checklist */
+.scn-ck-row{display:flex;align-items:center;gap:14px;padding:14px 20px;border-top:1px solid rgba(255,255,255,.06);font-size:23px;font-weight:700}
+.scn-ck{width:34px;height:34px;border-radius:10px;border:3px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;flex:none}
+
+/* service card */
+.scn-sv-n{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;border:3px solid rgba(255,255,255,.3);flex:none}
+.scn-sv-btn{margin-top:14px;background:var(--accent);border-radius:40px;text-align:center;font-size:24px;font-weight:800;padding:16px 20px;white-space:nowrap}
+
+/* pending card */
+.scn-pd-row{display:flex;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid rgba(255,255,255,.06)}
+.scn-pd-n{font-size:21px;font-weight:800}
+.scn-pd-s{font-size:16px;color:rgba(255,255,255,.6);margin-top:2px}
+.scn-pd-h{margin-left:auto;font-size:19px;font-weight:800;color:var(--problem);white-space:nowrap}

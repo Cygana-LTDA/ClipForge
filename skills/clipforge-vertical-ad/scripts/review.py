@@ -1,22 +1,37 @@
-"""Viewer-side review of a built vertical ad. Writes PNG sheets into WORK/review and prints checks.
+"""Viewer-side review of a built vertical ad. Writes PNG sheets and two JSON files into WORK/review.
 
 - sheet.png: 2 fps contact sheet with the Reels-covered zones tinted red (top 220 px, bottom
   420 px, right-hand action column), to check legibility and overlap;
 - cuts.png: the 16 frames around every take boundary (head turns toward the director, jump cuts);
 - compare.png: reference frames next to ours at --compare times (optional);
 - loudness/true peak, frame count, BT.709 tags;
-- re-transcribes voice.wav and diffs it against the approved take texts, so dictation or a wrong
-  take cannot slip into the delivery unnoticed.
+- voice: every take is re-transcribed ON ITS OWN (window out..out_end of voice.wav) and diffed
+  against its approved text. Known spoken elisions (pra/para, "usa assim"/"usa sim", short
+  articles/prepositions) are not problems but go to the listening queue;
+- cut edges: off-camera speech (below the presenter level) within 0.25 s of a cut in the raw;
+- cover: warns when cover.at falls inside a UI entry/exit animation (non-blocking);
+- composition: unexpected black frames and an overlay that lags the base by one frame.
+
+Outputs: review/review.json (report) and review/listen.json (clipforge.listening-queue v1, the
+items a human must listen to). review/listen-decisions.json (clipforge.listening-decisions v1,
+written by the ClipForge API) marks items as resolved.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/review.py EDIT.json --work DIR
-       [--video OUT.mp4] [--reference REF.mp4 --compare 2.5:7.0,8.6:5.6]
+       [--video OUT.mp4] [--reference REF.mp4 --compare 2.5:7.0,8.6:5.6] [--no-transcribe]
 """
+from __future__ import annotations
+
 import argparse
 import difflib
 import json
+import os
 import re
 import subprocess
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
+
+import numpy as np
 
 import adlib
 from build import repo_path, load_timing
@@ -24,6 +39,564 @@ from build import repo_path, load_timing
 MASK = ("drawbox=x=0:y=0:w=1080:h=220:color=red@0.28:t=fill,drawbox=x=0:y=1500:w=1080:h=420:color=red@0.28:t=fill,"
         "drawbox=x=940:y=1000:w=140:h=500:color=red@0.28:t=fill")
 
+QUEUE_SCHEMA = "clipforge.listening-queue"
+DECISIONS_SCHEMA = "clipforge.listening-decisions"
+KINDS = ("caption", "elision", "cut-edge", "cover")
+# Take part of the item id when the item belongs to no take (the cover). Take ids match
+# ^[A-Za-z0-9_-]{1,32}$, so "_" keeps the id shape <take>:<kind>:<n> parseable.
+NO_TAKE = "_"
+
+TAKE_SIMILARITY_MIN = 0.8      # below this (after elisions) a take is an automatic problem
+TAKE_PAD = 0.12                # seconds of voice.wav kept around each take when re-transcribing
+# Silence added around each take clip, one decoding per value until one matches the approved
+# text. Whisper drops the first words of a clip unpredictably: with 0.5 s it lost "É" of Cygana R6,
+# with none it lost "vai para" of R5. A second decoding is only run when the first one diverges,
+# and the decoding closest to the text is kept, so a real divergence (dictation, wrong take,
+# elision) still has to show up in both to be reported.
+WHISPER_SILENCES = (0.5, 0.0)
+ITEM_CONTEXT = 0.3             # seconds added around a caption/elision item for playback
+EDGE_WINDOW = 0.25             # off-camera speech closer than this to a cut becomes a cut-edge item
+EDGE_STEP = 0.05               # envelope step for the cut-edge check (dictation onsets are ~50 ms)
+
+# ---------------------------------------------------------------- caption comparison (pure)
+
+# Short articles/prepositions that Whisper (and the speaker) insert or drop without changing the
+# line: "É essa decisão" is heard as "É essa a decisão", "vai para a pessoa" as "vai pra pessoa".
+# A divergence made only of these words is an elision, never an automatic problem.
+FUNCTION_WORDS = frozenset({
+    "a", "o", "as", "os", "um", "uma", "de", "do", "da", "dos", "das", "em", "no", "na", "nos", "nas",
+    "pra", "pro", "pras", "pros", "para", "por", "pelo", "pela", "e",
+})
+# Spoken variants of the same words (canonical first). Applied to whole token sequences, longest
+# phrase first; "usa sim" only maps to "usa assim" with its verb, "sim" alone stays a word.
+ELISIONS = (
+    (("usa", "assim"), ("usa", "sim")),
+    (("está",), ("tá",)),
+    (("estou",), ("tô",)),
+    (("estamos",), ("tamo",)),
+    (("você",), ("cê",)),
+)
+_VARIANTS = sorted(((var, canon) for canon, var in ELISIONS), key=lambda p: -len(p[0]))
+
+
+def norm_tokens(text: str) -> list[str]:
+    """Normalised words of a caption or transcript ('|' and '*' marks and punctuation removed)."""
+    out = []
+    for raw in text.replace("|", " ").replace("*", " ").split():
+        t = adlib.norm(raw)
+        if t:
+            out.append(t)
+    return out
+
+
+def canonical(tokens: list[str]) -> list[str]:
+    """Tokens with spoken variants mapped to their canonical form and function words dropped."""
+    out, i = [], 0
+    while i < len(tokens):
+        for var, canon in _VARIANTS:
+            if tuple(tokens[i:i + len(var)]) == var:
+                out.extend(canon); i += len(var)
+                break
+        else:
+            out.append(tokens[i]); i += 1
+    return [t for t in out if t not in FUNCTION_WORDS]
+
+
+def is_elision(expected: list[str], heard: list[str]) -> bool:
+    """True when two token spans differ only by known elisions. At most two function words may
+    differ, so a whole missing phrase of short words is still reported as a caption divergence."""
+    if expected == heard:
+        return True
+    if canonical(expected) != canonical(heard):
+        return False
+    fe = [t for t in expected if t in FUNCTION_WORDS]
+    fh = [t for t in heard if t in FUNCTION_WORDS]
+    sm = difflib.SequenceMatcher(a=fe, b=fh, autojunk=False)
+    changed = sum(max(i2 - i1, j2 - j1) for op, i1, i2, j1, j2 in sm.get_opcodes() if op != "equal")
+    return changed <= 2
+
+
+def similarity(expected: list[str], heard: list[str]) -> float:
+    """Character similarity of two token lists (same measure the review always used)."""
+    return difflib.SequenceMatcher(a="".join(expected), b="".join(heard), autojunk=False).ratio()
+
+
+def compare_take(expected: list[str], heard: list[str]) -> dict:
+    """Diff the approved take text against what was heard.
+
+    Returns {'diffs': [...], 'similarity', 'similarityElided'}. Each diff carries the token ranges
+    (e1, e2) / (h1, h2) widened by one equal token of context on each side, so that a phrase rule
+    such as "usa assim"/"usa sim" sees its verb and the listener hears the words around the change,
+    and 'kind' = 'elision' | 'caption'. similarityElided compares the canonical forms and is the
+    per-take problem criterion."""
+    sm = difflib.SequenceMatcher(a=expected, b=heard, autojunk=False)
+    ops = sm.get_opcodes()
+    diffs = []
+    for n, (op, i1, i2, j1, j2) in enumerate(ops):
+        if op == "equal":
+            continue
+        e1, e2, h1, h2 = i1, i2, j1, j2
+        if n > 0 and ops[n - 1][0] == "equal":
+            e1 -= 1; h1 -= 1
+        if n + 1 < len(ops) and ops[n + 1][0] == "equal":
+            e2 += 1; h2 += 1
+        kind = "elision" if is_elision(expected[e1:e2], heard[h1:h2]) else "caption"
+        diffs.append({"kind": kind, "e": (e1, e2), "h": (h1, h2), "core": (i1, i2, j1, j2)})
+    return {"diffs": diffs, "similarity": round(similarity(expected, heard), 3),
+            "similarityElided": round(similarity(canonical(expected), canonical(heard)), 3)}
+
+
+def words_in_take(words: list[dict], out: float, out_end: float, min_overlap: float = 0.08) -> list[dict]:
+    """Whisper words that belong to the take [out, out_end] (output seconds).
+
+    Whisper starts the first word 0.25-0.34 s early (pitfall 3), so a short first word ("Se") can
+    have most of its span before the cut: a midpoint rule dropped it in Cygana R4. A word is kept
+    when it overlaps the take by min_overlap seconds or by half its duration; a syllable of the
+    neighbouring take inside the TAKE_PAD margin overlaps by less and is dropped."""
+    kept = []
+    for w in words:
+        ov = min(w["end"], out_end) - max(w["start"], out)
+        if ov >= min_overlap or ov >= 0.5 * max(w["end"] - w["start"], 1e-6):
+            kept.append(w)
+    return kept
+
+
+def assign_ids(items: list[dict]) -> list[dict]:
+    """Stable ids <take>:<kind>:<n>, n = order by start time inside the same take and kind."""
+    items = sorted(items, key=lambda it: (it["start"], it["end"], KINDS.index(it["kind"])))
+    seen: dict[tuple, int] = {}
+    for it in items:
+        key = (it["take"] or NO_TAKE, it["kind"])
+        n = seen.get(key, 0); seen[key] = n + 1
+        it["id"] = f"{key[0]}:{key[1]}:{n}"
+    return items
+
+
+# ---------------------------------------------------------------- listening decisions (pure)
+
+def validate_decisions(doc) -> list[dict]:
+    """Validate clipforge.listening-decisions v1. Invalid files are rejected, never repaired: the
+    API is the only writer, so a malformed file means something else touched it."""
+    if not isinstance(doc, dict) or doc.get("schema") != DECISIONS_SCHEMA or doc.get("version") != 1:
+        raise ValueError(f"listen-decisions.json must declare schema '{DECISIONS_SCHEMA}' version 1")
+    decs = doc.get("decisions")
+    if not isinstance(decs, list):
+        raise ValueError("listen-decisions.json: 'decisions' must be a list")
+    for i, d in enumerate(decs):
+        if not isinstance(d, dict) or not isinstance(d.get("itemId"), str) or not d["itemId"]:
+            raise ValueError(f"listen-decisions.json: decision {i} needs a non-empty itemId")
+        if d.get("decision") not in ("confirmed", "replace-caption"):
+            raise ValueError(f"listen-decisions.json: decision {i} has unknown decision {d.get('decision')!r}")
+        if d["decision"] == "replace-caption":
+            c = d.get("caption")
+            if not isinstance(c, str) or not c.strip() or len(c) > 120:
+                raise ValueError(f"listen-decisions.json: decision {i} replace-caption needs a caption of 1-120 chars")
+        for key in ("expected", "heard"):
+            if d.get(key) is not None and not isinstance(d[key], str):
+                raise ValueError(f"listen-decisions.json: decision {i} {key} must be a string or null")
+    return decs
+
+
+def _contains(tokens: list[str], sub: list[str]) -> bool:
+    return bool(sub) and any(tokens[i:i + len(sub)] == sub for i in range(len(tokens) - len(sub) + 1))
+
+
+def apply_decisions(items: list[dict], decisions: list[dict], take_texts: dict[str, str]) -> list[dict]:
+    """Set item['resolved'] from the LAST decision per itemId (the list only grows):
+    - confirmed: resolved only while expected/heard are still the ones the human listened to;
+    - replace-caption: same expected/heard check, AND the new caption is already in edit.json (the
+      Skill re-render put it there); the API never edits edit.json itself.
+
+    Ids <take>:<kind>:<n> are renumbered on every run, so when an item disappears the next one in
+    the same take inherits its id. The expected/heard match is what ties a decision to the audio
+    the human actually heard; without it a never-heard item would come out resolved. The C# API
+    applies the same rule."""
+    last = {}
+    for d in decisions:
+        last[d["itemId"]] = d
+    for it in items:
+        d = last.get(it["id"])
+        ok = False
+        same_texts = bool(d) and d.get("expected") == it.get("expected") and d.get("heard") == it.get("heard")
+        if d and d["decision"] == "confirmed":
+            ok = same_texts
+        elif d and d["decision"] == "replace-caption" and same_texts:
+            want = norm_tokens(d["caption"])
+            texts = [take_texts[it["take"]]] if it.get("take") in take_texts else list(take_texts.values())
+            ok = any(_contains(norm_tokens(t), want) for t in texts)
+        it["resolved"] = bool(ok)
+    return items
+
+
+def write_json_atomic(path: Path, obj) -> None:
+    """tmp file in the same folder + os.replace, so the API never reads a half-written queue."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+# ---------------------------------------------------------------- cut edges (pure)
+
+def edge_offscreen(env: np.ndarray, cut: int, side: str, floor: float, threshold: float,
+                   step: float = EDGE_STEP, window: float = EDGE_WINDOW, min_run: int = 2):
+    """Distance (s) from the cut to the nearest off-camera speech OUTSIDE the take, and its level.
+
+    Off-camera speech = at least `min_run` consecutive envelope steps (100 ms) at a speech-like
+    level (>= floor) but below the presenter threshold; the run must START within `window` of the
+    cut and may continue past it. A single quiet step is a breath or the room tail (AtomX H).
+    `cut` is the envelope index of the cut; side 'start' looks before it, 'end' after it. Levels at
+    or above the threshold are the presenter and are ignored."""
+    d = -1 if side == "start" else 1
+    first = cut - 1 if side == "start" else cut
+    n = int(round(window / step))
+
+    def band(i):
+        return 0 <= i < len(env) and floor <= env[i] < threshold
+
+    for k in range(n):
+        i = first + d * k
+        if all(band(i + d * r) for r in range(min_run)):
+            return round(k * step, 2), float(env[i])
+    return None
+
+
+# ---------------------------------------------------------------- frames (pure)
+
+SMALL_W, SMALL_H = 108, 192     # 1/10 of 1080x1920: enough for mean levels and frame matching
+
+
+def premultiplied(ov: np.ndarray) -> np.ndarray:
+    """Premultiplied RGBA uint8 (as decode_overlay returns it) -> floats in 0..1 (N, H, W, 4)."""
+    return ov.astype(np.float32) / 255.0
+
+
+def composite(base: np.ndarray, ovp: np.ndarray) -> np.ndarray:
+    """What the compose stage should produce: premultiplied overlay over the base (floats 0..1)."""
+    return ovp[..., :3] + (1.0 - ovp[..., 3:4]) * base
+
+
+def black_frames(out_mean, expected_mean, dark: float = 0.01, lit: float = 0.03) -> list[int]:
+    """Output frames that are black (mean level < dark) where base + overlay predict a visible
+    picture (mean > lit). Black intro/end plates with a transparent overlay are expected black."""
+    om, em = np.asarray(out_mean), np.asarray(expected_mean)
+    return [int(i) for i in np.nonzero((om < dark) & (em > lit))[0]]
+
+
+SYNC_OFFSETS = (-2, -1, 1, 2)
+
+
+def overlay_sync(out: np.ndarray, base: np.ndarray, ovp: np.ndarray, skip: set[int] | None = None,
+                 ratio: float = 0.8, margin: float = 0.0015) -> dict:
+    """Which overlay frame does each output frame show?
+
+    Output frame N should be base N + overlay N. When base N + overlay N+k (k in -2..2, k != 0)
+    explains it clearly better (error < ratio x the on-time error and at least `margin` lower),
+    frame N is out of sync: k = -1 is the "overlay one frame late" of the Shiva Labs 001 compose,
+    a -1 followed by +1 is a repeated then skipped UI frame. Frames where the overlay does not
+    change give equal errors and can never be flagged. `skip` holds the glitch windows, where the
+    compose distorts the base on purpose."""
+    skip = skip or set()
+    n = len(out)
+    desync = []
+
+    def err(o, p):
+        # mean levels removed: H.264 darkens dark tones a little, and during a fade-out a darker
+        # prediction (the NEXT, more faded overlay frame) then fit better than the right one in a
+        # clean compose (Shiva Labs intro). Structure (cards moving, text appearing) still decides.
+        return float(np.abs((o - o.mean()) - (p - p.mean())).mean())
+
+    for i in range(n):
+        if i in skip:
+            continue
+        o = out[i]
+        e0 = err(o, composite(base[i], ovp[i]))
+        best_k, best_e = 0, e0
+        for k in SYNC_OFFSETS:
+            j = i + k
+            if 0 <= j < n:
+                e = err(o, composite(base[i], ovp[j]))
+                if e < best_e:
+                    best_k, best_e = k, e
+        if best_k and best_e < ratio * e0 and e0 - best_e >= margin:
+            desync.append({"frame": i, "offset": best_k})
+    late = [d["frame"] for d in desync if d["offset"] < 0]
+    return {"desync": desync, "late": late, "early": [d["frame"] for d in desync if d["offset"] > 0]}
+
+
+def motion_at(frames: np.ndarray, f: int, thr: float = 0.06) -> tuple[float, float]:
+    """Fraction of pixels changing by more than thr between f-1->f and f->f+1."""
+    def frac(a, b):
+        return float((np.abs(frames[b] - frames[a]).max(axis=-1) > thr).mean())
+    return frac(f - 1, f), frac(f, f + 1)
+
+
+def cover_animating(before: float, after: float, limit: float) -> bool:
+    """Something is still moving through the cover frame when BOTH neighbours differ: a frame where
+    an animation just ended (or a new one starts right after) is a settled, usable cover."""
+    return min(before, after) > limit
+
+
+# ---------------------------------------------------------------- media helpers
+
+def decode_small(args: list[str], channels: int, pre: str = "") -> np.ndarray:
+    pix = {3: "rgb24", 4: "rgba"}[channels]
+    r = subprocess.run(["ffmpeg", "-v", "error", *args, "-vf", f"{pre}scale={SMALL_W}:{SMALL_H}:flags=area,format={pix}",
+                        "-f", "rawvideo", "-pix_fmt", pix, "-"], capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"ffmpeg decode failed: {r.stderr.decode('utf-8', 'replace')[-800:]}")
+    a = np.frombuffer(r.stdout, np.uint8)
+    size = SMALL_W * SMALL_H * channels
+    if len(a) % size:
+        raise RuntimeError("ffmpeg returned a partial frame")
+    return a.reshape(-1, SMALL_H, SMALL_W, channels)
+
+
+def decode_overlay(ov: Path, fps: int, frames: int) -> np.ndarray:
+    # The PNG sequence may mix rgb24 (fully opaque frames) and rgba; decoding to rgba makes the
+    # opaque ones alpha=255. Colours are premultiplied BEFORE the 10x downscale: averaging straight
+    # alpha bleeds the colour of transparent pixels into soft edges and fades, and a clean compose
+    # then looked one frame early (Shiva Labs intro fade). The frame count is checked so a decoder
+    # hiccup cannot shift indexes.
+    a = decode_small(["-framerate", str(fps), "-start_number", "0", "-i", str(ov / "o_%04d.png")], 4,
+                     pre="format=rgba,premultiply=inplace=1,")
+    if len(a) != frames:
+        raise RuntimeError(f"decoded {len(a)} overlay frames from {ov}, expected {frames}")
+    return a
+
+
+PNG_COLOR = {0: "gray", 2: "rgb24", 3: "pal8", 4: "gray-alpha", 6: "rgba"}
+
+
+def png_color_type(path: Path) -> str:
+    """Colour type from the PNG IHDR chunk (byte 25), without decoding the image."""
+    with open(path, "rb") as f:
+        head = f.read(26)
+    if len(head) < 26 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        raise ValueError(f"{path} is not a PNG")
+    return PNG_COLOR.get(head[25], f"type{head[25]}")
+
+
+def format_switches(ov: Path, frames: int) -> list[int]:
+    """Frames where the overlay PNG pixel format changes (rgb24 <-> rgba). Chrome writes fully
+    opaque frames as rgb24; at each switch FFmpeg reconfigures the compose graph and, racily,
+    repeats/skips an overlay frame or emits a black one (Lote 30-11)."""
+    kinds = [png_color_type(ov / f"o_{i:04d}.png") for i in range(frames)]
+    return [i for i in range(1, frames) if kinds[i] != kinds[i - 1]]
+
+
+def take_source(ed: adlib.Edit, tid: str) -> Path:
+    """Raw media of a take: v2 edits name a source per take, v1 edits have one `source`."""
+    d = ed.data
+    if "sources" in d:
+        t = next(t for t in d["takes"] if t["id"] == tid)
+        return ed.rel(d["sources"][t["source"]]["file"])
+    return ed.rel(d["source"])
+
+
+def glitch_frames(timing: dict, fps: int) -> set[int]:
+    s = set()
+    for a, b in timing.get("glitch", []):
+        s.update(range(int(a * fps) - 1, int(np.ceil(b * fps)) + 2))
+    return s
+
+
+# ---------------------------------------------------------------- checks
+
+def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: dict):
+    a, sr = adlib.read_wav(adlib.extract_wav(str(work / "voice.wav"), rv / "voice16k.wav"))
+    hot, lang = ed.data.get("hotwords", ""), ed.data.get("language", "pt")
+    takes, all_exp, all_heard = [], [], []
+    for k in ed.takes:
+        # Each take alone: one pass over the whole voice.wav skipped the AtomX hook after 2 s of
+        # intro silence and raised a false alarm.
+        exp_raw = adlib.parse_marked_text(k.text)
+        exp_words = [{"text": t["text"], "norm": adlib.norm(t["text"]), "i": i} for i, t in enumerate(exp_raw) if adlib.norm(t["text"])]
+        exp = [w["norm"] for w in exp_words]
+        s0 = max(0.0, k.out - TAKE_PAD)
+        clip = a[int(s0 * sr):int((k.out_end + TAKE_PAD) * sr)]
+        best = None
+        for sil in WHISPER_SILENCES:
+            decoded = _decode_take(clip, sr, sil, s0, k, hot, lang)
+            cmp = compare_take(exp, [w["norm"] for w in decoded[1]])
+            if best is None or cmp["similarityElided"] > best[2]["similarityElided"]:
+                best = (*decoded, cmp)
+            if not cmp["diffs"]:
+                break
+        ww, heard_words, cmp = best
+        heard = [w["norm"] for w in heard_words]
+        all_exp += exp; all_heard += heard
+        bad = not heard or cmp["similarityElided"] < TAKE_SIMILARITY_MIN
+        if bad:
+            problems.append(f"take {k.id}: voice differs from the approved text (similarity {cmp['similarityElided']:.2f}; dictation or wrong take?)")
+        adlib.log(f"take {k.id} {k.out:6.2f}-{k.out_end:6.2f} sim {cmp['similarity']:.2f} / elided {cmp['similarityElided']:.2f}\n"
+                  f"   expected: {' '.join(w['text'] for w in exp_words)}\n   heard   : {' '.join(w['text'] for w in ww)}")
+        for dif in cmp["diffs"]:
+            e1, e2 = dif["e"]; h1, h2 = dif["h"]
+            times = []
+            for w in exp_words[e1:e2]:
+                if w["i"] < len(k.words):
+                    times += [k.words[w["i"]]["start"], k.words[w["i"]]["end"]]
+            times += [x for w in heard_words[h1:h2] for x in (w["start"], w["end"])]
+            st = max(k.out, min(times) - ITEM_CONTEXT) if times else k.out
+            en = min(k.out_end, max(times) + ITEM_CONTEXT) if times else k.out_end
+            expected = " ".join(w["text"] for w in exp_words[e1:e2])
+            heard_t = " ".join(_dedupe_text(heard_words[h1:h2]))
+            note = ("elisão conhecida: confirme ouvindo; não é problema automático" if dif["kind"] == "elision"
+                    else "retranscrição diverge da legenda")
+            items.append({"kind": dif["kind"], "take": k.id, "start": round(st, 2), "end": round(en, 2),
+                          "expected": expected, "heard": heard_t, "note": note})
+        takes.append({"id": k.id, "out": round(k.out, 3), "end": round(k.out_end, 3),
+                      "expected": " ".join(w["text"] for w in exp_words), "heard": " ".join(w["text"] for w in ww),
+                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad})
+    ratio = similarity(all_exp, all_heard)
+    report["voiceSimilarity"] = round(ratio, 3)
+    report["takes"] = takes
+    adlib.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
+
+
+def _decode_take(clip: np.ndarray, sr: int, silence: float, s0: float, k, hot: str, lang: str):
+    """Whisper words of one take clip (output seconds) and their normalised tokens."""
+    pad = np.zeros(int(silence * sr), np.float32)
+    ww = adlib.transcribe(np.concatenate([pad, clip, pad]), hot, lang)
+    for w in ww:
+        w["start"] += s0 - silence; w["end"] += s0 - silence
+    ww = [w for w in words_in_take(ww, k.out, k.out_end) if adlib.norm(w["text"])]
+    heard_words = []
+    for w in ww:      # one Whisper "word" can hold two tokens ("e-mail" is one, "19h" too)
+        heard_words += [{**w, "norm": t} for t in norm_tokens(w["text"])]
+    return ww, heard_words
+
+
+def _dedupe_text(words: list[dict]) -> list[str]:
+    """Whisper text of the heard span, one entry per Whisper word even if it split into tokens."""
+    out, last = [], None
+    for w in words:
+        if w is last or (last is not None and w["start"] == last["start"] and w["text"] == last["text"]):
+            continue
+        out.append(w["text"]); last = w
+    return out
+
+
+def check_cut_edges(ed, rv: Path, items: list, report: dict):
+    """Dictation right next to a cut: the presenter's take may carry its first/last syllable."""
+    found = []
+    for n_take, k in enumerate(ed.takes):
+        src = take_source(ed, k.id)
+        prev = ed.takes[n_take - 1] if n_take else None
+        nxt = ed.takes[n_take + 1] if n_take + 1 < len(ed.takes) else None
+        # contiguous takes (AtomX M1 -> M2 at 135.35 s) continue the presenter's own speech: the
+        # audio across that cut is not dictation, so that side is not checked
+        joined = {"start": prev is not None and take_source(ed, prev.id) == src and abs(prev.end - k.start) < 0.05,
+                  "end": nxt is not None and take_source(ed, nxt.id) == src and abs(k.end - nxt.start) < 0.05}
+        if not src.exists():
+            report.setdefault("warnings", []).append(f"cut edges of {k.id} not checked: {src} missing")
+            continue
+        s0 = max(0.0, k.start - 3.0)
+        a, sr = adlib.read_wav(adlib.extract_wav(str(src), rv / "edge16k.wav", s0, (k.end + 3.0) - s0))
+        env = adlib.envelope(a, sr, EDGE_STEP)
+        i0, i1 = int(round((k.start - s0) / EDGE_STEP)), int(round((k.end - s0) / EDGE_STEP))
+        inside = env[i0:i1]
+        if not len(inside):
+            continue
+        # presenter level from the take itself; dictation sat ~12 dB under it in every 30/11 raw.
+        # The floor (room noise) is a low percentile of the neighbourhood, +12 dB so a fan, the
+        # room tail or a breath is not taken for dictation (AtomX H start sat at floor +10).
+        # Dictation in the 30/11 raws sat 12-20 dB under the presenter, never 30: anything quieter
+        # than presenter - 22 dB is room tone even when the room is very quiet (Pixel R1, -55 dB).
+        presenter = float(np.percentile(inside, 80))
+        threshold = presenter - 9.0
+        floor = max(float(np.percentile(env, 15)) + 12.0, presenter - 22.0)
+        for side, cut in (("start", i0), ("end", i1)):
+            if joined[side]:
+                continue
+            hit = edge_offscreen(env, cut, side, floor, threshold)
+            if not hit:
+                continue
+            gap, lvl = hit
+            where = "antes do início" if side == "start" else "depois do fim"
+            st, en = (k.out, min(k.out_end, k.out + 0.8)) if side == "start" else (max(k.out, k.out_end - 0.8), k.out_end)
+            items.append({"kind": "cut-edge", "take": k.id, "start": round(st, 2), "end": round(en, 2),
+                          "expected": None, "heard": f"fala abaixo do apresentador a {gap:.2f} s {where} do corte",
+                          "note": f"possível ditado perto do corte ({lvl:.0f} dB; limiar do apresentador {threshold:.0f} dB): ouça a borda"})
+            found.append(f"{k.id} {side} {gap:.2f}s {lvl:.0f}dB")
+    report["cutEdges"] = found
+    adlib.log("cut edges near off-camera speech: " + (", ".join(found) or "none"))
+
+
+def check_cover(ed, work: Path, video: Path, items: list, report: dict, ov_small: np.ndarray | None):
+    cover = ed.data.get("cover")
+    if not cover:
+        return
+    at = adlib.resolve(ed, cover["at"])
+    f = int(round(at * ed.fps))
+    if ov_small is not None:
+        frames, src, limit = premultiplied(ov_small), "ov", 0.004
+    else:
+        # without ov/ the video itself is used: the presenter moves too, so the limit is higher
+        lo = max(0, f - 1)
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf",
+                            f"select=between(n\\,{lo}\\,{f + 1}),scale={SMALL_W}:{SMALL_H}:flags=area,format=rgb24",
+                            "-fps_mode", "vfr", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"ffmpeg decode failed: {r.stderr.decode('utf-8', 'replace')[-800:]}")
+        frames = np.frombuffer(r.stdout, np.uint8).reshape(-1, SMALL_H, SMALL_W, 3).astype(np.float32) / 255.0
+        f = f - lo
+        src, limit = "video", 0.02
+    if f < 1 or f + 1 >= len(frames):
+        report["cover"] = {"at": round(at, 3), "frame": int(round(at * ed.fps)), "checked": False}
+        return
+    before, after = motion_at(frames, f)
+    moving = cover_animating(before, after, limit)
+    frame_no = int(round(at * ed.fps))
+    report["cover"] = {"at": round(at, 3), "frame": frame_no, "source": src, "changeBefore": round(before, 4),
+                       "changeAfter": round(after, 4), "animating": moving}
+    adlib.log(f"cover {at:.2f}s (frame {frame_no}, {src}): change before {before:.4f}, after {after:.4f} -> "
+              + ("ANIMATING" if moving else "settled"))
+    if moving:
+        report.setdefault("warnings", []).append(
+            f"cover.at {at:.2f}s (frame {frame_no}) falls inside a UI entry/exit animation; pick a settled frame")
+        tk = next((k.id for k in ed.takes if k.out <= at < k.out_end), None)
+        items.append({"kind": "cover", "take": None, "start": round(max(0.0, at - 0.5), 2), "end": round(min(ed.total, at + 0.5), 2),
+                      "expected": f"capa em {at:.2f} s (quadro {frame_no})", "heard": "interface em animação no quadro da capa",
+                      "note": "aviso não bloqueante: confira se a capa mostra o título inteiro" + (f" (dentro do trecho {tk})" if tk else "")})
+
+
+def check_composition(ed, work: Path, video: Path, timing: dict, problems: list, report: dict, ov_small: np.ndarray | None):
+    base_path = work / "base.mp4"
+    if ov_small is None or not base_path.exists():
+        report["composition"] = {"checked": False, "reason": "needs base.mp4 and ov/ in the work folder"}
+        adlib.log("composition check skipped (base.mp4 or ov/ missing)")
+        return
+    out = decode_small(["-i", str(video)], 3).astype(np.float32) / 255.0
+    base = decode_small(["-i", str(base_path)], 3).astype(np.float32) / 255.0
+    n = min(len(out), len(base), len(ov_small))
+    out, base, ovp = out[:n], base[:n], premultiplied(ov_small[:n])
+    exp_mean = [float(composite(base[i], ovp[i]).mean()) for i in range(n)]
+    black = black_frames(out.reshape(n, -1).mean(1), exp_mean)
+    sync = overlay_sync(out, base, ovp, glitch_frames(timing, ed.fps) | set(black))
+    switches = format_switches(work / "ov", n)
+    report["composition"] = {"checked": True, "frames": n, "blackFrames": black, "overlaySync": sync,
+                             "pngFormatSwitches": switches}
+    desc = ", ".join(f"{d['frame']}({d['offset']:+d})" for d in sync["desync"]) or "none"
+    adlib.log(f"composition: black frames {black or 'none'}; overlay out of sync (frame(offset)): {desc}; "
+              f"PNG rgb24/rgba switches at {switches or 'none'}")
+    hint = f" (the ov/ PNGs switch rgb24/rgba at {switches[:8]}: normalise them to rgba and compose again)" if switches else ""
+    if black:
+        problems.append(f"unexpected black frame(s) {black[:10]} where base + overlay are not black{hint}")
+    if sync["desync"]:
+        problems.append(f"overlay out of sync with the base at frame(s) {desc} (offset = overlay frame shown - expected; "
+                        f"-1 = one frame late){hint}")
+
+
+# ---------------------------------------------------------------- main
 
 def main():
     ap = argparse.ArgumentParser()
@@ -32,13 +605,18 @@ def main():
     ap.add_argument("--video")
     ap.add_argument("--reference")
     ap.add_argument("--compare", default="", help="pairs REF_T:OUR_T separated by commas")
+    ap.add_argument("--no-transcribe", action="store_true", help="skip the Whisper voice check (tests, quick passes)")
     args = ap.parse_args()
     ed = adlib.load_edit(args.edit)
     work = Path(args.work).resolve()
     rv = work / "review"; rv.mkdir(exist_ok=True)
-    video = Path(args.video) if args.video else repo_path(ed.data["output"])
-    load_timing(ed, work)
-    problems = []
+    video = (Path(args.video) if args.video else repo_path(ed.data["output"])).resolve()
+    timing = load_timing(ed, work)
+    # decisions are validated first: a malformed file stops the run before minutes of decoding
+    dec_path = rv / "listen-decisions.json"
+    decisions = validate_decisions(json.loads(dec_path.read_text(encoding="utf-8"))) if dec_path.exists() else []
+    problems, items = [], []
+    report = {"video": str(video), "warnings": []}
 
     info = adlib.ffprobe_json(str(video))
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
@@ -56,6 +634,7 @@ def main():
     adlib.log(f"loudness {lufs} LUFS, true peak {peak} dBFS (target {ed.data.get('mix', {}).get('lufs', -14)} / <= -1)")
     if abs(lufs - ed.data.get("mix", {}).get("lufs", -14)) > 1.0 or peak > -0.8:
         problems.append("loudness/peak outside target")
+    report.update({"frames": frames, "lufs": lufs, "truePeak": peak})
 
     n = int(ed.total * 2)
     rows = (n + 7) // 8
@@ -73,18 +652,33 @@ def main():
         adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(filt) + ";" + "".join(lay) + f"xstack=inputs={len(lay)}:layout={xs}",
                    "-frames:v", "1", str(rv / "compare.png")])
 
-    # voice check: what is actually spoken must be the approved presenter text, nothing else
-    a, sr = adlib.read_wav(adlib.extract_wav(str(work / "voice.wav"), rv / "voice16k.wav"))
-    heard = " ".join(w["text"] for w in adlib.transcribe(a, ed.data.get("hotwords", ""), ed.data.get("language", "pt")))
-    expected = " ".join(k.text.replace("|", " ").replace("*", "") for k in ed.takes)
-    ratio = difflib.SequenceMatcher(a=adlib.norm(heard), b=adlib.norm(expected)).ratio()
-    adlib.log(f"voice heard   : {heard}\nvoice expected: {expected}\nsimilarity {ratio:.2f}")
-    if ratio < 0.8:
-        problems.append("voice track differs from the approved take texts (dictation or wrong take?)")
-    report = {"video": str(video), "frames": frames, "lufs": lufs, "truePeak": peak, "voiceSimilarity": round(ratio, 3), "problems": problems,
-              "sheets": [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png") if (rv / f).exists()]}
-    (rv / "review.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    adlib.log("\n" + ("OK: no automatic problems. Now LOOK at the sheets (gaze, overlap, safe zones) before delivering." if not problems else
+    ov_dir = work / "ov"
+    ov_small = decode_overlay(ov_dir, ed.fps, ed.total_frames) if (ov_dir / "o_0000.png").exists() else None
+    check_composition(ed, work, video, timing, problems, report, ov_small)
+    check_cover(ed, work, video, items, report, ov_small)
+    check_cut_edges(ed, rv, items, report)
+    if args.no_transcribe:
+        report["voiceSimilarity"] = None
+        report["warnings"].append("voice not re-transcribed (--no-transcribe)")
+    else:
+        check_voice(ed, work, rv, problems, items, report)
+
+    items = apply_decisions(assign_ids(items), decisions, {k.id: k.text for k in ed.takes})
+    queue = {"schema": QUEUE_SCHEMA, "version": 1, "edit": str(ed.path), "video": str(video),
+             "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "items": [{"id": it["id"], "kind": it["kind"], "take": it["take"], "start": it["start"], "end": it["end"],
+                        "expected": it["expected"], "heard": it["heard"], "note": it["note"], "resolved": it["resolved"]} for it in items]}
+    write_json_atomic(rv / "listen.json", queue)
+    report["problems"] = problems
+    report["listening"] = {"path": str(rv / "listen.json"), "total": len(items), "pending": sum(not it["resolved"] for it in items)}
+    report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png") if (rv / f).exists()]
+    write_json_atomic(rv / "review.json", report)
+    for it in queue["items"]:
+        adlib.log(f"listen {it['id']:<16} {it['start']:6.2f}-{it['end']:6.2f} {'ok ' if it['resolved'] else '...'} "
+                  f"{it['expected']!s} -> {it['heard']!s}")
+    for w in report["warnings"]:
+        adlib.log(f"warning: {w}")
+    adlib.log("\n" + ("OK: no automatic problems. Now LOOK at the sheets (gaze, overlap, safe zones) and LISTEN to review/listen.json before delivering." if not problems else
                       "PROBLEMS:\n- " + "\n- ".join(problems)))
     adlib.log("sheets: " + ", ".join(report["sheets"]))
 

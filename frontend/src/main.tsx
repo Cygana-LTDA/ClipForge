@@ -5,8 +5,10 @@ import App from './App.tsx'
 import OpportunityStudio from './OpportunityStudio.tsx'
 import ProductionNavigation from './ProductionNavigation.tsx'
 import ProductionStudio from './ProductionStudio.tsx'
+import VerticalAdsRoute from './VerticalAdsRoute.tsx'
 import VideoPlanningStudio from './VideoPlanningStudio.tsx'
 import { productionPath } from './productionApi'
+import { verticalAdsPath } from './verticalAdsApi'
 
 function currentScreen() {
   const pathname = window.location.pathname.replace(/\/$/, '')
@@ -22,6 +24,14 @@ function currentScreen() {
     <ProductionNavigation section="opportunities" />
     <main className="production-main"><OpportunityStudio /></main>
   </div>
+
+  const verticalAd = new RegExp(`^${verticalAdsPath}(?:/([^/]+))?$`).exec(pathname)
+  if (verticalAd) {
+    let slug: string | undefined
+    try { slug = verticalAd[1] ? decodeURIComponent(verticalAd[1]) : undefined }
+    catch { slug = undefined }
+    return <VerticalAdsRoute slug={slug} />
+  }
 
   if (pathname === productionPath || pathname.startsWith(`${productionPath}/`)) return <ProductionStudio />
   return <App />

@@ -1,25 +1,43 @@
-"""Build a vertical ad from edit.json (schema clipforge.vertical-ad-edit v1).
+"""Build a vertical ad from edit.json (schema clipforge.vertical-ad-edit v1 or v2).
+
+v1 has one raw `source` and one `frame`; v2 names a raw file per take (`sources` + takes[].source)
+and may override `frame` per take. Take times are always seconds of the take's own raw file.
 
 Stages (default: all, in order):
   words    transcribe each take without VAD, align it to the verified take text, correct the first
            and last word with the audio energy, write words.json, timing.js and captions.js
-  overlay  assemble the UI layer folder: template + brand kit + the video's timeline.js
-  base     graded video plate: intro black, takes (HDR->SDR, grade, reframe, per-take zoom), end black
+  overlay  assemble the UI layer folder: the whole template/ folder + brand kit (brand.css, with the
+           optional per-video `colors` overrides) + the video's timeline.js and optional scene.html /
+           scene.css (`overlay.html` / `overlay.css` in edit.json)
+  base     graded video plate: intro black, takes (HDR->SDR, grade, reframe, per-take zoom), end black;
+           in v2 every source is first normalized to 1080 px wide at the output fps
   audio    voice (per-take loudness match + clean-up chain), music (drop on an anchor, ending splice),
            synthesized SFX, sidechain ducking and two-pass loudnorm
   frames   render the UI layer to PNG frames with alpha (renderer/frames.js, needs npm install once)
-  compose  base + glitch windows + UI layer + mix -> output MP4 (BT.709 tagged) and cover PNG
+  compose  base + glitch windows + UI layer -> stems/video.mp4 (BT.709 tagged, no audio), then the
+           delivered MP4 = remux of that video + mix.wav (AAC), stems/stems.json
+           (clipforge.vertical-ad-stems v1) and the cover PNG
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py EDIT.json --work DIR
-       [--stages words,overlay,...] [--workers 4] [--overwrite]
+       [--stages words,overlay,...] [--workers 4] [--output OUT.mp4] [--cover-output CAPA.png]
+       [--overwrite]
 The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
-numbered: 002, 003, ...).
+numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.output` of edit.json
+(paths relative to the current directory); the overwrite refusal applies to them as well.
+
+Reusable helpers for other scripts (music.py remixes audio without re-rendering frames):
+  normalize_overlay_frames, encode_video, mux_delivery, write_stems_manifest, mix_settings,
+  mix_filter, mix_tracks, brand_css, apply_color_overrides.
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 import adlib
@@ -27,6 +45,20 @@ import sfx as sfxlib
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 REPO = adlib.SKILL_DIR.parents[1]
+
+# Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
+MIX_DEFAULTS = {"lufs": -14, "truePeak": -1.5, "musicDb": -5, "sfxDb": -3, "duckThreshold": 0.022, "duckRatio": 4.5}
+# Delivery video encode. stems/video.mp4 is encoded once with these options; every delivered MP4
+# (with or without music) is a remux of it, so changing them changes every future delivery.
+X264_FINAL = ["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"]
+# the x264 options alone left primaries "unknown"; tag BT.709 in the bitstream instead
+BT709_BSF = "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"
+STEMS_SCHEMA = "clipforge.vertical-ad-stems"
+
+
+def mix_settings(d: dict) -> dict:
+    """The edit's `mix` block with the defaults filled in (values keep their JSON types)."""
+    return {**MIX_DEFAULTS, **(d.get("mix") or {})}
 
 
 def repo_path(p: str) -> Path:
@@ -53,7 +85,7 @@ def stage_words(ed: adlib.Edit, work: Path):
     max_words = int(cap.get("maxWords", 3))
     all_words = {}
     for k in ed.takes:
-        wav = adlib.extract_wav(str(ed.rel(d["source"])), work / f"take_{k.id}16k.wav", k.start, k.end - k.start)
+        wav = adlib.extract_wav(take_source(k), work / f"take_{k.id}16k.wav", k.start, k.end - k.start)
         a, sr = adlib.read_wav(wav)
         ww = adlib.transcribe(a, hot, d.get("language", "pt"))
         if not ww:
@@ -132,54 +164,189 @@ def hex_rgb(h):
     h = h.lstrip("#"); return ",".join(str(int(h[i:i + 2], 16)) for i in (0, 2, 4))
 
 
+def apply_color_overrides(kit: dict, overrides: dict | None) -> dict:
+    """Kit colours with the edit's per-video `colors` applied (item 8: e.g. a chat-green problem
+    phase for one video). Only keys the kit already defines may be overridden: an unknown key would
+    produce a CSS variable no template rule reads, so it is a contract error, not a silent no-op."""
+    out = dict(kit)
+    unknown = sorted(set(overrides or {}) - set(kit))
+    if unknown:
+        raise ValueError(f"edit.json colors: unknown key(s) {', '.join(unknown)}; the brand kit defines {', '.join(sorted(kit))}")
+    out.update(overrides or {})
+    return out
+
+
+def brand_css(colors: dict, font_name: str) -> str:
+    css = [f"@font-face{{font-family:'BrandFont';src:url('{font_name}') format('truetype');font-weight:100 900}}",
+           ":root{--font:'BrandFont';" + "".join(f"--{k}:{v};--{k}Rgb:{hex_rgb(v)};" for k, v in colors.items()) + "}"]
+    return "\n".join(css) + "\n"
+
+
+SCENE_MARKER = "<!--SCENE-->"
+# Only a marker alone on its line is replaced: the template's header comment mentions the marker
+# too, and injecting markup there would land inside (or break) that comment.
+SCENE_MARKER_LINE = re.compile(r"^[ \t]*<!--SCENE-->[ \t]*$", re.M)
+
+
+def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
+    """Per-video scene (item 3): scene.html replaces the template's <!--SCENE--> marker line and
+    scene.css is linked after brand.css/template styles so the video's rules win."""
+    if scene_html is not None:
+        if SCENE_MARKER_LINE.search(html):
+            html = SCENE_MARKER_LINE.sub(lambda _: scene_html, html, count=1)
+        else:
+            adlib.log(f"! template overlay.html has no {SCENE_MARKER} marker; scene.html copied but not injected")
+    if with_css:
+        if "</head>" not in html:
+            raise ValueError("template overlay.html has no </head>: cannot link scene.css")
+        html = html.replace("</head>", '<link rel="stylesheet" href="scene.css">\n</head>', 1)
+    return html
+
+
 def stage_overlay(ed: adlib.Edit, work: Path):
     d = ed.data
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
-    tpl = adlib.SKILL_DIR / "template"
-    for f in ("overlay.html", "engine.js"):
-        shutil.copy2(tpl / f, ov / f)
+    # copy the whole template folder (overlay.html, engine.js and any subfolder such as scenes/), so
+    # template additions reach the renderer without touching this stage
+    shutil.copytree(adlib.SKILL_DIR / "template", ov, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
     brand_dir = adlib.SKILL_DIR / "brands" / d["brand"]
     b = json.loads((brand_dir / "brand.json").read_text(encoding="utf-8"))
     for key, name in (("vertical", "logo-vertical.svg"), ("symbol", "logo-symbol.svg")):
         shutil.copy2(brand_dir / b["logos"][key], ov / name)
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
-    c = b["colors"]
-    css = [f"@font-face{{font-family:'BrandFont';src:url('{font.name}') format('truetype');font-weight:100 900}}",
-           ":root{--font:'BrandFont';" + "".join(f"--{k}:{v};--{k}Rgb:{hex_rgb(v)};" for k, v in c.items()) + "}"]
-    (ov / "brand.css").write_text("\n".join(css) + "\n", encoding="utf-8")
+    colors = apply_color_overrides(b["colors"], d.get("colors"))
+    (ov / "brand.css").write_text(brand_css(colors, font.name), encoding="utf-8")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
-    shutil.copy2(ed.rel(d["overlay"]["timeline"]), ov / "timeline.js")
+    o = d["overlay"]
+    shutil.copy2(ed.rel(o["timeline"]), ov / "timeline.js")
+    scene_html = None
+    for key, name in (("html", "scene.html"), ("css", "scene.css")):
+        if o.get(key):
+            src = ed.rel(o[key])
+            if not src.is_file():
+                raise FileNotFoundError(f"overlay.{key}: {src} not found")
+            shutil.copy2(src, ov / name)
+            if key == "html":
+                scene_html = src.read_text(encoding="utf-8")
+    if scene_html is not None or o.get("css"):
+        page = ov / "overlay.html"
+        page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
     adlib.log(f"overlay folder ready: {ov}")
 
 
 # ------------------------------------------------------------------ base plate
 
+def take_source(k: adlib.Take) -> str:
+    """Raw file of a take (v1: the single `source`; v2: sources[takes[].source].file)."""
+    if k.source_path is None:
+        raise ValueError(f"take {k.id}: edit.json has no source for it (v1 needs `source`)")
+    return str(k.source_path)
+
+
+# v2 source normalization (contract clipforge.vertical-ad-edit v2): every raw file becomes a
+# 1080-px-wide plate at the output fps BEFORE frame.scale/crop, so frame.scale means the same thing
+# for a 1080x1920@30 take and a 2160x3840@60 one (the 4K60 Cygana take needed scale 0.65 in v1).
+# Order: fps first (a 60 fps source is halved before any per-pixel work), then the downscale, then
+# the HDR tonemap, which runs in float RGB and would cost 4x on a 4K plate. For a 1080-wide source
+# the scale is a pass-through and fps only selects whole frames, so the pixels equal v1's.
+# Rotation needs no filter: FFmpeg autorotates on decode (iPhone 1920x1080 at -90 deg -> 1080x1920).
+NORMALIZE_WIDTH = 1080
+
+
+def normalize_filters(fps: int) -> list[str]:
+    return [f"fps={fps}", f"scale={NORMALIZE_WIDTH}:-2:flags=lanczos"]
+
+
+def normalized_size(width: int, height: int) -> tuple[int, int]:
+    """Size after normalize_filters for a decoded (rotation applied) width x height; -2 rounds the
+    height to an even number the way the scale filter does."""
+    h = int(round(height * NORMALIZE_WIDTH / width / 2.0)) * 2
+    return NORMALIZE_WIDTH, h
+
+
+def wants_tonemap(tonemap: str, hdr) -> bool:
+    """`hdr` is a bool or a zero-argument callable (probing is skipped when tonemap is on/off)."""
+    return tonemap == "on" or (tonemap == "auto" and (hdr() if callable(hdr) else hdr))
+
+
+def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> str:
+    """The -vf of one take's plate. v1 keeps the exact graph it always had (tests compare it byte
+    for byte with the approved deliveries); v2 prepends the source normalization and uses the take's
+    effective frame (global frame overridden field by field by takes[].frame)."""
+    fr = k.frame
+    scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
+    fx, fy = fr["face"]
+    reframe = [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}",
+               adlib.GRADES[ed.data.get("grade", "lotus-dark")], "unsharp=5:5:0.4"]
+    if ed.version >= 2:
+        vf = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + reframe
+    else:
+        # v1: the source is decoded with its rotation applied (1080x1920 for the iPhone take) and
+        # frame.scale is relative to that decoded size
+        vf = ([adlib.TONEMAP_HDR] if tonemap else []) + reframe + [f"fps={ed.fps}"]
+    if abs(k.zoom - 1.0) > 1e-3:
+        # punch-in centred on the take's face so the face stays put while the frame changes size
+        w, h = int(round(1080 * k.zoom / 2) * 2), int(round(1920 * k.zoom / 2) * 2)
+        vf += [f"scale={w}:{h}:flags=lanczos", f"crop=1080:1920:{int(fx * k.zoom - fx)}:{int(fy * k.zoom - fy)}"]
+    return ",".join(vf + ["setsar=1"])
+
+
+def check_v2_sources(ed: adlib.Edit) -> dict:
+    """Probe every v2 source once: {source id: probe}. Fails before any encode when a file is
+    missing or a take's crop does not fit its normalized, scaled plate (FFmpeg would only say
+    'Invalid too big or non positive size')."""
+    probes = {}
+    for sid, s in ed.sources.items():
+        if not any(k.source == sid for k in ed.takes):
+            continue
+        if not s.path.is_file():
+            raise FileNotFoundError(f"sources.{sid}: {s.path} not found")
+        p = probes[sid] = adlib.probe_source(str(s.path))
+        nw, nh = normalized_size(p["width"], p["height"])
+        adlib.log(f"source {sid}: {p['width']}x{p['height']} @ {p['fps']:.2f} fps{' HDR' if p['hdr'] else ''} -> {nw}x{nh} @ {ed.fps}")
+        if p["audioStart"] is not None and abs(p["videoStart"] - p["audioStart"]) > 0.001:
+            # both streams are cut at the same file time, so the file's own A/V sync is kept; a
+            # gap here usually means a remuxed/concatenated file whose take times were measured
+            # elsewhere (the Pixel concat started its video 0.0433 s late)
+            adlib.log(f"! source {sid}: video starts at {p['videoStart']:.4f} s, audio at {p['audioStart']:.4f} s; "
+                      "take times must be read in this file's timeline")
+    for k in ed.takes:
+        p = probes[k.source]
+        nw, nh = normalized_size(p["width"], p["height"])
+        sc, cx, cy = float(k.frame["scale"]), int(k.frame["cropX"]), int(k.frame["cropY"])
+        sw, sh = int(nw * sc), int(nh * sc)
+        if cx + 1080 > sw or cy + 1920 > sh:
+            raise ValueError(f"take {k.id}: crop 1080x1920 at ({cx},{cy}) does not fit the {sw}x{sh} plate "
+                             f"(source {k.source} normalized to {nw}x{nh}, scale {sc}); raise frame.scale or lower cropX/cropY")
+    return probes
+
+
 def stage_base(ed: adlib.Edit, work: Path):
-    d = ed.data
-    src = str(ed.rel(d["source"]))
-    fr = d["frame"]
-    scale, cx, cy = float(fr.get("scale", 1.2)), int(fr.get("cropX", 0)), int(fr.get("cropY", 220))
-    fx, fy = fr.get("face", [648, 690])
-    vf = []
-    if d.get("tonemap", "auto") == "on" or (d.get("tonemap", "auto") == "auto" and adlib.is_hdr(src)):
-        vf.append(adlib.TONEMAP_HDR)
-    # the source is decoded with its rotation applied (1080x1920 for the iPhone take)
-    vf += [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}", adlib.GRADES[d.get("grade", "lotus-dark")],
-           "unsharp=5:5:0.4", f"fps={ed.fps}"]
     lead_frames = int(round(ed.lead * ed.fps))
+    probes = check_v2_sources(ed) if ed.version >= 2 else {}
+    hdr_cache: dict[str, bool] = {}
+
+    def hdr_of(k: adlib.Take) -> bool:
+        if k.source in probes:
+            return probes[k.source]["hdr"]
+        if k.source not in hdr_cache:
+            hdr_cache[k.source] = adlib.is_hdr(take_source(k))
+        return hdr_cache[k.source]
+
     parts = []
     for i, k in enumerate(ed.takes):
+        src = take_source(k)
         lf = lead_frames if i == 0 else 0
         out = work / f"v_{k.id}.mp4"
-        zf = []
-        if abs(k.zoom - 1.0) > 1e-3:
-            # punch-in centred on the face so the face stays put while the frame changes size
-            w, h = int(round(1080 * k.zoom / 2) * 2), int(round(1920 * k.zoom / 2) * 2)
-            zf = [f"scale={w}:{h}:flags=lanczos", f"crop=1080:1920:{int(fx * k.zoom - fx)}:{int(fy * k.zoom - fy)}"]
+        vf = take_video_filter(ed, k, wants_tonemap(k.tonemap, lambda: hdr_of(k)))
+        # -ss before -i seeks in the take's own file timeline (format start_time added by FFmpeg);
+        # -frames:v counts OUTPUT frames, so after the fps filter the take has exactly k.frames
+        # (+ the intro lead) frames whatever the source frame rate.
         adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.start - lf / ed.fps:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
-                   "-vf", ",".join(vf + zf + ["setsar=1"]), "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
+                   "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
         parts.append(out)
     inputs, filt = [], []
     n_intro = ed.intro_frames - lead_frames
@@ -205,13 +372,14 @@ def stage_base(ed: adlib.Edit, work: Path):
 
 def stage_audio(ed: adlib.Edit, work: Path):
     d = ed.data
-    src = str(ed.rel(d["source"]))
     load_timing(ed, work)
-    mix = d.get("mix", {})
+    mix = mix_settings(d)
     # voice: every take matched to -20 LUFS first (the IRISAC CTA take was 15 dB louder than others)
     chains, ins = [], []
     for i, k in enumerate(ed.takes):
-        w = adlib.extract_wav(src, work / f"a_{k.id}.wav", k.start, k.end - k.start, sr=48000)
+        # each take is cut from its own raw file at the same -ss as its video (stage_base), so a
+        # take's voice and picture come from the same file timeline (v2: no concat offset to add)
+        w = adlib.extract_wav(take_source(k), work / f"a_{k.id}.wav", k.start, k.end - k.start, sr=48000)
         g = -20.0 - loudness(w)
         ins += ["-i", str(w)]
         dur = k.frames / ed.fps
@@ -242,20 +410,49 @@ def stage_audio(ed: adlib.Edit, work: Path):
             evs.append((t, x, float(ev.get("pan", 0))))
     sfxlib.render(evs, ed.total, str(work / "sfx.wav"))
 
-    # mix: music ducked by the voice (~15-18 dB under speech), two-pass loudnorm
-    lufs, tp = float(mix.get("lufs", -14)), float(mix.get("truePeak", -1.5))
-    fc = (f"[0]pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];[1]volume={mix.get('musicDb', -5)}dB[mus];"
-          f"[mus][vsc]sidechaincompress=threshold={mix.get('duckThreshold', 0.022)}:ratio={mix.get('duckRatio', 4.5)}:attack=25:release=400:knee=6[duck];"
-          f"[2]volume={mix.get('sfxDb', -3)}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
-    ins = ["-i", str(work / "voice.wav"), "-i", str(work / "music.wav"), "-i", str(work / "sfx.wav")]
-    r = subprocess.run(["ffmpeg", "-hide_banner", *ins, "-filter_complex", f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json", "-f", "null", "-"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
-    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
-               f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
-               f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000",
-               "-c:a", "pcm_s16le", str(work / "mix.wav")])
+    mix_tracks(work / "voice.wav", work / "music.wav", work / "sfx.wav", mix, work / "mix.wav")
+    lufs = float(mix["lufs"])
     adlib.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
+
+
+def mix_filter(mix: dict) -> str:
+    """Mix graph: voice (mono -> stereo) + music ducked by the voice (~15-18 dB under speech) + sfx.
+    Inputs: 0 = voice, 1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings)."""
+    return (f"[0]pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];[1]volume={mix['musicDb']}dB[mus];"
+            f"[mus][vsc]sidechaincompress=threshold={mix['duckThreshold']}:ratio={mix['duckRatio']}:attack=25:release=400:knee=6[duck];"
+            f"[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
+
+
+def _measure(cmd: list[str]) -> subprocess.CompletedProcess:
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"loudnorm measurement failed ({r.returncode}):\n{r.stderr[-2000:]}")
+    return r
+
+
+def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run=None, on_measured=None) -> Path:
+    """voice + music + sfx -> `out` (48 kHz s16 stereo WAV) with mix_filter and a two-pass
+    loudnorm (pass 1 measures, pass 2 applies linearly) to mix["lufs"] / mix["truePeak"].
+
+    The single implementation for build.stage_audio and music.py apply: a remix with a new track
+    must sound like a fresh build with the same parameters, so the graph lives only here.
+    `mix` is completed with MIX_DEFAULTS. `run(cmd)` executes both FFmpeg passes and must return
+    an object with text `.stderr` and raise on failure (music.py passes its cancellable runner);
+    by default pass 1 uses subprocess.run and pass 2 adlib.run. `on_measured()` is called between
+    the passes (progress reporting)."""
+    mix = mix_settings({"mix": mix})
+    lufs, tp = float(mix["lufs"]), float(mix["truePeak"])
+    fc = mix_filter(mix)
+    ins = ["-i", str(voice), "-i", str(music), "-i", str(sfx)]
+    r = (run or _measure)(["ffmpeg", "-hide_banner", *ins, "-filter_complex", f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json", "-f", "null", "-"])
+    j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    if on_measured:
+        on_measured()
+    (run or adlib.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
+                        f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
+                        f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000",
+                        "-c:a", "pcm_s16le", str(out)])
+    return out
 
 
 def stage_music(ed: adlib.Edit, m: dict, work: Path):
@@ -300,30 +497,165 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int):
         raise RuntimeError(f"rendered {n} frames, expected {ed.total_frames}")
 
 
-def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool):
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def png_format(path: Path) -> tuple[int, int]:
+    """(bit depth, colour type) from the IHDR chunk, which the PNG spec requires to come first:
+    bytes 24 and 25 of the file. Colour type 2 = RGB, 6 = RGBA."""
+    with open(path, "rb") as f:
+        head = f.read(26)
+    if len(head) < 26 or head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
+        raise ValueError(f"{path} is not a PNG with a leading IHDR chunk")
+    return head[24], head[25]
+
+
+def _frame_to_rgba(src: Path, dst: Path) -> None:
+    if png_format(src) == (8, 6):
+        try:
+            os.link(src, dst)          # unchanged frame: a hard link avoids copying ~700 PNGs
+        except OSError:
+            shutil.copy2(src, dst)
+    else:
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-pix_fmt", "rgba", str(dst)])
+
+
+def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:
+    """Return a folder whose o_NNNN.png frames are all 8-bit RGBA.
+
+    Chrome writes fully opaque screenshots (intro, end card) as rgb24 PNGs and the rest as rgba. The
+    image2 demuxer then changes pixel format mid-sequence, FFmpeg re-initialises the filtergraph and
+    the overlay restarts: one black frame where the format flips (Shiva Labs, frame 630, start of the
+    end card) and the UI layer one frame late from the intro on. A single pixel format avoids the
+    reinit. The renderer's folder `ov` is never modified: a mixed sequence is rebuilt in `dest`
+    (rgba frames hard-linked, the others converted losslessly); a uniform rgba sequence is used as is.
+    """
+    frames = sorted(ov.glob("o_*.png"))
+    if not frames:
+        raise FileNotFoundError(f"no o_*.png frames in {ov}")
+    if all(png_format(f) == (8, 6) for f in frames):
+        return ov
+    if dest.exists():
+        shutil.rmtree(dest)        # dest is a derived folder owned by this function, never `ov`
+    dest.mkdir(parents=True)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(lambda f: _frame_to_rgba(f, dest / f.name), frames))
+    adlib.log(f"overlay frames normalized to rgba in {dest}")
+    return dest
+
+
+def count_frames(path: Path) -> int:
+    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
+                   "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)])
+    return int(r.stdout.strip())
+
+
+def _temp_sibling(path: Path) -> Path:
+    """Unique temp path in the same folder (same volume, so os.replace is atomic), keeping the
+    extension FFmpeg uses to pick the muxer. The file is created empty; ffmpeg -y overwrites it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.stem}.", suffix=f".partial{path.suffix}", dir=str(path.parent))
+    os.close(fd)
+    return Path(tmp)
+
+
+def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path) -> Path:
+    """base plate + glitch windows + UI layer -> H.264 video WITHOUT audio, BT.709 tagged.
+    `ov_dir` must hold a single-format sequence (see normalize_overlay_frames)."""
+    gl = "+".join(f"between(t,{a},{b})" for a, b in glitch) or "0"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.stem + "_untagged.mp4")
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", "0",
+               "-i", str(ov_dir / "o_%04d.png"), "-filter_complex",
+               f"[0]rgbashift=rh=-14:bh=14:rv=4:enable='{gl}',noise=alls=18:allf=t:enable='{gl}'[b];[b][1]overlay=format=auto:eof_action=pass,format=yuv420p[v]",
+               "-map", "[v]", "-r", str(fps), *X264_FINAL, "-an", str(tmp)])
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v", BT709_BSF, "-movflags", "+faststart", str(out)])
+    tmp.unlink()
+    return out
+
+
+def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
+    """Delivered MP4 = the stems video copied as is + the mix as AAC 256k/48 kHz. No frame is
+    re-encoded, so a new mix (music.py) cannot shift or alter the picture."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)])
+    return out
+
+
+def write_stems_manifest(work: Path, *, fps: int, frames: int, total: float, mix: dict, output: Path,
+                         video: str = "stems/video.mp4", voice: str = "voice.wav", sfx: str = "sfx.wav") -> Path:
+    """Write <work>/stems/stems.json (clipforge.vertical-ad-stems v1). Paths other than `output` are
+    relative to the work folder. Written to a temp file and replaced so a reader (the app) never
+    sees a half-written manifest."""
+    doc = {"schema": STEMS_SCHEMA, "version": 1, "video": video, "voice": voice, "sfx": sfx,
+           "fps": int(fps), "frames": int(frames), "total": round(float(total), 4),
+           "mix": {k: mix[k] for k in MIX_DEFAULTS}, "output": str(Path(output).resolve()),
+           "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    path = work / "stems" / "stems.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def output_paths(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> tuple[Path, Path | None]:
+    """Delivery and cover paths: CLI overrides (relative to the current directory) win over
+    edit.json (relative to the repository root). The regression renders elsewhere this way without
+    editing the approved edit.json."""
     d = ed.data
-    out = repo_path(d["output"])
+    out = Path(output).resolve() if output else repo_path(d["output"])
+    cover = d.get("cover")
+    if cover_output:
+        if not cover or "at" not in cover:
+            raise ValueError("--cover-output needs cover.at in edit.json")
+        return out, Path(cover_output).resolve()
+    return out, (repo_path(cover["output"]) if cover else None)
+
+
+def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | None = None, cover_output: str | None = None):
+    d = ed.data
+    out, cpath = output_paths(ed, output, cover_output)
     if out.exists() and not overwrite:
         raise FileExistsError(f"{out} exists; deliveries are numbered, pick a new name or pass --overwrite")
     out.parent.mkdir(parents=True, exist_ok=True)
     t = load_timing(ed, work)
-    gl = "+".join(f"between(t,{a},{b})" for a, b in t["glitch"]) or "0"
-    tmp = work / "final_untagged.mp4"
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(work / "base.mp4"), "-framerate", str(ed.fps), "-start_number", "0",
-               "-i", str(work / "ov" / "o_%04d.png"), "-i", str(work / "mix.wav"), "-filter_complex",
-               f"[0]rgbashift=rh=-14:bh=14:rv=4:enable='{gl}',noise=alls=18:allf=t:enable='{gl}'[b];[b][1]overlay=format=auto:eof_action=pass,format=yuv420p[v]",
-               "-map", "[v]", "-map", "2:a", "-r", str(ed.fps), "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "17",
-               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", str(tmp)])
-    # tag BT.709 in the bitstream (the x264 options alone left primaries "unknown")
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v",
-               "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1", "-movflags", "+faststart", str(out)])
-    tmp.unlink()
-    cover = d.get("cover")
-    if cover:
-        cpath = repo_path(cover["output"])
+    # Item 5: the picture is encoded once into stems/video.mp4; the delivery is only a remux of it
+    # with mix.wav, so music.py can swap the audio without touching frames.
+    ov = normalize_overlay_frames(work / "ov", work / "ov_rgba")
+    # Both files are built under temp names next to their destinations and validated first: stems/
+    # (video.mp4 + stems.json) and the delivery are only replaced when everything succeeded, so a
+    # failure leaves the previous render consistent (music.py remuxes from stems/video.mp4). The
+    # temp names change nothing in the bytes: the MP4 muxer does not store the file name.
+    stems_video = work / "stems" / "video.mp4"
+    tmp_video = _temp_sibling(stems_video)
+    tmp_out = _temp_sibling(out)
+    try:
+        encode_video(work / "base.mp4", ov, ed.fps, t["glitch"], tmp_video)
+        n = count_frames(tmp_video)
+        if n != ed.total_frames:
+            raise RuntimeError(f"stems/video.mp4 has {n} frames, expected {ed.total_frames}")
+        mux_delivery(tmp_video, work / "mix.wav", tmp_out)
+        m = count_frames(tmp_out)
+        if m != n:
+            raise RuntimeError(f"{out.name}: {m} frames after muxing, the stems video has {n}")
+        # Delivery first: on Windows a player holding the old MP4 makes os.replace fail, and that
+        # must happen before stems/ moves on.
+        os.replace(tmp_out, out)
+        os.replace(tmp_video, stems_video)
+    finally:
+        for f in (tmp_out, tmp_video, tmp_video.with_name(tmp_video.stem + "_untagged.mp4")):
+            if f.exists():
+                f.unlink()
+    write_stems_manifest(work, fps=ed.fps, frames=ed.total_frames, total=ed.total, mix=mix_settings(d), output=out)
+    if cpath:
         if not cpath.exists() or overwrite:
-            frame = int(round(adlib.resolve(ed, cover["at"]) * ed.fps))
+            cpath.parent.mkdir(parents=True, exist_ok=True)
+            frame = int(round(adlib.resolve(ed, d["cover"]["at"]) * ed.fps))
             adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-vf", f"select=eq(n\\,{frame})", "-frames:v", "1", str(cpath)])
+        else:
+            adlib.log(f"cover {cpath} exists; kept (pass --overwrite to replace it)")
     adlib.log(f"wrote {out}")
 
 
@@ -334,6 +666,8 @@ def main():
     ap.add_argument("--stages", default=",".join(STAGES))
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--output", help="delivered MP4; overrides edit.json output")
+    ap.add_argument("--cover-output", help="cover PNG; overrides edit.json cover.output")
     args = ap.parse_args()
     ed = adlib.load_edit(args.edit)
     work = Path(args.work).resolve(); work.mkdir(parents=True, exist_ok=True)
@@ -353,7 +687,7 @@ def main():
         elif st == "frames":
             stage_frames(ed, work, args.workers)
         elif st == "compose":
-            stage_compose(ed, work, args.overwrite)
+            stage_compose(ed, work, args.overwrite, args.output, args.cover_output)
 
 
 if __name__ == "__main__":

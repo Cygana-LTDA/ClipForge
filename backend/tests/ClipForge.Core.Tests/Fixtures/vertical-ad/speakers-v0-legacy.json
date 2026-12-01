@@ -1,0 +1,149 @@
+{
+ "source": "artifacts/vertical-ad/_brutos/cygana/IMG_0031.MOV",
+ "threshold": -32.9,
+ "phrases": [
+  {
+   "speaker": "offscreen",
+   "start": 6.2600000000000025,
+   "end": 9.7,
+   "text": "seu fluxo de pedidos funciona",
+   "db": -41.4
+  },
+  {
+   "speaker": "presenter",
+   "start": 9.7,
+   "end": 12.88,
+   "text": "bem",
+   "db": -21.9
+  },
+  {
+   "speaker": "offscreen",
+   "start": 12.88,
+   "end": 16.08,
+   "text": "o que acontece quando ele vem fora da",
+   "db": -40.4
+  },
+  {
+   "speaker": "presenter",
+   "start": 16.08,
+   "end": 19.0,
+   "text": "regra",
+   "db": -21.2
+  }
+ ],
+ "regions": [
+  {
+   "start": 5.2,
+   "end": 5.7,
+   "p85": -38.2
+  },
+  {
+   "start": 6.7,
+   "end": 8.4,
+   "p85": -38.0
+  },
+  {
+   "start": 9.4,
+   "end": 9.9,
+   "p85": -37.8
+  }
+ ],
+ "words": [
+  {
+   "text": "seu",
+   "start": 6.2600000000000025,
+   "end": 7.22,
+   "p": 0.028668422251939774,
+   "db": -40.3,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "fluxo",
+   "start": 7.22,
+   "end": 7.9,
+   "p": 0.9888105690479279,
+   "db": -43.0,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "de",
+   "start": 7.9,
+   "end": 7.98,
+   "p": 0.9924697279930115,
+   "db": -42.2,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "pedidos",
+   "start": 7.98,
+   "end": 9.22,
+   "p": 0.9793834686279297,
+   "db": -41.8,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "funciona",
+   "start": 9.22,
+   "end": 9.7,
+   "p": 0.9735828638076782,
+   "db": -39.7,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "bem",
+   "start": 9.7,
+   "end": 12.88,
+   "p": 0.9955180287361145,
+   "db": -21.9,
+   "speaker": "presenter"
+  },
+  {
+   "text": "o",
+   "start": 12.88,
+   "end": 13.8,
+   "p": 0.15957877039909363,
+   "db": -47.6,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "que",
+   "start": 13.8,
+   "end": 13.96,
+   "p": 0.9936475157737732,
+   "db": -40.4,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "acontece",
+   "start": 13.96,
+   "end": 14.42,
+   "p": 0.9911239147186279,
+   "db": -40.4,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "quando",
+   "start": 14.42,
+   "end": 14.68,
+   "p": 0.9879133105278015,
+   "db": -37.8,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "ele",
+   "start": 14.68,
+   "end": 14.98,
+   "p": 0.97719407081604,
+   "db": -38.3,
+   "speaker": "offscreen"
+  },
+  {
+   "text": "vem",
+   "start": 14.98,
+   "end": 15.46,
+   "p": 0.9350609183311462,
+   "db": -42.4,
+   "speaker": "offscreen"
+  }
+ ]
+}

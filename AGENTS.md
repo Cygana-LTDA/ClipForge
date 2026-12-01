@@ -53,7 +53,13 @@ Current contracts and versions:
 - `clipforge.script-package` e `clipforge.script-import` v1;
 - `clipforge.timeline-document` v1;
 - `clipforge.publication-package` v1;
-- `clipforge.vertical-ad-edit` v1 (local file of the `clipforge-vertical-ad` Skill);
+- `clipforge.vertical-ad-edit` v2, with v1 read compatibility (local file of
+  the `clipforge-vertical-ad` Skill);
+- `clipforge.speaker-map` v1, with legacy v0 (no `schema`) read compatibility;
+- `clipforge.listening-queue` v1;
+- `clipforge.listening-decisions` v1;
+- `clipforge.vertical-ad-stems` v1;
+- `clipforge.track-catalog` v1;
 - editorial Skill v1.2.0;
 - editorial rubric v1.0.0.
 
@@ -166,6 +172,7 @@ npm run lint
 Pop-Location
 
 & .venv/Scripts/python.exe -m pytest worker/tests
+& .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
 ```
 
 Add or update tests for behavior changes and regressions. Do not weaken an

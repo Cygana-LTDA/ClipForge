@@ -1,0 +1,33 @@
+// Scene: checklist card (extracted from Shiva Labs "Compare nas mesmas tarefas", lote 30/11).
+// Boxes fill and tick at their marks; an optional badge chip pops under the card.
+(function () {
+  'use strict';
+  const NS = window.Scenes, num = NS.num, txt = NS.txt;
+
+  NS.checklist = function (root, data, opts) {
+    const o = NS.opts(opts, { x: 44, y: 690, width: 500, tone: 'accent' });
+    const d = data || {}, items = d.items || [];
+    const html = `<div class="scn-card">
+      ${d.title ? `<div style="padding:16px 20px 12px;font-size:25px;font-weight:600">${txt(d.title)}</div>` : ''}
+      ${items.map(s => `<div class="scn-ck-row"><div class="scn-ck">${NS.icon.check('#fff', 22)}</div><span>${txt(s)}</span></div>`).join('')}
+      <div class="scn-foot">${txt(d.footnote)}</div></div>
+      ${d.badge ? `<div class="scn-chip scn-tone-light scn-ck-badge" style="position:absolute;left:76px;top:100%;margin-top:16px;font-size:24px">${NS.icon.check('#111', 26)}<span>${txt(d.badge)}</span></div>` : ''}`;
+    const el = NS.mount(root, 'checklist', html, o);
+    const boxes = [...el.querySelectorAll('.scn-ck')], badge = el.querySelector('.scn-ck-badge');
+    const col = o.tone === 'problem' ? 'var(--problem)' : 'var(--accent)';
+
+    // marks: in, dock, out, alpha + checks [t per item], badge
+    function render(t, marks) {
+      const m = NS.marks(o, marks);
+      if (!NS.place(t, el, o, m)) return;
+      const ck = m.checks || [];
+      boxes.forEach((b, i) => {
+        const k = num(ck[i]) ? P(t, ck[i], .16) : 0;
+        b.style.background = k > .5 ? col : 'transparent'; b.style.borderColor = k > .5 ? col : 'rgba(255,255,255,.35)';
+        b.firstChild.style.opacity = k; b.style.transform = `scale(${1 + Math.sin(k * Math.PI) * .25})`;
+      });
+      if (badge) NS.pop(badge, t, m.badge, null);
+    }
+    return { el, render };
+  };
+})();

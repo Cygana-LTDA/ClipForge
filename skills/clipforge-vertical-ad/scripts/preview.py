@@ -1,0 +1,315 @@
+"""Key-frame preview of a vertical ad BEFORE the full frames/compose render.
+
+Renders only ~12 chosen frames of the UI layer in one browser session (renderer/frames.js --list),
+composites them over the matching frames of <work>/base.mp4 with the same glitch filter compose
+uses, and tiles them into <work>/review/preview.png with:
+  - the Reels-covered zones tinted red (the MASK of review.py, so both sheets agree);
+  - the right-hand interface/actions column (x 940-1080, y 1000-1500) outlined in yellow;
+  - the caption band (centred on y=1250, where template/overlay.html puts #cap) outlined in cyan;
+  - a label with frame number, time, segment and why the frame was picked.
+<work>/review/preview.json lists the frames. The full sequence is never rendered here.
+
+Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
+middle of every glitch window, the end card shortly after it starts, then moments anchored with
+word('R1','...') in the overlay's timeline.js, spread so they are as far apart as possible.
+
+usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/preview.py EDIT.json --work DIR
+       [--frames 12,40,95 | --sample 12] [--out review/preview.png]
+Needs the overlay folder: build.py EDIT --work DIR --stages words,overlay
+"""
+import argparse
+import json
+import math
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import adlib
+
+RENDERER = adlib.SKILL_DIR / "renderer"
+W, H = 1080, 1920
+ACTION_COLUMN = (940, 1000, 140, 500)          # x, y, w, h: Reels like/comment/share column
+CAPTION_BAND = (0, 1190, 1080, 120)            # #cap is centred on y=1250 (template/overlay.html)
+MIN_GAP = 4                                    # frames closer than this show the same moment
+END_CARD_OFFSET = 10                           # the end card flashes in behind a glitch; ~0.33 s in it is readable
+ANCHOR_OFFSET = 0.3                            # UI elements animate in for ~0.25-0.35 s after their anchor word
+THUMB_W = 360
+FONTS = ("C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf")
+
+_ANCHOR_RE = re.compile(r"""\bword\(\s*(['"])(.+?)\1\s*,\s*(['"])(.+?)\3\s*(?:,\s*(\d+)\s*)?\)""")
+
+
+def review_mask() -> str:
+    """MASK from review.py, read with ast instead of imported.
+
+    review.py stays the single source of the Reels zones (preview and review sheets must agree),
+    but importing it would also import build.py; reading the literal keeps the preview usable and
+    testable while those modules are being edited, and fails loudly if MASK stops being a literal.
+    """
+    import ast
+    tree = ast.parse((Path(__file__).with_name("review.py")).read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "MASK" for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise RuntimeError("review.py has no literal MASK")
+
+
+def load_timing_js(path: Path) -> dict:
+    """window.TIMING = {...}; as written by build.py stage_words (adlib.write_js)."""
+    return json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
+
+
+# ------------------------------------------------------------------ pure helpers (tested without a browser)
+
+def parse_frame_list(text: str) -> list[int]:
+    """'12,40 95' -> [12, 40, 95]. Invalid entries are an error, never skipped."""
+    out = []
+    for s in re.split(r"[\s,]+", text.strip()):
+        if not s:
+            continue
+        if not s.isdigit():
+            raise ValueError(f"invalid frame number: {s!r}")
+        out.append(int(s))
+    if not out:
+        raise ValueError("empty frame list")
+    return sorted(set(out))
+
+
+def js_norm(s: str) -> str:
+    """Same normalisation as engine.js word(): lower case, letters and digits only."""
+    return "".join(c for c in s.lower() if c.isalnum())
+
+
+def anchors_from_timeline(js: str) -> list[tuple[str, str, int]]:
+    """word('R1', 'sumir'[, nth]) calls in a timeline.js, in order of appearance, deduplicated."""
+    seen, out = set(), []
+    for m in _ANCHOR_RE.finditer(js):
+        a = (m.group(2), m.group(4), int(m.group(5) or 1))
+        if a not in seen:
+            seen.add(a); out.append(a)
+    return out
+
+
+def resolve_anchor(timing: dict, take: str, text: str, nth: int = 1) -> float | None:
+    """Start time (output seconds) of the nth matching word, or None (the overlay would throw)."""
+    hits = [w for w in timing.get("words", {}).get(take, []) if js_norm(w[0]) == js_norm(text)]
+    return hits[nth - 1][1] if len(hits) >= nth else None
+
+
+def segment_of(timing: dict, frame: int) -> str:
+    """'intro', a take id or 'final' for an output frame (compared in frames: timing.js rounds
+    times to 4 decimals, so a take starting at frame 529 has out=17.6333 < 529/30)."""
+    fps = int(timing["fps"])
+
+    def fr(t):
+        return int(round(t * fps))
+
+    if frame < fr(timing["takes"][0]["out"]):
+        return "intro"
+    for k in timing["takes"]:
+        if fr(k["out"]) <= frame < fr(k["end"]):
+            return k["id"]
+    return "final"
+
+
+def select_frames(timing: dict, n: int = 12, cover_t: float | None = None, anchors=()) -> list[dict]:
+    """Pick about n key frames: [{frame, t, reason}] sorted by frame.
+
+    Mandatory moments (cover, end card, take starts, glitch windows) come first, in that priority
+    when n is too small for all of them; the rest of the budget goes to timeline anchors chosen
+    greedily as far as possible from frames already picked. Frames within MIN_GAP of a picked one
+    are dropped as duplicates.
+    """
+    fps, total = int(timing["fps"]), int(timing["frames"])
+
+    def fr(t):
+        return max(0, min(total - 1, int(round(t * fps))))
+
+    mandatory = []
+    if cover_t is not None:
+        mandatory.append((fr(cover_t), "capa"))
+    mandatory.append((min(total - 1, fr(timing["endCard"]) + END_CARD_OFFSET), "tela final"))
+    # the end card builds up (tagline, CTA button, link) after its start: the last frame shows the
+    # complete CTA, which is the one that must clear the Reels zones
+    mandatory.append((total - 1, "ultimo quadro"))
+    mandatory += [(fr(k["out"]), f"inicio {k['id']}") for k in timing["takes"]]
+    mandatory += [(fr((a + b) / 2), "glitch") for a, b in timing.get("glitch", [])]
+
+    picked: list[tuple[int, str]] = []
+    for f, why in mandatory:
+        if len(picked) >= n:
+            break
+        if all(abs(f - p) >= MIN_GAP for p, _ in picked):
+            picked.append((f, why))
+
+    cands = []
+    for take, text, nth in anchors:
+        t = resolve_anchor(timing, take, text, nth)
+        if t is not None:
+            cands.append((fr(t + ANCHOR_OFFSET), f"{take} {text}"))
+    while len(picked) < n and cands:
+        best = max(cands, key=lambda c: min((abs(c[0] - p) for p, _ in picked), default=total))
+        cands.remove(best)
+        if all(abs(best[0] - p) >= MIN_GAP for p, _ in picked):
+            picked.append(best)
+    return [{"frame": f, "t": round(f / fps, 3), "reason": why} for f, why in sorted(picked)]
+
+
+def grid(n: int, max_cols: int = 6) -> tuple[int, int]:
+    cols = min(max_cols, max(1, n))
+    return cols, math.ceil(n / cols)
+
+
+def label_text(entry: dict, segment: str) -> str:
+    # drawtext would read ':' '%' '\' and quotes as syntax; labels are informative only
+    txt = f"#{entry['frame']:04d}  {entry['t']:.2f}s  {segment}  {entry.get('reason', '')}".strip()
+    return re.sub(r"[:%\\'\",;\[\]]", " ", txt)
+
+
+def ff_font(path: str | None) -> str:
+    """fontfile= option (with the Windows drive colon escaped) or '' to let fontconfig choose."""
+    return f"fontfile='{path.replace(chr(92), '/').replace(':', chr(92) + ':')}':" if path else ""
+
+
+def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, font: str | None = None, mask: str | None = None) -> str:
+    """filter_complex for: input 0 = base.mp4 (or a grey color source), inputs 1..N = UI PNGs."""
+    mask = mask if mask is not None else review_mask()
+    n = len(entries)
+    frames = [e["frame"] for e in entries]
+    if frames != sorted(set(frames)):
+        raise ValueError("entries must be sorted by frame and unique")
+    fo = ff_font(font)
+    if has_base:
+        sel = "+".join(f"eq(n\\,{f})" for f in frames)
+        gl = "+".join(f"between(t,{a},{b})" for a, b in timing.get("glitch", [])) or "0"
+        # same glitch as build.py stage_compose, evaluated on the original timestamps (before setpts)
+        base = (f"[0]select='{sel}',rgbashift=rh=-14:bh=14:rv=4:enable='{gl}',noise=alls=18:allf=t:enable='{gl}',"
+                f"setpts=N/({fps}*TB)[b]")
+    else:
+        base = f"[0]trim=end_frame={n},setpts=N/({fps}*TB)[b]"
+    # frames.js writes fully opaque frames (intro/end card) as rgb24 PNGs: force rgba per input, or
+    # concat negotiates rgb24 from the first one and drops the alpha of every frame
+    ui = ";".join(f"[{i + 1}]format=rgba[u{i}]" for i in range(n)) + ";" + "".join(f"[u{i}]" for i in range(n)) + \
+        f"concat=n={n}:v=1:a=0,setpts=N/({fps}*TB)[o]"
+    ax, ay, aw, ah = ACTION_COLUMN
+    cx, cy, cw, ch = CAPTION_BAND
+    labels = ",".join(
+        f"drawtext={fo}text='{label_text(e, segment_of(timing, e['frame']))}':x=8:y=8:fontsize=19:fontcolor=white:"
+        f"box=1:boxcolor=black@0.7:boxborderw=6:enable='eq(n,{i})'" for i, e in enumerate(entries))
+    cols, rows = grid(n)
+    lines = ["vermelho = areas cobertas pelo Reels", "amarelo = coluna de interface e acoes (x 940-1080  y 1000-1500)",
+             "ciano = faixa de legenda (y 1250)"] + ([] if has_base else ["SEM base.mp4 - fundo cinza"])
+    if cols < 5:                               # a narrow sheet cannot hold the legend on one line
+        legend_h = 14 + 26 * len(lines)
+        legend = ",".join(f"drawtext={fo}text='{s}':x=12:y={10 + 26 * i}:fontsize=20:fontcolor=white" for i, s in enumerate(lines))
+    else:
+        legend_h = 48
+        legend = f"drawtext={fo}text='{'    '.join(lines)}':x=12:y=14:fontsize=20:fontcolor=white"
+    # overlay keeps the default eof_action (repeat): with shortest/endall the last selected frame
+    # was dropped and the sheet came out one thumbnail short
+    sheet = (f"[b][o]overlay=format=auto,{mask},"
+             f"drawbox=x={ax}:y={ay}:w={aw}:h={ah}:color=yellow@0.95:t=6,"
+             f"drawbox=x={cx}:y={cy}:w={cw}:h={ch}:color=cyan@0.9:t=5,"
+             f"scale={THUMB_W}:-2,{labels},tile={cols}x{rows}:padding=8:margin=8:color=0x101010,"
+             f"pad=iw:ih+{legend_h}:0:{legend_h}:color=0x101010,{legend},format=rgb24[v]")
+    return ";".join([base, ui, sheet])
+
+
+# ------------------------------------------------------------------ main
+
+def find_font() -> str | None:
+    return next((f for f in FONTS if Path(f).exists()), None)
+
+
+def render_ui(html: Path, outdir: Path, fps: int, frames: list[int]) -> dict:
+    if not (RENDERER / "node_modules" / "puppeteer-core").exists():
+        raise SystemExit(f"run once: npm install --prefix \"{RENDERER}\"")
+    outdir.mkdir(parents=True, exist_ok=True)
+    for old in outdir.glob("o_*.png"):        # only our own previous preview frames
+        old.unlink()
+    r = subprocess.run(["node", str(RENDERER / "frames.js"), str(html), str(outdir), "--fps", str(fps),
+                        "--list", ",".join(map(str, frames))], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise SystemExit(f"frames.js --list failed ({r.returncode}):\n{r.stdout}\n{r.stderr}")
+    summary = json.loads(r.stdout.strip().splitlines()[-1])
+    missing = [f for f in frames if not (outdir / f"o_{f:04d}.png").exists()]
+    if missing:
+        raise SystemExit(f"frames.js did not write frames {missing}")
+    return summary
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("edit")
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--frames", help="explicit frame numbers, e.g. 12,40,95")
+    ap.add_argument("--sample", type=int, default=12, help="number of key frames when --frames is not given")
+    ap.add_argument("--out", default="review/preview.png", help="relative to --work unless absolute")
+    args = ap.parse_args()
+    t_start = time.time()
+    ed = adlib.load_edit(args.edit)
+    work = Path(args.work).resolve()
+    html = work / "overlay" / "overlay.html"
+    if not html.exists() or not (work / "timing.js").exists():
+        raise SystemExit(f"{html} not found: run first\n  build.py {args.edit} --work {args.work} --stages words,overlay")
+    timing = load_timing_js(work / "timing.js")
+    for k in ed.takes:                         # adlib.resolve (cover anchor) reads the take words
+        if k.id not in timing["words"]:
+            raise SystemExit(f"timing.js has no take {k.id}: rerun --stages words,overlay")
+        k.words = [{"text": w[0], "start": w[1], "end": w[2]} for w in timing["words"][k.id]]
+    fps, total = int(timing["fps"]), int(timing["frames"])
+    if total != ed.total_frames:
+        raise SystemExit(f"timing.js has {total} frames but edit.json gives {ed.total_frames}: rerun --stages words,overlay")
+
+    if args.frames:
+        frames = parse_frame_list(args.frames)
+        bad = [f for f in frames if f >= total]
+        if bad:
+            raise SystemExit(f"frames {bad} are past the last frame ({total - 1})")
+        entries = [{"frame": f, "t": round(f / fps, 3), "reason": ""} for f in frames]
+    else:
+        if args.sample < 1:
+            raise SystemExit("--sample must be >= 1")
+        cover = ed.data.get("cover")
+        cover_t = adlib.resolve(ed, cover["at"]) if cover else None
+        tl = work / "overlay" / "timeline.js"
+        anchors = anchors_from_timeline(tl.read_text(encoding="utf-8")) if tl.exists() else []
+        entries = select_frames(timing, args.sample, cover_t, anchors)
+    frames = [e["frame"] for e in entries]
+    adlib.log(f"preview frames: {frames}")
+
+    rv = work / "review"; rv.mkdir(exist_ok=True)
+    ovdir = rv / "preview-frames"
+    t0 = time.time()
+    summary = render_ui(html, ovdir, fps, frames)
+    t_render = time.time() - t0
+
+    base = work / "base.mp4"
+    has_base = base.exists()
+    if has_base:
+        inputs = ["-i", str(base)]
+    else:
+        adlib.log(f"! {base} not found: compositing over dark grey (run --stages base for the real plate)")
+        inputs = ["-f", "lavfi", "-i", f"color=c=0x2a2a2a:s={W}x{H}:r={fps}"]
+    for f in frames:
+        inputs += ["-i", str(ovdir / f"o_{f:04d}.png")]
+    out = Path(args.out)
+    out = out if out.is_absolute() else work / out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    t1 = time.time()
+    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font()),
+               "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
+    t_compose = time.time() - t1
+
+    report = {"edit": str(ed.path), "work": str(work), "fps": fps, "totalFrames": total, "base": str(base) if has_base else None,
+              "png": str(out), "frames": [{**e, "segment": segment_of(timing, e["frame"])} for e in entries],
+              "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
+              "browserSessions": summary.get("sessions")}
+    (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

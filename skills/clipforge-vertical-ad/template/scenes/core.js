@@ -1,0 +1,136 @@
+// Scene library core (item 3): reusable, data-driven interface scenes for the vertical-ad UI layer.
+// Loaded by overlay.html after engine.js (uses $, S, P, lerp, clamp, eOut, eIO, eBack, popWin) and
+// before the video's timeline.js. Catalogue and usage: references/scenes.md.
+//
+// Contract every scene follows:
+// - `Scenes.<name>(root, data, opts)` builds its DOM only when called, so a video that does not use
+//   a scene pays nothing and old timelines render exactly as before. Texts come from `data` (the
+//   video's CONTENT); the library holds no client text.
+// - It returns `{el, render(t, marks)}`. render is a pure function of t and of the marks (output
+//   seconds, usually word('R1','x') anchors): every property a scene animates is written on every
+//   visible frame, because frames are rendered out of order by several processes. No CSS
+//   transitions, timers or state carried between frames.
+// - Only one global is exported (`Scenes`) and every class is prefixed `scn-`, so timelines written
+//   by hand before the library (lote 30/11) can never collide with it.
+(function () {
+  'use strict';
+  const NS = window.Scenes = window.Scenes || {};
+
+  // Default mount point: a transparent layer created on first use, placed where overlay.html has
+  // its <!--SCENE--> marker (just before the CTA card), so the CTA, end card, cursor, caption and
+  // glitch stay on top of every scene.
+  function layer() {
+    let l = document.getElementById('scnLayer');
+    if (!l) {
+      l = document.createElement('div');
+      l.id = 'scnLayer'; l.className = 'scn-layer';
+      const stage = document.getElementById('stage') || document.body, cta = document.getElementById('cta');
+      if (cta && cta.parentNode === stage) stage.insertBefore(l, cta); else stage.appendChild(l);
+    }
+    return l;
+  }
+  NS.root = function (r) {
+    if (r == null) return layer();
+    if (typeof r === 'string') {
+      const el = document.getElementById(r.replace(/^#/, ''));
+      if (!el) throw new Error(`Scenes: root "${r}" not found`);
+      return el;
+    }
+    return r;
+  };
+
+  // Text from data is inserted as HTML on purpose (CONTENT strings carry <b>/<span class="hl-accent">
+  // like the template's data-k fields). Missing values become empty strings, never "undefined".
+  NS.txt = v => (v === undefined || v === null) ? '' : String(v);
+
+  NS.opts = function (opts, defaults) { return Object.assign({ exit: 'left' }, defaults || {}, opts || {}); };
+
+  // Creates the scene root (absolute, top-left origin, hidden until its first render).
+  NS.mount = function (root, name, html, o) {
+    const el = document.createElement('div');
+    el.className = `scn scn-${name}` + (o.className ? ' ' + o.className : '');
+    if (o.width) el.style.width = o.width + 'px';
+    el.innerHTML = html;
+    el.style.opacity = 0; el.style.visibility = 'hidden';
+    NS.root(root).appendChild(el);
+    return el;
+  };
+
+  // Marks given at creation (opts.marks) are defaults; marks passed to render(t, marks) win.
+  NS.marks = (o, m) => Object.assign({}, o.marks || {}, m || {});
+  const num = x => typeof x === 'number' && isFinite(x);
+  NS.num = num;
+
+  // Placement shared by all card scenes. Returns false when the scene is hidden at t (callers skip
+  // their inner updates; the next visible frame rewrites everything).
+  //   opts: x, y, scale (column position), intro {x, y, scale, push} (optional big intro position),
+  //         exit 'left' | 'right' | 'fade' | 'none'.
+  //   marks: in (pop-in; absent = visible from frame 0, e.g. on the cover), dock (intro -> column),
+  //          out (exit), alpha (opacity multiplier, e.g. dimming under the logo flash),
+  //          shake (horizontal shake for .35 s, e.g. when something locks or fails).
+  NS.place = function (t, el, o, m) {
+    const tin = num(m.in) ? m.in : null, tout = num(m.out) ? m.out : null;
+    const EXIT = .35;
+    if ((tin !== null && t < tin) || (tout !== null && t > tout + EXIT)) { S(el, 0); return false; }
+    let x = o.x || 0, y = o.y || 0, s = o.scale || 1;
+    if (o.intro) {
+      const k = num(m.dock) ? eIO(P(t, m.dock, .45)) : 0;
+      const push = lerp(1, 1 + (o.intro.push || 0), num(m.dock) ? eIO(P(t, 0, m.dock)) : 0);
+      const ix = o.intro.x !== undefined ? o.intro.x : x, iy = o.intro.y !== undefined ? o.intro.y : y;
+      const is = (o.intro.scale !== undefined ? o.intro.scale : s) * push;
+      x = lerp(ix, x, k); y = lerp(iy, y, k); s = lerp(is, s, k);
+    }
+    let op = 1;
+    if (tin !== null) {
+      const a = P(t, tin, .3);
+      op = clamp(a * 3); y += (1 - eOut(a)) * 40; s *= lerp(.9, 1, eBack(a));
+    }
+    if (tout !== null) {
+      const ex = eIO(P(t, tout, EXIT));
+      if (o.exit === 'left') x -= ex * (x + el.offsetWidth * s + 60);
+      else if (o.exit === 'right') x += ex * (1080 - x + 60);
+      if (o.exit !== 'none') op *= 1 - ex;
+      else if (t > tout) op = 0;
+    }
+    if (num(m.shake) && t > m.shake && t < m.shake + .35) x += Math.sin(t * 80) * 9 * (1 - P(t, m.shake, .35));
+    if (num(m.alpha)) op *= m.alpha;
+    S(el, op, x, y, s);
+    return op > 0.001;
+  };
+
+  // Small pop for an inner element that appears at t0 (and optionally leaves at t1).
+  NS.pop = function (el, t, t0, t1, dy = 20) {
+    if (!num(t0)) { S(el, 0); return 0; }
+    const c = popWin(t, t0, num(t1) ? t1 : 1e9, .26, .2, dy);
+    S(el, c.o, 0, c.y, c.s);
+    return c.o;
+  };
+
+  // Icons shared by several scenes (stroke/fill follow currentColor unless a colour is given).
+  NS.icon = {
+    check: (c = 'currentColor', w = 26) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" stroke="${c}" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    alert: (c = 'var(--problem)', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><path d="M12 3L2 20h20z" fill="${c}"/><path d="M12 9v5" stroke="#111" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="#111"/></svg>`,
+    clock: (c = 'var(--problem)', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M12 6.5v5.8l3.8 2.2" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`,
+    error: (c = 'currentColor', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="${c}" stroke-width="2.4"/><path d="M12 6.5v7M12 16.6v.6" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+    thermo: (c = 'currentColor') => `<svg width="26" height="30" viewBox="0 0 24 28"><path d="M9 3a3 3 0 0 1 6 0v12.5a5.5 5.5 0 1 1-6 0z" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="12" cy="20.5" r="3" fill="${c}"/><path d="M12 9v11" stroke="${c}" stroke-width="2.4"/></svg>`,
+    x: (c = 'currentColor', w = 26) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/></svg>`,
+  };
+  NS.iconHtml = v => (typeof v === 'string' && NS.icon[v]) ? NS.icon[v]() : NS.txt(v);
+
+  // Chip: a single pill with icon + text, popped in and out (popWin). tone: problem | brand | light.
+  NS.chip = function (root, data, opts) {
+    const o = NS.opts(opts, { x: 44, y: 1010 });
+    const d = typeof data === 'string' ? { text: data } : (data || {});
+    const el = NS.mount(root, 'chip', `${d.icon ? NS.iconHtml(d.icon) : ''}<span>${NS.txt(d.text)}</span>`, o);
+    el.classList.add('scn-tone-' + (d.tone || 'problem'));
+    el.style.left = o.x + 'px'; el.style.top = o.y + 'px';
+    return {
+      el, render(t, marks) {
+        const m = NS.marks(o, marks);
+        if (!num(m.in)) { S(el, 0); return; }
+        const c = popWin(t, m.in, num(m.out) ? m.out : 1e9, .26, .2, 24);
+        S(el, c.o * (num(m.alpha) ? m.alpha : 1), 0, c.y, c.s);
+      },
+    };
+  };
+})();

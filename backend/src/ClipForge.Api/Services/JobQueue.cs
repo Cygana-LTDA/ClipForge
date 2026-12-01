@@ -5,6 +5,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Timeline;
+using ClipForge.Api.Services.VerticalAds;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -14,13 +15,16 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     YoutubeDownloadService youtube, DownloadedVideoStorage downloadedVideos,
     TranscriptionAudioCache audioCache, RenderValidationService renderValidation,
     DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<JobQueue> logger,
-    NarrationService? narration = null, TimelineService? narrativeTimeline = null) : BackgroundService
+    NarrationService? narration = null, TimelineService? narrativeTimeline = null,
+    VerticalAdMusicService? verticalAdMusic = null) : BackgroundService
 {
     private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly Channel<Guid> _transcriptions = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly Channel<Guid> _narrations = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly Channel<Guid> _narrativeRenders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+    // One worker: remixes of the same workspace write into the same music/<track> folder of the Skill.
+    private readonly Channel<Guid> _verticalAdMusic = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly Channel<Guid> _renders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<Guid, byte> _scheduled = new();
@@ -35,29 +39,61 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         return false;
     }
 
+    internal const string CancelledBeforeStartMessage = "Operação cancelada antes de iniciar.";
+    internal const string CancelRequestedMessage = "Cancelamento solicitado.";
+    internal const string CancelledByUserMessage = "Operação cancelada pelo usuário.";
+
+    /// <summary>
+    /// Cancels a job of any kind. Ownership of the Status column is decided by atomic conditional transitions, never
+    /// by a read followed by a write: a queued job is cancelled only by <c>Queued → Cancelled WHERE Status = Queued</c>,
+    /// which competes with the worker's <c>Queued → Running WHERE Status = Queued</c>; exactly one of them changes a
+    /// row. When the worker won, the job is running and its terminal status belongs to the worker, so the cancel only
+    /// signals the execution token (registered by the worker before it claims) and records the request.
+    /// </summary>
     public async Task<Job?> CancelAsync(Guid id, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var job = await db.Jobs.FirstOrDefaultAsync(j => j.Id == id, ct);
-        if (job is null || job.Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled) return job;
-        if (job.Status == JobStatus.Queued)
+        var current = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
+        if (current is null || IsTerminal(current.Status)) return current;
+        if (current.Status == JobStatus.Queued && await TryCancelQueuedAsync(db, id, ct) is { } cancelled) return cancelled;
+
+        // Running (or the worker claimed it after our read). The message is written only while the job is still
+        // running, so it can never land on a job that already finished.
+        if (_running.TryGetValue(id, out var cancellation))
         {
-            job.Status = JobStatus.Cancelled; job.ErrorMessage = "Operação cancelada antes de iniciar."; job.CompletedAt = DateTimeOffset.UtcNow;
-            PipelineTimings.Record(job, "queue_wait", job.CompletedAt.Value - job.CreatedAt, "cancelled_before_start");
-            await CleanupDownloadProjectAsync(db, job, ct);
-            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
-            await db.SaveChangesAsync(ct);
-            if (job.Kind == JobKinds.Download) downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
-            else downloadProgress.Remove(id);
-        }
-        else if (_running.TryGetValue(id, out var cancellation))
-        {
-            job.ErrorMessage = "Cancelamento solicitado.";
-            await db.SaveChangesAsync(ct);
+            await db.Jobs.Where(j => j.Id == id && j.Status == JobStatus.Running)
+                .ExecuteUpdateAsync(set => set.SetProperty(j => j.ErrorMessage, CancelRequestedMessage), ct);
             cancellation.Cancel();
         }
+        return await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
+    }
+
+    private async Task<Job?> TryCancelQueuedAsync(AppDbContext db, Guid id, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        // The conditional update is the decision; the cleanup and the analysis status commit with it or not at all.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var won = await db.Jobs.Where(j => j.Id == id && j.Status == JobStatus.Queued)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.Status, JobStatus.Cancelled)
+                .SetProperty(j => j.ErrorMessage, CancelledBeforeStartMessage)
+                .SetProperty(j => j.CompletedAt, now), ct);
+        if (won == 0) return null; // the worker claimed it first; disposing the transaction rolls back nothing
+        var job = await db.Jobs.SingleAsync(j => j.Id == id, ct);
+        PipelineTimings.Record(job, "queue_wait", now - job.CreatedAt, "cancelled_before_start");
+        await CleanupDownloadProjectAsync(db, job, ct);
+        await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        if (job.Kind == JobKinds.Download) downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
+        else downloadProgress.Remove(id);
+        // A worker may already hold the job (slot taken, token registered) without having claimed it. Its claim will
+        // find no Queued row; the signal also stops anything it does before trying.
+        if (_running.TryGetValue(id, out var worker)) worker.Cancel();
         return job;
     }
+
+    private static bool IsTerminal(string status) => status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled;
 
     public override async Task StartAsync(CancellationToken ct)
     {
@@ -101,6 +137,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         workers.AddRange(Enumerable.Range(0, _options.TranscriptionWorkers).Select(_ => ConsumeAsync(_transcriptions.Reader, stoppingToken)));
         workers.Add(ConsumeAsync(_narrations.Reader, stoppingToken));
         workers.Add(ConsumeAsync(_narrativeRenders.Reader, stoppingToken));
+        workers.Add(ConsumeAsync(_verticalAdMusic.Reader, stoppingToken));
         workers.AddRange(Enumerable.Range(0, _options.RenderWorkers).Select(_ => ConsumeAsync(_renders.Reader, stoppingToken)));
         await Task.WhenAll(workers);
     }
@@ -122,6 +159,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.Transcribe => _transcriptions.Writer,
                 JobKinds.Narrate => _narrations.Writer,
                 JobKinds.NarrativeRender => _narrativeRenders.Writer,
+                JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
                 JobKinds.Render => _renders.Writer,
                 _ => null
             };
@@ -155,51 +193,77 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             return;
         }
         using var resource = await _heavyWork.AcquireAsync(initialJob.Kind, stoppingToken);
-        await using var db = await factory.CreateDbContextAsync(stoppingToken);
-        var job = await db.Jobs.FirstOrDefaultAsync(j => j.Id == id, stoppingToken);
-        if (job is null || job.Status != JobStatus.Queued)
-        {
-            _scheduled.TryRemove(id, out _);
-            return;
-        }
         using var cancellation = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancellation.Token);
+        // The token is registered BEFORE the claim: a cancel that loses the Queued race (the job is already Running)
+        // must always find a token to signal.
         if (!_running.TryAdd(id, cancellation))
         {
             _scheduled.TryRemove(id, out _);
             return;
         }
-        var ct = linked.Token;
-        job.Status = JobStatus.Running; job.StartedAt = DateTimeOffset.UtcNow; job.Progress = 5; job.ErrorMessage = null;
-        PipelineTimings.Record(job, "queue_wait", job.StartedAt.Value - job.CreatedAt);
-        try { await db.SaveChangesAsync(stoppingToken); }
-        catch
+        try
+        {
+            await OnStageAsync(JobQueueStage.BeforeClaim, id);
+            if (!await TryClaimAsync(id, stoppingToken)) return; // cancelled (or claimed elsewhere) while waiting
+            await OnStageAsync(JobQueueStage.AfterClaim, id);
+            await using var db = await factory.CreateDbContextAsync(stoppingToken);
+            var job = await db.Jobs.SingleAsync(j => j.Id == id, stoppingToken);
+            await RunClaimedAsync(db, job, cancellation, linked.Token, stoppingToken);
+        }
+        finally
         {
             _running.TryRemove(id, out _);
             _scheduled.TryRemove(id, out _);
-            throw;
+            await OnStageAsync(JobQueueStage.Finished, id);
         }
+    }
+
+    /// <summary>Atomic <c>Queued → Running</c>. Exactly one of this and <see cref="TryCancelQueuedAsync"/> wins.</summary>
+    private async Task<bool> TryClaimAsync(Guid id, CancellationToken stoppingToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var db = await factory.CreateDbContextAsync(stoppingToken);
+        return await db.Jobs.Where(j => j.Id == id && j.Status == JobStatus.Queued)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.Status, JobStatus.Running)
+                .SetProperty(j => j.StartedAt, now)
+                .SetProperty(j => j.CompletedAt, (DateTimeOffset?)null)
+                .SetProperty(j => j.Progress, 5)
+                .SetProperty(j => j.ErrorMessage, (string?)null), stoppingToken) == 1;
+    }
+
+    private async Task RunClaimedAsync(AppDbContext db, Job job, CancellationTokenSource cancellation, CancellationToken ct,
+        CancellationToken stoppingToken)
+    {
         try
         {
+            PipelineTimings.Record(job, "queue_wait", job.StartedAt!.Value - job.CreatedAt);
+            await db.SaveChangesAsync(ct);
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
             else if (job.Kind == JobKinds.Narrate && narration is not null) await narration.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.VerticalAdMusic && verticalAdMusic is not null) await verticalAdMusic.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");
-            // Once the external work and any atomic promotion have committed,
-            // a late cancellation must not turn a completed result into a
-            // cancelled job.
-            job.Status = JobStatus.Completed; job.Progress = 100; job.CompletedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(CancellationToken.None);
-            if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
-            else downloadProgress.Remove(job.Id);
+            // Once the external work and any atomic promotion have committed, a late cancellation must not turn a
+            // completed result into a cancelled job. A cancel request recorded meanwhile ("Cancelamento solicitado.")
+            // is cleared: the job did complete.
+            job.Progress = 100;
+            if (await FinishAsync(db, job, JobStatus.Completed, null))
+            {
+                if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
+                else downloadProgress.Remove(job.Id);
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            job.Status = JobStatus.Cancelled; job.ErrorMessage = "Operação cancelada pelo usuário."; job.CompletedAt = DateTimeOffset.UtcNow;
-            await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
-            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, CancellationToken.None);
-            await db.SaveChangesAsync(CancellationToken.None);
+            await FinishAsync(db, job, JobStatus.Cancelled, CancelledByUserMessage, async () =>
+            {
+                await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
+                await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, CancelledByUserMessage, CancellationToken.None);
+            });
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));
             else downloadProgress.Remove(job.Id);
         }
@@ -207,28 +271,64 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         catch (Exception ex)
         {
             logger.LogError(ex, "Job {JobId} falhou", job.Id);
-            job.Status = JobStatus.Failed; job.ErrorMessage = ex.Message; job.CompletedAt = DateTimeOffset.UtcNow;
-            if (job.ClipId is not null)
+            await FinishAsync(db, job, JobStatus.Failed, ex.Message, async () =>
             {
-                var clip = await db.Clips.FindAsync([job.ClipId.Value], ct);
-                if (clip is not null && clip.CurrentEditRevisionId == job.EditRevisionId)
+                if (job.ClipId is not null)
                 {
-                    clip.Status = "failed";
-                    clip.ErrorMessage = ex.Message;
+                    var clip = await db.Clips.FindAsync([job.ClipId.Value], CancellationToken.None);
+                    if (clip is not null && clip.CurrentEditRevisionId == job.EditRevisionId)
+                    {
+                        clip.Status = "failed";
+                        clip.ErrorMessage = ex.Message;
+                    }
                 }
-            }
-            await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
-            await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Failed, ex.Message, CancellationToken.None);
-            await db.SaveChangesAsync(CancellationToken.None);
+                await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
+                await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Failed, ex.Message, CancellationToken.None);
+            });
             if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
             else downloadProgress.Remove(job.Id);
         }
-        finally
-        {
-            _running.TryRemove(id, out _);
-            _scheduled.TryRemove(id, out _);
-        }
     }
+
+    /// <summary>
+    /// Writes a terminal status only while this worker still owns the job (<c>Status = Running</c>), through a
+    /// conditional update instead of last-writer-wins. Side effects of the outcome (<paramref name="effects"/>: clip
+    /// state, download cleanup, analysis run) and the work's other tracked changes commit in the same transaction, so
+    /// they never apply to a job whose status someone else decided. Returns false (and writes nothing) when the job
+    /// is no longer running.
+    /// </summary>
+    private async Task<bool> FinishAsync(AppDbContext db, Job job, string status, string? error, Func<Task>? effects = null)
+    {
+        var completedAt = DateTimeOffset.UtcNow;
+        await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
+        var owned = await db.Jobs.Where(j => j.Id == job.Id && j.Status == JobStatus.Running)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.Status, status)
+                .SetProperty(j => j.ErrorMessage, error)
+                .SetProperty(j => j.CompletedAt, completedAt), CancellationToken.None);
+        if (owned == 0)
+        {
+            db.ChangeTracker.Clear();
+            logger.LogWarning("Job {JobId} já não estava em execução; o resultado {Status} foi descartado.", job.Id, status);
+            return false;
+        }
+        // Mirror the committed values on the tracked entity so SaveChanges cannot write stale ones back.
+        job.Status = status;
+        job.ErrorMessage = error;
+        job.CompletedAt = completedAt;
+        if (effects is not null) await effects();
+        await db.SaveChangesAsync(CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
+        return true;
+    }
+
+    /// <summary>
+    /// Test seam for deterministic ordering of the worker against <see cref="CancelAsync"/>. Null in production; a
+    /// test may block on a stage to force one interleaving of the claim race.
+    /// </summary>
+    internal Func<JobQueueStage, Guid, Task>? StageHook { get; set; }
+
+    private Task OnStageAsync(JobQueueStage stage, Guid id) => StageHook?.Invoke(stage, id) ?? Task.CompletedTask;
 
     private async Task ProcessTranscriptionAsync(AppDbContext db, Job job, CancellationToken ct)
     {
@@ -405,6 +505,17 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         run.CompletedAt = DateTimeOffset.UtcNow;
         run.UpdatedAt = DateTimeOffset.UtcNow;
     }
+}
+
+/// <summary>Points of <see cref="JobQueue"/>'s worker exposed to tests through <c>StageHook</c>.</summary>
+internal enum JobQueueStage
+{
+    /// <summary>The worker holds a resource slot and registered its cancellation token, but has not claimed the job.</summary>
+    BeforeClaim,
+    /// <summary>The worker claimed the job (Queued → Running) and is about to start the work.</summary>
+    AfterClaim,
+    /// <summary>The worker released the job (whatever the outcome).</summary>
+    Finished,
 }
 
 // The default preserves compatibility with download-request.json files queued

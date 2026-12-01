@@ -53,6 +53,46 @@ def is_hdr(path: str) -> bool:
     return False
 
 
+def _rate(v) -> float:
+    try:
+        n, d = str(v).split("/")
+        return float(n) / float(d) if float(d) else 0.0
+    except (ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def probe_source(path: str) -> dict:
+    """Decoded geometry and timing of a raw take, as FFmpeg will decode it for the base plate.
+
+    width/height have the display rotation applied (an iPhone take coded 1920x1080 with a -90
+    degree display matrix decodes as 1080x1920, since FFmpeg autorotates). videoStart/audioStart
+    are the stream start_time values: a raw camera file starts both at 0, while a `-c copy` concat
+    can start the video later (the Pixel concat started at 0.0433 s), which is why v1 edits on a
+    concatenated source had to shift every take time. ffprobe output is untrusted: a missing or
+    non-positive size is an error, not a default."""
+    info = ffprobe_json(path)
+    for s in info.get("streams", []):
+        if s.get("codec_type") != "video":
+            continue
+        w, h = int(s.get("width") or 0), int(s.get("height") or 0)
+        if w <= 0 or h <= 0:
+            raise ValueError(f"{path}: video stream without a valid size")
+        rot = 0
+        for sd in s.get("side_data_list", []) or []:
+            if "rotation" in sd:
+                rot = int(round(float(sd["rotation"])))
+        if rot == 0 and "rotate" in (s.get("tags") or {}):
+            rot = int(s["tags"]["rotate"])
+        if abs(rot) % 180 == 90:
+            w, h = h, w
+        audio = next((a for a in info.get("streams", []) if a.get("codec_type") == "audio"), None)
+        return {"width": w, "height": h, "rotation": rot, "fps": _rate(s.get("avg_frame_rate")) or _rate(s.get("r_frame_rate")),
+                "hdr": s.get("color_transfer") in ("arib-std-b67", "smpte2084"),
+                "videoStart": float(s.get("start_time") or 0.0),
+                "audioStart": float(audio.get("start_time") or 0.0) if audio else None}
+    raise ValueError(f"{path}: no video stream")
+
+
 def extract_wav(src: str, out: Path, start: float | None = None, dur: float | None = None, sr: int = SR) -> Path:
     cmd = ["ffmpeg", "-v", "error", "-y"]
     if start is not None:
@@ -154,6 +194,30 @@ def two_cluster_threshold(values: list[float]) -> float:
 
 # ---------------------------------------------------------------- edit.json
 
+EDIT_SCHEMA = "clipforge.vertical-ad-edit"
+EDIT_VERSIONS = (1, 2)
+# A v1 edit has one top-level `source`; it is exposed as this source id so callers (build.py, the
+# app, migrate_edit.py) handle v1 and v2 the same way. ed.data is left untouched (data["source"]).
+MAIN_SOURCE_ID = "main"
+# Source and take ids (contract v2, same regex as ClipForge.Core VerticalAdNames.IsIdentifier).
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+TONEMAPS = ("auto", "on", "off")
+# Defaults of the base plate when `frame` omits a field. They predate v2 (build.py v1 used
+# fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
+FRAME_DEFAULTS = {"scale": 1.2, "cropX": 0, "cropY": 220, "face": [648, 690]}
+FRAME_KEYS = tuple(FRAME_DEFAULTS)
+
+
+@dataclass
+class Source:
+    """One raw media file of the edit. `file` is the text of the edit.json (relative to its folder),
+    `path` the resolved path, `tonemap` the effective value (its own in v2, else the top-level one)."""
+    id: str
+    file: str
+    path: Path
+    tonemap: str
+
+
 @dataclass
 class Take:
     id: str
@@ -165,6 +229,12 @@ class Take:
     out: float = 0.0
     out_end: float = 0.0
     words: list = field(default_factory=list)   # [{text, start, end}] in OUTPUT time
+    # v2 (filled for v1 too, from the single source and the global frame):
+    source: str = MAIN_SOURCE_ID                 # source id; start/end are seconds of THAT file
+    source_path: Path | None = None              # resolved raw file of this take
+    tonemap: str = "auto"                        # effective tonemap of the take's source
+    frame: dict = field(default_factory=dict)    # effective frame: defaults < global frame < take frame
+    frame_override: dict | None = None           # takes[].frame as written (v2), None when absent
 
 
 @dataclass
@@ -180,6 +250,8 @@ class Edit:
     end_card: float
     total: float
     total_frames: int
+    version: int = 1
+    sources: dict = field(default_factory=dict)  # id -> Source (v1: {"main": ...})
 
     def rel(self, p: str) -> Path:
         q = Path(p)
@@ -191,20 +263,171 @@ class Edit:
                 return k
         raise KeyError(f"unknown take {tid}")
 
+    def source_of(self, k: Take) -> Source:
+        return self.sources[k.source]
+
+
+HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def validate_optional_fields(d: dict) -> None:
+    """Types of the optional additive fields (contract clipforge.vertical-ad-edit, accepted in v1
+    and v2): `colors` and `overlay.html` / `overlay.css`. Edits without them load exactly as before.
+    Invalid values are rejected, never repaired. Whether a colour key exists in the brand kit and
+    whether the scene files exist is checked by build.py's overlay stage, which reads the kit."""
+    if "colors" in d:
+        c = d["colors"]
+        if not isinstance(c, dict):
+            raise ValueError("edit.json colors must be an object {\"<brand colour key>\": \"#RRGGBB\"}")
+        for k, v in c.items():
+            if not isinstance(v, str) or not HEX_COLOR.match(v):
+                raise ValueError(f"edit.json colors.{k} must be a \"#RRGGBB\" string, got {v!r}")
+    ov = d.get("overlay")
+    if ov is not None and not isinstance(ov, dict):
+        raise ValueError("edit.json overlay must be an object")
+    for key in ("html", "css"):
+        if ov and key in ov and (not isinstance(ov[key], str) or not ov[key].strip()):
+            raise ValueError(f"edit.json overlay.{key} must be a non-empty path relative to edit.json")
+
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def validate_frame(fr, where: str) -> dict:
+    """Type check of a v2 `frame` object (global or per take). Every field is optional; a per-take
+    frame replaces only the fields it names. Unknown keys are errors: a typo such as `cropx` would
+    otherwise be ignored and the take rendered with the inherited crop."""
+    if not isinstance(fr, dict):
+        raise ValueError(f"{where} must be an object {{scale, cropX, cropY, face}}")
+    unknown = sorted(set(fr) - set(FRAME_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(FRAME_KEYS)}")
+    if "scale" in fr and not (_is_number(fr["scale"]) and fr["scale"] > 0):
+        raise ValueError(f"{where}.scale must be a number > 0, got {fr['scale']!r}")
+    for key in ("cropX", "cropY"):
+        # crop offsets are whole pixels: a fraction would be truncated by crop=, so it is rejected
+        if key in fr and not (_is_number(fr[key]) and float(fr[key]).is_integer() and fr[key] >= 0):
+            raise ValueError(f"{where}.{key} must be a whole number of pixels >= 0, got {fr[key]!r}")
+    if "face" in fr:
+        f = fr["face"]
+        if not (isinstance(f, list) and len(f) == 2 and all(_is_number(x) and x >= 0 for x in f)):
+            raise ValueError(f"{where}.face must be [x, y] in the 1080x1920 output frame, got {f!r}")
+    return fr
+
+
+def _json_pairs(dups: dict):
+    """object_pairs_hook that keeps the last value like json.loads, but remembers which objects
+    had repeated keys (`sources` ids are JSON keys, and a repeated one would silently drop a source)."""
+    def hook(pairs):
+        obj, seen = {}, set()
+        for k, v in pairs:
+            if k in seen:
+                dups.setdefault(id(obj), []).append(k)
+            seen.add(k)
+            obj[k] = v
+        return obj
+    return hook
+
+
+def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
+    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?}}. Validated, never repaired.
+    File existence is not checked here (the app lists missing files; the build stages fail on use)."""
+    if "source" in d:
+        raise ValueError("edit.json v2 must not have a top-level `source`; declare every raw file in `sources`")
+    srcs = d.get("sources")
+    if not isinstance(srcs, dict) or not srcs:
+        raise ValueError("edit.json v2 needs `sources`: an object {\"<id>\": {\"file\": \"...\"}} with at least one source")
+    if id(srcs) in dups:
+        raise ValueError(f"edit.json sources: duplicate id(s) {', '.join(sorted(set(dups[id(srcs)])))}")
+    top_tonemap = d.get("tonemap", "auto")
+    out = {}
+    for sid, s in srcs.items():
+        if not ID_RE.match(sid):
+            raise ValueError(f"edit.json sources: invalid id {sid!r}; ids must match {ID_RE.pattern}")
+        if not isinstance(s, dict):
+            raise ValueError(f"edit.json sources.{sid} must be an object {{\"file\": \"...\"}}")
+        unknown = sorted(set(s) - {"file", "tonemap"})
+        if unknown:
+            raise ValueError(f"edit.json sources.{sid}: unknown field(s) {', '.join(unknown)}")
+        f = s.get("file")
+        if not isinstance(f, str) or not f.strip():
+            raise ValueError(f"edit.json sources.{sid}.file must be a non-empty path relative to edit.json")
+        tm = s.get("tonemap", top_tonemap)
+        if tm not in TONEMAPS:
+            raise ValueError(f"edit.json sources.{sid}.tonemap must be one of {', '.join(TONEMAPS)}, got {tm!r}")
+        q = Path(f)
+        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm)
+    return out
+
 
 def load_edit(path: str | Path) -> Edit:
+    """Read and validate clipforge.vertical-ad-edit v1 or v2 (references/edit-json.md).
+
+    v1 is read as it always was (one top-level `source`, one global `frame`); it is exposed as a
+    single source `main` so callers can use Take.source_path / Take.frame for both versions. v2
+    names a source per take and may override the global frame field by field per take."""
     path = Path(path).resolve()
-    d = json.loads(path.read_text(encoding="utf-8"))
-    if d.get("schema") != "clipforge.vertical-ad-edit" or d.get("version") != 1:
-        raise ValueError("edit.json must declare schema 'clipforge.vertical-ad-edit' version 1")
+    dups: dict = {}
+    d = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_json_pairs(dups))
+    if not isinstance(d, dict) or d.get("schema") != EDIT_SCHEMA:
+        raise ValueError(f"edit.json must declare schema '{EDIT_SCHEMA}'")
+    version = d.get("version")
+    if isinstance(version, bool) or version not in EDIT_VERSIONS:
+        raise ValueError(f"edit.json: unsupported version {version!r} of {EDIT_SCHEMA} (this Skill reads 1 and 2)")
+    validate_optional_fields(d)
+    if not isinstance(d.get("takes"), list) or not d["takes"]:
+        raise ValueError("edit.json takes must be a non-empty list")
+    if version == 1:
+        # Multi-source fields in a v1 file would be ignored by the v1 render (single source, global
+        # frame), so they are errors instead of silent no-ops. Same rule as ClipForge.Core.
+        if "sources" in d:
+            raise ValueError("edit.json: `sources` requires version 2 (v1 has one top-level `source`); run migrate_edit.py")
+        for t in d["takes"]:
+            for key in ("source", "frame"):
+                if isinstance(t, dict) and key in t:
+                    raise ValueError(f"take {t.get('id')}: takes[].{key} requires version 2; run migrate_edit.py")
+        # v1 never required `source` at load time (review/music only read timing); the stages that
+        # cut media fail with a clear error when it is missing (Take.source_path is None).
+        sources = {}
+        if isinstance(d.get("source"), str) and d["source"].strip():
+            q = Path(d["source"])
+            sources[MAIN_SOURCE_ID] = Source(MAIN_SOURCE_ID, d["source"], q if q.is_absolute() else path.parent / q,
+                                             d.get("tonemap", "auto"))
+        global_frame = d.get("frame") or {}
+    else:
+        sources = _load_sources(d, path.parent, dups)
+        global_frame = validate_frame(d.get("frame", {}), "edit.json frame")
     fps = int(d.get("fps", 30))
     intro = float(d["intro"]["seconds"])
     lead = float(d["intro"].get("videoLead", 0.0))
     takes = []
+    seen_ids = set()
     for t in d["takes"]:
+        if not isinstance(t, dict):
+            raise ValueError("edit.json takes[] entries must be objects")
+        tid = t.get("id")
+        if version == 2 and (not isinstance(tid, str) or not ID_RE.match(tid)):
+            raise ValueError(f"take id {tid!r} is invalid; ids must match {ID_RE.pattern}")
+        if tid in seen_ids:
+            raise ValueError(f"take id {tid!r} is duplicated; anchors such as '{tid}:word' would be ambiguous")
+        seen_ids.add(tid)
         k = Take(t["id"], float(t["start"]), float(t["end"]), float(t.get("zoom", 1.0)), t.get("text", ""))
         if k.end <= k.start:
             raise ValueError(f"take {k.id}: end must be after start")
+        if version == 2:
+            sid = t.get("source")
+            if not isinstance(sid, str) or not sid:
+                raise ValueError(f"take {k.id}: `source` is required in v2 (one of {', '.join(sources)})")
+            if sid not in sources:
+                raise ValueError(f"take {k.id}: source {sid!r} is not declared in `sources` ({', '.join(sources)})")
+            k.source = sid
+            if "frame" in t:
+                k.frame_override = validate_frame(t["frame"], f"take {k.id} frame")
+        if k.source in sources:
+            k.source_path = sources[k.source].path
+            k.tonemap = sources[k.source].tonemap
+        k.frame = {**FRAME_DEFAULTS, **global_frame, **(k.frame_override or {})}
         # frame-exact durations keep audio and video aligned after concatenation
         k.frames = int(round((k.end - k.start) * fps))
         k.end = k.start + k.frames / fps
@@ -218,7 +441,8 @@ def load_edit(path: str | Path) -> Edit:
     end_frames = int(round(float(d["endCard"]["seconds"]) * fps))
     end_card = t
     total_frames = intro_frames + sum(k.frames for k in takes) + end_frames
-    return Edit(path, d, takes, fps, intro_frames / fps, lead, intro_frames, end_frames, end_card, total_frames / fps, total_frames)
+    return Edit(path, d, takes, fps, intro_frames / fps, lead, intro_frames, end_frames, end_card, total_frames / fps, total_frames,
+                version, sources)
 
 
 def norm(s: str) -> str:

@@ -9,6 +9,7 @@ using ClipForge.Api.Services.Publication;
 using ClipForge.Api.Services.Research;
 using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.Timeline;
+using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
@@ -68,6 +69,7 @@ builder.Services.AddSingleton<INarrativeRenderer, NarrativeRenderer>();
 builder.Services.AddSingleton<TimelineService>();
 builder.Services.AddSingleton<IApprovedTimelineOutput>(services => services.GetRequiredService<TimelineService>());
 builder.Services.AddProductionPublication();
+builder.Services.AddVerticalAds(builder.Configuration);
 builder.Services.AddSingleton<IChannelDiscoverySource, YoutubeChannelDiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ChannelDiscoveryManager>();
@@ -104,6 +106,7 @@ app.MapNarrationEndpoints();
 app.MapVisualAssetEndpoints();
 app.MapTimelineEndpoints();
 app.MapProductionPublication();
+app.MapVerticalAdEndpoints();
 
 app.MapGet("/api/projects/{id:guid}/analysis-package", async (
     Guid id, AnalysisExchangeService exchange, CancellationToken ct) =>

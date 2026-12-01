@@ -99,9 +99,18 @@ function glitch(t, windows) {
   $('glitch').innerHTML = html;
 }
 
+// ---------- end-card button: #eBtn has auto width (min 500px) so long labels never wrap; keep it
+// centred on x=540 (the cursor, ring and ripple aim there). Measured on every frame because the
+// brand font loads after setup(). For the approved videos this rewrites the same left they already
+// had (500px -> 290px; timelines that force left/width, like AtomX 740px -> 170px, also stay put).
+function centerEndButton() {
+  const b = document.getElementById('eBtn');
+  if (b) b.style.left = (540 - b.offsetWidth / 2) + 'px';
+}
+
 // timeline.js calls this once: fills texts, then exposes window.render(t) for renderer/frames.js.
 function setup(CONTENT, scene) {
   fillContent(CONTENT);
-  window.render = t => { scene(t); caption(t); glitch(t, (window.TIMING && TIMING.glitch) || []); };
+  window.render = t => { scene(t); caption(t); glitch(t, (window.TIMING && TIMING.glitch) || []); centerEndButton(); };
   window.render(0);
 }

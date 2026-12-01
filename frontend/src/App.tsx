@@ -56,7 +56,7 @@ function CaptionStylePreview({ style, options = defaultCaptionOptions }: { style
 
 type AppView = 'dashboard' | 'projects' | 'editor' | 'monitoring'
 
-function Icon({ name }: { name: 'dashboard' | 'projects' | 'monitoring' | 'import' | 'spark' | 'video' | 'captions' | 'export' | 'back' | 'trash' }) {
+function Icon({ name }: { name: 'dashboard' | 'projects' | 'monitoring' | 'import' | 'spark' | 'video' | 'vertical' | 'captions' | 'export' | 'back' | 'trash' }) {
   const paths = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
     projects: <><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="m10 11 5 3-5 3z"/></>,
@@ -64,6 +64,7 @@ function Icon({ name }: { name: 'dashboard' | 'projects' | 'monitoring' | 'impor
     import: <><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 15v4h14v-4"/></>,
     spark: <path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/>,
     video: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></>,
+    vertical: <><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="m11 9.5 3 2.5-3 2.5z"/></>,
     captions: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 10a2 2 0 1 0 0 4m6-4a2 2 0 1 0 0 4"/></>,
     export: <><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M5 18v2h14v-2"/></>,
     back: <path d="m15 18-6-6 6-6"/>,
@@ -379,6 +380,7 @@ function App() {
         <button className={view === 'projects' || view === 'editor' ? 'active' : ''} onClick={() => { setView('projects'); setSelected(null) }}><Icon name="projects"/><span>Projetos</span><small>{projects.length}</small></button>
         <button className={view === 'monitoring' ? 'active' : ''} onClick={openMonitoring}><Icon name="monitoring"/><span>Monitoramento</span></button>
         <a className="production-mode-link" href="/production"><Icon name="video"/><span>Produção narrativa</span></a>
+        <a className="production-mode-link" href="/vertical-ads"><Icon name="vertical"/><span>Anúncios verticais</span></a>
       </nav>
       <button className="primary import-button" onClick={openImport}><Icon name="import"/>Importar vídeo</button>
       <div className="sidebar-status"><span className="status-dot"/><div><strong>Processamento local</strong><small>API conectada em 127.0.0.1</small></div></div>

@@ -1,0 +1,370 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 1,
+  "title": "003 - Quem responde no sábado (IRISAC)",
+  "brand": "irisac",
+  "source": "C:/Users/user/Downloads/IMG_0046.MOV",
+  "language": "pt",
+  "hotwords": "IRISAC fila atendimento recado repetir tudo plano link na bio",
+  "fps": 30,
+  "frame": {
+    "scale": 1.2,
+    "cropX": 0,
+    "cropY": 220,
+    "face": [
+      648,
+      690
+    ]
+  },
+  "tonemap": "auto",
+  "grade": "lotus-dark",
+  "intro": {
+    "seconds": 4.0,
+    "videoLead": 0.2333
+  },
+  "takes": [
+    {
+      "id": "R1",
+      "start": 59.95,
+      "end": 64.0833,
+      "zoom": 1.0,
+      "text": "Fora do *horário,|o *IRISAC|pode mandar|um *recado|com a próxima|janela de *atendimento."
+    },
+    {
+      "id": "R2",
+      "start": 82.55,
+      "end": 85.85,
+      "zoom": 1.06,
+      "text": "Na volta,|a equipe|abre a *fila|e já encontra|a próxima *pergunta."
+    },
+    {
+      "id": "R3",
+      "start": 140.6,
+      "end": 143.1,
+      "zoom": 1.12,
+      "text": "Sem o cliente|ficar tendo que|*repetir *tudo|de novo."
+    },
+    {
+      "id": "D",
+      "start": 153.1,
+      "end": 155.4,
+      "zoom": 1.04,
+      "text": "Monte o seu|*plano do IRISAC|no link|na *bio"
+    }
+  ],
+  "endCard": {
+    "seconds": 3.5
+  },
+  "captions": {
+    "maxWords": 3,
+    "problemUntil": "R1:IRISAC-0.1"
+  },
+  "glitch": [
+    {
+      "at": "R1:IRISAC",
+      "before": 0.09,
+      "after": 0.19
+    },
+    {
+      "at": "end",
+      "before": 0.2,
+      "after": 0.12
+    }
+  ],
+  "music": {
+    "file": "../../../../Clips/_trilhas/kulakovka-party-pop-624646.mp3",
+    "license": "Pixabay Content License; no Content ID label on 2026-11-30; approved by the user",
+    "bpm": 126.05,
+    "dropAt": 15.2,
+    "dropOn": "R1:IRISAC",
+    "ending": {
+      "start": 132.63,
+      "at": "end-0.5",
+      "gainDb": 6,
+      "fadeOutAfter": 3.47,
+      "fadeDur": 0.6
+    }
+  },
+  "mix": {
+    "lufs": -14,
+    "truePeak": -1.5,
+    "musicDb": -5,
+    "sfxDb": -3,
+    "duckThreshold": 0.022,
+    "duckRatio": 4.5
+  },
+  "sfx": [
+    {
+      "type": "typing",
+      "at": 0.55,
+      "until": 2.1,
+      "pan": -0.1
+    },
+    {
+      "type": "pop",
+      "at": 2.25,
+      "freq": 1100,
+      "dur": 0.1,
+      "gain": 0.45
+    },
+    {
+      "type": "whoosh",
+      "at": 2.22,
+      "dur": 0.25,
+      "gain": 0.18,
+      "pan": 0.1
+    },
+    {
+      "type": "tick",
+      "at": 2.75
+    },
+    {
+      "type": "tick",
+      "at": 3.15
+    },
+    {
+      "type": "tick",
+      "at": 3.55
+    },
+    {
+      "type": "whoosh",
+      "at": "R1-0.38",
+      "dur": 0.55,
+      "gain": 0.42,
+      "up": false,
+      "pan": -0.3
+    },
+    {
+      "type": "pop",
+      "at": "R1:horário",
+      "freq": 700,
+      "gain": 0.32,
+      "pan": -0.4
+    },
+    {
+      "type": "glitch",
+      "at": "R1:IRISAC-0.09",
+      "dur": 0.3,
+      "gain": 0.4
+    },
+    {
+      "type": "impact",
+      "at": "R1:IRISAC",
+      "gain": 0.62
+    },
+    {
+      "type": "pop",
+      "at": "R1:recado-0.39",
+      "freq": 1300,
+      "dur": 0.06,
+      "gain": 0.18,
+      "pan": -0.4
+    },
+    {
+      "type": "ding",
+      "at": "R1:recado",
+      "gain": 0.3,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R1:janela",
+      "freq": 800,
+      "gain": 0.3,
+      "pan": -0.4
+    },
+    {
+      "type": "whoosh",
+      "at": "R2-0.65",
+      "dur": 0.45,
+      "gain": 0.45,
+      "pan": -0.3
+    },
+    {
+      "type": "ticks",
+      "at": "R2+0.17",
+      "count": 6,
+      "step": 0.055
+    },
+    {
+      "type": "whoosh",
+      "at": "R2:volta-0.06",
+      "dur": 0.4,
+      "gain": 0.3,
+      "up": false,
+      "pan": 0.2
+    },
+    {
+      "type": "pop",
+      "at": "R2@2",
+      "freq": 650,
+      "dur": 0.1,
+      "gain": 0.32,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R2@2+0.1",
+      "freq": 1000,
+      "dur": 0.06,
+      "gain": 0.16,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R2@2+0.2",
+      "freq": 1000,
+      "dur": 0.06,
+      "gain": 0.16,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R2@2+0.3",
+      "freq": 1000,
+      "dur": 0.06,
+      "gain": 0.16,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "R2:fila-0.2",
+      "gain": 0.42,
+      "pan": -0.3
+    },
+    {
+      "type": "whoosh",
+      "at": "R2:e-0.02",
+      "dur": 0.3,
+      "gain": 0.22,
+      "pan": -0.3
+    },
+    {
+      "type": "pop",
+      "at": "R2:e+0.12",
+      "freq": 1200,
+      "dur": 0.06,
+      "gain": 0.16,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R2:próxima",
+      "freq": 900,
+      "dur": 0.08,
+      "gain": 0.22,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R3:sem",
+      "freq": 1100,
+      "dur": 0.07,
+      "gain": 0.2,
+      "pan": -0.4
+    },
+    {
+      "type": "typing",
+      "at": "R3:sem+0.12",
+      "until": "R3:ficar-0.03",
+      "gain": 0.6,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "R3:ficar",
+      "freq": 1000,
+      "gain": 0.28,
+      "pan": -0.4
+    },
+    {
+      "type": "ding",
+      "at": "R3:repetir",
+      "gain": 0.3,
+      "pan": -0.3
+    },
+    {
+      "type": "whoosh",
+      "at": "D-0.15",
+      "dur": 0.45,
+      "gain": 0.42,
+      "pan": -0.3
+    },
+    {
+      "type": "pop",
+      "at": "D+0.1",
+      "freq": 650,
+      "dur": 0.1,
+      "gain": 0.3,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "D:o",
+      "gain": 0.25,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "D:seu",
+      "gain": 0.25,
+      "pan": -0.4
+    },
+    {
+      "type": "click",
+      "at": "D:plano",
+      "gain": 0.25,
+      "pan": -0.4
+    },
+    {
+      "type": "pop",
+      "at": "D:link",
+      "freq": 1200,
+      "dur": 0.08,
+      "gain": 0.22,
+      "pan": -0.4
+    },
+    {
+      "type": "whoosh",
+      "at": "end-0.23",
+      "dur": 0.5,
+      "gain": 0.45
+    },
+    {
+      "type": "glitch",
+      "at": "end-0.15",
+      "dur": 0.3,
+      "gain": 0.36
+    },
+    {
+      "type": "impact",
+      "at": "end",
+      "gain": 0.7
+    },
+    {
+      "type": "click",
+      "at": "end+1.69",
+      "gain": 0.5
+    },
+    {
+      "type": "pop",
+      "at": "end+1.73",
+      "freq": 500,
+      "dur": 0.14,
+      "gain": 0.3
+    }
+  ],
+  "overlay": {
+    "timeline": "timeline.js"
+  },
+  "cover": {
+    "at": 2.6,
+    "output": "artifacts/vertical-ad/irisac-003/capa.png"
+  },
+  "output": "artifacts/vertical-ad/irisac-003/003 - Quem responde no sábado (skill).mp4",
+  "sources": {
+    "A": {
+      "file": "x.mov"
+    }
+  }
+}
