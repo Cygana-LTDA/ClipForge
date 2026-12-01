@@ -1053,6 +1053,85 @@ Possibilidades:
 Este marco não deve começar apenas porque a tecnologia cabe na VRAM. Ele exige
 ganho comprovado de qualidade ou produtividade sobre o MVP.
 
+### Anúncios verticais — pendências após as melhorias de 01/12/2026
+
+Referência: commit `ac29913` (melhorias do pipeline de anúncio vertical e área
+de escuta do app). Cada item indica o que fazer, a evidência e quando está
+pronto.
+
+#### Decisões do usuário
+
+- Arquivo `Clips\Lote 30-11\Shiva Labs - Notebook na cama\003 - O notebook
+  esquenta só na cama (teste trilha).mp4`: criado pelo bug de cancelamento (já
+  corrigido) durante o teste do app, com a faixa Party Pop, que não foi
+  escolhida para esse vídeo. Pronto quando o usuário decidir manter ou apagar.
+- Escuta humana da fila `review/listen.json` antes de publicar:
+  - Pixel 002 R4: "foi até" × "Até" (possível "foi" fora de quadro);
+  - AtomX D: "bio" ouvido como "Vue";
+  - bordas de corte com voz baixa perto: AtomX H (início), Cygana R4 fim/R5
+    início, Pixel R2 fim/R4 início, Shiva 001 R4 fim;
+  - Shiva 001: legendas "continua/continuar" e "pra/para a";
+  - Shiva teste 002: "usa assim?" (já marcada "confere" no teste do app).
+  Pronto quando cada item estiver marcado na fila.
+- Capa do Pixel em 1,6 s cai numa animação de entrada (aviso do review).
+  Pronto quando outro instante for escolhido e a capa regenerada.
+- Pixel: a oferta "revisão gratuita até 19/12" e a autorização de imagem
+  continuam bloqueando a publicação (ver notas do workspace). Pronto quando
+  ambas forem confirmadas pelo usuário.
+
+#### App / backend
+
+- Processo órfão ao cancelar jobs de transcrição/narração: o runner genérico
+  usa `Process.Kill(entireProcessTree: true)`, que no Windows deixa vivo o neto
+  do lançador da venv. Reusar `ProcessTreeKiller` (há uma proposta de sessão
+  pronta). Pronto quando um teste cancelar o job e não restar processo Python.
+- Refazer o teste como usuário após as correções finais: cancelamento real via
+  HTTP (`POST /api/jobs/{id}/cancel` em job na fila e em execução), tiras de
+  olhar como imagem, âncora padrão da trilha, fontes "não verificadas" (UNC),
+  "Trocar legenda" e conflito de `Idempotency-Key` com corpo diferente. Pronto
+  quando todos os cenários forem exercitados no app e registrados.
+
+#### Skill — qualidade e atrito
+
+Achados do teste ponta a ponta Shiva 002 e da regressão.
+
+- Cenas: faltam cenas específicas (notebook, entrada de ar/ventilação); o
+  termômetro só sobe (permitir descer); nos cortes a cena que sai se sobrepõe à
+  que entra (coordenar saída/entrada). Pronto quando as cenas existirem e o
+  preview mostrar a troca sem sobreposição.
+- `review.py`: a checagem de ditado perto do corte usa só a energia do bruto e
+  ignora o `speakers.json` (discordaram no fim de R4 da Shiva); a revisão
+  automática da Shiva na regressão não chegou a rodar. Pronto quando a checagem
+  combinar as duas fontes e a regressão rodar o review da Shiva.
+- Build: mudar só a caixa/pontuação de uma legenda refaz a etapa `words`
+  (retranscreve tudo, ~5 min). Cachear a transcrição por take; pronto quando
+  uma edição de texto não disparar nova transcrição.
+- `takes.py`: a primeira palavra sai colada ao início do intervalo (erro de
+  borda do Whisper), gerando falsos alertas. Pronto quando a borda for
+  corrigida ou tolerada sem alerta falso.
+- `speakers.py`: limites de frase vindos do Whisper erram (ex.: ditado aparece
+  em 91,00 s; a energia diz 91,45 s); conversa de bastidor perto do limiar vira
+  apresentador; lento (~12 min para 99 s de bruto com a máquina carregada).
+  Pronto quando os limites forem refinados pela energia, o limiar tiver caso de
+  teste e o tempo for medido de novo.
+- `face.py`: detecção de rosto heurística (falha com câmera em movimento, várias
+  pessoas ou rosto fora do centro); `gaze` é sempre `unknown` (não há detector
+  de olhar sem modelo). Pronto quando as limitações estiverem documentadas na
+  Skill ou houver detector local aprovado.
+- `preview.py`: os quadros padrão não pegam o fim de cada cena; `--sample`
+  pequeno corta inícios de take. Pronto quando o preview incluir o fim de cada
+  cena e o início de cada take.
+- Determinismo: o render do Chrome não é 100% função pura de t (ruído ±1, até
+  ~45 dB na tela final conforme a sessão); a mixagem do FFmpeg varia nos
+  últimos ~0,15 s quando as entradas terminam com microdiferenças. Fixar o fim
+  das entradas em `total`; pronto quando dois renders seguidos tiverem áudio
+  idêntico e vídeo dentro da tolerância documentada.
+- IRISAC 003: quadros 481–486 da tela final diferem do exemplo aprovado
+  (provável recentralização do `#eBtn`). Pronto quando confirmado visualmente
+  e o exemplo ou o código ajustado.
+- v2: bruto 4K60 real (Cygana `IMG_0034`, ausente de `_brutos`) não testado;
+  só sintético. Pronto quando o bruto real passar pelo pipeline completo.
+
 ## 6. Política de filas e recursos
 
 A fila atual deve evoluir para classes de recurso, mantendo jobs persistidos
