@@ -1,7 +1,9 @@
 """Music catalog and "swap the track without re-rendering the video" (item 5).
 
   scan   measure every track in Clips/_trilhas (duration, BPM, drop) and create/update
-         catalogo.json (clipforge.track-catalog v1)
+         catalogo.json (clipforge.track-catalog v1; additive fields origin, platforms, approved,
+         outroAt). Tracks made by musicgen.py ("Origem: gerada por código" in the note) keep the
+         exact BPM / drop / outro the generator wrote in the note; the measurement is only logged.
   apply  rebuild music.wav + mix.wav for another licensed track and remux the already rendered
          video with -c:v copy (no frame is re-encoded)
 
@@ -313,8 +315,24 @@ def find_note(audio: Path) -> Path | None:
     return None
 
 
+PLATFORM_NAMES = ("instagram", "facebook", "tiktok", "youtube", "ads")
+
+
+def _num(text: str, label: str) -> float | None:
+    m = re.search(rf"^\s*{label}\s*:\s*(-?\d+(?:[.,]\d+)?)", text, re.M | re.I)
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
 def parse_note(text: str) -> dict:
-    out = {"title": None, "author": None, "sourceUrl": None, "contentIdFree": None}
+    """Licence note -> catalog metadata. Additive fields (v1 readers ignore them):
+    origin     "generated" when the "Origem:" line says the track was made by code (musicgen),
+               "licensed" for any other note (a track without a note gets None in the scan)
+    platforms  names from a "Plataformas:" line (instagram, facebook, tiktok, youtube, ads), else None
+    approved   False when an "Aprovação:" line says "pendente", True for any other text, None without the line
+    bpm / dropAt / outroAt  only for generated tracks: the exact values the generator wrote
+               ("BPM:", "Virada:", "Final:")"""
+    out = {"title": None, "author": None, "sourceUrl": None, "contentIdFree": None,
+           "origin": "licensed", "platforms": None, "approved": None}
     m = re.search(r'^\s*Faixa:\s*"([^"]+)"\s*,\s*de\s+(.+?)\s*$', text, re.M | re.I)
     if m:
         out["title"], out["author"] = m.group(1).strip(), m.group(2).strip()
@@ -333,6 +351,18 @@ def parse_note(text: str) -> dict:
             out["contentIdFree"] = True
         elif "registered" in v or "registrad" in v:
             out["contentIdFree"] = False
+    m = re.search(r"^\s*Origem\s*:\s*(.+)$", text, re.M | re.I)
+    if m and re.search(r"gerad[ao] por c[óo]digo|musicgen|generated", m.group(1), re.I):
+        out["origin"] = "generated"
+    m = re.search(r"^\s*Plataformas?\s*:\s*(.+)$", text, re.M | re.I)
+    if m:
+        found = [p for p in PLATFORM_NAMES if re.search(rf"\b{p}\b", m.group(1), re.I)]
+        out["platforms"] = found or None
+    m = re.search(r"^\s*Aprova[çc][ãa]o\s*:\s*(.+)$", text, re.M | re.I)
+    if m:
+        out["approved"] = not re.search(r"pendente|pending|n[ãa]o aprovad", m.group(1), re.I)
+    if out["origin"] == "generated":
+        out["bpm"], out["dropAt"], out["outroAt"] = _num(text, "BPM"), _num(text, "Virada"), _num(text, "Final")
     return out
 
 
@@ -358,33 +388,66 @@ def write_atomic(path: Path, obj) -> None:
     os.replace(tmp, path)
 
 
+def new_catalog() -> dict:
+    return {"schema": CATALOG_SCHEMA, "version": 1, "tracks": []}
+
+
+def scan_track(cat: dict, f: Path) -> dict:
+    """Measure one audio file and create/update its catalog entry (in place); returns the entry."""
+    note = find_note(f)
+    meta = parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {"origin": None}
+    generated = meta.get("origin") == "generated"
+    try:
+        m = analyze(f)
+    except RuntimeError:
+        if not generated:
+            raise
+        m = None                     # e.g. a very short generated track: the note has the exact values
+    t = next((x for x in cat["tracks"] if x["id"] == f.stem), None)
+    if t is None:
+        t = {"id": f.stem, "file": f.name, "title": None, "author": None, "sourceUrl": None,
+             "licenseNote": None, "contentIdFree": None}
+        cat["tracks"].append(t)
+    # metadata is filled only where the catalog has nothing: a human edit is never replaced
+    for k in ("title", "author", "sourceUrl", "contentIdFree", "origin", "platforms"):
+        if t.get(k) is None and meta.get(k) is not None:
+            t[k] = meta[k]
+    for k in ("origin", "platforms"):
+        t.setdefault(k, None)
+    # approval follows the note (a pending generated track becomes approved when the note says so),
+    # but an approval already recorded in the catalog is never taken back by the scan
+    if t.get("approved") is not True and meta.get("approved") is not None:
+        t["approved"] = meta["approved"]
+    if t.get("licenseNote") is None and note:
+        t["licenseNote"] = note.name
+    duration = m["duration"] if m else round(probe_duration(f), 3)
+    if generated and meta.get("bpm") and meta.get("dropAt") is not None:
+        t.update({"duration": duration, "bpm": meta["bpm"], "dropAt": meta["dropAt"], "measuredAt": now_iso()})
+        if meta.get("outroAt") is not None:
+            t["outroAt"] = meta["outroAt"]
+        check = f"medido: {m['bpm']:.2f} BPM, virada {m['dropAt']:.2f} s; {confidence(m)}" if m else "medição indisponível"
+        adlib.log(f"{f.name}: gerada por código, {duration:.1f} s, {meta['bpm']} BPM, drop {meta['dropAt']:.3f} s, "
+                  f"final {meta.get('outroAt')} s (valores do gerador; {check}); "
+                  f"aprovada: {'sim' if t.get('approved') else 'NÃO (ouvir antes de usar)'}")
+    else:
+        if m is None:
+            raise RuntimeError(f"{f}: no measurement and no declared BPM/drop")
+        t.update({"duration": m["duration"], "bpm": m["bpm"], "dropAt": m["dropAt"], "measuredAt": now_iso()})
+        adlib.log(f"{f.name}: {m['duration']:.1f} s, {m['bpm']:.2f} BPM, drop {m['dropAt']:.2f} s "
+                  f"(fase do bumbo {m['check']['kickPhase']:.3f}); {confidence(m)}; "
+                  f"licença: {t.get('licenseNote') or 'NENHUMA (não aplicável)'}")
+    return t
+
+
 def cmd_scan(args) -> int:
     folder = Path(args.dir).resolve() if args.dir else DEFAULT_DIR
     if not folder.is_dir():
         raise SystemExit(f"folder not found: {folder}")
     cpath = folder / CATALOG_NAME
-    cat = load_catalog(cpath) if cpath.exists() else {"schema": CATALOG_SCHEMA, "version": 1, "tracks": []}
-    by_id = {t["id"]: t for t in cat["tracks"]}
+    cat = load_catalog(cpath) if cpath.exists() else new_catalog()
     files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXT and not p.name.startswith("."))
     for i, f in enumerate(files):
-        m = analyze(f)
-        note = find_note(f)
-        meta = parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {}
-        t = by_id.get(f.stem)
-        if t is None:
-            t = {"id": f.stem, "file": f.name, "title": None, "author": None, "sourceUrl": None,
-                 "licenseNote": None, "contentIdFree": None}
-            cat["tracks"].append(t); by_id[f.stem] = t
-        # metadata is filled only where the catalog has nothing: a human edit is never replaced
-        for k in ("title", "author", "sourceUrl", "contentIdFree"):
-            if t.get(k) is None and meta.get(k) is not None:
-                t[k] = meta[k]
-        if t.get("licenseNote") is None and note:
-            t["licenseNote"] = note.name
-        t.update({"duration": m["duration"], "bpm": m["bpm"], "dropAt": m["dropAt"], "measuredAt": now_iso()})
-        adlib.log(f"{f.name}: {m['duration']:.1f} s, {m['bpm']:.2f} BPM, drop {m['dropAt']:.2f} s "
-                  f"(fase do bumbo {m['check']['kickPhase']:.3f}); {confidence(m)}; "
-                  f"licença: {t.get('licenseNote') or 'NENHUMA (não aplicável)'}")
+        scan_track(cat, f)
         progress(100 * (i + 1) / max(1, len(files)))
     for t in cat["tracks"]:
         if not (folder / t["file"]).exists():
@@ -392,6 +455,22 @@ def cmd_scan(args) -> int:
     write_atomic(cpath, cat)
     adlib.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
     return 0
+
+
+def register(folder: Path, files: list[Path]) -> dict:
+    """Add/update only `files` in folder/catalogo.json (musicgen.py --register); every other entry
+    is kept as it is. Returns the catalog."""
+    folder = Path(folder).resolve()
+    cpath = folder / CATALOG_NAME
+    cat = load_catalog(cpath) if cpath.exists() else new_catalog()
+    for f in files:
+        f = Path(f).resolve()
+        if f.parent != folder:
+            raise ValueError(f"{f} is not inside {folder}")
+        scan_track(cat, f)
+    write_atomic(cpath, cat)
+    adlib.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
+    return cat
 
 
 # ---------------------------------------------------------------- apply
@@ -435,7 +514,13 @@ def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
         adlib.log(f"{tid}: not in a catalog, measured now: {bpm} BPM, drop {da} s")
     if not isinstance(da, (int, float)) or da < 0:
         raise SystemExit(f"track '{tid}': invalid dropAt {da!r}")
-    return {"id": tid, "path": path, "licenseNote": note.name, "bpm": bpm, "dropAt": float(da)}
+    meta = parse_note(note.read_text(encoding="utf-8", errors="replace"))
+    origin = entry.get("origin", meta["origin"]) if entry else meta["origin"]
+    approved = entry.get("approved", meta["approved"]) if entry else meta["approved"]
+    if origin == "generated" and approved is not True:
+        adlib.log(f"! {tid}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
+    return {"id": tid, "path": path, "licenseNote": note.name, "bpm": bpm, "dropAt": float(da),
+            "origin": origin, "approved": approved}
 
 
 def load_stems(work: Path) -> dict | None:
@@ -541,7 +626,7 @@ def cmd_apply(args) -> int:
     elapsed = time.monotonic() - t0
     res = {"output": str(out), "lufs": lufs, "truePeak": tp, "trackId": tr["id"], "dropOn": round(drop_on, 3), "dropAt": tr["dropAt"]}
     manifest = {**res, "dropOnAnchor": drop_on_spec, "trackStart": round(tr["dropAt"] - drop_on, 3), "bpm": tr["bpm"],
-                "licenseNote": tr["licenseNote"], "edit": str(ed.path), "video": str(video), "videoSource": "stems" if stems else "delivered",
+                "licenseNote": tr["licenseNote"], "origin": tr["origin"], "approved": tr["approved"], "edit": str(ed.path), "video": str(video), "videoSource": "stems" if stems else "delivered",
                 "mix": mix, "videoPacketsIdentical": same, "seconds": round(elapsed, 2), "createdAt": now_iso()}
     write_atomic(mdir / "apply.json", manifest)
     adlib.log(f"wrote {out} ({lufs} LUFS, TP {tp} dBFS, {elapsed:.1f} s, video packets identical)")

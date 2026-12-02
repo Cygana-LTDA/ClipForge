@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "music.py"
+MUSICGEN = Path(__file__).resolve().parents[1] / "scripts" / "musicgen.py"
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                 reason="ffmpeg/ffprobe not on PATH")
@@ -121,7 +122,11 @@ def test_scan_measures_tempo_drop_and_licence(catalog):
     assert t["licenseNote"] == f"{TRACK_ID} - licença.txt"
     assert (t["title"], t["author"], t["sourceUrl"]) == ("Synth Pop", "Teste", "https://example.invalid/synth-pop-128/")
     assert t["contentIdFree"] is True
-    assert {x["id"]: x for x in catalog["tracks"]}["sem-licenca"]["licenseNote"] is None
+    # additive v1 fields: a third-party note is "licensed"; no "Plataformas:" line -> unknown
+    assert t["origin"] == "licensed" and t["platforms"] is None and t.get("approved") is None
+    assert "outroAt" not in t
+    nolic = {x["id"]: x for x in catalog["tracks"]}["sem-licenca"]
+    assert nolic["licenseNote"] is None and nolic["origin"] is None and nolic["platforms"] is None
 
 
 def test_rescan_keeps_entries_and_human_metadata(media, catalog):
@@ -144,6 +149,60 @@ def test_scan_refuses_invalid_catalog(tmp_path):
     r = music("scan", "--dir", tmp_path)
     assert r.returncode != 0
     assert json.loads((tmp_path / "catalogo.json").read_text())["schema"] == "outro"
+
+
+def test_parse_note_origin_platforms_approval():
+    sys.path.insert(0, str(SCRIPT.parent))
+    import music as mu
+    lic = mu.parse_note('Faixa: "X", de Y\nLicença: Pixabay Content License\n')
+    assert (lic["origin"], lic["platforms"], lic["approved"]) == ("licensed", None, None)
+    gen = mu.parse_note('Faixa: "Tech Pulse 120 BPM (seed 1)", de ClipForge musicgen\n'
+                        "Origem: gerada por código (ClipForge musicgen), uso livre em todas as plataformas e anúncios\n"
+                        "Plataformas: instagram, facebook, tiktok, youtube, ads\nContent ID: sem registro\n"
+                        "BPM: 120.0\nVirada: 5.000 s\nFinal: 26.000 s (cadência)\nAprovação: pendente (ouça)\n")
+    assert gen["origin"] == "generated" and gen["platforms"] == ["instagram", "facebook", "tiktok", "youtube", "ads"]
+    assert (gen["bpm"], gen["dropAt"], gen["outroAt"]) == (120.0, 5.0, 26.0)
+    assert gen["approved"] is False and gen["contentIdFree"] is True and gen["sourceUrl"] is None
+    ok = mu.parse_note("Origem: gerada por código\nAprovação: aprovada pelo usuário em 02/12/2026\n")
+    assert ok["approved"] is True
+
+
+@pytest.fixture(scope="module")
+def generated(tmp_path_factory):
+    """A musicgen track (12 s, drop at 5 s) registered in its own track folder, then a full scan."""
+    folder = tmp_path_factory.mktemp("geradas")
+    r = subprocess.run([sys.executable, str(MUSICGEN), "--mood", "tech-pulse", "--duration", "12", "--drop-at", "5",
+                        "--seed", "9", "--register", "--dir", str(folder), "--id", "gerada-teste", "--json"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert r.returncode == 0, r.stderr
+    info = json.loads(r.stdout.strip().splitlines()[-1])
+    r = music("scan", "--dir", folder)
+    assert r.returncode == 0, r.stderr
+    return {"dir": folder, "info": info, "catalog": json.loads((folder / "catalogo.json").read_text(encoding="utf-8"))}
+
+
+def test_scan_reads_generated_track_from_its_note(generated):
+    t = {x["id"]: x for x in generated["catalog"]["tracks"]}["gerada-teste"]
+    info = generated["info"]
+    assert t["file"] == "gerada-teste.wav" and t["licenseNote"] == "gerada-teste - licença.txt"
+    assert t["origin"] == "generated" and t["platforms"] == ["instagram", "facebook", "tiktok", "youtube", "ads"]
+    assert t["approved"] is False and t["contentIdFree"] is True
+    # exact generator values, not the measurement
+    assert (t["bpm"], t["dropAt"], t["outroAt"]) == (info["bpm"], info["dropAt"], info["outroAt"])
+    assert t["duration"] == pytest.approx(12.0, abs=0.01)
+
+
+def test_scan_takes_approval_from_the_note(generated, tmp_path):
+    folder = tmp_path / "trilhas"
+    shutil.copytree(generated["dir"], folder)
+    note = folder / "gerada-teste - licença.txt"
+    lines = [("Aprovação: aprovada pelo usuário em 02/12/2026" if ln.startswith("Aprovação:") else ln)
+             for ln in note.read_text(encoding="utf-8").splitlines()]
+    note.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    r = music("scan", "--dir", folder)
+    assert r.returncode == 0, r.stderr
+    t = json.loads((folder / "catalogo.json").read_text(encoding="utf-8"))["tracks"][0]
+    assert t["approved"] is True
 
 
 def apply(media, out, *extra):
@@ -189,6 +248,21 @@ def test_apply_refuses_to_overwrite(media, catalog):
     r = apply(media, out, "--track", TRACK_ID)
     assert r.returncode != 0 and "exists" in r.stderr
     assert out.read_bytes() == b"nao mexa"
+
+
+def test_apply_generated_track(media, catalog, generated):
+    """A generated track goes through apply like a licensed one; the manifest records its origin
+    and the pending approval is logged as a warning (it does not block a listening copy)."""
+    out = media["root"] / "saida" / "003 - gerada.mp4"
+    r = music("apply", media["edit"], "--work", media["work"], "--dir", generated["dir"], "--track", "gerada-teste",
+              "--output", out, "--json")
+    assert r.returncode == 0, r.stderr
+    res = json.loads(r.stdout.strip().splitlines()[-1])
+    assert res["dropAt"] == 5.0 and res["dropOn"] == pytest.approx(4.0)
+    assert "aprova" in (r.stdout + r.stderr).lower()
+    manifest = json.loads((media["work"] / "music" / "gerada-teste" / "apply.json").read_text(encoding="utf-8"))
+    assert manifest["origin"] == "generated" and manifest["approved"] is False
+    assert video_md5(out) == video_md5(media["delivered"])
 
 
 def test_apply_refuses_track_without_licence(media, catalog):
