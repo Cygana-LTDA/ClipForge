@@ -36,7 +36,7 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font
 .hl{font-weight:800;font-size:92px;line-height:1.08;text-align:center;letter-spacing:-1px;text-shadow:0 6px 24px rgba(0,0,0,.5)}
 .w{display:inline-block;margin:0 10px;transform-origin:50% 70%}
 .pill{padding:0 18px 6px;border-radius:18px;text-shadow:none}
-.pill.g{background:var(--problem)}
+.pill.g{background:var(--problem);color:var(--problemInk,#fff)}   /* problemInk: optional kit colour for text on --problem (light problem colours) */
 .pill.p{background:var(--accentDeep);box-shadow:0 6px 24px rgba(var(--accentRgb),.45)}
 /* phone (WhatsApp-style chat; fictitious data only) */
 #phone{left:0;top:0;width:600px;height:1080px;transform-origin:0 0;border-radius:66px;background:#050505;padding:14px;box-shadow:0 40px 120px rgba(0,0,0,.65),0 0 0 2px rgba(255,255,255,.10) inset}
@@ -90,6 +90,20 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font
 #capLine{position:absolute;transform:translateY(-50%);white-space:nowrap;font-weight:800;font-size:64px;letter-spacing:-.5px;text-shadow:0 4px 14px rgba(0,0,0,.75),0 0 3px rgba(0,0,0,.6)}
 #capLine .w{margin:0 9px}
 .gbar{position:absolute;left:0;right:0}
+/* Safe layout (2026-12-02): body.safe-layout is set by engine.js when timing.js has safeLayout,
+   i.e. the edit declares destinations with Meta ads, TikTok or Shorts (build.layout_keys). It moves
+   what the historical layout puts in their covered zones into x 120-780 x y 288-1248. !important
+   because these elements carry inline positions; edits without destinations never get the class,
+   so the approved videos render unchanged. The end-card button centre moves from y 1112 to y 978:
+   timelines aim cursor and ripple at END_BTN_Y (engine.js). */
+body.safe-layout #hook{top:305px !important}
+body.safe-layout #logoFlash{left:130px !important}
+body.safe-layout #eLogo{top:420px !important;left:380px !important;width:320px !important}
+body.safe-layout #eT1{top:770px !important;font-size:54px !important}
+body.safe-layout #eBtn{top:930px !important;height:96px !important;min-width:430px !important;font-size:34px !important}
+body.safe-layout #eRing{inset:-10px !important}
+body.safe-layout #eSub{top:1070px !important;left:300px !important;right:300px !important;font-size:30px !important;line-height:1.25}
+body.safe-layout #eChev{top:1170px !important}
 </style></head>
 <body><div id="stage">
 

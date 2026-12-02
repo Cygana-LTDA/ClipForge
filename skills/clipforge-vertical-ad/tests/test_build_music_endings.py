@@ -138,3 +138,19 @@ def test_stage_music_outro_ends_on_the_outro(tmp_path):
         return np.fft.rfftfreq(len(x), 1 / sr)[spec.argmax()]
     assert abs(peak_freq(a[int(3.2 * sr):int(3.9 * sr)]) - 1760) < 20       # outro at total - 1 s
     assert abs(peak_freq(a[int(1.0 * sr):int(2.8 * sr)]) - 440) < 20
+
+
+@needs_ffmpeg
+def test_stage_music_warns_while_a_generated_track_is_not_approved(tmp_path, capsys):
+    # Shiva Labs 0212-v2: a pending musicgen track went into a delivery without any warning
+    _tone(tmp_path / "gen.wav", [(440, 6.0), (1760, 1.0)])
+    note = tmp_path / "gen - licença.txt"
+    note.write_text(GEN_NOTE.format(outro=6.0), encoding="utf-8")
+    ed = _edit(tmp_path, {"file": "gen.wav", "license": "gerada", "dropAt": 1.0, "dropOn": "R1", "ending": "outro"})
+    assert build.music_track(ed, ed.data["music"])["approved"] is False
+    build.stage_music(ed, ed.data["music"], tmp_path)
+    assert "sem aprovação" in capsys.readouterr().out
+    note.write_text(GEN_NOTE.format(outro=6.0).replace("Aprovação: pendente", "Aprovação: Leon, 02/12/2026"), encoding="utf-8")
+    assert build.music_track(ed, ed.data["music"])["approved"] is True
+    build.stage_music(ed, ed.data["music"], tmp_path)
+    assert "sem aprovação" not in capsys.readouterr().out

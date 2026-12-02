@@ -130,17 +130,65 @@ LUMA_DEV = 12.0            # |take luma - median| above this (0-255) flags a tak
 SAT_DEV = 0.20             # relative saturation deviation from the median
 BLACK_MAX = 8.0            # % of pixels at Y' <= 3
 WHITE_MAX = 2.0            # % of pixels at Y' >= 252
+# White balance (2026-12-02, Shiva Labs 0212-v2): the user saw the warm raw as "red/saturated" while
+# luma, blacks and saturation all passed. The bright, unclipped pixels of a frame (luma between its
+# 70th and 97th percentile, no channel >= 250: wall, ceiling, paper, a white laptop) are assumed to
+# be neutral; their mean R-G and B-G (0-255) is the colour cast. Heuristic: a scene whose bright
+# areas are really coloured (a red wall) reads as a cast. Measured: 003 +8.7/-24.4 and 005
+# +4.1/-17.2 (looked red), the balanced 009 -0.3/-0.4.
+WB_BRIGHT = (70.0, 97.0)   # percentiles of the frame's luma that count as "bright"
+WB_MAX = 8.0               # |median R-G| or |median B-G| above this: the whole edit has a cast
+WB_DEV = 6.0               # |take - median| above this: the cast changes between takes
+
+
+def white_cast(f: np.ndarray) -> tuple[float, float] | None:
+    """(R-G, B-G) of the bright unclipped pixels of float RGB frames (N, H, W, 3), or None."""
+    y = 0.2126 * f[..., 0] + 0.7152 * f[..., 1] + 0.0722 * f[..., 2]
+    picked = []
+    for i in range(f.shape[0]):
+        lo, hi = np.percentile(y[i], WB_BRIGHT)
+        m = (y[i] >= lo) & (y[i] <= hi) & (f[i].max(axis=-1) < 250)
+        if m.any():
+            picked.append(f[i][m])
+    if not picked:
+        return None
+    c = np.concatenate(picked).mean(axis=0)
+    return round(float(c[0] - c[1]), 1), round(float(c[2] - c[1]), 1)
 
 
 def frame_stats(rgb: np.ndarray) -> dict:
     """rgb: (N, H, W, 3) uint8 full-range RGB. Mean luma Y' (BT.709 weights on the gamma-encoded
-    values, 0-255), % clipped blacks (Y' <= 3) and whites (Y' >= 252), mean HSV saturation."""
+    values, 0-255), % clipped blacks (Y' <= 3) and whites (Y' >= 252), mean HSV saturation and the
+    white cast (whiteRG/whiteBG, see white_cast; None when nothing bright is unclipped)."""
     f = rgb.astype(np.float32)
     y = 0.2126 * f[..., 0] + 0.7152 * f[..., 1] + 0.0722 * f[..., 2]
     mx, mn = f.max(axis=-1), f.min(axis=-1)
     sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
+    wc = white_cast(f)
     return {"luma": round(float(y.mean()), 1), "blacks": round(float((y <= 3).mean() * 100), 2),
-            "whites": round(float((y >= 252).mean() * 100), 2), "saturation": round(float(sat.mean()), 3)}
+            "whites": round(float((y >= 252).mean() * 100), 2), "saturation": round(float(sat.mean()), 3),
+            "whiteRG": wc[0] if wc else None, "whiteBG": wc[1] if wc else None}
+
+
+def cast_advice(rg: float, bg: float) -> str | None:
+    """Direction of a white cast and the `grade` field that corrects it, or None when neutral.
+    Blue against green/red decides warm vs cool (temperature); a red AND blue excess over green is
+    magenta and a deficit is green (tint: + is magenta, - is green in adlib.grade_filter)."""
+    if abs(rg) <= WB_MAX and abs(bg) <= WB_MAX:
+        return None
+    if rg > WB_MAX and bg > WB_MAX:
+        hint = "magenta: corrija com grade.tint negativo"
+    elif rg < -WB_MAX and bg < -WB_MAX:
+        hint = "verde: corrija com grade.tint positivo"
+    elif bg < -WB_MAX or (rg > WB_MAX and bg <= 0):
+        hint = "quente (amarelo/vermelho): esfrie com grade.temperature negativo"
+    elif bg > WB_MAX or (rg < -WB_MAX and bg >= 0):
+        hint = "frio (azul/ciano): aqueça com grade.temperature positivo"
+    elif rg > WB_MAX:
+        hint = "avermelhado: grade.tint negativo ou grade.temperature negativo"
+    else:
+        hint = "esverdeado: grade.tint positivo"
+    return f"branco não neutro (R-G {rg:+.1f}, B-G {bg:+.1f}; 0 = neutro): {hint}"
 
 
 def take_frames(takes: list[dict], fps: int) -> dict[str, list[int]]:
@@ -153,17 +201,33 @@ def take_frames(takes: list[dict], fps: int) -> dict[str, list[int]]:
     return out
 
 
-def decode_frames(video: Path, frames: list[int]) -> np.ndarray:
+# ffmpeg's expression parser rejects a select with too many "+eq(n,N)" terms (it failed between 100
+# and 140 terms, i.e. any video over ~25 s at SAMPLE_EVERY 6: Shiva Labs 0112/0212-v2 had no colour
+# QC). The frames are decoded in chunks well under that limit; the result is the same array.
+DECODE_CHUNK = 60
+
+
+def _decode_chunk(video: Path, frames: list[int]) -> np.ndarray:
     w, h = SMALL
     sel = "+".join(f"eq(n\\,{n})" for n in frames)
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select='{sel}',scale={w}:{h}:flags=area,format=rgb24",
                         "-fps_mode", "vfr", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
     if r.returncode != 0:
-        raise RuntimeError(f"ffmpeg decode failed: {r.stderr.decode('utf-8', 'replace')[-600:]}")
+        # ffmpeg echoes the filter expression: keep the head (the actual error) and the tail
+        err = r.stderr.decode("utf-8", "replace").strip()
+        raise RuntimeError(f"ffmpeg decode failed: {err if len(err) <= 600 else err[:300] + ' … ' + err[-300:]}")
     a = np.frombuffer(r.stdout, np.uint8)
     if len(a) != len(frames) * w * h * 3:
         raise RuntimeError(f"decoded {len(a) // (w * h * 3)} frames of {video.name}, expected {len(frames)}")
     return a.reshape(len(frames), h, w, 3)
+
+
+def decode_frames(video: Path, frames: list[int]) -> np.ndarray:
+    """The listed frame numbers (sorted, unique) of `video` as small RGB arrays, in order."""
+    w, h = SMALL
+    if not frames:
+        return np.zeros((0, h, w, 3), np.uint8)
+    return np.concatenate([_decode_chunk(video, frames[i:i + DECODE_CHUNK]) for i in range(0, len(frames), DECODE_CHUNK)])
 
 
 def flag_takes(stats: list[dict]) -> list[dict]:
@@ -173,6 +237,9 @@ def flag_takes(stats: list[dict]) -> list[dict]:
         return stats
     ml = float(np.median([s["luma"] for s in stats]))
     ms = float(np.median([s["saturation"] for s in stats]))
+    wb = [s for s in stats if s.get("whiteRG") is not None]
+    mrg = float(np.median([s["whiteRG"] for s in wb])) if wb else None
+    mbg = float(np.median([s["whiteBG"] for s in wb])) if wb else None
     for s in stats:
         fl = []
         if len(stats) > 1 and abs(s["luma"] - ml) > LUMA_DEV:
@@ -183,6 +250,10 @@ def flag_takes(stats: list[dict]) -> list[dict]:
             fl.append(f"pretos estourados {s['blacks']:.1f}%")
         if s["whites"] > WHITE_MAX:
             fl.append(f"brancos estourados {s['whites']:.1f}%")
+        if len(wb) > 1 and s.get("whiteRG") is not None:
+            d = max(abs(s["whiteRG"] - mrg), abs(s["whiteBG"] - mbg))
+            if d > WB_DEV:
+                fl.append(f"branco R-G {s['whiteRG'] - mrg:+.0f} / B-G {s['whiteBG'] - mbg:+.0f} vs mediana")
         s["flags"] = fl
     return stats
 
@@ -199,9 +270,18 @@ def color_report(video: Path, takes: list[dict], fps: int, source: str) -> dict:
         fr = per[k["id"]]
         if fr:
             stats.append({"id": k["id"], **frame_stats(arr[[idx[n] for n in fr]])})
-    return {"source": source, "takes": flag_takes(stats),
-            "median": {"luma": round(float(np.median([s["luma"] for s in stats])), 1),
-                       "saturation": round(float(np.median([s["saturation"] for s in stats])), 3)} if stats else None}
+    flag_takes(stats)
+    rep = {"source": source, "takes": stats,
+           "median": {"luma": round(float(np.median([s["luma"] for s in stats])), 1),
+                      "saturation": round(float(np.median([s["saturation"] for s in stats])), 3)} if stats else None,
+           "white": None, "cast": None}
+    wb = [s for s in stats if s.get("whiteRG") is not None]
+    if wb:
+        rg = round(float(np.median([s["whiteRG"] for s in wb])), 1)
+        bg = round(float(np.median([s["whiteBG"] for s in wb])), 1)
+        rep["white"] = {"rg": rg, "bg": bg}
+        rep["cast"] = cast_advice(rg, bg)          # one edit-wide warning, not one per take
+    return rep
 
 
 # ------------------------------------------------------------------ audio
@@ -291,9 +371,11 @@ def format_summary(rep: dict) -> str:
                  f"maior vazio {_fmt(r.get('maxGap'))} s")
     c = rep.get("color") or {}
     if c.get("takes"):
-        L.append(f"cor por trecho ({c.get('source')}):  trecho  luma  pretos%  brancos%  sat   alerta")
+        L.append(f"cor por trecho ({c.get('source')}):  trecho  luma  pretos%  brancos%  sat   branco R-G/B-G  alerta")
         for s in c["takes"]:
-            L.append(f"  {s['id']:<8} {s['luma']:5.1f} {s['blacks']:7.2f} {s['whites']:8.2f} {s['saturation']:5.3f}  {'; '.join(s.get('flags') or []) or 'ok'}")
+            wb = "-" if s.get("whiteRG") is None else f"{s['whiteRG']:+.0f}/{s['whiteBG']:+.0f}"
+            L.append(f"  {s['id']:<8} {s['luma']:5.1f} {s['blacks']:7.2f} {s['whites']:8.2f} {s['saturation']:5.3f}  {wb:>14}  "
+                     f"{'; '.join(s.get('flags') or []) or 'ok'}")
     z = rep.get("safeZones") or {}
     if z:
         L.append(f"áreas seguras ({', '.join(z.get('destinations', []))}): {len(z.get('violations', []))} saída(s)"

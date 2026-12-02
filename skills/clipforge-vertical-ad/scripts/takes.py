@@ -10,7 +10,8 @@ For each START:END range (seconds in the raw file, give ~0.5 s of slack around t
 
 Face (see face.py): ``--face x,y`` > ``--edit edit.json`` (frame.face) > the face in
 ``<work>/speakers.json`` for the same source > heuristic detection > the legacy fixed crop.
-Threshold: ``--threshold`` > ``<work>/speakers.json`` for the same source (its threshold when
+Threshold: ``--threshold`` > ``<work>/speakers.json`` for the same source (v1, or a legacy v0 map
+re-decided from its word levels by legacy_map; its threshold when
 split, else its floor: a one-voice take only flags words below the floor) > -27 dB.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/takes.py SOURCE --work DIR
@@ -22,7 +23,7 @@ from pathlib import Path
 
 import adlib
 import face as facelib
-from speakers import measure_levels
+from speakers import DEFAULT_FLOOR, measure_levels, speaker_threshold
 
 MOTION_CONTEXT = 3.0
 
@@ -42,7 +43,8 @@ def parse_range(rng: str) -> tuple[float, float]:
 
 
 def speaker_map(work: Path, source: str) -> dict | None:
-    """The speakers.json of this work dir when it is a v1 map of the same source (else None)."""
+    """The speakers.json of this work dir when it is a map of the same source (v1, or a legacy
+    v0 map re-decided by legacy_map), else None."""
     p = work / "speakers.json"
     if not p.exists():
         return None
@@ -50,8 +52,12 @@ def speaker_map(work: Path, source: str) -> dict | None:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
-    if d.get("schema") != "clipforge.speaker-map" or d.get("version") != 1:
-        return None      # legacy maps had no split/floor/face: their threshold may be a bad split
+    if "schema" not in d:
+        d = legacy_map(d)
+        if d is None:
+            return None
+    elif d.get("schema") != "clipforge.speaker-map" or d.get("version") != 1:
+        return None
     try:
         same = Path(d["source"]).resolve() == Path(source).resolve()
     except (KeyError, TypeError, OSError):
@@ -59,14 +65,35 @@ def speaker_map(work: Path, source: str) -> dict | None:
     return d if same else None
 
 
+def legacy_map(d: dict) -> dict | None:
+    """A legacy speakers.json (v0: no schema, lote 30/11) in the v1 shape takes.py reads, or None.
+
+    The contract reads v0 maps (docs/index.html, clipforge.speaker-map). Their own `threshold` is
+    NOT trusted: v0 always split the take in two k-means groups, which cut one voice in half
+    (Pixel IMG_0016). The split is re-decided from the word levels the map stored, with the same
+    rule as speakers.py v1 (speaker_threshold: low group below the floor and >= min_sep dB away);
+    a map without measurable words gives None (default threshold). Face fields stay absent."""
+    if not isinstance(d.get("source"), str):
+        return None
+    levels = [float(w["db"]) for w in d.get("words") or []
+              if isinstance(w, dict) and isinstance(w.get("db"), (int, float)) and w["db"] > -90]
+    if len(levels) < 2:
+        return None
+    dec = speaker_threshold(levels)
+    return {"source": d["source"], "schema": "clipforge.speaker-map", "version": 0, "legacy": True,
+            "threshold": dec["threshold"], "split": dec["split"], "floorDb": DEFAULT_FLOOR,
+            "legacyThreshold": d.get("threshold"), "reason": dec["reason"]}
+
+
 def pick_threshold(arg: float | None, smap: dict | None) -> tuple[float, str]:
     if arg is not None:
         return arg, "--threshold"
     if smap and isinstance(smap.get("threshold"), (int, float)) and isinstance(smap.get("split"), bool):
+        name = "speakers.json legado (re-decidido)" if smap.get("legacy") else "speakers.json"
         if smap["split"]:
-            return float(smap["threshold"]), "speakers.json (two voices)"
+            return float(smap["threshold"]), f"{name} (two voices)"
         if isinstance(smap.get("floorDb"), (int, float)):
-            return float(smap["floorDb"]), "speakers.json floor (one voice)"
+            return float(smap["floorDb"]), f"{name} floor (one voice)"
     return LEGACY_THRESHOLD, "default"
 
 

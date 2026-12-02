@@ -6,8 +6,9 @@
     "accentDeep": "#A5131D",
     "accentHi": "#EB7B88",
     "accentLight": "#F09CA6",
-    "problem": "#E07B00",
-    "bg": "#0A0A0A"
+    "problem": "#EB7B88",
+    "bg": "#0A0A0A",
+    "problemInk": "#0A0A0A"
   },
   "font": {
     "family": "Exo 2",
@@ -23,9 +24,9 @@
     "Slogan: \"Cuidado dos deuses\". Main call to action in the manual: \"Solicite um diagnóstico\". Campaign destination: lotussquad.com/shiva-labs (shivalabs.com.br is not used as a destination, decision of 2026-11-30).",
     "accent #BE1622 is \"Vermelho Shiva Labs\" (manual page 2, Paleta de cores). The manual states Shiva Labs shares the Lotus Squad palette (page 2 Paleta de cores; page 3 \"Mesmo vermelho, mesmos cinzas e mesma tipografia\"), so this red is the client's own colour by the manual, not a Lotus substitution.",
     "accentHi #EB7B88 is \"Rosa Destaque\" (manual page 2, Paleta de cores): the digital highlight for keywords, numbers and links on dark backgrounds.",
+    "problem #EB7B88 (problem phase: caption pills, ticks, alerts) is «Rosa Destaque», the manual's highlight for keywords on dark backgrounds; it replaced the functional amber #E07B00 on 2026-12-02 (user: an orange pill with dark text recalls another, unwanted brand; keep any problem colour away from orange). problemInk #0A0A0A («Preto») is the text on it: 7.6:1 (white would be 2.6:1). The phase still turns to accentDeep red at the brand glitch.",
     "accentDeep #A5131D is derived: #BE1622 at HSL lightness 36% (white text 8.1:1). accentLight #F09CA6 is derived: Rosa Destaque mixed 25% with white.",
     "bg #0A0A0A is \"Preto\" (manual page 2, Paleta de cores; Estilo visual: \"Base em #0A0A0A\"). Symbol grey #DDDDDD is \"Cinza Claro\" (page 2).",
-    "problem #E07B00 is a functional warning amber (overheating/defect), never a brand colour. Switch to WhatsApp green #1FAF54 if the problem phase is a chat scene.",
     "Logos were extracted as vectors from page 2 of the manual (no gradient in the logo). logo-vertical.svg and logo-symbol.svg are the manual's \"Monocromática clara · fundo escuro\" and dark-background icon (#DDDDDD), chosen because the overlay puts the logo over red glows. logo-vertical-red.svg (\"Toda vermelha\", the manual's preferred version) and logo-vertical-color.svg (\"Colorida\") are kept as alternatives.",
     "Manual rules: do not recolour, rotate, distort, add effects or reduce logo opacity; minimum vertical logo height 80 px, icon 24 px; clear space = height of the S in SHIVA."
   ]

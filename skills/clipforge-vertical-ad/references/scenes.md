@@ -149,7 +149,7 @@ As áreas do Reels estão em [style.md](style.md).
 
 - **Topo:** comece os cards em y ≥ 250. O topo de 220 px fica coberto. Na abertura, a cena grande vai abaixo do título (`intro.y` ~560).
 - **Base:** termine os cards antes de y 1110, para não encostar na legenda (centrada em y 1180). Nada que precise ser lido fica abaixo de y 1248 (anúncios da Meta e Shorts), nem à direita de x 780 a partir de y 840 (botões do TikTok).
-- **Lateral:** use a coluna esquerda (x 40–590), longe do rosto e da coluna de botões (x ≥ 940, y 1000–1500). Se o apresentador estiver à esquerda, ponha a cena à direita com `x` ~560 e `exit: 'right'`.
+- **Lateral:** use a coluna esquerda (x 40–590; x 120–590 quando os destinos incluem anúncio da Meta ou TikTok, que cobrem as laterais: passe `x: 120` explicitamente, os padrões das cenas continuam em x 40–44), longe do rosto e da coluna de botões (x ≥ 940, y 1000–1500). Se o apresentador estiver à esquerda, ponha a cena à direita com `x` ~560 e `exit: 'right'`.
 - **Altura:** cards altos, como o fluxograma (745 px) e o explorador (~470 px em escala 1), ocupam a coluna inteira. Não empilhe outro card embaixo; use um chip.
 - **Capa:** o quadro 0 é a capa. Para a cena aparecer nele, não passe `in` e use `intro`.
 

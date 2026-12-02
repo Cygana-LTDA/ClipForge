@@ -187,10 +187,29 @@ def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None):
     if ed.variant != "ad" or ed.end_card_mode != "card" or ed.hook:
         # additive keys, only when they differ from the approved ad (timing.js of ads is unchanged)
         timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
+    timing.update(layout_keys(ed))
     (work / "words.json").write_text(json.dumps(timing["words"], ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
     adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
+
+
+# Destinations whose covered zones the template's historical layout breaks: the intro title at
+# y 228 (top band 269-288), the brand flash at x 40 (side margins 65/120) and the end card (500 px
+# button + ring and a one-line sub-line past x 780, under TikTok's buttons). See references/style.md.
+SAFE_LAYOUT_DESTINATIONS = {"meta-ads", "tiktok", "shorts"}
+
+
+def layout_keys(ed: adlib.Edit) -> dict:
+    """timing.js keys for the template layout. `safeLayout` (engine.js adds body.safe-layout and the
+    overlay.html rules move title, brand flash and end card inside x 120-780 x y 288-1248) only when
+    the edit DECLARES `destinations` with Meta ads, TikTok or Shorts. Edits without the field (every
+    video approved before 2026-12-02) keep the historical layout and render byte-identically, even
+    though review.py checks them against the four default destinations."""
+    declared = ed.data.get("destinations")
+    if declared and SAFE_LAYOUT_DESTINATIONS & set(declared):
+        return {"safeLayout": True}
+    return {}
 
 
 def load_timing(ed: adlib.Edit, work: Path):
@@ -563,6 +582,8 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
     entry = entry or {}
     info = {"path": path, "id": entry.get("id", path.stem),
             "generated": "generated" in (entry.get("origin"), meta.get("origin")),
+            # same rule as music.py apply: the catalog wins, then the note's "Aprovação:" line
+            "approved": entry.get("approved") if entry.get("approved") is not None else meta.get("approved"),
             "duration": float(adlib.ffprobe_json(str(path))["format"]["duration"])}
     for k in ("bpm", "dropAt", "outroAt"):
         v = m.get(k)
@@ -629,6 +650,11 @@ def stage_music(ed: adlib.Edit, m: dict, work: Path):
     tr = music_track(ed, m)
     fc, msg = music_filter(ed, m, tr)
     adlib.log(msg)
+    # A generated track must be heard and approved by the user before it goes into a delivery
+    # (SKILL.md step 5). The build does not refuse it (a listening render is legitimate), but it
+    # must say so, like music.py apply does: the Shiva Labs 0212-v2 delivery went out silently.
+    if tr["generated"] and tr.get("approved") is not True:
+        adlib.log(f"! {tr['id']}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tr["path"]), "-filter_complex", fc, "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
 
 

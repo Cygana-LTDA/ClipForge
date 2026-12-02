@@ -264,3 +264,26 @@ def test_build_main_runs_each_version_in_its_own_folder(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", ["build.py", str(p), "--work", str(work), "--stages", "compose", "--output", "x.mp4"])
     with pytest.raises(SystemExit, match="single version"):
         build.main()
+
+
+# ------------------------------------------------------------------ safe layout (template)
+
+def test_safe_layout_only_when_the_edit_declares_covering_destinations(tmp_path):
+    # approved edits have no `destinations`: historical layout (timing.js unchanged)
+    assert build.layout_keys(_load(tmp_path, _doc())) == {}
+    assert build.layout_keys(_load(tmp_path, _doc(destinations=["reels"]))) == {}
+    for dest in (["meta-ads"], ["tiktok"], ["reels", "shorts"], ["reels", "meta-ads", "tiktok", "shorts"]):
+        assert build.layout_keys(_load(tmp_path, _doc(destinations=dest))) == {"safeLayout": True}
+    # hook versions keep the edit's destinations
+    doc = _doc(destinations=["tiktok"], hooks=[{"id": "B", "title": [["Outro"]]}])
+    assert build.layout_keys(_load(tmp_path, doc, hook="B")) == {"safeLayout": True}
+
+
+def test_template_safe_layout_rules_stay_inside_the_common_area():
+    tpl = Path(build.__file__).resolve().parent.parent / "template"
+    html = (tpl / "overlay.html").read_text(encoding="utf-8")
+    eng = (tpl / "engine.js").read_text(encoding="utf-8")
+    assert "body.safe-layout #hook{top:305px !important}" in html            # >= 288 (Shorts top)
+    assert "body.safe-layout #logoFlash{left:130px !important}" in html      # >= 120 (TikTok side)
+    assert "left:300px !important;right:300px !important" in html            # end sub-line x 300-780
+    assert "TIMING.safeLayout" in eng and "END_BTN_Y = SAFE_LAYOUT ? 978 : 1112" in eng

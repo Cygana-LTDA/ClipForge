@@ -6,8 +6,9 @@
     "accentDeep": "#A0131D",
     "accentHi": "#EB7B88",
     "accentLight": "#F1A3AC",
-    "problem": "#D97706",
-    "bg": "#0A0A0A"
+    "problem": "#EB7B88",
+    "bg": "#0A0A0A",
+    "problemInk": "#0A0A0A"
   },
   "font": {
     "family": "Exo 2",
@@ -23,9 +24,9 @@
     "Slogan: «O X da questão» (manual pages 1, 2 and 3). Main call to action: «Agende uma visita técnica» (page 2, Estilo visual). Campaign URL: lotussquad.com/atomx, not atomxnet.com.br (decision of 2026-11-30 in lotus-brain/wiki/servicos/atomx.md).",
     "accent #BE1622 is «Vermelho AtomX» (page 2, Cores principais; also the logo fill in the vector paths). The manual states that AtomX shares the Lotus Squad palette, so this hex is identical to the Lotus red by the manual's own rule, not by substitution.",
     "accentHi #EB7B88 is «Rosa Destaque» (page 2, Cores principais): the manual's highlight for keywords, numbers and links on dark backgrounds.",
+    "problem #EB7B88 (problem phase: caption pills, ticks, alerts) is «Rosa Destaque», the manual's highlight for keywords on dark backgrounds; it replaced the functional amber #D97706 on 2026-12-02 (user: an orange pill with dark text recalls another, unwanted brand; keep any problem colour away from orange). problemInk #0A0A0A («Preto») is the text on it: 7.6:1 (white would be 2.6:1). The phase still turns to accentDeep red at the brand glitch.",
     "accentDeep #A0131D is derived from #BE1622 (same hue and saturation, HSL lightness 41.6% -> 35%); white text on it is 8.1:1. accentLight #F1A3AC is #EB7B88 mixed with 30% white; it is 10:1 on bg.",
     "bg #0A0A0A is «Preto» (page 2, Cores principais and Estilo visual: «Base em #0A0A0A»). Other manual neutrals: Cinza Claro #DDDDDD (symbol colour), Grafite #272727, Cinza 600 #494949, Cinza 300 #AAAAAA, Branco #FFFFFF.",
-    "problem #D97706 is a functional warning amber for the problem phase (failure, weak signal), never a brand colour. Revisit it once the script is known (for example, WhatsApp green if the problem is an unanswered chat).",
     "Manual rule: red on black only for large titles (3.1:1); body text on dark uses white or Rosa Destaque.",
     "Logos were extracted as vectors from page 2 of the manual (no gradients): logo-vertical.svg is the vertical «Colorida · fundo escuro» version (symbol #DDDDDD, ATOM #BE1622); logo-symbol.svg is the isolated icon for dark backgrounds (#DDDDDD).",
     "The manual sets titles in Exo 2 SemiBold; the vertical-ad template uses 800 (ExtraBold), which the variable font provides. Exo 2 has no U+2192 arrow glyph; the browser falls back for «→»."

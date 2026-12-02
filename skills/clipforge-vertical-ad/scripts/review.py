@@ -690,10 +690,13 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
         report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")
         return
     report["color"] = c
+    if c.get("cast"):
+        report["warnings"].append(c["cast"])
     for t in c["takes"]:
         if t["flags"]:
             report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}")
-    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" for t in c["takes"]))
+    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" for t in c["takes"])
+              + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))
 
 
 def check_audio_gap(ed, work: Path, rv: Path, report: dict):

@@ -7,9 +7,12 @@
   NS.checklist = function (root, data, opts) {
     const o = NS.opts(opts, { x: 44, y: 690, width: 500, tone: 'accent' });
     const d = data || {}, items = d.items || [];
+    // ticks on the problem colour use the kit's optional problemInk (dark on a light pink); without it
+    // currentColor is #fff, the historical tick, so kits without the key render unchanged
+    const ink = o.tone === 'problem' ? ' style="color:var(--problemInk,#fff)"' : '';
     const html = `<div class="scn-card">
       ${d.title ? `<div style="padding:16px 20px 12px;font-size:25px;font-weight:600">${txt(d.title)}</div>` : ''}
-      ${items.map(s => `<div class="scn-ck-row"><div class="scn-ck">${NS.icon.check('#fff', 22)}</div><span>${txt(s)}</span></div>`).join('')}
+      ${items.map(s => `<div class="scn-ck-row"><div class="scn-ck"${ink}>${NS.icon.check(o.tone === 'problem' ? 'currentColor' : '#fff', 22)}</div><span>${txt(s)}</span></div>`).join('')}
       <div class="scn-foot">${txt(d.footnote)}</div></div>
       ${d.badge ? `<div class="scn-chip scn-tone-light scn-ck-badge" style="position:absolute;left:76px;top:100%;margin-top:16px;font-size:24px">${NS.icon.check('#111', 26)}<span>${txt(d.badge)}</span></div>` : ''}`;
     const el = NS.mount(root, 'checklist', html, o);

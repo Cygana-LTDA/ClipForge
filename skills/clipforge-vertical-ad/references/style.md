@@ -37,7 +37,8 @@ O padrão acima é a gramática de anúncio. No Reels orgânico, o envio acontec
 - **HDR do iPhone:** o bruto é HLG/Dolby Vision. A conversão para SDR usa `zscale` + `tonemap=hable` (npl 100) e depois o tratamento `lotus-dark` (escuro, contrastado, pele quente, vinheta).
 - **Reenquadramento:** escala de 1,2×, recorte x 0 e y 220. O apresentador fica a ~60% da largura e a cabeça a ~35% da altura.
 - **Zoom por trecho:** só na troca de trecho (1,00 → 1,06 → 1,12 → 1,04), centralizado no rosto. Nunca use zoom no meio da frase.
-- **Ajuste fino de cor no próprio `edit.json`:** em vez de FFmpeg avulso, use `grade` como objeto (`{"preset": "lotus-dark", "exposure": 0.2, "temperature": 10}`; faixas em [edit-json.md](edit-json.md)). O `review.py --summary` mede luma, pretos e brancos estourados e saturação por trecho e aponta o trecho que destoa da mediana; corrija só esse trecho com um `grade` mais claro ou mais escuro só quando a diferença for do bruto, não da cena.
+- **Ajuste fino de cor no próprio `edit.json`:** em vez de FFmpeg avulso, use `grade` como objeto (`{"preset": "lotus-dark", "exposure": 0.2, "temperature": 10}`; faixas em [edit-json.md](edit-json.md)). O `review.py --summary` mede luma, pretos e brancos estourados, saturação e o **branco** (R−G e B−G das áreas claras não estouradas, 0 = neutro) por trecho; aponta o trecho que destoa da mediana e avisa quando o vídeo inteiro tem dominante (acima de 8 níveis), com a direção e o campo que corrige (`temperature` para quente/frio, `tint` para verde/magenta). O `grade` vale para o vídeo todo: se um trecho destoa por causa do bruto, não da cena, prefira outro take.
+- **Branco neutro antes do look (02/12/2026):** imagem balanceada é branco neutro e mesma luz entre trechos. Bruto gravado com luz quente (Shiva Labs, IMG_0041) fica amarelo-avermelhado com o `lotus-dark`, cujo `colorbalance` puxa vermelho nos meios e altos; na reedição de 02/12 (versão 009, ainda sem aprovação) o balanço medido saiu com `{"preset": "neutral", "contrast": 0.95, "saturation": 0.85, "temperature": -40, "tint": 15, "vignette": 0.4}` (branco de −24 para −0,4 em B−G). Ajuste até o aviso de dominante sumir sem estourar os pretos.
 - **Saltos e olhares:** cubra com UI contínua ou com uma transição em tela cheia, como a de tempo "SÁBADO 10:02 → SEGUNDA 09:00".
 
 ## Legenda
@@ -46,7 +47,7 @@ O padrão acima é a gramática de anúncio. No Reels orgânico, o envio acontec
 - **Largura:** no TikTok, a coluna de botões cobre x ≥ 780 a partir de y 840; um grupo com mais de ~480 px de largura sai da área segura. Prefira grupos curtos quando o TikTok for destino.
 - **Tipo:** fonte da marca em ExtraBold, 64 px, branco com sombra.
 - **Regras dos grupos:** um grupo nunca cruza o fim da frase nem a troca de trecho.
-- **Palavra-chave:** vai em pílula, verde (`problem`) na fase do problema e na cor profunda da marca depois do glitch.
+- **Palavra-chave:** vai em pílula, na cor `problem` do kit na fase do problema (verde do WhatsApp no IRISAC; Rosa Destaque com texto preto na Shiva Labs e na AtomX) e na cor profunda da marca depois do glitch. Nunca laranja/âmbar com texto escuro, que lembra outra marca (reprovado em 02/12/2026; ver `brands/README.md`).
 - **Texto:** segue a fala real do apresentador e a grafia da marca (por exemplo, "IRISAC" em caixa alta).
 
 ## Áreas seguras por destino
@@ -61,6 +62,7 @@ O `edit.json` declara `destinations` (padrão: os quatro). A prévia pinta as á
 | `shorts` | 288 | a partir de y 1248 (672 px) | esquerda 48, direita 192 | — |
 
 - **Área segura comum:** x 120–780 × y 288–1248. Ponha ali o que precisa ser lido em todos os destinos.
+- **Layout seguro do template:** com `destinations` declarado no `edit.json` (Meta, TikTok ou Shorts), o título de abertura vai para y 305, o flash do logo para x 130 e a tela final fica compacta (botão centrado em y 978; o `timeline.js` mira cursor e ripple em `END_BTN_Y`). Sem o campo, o vídeo usa o layout histórico do 003, que tem título e tela final em áreas cobertas.
 - **O que pode ficar fora:** só o celular da abertura (`data-safe="decor"`) e decorações marcadas com `data-safe="ignore"` (cursor, ripple e as setas da tela final, que apontam para o CTA da própria plataforma).
 
 ## Áudio

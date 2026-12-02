@@ -122,7 +122,7 @@ function scene(t) {
     S(cur, clamp((t - T_OKC + 0.5) * 6) * (1 - P(t, T_OKC + 0.15, .2)), lerp(560, 165, m), lerp(1080, 790, m), press);
   } else if (t >= T_ECLICK - 0.62 && t < T_ECLICK + 0.8) {
     const m = eIO(P(t, T_ECLICK - 0.62, .55)), press = (t >= T_ECLICK && t < T_ECLICK + 0.14) ? .85 : 1;
-    S(cur, clamp((t - T_ECLICK + 0.62) * 6) * (1 - P(t, T_ECLICK + 0.53, .25)), lerp(860, 600, m), lerp(1500, 1110, m), press);
+    S(cur, clamp((t - T_ECLICK + 0.62) * 6) * (1 - P(t, T_ECLICK + 0.53, .25)), lerp(860, 600, m), lerp(1500, END_BTN_Y - 2, m), press);   // END_BTN_Y: engine.js (1112, or 978 with the safe layout)
   } else S(cur, 0);
 
   // ---------- end card (template)
@@ -135,7 +135,7 @@ function scene(t) {
     S($('eBtn'), clamp(a * 3), 0, (1 - eOut(a)) * 40, lerp(.7, 1, eBack(a)) * press);
     $('eRing').style.opacity = clamp((t - T_END - 1.07) * 3) * (0.75 + 0.25 * Math.sin(t * 5));
     const rp = P(t, T_ECLICK + 0.04, .5), rs = eOut(rp) * 560, rip = $('eRipple');
-    rip.style.width = rip.style.height = rs + 'px'; rip.style.left = (540 - rs / 2) + 'px'; rip.style.top = (1112 - rs / 2) + 'px';
+    rip.style.width = rip.style.height = rs + 'px'; rip.style.left = (540 - rs / 2) + 'px'; rip.style.top = (END_BTN_Y - rs / 2) + 'px';
     rip.style.opacity = rp > 0 && rp < 1 ? (1 - rp) * .8 : 0;
     a = P(t, T_ECLICK + 0.23, .35); S($('eSub'), clamp(a * 3), 0, (1 - eOut(a)) * 30, 1);
     a = P(t, T_ECLICK + 0.43, .3); S($('eChev'), clamp(a * 3), 0, Math.sin(Math.max(0, t - T_ECLICK - 0.43) * 6) * 10, 1);

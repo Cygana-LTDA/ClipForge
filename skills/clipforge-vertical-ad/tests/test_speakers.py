@@ -221,13 +221,38 @@ def test_takes_threshold_precedence(tmp_path):
     assert takes.pick_threshold(None, takes.speaker_map(tmp_path, str(src)))[0] == -30.0
 
 
-def test_takes_ignores_maps_of_other_sources_and_legacy_maps(tmp_path):
+def test_takes_ignores_maps_of_other_sources_and_legacy_maps_without_words(tmp_path):
     _map(tmp_path, tmp_path / "other.MOV")
     assert takes.speaker_map(tmp_path, str(tmp_path / "raw.MOV")) is None
     (tmp_path / "speakers.json").write_text(json.dumps({"source": str(tmp_path / "raw.MOV"), "threshold": -24.2}),
                                             encoding="utf-8")
     assert takes.speaker_map(tmp_path, str(tmp_path / "raw.MOV")) is None
 
+
+
+def test_takes_reads_legacy_maps_with_the_v1_split_rule(tmp_path):
+    # lote 30/11 maps have no schema; the contract reads them as v0. Their own threshold is not
+    # trusted: the split is re-decided from the stored word levels (speakers.speaker_threshold).
+    src = tmp_path / "raw.MOV"
+
+    def legacy(levels, threshold):
+        words = [{"text": f"w{i}", "start": i, "end": i + 0.5, "db": db, "speaker": "presenter"} for i, db in enumerate(levels)]
+        (tmp_path / "speakers.json").write_text(json.dumps({"source": str(src), "threshold": threshold, "words": words}),
+                                                encoding="utf-8")
+        return takes.speaker_map(tmp_path, str(src))
+
+    # Shiva Labs IMG_0041: presenter ~-24 dB, dictation ~-38 dB -> two voices, threshold between them
+    smap = legacy([-23, -24, -25, -22, -26, -38, -39, -37, -40, -99], -32.1)
+    assert smap["legacy"] and smap["split"] and smap["legacyThreshold"] == -32.1
+    thr, src_name = takes.pick_threshold(None, smap)
+    assert -33 < thr < -29 and "legado" in src_name
+    # Pixel IMG_0016: one voice whose loud/soft words v0 split in half -> one voice, floor
+    smap = legacy([-20, -21, -20.5, -24, -25, -24.6], -22.6)
+    assert smap["split"] is False and takes.pick_threshold(None, smap)[0] == -30.0
+    # another source, or no measurable words: ignored
+    (tmp_path / "speakers.json").write_text(json.dumps({"source": str(tmp_path / "o.MOV"), "threshold": -30,
+                                                        "words": [{"db": -20}, {"db": -40}]}), encoding="utf-8")
+    assert takes.speaker_map(tmp_path, str(src)) is None
 
 class _Args:
     source = "raw.MOV"

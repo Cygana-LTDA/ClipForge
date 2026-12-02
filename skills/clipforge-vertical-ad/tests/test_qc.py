@@ -126,6 +126,24 @@ def test_color_report_flags_a_brighter_take(tmp_path):
     assert a["luma"] < 60 < b["luma"] and a["flags"] and b["flags"]      # two takes: both 56 levels from the median
 
 
+
+@needs_ffmpeg
+def test_color_report_on_a_long_video_decodes_in_chunks(tmp_path):
+    # 32 s at 30 fps = 960 frames, ~155 sampled frames: one select expression with that many terms
+    # made ffmpeg fail ("cor por trecho não medida" on every video over ~25 s, Shiva Labs 02/12)
+    v = tmp_path / "long.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x303030:s=180x320:r=30:d=16",
+                    "-f", "lavfi", "-i", "color=c=0xA0A0A0:s=180x320:r=30:d=16", "-filter_complex", "[0][1]concat=n=2:v=1",
+                    "-pix_fmt", "yuv420p", str(v)], check=True)
+    takes = [{"id": "A", "out": 0.0, "end": 16.0}, {"id": "B", "out": 16.0, "end": 32.0}]
+    assert sum(len(f) for f in qc.take_frames(takes, 30).values()) > 2 * qc.DECODE_CHUNK
+    rep = qc.color_report(v, takes, 30, "base.mp4")
+    a, b = rep["takes"]
+    assert a["luma"] < 60 < b["luma"]
+    frames = [0, 7, 400, 959]
+    arr = qc.decode_frames(v, frames)
+    assert arr.shape[0] == 4 and arr[0].mean() < arr[3].mean()
+
 # ------------------------------------------------------------------ audio
 
 def test_voice_music_gap_uses_only_active_voice_steps():
@@ -196,3 +214,48 @@ def test_load_rects_prefers_a_fresh_build_file_and_reports_a_missing_overlay(tmp
     doc = {"fps": 30, "rects": {"0": []}}
     (tmp_path / "rects.json").write_text(json.dumps(doc), encoding="utf-8")
     assert review.load_rects(ed, tmp_path, tmp_path, {"warnings": []}) == doc
+
+
+# ------------------------------------------------------------------ white balance (2026-12-02)
+
+def test_white_cast_reads_the_bright_unclipped_pixels():
+    # 60 dark pixels, 35 warm bright ones (a wall under tungsten light), 5 clipped whites
+    a = np.zeros((1, 1, 100, 3), np.uint8)
+    a[0, 0, :60] = (50, 50, 50)
+    a[0, 0, 60:95] = (230, 215, 180)
+    a[0, 0, 95:] = (255, 255, 255)
+    s = qc.frame_stats(a)
+    assert (s["whiteRG"], s["whiteBG"]) == (15.0, -35.0)          # clipped pixels are not the white
+    assert qc.white_cast(np.zeros((1, 2, 2, 3), np.float32) + 255) is None
+
+
+def test_cast_advice_names_the_direction_and_the_grade_field():
+    assert qc.cast_advice(-0.3, -0.4) is None                     # 0212-v2 009, balanced
+    assert "quente" in qc.cast_advice(8.7, -24.4) and "temperature negativo" in qc.cast_advice(8.7, -24.4)  # 003
+    assert "frio" in qc.cast_advice(2, 15) and "temperature positivo" in qc.cast_advice(2, 15)
+    assert "magenta" in qc.cast_advice(12, 12) and "tint negativo" in qc.cast_advice(12, 12)
+    assert "verde" in qc.cast_advice(-12, -12) and "tint positivo" in qc.cast_advice(-12, -12)
+    assert "avermelhado" in qc.cast_advice(12, 3)
+
+
+def test_flag_takes_by_white_deviation():
+    stats = [{"id": f"R{i}", "luma": 80.0, "blacks": 0, "whites": 0, "saturation": 0.3, "whiteRG": 1.0, "whiteBG": -2.0}
+             for i in range(3)]
+    stats[2].update(whiteRG=9.0, whiteBG=-14.0)
+    out = {s["id"]: s["flags"] for s in qc.flag_takes(stats)}
+    assert out["R0"] == [] and out["R1"] == []
+    assert out["R2"] == ["branco R-G +8 / B-G -12 vs mediana"]
+
+
+@needs_ffmpeg
+def test_color_report_reports_the_edit_wide_cast_once(tmp_path):
+    v = tmp_path / "warm.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xE6D2AA:s=180x320:r=30:d=2",
+                    "-pix_fmt", "yuv420p", str(v)], check=True)
+    takes = [{"id": "A", "out": 0.0, "end": 1.0}, {"id": "B", "out": 1.0, "end": 2.0}]
+    rep = qc.color_report(v, takes, 30, "base.mp4")
+    assert rep["white"]["bg"] < -20 and rep["white"]["rg"] > 8
+    assert rep["cast"].startswith("branco não neutro") and "quente" in rep["cast"]
+    assert all(not t["flags"] for t in rep["takes"])               # same cast everywhere: no per-take flag
+    s = qc.format_summary({"video": "x.mp4", "color": rep})
+    assert "branco R-G/B-G" in s and "+" in s.splitlines()[-1]

@@ -364,3 +364,40 @@ def test_stage_overlay_without_scene_keeps_template_page(tmp_path):
 def test_stage_overlay_missing_scene_file_is_an_error(tmp_path):
     with pytest.raises(FileNotFoundError):
         _overlay_workspace(tmp_path, {"timeline": "timeline.js", "html": "missing.html"})
+
+
+# ------------------------------------------------------------------ problem colour (2026-12-02)
+
+def _kit(name):
+    return json.loads((Path(build.__file__).resolve().parent.parent / "brands" / name / "brand.json").read_text(encoding="utf-8"))
+
+
+def _rgb_lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def _contrast(a, b):
+    la, lb = sorted((_rgb_lum(a), _rgb_lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+@pytest.mark.parametrize("name", ["shiva-labs", "atomx"])
+def test_problem_colour_is_the_manual_pink_with_readable_ink(name):
+    # the user rejected the orange problem colour (an orange pill with dark text recalls another brand)
+    c = _kit(name)["colors"]
+    assert c["problem"].upper() == "#EB7B88" == c["accentHi"].upper()            # Rosa Destaque (manual)
+    r, g, b = (int(c["problem"][i:i + 2], 16) for i in (1, 3, 5))
+    assert not (r > 200 and 100 <= g <= 190 and b < 80)                         # not orange/amber
+    assert _contrast(c["problem"], c["problemInk"]) >= 4.5 > _contrast(c["problem"], "#FFFFFF")
+    css = build.brand_css(c, "Exo 2")
+    assert "--problemInk:#0A0A0A;" in css
+
+
+def test_problem_ink_is_optional_and_the_template_falls_back_to_white():
+    tpl = Path(build.__file__).resolve().parent.parent / "template"
+    assert ".pill.g{background:var(--problem);color:var(--problemInk,#fff)}" in (tpl / "overlay.html").read_text(encoding="utf-8")
+    assert "var(--problemInk,#fff)" in (tpl / "scenes" / "checklist.js").read_text(encoding="utf-8")
+    for name in ("cygana", "irisac", "pixel"):                                  # untouched kits keep white text
+        assert "problemInk" not in _kit(name)["colors"]

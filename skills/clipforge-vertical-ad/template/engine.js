@@ -110,6 +110,12 @@ function centerEndButton() {
   if (b) b.style.left = (540 - b.offsetWidth / 2) + 'px';
 }
 
+// ---------- safe layout: see the body.safe-layout rules in overlay.html (build.layout_keys).
+// END_BTN_Y is the end-card button centre the timelines aim cursor and ripple at (1112 historically).
+const SAFE_LAYOUT = !!(window.TIMING && TIMING.safeLayout);
+const END_BTN_Y = SAFE_LAYOUT ? 978 : 1112;
+if (SAFE_LAYOUT) document.body.classList.add('safe-layout');
+
 // timeline.js calls this once: fills texts, then exposes window.render(t) for renderer/frames.js.
 function setup(CONTENT, scene) {
   fillContent(CONTENT);
