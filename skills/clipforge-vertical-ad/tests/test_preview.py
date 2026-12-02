@@ -117,7 +117,7 @@ def test_build_filter_with_base_selects_frames_and_applies_compose_glitch():
     assert "rgbashift=rh=-14:bh=14:rv=4:enable='between(t,20.003,20.283)+between(t,23.933,24.253)'" in f
     assert "[1]format=rgba[u0];[2]format=rgba[u1];[u0][u1]concat=n=2" in f
     assert MASK in f and "tile=2x1" in f
-    assert "color=yellow" in f and "y=1190" in f                         # action column + caption band
+    assert "color=yellow" in f and "y=1120" in f                         # action columns + caption band (centred on y 1180)
     assert "enable='eq(n,0)'" in f and "enable='eq(n,1)'" in f              # one label per thumbnail
     assert "shortest" not in f and "endall" not in f
 

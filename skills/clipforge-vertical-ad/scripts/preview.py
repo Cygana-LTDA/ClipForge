@@ -3,10 +3,14 @@
 Renders only ~12 chosen frames of the UI layer in one browser session (renderer/frames.js --list),
 composites them over the matching frames of <work>/base.mp4 with the same glitch filter compose
 uses, and tiles them into <work>/review/preview.png with:
-  - the Reels-covered zones tinted red (the MASK of review.py, so both sheets agree);
-  - the right-hand interface/actions column (x 940-1080, y 1000-1500) outlined in yellow;
-  - the caption band (centred on y=1250, where template/overlay.html puts #cap) outlined in cyan;
+  - the zones covered by the platform interface of every destination of the edit (`destinations`,
+    default Reels, Meta Ads, TikTok and Shorts; zones.py) tinted red, darker where more
+    destinations cover it (the same mask as review.py's sheet);
+  - the action columns of those destinations outlined in yellow;
+  - the caption band (centred on y=1180, where template/overlay.html puts #cap) outlined in cyan;
   - a label with frame number, time, segment and why the frame was picked.
+The UI frames are probed while rendered (renderer/probe.js): captions, cards, CTA and end-card text
+that leave the safe area of a destination are printed and listed in preview.json (`safeZones`).
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -14,8 +18,10 @@ middle of every glitch window, the end card shortly after it starts, then moment
 word('R1','...') in the overlay's timeline.js, spread so they are as far apart as possible.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/preview.py EDIT.json --work DIR
-       [--frames 12,40,95 | --sample 12] [--out review/preview.png]
-Needs the overlay folder: build.py EDIT --work DIR --stages words,overlay
+       [--frames 12,40,95 | --sample 12] [--out review/preview.png] [--destinations reels,tiktok]
+       [--hook ID]
+Needs the overlay folder: build.py EDIT --work DIR --stages words,overlay. --hook previews a hook
+version (its folder DIR/hooks/<id>).
 """
 import argparse
 import json
@@ -27,11 +33,12 @@ import time
 from pathlib import Path
 
 import adlib
+import zones
 
 RENDERER = adlib.SKILL_DIR / "renderer"
 W, H = 1080, 1920
 ACTION_COLUMN = (940, 1000, 140, 500)          # x, y, w, h: Reels like/comment/share column
-CAPTION_BAND = (0, 1190, 1080, 120)            # #cap is centred on y=1250 (template/overlay.html)
+CAPTION_BAND = (0, 1120, 1080, 120)            # #cap is centred on y=1180 (template/overlay.html)
 MIN_GAP = 4                                    # frames closer than this show the same moment
 END_CARD_OFFSET = 10                           # the end card flashes in behind a glitch; ~0.33 s in it is readable
 ANCHOR_OFFSET = 0.3                            # UI elements animate in for ~0.25-0.35 s after their anchor word
@@ -173,9 +180,17 @@ def ff_font(path: str | None) -> str:
     return f"fontfile='{path.replace(chr(92), '/').replace(':', chr(92) + ':')}':" if path else ""
 
 
-def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, font: str | None = None, mask: str | None = None) -> str:
-    """filter_complex for: input 0 = base.mp4 (or a grey color source), inputs 1..N = UI PNGs."""
-    mask = mask if mask is not None else review_mask()
+def action_columns(dests) -> list[tuple]:
+    """(x, y, w, h) of the action columns of the selected destinations (Reels and TikTok)."""
+    return [(r[0], r[1], r[2] - r[0], r[3] - r[1]) for _, z, r in zones.unsafe_rects(dests) if z == "actions"]
+
+
+def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, font: str | None = None, mask: str | None = None,
+                 dests=None) -> str:
+    """filter_complex for: input 0 = base.mp4 (or a grey color source), inputs 1..N = UI PNGs.
+    `dests`: destinations whose zones are drawn (default: the four); `mask` overrides the zone fill."""
+    dests = zones.destinations_of(dests or zones.DEFAULT_DESTINATIONS)
+    mask = mask if mask is not None else zones.mask_filter(dests)
     n = len(entries)
     frames = [e["frame"] for e in entries]
     if frames != sorted(set(frames)):
@@ -193,14 +208,15 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     # concat negotiates rgb24 from the first one and drops the alpha of every frame
     ui = ";".join(f"[{i + 1}]format=rgba[u{i}]" for i in range(n)) + ";" + "".join(f"[u{i}]" for i in range(n)) + \
         f"concat=n={n}:v=1:a=0,setpts=N/({fps}*TB)[o]"
-    ax, ay, aw, ah = ACTION_COLUMN
     cx, cy, cw, ch = CAPTION_BAND
+    columns = "".join(f"drawbox=x={ax}:y={ay}:w={aw}:h={ah}:color=yellow@0.95:t=6," for ax, ay, aw, ah in action_columns(dests))
     labels = ",".join(
         f"drawtext={fo}text='{label_text(e, segment_of(timing, e['frame']))}':x=8:y=8:fontsize=19:fontcolor=white:"
         f"box=1:boxcolor=black@0.7:boxborderw=6:enable='eq(n,{i})'" for i, e in enumerate(entries))
     cols, rows = grid(n)
-    lines = ["vermelho = areas cobertas pelo Reels", "amarelo = coluna de interface e acoes (x 940-1080  y 1000-1500)",
-             "ciano = faixa de legenda (y 1250)"] + ([] if has_base else ["SEM base.mp4 - fundo cinza"])
+    names = " ".join(zones.DESTINATIONS[d]["label"] for d in dests)
+    lines = [f"vermelho = areas cobertas ({names})", "amarelo = colunas de acoes",
+             "ciano = faixa de legenda (y 1180)"] + ([] if has_base else ["SEM base.mp4 - fundo cinza"])
     if cols < 5:                               # a narrow sheet cannot hold the legend on one line
         legend_h = 14 + 26 * len(lines)
         legend = ",".join(f"drawtext={fo}text='{s}':x=12:y={10 + 26 * i}:fontsize=20:fontcolor=white" for i, s in enumerate(lines))
@@ -210,7 +226,7 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     # overlay keeps the default eof_action (repeat): with shortest/endall the last selected frame
     # was dropped and the sheet came out one thumbnail short
     sheet = (f"[b][o]overlay=format=auto,{mask},"
-             f"drawbox=x={ax}:y={ay}:w={aw}:h={ah}:color=yellow@0.95:t=6,"
+             f"{columns}"
              f"drawbox=x={cx}:y={cy}:w={cw}:h={ch}:color=cyan@0.9:t=5,"
              f"scale={THUMB_W}:-2,{labels},tile={cols}x{rows}:padding=8:margin=8:color=0x101010,"
              f"pad=iw:ih+{legend_h}:0:{legend_h}:color=0x101010,{legend},format=rgb24[v]")
@@ -223,14 +239,15 @@ def find_font() -> str | None:
     return next((f for f in FONTS if Path(f).exists()), None)
 
 
-def render_ui(html: Path, outdir: Path, fps: int, frames: list[int]) -> dict:
+def render_ui(html: Path, outdir: Path, fps: int, frames: list[int], rects: Path | None = None) -> dict:
     if not (RENDERER / "node_modules" / "puppeteer-core").exists():
         raise SystemExit(f"run once: npm install --prefix \"{RENDERER}\"")
     outdir.mkdir(parents=True, exist_ok=True)
     for old in outdir.glob("o_*.png"):        # only our own previous preview frames
         old.unlink()
     r = subprocess.run(["node", str(RENDERER / "frames.js"), str(html), str(outdir), "--fps", str(fps),
-                        "--list", ",".join(map(str, frames))], capture_output=True, text=True, encoding="utf-8", errors="replace")
+                        "--list", ",".join(map(str, frames))] + (["--rects", str(rects)] if rects else []),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"frames.js --list failed ({r.returncode}):\n{r.stdout}\n{r.stderr}")
     summary = json.loads(r.stdout.strip().splitlines()[-1])
@@ -247,10 +264,15 @@ def main():
     ap.add_argument("--frames", help="explicit frame numbers, e.g. 12,40,95")
     ap.add_argument("--sample", type=int, default=12, help="number of key frames when --frames is not given")
     ap.add_argument("--out", default="review/preview.png", help="relative to --work unless absolute")
+    ap.add_argument("--destinations", help="zones to draw and check, e.g. reels,tiktok (default: the edit's destinations)")
+    ap.add_argument("--hook", help="preview a hook version (edit.json hooks[]); its folder is WORK/hooks/<id>")
     args = ap.parse_args()
     t_start = time.time()
-    ed = adlib.load_edit(args.edit)
+    ed = adlib.load_edit(args.edit, hook=args.hook)
+    dests = zones.parse_destinations(args.destinations) or zones.destinations_of(ed)
     work = Path(args.work).resolve()
+    if ed.hook:
+        work = work / "hooks" / ed.hook["id"]
     html = work / "overlay" / "overlay.html"
     if not html.exists() or not (work / "timing.js").exists():
         raise SystemExit(f"{html} not found: run first\n  build.py {args.edit} --work {args.work} --stages words,overlay")
@@ -283,8 +305,13 @@ def main():
     rv = work / "review"; rv.mkdir(exist_ok=True)
     ovdir = rv / "preview-frames"
     t0 = time.time()
-    summary = render_ui(html, ovdir, fps, frames)
+    rects_path = rv / "preview-rects.json"
+    summary = render_ui(html, ovdir, fps, frames, rects_path)
     t_render = time.time() - t0
+    # sparse frames: every probed overflow counts (no minimum duration)
+    violations = zones.check_rects(json.loads(rects_path.read_text(encoding="utf-8")), dests, fps, min_frames=1)
+    for line in zones.summarize(violations):
+        adlib.log("prévia: " + line)
 
     base = work / "base.mp4"
     has_base = base.exists()
@@ -299,14 +326,15 @@ def main():
     out = out if out.is_absolute() else work / out
     out.parent.mkdir(parents=True, exist_ok=True)
     t1 = time.time()
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font()),
+    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests),
                "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
     t_compose = time.time() - t1
 
     report = {"edit": str(ed.path), "work": str(work), "fps": fps, "totalFrames": total, "base": str(base) if has_base else None,
               "png": str(out), "frames": [{**e, "segment": segment_of(timing, e["frame"])} for e in entries],
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
-              "browserSessions": summary.get("sessions")}
+              "browserSessions": summary.get("sessions"),
+              "safeZones": {"destinations": list(dests), "violations": violations}}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
 

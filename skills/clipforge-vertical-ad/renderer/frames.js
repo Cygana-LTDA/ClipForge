@@ -12,6 +12,19 @@
 // that frame (same name o_NNNN.png, same viewport, same omitBackground screenshot), so a preview
 // shows exactly what compose will overlay. The last stdout line is a JSON summary
 // ({"mode","frames","sessions","seconds"}) that preview.py and the tests read.
+//
+// Probe options (all optional; without them the render is exactly the historical one):
+//   --rects FILE        after render(t), probe.js measures the visible UI units of every rendered
+//                       frame; FILE = clipforge.vertical-ad-rects v1 {fps, frames, rects: {"<n>": units}}
+//                       (safe zones in zones.py, rhythm in qc.py)
+//   --sigs FILE         per-frame signature of everything that paints (clipforge.vertical-ad-frame-sigs
+//                       v1: sha1 per frame + a hash of the overlay's non-script assets)
+//   --probe-only        call render(t) and probe, no screenshots (all frames of an 800-frame video
+//                       in seconds; review.py uses it when rects.json is missing or stale)
+//   --reuse-from DIR --reuse-sigs FILE
+//                       a frame whose signature is in FILE (rendered with the same assets) is copied
+//                       from DIR/o_NNNN.png instead of screenshotted: hook versions re-render only
+//                       the frames that differ from the main render
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +39,13 @@ const workers = +arg('workers', 4);
 const worker = arg('worker', null);
 const list = arg('list', null);
 const listFile = arg('list-file', null);
+const rectsFile = arg('rects', null);
+const sigsFile = arg('sigs', null);
+const probeOnly = process.argv.includes('--probe-only');
+const reuseFrom = arg('reuse-from', null);
+const reuseSigs = arg('reuse-sigs', null);
+const probing = !!(rectsFile || sigsFile || probeOnly || reuseFrom);
+const crypto = require('crypto');
 
 function browserPath() {
   const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -48,8 +68,38 @@ function parseList(text) {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
+// Hash of the overlay files that paint without going through the DOM (CSS, fonts, images):
+// frames are only reused between two overlay folders whose assets are identical.
+function assetsHash(dir) {
+  const h = crypto.createHash('sha1');
+  (function walk(d, rel) {
+    for (const name of fs.readdirSync(d).sort()) {
+      const p = path.join(d, name), r = rel ? rel + '/' + name : name;
+      if (fs.statSync(p).isDirectory()) walk(p, r);
+      else if (!/\.(js|html?)$/i.test(name)) { h.update(r + '\0'); h.update(fs.readFileSync(p)); }
+    }
+  })(dir, '');
+  return h.digest('hex');
+}
+
+function loadReuse() {
+  if (!reuseFrom || !reuseSigs || !fs.existsSync(reuseSigs)) return null;
+  const doc = JSON.parse(fs.readFileSync(reuseSigs, 'utf8'));
+  if (doc.assets !== assetsHash(path.dirname(path.resolve(html))) || +doc.fps !== fps) {
+    console.error('frame reuse skipped: the overlay assets or fps differ from the reused render');
+    return null;
+  }
+  const bySig = new Map();
+  for (const [f, s] of Object.entries(doc.sigs || {})) {
+    const png = path.join(reuseFrom, `o_${String(f).padStart(4, '0')}.png`);
+    if (!bySig.has(s) && fs.existsSync(png)) bySig.set(s, png);
+  }
+  return bySig;
+}
+
 // One browser session renders every frame in `frames` (ascending). Shared by the worker mode
-// (a contiguous range) and the list mode, so both produce identical PNGs.
+// (a contiguous range) and the list mode, so both produce identical PNGs. Returns the probe
+// results {rects, sigs, reused} (empty when not probing).
 async function renderFrames(frames) {
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: browserPath(), headless: true, args: ['--allow-file-access-from-files', '--force-color-profile=srgb'] });
@@ -62,26 +112,63 @@ async function renderFrames(frames) {
   if (errors.length) { console.error('page errors:', errors); process.exit(2); }
   const hasRender = await page.evaluate(() => typeof window.render === 'function');
   if (!hasRender) { console.error('overlay has no window.render(t)'); process.exit(2); }
-  for (const f of frames) {
-    await page.evaluate(t => window.render(t), f / fps);
-    await page.screenshot({ path: path.join(outdir, `o_${String(f).padStart(4, '0')}.png`), omitBackground: true });
+  const res = { rects: {}, sigs: {}, reused: 0 };
+  if (!probing) {
+    for (const f of frames) {
+      await page.evaluate(t => window.render(t), f / fps);
+      await page.screenshot({ path: path.join(outdir, `o_${String(f).padStart(4, '0')}.png`), omitBackground: true });
+    }
+  } else {
+    await page.evaluate(fs.readFileSync(path.join(__dirname, 'probe.js'), 'utf8'));
+    const reuse = loadReuse(), withSig = !!(sigsFile || reuse);
+    for (const f of frames) {
+      const r = await page.evaluate((t, s) => { window.render(t); return window.__cfProbe(s); }, f / fps, withSig);
+      res.rects[f] = r.units;
+      const sig = withSig ? crypto.createHash('sha1').update(r.sig).digest('hex') : null;
+      if (sig) res.sigs[f] = sig;
+      if (probeOnly) continue;
+      const png = path.join(outdir, `o_${String(f).padStart(4, '0')}.png`);
+      if (reuse && reuse.has(sig)) { fs.copyFileSync(reuse.get(sig), png); res.reused++; continue; }
+      await page.screenshot({ path: png, omitBackground: true });
+    }
   }
   await browser.close();
   if (errors.length) { console.error('page errors:', errors); process.exit(2); }
+  return res;
+}
+
+// Probe files are written whole (temp + rename) so a reader never sees half a JSON.
+function writeJson(file, obj) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj));
+  fs.renameSync(tmp, file);
+}
+function writeProbe(res, count) {
+  if (rectsFile) writeJson(rectsFile, { schema: 'clipforge.vertical-ad-rects', version: 1, fps, frames: count, rects: res.rects });
+  if (sigsFile) writeJson(sigsFile, { schema: 'clipforge.vertical-ad-frame-sigs', version: 1, fps, frames: count,
+    assets: assetsHash(path.dirname(path.resolve(html))), sigs: res.sigs });
 }
 
 function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); return r; }
 
 (async () => {
   fs.mkdirSync(outdir, { recursive: true });
-  if (worker !== null) { await renderFrames(range(from, to)); return; }
-  if (list !== null || listFile !== null) {
-    const frames = parseList(list !== null ? list : fs.readFileSync(listFile, 'utf8'));
+  if (worker !== null) {
+    const res = await renderFrames(range(from, to));
+    if (probing) writeJson(path.join(outdir, `.probe.w${worker}.json`), res);
+    return;
+  }
+  if (list !== null || listFile !== null || probeOnly) {
+    const listed = list !== null || listFile !== null;
+    const frames = listed ? parseList(list !== null ? list : fs.readFileSync(listFile, 'utf8')) : range(from, to);
+    if (!frames.length) throw new Error('pass --frames N, --from/--to or --list');
     const t0 = Date.now();
-    await renderFrames(frames);
+    const res = await renderFrames(frames);
+    if (probing) writeProbe(res, frames.length);
     const seconds = (Date.now() - t0) / 1000;
-    console.log(`rendered ${frames.length} listed frames in ${seconds.toFixed(1)} s (1 browser session)`);
-    console.log(JSON.stringify({ mode: 'list', frames: frames.length, sessions: 1, seconds: +seconds.toFixed(2) }));
+    const mode = probeOnly ? 'probe' : 'list';
+    console.log(`${probeOnly ? 'probed' : 'rendered'} ${frames.length} ${listed ? 'listed ' : ''}frames in ${seconds.toFixed(1)} s (1 browser session)`);
+    console.log(JSON.stringify({ mode, frames: frames.length, sessions: 1, seconds: +seconds.toFixed(2), reused: res.reused }));
     return;
   }
   if (!(to >= from)) throw new Error('pass --frames N, --from/--to or --list');
@@ -91,10 +178,23 @@ function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); ret
     const a = from + w * per, b = Math.min(to, a + per - 1);
     if (a > b) break;
     jobs.push(new Promise((res, rej) => {
-      const p = spawn(process.execPath, [__filename, html, outdir, '--fps', String(fps), '--from', String(a), '--to', String(b), '--worker', String(w)], { stdio: 'inherit' });
+      const extra = [];
+      for (const k of ['rects', 'sigs', 'reuse-from', 'reuse-sigs']) if (arg(k, null) !== null) extra.push('--' + k, arg(k, null));
+      const p = spawn(process.execPath, [__filename, html, outdir, '--fps', String(fps), '--from', String(a), '--to', String(b), '--worker', String(w), ...extra], { stdio: 'inherit' });
       p.on('exit', code => code === 0 ? res() : rej(new Error(`worker ${w} exited with ${code}`)));
     }));
   }
   await Promise.all(jobs);
-  console.log(`rendered ${n} frames in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  let reused = 0;
+  if (probing) {
+    const res = { rects: {}, sigs: {} };
+    for (let w = 0; w < jobs.length; w++) {
+      const part = path.join(outdir, `.probe.w${w}.json`);
+      const r = JSON.parse(fs.readFileSync(part, 'utf8'));
+      Object.assign(res.rects, r.rects); Object.assign(res.sigs, r.sigs); reused += r.reused;
+      fs.unlinkSync(part);
+    }
+    writeProbe(res, n);
+  }
+  console.log(`rendered ${n} frames in ${((Date.now() - t0) / 1000).toFixed(1)} s` + (reused ? ` (${reused} reused)` : ''));
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -11,6 +11,11 @@
   build.py replaces the SCENE marker comment (inside #stage, before the CTA card) with the video's
   optional scene.html and links its scene.css after these styles. Never write that marker literally
   anywhere else in this file: build.py replaces every occurrence.
+  data-safe marks elements for the safe-zone and rhythm checks (renderer/probe.js): "ignore" = never
+  measured (the cursor, the click ripple and the end-card arrows, which point down at the platform's
+  own CTA on purpose); "decor" = counts for the rhythm but not for the safe zones (the intro phone:
+  its input bar may sit in the bottom zone, approved in IRISAC 003).
+  hook.js (written by build.py) sets window.HOOK = {id, title} for hook versions (edit.json hooks[]).
 -->
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="brand.css">
@@ -79,8 +84,9 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font
 .tog{width:64px;height:36px;border-radius:18px;background:rgba(255,255,255,.14);position:relative;flex:none}
 .tog b{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff}
 .hl-accent{color:var(--accentHi)}
-/* caption: 1-3 words at 65% height (y=1250), centred on the frame */
-#cap{left:0;right:0;top:1250px;height:0;display:flex;justify-content:center}
+/* caption: 1-3 words centred on y=1180 (~61% of the height), so the pill clears y 1248, the
+   bottom safe line of Meta ads and Shorts (it was y=1250 until 2026-12-02) */
+#cap{left:0;right:0;top:1180px;height:0;display:flex;justify-content:center}
 #capLine{position:absolute;transform:translateY(-50%);white-space:nowrap;font-weight:800;font-size:64px;letter-spacing:-.5px;text-shadow:0 4px 14px rgba(0,0,0,.75),0 0 3px rgba(0,0,0,.6)}
 #capLine .w{margin:0 9px}
 .gbar{position:absolute;left:0;right:0}
@@ -97,7 +103,7 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font
 <div id="hook" class="abs hl" style="left:0;right:0;top:228px"></div>
 
 <!-- Phone: full size in the intro, then shrinks into the top-left mini phone -->
-<div id="phone" class="abs"><div id="screen">
+<div id="phone" class="abs" data-safe="decor"><div id="screen">
   <div class="sb"><span data-k="phoneClock"></span><span class="sbIcons"><span class="bars"><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:20px"></i></span><span class="batt"><b></b></span></span></div>
   <div class="wah"><span style="font-size:40px;color:#AEBAC1;margin-right:-4px">‹</span><div class="av" id="storeAv" data-k="storeInitials"></div><div><div class="nm" data-k="storeName"></div><div class="sub" data-k="storeSub"></div></div></div>
   <div id="chat">
@@ -196,12 +202,12 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font
   <div id="eBtn" class="abs" style="left:290px;top:1060px;min-width:500px;padding:0 24px;white-space:nowrap;height:104px;border-radius:52px;background:var(--accent);display:flex;align-items:center;justify-content:center;gap:14px;font-size:38px;font-weight:800;box-shadow:0 16px 50px rgba(var(--accentRgb),.55)">
     <svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.5l1.9 6.6 6.6 1.9-6.6 1.9L12 19.5l-1.9-6.6L3.5 11l6.6-1.9z" fill="#fff"/></svg><span data-k="endButton"></span>
     <div id="eRing" style="position:absolute;inset:-16px;border-radius:68px;border:2px solid rgba(var(--accentLightRgb),.55);box-shadow:0 0 34px rgba(var(--accentRgb),.45),inset 0 0 18px rgba(var(--accentRgb),.25)"></div></div>
-  <div id="eRipple" class="abs" style="left:540px;top:1112px;width:0;height:0;border-radius:50%;border:4px solid rgba(255,255,255,.8)"></div>
+  <div id="eRipple" class="abs" data-safe="ignore" style="left:540px;top:1112px;width:0;height:0;border-radius:50%;border:4px solid rgba(255,255,255,.8)"></div>
   <div id="eSub" class="abs" style="left:0;right:0;top:1200px;text-align:center;font-size:34px;font-weight:700" data-k="endSub"></div>
-  <svg id="eChev" class="abs" style="left:500px;top:1290px" width="80" height="90" viewBox="0 0 80 90"><path d="M14 14l26 22 26-22M14 48l26 22 26-22" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg id="eChev" class="abs" data-safe="ignore" style="left:500px;top:1290px" width="80" height="90" viewBox="0 0 80 90"><path d="M14 14l26 22 26-22M14 48l26 22 26-22" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </div>
 
-<svg id="cursor" class="abs" width="54" height="64" viewBox="0 0 24 28" style="left:0;top:0"><path d="M3 2l16 13-7 1.2 4.2 8.3-3.2 1.6-4.2-8.4L3 22z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<svg id="cursor" class="abs" data-safe="ignore" width="54" height="64" viewBox="0 0 24 28" style="left:0;top:0"><path d="M3 2l16 13-7 1.2 4.2 8.3-3.2 1.6-4.2-8.4L3 22z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
 
 <div id="cap" class="abs"><div id="capLine"></div></div>
 <div id="glitch" class="full"></div>
@@ -209,6 +215,7 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden;font
 
 <script src="timing.js"></script>
 <script src="captions.js"></script>
+<script src="hook.js"></script>
 <script src="engine.js"></script>
 <script src="scenes/core.js"></script>
 <script src="scenes/floorplan.js"></script>

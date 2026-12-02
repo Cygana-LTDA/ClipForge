@@ -50,8 +50,10 @@ function word(id, text, nth = 1) {
 function avatar(el, ini, color) { el.textContent = ini; el.style.background = color || '#2D6CDF'; el.style.color = '#fff'; }
 function fillContent(C) {
   document.querySelectorAll('[data-k]').forEach(el => { const v = C[el.dataset.k]; if (v !== undefined) el.innerHTML = v; });
-  // hook: lines of words; a leading '*' marks the keyword pill (problem colour)
-  $('hook').innerHTML = (C.hook || []).map((line, li) => `<div${li ? ' style="margin-top:6px"' : ''}>` +
+  // hook: lines of words; a leading '*' marks the keyword pill (problem colour). A hook version
+  // (edit.json hooks[].title, window.HOOK from hook.js) replaces CONTENT.hook.
+  const title = (window.HOOK && window.HOOK.title) || C.hook;
+  $('hook').innerHTML = (title || []).map((line, li) => `<div${li ? ' style="margin-top:6px"' : ''}>` +
     line.map(w => w.startsWith('*') ? `<span class="w pill g">${w.slice(1)}</span>` : `<span class="w">${w}</span>`).join('') + '</div>').join('');
   avatar($('storeAv'), C.storeInitials, C.storeColor);
   $('chatHistory').innerHTML = (C.chatHistory || []).map(m => m.day ? `<div class="dchip">${m.day}</div>` :

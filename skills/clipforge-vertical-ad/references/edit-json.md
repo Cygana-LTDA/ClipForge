@@ -13,14 +13,17 @@ A v2 (vários brutos e enquadramento por trecho) está na seção [v2](#v2-vári
 | `fps` | 30. |
 | `frame` | `scale` (1.2), `cropX`/`cropY` do recorte 1080×1920 depois da escala, `face` [x, y] no quadro de saída (centro dos zooms). Em v1, `scale` é relativo ao bruto decodificado; em v2, ao quadro normalizado de 1080 px de largura. Opcional em v1 e v2 (campos ausentes usam `adlib.FRAME_DEFAULTS`: scale 1.2, cropX 0, cropY 220, face [648, 690]). Em v2, `adlib.load_edit` recusa chaves desconhecidas em `frame`, `takes[].frame` e `sources.<id>`, e `null` no lugar desses objetos ou de seus campos (não é tipo aceito); em v1 o `frame` global não é validado. |
 | `tonemap` | `auto` (detecta HLG/PQ), `on` ou `off`. Em v2 é o padrão das fontes sem `tonemap` próprio. |
-| `grade` | `lotus-dark` (padrão aprovado) ou `neutral`. |
+| `grade` | `lotus-dark` (padrão aprovado) ou `neutral`, ou um objeto com ajustes aplicados depois do preset (seção [Cor](#cor-grade-como-objeto)). |
+| `variant` | Opcional. `ad` (padrão: o comportamento aprovado) ou `organic` (tela final curta ou loop; seção [Variante](#variante-orgânica-e-loop)). |
+| `destinations` | Opcional. Lista de `reels`, `meta-ads`, `tiktok`, `shorts` (padrão: os quatro). Define as áreas seguras que a prévia desenha e o `review.py` confere ([style.md](style.md#áreas-seguras-por-destino)). |
+| `hooks` | Opcional. Aberturas alternativas sobre o mesmo miolo; cada uma vira uma entrega (seção [Ganchos](#ganchos-hooks)). |
 | `intro` | `seconds`: duração da abertura antes do primeiro trecho. `videoLead`: quanto do vídeo do primeiro trecho aparece por baixo da transição da abertura. |
 | `takes[]` | `id`, `start`/`end` no bruto (arredondados para quadros), `zoom` e `text` verificado. No `text`, `\|` quebra a legenda e `*` marca a palavra-chave. Opcional: `keywords[]`. Ids repetidos são erro. Em v2: `source` e `frame` (abaixo). |
-| `endCard.seconds` | Duração da tela final. |
+| `endCard.seconds` | Duração da tela final. Obrigatório em `ad`. Em `organic`: padrão 2,0 s, aceito de 1,5 a 2,5 s, ou `"endCard": "none"`. |
 | `captions` | `maxWords` (3) e `problemUntil` (âncora; grupos antes dela usam a pílula da fase do problema). |
 | `glitch[]` | `{at, before, after}`: janelas de glitch no vídeo e na UI. |
-| `music` | Opcional. `file`, `license`, `bpm`, `dropAt` (segundo da virada na faixa) e `dropOn` (âncora onde a virada cai). `ending` é opcional: `{start, at, gainDb, fadeOutAfter, fadeDur}`; com `bpm`, `start` é alinhado ao compasso. Sem `music`, o build gera um `music.wav` silencioso e o `mix.wav` sai só com voz e efeitos. Use isso quando ainda não houver trilha licenciada ou quando a música entrar depois, no app de publicação. |
-| `mix` | `lufs`, `truePeak`, `musicDb`, `sfxDb`, `duckThreshold`, `duckRatio`. |
+| `music` | Opcional. `file`, `license`, `bpm`, `dropAt` (segundo da virada na faixa) e `dropOn` (âncora onde a virada cai). `file` é um caminho relativo ao `edit.json` ou o **id de uma faixa do catálogo** `Clips/_trilhas/catalogo.json` (sem pasta nem extensão); com id, `bpm`, `dropAt` e `outroAt` ausentes vêm do catálogo (e, se faltarem lá, da nota de licença). Com caminho, `dropAt`/`outroAt` ausentes também vêm do catálogo da pasta ou da nota; `bpm` só do edit (regra antiga do alinhamento ao compasso). `ending` é opcional: `{start, at, gainDb, fadeOutAfter, fadeDur}` (emenda do final real; com `bpm`, `start` é alinhado ao compasso) ou `"outro"` (faixa gerada: seção [Final da trilha](#final-da-trilha)). `outroAt` (opcional): início da cadência final da faixa gerada. Sem `music`, o build gera um `music.wav` silencioso e o `mix.wav` sai só com voz e efeitos. Use isso quando ainda não houver trilha licenciada ou quando a música entrar depois, no app de publicação. |
+| `mix` | `lufs` (−14), `truePeak` (−1,5), `musicDb`, `sfxDb` (−3), `duckThreshold` (0,022), `duckRatio` (4,5). `musicDb` padrão **−11** desde 02/12/2026 (trilha ~19–21 dB sob a voz; era −5, 13–15 dB). Edits que escrevem `musicDb` mantêm o valor; para seguir o novo padrão, omita o campo. |
 | `sfx[]` | `{type, at, pan, gain, ...}`. Tipos e parâmetros em `scripts/sfx.py`. `typing` usa `until`. |
 | `overlay.timeline` | O `timeline.js` do vídeo (`CONTENT` + `scene(t)` + `setup(CONTENT, scene)`). |
 | `overlay.html`, `overlay.css` | Opcionais (caminhos relativos ao `edit.json`). Viram `scene.html`/`scene.css` na pasta `overlay/`: o `scene.html` substitui o marcador `<!--SCENE-->` do `template/overlay.html` e o `scene.css` é ligado antes de `</head>`, depois dos estilos do template. Sem esses campos, a página do template fica intacta. |
@@ -64,6 +67,72 @@ Os demais campos são iguais aos da v1. Exemplo real: `artifacts/vertical-ad/_re
 
 **Compatibilidade v1.** A v1 é lida como sempre e gera o mesmo grafo de filtros byte a byte (teste `tests/test_edit_v2.py` contra os 5 `edit.json` v1 aprovados). Em v1, `sources`, `takes[].source` e `takes[].frame` são erro (a v1 os ignoraria). Para quem lê o edit pela API da Skill (`adlib.load_edit`), a v1 aparece como uma fonte única `main`: `Edit.version`, `Edit.sources` (`id → Source(id, file, path, tonemap)`), `Take.source`, `Take.source_path`, `Take.tonemap`, `Take.frame` (efetivo: padrões < `frame` global < `takes[].frame`) e `Take.frame_override`. `ed.data` continua sendo o JSON original (`ed.data["source"]` em v1).
 
+## Cor: `grade` como objeto
+
+```json
+"grade": {"preset": "lotus-dark", "exposure": 0.2, "temperature": 15, "saturation": 0.95}
+```
+
+Os ajustes entram depois do preset, nesta ordem, e só os diferentes do neutro geram filtro (`{"preset": "lotus-dark"}` dá o mesmo filtro que `"lotus-dark"`):
+
+| Campo | Faixa (neutro) | Filtro FFmpeg | Uso |
+|---|---|---|---|
+| `preset` | `lotus-dark`, `neutral` (`lotus-dark`) | o preset | base do look |
+| `exposure` | −2 a 2 EV (0) | `exposure` | trecho escuro ou claro demais: ±0,1–0,4 |
+| `temperature` | −100 a 100 (0) | `colortemperature`, 6500 K − 30 K por passo | + aquece, − esfria; ±10–30 |
+| `tint` | −100 a 100 (0) | ganho do verde 1 − 0,1 × tint/100 | + magenta, − verde; ±10–30 |
+| `contrast` | 0,5 a 2 (1) | `eq=contrast` | 0,9–1,15 |
+| `saturation` | 0 a 2 (1) | `eq=saturation` | 0,85–1,15 |
+| `vignette` | 0 a 1 (0) | `vignette` extra, ângulo = v × π/3 | 0,75 ≈ a do `lotus-dark` (soma-se a ela) |
+
+Campo desconhecido ou valor fora da faixa é erro (nunca é limitado em silêncio). Confira o efeito com `review.py --summary` (luma, pretos/brancos estourados e saturação por trecho) em vez de FFmpeg avulso.
+
+## Variante orgânica e loop
+
+```json
+"variant": "organic", "endCard": "none"
+```
+
+- `ad` (padrão): tela final obrigatória (`endCard.seconds`), como o 003.
+- `organic`: `endCard` omitido = 2,0 s; `{"seconds": x}` só com 1,5 ≤ x ≤ 2,5; `"none"` = sem tela final, o vídeo termina no último quadro do último trecho (âncoras `end` e `total` passam a ser o mesmo instante). `"none"` em `ad` é erro.
+- No loop, escreva a última fala para desaguar no gancho e não ponha glitch em `end` ([style.md](style.md#variante-orgânica-variant-organic)).
+- `timing.js` ganha `variant`, `endCardMode` e `hook` só quando diferem do anúncio padrão (o dos vídeos aprovados não muda).
+
+## Ganchos (`hooks`)
+
+Várias aberturas sobre o mesmo miolo, para Trial Reels (comparar trial com trial) e teste de anúncio (corpo e CTA fixos, gancho variando):
+
+```json
+"hooks": [
+  {"id": "resultado", "title": [["Zero", "*recados"], ["perdidos"]]},
+  {"id": "dor", "title": [["Sábado", "sem"], ["*resposta?"]],
+   "takes": [{"id": "R1", "start": 12.40, "end": 15.10, "zoom": 1.0,
+              "text": "Cliente que manda|mensagem no *sábado|e fica sem resposta"}],
+   "intro": {"seconds": 3.0}, "cover": {"at": 1.8, "output": "Clips/IRISAC/capa 004 - dor.png"}}
+]
+```
+
+| Campo | Significado |
+|---|---|
+| `id` | Obrigatório, `^[A-Za-z0-9_-]{1,32}$`, único; `main` é reservado (a versão sem gancho). |
+| `title` | Linhas do título de abertura, no formato de `CONTENT.hook` (`*` marca a pílula). Substitui `CONTENT.hook` no `#hook` do template (`window.HOOK.title`). Timeline que monta a própria abertura deve usar `HOOK.title \|\| CONTENT.hook` ou ramificar em `HOOK.id`. |
+| `takes` | Trechos que substituem os primeiros trechos do edit, **na ordem e com os mesmos ids** (para as âncoras `R1`, `R1@0` continuarem valendo), deixando ao menos um trecho do miolo. Mesmo formato de `takes[]` (em v2, com `source`). |
+| `intro` | `{seconds, videoLead}` da abertura desse gancho (o que faltar vem do edit). |
+| `cover` | `{at, output}` da capa desse gancho. Sem ele, a capa do edit com o sufixo. |
+| `output` | MP4 desse gancho. Sem ele: o `output` do edit com ` - <id>` antes de `.mp4` (`003 - Título - dor.mp4`). |
+
+Um gancho precisa mudar `title`, `takes` ou `intro`; campo desconhecido é erro. Todos os ganchos são validados a cada carga do edit.
+
+- **Âncoras:** `sfx`, `glitch`, `music.dropOn` e `word(...)` do `timeline.js` que apontam para palavras de um trecho trocado precisam existir em todas as versões. Prefira ancorar no início do trecho (`R1`, `R1@0`) ou no miolo.
+- **Build:** `build.py EDIT --work DIR` gera a versão principal e cada gancho em `DIR/hooks/<id>/`. `--hook main,dor` escolhe as versões. O gancho reaproveita o trabalho da principal: as palavras do Whisper e as placas de cada trecho ficam em `DIR/cache/` (chave: bruto, tempos e parâmetros), e o estágio `frames` copia todo quadro de interface cujo DOM renderizado é idêntico a um da principal (`frames-sigs.json`). Um gancho que só troca o título re-renderiza só os quadros da abertura (no IRISAC 003, 6 de 8 quadros amostrados foram copiados, byte a byte iguais a um render completo). Rode a principal primeiro.
+- **Prévia e revisão:** `preview.py EDIT --work DIR --hook dor` e `review.py EDIT --work DIR --hook dor` usam `DIR/hooks/dor/`.
+
+## Final da trilha
+
+- **Licenciada:** `ending {start, at, ...}` emenda o final real da faixa, como no 003; sem `ending`, 1 s de fade-out no fim.
+- **Gerada sob medida** (`musicgen.py --edit`, duração = total do vídeo, origem `generated` no catálogo ou na nota): sem `ending`, o build **não** faz o fade-out quando a faixa, a partir do início usado, dura o vídeo inteiro (tolerância 0,05 s): ela já termina na cadência.
+- **Gerada genérica** (por exemplo 30 s num vídeo de 22 s): `"ending": "outro"`. O trecho da faixa a partir de `outroAt` entra em total − (duração da faixa − `outroAt`), sem alinhamento ao compasso e sem fade (só 20 ms de declique na emenda), para a batida final cair no último quadro. `outroAt` vem de `music.outroAt`, do catálogo ou da nota (`Final:`). Erro se a emenda cair antes da virada.
+
 ## Âncoras de tempo
 
 As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `edit.json`. No `timeline.js`, use os equivalentes `take()`, `word()` e `wordAt()`.
@@ -82,13 +151,17 @@ As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `
 - `ov/o_NNNN.png`: quadros da UI com alfa. Se a sequência misturar PNGs `rgb24` (quadros opacos) e `rgba`, o `compose` monta `ov_rgba/` só com RGBA e compõe a partir dela; `ov/` não é alterada.
 - `stems/video.mp4`: o vídeo final sem áudio (x264, BT.709). O MP4 entregue é remux dele com `mix.wav` (AAC 256k, 48 kHz), sem recodificar quadros.
 - `stems/stems.json`: manifesto `clipforge.vertical-ad-stems` v1 (`video`, `voice`, `sfx`, `fps`, `frames`, `total`, `mix`, `output`, `createdAt`), com caminhos relativos à pasta de trabalho e `output` absoluto.
-- `review/`: pranchas e `review.json`.
+- `rects.json` (`clipforge.vertical-ad-rects` v1): caixa visível de cada elemento da interface por quadro (nome, papel, x0/y0/x1/y1, texto), medida pelo `renderer/probe.js` no estágio `frames`. Base das áreas seguras e do ritmo no `review.py`; sem ele (ou se o overlay mudou depois), o `review.py` roda um `frames.js --probe-only` em segundos.
+- `frames-sigs.json` (`clipforge.vertical-ad-frame-sigs` v1): assinatura do que cada quadro pinta, para os ganchos reaproveitarem quadros.
+- `cache/`: palavras do Whisper (`words-<chave>.json`) e placas de trecho (`plate-<chave>.mp4`), reaproveitadas por novos `--stages words`/`base` e pelos ganchos.
+- `hooks/<id>/`: pasta de trabalho de cada gancho (mesma estrutura).
+- `review/`: pranchas, `review.json` (com `safeZones`, `rhythm`, `style`, `color` e `audio`), `review.log` (com `--summary`) e `rects.json` do probe.
 
 ## Trocar a trilha depois (`music.py apply`)
 
 - `music.py scan [--dir Clips/_trilhas]` cria ou atualiza `catalogo.json` (`clipforge.track-catalog` v1): `id` (nome do arquivo sem extensão), `file`, `title`/`author`/`sourceUrl` lidos da nota `<id> - licença.txt`, `licenseNote` (`null` sem nota), `contentIdFree`, `duration`, `bpm`, `dropAt` e `measuredAt`. O scan só atualiza medições e preenche metadados vazios; nunca apaga entradas, faixas ou notas.
 - Campos aditivos do catálogo (continua v1): `origin` (`generated` quando a linha `Origem:` da nota diz "gerada por código"/musicgen, `licensed` para outra nota, `null` sem nota), `platforms` (lista da linha `Plataformas:`, `null` sem ela), `approved` (`false` com `Aprovação: pendente`, `true` com outro texto, `null` sem a linha; o scan nunca desfaz uma aprovação) e `outroAt` (só nas geradas: início da cadência final). Nas faixas de `musicgen.py`, `bpm`, `dropAt` e `outroAt` são os valores exatos da nota (`BPM:`, `Virada:`, `Final:`).
-- Faixa gerada num edit: `music.file` aponta para o WAV em `Clips/_trilhas`, `bpm`/`dropAt` vêm do catálogo. Gerada com `--edit` (duração = total do vídeo, virada na âncora), ela cobre o vídeo inteiro e termina na cadência. Gerada genérica (ex.: 30 s) num vídeo mais curto, emende a cadência com `ending.start = outroAt`, `ending.at` = total do vídeo − (duração da faixa − `outroAt`) e `fadeOutAfter` ≥ duração − `outroAt`. Com `bpm`, o build ainda alinha `start` ao compasso; ouça a emenda.
+- Faixa gerada num edit: `music.file` = id do catálogo (ou o WAV em `Clips/_trilhas`); `bpm`/`dropAt`/`outroAt` vêm do catálogo. Gerada com `--edit` (duração = total do vídeo, virada na âncora), ela cobre o vídeo inteiro e termina na cadência, sem fade. Gerada genérica (ex.: 30 s) num vídeo mais curto: `"ending": "outro"` ([Final da trilha](#final-da-trilha)).
 - `music.py apply EDIT --work DIR --track <id|arquivo> [--drop-on ÂNCORA] [--drop-at SEG] --output OUT.mp4 [--json] [--dir PASTA]`:
   - `dropOn` padrão: `music.dropOn` do edit, senão o início do último trecho (CTA). `dropAt` padrão: o do catálogo. `ending` do edit só é reaproveitado se a faixa for a mesma.
   - Entradas: com `stems/stems.json`, vídeo, voz e efeitos vêm do manifesto; sem ele, o vídeo vem do `output` do edit (`-map 0:v`) e voz/efeitos de `voice.wav`/`sfx.wav` da pasta de trabalho. Recusa se a duração do vídeo não bater com o edit.
@@ -99,6 +172,7 @@ As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `
 
 - **Funções puras de `t`:** não use transições CSS, timers ou estado entre quadros. Os quadros são renderizados fora de ordem, por vários processos.
 - **Âncoras:** ancore os eventos em palavras (`word('R1','recado')`) e não em segundos fixos.
+- **Áreas seguras:** `data-safe="ignore"` tira um elemento decorativo das conferências; `data-safe="decor"` conta para o ritmo mas não para as áreas seguras; `data-safe="ui|cta|endcard|caption"` força o papel.
 - **Textos:** vêm de `CONTENT`. As listas (`chatHistory`, `tabs`, `rows`, `toggles`) são montadas por `engine.js`.
 - **Helpers de `engine.js`:**
   - `S(el, opacidade, x, y, escala)` posiciona e mostra o elemento;

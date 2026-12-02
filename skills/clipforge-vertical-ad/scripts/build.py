@@ -20,16 +20,24 @@ Stages (default: all, in order):
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py EDIT.json --work DIR
        [--stages words,overlay,...] [--workers 4] [--output OUT.mp4] [--cover-output CAPA.png]
-       [--overwrite]
+       [--overwrite] [--hook main,B,C]
 The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
 numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.output` of edit.json
 (paths relative to the current directory); the overwrite refusal applies to them as well.
+
+Hooks (edit.json hooks[]): every hook is one more delivery, `<output> - <id>.mp4`, built in
+DIR/hooks/<id>/ after the main version. --hook picks the versions to build (`main` = the edit
+without hooks; default: main and every hook). A hook reuses the main build: Whisper words and
+take plates come from DIR/cache/ (keyed by source, times and settings), and the frames stage copies
+every UI frame whose rendered DOM is identical to one of the main render (frames-sigs.json), so a
+title-only hook re-renders just the opening frames.
 
 Reusable helpers for other scripts (music.py remixes audio without re-rendering frames):
   normalize_overlay_frames, encode_video, mux_delivery, write_stems_manifest, mix_settings,
   mix_filter, mix_tracks, brand_css, apply_color_overrides.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -47,7 +55,10 @@ STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 REPO = adlib.SKILL_DIR.parents[1]
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
-MIX_DEFAULTS = {"lufs": -14, "truePeak": -1.5, "musicDb": -5, "sfxDb": -3, "duckThreshold": 0.022, "duckRatio": 4.5}
+# musicDb -11 puts the ducked music ~19-21 dB under the voice (measured on the approved voices with
+# the lote track; research 2026-12-02: 18-25 dB). It was -5 (13-15 dB) until 2026-12-02; edits that
+# set mix.musicDb keep their level.
+MIX_DEFAULTS = {"lufs": -14, "truePeak": -1.5, "musicDb": -11, "sfxDb": -3, "duckThreshold": 0.022, "duckRatio": 4.5}
 # Delivery video encode. stems/video.mp4 is encoded once with these options; every delivered MP4
 # (with or without music) is a remux of it, so changing them changes every future delivery.
 X264_FINAL = ["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"]
@@ -78,7 +89,35 @@ def loudness(path: Path) -> float:
 
 # ------------------------------------------------------------------ words / captions
 
-def stage_words(ed: adlib.Edit, work: Path):
+def cache_key(*parts) -> str:
+    """Stable key of a cached artifact: sha1 of its inputs (paths, times, settings, file size and
+    modification time of the source), so a changed raw file or setting never hits a stale entry."""
+    h = hashlib.sha1()
+    for x in parts:
+        if isinstance(x, Path):
+            st = x.stat() if x.exists() else None
+            x = [str(x.resolve()), st.st_size if st else None, st.st_mtime_ns if st else None]
+        h.update(json.dumps(x, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8"))
+        h.update(b"\0")
+    return h.hexdigest()[:20]
+
+
+def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | None) -> list[dict]:
+    """Whisper words of one take, cached in <cache>/words-<key>.json (key: source file, take times,
+    hotwords, language, model). Re-running `words` after editing only the take text, or building a
+    hook whose body takes are the main ones, does not transcribe again."""
+    if cache is None:
+        return adlib.transcribe(a, hot, lang)
+    f = cache / f"words-{cache_key(Path(take_source(k)), round(k.start, 4), round(k.end, 4), hot, lang, 'medium-novad')}.json"
+    if f.exists():
+        return json.loads(f.read_text(encoding="utf-8"))
+    ww = adlib.transcribe(a, hot, lang)
+    cache.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(ww, ensure_ascii=False), encoding="utf-8")
+    return ww
+
+
+def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None):
     d = ed.data
     hot = d.get("hotwords", "")
     cap = d.get("captions", {})
@@ -87,7 +126,7 @@ def stage_words(ed: adlib.Edit, work: Path):
     for k in ed.takes:
         wav = adlib.extract_wav(take_source(k), work / f"take_{k.id}16k.wav", k.start, k.end - k.start)
         a, sr = adlib.read_wav(wav)
-        ww = adlib.transcribe(a, hot, d.get("language", "pt"))
+        ww = cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
             raise RuntimeError(f"take {k.id}: no speech recognized")
         tokens = adlib.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
@@ -145,6 +184,9 @@ def stage_words(ed: adlib.Edit, work: Path):
         "words": {kid: [[w["text"], round(w["start"], 3), round(w["end"], 3)] for w in ws] for kid, ws in all_words.items()},
         "glitch": [[round(adlib.resolve(ed, g["at"]) - g.get("before", 0.0), 3), round(adlib.resolve(ed, g["at"]) + g.get("after", 0.3), 3)] for g in d.get("glitch", [])],
     }
+    if ed.variant != "ad" or ed.end_card_mode != "card" or ed.hook:
+        # additive keys, only when they differ from the approved ad (timing.js of ads is unchanged)
+        timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
     (work / "words.json").write_text(json.dumps(timing["words"], ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
@@ -220,6 +262,9 @@ def stage_overlay(ed: adlib.Edit, work: Path):
     (ov / "brand.css").write_text(brand_css(colors, font.name), encoding="utf-8")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
+    # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
+    # timelines may branch on HOOK.id); {id: null, title: null} for the main version
+    adlib.write_js(ov / "hook.js", "HOOK", {"id": (ed.hook or {}).get("id"), "title": (ed.hook or {}).get("title")})
     o = d["overlay"]
     shutil.copy2(ed.rel(o["timeline"]), ov / "timeline.js")
     scene_html = None
@@ -280,7 +325,7 @@ def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> str:
     scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
     fx, fy = fr["face"]
     reframe = [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}",
-               adlib.GRADES[ed.data.get("grade", "lotus-dark")], "unsharp=5:5:0.4"]
+               adlib.grade_filter(ed.data.get("grade")), "unsharp=5:5:0.4"]
     if ed.version >= 2:
         vf = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + reframe
     else:
@@ -324,7 +369,16 @@ def check_v2_sources(ed: adlib.Edit) -> dict:
     return probes
 
 
-def stage_base(ed: adlib.Edit, work: Path):
+def _link_or_copy(src: Path, dst: Path) -> None:
+    if dst.exists():
+        dst.unlink()
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
+def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
     lead_frames = int(round(ed.lead * ed.fps))
     probes = check_v2_sources(ed) if ed.version >= 2 else {}
     hdr_cache: dict[str, bool] = {}
@@ -345,21 +399,33 @@ def stage_base(ed: adlib.Edit, work: Path):
         # -ss before -i seeks in the take's own file timeline (format start_time added by FFmpeg);
         # -frames:v counts OUTPUT frames, so after the fps filter the take has exactly k.frames
         # (+ the intro lead) frames whatever the source frame rate.
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.start - lf / ed.fps:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
-                   "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
+        args = ["-ss", f"{k.start - lf / ed.fps:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
+                "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+        # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
+        cached = cache / f"plate-{cache_key(Path(src), args)}.mp4" if cache else None
+        if cached and cached.exists():
+            _link_or_copy(cached, out)
+            adlib.log(f"take {k.id}: plate from cache")
+        else:
+            adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(out)])
+            if cached:
+                cache.mkdir(parents=True, exist_ok=True)
+                _link_or_copy(out, cached)
         parts.append(out)
     inputs, filt = [], []
     n_intro = ed.intro_frames - lead_frames
     inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={n_intro / ed.fps + 1}"]
     for p in parts:
         inputs += ["-i", str(p)]
-    inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
     n = len(parts)
     filt.append(f"[0]format=yuv420p,setsar=1,trim=end_frame={n_intro}[s0]")
     for i in range(n):
         filt.append(f"[{i + 1}]setsar=1[s{i + 1}]")
-    filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
-    filt.append("".join(f"[s{i}]" for i in range(n + 2)) + f"concat=n={n + 2}:v=1:a=0,fps={ed.fps}[v]")
+    if ed.end_frames:
+        inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
+        filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
+    segs = n + 2 if ed.end_frames else n + 1      # endCard "none": the last take is the last frame
+    filt.append("".join(f"[s{i}]" for i in range(segs)) + f"concat=n={segs}:v=1:a=0,fps={ed.fps}[v]")
     adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
                "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(work / "base.mp4")])
     frames = int(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(work / "base.mp4")]).stdout.strip())
@@ -385,11 +451,13 @@ def stage_audio(ed: adlib.Edit, work: Path):
         dur = k.frames / ed.fps
         chains.append(f"[{i}]volume={g:.2f}dB,afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
     n = len(ed.takes)
-    chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si];anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]")
+    chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
+                  (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
     chain = ("highpass=f=85,afftdn=nr=12:nf=-40:tn=1,equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
              "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
              "acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false")
-    chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"[se]concat=n={n + 2}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
+    tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
+    chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
     adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])
 
     # music is optional: without a licensed track (e.g. the user adds music later in the publishing
@@ -415,12 +483,18 @@ def stage_audio(ed: adlib.Edit, work: Path):
     adlib.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
 
 
-def mix_filter(mix: dict) -> str:
-    """Mix graph: voice (mono -> stereo) + music ducked by the voice (~15-18 dB under speech) + sfx.
-    Inputs: 0 = voice, 1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings)."""
+def voice_music_filter(mix: dict) -> str:
+    """The voice and ducked-music buses of mix_filter, labelled [v1] (voice, stereo) and [duck]
+    (music after the sidechain). review.py renders them apart to measure how far the music sits
+    under the voice; loudnorm's second pass is linear, so that gap is the one of the delivery."""
     return (f"[0]pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];[1]volume={mix['musicDb']}dB[mus];"
-            f"[mus][vsc]sidechaincompress=threshold={mix['duckThreshold']}:ratio={mix['duckRatio']}:attack=25:release=400:knee=6[duck];"
-            f"[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
+            f"[mus][vsc]sidechaincompress=threshold={mix['duckThreshold']}:ratio={mix['duckRatio']}:attack=25:release=400:knee=6[duck]")
+
+
+def mix_filter(mix: dict) -> str:
+    """Mix graph: voice (mono -> stereo) + music ducked by the voice + sfx. Inputs: 0 = voice,
+    1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings)."""
+    return voice_music_filter(mix) + f";[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0"
 
 
 def _measure(cmd: list[str]) -> subprocess.CompletedProcess:
@@ -455,43 +529,127 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     return out
 
 
-def stage_music(ed: adlib.Edit, m: dict, work: Path):
-    # music: start so the track's drop lands on an anchor word; splice the track ending (bar-aligned
-    # when bpm is given) so the video ends on a real musical ending instead of a fade.
-    mfile = str(ed.rel(m["file"]))
+FIT_TOLERANCE = 0.05     # s: a generated track this close to the video length was made for it (musicgen --edit)
+
+
+def music_track(ed: adlib.Edit, m: dict) -> dict:
+    """The track of `music` with its metadata: {path, id, generated, bpm, dropAt, outroAt, duration}.
+
+    `music.file` is a path relative to edit.json, or a catalog id of Clips/_trilhas/catalogo.json
+    (no folder, no audio extension). bpm, dropAt and outroAt written in the edit win; missing ones
+    come from the catalog entry, then from the licence note (musicgen writes the exact values).
+    `generated` is true when the catalog entry or the note says origin "generated" (musicgen)."""
+    import music as musiclib          # music.py imports build only inside apply: no import cycle
+    spec = str(m["file"])
+    entry = None
+    if Path(spec).suffix.lower() not in musiclib.AUDIO_EXT and "/" not in spec and "\\" not in spec:
+        cpath = musiclib.DEFAULT_DIR / musiclib.CATALOG_NAME
+        if not cpath.exists():
+            raise ValueError(f"music.file {spec!r} is a catalog id but {cpath} does not exist (run music.py scan)")
+        entry = next((t for t in musiclib.load_catalog(cpath)["tracks"] if t["id"] == spec), None)
+        if entry is None:
+            raise ValueError(f"music.file {spec!r} is not a track of {cpath}")
+        path = musiclib.DEFAULT_DIR / entry["file"]
+    else:
+        path = ed.rel(spec)
+        cpath = path.parent / musiclib.CATALOG_NAME
+        if cpath.exists():
+            entry = next((t for t in musiclib.load_catalog(cpath)["tracks"] if t["id"] == path.stem), None)
+    if not path.is_file():
+        raise FileNotFoundError(f"music.file: {path} not found")
+    from_catalog = entry is not None and "/" not in spec and "\\" not in spec and Path(spec).suffix.lower() not in musiclib.AUDIO_EXT
+    note = musiclib.find_note(path)
+    meta = musiclib.parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {}
+    entry = entry or {}
+    info = {"path": path, "id": entry.get("id", path.stem),
+            "generated": "generated" in (entry.get("origin"), meta.get("origin")),
+            "duration": float(adlib.ffprobe_json(str(path))["format"]["duration"])}
+    for k in ("bpm", "dropAt", "outroAt"):
+        v = m.get(k)
+        if v is None and k == "bpm" and not from_catalog:
+            info[k] = None             # a file path keeps the historical rule: bar snapping only with music.bpm
+            continue
+        info[k] = float(v) if v is not None else (entry.get(k) if entry.get(k) is not None else meta.get(k))
+    if info["dropAt"] is None:
+        raise ValueError(f"music: no dropAt for {path.name} (write music.dropAt or run music.py scan)")
+    return info
+
+
+def music_filter(ed: adlib.Edit, m: dict, tr: dict) -> tuple[str, str]:
+    """(filter_complex for input 0 = the track, log line). The track starts so its drop (dropAt)
+    lands on music.dropOn. Endings:
+      ending {start, at, ...}  splice the track's real ending at `at` (bar-aligned when bpm is known),
+                               the approved behaviour of licensed tracks;
+      ending "outro"           generated tracks: the track from outroAt is placed at
+                               total - (duration - outroAt), so the final hit lands on the last frame;
+                               no bar snapping and no fade (20 ms declick at the joint only);
+      no ending                1 s fade-out at the end, except for a generated track whose length
+                               already matches the video (musicgen --edit): it ends on its cadence.
+    """
     drop_on = adlib.resolve(ed, m["dropOn"])
-    start = float(m["dropAt"]) - drop_on
+    start = float(tr["dropAt"]) - drop_on
     if start < 0:
         raise ValueError("music.dropAt is earlier than the anchor: pick a later drop or an earlier anchor")
     end_cfg = m.get("ending")
-    filt = [f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06"]
-    if end_cfg:
+    head = f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06"
+    if end_cfg == "outro":
+        if tr.get("outroAt") is None:
+            raise ValueError("music.ending \"outro\" needs outroAt (music.outroAt, the catalog or the musicgen note)")
+        tail = tr["duration"] - float(tr["outroAt"])
+        xf = ed.total - tail
+        if xf <= drop_on:
+            raise ValueError(f"music.ending outro: the outro ({tail:.2f} s) would start at {xf:.2f} s, before the drop; "
+                             "use a longer video or a track with a shorter outro")
+        ms = int(round(xf * 1000))
+        filt = [head + f",atrim=0:{xf:.4f},afade=t=out:st={xf - 0.02:.4f}:d=0.02[m1]",
+                f"[0]atrim={float(tr['outroAt']):.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,adelay={ms}|{ms}[m2]",
+                f"[m1][m2]amix=inputs=2:normalize=0,apad,atrim=0:{ed.total:.4f},aresample=48000[m]"]
+        return ";".join(filt), f"music: start {start:.2f}s, outro from track {float(tr['outroAt']):.2f}s placed at {xf:.2f}s"
+    if isinstance(end_cfg, dict):
         xf = adlib.resolve(ed, end_cfg["at"])
         es = float(end_cfg["start"])
-        if m.get("bpm"):
-            bar = 4 * 60 / float(m["bpm"]); pos = start + xf
+        if tr.get("bpm"):
+            bar = 4 * 60 / float(tr["bpm"]); pos = start + xf
             es = pos + round((es - pos) / bar) * bar
-        filt[0] += f",afade=t=out:st={xf:.3f}:d=0.55[m1]"
-        filt.append(f"[0]atrim={es:.3f}:{es + ed.total:.3f},asetpts=PTS-STARTPTS,volume={end_cfg.get('gainDb', 0)}dB,afade=t=in:d=0.4,"
-                    f"afade=t=out:st={end_cfg.get('fadeOutAfter', 3.4)}:d={end_cfg.get('fadeDur', 0.6)},adelay={int(xf * 1000)}|{int(xf * 1000)}[m2]")
-        filt.append(f"[m1][m2]amix=inputs=2:normalize=0,atrim=0:{ed.total:.4f},aresample=48000[m]")
-        adlib.log(f"music: start {start:.2f}s, ending splice at {xf:.2f}s from track {es:.2f}s")
-    else:
-        filt[0] += f",afade=t=out:st={ed.total - 1.0:.3f}:d=1.0,atrim=0:{ed.total:.4f},aresample=48000[m]"
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", mfile, "-filter_complex", ";".join(filt), "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
+        filt = [head + f",afade=t=out:st={xf:.3f}:d=0.55[m1]",
+                f"[0]atrim={es:.3f}:{es + ed.total:.3f},asetpts=PTS-STARTPTS,volume={end_cfg.get('gainDb', 0)}dB,afade=t=in:d=0.4,"
+                f"afade=t=out:st={end_cfg.get('fadeOutAfter', 3.4)}:d={end_cfg.get('fadeDur', 0.6)},adelay={int(xf * 1000)}|{int(xf * 1000)}[m2]",
+                f"[m1][m2]amix=inputs=2:normalize=0,atrim=0:{ed.total:.4f},aresample=48000[m]"]
+        return ";".join(filt), f"music: start {start:.2f}s, ending splice at {xf:.2f}s from track {es:.2f}s"
+    fitted = tr.get("generated") and abs((tr["duration"] - start) - ed.total) <= FIT_TOLERANCE
+    if fitted:
+        return (head + f",apad,atrim=0:{ed.total:.4f},aresample=48000[m]",
+                f"music: start {start:.2f}s, generated track fitted to the video: no fade, ends on its cadence")
+    return head + f",afade=t=out:st={ed.total - 1.0:.3f}:d=1.0,atrim=0:{ed.total:.4f},aresample=48000[m]", f"music: start {start:.2f}s, 1 s fade-out"
+
+
+def stage_music(ed: adlib.Edit, m: dict, work: Path):
+    # music: start so the track's drop lands on an anchor word; end on a real musical ending (a
+    # spliced ending, a generated track's outro or its own cadence) instead of a fade when possible.
+    tr = music_track(ed, m)
+    fc, msg = music_filter(ed, m, tr)
+    adlib.log(msg)
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tr["path"]), "-filter_complex", fc, "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
 
 
 # ------------------------------------------------------------------ frames / compose
 
-def stage_frames(ed: adlib.Edit, work: Path, workers: int):
+def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = None):
+    """UI frames + rects.json (element boxes per frame: safe zones and rhythm in review.py) +
+    frames-sigs.json (what each frame paints). `reuse`: the work folder of the main version; its
+    frames with an identical signature are copied instead of rendered (hook versions)."""
     renderer = adlib.SKILL_DIR / "renderer"
     if not (renderer / "node_modules" / "puppeteer-core").exists():
         raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
     ov = work / "ov"
     if ov.exists():
         shutil.rmtree(ov)
-    subprocess.run(["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov), "--fps", str(ed.fps),
-                    "--frames", str(ed.total_frames), "--workers", str(workers)], check=True)
+    cmd = ["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov), "--fps", str(ed.fps),
+           "--frames", str(ed.total_frames), "--workers", str(workers),
+           "--rects", str(work / "rects.json"), "--sigs", str(work / "frames-sigs.json")]
+    if reuse and (reuse / "frames-sigs.json").exists() and (reuse / "ov").is_dir():
+        cmd += ["--reuse-from", str(reuse / "ov"), "--reuse-sigs", str(reuse / "frames-sigs.json")]
+    subprocess.run(cmd, check=True)
     n = len(list(ov.glob("o_*.png")))
     if n != ed.total_frames:
         raise RuntimeError(f"rendered {n} frames, expected {ed.total_frames}")
@@ -668,26 +826,50 @@ def main():
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--output", help="delivered MP4; overrides edit.json output")
     ap.add_argument("--cover-output", help="cover PNG; overrides edit.json cover.output")
+    ap.add_argument("--hook", help="versions to build: main and/or hook ids, comma-separated (default: main + every hook)")
     args = ap.parse_args()
-    ed = adlib.load_edit(args.edit)
-    work = Path(args.work).resolve(); work.mkdir(parents=True, exist_ok=True)
-    adlib.log(f"{ed.data.get('title')}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
-    for st in [s.strip() for s in args.stages.split(",") if s.strip()]:
+    main_ed = adlib.load_edit(args.edit)
+    root = Path(args.work).resolve(); root.mkdir(parents=True, exist_ok=True)
+    versions = select_versions(main_ed, args.hook)
+    if (args.output or args.cover_output) and len(versions) > 1:
+        raise SystemExit("--output/--cover-output name one delivery: pass --hook with a single version")
+    stages = [s.strip() for s in args.stages.split(",") if s.strip()]
+    for st in stages:
         if st not in STAGES:
             raise SystemExit(f"unknown stage {st}")
-        adlib.log(f"--- {st}")
-        if st == "words":
-            stage_words(ed, work)
-        elif st == "overlay":
-            stage_overlay(ed, work)
-        elif st == "base":
-            stage_base(ed, work)
-        elif st == "audio":
-            stage_audio(ed, work)
-        elif st == "frames":
-            stage_frames(ed, work, args.workers)
-        elif st == "compose":
-            stage_compose(ed, work, args.overwrite, args.output, args.cover_output)
+    cache = root / "cache"
+    for v in versions:
+        ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
+        work = root if v == "main" else root / "hooks" / v
+        work.mkdir(parents=True, exist_ok=True)
+        label = "" if v == "main" else f" [hook {v}]"
+        adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        for st in stages:
+            adlib.log(f"--- {st}{label}")
+            if st == "words":
+                stage_words(ed, work, cache)
+            elif st == "overlay":
+                stage_overlay(ed, work)
+            elif st == "base":
+                stage_base(ed, work, cache)
+            elif st == "audio":
+                stage_audio(ed, work)
+            elif st == "frames":
+                stage_frames(ed, work, args.workers, reuse=root if v != "main" else None)
+            elif st == "compose":
+                stage_compose(ed, work, args.overwrite, args.output, args.cover_output)
+
+
+def select_versions(ed: adlib.Edit, spec: str | None) -> list[str]:
+    """['main', <hook ids>...] in edit order, filtered by --hook (unknown ids are errors)."""
+    allv = ["main", *ed.hook_ids]
+    if not spec:
+        return allv
+    want = [x.strip() for x in spec.split(",") if x.strip()]
+    unknown = [x for x in want if x not in allv]
+    if unknown:
+        raise SystemExit(f"--hook: unknown version(s) {', '.join(unknown)}; this edit has {', '.join(allv)}")
+    return [v for v in allv if v in want]
 
 
 if __name__ == "__main__":

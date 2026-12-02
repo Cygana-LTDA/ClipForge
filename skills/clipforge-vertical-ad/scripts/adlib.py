@@ -29,10 +29,69 @@ GRADES = {
                   "curves=all='0/0 0.25/0.20 0.6/0.6 1/0.97',vignette=PI/4.2",
     "neutral": "eq=contrast=1.05:saturation=1.05",
 }
+# `grade` may also be an object {"preset", ...adjustments} (references/edit-json.md). Each
+# adjustment is (min, max, neutral); a neutral or absent value adds no filter, so
+# {"preset": "lotus-dark"} renders the same filter string as "lotus-dark".
+GRADE_ADJUST = {
+    "exposure": (-2.0, 2.0, 0.0),        # EV stops, `exposure` filter (linear light)
+    "temperature": (-100.0, 100.0, 0.0),  # + warmer / - cooler, `colortemperature` (6500 K - 30 K per step)
+    "tint": (-100.0, 100.0, 0.0),        # + magenta / - green: green channel gain 1 - 0.1 * tint/100
+    "contrast": (0.5, 2.0, 1.0),          # `eq=contrast` multiplier
+    "saturation": (0.0, 2.0, 1.0),        # `eq=saturation` multiplier
+    "vignette": (0.0, 1.0, 0.0),          # extra `vignette`, angle = v * PI/3 (0.75 ~ the lotus-dark one)
+}
+GRADE_KEYS = ("preset",) + tuple(GRADE_ADJUST)
 # iPhone HLG/Dolby Vision footage looks flat and grey if decoded as SDR; hable at npl=100 gave the
 # most natural skin in the IRISAC pilot.
 TONEMAP_HDR = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
                "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+
+
+def validate_grade(g) -> None:
+    """`grade`: a preset name or {"preset", "exposure", "temperature", "tint", "contrast",
+    "saturation", "vignette"}. Unknown keys and out-of-range values are errors, never clamped."""
+    if isinstance(g, str):
+        if g not in GRADES:
+            raise ValueError(f"edit.json grade must be one of {', '.join(GRADES)} or an object, got {g!r}")
+        return
+    if not isinstance(g, dict):
+        raise ValueError("edit.json grade must be a preset name or an object {preset, exposure, ...}")
+    unknown = sorted(set(g) - set(GRADE_KEYS))
+    if unknown:
+        raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_KEYS)}")
+    if g.get("preset", "lotus-dark") not in GRADES:
+        raise ValueError(f"edit.json grade.preset must be one of {', '.join(GRADES)}, got {g.get('preset')!r}")
+    for key, (lo, hi, _) in GRADE_ADJUST.items():
+        if key in g and not (_is_number(g[key]) and lo <= g[key] <= hi):
+            raise ValueError(f"edit.json grade.{key} must be a number in [{lo:g}, {hi:g}], got {g[key]!r}")
+
+
+def grade_filter(g) -> str:
+    """FFmpeg filters of a validated `grade`: the preset, then exposure, temperature, tint,
+    contrast/saturation and an extra vignette (only the adjustments that differ from neutral)."""
+    if g is None:
+        g = "lotus-dark"
+    if isinstance(g, str):
+        return GRADES[g]
+    parts = [GRADES[g.get("preset", "lotus-dark")]]
+
+    def val(k):
+        v = g.get(k, GRADE_ADJUST[k][2])
+        return None if abs(float(v) - GRADE_ADJUST[k][2]) < 1e-9 else float(v)
+
+    if (v := val("exposure")) is not None:
+        parts.append(f"exposure=exposure={v:g}")
+    if (v := val("temperature")) is not None:
+        parts.append(f"colortemperature=temperature={6500 - 30 * v:g}")
+    if (v := val("tint")) is not None:
+        parts.append(f"colorchannelmixer=gg={1 - 0.1 * v / 100:.4f}")
+    c, s = val("contrast"), val("saturation")
+    if c is not None or s is not None:
+        parts.append("eq=" + ":".join(x for x in (f"contrast={c:g}" if c is not None else "",
+                                                  f"saturation={s:g}" if s is not None else "") if x))
+    if (v := val("vignette")) is not None:
+        parts.append(f"vignette=angle={v * 3.141592653589793 / 3:.4f}")
+    return ",".join(parts)
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -252,6 +311,11 @@ class Edit:
     total_frames: int
     version: int = 1
     sources: dict = field(default_factory=dict)  # id -> Source (v1: {"main": ...})
+    variant: str = "ad"                          # "ad" | "organic"
+    end_card_mode: str = "card"                  # "card" | "none" (organic loop ending, no end card)
+    destinations: tuple = ()                     # zones.DEFAULT_DESTINATIONS when absent
+    hook: dict | None = None                     # {"id", "title"} when loaded with load_edit(path, hook=id)
+    hook_ids: tuple = ()                         # ids of hooks[] declared in the edit
 
     def rel(self, p: str) -> Path:
         q = Path(p)
@@ -288,6 +352,143 @@ def validate_optional_fields(d: dict) -> None:
     for key in ("html", "css"):
         if ov and key in ov and (not isinstance(ov[key], str) or not ov[key].strip()):
             raise ValueError(f"edit.json overlay.{key} must be a non-empty path relative to edit.json")
+    if "grade" in d:
+        validate_grade(d["grade"])
+    m = d.get("music")
+    if isinstance(m, dict):
+        if "ending" in m and not (isinstance(m["ending"], dict) or m["ending"] == "outro"):
+            raise ValueError("edit.json music.ending must be an object {start, at, ...} or \"outro\"")
+        if "outroAt" in m and not (_is_number(m["outroAt"]) and m["outroAt"] >= 0):
+            raise ValueError("edit.json music.outroAt must be a number of seconds >= 0")
+    if "variant" in d and d["variant"] not in VARIANTS:
+        raise ValueError(f"edit.json variant must be one of {', '.join(VARIANTS)}, got {d['variant']!r}")
+    if "destinations" in d:
+        validate_destinations(d["destinations"])
+
+
+VARIANTS = ("ad", "organic")
+# Safe-zone destinations (zones.py holds the rectangles). Kept here so load_edit does not import zones.
+DESTINATIONS = ("reels", "meta-ads", "tiktok", "shorts")
+ORGANIC_END_CARD = (1.5, 2.5, 2.0)     # allowed range and default of endCard.seconds in variant organic
+
+
+def validate_destinations(v) -> tuple:
+    if not isinstance(v, list) or not v:
+        raise ValueError(f"edit.json destinations must be a non-empty list of {', '.join(DESTINATIONS)}")
+    for x in v:
+        if x not in DESTINATIONS:
+            raise ValueError(f"edit.json destinations: unknown destination {x!r}; use {', '.join(DESTINATIONS)}")
+    if len(set(v)) != len(v):
+        raise ValueError("edit.json destinations: repeated destination")
+    return tuple(v)
+
+
+def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
+    """(seconds, mode) of the end card. Ads keep the CTA end card (`endCard.seconds`, required).
+    Organic videos default to a short card (2.0 s, allowed 1.5-2.5 s) or `"endCard": "none"`, a
+    loop-friendly ending where the last take runs to the last frame."""
+    ec = d.get("endCard")
+    if ec == "none":
+        if variant != "organic":
+            raise ValueError("edit.json endCard \"none\" is only allowed with \"variant\": \"organic\" (ads keep the CTA end card)")
+        return 0.0, "none"
+    if ec is None and "endCard" not in d:
+        if variant == "organic":
+            return ORGANIC_END_CARD[2], "card"
+        raise ValueError("edit.json needs endCard {\"seconds\": ...}")
+    if not isinstance(ec, dict) or not _is_number(ec.get("seconds")) or ec["seconds"] < 0:
+        raise ValueError("edit.json endCard must be {\"seconds\": <number >= 0>}" + (" or \"none\"" if variant == "organic" else ""))
+    s = float(ec["seconds"])
+    lo, hi, _ = ORGANIC_END_CARD
+    if variant == "organic" and not lo <= s <= hi:
+        raise ValueError(f"edit.json endCard.seconds must be between {lo} and {hi} s in variant organic "
+                         f"(a long end card drops completion), got {s:g}; or use \"endCard\": \"none\"")
+    return s, "card"
+
+
+# ---------------------------------------------------------------- hooks (alternative openings)
+
+HOOK_KEYS = ("id", "title", "takes", "intro", "cover", "output")
+RESERVED_HOOK_IDS = ("main",)          # build.py --hook main selects the edit without hooks
+
+
+def suffixed(path: str, hook_id: str) -> str:
+    """'Clips/X/003 - T.mp4' -> 'Clips/X/003 - T - B.mp4' (delivery and cover of a hook)."""
+    cut = max(path.rfind("/"), path.rfind("\\")) + 1          # keep the folder text as written
+    folder, name = path[:cut], path[cut:]
+    stem, dot, ext = name.rpartition(".")
+    return f"{folder}{stem} - {hook_id}.{ext}" if dot else f"{folder}{name} - {hook_id}"
+
+
+def validate_title(v, where: str) -> None:
+    """Opening title in CONTENT.hook format: lines of words, '*' marks the keyword pill."""
+    if not (isinstance(v, list) and v and all(isinstance(line, list) and line and all(isinstance(w, str) and w.strip() for w in line)
+                                              for line in v)):
+        raise ValueError(f"{where} must be a list of lines, each a non-empty list of words, e.g. [[\"Quem\", \"responde\"], [\"no\", \"*sábado?\"]]")
+
+
+def validate_hooks(d: dict) -> list[dict]:
+    """Shape of `hooks[]`. The derived edits are loaded (and their takes validated) by load_edit."""
+    hooks = d.get("hooks")
+    if hooks is None:
+        return []
+    if not isinstance(hooks, list) or not hooks or len(hooks) > 10:
+        raise ValueError("edit.json hooks must be a list of 1 to 10 objects")
+    take_ids = [t.get("id") for t in d.get("takes", []) if isinstance(t, dict)]
+    seen = set()
+    for i, h in enumerate(hooks):
+        where = f"edit.json hooks[{i}]"
+        if not isinstance(h, dict):
+            raise ValueError(f"{where} must be an object")
+        unknown = sorted(set(h) - set(HOOK_KEYS))
+        if unknown:
+            raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(HOOK_KEYS)}")
+        hid = h.get("id")
+        if not isinstance(hid, str) or not ID_RE.match(hid) or hid in RESERVED_HOOK_IDS:
+            raise ValueError(f"{where}.id must match {ID_RE.pattern} and not be {', '.join(RESERVED_HOOK_IDS)}, got {hid!r}")
+        if hid in seen:
+            raise ValueError(f"{where}.id {hid!r} is repeated")
+        seen.add(hid)
+        where = f"hook {hid}"
+        if not any(k in h for k in ("title", "takes", "intro")):
+            raise ValueError(f"{where} changes nothing: give it a title, opening takes or an intro")
+        if "title" in h:
+            validate_title(h["title"], f"{where} title")
+        if "takes" in h:
+            ht = h["takes"]
+            if not isinstance(ht, list) or not ht or not all(isinstance(t, dict) for t in ht):
+                raise ValueError(f"{where} takes must be a non-empty list of take objects")
+            ids = [t.get("id") for t in ht]
+            if ids != take_ids[:len(ids)] or len(ids) >= len(take_ids):
+                raise ValueError(f"{where} takes must replace the opening takes in order, with the same ids "
+                                 f"({', '.join(map(str, take_ids[:len(ids)]))}), and leave at least one body take")
+        if "intro" in h and not (isinstance(h["intro"], dict) and set(h["intro"]) <= {"seconds", "videoLead"}
+                                 and all(_is_number(v) and v >= 0 for v in h["intro"].values())):
+            raise ValueError(f"{where} intro must be {{\"seconds\"?, \"videoLead\"?}} with numbers >= 0")
+        if "cover" in h and not (isinstance(h["cover"], dict) and "at" in h["cover"] and isinstance(h["cover"].get("output"), str)):
+            raise ValueError(f"{where} cover must be {{\"at\": <anchor>, \"output\": \"...png\"}}")
+        if "output" in h and not (isinstance(h["output"], str) and h["output"].lower().endswith(".mp4")):
+            raise ValueError(f"{where} output must be a .mp4 path")
+    return hooks
+
+
+def hook_data(d: dict, hook_id: str) -> dict:
+    """The edit of one hook: the main edit with its opening takes, intro and cover replaced and the
+    delivery suffixed with the hook id. Paths keep their meaning (relative to the same edit.json)."""
+    h = next((x for x in d.get("hooks") or [] if x.get("id") == hook_id), None)
+    if h is None:
+        raise KeyError(f"edit.json has no hook {hook_id!r} (hooks: {', '.join(x.get('id', '?') for x in d.get('hooks') or []) or 'none'})")
+    out = {k: v for k, v in d.items() if k != "hooks"}
+    if "takes" in h:
+        out["takes"] = list(h["takes"]) + list(d["takes"][len(h["takes"]):])
+    if "intro" in h:
+        out["intro"] = {**d.get("intro", {}), **h["intro"]}
+    if "cover" in h:
+        out["cover"] = h["cover"]
+    elif isinstance(d.get("cover"), dict) and isinstance(d["cover"].get("output"), str):
+        out["cover"] = {**d["cover"], "output": suffixed(d["cover"]["output"], hook_id)}
+    out["output"] = h.get("output") or suffixed(d["output"], hook_id)
+    return out
 
 
 def _is_number(v) -> bool:
@@ -361,12 +562,16 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
     return out
 
 
-def load_edit(path: str | Path) -> Edit:
+def load_edit(path: str | Path, hook: str | None = None) -> Edit:
     """Read and validate clipforge.vertical-ad-edit v1 or v2 (references/edit-json.md).
 
     v1 is read as it always was (one top-level `source`, one global `frame`); it is exposed as a
     single source `main` so callers can use Take.source_path / Take.frame for both versions. v2
-    names a source per take and may override the global frame field by field per take."""
+    names a source per take and may override the global frame field by field per take.
+
+    `hook`: load the version of one `hooks[]` entry (its opening takes, intro, cover and suffixed
+    output; see hook_data) instead of the main edit. Every hook is validated on every load, so a
+    broken hook fails before any stage runs."""
     path = Path(path).resolve()
     dups: dict = {}
     d = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_json_pairs(dups))
@@ -376,6 +581,25 @@ def load_edit(path: str | Path) -> Edit:
     if isinstance(version, bool) or version not in EDIT_VERSIONS:
         raise ValueError(f"edit.json: unsupported version {version!r} of {EDIT_SCHEMA} (this Skill reads 1 and 2)")
     validate_optional_fields(d)
+    hooks = validate_hooks(d)
+    main = _edit_from_data(path, d, version, dups)
+    main.hook_ids = tuple(h["id"] for h in hooks)
+    derived = {}
+    for h in hooks:
+        try:
+            derived[h["id"]] = _edit_from_data(path, hook_data(d, h["id"]), version, dups)
+        except (ValueError, KeyError) as e:
+            raise ValueError(f"hook {h['id']}: {e}") from e
+        derived[h["id"]].hook = {"id": h["id"], "title": h.get("title")}
+        derived[h["id"]].hook_ids = main.hook_ids
+    if hook is None or hook == RESERVED_HOOK_IDS[0]:
+        return main
+    if hook not in derived:
+        raise KeyError(f"edit.json has no hook {hook!r} (hooks: {', '.join(main.hook_ids) or 'none'})")
+    return derived[hook]
+
+
+def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
     if not isinstance(d.get("takes"), list) or not d["takes"]:
         raise ValueError("edit.json takes must be a non-empty list")
     if version == 1:
@@ -438,11 +662,13 @@ def load_edit(path: str | Path) -> Edit:
         k.out = t
         t += k.frames / fps
         k.out_end = t
-    end_frames = int(round(float(d["endCard"]["seconds"]) * fps))
+    variant = d.get("variant", "ad")
+    end_seconds, end_mode = end_card_seconds(d, variant)
+    end_frames = int(round(end_seconds * fps))
     end_card = t
     total_frames = intro_frames + sum(k.frames for k in takes) + end_frames
     return Edit(path, d, takes, fps, intro_frames / fps, lead, intro_frames, end_frames, end_card, total_frames / fps, total_frames,
-                version, sources)
+                version, sources, variant, end_mode, tuple(d.get("destinations") or DESTINATIONS))
 
 
 def norm(s: str) -> str:

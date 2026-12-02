@@ -1,0 +1,305 @@
+"""Quality-control measurements for review.py: editing rhythm, colour per take, voice/music gap,
+glitch count and the compact text summary (review.py --summary).
+
+The point is that the editor reads one short table instead of looking at frames and waveforms:
+every number here is measured from the build's own files (rects.json, base.mp4, voice.wav,
+music.wav), never estimated. Thresholds are heuristics from the research of 2026-12-02 and the
+approved videos; they raise non-blocking warnings, never problems.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+# ------------------------------------------------------------------ rhythm
+
+RHYTHM_MIN_MEAN = 1.2      # UI entries closer than this on average (s): too dense, it reads as noise
+RHYTHM_MAX_GAP = 4.0       # longer than this (s) without any visual event: the shot goes static
+MERGE = 0.25               # events closer than this are one event (a card and its chip together)
+STABLE = 0.3               # a change counts as a new event only after the unit was still this long
+MOVE_PX = 4                # box change (px) that counts as movement
+EVENT_ROLES = ("ui", "cta", "endcard", "backdrop", "decor")
+ENTRY_ROLES = ("ui", "cta")
+MAX_GLITCHES = 2           # glitch is a rare signature for real turns (problem -> solution, CTA)
+
+
+def unit_events(doc: dict) -> list[dict]:
+    """Visual events of the UI layer from rects.json: a unit appears (kind 'entry'), or a unit that
+    was still for STABLE s moves/resizes or changes its text (kind 'change': a panel switching
+    views, a phone shrinking into the corner, a counter, typing). Captions never count."""
+    fps = int(doc.get("fps", 30))
+    rects = doc.get("rects") or {}
+    stable_frames = max(1, int(round(STABLE * fps)))
+    last: dict[str, tuple] = {}            # name -> (box, text hash, frame of its last change)
+    out = []
+    prev = None
+    for f in sorted(rects, key=int):
+        fi = int(f)
+        contiguous = prev is None or fi == prev + 1     # a gap (sparse frames) resets without events
+        seen = set()
+        for u in rects[f]:
+            name, role = u[0], u[1]
+            if role not in EVENT_ROLES:
+                continue
+            seen.add(name)
+            box, th = tuple(u[2:6]), (u[7] if len(u) > 7 else (u[6] if len(u) > 6 else ""))
+            if name not in last:
+                if contiguous:
+                    out.append({"t": round(fi / fps, 3), "kind": "entry", "unit": name, "role": role})
+                last[name] = (box, th, fi)
+                continue
+            pbox, pth, changed = last[name]
+            if max(abs(a - b) for a, b in zip(box, pbox)) > MOVE_PX or th != pth:
+                if contiguous and fi - changed >= stable_frames:
+                    out.append({"t": round(fi / fps, 3), "kind": "change", "unit": name, "role": role})
+                last[name] = (box, th, fi)
+        for name in [n for n in last if n not in seen]:
+            del last[name]                 # gone: its next appearance is a new entry
+        prev = fi
+    return out
+
+
+def anchor_events(timing: dict, anchors) -> list[dict]:
+    """Fallback without rects.json: the word(...) anchors of timeline.js stand for UI events."""
+    words = timing.get("words", {})
+    out = []
+    for take, text, nth in anchors:
+        hits = [w for w in words.get(take, []) if "".join(c for c in w[0].lower() if c.isalnum()) == "".join(c for c in text.lower() if c.isalnum())]
+        if len(hits) >= nth:
+            out.append({"t": round(hits[nth - 1][1], 3), "kind": "entry", "unit": f"{take}:{text}", "role": "ui"})
+    return sorted(out, key=lambda e: e["t"])
+
+
+def merge_times(ts: list[float], window: float = MERGE) -> list[float]:
+    out = []
+    for t in sorted(ts):
+        if not out or t - out[-1] > window:
+            out.append(t)
+    return out
+
+
+def rhythm(timing: dict, events: list[dict], source: str = "rects") -> dict:
+    """Rhythm of the edit (research rule: one new visual event every ~1.5-3 s, only with new
+    information; caption changes do not count). Events = take cuts (punch-ins happen there), glitch
+    windows, the end card and the UI events. Warns when UI entries in the talking part are closer
+    than RHYTHM_MIN_MEAN s on average, or when RHYTHM_MAX_GAP s pass without any event before the
+    end card."""
+    end = float(timing["endCard"])
+    takes = timing.get("takes") or []
+    body0 = float(takes[0]["out"]) if takes else 0.0
+    cuts = [float(k["out"]) for k in takes]
+    glitches = [float(a) for a, _ in timing.get("glitch", [])]
+    all_t = merge_times([e["t"] for e in events] + cuts + glitches + ([end] if end < float(timing["total"]) else []))
+    entries = merge_times([e["t"] for e in events if e["kind"] == "entry" and e["role"] in ENTRY_ROLES and body0 <= e["t"] < end])
+    gaps_ui = np.diff(entries) if len(entries) > 1 else np.array([])
+    mean_ui = round(float(gaps_ui.mean()), 2) if len(gaps_ui) else None
+    pts = [0.0] + [t for t in all_t if 0.0 < t < end] + [end]
+    long_gaps = [{"start": round(a, 2), "end": round(b, 2), "seconds": round(b - a, 2)}
+                 for a, b in zip(pts, pts[1:]) if b - a > RHYTHM_MAX_GAP]
+    body_events = [t for t in all_t if body0 <= t < end]
+    max_gap = max((b - a for a, b in zip(pts, pts[1:])), default=0.0)
+    rep = {"source": source, "events": len([t for t in all_t if t < end]), "uiEntries": len(entries),
+           "meanUiGap": mean_ui, "meanEventGap": round((end - body0) / len(body_events), 2) if body_events else None,
+           "maxGap": round(max_gap, 2), "longGaps": long_gaps, "warnings": []}
+    approx = " (aproximado: âncoras do timeline.js)" if source != "rects" else ""
+    if mean_ui is not None and len(entries) >= 3 and mean_ui < RHYTHM_MIN_MEAN:
+        rep["warnings"].append(f"ritmo: {len(entries)} elementos de interface entram a cada {mean_ui:.2f} s em média nas falas "
+                               f"(< {RHYTHM_MIN_MEAN} s){approx}; um evento visual a cada ~1,5-3 s, só com informação nova")
+    for g in long_gaps:
+        rep["warnings"].append(f"ritmo: {g['seconds']:.1f} s sem evento visual ({g['start']:.2f}-{g['end']:.2f} s){approx}; "
+                               "se há informação nova nesse trecho, mostre-a (corte, punch-in ou elemento); frase de impacto pode segurar o plano")
+    return rep
+
+
+def glitch_warning(n: int) -> str | None:
+    if n > MAX_GLITCHES:
+        return (f"glitch: {n} janelas; use no máximo {MAX_GLITCHES}, como assinatura rara nas viradas reais "
+                "(problema -> solução, entrada do CTA), e corte seco no resto")
+    return None
+
+
+# ------------------------------------------------------------------ colour per take
+
+SAMPLE_EVERY = 6           # frames (5 per second at 30 fps)
+EDGE = 2                   # frames skipped at each take edge (cuts, glitch)
+SMALL = (180, 320)
+LUMA_DEV = 12.0            # |take luma - median| above this (0-255) flags a take
+SAT_DEV = 0.20             # relative saturation deviation from the median
+BLACK_MAX = 8.0            # % of pixels at Y' <= 3
+WHITE_MAX = 2.0            # % of pixels at Y' >= 252
+
+
+def frame_stats(rgb: np.ndarray) -> dict:
+    """rgb: (N, H, W, 3) uint8 full-range RGB. Mean luma Y' (BT.709 weights on the gamma-encoded
+    values, 0-255), % clipped blacks (Y' <= 3) and whites (Y' >= 252), mean HSV saturation."""
+    f = rgb.astype(np.float32)
+    y = 0.2126 * f[..., 0] + 0.7152 * f[..., 1] + 0.0722 * f[..., 2]
+    mx, mn = f.max(axis=-1), f.min(axis=-1)
+    sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
+    return {"luma": round(float(y.mean()), 1), "blacks": round(float((y <= 3).mean() * 100), 2),
+            "whites": round(float((y >= 252).mean() * 100), 2), "saturation": round(float(sat.mean()), 3)}
+
+
+def take_frames(takes: list[dict], fps: int) -> dict[str, list[int]]:
+    """Sampled frame numbers per take ({id, out, end} in output seconds)."""
+    out = {}
+    for k in takes:
+        a, b = int(round(float(k["out"]) * fps)) + EDGE, int(round(float(k["end"]) * fps)) - 1 - EDGE
+        fr = [n for n in range(a, b + 1) if n % SAMPLE_EVERY == 0] or ([(a + b) // 2] if b >= a else [])
+        out[k["id"]] = fr
+    return out
+
+
+def decode_frames(video: Path, frames: list[int]) -> np.ndarray:
+    w, h = SMALL
+    sel = "+".join(f"eq(n\\,{n})" for n in frames)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select='{sel}',scale={w}:{h}:flags=area,format=rgb24",
+                        "-fps_mode", "vfr", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"ffmpeg decode failed: {r.stderr.decode('utf-8', 'replace')[-600:]}")
+    a = np.frombuffer(r.stdout, np.uint8)
+    if len(a) != len(frames) * w * h * 3:
+        raise RuntimeError(f"decoded {len(a) // (w * h * 3)} frames of {video.name}, expected {len(frames)}")
+    return a.reshape(len(frames), h, w, 3)
+
+
+def flag_takes(stats: list[dict]) -> list[dict]:
+    """Adds 'flags' to each take: deviation from the median of all takes (shot matching) and
+    absolute clipping. Needs at least 2 takes for the deviation flags."""
+    if not stats:
+        return stats
+    ml = float(np.median([s["luma"] for s in stats]))
+    ms = float(np.median([s["saturation"] for s in stats]))
+    for s in stats:
+        fl = []
+        if len(stats) > 1 and abs(s["luma"] - ml) > LUMA_DEV:
+            fl.append(f"luma {s['luma'] - ml:+.0f} vs mediana")
+        if len(stats) > 1 and ms > 0 and abs(s["saturation"] - ms) / ms > SAT_DEV:
+            fl.append(f"saturação {100 * (s['saturation'] - ms) / ms:+.0f}% vs mediana")
+        if s["blacks"] > BLACK_MAX:
+            fl.append(f"pretos estourados {s['blacks']:.1f}%")
+        if s["whites"] > WHITE_MAX:
+            fl.append(f"brancos estourados {s['whites']:.1f}%")
+        s["flags"] = fl
+    return stats
+
+
+def color_report(video: Path, takes: list[dict], fps: int, source: str) -> dict:
+    per = take_frames(takes, fps)
+    allf = sorted({n for fr in per.values() for n in fr})
+    if not allf:
+        return {"source": source, "takes": []}
+    arr = decode_frames(video, allf)
+    idx = {n: i for i, n in enumerate(allf)}
+    stats = []
+    for k in takes:
+        fr = per[k["id"]]
+        if fr:
+            stats.append({"id": k["id"], **frame_stats(arr[[idx[n] for n in fr]])})
+    return {"source": source, "takes": flag_takes(stats),
+            "median": {"luma": round(float(np.median([s["luma"] for s in stats])), 1),
+                       "saturation": round(float(np.median([s["saturation"] for s in stats])), 3)} if stats else None}
+
+
+# ------------------------------------------------------------------ audio
+
+GAP_MIN = 18.0             # dB the music must sit under the voice while the voice is active
+VOICE_ACTIVE = -10.0       # voice momentary loudness within this of its p90 counts as "speaking"
+_PTS = re.compile(r"pts_time:([0-9.]+)")
+_M = re.compile(r"lavfi\.r128\.M=(-?[0-9.]+|-?inf|nan)")
+
+
+def momentary(path: Path) -> np.ndarray:
+    """Momentary loudness (LUFS, 400 ms window, BS.1770) every 100 ms: array of (t, M)."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",
+                        "asetnsamples=n=4800,ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"loudness scan failed for {path}: {r.stderr[-600:]}")
+    out, t = [], None
+    for line in r.stderr.splitlines():
+        m = _PTS.search(line)
+        if m:
+            t = float(m.group(1)); continue
+        m = _M.search(line)
+        if m and t is not None:
+            try:
+                v = float(m.group(1))
+            except ValueError:
+                v = -120.0
+            out.append((t, v if np.isfinite(v) else -120.0)); t = None
+    return np.array(out, dtype=np.float64).reshape(-1, 2)
+
+
+def voice_music_gap(voice_m: np.ndarray, music_m: np.ndarray) -> dict:
+    """Gap (dB) between the voice bus and the ducked music bus in the 100 ms steps where the voice
+    is active (within VOICE_ACTIVE dB of its 90th percentile and above -45 LUFS). Median and 10th
+    percentile (the closest moments)."""
+    n = min(len(voice_m), len(music_m))
+    v, m = voice_m[:n, 1], music_m[:n, 1]
+    if not n or m.max() < -70:
+        return {"music": False}
+    p90 = float(np.percentile(v[v > -70], 90)) if (v > -70).any() else -120.0
+    active = (v >= p90 + VOICE_ACTIVE) & (v > -45)
+    if not active.any():
+        return {"music": True, "activeSteps": 0}
+    g = v[active] - np.maximum(m[active], -90.0)
+    return {"music": True, "activeSteps": int(active.sum()), "medianDb": round(float(np.median(g)), 1),
+            "p10Db": round(float(np.percentile(g, 10)), 1), "minDb": round(float(g.min()), 1),
+            "shareUnder": round(float((g < GAP_MIN).mean()), 3)}
+
+
+def render_buses(voice: Path, music: Path, filter_graph: str, out_dir: Path) -> tuple[Path, Path]:
+    """voice.wav + music.wav -> the voice bus and the ducked music bus of the mix (before loudnorm)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    vb, mb = out_dir / "bus_voice.wav", out_dir / "bus_music.wav"
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(voice), "-i", str(music), "-filter_complex", filter_graph,
+                        "-map", "[v1]", "-c:a", "pcm_s16le", str(vb), "-map", "[duck]", "-c:a", "pcm_s16le", str(mb)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"bus render failed: {r.stderr[-600:]}")
+    return vb, mb
+
+
+# ------------------------------------------------------------------ summary
+
+def _fmt(v, f="{:.1f}", none="-"):
+    return none if v is None else f.format(v)
+
+
+def format_summary(rep: dict) -> str:
+    """Short text table of review.json for the editor (review.py --summary)."""
+    L = []
+    probs = rep.get("problems") or []
+    warns = rep.get("warnings") or []
+    L.append(f"QC {Path(rep.get('video', '')).name}: {'OK' if not probs else str(len(probs)) + ' PROBLEMA(S)'}, "
+             f"{len(warns)} aviso(s), escuta pendente {(rep.get('listening') or {}).get('pending', 0)}")
+    a = rep.get("audio") or {}
+    gap = a.get("voiceMusic") or {}
+    gap_txt = ("sem trilha" if gap.get("music") is False else
+               f"trilha {_fmt(gap.get('medianDb'))} dB sob a voz (p10 {_fmt(gap.get('p10Db'))}; alvo >= {GAP_MIN:.0f})"
+               if gap.get("medianDb") is not None else "trilha: não medida")
+    L.append(f"som: {_fmt(rep.get('lufs'))} LUFS, pico {_fmt(rep.get('truePeak'))} dBTP; {gap_txt}")
+    L.append(f"vídeo: {rep.get('frames', '-')} quadros; voz {_fmt(rep.get('voiceSimilarity'), '{:.2f}')}; "
+             f"glitch {rep.get('style', {}).get('glitches', '-')}; variante {rep.get('style', {}).get('variant', '-')}")
+    r = rep.get("rhythm") or {}
+    if r:
+        L.append(f"ritmo ({r.get('source')}): {r.get('events')} eventos, entradas de UI a cada {_fmt(r.get('meanUiGap'), '{:.2f}')} s, "
+                 f"maior vazio {_fmt(r.get('maxGap'))} s")
+    c = rep.get("color") or {}
+    if c.get("takes"):
+        L.append(f"cor por trecho ({c.get('source')}):  trecho  luma  pretos%  brancos%  sat   alerta")
+        for s in c["takes"]:
+            L.append(f"  {s['id']:<8} {s['luma']:5.1f} {s['blacks']:7.2f} {s['whites']:8.2f} {s['saturation']:5.3f}  {'; '.join(s.get('flags') or []) or 'ok'}")
+    z = rep.get("safeZones") or {}
+    if z:
+        L.append(f"áreas seguras ({', '.join(z.get('destinations', []))}): {len(z.get('violations', []))} saída(s)"
+                 + ("" if z.get("checked", True) else f" - não conferidas: {z.get('reason')}"))
+    for p in probs:
+        L.append(f"PROBLEMA: {p}")
+    for w in warns:
+        L.append(f"aviso: {w}")
+    return "\n".join(L)

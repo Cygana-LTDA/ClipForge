@@ -1,7 +1,7 @@
 """Viewer-side review of a built vertical ad. Writes PNG sheets and two JSON files into WORK/review.
 
-- sheet.png: 2 fps contact sheet with the Reels-covered zones tinted red (top 220 px, bottom
-  420 px, right-hand action column), to check legibility and overlap;
+- sheet.png: 2 fps contact sheet with the zones covered by the platform interface of every
+  destination of the edit tinted red (zones.py; Reels, Meta Ads, TikTok, Shorts by default);
 - cuts.png: the 16 frames around every take boundary (head turns toward the director, jump cuts);
 - compare.png: reference frames next to ours at --compare times (optional);
 - loudness/true peak, frame count, BT.709 tags;
@@ -10,7 +10,17 @@
   articles/prepositions) are not problems but go to the listening queue;
 - cut edges: off-camera speech (below the presenter level) within 0.25 s of a cut in the raw;
 - cover: warns when cover.at falls inside a UI entry/exit animation (non-blocking);
-- composition: unexpected black frames and an overlay that lags the base by one frame.
+- composition: unexpected black frames and an overlay that lags the base by one frame;
+- safe zones (warnings): captions, UI cards, the CTA and end-card text that stay inside a zone of
+  a selected destination for 0.2 s or more, measured on the overlay page itself (rects.json from
+  the frames stage, or a probe-only pass of frames.js, a few seconds);
+- rhythm (warnings): UI entries closer than 1.2 s on average, or more than 4 s without any visual
+  event (cut, glitch, UI entry or change; caption changes do not count) before the end card;
+- style (warnings): more than 2 glitch windows;
+- colour per take: mean luma, % clipped blacks/whites, mean saturation, takes that deviate from
+  the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate);
+- audio: integrated LUFS and true peak of the delivery (problem when off target) and the gap
+  between the voice bus and the ducked music bus while the voice is active (warning under 18 dB).
 
 Outputs: review/review.json (report) and review/listen.json (clipforge.listening-queue v1, the
 items a human must listen to). review/listen-decisions.json (clipforge.listening-decisions v1,
@@ -18,15 +28,21 @@ written by the ClipForge API) marks items as resolved.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/review.py EDIT.json --work DIR
        [--video OUT.mp4] [--reference REF.mp4 --compare 2.5:7.0,8.6:5.6] [--no-transcribe]
+       [--summary] [--destinations reels,tiktok] [--hook ID]
+--summary prints only a compact QC table (the full log goes to review/review.log); the same data
+is in review.json (keys safeZones, rhythm, style, color, audio). --hook reviews a hook version
+(folder WORK/hooks/<id>, delivery with the hook suffix).
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,10 +50,15 @@ from pathlib import Path
 import numpy as np
 
 import adlib
-from build import repo_path, load_timing
+import qc
+import zones
+from build import repo_path, load_timing, mix_settings, voice_music_filter
 
+# Reels-only mask of the sheets before destinations existed (== zones.mask_filter(["reels"])); the
+# sheets now use zones.mask_filter(<edit destinations>).
 MASK = ("drawbox=x=0:y=0:w=1080:h=220:color=red@0.28:t=fill,drawbox=x=0:y=1500:w=1080:h=420:color=red@0.28:t=fill,"
         "drawbox=x=940:y=1000:w=140:h=500:color=red@0.28:t=fill")
+RENDERER = adlib.SKILL_DIR / "renderer"
 
 QUEUE_SCHEMA = "clipforge.listening-queue"
 DECISIONS_SCHEMA = "clipforge.listening-decisions"
@@ -596,6 +617,102 @@ def check_composition(ed, work: Path, video: Path, timing: dict, problems: list,
                         f"-1 = one frame late){hint}")
 
 
+# ---------------------------------------------------------------- safe zones, rhythm, style, colour, audio
+
+def load_rects(ed, work: Path, rv: Path, report: dict) -> dict | None:
+    """rects.json of the frames stage when it is newer than the overlay, else a probe-only pass of
+    frames.js over every frame (render(t) without screenshots: seconds). None when the overlay or
+    the renderer is missing (the checks are then skipped or approximated, and say so)."""
+    ov = work / "overlay" / "overlay.html"
+    built = work / "rects.json"
+    sources = [ov, work / "overlay" / "timeline.js", work / "overlay" / "timing.js"]
+    newest = max((f.stat().st_mtime for f in sources if f.exists()), default=0)
+    if built.exists() and built.stat().st_mtime >= newest:
+        return json.loads(built.read_text(encoding="utf-8"))
+    if not ov.exists():
+        report["warnings"].append("áreas seguras e ritmo não medidos: falta overlay/ (rode --stages words,overlay)")
+        return None
+    if not (RENDERER / "node_modules" / "puppeteer-core").exists():
+        report["warnings"].append(f"áreas seguras e ritmo não medidos: rode npm install --prefix \"{RENDERER}\"")
+        return None
+    out = rv / "rects.json"
+    r = subprocess.run(["node", str(RENDERER / "frames.js"), str(ov), str(rv / "probe"), "--fps", str(ed.fps),
+                        "--frames", str(ed.total_frames), "--probe-only", "--rects", str(out)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not out.exists():
+        report["warnings"].append(f"áreas seguras e ritmo não medidos: frames.js --probe-only falhou ({r.stderr.strip()[-200:]})")
+        return None
+    adlib.log(f"probe: {r.stdout.strip().splitlines()[0] if r.stdout.strip() else 'ok'}")
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def check_safe_zones(ed, rects: dict | None, dests, report: dict):
+    if rects is None:
+        report["safeZones"] = {"checked": False, "destinations": list(dests), "reason": "sem rects.json", "violations": []}
+        return
+    v = zones.check_rects(rects, dests, ed.fps)
+    report["safeZones"] = {"checked": True, "destinations": list(dests), "violations": v}
+    lines = zones.summarize(v)
+    report["warnings"] += lines
+    adlib.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
+
+
+def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
+    if rects is not None:
+        events, source = qc.unit_events(rects), "rects"
+    else:
+        tl = work / "overlay" / "timeline.js"
+        import preview                     # anchors parser; preview imports no build code
+        anchors = preview.anchors_from_timeline(tl.read_text(encoding="utf-8")) if tl.exists() else []
+        events, source = qc.anchor_events(timing, anchors), "anchors"
+    rep = qc.rhythm(timing, events, source)
+    report["rhythm"] = rep
+    report["warnings"] += rep["warnings"]
+    adlib.log(f"rhythm ({source}): {rep['events']} events, UI entries every {rep['meanUiGap']} s, long gaps {rep['longGaps'] or 'none'}")
+
+
+def check_style(ed, report: dict):
+    n = len(ed.data.get("glitch", []))
+    report["style"] = {"variant": ed.variant, "endCard": ed.end_card_mode, "endCardSeconds": round(ed.end_frames / ed.fps, 3),
+                       "glitches": n, "hook": (ed.hook or {}).get("id")}
+    w = qc.glitch_warning(n)
+    if w:
+        report["warnings"].append(w)
+
+
+def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
+    base = work / "base.mp4"
+    src, source = (base, "base.mp4") if base.exists() else (video, "entrega (com interface)")
+    try:
+        c = qc.color_report(src, timing["takes"], ed.fps, source)
+    except RuntimeError as e:
+        report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
+        report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")
+        return
+    report["color"] = c
+    for t in c["takes"]:
+        if t["flags"]:
+            report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}")
+    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" for t in c["takes"]))
+
+
+def check_audio_gap(ed, work: Path, rv: Path, report: dict):
+    voice, music = work / "voice.wav", work / "music.wav"
+    a = report.setdefault("audio", {"lufs": report.get("lufs"), "truePeak": report.get("truePeak")})
+    if not (voice.exists() and music.exists()):
+        a["voiceMusic"] = {"music": None, "reason": "voice.wav/music.wav ausentes"}
+        return
+    mix = mix_settings(ed.data)
+    vb, mb = qc.render_buses(voice, music, voice_music_filter(mix), rv / "buses")
+    gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb))
+    gap["musicDb"] = mix["musicDb"]
+    a["voiceMusic"] = gap
+    if gap.get("medianDb") is not None and gap["medianDb"] < qc.GAP_MIN:
+        report["warnings"].append(f"trilha {gap['medianDb']:.1f} dB sob a voz (mediana enquanto a voz fala; alvo >= {qc.GAP_MIN:.0f} dB): "
+                                  f"baixe mix.musicDb (hoje {mix['musicDb']}) em ~{qc.GAP_MIN + 1 - gap['medianDb']:.0f} dB")
+    adlib.log(f"voice/music gap: {gap}")
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -606,10 +723,27 @@ def main():
     ap.add_argument("--reference")
     ap.add_argument("--compare", default="", help="pairs REF_T:OUR_T separated by commas")
     ap.add_argument("--no-transcribe", action="store_true", help="skip the Whisper voice check (tests, quick passes)")
+    ap.add_argument("--summary", action="store_true", help="print only the compact QC table; full log in review/review.log")
+    ap.add_argument("--destinations", help="safe zones to check, e.g. reels,tiktok (default: the edit's destinations)")
+    ap.add_argument("--hook", help="review a hook version (edit.json hooks[]); its folder is WORK/hooks/<id>")
     args = ap.parse_args()
-    ed = adlib.load_edit(args.edit)
+    ed = adlib.load_edit(args.edit, hook=args.hook)
     work = Path(args.work).resolve()
-    rv = work / "review"; rv.mkdir(exist_ok=True)
+    if ed.hook:
+        work = work / "hooks" / ed.hook["id"]
+    rv = work / "review"; rv.mkdir(parents=True, exist_ok=True)
+    if not args.summary:
+        return run_review(ed, work, rv, args)
+    with open(rv / "review.log", "w", encoding="utf-8") as logf, contextlib.redirect_stdout(logf):
+        report = run_review(ed, work, rv, args)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # Windows consoles default to cp1252
+    print(qc.format_summary(report))
+    print(f"(log completo: {rv / 'review.log'}; dados: {rv / 'review.json'})")
+
+
+def run_review(ed, work: Path, rv: Path, args) -> dict:
+    dests = zones.parse_destinations(args.destinations) or zones.destinations_of(ed)
     video = (Path(args.video) if args.video else repo_path(ed.data["output"])).resolve()
     timing = load_timing(ed, work)
     # decisions are validated first: a malformed file stops the run before minutes of decoding
@@ -638,7 +772,7 @@ def main():
 
     n = int(ed.total * 2)
     rows = (n + 7) // 8
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"fps=2,{MASK},scale=240:-1,tile=8x{rows}", "-frames:v", "1", str(rv / "sheet.png")])
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"fps=2,{zones.mask_filter(dests)},scale=240:-1,tile=8x{rows}", "-frames:v", "1", str(rv / "sheet.png")])
     sel = "+".join(f"between(n\\,{int(round(k.out_end * ed.fps)) - 8}\\,{int(round(k.out_end * ed.fps)) + 7})" for k in ed.takes)
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"select='{sel}',scale=150:-1,tile=16x{len(ed.takes)}", "-fps_mode", "vfr", "-frames:v", "1", str(rv / "cuts.png")])
     if args.reference and args.compare:
@@ -657,6 +791,12 @@ def main():
     check_composition(ed, work, video, timing, problems, report, ov_small)
     check_cover(ed, work, video, items, report, ov_small)
     check_cut_edges(ed, rv, items, report)
+    rects = load_rects(ed, work, rv, report)
+    check_safe_zones(ed, rects, dests, report)
+    check_rhythm(ed, work, timing, rects, report)
+    check_style(ed, report)
+    check_color(ed, work, video, timing, report)
+    check_audio_gap(ed, work, rv, report)
     if args.no_transcribe:
         report["voiceSimilarity"] = None
         report["warnings"].append("voice not re-transcribed (--no-transcribe)")
@@ -681,6 +821,7 @@ def main():
     adlib.log("\n" + ("OK: no automatic problems. Now LOOK at the sheets (gaze, overlap, safe zones) and LISTEN to review/listen.json before delivering." if not problems else
                       "PROBLEMS:\n- " + "\n- ".join(problems)))
     adlib.log("sheets: " + ", ".join(report["sheets"]))
+    return report
 
 
 if __name__ == "__main__":
