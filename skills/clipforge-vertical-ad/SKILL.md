@@ -22,6 +22,24 @@ Antes de começar, leia [references/style.md](references/style.md) (o padrão vi
 
 Trabalhe numa pasta em `artifacts/vertical-ad/<slug>/` (ignorada pelo Git). Rode os comandos a partir da raiz do repositório.
 
+## Lote: vídeos em paralelo, uma transcrição por vez
+
+Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "Originais" de 01/12/2026: cinco vídeos ficaram prontos em cerca de 1h35.
+
+- **Um agente por vídeo, todos ao mesmo tempo.** Todos seguem um `BRIEF.md` único, em `artifacts/vertical-ad/_lote-<nome>/`, com o mapa bruto → aba do roteiro → pasta de entrega. O prompt de cada agente aponta para esse BRIEF e exige esta Skill, com seus scripts e `Scenes.*`, e não um pipeline próprio.
+- **Uma transcrição Whisper por vez na máquina.** Todo comando que carrega o Whisper passa por `scripts/whisper_lock.py`, uma fila em ordem de chegada:
+  ```powershell
+  & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py -- .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> ...
+  ```
+  - **Passam pela fila:** `speakers.py`, `takes.py`, `review.py` (a menos que use `--no-transcribe`) e `build.py` quando `--stages` inclui `words` ou é omitido.
+  - **Build:** rode em duas chamadas, `--stages words` pela fila e o resto (`overlay,base,audio,frames,compose`) fora dela.
+  - **Rodam livres:** `preview.py` e `music.py`.
+  - **Enquanto espera:** adiante o plano, o `edit.json` e o `timeline.js`.
+- **`frames` com `--workers 2`**, porque os outros agentes também renderizam.
+- **Fila em `artifacts/vertical-ad/_whisper-lock/`.** Para trocar a pasta, use `--lock-dir` ou `CLIPFORGE_WHISPER_LOCK_DIR`. `--status` lista quem está rodando e quem espera.
+- **Processo que morre** solta a vez sozinho. Já matar só o wrapper deixa o Whisper filho rodando fora da fila: pare a árvore inteira.
+- **Transcrição que já começou fora da fila:** segure a vez por ela com `whisper_lock.py -- powershell -NoProfile -Command "Wait-Process -Id <pid>"`.
+
 ## Fluxo
 
 1. **Material.** Localize o bruto, o roteiro e a referência visual. Se houver um projeto no ClipForge, use a transcrição dele só como pista: ela usa VAD e pode ter perdido a fala do apresentador.
