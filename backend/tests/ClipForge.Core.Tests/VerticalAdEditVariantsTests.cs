@@ -1,0 +1,177 @@
+using System.Text.Json.Nodes;
+using ClipForge.Core.VerticalAds;
+
+namespace ClipForge.Core.Tests;
+
+/// <summary>
+/// Contract fields added on 2026-12-02 (variant, endCard "none", destinations, grade object, hooks), mirrored from
+/// adlib.load_edit. Every case starts from the approved IRISAC 003 edit and changes only the field under test.
+/// </summary>
+public sealed class VerticalAdEditVariantsTests
+{
+    private static JsonObject Irisac() =>
+        JsonNode.Parse(VerticalAdEditContractTests.Read("edit-v1-irisac.json"))!.AsObject();
+
+    private static VerticalAdParseResult<VerticalAdEdit> Parse(JsonObject edit) => VerticalAdEditContract.Parse(edit.ToJsonString());
+
+    private static void AssertError(JsonObject edit, string code, string path)
+    {
+        var result = Parse(edit);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Code == code && error.Path == path);
+    }
+
+    [Fact]
+    public void Approved_edit_defaults_to_an_ad_with_all_destinations_and_a_preset_grade()
+    {
+        var edit = Parse(Irisac()).Require();
+
+        Assert.Equal("ad", edit.Variant);
+        Assert.Equal("card", edit.EndCardMode);
+        Assert.Equal(3.5, edit.EndCardSeconds);
+        Assert.Equal(["reels", "meta-ads", "tiktok", "shorts"], edit.Destinations);
+        Assert.Equal("lotus-dark", edit.Grade);
+        Assert.Equal(new VerticalAdGrade("lotus-dark", null, null, null, null, null, null), edit.GradeSettings);
+        Assert.Empty(edit.Hooks);
+    }
+
+    [Fact]
+    public void Organic_variant_defaults_to_a_two_second_end_card_and_accepts_none()
+    {
+        var doc = Irisac();
+        doc["variant"] = "organic";
+        doc.Remove("endCard");
+        var edit = Parse(doc).Require();
+        Assert.Equal(2.0, edit.EndCardSeconds);
+
+        doc["endCard"] = "none";
+        edit = Parse(doc).Require();
+        Assert.Equal("none", edit.EndCardMode);
+        Assert.Equal(0, edit.EndCardSeconds);
+        var timeline = VerticalAdEditContract.ComputeTimeline(edit);
+        Assert.Equal(timeline.EndCard, timeline.Total, 6);
+    }
+
+    [Theory]
+    [InlineData("organic", 3.5, "organic_end_card_range", "$.endCard.seconds")]
+    [InlineData("organic", 1.0, "organic_end_card_range", "$.endCard.seconds")]
+    [InlineData("ad", null, "end_card_none_requires_organic", "$.endCard")]
+    [InlineData("story", 3.5, "invalid_value", "$.variant")]
+    public void End_card_rules_follow_the_variant(string variant, double? seconds, string code, string path)
+    {
+        var doc = Irisac();
+        doc["variant"] = variant;
+        doc["endCard"] = seconds is null ? JsonValue.Create("none") : new JsonObject { ["seconds"] = seconds };
+        AssertError(doc, code, path);
+    }
+
+    [Fact]
+    public void Ads_still_require_the_end_card()
+    {
+        var doc = Irisac();
+        doc.Remove("endCard");
+        AssertError(doc, "missing_property", "$.endCard");
+    }
+
+    [Fact]
+    public void Destinations_are_validated()
+    {
+        var doc = Irisac();
+        doc["destinations"] = new JsonArray("reels", "tiktok");
+        Assert.Equal(["reels", "tiktok"], Parse(doc).Require().Destinations);
+        doc["destinations"] = new JsonArray("reels", "kwai");
+        AssertError(doc, "invalid_value", "$.destinations[1]");
+        doc["destinations"] = new JsonArray("reels", "reels");
+        AssertError(doc, "duplicate_destination", "$.destinations[1]");
+        doc["destinations"] = new JsonArray();
+        AssertError(doc, "missing_destinations", "$.destinations");
+    }
+
+    [Fact]
+    public void Grade_object_keeps_the_preset_and_the_adjustments()
+    {
+        var doc = Irisac();
+        doc["grade"] = new JsonObject { ["preset"] = "neutral", ["exposure"] = 0.3, ["temperature"] = 20, ["vignette"] = 0.5 };
+        var edit = Parse(doc).Require();
+        Assert.Equal("neutral", edit.Grade);
+        Assert.Equal(new VerticalAdGrade("neutral", 0.3, 20, null, null, null, 0.5), edit.GradeSettings);
+    }
+
+    [Theory]
+    [InlineData("{\"exposure\": 3}", "out_of_range", "$.grade.exposure")]
+    [InlineData("{\"preset\": \"teal\"}", "invalid_value", "$.grade.preset")]
+    [InlineData("{\"lut\": \"x.cube\"}", "unknown_property", "$.grade.lut")]
+    public void Invalid_grade_objects_are_rejected(string grade, string code, string path)
+    {
+        var doc = Irisac();
+        doc["grade"] = JsonNode.Parse(grade);
+        var result = Parse(doc);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Path == path && error.Code == code);
+    }
+
+    private static JsonObject WithHook(JsonObject hook)
+    {
+        var doc = Irisac();
+        doc["hooks"] = new JsonArray(hook);
+        return doc;
+    }
+
+    [Fact]
+    public void Hooks_replace_the_opening_takes_and_suffix_the_delivery()
+    {
+        var doc = WithHook(new JsonObject
+        {
+            ["id"] = "resultado",
+            ["title"] = new JsonArray(new JsonArray("Zero", "*recados"), new JsonArray("perdidos")),
+            ["takes"] = new JsonArray(new JsonObject { ["id"] = "R1", ["start"] = 10.0, ["end"] = 13.0, ["text"] = "Outro gancho" }),
+        });
+        var hook = Assert.Single(Parse(doc).Require().Hooks);
+
+        Assert.Equal("resultado", hook.Id);
+        Assert.Equal(["Zero", "*recados"], hook.Title![0]);
+        Assert.Equal("R1", Assert.Single(hook.Takes).Id);
+        Assert.Equal("artifacts/vertical-ad/irisac-003/003 - Quem responde no sábado (skill) - resultado.mp4", hook.Output);
+        Assert.Equal("artifacts/vertical-ad/irisac-003/capa - resultado.png", hook.Cover!.Output);
+    }
+
+    [Theory]
+    [InlineData("{\"id\": \"main\", \"title\": [[\"a\"]]}", "invalid_hook_id", "$.hooks[0].id")]
+    [InlineData("{\"id\": \"B\"}", "empty_hook", "$.hooks[0]")]
+    [InlineData("{\"id\": \"B\", \"title\": [\"a\"]}", "invalid_title", "$.hooks[0].title")]
+    [InlineData("{\"id\": \"B\", \"music\": {}}", "unknown_property", "$.hooks[0].music")]
+    [InlineData("{\"id\": \"B\", \"takes\": [{\"id\": \"R2\", \"start\": 1, \"end\": 2}]}", "hook_takes_not_opening", "$.hooks[0].takes")]
+    [InlineData("{\"id\": \"B\", \"takes\": [{\"id\": \"R1\", \"start\": 3, \"end\": 2}]}", "end_before_start", "$.hooks[0].takes[0].end")]
+    [InlineData("{\"id\": \"B\", \"title\": [[\"a\"]], \"cover\": {\"at\": \"R9\", \"output\": \"c.png\"}}", "unresolvable_anchor", "$.hooks[0].cover.at")]
+    public void Invalid_hooks_are_rejected(string hook, string code, string path) =>
+        AssertError(WithHook(JsonNode.Parse(hook)!.AsObject()), code, path);
+
+    [Fact]
+    public void Hook_takes_must_leave_a_body()
+    {
+        var takes = new JsonArray();
+        foreach (var id in new[] { "R1", "R2", "R3", "D" })
+            takes.Add(new JsonObject { ["id"] = id, ["start"] = 1.0, ["end"] = 2.0 });
+        AssertError(WithHook(new JsonObject { ["id"] = "B", ["takes"] = takes }), "hook_takes_not_opening", "$.hooks[0].takes");
+    }
+
+    [Fact]
+    public void Music_accepts_a_catalog_id_and_the_generated_outro_ending()
+    {
+        var doc = Irisac();
+        doc["music"] = new JsonObject { ["file"] = "musicgen-punchy-122bpm-A-s1-20s", ["license"] = "gerada por código",
+            ["dropOn"] = "R1:IRISAC", ["ending"] = "outro", ["outroAt"] = 18.2 };
+        var music = Parse(doc).Require().Music!;
+        Assert.Equal(("outro", (double?)18.2, true), (music.EndingMode, music.OutroAt, music.HasEnding));
+        Assert.Equal("splice", Parse(Irisac()).Require().Music!.EndingMode);
+
+        doc["music"]!["ending"] = "fade";
+        AssertError(doc, "invalid_value", "$.music.ending");
+    }
+
+    [Theory]
+    [InlineData("Clips/X/003 - T.mp4", "B", "Clips/X/003 - T - B.mp4")]
+    [InlineData("C:\\Clips\\003.mp4", "pergunta", "C:\\Clips\\003 - pergunta.mp4")]
+    public void Suffixed_matches_the_skill(string path, string id, string expected) =>
+        Assert.Equal(expected, VerticalAdEditContract.Suffixed(path, id));
+}

@@ -33,11 +33,37 @@ public sealed record VerticalAdTake(
     VerticalAdFrameOverride? FrameOverride,
     VerticalAdFrame Frame);
 
-public sealed record VerticalAdMusic(string File, string License, double? Bpm, double? DropAt, VerticalAdAnchor? DropOn, bool HasEnding);
+/// <summary>
+/// <c>music</c>. <see cref="File"/> is a path relative to edit.json or a catalog id of Clips/_trilhas/catalogo.json
+/// (build.music_track). <see cref="EndingMode"/>: "splice" (ending object), "outro" (a generated track's outro placed so
+/// its final hit lands on the last frame) or null.
+/// </summary>
+public sealed record VerticalAdMusic(string File, string License, double? Bpm, double? DropAt, VerticalAdAnchor? DropOn, bool HasEnding,
+    string? EndingMode = null, double? OutroAt = null);
 
 public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css);
 
 public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
+
+/// <summary>
+/// <c>grade</c>: a preset name, or an object <c>{preset, exposure, temperature, tint, contrast, saturation, vignette}</c>
+/// whose adjustments are applied after the preset (<c>adlib.grade_filter</c>). Absent adjustments are null.
+/// </summary>
+public sealed record VerticalAdGrade(string Preset, double? Exposure, double? Temperature, double? Tint, double? Contrast,
+    double? Saturation, double? Vignette);
+
+/// <summary>
+/// One alternative opening (<c>hooks[]</c>): the main edit with its opening takes, intro and cover replaced and the
+/// delivery suffixed with the id (<c>adlib.hook_data</c>). <see cref="Takes"/> holds only the replaced opening takes.
+/// </summary>
+public sealed record VerticalAdHook(
+    string Id,
+    IReadOnlyList<IReadOnlyList<string>>? Title,
+    IReadOnlyList<VerticalAdTake> Takes,
+    double? IntroSeconds,
+    double? VideoLead,
+    VerticalAdCover? Cover,
+    string Output);
 
 /// <summary>
 /// Validated <c>clipforge.vertical-ad-edit</c> v1 or v2. Paths keep the exact text of the document: <c>sources</c>,
@@ -63,7 +89,12 @@ public sealed record VerticalAdEdit(
     IReadOnlyDictionary<string, string> Colors,
     VerticalAdOverlay Overlay,
     VerticalAdCover? Cover,
-    string Output)
+    string Output,
+    string Variant,
+    string EndCardMode,
+    IReadOnlyList<string> Destinations,
+    VerticalAdGrade GradeSettings,
+    IReadOnlyList<VerticalAdHook> Hooks)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -84,6 +115,15 @@ public static class VerticalAdEditContract
     private static readonly int[] Versions = [1, 2];
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
+    public static readonly string[] Variants = ["ad", "organic"];
+    // zones.DEFAULT_DESTINATIONS: the safe zones review.py checks when `destinations` is absent.
+    public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
+    // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
+    public const double OrganicEndCardMin = 1.5, OrganicEndCardMax = 2.5, OrganicEndCardDefault = 2.0;
+    // adlib.GRADE_ADJUST ranges.
+    private static readonly (string Key, double Min, double Max)[] GradeAdjust =
+        [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
+    private static readonly string[] HookKeys = ["id", "title", "takes", "intro", "cover", "output"];
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
     private static readonly string[] SourceKeys = ["file", "tonemap"];
@@ -162,7 +202,10 @@ public static class VerticalAdEditContract
         var hotwords = reader.OptionalLooseString(root, "hotwords", "$.hotwords", 2000);
         var fps = reader.OptionalInteger(root, "fps", "$.fps", 1, 120) ?? 30;
         var tonemap = ReadEnum(reader, root, "tonemap", "$.tonemap", Tonemaps) ?? "auto";
-        var grade = ReadEnum(reader, root, "grade", "$.grade", Grades) ?? "lotus-dark";
+        var gradeSettings = ReadGrade(reader, root);
+        var grade = gradeSettings.Preset;
+        var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
+        var destinations = ReadDestinations(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
@@ -175,9 +218,7 @@ public static class VerticalAdEditContract
             intro = reader.RequiredNumber(introElement, "seconds", "$.intro.seconds", 0, 60) ?? 0;
             lead = reader.OptionalNumber(introElement, "videoLead", "$.intro.videoLead", 0, 60) ?? 0;
         }
-        double endCard = 0;
-        if (reader.RequiredObject(root, "endCard", "$.endCard") is { } endElement)
-            endCard = reader.RequiredNumber(endElement, "seconds", "$.endCard.seconds", 0, 60) ?? 0;
+        var (endCard, endCardMode) = ReadEndCard(reader, root, variant);
 
         var takes = ReadTakes(reader, root, version, frame, sourceIds);
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
@@ -240,10 +281,196 @@ public static class VerticalAdEditContract
         var output = reader.RequiredString(root, "output", "$.output", 1000);
         if (output is not null && !output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_output", "$.output", "output deve apontar para um arquivo .mp4.");
+        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output);
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
-            music, colors, overlay, cover, output);
+            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks);
+    }
+
+    /// <summary>
+    /// Ads keep the CTA end card (<c>endCard.seconds</c> required). Organic videos default to a short card (2.0 s, allowed
+    /// 1.5-2.5 s) or <c>"endCard": "none"</c>, a loop-friendly ending (<c>adlib.end_card_seconds</c>).
+    /// </summary>
+    private static (double Seconds, string Mode) ReadEndCard(ContractReader reader, JsonElement root, string variant)
+    {
+        var organic = variant == "organic";
+        if (!root.TryGetProperty("endCard", out var value))
+        {
+            if (organic) return (OrganicEndCardDefault, "card");
+            reader.Error("missing_property", "$.endCard", "Campo obrigatório ausente.");
+            return (0, "card");
+        }
+        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none")
+        {
+            if (!organic)
+                reader.Error("end_card_none_requires_organic", "$.endCard", "endCard \"none\" só existe com \"variant\": \"organic\"; anúncios mantêm a tela final.");
+            return (0, "none");
+        }
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", "$.endCard", organic ? "endCard deve ser {\"seconds\": ...} ou \"none\"." : "endCard deve ser {\"seconds\": ...}.");
+            return (0, "card");
+        }
+        var seconds = reader.RequiredNumber(value, "seconds", "$.endCard.seconds", 0, 60) ?? 0;
+        if (organic && (seconds < OrganicEndCardMin || seconds > OrganicEndCardMax))
+            reader.Error("organic_end_card_range", "$.endCard.seconds",
+                $"Na variante orgânica a tela final tem de {OrganicEndCardMin} a {OrganicEndCardMax} s (ou use \"none\").");
+        return (seconds, "card");
+    }
+
+    private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)
+    {
+        if (reader.OptionalArray(root, "destinations", "$.destinations") is not { } items) return DefaultDestinations;
+        var list = new List<string>();
+        var index = 0;
+        foreach (var item in items.EnumerateArray())
+        {
+            var path = $"$.destinations[{index++}]";
+            var value = reader.ReadString(item, path, 20, allowNull: false);
+            if (value is null) continue;
+            if (!DefaultDestinations.Contains(value))
+                reader.Error("invalid_value", path, $"Use um destes destinos: {string.Join(", ", DefaultDestinations)}.");
+            else if (list.Contains(value))
+                reader.Error("duplicate_destination", path, $"O destino \"{value}\" se repete.");
+            else list.Add(value);
+        }
+        if (items.GetArrayLength() == 0)
+            reader.Error("missing_destinations", "$.destinations", "Declare ao menos um destino ou omita o campo.");
+        return list;
+    }
+
+    private static VerticalAdGrade ReadGrade(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("grade", out var value) || value.ValueKind == JsonValueKind.Null)
+            return new("lotus-dark", null, null, null, null, null, null);
+        if (value.ValueKind == JsonValueKind.String)
+            return new(ReadEnum(reader, root, "grade", "$.grade", Grades) ?? "lotus-dark", null, null, null, null, null, null);
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", "$.grade", "grade deve ser o nome de um preset ou um objeto {preset, exposure, ...}.");
+            return new("lotus-dark", null, null, null, null, null, null);
+        }
+        RejectUnknownProperties(reader, value, "$.grade", ["preset", .. GradeAdjust.Select(item => item.Key)]);
+        var preset = ReadEnum(reader, value, "preset", "$.grade.preset", Grades) ?? "lotus-dark";
+        var values = GradeAdjust.Select(item => reader.OptionalNumber(value, item.Key, $"$.grade.{item.Key}", item.Min, item.Max)).ToArray();
+        return new(preset, values[0], values[1], values[2], values[3], values[4], values[5]);
+    }
+
+    /// <summary>
+    /// <c>hooks[]</c> (<c>adlib.validate_hooks</c> + the derived edits): each hook replaces the opening takes with takes of
+    /// the same ids, in order, and must leave at least one body take; it changes the title, takes or intro.
+    /// </summary>
+    private static IReadOnlyList<VerticalAdHook> ReadHooks(ContractReader reader, JsonElement root, int version, VerticalAdFrame frame,
+        IReadOnlySet<string> sourceIds, IReadOnlyList<VerticalAdTake> mainTakes, VerticalAdCover? mainCover, string? output)
+    {
+        var hooks = new List<VerticalAdHook>();
+        if (reader.OptionalArray(root, "hooks", "$.hooks") is not { } items) return hooks;
+        if (items.GetArrayLength() is 0 or > 10)
+        {
+            reader.Error("invalid_hooks", "$.hooks", "hooks deve ter de 1 a 10 ganchos.");
+            return hooks;
+        }
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var item in items.EnumerateArray())
+        {
+            var path = $"$.hooks[{index++}]";
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                reader.Error("invalid_type", path, "Cada gancho deve ser um objeto.");
+                continue;
+            }
+            RejectUnknownProperties(reader, item, path, HookKeys);
+            var id = reader.RequiredString(item, "id", path + ".id", 32);
+            if (id is not null && (!VerticalAdNames.IsIdentifier(id) || id == "main"))
+            {
+                reader.Error("invalid_hook_id", path + ".id", "O id do gancho deve seguir ^[A-Za-z0-9_-]{1,32}$ e não pode ser \"main\".");
+                id = null;
+            }
+            if (id is not null && !ids.Add(id))
+                reader.Error("duplicate_hook_id", path + ".id", $"O gancho \"{id}\" se repete.");
+            if (!ContractReader.Has(item, "title") && !ContractReader.Has(item, "takes") && !ContractReader.Has(item, "intro"))
+                reader.Error("empty_hook", path, "O gancho não muda nada: dê a ele title, takes ou intro.");
+            var title = ReadTitle(reader, item, path + ".title");
+
+            var takes = new List<VerticalAdTake>();
+            if (reader.OptionalArray(item, "takes", path + ".takes") is { } hookTakes)
+            {
+                // Same validation as the main takes, at the hook's own path.
+                var errors = reader.Errors.Count;
+                var holder = $"{{\"takes\": {hookTakes.GetRawText()}}}";
+                using var document = JsonDocument.Parse(holder);
+                var inner = new ContractReader();
+                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds);
+                foreach (var error in inner.Errors)
+                    reader.Error(error.Code, path + error.Path[1..], error.Message);
+                var expected = mainTakes.Take(takes.Count).Select(take => take.Id).ToArray();
+                if (reader.Errors.Count == errors && (takes.Count >= mainTakes.Count || !takes.Select(take => take.Id).SequenceEqual(expected)))
+                    reader.Error("hook_takes_not_opening", path + ".takes",
+                        "Os trechos do gancho substituem os trechos de abertura, na ordem e com os mesmos ids, e deixam ao menos um trecho do miolo.");
+            }
+            double? introSeconds = null, videoLead = null;
+            if (reader.OptionalObject(item, "intro", path + ".intro") is { } intro)
+            {
+                RejectUnknownProperties(reader, intro, path + ".intro", ["seconds", "videoLead"]);
+                introSeconds = reader.OptionalNumber(intro, "seconds", path + ".intro.seconds", 0, 60);
+                videoLead = reader.OptionalNumber(intro, "videoLead", path + ".intro.videoLead", 0, 60);
+            }
+            VerticalAdCover? cover = null;
+            var hookTakesById = mainTakes.Skip(takes.Count).Concat(takes).GroupBy(take => take.Id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+            if (reader.OptionalObject(item, "cover", path + ".cover") is { } coverElement)
+            {
+                var at = ReadAnchor(reader, coverElement, "at", path + ".cover.at", hookTakesById, required: true);
+                var coverOutput = reader.RequiredString(coverElement, "output", path + ".cover.output", 1000);
+                if (at is not null && coverOutput is not null) cover = new(at, coverOutput);
+            }
+            else if (mainCover is not null && id is not null)
+                cover = mainCover with { Output = Suffixed(mainCover.Output, id) };
+            var hookOutput = reader.OptionalString(item, "output", path + ".output", 1000);
+            if (hookOutput is not null && !hookOutput.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                reader.Error("invalid_output", path + ".output", "output deve apontar para um arquivo .mp4.");
+            if (id is not null && (hookOutput ?? output) is { } delivered)
+                hooks.Add(new(id, title, takes, introSeconds, videoLead, cover, hookOutput ?? Suffixed(delivered, id)));
+        }
+        return hooks;
+    }
+
+    /// <summary>'Clips/X/003 - T.mp4' -> 'Clips/X/003 - T - B.mp4' (<c>adlib.suffixed</c>).</summary>
+    public static string Suffixed(string path, string hookId)
+    {
+        var cut = Math.Max(path.LastIndexOf('/'), path.LastIndexOf('\\')) + 1;
+        var folder = path[..cut];
+        var name = path[cut..];
+        var dot = name.LastIndexOf('.');
+        return dot < 0 ? $"{folder}{name} - {hookId}" : $"{folder}{name[..dot]} - {hookId}{name[dot..]}";
+    }
+
+    private static IReadOnlyList<IReadOnlyList<string>>? ReadTitle(ContractReader reader, JsonElement obj, string path)
+    {
+        if (!obj.TryGetProperty("title", out var value)) return null;
+        var lines = new List<IReadOnlyList<string>>();
+        var valid = value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0;
+        if (valid)
+            foreach (var line in value.EnumerateArray())
+            {
+                if (line.ValueKind != JsonValueKind.Array || line.GetArrayLength() == 0) { valid = false; break; }
+                var words = new List<string>();
+                foreach (var word in line.EnumerateArray())
+                {
+                    if (word.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(word.GetString())) { valid = false; break; }
+                    words.Add(word.GetString()!);
+                }
+                if (!valid) break;
+                lines.Add(words);
+            }
+        if (!valid)
+        {
+            reader.Error("invalid_title", path, "title é uma lista de linhas, cada uma com palavras, por exemplo [[\"Quem\", \"responde\"], [\"no\", \"*sábado?\"]].");
+            return null;
+        }
+        return lines;
     }
 
     private static List<VerticalAdSource> ReadSources(ContractReader reader, JsonElement root, int version)
@@ -425,6 +652,13 @@ public static class VerticalAdEditContract
         var bpm = reader.OptionalNumber(music, "bpm", "$.music.bpm", 0, 400, exclusiveMinimum: true);
         var dropAt = reader.OptionalNumber(music, "dropAt", "$.music.dropAt", 0, 86_400);
         var dropOn = ReadAnchor(reader, music, "dropOn", "$.music.dropOn", takes, required: false);
+        var outroAt = reader.OptionalNumber(music, "outroAt", "$.music.outroAt", 0, 86_400);
+        if (music.TryGetProperty("ending", out var endingText) && endingText.ValueKind == JsonValueKind.String)
+        {
+            if (endingText.GetString() != "outro")
+                reader.Error("invalid_value", "$.music.ending", "ending deve ser um objeto {start, at, ...} ou \"outro\".");
+            return file is null || license is null ? null : new(file, license, bpm, dropAt, dropOn, true, "outro", outroAt);
+        }
         var ending = reader.OptionalObject(music, "ending", "$.music.ending");
         if (ending is { } endingValue)
         {
@@ -434,7 +668,8 @@ public static class VerticalAdEditContract
             reader.OptionalNumber(endingValue, "fadeOutAfter", "$.music.ending.fadeOutAfter", 0, 600);
             reader.OptionalNumber(endingValue, "fadeDur", "$.music.ending.fadeDur", 0, 60);
         }
-        return file is null || license is null ? null : new(file, license, bpm, dropAt, dropOn, ending is not null);
+        return file is null || license is null ? null
+            : new(file, license, bpm, dropAt, dropOn, ending is not null, ending is not null ? "splice" : null, outroAt);
     }
 
     private static IReadOnlyDictionary<string, string> ReadColors(ContractReader reader, JsonElement root)
