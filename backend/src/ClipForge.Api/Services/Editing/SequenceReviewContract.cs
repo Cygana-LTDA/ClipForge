@@ -13,7 +13,9 @@ public sealed record SequenceReviewRequest(
     public const string Contract = "clipforge.sequence-review";
     public const int MaxPreviewFrames = 900;
     public const int MaxBoardFrames = 12;
-    internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export", "perception"];
+    internal const string AudioRecoveryMode = "audio-recovery";
+    internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
+        "perception", AudioRecoveryMode];
     internal static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,
@@ -48,7 +50,7 @@ public sealed record SequenceReviewRequest(
                 ?? throw new ArgumentException("A faixa isolada não pertence à revisão.");
             if (ItemId is not null && !track.Items.Any(item => item.Id == ItemId))
                 throw new ArgumentException("O item isolado não pertence à faixa.");
-            if (Mode == "audio" && track.Kind != "audio")
+            if (Mode is ("audio" or AudioRecoveryMode) && track.Kind != "audio")
                 throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
         }
         if (Mode == "export" && (StartFrame is not null || EndFrame is not null))
@@ -59,16 +61,17 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O quadro inicial está fora da janela disponível.");
         if (Mode is ("frame" or "comparison") && EndFrame is not null)
             throw new ArgumentException("Informe apenas o quadro inicial para uma imagem.");
+        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode;
         var end = Mode switch
         {
             "frame" or "comparison" => start + 1,
-            "audio" or "segment" or "perception" => EndFrame ?? Math.Min(duration, start + MaxPreviewFrames),
+            _ when limited => EndFrame ?? start + Math.Min(duration - start, MaxPreviewFrames),
             _ => EndFrame ?? duration
         };
         if (end <= start || end > duration)
             throw new ArgumentException("O fim exclusivo deve ficar depois do início e dentro da revisão.");
-        if (Mode is ("audio" or "segment" or "perception") && end - start > MaxPreviewFrames)
-            throw new ArgumentException("Áudio, trecho de prévia e percepção aceitam até 900 quadros por pedido.");
+        if (limited && end - start > MaxPreviewFrames)
+            throw new ArgumentException("Este modo de revisão aceita até 900 quadros por pedido.");
         var count = (int)Math.Min(end - start, BoardCount ?? 6);
         var frames = Mode == "board" && count > 1
             ? Enumerable.Range(0, count).Select(index => start + index * (end - start - 1) / (count - 1)).ToArray()

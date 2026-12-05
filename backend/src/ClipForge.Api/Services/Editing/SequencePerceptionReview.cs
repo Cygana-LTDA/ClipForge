@@ -119,30 +119,14 @@ public sealed partial class SequenceReviewService
         return report;
     }
 
-    private async Task<FileStream> OpenEvidenceAsync(SequenceReviewReceipt receipt, SequencePerceptionFrame frame, CancellationToken ct)
+    private Task<FileStream> OpenEvidenceAsync(SequenceReviewReceipt receipt, SequencePerceptionFrame frame, CancellationToken ct)
     {
-        FileStream? stream = null;
-        try
-        {
-            if (frame.Name.Length != 12 || !frame.Name.StartsWith("event-", StringComparison.Ordinal) ||
-                !char.IsAsciiDigit(frame.Name[6]) || !char.IsAsciiDigit(frame.Name[7]) ||
-                !frame.Name.EndsWith(".png", StringComparison.Ordinal)) throw new IOException();
-            stream = File.OpenRead(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), frame.Name));
-            if (stream.Length != frame.Bytes || stream.Length == 0 || await HashAsync(stream, ct) != frame.Sha256)
-                throw new IOException();
-            stream.Position = 0;
-            return stream;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            if (stream is not null) await stream.DisposeAsync();
+        if (frame.Name.Length != 12 || !frame.Name.StartsWith("event-", StringComparison.Ordinal) ||
+            !char.IsAsciiDigit(frame.Name[6]) || !char.IsAsciiDigit(frame.Name[7]) ||
+            !frame.Name.EndsWith(".png", StringComparison.Ordinal))
             throw new SequenceMediaException("O quadro confirmado está ausente ou alterado. Solicite uma nova análise da mesma janela.");
-        }
-        catch
-        {
-            if (stream is not null) await stream.DisposeAsync();
-            throw;
-        }
+        return OpenVerifiedFileAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), frame.Name),
+            frame.Bytes, frame.Sha256, "O quadro confirmado está ausente ou alterado. Solicite uma nova análise da mesma janela.", ct);
     }
 
     private static SequencePerceptionAlert FindAlert(SequencePerceptionReport report, string id) =>

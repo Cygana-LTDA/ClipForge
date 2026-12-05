@@ -76,6 +76,14 @@ public static class SequenceEndpoints
                 return Results.File(stream, receipt.Artifact.ContentType, name,
                     enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{receipt.Artifact.Sha256}\""));
             }));
+        reviews.MapGet("/{jobId:guid}/audio-recovery/{side}", (Guid projectId, Guid revisionId, Guid jobId, string side,
+            bool? download, SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, artifact) = await service.OpenAudioRecoveryAsync(projectId, revisionId, jobId, side, ct);
+                return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
+                    enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
+            }));
         group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 

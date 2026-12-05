@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class SequenceReviewTests : IAsyncLifetime
+public sealed partial class SequenceReviewTests : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);

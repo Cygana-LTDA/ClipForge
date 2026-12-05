@@ -11,6 +11,7 @@ const modes = {
   segment: 'Trecho em vídeo',
   board: 'Prancha',
   audio: 'Áudio',
+  'audio-recovery': 'Redução de ruído (A/B)',
   comparison: 'Comparação lado a lado',
   qc: 'Controle de qualidade',
   perception: 'Percepção assistida',
@@ -60,7 +61,9 @@ export default function SequenceReview({ path, revision, history }: {
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
   const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception'
-  const track = scoped ? document.tracks.find(lane => lane.id === trackId && (mode !== 'audio' || lane.kind === 'audio')) : undefined
+  const audioOnly = mode === 'audio' || mode === 'audio-recovery'
+  const tracks = audioOnly ? document.tracks.filter(lane => lane.kind === 'audio') : document.tracks
+  const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
   const interval = mode !== 'frame' && mode !== 'comparison' && mode !== 'export'
   const job = linkedJob ? jobs?.find(entry => entry.id === linkedJob) : jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
   const hasActive = jobs?.some(active) ?? false
@@ -136,8 +139,26 @@ export default function SequenceReview({ path, revision, history }: {
     form.current?.querySelector('select')?.focus()
   }
 
+  function prepareRecovery(spec: ReviewJob['spec']) {
+    setMode('audio-recovery')
+    setStart(String(spec.startFrame))
+    setEnd(String(spec.endFrame))
+    setTrackId(spec.trackId ?? '')
+    setItemId(spec.itemId ?? '')
+    form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+  }
+
+  function reviewLink(id: string) {
+    const url = new URL(location)
+    url.searchParams.set('sequenceRevision', revision.revision.id)
+    url.searchParams.set('sequenceReview', id)
+    url.searchParams.delete('sequenceAlert')
+    url.hash = 'editing-sequence'
+    return url.href
+  }
+
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
-  const limited = mode === 'segment' || mode === 'audio' || mode === 'perception'
+  const limited = mode === 'segment' || audioOnly || mode === 'perception'
   return <section className="sequence-review" aria-labelledby={id}>
     <h3 id={id}>Prévia e QC</h3>
     {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
@@ -166,8 +187,8 @@ export default function SequenceReview({ path, revision, history }: {
       </label>}
       {scoped && <label>Faixa da prévia
         <select value={track?.id ?? ''} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
-          <option value="">{mode === 'audio' ? 'Mixagem completa' : 'Composição completa'}</option>
-          {document.tracks.filter(lane => mode !== 'audio' || lane.kind === 'audio').map(lane =>
+          <option value="">{audioOnly ? 'Mixagem completa' : 'Composição completa'}</option>
+          {tracks.map(lane =>
             <option value={lane.id} key={lane.id}>{trackName(document, lane.id, lane.kind)}</option>)}
         </select>
       </label>}
@@ -204,6 +225,8 @@ export default function SequenceReview({ path, revision, history }: {
         {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
         {job.result && job.spec.mode === 'perception' && <SequencePerception key={`perception-${job.id}`} path={`${path}/${job.id}/alerts`}
           revisionId={revision.revision.id} jobId={job.id} alertId={linkedAlert} prepareAudio={prepareAudio} />}
+        {job.result && job.spec.mode === 'audio-recovery' && <AudioRecovery key={`recovery-${job.id}`}
+          path={`${path}/${job.id}/audio-recovery`} link={reviewLink(job.id)} retry={() => prepareRecovery(job.spec)} />}
         {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
       </div>}
     </div>}
@@ -224,13 +247,42 @@ function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; 
     {job.spec.mode === 'segment' && <video aria-label="Prévia composta do trecho" src={url} controls preload="metadata" playsInline />}
     {job.spec.mode === 'audio' && <audio aria-label="Escutar áudio da sequência" src={url} controls preload="metadata" />}
     {job.spec.mode === 'qc' && <QualityDetails path={path} />}
-    <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar sequência MP4' : 'Baixar artefato'}</a>
+    <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar sequência MP4'
+      : job.spec.mode === 'audio-recovery' ? 'Baixar manifesto da comparação' : 'Baixar artefato'}</a>
     <details className="sequence-review-receipt">
       <summary>Identidade do resultado</summary>
       <dl><dt>Assinatura de entrada</dt><dd><code>{job.result!.signature}</code></dd>
         <dt>SHA-256 do arquivo</dt><dd><code>{artifact.sha256}</code></dd></dl>
     </details>
   </>
+}
+
+function AudioRecovery({ path, link, retry }: { path: string; link: string; retry: () => void }) {
+  const before = useRef<HTMLAudioElement>(null)
+  const after = useRef<HTMLAudioElement>(null)
+  const [failure, setFailure] = useState('')
+  return <div className="sequence-review-recovery">
+    <p>Compare o ruído estacionário e a clareza da fala no mesmo trecho. A redução é aplicada apenas ao WAV de escuta.</p>
+    <div className="sequence-review-recovery-players">
+      <div>
+        <strong>Antes da redução</strong>
+        <audio ref={before} aria-label="Antes da redução" controls preload="metadata" src={API + path + '/before'}
+          onPlay={() => after.current?.pause()} onError={() => setFailure('Falha ao carregar o WAV antes da redução.')} />
+        <a href={API + path + '/before?download=true'} download>Baixar WAV antes da redução</a>
+      </div>
+      <div>
+        <strong>Com redução de ruído</strong>
+        <audio ref={after} aria-label="Com redução de ruído" controls preload="metadata" src={API + path + '/after'}
+          onPlay={() => before.current?.pause()} onError={() => setFailure('Falha ao carregar o WAV com redução de ruído.')} />
+        <a href={API + path + '/after?download=true'} download>Baixar WAV com redução de ruído</a>
+      </div>
+    </div>
+    {failure && <p role="alert">{failure}</p>}
+    <div className="sequence-heading">
+      <a href={link}>Link da comparação</a>
+      {failure && <button type="button" className="secondary" onClick={retry}>Preparar nova comparação</button>}
+    </div>
+  </div>
 }
 
 function QualityDetails({ path }: { path: string }) {

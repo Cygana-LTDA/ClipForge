@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local e para melhorar gancho, roteiro, ritmo, enquadramento, legendas ou áudio. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Edição editorial no ClipForge
@@ -60,3 +60,5 @@ Confira o texto e os tempos no MP4 quando a entrega incluir legendas editadas ma
 2. Abra um link em **Alertas priorizados**. Leia o método e a anotação, compare os quadros e expanda **Origem da evidência**. Para silêncio, use **Preparar escuta do intervalo** e gere o WAV. Flashes, transições e lacunas são contextos de revisão. Para editar pela fala, consulte a transcrição vinculada pelos índices de palavras.
 3. Quando autorizado a registrar a decisão, escolha **Confirmar alerta**, **Descartar alerta** ou **Marcar como pendente**, inclua a nota necessária e use **Registrar decisão**. Confirme o registro em **Histórico de decisões** e guarde o link do alerta para retomar a mesma revisão.
 4. Pela API, agende `mode: "perception"` com `clipforge.sequence-review` v1. Em `completed`, consulte `/alerts` na rota do job, cada `/alerts/{alertId}` e seus `/frames/{frame}`. Compare os hashes com o manifesto. Para decidir, envie `clipforge.sequence-alert-decision` v1 a `/alerts/{alertId}/decisions` com UUID, versão esperada e decisão. Leia o alerta novamente para conferir o histórico. Um 409 pede nova leitura antes de outro registro. A janela, o método, a revisão, a assinatura e as evidências identificam a análise retomada. [Contratos e métodos](../../docs/index.html#api-percepcao-sequencia)
+
+Para ouvir o efeito de um tratamento sobre ruído estacionário, use [Escuta A/B na sequência](references/revisao-do-audio.md#escuta-ab-na-sequência).
