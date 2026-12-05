@@ -50,6 +50,23 @@ public static class SequenceEndpoints
             RunAsync(() => service.ListAsync(projectId, revisionId, ct)));
         reviews.MapGet("/{jobId:guid}", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
             RunAsync(() => service.ReadAsync(projectId, revisionId, jobId, ct)));
+        var alerts = reviews.MapGroup("/{jobId:guid}/alerts");
+        alerts.MapGet("", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.ListAlertsAsync(projectId, revisionId, jobId, ct)));
+        alerts.MapGet("/{alertId}", (Guid projectId, Guid revisionId, Guid jobId, string alertId,
+            SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.ReadAlertAsync(projectId, revisionId, jobId, alertId, ct)));
+        alerts.MapPost("/{alertId}/decisions", (Guid projectId, Guid revisionId, Guid jobId, string alertId, JsonElement input,
+            SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.DecideAsync(projectId, revisionId, jobId, alertId, SequenceAlertDecisionRequest.Parse(input), ct)));
+        alerts.MapGet("/{alertId}/frames/{frame:long}", (Guid projectId, Guid revisionId, Guid jobId, string alertId, long frame,
+            SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, evidence) = await service.OpenAlertFrameAsync(projectId, revisionId, jobId, alertId, frame, ct);
+                return Results.File(stream, "image/png", enableRangeProcessing: true,
+                    entityTag: new EntityTagHeaderValue($"\"{evidence.Sha256}\""));
+            }));
         reviews.MapGet("/{jobId:guid}/artifact", (Guid projectId, Guid revisionId, Guid jobId, bool? download,
             SequenceReviewService service, CancellationToken ct) =>
             RunResultAsync(async () =>

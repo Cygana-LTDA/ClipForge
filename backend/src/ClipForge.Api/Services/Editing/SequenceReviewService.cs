@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Editing;
 
-public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
+public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
@@ -129,7 +129,8 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
                 fonts.Resolve(title.Font, title.Bold);
             }
         }
-        var inputs = new SequenceReviewInputs(SequenceReviewRenderer.Recipe, Hash(row.DocumentJson), actualHash,
+        var recipe = spec.Mode == "perception" ? SequenceReviewRenderer.PerceptionRecipe : SequenceReviewRenderer.Recipe;
+        var inputs = new SequenceReviewInputs(recipe, Hash(row.DocumentJson), actualHash,
             editIds.Select(id => new SequenceDependency(id, Hash(edits[id].DocumentJson))).ToArray(),
             document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.Transcript).OfType<SequenceTranscript>()
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
@@ -151,14 +152,26 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
         Directory.CreateDirectory(scratch);
         try
         {
-            var (name, type) = await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
+            var publish = Path.Combine(scratch, "result");
+            Directory.CreateDirectory(publish);
+            string name, type;
+            if (spec.Mode == "perception")
+            {
+                name = "percepcao.json";
+                type = "application/json";
+                var report = await renderer.PerceiveAsync(plan, spec, work.RevisionId, signature, project.SourcePath,
+                    scratch, publish, Progress, ct);
+                await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
+            }
+            else
+            {
+                (name, type) = await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
+                File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
+            }
             source.Position = 0;
             if (await HashAsync(source, ct) != actualHash)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
-            var publish = Path.Combine(scratch, "result");
-            Directory.CreateDirectory(publish);
             var output = Path.Combine(publish, name);
-            File.Move(Path.Combine(scratch, name), output);
             await using var artifact = File.OpenRead(output);
             var receipt = new SequenceReviewReceipt("clipforge.sequence-review-result", 1, projectId, work.RevisionId, job.Id,
                 signature, inputs, spec, new(name, type, artifact.Length, await HashAsync(artifact, ct)));
@@ -215,9 +228,17 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
         try
         {
             await using var file = File.OpenRead(ArtifactPath(receipt));
-            return file.Length == receipt.Artifact.Bytes && file.Length > 0 && await HashAsync(file, ct) == receipt.Artifact.Sha256;
+            if (file.Length != receipt.Artifact.Bytes || file.Length == 0 || await HashAsync(file, ct) != receipt.Artifact.Sha256)
+                return false;
+            if (receipt.Spec.Mode != "perception") return true;
+            file.Position = 0;
+            var report = await ReadPerceptionReportAsync(file, receipt, ct);
+            foreach (var evidence in report.Frames)
+                await using (await OpenEvidenceAsync(receipt, evidence, ct)) { }
+            return true;
         }
         catch (IOException) { return false; }
+        catch (SequenceMediaException) { return false; }
     }
 
     private string ResultFolder(Guid projectId, Guid jobId) =>
@@ -226,7 +247,7 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
     private string ArtifactPath(SequenceReviewReceipt receipt)
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
-            "sequencia.mp4" or "trecho.mp4" or "qc.json"))
+            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json"))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }

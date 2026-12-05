@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import { API, request } from './projectMedia'
 import { trackName } from './sequenceAssembly'
 import type { RevisionInfo, SequenceRevision } from './sequenceAssembly'
+import { readLocation, replaceLocation, subscribeLocation } from './navigation'
+import SequencePerception from './SequencePerception'
 
 const modes = {
   frame: 'Quadro',
@@ -11,6 +13,7 @@ const modes = {
   audio: 'Áudio',
   comparison: 'Comparação lado a lado',
   qc: 'Controle de qualidade',
+  perception: 'Percepção assistida',
   export: 'Exportação MP4',
 } as const
 type Mode = keyof typeof modes
@@ -40,6 +43,11 @@ export default function SequenceReview({ path, revision, history }: {
 }) {
   const { document } = revision
   const id = useId()
+  const form = useRef<HTMLFormElement>(null)
+  const location = useSyncExternalStore(subscribeLocation, readLocation)
+  const query = new URL(location).searchParams
+  const linkedJob = query.get('sequenceReview')
+  const linkedAlert = query.get('sequenceAlert')
   const [mode, setMode] = useState<Mode>('frame')
   const [start, setStart] = useState('0')
   const [end, setEnd] = useState('')
@@ -51,10 +59,10 @@ export default function SequenceReview({ path, revision, history }: {
   const [jobId, setJobId] = useState('')
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
-  const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc'
+  const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception'
   const track = scoped ? document.tracks.find(lane => lane.id === trackId && (mode !== 'audio' || lane.kind === 'audio')) : undefined
   const interval = mode !== 'frame' && mode !== 'comparison' && mode !== 'export'
-  const job = jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
+  const job = linkedJob ? jobs?.find(entry => entry.id === linkedJob) : jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
   const hasActive = jobs?.some(active) ?? false
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -92,7 +100,7 @@ export default function SequenceReview({ path, revision, history }: {
         trackId: track?.id, itemId: track?.items.some(item => item.id === itemId) ? itemId : undefined,
         referenceRevisionId: mode === 'comparison' && reference ? reference : undefined,
       }))
-      setJobId(queued.id)
+      selectJob(queued.id)
       setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
     } catch (error) { setFailure((error as Error).message) }
     finally { setPending(false) }
@@ -106,10 +114,33 @@ export default function SequenceReview({ path, revision, history }: {
     } catch (error) { setFailure((error as Error).message) }
   }
 
+  function selectJob(next: string) {
+    setJobId(next)
+    if (!linkedJob) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('sequenceReview')
+    url.searchParams.delete('sequenceAlert')
+    url.hash = 'editing-sequence'
+    replaceLocation(url)
+  }
+
+  function prepareAudio(startSample: number, endSample: number) {
+    const from = Math.floor(startSample / 1600)
+    const to = Math.ceil(endSample / 1600)
+    const first = Math.max(0, from - Math.min(15, 900 - (to - from)))
+    setMode('audio')
+    setTrackId('')
+    setItemId('')
+    setStart(String(first))
+    setEnd(String(Math.min(document.durationFrames, first + 900, to + 15)))
+    form.current?.querySelector('select')?.focus()
+  }
+
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
+  const limited = mode === 'segment' || mode === 'audio' || mode === 'perception'
   return <section className="sequence-review" aria-labelledby={id}>
     <h3 id={id}>Prévia e QC</h3>
-    {document.durationFrames > 0 ? <form className="sequence-review-form" onSubmit={event => void submit(event)}>
+    {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
       <label>Modo de revisão
         <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
           {Object.entries(modes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -119,8 +150,8 @@ export default function SequenceReview({ path, revision, history }: {
         <input type="number" min="0" max={document.durationFrames - 1} step="1" value={start} onChange={event => setStart(event.target.value)} />
       </label>}
       {interval && <label>Fim exclusivo
-        <input type="number" min={Number(start) + 1} max={mode === 'segment' || mode === 'audio' ? maxPreviewEnd : document.durationFrames}
-          placeholder={String(mode === 'segment' || mode === 'audio' ? maxPreviewEnd : document.durationFrames)}
+        <input type="number" min={Number(start) + 1} max={limited ? maxPreviewEnd : document.durationFrames}
+          placeholder={String(limited ? maxPreviewEnd : document.durationFrames)}
           step="1" value={end} onChange={event => setEnd(event.target.value)} />
       </label>}
       {mode === 'board' && <label>Quadros na prancha
@@ -153,9 +184,11 @@ export default function SequenceReview({ path, revision, history }: {
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
       <button type="button" className="secondary" onClick={() => void refresh()}>Recarregar revisões</button></div>}
     {jobs === null && !failure && <p role="status">Carregando revisões de mídia…</p>}
+    {jobs !== null && linkedJob && !job && <p role="alert">A execução do link não pertence a esta versão.</p>}
     {!!jobs?.length && <div className="sequence-review-jobs">
       <label>Execuções desta versão
-        <select value={job?.id} onChange={event => setJobId(event.target.value)}>
+        <select value={job?.id ?? ''} onChange={event => selectJob(event.target.value)}>
+          {!job && <option value="">Escolha uma execução</option>}
           {jobs.map(entry => <option key={entry.id} value={entry.id}>
             {modes[entry.spec.mode]} · {entry.spec.startFrame}–{entry.spec.endFrame} · {statuses[entry.status]}
           </option>)}
@@ -169,6 +202,8 @@ export default function SequenceReview({ path, revision, history }: {
           {active(job) && <button type="button" className="secondary" onClick={() => void cancel(job)}>Cancelar revisão</button>}
         </div>
         {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
+        {job.result && job.spec.mode === 'perception' && <SequencePerception key={`perception-${job.id}`} path={`${path}/${job.id}/alerts`}
+          revisionId={revision.revision.id} jobId={job.id} alertId={linkedAlert} prepareAudio={prepareAudio} />}
         {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
       </div>}
     </div>}

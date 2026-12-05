@@ -2262,6 +2262,41 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("ResearchDossierRevisions", (string)null);
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.SequenceAlertDecision", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AlertId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RevisionId", "Signature", "AlertId", "Version");
+
+                    b.HasIndex("RevisionId", "Signature", "AlertId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("SequenceAlertDecisions");
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.SequenceReviewWork", b =>
                 {
                     b.Property<Guid>("JobId")
@@ -3580,6 +3615,15 @@ namespace ClipForge.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ProductionProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.SequenceAlertDecision", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.EditingSequenceRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

@@ -33,3 +33,15 @@ public sealed class SequenceReviewWork
     public string? ResultJson { get; set; }
     public string? CacheStatus { get; set; }
 }
+
+public sealed class SequenceAlertDecision
+{
+    public Guid RevisionId { get; set; }
+    public string Signature { get; set; } = "";
+    public string AlertId { get; set; } = "";
+    public int Version { get; set; }
+    public Guid RequestId { get; set; }
+    public string Decision { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

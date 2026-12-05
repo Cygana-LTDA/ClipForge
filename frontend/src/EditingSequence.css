@@ -148,3 +148,62 @@
 .sequence-review-findings li + li {
   margin-block-start: 8px;
 }
+
+.sequence-perception,
+.sequence-alert,
+.sequence-alert-decision {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sequence-perception h4 {
+  margin: 0;
+}
+
+.sequence-perception-list {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.sequence-perception-list li + li {
+  margin-block-start: 8px;
+}
+
+.sequence-perception-list span {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.sequence-alert {
+  border: 1px solid var(--line, #393d43);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.sequence-perception-frames {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 552px);
+}
+
+.sequence-perception-frames figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.sequence-perception-frames img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.sequence-alert textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.sequence-alert button {
+  justify-self: start;
+}

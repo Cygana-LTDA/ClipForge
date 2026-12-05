@@ -23,6 +23,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<EditingSequence> EditingSequences => Set<EditingSequence>();
     public DbSet<EditingSequenceRevision> EditingSequenceRevisions => Set<EditingSequenceRevision>();
     public DbSet<SequenceReviewWork> SequenceReviewWorks => Set<SequenceReviewWork>();
+    public DbSet<SequenceAlertDecision> SequenceAlertDecisions => Set<SequenceAlertDecision>();
     public DbSet<PerformanceImportBatch> PerformanceImportBatches => Set<PerformanceImportBatch>();
     public DbSet<ClipPerformanceObservation> ClipPerformanceObservations => Set<ClipPerformanceObservation>();
     public DbSet<ProductionProject> ProductionProjects => Set<ProductionProject>();
@@ -59,6 +60,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .OnDelete(DeleteBehavior.Cascade);
         model.Entity<SequenceReviewWork>().HasIndex(w => new { w.RevisionId, w.RequestId }).IsUnique();
         model.Entity<SequenceReviewWork>().HasIndex(w => new { w.RevisionId, w.Signature });
+        model.Entity<SequenceAlertDecision>().HasKey(d => new { d.RevisionId, d.Signature, d.AlertId, d.Version });
+        model.Entity<SequenceAlertDecision>().HasIndex(d => new { d.RevisionId, d.Signature, d.AlertId, d.RequestId }).IsUnique();
+        model.Entity<SequenceAlertDecision>().HasOne<EditingSequenceRevision>().WithMany().HasForeignKey(d => d.RevisionId)
+            .OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.TranscriptRevisions).WithOne(r => r.Project).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().Property(p => p.Name).HasMaxLength(200);

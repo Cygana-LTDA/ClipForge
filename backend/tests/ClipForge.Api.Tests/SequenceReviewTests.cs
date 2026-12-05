@@ -17,6 +17,136 @@ public sealed class SequenceReviewTests : IAsyncLifetime
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);
 
+    [Fact]
+    public void PerceptionReportsOmittedAlertsAndRejectsIncompleteMeasurements()
+    {
+        var project = Guid.NewGuid();
+        var source = new SequenceSource(project, "sintetico", new string('0', 64), 0, 2_000_000,
+            [new(0, "video", new(1, 30), 0, 60, null), new(1, "audio", new(1, 48000), 0, 96000, 48000)]);
+        var document = SequenceProjection.Build(Guid.NewGuid(), "Janela densa", source,
+            [new(Guid.NewGuid(), null, null, "Fonte simulada", 0, 2, null, [])]);
+        var window = Request("perception").Resolve(document, null);
+        var scores = Enumerable.Range(0, 60).SelectMany(frame => new[]
+            { $"frame:{frame} pts:{frame} pts_time:0", "lavfi.scene_score=0.9" }).ToArray();
+        var pcm = new byte[96_000 * 8];
+        for (var offset = 0; offset < pcm.Length; offset += sizeof(float))
+            BinaryPrimitives.WriteSingleLittleEndian(pcm.AsSpan(offset, sizeof(float)), .2f);
+
+        var report = SequencePerception.Inspect(document, window, Guid.NewGuid(), "signature", scores, pcm, default);
+
+        Assert.Equal(new SequencePerceptionCount("scene_cut", 59, 24), report.Counts[0]);
+        Assert.Equal(Enumerable.Range(1, 24).Select(frame => (long)frame), report.Alerts.Select(alert => alert.Start));
+        Assert.Throws<InvalidDataException>(() => SequencePerception.Inspect(document, window, Guid.NewGuid(), "signature",
+            scores[..^2], pcm, default));
+        Assert.Throws<InvalidDataException>(() => SequencePerception.Inspect(document, window, Guid.NewGuid(), "signature",
+            scores, pcm[..^8], default));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PerceptionLabelsScenesSilenceAndGapsAndKeepsReviewHistory(bool variable)
+    {
+        var video = "color=c=0x202020:s=96x160:r=30:d=3," +
+            "drawbox=c=0xe0e0e0:t=fill:enable='gte(n,30)',drawbox=c=0xd8d8d8:t=fill:enable='gte(n,60)'," +
+            "drawbox=c=black:t=fill:enable='eq(n,72)'";
+        var (project, source, factory, paths, sequences) = await SetupAsync(variable, video,
+            "aevalsrc=if(between(n\\,24000\\,47999)+between(n\\,86400\\,91199)\\,0\\,0.2):s=48000:d=3", 3);
+        var segment = Guid.NewGuid();
+        var historical = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Fonte rotulada", [new(segment, null)]), default);
+        var revision = historical.Revision.Id;
+        var review = Service(factory, paths);
+        var originalExport = await RunAsync(review, factory, project, revision, Request("export"));
+        var v2 = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), revision,
+            "Lacuna inicial", [new MoveSegment(segment, 15)]), false, default);
+        var v3 = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), v2.Revision!.Id,
+            "Acabamento", [new SetTrackMix("audio", new(-3))]), false, default);
+        Assert.Equal(3, v3.Document.Version);
+
+        var input = Request("perception");
+        var job = await RunAsync(review, factory, project, revision, input);
+        var report = (await review.ListAlertsAsync(project, revision, job.Id, default)).Report;
+        Assert.Equal(revision, report.RevisionId);
+        Assert.Equal(historical.Document.Source.Sha256, report.SourceSha256);
+        Assert.Equal((30, 48000), (report.FramesPerSecond, report.SamplesPerSecond));
+        var cuts = report.Alerts.Where(alert => alert.Kind == "scene_cut").ToArray();
+        var trueCut = Assert.Single(cuts, cut => cut.Start is >= 29 and <= 31);
+        Assert.DoesNotContain(cuts, cut => cut.Start is >= 59 and <= 61); // Low-contrast hard cut is a known miss.
+        var falseCuts = cuts.Where(cut => cut.Id != trueCut.Id).ToArray();
+        Assert.Equal(variable ? 2 : 1, falseCuts.Length); // The single source flash is not an editorial cut.
+        Assert.All(falseCuts, cut => Assert.InRange(cut.Start, 72, 75));
+        var silence = Assert.Single(report.Alerts, alert => alert.Kind == "silence");
+        Assert.Equal("sample", silence.Clock);
+        Assert.InRange(silence.Start, 23952, 24048);
+        Assert.InRange(silence.End, 47952, 48048);
+        Assert.False(silence.CoveredByGap);
+        var origin = Assert.Single(trueCut.Annotation.Origins);
+        Assert.Equal(historical.Document.Source.Streams.Single(s => s.Kind == "video").TimeBase, origin.TimeBase);
+        Assert.Equal(historical.Document.Tracks.Single(t => t.Kind == "video").Items.Single().Source!.EndPts, origin.ItemEndPts);
+        Assert.Equal(new[] { trueCut.Start - 1, trueCut.Start }, trueCut.Frames);
+        foreach (var alert in report.Alerts)
+        {
+            foreach (var frame in alert.Frames)
+            {
+                var evidence = await review.OpenAlertFrameAsync(project, revision, job.Id, alert.Id, frame, default);
+                await using var stream = evidence.Stream;
+                Assert.Equal(stream.Length, evidence.Frame.Bytes);
+            }
+            var expected = alert.Kind == "scene_cut" && alert.Id != trueCut.Id ? "dismissed" : "confirmed";
+            var decision = new SequenceAlertDecisionRequest("clipforge.sequence-alert-decision", 1, Guid.NewGuid(), 0, expected, "Rótulo sintético");
+            Assert.Equal(1, (await review.DecideAsync(project, revision, job.Id, alert.Id, decision, default)).Version);
+            Assert.Equal(expected, (await review.DecideAsync(project, revision, job.Id, alert.Id, decision, default)).Decision);
+            await Assert.ThrowsAsync<SequenceConflictException>(() => review.DecideAsync(project, revision, job.Id, alert.Id,
+                decision with { RequestId = Guid.NewGuid() }, default));
+        }
+        var gapJob = await RunAsync(review, factory, project, v3.Revision!.Id, Request("perception"));
+        var gapReport = (await review.ListAlertsAsync(project, v3.Revision.Id, gapJob.Id, default)).Report;
+        Assert.Contains(gapReport.Alerts, alert => alert is { Kind: "video_gap", Start: 0, End: 15, Priority: "high" });
+        Assert.Contains(gapReport.Alerts, alert => alert is { Kind: "audio_gap", Start: 0, End: 24000, Priority: "high" });
+        Assert.Contains(gapReport.Alerts, alert => alert is { Kind: "silence", Start: 0, End: 24000, CoveredByGap: true, Priority: "low" });
+        Assert.DoesNotContain(gapReport.Alerts, alert => alert is { Kind: "scene_cut", Start: 15 });
+        foreach (var alert in gapReport.Alerts)
+            await review.DecideAsync(project, v3.Revision.Id, gapJob.Id, alert.Id,
+                new("clipforge.sequence-alert-decision", 1, Guid.NewGuid(), 0, "confirmed", null), default);
+
+        review = Service(new Factory(factory.Path), paths);
+        Assert.Equal(job.Id, (await review.ScheduleAsync(project, revision, input, default)).Id);
+        var cache = await RunAsync(review, factory, project, revision, input with { RequestId = Guid.NewGuid() });
+        Assert.True(cache.Reused);
+        Assert.Equal(SequenceReviewJson.Write(job.Result), SequenceReviewJson.Write(cache.Result));
+        var history = await review.ReadAlertAsync(project, revision, cache.Id, trueCut.Id, default);
+        Assert.Equal("confirmed", Assert.Single(history.Decisions).Decision);
+        var decisionUpdate = new SequenceAlertDecisionRequest("clipforge.sequence-alert-decision", 1, Guid.NewGuid(), 1, "pending", null);
+        var competing = await Task.WhenAll(RecordAsync(decisionUpdate), RecordAsync(decisionUpdate with { RequestId = Guid.NewGuid() }));
+        Assert.Single(competing, decision => decision is { Version: 2, Decision: "pending" });
+        Assert.Single(competing, decision => decision is null);
+        Assert.Equal(new[] { "pending", "confirmed" },
+            (await review.ReadAlertAsync(project, revision, cache.Id, trueCut.Id, default)).Decisions.Select(decision => decision.Decision));
+        var alternateWindow = await RunAsync(review, factory, project, revision, Request("perception", 2, 5));
+        Assert.NotEqual(job.Result!.Signature, alternateWindow.Result!.Signature);
+        Assert.Empty((await review.ListAlertsAsync(project, revision, alternateWindow.Id, default)).Report.Alerts);
+        var evidencePath = Path.Combine(paths.Project(project), "sequence-review", "results", job.Id.ToString("N"),
+            report.Frames.Single(frame => frame.Frame == trueCut.Start).Name);
+        await File.AppendAllTextAsync(evidencePath, "corruption");
+        await Assert.ThrowsAsync<SequenceMediaException>(() =>
+            review.OpenAlertFrameAsync(project, revision, cache.Id, trueCut.Id, trueCut.Start, default));
+        var repaired = await RunAsync(review, factory, project, revision, input with { RequestId = Guid.NewGuid() });
+        Assert.Equal("replaced_invalid_cache", repaired.CacheStatus);
+        Assert.Equal(job.Result.Artifact.Sha256, repaired.Result!.Artifact.Sha256);
+        Assert.Equal("pending", (await review.ReadAlertAsync(project, revision, repaired.Id, trueCut.Id, default)).Decisions[0].Decision);
+        var export = await review.OpenAsync(project, revision, originalExport.Id, default);
+        await using var exportStream = export.Stream;
+        Assert.Equal(originalExport.Result!.Artifact.Sha256,
+            Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(exportStream)));
+        Assert.Equal(report.SourceSha256, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(source))));
+
+        async Task<SequenceAlertDecisionEntry?> RecordAsync(SequenceAlertDecisionRequest decision)
+        {
+            try { return await review.DecideAsync(project, revision, cache.Id, trueCut.Id, decision, default); }
+            catch (SequenceConflictException) { return null; }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -300,20 +430,21 @@ public sealed class SequenceReviewTests : IAsyncLifetime
         Assert.Throws<ArgumentException>(() => SequenceReviewRequest.Parse(json.RootElement));
     }
 
-    private async Task<(Guid ProjectId, string Source, Factory Factory, AppPaths Paths, SequenceService Sequences)> SetupAsync(bool variable)
+    private async Task<(Guid ProjectId, string Source, Factory Factory, AppPaths Paths, SequenceService Sequences)> SetupAsync(bool variable,
+        string? video = null, string? audio = null, double duration = 1.2)
     {
         var source = Path.Combine(_root, "pulse.mkv");
-        var video = "color=c=blue:s=96x160:r=30:d=1.2,drawbox=c=red:t=fill:enable='gte(n,12)'";
+        video ??= "color=c=blue:s=96x160:r=30:d=1.2,drawbox=c=red:t=fill:enable='gte(n,12)'";
         if (variable) video += ",select='not(mod(n,2))+not(mod(n,5))'";
         await _runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", video, "-f", "lavfi", "-i",
-            "aevalsrc=if(gte(t\\,0.4)\\,0.9*sin(2*PI*440*t)\\,0):s=48000:d=1.2",
+            audio ?? "aevalsrc=if(gte(t\\,0.4)\\,0.9*sin(2*PI*440*t)\\,0):s=48000:d=1.2",
             "-fps_mode", variable ? "vfr" : "cfr", "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le", source], default);
         var paths = new AppPaths(Path.Combine(_root, "data"));
         var factory = new Factory(Path.Combine(paths.Root, "database", "legacy.db"));
         var projectId = Guid.NewGuid();
         await using var db = factory.CreateDbContext();
         await db.Database.MigrateAsync();
-        db.Projects.Add(new() { Id = projectId, Name = "Pulso sintético", OriginalFileName = "pulse.mkv", SourcePath = source, DurationSeconds = 1.2 });
+        db.Projects.Add(new() { Id = projectId, Name = "Pulso sintético", OriginalFileName = "pulse.mkv", SourcePath = source, DurationSeconds = duration });
         await db.SaveChangesAsync();
         return (projectId, source, factory, paths, new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader()));
     }

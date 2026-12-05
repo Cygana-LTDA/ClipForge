@@ -27,7 +27,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         .Select(t => item is null ? t : t with { Items = t.Items.Where(i => i.Id == item).ToArray() });
 
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
-        bool video, bool audio, bool measure, bool image, bool wave)
+        bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -142,13 +142,17 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         // With only scaffolds FFmpeg still needs a finite input for filter_complex.
         if (inputs.Count == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
         args.AddRange(["-/filter_complex", "sequence.ffgraph"]);
-        if (video) args.AddRange(["-map", "[video]"]);
-        if (audio) args.AddRange(["-map", "[audio]"]);
-        if (image) args.AddRange(["-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1"]);
-        else if (wave) args.AddRange(["-c:a", "pcm_s16le"]);
-        else args.AddRange(["-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-            "-fps_mode", "passthrough", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]);
-        args.Add(output);
+        if (outputArguments is not null) args.AddRange(outputArguments);
+        else
+        {
+            if (video) args.AddRange(["-map", "[video]"]);
+            if (audio) args.AddRange(["-map", "[audio]"]);
+            if (image) args.AddRange(["-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1"]);
+            else if (wave) args.AddRange(["-c:a", "pcm_s16le"]);
+            else args.AddRange(["-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                "-fps_mode", "passthrough", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]);
+            args.Add(output);
+        }
         return (args, string.Join(";\n", graph));
 
         int InputFor(SequenceSegment segment)

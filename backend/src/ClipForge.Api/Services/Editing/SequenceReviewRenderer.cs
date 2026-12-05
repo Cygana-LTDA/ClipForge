@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace ClipForge.Api.Services.Editing;
 
-public sealed class SequenceReviewRenderer(IExternalProcessRunner runner)
+public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner)
 {
     // Bump when filter, measurement or encoding semantics change. The value belongs in the cache signature.
     internal const string Recipe = "sequence-1080x1920-30fps-48khz-v2";

@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local e para melhorar gancho, roteiro, ritmo, enquadramento, legendas ou áudio. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Edição editorial no ClipForge
@@ -53,3 +53,10 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 4. Pela API, envie `clipforge.sequence-review` v1 a `/api/projects/{id}/sequence/revisions/{revisionId}/reviews`. Use o mesmo UUID e corpo para recuperar um pedido. Para repetir um job falho ou cancelado, use outro UUID e os mesmos parâmetros. Consulte `/reviews/{jobId}` após iniciar ou reiniciar a API. Cancele em `/api/jobs/{jobId}/cancel`. Quando o status for `completed`, consulte `/artifact`, confirme o SHA-256 e registre a revisão, a assinatura e as janelas verificadas. Os modos, limites e exemplos estão na [documentação da API](../../docs/index.html#api-revisao-sequencia).
 
 Confira o texto e os tempos no MP4 quando a entrega incluir legendas editadas manualmente. O ASS usa os cues da revisão de corte selecionada. Renderize novamente um MP4 já gerado para incorporar as alterações. O destaque por palavra usa os tempos oficiais quando coincidem com a legenda salva. Em outros cues, confira o trecho com seu intervalo completo.
+
+## Revise os alertas de percepção
+
+1. Abra a versão pretendida e, em **Prévia e QC**, escolha **Percepção assistida**. Execute uma janela de até 900 quadros. Sobreponha pelo menos um quadro entre janelas ao investigar cortes na fronteira. Se o total exceder o limite de alertas, execute janelas menores.
+2. Abra um link em **Alertas priorizados**. Leia o método e a anotação, compare os quadros e expanda **Origem da evidência**. Para silêncio, use **Preparar escuta do intervalo** e gere o WAV. Flashes, transições e lacunas são contextos de revisão. Para editar pela fala, consulte a transcrição vinculada pelos índices de palavras.
+3. Quando autorizado a registrar a decisão, escolha **Confirmar alerta**, **Descartar alerta** ou **Marcar como pendente**, inclua a nota necessária e use **Registrar decisão**. Confirme o registro em **Histórico de decisões** e guarde o link do alerta para retomar a mesma revisão.
+4. Pela API, agende `mode: "perception"` com `clipforge.sequence-review` v1. Em `completed`, consulte `/alerts` na rota do job, cada `/alerts/{alertId}` e seus `/frames/{frame}`. Compare os hashes com o manifesto. Para decidir, envie `clipforge.sequence-alert-decision` v1 a `/alerts/{alertId}/decisions` com UUID, versão esperada e decisão. Leia o alerta novamente para conferir o histórico. Um 409 pede nova leitura antes de outro registro. A janela, o método, a revisão, a assinatura e as evidências identificam a análise retomada. [Contratos e métodos](../../docs/index.html#api-percepcao-sequencia)

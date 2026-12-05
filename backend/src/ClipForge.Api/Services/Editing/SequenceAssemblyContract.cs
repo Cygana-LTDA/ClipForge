@@ -53,6 +53,8 @@ public static class SequenceAssemblyContract
         maxOperations = SequenceAssembler.MaxOperations, maxSegments = SequenceAssembler.MaxSegments,
         maxTracksPerKind = SequenceAssembler.MaxTracksPerKind, maxFrame = SequenceAssembler.MaxFrame,
         maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage,
+        review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
+            maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
         finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title,
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts,
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
