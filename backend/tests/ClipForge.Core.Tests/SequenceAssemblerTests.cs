@@ -90,6 +90,49 @@ public sealed class SequenceAssemblerTests
     }
 
     [Fact]
+    public void TrimAndSplitKeepFinishKnotClockAndOriginalCaptionTiming()
+    {
+        var entry = Entry(0, 1, 0, [new("cue", .1m, .9m, "Texto")]);
+        var id = entry.Input.Id;
+        var keys = new Dictionary<string, FinishKey[]> { ["x"] = [new(0, 0, "ease-in"), new(8, 80, "hold"), new(12, 60)] };
+        var finish = new VideoFinish(Transition: new("dissolve", 8), Keys: keys);
+        var assembly = Apply(State(entry), new SetVideoFinish(id, finish),
+            new SetTextFinish(id, new("Título")), new TrimSegment(id, 4, 24, null, "keep"),
+            new SplitSegment(id, Guid.NewGuid(), 10));
+        var projected = Project(assembly);
+        Assert.Equal(3, projected.Version);
+        Assert.Equal(new long[] { 4, 10 }, assembly.Segments.Select(s => s.VideoFinish!.Offset));
+        Assert.All(assembly.Segments, s => Assert.Null(s.VideoFinish!.Settings.Transition));
+        Assert.Equal(10, SequenceFinishing.Sample(keys["x"], 4, 0));
+        Assert.Equal(80, SequenceFinishing.Sample(keys["x"], 11, 0));
+        Assert.Equal(60, SequenceFinishing.Sample(keys["x"], 12, 0));
+        Assert.Equal(2, projected.Tracks.Single(t => t.Id == SequenceAssembler.TitleTrackId).Items.Count);
+        Assert.Equal(4, projected.Tracks.Single(t => t.Kind == "captions").Items[0].Start);
+    }
+
+    [Fact]
+    public void RejectsInvalidFinishSettingsAtTheOperationIndex()
+    {
+        var entry = Entry(0, 1, 0);
+        var id = entry.Input.Id;
+        var invalid = new AssemblyOperation[]
+        {
+            new SetVideoFinish(id, new(Crop: new(Left: .7, Right: .3))),
+            new SetVideoFinish(id, new(Keys: new Dictionary<string, FinishKey[]> { ["x"] = [new(3, 10), new(3, 20)] })),
+            new SetVideoFinish(id, new(Keys: new Dictionary<string, FinishKey[]> { ["opacity"] = [new(0, 2)] })),
+            new SetVideoFinish(id, new(Transition: new("dissolve", 31))),
+            new SetAudioFinish(id, new(new Dictionary<string, FinishKey[]> { ["gain"] = [new(0, double.NaN)] })),
+            new SetTextFinish(id, new("Texto", new(Font: "Arial,Injected"))),
+            new SetTrackMix("video", new())
+        };
+        foreach (var operation in invalid)
+        {
+            var error = Assert.Throws<AssemblyOperationException>(() => Apply(State(entry), new MoveSegment(id, 2), operation));
+            Assert.Equal(1, error.Index);
+        }
+    }
+
+    [Fact]
     public void SplitCannotRecycleAnIdFromTheSameBatch()
     {
         var left = Entry(0, 1, 0);

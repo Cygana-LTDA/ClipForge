@@ -207,7 +207,8 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     {
         var document = JsonSerializer.Deserialize<SequenceDocument>(row.DocumentJson, Json);
         if (document is not { Schema: SequenceProjection.Schema } || document.SequenceId != row.SequenceId ||
-            !(document is { Version: SequenceProjection.Version, Assembly: null } or { Version: SequenceAssembler.Version, Assembly: not null }))
+            !(document is { Version: SequenceProjection.Version, Assembly: null } or
+                { Version: SequenceAssembler.Version or SequenceAssembler.FinishVersion, Assembly: not null }))
             throw new InvalidDataException("O documento da sequência é incompatível.");
         return new(Info(row), document);
     }

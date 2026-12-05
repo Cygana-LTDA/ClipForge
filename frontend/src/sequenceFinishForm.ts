@@ -1,0 +1,44 @@
+import type { FinishKeys, FinishType, Operation } from './sequenceAssembly'
+
+export type FinishOperation = Extract<Operation, { op: 'finish-video' | 'finish-audio' | 'finish-text' | 'mix-track' }>
+export const isFinishing = (op: Operation['op']): op is FinishOperation['op'] =>
+  op === 'finish-video' || op === 'finish-audio' || op === 'finish-text' || op === 'mix-track'
+
+const string = (data: FormData, key: string) => String(data.get(key) ?? '')
+const number = (data: FormData, key: string) => Number(string(data, key))
+const checked = (data: FormData, key: string) => data.has(key)
+
+export function readFinishing(op: FinishOperation['op'], segmentId: string, data: FormData): FinishOperation {
+  const clear = checked(data, 'clearFinish')
+  const keys = JSON.parse(string(data, 'finishKeys') || '{}') as FinishKeys
+  switch (op) {
+    case 'finish-video': {
+      const kind = string(data, 'transition')
+      return { op, segmentId, settings: clear ? null : {
+        fit: string(data, 'fit'), background: string(data, 'background'), blur: number(data, 'blur'), keys,
+        crop: { left: number(data, 'left'), top: number(data, 'top'), right: number(data, 'right'), bottom: number(data, 'bottom') },
+        ...(kind && { transition: { kind, frames: number(data, 'transitionFrames'), curve: string(data, 'transitionCurve') } }),
+      } }
+    }
+    case 'finish-audio': return { op, segmentId, settings: clear ? null : { keys } }
+    case 'mix-track': return { op, trackId: string(data, 'mixTrack'), settings: clear ? null : {
+      gain: number(data, 'trackGain'), pan: number(data, 'trackPan'), muted: checked(data, 'trackMuted'),
+    } }
+    case 'finish-text': {
+      const title = string(data, 'title').trim()
+      return { op, segmentId, settings: clear ? null : {
+        ...(title && { title, titleStyle: readType(data, 'title'), keys }),
+        ...(checked(data, 'customCaptions') && { captionStyle: readType(data, 'caption') }),
+      } }
+    }
+  }
+}
+
+function readType(data: FormData, prefix: string): FinishType {
+  return {
+    font: string(data, prefix + 'Font'), size: number(data, prefix + 'Size'), bold: checked(data, prefix + 'Bold'),
+    color: string(data, prefix + 'Color'), align: string(data, prefix + 'Align'), outline: number(data, prefix + 'Outline'),
+    shadow: number(data, prefix + 'Shadow'), box: checked(data, prefix + 'Box'), tracking: number(data, prefix + 'Tracking'),
+    x: number(data, prefix + 'X'), y: number(data, prefix + 'Y'),
+  }
+}

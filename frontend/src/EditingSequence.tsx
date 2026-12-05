@@ -180,7 +180,9 @@ function SequenceTimeline({ document, title, onInspectSource }: {
   const selectedItem = selectedTrack.items.find(item => item.id === itemId) ?? selectedTrack.items[0]
   const relatedSegment = document.segments.find(segment => segment.id === selectedItem?.segmentId)
   const entry = document.assembly?.segments.find(segment => segment.input.id === relatedSegment?.id)
-  const fade = selectedTrack.kind === 'captions' ? null : entry?.[selectedTrack.kind]?.fade
+  const fade = selectedTrack.kind === 'video' || selectedTrack.kind === 'audio' ? entry?.[selectedTrack.kind]?.fade : null
+  const mix = document.assembly?.tracks.find(track => track.id === selectedTrack.id)?.mix
+  const transition = entry?.videoFinish?.settings.transition
   const selectedStream = document.source.streams.find(stream => stream.index === selectedItem?.source?.streamIndex)
   const labels = new Map(document.segments.map(segment => [segment.id, segment.label]))
   const label = (item: TrackItem) => item.text ?? labels.get(item.segmentId) ?? ''
@@ -223,7 +225,9 @@ function SequenceTimeline({ document, title, onInspectSource }: {
         </dd></div>}
         {relatedSegment && <div><dt>Intervalo no original</dt><dd>{seconds.format(relatedSegment.sourceStartSeconds)} a {seconds.format(relatedSegment.sourceEndSeconds)} s</dd></div>}
         {fade && <div><dt>Fades (entrada e saída)</dt><dd>{fade.inFrames} e {fade.outFrames} quadros</dd></div>}
-        {selectedItem.text && <div><dt>Legenda</dt><dd>{selectedItem.text}</dd></div>}
+        {selectedItem.text && <div><dt>{selectedTrack.kind === 'titles' ? 'Título' : 'Legenda'}</dt><dd>{selectedItem.text}</dd></div>}
+        {selectedTrack.kind === 'video' && transition && <div><dt>Transição de entrada</dt><dd>{transition.frames} quadros · {transition.kind}</dd></div>}
+        {mix && <div><dt>Mixagem da faixa</dt><dd>{mix.muted ? 'Silenciada' : `${mix.gain} dB · balanço ${mix.pan}`}</dd></div>}
       </dl>}
       {relatedSegment && <button type="button" className="secondary sequence-source-button"
         onClick={() => onInspectSource(relatedSegment.sourceStartSeconds, relatedSegment.sourceEndSeconds)}>Ver trecho no original</button>}

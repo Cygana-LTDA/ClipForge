@@ -183,7 +183,9 @@ public sealed partial class SequenceService
                 StructuralEqual(before.Assembly?.Segments.SingleOrDefault(s => s.Input.Id == a.Id),
                     after.Assembly?.Segments.SingleOrDefault(s => s.Input.Id == b.Id))),
             Changes(before.Tracks, after.Tracks, t => t.Id, (a, b) => a.Kind == b.Kind && a.Unit == b.Unit &&
-                a.Items.SequenceEqual(b.Items)));
+                a.Items.SequenceEqual(b.Items) &&
+                before.Assembly?.Tracks.SingleOrDefault(t => t.Id == a.Id)?.Mix ==
+                after.Assembly?.Tracks.SingleOrDefault(t => t.Id == b.Id)?.Mix));
 
     private static bool StructuralEqual(AssemblySegment? a, AssemblySegment? b) =>
         JsonSerializer.SerializeToUtf8Bytes(a, Json).AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(b, Json));

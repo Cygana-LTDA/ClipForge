@@ -28,7 +28,7 @@ internal static partial class SequenceQuality
         var audio = plan.Document.Tracks.Where(t => t.Kind == "audio").SelectMany(t => t.Items).ToLookup(i => i.SegmentId);
         var video = plan.Document.Tracks.Where(t => t.Kind == "video").SelectMany(t => t.Items).ToLookup(i => i.SegmentId);
         var videoGaps = Gaps(video.SelectMany(g => g), window.StartFrame, window.EndFrame).ToArray();
-        foreach (var track in plan.Document.Tracks.Where(t => t.Kind != "captions"))
+        foreach (var track in plan.Document.Tracks.Where(t => t.Kind is "video" or "audio"))
         {
             var units = track.Unit == "sample" ? audioRate : 1;
             var from = window.StartFrame * units;
@@ -93,11 +93,12 @@ internal static partial class SequenceQuality
         foreach (var cue in captions)
         {
             var style = plan.CaptionStyle(segmentById[cue.SegmentId]);
-            var text = style.Uppercase ? cue.Text!.ToUpperInvariant() : cue.Text!;
+            var custom = plan.FinishedCaptionStyle(cue.SegmentId);
+            var text = custom is null && style.Uppercase ? cue.Text!.ToUpperInvariant() : cue.Text!;
             var visibleCharacters = new StringInfo(text).LengthInTextElements;
             var cps = (double)visibleCharacters * SequenceRenderPlan.Fps / (cue.End - cue.Start);
             var nominalWidth = SequenceRenderPlan.Width - 140;
-            var charsPerLine = (int)(nominalWidth / (style.FontSize * 0.62));
+            var charsPerLine = (int)(nominalWidth / ((custom?.Size ?? style.FontSize) * 0.62 + (custom?.Tracking ?? 0)));
             var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
                 .Sum(line => Math.Max(1, (new StringInfo(line).LengthInTextElements + charsPerLine - 1) / charsPerLine));
             var from = Math.Max(cue.Start, window.StartFrame);

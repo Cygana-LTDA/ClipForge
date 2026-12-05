@@ -29,7 +29,7 @@ public static class SequenceAssemblyContract
 
     public static object Capabilities() => new
     {
-        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version },
+        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
@@ -42,7 +42,9 @@ public static class SequenceAssemblyContract
             ["fade"] = ["segmentId", "kind", "inFrames", "outFrames"],
             ["captions"] = ["segmentId", "enabled"],
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
-            ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = []
+            ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
+            ["finish-video"] = ["segmentId", "settings"], ["finish-audio"] = ["segmentId", "settings"],
+            ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"]
         },
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
         avKinds = new[] { "video", "audio" },
@@ -50,7 +52,11 @@ public static class SequenceAssemblyContract
         frameRate = new { numerator = 30, denominator = 1 }, audioSampleRate = 48000,
         maxOperations = SequenceAssembler.MaxOperations, maxSegments = SequenceAssembler.MaxSegments,
         maxTracksPerKind = SequenceAssembler.MaxTracksPerKind, maxFrame = SequenceAssembler.MaxFrame,
-        maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage
+        maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage,
+        finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title,
+            SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts,
+            SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
+            SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets }
     };
 
     public static AssemblyRequest Parse(JsonElement payload)

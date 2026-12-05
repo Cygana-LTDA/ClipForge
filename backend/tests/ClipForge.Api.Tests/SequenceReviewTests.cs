@@ -103,6 +103,141 @@ public sealed class SequenceReviewTests : IAsyncLifetime
         Assert.True(File.Exists(source));
     }
 
+    [Theory]
+    [InlineData(false, "dissolve")]
+    [InlineData(true, "slide-left")]
+    [InlineData(false, "dip-white")]
+    public async Task FinishingSharesFrameAndSampleRecipesAcrossTrimPreviewQcAndExport(bool variable, string transition)
+    {
+        var (projectId, _, factory, paths, sequences) = await SetupAsync(variable);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var v1 = await sequences.SaveAsync(projectId, new(Guid.NewGuid(), null, "V1", [new(first, null)]), default);
+        var v2 = await sequences.AssembleAsync(projectId, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), v1.Revision.Id, "V2",
+            [new TrimSegment(first, 0, 12, null, "close"), new InsertSegment(second, null, 12, "gap"),
+                new TrimSegment(second, 12, 30, null, "close")]), false, default);
+        var styles = new FinishType(Font: "Fonte de teste inexistente", Color: "#FFFFFF", X: 540, Y: 350);
+        var operations = new AssemblyOperation[]
+        {
+            new SetVideoFinish(second, new(Background: "black", Blur: 1,
+                Transition: new(transition, 5, "linear"),
+                Keys: new Dictionary<string, FinishKey[]>
+                {
+                    ["x"] = [new(0, -100, "ease-in-out"), new(8, 180)],
+                    ["scaleX"] = [new(0, .9), new(8, .75)],
+                    ["rotation"] = [new(0, 1), new(8, -6)],
+                    ["brightness"] = [new(0, 0), new(8, .05)],
+                    ["opacity"] = [new(0, 1), new(8, .85)]
+                })),
+            new SetTextFinish(second, new("TÍTULO", styles, Keys: new Dictionary<string, FinishKey[]>
+                { ["x"] = [new(0, 400), new(8, 650)], ["opacity"] = [new(0, 1), new(8, .75)] })),
+            new SetAudioFinish(second, new(new Dictionary<string, FinishKey[]>
+                { ["gain"] = [new(0, -6, "ease-in"), new(8, 0)], ["pan"] = [new(0, 1)] })),
+            new SetTrackMix("audio", new(-6)),
+            new SetFade(second, "audio", 2, 2)
+        };
+        var finish = new AssemblyRequest(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), v2.Revision!.Id, "V3", operations);
+        var simulate = await sequences.AssembleAsync(projectId, finish, true, default);
+        var saved = await sequences.AssembleAsync(projectId, finish, false, default);
+        var revision = saved.Revision!.Id;
+        Assert.Equal(SequenceAssembler.FinishVersion, saved.Document.Version);
+        Assert.Equal(SequenceReviewJson.Write(simulate.Document), SequenceReviewJson.Write(saved.Document));
+        Assert.Equal(new[] { "audio" }, saved.Diff.Tracks.Changed);
+        Assert.Equal(revision, (await sequences.AssembleAsync(projectId, finish, false, default)).Revision!.Id);
+        Assert.Equal(2, (await sequences.GetRevisionAsync(projectId, v2.Revision.Id, default)).Document.Version);
+
+        var review = Service(factory, paths);
+        async Task<(SequenceReviewJob Job, string Path)> Render(SequenceReviewRequest request, string name, Guid? target = null)
+        {
+            var job = await RunAsync(review, factory, projectId, target ?? revision, request);
+            return (job, await SaveAsync(review, projectId, target ?? revision, job, name));
+        }
+        var export = await Render(Request("export"), "finish.mp4");
+        var qc = await Render(Request("qc"), "finish-qc.json");
+        var report = SequenceReviewJson.Read<SequenceQcReport>(await File.ReadAllTextAsync(qc.Path));
+        Assert.DoesNotContain(report.Findings, finding => finding.Code.StartsWith("sync_", StringComparison.Ordinal));
+        Assert.Equal(export.Job.Result!.Inputs.Recipe, qc.Job.Result!.Inputs.Recipe);
+        Assert.Equal(export.Job.Result.Inputs.RevisionSha256, qc.Job.Result.Inputs.RevisionSha256);
+        Assert.NotNull(export.Job.Result.Inputs.FontsSha256);
+        var clip = await Render(Request("segment", 12, 21), "finish-preview.mp4");
+        foreach (var frame in new[] { 12L, 14L, 16L, 20L })
+        {
+            var still = await Render(Request("frame", frame), $"finish-{frame}.png");
+            var expected = await PixelBytesAsync(export.Path, frame);
+            Assert.InRange(PixelDifference(expected, await PixelBytesAsync(still.Path, null)), 0, 4);
+            Assert.InRange(PixelDifference(expected, await PixelBytesAsync(clip.Path, frame - 12)), 0, 4);
+        }
+        var entry = await PixelBytesAsync(export.Path, 12);
+        var middle = await PixelBytesAsync(export.Path, 14);
+        var settled = await PixelBytesAsync(export.Path, 20);
+        var center = (28 * 32 + 16) * 3;
+        Assert.True(entry[center + 2] > entry[center] + 100);
+        Assert.True(settled[center] > settled[center + 2] + 100);
+        if (transition == "dip-white") Assert.All(middle.AsSpan(center, 3).ToArray(), channel => Assert.InRange(channel, 235, 255));
+        var title = await Render(Request("frame", 20) with { TrackId = SequenceAssembler.TitleTrackId }, "title.png");
+        var titlePixels = await PixelBytesAsync(title.Path, null, "108:192");
+        Assert.InRange(titlePixels.Take(60 * 108 * 3).Max(), 150, 195);
+        Assert.All(titlePixels.Skip(60 * 108 * 3), channel => Assert.Equal(0, channel));
+        var cached = await Render(Request("frame", 20) with { TrackId = SequenceAssembler.TitleTrackId }, "cached.png");
+        Assert.True(cached.Job.Reused);
+        Assert.Equal(title.Job.Result!.Artifact.Sha256, cached.Job.Result!.Artifact.Sha256);
+
+        var fallback = await sequences.AssembleAsync(projectId, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), revision,
+            "Fonte padrão", [((SetTextFinish)operations[1]) with { Settings = ((SetTextFinish)operations[1]).Settings! with
+                { TitleStyle = styles with { Font = "sans" } } }]), false, default);
+        var explicitSans = await Render(Request("frame", 20) with { TrackId = SequenceAssembler.TitleTrackId }, "sans.png", fallback.Revision!.Id);
+        Assert.Equal(title.Job.Result.Artifact.Sha256, explicitSans.Job.Result!.Artifact.Sha256);
+        Assert.NotEqual(title.Job.Result.Signature, explicitSans.Job.Result.Signature);
+
+        var full = await Render(Request("audio"), "finish.wav");
+        var window = await Render(Request("audio", 13, 19), "finish-window.wav");
+        var pcm = await PcmBytesAsync(full.Path);
+        Assert.Equal(pcm[(13 * 1600 * 4)..(19 * 1600 * 4)], await PcmBytesAsync(window.Path));
+        Assert.All(Enumerable.Range(13 * 1600, 6 * 1600), sample =>
+            Assert.Equal(0, BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(sample * 4, 2))));
+        var attack = Enumerable.Range(12 * 1600, 3 * 1600).First(sample =>
+            Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(sample * 4 + 2, 2))) > 100);
+        Assert.InRange(attack, 12 * 1600, 13 * 1600);
+        var trimmed = await sequences.AssembleAsync(projectId, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), fallback.Revision.Id,
+            "Trim pós-acabamento", [new TrimSegment(second, 3, 16, null, "keep"), new SetFade(second, "audio", 1, 1)]), false, default);
+        var afterTrim = trimmed.Document.Assembly!.Segments.Single(s => s.Input.Id == second);
+        Assert.Equal(3, afterTrim.VideoFinish!.Offset);
+        Assert.Null(afterTrim.VideoFinish.Settings.Transition);
+        var trimWav = await Render(Request("audio", 17, 24), "finish-trim.wav", trimmed.Revision!.Id);
+        Assert.Equal(pcm[(17 * 1600 * 4)..(24 * 1600 * 4)], await PcmBytesAsync(trimWav.Path));
+    }
+
+    [Fact]
+    public async Task PictureInPictureKeepsLowerLayerAndInterpolatesItsPositionAtEachRequestedFrame()
+    {
+        var (projectId, _, factory, paths, sequences) = await SetupAsync(false);
+        var lower = Guid.NewGuid();
+        var upper = Guid.NewGuid();
+        var v1 = await sequences.SaveAsync(projectId, new(Guid.NewGuid(), null, "V1", [new(lower, null)]), default);
+        var preset = SequenceFinishing.VideoPresets["picture-in-picture"];
+        var keys = new Dictionary<string, FinishKey[]>(preset.Keys!)
+        {
+            ["x"] = [new(0, 0), new(8, 240)]
+        };
+        var result = await sequences.AssembleAsync(projectId, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), v1.Revision.Id, "PIP",
+            [new TrimSegment(lower, 0, 12, null, "close"), new InsertSegment(upper, null, 12, "gap"),
+                new TrimSegment(upper, 12, 30, null, "close"), new AddTrack("pip", "video", "Janela"),
+                new RouteSegment(upper, "video", "pip"), new RouteSegment(upper, "audio", null), new MoveSegment(upper, 0),
+                new SetVideoFinish(upper, preset with { Keys = keys })]), false, default);
+        var revision = result.Revision!.Id;
+        var review = Service(factory, paths);
+        for (var frame = 0; frame <= 8; frame += 4)
+        {
+            var still = await RunAsync(review, factory, projectId, revision, Request("frame", frame));
+            var path = await SaveAsync(review, projectId, revision, still, $"pip-{frame}.png");
+            var rgb = await PixelBytesAsync(path, null, "108:192");
+            Assert.True(rgb[^1] > rgb[^3] + 75);
+            var red = Enumerable.Range(0, 108 * 192).Where(i => rgb[i * 3] > rgb[i * 3 + 2] + 75);
+            Assert.InRange(red.Average(i => i % 108), 52 + 3 * frame, 55 + 3 * frame);
+            Assert.InRange(red.Average(i => i / 108), 51, 57);
+        }
+    }
+
     [Fact]
     public async Task SealedOutputSurvivesRecoveryCacheInvalidationAndAChangedOriginal()
     {
@@ -217,8 +352,8 @@ public sealed class SequenceReviewTests : IAsyncLifetime
         return path;
     }
 
-    private Task<byte[]> PixelBytesAsync(string path, long? frame) => DecodeAsync(path, "pixels.raw",
-        ["-vf", (frame is long n ? $"select=eq(n\\,{n})," : "") + "scale=32:56", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo"]);
+    private Task<byte[]> PixelBytesAsync(string path, long? frame, string size = "32:56") => DecodeAsync(path, "pixels.raw",
+        ["-vf", (frame is long n ? $"select=eq(n\\,{n})," : "") + $"scale={size}", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo"]);
 
     private Task<byte[]> PcmBytesAsync(string path) => DecodeAsync(path, "samples.raw", ["-vn", "-c:a", "pcm_s16le", "-f", "s16le"]);
 

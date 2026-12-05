@@ -1,20 +1,24 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { readLocation } from './navigation'
 import { request } from './projectMedia'
 import type { Clip } from './projectMedia'
 import { trackName } from './sequenceAssembly'
-import type { AssemblyResult, AvKind, Operation, SequenceDocument, SequenceRevision, WordRange } from './sequenceAssembly'
+import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange } from './sequenceAssembly'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceWordPicker from './SequenceWordPicker'
+import SequenceFinishFields from './SequenceFinishFields'
+import { isFinishing, readFinishing } from './sequenceFinishForm'
 
 const labels: Record<Operation['op'], string> = {
   split: 'Dividir trecho', trim: 'Aparar trecho', move: 'Mover trecho', insert: 'Inserir trecho',
   delete: 'Apagar trecho', 'add-track': 'Adicionar faixa', route: 'Associar ou silenciar faixa', fade: 'Ajustar fades',
   captions: 'Ativar ou ocultar legendas', 'put-caption': 'Adicionar ou editar legenda', 'delete-caption': 'Apagar legenda',
   undo: 'Desfazer última montagem',
+  'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Automatizar áudio do trecho',
+  'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
 }
-const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo'
+const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
 const maxFrame = Math.floor(Number.MAX_SAFE_INTEGER / 1600)
@@ -29,6 +33,7 @@ function readWords(data: FormData): WordRange {
 }
 
 function readOperation(op: Operation['op'], segmentId: string, data: FormData, usesWords: boolean): Operation {
+  if (isFinishing(op)) return readFinishing(op, segmentId, data)
   const kind = value(data, 'kind') === 'audio' ? 'audio' : 'video'
   const gap = value(data, 'gap') === 'close' ? 'close' : 'keep'
   const atFrame = number(data, 'atFrame')
@@ -66,9 +71,19 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const [operationName, setOperationName] = useState(basis.revision.name)
   const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
   const [error, setError] = useState('')
+  const [finishing, setFinishing] = useState<FinishCapabilities | null>(null)
+  const [capabilitiesError, setCapabilitiesError] = useState('')
   const latest = useRef<{ content: string; requestId: string } | null>(null)
   const draft = preview?.document ?? basis.document
   const undoStaged = operations.some(operation => operation.op === 'undo')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void request<{ finishing: FinishCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
+      .then(result => setFinishing(result.finishing))
+      .catch((reason: Error) => { if (!controller.signal.aborted) setCapabilitiesError(reason.message) })
+    return () => controller.abort()
+  }, [path])
 
   async function send(action: 'preview' | 'apply') {
     const from = readLocation()
@@ -103,7 +118,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
       onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
     {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
       document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
+      finishing={finishing}
       canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
+    {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
     {!!operations.length && <>
       <ol className="sequence-draft" aria-label="Operações do lote">
         {operations.map((operation, index) => <li key={index}>
@@ -130,14 +147,16 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
     {preview && <>
       <p role="status">Duração de {preview.diff.beforeFrames} para {preview.diff.afterFrames} quadros.
         {' '}{preview.diff.segments.added.length} trecho(s) incluído(s), {preview.diff.segments.changed.length} alterado(s)
-        e {preview.diff.segments.removed.length} removido(s).</p>
+        e {preview.diff.segments.removed.length} removido(s).
+        {!!preview.diff.tracks.changed.length && ` ${preview.diff.tracks.changed.length} faixa(s) alterada(s).`}</p>
       {renderPlan(preview.document)}
     </>}
   </section>
 }
 
-function OperationForm({ document, clips, path, canUndo, disabled, onAdd }: {
+function OperationForm({ document, clips, path, canUndo, disabled, finishing, onAdd }: {
   document: SequenceDocument; clips: Clip[]; path: string; canUndo: boolean; disabled: boolean
+  finishing: FinishCapabilities | null
   onAdd: (operation: Operation) => void
 }) {
   const [op, setOp] = useState<Operation['op']>(document.segments.length ? 'split' : 'insert')
@@ -157,7 +176,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, onAdd }: {
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
-    (op !== 'delete-caption' || cues.length > 0) && (op !== 'undo' || canUndo)
+    (op !== 'delete-caption' || cues.length > 0) && (op !== 'undo' || canUndo) && (!isFinishing(op) || Boolean(finishing))
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -174,7 +193,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, onAdd }: {
         setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
       }}>
         {(Object.keys(labels) as Operation['op'][]).map(type =>
-          (type !== 'undo' || canUndo) && <option value={type} key={type} disabled={withSegment(type) && !document.segments.length}>{labels[type]}</option>)}
+          (type !== 'undo' || canUndo) && <option value={type} key={type}
+            disabled={(withSegment(type) && !document.segments.length) || (isFinishing(type) && !finishing)}>{labels[type]}</option>)}
       </select></label>
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
         {document.segments.map((segment, index) => <option key={segment.id} value={segment.id}>
@@ -222,6 +242,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, onAdd }: {
         {op === 'delete-caption' && <label>Legenda para apagar<select name="cueId" required>
           {cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
         </select></label>}
+        {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
+          entry={entry} document={document} length={length} />}
       </div>
       <button type="submit" className="secondary" disabled={!canQueue}>Adicionar ao lote</button>
     </fieldset>

@@ -12,6 +12,8 @@ O fluxo foi validado no anúncio IRISAC "Quem responde no sábado?" (`examples/i
 
 Antes de começar, leia [references/style.md](references/style.md) (o padrão visual e sonoro) e [references/pitfalls.md](references/pitfalls.md) (erros que já custaram uma refação). Use [references/edit-json.md](references/edit-json.md) ao escrever o `edit.json` e [references/plan-template.md](references/plan-template.md) para o plano.
 
+Para aplicar títulos na área segura, enquadramento vertical ou diferença de ganho entre voz e fundo em uma sequência já montada na área Edição, use a [Skill de edição editorial](../clipforge-editorial-editing/SKILL.md#aplique-acabamento-à-sequência). Aplique o acabamento à revisão da sequência e confira o recibo de prévia e exportação.
+
 ## Pré-requisitos
 
 - **Python:** `.venv` do ClipForge (numpy e faster-whisper `medium`, já em cache).

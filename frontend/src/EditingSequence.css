@@ -55,6 +55,13 @@
 .assembly-check { display: flex; align-items: center; gap: 8px; }
 .assembly-check input { width: auto; }
 .assembly-words { padding-inline-start: 32px; }
+.finish-details { display: grid; min-width: 0; padding-block: 6px; }
+.finish-details summary { cursor: pointer; margin-block-end: 8px; }
+.finish-details > .assembly-pair { align-items: end; }
+.finish-key { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: end; gap: 8px; }
+.finish-key + .finish-key { margin-block-start: 8px; }
+.finish-details .finish-keys { margin-block-start: 8px; border: 1px solid var(--line); padding: 8px; }
+.sequence-lane[data-kind="titles"] .sequence-bar { background: #664466; }
 
 @media (max-width: 520px) {
   .sequence-history li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
@@ -63,6 +70,9 @@
   .sequence-chart { --lane-label: 60px; --lane-gap: 5px; }
   .sequence-inspector { grid-template-columns: minmax(0, 1fr); }
   .assembly-pair { grid-template-columns: minmax(0, 1fr); }
+  .finish-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finish-key label:nth-of-type(3) { grid-column: 1 / -1; }
+  .finish-key button { grid-column: 2; justify-self: end; }
 }
 .sequence-review,
 .sequence-review-result {

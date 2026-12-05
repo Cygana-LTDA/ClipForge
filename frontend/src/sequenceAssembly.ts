@@ -12,19 +12,42 @@ type TimeBase = { numerator: number; denominator: number }
 type SourceStream = { index: number; kind: AvKind; timeBase: TimeBase; sampleRate: number | null }
 type SourceRange = { streamIndex: number; startPts: number; endPts: number }
 export type AvKind = 'video' | 'audio'
-export type TrackKind = AvKind | 'captions'
+export type TrackKind = AvKind | 'captions' | 'titles'
 export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null }
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
 type Fade = { inFrames: number; outFrames: number }
 type Route = { trackId: string; fade: Fade | null }
 export type Cue = { id: string; startSeconds: number; endSeconds: number; text: string }
-type AssemblyEntry = {
+export type FinishKey = { frame: number; value: number; curve: string }
+export type FinishKeys = Record<string, FinishKey[]>
+type TimedFinish<T> = { settings: T; offset: number }
+export type VideoFinish = {
+  fit?: string; background?: string; blur?: number
+  crop?: { left: number; top: number; right: number; bottom: number }
+  transition?: { kind: string; frames: number; curve: string }
+  keys?: FinishKeys
+}
+export type FinishType = {
+  font: string; size: number; bold: boolean; color: string; align: string; outline: number
+  shadow: number; box: boolean; tracking: number; x: number; y: number
+}
+export type TrackMix = { gain: number; pan: number; muted: boolean }
+export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys }
+export type FinishParameter = { default: number; min: number; max: number; unit: string }
+export type FinishCapabilities = {
+  video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
+  curves: string[]; transitions: string[]; fonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
+  videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
+}
+export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
+  videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<{ keys?: FinishKeys }>
+  textFinish?: TimedFinish<TextFinish>
 }
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { fileName: string; sha256: string; streams: SourceStream[] }
-  assembly?: { tracks: { id: string; kind: AvKind; name: string }[]; segments: AssemblyEntry[] }
+  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[] }
 }
 export type SequenceRevision = { revision: RevisionInfo; document: SequenceDocument }
 
@@ -41,6 +64,10 @@ export type Operation =
   | { op: 'captions'; segmentId: string; enabled: boolean }
   | { op: 'put-caption'; segmentId: string; cueId: string; text: string; fromFrame?: number; toFrame?: number }
   | { op: 'delete-caption'; segmentId: string; cueId: string }
+  | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null }
+  | { op: 'finish-audio'; segmentId: string; settings: { keys: FinishKeys } | null }
+  | { op: 'finish-text'; segmentId: string; settings: TextFinish | null }
+  | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
@@ -49,6 +76,6 @@ export type AssemblyResult = {
   diff: { beforeFrames: number; afterFrames: number; segments: Changes; tracks: Changes }
 }
 
-export const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas' }
+export const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos' }
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
   document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]

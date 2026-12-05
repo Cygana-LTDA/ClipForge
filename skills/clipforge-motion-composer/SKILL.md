@@ -9,6 +9,8 @@ metadata:
 
 Use **Carrossel em vídeo** em `/motion`. Para editar cortes de mídia com transcrição, use **Edição** em `/editing`. Para reprocessar um anúncio com kit de marca, prévia de cor ou cache de estágios, siga a [skill de anúncios verticais](../clipforge-vertical-ad/SKILL.md).
 
+Para reaproveitar a dissolução, o deslize de entrada ou a tipografia de título em material montado na sequência de Edição, use os parâmetros da [Skill de edição editorial](../clipforge-editorial-editing/SKILL.md#aplique-acabamento-à-sequência) sobre a revisão da sequência.
+
 ## Montar o carrossel
 
 1. Confirme texto, materiais e duração pelo briefing. Crie o carrossel ou comece com as duas cenas de exemplo. Para editar um carrossel existente, confira a revisão antes de escrever.

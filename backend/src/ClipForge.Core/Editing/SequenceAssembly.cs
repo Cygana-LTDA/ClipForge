@@ -2,17 +2,22 @@ using System.Text.Json.Serialization;
 
 namespace ClipForge.Core.Editing;
 
-public sealed record AssemblyTrack(string Id, string Kind, string Name);
+public sealed record AssemblyTrack(string Id, string Kind, string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrackMix? Mix = null);
 public sealed record AssemblyFade(long InFrames, long OutFrames);
 public sealed record AssemblyRoute(string TrackId, AssemblyFade? Fade = null);
+public sealed record TimedFinish<T>(T Settings, long Offset = 0);
 public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame, AssemblyRoute? Video,
-    AssemblyRoute? Audio, bool CaptionsEnabled, WordRange? WordSelection = null)
+    AssemblyRoute? Audio, bool CaptionsEnabled, WordRange? WordSelection = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<VideoFinish>? VideoFinish = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<AudioFinish>? AudioFinish = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null)
 {
     [JsonIgnore] public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Input.EndSeconds - Input.StartSeconds);
     [JsonIgnore] public long EndFrame => StartFrame + Length;
 }
 
-/// <summary>The editable decisions behind the v2 sequence projection. Media and saved cut revisions are referenced, never copied.</summary>
+/// <summary>The editable decisions behind the v2 and v3 projections. Media and saved cut revisions are pinned by reference.</summary>
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments);
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
@@ -32,6 +37,10 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(SetCaptions), "captions")]
 [JsonDerivedType(typeof(PutCaption), "put-caption")]
 [JsonDerivedType(typeof(DeleteCaption), "delete-caption")]
+[JsonDerivedType(typeof(SetVideoFinish), "finish-video")]
+[JsonDerivedType(typeof(SetAudioFinish), "finish-audio")]
+[JsonDerivedType(typeof(SetTextFinish), "finish-text")]
+[JsonDerivedType(typeof(SetTrackMix), "mix-track")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -49,6 +58,10 @@ public sealed record SetCaptions(Guid SegmentId, [property: JsonRequired] bool E
 public sealed record PutCaption(Guid SegmentId, string CueId, long? FromFrame, long? ToFrame,
     string Text) : AssemblyOperation;
 public sealed record DeleteCaption(Guid SegmentId, string CueId) : AssemblyOperation;
+public sealed record SetVideoFinish(Guid SegmentId, [property: JsonRequired] VideoFinish? Settings) : AssemblyOperation;
+public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] AudioFinish? Settings) : AssemblyOperation;
+public sealed record SetTextFinish(Guid SegmentId, [property: JsonRequired] TextFinish? Settings) : AssemblyOperation;
+public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackMix? Settings) : AssemblyOperation;
 public sealed record UndoAssembly : AssemblyOperation;
 
 public sealed class AssemblyOperationException(int index, string message) : Exception(message)
@@ -59,6 +72,8 @@ public sealed class AssemblyOperationException(int index, string message) : Exce
 public static class SequenceAssembler
 {
     public const int Version = 2;
+    public const int FinishVersion = 3;
+    public const string TitleTrackId = "finish:titles";
     public const int MaxOperations = 50;
     public const int MaxSegments = 50;
     public const int MaxTracksPerKind = 8;
@@ -144,6 +159,35 @@ public static class SequenceAssembler
                         Replace(segments, captioned with { Input = captioned.Input with
                             { Captions = captioned.Input.Captions.Where(c => c.Id != cue.CueId).ToArray() } });
                         break;
+                    case SetVideoFinish finish:
+                        var visual = Find(segments, finish.SegmentId);
+                        if (finish.Settings is { } video)
+                        {
+                            if (visual.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
+                            SequenceFinishing.Validate(video, visual.Length);
+                        }
+                        Replace(segments, visual with { VideoFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        break;
+                    case SetAudioFinish finish:
+                        var audible = Find(segments, finish.SegmentId);
+                        if (finish.Settings is { } audio)
+                        {
+                            if (audible.Audio is null) throw Invalid("Associe o trecho a uma faixa de áudio antes do acabamento.");
+                            SequenceFinishing.Validate(audio, audible.Length);
+                        }
+                        Replace(segments, audible with { AudioFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        break;
+                    case SetTextFinish finish:
+                        var text = Find(segments, finish.SegmentId);
+                        if (finish.Settings is { } typography) SequenceFinishing.Validate(typography, text.Length);
+                        Replace(segments, text with { TextFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        break;
+                    case SetTrackMix mix:
+                        var trackIndex = tracks.FindIndex(t => t.Id == mix.TrackId && t.Kind == "audio");
+                        if (trackIndex < 0) throw Invalid("Escolha uma faixa de áudio existente.");
+                        if (mix.Settings is not null) SequenceFinishing.Validate(mix.Settings);
+                        tracks[trackIndex] = tracks[trackIndex] with { Mix = mix.Settings };
+                        break;
                     default: throw Invalid("Operação não permitida no lote.");
                 }
                 // Keep even leading/trailing blank frames until an operation explicitly closes space.
@@ -159,12 +203,15 @@ public static class SequenceAssembler
     {
         var items = assembly.Tracks.ToDictionary(t => t.Id, _ => new List<SequenceItem>(), StringComparer.Ordinal);
         var captions = new List<SequenceItem>();
+        var titles = new List<SequenceItem>();
         var segments = new List<SequenceSegment>();
         foreach (var entry in assembly.Segments)
         {
             var input = entry.Input;
             segments.Add(new(input.Id, input.EditRevisionId, input.ClipId, input.Label, input.StartSeconds, input.EndSeconds,
                 entry.StartFrame, entry.EndFrame, input.Transcript));
+            if (entry.TextFinish?.Settings.Title is { } title)
+                titles.Add(new($"{input.Id:N}:title", input.Id, entry.StartFrame, entry.EndFrame, null, title));
             foreach (var stream in basis.Source.Streams)
             {
                 var route = GetRoute(entry, stream.Kind);
@@ -185,7 +232,11 @@ public static class SequenceAssembler
         var tracks = assembly.Tracks.Select(t => new SequenceTrack(t.Id, t.Kind, t.Kind == "audio" ? "sample" : "frame",
             items[t.Id].OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray())).ToList();
         tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
-        return basis with { Version = Version, Name = name, Segments = segments, Tracks = tracks, Assembly = assembly,
+        if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
+        var hasFinishing = assembly.Tracks.Any(t => t.Mix is not null) ||
+            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null || s.TextFinish is not null);
+        return basis with { Version = hasFinishing || basis.Version == FinishVersion ? FinishVersion : Version,
+            Name = name, Segments = segments, Tracks = tracks, Assembly = assembly,
             DurationFrames = assembly.DurationFrames };
     }
 
@@ -271,6 +322,13 @@ public static class SequenceAssembler
         var keepIn = start == entry.Input.StartSeconds;
         var keepOut = end == entry.Input.EndSeconds;
         var length = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, end - start);
+        // Advance the animation on the output frame grid. Keep original knots so a nonlinear
+        // interval crossing the trim boundary retains its original slope and endpoints.
+        var advance = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, start - entry.Input.StartSeconds, floor: true);
+        var videoFinish = Advance(entry.VideoFinish, advance);
+        if (videoFinish?.Settings.Transition is { } transition)
+            videoFinish = videoFinish with { Settings = videoFinish.Settings with
+                { Transition = keepIn && length >= 2 ? transition with { Frames = (int)Math.Min(length, transition.Frames) } : null } };
         return entry with
         {
             StartFrame = atFrame,
@@ -278,9 +336,15 @@ public static class SequenceAssembler
                 IntersectCues(entry.Input.Captions, start - entry.Input.StartSeconds, end - entry.Input.StartSeconds) },
             Video = SliceFade(entry.Video, keepIn, keepOut, length),
             Audio = SliceFade(entry.Audio, keepIn, keepOut, length),
-            WordSelection = keepIn && keepOut ? entry.WordSelection : null
+            WordSelection = keepIn && keepOut ? entry.WordSelection : null,
+            VideoFinish = videoFinish,
+            AudioFinish = Advance(entry.AudioFinish, advance),
+            TextFinish = Advance(entry.TextFinish, advance)
         };
     }
+
+    private static TimedFinish<T>? Advance<T>(TimedFinish<T>? finish, long frames) =>
+        finish is null ? null : finish with { Offset = finish.Offset + frames };
 
     private static SequenceCaption[] IntersectCues(IReadOnlyList<SequenceCaption> captions, decimal start, decimal end) =>
         captions.Where(c => c.StartSeconds < end && c.EndSeconds > start)

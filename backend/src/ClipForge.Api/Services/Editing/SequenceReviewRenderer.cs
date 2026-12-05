@@ -6,7 +6,7 @@ namespace ClipForge.Api.Services.Editing;
 public sealed class SequenceReviewRenderer(IExternalProcessRunner runner)
 {
     // Bump when filter, measurement or encoding semantics change. The value belongs in the cache signature.
-    internal const string Recipe = "sequence-1080x1920-30fps-48khz-v1";
+    internal const string Recipe = "sequence-1080x1920-30fps-48khz-v2";
 
     internal async Task<string> ToolIdentityAsync(CancellationToken ct)
     {

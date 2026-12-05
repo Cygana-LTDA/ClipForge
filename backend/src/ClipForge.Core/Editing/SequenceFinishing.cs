@@ -1,0 +1,180 @@
+using System.Collections.ObjectModel;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace ClipForge.Core.Editing;
+
+public sealed record FinishKey(
+    [property: JsonRequired] long Frame, [property: JsonRequired] double Value, string Curve = "linear");
+public sealed record FinishParameter(double Default, double Min, double Max, string Unit);
+public sealed record FinishCrop(double Left = 0, double Top = 0, double Right = 0, double Bottom = 0);
+public sealed record FinishTransition(
+    [property: JsonRequired] string Kind, [property: JsonRequired] int Frames, string Curve = "ease-in-out");
+public sealed record VideoFinish(string Fit = "fit", string Background = "blur",
+    FinishCrop? Crop = null, double Blur = 0, FinishTransition? Transition = null,
+    IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
+public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
+public sealed record TrackMix(double Gain = 0, double Pan = 0, bool Muted = false);
+public sealed record FinishType(string Font = "sans", int Size = 64, bool Bold = true, string Color = "#FFFFFF",
+    string Align = "center", double Outline = 4, double Shadow = 1, bool Box = false, double Tracking = 0,
+    double X = 540, double Y = 1500);
+public sealed record TextFinish(string? Title = null, FinishType? TitleStyle = null, FinishType? CaptionStyle = null,
+    IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
+
+public static partial class SequenceFinishing
+{
+    public const int MaxKeys = 12;
+    public const int MaxTransition = 60;
+    public const int MaxAnimatedTitle = 300;
+    public static IReadOnlyList<string> Curves { get; } = Array.AsReadOnly(new[] { "hold", "linear", "ease-in", "ease-out", "ease-in-out" });
+    public static IReadOnlyList<string> Transitions { get; } = Array.AsReadOnly(new[] { "dissolve", "slide-left", "slide-right", "dip-black", "dip-white" });
+    public static IReadOnlyList<string> Fonts { get; } = Array.AsReadOnly(new[] { "sans", "serif", "mono" });
+    public static IReadOnlyDictionary<string, FinishParameter> Video { get; } = Parameters(new()
+    {
+        ["x"] = new(0, -1080, 1080, "px"), ["y"] = new(0, -1920, 1920, "px"),
+        ["scaleX"] = new(1, .1, 2, "factor"), ["scaleY"] = new(1, .1, 2, "factor"),
+        ["anchorX"] = new(.5, 0, 1, "factor"), ["anchorY"] = new(.5, 0, 1, "factor"),
+        ["rotation"] = new(0, -180, 180, "deg"), ["opacity"] = new(1, 0, 1, "factor"),
+        ["brightness"] = new(0, -.5, .5, "offset"), ["contrast"] = new(1, .5, 2, "factor"),
+        ["saturation"] = new(1, 0, 2, "factor")
+    });
+    public static IReadOnlyDictionary<string, FinishParameter> Audio { get; } = Parameters(new()
+    {
+        ["gain"] = new(0, -60, 12, "dB"), ["pan"] = new(0, -1, 1, "balance")
+    });
+    public static IReadOnlyDictionary<string, FinishParameter> Title { get; } = Parameters(new()
+    {
+        ["x"] = new(540, 0, 1080, "px"), ["y"] = new(420, 0, 1920, "px"), ["opacity"] = new(1, 0, 1, "factor")
+    });
+
+    public static IReadOnlyDictionary<string, VideoFinish> VideoPresets { get; } =
+        new ReadOnlyDictionary<string, VideoFinish>(new Dictionary<string, VideoFinish>
+        {
+            ["blurred-fit"] = new(),
+            ["full-screen"] = new(Fit: "fill", Background: "black"),
+            ["picture-in-picture"] = new(Background: "transparent",
+                Keys: new ReadOnlyDictionary<string, FinishKey[]>(new Dictionary<string, FinishKey[]>
+                {
+                    ["x"] = [new(0, 240)], ["y"] = [new(0, -420)],
+                    ["scaleX"] = [new(0, .42)], ["scaleY"] = [new(0, .42)]
+                }))
+        });
+    public static IReadOnlyDictionary<string, FinishType> TextPresets { get; } =
+        new ReadOnlyDictionary<string, FinishType>(new Dictionary<string, FinishType>
+        {
+            ["clean-caption"] = new(), ["safe-title"] = new(Size: 76, X: 450, Y: 420)
+        });
+    public static IReadOnlyDictionary<string, TrackMix> MixPresets { get; } =
+        new ReadOnlyDictionary<string, TrackMix>(new Dictionary<string, TrackMix>
+        {
+            ["dialogue"] = new(), ["background"] = new(-18)
+        });
+
+    public static void Validate(VideoFinish finish, long length)
+    {
+        if (finish.Fit is not ("fit" or "fill") || finish.Background is not ("blur" or "black" or "transparent"))
+            throw new ArgumentException("Escolha fit/fill e um fundo blur/black/transparent.");
+        Range(finish.Blur, 0, 16, "Desfoque em pixels");
+        if (finish.Crop is { } crop)
+        {
+            Range(crop.Left, 0, .9, "Recorte esquerdo");
+            Range(crop.Right, 0, .9, "Recorte direito");
+            Range(crop.Top, 0, .9, "Recorte superior");
+            Range(crop.Bottom, 0, .9, "Recorte inferior");
+            if (crop.Left + crop.Right > .9 || crop.Top + crop.Bottom > .9)
+                throw new ArgumentException("O recorte deve preservar ao menos 10% de cada dimensão.");
+        }
+        if (finish.Transition is { } transition &&
+            (!Transitions.Contains(transition.Kind) || !Curves.Contains(transition.Curve) ||
+             transition.Frames < 2 || transition.Frames > Math.Min(length, MaxTransition)))
+            throw new ArgumentException("Transição inválida. Informe tipo, curva e 2 a 60 quadros dentro do trecho.");
+        Validate(finish.Keys, Video, length);
+    }
+
+    public static void Validate(TextFinish finish, long length)
+    {
+        if (finish.Title is { } title && (string.IsNullOrWhiteSpace(title) || title.Length > 200 ||
+            title.Any(c => char.IsControl(c) && c is not ('\n' or '\r'))))
+            throw new ArgumentException("O título deve ter de 1 a 200 caracteres e pode conter quebras de linha.");
+        if (finish.Title is null && (finish.TitleStyle is not null || finish.Keys is { Count: > 0 }))
+            throw new ArgumentException("Informe um título para usar estilo ou animação de título.");
+        if (finish.Keys?.Values.Any(keys => keys is { Length: > 1 }) == true && length > MaxAnimatedTitle)
+            throw new ArgumentException($"Um título animado pode ocupar até {MaxAnimatedTitle} quadros. Divida o trecho.");
+        if (finish.TitleStyle is { } titleStyle) Validate(titleStyle);
+        if (finish.CaptionStyle is { } captionStyle) Validate(captionStyle);
+        Validate(finish.Keys, Title, length);
+    }
+
+    public static void Validate(AudioFinish finish, long length) => Validate(finish.Keys, Audio, length);
+
+    public static void Validate(TrackMix mix)
+    {
+        Range(mix.Gain, -60, 12, "Ganho da faixa em dB");
+        Range(mix.Pan, -1, 1, "Balanço da faixa");
+    }
+
+    private static void Validate(FinishType style)
+    {
+        if (style.Font is not { Length: >= 1 and <= 60 } || !FontName().IsMatch(style.Font) ||
+            style.Color is null || !Color().IsMatch(style.Color) || style.Align is not ("left" or "center" or "right"))
+            throw new ArgumentException("Fonte, cor RGB ou alinhamento inválido.");
+        Range(style.Size, 24, 140, "Tamanho em pixels");
+        Range(style.Outline, 0, 12, "Contorno em pixels");
+        Range(style.Shadow, 0, 12, "Sombra em pixels");
+        Range(style.Tracking, -4, 16, "Espaçamento em pixels");
+        Range(style.X, 0, 1080, "Posição X em pixels");
+        Range(style.Y, 0, 1920, "Posição Y em pixels");
+    }
+
+    private static void Validate(IReadOnlyDictionary<string, FinishKey[]>? keys,
+        IReadOnlyDictionary<string, FinishParameter> parameters, long length)
+    {
+        if (keys is null) return;
+        foreach (var (name, points) in keys)
+        {
+            if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 and <= MaxKeys })
+                throw new ArgumentException($"Parâmetro desconhecido ou número inválido de quadros-chave: {name}.");
+            var previous = -1L;
+            foreach (var point in points)
+            {
+                if (point is null || point.Frame <= previous || point.Frame >= length || !Curves.Contains(point.Curve))
+                    throw new ArgumentException($"Quadros-chave de {name} devem ser únicos, crescentes e internos ao trecho.");
+                Range(point.Value, parameter.Min, parameter.Max, name);
+                previous = point.Frame;
+            }
+        }
+    }
+
+    // Each key controls the interval to its right. Outside the keys, hold the nearest endpoint.
+    public static double Sample(FinishKey[]? keys, double position, double fallback)
+    {
+        if (keys is not { Length: > 0 }) return fallback;
+        for (var i = 1; i < keys.Length; i++)
+        {
+            var from = keys[i - 1];
+            var to = keys[i];
+            if (position >= to.Frame) continue;
+            var ratio = Math.Clamp((position - from.Frame) / (to.Frame - from.Frame), 0, 1);
+            return from.Value + (to.Value - from.Value) * Ease(from.Curve, ratio);
+        }
+        return keys[^1].Value;
+    }
+
+    private static double Ease(string curve, double ratio) => curve switch
+    {
+        "hold" => 0, "ease-in" => ratio * ratio * ratio,
+        "ease-out" => 1 - Math.Pow(1 - ratio, 3), "ease-in-out" => ratio * ratio * (3 - 2 * ratio), _ => ratio
+    };
+
+    private static IReadOnlyDictionary<string, FinishParameter> Parameters(Dictionary<string, FinishParameter> parameters) =>
+        new ReadOnlyDictionary<string, FinishParameter>(parameters);
+
+    private static void Range(double value, double min, double max, string name)
+    {
+        if (!double.IsFinite(value) || value < min || value > max)
+            throw new ArgumentException(FormattableString.Invariant($"{name}: use um valor entre {min} e {max}."));
+    }
+
+    [GeneratedRegex(@"\A[A-Za-z0-9 _-]+\z")] private static partial Regex FontName();
+    [GeneratedRegex(@"\A#[0-9A-Fa-f]{6}\z")] private static partial Regex Color();
+}

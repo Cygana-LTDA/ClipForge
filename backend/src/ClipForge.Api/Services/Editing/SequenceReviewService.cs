@@ -114,14 +114,26 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
         var actualHash = await HashAsync(source, ct);
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
-        var plan = new SequenceRenderPlan(document, parsed);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed);
-        var hasCaptions = document.Tracks.Concat(reference?.Document.Tracks ?? []).Any(t => t.Kind == "captions" && t.Items.Count > 0);
+        var fonts = new SequenceFonts();
+        var plan = new SequenceRenderPlan(document, parsed, fonts);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts);
+        var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
+            .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
+        foreach (var entry in (document.Assembly?.Segments ?? []).Concat(reference?.Document.Assembly?.Segments ?? []))
+        {
+            var text = entry.TextFinish?.Settings;
+            if (text?.CaptionStyle is { } caption) fonts.Resolve(caption.Font, caption.Bold);
+            if (text?.Title is not null)
+            {
+                var title = text.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"];
+                fonts.Resolve(title.Font, title.Bold);
+            }
+        }
         var inputs = new SequenceReviewInputs(SequenceReviewRenderer.Recipe, Hash(row.DocumentJson), actualHash,
             editIds.Select(id => new SequenceDependency(id, Hash(edits[id].DocumentJson))).ToArray(),
             document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.Transcript).OfType<SequenceTranscript>()
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
-            reference?.Hash, Hash(await renderer.ToolIdentityAsync(ct)), hasCaptions ? FontEnvironment() : null);
+            reference?.Hash, Hash(await renderer.ToolIdentityAsync(ct)), hasText ? FontEnvironment(fonts.Digests()) : null);
         var signature = Signature(projectId, work.RevisionId, inputs, spec);
         var candidates = await db.SequenceReviewWorks.AsNoTracking()
             .Where(w => w.RevisionId == work.RevisionId && w.Signature == signature && w.Job.Status == JobStatus.Completed
@@ -228,7 +240,7 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
         }
     }
 
-    private static string FontEnvironment()
+    private static string FontEnvironment(string[] selected)
     {
         var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string[] dirs = OperatingSystem.IsWindows()
@@ -243,7 +255,7 @@ public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factor
                 var file = new FileInfo(path);
                 return FormattableString.Invariant($"{path}\t{file.Length}\t{file.LastWriteTimeUtc.Ticks}");
             });
-        return Hash(SequenceReviewJson.Write(new { files = entries, fontConfig = Environment.GetEnvironmentVariable("FONTCONFIG_FILE"),
+        return Hash(SequenceReviewJson.Write(new { files = entries, selected, fontConfig = Environment.GetEnvironmentVariable("FONTCONFIG_FILE"),
             fontConfigPath = Environment.GetEnvironmentVariable("FONTCONFIG_PATH") }));
     }
 
