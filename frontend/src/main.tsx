@@ -6,12 +6,16 @@ import OpportunityStudio from './OpportunityStudio.tsx'
 import ProductionNavigation from './ProductionNavigation.tsx'
 import ProductionStudio from './ProductionStudio.tsx'
 import VerticalAdsRoute from './VerticalAdsRoute.tsx'
+import MotionStudio, { motionPath } from './motion/MotionStudio'
 import VideoPlanningStudio from './VideoPlanningStudio.tsx'
 import { productionPath } from './productionApi'
 import { verticalAdsPath } from './verticalAdsApi'
 
 function currentScreen() {
   const pathname = window.location.pathname.replace(/\/$/, '')
+  if (pathname === motionPath) return <MotionStudio />
+  const motionProject = /^\/motion\/([a-f0-9-]{36})$/i.exec(pathname)
+  if (motionProject) return <MotionStudio projectId={motionProject[1]} />
   const planning = /^\/production\/planning(?:\/([^/]+))?$/.exec(pathname)
 
   if (planning) return <div className="production-studio">

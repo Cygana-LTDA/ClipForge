@@ -39,7 +39,7 @@ public sealed class HeavyWorkGate
             kind = JobKinds.Transcribe;
         // A vertical-ad remix (two loudnorm passes + an AAC mux) is lighter than a render but still FFmpeg CPU work,
         // so it takes a render slot: it never runs beside two renders and still yields to a waiting transcription.
-        if (kind is JobKinds.NarrativeRender or JobKinds.VerticalAdMusic)
+        if (kind is JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender)
             kind = JobKinds.Render;
         if (kind is not (JobKinds.Render or JobKinds.Transcribe))
             return Task.FromResult<IDisposable>(NoopLease.Instance);

@@ -381,6 +381,7 @@ function App() {
         <button className={view === 'monitoring' ? 'active' : ''} onClick={openMonitoring}><Icon name="monitoring"/><span>Monitoramento</span></button>
         <a className="production-mode-link" href="/production"><Icon name="video"/><span>Produção narrativa</span></a>
         <a className="production-mode-link" href="/vertical-ads"><Icon name="vertical"/><span>Anúncios verticais</span></a>
+        <a className="production-mode-link" href="/motion"><Icon name="vertical"/><span>Composições verticais</span></a>
       </nav>
       <button className="primary import-button" onClick={openImport}><Icon name="import"/>Importar vídeo</button>
       <div className="sidebar-status"><span className="status-dot"/><div><strong>Processamento local</strong><small>API conectada em 127.0.0.1</small></div></div>

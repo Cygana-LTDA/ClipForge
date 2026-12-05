@@ -19,7 +19,7 @@ Stages (default: all, in order):
            (clipforge.vertical-ad-stems v1) and the cover PNG
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py EDIT.json --work DIR
-       [--stages words,overlay,...] [--workers 4] [--output OUT.mp4] [--cover-output CAPA.png]
+       [--stages words,overlay,...] [--workers 2] [--output OUT.mp4] [--cover-output CAPA.png]
        [--overwrite] [--hook main,B,C]
 The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
 numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.output` of edit.json
@@ -47,6 +47,7 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -54,8 +55,10 @@ import adlib
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
+from render_lock import render_turn
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
+RENDER_STAGES = {"base", "frames", "compose"}
 REPO = adlib.SKILL_DIR.parents[1]
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
@@ -365,15 +368,16 @@ def wants_tonemap(tonemap: str, hdr) -> bool:
     return tonemap == "on" or (tonemap == "auto" and (hdr() if callable(hdr) else hdr))
 
 
-def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> str:
+def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool, *, grade: str | dict | None = None) -> str:
     """The -vf of one take's plate. v1 keeps the exact graph it always had (tests compare it byte
     for byte with the approved deliveries); v2 prepends the source normalization and uses the take's
     effective frame (global frame overridden field by field by takes[].frame)."""
     fr = k.frame
     scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
     fx, fy = fr["face"]
+    effective_grade = ed.data.get("grade") if grade is None else grade
     reframe = [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}",
-               adlib.grade_filter(ed.data.get("grade")), "unsharp=5:5:0.4"]
+               adlib.grade_filter(effective_grade), "unsharp=5:5:0.4"]
     if ed.version >= 2:
         vf = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + reframe
     else:
@@ -968,7 +972,7 @@ def main():
     ap.add_argument("edit")
     ap.add_argument("--work", required=True)
     ap.add_argument("--stages", default=",".join(STAGES))
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--output", help="delivered MP4; overrides edit.json output")
     ap.add_argument("--cover-output", help="cover PNG; overrides edit.json cover.output")
@@ -983,7 +987,10 @@ def main():
     for st in stages:
         if st not in STAGES:
             raise SystemExit(f"unknown stage {st}")
-    with workspace_lock(root):
+    # The workspace lock protects incremental state. The render slot limits heavy
+    # stages across workspaces while other workspaces can still prepare words.
+    turn = render_turn(f"{root.name}: {', '.join(stages)}") if RENDER_STAGES.intersection(stages) else nullcontext()
+    with workspace_lock(root), turn:
         run_build(main_ed, root, versions, stages, args)
 
 

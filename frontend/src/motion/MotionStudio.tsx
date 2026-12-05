@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { json, request } from './api'
+import MotionEditor from './MotionEditor'
+import { blankComposition, exampleComposition } from './defaults'
+import type { Project, Workspace } from './types'
+import './motion.css'
+
+export const motionPath = '/motion'
+
+export default function MotionStudio({ projectId }: { projectId?: string }) {
+  const [projects, setProjects] = useState<Project[]>([])
+  const [workspace, setWorkspace] = useState<Workspace>()
+  const [name, setName] = useState('')
+  const [example, setExample] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const options = { signal: controller.signal }
+    const load = projectId
+      ? request<Workspace>(motionPath + '/projects/' + projectId, options).then(setWorkspace)
+      : request<Project[]>(motionPath + '/projects', options).then(setProjects)
+    void load.catch(err => { if (!controller.signal.aborted) setError(err.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [projectId])
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true); setError('')
+    try {
+      const project = await request<Workspace>(motionPath + '/projects', json('POST', {
+        name, document: example ? exampleComposition() : blankComposition(),
+      }))
+      window.location.assign(motionPath + '/' + project.project.id)
+    } catch (err) { setError((err as Error).message); setBusy(false) }
+  }
+
+  return <main className="motion-studio">
+    <nav aria-label="Navegação do compositor"><a href="/">ClipForge</a>{projectId && <a href={motionPath}>Composições</a>}</nav>
+    {loading && <p role="status">Carregando…</p>}
+    {error && <p className="motion-error" role="alert">{error}</p>}
+    {workspace && <MotionEditor initial={workspace} />}
+    {!projectId && <>
+      <h1>Composições verticais</h1>
+      <form className="motion-create" onSubmit={event => void create(event)}>
+        <label>Nome da composição<input type="text" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>
+        <label className="motion-check"><input type="checkbox" checked={example} onChange={event => setExample(event.target.checked)} /> Começar com uma cena de exemplo</label>
+        <button className="motion-primary" disabled={busy}>Criar composição</button>
+      </form>
+      {projects.length > 0 && <ul className="motion-projects">{projects.map(project =>
+        <li key={project.id}><a href={motionPath + '/' + project.id}>{project.name}</a></li>,
+      )}</ul>}
+    </>}
+  </main>
+}

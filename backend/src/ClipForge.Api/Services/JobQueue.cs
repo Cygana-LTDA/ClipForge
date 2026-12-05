@@ -6,6 +6,7 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
+using ClipForge.Api.Services.Motion;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -16,7 +17,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     TranscriptionAudioCache audioCache, RenderValidationService renderValidation,
     DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<JobQueue> logger,
     NarrationService? narration = null, TimelineService? narrativeTimeline = null,
-    VerticalAdMusicService? verticalAdMusic = null) : BackgroundService
+    VerticalAdMusicService? verticalAdMusic = null, MotionRendering? motion = null) : BackgroundService
 {
     private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
@@ -158,7 +159,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.Download => _downloads.Writer,
                 JobKinds.Transcribe => _transcriptions.Writer,
                 JobKinds.Narrate => _narrations.Writer,
-                JobKinds.NarrativeRender => _narrativeRenders.Writer,
+                JobKinds.NarrativeRender or JobKinds.MotionRender => _narrativeRenders.Writer,
                 JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
                 JobKinds.Render => _renders.Writer,
                 _ => null
@@ -243,6 +244,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
             else if (job.Kind == JobKinds.Narrate && narration is not null) await narration.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.MotionRender && motion is not null) await motion.ProcessAsync(job.Id, ct);
             else if (job.Kind == JobKinds.VerticalAdMusic && verticalAdMusic is not null) await verticalAdMusic.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);

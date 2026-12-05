@@ -16,7 +16,7 @@ usage (from the repository root):
 
 Queue rules (what must stay true):
 - FIFO: each caller writes a ticket `<time_ns>-<pid>.ticket` in `<lock-dir>/queue/` and runs
-  only when no older live ticket exists. The first lote used a bare msvcrt lock and one
+  only when no older live ticket exists and it owns the slot lock. The first lote used a bare msvcrt lock and one
   takes.py waited 46 min while later callers went first.
 - A live ticket is one whose owner holds an OS byte-range lock on it (msvcrt on Windows, fcntl
   elsewhere). The OS drops that lock when the owner dies, so a crashed caller never blocks the
@@ -39,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -99,7 +100,7 @@ def _is_stale(path: Path, now_ns: int) -> bool:
         return False
 
 
-def live_ahead(queue: Path, mine: str) -> list[Path]:
+def live_ahead(queue: Path, mine: str, label: str = "whisper_lock") -> list[Path]:
     """Older live tickets than `mine`, removing stale ones on the way."""
     now = time.time_ns()
     ahead = []
@@ -109,7 +110,7 @@ def live_ahead(queue: Path, mine: str) -> list[Path]:
         if _is_stale(p, now):
             try:
                 p.unlink()
-                print(f"[whisper_lock] ticket abandonado removido: {p.name}", file=sys.stderr, flush=True)
+                print(f"[{label}] ticket abandonado removido: {p.name}", file=sys.stderr, flush=True)
                 continue
             except OSError:
                 pass
@@ -117,7 +118,7 @@ def live_ahead(queue: Path, mine: str) -> list[Path]:
     return ahead
 
 
-def enqueue(queue: Path, command: str):
+def enqueue(queue: Path, command: str, label: str = "whisper_lock"):
     queue.mkdir(parents=True, exist_ok=True)
     name = f"{time.time_ns():020d}-{os.getpid()}.ticket"
     fh = open(queue / name, "w+", encoding="utf-8")
@@ -125,7 +126,7 @@ def enqueue(queue: Path, command: str):
     fh.flush()
     if not _try_lock(fh):  # brand-new file: only fails if the OS has no byte-range locks
         fh.close()
-        raise SystemExit("[whisper_lock] não consegui travar o próprio ticket")
+        raise SystemExit(f"[{label}] não consegui travar o próprio ticket")
     return name, fh
 
 
@@ -157,6 +158,31 @@ def status(queue: Path) -> int:
     return 0
 
 
+@contextmanager
+def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock"):
+    """Keep the ticket locked throughout the caller's work, even when it raises."""
+    name, fh = enqueue(queue, command, label)
+    try:
+        with (queue.parent / "active.lock").open("a+b") as active:
+            started = time.monotonic()
+            announced = False
+            # Ticket order provides fairness. The OS lock guarantees exclusivity even if a
+            # process was paused before publishing its ticket or the clock moved backward.
+            while live_ahead(queue, name, label) or not _try_lock(active):
+                if not announced:
+                    print(f"[{label}] fila ocupada; aguardando...", file=sys.stderr, flush=True)
+                    announced = True
+                time.sleep(poll)
+            try:
+                if announced:
+                    print(f"[{label}] vez obtida após {time.monotonic() - started:.0f} s", file=sys.stderr, flush=True)
+                yield
+            finally:
+                _unlock(active)
+    finally:
+        release(queue, name, fh)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--lock-dir", help="shared lock folder (default: artifacts/vertical-ad/_whisper-lock)")
@@ -174,25 +200,11 @@ def main(argv: list[str] | None = None) -> int:
     # CreateProcess does not resolve a relative path written with "/" (.venv/Scripts/python.exe).
     cmd[0] = str(Path(cmd[0]).resolve()) if Path(cmd[0]).exists() else (shutil.which(cmd[0]) or cmd[0])
 
-    name, fh = enqueue(queue, subprocess.list2cmdline(cmd))
     try:
-        t0 = time.monotonic()
-        announced = False
-        while True:
-            ahead = live_ahead(queue, name)
-            if not ahead:
-                break
-            if not announced:
-                print(f"[whisper_lock] {len(ahead)} transcrição(ões) na frente; aguardando...", file=sys.stderr, flush=True)
-                announced = True
-            time.sleep(args.poll)
-        if announced:
-            print(f"[whisper_lock] vez obtida após {time.monotonic() - t0:.0f} s", file=sys.stderr, flush=True)
-        return subprocess.call(cmd)
+        with fifo_turn(queue, subprocess.list2cmdline(cmd), args.poll):
+            return subprocess.call(cmd)
     except KeyboardInterrupt:
         return 130
-    finally:
-        release(queue, name, fh)
 
 
 if __name__ == "__main__":
