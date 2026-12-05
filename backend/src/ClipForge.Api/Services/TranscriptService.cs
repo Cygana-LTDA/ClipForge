@@ -119,17 +119,25 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         CancellationToken ct,
         bool includeCaptions = true,
         string captionStyle = CaptionStyles.Karaoke,
-        CaptionStyleOptions? captionStyleOptions = null)
+        CaptionStyleOptions? captionStyleOptions = null,
+        IReadOnlyList<EditCaptionCue>? editedCues = null)
     {
         var visualStyle = CaptionStyles.Resolve(captionStyle, captionStyleOptions);
         TranscriptDocument? transcript = null;
-        if (includeCaptions && transcriptJson is not null && File.Exists(transcriptJson))
+        if (includeCaptions && editedCues is not { Count: 0 } && transcriptJson is not null && File.Exists(transcriptJson))
         {
-            await using var stream = File.OpenRead(transcriptJson);
-            transcript = await JsonSerializer.DeserializeAsync<TranscriptDocument>(stream,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
+            try
+            {
+                await using var stream = File.OpenRead(transcriptJson);
+                transcript = await JsonSerializer.DeserializeAsync<TranscriptDocument>(stream,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
+            }
+            catch (Exception error) when (editedCues is not null && error is (IOException or UnauthorizedAccessException or JsonException))
+            {
+                // A lost historical transcript only disables optional word highlighting for saved cues.
+            }
         }
-        var words = transcript?.Segments
+        var words = transcript?.Segments?
             .SelectMany(segment => segment.Words ?? [])
             .Where(word => word.End > clipStart && word.Start < clipEnd && !string.IsNullOrWhiteSpace(word.Text))
             .Select(word => new TranscriptWord(
@@ -140,9 +148,10 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
             .Where(word => word.End > word.Start)
             .OrderBy(word => word.Start)
             .ToArray() ?? [];
-        var captions = words.Length > 0
-            ? BuildCaptionWordGroups(words).ToArray()
-            : includeCaptions && transcriptJson is not null && File.Exists(transcriptJson)
+        var captions = !includeCaptions ? []
+            : editedCues is not null ? BuildEditedCaptionGroups(editedCues, words).ToArray()
+            : words.Length > 0 ? BuildCaptionWordGroups(words).ToArray()
+            : transcriptJson is not null && File.Exists(transcriptJson)
                 ? (await CreateClipCaptionsAsync(transcriptJson, clipStart, clipEnd, ct))
                     .Select(caption => new CaptionWordGroup(caption.Start, caption.End,
                         [new TranscriptWord(caption.Start, caption.End, caption.Text)])).ToArray()
@@ -183,7 +192,11 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
 
         foreach (var group in captions)
         {
-            builder.Append("Dialogue: 5,").Append(FormatAssTime(group.Start)).Append(',').Append(FormatAssTime(group.End))
+            var start = FormatAssTime(group.Start);
+            var end = FormatAssTime(group.End);
+            if (editedCues is not null && start == end)
+                end = FormatAssTime(group.Start + .01);
+            builder.Append("Dialogue: 5,").Append(start).Append(',').Append(end)
                 .Append(",Caption,,0,0,0,,").Append(visualStyle.Animation)
                 .Append("{\\an2\\pos(540,").Append(visualStyle.PositionY).Append(")}");
             foreach (var word in group.Words)
@@ -301,6 +314,25 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
             current.Add(word);
         }
         if (current.Count > 0) yield return new(current[0].Start, current[^1].End, current.ToArray());
+    }
+
+    private static IEnumerable<CaptionWordGroup> BuildEditedCaptionGroups(
+        IReadOnlyList<EditCaptionCue> cues, IReadOnlyList<TranscriptWord> transcriptWords)
+    {
+        const double timestampTolerance = .001;
+        foreach (var cue in cues)
+        {
+            var words = transcriptWords.Where(word => word.Start + timestampTolerance >= cue.StartSeconds &&
+                word.End <= cue.EndSeconds + timestampTolerance).ToArray();
+            // A revised cue is authoritative. Reuse official word timing only when the text and
+            // both bounds match. Otherwise style the whole cue without inventing timings for words.
+            var matchesTranscript = words.Length > 0 &&
+                Math.Abs(words[0].Start - cue.StartSeconds) <= timestampTolerance &&
+                Math.Abs(words[^1].End - cue.EndSeconds) <= timestampTolerance &&
+                string.Join(' ', words.Select(word => word.Text.Trim())) == cue.Text.Trim();
+            yield return new(cue.StartSeconds, cue.EndSeconds,
+                matchesTranscript ? words : [new(cue.StartSeconds, cue.EndSeconds, cue.Text)]);
+        }
     }
 
     private static string BuildTitle(string excerpt)

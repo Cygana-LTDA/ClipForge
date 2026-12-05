@@ -1,0 +1,98 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using ClipForge.Api.Models;
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Services.Editing;
+
+public sealed class SequenceSourceReader(IExternalProcessRunner runner)
+{
+    private const long MaxSafeJsonInteger = 9_007_199_254_740_991L;
+
+    public async Task<SequenceSource> ReadAsync(Project project, CancellationToken ct)
+    {
+        try
+        {
+            // Keep the same local file open for both hashing and probing, with write sharing disabled.
+            await using var file = File.OpenRead(project.SourcePath);
+            var result = await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file",
+                "-show_entries", "format=start_time,duration:stream=index,codec_type,time_base,start_pts,duration_ts,sample_rate:stream_disposition=attached_pic",
+                "-of", "json", project.SourcePath], ct, timeout: TimeSpan.FromMinutes(2));
+            using var json = JsonDocument.Parse(result.StandardOutput);
+            var root = json.RootElement;
+            var format = root.GetProperty("format");
+            var origin = ReadMicroseconds(format, "start_time") ?? 0;
+            var duration = ReadMicroseconds(format, "duration");
+            if (duration is not > 0) throw new InvalidDataException();
+
+            var streams = root.GetProperty("streams").EnumerateArray().ToArray();
+            var video = streams.FirstOrDefault(item => GetText(item, "codec_type") == "video" && !IsCover(item));
+            if (video.ValueKind == JsonValueKind.Undefined) throw new InvalidDataException();
+            var audio = streams.FirstOrDefault(item => GetText(item, "codec_type") == "audio");
+            var clocks = new List<SequenceSourceStream> { ReadStream(video, "video") };
+            if (audio.ValueKind != JsonValueKind.Undefined) clocks.Add(ReadStream(audio, "audio"));
+            foreach (var stream in clocks)
+            {
+                var tickRate = new SequenceRate(stream.TimeBase.Denominator, stream.TimeBase.Numerator);
+                CheckSafe(tickRate.CeilingUnitsAt(origin / 1_000_000m));
+                CheckSafe(tickRate.CeilingUnitsAt((origin + duration.Value) / 1_000_000m));
+            }
+
+            var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct));
+            return new(project.Id, project.OriginalFileName, hash, origin, duration.Value, clocks);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new SequenceMediaException("A inspeção do original excedeu o tempo limite.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ProcessFailedException
+            or JsonException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException
+            or Win32Exception or InvalidDataException)
+        {
+            throw new SequenceMediaException("Não foi possível ler os tempos do vídeo original. Confira o arquivo e o ffprobe.");
+        }
+    }
+
+    private static SequenceSourceStream ReadStream(JsonElement element, string kind)
+    {
+        var ratio = GetText(element, "time_base")?.Split('/');
+        if (ratio is not [var numerator, var denominator] ||
+            !int.TryParse(numerator, out var n) || !int.TryParse(denominator, out var d) || n <= 0 || d <= 0)
+            throw new InvalidDataException();
+        var start = ReadTicks(element, "start_pts");
+        var duration = ReadTicks(element, "duration_ts");
+        var index = element.GetProperty("index").GetInt32();
+        var rate = kind == "audio" && int.TryParse(GetText(element, "sample_rate"), out var samples) ? samples : (int?)null;
+        if (index < 0 || duration is < 0 || rate is <= 0 || (kind == "audio" && rate is null))
+            throw new InvalidDataException();
+        return new(index, kind, new(n, d), start, duration, rate);
+    }
+
+    private static bool IsCover(JsonElement stream) => stream.TryGetProperty("disposition", out var disposition)
+        && disposition.TryGetProperty("attached_pic", out var cover) && cover.GetInt32() == 1;
+
+    private static string? GetText(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) ? value.ToString() : null;
+
+    private static long? ReadTicks(JsonElement element, string property)
+    {
+        var value = GetText(element, property);
+        return value is null or "N/A" ? null : CheckSafe(long.Parse(value, CultureInfo.InvariantCulture));
+    }
+
+    private static long? ReadMicroseconds(JsonElement element, string property)
+    {
+        var value = GetText(element, property);
+        if (value is null or "N/A") return null;
+        var micros = decimal.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture) * 1_000_000;
+        if (micros != decimal.Truncate(micros)) throw new InvalidDataException();
+        return CheckSafe((long)micros);
+    }
+
+    private static long CheckSafe(long value) => value is >= -MaxSafeJsonInteger and <= MaxSafeJsonInteger
+        ? value : throw new InvalidDataException();
+}
+
+public sealed class SequenceMediaException(string message) : Exception(message);

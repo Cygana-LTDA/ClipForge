@@ -109,6 +109,60 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
         Assert.Empty(await db.EditRevisions.ToListAsync());
     }
 
+    [Fact]
+    public async Task Saved_caption_export_uses_cue_text_and_times_and_reuses_only_matching_word_timing()
+    {
+        var transcript = Path.Combine(_root, "word-timing.json");
+        await File.WriteAllTextAsync(transcript, """
+            {"duration":20,"wordTimestamps":true,"segments":[
+              {"start":2.15,"end":2.40,"text":"quinze","words":[{"start":2.15,"end":2.40,"text":"quinze"}]},
+              {"start":3,"end":3.42,"text":"palavras oficiais","words":[
+                {"start":3,"end":3.20,"text":"palavras"},{"start":3.20,"end":3.42,"text":"oficiais"}]},
+              {"start":4,"end":4.20,"text":"removida","words":[{"start":4,"end":4.20,"text":"removida"}]}
+            ]}
+            """);
+        var ass = Path.Combine(_root, "edit.ass");
+        var cues = new EditCaptionCue[]
+        {
+            new("revised", .24, .64, "cinquenta"),
+            new("original", 1, 1.42, "palavras oficiais"),
+            new("new", 2.75, 3.1, "linha nova\ncontinuação")
+        };
+        Assert.True(await TranscriptService.CreateAnimatedClipAssAsync(transcript, ass, 2, 8, 1, "Corte", default, editedCues: cues));
+        var dialogue = (await File.ReadAllLinesAsync(ass)).Where(line => line.Contains(",Caption,")).ToArray();
+        Assert.Collection(dialogue,
+            line =>
+            {
+                Assert.StartsWith("Dialogue: 5,0:00:00.24,0:00:00.64,Caption,", line);
+                Assert.Contains("{\\kf40}cinquenta", line);
+            },
+            line =>
+            {
+                Assert.StartsWith("Dialogue: 5,0:00:01.00,0:00:01.42,Caption,", line);
+                Assert.Contains("{\\kf20}palavras {\\kf22}oficiais", line);
+            },
+            line => Assert.Contains("linha nova\\Ncontinuação", line));
+
+        var automatic = Path.Combine(_root, "automatic.ass");
+        Assert.True(await TranscriptService.CreateAnimatedClipAssAsync(transcript, automatic, 2, 8, 1, "Corte", default));
+        var generated = await File.ReadAllTextAsync(automatic);
+        Assert.Contains("quinze", generated);
+        Assert.Contains("removida", generated);
+        Assert.DoesNotContain("cinquenta", generated);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Empty_or_disabled_saved_captions_keep_motion_graphics_without_restoring_transcript(bool enabled)
+    {
+        var ass = Path.Combine(_root, "without-cues.ass");
+        EditCaptionCue[] cues = enabled ? [] : [new("disabled", 1, 2, "Hidden")];
+        Assert.False(await TranscriptService.CreateAnimatedClipAssAsync(_transcriptPath, ass, 2, 8, 1, "Corte", default,
+            includeCaptions: enabled, editedCues: cues));
+        RenderValidationService.ValidateCaptionArtifact(ass, false, CaptionStyles.Karaoke, null);
+    }
+
     public Task DisposeAsync()
     {
         SqliteConnection.ClearAllPools();

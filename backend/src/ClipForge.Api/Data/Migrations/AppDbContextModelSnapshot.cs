@@ -860,6 +860,67 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("EditRevisions");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.EditingSequence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CurrentRevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("EditingSequences");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditingSequenceRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DocumentJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ParentRevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SequenceId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SequenceId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("SequenceId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("EditingSequenceRevisions");
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.EditorialQualityEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3136,6 +3197,24 @@ namespace ClipForge.Api.Data.Migrations
                     b.Navigation("ParentRevision");
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.EditingSequence", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditingSequenceRevision", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.EditingSequence", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("SequenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.EditorialQualityEvaluation", b =>
                 {
                     b.HasOne("ClipForge.Api.Models.ClipCandidate", "ClipCandidate")
@@ -3709,6 +3788,11 @@ namespace ClipForge.Api.Data.Migrations
             modelBuilder.Entity("ClipForge.Api.Models.Creator", b =>
                 {
                     b.Navigation("Channels");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditingSequence", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.EnglishScriptRevision", b =>

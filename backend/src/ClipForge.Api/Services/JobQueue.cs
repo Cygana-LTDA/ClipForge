@@ -405,11 +405,13 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var start = edit?.StartSeconds ?? clip.StartSeconds;
         var end = edit?.EndSeconds ?? clip.EndSeconds;
         var ass = Path.Combine(folder, "captions-and-motion.ass");
-        var captionOptions = edit?.Captions.StyleOptions ?? CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson);
+        var captionOptions = edit is null ? CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson) : edit.Captions.StyleOptions;
         var captionStyle = edit?.Captions.Style ?? clip.CaptionStyle;
-        var captionsExpected = edit?.Captions.Enabled ?? clip.SubtitlesEnabled;
+        var captionsExpected = edit is null ? clip.SubtitlesEnabled : edit.Captions is { Enabled: true, Cues.Count: > 0 };
+        var transcriptJsonPath = editRevision is null ? clip.Project.TranscriptJsonPath
+            : captionsExpected ? await FindEditTranscriptPathAsync(db, clip.ProjectId, editRevision.CreatedAt, ct) : null;
         var captionsGenerated = await TranscriptService.CreateAnimatedClipAssAsync(
-            clip.Project.TranscriptJsonPath,
+            transcriptJsonPath,
             ass,
             start,
             end,
@@ -418,7 +420,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             ct,
             captionsExpected,
             captionStyle,
-            captionOptions);
+            captionOptions,
+            edit?.Captions.Cues);
         if (captionsExpected && !captionsGenerated)
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
         var renderTimer = PipelineTimings.Start();
@@ -450,6 +453,20 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             clip.ErrorMessage = null;
         }
         job.Progress = 95;
+    }
+
+    private static async Task<string?> FindEditTranscriptPathAsync(
+        AppDbContext db, Guid projectId, DateTimeOffset editCreatedAt, CancellationToken ct)
+    {
+        var revisions = await db.TranscriptRevisions.AsNoTracking()
+            .Where(revision => revision.ProjectId == projectId)
+            .Select(revision => new { revision.Id, revision.CreatedAt, revision.JsonPath, revision.IsWordAnalysisCompatible }).ToListAsync(ct);
+        // Edit v1 does not store word timings. Only the latest compatible immutable transcript
+        // available at the time of the edit may supply optional karaoke timing.
+        var matching = revisions.Where(revision => revision.CreatedAt <= editCreatedAt)
+            .OrderByDescending(revision => revision.CreatedAt).ThenBy(revision => revision.Id)
+            .FirstOrDefault();
+        return matching is { IsWordAnalysisCompatible: true } ? matching.JsonPath : null;
     }
 
     private async Task ProcessDownloadAsync(AppDbContext db, Job job, CancellationToken ct)

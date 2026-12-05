@@ -1,0 +1,213 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Core.Editing;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services.Editing;
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SequenceSegmentRequest(Guid Id, Guid? EditRevisionId);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SaveSequenceRequest(Guid RequestId, [property: JsonRequired] Guid? ExpectedCurrentRevisionId,
+    string Name, IReadOnlyList<SequenceSegmentRequest> Segments);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SelectSequenceRequest(Guid RevisionId, Guid ExpectedCurrentRevisionId);
+
+public sealed record SequenceRevisionInfo(Guid Id, Guid? ParentRevisionId, int Number, string Name, DateTimeOffset CreatedAt);
+public sealed record SequenceRevision(SequenceRevisionInfo Revision, SequenceDocument Document);
+public sealed record SequenceState(Guid? Id, Guid? CurrentRevisionId, IReadOnlyList<SequenceRevisionInfo> History);
+public sealed class SequenceConflictException(string message) : Exception(message);
+
+public sealed class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<SequenceState> GetStateAsync(Guid projectId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var state = await db.EditingSequences.AsNoTracking().Where(s => s.ProjectId == projectId)
+            .Select(s => new SequenceState(s.Id, s.CurrentRevisionId, s.Revisions.OrderByDescending(r => r.Number)
+                .Select(r => new SequenceRevisionInfo(r.Id, r.ParentRevisionId, r.Number, r.Name, r.CreatedAt)).ToArray()))
+            .SingleOrDefaultAsync(ct);
+        if (state is not null) return state;
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw ProjectNotFound();
+        return new(null, null, []);
+    }
+
+    public async Task<SequenceRevision> GetRevisionAsync(Guid projectId, Guid revisionId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return ToRevision(await FindRevisionAsync(db, projectId, revisionId, ct));
+    }
+
+    public async Task<SequenceRevision> SaveAsync(Guid projectId, SaveSequenceRequest request, CancellationToken ct)
+    {
+        Validate(request);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var replay = await FindReplayAsync(db, projectId, request, ct);
+        if (replay is not null) return replay;
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw ProjectNotFound();
+        var currentId = await db.EditingSequences.AsNoTracking().Where(s => s.ProjectId == projectId)
+            .Select(s => (Guid?)s.CurrentRevisionId).SingleOrDefaultAsync(ct);
+        if (currentId != request.ExpectedCurrentRevisionId)
+        {
+            // A retry may have committed since the first lookup, even if the source is now offline.
+            replay = await FindReplayAsync(db, projectId, request, ct);
+            if (replay is not null) return replay;
+            RequireCurrent(currentId, request.ExpectedCurrentRevisionId);
+        }
+        var source = await sources.ReadAsync(project, ct);
+
+        // SQLite takes the write lock here. Recheck replay and current revision inside the same
+        // transaction as the insert so independent app instances cannot fork the same write.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        replay = await FindReplayAsync(db, projectId, request, ct);
+        if (replay is not null) return replay;
+        var sequence = await db.EditingSequences.SingleOrDefaultAsync(s => s.ProjectId == projectId, ct);
+        RequireCurrent(sequence?.CurrentRevisionId, request.ExpectedCurrentRevisionId);
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.SourcePath == project.SourcePath, ct))
+            throw new SequenceConflictException("O projeto ou o vídeo original mudou durante a leitura.");
+        if (sequence is null)
+        {
+            sequence = new() { Id = Guid.NewGuid(), ProjectId = projectId };
+            db.EditingSequences.Add(sequence);
+        }
+        else
+        {
+            var current = ToRevision(await FindRevisionAsync(db, projectId, sequence.CurrentRevisionId, ct));
+            if (current.Document.Source.Sha256 != source.Sha256)
+                throw new SequenceConflictException("O arquivo original tem um SHA-256 diferente do registrado na sequência.");
+        }
+
+        var segments = await ResolveSegmentsAsync(db, source, request.Segments, ct);
+        var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments);
+        var number = (await db.EditingSequenceRevisions.Where(r => r.SequenceId == sequence.Id)
+            .MaxAsync(r => (int?)r.Number, ct) ?? 0) + 1;
+        var revision = new EditingSequenceRevision
+        {
+            Id = Guid.NewGuid(), SequenceId = sequence.Id, RequestId = request.RequestId,
+            ParentRevisionId = request.ExpectedCurrentRevisionId, Number = number, Name = request.Name,
+            DocumentJson = JsonSerializer.Serialize(document, Json), CreatedAt = clock.GetUtcNow()
+        };
+        db.EditingSequenceRevisions.Add(revision);
+        sequence.CurrentRevisionId = revision.Id;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new(Info(revision), document);
+    }
+
+    public async Task<SequenceRevision> SelectAsync(Guid projectId, SelectSequenceRequest request, CancellationToken ct)
+    {
+        if (request.RevisionId == Guid.Empty || request.ExpectedCurrentRevisionId == Guid.Empty)
+            throw new ArgumentException("Informe a versão a selecionar e a versão atual esperada.");
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var revision = await FindRevisionAsync(db, projectId, request.RevisionId, ct);
+        var result = ToRevision(revision);
+        var sequence = await db.EditingSequences.SingleAsync(s => s.Id == revision.SequenceId, ct);
+        if (sequence.CurrentRevisionId != revision.Id)
+        {
+            RequireCurrent(sequence.CurrentRevisionId, request.ExpectedCurrentRevisionId);
+            sequence.CurrentRevisionId = revision.Id;
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        return result;
+    }
+
+    private static async Task<IReadOnlyList<SequenceSegmentInput>> ResolveSegmentsAsync(AppDbContext db,
+        SequenceSource source, IReadOnlyList<SequenceSegmentRequest> segments, CancellationToken ct)
+    {
+        var duration = source.DurationMicroseconds / 1_000_000m;
+        if (segments[0].EditRevisionId is null)
+        {
+            var transcript = await db.TranscriptRevisions.AsNoTracking().SingleOrDefaultAsync(r =>
+                r.ProjectId == source.ProjectId && r.IsCurrent && r.IsWordAnalysisCompatible, ct);
+            return [new(segments[0].Id, null, null, source.FileName, 0, duration, PinTranscript(transcript, source), [])];
+        }
+
+        var ids = segments.Select(s => s.EditRevisionId!.Value).Distinct().ToArray();
+        var edits = await db.EditRevisions.AsNoTracking().Include(r => r.Clip)
+            .Where(r => ids.Contains(r.Id) && r.Clip.ProjectId == source.ProjectId).ToDictionaryAsync(r => r.Id, ct);
+        if (edits.Count != ids.Length) throw new KeyNotFoundException("Revisão de corte não encontrada neste projeto.");
+        var clipIds = edits.Values.Select(r => r.ClipId).Distinct().ToArray();
+        var candidates = await db.ClipCandidates.AsNoTracking().Include(c => c.TranscriptRevision)
+            .Where(c => c.PromotedClipId != null && clipIds.Contains(c.PromotedClipId.Value)).ToListAsync(ct);
+        return segments.Select(segment =>
+        {
+            var edit = edits[segment.EditRevisionId!.Value];
+            var document = EditRevisionService.Parse(edit);
+            EditRevisionService.Validate(document, (double)duration);
+            if ((decimal)document.StartSeconds >= duration)
+                throw new ArgumentException("O início de um corte está fora da duração medida do original.");
+            var candidate = candidates.SingleOrDefault(c => c.PromotedClipId == edit.ClipId);
+            var captions = document.Captions.Enabled
+                ? document.Captions.Cues.Select(c => new SequenceCaption(c.Id, (decimal)c.StartSeconds, (decimal)c.EndSeconds, c.Text)).ToArray()
+                : [];
+            return new SequenceSegmentInput(segment.Id, edit.Id, edit.ClipId, edit.Clip.Title,
+                (decimal)document.StartSeconds, (decimal)document.EndSeconds,
+                PinTranscript(candidate?.TranscriptRevision, source, candidate), captions);
+        }).ToArray();
+    }
+
+    private static SequenceTranscript? PinTranscript(TranscriptRevision? revision, SequenceSource source, ClipCandidate? candidate = null) =>
+        revision is { IsWordAnalysisCompatible: true } && revision.ProjectId == source.ProjectId &&
+        string.Equals(revision.SourceFingerprint, source.Sha256, StringComparison.OrdinalIgnoreCase)
+            ? new(revision.Id, revision.ContentHash, candidate?.Id, candidate?.StartWordIndex, candidate?.EndWordIndex) : null;
+
+    private static void Validate(SaveSequenceRequest request)
+    {
+        if (request.RequestId == Guid.Empty) throw new ArgumentException("Informe um requestId válido.");
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 120)
+            throw new ArgumentException("Informe um nome de versão com até 120 caracteres.");
+        if (request.Segments is not { Count: >= 1 and <= 50 } ||
+            request.Segments.Any(s => s is null || s.Id == Guid.Empty || s.EditRevisionId == Guid.Empty) ||
+            request.Segments.Select(s => s.Id).Distinct().Count() != request.Segments.Count)
+            throw new ArgumentException("Informe de um a 50 segmentos com IDs válidos e distintos.");
+        if (request.Segments.Count > 1 && request.Segments.Any(s => s.EditRevisionId is null))
+            throw new ArgumentException("Use o original inteiro ou monte a versão com revisões salvas de cortes.");
+    }
+
+    private static async Task<SequenceRevision?> FindReplayAsync(AppDbContext db, Guid projectId,
+        SaveSequenceRequest request, CancellationToken ct)
+    {
+        var found = await Revisions(db, projectId).SingleOrDefaultAsync(r => r.RequestId == request.RequestId, ct);
+        if (found is null) return null;
+        var replay = ToRevision(found);
+        if (found.ParentRevisionId != request.ExpectedCurrentRevisionId || found.Name != request.Name ||
+            !replay.Document.Segments.Select(s => new SequenceSegmentRequest(s.Id, s.EditRevisionId)).SequenceEqual(request.Segments))
+            throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
+        return replay;
+    }
+
+    private static IQueryable<EditingSequenceRevision> Revisions(AppDbContext db, Guid projectId) =>
+        from sequence in db.EditingSequences.AsNoTracking()
+        where sequence.ProjectId == projectId
+        from revision in sequence.Revisions
+        select revision;
+
+    private static async Task<EditingSequenceRevision> FindRevisionAsync(AppDbContext db, Guid projectId, Guid revisionId, CancellationToken ct) =>
+        await Revisions(db, projectId).SingleOrDefaultAsync(r => r.Id == revisionId, ct)
+            ?? throw new KeyNotFoundException("Versão da sequência não encontrada neste projeto.");
+
+    private static SequenceRevision ToRevision(EditingSequenceRevision row)
+    {
+        var document = JsonSerializer.Deserialize<SequenceDocument>(row.DocumentJson, Json);
+        if (document is not { Schema: SequenceProjection.Schema, Version: SequenceProjection.Version } || document.SequenceId != row.SequenceId)
+            throw new InvalidDataException("O documento da sequência é incompatível.");
+        return new(Info(row), document);
+    }
+
+    private static SequenceRevisionInfo Info(EditingSequenceRevision row) => new(row.Id, row.ParentRevisionId, row.Number, row.Name, row.CreatedAt);
+
+    private static void RequireCurrent(Guid? current, Guid? expected)
+    {
+        if (current != expected) throw new SequenceConflictException("A versão atual mudou. Recarregue o histórico antes de continuar.");
+    }
+
+    private static KeyNotFoundException ProjectNotFound() => new("Projeto não encontrado.");
+}

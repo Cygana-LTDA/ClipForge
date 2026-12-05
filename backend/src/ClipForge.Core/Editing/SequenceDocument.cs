@@ -1,0 +1,113 @@
+namespace ClipForge.Core.Editing;
+
+public sealed record SequenceRate(int Numerator, int Denominator)
+{
+    public decimal SecondsFor(long units) => (decimal)units * Denominator / Numerator;
+    public long CeilingUnitsAt(decimal seconds) => (long)decimal.Ceiling(seconds * Numerator / Denominator);
+}
+
+public sealed record SequenceSourceStream(int Index, string Kind, SequenceRate TimeBase,
+    long? StartPts, long? DurationTicks, int? SampleRate);
+
+public sealed record SequenceSource(Guid ProjectId, string FileName, string Sha256,
+    long OriginMicroseconds, long DurationMicroseconds, IReadOnlyList<SequenceSourceStream> Streams);
+
+public sealed record SequenceTranscript(Guid RevisionId, string ContentHash, Guid? CandidateId,
+    int? StartWordIndex, int? EndWordIndex);
+
+public sealed record SequenceSegment(Guid Id, Guid? EditRevisionId, Guid? ClipId, string Label,
+    decimal SourceStartSeconds, decimal SourceEndSeconds, long StartFrame, long EndFrame,
+    SequenceTranscript? Transcript);
+
+public sealed record SequenceSourceRange(int StreamIndex, long StartPts, long EndPts);
+
+public sealed record SequenceItem(string Id, Guid SegmentId, long Start, long End,
+    SequenceSourceRange? Source, string? Text);
+
+public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnlyList<SequenceItem> Items);
+
+/// <summary>An immutable projection of ordered segments, with half-open intervals in each track's unit.</summary>
+public sealed record SequenceDocument(string Schema, int Version, Guid SequenceId, string Name,
+    SequenceRate FrameRate, int AudioSampleRate, long DurationFrames, SequenceSource Source,
+    IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks);
+
+public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text);
+
+public sealed record SequenceSegmentInput(Guid Id, Guid? EditRevisionId, Guid? ClipId, string Label,
+    decimal StartSeconds, decimal EndSeconds, SequenceTranscript? Transcript, IReadOnlyList<SequenceCaption> Captions);
+
+public static class SequenceProjection
+{
+    public const string Schema = "clipforge.sequence-document";
+    public const int Version = 1;
+    private static readonly SequenceRate FrameRate = new(30, 1);
+    private static readonly SequenceRate AudioRate = new(48_000, 1);
+    private const decimal Microseconds = 1_000_000m;
+
+    public static SequenceDocument Build(Guid sequenceId, string name, SequenceSource source,
+        IReadOnlyList<SequenceSegmentInput> inputs)
+    {
+        var segments = new List<SequenceSegment>(inputs.Count);
+        var video = new List<SequenceItem>();
+        var audio = new List<SequenceItem>();
+        var captions = new List<SequenceItem>();
+        var cursor = 0L;
+        foreach (var input in inputs)
+        {
+            var length = input.EndSeconds - input.StartSeconds;
+            // Append at the next output frame. Fractional tails leave at most one frame of padding;
+            // audio samples are derived independently inside that frame-aligned segment.
+            var endFrame = cursor + FrameRate.CeilingUnitsAt(length);
+            segments.Add(new(input.Id, input.EditRevisionId, input.ClipId, input.Label,
+                input.StartSeconds, input.EndSeconds, cursor, endFrame, input.Transcript));
+            foreach (var stream in source.Streams)
+            {
+                var isVideo = stream.Kind == "video";
+                var item = MapStream(source, stream, input, cursor, isVideo ? FrameRate : AudioRate);
+                if (item is not null) (isVideo ? video : audio).Add(item);
+            }
+
+            foreach (var cue in input.Captions)
+            {
+                // Preserve the intersection with the cut, including cues shorter than one output frame.
+                var start = (long)decimal.Floor(cue.StartSeconds * FrameRate.Numerator / FrameRate.Denominator);
+                var end = FrameRate.CeilingUnitsAt(Math.Min(cue.EndSeconds, length));
+                if (start < end)
+                    captions.Add(new($"{input.Id:N}:caption:{cue.Id}", input.Id, cursor + start, cursor + end, null, cue.Text));
+            }
+            cursor = endFrame;
+        }
+
+        return new(Schema, Version, sequenceId, name, FrameRate, AudioRate.Numerator, cursor, source, segments,
+            [new("video", "video", "frame", video), new("audio", "audio", "sample", audio),
+                new("captions", "captions", "frame", captions)]);
+    }
+
+    private static SequenceItem? MapStream(SequenceSource source, SequenceSourceStream stream,
+        SequenceSegmentInput segment, long startFrame, SequenceRate outputRate)
+    {
+        var origin = source.OriginMicroseconds / Microseconds;
+        var inTime = origin + segment.StartSeconds;
+        var outTime = origin + segment.EndSeconds;
+        // ffprobe time_base is seconds per tick. A source PTS is never derived from its average FPS.
+        var tickRate = new SequenceRate(stream.TimeBase.Denominator, stream.TimeBase.Numerator);
+        var start = Math.Max(inTime, stream.StartPts is long pts ? tickRate.SecondsFor(pts) : origin);
+        var end = Math.Min(outTime, origin + source.DurationMicroseconds / Microseconds);
+        if (stream is { StartPts: long streamStart, DurationTicks: long duration })
+            end = Math.Min(end, tickRate.SecondsFor(streamStart + duration));
+        if (start >= end) return null;
+
+        var startPts = tickRate.CeilingUnitsAt(inTime);
+        if (stream.StartPts is long firstPts) startPts = Math.Max(startPts, firstPts);
+        var endPts = tickRate.CeilingUnitsAt(Math.Min(outTime, origin + source.DurationMicroseconds / Microseconds));
+        if (stream is { StartPts: long first, DurationTicks: long ticks }) endPts = Math.Min(endPts, first + ticks);
+        if (startPts >= endPts) return null;
+        // Use the exact whole-frame offset. Dividing it to seconds first could round up another sample.
+        var outputOrigin = startFrame * outputRate.Numerator / FrameRate.Numerator;
+        var outputStart = outputOrigin + outputRate.CeilingUnitsAt(start - inTime);
+        var outputEnd = outputOrigin + outputRate.CeilingUnitsAt(end - inTime);
+        if (outputStart >= outputEnd) return null;
+        return new($"{segment.Id:N}:{stream.Kind}", segment.Id,
+            outputStart, outputEnd, new(stream.Index, startPts, endPts), null);
+    }
+}

@@ -45,6 +45,7 @@ Current contracts and versions:
 - `clipforge.candidate-import` v2, with v1 import compatibility;
 - `candidateDocument` v2;
 - `clipforge.edit-document` v1;
+- `clipforge.sequence-document` v1;
 - `clipforge.performance-import` v1;
 - `clipforge.production-state` v1;
 - `clipforge.production-brief` v1;

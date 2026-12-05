@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import AutomationPanel from './AutomationPanel'
 import CandidateReviewPanel from './CandidateReviewPanel'
 import ClipEditor from './ClipEditor'
+import EditingSequence from './EditingSequence'
 import { API, formatTime, request } from './projectMedia'
 import type { CaptionStyle, CaptionStyleOptions, Job, Project } from './projectMedia'
 
@@ -150,6 +151,11 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
     player.current.scrollIntoView({ block: 'center' })
   }
 
+  function inspectSequenceSource(start: number, end: number) {
+    previewCandidate(start, end)
+    player.current?.focus({ preventScroll: true })
+  }
+
   function transcribe() {
     return run(async () => {
       setJob(await request<Job>(path + '/transcribe', { method: 'POST' }))
@@ -172,11 +178,13 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
       <div className="project-summary-status"><span>{clips.length} cortes</span><span>{project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</span></div>
     </div>
     <nav className="editor-jumps" aria-label="Etapas de edição">
+      <a href="#editing-sequence">Sequência</a>
       <a href="#editing-transcription">Fonte e transcrição</a>
       <a href="#editing-candidates">Pacotes e candidatos</a>
       <a href="#editing-cut">Novo corte</a>
       <a href="#editing-renders">Cortes e renders</a>
     </nav>
+    <EditingSequence projectId={projectId} clips={clips} onInspectSource={inspectSequenceSource} />
     <section className="workspace-grid" id="editing-transcription" tabIndex={-1} aria-label="Fonte e transcrição">
       <div className="card player-card">
         <div className="card-title"><span>Vídeo original</span><small>{project.width}×{project.height} · {project.videoCodec}</small></div>

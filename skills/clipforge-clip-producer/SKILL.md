@@ -9,6 +9,8 @@ Operate ClipForge through its local API and the deterministic helper script. Nev
 
 Creating or approving a cut now enqueues its render automatically. Do not ask for a second render confirmation. A saved edit revision also enqueues a replacement render; obsolete revisions must not replace the current output.
 
+For a project sequence, use the [editorial editing skill](../clipforge-editorial-editing/SKILL.md). It can reference a saved cut revision by ID. Sequence changes affect sequence history. Cut exports still use the existing clip render workflow below.
+
 ## Workflow
 
 1. Confirm that `GET http://127.0.0.1:5187/api/health` is healthy. Start the repository with `scripts/start.ps1` only when the user asked to operate the local system and it is not running.

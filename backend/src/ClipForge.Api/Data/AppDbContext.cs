@@ -20,6 +20,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<CandidateReviewEvent> CandidateReviewEvents => Set<CandidateReviewEvent>();
     public DbSet<EditorialQualityEvaluation> EditorialQualityEvaluations => Set<EditorialQualityEvaluation>();
     public DbSet<EditRevision> EditRevisions => Set<EditRevision>();
+    public DbSet<EditingSequence> EditingSequences => Set<EditingSequence>();
+    public DbSet<EditingSequenceRevision> EditingSequenceRevisions => Set<EditingSequenceRevision>();
     public DbSet<PerformanceImportBatch> PerformanceImportBatches => Set<PerformanceImportBatch>();
     public DbSet<ClipPerformanceObservation> ClipPerformanceObservations => Set<ClipPerformanceObservation>();
     public DbSet<ProductionProject> ProductionProjects => Set<ProductionProject>();
@@ -39,6 +41,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         TimelineModelConfiguration.Configure(model);
         PublicationModelConfiguration.Configure(model);
         VerticalAdModelConfiguration.Configure(model);
+        model.Entity<EditingSequence>().HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+        model.Entity<EditingSequence>().HasIndex(s => s.ProjectId).IsUnique();
+        model.Entity<EditingSequence>().HasMany(s => s.Revisions).WithOne().HasForeignKey(r => r.SequenceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        // Parent and current IDs are checked within the sequence transaction. Keeping the current
+        // pointer separate from the FK graph lets a project's history cascade without a cycle.
+        model.Entity<EditingSequenceRevision>().HasIndex(r => new { r.SequenceId, r.Number }).IsUnique();
+        model.Entity<EditingSequenceRevision>().HasIndex(r => new { r.SequenceId, r.RequestId }).IsUnique();
+        model.Entity<EditingSequenceRevision>().Property(r => r.Name).HasMaxLength(120);
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.TranscriptRevisions).WithOne(r => r.Project).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().Property(p => p.Name).HasMaxLength(200);
