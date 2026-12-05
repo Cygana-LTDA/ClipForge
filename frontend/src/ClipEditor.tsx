@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, SyntheticEvent } from 'react'
+import './ClipEditor.css'
 
 const API = 'http://127.0.0.1:5187/api'
 
@@ -20,6 +22,19 @@ type EditRevision = {
   document: EditDocument; createdAt?: string
 }
 
+type TranscriptSegment = { start: number; end: number; text: string }
+const inspectorSections = ['Legendas', 'Vídeo', 'Áudio', 'Corte'] as const
+
+function timecode(seconds: number, precise = false) {
+  const total = Math.floor(Math.max(0, seconds) * 100 + 0.000001)
+  const hours = Math.floor(total / 360_000)
+  const minutes = Math.floor(total / 6000) % 60
+  const label = `${String(minutes).padStart(2, '0')}:${String(Math.floor(total / 100) % 60).padStart(2, '0')}`
+  return `${hours ? `${hours}:` : ''}${label}${precise ? `.${String(total % 100).padStart(2, '0')}` : ''}`
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${url}`, init)
   if (!response.ok) {
@@ -29,36 +44,55 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export default function ClipEditor({ clipId, projectId, projectDuration, hasAudio, onChanged }: {
-  clipId: string; projectId: string; projectDuration: number; hasAudio: boolean; onChanged: () => Promise<void>
+export default function ClipEditor({ clipId, projectId, projectDuration, title, segments, hasAudio, onChanged }: {
+  clipId: string; projectId: string; projectDuration: number; title: string;
+  segments?: TranscriptSegment[]; hasAudio: boolean; onChanged: () => Promise<void>
 }) {
   const [current, setCurrent] = useState<EditRevision | null>(null)
   const [history, setHistory] = useState<EditRevision[]>([])
   const [document, setDocument] = useState<EditDocument | null>(null)
   const [zoom, setZoom] = useState(1)
+  const [showSource, setShowSource] = useState(false)
+  const [showSafeArea, setShowSafeArea] = useState(true)
+  const [section, setSection] = useState<(typeof inspectorSections)[number]>('Legendas')
+  const [selectedCueId, setSelectedCueId] = useState<string | null>(null)
   const [playhead, setPlayhead] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [mediaReady, setMediaReady] = useState(false)
+  const [mediaError, setMediaError] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
+  const studioRef = useRef<HTMLElement>(null)
 
   const load = useCallback(async () => {
     const [active, revisions] = await Promise.all([
       request<EditRevision>(`/clips/${clipId}/edit`),
       request<EditRevision[]>(`/clips/${clipId}/edit-revisions`)
     ])
+    videoRef.current?.pause()
+    if (videoRef.current) videoRef.current.currentTime = active.document.startSeconds
     setCurrent(active); setDocument(active.document); setHistory(revisions); setPlayhead(active.document.startSeconds)
+    setSelectedCueId(null)
   }, [clipId])
 
   // Loading the persisted edit document is the external synchronization for this effect.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void load().catch(reason => setError((reason as Error).message)) }, [load])
+  useEffect(() => { studioRef.current?.scrollIntoView({ block: 'start' }) }, [])
 
-  const duration = document ? document.endSeconds - document.startSeconds : 0
+  const cutStart = document?.startSeconds ?? 0
+  const cutEnd = document?.endSeconds ?? 0
+  const duration = Math.max(0, cutEnd - cutStart)
+  const excerpt = useMemo(() => segments?.filter(segment =>
+    segment.end > cutStart && segment.start < cutEnd) ?? [], [segments, cutStart, cutEnd])
   const activeCue = useMemo(() => document?.captions.cues.find(cue => {
     const local = playhead - document.startSeconds
     return local >= cue.startSeconds && local <= cue.endSeconds
   }), [document, playhead])
+  const activeSegment = excerpt.find(segment => segment.start <= playhead && playhead < segment.end)
+  const selectedCue = document?.captions.cues.find(cue => cue.id === selectedCueId) ?? activeCue ?? document?.captions.cues[0]
   const undoRevision = current?.id ? history.find(item => item.id === current.parentRevisionId) : undefined
   const redoRevision = current?.id ? [...history].reverse().find(item => item.parentRevisionId === current.id) : undefined
   const captionOptions = { ...defaultCaptionOptions, ...document?.captions.styleOptions }
@@ -82,14 +116,14 @@ export default function ClipEditor({ clipId, projectId, projectDuration, hasAudi
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expectedCurrentRevisionId: current?.id || null, document })
       })
-      setCurrent(saved); setDocument(saved.document); await Promise.all([load(), onChanged()]); setNotice(`Revisão ${saved.revisionNumber} salva.`)
+      setCurrent(saved); setDocument(saved.document); await Promise.all([load(), onChanged()]); setNotice(`Revisão ${saved.revisionNumber} salva e enviada à fila de renderização.`)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
 
   async function selectRevision(revision: EditRevision) {
     if (!revision.id) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setNotice('')
     try {
       const selected = await request<EditRevision>(`/clips/${clipId}/edit`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -100,43 +134,261 @@ export default function ClipEditor({ clipId, projectId, projectDuration, hasAudi
     finally { setBusy(false) }
   }
 
-  function preview() {
-    if (!document || !videoRef.current) return
-    videoRef.current.currentTime = document.startSeconds
-    setPlayhead(document.startSeconds)
-    void videoRef.current.play().catch(() => undefined)
+  function seek(seconds: number) {
+    if (!duration) return
+    const next = clamp(clamp(seconds, cutStart, cutEnd), 0, projectDuration)
+    if (videoRef.current) videoRef.current.currentTime = next
+    setPlayhead(next)
   }
 
-  if (!document) return <div className="clip-editor-loading">Carregando editor…</div>
+  async function togglePlayback() {
+    const player = videoRef.current
+    if (!player || !mediaReady || !duration) return
+    if (!player.paused) {
+      player.pause()
+      return
+    }
+    setSelectedCueId(null)
+    if (player.currentTime < cutStart || player.currentTime >= cutEnd) seek(cutStart)
+    syncVolume(player)
+    try {
+      await player.play()
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError'))
+        setMediaError(true)
+    }
+  }
 
-  return <section className="clip-editor">
-    <div className="editor-head"><div><span className="section-kicker">EDIT REVISION {current?.revisionNumber || 0}</span><h3>Editor não destrutivo</h3></div><div><button className="mini-button" disabled={busy || !undoRevision} onClick={() => undoRevision && selectRevision(undoRevision)}>↶ Desfazer</button><button className="mini-button" disabled={busy || !redoRevision} onClick={() => redoRevision && selectRevision(redoRevision)}>↷ Refazer</button><button className="primary" disabled={busy} onClick={save}>Salvar revisão</button></div></div>
-    {error && <div className="notice error">{error}</div>}{notice && <div className="notice">{notice}</div>}
-    <div className="editor-grid">
-      <div className="edit-preview"><div className="edit-stage"><video ref={videoRef} src={`${API}/projects/${projectId}/video`} style={{ transform: `translate(${document.layout.positionX * 45}%,${document.layout.positionY * 45}%) scale(${document.layout.scale})`, clipPath: `inset(${document.layout.cropY * 100}% ${(1 - document.layout.cropX - document.layout.cropWidth) * 100}% ${(1 - document.layout.cropY - document.layout.cropHeight) * 100}% ${document.layout.cropX * 100}%)` }} onTimeUpdate={event => {
-        const time = event.currentTarget.currentTime; setPlayhead(time)
-        if (time >= document.endSeconds) { event.currentTarget.pause(); event.currentTarget.currentTime = document.startSeconds }
-        const local = Math.max(0, time - document.startSeconds)
-        const fadeIn = document.audio.fadeInSeconds > 0 ? Math.min(1, local / document.audio.fadeInSeconds) : 1
-        const fadeOutRemaining = document.endSeconds - time
-        const fadeOut = document.audio.fadeOutSeconds > 0 ? Math.min(1, fadeOutRemaining / document.audio.fadeOutSeconds) : 1
-        event.currentTarget.volume = Math.min(1, document.audio.volume * fadeIn * fadeOut)
-      }}/>{document.captions.enabled && activeCue && <div className={`caption-preview style-${document.captions.style || 'karaoke'}`} style={customCaptionPreview}>{activeCue.text}</div>}</div><button className="secondary" onClick={preview}>▶ Reproduzir edição</button><small className="caption-style-note">A área pontilhada indica a zona segura. O render usa o preset escolhido, com destaque de palavras sincronizado pelo ASS.</small></div>
-      <div className="edit-controls">
-        <div className="control-pair"><label>Início<input type="number" step="0.1" min="0" max={document.endSeconds - .1} value={document.startSeconds} onChange={event => update(value => ({ ...value, startSeconds: Number(event.target.value) }))}/></label><label>Fim<input type="number" step="0.1" min={document.startSeconds + .1} max={projectDuration} value={document.endSeconds} onChange={event => update(value => ({ ...value, endSeconds: Number(event.target.value) }))}/></label></div>
-        <label>Escala <output>{document.layout.scale.toFixed(2)}×</output><input type="range" min="0.5" max="3" step="0.05" value={document.layout.scale} onChange={event => update(value => ({ ...value, layout: { ...value.layout, scale: Number(event.target.value) } }))}/></label>
-        <label>Posição horizontal <output>{document.layout.positionX.toFixed(2)}</output><input type="range" min="-1" max="1" step="0.02" value={document.layout.positionX} onChange={event => update(value => ({ ...value, layout: { ...value.layout, positionX: Number(event.target.value) } }))}/></label>
-        <label>Posição vertical <output>{document.layout.positionY.toFixed(2)}</output><input type="range" min="-1" max="1" step="0.02" value={document.layout.positionY} onChange={event => update(value => ({ ...value, layout: { ...value.layout, positionY: Number(event.target.value) } }))}/></label>
-        <div className="control-pair"><label>Crop X <output>{document.layout.cropX.toFixed(2)}</output><input type="range" min="0" max={1 - document.layout.cropWidth} step="0.01" value={document.layout.cropX} onChange={event => update(value => ({ ...value, layout: { ...value.layout, cropX: Number(event.target.value) } }))}/></label><label>Crop Y <output>{document.layout.cropY.toFixed(2)}</output><input type="range" min="0" max={1 - document.layout.cropHeight} step="0.01" value={document.layout.cropY} onChange={event => update(value => ({ ...value, layout: { ...value.layout, cropY: Number(event.target.value) } }))}/></label></div>
-        <div className="control-pair"><label>Largura crop <output>{Math.round(document.layout.cropWidth * 100)}%</output><input type="range" min="0.1" max={1 - document.layout.cropX} step="0.01" value={document.layout.cropWidth} onChange={event => update(value => ({ ...value, layout: { ...value.layout, cropWidth: Number(event.target.value) } }))}/></label><label>Altura crop <output>{Math.round(document.layout.cropHeight * 100)}%</output><input type="range" min="0.1" max={1 - document.layout.cropY} step="0.01" value={document.layout.cropHeight} onChange={event => update(value => ({ ...value, layout: { ...value.layout, cropHeight: Number(event.target.value) } }))}/></label></div>
-        <label>Volume <output>{Math.round(document.audio.volume * 100)}%</output><input type="range" min="0" max="2" step="0.05" value={document.audio.volume} disabled={!hasAudio} onChange={event => update(value => ({ ...value, audio: { ...value.audio, volume: Number(event.target.value) } }))}/></label>
-        <div className="control-pair"><label>Fade in<input type="number" min="0" max={duration} step="0.1" value={document.audio.fadeInSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeInSeconds: Number(event.target.value) } }))}/></label><label>Fade out<input type="number" min="0" max={duration} step="0.1" value={document.audio.fadeOutSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeOutSeconds: Number(event.target.value) } }))}/></label></div>
+  function syncVolume(player: HTMLVideoElement) {
+    if (!document || !hasAudio) return
+    const { volume, fadeInSeconds, fadeOutSeconds } = document.audio
+    const fadeIn = fadeInSeconds ? clamp((player.currentTime - cutStart) / fadeInSeconds, 0, 1) : 1
+    const fadeOut = fadeOutSeconds ? clamp((cutEnd - player.currentTime) / fadeOutSeconds, 0, 1) : 1
+    // HTMLMediaElement limits preview gain to 100%. FFmpeg applies the full saved gain.
+    player.volume = Math.min(1, volume * fadeIn * fadeOut)
+  }
+
+  function updatePlayback(event: SyntheticEvent<HTMLVideoElement>) {
+    const player = event.currentTarget
+    if (player.currentTime < cutStart && duration && cutStart <= projectDuration) {
+      player.currentTime = cutStart
+    } else if (player.currentTime > cutEnd && duration) {
+      player.pause()
+      player.currentTime = cutEnd
+    } else if (player.currentTime >= cutEnd) {
+      player.pause()
+    }
+    setPlayhead(player.currentTime)
+    syncVolume(player)
+  }
+
+  function pickCue(cue: CaptionCue) {
+    videoRef.current?.pause()
+    setSelectedCueId(cue.id)
+    setSection('Legendas')
+    seek(cutStart + cue.startSeconds)
+  }
+
+  function changeCue(id: string, patch: Partial<CaptionCue>) {
+    update(value => ({ ...value, captions: { ...value.captions,
+      cues: value.captions.cues.map(cue => cue.id === id ? { ...cue, ...patch } : cue)
+    } }))
+  }
+
+  function addCue() {
+    if (!duration) return
+    const startSeconds = clamp(playhead - cutStart, 0, Math.max(0, duration - 0.1))
+    const cue = { id: crypto.randomUUID(), text: 'Nova legenda', startSeconds, endSeconds: Math.min(startSeconds + 2, duration) }
+    update(value => ({ ...value, captions: { ...value.captions, cues: [...value.captions.cues, cue] } }))
+    pickCue(cue)
+  }
+
+  if (!document) return <section ref={studioRef} className="clip-editor clip-editor-loading" aria-label="Editor do corte">
+    {error
+      ? <div className="notice error" role="alert">{error}<button className="mini-button" type="button" onClick={() => { setError(''); void load().catch(reason => setError((reason as Error).message)) }}>Tentar novamente</button></div>
+      : <p role="status">Carregando editor…</p>}
+  </section>
+
+  const timelineStart = showSource ? 0 : cutStart
+  const timelineDuration = (showSource ? projectDuration : duration) || 1
+  const position = (seconds: number) => clamp((seconds - timelineStart) / timelineDuration, 0, 1) * 100
+  const interval = (start: number, end: number): CSSProperties => ({
+    left: `${position(start)}%`, width: `${Math.max(0, position(end) - position(start))}%`
+  })
+  const tickCount = Math.round(4 * zoom)
+  const visibleCues = document.captions.cues.filter(cue => cue.endSeconds > cue.startSeconds && cue.startSeconds < duration)
+  const captionRows: number[] = []
+  const captionBlocks = [...visibleCues].sort((a, b) => a.startSeconds - b.startSeconds).map(cue => {
+    // Historical edit documents may have overlapping cues. Keep each selectable in the timeline.
+    let row = captionRows.findIndex(end => end <= cue.startSeconds)
+    if (row === -1) row = captionRows.length
+    captionRows[row] = cue.endSeconds
+    return { cue, row }
+  })
+  const sourceVideo = `${API}/projects/${projectId}/video`
+  const layout = document.layout
+  const layoutControls: { key: keyof EditDocument['layout']; label: string; min: number; max: number; step: number }[] = [
+    { key: 'scale', label: 'Escala', min: 0.5, max: 3, step: 0.05 },
+    { key: 'positionX', label: 'Posição horizontal', min: -1, max: 1, step: 0.02 },
+    { key: 'positionY', label: 'Posição vertical', min: -1, max: 1, step: 0.02 },
+    { key: 'cropX', label: 'Origem horizontal', min: 0, max: 1 - layout.cropWidth, step: 0.01 },
+    { key: 'cropY', label: 'Origem vertical', min: 0, max: 1 - layout.cropHeight, step: 0.01 },
+    { key: 'cropWidth', label: 'Largura', min: 0.1, max: 1 - layout.cropX, step: 0.01 },
+    { key: 'cropHeight', label: 'Altura', min: 0.1, max: 1 - layout.cropY, step: 0.01 },
+  ]
+  const setCaptionOption = (patch: CaptionStyleOptions) => update(value => ({
+    ...value, captions: { ...value.captions, styleOptions: { ...captionOptions, ...patch } }
+  }))
+
+  return <section ref={studioRef} className="clip-editor" aria-label="Editor do corte" aria-busy={busy}>
+    <header className="studio-toolbar">
+      <div><h3>{title}</h3><span>Revisão {current?.revisionNumber ?? 0}</span></div>
+      <div className="studio-actions">
+        <button type="button" className="mini-button" disabled={busy || !undoRevision} onClick={() => undoRevision && selectRevision(undoRevision)}>Desfazer</button>
+        <button type="button" className="mini-button" disabled={busy || !redoRevision} onClick={() => redoRevision && selectRevision(redoRevision)}>Refazer</button>
+        <button type="button" className="primary" disabled={busy} onClick={save}>{busy ? 'Aguarde…' : 'Salvar e renderizar'}</button>
       </div>
+    </header>
+    {error && <div className="notice error" role="alert">{error}</div>}
+    {notice && <div className="notice" role="status">{notice}</div>}
+    <div className="studio-workspace" inert={busy}>
+      <aside className="studio-panel studio-transcript" aria-label="Transcrição do corte">
+        <h4 className="studio-heading">Transcrição</h4>
+        <div className="studio-segments">
+          {excerpt.length ? excerpt.map((segment, index) =>
+            <button type="button" key={index} aria-current={segment === activeSegment} onClick={() => { setSelectedCueId(null); seek(segment.start) }}>
+              <time>{timecode(segment.start)}</time><span>{segment.text}</span>
+            </button>
+          ) : <p className="studio-note">{segments ? 'Nenhum trecho transcrito neste intervalo.' : 'Este projeto ainda não tem transcrição disponível.'}</p>}
+        </div>
+      </aside>
+      <section className="studio-panel studio-preview" aria-label="Prévia vertical">
+        <div className="studio-heading"><h4>Prévia</h4><span className="studio-format">9:16</span></div>
+        <div className="studio-canvas">
+          <div className="edit-stage" data-safe-area={showSafeArea}>
+            <video ref={videoRef} src={sourceVideo} preload="metadata" playsInline
+              style={{ transform: `translate(${layout.positionX * 45}%,${layout.positionY * 45}%) scale(${layout.scale})`, clipPath: `inset(${layout.cropY * 100}% ${(1 - layout.cropX - layout.cropWidth) * 100}% ${(1 - layout.cropY - layout.cropHeight) * 100}% ${layout.cropX * 100}%)` }}
+              onLoadedMetadata={() => { setMediaReady(true); setMediaError(false); seek(playhead) }}
+              onPlay={() => { setPlaying(true); setMediaError(false) }}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setPlaying(false)}
+              onError={() => { setMediaReady(false); setMediaError(true) }}
+              onTimeUpdate={updatePlayback}/>
+            {document.captions.enabled && activeCue && <div className={`caption-preview style-${document.captions.style || 'karaoke'}`} style={customCaptionPreview}>{activeCue.text}</div>}
+          </div>
+          {mediaError && <p className="studio-note" role="alert">Não foi possível reproduzir o vídeo original.</p>}
+        </div>
+        <div className="studio-transport">
+          <output aria-label="Posição na fonte">{timecode(playhead, true)}</output>
+          <div>
+            <button className="mini-button" type="button" aria-label="Voltar cinco segundos" onClick={() => seek(playhead - 5)}>−5 s</button>
+            <button className="mini-button studio-play" type="button" disabled={!mediaReady || !duration} aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={togglePlayback}><span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span></button>
+            <button className="mini-button" type="button" aria-label="Avançar cinco segundos" onClick={() => seek(playhead + 5)}>+5 s</button>
+          </div>
+          <span title="Duração do corte">{timecode(duration, true)}</span>
+        </div>
+      </section>
+      <aside className="studio-panel studio-inspector" aria-label="Inspetor">
+        <h4 className="studio-heading">Inspetor</h4>
+        <div className="studio-switcher" role="group" aria-label="Controles de edição">
+          {inspectorSections.map(item => <button type="button" key={item} aria-pressed={item === section} onClick={() => setSection(item)}>{item}</button>)}
+        </div>
+        <div className="studio-inspector-body">
+          {section === 'Corte' && <>
+            <div className="studio-fields">
+              <label>Início na fonte (s)<input type="number" min={0} max={cutEnd} step="any" value={cutStart} onChange={event => update(value => ({ ...value, startSeconds: Number(event.target.value) }))}/></label>
+              <label>Fim na fonte (s)<input type="number" min={cutStart} max={projectDuration} step="any" value={cutEnd} onChange={event => update(value => ({ ...value, endSeconds: Number(event.target.value) }))}/></label>
+            </div>
+            <p className="studio-note">Os tempos das legendas são relativos ao início do corte. Depois de encurtar o trecho, ajuste as legendas que ficarem fora dele.</p>
+          </>}
+          {section === 'Vídeo' && <>
+            <label className="check"><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)}/> Mostrar área segura</label>
+            {layoutControls.slice(0, 3).map(control => <label key={control.key}>{control.label}<output>{layout[control.key].toFixed(2)}</output><input type="range" min={control.min} max={control.max} step={control.step} value={layout[control.key]} onChange={event => update(value => ({ ...value, layout: { ...value.layout, [control.key]: Number(event.target.value) } }))}/></label>)}
+            <details className="studio-advanced"><summary>Recorte do quadro</summary><div className="studio-fields">
+              {layoutControls.slice(3).map(control => <label key={control.key}>{control.label}<output>{layout[control.key].toFixed(2)}</output><input type="range" min={control.min} max={control.max} step={control.step} value={layout[control.key]} onChange={event => update(value => ({ ...value, layout: { ...value.layout, [control.key]: Number(event.target.value) } }))}/></label>)}
+            </div></details>
+          </>}
+          {section === 'Áudio' && <>
+            {!hasAudio && <p className="studio-note">O vídeo original não tem áudio.</p>}
+            <label>Volume <output>{Math.round(document.audio.volume * 100)}%</output><input type="range" min="0" max="2" step="0.05" value={document.audio.volume} disabled={!hasAudio} onChange={event => update(value => ({ ...value, audio: { ...value.audio, volume: Number(event.target.value) } }))}/></label>
+            <div className="studio-fields">
+              <label>Fade de entrada (s)<input type="number" min="0" max={duration} step="any" value={document.audio.fadeInSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeInSeconds: Number(event.target.value) } }))}/></label>
+              <label>Fade de saída (s)<input type="number" min="0" max={duration} step="any" value={document.audio.fadeOutSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeOutSeconds: Number(event.target.value) } }))}/></label>
+            </div>
+            {hasAudio && document.audio.volume > 1 && <p className="studio-note">A prévia aplica até 100% de volume. A renderização aplica o volume salvo.</p>}
+          </>}
+          {section === 'Legendas' && <>
+            <label className="check"><input type="checkbox" checked={document.captions.enabled} onChange={event => update(value => ({ ...value, captions: { ...value.captions, enabled: event.target.checked } }))}/> Mostrar e renderizar legendas</label>
+            <label>Estilo<select value={document.captions.style || 'karaoke'} onChange={event => update(value => ({ ...value, captions: { ...value.captions, style: event.target.value as CaptionStyle } }))}>
+              {Object.entries(captionStyleLabels).map(([style, label]) => <option value={style} key={style}>{label}</option>)}
+            </select></label>
+            {document.captions.style === 'custom' && <div className="studio-fields">
+              <label>Fonte<input value={captionOptions.fontName} maxLength={60} onChange={event => setCaptionOption({ fontName: event.target.value })}/></label>
+              <label>Tamanho<input type="number" min="32" max="100" value={captionOptions.fontSize} onChange={event => setCaptionOption({ fontSize: Number(event.target.value) })}/></label>
+              <label>Texto<input type="color" value={captionOptions.textColor} onChange={event => setCaptionOption({ textColor: event.target.value })}/></label>
+              <label>Destaque<input type="color" value={captionOptions.highlightColor} onChange={event => setCaptionOption({ highlightColor: event.target.value })}/></label>
+              <label>Posição<select value={captionOptions.position} onChange={event => setCaptionOption({ position: event.target.value as CaptionStyleOptions['position'] })}><option value="top">Superior</option><option value="center">Centro</option><option value="bottom">Inferior</option></select></label>
+            </div>}
+            {selectedCue ? <>
+              <label>Trecho da legenda<select value={selectedCue.id} onChange={event => {
+                const cue = document.captions.cues.find(item => item.id === event.target.value)
+                if (cue) pickCue(cue)
+              }}>{document.captions.cues.map((cue, index) => <option value={cue.id} key={cue.id}>{index + 1} · {timecode(cue.startSeconds, true)} · {cue.text.slice(0, 45)}</option>)}</select></label>
+              <label>Texto do trecho<textarea rows={3} value={selectedCue.text} maxLength={500} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { text: event.target.value })}/></label>
+              <div className="studio-fields">
+                <label>Início no corte (s)<input type="number" min={0} max={duration} step="any" value={selectedCue.startSeconds} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { startSeconds: Number(event.target.value) })}/></label>
+                <label>Fim no corte (s)<input type="number" min={0} max={duration} step="any" value={selectedCue.endSeconds} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { endSeconds: Number(event.target.value) })}/></label>
+              </div>
+            </> : <p className="studio-note">Nenhuma legenda no corte.</p>}
+            <div className="studio-actions">
+              <button className="mini-button" type="button" disabled={!duration} onClick={addCue}>Adicionar legenda</button>
+              {selectedCue && <button className="mini-button" type="button" onClick={() => {
+                update(value => ({ ...value, captions: { ...value.captions, cues: value.captions.cues.filter(cue => cue.id !== selectedCue.id) } }))
+                setSelectedCueId(null)
+              }}>Remover trecho</button>}
+            </div>
+          </>}
+        </div>
+      </aside>
     </div>
-    <div className="timeline-tools"><label>Zoom<input type="range" min="1" max="8" step="0.25" value={zoom} onChange={event => setZoom(Number(event.target.value))}/></label><span>{playhead.toFixed(1)}s / {projectDuration.toFixed(1)}s</span></div>
-    <div className="timeline-scroll"><div className="timeline" style={{ width: `${zoom * 100}%`, backgroundImage: hasAudio ? `url(${API}/projects/${projectId}/waveform)` : undefined }} onClick={event => {
-      const rect = event.currentTarget.getBoundingClientRect(); const next = Math.max(document.startSeconds, Math.min(document.endSeconds, (event.clientX - rect.left) / rect.width * projectDuration)); setPlayhead(next); if (videoRef.current) videoRef.current.currentTime = next
-    }}><i className="timeline-selection" style={{ left: `${document.startSeconds / projectDuration * 100}%`, width: `${duration / projectDuration * 100}%` }}/><b style={{ left: `${playhead / projectDuration * 100}%` }}/></div></div>
-    <details className="caption-editor" open><summary>Legendas editáveis ({document.captions.cues.length})</summary><label className="check"><input type="checkbox" checked={document.captions.enabled} onChange={event => update(value => ({ ...value, captions: { ...value.captions, enabled: event.target.checked } }))}/><span>Renderizar legendas</span></label><div className="caption-style-controls"><label>Layout<select value={document.captions.style || 'karaoke'} onChange={event => update(value => ({ ...value, captions: { ...value.captions, style: event.target.value as CaptionStyle } }))}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label>{document.captions.style === 'custom' && <><label>Fonte<input value={captionOptions.fontName} maxLength={60} onChange={event => update(value => ({ ...value, captions: { ...value.captions, styleOptions: { ...captionOptions, fontName: event.target.value } } }))}/></label><label>Texto<input type="color" value={captionOptions.textColor} onChange={event => update(value => ({ ...value, captions: { ...value.captions, styleOptions: { ...captionOptions, textColor: event.target.value } } }))}/></label><label>Destaque<input type="color" value={captionOptions.highlightColor} onChange={event => update(value => ({ ...value, captions: { ...value.captions, styleOptions: { ...captionOptions, highlightColor: event.target.value } } }))}/></label><label>Tamanho<input type="number" min="32" max="100" value={captionOptions.fontSize} onChange={event => update(value => ({ ...value, captions: { ...value.captions, styleOptions: { ...captionOptions, fontSize: Number(event.target.value) } } }))}/></label><label>Posição<select value={captionOptions.position} onChange={event => update(value => ({ ...value, captions: { ...value.captions, styleOptions: { ...captionOptions, position: event.target.value as CaptionStyleOptions['position'] } } }))}><option value="top">Topo</option><option value="center">Centro</option><option value="bottom">Inferior</option></select></label></>}</div><div>{document.captions.cues.map((cue, index) => <article key={cue.id}><input aria-label={`Início cue ${index + 1}`} type="number" step="0.1" min="0" max={duration} value={cue.startSeconds} onChange={event => update(value => ({ ...value, captions: { ...value.captions, cues: value.captions.cues.map(item => item.id === cue.id ? { ...item, startSeconds: Number(event.target.value) } : item) } }))}/><input aria-label={`Fim cue ${index + 1}`} type="number" step="0.1" min="0" max={duration} value={cue.endSeconds} onChange={event => update(value => ({ ...value, captions: { ...value.captions, cues: value.captions.cues.map(item => item.id === cue.id ? { ...item, endSeconds: Number(event.target.value) } : item) } }))}/><textarea value={cue.text} maxLength={500} onChange={event => update(value => ({ ...value, captions: { ...value.captions, cues: value.captions.cues.map(item => item.id === cue.id ? { ...item, text: event.target.value } : item) } }))}/><button className="mini-button" onClick={() => update(value => ({ ...value, captions: { ...value.captions, cues: value.captions.cues.filter(item => item.id !== cue.id) } }))}>×</button></article>)}</div><button className="mini-button" onClick={() => update(value => ({ ...value, captions: { ...value.captions, cues: [...value.captions.cues, { id: crypto.randomUUID(), startSeconds: 0, endSeconds: Math.min(2, duration), text: 'Nova legenda' }] } }))}>＋ Adicionar cue</button></details>
+    <section className="studio-panel studio-timeline" aria-label="Linha do tempo" inert={busy}>
+      <div className="studio-heading studio-timeline-toolbar">
+        <h4>Linha do tempo</h4>
+        <div className="studio-actions">
+          <button type="button" className="mini-button" aria-pressed={showSource} onClick={() => setShowSource(value => !value)}>Fonte inteira</button>
+          <label>Zoom<input type="range" min="1" max="8" step="0.25" value={zoom} onChange={event => setZoom(Number(event.target.value))}/></label>
+        </div>
+      </div>
+      <div className="studio-timeline-body">
+        <div className="studio-track-labels" aria-hidden="true"><span>Vídeo</span>{hasAudio && <span>Áudio</span>}<span>Legendas</span></div>
+        <div className="studio-track-scroll">
+          <div className="studio-tracks" style={{ width: `${zoom * 100}%` }}>
+            <div className="studio-ruler">
+              <div className="studio-ticks" aria-hidden="true">
+                {Array.from({ length: tickCount + 1 }, (_, index) => <span key={index}>{timecode(timelineStart + timelineDuration * index / tickCount)}</span>)}
+              </div>
+              <input className="studio-scrub" type="range" aria-label="Posição na linha do tempo" aria-valuetext={timecode(playhead, true)}
+                min={timelineStart} max={timelineStart + timelineDuration} step="any" value={clamp(playhead, timelineStart, timelineStart + timelineDuration)}
+                disabled={!duration} onChange={event => { setSelectedCueId(null); seek(Number(event.target.value)) }}/>
+            </div>
+            <div className="studio-track studio-video-track">
+              {duration > 0 && <button type="button" className="studio-video-block" style={interval(cutStart, cutEnd)}
+                aria-label={`Ir ao início de ${title}`} onClick={() => { setSelectedCueId(null); seek(cutStart) }}>{title}</button>}
+            </div>
+            {hasAudio && <div className="studio-track studio-audio-track">
+              <img alt="" src={`${API}/projects/${projectId}/waveform`}
+                style={{ width: `${100 * projectDuration / timelineDuration}%`, left: `${-100 * timelineStart / timelineDuration}%` }}
+                onError={event => { event.currentTarget.hidden = true }}/>
+            </div>}
+            <div className="studio-track studio-caption-track" data-disabled={!document.captions.enabled} style={{ minHeight: Math.max(1, captionRows.length) * 27 }}>
+              {captionBlocks.map(({ cue, row }) => <button type="button" key={cue.id} style={{ ...interval(cutStart + cue.startSeconds, cutStart + Math.min(duration, cue.endSeconds)), top: row * 27 }}
+                title={cue.text} aria-current={selectedCue?.id === cue.id} onClick={() => pickCue(cue)}>{cue.text}</button>)}
+            </div>
+            {showSource && <><div className="studio-outside-cut" style={{ left: 0, width: `${position(cutStart)}%` }}/><div className="studio-outside-cut" style={{ left: `${position(cutEnd)}%`, right: 0 }}/></>}
+            <div className="studio-playhead" aria-hidden="true" style={{ left: `${position(playhead)}%` }}/>
+          </div>
+        </div>
+      </div>
+    </section>
   </section>
 }

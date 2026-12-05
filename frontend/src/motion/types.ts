@@ -7,10 +7,19 @@ export type Layer = {
   width: number; height: number; fill: string; radius: number; fontSize: number
   text?: string; assetId?: string; sourceStartFrame: number; keys: Key[]
 }
-export type Composition = {
-  contract: 'clipforge.motion-document'; version: 1; durationFrames: number; background: string; layers: Layer[]
+export type Transition = 'cut' | 'fade' | 'slide'
+export type Scene = {
+  id: string; name: string; durationFrames: number; background: string; layers: Layer[]
+  transition: Transition; transitionFrames: number
 }
+export type AudioTrack = {
+  assetId: string; startFrame: number; endFrame: number; sourceStartFrame: number
+  volume: number; fadeInFrames: number; fadeOutFrames: number
+}
+type BaseComposition = { contract: 'clipforge.motion-document'; durationFrames: number; background: string; layers: Layer[] }
+export type Carousel = BaseComposition & { version: 2; scenes: Scene[]; audio?: AudioTrack | null }
+export type Composition = Carousel | (BaseComposition & { version: 1; scenes?: never; audio?: never })
 export type Project = { id: string; name: string; revisionId: string; updatedAt: string }
-export type Asset = { id: string; name: string; kind: 'image' | 'video'; contentType: string; durationFrames: number }
+export type Asset = { id: string; name: string; kind: 'image' | 'video' | 'audio'; contentType: string; durationFrames: number }
 export type Workspace = { project: Project; document: Composition; assets: Asset[]; renderJobId?: string }
 export type Job = { id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; progress: number; errorMessage?: string }

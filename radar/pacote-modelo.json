@@ -1,0 +1,47 @@
+
+{
+  "contract": "clipforge.radar-research",
+  "version": 1,
+  "id": "00000000-0000-0000-0000-000000000000",
+  "mode": "clipes",
+  "researchedAt": "",
+  "region": "BR",
+  "language": "pt-BR",
+  "scope": "",
+  "summary": "",
+  "evidence": [
+    {
+      "id": "consulta",
+      "platform": "google-trends",
+      "url": "https://trends.google.com.br/",
+      "window": "24h",
+      "checkedAt": "",
+      "query": "",
+      "status": "observed",
+      "observed": ""
+    }
+  ],
+  "ideas": [
+    {
+      "key": "tema-angulo",
+      "theme": "",
+      "evidenceIds": ["consulta"],
+      "audience": "",
+      "videoIdea": "",
+      "title": "",
+      "hook": "",
+      "format": "",
+      "difficulty": "medium",
+      "urgency": "this-week",
+      "score": {
+        "demand": 0,
+        "momentum": 0,
+        "fit": 0,
+        "differentiation": 0,
+        "feasibility": 0
+      },
+      "rationale": ""
+    }
+  ],
+  "captures": []
+}

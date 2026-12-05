@@ -1,0 +1,20 @@
+
+{
+  "mode": "lotus",
+  "region": "BR",
+  "language": "pt-BR",
+  "windows": ["24h", "7d", "30d"],
+  "sources": ["google-trends", "instagram", "tiktok", "youtube", "reddit"],
+  "objective": "Ideias de Reels, formatos virais, referências audiovisuais, concorrentes e tendências alinhadas à Lotus.",
+  "project": {
+    "brandName": "Lotus",
+    "regionOfService": "",
+    "priorityServices": [],
+    "audiences": [],
+    "toneOfVoice": "",
+    "ownProfiles": [],
+    "competitorProfiles": [],
+    "topicsToAvoid": [],
+    "productionResources": ""
+  }
+}

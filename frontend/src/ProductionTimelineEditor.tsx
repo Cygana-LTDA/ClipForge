@@ -49,7 +49,7 @@ function TimelineTracks({ sceneSpans, hasMusic, frame, onSeek }: {
       <span className="timeline-clock" aria-label="Tempo no formato minutos segundos e frames">{timelineTime(frame)} / {timelineTime(total)}</span>
     </div>
     <div className="timeline-track-lanes">
-      <ul className="timeline-track-labels"><li>Vídeo</li><li>Narração</li><li>Música</li><li>Legendas</li></ul>
+      <ul className="timeline-track-labels"><li>Vídeo</li><li>Narração</li>{hasMusic && <li>Música histórica</li>}<li>Legendas</li></ul>
       <div aria-label="Janela de trilhas. Use as setas, Home ou End" className="timeline-scroll" tabIndex={0} ref={scroller}
         onScroll={event => setViewport({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })} onKeyDown={handleKeys}>
         <div className="timeline-rails" style={{ width: `${zoom * 100}%` }}>
@@ -64,7 +64,7 @@ function TimelineTracks({ sceneSpans, hasMusic, frame, onSeek }: {
             {visible.map(span => <span key={span.paragraphId} className="timeline-block timeline-block-voice" aria-hidden="true"
               style={{ left: percentage(span.startFrame, total), width: percentage(span.speechFrameCount, total) }} />)}
           </div>
-          <div className="timeline-lane" aria-label="Trilha de música">{hasMusic && <span className="timeline-block timeline-block-music" />}</div>
+          {hasMusic && <div className="timeline-lane" aria-label="Trilha de música histórica"><span className="timeline-block timeline-block-music" /></div>}
           <div className="timeline-lane" aria-label="Trilha de legendas">
             {visible.map(span => <span key={span.paragraphId} className="timeline-block timeline-block-caption" aria-hidden="true"
               style={{ left: percentage(span.startFrame, total), width: percentage(span.speechFrameCount, total) }} />)}
@@ -189,16 +189,7 @@ export default function ProductionTimelineEditor({ document, sceneSpans, musicAs
       <SceneInspector key={scene.paragraphId} scene={scene} span={span} index={selected} disabled={!editable} onChange={settings => onEdit({ ...document,
         scenes: document.scenes.map(item => item.paragraphId === settings.paragraphId ? settings : item),
       })} />
-      <div className="production-form timeline-score">
-        <fieldset disabled={!editable} className="production-media-fields">
-          <label>Música da timeline<select value={music?.assetId ?? ''} onChange={event => onEdit({ ...document,
-            music: event.target.value ? { assetId: event.target.value, volume: music?.volume ?? .15 } : null,
-          })}><option value="">Sem música</option>{musicAssets.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
-          {music && <label>Ganho da música<input type="number" step={.01} min={.01} max={.35} value={music.volume}
-            onChange={event => onEdit({ ...document, music: { ...music, volume: Number(event.target.value) } })} /></label>}
-        </fieldset>
-        {asset && <p className="production-media-metadata">{asset.creator} · {asset.license}</p>}
-      </div>
+      {asset && <p className="production-media-metadata">Música desta revisão histórica: {asset.title} · {asset.creator} · {asset.license}</p>}
     </div>
   </div>
 }

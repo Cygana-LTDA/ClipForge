@@ -9,7 +9,9 @@ public sealed record MotionDocument(
     [property: JsonRequired] int Version,
     [property: JsonRequired] int DurationFrames,
     [property: JsonRequired] string Background,
-    [property: JsonRequired] MotionLayer[] Layers)
+    [property: JsonRequired] MotionLayer[] Layers,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MotionScene[]? Scenes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MotionAudio? Audio = null)
 {
     public const string ContractName = "clipforge.motion-document";
     public const int Width = 1080;
@@ -17,7 +19,33 @@ public sealed record MotionDocument(
     public const int Fps = 30;
     public const int MaxFrames = 30 * Fps;
     public const int MaxLayers = 24;
+    public const int MaxScenes = 12;
+    public const int MaxTransitionFrames = 30;
+
+    public IEnumerable<MotionLayer> AllLayers() =>
+        Scenes is null ? Layers : Scenes.SelectMany(scene => scene.Layers);
 }
+
+/// <summary>In v2 the scene array fixes presentation order and layers are relative to their scene.</summary>
+public sealed record MotionScene(
+    [property: JsonRequired] Guid Id,
+    [property: JsonRequired] string Name,
+    [property: JsonRequired] int DurationFrames,
+    [property: JsonRequired] string Background,
+    [property: JsonRequired] MotionLayer[] Layers,
+    [property: JsonRequired] string Transition,
+    [property: JsonRequired] int TransitionFrames);
+
+/// <summary>One source-audio interval on the same exact frame grid as the video.</summary>
+public sealed record MotionAudio(
+    [property: JsonRequired] Guid AssetId,
+    [property: JsonRequired] int StartFrame,
+    [property: JsonRequired] int EndFrame,
+    [property: JsonRequired] int SourceStartFrame,
+    [property: JsonRequired] double Volume,
+    [property: JsonRequired] int FadeInFrames,
+    [property: JsonRequired] int FadeOutFrames);
+
 
 public sealed record MotionLayer(
     [property: JsonRequired] Guid Id,
@@ -48,19 +76,62 @@ public static partial class MotionValidation
 {
     public static void Validate(MotionDocument document)
     {
-        if (document.Contract != MotionDocument.ContractName || document.Version != 1)
+        if (document.Contract != MotionDocument.ContractName || document.Version is not (1 or 2))
             throw new ArgumentException("Versão do documento de composição inválida.");
-        if (document.DurationFrames is < 1 or > MotionDocument.MaxFrames || !IsColor(document.Background) ||
-            document.Layers is null || document.Layers.Length > MotionDocument.MaxLayers)
-            throw new ArgumentException("Duração, fundo ou quantidade de camadas inválida.");
+        if (document.DurationFrames is < 1 or > MotionDocument.MaxFrames || !IsColor(document.Background) || document.Layers is null)
+            throw new ArgumentException("Duração, fundo ou camadas inválidos.");
 
         var ids = new HashSet<Guid>();
-        foreach (var layer in document.Layers)
+        if (document.Version == 1)
+        {
+            if (document.Scenes is not null || document.Audio is not null)
+                throw new ArgumentException("Cenas e áudio exigem o documento v2.");
+            ValidateLayers(document.Layers, document.DurationFrames, ids);
+            return;
+        }
+
+        if (document.Layers.Length != 0 || document.Scenes is null || document.Scenes.Length is < 1 or > MotionDocument.MaxScenes)
+            throw new ArgumentException("Na versão 2 use de 1 a 12 cenas e defina suas camadas dentro de cada cena.");
+
+        var sceneIds = new HashSet<Guid>();
+        var total = 0;
+        foreach (var scene in document.Scenes)
+        {
+            if (scene is null || scene.Id == Guid.Empty || !sceneIds.Add(scene.Id) ||
+                string.IsNullOrWhiteSpace(scene.Name) || scene.Name.Length > 80 ||
+                scene.DurationFrames is < 1 or > MotionDocument.MaxFrames || !IsColor(scene.Background) ||
+                scene.Transition is not ("cut" or "fade" or "slide") ||
+                (scene.Transition == "cut" ? scene.TransitionFrames != 0 :
+                    scene.TransitionFrames < 2 || scene.TransitionFrames > Math.Min(MotionDocument.MaxTransitionFrames, scene.DurationFrames)))
+                throw new ArgumentException("Cenas precisam de identificação única, duração, fundo e transição válidos.");
+            ValidateLayers(scene.Layers, scene.DurationFrames, ids);
+            total += scene.DurationFrames;
+        }
+        if (total != document.DurationFrames)
+            throw new ArgumentException("A duração total deve ser a soma da duração das cenas.");
+        if (document.Audio is { } audio)
+            ValidateAudio(audio, total);
+    }
+
+    private static void ValidateAudio(MotionAudio audio, int duration)
+    {
+        if (audio.AssetId == Guid.Empty || audio.StartFrame < 0 || audio.EndFrame <= audio.StartFrame ||
+            audio.EndFrame > duration || audio.SourceStartFrame < 0 || !Between(audio.Volume, 0, 1) ||
+            audio.FadeInFrames < 0 || audio.FadeOutFrames < 0 ||
+            (long)audio.FadeInFrames + audio.FadeOutFrames > audio.EndFrame - audio.StartFrame)
+            throw new ArgumentException("Posição, recorte, volume ou fades inválidos na trilha.");
+    }
+
+    private static void ValidateLayers(MotionLayer[]? layers, int duration, HashSet<Guid> ids)
+    {
+        if (layers is null || layers.Length > MotionDocument.MaxLayers)
+            throw new ArgumentException("Cada cena aceita até 24 camadas.");
+        foreach (var layer in layers)
         {
             if (layer is null || layer.Id == Guid.Empty || !ids.Add(layer.Id) ||
                 string.IsNullOrWhiteSpace(layer.Name) || layer.Name.Length > 80)
-                throw new ArgumentException("Cada camada precisa de identificador e nome válidos.");
-            ValidateLayer(layer, document.DurationFrames);
+                throw new ArgumentException("Cada camada precisa de identificador único e nome válidos.");
+            ValidateLayer(layer, duration);
         }
     }
 

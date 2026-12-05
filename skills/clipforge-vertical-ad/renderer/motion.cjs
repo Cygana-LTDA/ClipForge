@@ -18,8 +18,29 @@ function browserPath() {
   return browser;
 }
 
+function audioArgs(track, rate, file) {
+  if (!track) return ['-an'];
+  if (!file) throw new Error('Trilha do documento não encontrada.');
+  const filters = [
+    'aresample=' + rate,
+    'atrim=start_sample=' + track.source + ':end_sample=' + (track.source + track.length),
+    'asetpts=PTS-STARTPTS',
+    'volume=' + track.volume,
+  ];
+  if (track.fadeIn) filters.push('afade=t=in:ss=0:ns=' + track.fadeIn);
+  if (track.fadeOut) filters.push('afade=t=out:ss=' + (track.length - track.fadeOut) + ':ns=' + track.fadeOut);
+  if (track.start) filters.push('adelay=' + track.start + 'S:all=1');
+  filters.push('apad=whole_len=' + track.total, 'atrim=end_sample=' + track.total);
+  return ['-protocol_whitelist', 'file', '-i', file, '-map', '0:v:0', '-map', '1:a:0',
+    '-af', filters.join(','), '-c:a', 'aac', '-b:a', '192k', '-ar', String(rate)];
+}
+
 async function main([compositor, input, output]) {
   const { document: composition, assets } = JSON.parse(await fs.readFile(input, 'utf8'));
+  const { audioPlan, AUDIO_RATE, FPS } = await import(pathToFileURL(compositor).href);
+  const track = audioPlan(composition);
+  const audio = assets.find(asset => asset.kind === 'audio' && asset.id === composition.audio?.assetId);
+  const visual = assets.filter(asset => asset.kind !== 'audio');
   const html = input + '.html';
   await fs.writeFile(html, '<!doctype html><meta charset="utf-8"><canvas width="1080" height="1920"></canvas>');
   let browser;
@@ -42,10 +63,10 @@ async function main([compositor, input, output]) {
         await painter.paintFrame(canvas, data, frame, media);
         return canvas.toDataURL('image/png').split(',')[1];
       };
-    }, pathToFileURL(compositor).href, composition, assets.map(asset => ({ ...asset, url: pathToFileURL(asset.path).href })));
+    }, pathToFileURL(compositor).href, composition, visual.map(asset => ({ ...asset, url: pathToFileURL(asset.path).href })));
 
-    encoder = spawn('ffmpeg', ['-y', '-nostdin', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'png',
-      '-i', 'pipe:0', '-an', '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-crf', '20',
+    encoder = spawn('ffmpeg', ['-y', '-nostdin', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png',
+      '-i', 'pipe:0', ...audioArgs(track, AUDIO_RATE, audio?.path), '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-crf', '20',
       '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
     encoderClosed = once(encoder, 'close');
     // Keep an early process error from going unhandled while Chromium is drawing.

@@ -40,4 +40,39 @@ public sealed class MotionValidationTests
         example.Layers[0] = example.Layers[0] with { Kind = "image" };
         Assert.Throws<ArgumentException>(() => MotionValidation.Validate(example));
     }
+
+    private static MotionDocument Carousel() => new(MotionDocument.ContractName, 2, 90, "#111111", [],
+        [new(Guid.NewGuid(), "Abertura", 30, "#222222", [], "cut", 0),
+         new(Guid.NewGuid(), "Destaque", 60, "#333333", [], "slide", 12)],
+        new(Guid.NewGuid(), 15, 60, 6, 0.8, 3, 6));
+
+    [Fact]
+    public void Accepts_scoped_scenes_and_a_trimmed_audio_track()
+    {
+        MotionValidation.Validate(Carousel());
+        var old = Example();
+        var json = System.Text.Json.JsonSerializer.Serialize(old, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.DoesNotContain("scenes", json);
+        Assert.DoesNotContain("audio", json);
+        MotionValidation.Validate(System.Text.Json.JsonSerializer.Deserialize<MotionDocument>(json,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!);
+    }
+
+    [Fact]
+    public void Rejects_mixed_versions_and_inconsistent_scene_lengths()
+    {
+        var document = Carousel();
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { Version = 1 }));
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { DurationFrames = 91 }));
+        document.Scenes![0] = document.Scenes[0] with { Transition = "fade", TransitionFrames = 31 };
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document));
+    }
+
+    [Fact]
+    public void Rejects_audio_outside_the_video_or_overlapping_fades()
+    {
+        var document = Carousel();
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { Audio = document.Audio! with { EndFrame = 91 } }));
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { Audio = document.Audio! with { FadeInFrames = 40, FadeOutFrames = 6 } }));
+    }
 }

@@ -152,4 +152,12 @@ public sealed partial class TimelineService
         : throw Conflict("timeline_media_missing", "Uma mídia fixada pela timeline está ausente do armazenamento local.");
 
     private sealed record SceneSource(TimelineScene Settings, VisualAsset Asset, NarrationSegment Segment, int StartFrame, int FrameCount);
+
+    // Historical timeline revisions still resolve and verify their original soundtrack.
+    private string MusicPath(string hash)
+    {
+        if (hash.Length != 64 || hash.Any(value => !char.IsAsciiHexDigitLower(value)))
+            throw new InvalidOperationException("Hash de música inválido.");
+        return paths.SafeUnderRoot(Path.Combine(paths.Root, "production", "timeline", "music", hash + ".wav"));
+    }
 }

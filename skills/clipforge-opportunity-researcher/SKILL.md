@@ -19,6 +19,6 @@ Leia as operações e os cenários em [Referência da API](references/opportunit
 
 O vidIQ é opcional. Trabalhe a partir de dados observados e fornecidos por fonte autorizada. Se a tarefa exigir uma consulta paga, obtenha a autorização para o custo conhecido antes de chamá-la. A API local recebe o pacote e conserva sua proveniência. Consulte as fontes oficiais para regras vigentes. [Google Trends](https://support.google.com/trends/answer/3076011), [vidIQ Keywords Research](https://support.vidiq.com/en/articles/9421214-keywords-research), [vidIQ MCP](https://support.vidiq.com/en/articles/15082430-vidiq-mcp).
 
-Use a API para ler dados e conferir escritas. No navegador, localize as operações pelos nomes acessíveis na referência. O link **Planejar este tema** leva à pauta com a oportunidade preenchida. A aprovação de tema da pauta ocorre na revisão dessa pauta.
+Use a API para ler dados e conferir escritas. No navegador, localize as operações pelos nomes acessíveis na referência. Use **Comparar observações** para escolher uma métrica e conferir datas e sinais. O Google Trends mostra o mínimo da faixa publicada; lacunas são exibidas como **Sem dado**. O link **Planejar este tema** leva à pauta com a oportunidade preenchida. A aprovação de tema da pauta ocorre na revisão dessa pauta.
 
 Ao encerrar, informe IDs confirmados, modo executado, efeitos, sinais, custos conhecidos, bloqueios e próximo gate. Se a execução ficar parcial, registre o último efeito confirmado e o comando necessário para retomar.

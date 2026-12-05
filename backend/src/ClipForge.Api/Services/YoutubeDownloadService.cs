@@ -23,6 +23,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     {
         "twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv"
     };
+    private const string SupportedUrlMessage = "Informe um link de vídeo do YouTube, Twitch, TikTok, Instagram, Vimeo ou Dailymotion.";
 
     public static bool IsSupportedYoutubeUrl(string? value)
     {
@@ -45,8 +46,63 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                parts is [_, "clip", var clipSlug, ..] && !string.IsNullOrWhiteSpace(clipSlug);
     }
 
-    public static bool IsSupportedVideoUrl(string? value) => IsSupportedYoutubeUrl(value) || IsSupportedTwitchUrl(value);
-    public static string ProviderFor(string url) => IsSupportedTwitchUrl(url) ? MediaProviders.Twitch : MediaProviders.Youtube;
+    public static bool IsSupportedVideoUrl(string? value) => ProviderFor(value) is not null;
+
+    public static string? ProviderFor(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0)
+            return null;
+
+        if (IsSupportedYoutubeUrl(url)) return MediaProviders.Youtube;
+        if (IsSupportedTwitchUrl(url)) return MediaProviders.Twitch;
+        var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return uri.Host switch
+        {
+            "instagram.com" or "www.instagram.com" when IsInstagramVideoPath(parts) => MediaProviders.Instagram,
+            "vm.tiktok.com" or "vt.tiktok.com" when parts is [var token] && IsMediaCode(token) => MediaProviders.TikTok,
+            "tiktok.com" or "www.tiktok.com" when IsTikTokVideoPath(parts) => MediaProviders.TikTok,
+            "vimeo.com" or "www.vimeo.com" when parts is [var video] && video.All(char.IsAsciiDigit) => MediaProviders.Vimeo,
+            "player.vimeo.com" when parts is ["video", var video] && video.All(char.IsAsciiDigit) => MediaProviders.Vimeo,
+            "dailymotion.com" or "www.dailymotion.com" when parts is ["video", var daily] && IsMediaCode(daily) => MediaProviders.Dailymotion,
+            "dai.ly" when parts is [var daily] && IsMediaCode(daily) => MediaProviders.Dailymotion,
+            _ => null
+        };
+    }
+
+    private static bool IsInstagramVideoPath(string[] parts) => parts switch
+    {
+        ["p" or "reel" or "reels" or "tv", var code] => IsMediaCode(code) && code != "audio",
+        [var user, "p" or "reel" or "reels" or "tv", var code] => user != "share" &&
+            Regex.IsMatch(user, @"\A[A-Za-z0-9_.]+\z") && IsMediaCode(code) && code != "audio",
+        _ => false
+    };
+
+    private static bool IsTikTokVideoPath(string[] parts) => parts switch
+    {
+        ["t", var token] => IsMediaCode(token),
+        ["embed", var id] => id.All(char.IsAsciiDigit),
+        [var account, "video", var id] => id.All(char.IsAsciiDigit) &&
+            (account == "share" || Regex.IsMatch(account, @"\A@[A-Za-z0-9_.-]+\z")),
+        _ => false
+    };
+
+    private static bool IsMediaCode(string value) => Regex.IsMatch(value, @"\A[A-Za-z0-9_-]+\z");
+
+    private static string ExtractorUrl(string url, string provider) =>
+        provider == MediaProviders.TikTok && new Uri(url).Host == "tiktok.com"
+            ? new UriBuilder(url) { Host = "www.tiktok.com" }.Uri.AbsoluteUri : url;
+
+    // A short TikTok link should resolve to its video extractor, even when the
+    // platform redirects expired links to a homepage or other unsupported URL.
+    private static string[] ExtractorArgs(string provider) => provider switch
+    {
+        MediaProviders.TikTok => ["--use-extractors", "TikTok,vm.tiktok"],
+        MediaProviders.Instagram => ["--use-extractors", "Instagram"],
+        MediaProviders.Vimeo => ["--use-extractors", "Vimeo"],
+        MediaProviders.Dailymotion => ["--use-extractors", "Dailymotion"],
+        _ => []
+    };
 
     public async Task<IReadOnlyList<DependencyStatus>> CheckDependenciesAsync(CancellationToken ct)
     {
@@ -67,18 +123,19 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
 
     public async Task<YoutubeVideoMetadata> GetMetadataAsync(string url, CancellationToken ct)
     {
-        if (!IsSupportedVideoUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube ou da Twitch.", nameof(url));
+        var provider = ProviderFor(url) ?? throw new ArgumentException(SupportedUrlMessage, nameof(url));
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
         var arguments = invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--skip-download", "--dump-single-json", "--no-warnings",
-            .. runtimeArgs, url
+            .. runtimeArgs, .. ExtractorArgs(provider), ExtractorUrl(url, provider)
         ]);
         var result = await runner.RunAsync(invocation.Executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromMinutes(3));
         try
         {
             using var document = JsonDocument.Parse(result.StandardOutput);
-            return ParseMetadata(document.RootElement, ProviderFor(url));
+            var metadata = ParseMetadata(document.RootElement, provider);
+            return ProviderFor(metadata.WebpageUrl) == provider ? metadata : metadata with { WebpageUrl = url };
         }
         catch (JsonException ex)
         {
@@ -95,16 +152,20 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     }
 
     public async Task<string> DownloadToFileAsync(string url, string quality, string destinationPath, Action<DownloadProgress> onProgress, CancellationToken ct,
-        bool liveFromStart = false)
+        bool liveFromStart = false, string? stagingKey = null)
     {
         var finalPath = Path.GetFullPath(destinationPath);
-        return await DownloadToFileCoreAsync(url, quality, finalPath, Path.GetFileNameWithoutExtension(finalPath), onProgress, ct, liveFromStart);
+        return await DownloadToFileCoreAsync(url, quality, finalPath, stagingKey ?? Path.GetFileNameWithoutExtension(finalPath), onProgress, ct, liveFromStart);
     }
 
+    public Task<string> DownloadAudioToFileAsync(string url, string destinationPath, Guid jobId, Action<DownloadProgress> onProgress,
+        CancellationToken ct, bool liveFromStart = false) =>
+        DownloadToFileCoreAsync(url, DownloadQualities.Best, Path.GetFullPath(destinationPath), $"audio-{jobId:N}", onProgress, ct, liveFromStart, audioOnly: true);
+
     private async Task<string> DownloadToFileCoreAsync(string url, string quality, string finalPath, string stagingKey,
-        Action<DownloadProgress> onProgress, CancellationToken ct, bool liveFromStart)
+        Action<DownloadProgress> onProgress, CancellationToken ct, bool liveFromStart, bool audioOnly = false)
     {
-        if (!IsSupportedVideoUrl(url)) throw new ArgumentException("Informe uma URL de vídeo válida do YouTube ou da Twitch.", nameof(url));
+        var provider = ProviderFor(url) ?? throw new ArgumentException(SupportedUrlMessage, nameof(url));
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
         var outputDirectory = Path.GetDirectoryName(finalPath) ?? throw new InvalidOperationException("Destino de download inválido.");
         Directory.CreateDirectory(outputDirectory);
@@ -117,13 +178,13 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var stagingDirectory = GetDownloadStagingDirectory(stagingKey);
         Directory.CreateDirectory(stagingDirectory);
         var target = Path.Combine(stagingDirectory, "source.%(ext)s");
-        var stagedFinalPath = Path.Combine(stagingDirectory, "source.mp4");
+        var stagedFinalPath = Path.Combine(stagingDirectory, audioOnly ? "source.mp3" : "source.mp4");
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
         var socketTimeoutSeconds = PositiveDouble("Youtube:DownloadSocketTimeoutSeconds", 15);
         var downloadInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:DownloadInactivityTimeoutSeconds", 180));
         var postprocessInactivityTimeout = TimeSpan.FromSeconds(PositiveDouble("Youtube:PostprocessInactivityTimeoutSeconds", 1800));
-        var isTwitch = IsSupportedTwitchUrl(url);
+        var isTwitch = provider == MediaProviders.Twitch;
         var startupInactivityTimeout = isTwitch
             ? TimeSpan.FromSeconds(PositiveDouble("Youtube:TwitchStartupInactivityTimeoutSeconds", 20))
             : downloadInactivityTimeout;
@@ -148,6 +209,10 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             var downloaderArgs = isTwitch || preferResilientYoutubeHls
                 ? new[] { "--downloader", "m3u8:ffmpeg" }
                 : Array.Empty<string>();
+            // Prefer a separate audio stream to avoid transferring video when the source exposes one.
+            string[] formatArgs = audioOnly
+                ? ["--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3"]
+                : ["--format", BuildFormatSelector(quality, preferResilientYoutubeHls), "--merge-output-format", "mp4", "--remux-video", "mp4", "--write-info-json"];
             return invocation.Prefix.Concat([
             "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
             "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
@@ -157,11 +222,11 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             .. throttlingArgs,
             "--concurrent-fragments", effectiveConcurrentFragments.ToString(CultureInfo.InvariantCulture),
             "--http-chunk-size", "10M",
-            "--continue", "--no-overwrites", "--write-info-json", "--windows-filenames",
+            "--continue", "--no-overwrites", "--windows-filenames",
             .. liveArgs,
             .. downloaderArgs,
-            "--format", BuildFormatSelector(quality, preferResilientYoutubeHls), "--merge-output-format", "mp4", "--remux-video", "mp4",
-            "--output", target, .. runtimeArgs, url
+            .. formatArgs,
+            "--output", target, .. runtimeArgs, .. ExtractorArgs(provider), ExtractorUrl(url, provider)
             ]).ToArray();
         }
 
@@ -175,7 +240,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 // connection repeatedly stalls while an equivalent HLS AVC stream
                 // remains healthy. Preserve the requested quality and codec, but use
                 // the fragment-retryable HLS representation after the first stall.
-                var arguments = BuildArguments(preferResilientYoutubeHls: !isTwitch && attempt > 1);
+                var arguments = BuildArguments(preferResilientYoutubeHls: provider == MediaProviders.Youtube && attempt > 1);
                 using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var currentStage = "downloading";
                 var currentInactivityTimeout = startupInactivityTimeout;
@@ -211,7 +276,8 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                     throw new TimeoutException($"{operation} ficou {currentInactivityTimeout.TotalSeconds:0.#} segundos sem emitir progresso após {maximumAttempts} tentativas.");
                 }
             }
-            if (!File.Exists(stagedFinalPath)) throw new InvalidOperationException("O yt-dlp terminou sem gerar o MP4 esperado.");
+            if (!File.Exists(stagedFinalPath))
+                throw new InvalidOperationException(audioOnly ? "O yt-dlp terminou sem gerar o MP3 esperado." : "O yt-dlp terminou sem gerar o MP4 esperado.");
             File.Move(stagedFinalPath, finalPath, true);
             var stagedInfoPath = Path.Combine(stagingDirectory, "source.info.json");
             if (File.Exists(stagedInfoPath)) File.Move(stagedInfoPath, Path.ChangeExtension(finalPath, ".info.json"), true);
@@ -364,6 +430,8 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
 
     private static YoutubeVideoMetadata ParseMetadata(JsonElement root, string provider)
     {
+        if (root.ValueKind != JsonValueKind.Object || root.TryGetProperty("entries", out _))
+            throw new InvalidOperationException("O link precisa identificar um único vídeo.");
         var heights = root.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array
             ? formats.EnumerateArray()
                 .Where(f => String(f, "vcodec") is { } codec && codec != "none")
@@ -381,9 +449,9 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     }
 
     private static string? String(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-    private static long? Long(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.TryGetInt64(out var result) ? result : null;
-    private static int? Int(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.TryGetInt32(out var result) ? result : null;
-    private static double? Double(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.TryGetDouble(out var result) ? result : null;
+    private static long? Long(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var result) ? result : null;
+    private static int? Int(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var result) ? result : null;
+    private static double? Double(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var result) ? result : null;
 
     private sealed record ToolInvocation(string Executable, IReadOnlyList<string> Prefix);
 }

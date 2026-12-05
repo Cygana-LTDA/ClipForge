@@ -1,0 +1,21 @@
+
+{
+  "mode": "canal-dark",
+  "region": "BR",
+  "language": "pt-BR",
+  "windows": ["24h", "7d", "30d"],
+  "sources": ["google-trends", "youtube", "reddit", "tiktok", "instagram"],
+  "objective": "Pesquisar nichos, subnichos, consultas, concorrentes, títulos e conceitos de thumbnail para um canal sem apresentação pessoal.",
+  "project": {
+    "channel": "",
+    "markets": [],
+    "audiences": [],
+    "niches": [],
+    "excludedNiches": [],
+    "competitorChannels": [],
+    "videoDuration": "",
+    "publishingFrequency": "",
+    "narrationResources": "",
+    "visualResources": ""
+  }
+}

@@ -3,14 +3,17 @@ import type { DragEvent, FormEvent } from 'react'
 import { readOpportunity } from './opportunityApi'
 import type { Opportunity } from './opportunityApi'
 import PlanningFeedback from './PlanningFeedback'
+import PlanningSuggestions from './PlanningSuggestions'
+import { radarIdeaDraft } from './planningRadarDraft'
 import VideoPlanWorkspace from './VideoPlanWorkspace'
 import { usePlanningWrite } from './usePlanningWrite'
 import {
   listPlans, planningError, planPath, planStatusLabels, readPlan,
 } from './videoPlanningApi'
-import type { DraftStatus, PlanDetail, PlanFilters, PlanStatus, PlanSummary } from './videoPlanningApi'
+import type { DraftStatus, PlanDocument, PlanDetail, PlanFilters, PlanStatus, PlanSummary } from './videoPlanningApi'
 import './ProductionStudio.css'
 import './VideoPlanningStudio.css'
+import { navigate } from './navigation'
 
 const states = Object.keys(planStatusLabels) as PlanStatus[]
 const emptyFilters: PlanFilters = { q: '', status: '', series: '', targetFrom: '', targetTo: '' }
@@ -78,19 +81,23 @@ function PlanBoard() {
   const [opportunity, setOpportunity] = useState<Opportunity>()
   const [opportunityError, setOpportunityError] = useState('')
   const [creatingTheme, setCreatingTheme] = useState('')
+  const [creatingTitle, setCreatingTitle] = useState('')
+  const [radarDraft, setRadarDraft] = useState<Partial<PlanDocument>>()
+  const createSection = useRef<HTMLElement>(null)
   const typedTheme = useRef(false)
+  const pickedSuggestion = useRef(false)
   const write = usePlanningWrite()
 
   useEffect(() => {
     if (!opportunityId) return
     const controller = new AbortController()
     void readOpportunity(opportunityId, controller.signal).then(({ opportunity: result }) => {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && !pickedSuggestion.current) {
         setOpportunity(result)
         if (!typedTheme.current) setCreatingTheme(result.term)
       }
     }).catch(() => {
-      if (!controller.signal.aborted) setOpportunityError('A oportunidade indicada não foi encontrada. Você pode criar uma pauta manual.')
+      if (!controller.signal.aborted && !pickedSuggestion.current) setOpportunityError('A oportunidade indicada não foi encontrada. Você pode criar uma pauta manual.')
     })
     return () => controller.abort()
   }, [opportunityId])
@@ -127,9 +134,10 @@ function PlanBoard() {
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
+    const from = window.location.href
     setSuccess('')
-    void write.submit({ action: 'create', document: { title: String(values.get('title')), theme: String(values.get('theme')), opportunityId: opportunity?.id } })
-      .then(result => { if (result) window.location.assign(planPath(result.id)) })
+    void write.submit({ action: 'create', document: { ...radarDraft, title: String(values.get('title')), theme: String(values.get('theme')), opportunityId: opportunity?.id } })
+      .then(result => { if (result) navigate(planPath(result.id), from) })
   }
 
   function showMove(result: PlanDetail) {
@@ -162,8 +170,9 @@ function PlanBoard() {
 
   async function retry() {
     const action = write.pending?.command.action
+    const from = window.location.href
     const result = await write.retry()
-    if (result && action === 'create') window.location.assign(planPath(result.id))
+    if (result && action === 'create') navigate(planPath(result.id), from)
     else if (result) { showMove(result); reload() }
   }
 
@@ -237,14 +246,30 @@ function PlanBoard() {
       })}
     </section>
 
-    <section id="nova-pauta" className="production-panel planning-create" aria-labelledby="planning-create-heading">
+    <PlanningSuggestions disabled={locked} onOpportunity={item => {
+      pickedSuggestion.current = true; setOpportunityError('')
+      setRadarDraft(undefined); setOpportunity(item); typedTheme.current = true
+      setCreatingTitle(item.term.slice(0, 160)); setCreatingTheme(item.term)
+      createSection.current?.focus()
+    }} onRadar={entry => {
+      pickedSuggestion.current = true; setOpportunityError('')
+      const draft = radarIdeaDraft(entry)
+      setOpportunity(undefined); setRadarDraft(draft); typedTheme.current = true
+      setCreatingTitle(draft.title ?? ''); setCreatingTheme(draft.theme ?? '')
+      createSection.current?.focus()
+    }} />
+    <section ref={createSection} id="nova-pauta" tabIndex={-1} className="production-panel planning-create" aria-labelledby="planning-create-heading">
       <h2 id="planning-create-heading">Nova pauta</h2>
+      {radarDraft && <div className="production-actions planning-opportunity-current">
+        <span>{radarDraft.materials?.[0]?.source} · {radarDraft.title}</span>
+        <button className="production-button" type="button" onClick={() => setRadarDraft(undefined)}>Remover vínculo com o Radar</button>
+      </div>}
       {opportunityError && <p role="status">{opportunityError}</p>}
       {opportunity && <div className="production-actions planning-opportunity-current"><span>Oportunidade · {opportunity.term}</span>
         <button className="production-button" type="button" onClick={() => setOpportunity(undefined)}>Remover vínculo</button></div>}
       <form className="production-form" onSubmit={create}>
         <fieldset disabled={locked} className="planning-form-grid">
-          <label>Título<input name="title" required maxLength={160} /></label>
+          <label>Título<input name="title" required maxLength={160} value={creatingTitle} onChange={event => setCreatingTitle(event.target.value)} /></label>
           <label>Tema<input name="theme" required maxLength={400} value={creatingTheme} onChange={event => {
             typedTheme.current = true
             setCreatingTheme(event.target.value)

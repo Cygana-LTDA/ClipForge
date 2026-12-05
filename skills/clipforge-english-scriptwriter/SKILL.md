@@ -15,6 +15,8 @@ Leia a [referência do contrato](references/script-api.md) e consulte `GET /api/
 4. Em `apply`, guarde o corpo exato e o `Idempotency-Key` antes de chamar `POST /imports/apply`. Inclua `actor.requestId`, `actor.agentRunId`, `actor.skill=clipforge-english-scriptwriter` e `actor.skillVersion=1.0.0`. Após a escrita, releia a revisão e o estado. Confira hash, IDs de origem e `audit.requestId`. Em caso de resposta perdida, reenvie a mesma intenção com a chave original. Para um conflito de revisão, releia o contexto e faça outra prévia.
 5. Entregue o link da produção, ID e número da revisão e as fontes correspondentes. Pare em `pendingHumanGate.kind=script_review`. A pessoa compara fatos e evidências, lê o roteiro em inglês, inspeciona a entrega do gancho, o uso editorial do glossário e registra sua decisão em sua própria sessão. Retome pelo campo `effectiveApprovedRevisionId` e pela auditoria. A aprovação histórica fica visível ainda que uma substituição reabra o gate.
 
+Para arquivos de texto legíveis, use **Importar roteiro de texto**. Distribua o texto nos quatro blocos, classifique os parágrafos, vincule as afirmações do dossiê e valide a prévia antes de salvar a revisão para análise.
+
 No navegador, abra `/production/{id}` e a área de roteiro para comparar com o dossiê de origem e consultar revisões. Use controles pelos seus nomes semânticos. A Skill usa a API pública para confirmar todos os efeitos persistidos.
 
 Informe modo, IDs de produção, briefing, pesquisa e roteiro, versão da Skill, efeito confirmado e próximo gate humano. Ao parar com trabalho parcial, indique o estado observado e os dados necessários para retomada.

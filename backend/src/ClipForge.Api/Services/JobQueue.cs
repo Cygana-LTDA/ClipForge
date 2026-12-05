@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Narration;
+using ClipForge.Api.Services.Radar;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
@@ -83,10 +84,11 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var job = await db.Jobs.SingleAsync(j => j.Id == id, ct);
         PipelineTimings.Record(job, "queue_wait", now - job.CreatedAt, "cancelled_before_start");
         await CleanupDownloadProjectAsync(db, job, ct);
+        CleanupAudioDownload(job);
         await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        if (job.Kind == JobKinds.Download) downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
+        if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(id, new("cancelled", job.Progress, null, null, null, null));
         else downloadProgress.Remove(id);
         // A worker may already hold the job (slot taken, token registered) without having claimed it. Its claim will
         // find no Queued row; the signal also stops anything it does before trying.
@@ -156,7 +158,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             }
             var writer = job.Kind switch
             {
-                JobKinds.Download => _downloads.Writer,
+                JobKinds.Download or JobKinds.DownloadAudio or JobKinds.DownloadReference => _downloads.Writer,
                 JobKinds.Transcribe => _transcriptions.Writer,
                 JobKinds.Narrate => _narrations.Writer,
                 JobKinds.NarrativeRender or JobKinds.MotionRender => _narrativeRenders.Writer,
@@ -248,6 +250,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             else if (job.Kind == JobKinds.VerticalAdMusic && verticalAdMusic is not null) await verticalAdMusic.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
+            else if (job.Kind == JobKinds.DownloadAudio) await ProcessAudioDownloadAsync(job, ct);
+            else if (job.Kind == JobKinds.DownloadReference) await ProcessReferenceDownloadAsync(job, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");
             // Once the external work and any atomic promotion have committed, a late cancellation must not turn a
             // completed result into a cancelled job. A cancel request recorded meanwhile ("Cancelamento solicitado.")
@@ -255,7 +259,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             job.Progress = 100;
             if (await FinishAsync(db, job, JobStatus.Completed, null))
             {
-                if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
+                if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
                 else downloadProgress.Remove(job.Id);
             }
         }
@@ -264,9 +268,10 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await FinishAsync(db, job, JobStatus.Cancelled, CancelledByUserMessage, async () =>
             {
                 await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
+                CleanupAudioDownload(job);
                 await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, CancelledByUserMessage, CancellationToken.None);
             });
-            if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));
+            if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));
             else downloadProgress.Remove(job.Id);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
@@ -285,9 +290,10 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                     }
                 }
                 await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
+                CleanupAudioDownload(job);
                 await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Failed, ex.Message, CancellationToken.None);
             });
-            if (job.Kind == JobKinds.Download) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
+            if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
             else downloadProgress.Remove(job.Id);
         }
     }
@@ -472,6 +478,62 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         project.Fps = probe.Fps; project.VideoCodec = probe.VideoCodec; project.AudioCodec = probe.AudioCodec;
         project.HasAudio = probe.HasAudio; project.FileSizeBytes = new FileInfo(source).Length;
         job.Progress = 99;
+    }
+
+    private async Task ProcessAudioDownloadAsync(Job job, CancellationToken ct)
+    {
+        var payload = await AudioDownloadPayload.ReadAsync(paths, job.Id, ct)
+            ?? throw new InvalidOperationException("Configuração do download de áudio não encontrada ou inválida.");
+        downloadProgress.Set(job.Id, new("starting", 1, null, null, null, null));
+        var timer = PipelineTimings.Start();
+        var source = await youtube.DownloadAudioToFileAsync(payload.Url, AudioDownloadPayload.OutputPath(paths, job.Id),
+            job.Id, progress => downloadProgress.Set(job.Id, progress), ct, payload.LiveFromStart);
+        PipelineTimings.Record(job, "download", timer.Elapsed);
+
+        timer = PipelineTimings.Start();
+        var probe = await media.ProbeAsync(source, ct);
+        if (probe.HasVideo || !probe.HasAudio || probe.AudioCodec != "mp3" || probe.DurationSeconds <= 0)
+            throw new InvalidOperationException("O arquivo baixado não contém um MP3 de áudio válido.");
+        PipelineTimings.Record(job, "validation", timer.Elapsed);
+    }
+
+    private async Task ProcessReferenceDownloadAsync(Job job, CancellationToken ct)
+    {
+        var payload = await RadarReferencePayload.ReadAsync(paths, job.Id, ct);
+        var file = payload.MediaPath(paths);
+        var isAudio = payload.Format == DownloadFormats.Audio;
+        downloadProgress.Set(job.Id, new("starting", 1, null, null, null, null));
+        try
+        {
+            var timer = PipelineTimings.Start();
+            var source = isAudio
+                ? await youtube.DownloadAudioToFileAsync(payload.Url, file, job.Id, status => downloadProgress.Set(job.Id, status), ct)
+                : await youtube.DownloadToFileAsync(payload.Url, payload.Quality!, file, status => downloadProgress.Set(job.Id, status), ct,
+                    stagingKey: $"reference-{job.Id:N}");
+            PipelineTimings.Record(job, "download", timer.Elapsed);
+            timer = PipelineTimings.Start();
+            var probe = await media.ProbeAsync(source, ct);
+            if (probe.DurationSeconds <= 0 || (isAudio ? probe.HasVideo || !probe.HasAudio || probe.AudioCodec != "mp3" : !probe.HasVideo))
+                throw new InvalidDataException("O arquivo recebido não corresponde ao formato de referência solicitado.");
+            PipelineTimings.Record(job, "validation", timer.Elapsed);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(file);
+                if (!isAudio) File.Delete(Path.ChangeExtension(file, ".info.json"));
+            }
+            catch (IOException error) { logger.LogWarning(error, "Não foi possível limpar a referência incompleta {JobId}", job.Id); }
+            throw;
+        }
+    }
+
+    private void CleanupAudioDownload(Job job)
+    {
+        if (job.Kind != JobKinds.DownloadAudio) return;
+        try { File.Delete(AudioDownloadPayload.OutputPath(paths, job.Id)); }
+        catch (Exception ex) { logger.LogWarning(ex, "Não foi possível limpar o MP3 incompleto do job {JobId}", job.Id); }
     }
 
     private async Task CleanupDownloadProjectAsync(AppDbContext db, Job job, CancellationToken ct)

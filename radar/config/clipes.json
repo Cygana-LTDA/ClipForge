@@ -1,0 +1,19 @@
+
+{
+  "mode": "clipes",
+  "region": "BR",
+  "language": "pt-BR",
+  "windows": ["24h", "7d", "30d"],
+  "sources": ["google-trends", "youtube", "twitch", "reddit", "tiktok"],
+  "objective": "Identificar jogos, assuntos, criadores, transmissões e momentos para cortes com oportunidade de distribuição.",
+  "project": {
+    "channels": [],
+    "games": [],
+    "communities": [],
+    "authorizedCreators": [],
+    "referenceCreators": [],
+    "formats": ["vertical 9:16", "legendas em português"],
+    "productionResources": "",
+    "topicsToAvoid": []
+  }
+}

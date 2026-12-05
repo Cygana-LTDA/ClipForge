@@ -35,7 +35,7 @@ Abra `http://127.0.0.1:5173`. A API usa
 
 - upload de MP4, MOV ou MKV com confirmação de autorização;
 - consulta e importação autorizada do YouTube e de VODs/clips da Twitch por yt-dlp;
-- descoberta e aprovação manual de mídia monitorada;
+- importação autorizada de links em lote, com MP3 ou vídeo por item;
 - transcrição e retranscrição atômica com timestamps por palavra;
 - cache PCM mono/16 kHz do áudio do Whisper, identificado por SHA-256 do vídeo-fonte e reutilizado entre tentativas e reinicializações;
 - criação unitária ou em lote de cortes com renderização assíncrona automática;
@@ -96,7 +96,7 @@ A configuração principal fica em
 `backend/src/ClipForge.Api/appsettings.json`.
 
 - `Storage`: raiz dos dados e limites de armazenamento;
-- `Youtube` e `Discovery`: yt-dlp, runtime JavaScript e monitoramento;
+- `Youtube`: yt-dlp, runtime JavaScript e fila de importação de mídia;
 - `Worker`: Python, modelo Whisper, idioma, threads, lote e hotwords.
 - `JobQueue`: um download, uma transcrição e até dois renders; o orçamento
   pesado permite dois renders ou uma transcrição junto de um render.

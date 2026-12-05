@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
 import { isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
 import {
   applyTimelineCommand, cancelTimelineJob, readTimeline, readTimelineRevision, readTimelineTemplate,
@@ -19,43 +18,6 @@ type ReviewTarget = { output: TimelineOutput; revision: TimelineRevision; decisi
 type Pending = { key: string; command: TimelineCommand }
 type Draft = TimelineTemplate & { baseRevisionId: string | null }
 const active = (job: TimelineJob) => job.status === 'queued' || job.status === 'running'
-
-function MusicForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (command: TimelineCommand) => void }) {
-  const [error, setError] = useState('')
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const file = data.get('file')
-    if (!(file instanceof File) || !file.size || file.size > 96 * 1024 * 1024) {
-      setError('Selecione um WAV PCM de até 96 MiB.'); return
-    }
-    const text = (name: string) => String(data.get(name) ?? '').trim()
-    setError('')
-    onSubmit({ kind: 'music', file, metadata: { title: text('title'), creator: text('creator'), license: text('license'),
-      authorization: text('authorization'), sourceUrl: text('sourceUrl') || undefined, authorized: data.has('authorized'),
-    } })
-  }
-
-  return <details className="production-media-collapse">
-    <summary>Importar música licenciada</summary>
-    <form className="production-form" onSubmit={submit}>
-      <fieldset disabled={disabled}>
-        <p>Use WAV PCM mono ou estéreo. A timeline reduz o volume da música durante a narração.</p>
-        <div className="production-media-local-fields">
-          <label>Música em WAV<input type="file" name="file" required accept=".wav,audio/wav,audio/x-wav" /></label>
-          <label>Título da música<input name="title" required maxLength={160} /></label>
-          <label>Artista ou acervo<input name="creator" required maxLength={160} /></label>
-          <label>Licença musical<input name="license" required maxLength={300} /></label>
-          <label>Origem da música (opcional)<input name="sourceUrl" type="url" maxLength={2048} /></label>
-        </div>
-        <label>Base da autorização musical<textarea name="authorization" required maxLength={1000} rows={3} /></label>
-        <label className="production-media-checkbox"><input type="checkbox" name="authorized" required /> Confirmo o direito de usar a música nesta produção.</label>
-        <button type="submit" className="production-button production-media-fit">Importar música</button>
-      </fieldset>
-    </form>
-    {error && <p role="alert" className="production-feedback is-error">{error}</p>}
-  </details>
-}
 
 function ReviewDialog({ target, onClose, onConfirm }: { target: ReviewTarget; onClose: () => void; onConfirm: (reason?: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -166,7 +128,7 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
 
   function edit(document: TimelineDocument) {
     if (!selectedTemplate) return
-    setDraft({ document, sceneSpans: selectedTemplate.sceneSpans, baseRevisionId: draft?.baseRevisionId ?? state?.currentRevisionId ?? null })
+    setDraft({ document: { ...document, music: null }, sceneSpans: selectedTemplate.sceneSpans, baseRevisionId: draft?.baseRevisionId ?? state?.currentRevisionId ?? null })
     setRenderPlan(undefined)
   }
 
@@ -257,7 +219,6 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
       <RenderJobs jobs={state.jobs.filter(job => active(job) || job.revisionId === revision?.id)} disabled={locked} onCancel={id => void execute(async () => {
         await cancelTimelineJob(id); setState(await readTimeline(projectId)); setNotice({ text: 'Cancelamento solicitado. Confira o estado do job.' })
       })} />
-      <MusicForm disabled={locked} onSubmit={submit} />
     </>}
     {review && <ReviewDialog target={review} onClose={() => setReview(undefined)} onConfirm={reason => {
       submit({ kind: 'review', outputId: review.output.id, decision: review.decision, reason }); setReview(undefined)

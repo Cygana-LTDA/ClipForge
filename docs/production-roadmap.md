@@ -368,6 +368,8 @@ Objetivos:
 
 - medir Kokoro ONNX em CPU com vozes inglesas;
 - medir Qwen3-TTS 0.6B na RX 9060 XT com PyTorch/ROCm no Windows;
+- comparar Kokoro ONNX e Qwen3-TTS nos mesmos parágrafos para avaliar
+  pronúncia, ritmo e consistência entre trechos;
 - criar um render descartável com dez cenas, narração, música e legendas;
 - verificar RSS do Google Trends por região;
 - confirmar autenticação, saldo, ferramentas e custos reais do vidIQ;
@@ -812,7 +814,7 @@ Entregas do MVP:
   benchmark;
 - catálogo local de modelos e vozes instalados;
 - perfil de voz versionado;
-- geração por segmentos;
+- geração por parágrafo, com revisão e regeneração seletiva;
 - reprodução e aprovação por trecho;
 - regeneração seletiva;
 - concatenação sem clicks, saltos de volume ou pausas artificiais;
@@ -1082,9 +1084,9 @@ pronto.
 #### App / backend
 
 - Processo órfão ao cancelar jobs de transcrição/narração: o runner genérico
-  usa `Process.Kill(entireProcessTree: true)`, que no Windows deixa vivo o neto
-  do lançador da venv. Reusar `ProcessTreeKiller` (há uma proposta de sessão
-  pronta). Pronto quando um teste cancelar o job e não restar processo Python.
+  compartilha o encerramento da árvore de processos com o runner de trilha.
+  O teste de regressão no Windows confirmou a saída do intérprete da venv e
+  de seu processo filho após cancelar cada runner.
 - Refazer o teste como usuário após as correções finais: cancelamento real via
   HTTP (`POST /api/jobs/{id}/cancel` em job na fila e em execução), tiras de
   olhar como imagem, âncora padrão da trilha, fontes "não verificadas" (UNC),
@@ -1334,6 +1336,10 @@ O MVP estará pronto somente quando:
 - OpenCut: <https://github.com/OpenCut-app/OpenCut>
 - OpenCut Classic: <https://github.com/OpenCut-app/opencut-classic>
 - OpenTimelineIO: <https://github.com/AcademySoftwareFoundation/OpenTimelineIO>
+- Estrutura de timeline do OpenTimelineIO: <https://opentimelineio.readthedocs.io/en/latest/tutorials/otio-timeline-structure.html>
 - libopenshot: <https://github.com/OpenShot/libopenshot>
+- API de clipes da libopenshot: <https://www.openshot.org/static/files/libopenshot/classopenshot_1_1Clip.html>
 - MLT Framework: <https://github.com/mltframework/mlt>
+- Composição em MLT XML: <https://www.mltframework.org/docs/mltxml/>
+- Remotion Player: <https://www.remotion.dev/docs/player/>
 - Remotion license: <https://github.com/remotion-dev/remotion/blob/main/LICENSE.md>

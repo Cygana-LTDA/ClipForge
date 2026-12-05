@@ -44,14 +44,10 @@ export type TimelineState = {
   audit: { requestId: string; action: string; revisionId?: string; jobId?: string; outputId?: string; musicId?: string }[]
 }
 export type TimelineRenderPlan = { revisionId: string; mode: TimelineMode; sceneCount: number; durationFrames: number; framesPerSecond: number }
-export type TimelineMusicMetadata = {
-  title: string; creator: string; license: string; authorization: string; sourceUrl?: string; authorized: boolean
-}
 export type TimelineCommand =
   | { kind: 'revision'; expectedRevisionId: string | null; document: TimelineDocument }
   | { kind: 'render'; revisionId: string; mode: TimelineMode }
   | { kind: 'review'; outputId: string; decision: TimelineDecision; reason?: string }
-  | { kind: 'music'; file: File; metadata: TimelineMusicMetadata }
 
 export function timelineTime(frame: number) {
   const fps = 30
@@ -113,13 +109,6 @@ export async function applyTimelineCommand(projectId: string, command: TimelineC
     case 'review': {
       const { decision, reason, outputId } = command
       await mediaPost(`${outputRoute(projectId, outputId)}/review`, { decision, reason, confirmed: true, actor }, key)
-      break
-    }
-    case 'music': {
-      const form = new FormData()
-      form.set('file', command.file)
-      form.set('metadata', JSON.stringify({ ...command.metadata, actor }))
-      await mediaRequest(`${base}/music`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: form }, 120_000)
       break
     }
   }

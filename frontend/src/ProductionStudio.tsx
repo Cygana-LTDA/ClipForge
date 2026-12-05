@@ -5,7 +5,7 @@ import {
   storePendingProduction, verifyProductionMutation,
 } from './productionApi'
 import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './productionApi'
-import ProductionNavigation from './ProductionNavigation'
+import { navigate } from './navigation'
 import ProductionEditorialWorkspace from './ProductionEditorialWorkspace'
 import ProductionNarrationPanel from './ProductionNarrationPanel'
 import ProductionVisualAssetsPanel from './ProductionVisualAssetsPanel'
@@ -24,11 +24,6 @@ const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeSty
 
 function projectUrl(id: string) {
   return `${productionPath}/${id}`
-}
-
-function projectRoute(): string | null {
-  const pathname = window.location.pathname.replace(/\/$/, '')
-  return pathname === productionPath ? null : pathname.slice(productionPath.length + 1)
 }
 
 function errorMessage(error: unknown) {
@@ -275,29 +270,19 @@ function ProductionWorkspace({ project, locked, mutate }: {
 
 type ScreenData = { route: null; projects: ProductionState[] } | { route: string; project: ProductionDetail }
 
-export default function ProductionStudio() {
-  const [route, setRoute] = useState(projectRoute)
+export default function ProductionStudio({ projectId }: { projectId?: string }) {
+  const route = projectId ?? null
   const [screen, setScreen] = useState<ScreenData>()
   const [reload, setReload] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string }>()
+  const [refreshing, setLoading] = useState(true)
+  const [loadFailure, setLoadFailure] = useState<{ route: string | null; message: string }>()
+  const [feedback, setFeedback] = useState<{ route: string | null; kind: 'error' | 'success'; message: string }>()
   const [pending, setPending] = useState(loadPendingProduction)
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
   const activeScreen = screen?.route === route ? screen : undefined
-
-  useEffect(() => {
-    const onPopState = () => {
-      setRoute(projectRoute())
-      setLoading(true)
-      setLoadError('')
-      setFeedback(undefined)
-      setReload(value => value + 1)
-    }
-    window.addEventListener('popstate', onPopState)
-    return () => window.removeEventListener('popstate', onPopState)
-  }, [])
+  const loadError = loadFailure?.route === route ? loadFailure.message : ''
+  const loading = refreshing || (!activeScreen && !loadError)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -309,9 +294,12 @@ export default function ProductionStudio() {
         const next = route === null
           ? { route, projects: await listProductions(controller.signal) }
           : { route, project: await readProduction(route, controller.signal) }
-        if (!controller.signal.aborted) setScreen(next)
+        if (!controller.signal.aborted) {
+          setScreen(next)
+          setLoadFailure(undefined)
+        }
       } catch (error) {
-        if (!controller.signal.aborted) setLoadError(errorMessage(error))
+        if (!controller.signal.aborted) setLoadFailure({ route, message: errorMessage(error) })
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
@@ -329,7 +317,7 @@ export default function ProductionStudio() {
 
   function refresh() {
     setLoading(true)
-    setLoadError('')
+    setLoadFailure(undefined)
     setReload(value => value + 1)
   }
 
@@ -342,23 +330,22 @@ export default function ProductionStudio() {
     storePendingProduction(command)
     try {
       const result = await verifyProductionMutation(command)
-      if (projectRoute() !== result.id) {
-        window.history.pushState(null, '', projectUrl(result.id))
-        setRoute(result.id)
-        setLoading(true)
+      const currentPath = window.location.pathname.replace(/\/$/, '')
+      if (currentPath === (route ? projectUrl(route) : productionPath) && route !== result.id) {
+        navigate(projectUrl(result.id))
       }
       setScreen({ route: result.id, project: result })
-      setLoadError('')
+      setLoadFailure(undefined)
       setPending(null)
       storePendingProduction(null)
-      setFeedback({ kind: 'success', message: 'Operação registrada e estado confirmado pela API.' })
+      setFeedback({ route: result.id, kind: 'success', message: 'Operação registrada e estado confirmado pela API.' })
     } catch (error) {
       if (error instanceof ProductionApiError && error.code && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) {
         setPending(null)
         storePendingProduction(null)
         refresh()
       }
-      setFeedback({ kind: 'error', message: errorMessage(error) })
+      setFeedback({ route, kind: 'error', message: errorMessage(error) })
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -372,7 +359,6 @@ export default function ProductionStudio() {
   const locked = busy || pending !== null || loading || !!loadError
 
   return <div className="production-studio">
-    <ProductionNavigation section="projects" />
     <main className="production-main">
       {route !== null && <a className="production-back" href={productionPath}>← Todas as produções</a>}
       <div className="production-intro">
@@ -384,7 +370,7 @@ export default function ProductionStudio() {
       </div>
       {loading && <p className="production-feedback" role="status">Consultando {route === null ? 'produções' : 'produção'}…</p>}
       {loadError && <p className="production-feedback is-error" role="alert">{loadError}</p>}
-      {feedback && <p className={`production-feedback is-${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
+      {feedback && feedback.route === route && <p className={`production-feedback is-${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
       {pending && <div className="production-feedback production-pending">
         <p role="status">{busy ? `Confirmando ${mutationLabels[pending.mutation.operation]}…`
           : `Há uma confirmação pendente para ${mutationLabels[pending.mutation.operation]}.`}</p>

@@ -29,4 +29,16 @@ public sealed class MotionStoreTests
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
+
+    [Fact]
+    public void Audio_intervals_must_fit_the_track_from_the_same_project()
+    {
+        var assetId = Guid.NewGuid();
+        var document = new MotionDocument(MotionDocument.ContractName, 2, 30, "#111111", [],
+            [new(Guid.NewGuid(), "Cena", 30, "#111111", [], "cut", 0)], new(assetId, 8, 20, 14, 1, 0, 0));
+        Assert.Throws<ArgumentException>(() => MotionStore.ValidateAssets(document, []));
+        var asset = new MotionAsset(assetId, "trilha.wav", "audio", "audio/wav", 25);
+        Assert.Throws<ArgumentException>(() => MotionStore.ValidateAssets(document, [asset]));
+        MotionStore.ValidateAssets(document, [asset with { DurationFrames = 26 }]);
+    }
 }

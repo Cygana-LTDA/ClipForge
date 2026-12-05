@@ -1,0 +1,103 @@
+.modal.download-batch-modal {
+  width: min(760px, 100%);
+}
+
+.download-batch {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.download-batch :is(label, fieldset, .download-batch-draft) {
+  min-width: 0;
+}
+
+.download-batch :is(p, ul) {
+  margin: 0;
+}
+
+.download-batch-paste, .download-batch-draft, .download-batch-history {
+  display: grid;
+  gap: .75rem;
+}
+
+.download-batch-paste > button, .download-batch-draft > button {
+  justify-self: start;
+}
+
+.download-batch fieldset {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--workspace-line, #303543);
+  padding: .65rem 0 0;
+}
+
+.download-batch fieldset legend {
+  padding: 0 .4rem 0 0;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.download-batch-row, .download-batch-actions {
+  display: flex;
+  align-items: end;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.download-batch-row label {
+  flex: 1 1 12rem;
+}
+
+.download-batch-formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .6rem;
+  margin-block: .65rem;
+}
+
+.download-batch .download-batch-authorization {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  justify-content: start;
+}
+
+.download-batch .download-batch-authorization input {
+  width: auto;
+}
+
+.download-batch-history {
+  border-top: 1px solid var(--workspace-line, #303543);
+  padding-top: .85rem;
+}
+
+.download-batch-results {
+  list-style: none;
+  padding: 0;
+}
+
+.download-batch-results > li {
+  display: grid;
+  gap: .4rem;
+  padding-block: .7rem;
+  border-bottom: 1px solid var(--workspace-line, #303543);
+}
+
+.download-batch-results :is(strong, .download-batch-url) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.download-batch-results progress {
+  width: 100%;
+}
+
+.download-batch-url {
+  font-size: .85rem;
+  color: var(--workspace-muted, #a4acbc);
+}
+
+.download-batch-error {
+  color: var(--danger, #ff8e97);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,11 @@
+.radar-reference-panel { display: grid; gap: .65rem; margin-top: .75rem; }
+.radar-reference-panel :is(p, h4) { margin: 0; }
+.radar-reference-panel > button { justify-self: start; }
+.radar-reference-panel label.radar-reference-check { display: flex; align-items: center; gap: .55rem; }
+.radar-reference-panel label.radar-reference-check input { width: auto; min-height: auto; }
+.radar-reference-list { margin: 0; padding: 0; list-style: none; }
+.radar-reference-list > li { display: grid; gap: .4rem; padding-block: .7rem; border-top: 1px solid var(--radar-line); overflow-wrap: anywhere; }
+.radar-reference-list :is(progress, fieldset) { width: 100%; }
+.radar-reference-list fieldset { display: grid; gap: .55rem; min-width: 0; margin: 0; border: 0; padding: .35rem 0 0; }
+.radar-reference-fields { display: grid; gap: .55rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+.radar-reference-batch { display: grid; gap: .45rem; margin-top: .4rem; border-top: 1px solid var(--radar-line); padding-top: .75rem; }

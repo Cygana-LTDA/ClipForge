@@ -91,3 +91,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.opportunity-charts { margin-bottom: 24px; }
+.opportunity-charts h3 { margin-top: 20px; }
+.opportunity-charts > label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opportunity-charts > label select { width: auto; max-width: 100%; }
+.opportunity-bar-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.opportunity-bar-list li { display: grid; grid-template-columns: minmax(115px, 1fr) minmax(46px, 3fr) minmax(72px, auto); gap: 10px; align-items: center; padding: 7px 0; font-size: 14px; }
+.opportunity-bar-list li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.opportunity-bar { display: block; height: 6px; border-radius: 4px; background: var(--studio-line); overflow: hidden; }
+.opportunity-bar > span { display: block; height: 100%; background: var(--studio-accent); border-radius: inherit; }
+.opportunity-bar-signals li { grid-template-columns: minmax(120px, 2fr) minmax(46px, 1fr) minmax(82px, auto); }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Radar de Conteúdo do ClipForge"
+  short_description: "Pesquisa tendências e registra pautas no ClipForge"
+  default_prompt: "Use $clipforge-content-radar para fazer uma rodada no modo Clipes e mostrar o resultado de cada etapa."

@@ -58,7 +58,9 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
         var compositor = Path.Combine(root, "frontend", "src", "motion", "canvas.mjs");
         if (!File.Exists(renderer) || !File.Exists(compositor))
             throw new InvalidOperationException("Arquivos do compositor local não encontrados na instalação do ClipForge.");
-        var used = assets.Where(asset => document.Layers.Any(layer => layer.AssetId == asset.Id))
+        var assetIds = document.AllLayers().Where(layer => layer.AssetId.HasValue).Select(layer => layer.AssetId!.Value).ToHashSet();
+        if (document.Audio is { } audio) assetIds.Add(audio.AssetId);
+        var used = assets.Where(asset => assetIds.Contains(asset.Id))
             .Select(asset => new MotionRenderAsset(asset.Id, asset.Kind, store.AssetFile(request.ProjectId, asset))).ToArray();
         var input = Path.Combine(store.RenderPath(jobId), "render-input.json");
         var temporary = Path.Combine(store.RenderPath(jobId), "partial.mp4");
@@ -75,9 +77,10 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
                 Report, null, ct, root, TimeSpan.FromMinutes(15));
             var probe = await media.ProbeAsync(temporary, ct);
             if (!probe.HasVideo || probe.VideoCodec != "h264" || probe.Width != MotionDocument.Width || probe.Height != MotionDocument.Height ||
+                probe.HasAudio != (document.Audio is not null) || (probe.HasAudio && probe.AudioCodec != "aac") ||
                 Math.Abs(probe.Fps - MotionDocument.Fps) > 0.01 ||
                 Math.Abs(probe.DurationSeconds - document.DurationFrames / (double)MotionDocument.Fps) > 0.05)
-                throw new InvalidOperationException("O MP4 gerado não corresponde às dimensões, FPS ou duração da revisão.");
+                throw new InvalidOperationException("O MP4 gerado não corresponde às dimensões, FPS, duração ou trilha da revisão.");
             ct.ThrowIfCancellationRequested();
             File.Move(temporary, Output(jobId), false);
         }

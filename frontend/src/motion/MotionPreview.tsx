@@ -1,22 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { API } from './api'
-import { HEIGHT, WIDTH, loadMedia, paintFrame, transformAt } from './canvas.mjs'
+import { AUDIO_RATE, FPS, HEIGHT, WIDTH, activeSceneAt, audioPlan, audioVolumeAt, loadMedia, paintFrame, transformAt } from './canvas.mjs'
 import type { Asset, Composition, Layer, Transform } from './types'
 
 type Props = {
   projectId: string; composition: Composition; assets: Asset[]; frame: number
-  selected?: Layer; onMove: (value: Partial<Transform>) => void; playing: boolean
+  selected?: Layer; sceneId?: string; onMove: (value: Partial<Transform>) => void; playing: boolean
 }
 
-export default function MotionPreview({ projectId, composition, assets, frame, selected, onMove, playing }: Props) {
+export default function MotionPreview({ projectId, composition, assets, frame, selected, sceneId, onMove, playing }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const audioElement = useRef<HTMLAudioElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const chain = useRef(Promise.resolve())
   const drag = useRef<{ pointerId: number; x: number; y: number; from: Transform; mode: 'move' | 'resize' } | null>(null)
   const [media, setMedia] = useState(new Map<string, HTMLImageElement | HTMLVideoElement>())
   const [error, setError] = useState('')
-  const assetKey = assets.map(asset => asset.id + '/' + asset.kind).join(',')
+  const [audioError, setAudioError] = useState('')
+  const audioId = composition.audio?.assetId
+  const mediaPath = API + '/motion/projects/' + projectId + '/assets/'
+  const assetKey = assets.filter(asset => asset.kind !== 'audio').map(asset => asset.id + '/' + asset.kind).join(',')
   const sources = useMemo(() => assetKey ? assetKey.split(',').map(source => source.split('/')) : [], [assetKey])
 
   useEffect(() => {
@@ -42,8 +46,28 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
     return () => { active = false }
   }, [composition, frame, media])
 
-  const position = selected && !playing && frame >= selected.startFrame && frame < selected.endFrame
-    ? transformAt(selected.keys, frame - selected.startFrame) : undefined
+  const track = useMemo(() => audioPlan(composition), [composition])
+  useEffect(() => {
+    const media = audioElement.current
+    if (!media || !track) return
+    const sample = frame * AUDIO_RATE / FPS
+    if (!playing || sample < track.start || sample >= track.start + track.length) {
+      if (!media.paused) media.pause()
+      return
+    }
+    const time = (track.source + sample - track.start) / AUDIO_RATE
+    media.volume = audioVolumeAt(track, sample)
+    if (media.paused || Math.abs(media.currentTime - time) > 0.12) media.currentTime = time
+    if (media.paused) void media.play().catch(error => {
+      if (error.name !== 'AbortError') setAudioError('Não foi possível reproduzir a trilha na prévia.')
+    })
+  }, [audioId, frame, playing, track])
+
+  const active = activeSceneAt(composition, frame)
+  const relative = active ? active.relative : frame
+  const visibleScene = !active || (active.scene.id === sceneId && active.relative >= active.scene.transitionFrames)
+  const position = selected && !playing && visibleScene && relative >= selected.startFrame && relative < selected.endFrame
+    ? transformAt(selected.keys, relative - selected.startFrame) : undefined
 
   function begin(event: PointerEvent<HTMLButtonElement>, mode: 'move' | 'resize') {
     if (!position) return
@@ -71,6 +95,8 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   }
 
   return <div className="motion-preview">
+    {audioId && <audio key={audioId} ref={audioElement} preload="auto" src={mediaPath + audioId}
+      onCanPlay={() => setAudioError('')} onError={() => setAudioError('A trilha não abriu na prévia.')} />}
     <div className="motion-stage" ref={stage}>
       <canvas aria-label="Prévia vertical da composição" width={360} height={640} ref={canvas} />
       {position && selected && <>
@@ -84,6 +110,6 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
           onPointerDown={event => begin(event, 'resize')} onPointerMove={move} onLostPointerCapture={() => { drag.current = null }} />
       </>}
     </div>
-    {error && <p role="alert" className="motion-error">{error}</p>}
+    {(error || audioError) && <p role="alert" className="motion-error">{error || audioError}</p>}
   </div>
 }

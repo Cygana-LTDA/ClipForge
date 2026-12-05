@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ClipForge.Api.Services.Timeline;
 
 public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFactory, AppPaths paths, TimeProvider clock,
-    INarrativeRenderer renderer, VisualAssetStorage visualAssetStorage, IExternalProcessRunner processes) : IApprovedTimelineOutput
+    INarrativeRenderer renderer, VisualAssetStorage visualAssetStorage) : IApprovedTimelineOutput
 {
     private const string Approved = "approved";
     private const string Rejected = "rejected";
@@ -47,7 +47,9 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
                 var selections = await CurrentVisualSelectionsAsync(db, narration.ScriptRevisionId, token);
                 RequireCurrentVisuals(document, selections);
                 await ResolveSourcesAsync(db, id, narration, document, token);
-                await ReadMusicAsync(db, id, document, token);
+                // Existing receipts and revisions remain readable, but a new revision cannot select a soundtrack.
+                if (document.Music is not null)
+                    throw BadRequest("timeline_music_retired", "Uma nova revisão da timeline narrativa deve ser salva sem música.");
                 var revision = new TimelineRevision
                 {
                     Id = Guid.NewGuid(), ProductionProjectId = id, NarrationRevisionId = narration.Id, ScriptRevisionId = narration.ScriptRevisionId,

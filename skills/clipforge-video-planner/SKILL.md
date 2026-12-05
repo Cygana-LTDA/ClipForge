@@ -7,7 +7,7 @@ metadata:
 
 # Planejar vídeos no ClipForge
 
-Leia o Marco 2B em `docs/production-roadmap.md` e a [referência da API e do navegador](references/video-planning.md). Fixe a instância local e o ID da pauta antes de escrever. Se a busca retornar mais de um resultado plausível, apresente título, tema, série, estado e link para resolver a identidade. Uma pauta pode começar por título e tema, sem vínculo com oportunidade.
+Leia o Marco 2B em `docs/production-roadmap.md` e a [referência da API e do navegador](references/video-planning.md). Fixe a instância local e o ID da pauta antes de escrever. Se a busca retornar mais de um resultado plausível, apresente título, tema, série, estado e link para resolver a identidade. Uma pauta pode começar por título e tema, sem vínculo com oportunidade. Em **Planejamento → Sugestões de pauta**, use uma oportunidade ou uma ideia do Radar para preencher o formulário. Confira a origem e confirme **Criar pauta** para gravar.
 
 ## Planejar e aplicar
 

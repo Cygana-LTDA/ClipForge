@@ -65,6 +65,20 @@
 .motion-job { margin-bottom: 12px; }
 .motion-error { color: #ffadad; overflow-wrap: anywhere; }
 .motion-editor-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.motion-scenes, .motion-audio { display: grid; gap: 12px; border-block-start: 1px solid var(--motion-border); margin: 14px 0; padding-top: 13px; }
+.motion-scenes h2, .motion-audio h2 { margin: 0; }
+.motion-scenes-list { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; margin: 0; padding: 0; }
+.motion-scenes-list li { min-width: 0; max-width: 100%; }
+.motion-scenes-list button { min-height: 39px; display: flex; align-items: center; gap: 10px; text-align: start; }
+.motion-scenes-list button span { overflow-wrap: anywhere; }
+.motion-scenes-list button small { color: var(--workspace-muted); white-space: nowrap; }
+.motion-scene-settings, .motion-scene-create { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; align-items: end; }
+.motion-scene-create { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), max-content)); }
+.motion-scene-create input[type="file"], .motion-scene-create select { max-width: 100%; }
+.motion-timeline-scenes { display: flex; gap: 4px; margin: 8px 0; overflow-x: auto; }
+.motion-timeline-scenes button { flex-basis: 0; min-width: 34px; padding-inline: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.motion-legacy { margin: 0 0 14px; }
 @media (max-width: 900px) {
   .motion-workspace { grid-template-columns: 1fr 1.5fr; }
   .motion-inspector { grid-column: 1 / -1; }

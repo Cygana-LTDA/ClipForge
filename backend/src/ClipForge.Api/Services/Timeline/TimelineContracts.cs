@@ -13,10 +13,6 @@ public sealed record EnqueueTimelineJobRequest(Guid RevisionId, string? Mode, Pr
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReviewTimelineOutputRequest(string? Decision, bool Confirmed, string? Reason = null, ProductionActor? Actor = null);
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ImportTimelineMusicRequest(string? Title, string? Creator, string? License, string? Authorization, bool Authorized,
-    string? SourceUrl = null, ProductionActor? Actor = null);
-
 public sealed record TimelineSceneSpan(Guid ParagraphId, int StartFrame, int FrameCount, string Text, string VisualTitle, string VisualKind, int SpeechFrameCount);
 public sealed record TimelineTemplate(TimelineDocument Document, IReadOnlyList<TimelineSceneSpan> SceneSpans);
 public record TimelineRevisionSummary(Guid Id, int Number, Guid NarrationRevisionId, Guid ScriptRevisionId,

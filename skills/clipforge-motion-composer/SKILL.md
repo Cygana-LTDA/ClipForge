@@ -1,21 +1,21 @@
 ---
 name: clipforge-motion-composer
-description: Cria, edita, revisa e exporta composições verticais no ClipForge com camadas de texto, formas, imagens, vídeo e quadros-chave. Use quando o pedido for produzir motion de interface, apresentações curtas ou cenas gráficas editáveis no compositor local.
+description: Cria, edita, revisa e exporta carrosséis em vídeo no ClipForge. Use para montar cards verticais, títulos animados, transições e trilhas locais em um MP4 com revisões imutáveis.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
-# Composições verticais no ClipForge
+# Carrossel em vídeo no ClipForge
 
-Use **Composições verticais** em `/motion`. Para editar cortes de mídia com transcrição, use o editor de cortes. Para reprocessar um anúncio com kit de marca, prévia de cor ou cache de estágios, siga a [skill de anúncios verticais](../clipforge-vertical-ad/SKILL.md).
+Use **Carrossel em vídeo** em `/motion`. Para editar cortes de mídia com transcrição, use **Edição** em `/editing`. Para reprocessar um anúncio com kit de marca, prévia de cor ou cache de estágios, siga a [skill de anúncios verticais](../clipforge-vertical-ad/SKILL.md).
 
-## Montar a composição
+## Montar o carrossel
 
-1. Confirme texto, materiais e duração pelo briefing. Se o usuário pedir uma demonstração, a cena de exemplo de seis segundos serve para conferir a mecânica. Em uma composição existente, abra o projeto e confira a revisão antes de editar.
-2. Trabalhe em 1080 × 1920 a 30 fps. Use as primeiras camadas para o fundo e as últimas para o primeiro plano. Importe PNG, JPEG e MP4 H.264 locais cujo uso o usuário autorizou. Uma camada de vídeo fornece imagem à composição e a exportação sai silenciosa.
-3. Escolha a entrada e a saída de cada camada e posicione o cursor no quadro que quer editar. A posição, a escala e a opacidade são interpoladas entre quadros-chave. Um cartão pode entrar com opacidade zero e escalar até o tamanho final em 12 a 20 quadros. Use desaceleração ao chegar ao quadro final quando quiser suavizar a parada.
-4. Confira a reprodução e os quadros antes, durante e depois de cada movimento. Verifique recorte do texto, sobreposição, tempo de leitura e se o elemento para onde deveria. Salve a revisão usada para a prévia. Quando o pedido for por um plano, entregue o plano em quadros sem criar um projeto.
-5. Para exportar, use **Exportar MP4** na revisão escolhida e acompanhe até o job terminar. Confira o resultado e informe a revisão e o arquivo entregue. A publicação externa exige autorização própria.
+1. Confirme texto, materiais e duração pelo briefing. Crie o carrossel ou comece com as duas cenas de exemplo. Para editar um carrossel existente, confira a revisão antes de escrever.
+2. Em **Cenas**, escolha a ordem, a duração e a transição de entrada de cada card. Use **Título animado** ou **Cartão de destaque** como ponto de partida. Cada modelo mantém suas camadas editáveis. Revise a leitura de cada card antes de reduzir sua duração.
+3. Organize as camadas de trás para frente. PNG, JPEG e MP4 H.264 locais podem servir de material visual. Cada cena usa quadros-chave de posição, escala e opacidade. Para uma entrada curta, comece com opacidade zero e chegue à posição final em 12 a 20 quadros com desaceleração.
+4. Em **Trilha de áudio**, use um MP3, WAV PCM ou M4A AAC autorizado. Confira a entrada, a saída, o recorte na fonte, o nível e os fades. Faça a escuta junto com a prévia. Revisões v1 conservam o render silencioso. A ação **Organizar em cenas e adicionar áudio** prepara uma nova revisão v2 quando for preciso.
+5. Confira a prévia antes, durante e depois de cada transição e verifique a trilha junto com os movimentos. Use **Exportar MP4**, aguarde a conclusão do job e confira o arquivo. Registre a revisão exata. A publicação externa exige autorização própria.
 
 ## Operar pela API
 

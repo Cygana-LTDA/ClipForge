@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import ProductionNavigation from './ProductionNavigation'
 import VerticalAdListening from './VerticalAdListening'
 import VerticalAdMusicPanel from './VerticalAdMusicPanel'
 import VerticalAdPreview from './VerticalAdPreview'
@@ -13,6 +12,7 @@ import type { VerticalAdDetail, VerticalAdSummary } from './verticalAdsApi'
 import './ProductionStudio.css'
 import './ProductionMediaPanels.css'
 import './VerticalAdsStudio.css'
+import { replaceLocation } from './navigation'
 
 const tabs = [
   { id: 'escuta', label: 'Escuta assistida' },
@@ -148,7 +148,7 @@ function WorkspaceDetail({ slug }: { slug: string }) {
     setTab(next)
     const url = new URL(window.location.href)
     url.searchParams.set('aba', next)
-    window.history.replaceState(null, '', url)
+    replaceLocation(url)
     if (focus) tabRefs.current[next]?.focus()
   }
 
@@ -199,7 +199,6 @@ export default function VerticalAdsStudio({ slug }: { slug?: string }) {
   }, [slug])
 
   return <div className="production-studio">
-    <ProductionNavigation section="vertical-ads" />
     <main className="production-main va-main">
       {slug ? <WorkspaceDetail key={slug} slug={slug} /> : <WorkspaceList />}
     </main>

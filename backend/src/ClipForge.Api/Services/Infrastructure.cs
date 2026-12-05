@@ -19,6 +19,7 @@ public sealed class AppPaths
     public AppPaths(string root) { Root = Path.GetFullPath(root); Directory.CreateDirectory(Path.Combine(Root, "database")); Directory.CreateDirectory(Path.Combine(Root, "projects")); Directory.CreateDirectory(Path.Combine(Root, "exports")); Directory.CreateDirectory(ClipsRoot); }
     public string Project(Guid id) => SafeUnderRoot(Path.Combine(Root, "projects", id.ToString("N")));
     public string Clip(Guid id) => SafeUnderRoot(Path.Combine(Root, "exports", id.ToString("N")));
+    public string AudioDownload(Guid id) => SafeUnderRoot(Path.Combine(Root, "audio-downloads", id.ToString("N")));
     public string ProjectClips(string projectName)
     {
         var candidate = ProjectClipsPath(projectName);
@@ -50,7 +51,7 @@ public sealed class AppPaths
         return full;
     }
 
-    private static string SanitizeDirectoryName(string value)
+    internal static string SanitizeDirectoryName(string value)
     {
         var sanitized = string.Concat((string.IsNullOrWhiteSpace(value) ? "Projeto" : value.Trim())
             .Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim().TrimEnd('.');
@@ -81,17 +82,26 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
         if (!process.Start()) throw new InvalidOperationException($"Não foi possível iniciar {executable}.");
         var stdoutTask = ReadLinesAsync(process.StandardOutput, stdout, onStandardOutput);
         var stderrTask = ReadLinesAsync(process.StandardError, stderr, onStandardError);
+        var outputTask = Task.WhenAll(stdoutTask, stderrTask);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(timeout ?? TimeSpan.FromHours(6));
         try
         {
             await process.WaitForExitAsync(timeoutCts.Token);
-            await Task.WhenAll(stdoutTask, stderrTask);
+            await outputTask.WaitAsync(timeoutCts.Token);
         }
         catch (OperationCanceledException)
         {
-            try { process.Kill(true); } catch { }
-            try { await Task.WhenAll(stdoutTask, stderrTask); } catch { }
+            try
+            {
+                ProcessTreeKiller.Kill(process);
+                // Leave time for the process to release files without hanging on inherited output pipes.
+                await Task.WhenAll(process.WaitForExitAsync(CancellationToken.None), outputTask).WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            catch (Exception error)
+            {
+                logger.LogDebug(error, "Não foi possível aguardar o encerramento de {Executable}.", executable);
+            }
             throw;
         }
         var result = new ProcessResult(process.ExitCode, stdout.ToString(), stderr.ToString());

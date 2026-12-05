@@ -91,6 +91,105 @@ public sealed class ValidationTests
 
 public sealed class YoutubeDownloadTests
 {
+    [Theory]
+    [InlineData("https://www.instagram.com/reel/Df28ijgS5Zy/?dmpr=tracking", MediaProviders.Instagram)]
+    [InlineData("https://instagram.com/studio/p/Example_123/", MediaProviders.Instagram)]
+    [InlineData("https://www.tiktok.com/@studio/video/7234567890123456789", MediaProviders.TikTok)]
+    [InlineData("https://vm.tiktok.com/Example2/", MediaProviders.TikTok)]
+    [InlineData("https://vt.tiktok.com/Example2/", MediaProviders.TikTok)]
+    [InlineData("https://www.tiktok.com/t/Example2/", MediaProviders.TikTok)]
+    [InlineData("https://www.instagram.com/stories/studio/123", null)]
+    [InlineData("https://www.instagram.com/reels/audio/123", null)]
+    [InlineData("https://www.instagram.com.evil.test/reel/123", null)]
+    [InlineData("https://www.instagram.com:8443/reel/123", null)]
+    [InlineData("https://user@www.instagram.com/reel/123", null)]
+    [InlineData("https://www.tiktok.com/@studio", null)]
+    [InlineData("https://www.tiktok.com/@studio/photo/123", null)]
+    [InlineData("https://vimeo.com/80945086", MediaProviders.Vimeo)]
+    [InlineData("https://player.vimeo.com/video/80945086", MediaProviders.Vimeo)]
+    [InlineData("https://www.dailymotion.com/video/x8u4jq7", MediaProviders.Dailymotion)]
+    [InlineData("https://vimeo.com/channels/example", null)]
+    [InlineData("https://www.dailymotion.com/playlist/x8u4jq7", null)]
+    [InlineData("https://www.youtube.com:444/watch?v=YE7VzlLtp-4", null)]
+    [InlineData("https://guest@vimeo.com/80945086", null)]
+    public void Provider_detection_accepts_single_video_links(string url, string? expected) =>
+        Assert.Equal(expected, YoutubeDownloadService.ProviderFor(url));
+
+    [Fact]
+    public async Task Instagram_metadata_allows_unknown_duration_and_uses_only_the_instagram_extractor()
+    {
+        const string url = "https://www.instagram.com/reel/Df28ijgS5Zy/";
+        var json = """{"id":"Df28ijgS5Zy","duration":null,"view_count":null,"formats":[{"vcodec":"vp9","height":1080},{"vcodec":"h264","height":null}],"webpage_url":"https://example.test/video"}""";
+        var runner = new StubProcessRunner((executable, _, _) => Task.FromResult(
+            executable == "deno" ? new ProcessResult(0, "deno 2.5.0\n", "") : new ProcessResult(0, json, "")));
+
+        var metadata = await CreateService(runner).GetMetadataAsync(url, default);
+
+        Assert.Equal(MediaProviders.Instagram, metadata.Provider);
+        Assert.Equal(0, metadata.DurationSeconds);
+        Assert.Equal(url, metadata.WebpageUrl);
+        Assert.Equal(["best", "1080p"], metadata.AvailableQualities);
+        var lookup = Assert.Single(runner.Calls, call => call.Arguments.Contains("--use-extractors"));
+        Assert.Contains("Instagram", lookup.Arguments);
+    }
+
+    [Fact]
+    public async Task Collections_are_rejected_before_import()
+    {
+        var runner = new StubProcessRunner((executable, _, _) => Task.FromResult(executable == "deno"
+            ? new ProcessResult(0, "deno 2.5.0\n", "")
+            : new ProcessResult(0, """{"id":"post","entries":[{"id":"one"},{"id":"two"}]}""", "")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            CreateService(runner).GetMetadataAsync("https://www.instagram.com/p/post/", default));
+    }
+
+    [Fact]
+    public async Task Audio_mode_prefers_an_audio_stream_and_promotes_mp3_from_its_own_staging_directory()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipforge-audio-" + Guid.NewGuid());
+        var jobId = Guid.NewGuid();
+        var finalPath = Path.Combine(folder, "audio.mp3");
+        var runner = new StubProcessRunner(
+            (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
+            streamWithCallbacks: (_, arguments, _, _, _) =>
+            {
+                var outputIndex = arguments.ToList().IndexOf("--output");
+                var output = arguments[outputIndex + 1].Replace("%(ext)s", "mp3", StringComparison.Ordinal);
+                Assert.Equal($"audio-{jobId:N}", Path.GetFileName(Path.GetDirectoryName(output)));
+                File.WriteAllBytes(output, [0, 1, 2, 3]);
+                return Task.FromResult(new ProcessResult(0, "", ""));
+            });
+        try
+        {
+            var service = CreateService(runner, new() { ["Youtube:DownloadTempRoot"] = Path.Combine(folder, "temp") });
+            var path = await service.DownloadAudioToFileAsync(
+                "https://www.tiktok.com/@studio/video/7234567890123456789", finalPath, jobId, _ => { }, default);
+
+            Assert.Equal(finalPath, path);
+            Assert.True(File.Exists(finalPath));
+            Assert.Empty(Directory.GetDirectories(Path.Combine(folder, "temp")));
+            var download = Assert.Single(runner.Calls, call => call.Arguments.Contains("--output"));
+            Assert.Contains("TikTok,vm.tiktok", download.Arguments);
+            Assert.Contains("bestaudio/best", download.Arguments);
+            Assert.Contains("--extract-audio", download.Arguments);
+            Assert.Contains("mp3", download.Arguments);
+            Assert.DoesNotContain("--remux-video", download.Arguments);
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public void Historical_api_requests_default_to_video()
+    {
+        var request = JsonSerializer.Deserialize<YoutubeDownloadRequest>(
+            """{"url":"https://youtu.be/abc123","quality":"720p","authorizationConfirmed":true,"authorizationType":"Uso próprio"}""",
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.NotNull(request);
+        Assert.Equal(DownloadFormats.Video, request.Format);
+    }
+
     [Fact]
     public void Downloaded_video_path_uses_the_configured_videos_directory()
     {

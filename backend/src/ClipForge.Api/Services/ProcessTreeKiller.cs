@@ -2,13 +2,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace ClipForge.Api.Services.VerticalAds;
+namespace ClipForge.Api.Services;
 
 /// <summary>
 /// Terminates a process and every descendant. <see cref="Process.Kill(bool)"/> is not enough on Windows when the root
 /// is the venv <c>python.exe</c> launcher: it runs the real interpreter inside a job object that dies with the
-/// launcher, and children that broke away from that job (FFmpeg started by music.py) can no longer be found through
-/// their dead parent. The whole tree is therefore collected from a process snapshot before anything is killed,
+/// launcher, and children outside that job (such as FFmpeg) can no longer be found through their dead parent.
+/// The whole tree is therefore collected from a process snapshot before anything is killed,
 /// leaves first, and the snapshot is repeated to catch processes started during the kill.
 /// </summary>
 internal static class ProcessTreeKiller

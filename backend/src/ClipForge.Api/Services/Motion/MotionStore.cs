@@ -45,7 +45,7 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 100)
             throw new ArgumentException("Informe um nome de até 100 caracteres.");
         MotionValidation.Validate(document);
-        if (document.Layers.Any(layer => layer.AssetId.HasValue))
+        if (document.Audio is not null || document.AllLayers().Any(layer => layer.AssetId.HasValue))
             throw new ArgumentException("Importe os arquivos depois de criar a composição.");
 
         var project = new MotionProject(Guid.NewGuid(), name.Trim(), Guid.NewGuid(), DateTimeOffset.UtcNow);
@@ -108,12 +108,19 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
 
     internal static void ValidateAssets(MotionDocument document, MotionAsset[] assets)
     {
-        foreach (var layer in document.Layers.Where(layer => layer.AssetId.HasValue))
+        foreach (var layer in document.AllLayers().Where(layer => layer.AssetId.HasValue))
         {
             var asset = assets.FirstOrDefault(item => item.Id == layer.AssetId);
             if (asset is null || asset.Kind != layer.Kind ||
                 (asset.Kind == "video" && (long)layer.SourceStartFrame + layer.EndFrame - layer.StartFrame > asset.DurationFrames))
                 throw new ArgumentException($"Arquivo ausente, incompatível ou curto demais na camada “{layer.Name}”.");
+        }
+
+        if (document.Audio is { } audio)
+        {
+            var asset = assets.FirstOrDefault(item => item.Id == audio.AssetId);
+            if (asset?.Kind != "audio" || (long)audio.SourceStartFrame + audio.EndFrame - audio.StartFrame > asset.DurationFrames)
+                throw new ArgumentException("Arquivo de áudio ausente, incompatível ou curto demais para o trecho.");
         }
     }
 
@@ -127,7 +134,10 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
             ".png" => ("png_pipe", "png", "image/png", "image"),
             ".jpg" or ".jpeg" => ("jpeg_pipe", "mjpeg", "image/jpeg", "image"),
             ".mp4" => ("mov", "h264", "video/mp4", "video"),
-            _ => throw new ArgumentException("Use um PNG, JPEG ou MP4 com vídeo H.264.")
+            ".mp3" => ("mp3", "mp3", "audio/mpeg", "audio"),
+            ".wav" => ("wav", "", "audio/wav", "audio"),
+            ".m4a" => ("mov", "aac", "audio/mp4", "audio"),
+            _ => throw new ArgumentException("Use PNG, JPEG, MP4 com H.264, MP3, WAV PCM ou M4A AAC.")
         };
         var assetId = Guid.NewGuid();
         var folder = AssetPath(id, assetId);
@@ -136,20 +146,26 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         string? unpublished = null;
         try
         {
-            await using (var stream = File.Create(incoming))
-                await input.CopyToAsync(stream, ct);
+            await using (var upload = File.Create(incoming))
+                await input.CopyToAsync(upload, ct);
 
             // Force a local demuxer and protocol so an uploaded playlist cannot open other inputs.
+            var audio = type.Kind == "audio";
             var result = await processes.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file",
-                "-f", type.Format, "-show_entries", "stream=codec_name,width,height:format=duration", "-select_streams",
-                "v:0", "-of", "json", incoming], ct, timeout: TimeSpan.FromSeconds(30));
+                "-f", type.Format, "-show_entries", "stream=codec_name,width,height,duration:format=duration", "-select_streams",
+                audio ? "a:0" : "v:0", "-of", "json", incoming], ct, timeout: TimeSpan.FromSeconds(30));
             using var probe = JsonDocument.Parse(result.StandardOutput);
             var streams = probe.RootElement.GetProperty("streams");
-            if (streams.GetArrayLength() != 1 || streams[0].GetProperty("codec_name").GetString() != type.Codec ||
-                streams[0].GetProperty("width").GetInt32() is < 1 or > 4096 ||
-                streams[0].GetProperty("height").GetInt32() is < 1 or > 4096)
+            if (streams.GetArrayLength() != 1)
+                throw new ArgumentException("O arquivo não contém uma trilha compatível.");
+            var stream = streams[0];
+            var codec = stream.GetProperty("codec_name").GetString();
+            if (type.Codec.Length == 0 ? codec?.StartsWith("pcm_", StringComparison.Ordinal) != true : codec != type.Codec)
+                throw new ArgumentException("O codec do arquivo não corresponde ao formato selecionado.");
+            if (!audio && (stream.GetProperty("width").GetInt32() is < 1 or > 4096 ||
+                stream.GetProperty("height").GetInt32() is < 1 or > 4096))
                 throw new ArgumentException("O arquivo não tem uma trilha visual compatível de até 4096 pixels por lado.");
-            var frames = type.Kind == "video" ? VideoFrames(probe.RootElement) : 0;
+            var frames = type.Kind == "image" ? 0 : MediaFrames(probe.RootElement, stream, audio);
             var name = Path.GetFileName(input.FileName);
             var asset = new MotionAsset(assetId, name.Length <= 120 ? name : name[..120], type.Kind, type.Mime, frames);
             var destination = AssetFile(id, asset);
@@ -161,7 +177,7 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         }
         catch (ProcessFailedException)
         {
-            throw new ArgumentException("O FFprobe não conseguiu ler o arquivo visual.");
+            throw new ArgumentException("O FFprobe não conseguiu ler o arquivo local.");
         }
         finally
         {
@@ -170,13 +186,17 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         }
     }
 
-    private static int VideoFrames(JsonElement probe)
+    private static int MediaFrames(JsonElement probe, JsonElement stream, bool audio)
     {
-        if (!probe.TryGetProperty("format", out var format) || !format.TryGetProperty("duration", out var value) ||
-            !double.TryParse(value.GetString(), System.Globalization.CultureInfo.InvariantCulture, out var duration) ||
-            !double.IsFinite(duration) || duration * MotionDocument.Fps < 1)
-            throw new ArgumentException("A duração do vídeo é inválida.");
-        return (int)Math.Min(int.MaxValue, Math.Floor(duration * MotionDocument.Fps + 0.000001));
+        // The track duration avoids accepting an audio interval covered only by a longer container.
+        if (!audio || !stream.TryGetProperty("duration", out var value) || value.GetString() is null or "N/A")
+            value = probe.TryGetProperty("format", out var format) && format.TryGetProperty("duration", out var duration)
+                ? duration : default;
+        if (value.ValueKind != JsonValueKind.String ||
+            !double.TryParse(value.GetString(), System.Globalization.CultureInfo.InvariantCulture, out var seconds) ||
+            !double.IsFinite(seconds) || seconds * MotionDocument.Fps < 1)
+            throw new ArgumentException("A duração da trilha é inválida.");
+        return (int)Math.Min(int.MaxValue, Math.Floor(seconds * MotionDocument.Fps + 0.000001));
     }
 
     internal string AssetFile(Guid project, MotionAsset asset) => Path.Combine(AssetPath(project, asset.Id), asset.ContentType switch
@@ -184,7 +204,10 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         "image/png" => "source.png",
         "image/jpeg" => "source.jpg",
         "video/mp4" => "source.mp4",
-        _ => throw new InvalidOperationException("Tipo do arquivo visual inválido.")
+        "audio/mpeg" => "source.mp3",
+        "audio/wav" => "source.wav",
+        "audio/mp4" => "source.m4a",
+        _ => throw new InvalidOperationException("Tipo de mídia inválido.")
     });
 
     internal static async Task<T?> ReadAsync<T>(string file, CancellationToken ct) where T : class

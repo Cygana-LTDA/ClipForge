@@ -394,11 +394,15 @@ public static class JobKinds
     public const string Render = "render";
     public const string NarrativeRender = "narrative_render";
     public const string Download = "download";
+    public const string DownloadAudio = "download_audio";
+    public const string DownloadReference = "download_reference";
     // Remix of an already rendered vertical ad with another licensed track (music.py apply); light-to-medium FFmpeg work.
     public const string VerticalAdMusic = "vertical_ad_music";
     public const string MotionRender = "motion_render";
     // Kept only to recognize and terminate persisted jobs created before local selection was removed.
     public const string Analyze = "analyze";
+
+    public static bool IsDownload(string kind) => kind is Download or DownloadAudio or DownloadReference;
 }
 public static class AnalysisStatuses { public const string Queued = "queued"; public const string Running = "running"; public const string Completed = "completed"; public const string CompletedWithErrors = "completed_with_errors"; public const string Failed = "failed"; public const string Cancelled = "cancelled"; }
 public static class AnalysisChunkStatuses { public const string Pending = "pending"; public const string Running = "running"; public const string Completed = "completed"; public const string Failed = "failed"; }
@@ -413,6 +417,10 @@ public static class MediaProviders
 {
     public const string Youtube = "youtube";
     public const string Twitch = "twitch";
+    public const string TikTok = "tiktok";
+    public const string Instagram = "instagram";
+    public const string Vimeo = "vimeo";
+    public const string Dailymotion = "dailymotion";
 }
 public static class DiscoveryStates { public const string Discovered = "discovered"; public const string Approved = "approved"; public const string Ignored = "ignored"; }
 public static class DiscoveredMediaTypes { public const string Video = "video"; public const string Short = "short"; public const string Live = "live"; public const string Replay = "replay"; public const string Unknown = "unknown"; }
@@ -428,7 +436,14 @@ public sealed record CreateClipRequest(string? Title, double StartSeconds, doubl
     string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null);
 public sealed record CreateClipBatchRequest(IReadOnlyList<CreateClipRequest> Clips, string? RequestId = null);
 public sealed record YoutubeMetadataRequest(string Url);
-public sealed record YoutubeDownloadRequest(string Url, string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
+public static class DownloadFormats
+{
+    public const string Video = "video";
+    public const string Audio = "audio";
+}
+
+public sealed record YoutubeDownloadRequest(string Url, string? Quality, bool AuthorizationConfirmed, string AuthorizationType, string? AuthorizationNotes,
+    string Format = DownloadFormats.Video);
 public sealed record ChannelPreviewRequest(string Url, bool IncludeShorts = false, int Limit = 30);
 public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorName, bool IncludeShorts = false, int PollIntervalMinutes = 45, int MinimumDurationSeconds = 0);
 public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);

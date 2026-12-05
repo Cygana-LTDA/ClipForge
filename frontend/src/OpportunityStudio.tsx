@@ -10,6 +10,7 @@ import type {
 } from './opportunityApi'
 import { ProductionApiError } from './productionApi'
 import './OpportunityStudio.css'
+import { navigate } from './navigation'
 
 const sources: Record<Source, string> = { manual: 'Manual', google_trends: 'Google Trends', vidiq: 'vidIQ' }
 const statuses: Record<OpportunityStatus, string> = {
@@ -77,6 +78,58 @@ function ObservationCard({ observation, source }: { observation: Observation; so
       <p>SHA-256 <code>{observation.payload.sha256}</code></p>
     </details>}
   </article>
+}
+
+type HistoryMetric = 'searchVolume' | 'competitionScore' | 'providerOverallScore' | 'rank'
+
+function ObservationCharts({ item, observations }: { item: Opportunity; observations: Observation[] }) {
+  const choices: { key: HistoryMetric; label: string; upper?: number }[] = [
+    { key: 'searchVolume', label: item.source === 'google_trends' ? 'Piso de buscas estimado' : 'Volume de busca' },
+    { key: 'competitionScore', label: 'Competição vidIQ', upper: 100 },
+    { key: 'providerOverallScore', label: 'Pontuação vidIQ', upper: 100 },
+    { key: 'rank', label: 'Prioridade no ClipForge', upper: 100 },
+  ]
+  const [metric, setMetric] = useState<HistoryMetric>()
+  const valueFor = (observation: Observation, key: HistoryMetric) => key === 'rank'
+    ? observation.rank.signals.length ? observation.rank.score : null : observation[key]
+  const available = choices.filter(choice => observations.some(observation => valueFor(observation, choice.key) != null))
+  const current = available.find(choice => choice.key === metric) ?? available[0]
+  const entries = observations.toSorted((left, right) => right.observedAt.localeCompare(left.observedAt)).slice(0, 12)
+  const scale = Math.max(1, current?.upper ?? 0, ...entries.map(entry => current ? valueFor(entry, current.key) ?? 0 : 0))
+  const latest = item.latestObservation.rank.signals
+  return <section className="production-panel opportunity-charts" aria-labelledby="opportunity-charts">
+    <h2 id="opportunity-charts">Comparar observações</h2>
+    {current ? <>
+      <label>Métrica <select value={current.key} onChange={event => setMetric(event.target.value as HistoryMetric)}>
+        {available.map(choice => <option value={choice.key} key={choice.key}>{choice.label}</option>)}
+      </select></label>
+      <p>{sources[item.source]} · {entries.length} observações recentes
+        {current.key === 'searchVolume' && item.source === 'google_trends' && ' · valores mínimos das faixas publicadas'}</p>
+      <ul className="opportunity-bar-list" aria-label={current.label}>
+        {entries.map(entry => {
+          const value = valueFor(entry, current.key)
+          return <li key={entry.id}>
+            <time dateTime={entry.observedAt}>{date(entry.observedAt)}</time>
+            <span className="opportunity-bar" aria-hidden="true">
+              {value != null && <span style={{ width: (100 * value / scale) + '%' }} />}
+            </span>
+            <span>{value == null ? 'Sem dado' : number.format(value) +
+              (current.key === 'searchVolume' && item.source === 'google_trends' ? '+' : '')}</span>
+          </li>
+        })}
+      </ul>
+    </> : <p>A fonte ainda não registrou métricas para este tema.</p>}
+    {!!latest.length && <>
+      <h3>Sinais da observação mais recente</h3>
+      <ul className="opportunity-bar-list opportunity-bar-signals">
+        {latest.map(signal => <li key={signal.name}>
+          <span>{signals[signal.name] ?? signal.name}</span>
+          <span className="opportunity-bar" aria-hidden="true"><span style={{ width: (100 * signal.points / Math.max(1, signal.maximumPoints)) + '%' }} /></span>
+          <span>{number.format(signal.points)}/{number.format(signal.maximumPoints)} pontos</span>
+        </li>)}
+      </ul>
+    </>}
+  </section>
 }
 
 function ReviewDialog({ decision, item, onClose, onSaved }: {
@@ -156,6 +209,7 @@ function OpportunityRecord({ id }: { id: string }) {
     {saved && <p role="status" className="production-feedback is-success">Decisão registrada e confirmada.</p>}
     {!data && !error && <p role="status">Carregando oportunidade…</p>}
     {data && item && <>
+      <ObservationCharts item={item} observations={data.observations} />
       <div className="production-layout">
         <section className="production-panel" aria-labelledby="opportunity-evidence">
           <h2 id="opportunity-evidence">Histórico de observações</h2>
@@ -216,12 +270,13 @@ function DiscoveryTools({ applied }: { applied: () => void }) {
   function addManual(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    const from = window.location.href
     void run('Cadastrando tema…', async () => {
       const created = await createOpportunity({
         term: formText(form, 'term'), region: formText(form, 'region') || undefined, language: formText(form, 'language') || undefined,
       })
       const checked = await readOpportunity(created.opportunity.id)
-      window.location.assign(`${opportunityPath}/${checked.opportunity.id}`)
+      navigate(`${opportunityPath}/${checked.opportunity.id}`, from)
     })
   }
 

@@ -8,6 +8,7 @@ import type {
   EditorialDecision, EditorialRevisionSummary, EditorialStage, PendingEditorialCommand, ResearchDetail,
   ResearchDocument, ResearchPreview, ResearchRevision, ScriptDetail, ScriptDuration, ScriptPreview, ScriptRevision,
 } from './productionEditorialApi'
+import ScriptTextImport from './ScriptTextImport'
 import './ProductionEditorialWorkspace.css'
 
 const stageLabels = { research: 'Pesquisa', script: 'Roteiro em inglês' }
@@ -380,6 +381,9 @@ function StagePanel({ stage, projectId, refreshKey, disabled, onChange }: {
     {!!state?.blockers.length && <ul className="editorial-blocks">{state.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>}
     {state && <ImportPanel key={`${state.briefRevisionId}:${state.currentRevisionId}`} stage={stage} projectId={projectId}
       canImport={canImport} disabled={locked} onApply={(packageJson, requestId) => run({ key: crypto.randomUUID(), command: { action: 'import', packageJson, requestId } })} />}
+    {state && 'researchRevisionId' in state &&
+      <ScriptTextImport key={'text:' + state.researchRevisionId + ':' + state.currentRevisionId} state={state}
+        disabled={locked} onApply={packageJson => run({ key: crypto.randomUUID(), command: { action: 'import', packageJson } })} />}
     {state && !current && <p className="production-empty">{stage === 'research' ? 'Nenhum dossiê importado.' : 'Nenhum roteiro importado.'}</p>}
     {state && current && <>
       <div className="editorial-current">

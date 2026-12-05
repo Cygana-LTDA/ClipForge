@@ -1,6 +1,6 @@
 # Teste de reprocessamento de Reels no i7
 
-Claude, teste a branch `codex/reels-reprocessamento` no PC de edição, com o usuário trabalhando normalmente. O objetivo é medir quanto tempo o ClipForge economiza na revisão de um Reel e conferir que o MP4 continua atualizado. Esta branch cuida do reaproveitamento. A fila de um render por vez e a prévia de cor estão em outra branch. Neste teste, rode os builds em sequência.
+Teste a main no PC de edição enquanto o usuário trabalha normalmente. O objetivo é medir a economia na revisão de um Reel e conferir que o MP4 continua atualizado. A main inclui o cache incremental, a fila de um render por vez e a prévia de cor. Rode os builds em sequência para comparar os tempos.
 
 ## Preparar a cópia de teste
 
@@ -39,6 +39,6 @@ function Measure-ReelRevision([string]$revision) {
 
 Compare o tempo total, o tempo por etapa e a responsividade do PC nas três rodadas. Se precisar confirmar a paridade da revisão com um build completo, repita a mesma revisão com outro `--work` e outro nome de saída.
 
-O cache da interface vale para entradas e arquivos de saída intactos. Se a cena carregar recursos fora de `overlay/`, a interface volta a renderizar. Uma mudança visual ainda pode recodificar o MP4 inteiro. Um cache antigo de antes desta branch pode precisar ser preenchido na primeira rodada.
+O cache da interface vale para entradas e arquivos de saída intactos. Se a cena carregar recursos fora de `overlay/`, a interface volta a renderizar. Uma mudança visual ainda pode recodificar o MP4 inteiro. Um cache criado antes do reaproveitamento incremental pode precisar ser preenchido na primeira rodada.
 
 O teste automatizado usou mídia sintética e FFmpeg real. Ele verificou as revisões isoladas de grade e abertura, o reaproveitamento da imagem em um remux e a recuperação ao faltar um quadro. A transcrição e o processo que gera os quadros foram simulados nesse teste. Em uma checagem à parte, o renderer real reaproveitou os quadros de uma página local e pulou o cache ao carregar um arquivo fora de `overlay/`. Ainda falta medir o lote real no i7 e conferir a paridade visual com os ativos usados pela Lotus.

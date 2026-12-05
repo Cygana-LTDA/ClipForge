@@ -5,6 +5,7 @@ import MotionEditor from './MotionEditor'
 import { blankComposition, exampleComposition } from './defaults'
 import type { Project, Workspace } from './types'
 import './motion.css'
+import { navigate } from '../navigation'
 
 export const motionPath = '/motion'
 
@@ -31,25 +32,27 @@ export default function MotionStudio({ projectId }: { projectId?: string }) {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true); setError('')
+    const from = window.location.href
     try {
       const project = await request<Workspace>(motionPath + '/projects', json('POST', {
         name, document: example ? exampleComposition() : blankComposition(),
       }))
-      window.location.assign(motionPath + '/' + project.project.id)
+      navigate(motionPath + '/' + project.project.id, from)
+      setBusy(false)
     } catch (err) { setError((err as Error).message); setBusy(false) }
   }
 
   return <main className="motion-studio">
-    <nav aria-label="Navegação do compositor"><a href="/">ClipForge</a>{projectId && <a href={motionPath}>Composições</a>}</nav>
+    {projectId && <nav aria-label="Navegação do compositor"><a href={motionPath}>← Todos os carrosséis</a></nav>}
     {loading && <p role="status">Carregando…</p>}
     {error && <p className="motion-error" role="alert">{error}</p>}
     {workspace && <MotionEditor initial={workspace} />}
     {!projectId && <>
-      <h1>Composições verticais</h1>
+      <h1>Carrossel em vídeo</h1>
       <form className="motion-create" onSubmit={event => void create(event)}>
-        <label>Nome da composição<input type="text" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>
-        <label className="motion-check"><input type="checkbox" checked={example} onChange={event => setExample(event.target.checked)} /> Começar com uma cena de exemplo</label>
-        <button className="motion-primary" disabled={busy}>Criar composição</button>
+        <label>Nome do carrossel<input type="text" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>
+        <label className="motion-check"><input type="checkbox" checked={example} onChange={event => setExample(event.target.checked)} /> Começar com cenas de exemplo</label>
+        <button className="motion-primary" disabled={busy}>Criar carrossel</button>
       </form>
       {projects.length > 0 && <ul className="motion-projects">{projects.map(project =>
         <li key={project.id}><a href={motionPath + '/' + project.id}>{project.name}</a></li>,

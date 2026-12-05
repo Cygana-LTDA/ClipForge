@@ -51,10 +51,7 @@ public sealed class DownloadImportCoordinator(
                 }
             }
 
-            var root = Path.GetPathRoot(paths.Root) ?? throw new InvalidOperationException("Não foi possível identificar a unidade de armazenamento.");
-            var available = new DriveInfo(root).AvailableFreeSpace;
-            if (available < storageOptions.Value.MinimumFreeSpaceBytes)
-                throw new InvalidOperationException($"Espaço livre insuficiente. Reserve ao menos {storageOptions.Value.MinimumFreeSpaceBytes / (1024 * 1024 * 1024d):0.#} GB para downloads.");
+            EnsureFreeSpace();
 
             var id = Guid.NewGuid();
             var folder = paths.Project(id); Directory.CreateDirectory(folder);
@@ -97,11 +94,83 @@ public sealed class DownloadImportCoordinator(
         finally { coordinator.Gate.Release(); }
     }
 
+    public async Task<Job> CreateAudioAsync(string url, string authorizationType, string? authorizationNotes, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(authorizationType)) throw new ArgumentException("Informe o tipo de autorização.");
+        var metadata = await youtube.GetMetadataAsync(url, ct);
+        if (metadata.LiveStatus == "is_upcoming")
+            throw new InvalidOperationException("A live ainda não começou. Tente novamente quando ela estiver ao vivo.");
+
+        await coordinator.Gate.WaitAsync(ct);
+        try
+        {
+            await using var db = await factory.CreateDbContextAsync(ct);
+            var reusable = await db.Jobs.AsNoTracking().Where(job => job.Kind == JobKinds.DownloadAudio &&
+                (job.Status == JobStatus.Queued || job.Status == JobStatus.Running || job.Status == JobStatus.Completed)).ToListAsync(ct);
+            foreach (var existing in reusable.OrderByDescending(job => job.CreatedAt))
+            {
+                if (existing.Status == JobStatus.Completed && !File.Exists(AudioDownloadPayload.OutputPath(paths, existing.Id))) continue;
+                var saved = await AudioDownloadPayload.ReadAsync(paths, existing.Id, ct);
+                if (saved?.Provider == metadata.Provider && saved.MediaId == metadata.Id) return existing;
+            }
+
+            EnsureFreeSpace();
+            var job = Job.Create(JobKinds.DownloadAudio);
+            var folder = paths.AudioDownload(job.Id);
+            var payload = new AudioDownloadPayload(metadata.WebpageUrl, metadata.Provider, metadata.Id, metadata.Title,
+                authorizationType.Trim(), authorizationNotes?.Trim() ?? "",
+                metadata.Provider == MediaProviders.Youtube && metadata.LiveStatus == "is_live");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                // Persist the request before the job so restart recovery can replay the same source.
+                await File.WriteAllTextAsync(AudioDownloadPayload.RequestPath(paths, job.Id), JsonSerializer.Serialize(payload), ct);
+                db.Jobs.Add(job);
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                try { Directory.Delete(folder, true); } catch { }
+                throw;
+            }
+            queue.Enqueue(job.Id);
+            return job;
+        }
+        finally { coordinator.Gate.Release(); }
+    }
+
+    private void EnsureFreeSpace()
+    {
+        var root = Path.GetPathRoot(paths.Root) ?? throw new InvalidOperationException("Não foi possível identificar a unidade de armazenamento.");
+        var available = new DriveInfo(root).AvailableFreeSpace;
+        if (available < storageOptions.Value.MinimumFreeSpaceBytes)
+            throw new InvalidOperationException($"Espaço livre insuficiente. Reserve ao menos {storageOptions.Value.MinimumFreeSpaceBytes / (1024 * 1024 * 1024d):0.#} GB para downloads.");
+    }
+
     private static async Task LinkDiscoveryAsync(AppDbContext db, Guid? discoveryId, Guid projectId, Guid? jobId, CancellationToken ct)
     {
         if (discoveryId is not { } mediaId) return;
         var media = await db.DiscoveredMedia.FirstOrDefaultAsync(m => m.Id == mediaId, ct) ?? throw new InvalidOperationException("Descoberta não encontrada.");
         media.EditorialState = DiscoveryStates.Approved; media.DecidedAt = DateTimeOffset.UtcNow; media.ProjectId = projectId; media.LastJobId = jobId;
         await db.SaveChangesAsync(ct);
+    }
+}
+
+internal sealed record AudioDownloadPayload(string Url, string Provider, string MediaId, string Title,
+    string AuthorizationType, string AuthorizationNotes, bool LiveFromStart)
+{
+    internal static string RequestPath(AppPaths paths, Guid id) => Path.Combine(paths.AudioDownload(id), "download-request.json");
+    internal static string OutputPath(AppPaths paths, Guid id) => Path.Combine(paths.AudioDownload(id), "audio.mp3");
+
+    internal static async Task<AudioDownloadPayload?> ReadAsync(AppPaths paths, Guid id, CancellationToken ct)
+    {
+        try
+        {
+            await using var stream = File.OpenRead(RequestPath(paths, id));
+            return await JsonSerializer.DeserializeAsync<AudioDownloadPayload>(stream, cancellationToken: ct);
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+        catch (JsonException) { return null; }
     }
 }

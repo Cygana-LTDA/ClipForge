@@ -4,16 +4,16 @@ As rotas começam em `http://127.0.0.1:5187/api/production-projects/{id}/timelin
 
 | Método e rota | Operação |
 | --- | --- |
-| GET `T` | Lê a revisão vigente, as saídas, o acervo musical, a auditoria e os bloqueios. |
+| GET `T` | Lê a revisão vigente, as saídas, as faixas históricas, a auditoria e os bloqueios. |
 | GET `T/template` | Deriva um documento inicial a partir da narração e das escolhas visuais vigentes. |
 | GET `T/revisions/{id}` | Lê documento e intervalos em frames daquela revisão. |
 | GET `T/revisions/{id}/document` | Exporta o contrato `clipforge.timeline-document` versão 1. |
 | POST `T/revisions` | Salva `{ expectedRevisionId, document, actor }` com `Idempotency-Key`. Use `null` apenas quando ainda não existe revisão. |
-| POST `T/music` | Importa WAV PCM local com `Idempotency-Key`. Envie `multipart/form-data` com `file` e `metadata`, um JSON com `title`, `creator`, `license`, `authorization`, `authorized: true`, `sourceUrl` opcional e `actor`. |
+| POST `T/music` | Rota descontinuada. Responde HTTP 410 sem gravar dados. |
 
 O novo documento preserva `narrationRevisionId`, ordem e `paragraphId`, além da seleção humana de asset. Recortes usam `{ x, y, width, height }` normalizados na origem. Para imagem, use `imageMotion` entre `none`, `zoom-in`, `zoom-out`, `pan-left` e `pan-right`. Para vídeo, use `imageMotion: "none"` e ajuste `sourceInMilliseconds`. Keyframes com `frame`, `x`, `y` e `scale` começam no frame zero, substituem o movimento da imagem e são interpolados. Uma transição `cut` exige zero frames. `dip` reduz a imagem para preto nas bordas da cena e preserva a duração. Execute os testes de contrato do Core para exemplos e limites.
 
-Música opcional tem `assetId` de WAV já importado e `volume` entre `0.01` e `0.35`. O renderer deriva a duração real da narração e insere os intervalos de silêncio aprovados. A UI e o renderer ancoram as legendas no intervalo da fala de cada parágrafo.
+Em novas revisões, envie `music: null`. O render preserva a faixa nas revisões históricas. O renderer deriva a duração real da narração e insere os intervalos de silêncio aprovados. A UI e o renderer ancoram as legendas no intervalo da fala de cada parágrafo.
 
 ## Exemplo comentado
 

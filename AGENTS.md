@@ -19,6 +19,7 @@ behavior, or production workflows.
 - `frontend`: React/Vite user interface.
 - `worker`: Python transcription worker and tests.
 - `skills`: versioned ClipForge workflows and supporting scripts.
+- `radar`: Content Radar research instructions, mode configuration, and package model.
 - `scripts`: local setup and startup scripts.
 - `docs/index.html`: consolidated technical and operational documentation.
 
@@ -60,6 +61,9 @@ Current contracts and versions:
 - `clipforge.listening-decisions` v1;
 - `clipforge.vertical-ad-stems` v1;
 - `clipforge.track-catalog` v1;
+- `clipforge.radar-research` v1;
+- `clipforge.radar-idea-bank` v1;
+- `clipforge.motion-document` v2, with v1 read, save and silent render compatibility;
 - editorial Skill v1.2.0;
 - editorial rubric v1.0.0.
 

@@ -81,6 +81,29 @@ public sealed class TimelineServiceTests
         Assert.Equal(historical.AbsolutePath, (await fixture.Timeline.ReadVideoAsync(id, outputId, Ct)).AbsolutePath);
     }
 
+    [Fact]
+    public async Task Existing_music_is_readable_but_cannot_be_selected_in_new_revisions()
+    {
+        using var fixture = new TimelineSandbox();
+        var id = await fixture.SeedAsync();
+        var timeline = fixture.Timeline;
+        var template = await timeline.GetTemplateAsync(id, Ct);
+        var first = await timeline.CreateRevisionAsync(id, new(null, template.Document), "first", Ct);
+        var legacy = await fixture.AddHistoricalMusicRevisionAsync(id, first);
+        var saved = await timeline.GetRevisionAsync(id, legacy, Ct);
+        Assert.NotNull(saved.Document.Music);
+        Assert.Equal("Historical soundtrack", Assert.Single((await timeline.GetAsync(id, Ct)).MusicAssets).Title);
+        var scenes = saved.Document.Scenes.ToArray();
+        scenes[0] = scenes[0] with { ImageMotion = "zoom-in" };
+        var revised = saved.Document with { Scenes = scenes };
+        var error = await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            timeline.CreateRevisionAsync(id, new(legacy, revised), "revise-with-music", Ct));
+        Assert.Equal("timeline_music_retired", error.Code);
+        var silent = await timeline.CreateRevisionAsync(id, new(legacy, revised with { Music = null }), "revise-without-music", Ct);
+        Assert.Null(silent.Document.Music);
+        Assert.Equal(saved.Document.Music, (await timeline.GetRevisionAsync(id, legacy, Ct)).Document.Music);
+    }
+
     private sealed class TimelineSandbox : IDisposable
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-timeline-test-");
@@ -100,7 +123,30 @@ public sealed class TimelineServiceTests
         }
 
         public FakeRenderer Renderer { get; }
-        public TimelineService Timeline => new(factory, paths, TimeProvider.System, Renderer, new VisualAssetStorage(paths, probe), probe);
+        public TimelineService Timeline => new(factory, paths, TimeProvider.System, Renderer, new VisualAssetStorage(paths, probe));
+
+        public async Task<Guid> AddHistoricalMusicRevisionAsync(Guid projectId, TimelineRevisionDetail first)
+        {
+            await using var db = factory.CreateDbContext();
+            var asset = new TimelineMusicAsset
+            {
+                Id = Guid.NewGuid(), ProductionProjectId = projectId, Title = "Historical soundtrack",
+                Creator = "Test creator", License = "Test media", Authorization = "Fixture",
+                Sha256 = new string('a', 64), CreatedAt = DateTimeOffset.UtcNow,
+            };
+            var document = first.Document with { Music = new(asset.Id, .15m) };
+            var json = System.Text.Json.JsonSerializer.Serialize(document, ProductionJson.Options);
+            var revision = new TimelineRevision
+            {
+                Id = Guid.NewGuid(), ProductionProjectId = projectId, NarrationRevisionId = first.NarrationRevisionId,
+                ScriptRevisionId = first.ScriptRevisionId, Number = first.Number + 1, CreatedAt = DateTimeOffset.UtcNow,
+                DocumentJson = json, DocumentSha256 = ProductionArtifactStore.GetHash(System.Text.Encoding.UTF8.GetBytes(json)),
+            };
+            db.Add(asset);
+            db.Add(revision);
+            await db.SaveChangesAsync(Ct);
+            return revision.Id;
+        }
 
         public async Task<Guid> SeedAsync()
         {

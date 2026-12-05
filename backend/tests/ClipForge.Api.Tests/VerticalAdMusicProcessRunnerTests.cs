@@ -1,12 +1,12 @@
 using System.Diagnostics;
+using ClipForge.Api.Services;
 using ClipForge.Api.Services.VerticalAds;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
 /// <summary>
-/// Exercises the real process runner with small Python scripts (the repository's .venv). Skipped when that
-/// interpreter is absent, because the suite must not depend on a machine-specific install.
+/// Exercises the process runners with small scripts using the repository's .venv or CLIPFORGE_TEST_PYTHON.
 /// </summary>
 public sealed class VerticalAdMusicProcessRunnerTests
 {
@@ -33,56 +33,65 @@ public sealed class VerticalAdMusicProcessRunnerTests
         Assert.Contains("ruído", result.StandardError);
     }
 
-    [Fact]
-    public async Task Cancellation_kills_the_whole_process_tree()
+    [PythonTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cancellation_kills_the_whole_process_tree(bool useMusicRunner)
     {
-        if (FindPython() is not { } python) return;
+        var python = FindPython() ?? throw new InvalidOperationException("Python de teste ausente.");
         using var folder = new TemporaryFolder();
-        var pids = Path.Combine(folder.Path, "pids.txt");
-        // Parent starts a child (standing in for FFmpeg), records both pids and waits forever.
-        var script = folder.Write("tree.py", $$"""
+        // A native child of the venv interpreter, like FFmpeg, can outlive the launcher on Windows.
+        var script = folder.Write("tree.py", """
             import os, subprocess, sys, time
-            child = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(120)"])
-            with open(r"{{pids}}", "w") as f:
-                f.write(f"{os.getpid()} {child.pid}")
-            print("PROGRESS 1", flush=True)
+            child = subprocess.Popen([sys._base_executable, "-I", "-c", "import time; time.sleep(120)"])
+            print(f"{os.getpid()} {child.pid}", flush=True)
             time.sleep(120)
             """);
         using var cancellation = new CancellationTokenSource();
-        var run = new VerticalAdMusicProcessRunner(NullLogger<VerticalAdMusicProcessRunner>.Instance)
-            .RunAsync(new(python, ["-I", script], folder.Path, TimeSpan.FromMinutes(5)), _ => { }, cancellation.Token);
-        var timer = Stopwatch.StartNew();
-        while (!File.Exists(pids) || new FileInfo(pids).Length == 0)
-        {
-            Assert.True(timer.Elapsed < TimeSpan.FromSeconds(30), "O script de teste não iniciou.");
-            await Task.Delay(50);
-        }
-        var ids = (await File.ReadAllTextAsync(pids)).Split(' ').Select(int.Parse).ToArray();
+        var ready = new TaskCompletionSource<int[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void CapturePids(string line) => ready.TrySetResult(line.Split(' ').Select(int.Parse).ToArray());
+        Task run = useMusicRunner
+            ? new VerticalAdMusicProcessRunner(NullLogger<VerticalAdMusicProcessRunner>.Instance)
+                .RunAsync(new(python, ["-I", script], folder.Path, TimeSpan.FromMinutes(5)), CapturePids, cancellation.Token)
+            : new ProcessRunner(NullLogger<ProcessRunner>.Instance)
+                .RunStreamingAsync(python, ["-I", script], CapturePids, null, cancellation.Token, folder.Path, TimeSpan.FromMinutes(5));
 
-        cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
-        foreach (var id in ids)
-            Assert.True(HasExited(id), $"O processo {id} continuou vivo após o cancelamento.");
-    }
-
-    private static bool HasExited(int id)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.Elapsed < TimeSpan.FromSeconds(10))
+        try
         {
+            var ids = await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            using var interpreter = Process.GetProcessById(ids[0]);
+            using var child = Process.GetProcessById(ids[1]);
             try
             {
-                using var process = Process.GetProcessById(id);
-                if (process.HasExited) return true;
+                cancellation.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(20)));
+                await interpreter.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
             }
-            catch (ArgumentException) { return true; }
-            Thread.Sleep(100);
+            finally
+            {
+                if (!child.HasExited) child.Kill();
+                if (!interpreter.HasExited) interpreter.Kill();
+            }
         }
-        return false;
+        finally
+        {
+            cancellation.Cancel();
+        }
+    }
+
+    public sealed class PythonTheoryAttribute : TheoryAttribute
+    {
+        public PythonTheoryAttribute()
+        {
+            if (FindPython() is null) Skip = "Requer a venv do ClipForge ou CLIPFORGE_TEST_PYTHON.";
+        }
     }
 
     private static string? FindPython()
     {
+        var configured = Environment.GetEnvironmentVariable("CLIPFORGE_TEST_PYTHON");
+        if (File.Exists(configured)) return configured;
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (!File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) continue;

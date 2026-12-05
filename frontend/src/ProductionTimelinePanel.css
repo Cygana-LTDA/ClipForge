@@ -5,11 +5,10 @@
 .timeline-player > .production-form { max-width: 20rem; }
 .timeline-player video { display: block; width: min(100%, 850px); aspect-ratio: 16 / 9; background: #050505; margin: 12px auto; border-radius: 7px; }
 .timeline-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .86fr); gap: 14px; margin-block: 16px; }
-.timeline-sequence, .timeline-inspector, .timeline-score { min-width: 0; padding: 12px; border: 1px solid var(--studio-line); border-radius: 8px; }
+.timeline-sequence, .timeline-inspector { min-width: 0; padding: 12px; border: 1px solid var(--studio-line); border-radius: 8px; }
 .timeline-inspector h3 { margin: 0; }
 .timeline-selection { color: var(--studio-muted); }
 .timeline-inspector p[lang='en'] { max-height: 14rem; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.timeline-score { margin-top: 10px; }
 .timeline-inspector .production-media-fields { margin-bottom: 6px; }
 .timeline-number-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; }
 .timeline-keyframe { display: grid; gap: 8px; padding-block: 10px; border-bottom: 1px solid var(--studio-line); }

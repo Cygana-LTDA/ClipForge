@@ -1,6 +1,6 @@
 ---
 name: clipforge-timeline-editor
-description: Inspeciona, edita ou recupera uma revisão da timeline narrativa do ClipForge. Use para revisar a ordem editorial, as cenas, o reenquadramento, os keyframes, a música licenciada e os cortes entre cenas pelo editor ou pela API local. Use clipforge-production-renderer para agendar vídeos e entregue ao operador humano as aprovações de roteiro, narração, assets e vídeo final.
+description: Inspeciona, edita ou recupera uma revisão da timeline narrativa do ClipForge. Use para revisar a ordem editorial, as cenas, o reenquadramento, os keyframes e os cortes entre cenas pelo editor ou pela API local. Use clipforge-production-renderer para agendar vídeos e entregue ao operador humano as aprovações de roteiro, narração, assets e vídeo final.
 metadata:
   version: "1.0.0"
 ---
@@ -10,7 +10,7 @@ metadata:
 1. Confirme a API local, resolva o ID da produção e consulte a timeline. Use **Atualizar timeline** no navegador após uma alteração em narração ou assets. Se houver bloqueios, entregue ao operador as aprovações de narração e de seleção visual vigentes para cada parágrafo.
 2. Abra **Preparar timeline** ou **Carregar seleções atuais**. Compare a revisão anterior e a vigente pelo seletor **Revisão da timeline**. Leia o documento e as durações reais de cena. A voz aprovada define o texto, a ordem, a duração e as pausas. As escolhas visuais preservam o vínculo com a seleção humana de assets.
 3. Em `dry-run`, descreva os ajustes de enquadramento, recorte, movimento, entrada do vídeo e transições e registre a revisão de origem. Na UI, escolha **Roteiro e cenas** ou **Trilhas e tempo** e use o inspetor. Use o controle **Posição do cursor**, os botões de navegação ou as teclas esquerda, direita, Home e End na janela de trilhas. A edição usa formulários e não depende de arrastar.
-4. Para música, confira a autorização e registre título, autoria, licença e base de uso antes da importação. Incorpore o ID da faixa local e ajuste o ganho. Confira a edição usando o [contrato e os comandos de exemplo](references/timeline-api.md).
+4. Ao criar uma revisão, deixe a faixa musical vazia. Uma revisão anterior com faixa mantém áudio e créditos. Confira a edição usando o [contrato e os comandos de exemplo](references/timeline-api.md).
 5. Em `apply` autorizado, use o documento íntegro, `expectedRevisionId`, uma chave de idempotência e sua identidade de agente. Leia o estado da API e confira a revisão, o hash e o `requestId` na auditoria. Se houver conflito, preserve o rascunho, releia a revisão vigente e reconcilie as alterações com o operador.
 6. Para conferir o vídeo com a nova composição, gere uma prévia dessa revisão com a Skill `clipforge-production-renderer`. Somente o operador pode aprovar o vídeo final específico. Uma prévia não muda a decisão pendente.
 
