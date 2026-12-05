@@ -1,8 +1,8 @@
 ---
 name: clipforge-editorial-editing
-description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para melhorar gancho, roteiro, ritmo, enquadramento de rosto e tela, legendas ou áudio de uma edição. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
+description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local e para melhorar gancho, roteiro, ritmo, enquadramento, legendas ou áudio. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.1.0"
+  version: "1.3.0"
 ---
 
 # Edição editorial no ClipForge
@@ -33,10 +33,17 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 ## Retome ou monte uma versão da sequência
 
 1. Abra **Edição → Sequência**. Em **Histórico de versões**, escolha o link da versão para inspecioná-la. Use **Definir como atual** quando o pedido exigir alterar o ponteiro. Confirme o marcador **Atual**.
-2. Para gravar uma composição, use **Montar nova versão** e nomeie a versão. Escolha **Original inteiro** ou adicione as **Revisões salvas de cortes** na ordem pedida. Para obter uma revisão de um corte anterior sem histórico salvo, use o editor de corte quando o pedido também autorizar a gravação e o render desse corte.
-3. Confira vídeo, áudio e legendas em **Inspecionar faixa**. Use **Item da faixa** para comparar a posição de saída com o PTS no original. **Ver trecho no original** reproduz a fonte. O render de um corte continua no editor de corte.
-4. Pela API, consulte `GET /api/projects/{id}/sequence`. Envie um UUID por pedido, o ponteiro esperado e os IDs da composição para `POST /api/projects/{id}/sequence/revisions`. Reutilize os IDs de segmentos que continuam na nova versão e a mesma chave quando repetir o mesmo pedido. Consulte `GET /api/projects/{id}/sequence/revisions/{revisionId}` após gravação ou reinício. Use `PUT /api/projects/{id}/sequence/current` para selecionar uma versão. Os campos e exemplos estão na [documentação da API](../../docs/index.html#api).
+2. Para criar a primeira versão ou reconstruí-la a partir das fontes, escolha **Original inteiro** ou ordene as **Revisões salvas de cortes**. Para editar a atual, use **Montagem** e **Adicionar ao lote**. Escolha manter ou fechar as lacunas ao aparar ou apagar. Para editar pela fala, use **Índices de palavras** e **Consultar palavras** na revisão vinculada.
+3. Use **Simular lote** e confira a timeline resultante com **Inspecionar faixa** e **Item da faixa**. **Ver trecho no original** reproduz a fonte. Use **Aplicar lote** para gravar a montagem e confirme a nova versão no histórico. Se precisar reverter, encadeie **Desfazer última montagem**, **Simular lote** e **Aplicar lote**.
+4. Pela API, leia o estado e as capacidades em `/api/projects/{id}/sequence` e `/capabilities`. Para montar, envie o mesmo envelope `clipforge.sequence-operations` v1 a `/operations/preview` e, após revisar o diff, a `/operations/apply`. Fixe a revisão atual esperada. Reenvie o mesmo UUID e conteúdo ao repetir o pedido. Se receber 409, consulte o estado e revise a montagem antes de enviar um novo lote. Confirme a revisão gravada por ID, inclusive após reinício. Os exemplos de criação, leitura de palavras e montagem estão na [documentação da API](../../docs/index.html#api-montagem-sequencia).
 
-Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostras de 48 kHz. A janela do original usa PTS e a base de tempo do stream. Para decisões ligadas à fala, use os índices da revisão de transcrição correspondente. A sequência nesta fase oferece montagem de versões, histórico e inspeção. Prévia composta e exportação da sequência pertencem a uma fase posterior.
+Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostras de 48 kHz. A janela do original usa PTS e a base de tempo do stream. Para decisões ligadas à fala, use o ID, o hash e os índices inclusivos da revisão de transcrição. A simulação mostra o plano. Para gerar mídia da montagem simulada, aplique o lote autorizado e selecione a revisão gravada.
+
+## Revise e exporte uma versão
+
+1. Em **Prévia e QC**, selecione **Quadro**, **Trecho em vídeo**, **Prancha** ou **Áudio**. A janela começa no quadro informado e termina antes do fim exclusivo. Confira o início, o último quadro e os dois lados de cada corte relevante. Use **Faixa da prévia** e **Item isolado** para inspecionar a contribuição individual. Em **Comparação lado a lado**, escolha o original ou uma versão do mesmo projeto como referência à direita. A comparação usa a mesma posição na saída.
+2. Execute **Controle de qualidade** e consulte as evidências por quadro ou amostra. Confira no player os avisos de pico, preto, sincronismo e leitura. As lacunas sem itens são registradas. As métricas de legenda estimam a leitura e a geometria dos cues. Verifique com escuta e inspeção visual as decisões editoriais que as medições técnicas não cobrem.
+3. Para exportar a sequência autorizada, confirme a versão no histórico, escolha **Exportação MP4** e **Gerar MP4**. Acompanhe em **Execuções desta versão** e baixe o artefato confirmado. O arquivo é local e permanece ligado à revisão exportada. O render por corte continua disponível no editor de corte.
+4. Pela API, envie `clipforge.sequence-review` v1 a `/api/projects/{id}/sequence/revisions/{revisionId}/reviews`. Use o mesmo UUID e corpo para recuperar um pedido. Para repetir um job falho ou cancelado, use outro UUID e os mesmos parâmetros. Consulte `/reviews/{jobId}` após iniciar ou reiniciar a API. Cancele em `/api/jobs/{jobId}/cancel`. Quando o status for `completed`, consulte `/artifact`, confirme o SHA-256 e registre a revisão, a assinatura e as janelas verificadas. Os modos, limites e exemplos estão na [documentação da API](../../docs/index.html#api-revisao-sequencia).
 
 Confira o texto e os tempos no MP4 quando a entrega incluir legendas editadas manualmente. O ASS usa os cues da revisão de corte selecionada. Renderize novamente um MP4 já gerado para incorporar as alterações. O destaque por palavra usa os tempos oficiais quando coincidem com a legenda salva. Em outros cues, confira o trecho com seu intervalo completo.

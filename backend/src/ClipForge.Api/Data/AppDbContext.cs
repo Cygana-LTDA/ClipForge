@@ -22,6 +22,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<EditRevision> EditRevisions => Set<EditRevision>();
     public DbSet<EditingSequence> EditingSequences => Set<EditingSequence>();
     public DbSet<EditingSequenceRevision> EditingSequenceRevisions => Set<EditingSequenceRevision>();
+    public DbSet<SequenceReviewWork> SequenceReviewWorks => Set<SequenceReviewWork>();
     public DbSet<PerformanceImportBatch> PerformanceImportBatches => Set<PerformanceImportBatch>();
     public DbSet<ClipPerformanceObservation> ClipPerformanceObservations => Set<ClipPerformanceObservation>();
     public DbSet<ProductionProject> ProductionProjects => Set<ProductionProject>();
@@ -51,6 +52,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<EditingSequenceRevision>().HasIndex(r => new { r.SequenceId, r.Number }).IsUnique();
         model.Entity<EditingSequenceRevision>().HasIndex(r => new { r.SequenceId, r.RequestId }).IsUnique();
         model.Entity<EditingSequenceRevision>().Property(r => r.Name).HasMaxLength(120);
+        model.Entity<SequenceReviewWork>().HasKey(w => w.JobId);
+        model.Entity<SequenceReviewWork>().HasOne(w => w.Job).WithOne().HasForeignKey<SequenceReviewWork>(w => w.JobId)
+            .OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SequenceReviewWork>().HasOne<EditingSequenceRevision>().WithMany().HasForeignKey(w => w.RevisionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SequenceReviewWork>().HasIndex(w => new { w.RevisionId, w.RequestId }).IsUnique();
+        model.Entity<SequenceReviewWork>().HasIndex(w => new { w.RevisionId, w.Signature });
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.TranscriptRevisions).WithOne(r => r.Project).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().Property(p => p.Name).HasMaxLength(200);

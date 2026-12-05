@@ -1,3 +1,10 @@
+using System.Text.Json;
+using ClipForge.Core.Editing;
+using ClipForge.Api.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
+using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValidationException;
+
 namespace ClipForge.Api.Services.Editing;
 
 public static class SequenceEndpoints
@@ -14,15 +21,59 @@ public static class SequenceEndpoints
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
-        group.WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(32_768));
+        group.MapGet("/capabilities", () => Results.Ok(SequenceAssemblyContract.Capabilities()));
+        group.MapGet("/revisions/{revisionId:guid}/transcripts",
+            (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
+                RunAsync(() => service.GetAssemblyTranscriptsAsync(projectId, revisionId, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/transcripts/{transcriptId:guid}/words",
+            (Guid projectId, Guid revisionId, Guid transcriptId, int? startIndex, int? count, SequenceService service, CancellationToken ct) =>
+                RunAsync(() => service.GetAssemblyWordsAsync(projectId, revisionId, transcriptId, startIndex ?? 0, count ?? 50, ct)));
+        group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
+            RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/apply", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
+            RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(196_608));
+
+        var reviews = group.MapGroup("/revisions/{revisionId:guid}/reviews");
+        reviews.MapPost("", async (Guid projectId, Guid revisionId, JsonElement input,
+            SequenceReviewService service, JobQueue queue, CancellationToken ct) =>
+        {
+            return await RunResultAsync(async () =>
+            {
+                var job = await service.ScheduleAsync(projectId, revisionId, SequenceReviewRequest.Parse(input), ct);
+                if (job.Status == JobStatus.Queued) queue.Enqueue(job.Id);
+                return Results.Accepted($"/api/projects/{projectId}/sequence/revisions/{revisionId}/reviews/{job.Id}", job);
+            });
+        });
+        reviews.MapGet("", (Guid projectId, Guid revisionId, SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, revisionId, ct)));
+        reviews.MapGet("/{jobId:guid}", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.ReadAsync(projectId, revisionId, jobId, ct)));
+        reviews.MapGet("/{jobId:guid}/artifact", (Guid projectId, Guid revisionId, Guid jobId, bool? download,
+            SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, receipt) = await service.OpenAsync(projectId, revisionId, jobId, ct);
+                var name = download == true || receipt.Spec.Mode == "export" ? receipt.Artifact.Name : null;
+                return Results.File(stream, receipt.Artifact.ContentType, name,
+                    enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{receipt.Artifact.Sha256}\""));
+            }));
+        group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 
-    private static async Task<IResult> RunAsync<T>(Func<Task<T>> operation)
+    private static Task<IResult> RunAsync<T>(Func<Task<T>> operation) =>
+        RunResultAsync(async () => Results.Ok(await operation()));
+
+    private static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
     {
-        try { return Results.Ok(await operation()); }
+        try { return await operation(); }
+        catch (AssemblyOperationException error) { return Results.BadRequest(new
+            { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index }); }
         catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
         catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
         catch (SequenceMediaException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
+        catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }
 }

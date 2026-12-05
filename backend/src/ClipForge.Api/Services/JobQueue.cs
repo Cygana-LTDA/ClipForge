@@ -8,6 +8,7 @@ using ClipForge.Api.Services.Radar;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
+using ClipForge.Api.Services.Editing;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -18,7 +19,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     TranscriptionAudioCache audioCache, RenderValidationService renderValidation,
     DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<JobQueue> logger,
     NarrationService? narration = null, TimelineService? narrativeTimeline = null,
-    VerticalAdMusicService? verticalAdMusic = null, MotionRendering? motion = null) : BackgroundService
+    VerticalAdMusicService? verticalAdMusic = null, MotionRendering? motion = null,
+    SequenceReviewService? sequenceReview = null) : BackgroundService
 {
     private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
@@ -28,6 +30,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     // One worker: remixes of the same workspace write into the same music/<track> folder of the Skill.
     private readonly Channel<Guid> _verticalAdMusic = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly Channel<Guid> _renders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
+    private readonly Channel<Guid> _sequenceReviews = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<Guid, byte> _scheduled = new();
     private readonly JobQueueOptions _options = JobQueueOptions.From(configuration);
@@ -141,6 +144,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         workers.Add(ConsumeAsync(_narrations.Reader, stoppingToken));
         workers.Add(ConsumeAsync(_narrativeRenders.Reader, stoppingToken));
         workers.Add(ConsumeAsync(_verticalAdMusic.Reader, stoppingToken));
+        workers.Add(ConsumeAsync(_sequenceReviews.Reader, stoppingToken));
         workers.AddRange(Enumerable.Range(0, _options.RenderWorkers).Select(_ => ConsumeAsync(_renders.Reader, stoppingToken)));
         await Task.WhenAll(workers);
     }
@@ -163,6 +167,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.Narrate => _narrations.Writer,
                 JobKinds.NarrativeRender or JobKinds.MotionRender => _narrativeRenders.Writer,
                 JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
+                JobKinds.SequenceReview => _sequenceReviews.Writer,
                 JobKinds.Render => _renders.Writer,
                 _ => null
             };
@@ -248,6 +253,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.MotionRender && motion is not null) await motion.ProcessAsync(job.Id, ct);
             else if (job.Kind == JobKinds.VerticalAdMusic && verticalAdMusic is not null) await verticalAdMusic.ProcessJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.SequenceReview && sequenceReview is not null) await sequenceReview.ProcessAsync(db, job, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
             else if (job.Kind == JobKinds.DownloadAudio) await ProcessAudioDownloadAsync(job, ct);

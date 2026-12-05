@@ -84,3 +84,11 @@ Os caches de anúncio e as etapas de decisão narrativa oferecem precedentes. A 
 - **Skills** — atualizar arquivos versionados e documentação consolidada quando um fluxo ou contrato mudar. Testar cada transição UI/API por seus exemplos, incluindo leitura de estado após reinício. Sincronizar cópias instaladas quando solicitado.
 
 A fase A cria a representação que editor e agentes vão compartilhar. Ao fim da fase C já deve ser possível observar e corrigir uma sequência inteira pela mesma revisão usada no render. As demais fases podem avançar por conjuntos de efeitos, sinais e ferramentas especializadas.
+
+## Validação da fase B
+
+A montagem foi verificada por API e teclado em uma cópia SQLite isolada, com versões da fase A e mídias sintéticas CFR e VFR. As evidências e os casos pendentes ficam na [documentação consolidada](index.html#validacao-montagem-sequencia).
+
+## Validação da fase C
+
+A prévia composta, a exportação e o QC estão verificados para revisão com uma cópia isolada do SQLite, mídia sintética CFR e VFR e testes de cancelamento, reinício e cache. Os limites medidos e a validação pendente com mídia real autorizada e creditada estão na [documentação consolidada](index.html#validacao-revisao-sequencia).

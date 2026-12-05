@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Services.Editing;
+
+public sealed record AssemblyRequest(string Contract, int Version, Guid RequestId, Guid ExpectedCurrentRevisionId,
+    string Name, IReadOnlyList<AssemblyOperation> Operations);
+
+public sealed record AssemblyChangeSet<T>(T[] Added, T[] Removed, T[] Changed);
+public sealed record AssemblyDiff(int FromVersion, int ToVersion, long BeforeFrames, long AfterFrames,
+    AssemblyChangeSet<Guid> Segments, AssemblyChangeSet<string> Tracks);
+public sealed record AssemblyResult(SequenceRevisionInfo? Revision, SequenceDocument Document, AssemblyDiff Diff);
+public sealed record AssemblyTranscriptInfo(Guid Id, string ContentHash, int WordCount, bool IsCurrent);
+public sealed record AssemblyWords(AssemblyTranscriptInfo Transcript, int StartIndex, IReadOnlyList<AssemblyWord> Words);
+
+public static class SequenceAssemblyContract
+{
+    public const string Name = "clipforge.sequence-operations";
+    public const int Version = 1;
+    internal const int MaxWordPage = 200;
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowOutOfOrderMetadataProperties = true,
+        PropertyNameCaseInsensitive = false,
+        NumberHandling = JsonNumberHandling.Strict
+    };
+
+    public static object Capabilities() => new
+    {
+        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version },
+        operations = new Dictionary<string, string[]>
+        {
+            ["split"] = ["segmentId", "newSegmentId", "atFrame"],
+            ["trim"] = ["segmentId", "gap", "fromFrame + toFrame | words"],
+            ["move"] = ["segmentId", "atFrame"],
+            ["insert"] = ["newSegmentId", "editRevisionId", "atFrame", "placement", "words?"],
+            ["delete"] = ["segmentId", "gap"],
+            ["add-track"] = ["trackId", "kind", "name"],
+            ["route"] = ["segmentId", "kind", "trackId"],
+            ["fade"] = ["segmentId", "kind", "inFrames", "outFrames"],
+            ["captions"] = ["segmentId", "enabled"],
+            ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
+            ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = []
+        },
+        gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
+        avKinds = new[] { "video", "audio" },
+        wordRange = new[] { "transcriptRevisionId", "contentHash", "startWordIndex", "endWordIndex" },
+        frameRate = new { numerator = 30, denominator = 1 }, audioSampleRate = 48000,
+        maxOperations = SequenceAssembler.MaxOperations, maxSegments = SequenceAssembler.MaxSegments,
+        maxTracksPerKind = SequenceAssembler.MaxTracksPerKind, maxFrame = SequenceAssembler.MaxFrame,
+        maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage
+    };
+
+    public static AssemblyRequest Parse(JsonElement payload)
+    {
+        Envelope envelope;
+        try
+        {
+            RequireUniqueProperties(payload, recurse: false);
+            envelope = payload.Deserialize<Envelope>(Json) ?? throw new JsonException();
+        }
+        catch (JsonException) { throw new ArgumentException("Envelope de operações inválido."); }
+        if (envelope.Contract != Name || envelope.Version != Version || envelope.RequestId == Guid.Empty ||
+            envelope.ExpectedCurrentRevisionId == Guid.Empty || string.IsNullOrWhiteSpace(envelope.Name) ||
+            envelope.Name.Length > 120 || envelope.Operations is not { Length: >= 1 and <= SequenceAssembler.MaxOperations })
+            throw new ArgumentException("Informe contrato, versão, UUID do pedido, revisão atual esperada, nome e um lote válido.");
+
+        var operations = new AssemblyOperation[envelope.Operations.Length];
+        for (var i = 0; i < operations.Length; i++)
+        {
+            try
+            {
+                var operation = envelope.Operations[i];
+                RequireUniqueProperties(operation);
+                operations[i] = operation.Deserialize<AssemblyOperation>(Json) ?? throw new JsonException();
+            }
+            catch (JsonException)
+            {
+                throw new AssemblyOperationException(i, "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
+            }
+            if (operations.Length != 1 && operations[i] is UndoAssembly)
+                throw new AssemblyOperationException(i, "Desfazer precisa ser a única operação do pedido.");
+        }
+        return new(envelope.Contract, envelope.Version, envelope.RequestId, envelope.ExpectedCurrentRevisionId, envelope.Name, operations);
+    }
+
+    private static void RequireUniqueProperties(JsonElement value, bool recurse = true)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            var properties = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in value.EnumerateObject())
+            {
+                if (!properties.Add(property.Name)) throw new JsonException();
+                if (recurse) RequireUniqueProperties(property.Value);
+            }
+        }
+        else if (recurse && value.ValueKind == JsonValueKind.Array)
+            foreach (var element in value.EnumerateArray()) RequireUniqueProperties(element);
+    }
+
+    private sealed record Envelope(string Contract, int Version, Guid RequestId, Guid ExpectedCurrentRevisionId,
+        string Name, JsonElement[] Operations);
+}

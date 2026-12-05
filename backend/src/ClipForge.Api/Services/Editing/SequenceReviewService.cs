@@ -1,0 +1,278 @@
+using System.Security.Cryptography;
+using System.Text;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Core.Editing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services.Editing;
+
+public sealed class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
+    SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger)
+{
+    internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
+        CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var row = await SequenceService.FindRevisionAsync(db, projectId, revisionId, ct);
+        var document = SequenceService.ToRevision(row).Document;
+        var reference = input.Mode == "comparison" ? await ReadReferenceAsync(db, projectId, row, document, input.ReferenceRevisionId, ct) : null;
+        var spec = input.Resolve(document, reference?.Document.DurationFrames);
+        var specJson = SequenceReviewJson.Write(spec);
+        var previous = await FindRequestAsync(db, revisionId, input.RequestId, ct);
+        if (previous is not null) return Replay(previous, specJson);
+        var job = Job.Create(JobKinds.SequenceReview, projectId);
+        var work = new SequenceReviewWork { Job = job, JobId = job.Id, RevisionId = revisionId, RequestId = input.RequestId, SpecJson = specJson };
+        db.SequenceReviewWorks.Add(work);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+        {
+            db.ChangeTracker.Clear();
+            previous = await FindRequestAsync(db, revisionId, input.RequestId, ct);
+            if (previous is null) throw;
+            return Replay(previous, specJson);
+        }
+        return ToDto(work);
+    }
+
+    internal async Task<SequenceReviewJob[]> ListAsync(Guid projectId, Guid revisionId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await SequenceService.FindRevisionAsync(db, projectId, revisionId, ct);
+        return (await db.SequenceReviewWorks.AsNoTracking().Include(w => w.Job)
+            .Where(w => w.RevisionId == revisionId && w.Job.ProjectId == projectId).ToListAsync(ct))
+            .OrderByDescending(w => w.Job.CreatedAt).Select(ToDto).ToArray();
+    }
+
+    internal async Task<SequenceReviewJob> ReadAsync(Guid projectId, Guid revisionId, Guid jobId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return ToDto(await FindAsync(db, projectId, revisionId, jobId, ct));
+    }
+
+    internal async Task<(FileStream Stream, SequenceReviewReceipt Receipt)> OpenAsync(Guid projectId, Guid revisionId, Guid jobId,
+        CancellationToken ct)
+    {
+        var job = await ReadAsync(projectId, revisionId, jobId, ct);
+        if (job.Result is not { } receipt)
+            throw new KeyNotFoundException("O artefato ainda não foi confirmado.");
+        FileStream? stream = null;
+        try
+        {
+            stream = File.OpenRead(ArtifactPath(receipt));
+            if (stream.Length != receipt.Artifact.Bytes || await HashAsync(stream, ct) != receipt.Artifact.Sha256)
+                throw new IOException();
+            stream.Position = 0;
+            return (stream, receipt);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (stream is not null) await stream.DisposeAsync();
+            throw new SequenceMediaException("O artefato confirmado está ausente ou alterado. Solicite uma nova execução.");
+        }
+        catch
+        {
+            if (stream is not null) await stream.DisposeAsync();
+            throw;
+        }
+    }
+
+    internal async Task ProcessAsync(AppDbContext db, Job job, CancellationToken ct)
+    {
+        var projectId = job.ProjectId!.Value;
+        var work = await db.SequenceReviewWorks.SingleAsync(w => w.JobId == job.Id, ct);
+        var spec = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
+        var sealedFolder = ResultFolder(projectId, job.Id);
+        var jobScratch = paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "work", job.Id.ToString("N")));
+        var scratch = Path.Combine(jobScratch, Guid.NewGuid().ToString("N"));
+        // A process interruption can leave only job-owned scratch files or a fully sealed directory.
+        // Resume a sealed result before consulting the present environment or touching the source.
+        RemoveScratch(jobScratch);
+        var recovered = await ReadSealedAsync(sealedFolder, job, work, ct);
+        if (recovered is not null)
+        {
+            Confirm(work, recovered, "recovered");
+            return;
+        }
+        if (Directory.Exists(sealedFolder))
+            throw new InvalidDataException("O resultado desta execução está alterado. Solicite um novo job para preservá-lo.");
+
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
+        var row = await SequenceService.FindRevisionAsync(db, projectId, work.RevisionId, ct);
+        var document = SequenceService.ToRevision(row).Document;
+        var reference = spec.Mode == "comparison"
+            ? await ReadReferenceAsync(db, projectId, row, document, spec.ReferenceRevisionId, ct) : null;
+        var editIds = document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.EditRevisionId)
+            .OfType<Guid>().Distinct().Order().ToArray();
+        var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
+            .ToDictionaryAsync(r => r.Id, ct);
+        if (edits.Count != editIds.Length)
+            throw new SequenceMediaException("A revisão histórica de corte necessária para a composição está indisponível.");
+        var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
+        await using var source = File.OpenRead(project.SourcePath);
+        var actualHash = await HashAsync(source, ct);
+        if (actualHash != document.Source.Sha256)
+            throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
+        var plan = new SequenceRenderPlan(document, parsed);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed);
+        var hasCaptions = document.Tracks.Concat(reference?.Document.Tracks ?? []).Any(t => t.Kind == "captions" && t.Items.Count > 0);
+        var inputs = new SequenceReviewInputs(SequenceReviewRenderer.Recipe, Hash(row.DocumentJson), actualHash,
+            editIds.Select(id => new SequenceDependency(id, Hash(edits[id].DocumentJson))).ToArray(),
+            document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.Transcript).OfType<SequenceTranscript>()
+                .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
+            reference?.Hash, Hash(await renderer.ToolIdentityAsync(ct)), hasCaptions ? FontEnvironment() : null);
+        var signature = Signature(projectId, work.RevisionId, inputs, spec);
+        var candidates = await db.SequenceReviewWorks.AsNoTracking()
+            .Where(w => w.RevisionId == work.RevisionId && w.Signature == signature && w.Job.Status == JobStatus.Completed
+                && w.ResultJson != null)
+            .Select(w => w.ResultJson!).Distinct().ToListAsync(ct);
+        foreach (var cached in candidates.Select(SequenceReviewJson.Read<SequenceReviewReceipt>))
+        {
+            if (!await ValidArtifactAsync(cached, ct)) continue;
+            ct.ThrowIfCancellationRequested();
+            Confirm(work, cached, "reused");
+            return;
+        }
+        work.Signature = signature;
+        await Progress(20);
+        Directory.CreateDirectory(scratch);
+        try
+        {
+            var (name, type) = await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
+            source.Position = 0;
+            if (await HashAsync(source, ct) != actualHash)
+                throw new SequenceMediaException("O original foi alterado durante a leitura.");
+            var publish = Path.Combine(scratch, "result");
+            Directory.CreateDirectory(publish);
+            var output = Path.Combine(publish, name);
+            File.Move(Path.Combine(scratch, name), output);
+            await using var artifact = File.OpenRead(output);
+            var receipt = new SequenceReviewReceipt("clipforge.sequence-review-result", 1, projectId, work.RevisionId, job.Id,
+                signature, inputs, spec, new(name, type, artifact.Length, await HashAsync(artifact, ct)));
+            if (receipt.Artifact.Bytes == 0) throw new InvalidDataException("O artefato de revisão está vazio.");
+            await artifact.DisposeAsync();
+            await File.WriteAllTextAsync(Path.Combine(publish, "receipt.json"), SequenceReviewJson.Write(receipt), ct);
+            Directory.CreateDirectory(Path.GetDirectoryName(sealedFolder)!);
+            ct.ThrowIfCancellationRequested();
+            // Same-volume rename publishes an inseparable receipt and file. The queue commits
+            // the work row and Completed together, or recovers this directory after an interruption.
+            Directory.Move(publish, sealedFolder);
+            Confirm(work, receipt, candidates.Count == 0 ? "generated" : "replaced_invalid_cache");
+        }
+        finally { RemoveScratch(jobScratch); }
+
+        async Task Progress(int progress)
+        {
+            job.Progress = progress;
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private static async Task<Reference?> ReadReferenceAsync(AppDbContext db, Guid projectId, EditingSequenceRevision row,
+        SequenceDocument document, Guid? referenceRevisionId, CancellationToken ct)
+    {
+        if (referenceRevisionId == row.Id) throw new ArgumentException("Selecione outra versão para comparar.");
+        if (referenceRevisionId is Guid id)
+        {
+            var reference = await SequenceService.FindRevisionAsync(db, projectId, id, ct);
+            var other = SequenceService.ToRevision(reference).Document;
+            if (!string.Equals(other.Source.Sha256, document.Source.Sha256, StringComparison.Ordinal))
+                throw new SequenceConflictException("As versões da comparação não usam os mesmos bytes de origem.");
+            return new(other, Hash(reference.DocumentJson));
+        }
+        var original = SequenceProjection.Build(document.SequenceId, "Original", document.Source,
+            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])]);
+        return new(original, Hash(SequenceReviewJson.Write(original)));
+    }
+
+    private async Task<SequenceReviewReceipt?> ReadSealedAsync(string folder, Job job, SequenceReviewWork work, CancellationToken ct)
+    {
+        if (!File.Exists(Path.Combine(folder, "receipt.json"))) return null;
+        var receipt = SequenceReviewJson.Read<SequenceReviewReceipt>(await File.ReadAllTextAsync(Path.Combine(folder, "receipt.json"), ct));
+        if (receipt.Schema != "clipforge.sequence-review-result" || receipt.Version != 1 ||
+            receipt.ProjectId != job.ProjectId || receipt.RevisionId != work.RevisionId || receipt.OwnerJobId != job.Id ||
+            receipt.Signature != work.Signature || work.SpecJson != SequenceReviewJson.Write(receipt.Spec) ||
+            receipt.Signature != Signature(receipt.ProjectId, receipt.RevisionId, receipt.Inputs, receipt.Spec))
+            return null;
+        return await ValidArtifactAsync(receipt, ct) ? receipt : null;
+    }
+
+    private async Task<bool> ValidArtifactAsync(SequenceReviewReceipt receipt, CancellationToken ct)
+    {
+        try
+        {
+            await using var file = File.OpenRead(ArtifactPath(receipt));
+            return file.Length == receipt.Artifact.Bytes && file.Length > 0 && await HashAsync(file, ct) == receipt.Artifact.Sha256;
+        }
+        catch (IOException) { return false; }
+    }
+
+    private string ResultFolder(Guid projectId, Guid jobId) =>
+        paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "results", jobId.ToString("N")));
+
+    private string ArtifactPath(SequenceReviewReceipt receipt)
+    {
+        if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
+            "sequencia.mp4" or "trecho.mp4" or "qc.json"))
+            throw new InvalidDataException("Nome de artefato de revisão inválido.");
+        return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
+    }
+
+    private void RemoveScratch(string path)
+    {
+        try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Não foi possível limpar o trabalho temporário {Path}.", path);
+        }
+    }
+
+    private static string FontEnvironment()
+    {
+        var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] dirs = OperatingSystem.IsWindows()
+            ? [Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Fonts")]
+            : ["/usr/share/fonts", "/usr/local/share/fonts", Path.Combine(user, ".fonts"), Path.Combine(user, ".local", "share", "fonts"),
+                "/System/Library/Fonts", "/Library/Fonts", Path.Combine(user, "Library", "Fonts")];
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        var entries = dirs.Where(Directory.Exists).SelectMany(dir => Directory.EnumerateFiles(dir, "*", options))
+            .Order(StringComparer.Ordinal).Select(path =>
+            {
+                var file = new FileInfo(path);
+                return FormattableString.Invariant($"{path}\t{file.Length}\t{file.LastWriteTimeUtc.Ticks}");
+            });
+        return Hash(SequenceReviewJson.Write(new { files = entries, fontConfig = Environment.GetEnvironmentVariable("FONTCONFIG_FILE"),
+            fontConfigPath = Environment.GetEnvironmentVariable("FONTCONFIG_PATH") }));
+    }
+
+    private static string Signature(Guid projectId, Guid revisionId, SequenceReviewInputs inputs, SequenceReviewSpec spec) =>
+        Hash(SequenceReviewJson.Write(new { projectId, revisionId, inputs, spec }));
+    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
+    private static void Confirm(SequenceReviewWork work, SequenceReviewReceipt result, string status)
+    {
+        work.Signature = result.Signature;
+        work.ResultJson = SequenceReviewJson.Write(result);
+        work.CacheStatus = status;
+    }
+
+    private static Task<SequenceReviewWork?> FindRequestAsync(AppDbContext db, Guid revisionId, Guid requestId, CancellationToken ct) =>
+        db.SequenceReviewWorks.AsNoTracking().Include(w => w.Job).SingleOrDefaultAsync(w => w.RevisionId == revisionId && w.RequestId == requestId, ct);
+    private static async Task<SequenceReviewWork> FindAsync(AppDbContext db, Guid projectId, Guid revisionId, Guid jobId, CancellationToken ct) =>
+        await db.SequenceReviewWorks.AsNoTracking().Include(w => w.Job)
+            .SingleOrDefaultAsync(w => w.JobId == jobId && w.RevisionId == revisionId && w.Job.ProjectId == projectId, ct)
+        ?? throw new KeyNotFoundException("Pedido de revisão de mídia não encontrado.");
+
+    private static SequenceReviewJob Replay(SequenceReviewWork previous, string specJson) =>
+        previous.SpecJson == specJson ? ToDto(previous) : throw new SequenceConflictException("Este requestId já pertence a outro pedido de mídia.");
+    private static SequenceReviewJob ToDto(SequenceReviewWork work) =>
+        new(work.JobId, work.RevisionId, work.Job.Status, work.Job.Progress, work.Job.ErrorMessage,
+            SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson),
+            work.Job.Status == JobStatus.Completed && work.ResultJson is not null
+                ? SequenceReviewJson.Read<SequenceReviewReceipt>(work.ResultJson) : null,
+            work.CacheStatus == "reused", work.CacheStatus);
+
+    private sealed record Reference(SequenceDocument Document, string Hash);
+}

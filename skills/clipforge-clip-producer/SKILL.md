@@ -9,7 +9,7 @@ Operate ClipForge through its local API and the deterministic helper script. Nev
 
 Creating or approving a cut now enqueues its render automatically. Do not ask for a second render confirmation. A saved edit revision also enqueues a replacement render; obsolete revisions must not replace the current output.
 
-For a project sequence, use the [editorial editing skill](../clipforge-editorial-editing/SKILL.md). It can reference a saved cut revision by ID. Sequence changes affect sequence history. Cut exports still use the existing clip render workflow below.
+For composed previews, QC or export of a project sequence, use the [editorial editing skill](../clipforge-editorial-editing/SKILL.md). The sequence can reference a saved cut revision by ID. Use the workflow below to export an individual cut.
 
 ## Workflow
 

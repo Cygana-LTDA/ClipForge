@@ -17,12 +17,14 @@ public sealed record SaveSequenceRequest(Guid RequestId, [property: JsonRequired
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SelectSequenceRequest(Guid RevisionId, Guid ExpectedCurrentRevisionId);
 
-public sealed record SequenceRevisionInfo(Guid Id, Guid? ParentRevisionId, int Number, string Name, DateTimeOffset CreatedAt);
+public sealed record SequenceRevisionInfo(Guid Id, Guid? ParentRevisionId, int Number, string Name, DateTimeOffset CreatedAt,
+    Guid? RestoredFromRevisionId = null);
 public sealed record SequenceRevision(SequenceRevisionInfo Revision, SequenceDocument Document);
 public sealed record SequenceState(Guid? Id, Guid? CurrentRevisionId, IReadOnlyList<SequenceRevisionInfo> History);
 public sealed class SequenceConflictException(string message) : Exception(message);
 
-public sealed class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock)
+public sealed partial class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock,
+    ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -31,7 +33,7 @@ public sealed class SequenceService(IDbContextFactory<AppDbContext> factory, Seq
         await using var db = await factory.CreateDbContextAsync(ct);
         var state = await db.EditingSequences.AsNoTracking().Where(s => s.ProjectId == projectId)
             .Select(s => new SequenceState(s.Id, s.CurrentRevisionId, s.Revisions.OrderByDescending(r => r.Number)
-                .Select(r => new SequenceRevisionInfo(r.Id, r.ParentRevisionId, r.Number, r.Name, r.CreatedAt)).ToArray()))
+                .Select(r => new SequenceRevisionInfo(r.Id, r.ParentRevisionId, r.Number, r.Name, r.CreatedAt, r.RestoredFromRevisionId)).ToArray()))
             .SingleOrDefaultAsync(ct);
         if (state is not null) return state;
         if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw ProjectNotFound();
@@ -85,18 +87,25 @@ public sealed class SequenceService(IDbContextFactory<AppDbContext> factory, Seq
 
         var segments = await ResolveSegmentsAsync(db, source, request.Segments, ct);
         var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments);
+        var result = await AppendAsync(db, sequence, request.RequestId, request.ExpectedCurrentRevisionId, document, ct);
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<SequenceRevision> AppendAsync(AppDbContext db, EditingSequence sequence, Guid requestId,
+        Guid? parent, SequenceDocument document, CancellationToken ct, string? assemblyHash = null, Guid? restored = null)
+    {
         var number = (await db.EditingSequenceRevisions.Where(r => r.SequenceId == sequence.Id)
             .MaxAsync(r => (int?)r.Number, ct) ?? 0) + 1;
         var revision = new EditingSequenceRevision
         {
-            Id = Guid.NewGuid(), SequenceId = sequence.Id, RequestId = request.RequestId,
-            ParentRevisionId = request.ExpectedCurrentRevisionId, Number = number, Name = request.Name,
+            Id = Guid.NewGuid(), SequenceId = sequence.Id, RequestId = requestId, AssemblyRequestHash = assemblyHash,
+            ParentRevisionId = parent, RestoredFromRevisionId = restored, Number = number, Name = document.Name,
             DocumentJson = JsonSerializer.Serialize(document, Json), CreatedAt = clock.GetUtcNow()
         };
         db.EditingSequenceRevisions.Add(revision);
         sequence.CurrentRevisionId = revision.Id;
         await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
         return new(Info(revision), document);
     }
 
@@ -178,7 +187,7 @@ public sealed class SequenceService(IDbContextFactory<AppDbContext> factory, Seq
         var found = await Revisions(db, projectId).SingleOrDefaultAsync(r => r.RequestId == request.RequestId, ct);
         if (found is null) return null;
         var replay = ToRevision(found);
-        if (found.ParentRevisionId != request.ExpectedCurrentRevisionId || found.Name != request.Name ||
+        if (found.AssemblyRequestHash is not null || found.ParentRevisionId != request.ExpectedCurrentRevisionId || found.Name != request.Name ||
             !replay.Document.Segments.Select(s => new SequenceSegmentRequest(s.Id, s.EditRevisionId)).SequenceEqual(request.Segments))
             throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
         return replay;
@@ -190,19 +199,21 @@ public sealed class SequenceService(IDbContextFactory<AppDbContext> factory, Seq
         from revision in sequence.Revisions
         select revision;
 
-    private static async Task<EditingSequenceRevision> FindRevisionAsync(AppDbContext db, Guid projectId, Guid revisionId, CancellationToken ct) =>
+    internal static async Task<EditingSequenceRevision> FindRevisionAsync(AppDbContext db, Guid projectId, Guid revisionId, CancellationToken ct) =>
         await Revisions(db, projectId).SingleOrDefaultAsync(r => r.Id == revisionId, ct)
             ?? throw new KeyNotFoundException("Versão da sequência não encontrada neste projeto.");
 
-    private static SequenceRevision ToRevision(EditingSequenceRevision row)
+    internal static SequenceRevision ToRevision(EditingSequenceRevision row)
     {
         var document = JsonSerializer.Deserialize<SequenceDocument>(row.DocumentJson, Json);
-        if (document is not { Schema: SequenceProjection.Schema, Version: SequenceProjection.Version } || document.SequenceId != row.SequenceId)
+        if (document is not { Schema: SequenceProjection.Schema } || document.SequenceId != row.SequenceId ||
+            !(document is { Version: SequenceProjection.Version, Assembly: null } or { Version: SequenceAssembler.Version, Assembly: not null }))
             throw new InvalidDataException("O documento da sequência é incompatível.");
         return new(Info(row), document);
     }
 
-    private static SequenceRevisionInfo Info(EditingSequenceRevision row) => new(row.Id, row.ParentRevisionId, row.Number, row.Name, row.CreatedAt);
+    private static SequenceRevisionInfo Info(EditingSequenceRevision row) =>
+        new(row.Id, row.ParentRevisionId, row.Number, row.Name, row.CreatedAt, row.RestoredFromRevisionId);
 
     private static void RequireCurrent(Guid? current, Guid? expected)
     {

@@ -41,6 +41,20 @@
 .sequence-feedback { margin-block: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sequence-panel [role="alert"] { color: #f8a4a4; }
 .sequence-panel .sequence-status { margin-block: 10px; }
+.sequence-lane > span { overflow-wrap: anywhere; }
+.sequence-assembly { display: grid; gap: 12px; margin-block: 16px; padding-block: 14px; border-block: 1px solid var(--line); }
+.sequence-assembly > label { max-width: 550px; }
+.sequence-assembly .sequence-form { margin: 0; }
+.sequence-assembly .sequence-timeline { margin: 0; }
+.assembly-fields, .assembly-pair { display: grid; min-width: 0; gap: 10px; }
+.assembly-fields > div:empty { display: none; }
+.assembly-fields > button { justify-self: start; }
+.assembly-fields:empty { display: none; }
+.assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.assembly-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.assembly-check { display: flex; align-items: center; gap: 8px; }
+.assembly-check input { width: auto; }
+.assembly-words { padding-inline-start: 32px; }
 
 @media (max-width: 520px) {
   .sequence-history li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
@@ -48,4 +62,79 @@
   .sequence-current, .sequence-history button { grid-column: 2; grid-row: 1 / span 2; }
   .sequence-chart { --lane-label: 60px; --lane-gap: 5px; }
   .sequence-inspector { grid-template-columns: minmax(0, 1fr); }
+  .assembly-pair { grid-template-columns: minmax(0, 1fr); }
+}
+.sequence-review,
+.sequence-review-result {
+  display: grid;
+  gap: 12px;
+}
+
+.sequence-review {
+  border-top: 1px solid var(--line, #393d43);
+  padding-block: 16px;
+}
+
+.sequence-review h3,
+.sequence-review p {
+  margin-block: 0;
+}
+
+.sequence-review-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.sequence-review label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sequence-review select,
+.sequence-review input {
+  width: 100%;
+  min-width: 0;
+}
+
+.sequence-review-jobs,
+.sequence-review-quality {
+  display: grid;
+  gap: 10px;
+}
+
+.sequence-review-image,
+.sequence-review video {
+  display: block;
+  max-width: 100%;
+  max-height: min(65vh, 640px);
+  object-fit: contain;
+  object-position: left;
+}
+
+.sequence-review audio {
+  width: min(100%, 540px);
+}
+
+.sequence-review-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 73vh, 720px);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.sequence-review-receipt code {
+  overflow-wrap: anywhere;
+}
+
+.sequence-review-quality ul {
+  margin: 0;
+  padding-inline-start: 22px;
+}
+
+.sequence-review-findings li + li {
+  margin-block-start: 8px;
 }

@@ -1,0 +1,286 @@
+import { useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { readLocation } from './navigation'
+import { request } from './projectMedia'
+import type { Clip } from './projectMedia'
+import { trackName } from './sequenceAssembly'
+import type { AssemblyResult, AvKind, Operation, SequenceDocument, SequenceRevision, WordRange } from './sequenceAssembly'
+import SequenceCutVersions from './SequenceCutVersions'
+import SequenceWordPicker from './SequenceWordPicker'
+
+const labels: Record<Operation['op'], string> = {
+  split: 'Dividir trecho', trim: 'Aparar trecho', move: 'Mover trecho', insert: 'Inserir trecho',
+  delete: 'Apagar trecho', 'add-track': 'Adicionar faixa', route: 'Associar ou silenciar faixa', fade: 'Ajustar fades',
+  captions: 'Ativar ou ocultar legendas', 'put-caption': 'Adicionar ou editar legenda', 'delete-caption': 'Apagar legenda',
+  undo: 'Desfazer última montagem',
+}
+const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo'
+const value = (data: FormData, name: string) => String(data.get(name) ?? '')
+const number = (data: FormData, name: string) => Number(value(data, name))
+const maxFrame = Math.floor(Number.MAX_SAFE_INTEGER / 1600)
+
+function readWords(data: FormData): WordRange {
+  const transcriptRevisionId = value(data, 'transcriptRevisionId')
+  if (!transcriptRevisionId) throw new Error('Escolha uma revisão de transcrição disponível.')
+  return {
+    transcriptRevisionId, contentHash: value(data, 'contentHash'),
+    startWordIndex: number(data, 'startWordIndex'), endWordIndex: number(data, 'endWordIndex'),
+  }
+}
+
+function readOperation(op: Operation['op'], segmentId: string, data: FormData, usesWords: boolean): Operation {
+  const kind = value(data, 'kind') === 'audio' ? 'audio' : 'video'
+  const gap = value(data, 'gap') === 'close' ? 'close' : 'keep'
+  const atFrame = number(data, 'atFrame')
+  const cueId = value(data, 'cueId')
+  switch (op) {
+    case 'split': return { op, segmentId, newSegmentId: crypto.randomUUID(), atFrame }
+    case 'trim': return usesWords ? { op, segmentId, gap, words: readWords(data) }
+      : { op, segmentId, gap, fromFrame: number(data, 'fromFrame'), toFrame: number(data, 'toFrame') }
+    case 'move': return { op, segmentId, atFrame }
+    case 'insert': {
+      const editRevisionId = value(data, 'editRevisionId')
+      if (value(data, 'source') === 'cut' && !editRevisionId) throw new Error('Selecione uma revisão de corte salva.')
+      return { op, newSegmentId: crypto.randomUUID(), editRevisionId: editRevisionId || null, atFrame,
+        placement: value(data, 'placement') === 'ripple' ? 'ripple' : 'gap', ...(usesWords && { words: readWords(data) }) }
+    }
+    case 'delete': return { op, segmentId, gap }
+    case 'add-track': return { op, kind, trackId: `${kind}-${crypto.randomUUID()}`, name: value(data, 'trackName').trim() }
+    case 'route': return { op, segmentId, kind, trackId: value(data, 'trackId') || null }
+    case 'fade': return { op, segmentId, kind, inFrames: number(data, 'inFrames'), outFrames: number(data, 'outFrames') }
+    case 'captions': return { op, segmentId, enabled: value(data, 'enabled') === 'on' }
+    case 'put-caption': return { op, segmentId, cueId: cueId || crypto.randomUUID(), text: value(data, 'text'),
+      ...(value(data, 'editTiming') === 'on' && { fromFrame: number(data, 'fromFrame'), toFrame: number(data, 'toFrame') }) }
+    case 'delete-caption': return { op, segmentId, cueId }
+    case 'undo': return { op }
+  }
+}
+
+export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, renderPlan }: {
+  path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean
+  onSaved: (revisionId: string, from: string) => Promise<void>; onReload: () => Promise<void>
+  renderPlan: (document: SequenceDocument) => ReactNode
+}) {
+  const [operations, setOperations] = useState<Operation[]>([])
+  const [preview, setPreview] = useState<AssemblyResult | null>(null)
+  const [operationName, setOperationName] = useState(basis.revision.name)
+  const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
+  const [error, setError] = useState('')
+  const latest = useRef<{ content: string; requestId: string } | null>(null)
+  const draft = preview?.document ?? basis.document
+  const undoStaged = operations.some(operation => operation.op === 'undo')
+
+  async function send(action: 'preview' | 'apply') {
+    const from = readLocation()
+    setBusy(action)
+    setError('')
+    const body = {
+      contract: 'clipforge.sequence-operations', version: 1, expectedCurrentRevisionId: basis.revision.id,
+      name: operationName.trim(), operations,
+    }
+    const content = JSON.stringify(body)
+    if (latest.current?.content !== content) latest.current = { content, requestId: crypto.randomUUID() }
+    try {
+      const result = await request<AssemblyResult>(`${path}/operations/${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, requestId: latest.current.requestId }),
+      })
+      if (action === 'preview') setPreview(result)
+      else if (result.revision) await onSaved(result.revision.id, from)
+    } catch (reason) { setError((reason as Error).message) }
+    finally { setBusy('') }
+  }
+
+  function update(steps: Operation[]) {
+    setOperations(steps)
+    setPreview(null)
+    setError('')
+  }
+
+  return <section className="sequence-assembly" aria-label="Montagem da sequência">
+    <h3>Montagem</h3>
+    <label>Nome da montagem<input value={operationName} maxLength={120} disabled={Boolean(busy)}
+      onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
+    {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
+      document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
+      canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
+    {!!operations.length && <>
+      <ol className="sequence-draft" aria-label="Operações do lote">
+        {operations.map((operation, index) => <li key={index}>
+          {labels[operation.op]}
+          {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
+          {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
+          {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
+          {'segmentId' in operation && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
+            ?? basis.document.segments.find(s => s.id === operation.segmentId)?.label) || operation.segmentId.slice(0, 8)}`}
+          <button type="button" className="mini-button" disabled={Boolean(busy)} aria-label={`Remover operação ${index + 1}`}
+            onClick={() => update(operations.filter((_, position) => position !== index))}>Remover</button>
+        </li>)}
+      </ol>
+      <div className="assembly-actions">
+        <button type="button" className="secondary" disabled={Boolean(busy) || !operationName.trim()}
+          onClick={() => void send('preview')}>Simular lote</button>
+        <button type="button" className="primary" disabled={Boolean(busy) || !preview}
+          onClick={() => void send('apply')}>Aplicar lote</button>
+      </div>
+    </>}
+    {busy && <p role="status">{busy === 'preview' ? 'Simulando lote…' : 'Salvando montagem…'}</p>}
+    {error && <div className="assembly-actions"><p role="alert">{error}</p>
+      <button type="button" className="secondary" onClick={() => void onReload()}>Atualizar histórico da montagem</button></div>}
+    {preview && <>
+      <p role="status">Duração de {preview.diff.beforeFrames} para {preview.diff.afterFrames} quadros.
+        {' '}{preview.diff.segments.added.length} trecho(s) incluído(s), {preview.diff.segments.changed.length} alterado(s)
+        e {preview.diff.segments.removed.length} removido(s).</p>
+      {renderPlan(preview.document)}
+    </>}
+  </section>
+}
+
+function OperationForm({ document, clips, path, canUndo, disabled, onAdd }: {
+  document: SequenceDocument; clips: Clip[]; path: string; canUndo: boolean; disabled: boolean
+  onAdd: (operation: Operation) => void
+}) {
+  const [op, setOp] = useState<Operation['op']>(document.segments.length ? 'split' : 'insert')
+  const [id, setId] = useState('')
+  const [error, setError] = useState('')
+  const [usesWords, setUsesWords] = useState(false)
+  const [source, setSource] = useState<'original' | 'cut'>('original')
+  const [clipId, setClipId] = useState('')
+  const selected = document.segments.find(segment => segment.id === id) ?? document.segments[0]
+  const from = selected?.startFrame ?? 0
+  const length = selected ? selected.endFrame - from : 0
+  const entry = document.assembly?.segments.find(segment => segment.input.id === selected?.id)
+  const captionsProjected = document.tracks.find(track => track.kind === 'captions')?.items ?? []
+  const cues = entry?.input.captions ?? captionsProjected.filter(cue => cue.segmentId === selected?.id).map(cue => ({
+    id: cue.id.slice(cue.id.indexOf(':caption:') + ':caption:'.length),
+    startSeconds: (cue.start - from) / 30, endSeconds: (cue.end - from) / 30, text: cue.text ?? '',
+  }))
+  const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
+  const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
+    (op !== 'delete-caption' || cues.length > 0) && (op !== 'undo' || canUndo)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canQueue || disabled) return
+    try {
+      onAdd(readOperation(op, selected?.id ?? '', new FormData(event.currentTarget), usesWords))
+      setError('')
+    } catch (reason) { setError((reason as Error).message) }
+  }
+
+  return <form className="sequence-form" onSubmit={submit}>
+    <fieldset disabled={disabled}>
+      <label>Operação de montagem<select value={op} onChange={event => {
+        setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
+      }}>
+        {(Object.keys(labels) as Operation['op'][]).map(type =>
+          (type !== 'undo' || canUndo) && <option value={type} key={type} disabled={withSegment(type) && !document.segments.length}>{labels[type]}</option>)}
+      </select></label>
+      {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
+        {document.segments.map((segment, index) => <option key={segment.id} value={segment.id}>
+          {index + 1} · {segment.label} · quadros {segment.startFrame}–{segment.endFrame}
+        </option>)}
+      </select></label>}
+      <div key={`${op}:${selected?.id}`} className="assembly-fields">
+        {op === 'split' && length > 1 && <Frame label="Quadro da divisão na sequência" name="atFrame" min={from + 1}
+          max={from + length - 1} initial={from + Math.floor(length / 2)} />}
+        {op === 'split' && length <= 1 && <p>Escolha um trecho com ao menos dois quadros.</p>}
+        {op === 'move' && <Frame label="Quadro de destino na sequência" name="atFrame" initial={from} />}
+        {(op === 'trim' || op === 'insert') && <label>Selecionar pelo
+          <select value={usesWords ? 'words' : 'frames'} onChange={event => setUsesWords(event.target.value === 'words')}>
+            <option value="frames">{op === 'trim' ? 'Intervalo em quadros' : 'Trecho inteiro da origem'}</option>
+            <option value="words">Índices de palavras</option>
+          </select>
+        </label>}
+        {op === 'trim' && !usesWords && <FrameRange length={length} />}
+        {op === 'insert' && <>
+          <label>Origem da inserção<select name="source" value={source} onChange={event => setSource(event.target.value === 'cut' ? 'cut' : 'original')}>
+            <option value="original">Original</option>
+            <option value="cut" disabled={!clips.length}>Revisão salva de corte</option>
+          </select></label>
+          {source === 'cut' && <>
+            <label>Corte para inserir<select value={clipId} onChange={event => setClipId(event.target.value)} required>
+              <option value="">Escolher corte</option>
+              {clips.map(clip => <option key={clip.id} value={clip.id}>{clip.sequenceNumber} · {clip.title}</option>)}
+            </select></label>
+            {clipId && <SequenceCutVersions key={clipId} clipId={clipId} />}
+          </>}
+          <Frame label="Quadro de inserção na sequência" name="atFrame" initial={document.durationFrames} />
+          <label>Modo de inserção<select name="placement">
+            <option value="gap">Ocupar espaço livre</option><option value="ripple">Deslocar os trechos seguintes</option>
+          </select></label>
+        </>}
+        {(op === 'trim' || op === 'insert') && usesWords && <SequenceWordPicker path={path} pin={op === 'trim' ? selected?.transcript : null} />}
+        {(op === 'trim' || op === 'delete') && <label>Tratamento da lacuna<select name="gap">
+          <option value="keep">Manter a lacuna</option><option value="close">Fechar e deslocar os trechos seguintes</option>
+        </select></label>}
+        {(op === 'add-track' || op === 'route' || op === 'fade') && <TrackFields operation={op} document={document}
+          hasAudio={hasAudio} length={length} entry={entry} />}
+        {op === 'captions' && <label className="assembly-check"><input type="checkbox" name="enabled" defaultChecked={entry?.captionsEnabled ?? true} />
+          Exibir legendas deste trecho</label>}
+        {op === 'put-caption' && <CaptionFields cues={cues} length={length} />}
+        {op === 'delete-caption' && <label>Legenda para apagar<select name="cueId" required>
+          {cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
+        </select></label>}
+      </div>
+      <button type="submit" className="secondary" disabled={!canQueue}>Adicionar ao lote</button>
+    </fieldset>
+    {error && <p role="alert">{error}</p>}
+  </form>
+}
+
+function Frame({ label, name, initial, min = 0, max = maxFrame }: {
+  label: string; name: string; initial: number; min?: number; max?: number
+}) {
+  return <label>{label}<input type="number" name={name} min={min} max={max} step={1} defaultValue={initial} required /></label>
+}
+
+function FrameRange({ length, from = 0, to = length }: { length: number; from?: number; to?: number }) {
+  return <div className="assembly-pair">
+    <Frame label="Quadro inicial no trecho" name="fromFrame" initial={from} max={Math.max(0, length - 1)} />
+    <Frame label="Quadro final exclusivo no trecho" name="toFrame" initial={to} min={1} max={length} />
+  </div>
+}
+
+function TrackFields({ operation, document, hasAudio, length, entry }: {
+  operation: 'add-track' | 'route' | 'fade'; document: SequenceDocument; hasAudio: boolean; length: number
+  entry: NonNullable<SequenceDocument['assembly']>['segments'][number] | undefined
+}) {
+  const [kind, setKind] = useState<AvKind>('video')
+  const track = entry?.[kind]
+  const available = document.tracks.filter(candidate => candidate.kind === kind)
+  return <>
+    <label>Tipo de faixa<select name="kind" value={kind} onChange={event => setKind(event.target.value === 'audio' ? 'audio' : 'video')}>
+      <option value="video">Vídeo</option><option value="audio" disabled={!hasAudio && operation !== 'add-track'}>Áudio</option>
+    </select></label>
+    {operation === 'add-track' && <label>Nome da faixa<input name="trackName" maxLength={60} required /></label>}
+    {operation === 'route' && <label>Faixa de destino<select key={kind} name="trackId" defaultValue={entry ? track?.trackId ?? '' : kind}>
+      <option value="">Sem faixa</option>
+      {available.map(candidate => <option value={candidate.id} key={candidate.id}>{trackName(document, candidate.id, candidate.kind)}</option>)}
+    </select></label>}
+    {operation === 'fade' && <div className="assembly-pair" key={kind}>
+      <Frame label="Fade de entrada em quadros" name="inFrames" initial={track?.fade?.inFrames ?? 0} max={length} />
+      <Frame label="Fade de saída em quadros" name="outFrames" initial={track?.fade?.outFrames ?? 0} max={length} />
+    </div>}
+  </>
+}
+
+function CaptionFields({ cues, length }: {
+  cues: NonNullable<SequenceDocument['assembly']>['segments'][number]['input']['captions']; length: number
+}) {
+  const [id, setId] = useState('')
+  const [timing, setTiming] = useState(false)
+  const selected = cues.find(cue => cue.id === id)
+  return <>
+    <label>Legenda para editar<select name="cueId" value={id} onChange={event => { setId(event.target.value); setTiming(false) }}>
+      <option value="">Nova legenda</option>{cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
+    </select></label>
+    <label>Texto da legenda<textarea key={id} name="text" maxLength={500} defaultValue={selected?.text ?? ''} required /></label>
+    {selected ? <label className="assembly-check"><input type="checkbox" name="editTiming" checked={timing}
+      onChange={event => setTiming(event.target.checked)} /> Alterar intervalo da legenda</label>
+      : <input type="hidden" name="editTiming" value="on" />}
+    {(!selected || timing) && <FrameRange key={id} length={length}
+      from={selected ? Math.floor(selected.startSeconds * 30 + 1e-9) : 0}
+      to={selected ? Math.ceil(selected.endSeconds * 30 - 1e-9) : length} />}
+  </>
+}

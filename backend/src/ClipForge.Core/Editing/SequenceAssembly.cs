@@ -1,0 +1,396 @@
+using System.Text.Json.Serialization;
+
+namespace ClipForge.Core.Editing;
+
+public sealed record AssemblyTrack(string Id, string Kind, string Name);
+public sealed record AssemblyFade(long InFrames, long OutFrames);
+public sealed record AssemblyRoute(string TrackId, AssemblyFade? Fade = null);
+public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame, AssemblyRoute? Video,
+    AssemblyRoute? Audio, bool CaptionsEnabled, WordRange? WordSelection = null)
+{
+    [JsonIgnore] public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Input.EndSeconds - Input.StartSeconds);
+    [JsonIgnore] public long EndFrame => StartFrame + Length;
+}
+
+/// <summary>The editable decisions behind the v2 sequence projection. Media and saved cut revisions are referenced, never copied.</summary>
+public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments);
+public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
+    [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
+    [property: JsonRequired] int EndWordIndex);
+public sealed record AssemblyWord(int Index, decimal StartSeconds, decimal EndSeconds, string Text);
+public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IReadOnlyList<AssemblyWord> Words);
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "op")]
+[JsonDerivedType(typeof(SplitSegment), "split")]
+[JsonDerivedType(typeof(TrimSegment), "trim")]
+[JsonDerivedType(typeof(MoveSegment), "move")]
+[JsonDerivedType(typeof(InsertSegment), "insert")]
+[JsonDerivedType(typeof(DeleteSegment), "delete")]
+[JsonDerivedType(typeof(AddTrack), "add-track")]
+[JsonDerivedType(typeof(RouteSegment), "route")]
+[JsonDerivedType(typeof(SetFade), "fade")]
+[JsonDerivedType(typeof(SetCaptions), "captions")]
+[JsonDerivedType(typeof(PutCaption), "put-caption")]
+[JsonDerivedType(typeof(DeleteCaption), "delete-caption")]
+[JsonDerivedType(typeof(UndoAssembly), "undo")]
+public abstract record AssemblyOperation;
+
+public sealed record SplitSegment(Guid SegmentId, Guid NewSegmentId, long AtFrame) : AssemblyOperation;
+public sealed record TrimSegment(Guid SegmentId, long? FromFrame, long? ToFrame, WordRange? Words, string Gap) : AssemblyOperation;
+public sealed record MoveSegment(Guid SegmentId, [property: JsonRequired] long AtFrame) : AssemblyOperation;
+public sealed record InsertSegment(Guid NewSegmentId, [property: JsonRequired] Guid? EditRevisionId,
+    [property: JsonRequired] long AtFrame, string Placement, WordRange? Words = null) : AssemblyOperation;
+public sealed record DeleteSegment(Guid SegmentId, string Gap) : AssemblyOperation;
+public sealed record AddTrack(string TrackId, string Kind, string Name) : AssemblyOperation;
+public sealed record RouteSegment(Guid SegmentId, string Kind, [property: JsonRequired] string? TrackId) : AssemblyOperation;
+public sealed record SetFade(Guid SegmentId, string Kind, [property: JsonRequired] long InFrames,
+    [property: JsonRequired] long OutFrames) : AssemblyOperation;
+public sealed record SetCaptions(Guid SegmentId, [property: JsonRequired] bool Enabled) : AssemblyOperation;
+public sealed record PutCaption(Guid SegmentId, string CueId, long? FromFrame, long? ToFrame,
+    string Text) : AssemblyOperation;
+public sealed record DeleteCaption(Guid SegmentId, string CueId) : AssemblyOperation;
+public sealed record UndoAssembly : AssemblyOperation;
+
+public sealed class AssemblyOperationException(int index, string message) : Exception(message)
+{
+    public int Index { get; } = index;
+}
+
+public static class SequenceAssembler
+{
+    public const int Version = 2;
+    public const int MaxOperations = 50;
+    public const int MaxSegments = 50;
+    public const int MaxTracksPerKind = 8;
+    public const int MaxCues = 500;
+    public const int MaxCueText = 500;
+    public const int MaxTrackName = 60;
+    // Keep frames and their 48 kHz sample coordinates exactly representable in browser JSON.
+    public const long MaxFrame = 9_007_199_254_740_991L / 1600;
+    public static IReadOnlyList<AssemblyTrack> DefaultTracks { get; } =
+        Array.AsReadOnly<AssemblyTrack>([new("video", "video", "Vídeo"), new("audio", "audio", "Áudio")]);
+
+    public static SequenceAssembly Apply(SequenceAssembly original, IReadOnlyList<AssemblyOperation> commands,
+        bool hasAudio, IReadOnlyDictionary<int, AssemblySegment> insertions, IReadOnlyDictionary<int, AssemblyTranscript> transcripts,
+        CancellationToken ct = default)
+    {
+        var tracks = original.Tracks.ToList();
+        var segments = original.Segments.ToList();
+        var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
+        var duration = original.DurationFrames;
+        for (var index = 0; index < commands.Count; index++)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                transcripts.TryGetValue(index, out var transcript);
+                switch (commands[index])
+                {
+                    case SplitSegment split:
+                        RequireNewId(usedIds, split.NewSegmentId);
+                        var entry = Find(segments, split.SegmentId);
+                        var boundary = split.AtFrame - entry.StartFrame;
+                        if (split.AtFrame < 0 || split.AtFrame > MaxFrame || boundary <= 0 || boundary >= entry.Length)
+                            throw Invalid("A divisão precisa estar dentro do segmento.");
+                        var point = SourceAt(entry, boundary);
+                        Replace(segments, Slice(entry, entry.Input.StartSeconds, point, entry.StartFrame));
+                        var right = Slice(entry, point, entry.Input.EndSeconds, split.AtFrame);
+                        segments.Add(right with { Input = right.Input with { Id = split.NewSegmentId } });
+                        break;
+                    case TrimSegment trim:
+                        duration -= Trim(segments, trim, transcript);
+                        break;
+                    case MoveSegment move:
+                        Replace(segments, Find(segments, move.SegmentId) with { StartFrame = move.AtFrame });
+                        break;
+                    case InsertSegment insert:
+                        RequireNewId(usedIds, insert.NewSegmentId);
+                        duration = Insert(segments, insertions[index], insert, transcript, duration);
+                        break;
+                    case DeleteSegment delete:
+                        var removed = Find(segments, delete.SegmentId);
+                        if (CloseGap(delete.Gap))
+                        {
+                            Close(segments, removed, removed.Length);
+                            duration -= removed.Length;
+                        }
+                        segments.Remove(removed);
+                        break;
+                    case AddTrack add:
+                        ValidateTrack(tracks, add);
+                        tracks.Add(new(add.TrackId, add.Kind, add.Name));
+                        break;
+                    case RouteSegment route:
+                        var routed = Find(segments, route.SegmentId);
+                        var current = GetRoute(routed, route.Kind);
+                        if (route.TrackId is not null && !tracks.Any(t => t.Id == route.TrackId && t.Kind == route.Kind))
+                            throw Invalid("A faixa de destino não existe ou tem outro tipo.");
+                        if (route.Kind == "audio" && route.TrackId is not null && !hasAudio)
+                            throw Invalid("O original não contém uma faixa de áudio.");
+                        Replace(segments, WithRoute(routed, route.Kind, route.TrackId is null ? null : new(route.TrackId, current?.Fade)));
+                        break;
+                    case SetFade fade:
+                        SetFades(segments, fade);
+                        break;
+                    case SetCaptions captions:
+                        Replace(segments, Find(segments, captions.SegmentId) with { CaptionsEnabled = captions.Enabled });
+                        break;
+                    case PutCaption cue:
+                        SetCue(segments, cue);
+                        break;
+                    case DeleteCaption cue:
+                        var captioned = Find(segments, cue.SegmentId);
+                        if (!captioned.Input.Captions.Any(c => c.Id == cue.CueId)) throw Invalid("Cue não encontrado.");
+                        Replace(segments, captioned with { Input = captioned.Input with
+                            { Captions = captioned.Input.Captions.Where(c => c.Id != cue.CueId).ToArray() } });
+                        break;
+                    default: throw Invalid("Operação não permitida no lote.");
+                }
+                // Keep even leading/trailing blank frames until an operation explicitly closes space.
+                if (segments.Count != 0) duration = Math.Max(duration, segments.Max(s => s.EndFrame));
+                ValidatePlacement(segments, duration);
+            }
+            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
+        }
+        return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray());
+    }
+
+    public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
+    {
+        var items = assembly.Tracks.ToDictionary(t => t.Id, _ => new List<SequenceItem>(), StringComparer.Ordinal);
+        var captions = new List<SequenceItem>();
+        var segments = new List<SequenceSegment>();
+        foreach (var entry in assembly.Segments)
+        {
+            var input = entry.Input;
+            segments.Add(new(input.Id, input.EditRevisionId, input.ClipId, input.Label, input.StartSeconds, input.EndSeconds,
+                entry.StartFrame, entry.EndFrame, input.Transcript));
+            foreach (var stream in basis.Source.Streams)
+            {
+                var route = GetRoute(entry, stream.Kind);
+                if (route is null) continue;
+                var rate = stream.Kind == "video" ? SequenceProjection.FrameRate : SequenceProjection.AudioRate;
+                var item = SequenceProjection.MapStream(basis.Source, stream, input, entry.StartFrame, rate, assembly: true);
+                if (item is not null) items[route.TrackId].Add(item);
+            }
+            if (!entry.CaptionsEnabled) continue;
+            foreach (var cue in input.Captions)
+            {
+                var from = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true);
+                var to = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.EndSeconds);
+                if (from < to) captions.Add(new($"{input.Id:N}:caption:{cue.Id}", input.Id,
+                    entry.StartFrame + from, entry.StartFrame + to, null, cue.Text));
+            }
+        }
+        var tracks = assembly.Tracks.Select(t => new SequenceTrack(t.Id, t.Kind, t.Kind == "audio" ? "sample" : "frame",
+            items[t.Id].OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray())).ToList();
+        tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
+        return basis with { Version = Version, Name = name, Segments = segments, Tracks = tracks, Assembly = assembly,
+            DurationFrames = assembly.DurationFrames };
+    }
+
+    public static AssemblySegment FromCut(SequenceSegmentInput input, long atFrame, bool hasAudio, bool captionsEnabled,
+        AssemblyFade? audioFade = null)
+    {
+        // Phase A accepted the saved cut editor's sub-frame cue tolerance. Keep its
+        // exact intersection for the new plan; the saved cut remains untouched.
+        var cues = IntersectCues(input.Captions, 0, input.EndSeconds - input.StartSeconds);
+        return new(input with { Captions = cues }, atFrame, new("video"), hasAudio ? new("audio", audioFade) : null, captionsEnabled);
+    }
+
+    private static long Trim(List<AssemblySegment> segments, TrimSegment trim, AssemblyTranscript? transcript)
+    {
+        var entry = Find(segments, trim.SegmentId);
+        var close = CloseGap(trim.Gap);
+        decimal start, end;
+        if (trim.Words is not null)
+        {
+            if (trim.FromFrame is not null || trim.ToFrame is not null) throw Invalid("Escolha palavras ou quadros.");
+            (start, end) = ResolveWords(entry, trim.Words, transcript);
+        }
+        else
+        {
+            if (trim.FromFrame is not long from || trim.ToFrame is not long to || from < 0 || to <= from || to > entry.Length)
+                throw Invalid("O trim exige um intervalo interno em quadros relativos ao segmento.");
+            (start, end) = (SourceAt(entry, from), SourceAt(entry, to));
+        }
+        var offset = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, start - entry.Input.StartSeconds, floor: true);
+        var adjusted = Slice(entry, start, end, close ? entry.StartFrame : entry.StartFrame + offset);
+        if (trim.Words is not null) adjusted = PinWords(adjusted, trim.Words);
+        var freed = entry.Length - adjusted.Length;
+        if (close && freed > 0) Close(segments, entry, freed);
+        Replace(segments, adjusted);
+        return close ? freed : 0;
+    }
+
+    private static long Insert(List<AssemblySegment> segments, AssemblySegment entry, InsertSegment insert, AssemblyTranscript? transcript,
+        long duration)
+    {
+        if (insert.AtFrame is < 0 or > MaxFrame) throw Invalid("A posição de saída está fora da grade.");
+        entry = entry with { StartFrame = insert.AtFrame };
+        if (insert.Words is not null)
+        {
+            var (start, end) = ResolveWords(entry, insert.Words, transcript);
+            entry = PinWords(Slice(entry, start, end, insert.AtFrame), insert.Words);
+        }
+        if (insert.Placement == "ripple")
+        {
+            if (segments.Any(s => s.StartFrame < insert.AtFrame && s.EndFrame > insert.AtFrame))
+                throw Invalid("A inserção com deslocamento exige uma borda ou lacuna. Divida os segmentos que cruzam essa posição.");
+            Shift(segments, insert.AtFrame, entry.Length);
+            duration = Math.Max(duration, insert.AtFrame) + entry.Length;
+        }
+        else if (insert.Placement != "gap") throw Invalid("Informe placement como gap ou ripple.");
+        segments.Add(entry);
+        return duration;
+    }
+
+    private static AssemblySegment PinWords(AssemblySegment entry, WordRange selection) => entry with
+    {
+        WordSelection = selection,
+        Input = entry.Input with { Transcript = entry.Input.Transcript ??
+            new(selection.TranscriptRevisionId, selection.ContentHash, null, null, null) }
+    };
+
+    private static (decimal Start, decimal End) ResolveWords(AssemblySegment entry, WordRange range, AssemblyTranscript? transcript)
+    {
+        if (transcript is null || range.TranscriptRevisionId != transcript.RevisionId || range.ContentHash != transcript.ContentHash ||
+            range.StartWordIndex < 0 || range.EndWordIndex < range.StartWordIndex || range.EndWordIndex >= transcript.Words.Count)
+            throw Invalid("Informe índices existentes e o ID e hash da revisão de transcrição.");
+        if (entry.Input.Transcript is { } pinned && (pinned.RevisionId != transcript.RevisionId || pinned.ContentHash != transcript.ContentHash))
+            throw Invalid("A revisão informada é diferente da transcrição já vinculada ao segmento.");
+        var start = transcript.Words[range.StartWordIndex].StartSeconds;
+        var end = transcript.Words[range.EndWordIndex].EndSeconds;
+        if (start < entry.Input.StartSeconds || end > entry.Input.EndSeconds || start >= end)
+            throw Invalid("O intervalo das palavras precisa estar dentro do trecho de origem e ter duração positiva.");
+        return (start, end);
+    }
+
+    private static AssemblySegment Slice(AssemblySegment entry, decimal start, decimal end, long atFrame)
+    {
+        var keepIn = start == entry.Input.StartSeconds;
+        var keepOut = end == entry.Input.EndSeconds;
+        var length = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, end - start);
+        return entry with
+        {
+            StartFrame = atFrame,
+            Input = entry.Input with { StartSeconds = start, EndSeconds = end, Captions =
+                IntersectCues(entry.Input.Captions, start - entry.Input.StartSeconds, end - entry.Input.StartSeconds) },
+            Video = SliceFade(entry.Video, keepIn, keepOut, length),
+            Audio = SliceFade(entry.Audio, keepIn, keepOut, length),
+            WordSelection = keepIn && keepOut ? entry.WordSelection : null
+        };
+    }
+
+    private static SequenceCaption[] IntersectCues(IReadOnlyList<SequenceCaption> captions, decimal start, decimal end) =>
+        captions.Where(c => c.StartSeconds < end && c.EndSeconds > start)
+            .Select(c => c with { StartSeconds = Math.Max(c.StartSeconds, start) - start,
+                EndSeconds = Math.Min(c.EndSeconds, end) - start }).ToArray();
+
+    private static AssemblyRoute? SliceFade(AssemblyRoute? route, bool keepIn, bool keepOut, long length)
+    {
+        if (route?.Fade is not { } fade) return route;
+        var fadeIn = keepIn ? Math.Min(length, fade.InFrames) : 0;
+        return route with { Fade = new(fadeIn, keepOut ? Math.Min(length - fadeIn, fade.OutFrames) : 0) };
+    }
+
+    private static decimal SourceAt(AssemblySegment entry, long relativeFrame) => relativeFrame == entry.Length
+        ? entry.Input.EndSeconds : entry.Input.StartSeconds + SequenceProjection.FrameRate.SecondsFor(relativeFrame);
+
+    private static void SetCue(List<AssemblySegment> segments, PutCaption cue)
+    {
+        var entry = Find(segments, cue.SegmentId);
+        if (string.IsNullOrWhiteSpace(cue.CueId) || string.IsNullOrWhiteSpace(cue.Text) ||
+            cue.Text.Length > MaxCueText)
+            throw Invalid("Informe um ID e texto válidos para o cue.");
+        var cues = entry.Input.Captions.ToList();
+        var index = cues.FindIndex(c => c.Id == cue.CueId);
+        if (index < 0 && cue.CueId.Length > 120) throw Invalid("O ID de um cue novo deve ter até 120 caracteres.");
+        SequenceCaption changed;
+        if (cue.FromFrame is null && cue.ToFrame is null && index >= 0) changed = cues[index] with { Text = cue.Text };
+        else if (cue.FromFrame is long from && cue.ToFrame is long to && from >= 0 && from < to && to <= entry.Length)
+            changed = new(cue.CueId, SourceAt(entry, from) - entry.Input.StartSeconds,
+                SourceAt(entry, to) - entry.Input.StartSeconds, cue.Text);
+        else throw Invalid("Informe as duas bordas relativas em quadros dentro do segmento.");
+        if (index >= 0) cues[index] = changed;
+        else if (cues.Count < MaxCues) cues.Add(changed);
+        else throw Invalid($"O segmento já tem {MaxCues} cues.");
+        Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
+    }
+
+    private static void SetFades(List<AssemblySegment> segments, SetFade fade)
+    {
+        var entry = Find(segments, fade.SegmentId);
+        var route = GetRoute(entry, fade.Kind) ?? throw Invalid("Associe o segmento a uma faixa desse tipo antes do fade.");
+        if (fade.InFrames < 0 || fade.OutFrames < 0 || fade.OutFrames > entry.Length || fade.InFrames > entry.Length - fade.OutFrames)
+            throw Invalid("Os fades não podem ultrapassar juntos a duração do segmento.");
+        Replace(segments, WithRoute(entry, fade.Kind, route with { Fade = new(fade.InFrames, fade.OutFrames) }));
+    }
+
+    private static AssemblyRoute? GetRoute(AssemblySegment entry, string kind) => kind switch
+    {
+        "video" => entry.Video, "audio" => entry.Audio, _ => throw Invalid("O tipo de faixa precisa ser video ou audio.")
+    };
+
+    private static AssemblySegment WithRoute(AssemblySegment entry, string kind, AssemblyRoute? route) =>
+        kind == "video" ? entry with { Video = route } : entry with { Audio = route };
+
+    private static void ValidateTrack(List<AssemblyTrack> tracks, AddTrack add)
+    {
+        if (add.Kind is not ("video" or "audio") || string.IsNullOrWhiteSpace(add.Name) || add.Name.Length > MaxTrackName ||
+            add.TrackId is null || add.TrackId.Length is < 1 or > 64 || add.TrackId == "captions" ||
+            !add.TrackId.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-') ||
+            tracks.Any(t => t.Id == add.TrackId) || tracks.Count(t => t.Kind == add.Kind) >= MaxTracksPerKind)
+            throw Invalid("Informe uma faixa nova com tipo, nome e ID válidos, dentro do limite por tipo.");
+    }
+
+    private static bool CloseGap(string gap) => gap switch
+    {
+        "close" => true, "keep" => false, _ => throw Invalid("Informe gap como keep ou close.")
+    };
+
+    private static void Close(List<AssemblySegment> segments, AssemblySegment entry, long length)
+    {
+        if (segments.Any(s => s.Input.Id != entry.Input.Id && s.StartFrame < entry.EndFrame && s.EndFrame > entry.StartFrame))
+            throw Invalid("Fechar a lacuna exige que nenhuma outra faixa tenha segmentos sobrepostos ao trecho.");
+        Shift(segments, entry.EndFrame, -length);
+    }
+
+    private static void Shift(List<AssemblySegment> segments, long from, long delta)
+    {
+        for (var i = 0; i < segments.Count; i++)
+            if (segments[i].StartFrame >= from) segments[i] = segments[i] with { StartFrame = segments[i].StartFrame + delta };
+    }
+
+    private static void ValidatePlacement(List<AssemblySegment> segments, long duration)
+    {
+        if (duration is < 0 or > MaxFrame || segments.Count > MaxSegments ||
+            segments.Any(s => s.StartFrame is < 0 or > MaxFrame || s.Length <= 0 || s.EndFrame > MaxFrame))
+            throw Invalid("A montagem excede os limites de segmentos ou da grade de saída.");
+        foreach (var kind in new[] { "video", "audio" })
+        {
+            foreach (var track in segments.Where(s => GetRoute(s, kind) is not null).GroupBy(s => GetRoute(s, kind)!.TrackId))
+            {
+                var end = 0L;
+                foreach (var segment in track.OrderBy(s => s.StartFrame))
+                {
+                    if (segment.StartFrame < end) throw Invalid($"Há sobreposição na faixa {track.Key}.");
+                    end = segment.EndFrame;
+                }
+            }
+        }
+    }
+
+    private static void RequireNewId(HashSet<Guid> usedIds, Guid id)
+    {
+        if (id == Guid.Empty || !usedIds.Add(id)) throw Invalid("Informe um ID novo para o segmento.");
+    }
+
+    private static AssemblySegment Find(List<AssemblySegment> segments, Guid id) =>
+        segments.Find(s => s.Input.Id == id) ?? throw Invalid("Segmento não encontrado.");
+
+    private static void Replace(List<AssemblySegment> segments, AssemblySegment entry) =>
+        segments[segments.FindIndex(s => s.Input.Id == entry.Input.Id)] = entry;
+
+    private static ArgumentException Invalid(string message) => new(message);
+}

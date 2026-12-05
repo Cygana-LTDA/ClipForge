@@ -886,6 +886,9 @@ namespace ClipForge.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AssemblyRequestHash")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -905,6 +908,9 @@ namespace ClipForge.Api.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RestoredFromRevisionId")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("SequenceId")
@@ -2256,6 +2262,40 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("ResearchDossierRevisions", (string)null);
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.SequenceReviewWork", b =>
+                {
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CacheStatus")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Signature")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpecJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("JobId");
+
+                    b.HasIndex("RevisionId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("RevisionId", "Signature");
+
+                    b.ToTable("SequenceReviewWorks");
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.TimelineMusicAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3541,6 +3581,23 @@ namespace ClipForge.Api.Data.Migrations
                         .HasForeignKey("ProductionProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.SequenceReviewWork", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Job", "Job")
+                        .WithOne()
+                        .HasForeignKey("ClipForge.Api.Models.SequenceReviewWork", "JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ClipForge.Api.Models.EditingSequenceRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.TimelineMusicAsset", b =>

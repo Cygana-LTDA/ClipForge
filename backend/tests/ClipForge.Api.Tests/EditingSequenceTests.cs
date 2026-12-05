@@ -4,6 +4,8 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Core.Editing;
+using ClipForge.Core.Transcripts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -36,7 +38,11 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         Assert.Equal(variable, pts.Zip(pts.Skip(1), (a, b) => b - a).Distinct().Count() > 1);
         var sourceHash = Hash(sourcePath);
         var transcriptPath = Path.Combine(_root, "transcript.json");
-        await File.WriteAllTextAsync(transcriptPath, "{\"words\":[{\"start\":0.11,\"end\":0.4,\"word\":\"original\"}]}");
+        await File.WriteAllTextAsync(transcriptPath, """
+            {"duration":1.2,"wordTimestamps":true,"segments":[{"start":0.11,"end":0.75,"text":"primeira segunda terceira",
+            "words":[{"start":0.11,"end":0.2,"text":"primeira"},{"start":0.31,"end":0.46,"text":"segunda"},
+            {"start":0.61,"end":0.75,"text":"terceira"}]}]}
+            """);
         var transcriptHash = Hash(transcriptPath);
         var factory = new Factory(Path.Combine(_root, "legacy.db"));
         var projectId = Guid.NewGuid();
@@ -48,11 +54,10 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         var editJson = JsonSerializer.Serialize(edit, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         await using (var db = factory.CreateDbContext())
         {
-            var migrations = db.Database.GetMigrations().ToArray();
-            await db.GetService<IMigrator>().MigrateAsync(migrations[^2]);
+            await db.GetService<IMigrator>().MigrateAsync("20261201124227_AddVerticalAdMusicJobs");
             db.Projects.Add(new() { Id = projectId, Name = "Legado", OriginalFileName = "source.mp4", SourcePath = sourcePath, DurationSeconds = 1.2 });
             db.TranscriptRevisions.Add(new() { Id = transcriptId, ProjectId = projectId, IsCurrent = true, IsWordAnalysisCompatible = true,
-                SourceFingerprint = sourceHash, ContentHash = transcriptHash, JsonPath = transcriptPath });
+                SourceFingerprint = sourceHash, ContentHash = transcriptHash, JsonPath = transcriptPath, DurationSeconds = 1.2, WordCount = 3 });
             db.Clips.Add(new() { Id = clipId, ProjectId = projectId, Title = "Histórico", StartSeconds = .11, EndSeconds = .81, SubtitlesEnabled = true });
             db.EditRevisions.Add(new() { Id = originalEditId, ClipId = clipId, RevisionNumber = 1, DocumentJson = editJson });
             var runId = Guid.NewGuid();
@@ -61,10 +66,12 @@ public sealed class EditingSequenceTests : IAsyncLifetime
                 PromotedClipId = clipId, StartWordIndex = 0, EndWordIndex = 0 });
             await db.SaveChangesAsync();
             await db.Clips.ExecuteUpdateAsync(change => change.SetProperty(c => c.CurrentEditRevisionId, originalEditId));
-            await db.Database.MigrateAsync();
+            await db.GetService<IMigrator>().MigrateAsync("20261205200707_AddEditingSequences");
         }
 
-        var service = new SequenceService(factory, new(_runner), TimeProvider.System);
+        await using (var db = factory.CreateDbContext()) await db.Database.MigrateAsync();
+
+        var service = new SequenceService(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader());
         Assert.Empty((await service.GetStateAsync(projectId, default)).History);
         var original = await service.SaveAsync(projectId, new(Guid.NewGuid(), null, "Original", [new(Guid.NewGuid(), null)]), default);
         Assert.Equal(sourceHash, original.Document.Source.Sha256);
@@ -84,7 +91,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         var clipEdits = new EditRevisionService(factory);
         var next = await clipEdits.CreateAsync(clipId, new(originalEditId,
             edit with { Captions = edit.Captions with { Cues = [new("c1", .02, .31, "Legenda nova")] } }), default);
-        var reopened = new SequenceService(new Factory(factory.Path), new(_runner), TimeProvider.System);
+        var reopened = new SequenceService(new Factory(factory.Path), new(_runner), TimeProvider.System, new TranscriptSnapshotReader());
         Assert.Equal(assembled.Revision.Id, (await reopened.GetStateAsync(projectId, default)).CurrentRevisionId);
         Assert.Equal(assembled.Revision.Id, (await reopened.SaveAsync(projectId, request, default)).Revision.Id);
         await Assert.ThrowsAsync<SequenceConflictException>(() => reopened.SaveAsync(projectId, request with { Name = "Mudou" }, default));
@@ -97,6 +104,14 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         Assert.Equal(new[] { 3, 2, 1 }, (await reopened.GetStateAsync(projectId, default)).History.Select(r => r.Number));
         await reopened.SelectAsync(projectId, new(assembled.Revision.Id, branch.Revision.Id), default);
 
+        // The only removed columns are null in phase A history. Exercise reapplying the
+        // phase B migration to a database containing those v1 rows and the current pointer.
+        await using (var db = factory.CreateDbContext())
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261205200707_AddEditingSequences");
+            await db.Database.MigrateAsync();
+        }
+
         await using var verification = factory.CreateDbContext();
         Assert.Equal(assembled.Revision.Id, (await reopened.GetStateAsync(projectId, default)).CurrentRevisionId);
         Assert.Equal(next.Id, (await verification.Clips.SingleAsync()).CurrentEditRevisionId);
@@ -104,7 +119,112 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         Assert.Equal(transcriptHash, (await verification.TranscriptRevisions.SingleAsync()).ContentHash);
         Assert.Equal(transcriptHash, Hash(transcriptPath));
         Assert.Equal(sourceHash, Hash(sourcePath));
+
+        var words = await reopened.GetAssemblyWordsAsync(projectId, assembled.Revision.Id, transcriptId, 1, 1, default);
+        Assert.Equal("segunda", Assert.Single(words.Words).Text);
+        var right = Guid.NewGuid();
+        var second = assembled.Document.Segments[1].Id;
+        var insert = Guid.NewGuid();
+        var commands = new AssemblyOperation[]
+        {
+            new SplitSegment(segmentId, right, 9), new DeleteSegment(second, "keep"),
+            new MoveSegment(right, 26), new TrimSegment(right, null, null, new(transcriptId, transcriptHash, 2, 2), "keep"),
+            new InsertSegment(insert, null, 10, "gap", new(transcriptId, transcriptHash, 0, 0)),
+            new AddTrack("audio-alt", "audio", "Áudio alternativo"), new RouteSegment(right, "audio", "audio-alt"),
+            new SetFade(right, "audio", 1, 2), new PutCaption(insert, "added", 0, 2, "Primeira fala"),
+            new SetCaptions(segmentId, false)
+        };
+        var batch = Batch(assembled.Revision.Id, commands);
+        var stateBefore = await reopened.GetStateAsync(projectId, default);
+        var preview = await reopened.AssembleAsync(projectId, batch, dryRun: true, default);
+        Assert.Null(preview.Revision);
+        Assert.Equal(stateBefore.CurrentRevisionId, (await reopened.GetStateAsync(projectId, default)).CurrentRevisionId);
+        var invalid = batch with { Operations = [.. commands, new MoveSegment(insert, 0)] };
+        var error = await Assert.ThrowsAsync<AssemblyOperationException>(() => reopened.AssembleAsync(projectId, invalid, false, default));
+        Assert.Equal(commands.Length, error.Index);
+        Assert.Equal(stateBefore.History.Count, (await reopened.GetStateAsync(projectId, default)).History.Count);
+        Assert.Equal(transcriptHash, Hash(transcriptPath));
+        Assert.Equal(sourceHash, Hash(sourcePath));
+
+        var applied = await reopened.AssembleAsync(projectId, batch, dryRun: false, default);
+        Assert.Equal(JsonSerializer.Serialize(preview.Document), JsonSerializer.Serialize(applied.Document));
+        Assert.Equal(JsonSerializer.Serialize(preview.Diff), JsonSerializer.Serialize(applied.Diff));
+        Assert.Equal(2, applied.Document.Version);
+        Assert.Equal(42, applied.Document.DurationFrames);
+        var trimmed = Assert.Single(applied.Document.Assembly!.Segments, s => s.Input.Id == right);
+        Assert.Equal((.61m, .75m), (trimmed.Input.StartSeconds, trimmed.Input.EndSeconds));
+        Assert.Equal(2, trimmed.WordSelection!.StartWordIndex);
+        Assert.Equal(new AssemblyFade(1, 2), trimmed.Audio!.Fade);
+        Assert.Equal("Primeira fala", Assert.Single(applied.Document.Tracks.Single(t => t.Kind == "captions").Items).Text);
+        var mapped = Assert.Single(applied.Document.Tracks.Single(t => t.Id == "audio-alt").Items);
+        Assert.Equal(trimmed.StartFrame * 1600, mapped.Start);
+        Assert.Equal(6_720, mapped.End - mapped.Start);
+
+        var newService = new SequenceService(new Factory(factory.Path), new(_runner), TimeProvider.System, new TranscriptSnapshotReader());
+        var reread = await newService.GetRevisionAsync(projectId, applied.Revision!.Id, default);
+        Assert.Equal(JsonSerializer.Serialize(applied.Document), JsonSerializer.Serialize(reread.Document));
+        Assert.Equal(applied.Revision.Id, (await newService.AssembleAsync(projectId, batch, false, default)).Revision!.Id);
+        await Assert.ThrowsAsync<SequenceConflictException>(() => newService.AssembleAsync(projectId, batch with { Name = "Outra" }, false, default));
+        await Assert.ThrowsAsync<SequenceConflictException>(() => newService.AssembleAsync(projectId, batch with { RequestId = Guid.NewGuid() }, false, default));
+        await Assert.ThrowsAsync<SequenceConflictException>(() => reopened.SaveAsync(projectId,
+            new(batch.RequestId, assembled.Revision.Id, batch.Name, [new(segmentId, originalEditId)]), default));
+        await Assert.ThrowsAsync<AssemblyOperationException>(() => newService.AssembleAsync(projectId, Batch(applied.Revision.Id,
+            new TrimSegment(right, null, null, new(transcriptId, "hash incorreto", 2, 2), "keep")), false, default));
+
+        var undo = Batch(applied.Revision.Id, new UndoAssembly());
+        var undone = await newService.AssembleAsync(projectId, undo, false, default);
+        Assert.Equal(assembled.Revision.Id, undone.Revision!.RestoredFromRevisionId);
+        Assert.Equal(assembled.Document.Tracks.SelectMany(t => t.Items), undone.Document.Tracks.SelectMany(t => t.Items));
+        var undoneAgain = await newService.AssembleAsync(projectId, Batch(undone.Revision.Id, new UndoAssembly()), false, default);
+        Assert.Equal(original.Revision.Id, undoneAgain.Revision!.RestoredFromRevisionId);
+        Assert.Equal(undone.Revision.Id, (await newService.AssembleAsync(projectId, undo, false, default)).Revision!.Id);
+        Assert.Equal(undoneAgain.Revision.Id, (await newService.GetStateAsync(projectId, default)).CurrentRevisionId);
+        Assert.Equal(1, (await newService.GetRevisionAsync(projectId, assembled.Revision.Id, default)).Document.Version);
+        Assert.Equal(transcriptHash, Hash(transcriptPath));
+        Assert.Equal(sourceHash, Hash(sourcePath));
+
+        var concurrent = Batch(undoneAgain.Revision.Id,
+            new MoveSegment(original.Document.Segments[0].Id, 1));
+        var deliveries = await Task.WhenAll(newService.AssembleAsync(projectId, concurrent, false, default),
+            reopened.AssembleAsync(projectId, concurrent, false, default));
+        Assert.Equal(deliveries[0].Revision!.Id, deliveries[1].Revision!.Id);
+        Assert.Equal(7, (await newService.GetStateAsync(projectId, default)).History.Count);
+
+        // Force a persistence error during pointer update, after the plan has been validated.
+        await verification.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER RejectSequencePointer BEFORE UPDATE OF CurrentRevisionId ON EditingSequences
+            BEGIN
+              SELECT RAISE(ABORT, 'test failure');
+            END;
+            """);
+        var finalId = deliveries[0].Revision!.Id;
+        var failing = Batch(finalId, new MoveSegment(original.Document.Segments[0].Id, 2));
+        await Assert.ThrowsAsync<DbUpdateException>(() => newService.AssembleAsync(projectId, failing, false, default));
+        var intact = await newService.GetStateAsync(projectId, default);
+        Assert.Equal(finalId, intact.CurrentRevisionId);
+        Assert.Equal(7, intact.History.Count);
+        Assert.Equal(transcriptHash, Hash(transcriptPath));
+        Assert.Equal(sourceHash, Hash(sourcePath));
     }
+
+    [Theory]
+    [InlineData("""{"op":"move","segmentId":"b674d36e-b910-4aaf-8c45-1efba749d252","atFrame":"0"}""")]
+    [InlineData("""{"op":"move","segmentId":"b674d36e-b910-4aaf-8c45-1efba749d252","atFrame":0,"atFrame":20}""")]
+    [InlineData("""{"op":"trim","words":{"transcriptRevisionId":"b674d36e-b910-4aaf-8c45-1efba749d252","contentHash":"hash","startWordIndex":0,"endWordIndex":1,"startSeconds":0}}""")]
+    [InlineData("""{"op":"captions","segmentId":"b674d36e-b910-4aaf-8c45-1efba749d252"}""")]
+    [InlineData("""{"op":"insert","newSegmentId":"b674d36e-b910-4aaf-8c45-1efba749d252","atFrame":0,"placement":"gap"}""")]
+    public void ContractRejectsInvalidOperationsAtTheirIndex(string operation)
+    {
+        using var json = JsonDocument.Parse($$$"""
+            {"contract":"clipforge.sequence-operations","version":1,"name":"Teste","requestId":"{{{Guid.NewGuid()}}}",
+            "expectedCurrentRevisionId":"{{{Guid.NewGuid()}}}","operations":[{"atFrame":0,"op":"move","segmentId":"{{{Guid.NewGuid()}}}"},{{{operation}}}]}
+            """);
+        var error = Assert.Throws<AssemblyOperationException>(() => SequenceAssemblyContract.Parse(json.RootElement));
+        Assert.Equal(1, error.Index);
+    }
+
+    private static AssemblyRequest Batch(Guid basis, params AssemblyOperation[] operations) =>
+        new(SequenceAssemblyContract.Name, SequenceAssemblyContract.Version, Guid.NewGuid(), basis, "Montagem B", operations);
 
     private static string Hash(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
 

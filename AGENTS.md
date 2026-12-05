@@ -45,7 +45,9 @@ Current contracts and versions:
 - `clipforge.candidate-import` v2, with v1 import compatibility;
 - `candidateDocument` v2;
 - `clipforge.edit-document` v1;
-- `clipforge.sequence-document` v1;
+- `clipforge.sequence-document` v2, with v1 read, initial save and restore compatibility;
+- `clipforge.sequence-operations` v1;
+- `clipforge.sequence-review`, `clipforge.sequence-review-result` e `clipforge.sequence-qc` v1;
 - `clipforge.performance-import` v1;
 - `clipforge.production-state` v1;
 - `clipforge.production-brief` v1;
@@ -65,7 +67,7 @@ Current contracts and versions:
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;
 - `clipforge.motion-document` v2, with v1 read, save and silent render compatibility;
-- editorial Skill v1.2.0;
+- editorial Skill v1.3.0;
 - editorial rubric v1.0.0.
 
 Do not change a contract without updating all affected parsers, validation,

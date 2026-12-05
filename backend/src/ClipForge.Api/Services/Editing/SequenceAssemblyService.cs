@@ -1,0 +1,199 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Core.Editing;
+using Microsoft.EntityFrameworkCore;
+using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValidationException;
+
+namespace ClipForge.Api.Services.Editing;
+
+public sealed partial class SequenceService
+{
+    public async Task<AssemblyResult> AssembleAsync(Guid projectId, AssemblyRequest request, bool dryRun, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        // Take SQLite's write lock before checking the expected revision and dependencies.
+        // Preview only reads immutable snapshots, so it doesn't need to lock other editors.
+        await using var transaction = dryRun ? null : await db.Database.BeginTransactionAsync(ct);
+        var requestHash = Convert.ToHexStringLower(SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(request, SequenceAssemblyContract.Json)));
+        if (!dryRun)
+        {
+            var replay = await Revisions(db, projectId).SingleOrDefaultAsync(r => r.RequestId == request.RequestId, ct);
+            if (replay is not null)
+            {
+                if (replay.AssemblyRequestHash != requestHash)
+                    throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
+                var prior = ToRevision(await FindRevisionAsync(db, projectId, request.ExpectedCurrentRevisionId, ct));
+                var saved = ToRevision(replay);
+                return new(saved.Revision, saved.Document, Compare(prior.Document, saved.Document));
+            }
+        }
+
+        var sequence = await db.EditingSequences.SingleOrDefaultAsync(s => s.ProjectId == projectId, ct);
+        if (sequence is null && !await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw ProjectNotFound();
+        RequireCurrent(sequence?.CurrentRevisionId, request.ExpectedCurrentRevisionId);
+        var basis = ToRevision(await FindRevisionAsync(db, projectId, request.ExpectedCurrentRevisionId, ct));
+        Guid? restored = null;
+        SequenceDocument proposed;
+        if (request.Operations is [UndoAssembly])
+        {
+            var effective = basis.Revision;
+            // A checkpoint records the actual write parent, while undo walks the ancestry of
+            // the state it restored. Repeated undo therefore goes back instead of toggling.
+            while (effective.RestoredFromRevisionId is Guid previous)
+                effective = Info(await FindRevisionAsync(db, projectId, previous, ct));
+            if (effective.ParentRevisionId is not Guid parent)
+                throw new AssemblyOperationException(0, "Esta versão não tem uma montagem anterior para desfazer.");
+            var target = ToRevision(await FindRevisionAsync(db, projectId, parent, ct));
+            restored = target.Revision.Id;
+            proposed = target.Document with { Name = request.Name };
+        }
+        else proposed = await CompileAsync(db, basis.Document, request, ct);
+
+        var diff = Compare(basis.Document, proposed);
+        if (transaction is null) return new(null, proposed, diff);
+        var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, ct, requestHash, restored);
+        await transaction.CommitAsync(ct);
+        return new(result.Revision, result.Document, diff);
+    }
+
+    private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
+        CancellationToken ct)
+    {
+        var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
+        var historicalEdits = basis.Assembly is null ? basis.Segments.Select(s => s.EditRevisionId) : [];
+        var editIds = historicalEdits.Concat(request.Operations.OfType<InsertSegment>().Select(i => i.EditRevisionId))
+            .OfType<Guid>().Distinct().ToArray();
+        var edits = await db.EditRevisions.AsNoTracking().Include(r => r.Clip)
+            .Where(r => r.Clip.ProjectId == basis.Source.ProjectId && editIds.Contains(r.Id))
+            .ToDictionaryAsync(r => r.Id, ct);
+        var assembly = basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
+            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray());
+        var insertions = new Dictionary<int, AssemblySegment>();
+        var transcripts = new Dictionary<int, AssemblyTranscript>();
+        var transcriptCache = new Dictionary<Guid, AssemblyTranscript>();
+        var duration = basis.Source.DurationMicroseconds / 1_000_000m;
+        for (var i = 0; i < request.Operations.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var operation = request.Operations[i];
+                if (operation is InsertSegment insert)
+                {
+                    if (insert.EditRevisionId is not Guid editId)
+                        insertions[i] = SequenceAssembler.FromCut(new(insert.NewSegmentId, null, null, basis.Source.FileName,
+                            0, duration, null, []), insert.AtFrame, hasAudio, captionsEnabled: true);
+                    else
+                    {
+                        if (!edits.TryGetValue(editId, out var row)) throw new ArgumentException("Revisão de corte não encontrada neste projeto.");
+                        var edit = EditRevisionService.Parse(row);
+                        EditRevisionService.Validate(edit, (double)duration);
+                        if ((decimal)edit.StartSeconds >= duration || (decimal)edit.EndSeconds > duration)
+                            throw new ArgumentException("O corte precisa estar dentro da duração medida do original.");
+                        var candidate = await db.ClipCandidates.AsNoTracking().Include(c => c.TranscriptRevision)
+                            .SingleOrDefaultAsync(c => c.PromotedClipId == row.ClipId, ct);
+                        insertions[i] = CutEntry(new(insert.NewSegmentId, editId, row.ClipId, row.Clip.Title,
+                            (decimal)edit.StartSeconds, (decimal)edit.EndSeconds, PinTranscript(candidate?.TranscriptRevision, basis.Source, candidate),
+                            []), insert.AtFrame, hasAudio, edit);
+                    }
+                }
+                var words = operation switch { InsertSegment insertion => insertion.Words, TrimSegment trim => trim.Words, _ => null };
+                if (words is null) continue;
+                if (!transcriptCache.TryGetValue(words.TranscriptRevisionId, out var transcript))
+                {
+                    var row = await TranscriptRows(db, basis.Source).SingleOrDefaultAsync(r => r.Id == words.TranscriptRevisionId, ct)
+                        ?? throw new ArgumentException("Revisão de transcrição incompatível com o original da sequência.");
+                    transcript = await LoadWordsAsync(row, ct);
+                    transcriptCache.Add(row.Id, transcript);
+                }
+                transcripts[i] = transcript;
+            }
+            catch (Exception error) when (error is ArgumentException or TranscriptValidationException)
+            {
+                throw new AssemblyOperationException(i, error.Message);
+            }
+        }
+        return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations, hasAudio, insertions, transcripts, ct));
+    }
+
+    private static AssemblySegment HydrateHistorical(SequenceSegment segment,
+        IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)
+    {
+        var input = new SequenceSegmentInput(segment.Id, segment.EditRevisionId, segment.ClipId, segment.Label,
+            segment.SourceStartSeconds, segment.SourceEndSeconds, segment.Transcript, []);
+        if (segment.EditRevisionId is not Guid editId)
+            return SequenceAssembler.FromCut(input, segment.StartFrame, hasAudio, captionsEnabled: true);
+        if (!edits.TryGetValue(editId, out var edit))
+            throw new SequenceMediaException("A revisão histórica de corte necessária para montar a sequência está indisponível.");
+        return CutEntry(input, segment.StartFrame, hasAudio, EditRevisionService.Parse(edit));
+    }
+
+    private static AssemblySegment CutEntry(SequenceSegmentInput input, long atFrame, bool hasAudio, EditDocument edit)
+    {
+        var cues = edit.Captions.Cues.Select(c =>
+            new SequenceCaption(c.Id, (decimal)c.StartSeconds, (decimal)c.EndSeconds, c.Text)).ToArray();
+        // Per-cut rendering keeps the exact seconds in the referenced edit revision. Assembly
+        // fades use output frames and seed only complete frames from the saved cut.
+        var audioFade = new AssemblyFade((long)decimal.Floor((decimal)edit.Audio.FadeInSeconds * 30),
+            (long)decimal.Floor((decimal)edit.Audio.FadeOutSeconds * 30));
+        return SequenceAssembler.FromCut(input with { Captions = cues }, atFrame, hasAudio, edit.Captions.Enabled, audioFade);
+    }
+
+    public async Task<IReadOnlyList<AssemblyTranscriptInfo>> GetAssemblyTranscriptsAsync(Guid projectId, Guid revisionId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var source = ToRevision(await FindRevisionAsync(db, projectId, revisionId, ct)).Document.Source;
+        return await TranscriptRows(db, source).OrderByDescending(r => r.IsCurrent)
+            .ThenBy(r => r.Id).Select(r => new AssemblyTranscriptInfo(r.Id, r.ContentHash, r.WordCount, r.IsCurrent)).ToArrayAsync(ct);
+    }
+
+    public async Task<AssemblyWords> GetAssemblyWordsAsync(Guid projectId, Guid revisionId, Guid transcriptId, int startIndex,
+        int count, CancellationToken ct)
+    {
+        if (startIndex < 0 || count is < 1 or > SequenceAssemblyContract.MaxWordPage)
+            throw new ArgumentException("Informe índice inicial não negativo e quantidade válida de palavras.");
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var source = ToRevision(await FindRevisionAsync(db, projectId, revisionId, ct)).Document.Source;
+        var row = await TranscriptRows(db, source).SingleOrDefaultAsync(r => r.Id == transcriptId, ct)
+            ?? throw new KeyNotFoundException("Revisão de transcrição compatível não encontrada.");
+        var transcript = await LoadWordsAsync(row, ct);
+        return new(new(row.Id, row.ContentHash, row.WordCount, row.IsCurrent), startIndex,
+            transcript.Words.Skip(startIndex).Take(count).ToArray());
+    }
+
+    private static IQueryable<TranscriptRevision> TranscriptRows(AppDbContext db, SequenceSource source) =>
+        db.TranscriptRevisions.AsNoTracking().Where(r => r.ProjectId == source.ProjectId && r.IsWordAnalysisCompatible &&
+            r.SourceFingerprint.ToLower() == source.Sha256 && r.ContentHash != "");
+
+    private async Task<AssemblyTranscript> LoadWordsAsync(TranscriptRevision row, CancellationToken ct)
+    {
+        var snapshot = await snapshotReader.ReadAsync(AnalysisExchangeService.Source(row), ct);
+        if (!snapshot.IsWordAnalysisCompatible)
+            throw new TranscriptValidationException(snapshot.IncompatibilityReason ?? "A revisão não contém palavras utilizáveis.");
+        return new(row.Id, row.ContentHash, snapshot.Words.Select(w =>
+            new AssemblyWord(w.Index, (decimal)w.StartSeconds, (decimal)w.EndSeconds, w.Text)).ToArray());
+    }
+
+    private static AssemblyDiff Compare(SequenceDocument before, SequenceDocument after) =>
+        new(before.Version, after.Version, before.DurationFrames, after.DurationFrames,
+            Changes(before.Segments, after.Segments, s => s.Id, (a, b) => a == b &&
+                StructuralEqual(before.Assembly?.Segments.SingleOrDefault(s => s.Input.Id == a.Id),
+                    after.Assembly?.Segments.SingleOrDefault(s => s.Input.Id == b.Id))),
+            Changes(before.Tracks, after.Tracks, t => t.Id, (a, b) => a.Kind == b.Kind && a.Unit == b.Unit &&
+                a.Items.SequenceEqual(b.Items)));
+
+    private static bool StructuralEqual(AssemblySegment? a, AssemblySegment? b) =>
+        JsonSerializer.SerializeToUtf8Bytes(a, Json).AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(b, Json));
+
+    private static AssemblyChangeSet<TKey> Changes<TValue, TKey>(IReadOnlyList<TValue> before, IReadOnlyList<TValue> after,
+        Func<TValue, TKey> key, Func<TValue, TValue, bool> equivalent) where TKey : notnull
+    {
+        var baseline = before.ToDictionary(key);
+        var target = after.ToDictionary(key);
+        return new(target.Keys.Except(baseline.Keys).ToArray(), baseline.Keys.Except(target.Keys).ToArray(),
+            target.Keys.Intersect(baseline.Keys).Where(id => !equivalent(baseline[id], target[id])).ToArray());
+    }
+}

@@ -14,8 +14,22 @@ public sealed class EditingSequenceRevision
     public Guid SequenceId { get; set; }
     public Guid? ParentRevisionId { get; set; }
     public Guid RequestId { get; set; }
+    public string? AssemblyRequestHash { get; set; }
+    public Guid? RestoredFromRevisionId { get; set; }
     public int Number { get; set; }
     public string Name { get; set; } = "";
     public string DocumentJson { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class SequenceReviewWork
+{
+    public Guid JobId { get; set; }
+    public Job Job { get; set; } = null!;
+    public Guid RevisionId { get; set; }
+    public Guid RequestId { get; set; }
+    public string SpecJson { get; set; } = "";
+    public string? Signature { get; set; }
+    public string? ResultJson { get; set; }
+    public string? CacheStatus { get; set; }
 }

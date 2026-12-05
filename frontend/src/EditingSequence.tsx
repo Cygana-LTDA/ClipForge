@@ -1,29 +1,18 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import { navigate, projectPath, readLocation, subscribeLocation } from './navigation'
 import { request } from './projectMedia'
 import type { Clip } from './projectMedia'
+import { trackName } from './sequenceAssembly'
+import type { RevisionInfo, SegmentInput, SequenceDocument, SequenceRevision, TrackItem } from './sequenceAssembly'
+import SequenceAssemblyEditor from './SequenceAssemblyEditor'
+import SequenceCutVersions from './SequenceCutVersions'
+import SequenceReview from './SequenceReview'
 import './EditingSequence.css'
 
-type RevisionInfo = { id: string; parentRevisionId: string | null; number: number; name: string }
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
-type SegmentInput = { id: string; editRevisionId: string | null }
-type Segment = SegmentInput & { clipId: string | null; label: string; sourceStartSeconds: number; sourceEndSeconds: number }
-type TimeBase = { numerator: number; denominator: number }
-type SourceStream = { index: number; kind: 'video' | 'audio'; timeBase: TimeBase; sampleRate: number | null }
-type SourceRange = { streamIndex: number; startPts: number; endPts: number }
-type TrackKind = 'video' | 'audio' | 'captions'
-type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null }
-type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
-type SequenceDocument = {
-  durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
-  source: { fileName: string; sha256: string; streams: SourceStream[] }
-}
-type SequenceRevision = { revision: RevisionInfo; document: SequenceDocument }
-type ClipRevision = { id: string; revisionNumber: number; isCurrent: boolean }
 type DraftSegment = SegmentInput & { label: string }
 
-const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas' }
 const seconds = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
 const editSelection = (method: 'POST' | 'PUT', body: object): RequestInit => ({
   method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -92,8 +81,10 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   }
 
   const viewed = requested || state?.currentRevisionId || ''
-  const history = new Map(state?.history.map(version => [version.id, version.number]))
+  const history = new Map(state?.history.map(version => [version.id, version]))
   const knownRevision = history.has(viewed)
+  let effective = history.get(viewed)
+  while (effective?.restoredFromRevisionId) effective = history.get(effective.restoredFromRevisionId)
 
   return <section ref={panel} className="card sequence-panel" id="editing-sequence" tabIndex={-1} aria-labelledby="sequence-title">
     <header className="sequence-heading">
@@ -114,7 +105,9 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
             <a href={revisionLink(projectId, version.id)} aria-current={version.id === viewed ? 'true' : undefined}>
               v{version.number} · {version.name}
             </a>
-            <small>{version.parentRevisionId && `Derivada da v${history.get(version.parentRevisionId) ?? '—'}`}</small>
+            <small>{version.restoredFromRevisionId
+              ? `Restaura a v${history.get(version.restoredFromRevisionId)?.number ?? '—'}`
+              : version.parentRevisionId && `Derivada da v${history.get(version.parentRevisionId)?.number ?? '—'}`}</small>
             {version.id === state.currentRevisionId ? <span className="sequence-current">Atual</span> :
               <button type="button" className="mini-button" disabled={pending} aria-label={`Definir versão ${version.number} como atual`}
                 onClick={() => void select(version.id)}>Definir como atual</button>}
@@ -124,7 +117,8 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
       {pending && <p role="status">Selecionando versão…</p>}
       {viewed && !knownRevision && <p role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir sequência do projeto</a></p>}
       {viewed && knownRevision && <RevisionView key={viewed} path={path} id={viewed}
-        projectId={projectId} current={state.currentRevisionId} clips={clips} onSaved={save} onInspectSource={onInspectSource} />}
+        projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history} canUndo={Boolean(effective?.parentRevisionId)}
+        onReload={load} onSaved={save} onInspectSource={onInspectSource} />}
       {!viewed && <>
         <p>Ainda não há versões da sequência.</p>
         <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} onSaved={save} />
@@ -133,8 +127,10 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   </section>
 }
 
-function RevisionView({ path, id, projectId, current, clips, onSaved, onInspectSource }: {
+function RevisionView({ path, id, projectId, current, clips, history, canUndo, onSaved, onReload, onInspectSource }: {
   path: string; id: string; projectId: string; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
+  canUndo: boolean; history: RevisionInfo[]
+  onReload: () => Promise<void>
   onInspectSource: (start: number, end: number) => void
 }) {
   const [data, setData] = useState<SequenceRevision | null>(null)
@@ -157,18 +153,25 @@ function RevisionView({ path, id, projectId, current, clips, onSaved, onInspectS
     <button type="button" className="secondary" onClick={() => void load()}>Recarregar versão</button></div>
   if (!data) return <p role="status">Carregando versão…</p>
   return <>
-    <SequenceTimeline version={data} onInspectSource={onInspectSource} />
-    <details className="sequence-new">
-      <summary>Montar nova versão</summary>
-      <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onSaved={onSaved} />
-    </details>
+    <SequenceTimeline document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
+    <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />
+    {id === current ? <>
+      <SequenceAssemblyEditor path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onSaved={async (revisionId, from) => {
+        await onSaved()
+        navigate(revisionLink(projectId, revisionId), from)
+      }} renderPlan={document => <SequenceTimeline document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
+      <details className="sequence-new">
+        <summary>Montar nova versão a partir das fontes</summary>
+        <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onSaved={onSaved} />
+      </details>
+    </> : <p>Defina a versão como atual no histórico para editar esta montagem.</p>}
   </>
 }
 
-function SequenceTimeline({ version, onInspectSource }: {
-  version: SequenceRevision; onInspectSource: (start: number, end: number) => void
+function SequenceTimeline({ document, title, onInspectSource }: {
+  document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
 }) {
-  const { document, revision } = version
+  const titleId = useId()
   const [trackId, setTrackId] = useState(document.tracks[0].id)
   const [itemId, setItemId] = useState('')
   const fps = document.frameRate.numerator / document.frameRate.denominator
@@ -176,21 +179,24 @@ function SequenceTimeline({ version, onInspectSource }: {
   const selectedTrack = document.tracks.find(track => track.id === trackId) ?? document.tracks[0]
   const selectedItem = selectedTrack.items.find(item => item.id === itemId) ?? selectedTrack.items[0]
   const relatedSegment = document.segments.find(segment => segment.id === selectedItem?.segmentId)
+  const entry = document.assembly?.segments.find(segment => segment.input.id === relatedSegment?.id)
+  const fade = selectedTrack.kind === 'captions' ? null : entry?.[selectedTrack.kind]?.fade
   const selectedStream = document.source.streams.find(stream => stream.index === selectedItem?.source?.streamIndex)
   const labels = new Map(document.segments.map(segment => [segment.id, segment.label]))
   const label = (item: TrackItem) => item.text ?? labels.get(item.segmentId) ?? ''
 
-  return <section className="sequence-timeline" aria-labelledby="sequence-version-title">
+  return <section className="sequence-timeline" aria-labelledby={titleId}>
     <header className="sequence-heading">
-      <h3 id="sequence-version-title">v{revision.number} · {revision.name}</h3>
+      <h3 id={titleId}>{title}</h3>
       <p>{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
     </header>
+    {!document.segments.length && <p>Nenhum trecho nesta versão.</p>}
     <div className="sequence-chart" aria-hidden="true">
       <div className="sequence-ruler"><span>0 s</span><span>{seconds.format(duration / 2)} s</span><span>{seconds.format(duration)} s</span></div>
       {document.tracks.map(track => {
         const units = track.unit === 'sample' ? duration * document.audioSampleRate : document.durationFrames
         return <div key={track.id} className="sequence-lane" data-kind={track.kind}>
-          <span>{trackLabels[track.kind]}</span>
+          <span>{trackName(document, track.id, track.kind)}</span>
           <div className="sequence-lane-body">
             {track.items.map(item => <div key={item.id} className="sequence-bar" title={label(item)} data-selected={item.id === selectedItem?.id}
               style={{ left: `${100 * item.start / units}%`, width: `${100 * (item.end - item.start) / units}%` }}>{label(item)}</div>)}
@@ -200,8 +206,8 @@ function SequenceTimeline({ version, onInspectSource }: {
     </div>
     <div className="sequence-inspector">
       <label>Inspecionar faixa
-        <select value={trackId} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
-          {document.tracks.map(track => <option value={track.id} key={track.id}>{trackLabels[track.kind]}</option>)}
+        <select value={selectedTrack.id} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
+          {document.tracks.map(track => <option value={track.id} key={track.id}>{trackName(document, track.id, track.kind)}</option>)}
         </select>
       </label>
       {selectedItem ? <label>Item da faixa
@@ -216,6 +222,7 @@ function SequenceTimeline({ version, onInspectSource }: {
           {selectedStream.sampleRate && ` · ${selectedStream.sampleRate} Hz na fonte`}
         </dd></div>}
         {relatedSegment && <div><dt>Intervalo no original</dt><dd>{seconds.format(relatedSegment.sourceStartSeconds)} a {seconds.format(relatedSegment.sourceEndSeconds)} s</dd></div>}
+        {fade && <div><dt>Fades (entrada e saída)</dt><dd>{fade.inFrames} e {fade.outFrames} quadros</dd></div>}
         {selectedItem.text && <div><dt>Legenda</dt><dd>{selectedItem.text}</dd></div>}
       </dl>}
       {relatedSegment && <button type="button" className="secondary sequence-source-button"
@@ -231,7 +238,7 @@ function SequenceTimeline({ version, onInspectSource }: {
 function VersionForm({ path, projectId, current, clips, document, onSaved }: {
   path: string; projectId: string; current: string | null; clips: Clip[]; document?: SequenceDocument; onSaved: () => Promise<void>
 }) {
-  const [mode, setMode] = useState(document?.segments[0].editRevisionId ? 'clips' : 'original')
+  const [mode, setMode] = useState(document?.segments[0]?.editRevisionId ? 'clips' : 'original')
   const [draft, setDraft] = useState<DraftSegment[]>(() => document?.segments.filter(segment => segment.editRevisionId) ?? [])
   const [clipId, setClipId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -271,7 +278,7 @@ function VersionForm({ path, projectId, current, clips, document, onSaved }: {
           <option value="">Escolher corte</option>
           {clips.map(clip => <option value={clip.id} key={clip.id}>{clip.sequenceNumber} · {clip.title}</option>)}
         </select></label>
-        {clipId && <CutVersions key={clipId} clipId={clipId} canAdd={draft.length < 50} onAdd={revision => {
+        {clipId && <SequenceCutVersions key={clipId} clipId={clipId} canAdd={draft.length < 50} onAdd={revision => {
           const title = clips.find(clip => clip.id === clipId)?.title ?? ''
           setDraft(previous => [...previous, { id: crypto.randomUUID(), editRevisionId: revision.id, label: `${title} · revisão ${revision.revisionNumber}` }])
         }} />}
@@ -288,36 +295,4 @@ function VersionForm({ path, projectId, current, clips, document, onSaved }: {
     {busy && <p role="status">Verificando o original e salvando a versão…</p>}
     {failure && <p role="alert">{failure}</p>}
   </form>
-}
-
-function CutVersions({ clipId, onAdd, canAdd }: { clipId: string; onAdd: (revision: ClipRevision) => void; canAdd: boolean }) {
-  const [revisions, setRevisions] = useState<ClipRevision[] | null>(null)
-  const [id, setId] = useState('')
-  const [error, setError] = useState('')
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const items = await request<ClipRevision[]>(`/clips/${clipId}/edit-revisions`, { signal })
-      if (!signal?.aborted) { setRevisions(items); setError('') }
-    } catch (reason) { if (!signal?.aborted) setError((reason as Error).message) }
-  }, [clipId])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    // oxlint-disable-next-line react/set-state-in-effect
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
-
-  if (error) return <div><p role="alert">{error}</p><button type="button" className="secondary" onClick={() => void load()}>Recarregar revisões do corte</button></div>
-  if (!revisions) return <p role="status">Carregando revisões do corte…</p>
-  if (!revisions.length) return <p>Este corte ainda não tem revisão salva. Abra <a href="#editing-renders">Cortes do projeto</a> e salve a edição.</p>
-  const selected = revisions.find(revision => revision.id === id) ?? revisions.find(revision => revision.isCurrent) ?? revisions[0]
-  return <>
-    <label>Revisão do corte<select value={selected.id} onChange={event => setId(event.target.value)}>
-      {revisions.map(revision => <option value={revision.id} key={revision.id}>
-        Revisão {revision.revisionNumber}{revision.isCurrent ? ' · atual' : ''}
-      </option>)}
-    </select></label>
-    <button type="button" className="secondary" disabled={!canAdd} onClick={() => onAdd(selected)}>Adicionar à nova versão</button>
-  </>
 }

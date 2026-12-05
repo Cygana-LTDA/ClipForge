@@ -343,7 +343,7 @@ public sealed class AnalysisExchangeService(
         }
     }
 
-    private static TranscriptRevisionSource Source(TranscriptRevision revision) => new(
+    internal static TranscriptRevisionSource Source(TranscriptRevision revision) => new(
         revision.SchemaVersion,
         revision.JsonPath,
         revision.DurationSeconds,

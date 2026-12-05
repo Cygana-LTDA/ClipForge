@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ClipForge.Core.Editing;
 
 public sealed record SequenceRate(int Numerator, int Denominator)
@@ -29,7 +31,8 @@ public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnl
 /// <summary>An immutable projection of ordered segments, with half-open intervals in each track's unit.</summary>
 public sealed record SequenceDocument(string Schema, int Version, Guid SequenceId, string Name,
     SequenceRate FrameRate, int AudioSampleRate, long DurationFrames, SequenceSource Source,
-    IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks);
+    IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAssembly? Assembly = null);
 
 public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text);
 
@@ -40,8 +43,8 @@ public static class SequenceProjection
 {
     public const string Schema = "clipforge.sequence-document";
     public const int Version = 1;
-    private static readonly SequenceRate FrameRate = new(30, 1);
-    private static readonly SequenceRate AudioRate = new(48_000, 1);
+    internal static readonly SequenceRate FrameRate = new(30, 1);
+    internal static readonly SequenceRate AudioRate = new(48_000, 1);
     private const decimal Microseconds = 1_000_000m;
 
     public static SequenceDocument Build(Guid sequenceId, string name, SequenceSource source,
@@ -83,8 +86,8 @@ public static class SequenceProjection
                 new("captions", "captions", "frame", captions)]);
     }
 
-    private static SequenceItem? MapStream(SequenceSource source, SequenceSourceStream stream,
-        SequenceSegmentInput segment, long startFrame, SequenceRate outputRate)
+    internal static SequenceItem? MapStream(SequenceSource source, SequenceSourceStream stream,
+        SequenceSegmentInput segment, long startFrame, SequenceRate outputRate, bool assembly = false)
     {
         var origin = source.OriginMicroseconds / Microseconds;
         var inTime = origin + segment.StartSeconds;
@@ -104,10 +107,20 @@ public static class SequenceProjection
         if (startPts >= endPts) return null;
         // Use the exact whole-frame offset. Dividing it to seconds first could round up another sample.
         var outputOrigin = startFrame * outputRate.Numerator / FrameRate.Numerator;
-        var outputStart = outputOrigin + outputRate.CeilingUnitsAt(start - inTime);
-        var outputEnd = outputOrigin + outputRate.CeilingUnitsAt(end - inTime);
+        var outputStart = outputOrigin + (assembly ? AssemblyUnits(outputRate, start - inTime) : outputRate.CeilingUnitsAt(start - inTime));
+        var outputEnd = outputOrigin + (assembly ? AssemblyUnits(outputRate, end - inTime) : outputRate.CeilingUnitsAt(end - inTime));
         if (outputStart >= outputEnd) return null;
         return new($"{segment.Id:N}:{stream.Kind}", segment.Id,
             outputStart, outputEnd, new(stream.Index, startPts, endPts), null);
+    }
+
+    internal static long AssemblyUnits(SequenceRate rate, decimal seconds, bool floor = false)
+    {
+        var units = seconds * rate.Numerator / rate.Denominator;
+        var nearest = decimal.Round(units);
+        // A frame divided by 30 recurs in decimal. Keep that approximation from adding an
+        // extra frame or audio sample when converting back to the output grids.
+        if (nearest != 0 && Math.Abs(units - nearest) < 0.0000000000001m) return (long)nearest;
+        return (long)(floor ? decimal.Floor(units) : decimal.Ceiling(units));
     }
 }

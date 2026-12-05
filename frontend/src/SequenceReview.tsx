@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import { API, request } from './projectMedia'
+import { trackName } from './sequenceAssembly'
+import type { RevisionInfo, SequenceRevision } from './sequenceAssembly'
+
+const modes = {
+  frame: 'Quadro',
+  segment: 'Trecho em vídeo',
+  board: 'Prancha',
+  audio: 'Áudio',
+  comparison: 'Comparação lado a lado',
+  qc: 'Controle de qualidade',
+  export: 'Exportação MP4',
+} as const
+type Mode = keyof typeof modes
+type ReviewJob = {
+  id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; progress: number
+  error?: string; reused: boolean; cacheStatus?: string
+  spec: { mode: Mode; startFrame: number; endFrame: number; frames: number[]; trackId?: string; itemId?: string; referenceRevisionId?: string }
+  result?: { signature: string; artifact: { name: string; sha256: string; contentType: string } }
+}
+type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
+type QualityReport = {
+  status: 'pass' | 'review' | 'fail'; silentMix: boolean; mixSamplePeakDbfs?: number
+  limits: { blackPixelFraction: number; blackLumaFraction: number; clipDbfs: number; syncSeconds: number; captionMaxCharactersPerSecond: number; captionMaxEstimatedLines: number; captionMinFrames: number }
+  streams: { kind: string; codec: string; frames?: number; sampleRate?: number; startSeconds: number; durationSeconds: number }[]
+  findings: Finding[]
+}
+const statuses: Record<ReviewJob['status'], string> = {
+  queued: 'Na fila', running: 'Processando', completed: 'Concluído', failed: 'Falhou', cancelled: 'Cancelado',
+}
+const jsonPost = (body: object): RequestInit => ({
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+const active = (job: ReviewJob) => job.status === 'queued' || job.status === 'running'
+
+export default function SequenceReview({ path, revision, history }: {
+  path: string; revision: SequenceRevision; history: RevisionInfo[]
+}) {
+  const { document } = revision
+  const id = useId()
+  const [mode, setMode] = useState<Mode>('frame')
+  const [start, setStart] = useState('0')
+  const [end, setEnd] = useState('')
+  const [count, setCount] = useState('6')
+  const [trackId, setTrackId] = useState('')
+  const [itemId, setItemId] = useState('')
+  const [reference, setReference] = useState('')
+  const [jobs, setJobs] = useState<ReviewJob[] | null>(null)
+  const [jobId, setJobId] = useState('')
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState('')
+  const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc'
+  const track = scoped ? document.tracks.find(lane => lane.id === trackId && (mode !== 'audio' || lane.kind === 'audio')) : undefined
+  const interval = mode !== 'frame' && mode !== 'comparison' && mode !== 'export'
+  const job = jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
+  const hasActive = jobs?.some(active) ?? false
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const list = await request<ReviewJob[]>(path, { signal })
+      if (!signal?.aborted) { setJobs(list); setFailure('') }
+    } catch (error) {
+      if (!signal?.aborted) setFailure((error as Error).message)
+    }
+  }, [path])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => void refresh(controller.signal), 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [refresh])
+
+  useEffect(() => {
+    if (!hasActive) return
+    const controller = new AbortController()
+    const timer = window.setInterval(() => void refresh(controller.signal), 1100)
+    return () => { window.clearInterval(timer); controller.abort() }
+  }, [hasActive, refresh])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    setPending(true)
+    setFailure('')
+    try {
+      const queued = await request<ReviewJob>(path, jsonPost({
+        schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode,
+        startFrame: mode !== 'export' && start !== '' ? Number(start) : undefined,
+        endFrame: interval && end !== '' ? Number(end) : undefined,
+        boardCount: mode === 'board' ? Number(count) : undefined,
+        trackId: track?.id, itemId: track?.items.some(item => item.id === itemId) ? itemId : undefined,
+        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined,
+      }))
+      setJobId(queued.id)
+      setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
+    } catch (error) { setFailure((error as Error).message) }
+    finally { setPending(false) }
+  }
+
+  async function cancel(target: ReviewJob) {
+    setFailure('')
+    try {
+      await request(`/jobs/${target.id}/cancel`, { method: 'POST' })
+      await refresh()
+    } catch (error) { setFailure((error as Error).message) }
+  }
+
+  const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
+  return <section className="sequence-review" aria-labelledby={id}>
+    <h3 id={id}>Prévia e QC</h3>
+    {document.durationFrames > 0 ? <form className="sequence-review-form" onSubmit={event => void submit(event)}>
+      <label>Modo de revisão
+        <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
+          {Object.entries(modes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
+      {mode !== 'export' && <label>Quadro inicial
+        <input type="number" min="0" max={document.durationFrames - 1} step="1" value={start} onChange={event => setStart(event.target.value)} />
+      </label>}
+      {interval && <label>Fim exclusivo
+        <input type="number" min={Number(start) + 1} max={mode === 'segment' || mode === 'audio' ? maxPreviewEnd : document.durationFrames}
+          placeholder={String(mode === 'segment' || mode === 'audio' ? maxPreviewEnd : document.durationFrames)}
+          step="1" value={end} onChange={event => setEnd(event.target.value)} />
+      </label>}
+      {mode === 'board' && <label>Quadros na prancha
+        <input type="number" min="2" max="12" step="1" required value={count} onChange={event => setCount(event.target.value)} />
+      </label>}
+      {mode === 'comparison' && <label>Referência à direita
+        <select value={reference} onChange={event => setReference(event.target.value)}>
+          <option value="">Original no mesmo quadro</option>
+          {history.filter(entry => entry.id !== revision.revision.id).map(entry =>
+            <option value={entry.id} key={entry.id}>v{entry.number} · {entry.name}</option>)}
+        </select>
+      </label>}
+      {scoped && <label>Faixa da prévia
+        <select value={track?.id ?? ''} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
+          <option value="">{mode === 'audio' ? 'Mixagem completa' : 'Composição completa'}</option>
+          {document.tracks.filter(lane => mode !== 'audio' || lane.kind === 'audio').map(lane =>
+            <option value={lane.id} key={lane.id}>{trackName(document, lane.id, lane.kind)}</option>)}
+        </select>
+      </label>}
+      {track && <label>Item isolado
+        <select value={itemId} onChange={event => setItemId(event.target.value)}>
+          <option value="">Todos os itens da faixa</option>
+          {track.items.map(item => <option value={item.id} key={item.id}>
+            {item.start}–{item.end} {track.unit === 'sample' ? 'amostras' : 'quadros'} · {item.text ?? document.segments.find(segment => segment.id === item.segmentId)?.label}
+          </option>)}
+        </select>
+      </label>}
+      <button type="submit" disabled={pending}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
+    </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}
+    {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
+      <button type="button" className="secondary" onClick={() => void refresh()}>Recarregar revisões</button></div>}
+    {jobs === null && !failure && <p role="status">Carregando revisões de mídia…</p>}
+    {!!jobs?.length && <div className="sequence-review-jobs">
+      <label>Execuções desta versão
+        <select value={job?.id} onChange={event => setJobId(event.target.value)}>
+          {jobs.map(entry => <option key={entry.id} value={entry.id}>
+            {modes[entry.spec.mode]} · {entry.spec.startFrame}–{entry.spec.endFrame} · {statuses[entry.status]}
+          </option>)}
+        </select>
+      </label>
+      {job && <div className="sequence-review-result">
+        <div className="sequence-heading"><strong>{modes[job.spec.mode]}</strong>
+          <span role="status">{statuses[job.status]}{active(job) ? ` · ${job.progress}%` : ''}
+            {job.reused ? ' · Cache reutilizado' : job.cacheStatus === 'recovered' ? ' · Resultado recuperado' : ''}
+          </span>
+          {active(job) && <button type="button" className="secondary" onClick={() => void cancel(job)}>Cancelar revisão</button>}
+        </div>
+        {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
+        {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
+      </div>}
+    </div>}
+  </section>
+}
+
+function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; history: RevisionInfo[] }) {
+  const artifact = job.result!.artifact
+  const url = API + path
+  const ref = history.find(r => r.id === job.spec.referenceRevisionId)
+  return <>
+    {job.spec.mode === 'comparison' && <div className="sequence-review-comparison">
+      <strong>Composição</strong><strong>{ref ? `v${ref.number} · ${ref.name}` : 'Original'}</strong>
+    </div>}
+    {artifact.contentType === 'image/png' && <img className="sequence-review-image" src={url}
+      alt={`${modes[job.spec.mode]} · quadros ${job.spec.frames.join(', ')}`} />}
+    {job.spec.mode === 'board' && <p>Quadros em ordem de leitura · {job.spec.frames.join(', ')}</p>}
+    {job.spec.mode === 'segment' && <video aria-label="Prévia composta do trecho" src={url} controls preload="metadata" playsInline />}
+    {job.spec.mode === 'audio' && <audio aria-label="Escutar áudio da sequência" src={url} controls preload="metadata" />}
+    {job.spec.mode === 'qc' && <QualityDetails path={path} />}
+    <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar sequência MP4' : 'Baixar artefato'}</a>
+    <details className="sequence-review-receipt">
+      <summary>Identidade do resultado</summary>
+      <dl><dt>Assinatura de entrada</dt><dd><code>{job.result!.signature}</code></dd>
+        <dt>SHA-256 do arquivo</dt><dd><code>{artifact.sha256}</code></dd></dl>
+    </details>
+  </>
+}
+
+function QualityDetails({ path }: { path: string }) {
+  const [report, setReport] = useState<QualityReport | null>(null)
+  const [failure, setFailure] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    void request<QualityReport>(path, { signal: controller.signal })
+      .then(setReport)
+      .catch((error: Error) => { if (!controller.signal.aborted) setFailure(error.message) })
+    return () => controller.abort()
+  }, [path])
+  if (failure) return <p role="alert">{failure}</p>
+  if (!report) return <p role="status">Carregando relatório…</p>
+  const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+  return <div className="sequence-review-quality">
+    <strong>{{ pass: 'Dentro dos limites', review: 'Revisão técnica indicada', fail: 'Falha técnica' }[report.status]}</strong>
+    <p>{report.silentMix ? 'Mixagem silenciosa.' : `Pico da mixagem · ${number.format(report.mixSamplePeakDbfs ?? 0)} dBFS`}</p>
+    <ul>{report.streams.map(stream => <li key={stream.kind}>
+      {stream.codec} · {stream.kind === 'video' ? `${stream.frames} quadros` : `${stream.sampleRate} Hz`} · {number.format(stream.durationSeconds)} s
+    </li>)}</ul>
+    {report.findings.length ? <ul className="sequence-review-findings">{report.findings.map((finding, index) =>
+      <li key={index} data-severity={finding.severity}><strong>
+        {finding.severity === 'error' ? 'Falha' : finding.severity === 'warning' ? 'Aviso' : 'Informação'}
+      </strong> · {finding.start}–{finding.end} {finding.unit === 'sample' ? 'amostras' : 'quadros'}
+        {finding.trackId && ` · ${finding.trackId}`}<p>{finding.evidence}</p></li>)}</ul> : <p>Nenhum evento encontrado nesta janela.</p>}
+    <details><summary>Limites medidos</summary><p>
+      Preto em {number.format(report.limits.blackPixelFraction * 100)}% da área com luma até {number.format(report.limits.blackLumaFraction * 100)}%.
+      Pico de {report.limits.clipDbfs} dBFS. Sincronismo de {number.format(report.limits.syncSeconds * 1000)} ms.
+      Legendas com até {report.limits.captionMaxCharactersPerSecond} caracteres/s, pelo menos {report.limits.captionMinFrames} quadros e até {report.limits.captionMaxEstimatedLines} linhas estimadas.
+    </p></details>
+  </div>
+}

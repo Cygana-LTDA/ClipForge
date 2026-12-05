@@ -1,0 +1,98 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Services.Editing;
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SequenceReviewRequest(
+    [property: JsonRequired] string Schema, [property: JsonRequired] int Version,
+    [property: JsonRequired] Guid RequestId, [property: JsonRequired] string Mode,
+    long? StartFrame, long? EndFrame, int? BoardCount, string? TrackId, string? ItemId, Guid? ReferenceRevisionId)
+{
+    public const string Contract = "clipforge.sequence-review";
+    public const int MaxPreviewFrames = 900;
+    public const int MaxBoardFrames = 12;
+    private static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false,
+        NumberHandling = JsonNumberHandling.Strict
+    };
+
+    internal static SequenceReviewRequest Parse(JsonElement input)
+    {
+        try { return input.Deserialize<SequenceReviewRequest>(RequestJson) ?? throw new JsonException(); }
+        catch (JsonException) { throw new ArgumentException("O pedido de revisão tem campos inválidos ou repetidos."); }
+    }
+
+    internal SequenceReviewSpec Resolve(SequenceDocument document, long? referenceLength)
+    {
+        if (Schema != Contract || Version != 1 || RequestId == Guid.Empty)
+            throw new ArgumentException("Informe clipforge.sequence-review v1 e um requestId válido.");
+        if (Mode is not ("frame" or "segment" or "board" or "audio" or "comparison" or "qc" or "export"))
+            throw new ArgumentException("Modo de revisão desconhecido.");
+        if (document.DurationFrames <= 0)
+            throw new SequenceMediaException("A sequência vazia não tem quadros para revisar.");
+        if ((Mode != "comparison" && ReferenceRevisionId is not null) || ReferenceRevisionId == Guid.Empty)
+            throw new ArgumentException("Escolha uma revisão de referência somente para a comparação.");
+        if ((Mode != "board" && BoardCount is not null) || BoardCount is < 2 or > MaxBoardFrames)
+            throw new ArgumentException("A prancha aceita de 2 a 12 quadros.");
+        if (ItemId is not null && TrackId is null)
+            throw new ArgumentException("Informe a faixa do item isolado.");
+        if (TrackId is not null)
+        {
+            if (Mode is "export" or "qc" or "comparison")
+                throw new ArgumentException("O modo selecionado usa a composição inteira.");
+            var track = document.Tracks.SingleOrDefault(t => t.Id == TrackId)
+                ?? throw new ArgumentException("A faixa isolada não pertence à revisão.");
+            if (ItemId is not null && !track.Items.Any(item => item.Id == ItemId))
+                throw new ArgumentException("O item isolado não pertence à faixa.");
+            if (Mode == "audio" && track.Kind != "audio")
+                throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
+        }
+        if (Mode == "export" && (StartFrame is not null || EndFrame is not null))
+            throw new ArgumentException("A exportação usa a sequência inteira.");
+        var start = StartFrame ?? 0;
+        var duration = Math.Min(document.DurationFrames, referenceLength ?? long.MaxValue);
+        if (start < 0 || start >= duration)
+            throw new ArgumentException("O quadro inicial está fora da janela disponível.");
+        if (Mode is ("frame" or "comparison") && EndFrame is not null)
+            throw new ArgumentException("Informe apenas o quadro inicial para uma imagem.");
+        var end = Mode switch
+        {
+            "frame" or "comparison" => start + 1,
+            "audio" or "segment" => EndFrame ?? Math.Min(duration, start + MaxPreviewFrames),
+            _ => EndFrame ?? duration
+        };
+        if (end <= start || end > duration)
+            throw new ArgumentException("O fim exclusivo deve ficar depois do início e dentro da revisão.");
+        if (Mode is ("audio" or "segment") && end - start > MaxPreviewFrames)
+            throw new ArgumentException("Áudio e trecho de prévia aceitam até 900 quadros por pedido.");
+        var count = (int)Math.Min(end - start, BoardCount ?? 6);
+        var frames = Mode == "board" && count > 1
+            ? Enumerable.Range(0, count).Select(index => start + index * (end - start - 1) / (count - 1)).ToArray()
+            : Mode is "board" or "frame" or "comparison" ? [start] : Array.Empty<long>();
+        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId);
+    }
+}
+
+public sealed record SequenceReviewSpec(string Mode, long StartFrame, long EndFrame, IReadOnlyList<long> Frames,
+    string? TrackId, string? ItemId, Guid? ReferenceRevisionId);
+
+public sealed record SequenceReviewInputs(string Recipe, string RevisionSha256, string SourceSha256,
+    IReadOnlyList<SequenceDependency> Cuts, IReadOnlyList<SequenceDependency> Transcripts,
+    string? ReferenceSha256, string ToolsSha256, string? FontsSha256);
+public sealed record SequenceDependency(Guid Id, string Sha256);
+public sealed record SequenceReviewArtifact(string Name, string ContentType, long Bytes, string Sha256);
+public sealed record SequenceReviewReceipt(string Schema, int Version, Guid ProjectId, Guid RevisionId, Guid OwnerJobId,
+    string Signature, SequenceReviewInputs Inputs, SequenceReviewSpec Spec, SequenceReviewArtifact Artifact);
+public sealed record SequenceReviewJob(Guid Id, Guid RevisionId, string Status, int Progress, string? Error,
+    SequenceReviewSpec Spec, SequenceReviewReceipt? Result, bool Reused, string? CacheStatus);
+
+internal static class SequenceReviewJson
+{
+    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    internal static string Write<T>(T value) => JsonSerializer.Serialize(value, Options);
+    internal static T Read<T>(string value) =>
+        JsonSerializer.Deserialize<T>(value, Options) ?? throw new InvalidDataException("Registro de revisão de mídia inválido.");
+}
