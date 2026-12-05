@@ -28,7 +28,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { pathToFileURL } = require('url');
+const { fileURLToPath, pathToFileURL } = require('url');
 
 function arg(name, def) { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : def; }
 const [html, outdir] = process.argv.slice(2);
@@ -44,7 +44,8 @@ const sigsFile = arg('sigs', null);
 const probeOnly = process.argv.includes('--probe-only');
 const reuseFrom = arg('reuse-from', null);
 const reuseSigs = arg('reuse-sigs', null);
-const probing = !!(rectsFile || sigsFile || probeOnly || reuseFrom);
+const dependenciesFile = arg('cache-dependencies', null);
+const probing = !!(rectsFile || sigsFile || probeOnly || reuseFrom || dependenciesFile);
 const crypto = require('crypto');
 
 function browserPath() {
@@ -97,6 +98,18 @@ function loadReuse() {
   return bySig;
 }
 
+function isLocalOverlayAsset(address, root) {
+  try {
+    const url = new URL(address);
+    if (url.protocol === 'data:') return true;
+    if (url.protocol !== 'file:') return false;
+    const rel = path.relative(root, fs.realpathSync(fileURLToPath(url)));
+    return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+  } catch {
+    return false;
+  }
+}
+
 // One browser session renders every frame in `frames` (ascending). Shared by the worker mode
 // (a contiguous range) and the list mode, so both produce identical PNGs. Returns the probe
 // results {rects, sigs, reused} (empty when not probing).
@@ -104,6 +117,14 @@ async function renderFrames(frames) {
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: browserPath(), headless: true, args: ['--allow-file-access-from-files', '--force-color-profile=srgb'] });
   const page = await browser.newPage();
+  const res = { rects: {}, sigs: {}, reused: 0, allAssetsTracked: true };
+  if (dependenciesFile) {
+    const root = fs.realpathSync(path.dirname(path.resolve(html)));
+    page.on('request', request => {
+      // A workspace receipt fingerprints only the overlay tree, never assets elsewhere.
+      if (!isLocalOverlayAsset(request.url(), root)) res.allAssetsTracked = false;
+    });
+  }
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
@@ -112,7 +133,6 @@ async function renderFrames(frames) {
   if (errors.length) { console.error('page errors:', errors); process.exit(2); }
   const hasRender = await page.evaluate(() => typeof window.render === 'function');
   if (!hasRender) { console.error('overlay has no window.render(t)'); process.exit(2); }
-  const res = { rects: {}, sigs: {}, reused: 0 };
   if (!probing) {
     for (const f of frames) {
       await page.evaluate(t => window.render(t), f / fps);
@@ -147,6 +167,7 @@ function writeProbe(res, count) {
   if (rectsFile) writeJson(rectsFile, { schema: 'clipforge.vertical-ad-rects', version: 1, fps, frames: count, rects: res.rects });
   if (sigsFile) writeJson(sigsFile, { schema: 'clipforge.vertical-ad-frame-sigs', version: 1, fps, frames: count,
     assets: assetsHash(path.dirname(path.resolve(html))), sigs: res.sigs });
+  if (dependenciesFile) writeJson(dependenciesFile, { allAssetsTracked: res.allAssetsTracked });
 }
 
 function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); return r; }
@@ -179,7 +200,9 @@ function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); ret
     if (a > b) break;
     jobs.push(new Promise((res, rej) => {
       const extra = [];
-      for (const k of ['rects', 'sigs', 'reuse-from', 'reuse-sigs']) if (arg(k, null) !== null) extra.push('--' + k, arg(k, null));
+      for (const k of ['rects', 'sigs', 'reuse-from', 'reuse-sigs', 'cache-dependencies']) {
+        if (arg(k, null) !== null) extra.push('--' + k, arg(k, null));
+      }
       const p = spawn(process.execPath, [__filename, html, outdir, '--fps', String(fps), '--from', String(a), '--to', String(b), '--worker', String(w), ...extra], { stdio: 'inherit' });
       p.on('exit', code => code === 0 ? res() : rej(new Error(`worker ${w} exited with ${code}`)));
     }));
@@ -187,11 +210,12 @@ function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); ret
   await Promise.all(jobs);
   let reused = 0;
   if (probing) {
-    const res = { rects: {}, sigs: {} };
+    const res = { rects: {}, sigs: {}, allAssetsTracked: true };
     for (let w = 0; w < jobs.length; w++) {
       const part = path.join(outdir, `.probe.w${w}.json`);
       const r = JSON.parse(fs.readFileSync(part, 'utf8'));
       Object.assign(res.rects, r.rects); Object.assign(res.sigs, r.sigs); reused += r.reused;
+      res.allAssetsTracked &&= r.allAssetsTracked;
       fs.unlinkSync(part);
     }
     writeProbe(res, n);

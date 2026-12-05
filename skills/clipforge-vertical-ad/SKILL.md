@@ -90,6 +90,8 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
 
    **Ganchos.** Com `hooks[]`, o build gera a versão principal e depois cada gancho em `<work>/hooks/<id>/`; `--hook main,<id>` escolhe as versões. O gancho reaproveita o cache de Whisper e de placas (`<work>/cache/`) e copia os quadros de interface idênticos aos da principal, então um gancho que só troca o título re-renderiza só a abertura. Rode a principal primeiro. Na fila do Whisper, o gancho só transcreve os trechos novos.
 
+   **Revisões incrementais.** Use o mesmo `--work` com um MP4 numerado novo. O build verifica as entradas e arquivos produzidos antes de reaproveitar a base, o mix, a interface ou a imagem final. Mexer só no grade preserva áudio e interface válidos. Mexer só na abertura do `timeline.js` preserva base, áudio e palavras, mas volta a renderizar a interface da versão modificada. Se a imagem ficar igual, o novo MP4 é gerado por remux. A codificação da imagem inteira continua necessária quando ela muda. O terminal mostra o reaproveitamento e os segundos por etapa. Use uma pasta `--work` nova para comparar com um build sem cache. A interface volta a renderizar se a página carregar recursos fora da pasta `overlay/`.
+
    **Prévia antes do render completo.** Depois de `--stages words,overlay` (e, se possível, `base`), confira ~12 quadros-chave em vez de renderizar os ~800 quadros:
    ```powershell
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/preview.py <edit.json> --work artifacts/vertical-ad/<slug> [--frames 12,40,95 | --sample 12]
