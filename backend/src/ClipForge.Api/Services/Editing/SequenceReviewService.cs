@@ -75,7 +75,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         return (stream, receipt);
     }
 
-    private static async Task<FileStream> OpenVerifiedFileAsync(string path, long bytes, string sha256, string error,
+    internal static async Task<FileStream> OpenVerifiedFileAsync(string path, long bytes, string sha256, string error,
         CancellationToken ct)
     {
         FileStream? stream = null;
@@ -423,7 +423,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
 
     private static string Signature(Guid projectId, Guid revisionId, SequenceReviewInputs inputs, SequenceReviewSpec spec) =>
         Hash(SequenceReviewJson.Write(new { projectId, revisionId, inputs, spec }));
-    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    internal static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     internal static async Task<SequenceReviewArtifact> DescribeArtifactAsync(string path, string name, string type, CancellationToken ct)
     {

@@ -20,6 +20,7 @@ export type ReviewJob = {
   id: string; status: ReviewStatus; progress: number
   error?: string; reused: boolean; cacheStatus?: string
   spec: { mode: ReviewMode; startFrame: number; endFrame: number; frames: number[]; trackId?: string; itemId?: string; referenceRevisionId?: string
+    audioLevel?: { exportJobId: string; adjustment: 'measure' | 'gain' | 'normalize' }
     pause?: { perceptionJobId: string; alertId: string; marginFrames: number } }
   result?: { signature: string; artifact: { name: string; sha256: string; contentType: string } }
 }

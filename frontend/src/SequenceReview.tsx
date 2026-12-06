@@ -13,6 +13,7 @@ import { ReframeRegionFields, SequenceReframeReport } from './SequenceReframeRep
 import type { StageReframe } from './SequenceReframeReport'
 import { jsonPost, reviewIsActive as active, reviewModes as modes, reviewStatuses as statuses } from './sequenceReviewApi'
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
+import SequenceAccountVariants from './SequenceAccountVariants'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
 type QualityReport = {
   status: 'pass' | 'review' | 'fail'; silentMix: boolean; mixSamplePeakDbfs?: number
@@ -276,6 +277,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
       </div>}
     </div>}
+    <SequenceAccountVariants path={path.substring(0, path.lastIndexOf('/')) + '/variants'} reviewsPath={path}
+      revision={revision} jobs={jobs ?? []} />
   </section>
 }
 

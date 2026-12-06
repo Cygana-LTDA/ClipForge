@@ -45,3 +45,15 @@ public sealed class SequenceAlertDecision
     public string? Note { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+public sealed class SequenceAccountVariant
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid RevisionId { get; set; }
+    public Guid RequestId { get; set; }
+    public string RequestSha256 { get; set; } = "";
+    public string ManifestJson { get; set; } = "";
+    public string ManifestSha256 { get; set; } = "";
+    public long CreatedAtUtcTicks { get; set; }
+}

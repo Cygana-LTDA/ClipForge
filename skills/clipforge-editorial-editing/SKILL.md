@@ -1,8 +1,8 @@
 ---
 name: clipforge-editorial-editing
-description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local e para melhorar gancho, roteiro, ritmo, enquadramento, legendas ou áudio. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
+description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local, ajustar gancho, roteiro, ritmo, enquadramento, legendas ou áudio e preparar variantes locais por conta. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.11.0"
+  version: "1.12.0"
 ---
 
 # Edição editorial no ClipForge
@@ -59,6 +59,14 @@ Comece pelo **Pacote compacto de revisão** para verificar um trecho. Consulte o
 Confira o texto e os tempos no MP4 quando a entrega incluir legendas editadas manualmente. O ASS usa os cues da revisão de corte selecionada. Renderize novamente um MP4 já gerado para incorporar as alterações. O destaque por palavra usa os tempos oficiais quando coincidem com a legenda salva. Em outros cues, confira o trecho com seu intervalo completo.
 
 Use [Nível do MP4 e escuta A/B](references/revisao-do-audio.md#nível-do-mp4-e-escuta-ab) para conferir loudness integrado e pico verdadeiro no AAC entregue. Use [Encurte pausas pela fala indexada](references/revisao-do-audio.md#encurte-pausas-pela-fala-indexada) para comparar a emenda antes de carregar o lote.
+
+## Prepare variantes da mesma pauta por conta
+
+1. Defina o público e a chamada de cada conta. Se a abertura, a montagem ou o fechamento precisarem mudar, grave as versões da sequência, faça o QC e exporte cada MP4. Compare a abertura e o fechamento dos arquivos para conferir que as diferenças aparecem na edição.
+2. Na revisão escolhida, abra **Prévia e QC → Variantes por conta**. Selecione a exportação ou o MP4 resultante de um ajuste de nível concluído. Reproduza o arquivo e preencha a ficha com conta, público, abertura, título, idioma e descrição ou texto da postagem. Registre chamada, autoria, créditos e o quadro da capa de acordo com a entrega.
+3. Marque somente os campos autorizados a acompanhar o MP4. Use **Revisar variante e tags** e confira o arquivo, a revisão, o SHA-256, a ficha e o conteúdo de cada tag. Após aprovação da revisão e do MP4 para a conta, marque a confirmação e use **Exportar variante local**.
+4. Abra o registro em **Histórico de variantes desta revisão**. Entregue o MP4, a ficha com manifesto e a capa quando houver. Use `ffprobe -v error -show_entries format_tags -of json video.mp4` para conferir as tags. Para checar os dados comprimidos, compare o aprovado e a nova cópia com `ffmpeg -v error -i video.mp4 -map 0:v -map 0:a -c copy -f streamhash -hash sha256 -`. Com nenhuma tag selecionada, confira a igualdade do SHA-256 do arquivo inteiro. A distribuição continua manual.
+5. Pela API, use `clipforge.sequence-account-variant` v1 na [rota de variantes da revisão](../../docs/index.html#api-variantes-conta). Envie o envelope a `/preview`. Confirme o mesmo corpo com `approved: true` e o `previewSha256` recebido. Depois de uma falha de conexão ou interrupção, repita a confirmação com o mesmo UUID. A ficha e o vídeo podem ser recuperados pelo UUID da variante, mesmo quando a revisão deixou de ser atual.
 
 ## Confira a legibilidade das legendas para Reels
 

@@ -78,12 +78,8 @@ internal static partial class PublicationEditorial
         }
     }
 
-    private static void Text(string? value, int limit, string field, bool multiline = false)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value.Length > limit || value.Any(character => char.IsControl(character)
-            && !(multiline && character is '\t' or '\r' or '\n')))
-            throw BadRequest("invalid_publication_metadata", $"Informe {field} com até {limit} caracteres.");
-    }
+    private static void Text(string? value, int limit, string field, bool multiline = false) =>
+        EditorialField.Validate(value, limit, field, multiline, message => BadRequest("invalid_publication_metadata", message));
 
     private static string Shorten(string value, int maximum)
     {

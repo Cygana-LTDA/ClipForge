@@ -58,6 +58,8 @@ builder.Services.AddSingleton<SequenceSourceReader>();
 builder.Services.AddSingleton<SequenceService>();
 builder.Services.AddSingleton<SequenceReviewRenderer>();
 builder.Services.AddSingleton<SequenceReviewService>();
+builder.Services.AddSingleton<SequenceAccountVariantMedia>();
+builder.Services.AddSingleton<SequenceAccountVariantService>();
 builder.Services.AddSingleton<ClipProductionService>();
 builder.Services.AddSingleton<WaveformService>();
 builder.Services.AddSingleton<PerformanceImportService>();

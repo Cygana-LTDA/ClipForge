@@ -238,6 +238,8 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
         services.AddSingleton<IExternalProcessRunner>(_runner);
         services.AddSingleton(sequences);
         services.AddSingleton(Service(factory, paths));
+        services.AddSingleton<SequenceAccountVariantMedia>();
+        services.AddSingleton<SequenceAccountVariantService>();
         services.AddSingleton<MediaService>();
         services.AddSingleton<TranscriptService>();
         services.AddSingleton<TranscriptRevisionService>();

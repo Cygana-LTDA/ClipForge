@@ -137,6 +137,27 @@ public static class SequenceEndpoints
                     return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
                         enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
                 }));
+        var variants = group.MapGroup("/revisions/{revisionId:guid}/variants");
+        variants.MapPost("/preview", (Guid projectId, Guid revisionId, JsonElement input, SequenceAccountVariantService service,
+            CancellationToken ct) => RunAsync(() => service.PreviewAsync(projectId, revisionId, SequenceVariantRequest.Parse(input, confirm: false), ct)));
+        variants.MapPost("", (Guid projectId, Guid revisionId, JsonElement input, SequenceAccountVariantService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var result = await service.CreateAsync(projectId, revisionId, SequenceVariantRequest.Parse(input, confirm: true), ct);
+                return result.Replayed ? Results.Ok(result) : Results.Created(
+                    $"/api/projects/{projectId}/sequence/revisions/{revisionId}/variants/{result.Manifest.Id}", result);
+            }));
+        variants.MapGet("", (Guid projectId, Guid revisionId, int? offset, int? limit, SequenceAccountVariantService service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, revisionId, offset ?? 0, limit ?? 30, ct)));
+        variants.MapGet("/{id:guid}", (Guid projectId, Guid revisionId, Guid id, SequenceAccountVariantService service, CancellationToken ct) =>
+            RunAsync(() => service.ReadAsync(projectId, revisionId, id, ct)));
+        variants.MapGet("/{id:guid}/files/{name}", (Guid projectId, Guid revisionId, Guid id, string name, bool? download,
+            SequenceAccountVariantService service, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var (stream, file) = await service.OpenAsync(projectId, revisionId, id, name, ct);
+                return Results.File(stream, file.MediaType, download == true ? file.Path : null,
+                    enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{file.Sha256}\""));
+            }));
         group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 
