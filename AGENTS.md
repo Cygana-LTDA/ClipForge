@@ -53,6 +53,7 @@ Current contracts and versions:
 - `clipforge.sequence-reframing` v1;
 - `clipforge.sequence-perception` e `clipforge.sequence-alert-decision` v1;
 - `clipforge.sequence-audio-recovery` v1;
+- `clipforge.sequence-audio-level` and `clipforge.sequence-pause-cut` v1;
 - `clipforge.performance-import` v1;
 - `clipforge.production-state` v1;
 - `clipforge.production-brief` v1;
@@ -72,7 +73,7 @@ Current contracts and versions:
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;
 - `clipforge.motion-document` v2, with v1 read, save and silent render compatibility;
-- editorial editing Skill v1.10.0;
+- editorial editing Skill v1.11.0;
 - editorial rubric v1.0.0.
 
 Do not change a contract without updating all affected parsers, validation,

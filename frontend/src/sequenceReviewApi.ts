@@ -4,6 +4,8 @@ export const reviewModes = {
   board: 'Prancha',
   audio: 'Áudio',
   'audio-recovery': 'Redução de ruído (A/B)',
+  'audio-level': 'Nível de áudio do MP4',
+  'pause-cut': 'Encurtamento de pausa (A/B)',
   comparison: 'Comparação lado a lado',
   qc: 'Controle de qualidade',
   'text-legibility': 'Legibilidade de legendas',
@@ -17,7 +19,8 @@ export type ReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'canc
 export type ReviewJob = {
   id: string; status: ReviewStatus; progress: number
   error?: string; reused: boolean; cacheStatus?: string
-  spec: { mode: ReviewMode; startFrame: number; endFrame: number; frames: number[]; trackId?: string; itemId?: string; referenceRevisionId?: string }
+  spec: { mode: ReviewMode; startFrame: number; endFrame: number; frames: number[]; trackId?: string; itemId?: string; referenceRevisionId?: string
+    pause?: { perceptionJobId: string; alertId: string; marginFrames: number } }
   result?: { signature: string; artifact: { name: string; sha256: string; contentType: string } }
 }
 

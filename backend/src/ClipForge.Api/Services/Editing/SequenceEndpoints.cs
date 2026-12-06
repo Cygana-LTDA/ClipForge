@@ -21,7 +21,8 @@ public static class SequenceEndpoints
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
-        group.MapGet("/capabilities", () => Results.Ok(SequenceAssemblyContract.Capabilities()));
+        group.MapGet("/capabilities", (IConfiguration configuration) =>
+            Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration))));
         group.MapGet("/revisions/{revisionId:guid}/transcripts",
             (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyTranscriptsAsync(projectId, revisionId, ct)));
@@ -127,6 +128,15 @@ public static class SequenceEndpoints
                 return Results.File(stream, artifact.ContentType, enableRangeProcessing: true,
                     entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
             }));
+        foreach (var mode in new[] { SequenceReviewRequest.AudioLevelMode, SequenceReviewRequest.PauseMode })
+            reviews.MapGet($"/{{jobId:guid}}/{mode}/{{side}}", (Guid projectId, Guid revisionId, Guid jobId,
+                string side, bool? download, SequenceReviewService service, CancellationToken ct) =>
+                RunResultAsync(async () =>
+                {
+                    var (stream, artifact) = await service.OpenAudioFinishingAsync(projectId, revisionId, jobId, mode, side, ct);
+                    return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
+                        enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
+                }));
         group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 

@@ -2,6 +2,20 @@
 
 Revise o arquivo correspondente à edição entregue. Comece pela primeira fala, pelas emendas, pela fala que resolve o gancho e pelos últimos segundos. Ouça um pouco antes e depois de cada corte para perceber sílabas cortadas, cliques, saltos de volume, sobreposição e mudanças abruptas de ambiência. Compare com a origem quando houver dúvida.
 
+## Nível do MP4 e escuta A/B
+
+1. Em **Prévia e QC**, abra o job de exportação da versão pretendida e escolha **Medir nível deste MP4**. Confira o perfil de entrega indicado. Se o pedido tiver alvo, tolerância ou teto próprios, escolha **Usar outros valores nesta execução** e informe os valores solicitados.
+2. Escolha **Medir MP4**, **Ganho manual e escuta A/B** ou **Normalizar e comparar A/B**. Um ajuste usa até 30 segundos para escuta. Mude a janela para ouvir outra região de fala. A leitura de loudness e pico cobre toda a exportação.
+3. Compare os dois WAV no mesmo ponto e confira clareza, ambiência e distorção. Use a leitura **MP4 ajustado, medido após AAC** para validar o alvo e o teto. Caso a leitura fique fora de um limite, registre qual foi e considere o nível e a dinâmica na mixagem. Baixe o MP4 ajustado quando a versão passar nas verificações solicitadas. A saída ajustada é uma variante local vinculada à exportação.
+4. Pela API, use `mode: "audio-level"` com `audioLevel.exportJobId` e `audioLevel.adjustment`. Após o job concluir, leia `/artifact` e, para ajustes, consulte `/audio-level/before`, `/audio-level/after` e `/audio-level/mp4`. Registre perfil, revisão, SHA-256 do MP4, leitura inicial e leitura medida depois do ajuste. [Contrato e rotas](../../../docs/index.html#api-nivel-audio-sequencia)
+
+## Encurte pausas pela fala indexada
+
+1. Em **Percepção assistida**, abra um alerta de silêncio da revisão pretendida e use **Comparar corte de pausa (A/B)**. Se faltar uma borda da percepção, reanalise uma janela com contexto dos dois lados. A proposta exige duas palavras consecutivas da transcrição já vinculada ao trecho. Se o vínculo ou uma das bordas estiver indisponível, revise o trecho manualmente.
+2. Confira as palavras à esquerda e à direita e escute **Pausa original** e **Pausa encurtada**. Procure perda de consoante, respiração, salto de ambiência e corte de sílaba. Se a pausa cumprir uma função expressiva, preserve-a inteira ou aumente a margem por borda e ouça outra proposta. Para ruído estacionário, abra **Comparar redução de ruído estacionário** no alerta.
+3. Depois de conferir a emenda, marque a confirmação da escuta, escolha **Adicionar corte de pausa ao lote** e **Simular lote**. Confira o tempo removido e os cues que cruzavam a pausa. Quando autorizado, aplique a montagem, exporte a nova revisão e repita a verificação de nível e da emenda.
+4. Pela API, envie `mode: "pause-cut"` com `pause.perceptionJobId`, `pause.alertId` e `pause.marginFrames`. Leia o manifesto, os WAV e os índices das palavras. Para aplicar, simule e envie as operações retornadas com a revisão atual esperada. Ao receber 409, reavalie a pausa na nova revisão-base. [Contrato e rotas](../../../docs/index.html#api-encurtamento-pausa-sequencia)
+
 ## Escuta A/B na sequência
 
 1. Na versão pretendida, abra **Prévia e QC** e escolha **Redução de ruído (A/B)**. Use uma janela de até 30 segundos com ruído exposto e fala ativa. Se o problema estiver numa contribuição específica, isole a faixa ou o item antes de executar.

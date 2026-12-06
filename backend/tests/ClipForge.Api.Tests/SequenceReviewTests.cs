@@ -450,7 +450,8 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
     }
 
     private SequenceReviewService Service(Factory factory, AppPaths paths) => new(factory, paths, new(_runner),
-        NullLogger<SequenceReviewService>.Instance);
+        NullLogger<SequenceReviewService>.Instance, new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader()),
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
 
     private static SequenceReviewRequest Request(string mode, long? start = null, long? end = null) =>
         new(SequenceReviewRequest.Contract, 1, Guid.NewGuid(), mode, start, end, null, null, null, null);

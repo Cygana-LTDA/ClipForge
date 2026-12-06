@@ -303,6 +303,24 @@
 
 .sequence-reframe-region { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; }
 .sequence-review-form .sequence-reframe-region input[type="checkbox"] { width: auto; }
+
+.sequence-audio-profile {
+  display: grid;
+  gap: 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.sequence-review label.sequence-audio-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sequence-review .sequence-audio-check input[type="checkbox"] {
+  width: auto;
+  flex: 0 0 auto;
+}
 .sequence-reframe-fields, .sequence-reframe-frames {
   display: grid;
   gap: 8px;

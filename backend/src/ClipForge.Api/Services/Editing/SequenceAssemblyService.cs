@@ -250,6 +250,15 @@ public sealed partial class SequenceService
         db.TranscriptRevisions.AsNoTracking().Where(r => r.ProjectId == source.ProjectId && r.IsWordAnalysisCompatible &&
             r.SourceFingerprint.ToLower() == source.Sha256 && r.ContentHash != "");
 
+    internal async Task<AssemblyTranscript> LoadPinnedWordsAsync(AppDbContext db, SequenceSource source,
+        SequenceTranscript pin, CancellationToken ct)
+    {
+        var row = await TranscriptRows(db, source).SingleOrDefaultAsync(r => r.Id == pin.RevisionId, ct);
+        if (row is null || row.ContentHash != pin.ContentHash)
+            throw new SequenceMediaException("A revisão de transcrição vinculada está indisponível ou alterada.");
+        return await LoadWordsAsync(row, ct);
+    }
+
     private async Task<AssemblyTranscript> LoadWordsAsync(TranscriptRevision row, CancellationToken ct)
     {
         var snapshot = await snapshotReader.ReadAsync(AnalysisExchangeService.Source(row), ct);

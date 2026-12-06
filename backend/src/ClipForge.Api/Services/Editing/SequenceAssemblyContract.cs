@@ -31,7 +31,7 @@ public static class SequenceAssemblyContract
         NumberHandling = JsonNumberHandling.Strict
     };
 
-    public static object Capabilities() => new
+    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null) => new
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion },
         operations = new Dictionary<string, string[]>
@@ -61,6 +61,10 @@ public static class SequenceAssemblyContract
         maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage,
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
+        audioLevel = new { profile = localAudioProfile ?? SequenceAudioDeliveryProfile.Default,
+            adjustments = new[] { "measure", "gain", "normalize" }, minGainDb = -24, maxGainDb = 24 },
+        pauseCut = new { SequencePauseRequest.DefaultMarginFrames, SequencePauseRequest.MinMarginFrames,
+            SequencePauseRequest.MaxMarginFrames },
         textLegibility = new { profile = SequenceReelsProfile.Default, SequenceTextLegibility.MaxCaptions },
         zoom = new { SequenceZoom.Presets, word = new[] { "transcriptRevisionId", "contentHash", "index" },
             region = new[] { "x", "y", "width", "height" }, previewFrames = 3 },

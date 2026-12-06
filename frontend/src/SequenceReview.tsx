@@ -5,6 +5,8 @@ import { trackName } from './sequenceAssembly'
 import type { RevisionInfo, SequenceRevision } from './sequenceAssembly'
 import { readLocation, replaceLocation, subscribeLocation } from './navigation'
 import SequencePerception from './SequencePerception'
+import { AudioLevelFields, AudioLevelReport, PauseCutReport } from './SequenceAudioFinishing'
+import type { LevelAdjustment, StagePause } from './SequenceAudioFinishing'
 import { SequenceCaptionReport, TextProfileFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
 import { ReframeRegionFields, SequenceReframeReport } from './SequenceReframeReport'
@@ -18,8 +20,9 @@ type QualityReport = {
   streams: { kind: string; codec: string; frames?: number; sampleRate?: number; startSeconds: number; durationSeconds: number }[]
   findings: Finding[]
 }
-export default function SequenceReview({ path, revision, history, stageCaptionLayout, stageReframe }: {
+export default function SequenceReview({ path, revision, history, stageCaptionLayout, stageReframe, stagePause }: {
   path: string; revision: SequenceRevision; history: RevisionInfo[]; stageCaptionLayout?: StageCaptionLayout; stageReframe?: StageReframe
+  stagePause?: StagePause
 }) {
   const { document } = revision
   const id = useId()
@@ -35,17 +38,21 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const [trackId, setTrackId] = useState('')
   const [itemId, setItemId] = useState('')
   const [reference, setReference] = useState('')
+  const [exportJobId, setExportJobId] = useState('')
+  const [adjustment, setAdjustment] = useState<LevelAdjustment>('measure')
   const [jobs, setJobs] = useState<ReviewJob[] | null>(null)
   const [jobId, setJobId] = useState('')
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
   const textReview = mode === 'text-legibility'
   const reframing = mode === 'reframing'
-  const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception' && !textReview
+  const audioLevelReview = mode === 'audio-level'
+  const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception' && !textReview && !audioLevelReview
   const audioOnly = mode === 'audio' || mode === 'audio-recovery'
   const tracks = audioOnly || reframing ? document.tracks.filter(lane => lane.kind === (reframing ? 'video' : 'audio')) : document.tracks
   const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
-  const interval = mode !== 'frame' && mode !== 'comparison' && mode !== 'export'
+  const useWindow = mode !== 'export' && (!audioLevelReview || adjustment !== 'measure')
+  const interval = useWindow && mode !== 'frame' && mode !== 'comparison'
   const job = linkedJob ? jobs?.find(entry => entry.id === linkedJob) : jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
   const hasActive = jobs?.some(active) ?? false
   const refresh = useCallback(async (signal?: AbortSignal) => {
@@ -83,18 +90,28 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       const textProfile = custom ? Object.fromEntries(Array.from(fields, ([key, value]) => [key, Number(value)])) : undefined
       const reframeRegion = reframing && fields.has('useReframeRegion') ?
         Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(fields.get(key)) / 100])) : undefined
-      const queued = await request<ReviewJob>(path, jsonPost({
-        schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode,
-        startFrame: mode !== 'export' && start !== '' ? Number(start) : undefined,
+      const audioLevel = audioLevelReview ? {
+        exportJobId, adjustment, gainDb: adjustment === 'gain' ? Number(fields.get('gainDb')) : undefined,
+        profile: fields.has('customAudioProfile')
+          ? Object.fromEntries(['targetLufs', 'toleranceLufs', 'maxTruePeakDbtp'].map(key => [key, Number(fields.get(key))])) : undefined,
+      } : undefined
+      await enqueue(mode, {
+        startFrame: useWindow && start !== '' ? Number(start) : undefined,
         endFrame: interval && end !== '' ? Number(end) : undefined,
         boardCount: mode === 'board' ? Number(count) : undefined,
         trackId: track?.id, itemId: track?.items.some(item => item.id === itemId) ? itemId : undefined,
-        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile, reframeRegion,
-      }))
-      selectJob(queued.id)
-      setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
+        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile, reframeRegion, audioLevel,
+      })
     } catch (error) { setFailure((error as Error).message) }
     finally { setPending(false) }
+  }
+
+  async function enqueue(intent: Mode, options: object) {
+    const queued = await request<ReviewJob>(path, jsonPost({
+      schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode: intent, ...options,
+    }))
+    selectJob(queued.id)
+    setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
   }
 
   async function cancel(target: ReviewJob) {
@@ -115,11 +132,11 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     replaceLocation(url)
   }
 
-  function prepareAudio(startSample: number, endSample: number) {
+  function prepareAudio(startSample: number, endSample: number, recoverNoise = false) {
     const from = Math.floor(startSample / 1600)
     const to = Math.ceil(endSample / 1600)
     const first = Math.max(0, from - Math.min(15, 900 - (to - from)))
-    setMode('audio')
+    setMode(recoverNoise ? 'audio-recovery' : 'audio')
     setTrackId('')
     setItemId('')
     setStart(String(first))
@@ -152,29 +169,30 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     setEnd(String(Math.min(item.end, item.start + 900)))
   }
 
-  function reviewLink(id: string) {
+  function reviewLink(id: string, alert?: string) {
     const url = new URL(location)
     url.searchParams.set('sequenceRevision', revision.revision.id)
     url.searchParams.set('sequenceReview', id)
-    url.searchParams.delete('sequenceAlert')
-    url.hash = 'editing-sequence'
+    if (alert) url.searchParams.set('sequenceAlert', alert)
+    else url.searchParams.delete('sequenceAlert')
+    url.hash = alert ? 'editing-sequence-alert' : 'editing-sequence'
     return url.href
   }
 
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
-  const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview || reframing
+  const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview || reframing || audioLevelReview
   return <section className="sequence-review" aria-labelledby={id}>
     <h3 id={id}>Prévia e QC</h3>
     {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
       <label>Modo de revisão
         <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
-          {Object.entries(modes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {Object.entries(modes).filter(([key]) => key !== 'pause-cut').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
-      {mode !== 'export' && <label>Quadro inicial
+      {useWindow && <label>{audioLevelReview ? 'Quadro inicial da escuta' : 'Quadro inicial'}
         <input type="number" min="0" max={document.durationFrames - 1} step="1" value={start} onChange={event => setStart(event.target.value)} />
       </label>}
-      {interval && <label>Fim exclusivo
+      {interval && <label>{audioLevelReview ? 'Fim exclusivo da escuta' : 'Fim exclusivo'}
         <input type="number" min={Number(start) + 1} max={limited ? maxPreviewEnd : document.durationFrames}
           placeholder={String(limited ? maxPreviewEnd : document.durationFrames)}
           step="1" value={end} onChange={event => setEnd(event.target.value)} />
@@ -206,6 +224,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         </select>
       </label>}
       {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} />}
+      {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
+        jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
+        exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
       <button type="submit" disabled={pending}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
@@ -230,7 +251,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         </div>
         {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
         {job.result && job.spec.mode === 'perception' && <SequencePerception key={`perception-${job.id}`} path={`${path}/${job.id}/alerts`}
-          revisionId={revision.revision.id} jobId={job.id} alertId={linkedAlert} prepareAudio={prepareAudio} />}
+          revisionId={revision.revision.id} jobId={job.id} alertId={linkedAlert} prepareAudio={prepareAudio}
+          proposePause={(alertId, marginFrames) => enqueue('pause-cut', { pause: { perceptionJobId: job.id, alertId, marginFrames } })} />}
         {job.result && job.spec.mode === 'audio-recovery' && <AudioRecovery key={`recovery-${job.id}`}
           path={`${path}/${job.id}/audio-recovery`} link={reviewLink(job.id)} retry={() => prepareRecovery(job.spec)} />}
         {job.result && job.spec.mode === 'text-legibility' && <SequenceCaptionReport key={'text-' + job.id}
@@ -238,6 +260,19 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         {job.result && job.spec.mode === 'reframing' && <SequenceReframeReport key={'reframing-' + job.id}
           path={path + '/' + job.id} link={reviewLink(job.id)} stage={stageReframe}
           prepareLegibility={() => prepareLegibility(job.spec)} />}
+        {job.result && job.spec.mode === 'export' && <button type="button" className="secondary" onClick={() => {
+          setMode('audio-level')
+          setExportJobId(job.id)
+          setStart('0')
+          setEnd('')
+          form.current?.querySelector('select')?.focus()
+        }}>Medir nível deste MP4</button>}
+        {job.result && job.spec.mode === 'audio-level' && <AudioLevelReport key={job.id + '-level'}
+          path={`${path}/${job.id}`} link={reviewLink(job.id)} />}
+        {job.result && job.spec.pause && <PauseCutReport key={job.id + '-pause'} path={`${path}/${job.id}`}
+          alertLink={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)} stage={stagePause} />}
+        {!job.result && job.spec.pause && !active(job) &&
+          <a href={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)}>Voltar ao alerta</a>}
         {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
       </div>}
     </div>}
@@ -259,7 +294,8 @@ function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; 
     {job.spec.mode === 'audio' && <audio aria-label="Escutar áudio da sequência" src={url} controls preload="metadata" />}
     {job.spec.mode === 'qc' && <QualityDetails path={path} />}
     <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar sequência MP4'
-      : job.spec.mode === 'audio-recovery' ? 'Baixar manifesto da comparação' : 'Baixar artefato'}</a>
+      : job.spec.mode === 'audio-recovery' ? 'Baixar manifesto da comparação'
+        : ['audio-level', 'pause-cut'].includes(job.spec.mode) ? 'Baixar manifesto da revisão' : 'Baixar artefato'}</a>
     <details className="sequence-review-receipt">
       <summary>Identidade do resultado</summary>
       <dl><dt>Assinatura de entrada</dt><dd><code>{job.result!.signature}</code></dd>
