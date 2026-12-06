@@ -104,7 +104,7 @@ internal static partial class SequencePerception
                 segments[item.SegmentId].Transcript, selections?.GetValueOrDefault(item.SegmentId)))).ToArray();
     }
 
-    private static (long Start, long End)[] Gaps(SequenceTrack[] tracks, long start, long end)
+    internal static (long Start, long End)[] Gaps(SequenceTrack[] tracks, long start, long end)
     {
         var gaps = new List<(long, long)>();
         var cursor = start;
@@ -118,7 +118,7 @@ internal static partial class SequencePerception
         return gaps.ToArray();
     }
 
-    private static IEnumerable<(long Frame, double Score)> ReadSceneScores(string[] rows, long frameCount)
+    internal static IEnumerable<(long Frame, double Score)> ReadSceneScores(string[] rows, long frameCount)
     {
         if (rows.LongLength != frameCount * 2)
             throw new InvalidDataException("A medição de cena não cobre todos os quadros da janela.");

@@ -7,6 +7,7 @@ export const reviewModes = {
   comparison: 'Comparação lado a lado',
   qc: 'Controle de qualidade',
   'text-legibility': 'Legibilidade de legendas',
+  reframing: 'Reenquadramento assistido 9:16',
   perception: 'Percepção assistida',
   export: 'Exportação MP4',
 } as const

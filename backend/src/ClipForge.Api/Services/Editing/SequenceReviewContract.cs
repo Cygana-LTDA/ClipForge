@@ -9,15 +9,16 @@ public sealed record SequenceReviewRequest(
     [property: JsonRequired] string Schema, [property: JsonRequired] int Version,
     [property: JsonRequired] Guid RequestId, [property: JsonRequired] string Mode,
     long? StartFrame, long? EndFrame, int? BoardCount, string? TrackId, string? ItemId, Guid? ReferenceRevisionId,
-    SequenceReelsProfile? TextProfile = null)
+    SequenceReelsProfile? TextProfile = null, SequenceReframeRegion? ReframeRegion = null)
 {
     public const string Contract = "clipforge.sequence-review";
     public const int MaxPreviewFrames = 900;
     public const int MaxBoardFrames = 12;
     internal const string TextLegibilityMode = "text-legibility";
+    internal const string ReframingMode = "reframing";
     internal const string AudioRecoveryMode = "audio-recovery";
     internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
-        "perception", AudioRecoveryMode, TextLegibilityMode];
+        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode];
     internal static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,
@@ -40,6 +41,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O perfil de texto só se aplica à revisão de legibilidade.");
         var profile = Mode == TextLegibilityMode ? TextProfile ?? SequenceReelsProfile.Default : null;
         profile?.Validate();
+        if (ReframeRegion is not null && (Mode != ReframingMode || ItemId is null || !ReframeRegion.IsValid))
+            throw new ArgumentException("Uma região de interesse válida exige o modo reenquadramento e um item de vídeo.");
         if (document.DurationFrames <= 0)
             throw new SequenceMediaException("A sequência vazia não tem quadros para revisar.");
         if ((Mode != "comparison" && ReferenceRevisionId is not null) || ReferenceRevisionId == Guid.Empty)
@@ -58,6 +61,8 @@ public sealed record SequenceReviewRequest(
                 throw new ArgumentException("O item isolado não pertence à faixa.");
             if (Mode is ("audio" or AudioRecoveryMode) && track.Kind != "audio")
                 throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
+            if (Mode == ReframingMode && track.Kind != "video")
+                throw new ArgumentException("Selecione um item ou uma faixa de vídeo para o reenquadramento.");
         }
         if (Mode == "export" && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A exportação usa a sequência inteira.");
@@ -67,7 +72,7 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O quadro inicial está fora da janela disponível.");
         if (Mode is ("frame" or "comparison") && EndFrame is not null)
             throw new ArgumentException("Informe apenas o quadro inicial para uma imagem.");
-        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode;
+        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode or ReframingMode;
         var end = Mode switch
         {
             "frame" or "comparison" => start + 1,
@@ -82,13 +87,14 @@ public sealed record SequenceReviewRequest(
         var frames = Mode == "board" && count > 1
             ? Enumerable.Range(0, count).Select(index => start + index * (end - start - 1) / (count - 1)).ToArray()
             : Mode is "board" or "frame" or "comparison" ? [start] : Array.Empty<long>();
-        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile);
+        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile, ReframeRegion);
     }
 }
 
 public sealed record SequenceReviewSpec(string Mode, long StartFrame, long EndFrame, IReadOnlyList<long> Frames,
     string? TrackId, string? ItemId, Guid? ReferenceRevisionId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceReelsProfile? TextProfile = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceReelsProfile? TextProfile = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceReframeRegion? ReframeRegion = null);
 
 public sealed record SequenceReviewInputs(string Recipe, string RevisionSha256, string SourceSha256,
     IReadOnlyList<SequenceDependency> Cuts, IReadOnlyList<SequenceDependency> Transcripts,

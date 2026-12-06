@@ -94,8 +94,7 @@ public sealed partial class SequenceService
         var edits = await db.EditRevisions.AsNoTracking().Include(r => r.Clip)
             .Where(r => r.Clip.ProjectId == basis.Source.ProjectId && editIds.Contains(r.Id))
             .ToDictionaryAsync(r => r.Id, ct);
-        var assembly = basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
-            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray());
+        var assembly = AssemblyBasis(basis, edits, hasAudio);
         var insertions = new Dictionary<int, AssemblySegment>();
         var transcripts = new Dictionary<int, AssemblyTranscript>();
         var transcriptCache = new Dictionary<Guid, AssemblyTranscript>();
@@ -153,7 +152,7 @@ public sealed partial class SequenceService
             zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames))));
     }
 
-    private static VideoFinish CutFraming(EditLayout layout)
+    internal static VideoFinish CutFraming(EditLayout layout)
     {
         // A saved cut keeps its static crop, fit, scale and normalized position when its
         // layout first becomes editable as sequence finishing. The saved cut stays pinned.
@@ -197,6 +196,10 @@ public sealed partial class SequenceService
             }
         }
     }
+
+    internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
+        bool hasAudio) => basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
+            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray());
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)

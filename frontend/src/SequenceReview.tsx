@@ -7,6 +7,8 @@ import { readLocation, replaceLocation, subscribeLocation } from './navigation'
 import SequencePerception from './SequencePerception'
 import { SequenceCaptionReport, TextProfileFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
+import { ReframeRegionFields, SequenceReframeReport } from './SequenceReframeReport'
+import type { StageReframe } from './SequenceReframeReport'
 import { jsonPost, reviewIsActive as active, reviewModes as modes, reviewStatuses as statuses } from './sequenceReviewApi'
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
@@ -16,8 +18,8 @@ type QualityReport = {
   streams: { kind: string; codec: string; frames?: number; sampleRate?: number; startSeconds: number; durationSeconds: number }[]
   findings: Finding[]
 }
-export default function SequenceReview({ path, revision, history, stageCaptionLayout }: {
-  path: string; revision: SequenceRevision; history: RevisionInfo[]; stageCaptionLayout?: StageCaptionLayout
+export default function SequenceReview({ path, revision, history, stageCaptionLayout, stageReframe }: {
+  path: string; revision: SequenceRevision; history: RevisionInfo[]; stageCaptionLayout?: StageCaptionLayout; stageReframe?: StageReframe
 }) {
   const { document } = revision
   const id = useId()
@@ -38,9 +40,10 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
   const textReview = mode === 'text-legibility'
+  const reframing = mode === 'reframing'
   const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception' && !textReview
   const audioOnly = mode === 'audio' || mode === 'audio-recovery'
-  const tracks = audioOnly ? document.tracks.filter(lane => lane.kind === 'audio') : document.tracks
+  const tracks = audioOnly || reframing ? document.tracks.filter(lane => lane.kind === (reframing ? 'video' : 'audio')) : document.tracks
   const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
   const interval = mode !== 'frame' && mode !== 'comparison' && mode !== 'export'
   const job = linkedJob ? jobs?.find(entry => entry.id === linkedJob) : jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
@@ -78,13 +81,15 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       fields.delete('customTextProfile')
       if (custom && !fields.has('left')) throw new Error('Aguarde o carregamento do perfil local de legibilidade.')
       const textProfile = custom ? Object.fromEntries(Array.from(fields, ([key, value]) => [key, Number(value)])) : undefined
+      const reframeRegion = reframing && fields.has('useReframeRegion') ?
+        Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(fields.get(key)) / 100])) : undefined
       const queued = await request<ReviewJob>(path, jsonPost({
         schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode,
         startFrame: mode !== 'export' && start !== '' ? Number(start) : undefined,
         endFrame: interval && end !== '' ? Number(end) : undefined,
         boardCount: mode === 'board' ? Number(count) : undefined,
         trackId: track?.id, itemId: track?.items.some(item => item.id === itemId) ? itemId : undefined,
-        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile,
+        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile, reframeRegion,
       }))
       selectJob(queued.id)
       setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
@@ -131,6 +136,22 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
   }
 
+  function prepareLegibility(spec: ReviewJob['spec']) {
+    setMode('text-legibility')
+    setStart(String(spec.startFrame))
+    setEnd(String(spec.endFrame))
+    form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+  }
+
+  function selectItem(next: string) {
+    setItemId(next)
+    if (!reframing) return
+    const item = track?.items.find(candidate => candidate.id === next)
+    if (!item) return
+    setStart(String(item.start))
+    setEnd(String(Math.min(item.end, item.start + 900)))
+  }
+
   function reviewLink(id: string) {
     const url = new URL(location)
     url.searchParams.set('sequenceRevision', revision.revision.id)
@@ -141,7 +162,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   }
 
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
-  const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview
+  const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview || reframing
   return <section className="sequence-review" aria-labelledby={id}>
     <h3 id={id}>Prévia e QC</h3>
     {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
@@ -169,21 +190,22 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
             <option value={entry.id} key={entry.id}>v{entry.number} · {entry.name}</option>)}
         </select>
       </label>}
-      {scoped && <label>Faixa da prévia
+      {scoped && <label>{reframing ? 'Faixa a analisar' : 'Faixa da prévia'}
         <select value={track?.id ?? ''} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
           <option value="">{audioOnly ? 'Mixagem completa' : 'Composição completa'}</option>
           {tracks.map(lane =>
             <option value={lane.id} key={lane.id}>{trackName(document, lane.id, lane.kind)}</option>)}
         </select>
       </label>}
-      {track && <label>Item isolado
-        <select value={itemId} onChange={event => setItemId(event.target.value)}>
+      {track && <label>{reframing ? 'Item a analisar' : 'Item isolado'}
+        <select value={itemId} onChange={event => selectItem(event.target.value)}>
           <option value="">Todos os itens da faixa</option>
           {track.items.map(item => <option value={item.id} key={item.id}>
             {item.start}–{item.end} {track.unit === 'sample' ? 'amostras' : 'quadros'} · {item.text ?? document.segments.find(segment => segment.id === item.segmentId)?.label}
           </option>)}
         </select>
       </label>}
+      {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} />}
       <button type="submit" disabled={pending}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
@@ -213,6 +235,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           path={`${path}/${job.id}/audio-recovery`} link={reviewLink(job.id)} retry={() => prepareRecovery(job.spec)} />}
         {job.result && job.spec.mode === 'text-legibility' && <SequenceCaptionReport key={'text-' + job.id}
           path={path + '/' + job.id + '/artifact'} stage={stageCaptionLayout} />}
+        {job.result && job.spec.mode === 'reframing' && <SequenceReframeReport key={'reframing-' + job.id}
+          path={path + '/' + job.id} link={reviewLink(job.id)} stage={stageReframe}
+          prepareLegibility={() => prepareLegibility(job.spec)} />}
         {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
       </div>}
     </div>}

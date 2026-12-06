@@ -15,6 +15,7 @@ import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
+import type { StageReframe } from './SequenceReframeReport'
 
 const labels: Record<Operation['op'], string> = {
   split: 'Dividir trecho', trim: 'Aparar trecho', move: 'Mover trecho', insert: 'Inserir trecho',
@@ -86,7 +87,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean
   onSaved: (revisionId: string, from: string) => Promise<void>; onReload: () => Promise<void>
   renderPlan: (document: SequenceDocument) => ReactNode
-  renderReview: (stage: StageCaptionLayout) => ReactNode
+  renderReview: (stageCaption: StageCaptionLayout, stageReframe: StageReframe) => ReactNode
 }) {
   const [operations, setOperations] = useState<Operation[]>([])
   const [preview, setPreview] = useState<{ result: AssemblyResult; body: string } | null>(null)
@@ -144,8 +145,16 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
     return true
   }
 
+  const stageReframe: StageReframe = operation => {
+    if (busy || undoStaged || operations.length >= 50 ||
+      operations.some(step => 'segmentId' in step && step.segmentId === operation.segmentId)) return false
+    update([...operations, operation])
+    document.getElementById('sequence-batch')?.focus()
+    return true
+  }
+
   return <>
-    {renderReview(stage)}
+    {renderReview(stage, stageReframe)}
     <section className="sequence-assembly" aria-label="Montagem da sequência" id="sequence-batch" tabIndex={-1}>
       <h3>Montagem</h3>
       <label>Nome da montagem<input value={operationName} maxLength={120} disabled={Boolean(busy)}

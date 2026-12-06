@@ -137,15 +137,20 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var recipe = spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,
+            SequenceReviewRequest.ReframingMode => SequenceReviewRenderer.ReframingRecipe,
             SequenceReviewRequest.TextLegibilityMode => SequenceReviewRenderer.TextLegibilityRecipe,
             SequenceReviewRequest.AudioRecoveryMode => SequenceReviewRenderer.AudioRecoveryRecipe,
             _ => SequenceReviewRenderer.Recipe
         };
+        var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
+            await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null, ct) : null;
+        var tools = await renderer.ToolIdentityAsync(ct);
         var inputs = new SequenceReviewInputs(recipe, Hash(row.DocumentJson), actualHash,
             editIds.Select(id => new SequenceDependency(id, Hash(edits[id].DocumentJson))).ToArray(),
             document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.Transcript).OfType<SequenceTranscript>()
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
-            reference?.Hash, Hash(await renderer.ToolIdentityAsync(ct)), hasText ? FontEnvironment(fonts.Digests()) : null);
+            reference?.Hash, Hash(detector is null ? tools : tools + "\n" + detector.Identity),
+            hasText ? FontEnvironment(fonts.Digests()) : null);
         var signature = Signature(projectId, work.RevisionId, inputs, spec);
         var candidates = await db.SequenceReviewWorks.AsNoTracking()
             .Where(w => w.RevisionId == work.RevisionId && w.Signature == signature && w.Job.Status == JobStatus.Completed
@@ -172,6 +177,15 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 type = "application/json";
                 var report = await renderer.PerceiveAsync(plan, spec, work.RevisionId, signature, project.SourcePath,
                     scratch, publish, Progress, ct);
+                await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
+            }
+            else if (detector is not null)
+            {
+                name = "reenquadramento.json";
+                type = "application/json";
+                var assembly = SequenceService.AssemblyBasis(document, edits, document.Source.Streams.Any(stream => stream.Kind == "audio"));
+                var report = await renderer.ReframeAsync(plan, assembly, spec, detector, work.RevisionId, signature,
+                    project.SourcePath, scratch, publish, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
             else if (spec.Mode == SequenceReviewRequest.TextLegibilityMode)
@@ -276,6 +290,18 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 await using (await OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
                 await using (await OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
             }
+            else if (receipt.Spec.Mode == SequenceReviewRequest.ReframingMode)
+            {
+                var report = await ReadReframeReportAsync(file, receipt, ct);
+                foreach (var evidence in report.Evidence)
+                {
+                    await using (await OpenReframeImageAsync(receipt, evidence.Frame, "current", evidence.Current, ct)) { }
+                    if (evidence.Source is { } source)
+                        await using (await OpenReframeImageAsync(receipt, evidence.Frame, "source", source, ct)) { }
+                    if (evidence.Proposed is { } proposed)
+                        await using (await OpenReframeImageAsync(receipt, evidence.Frame, "proposed", proposed, ct)) { }
+                }
+            }
             return true;
         }
         catch (IOException) { return false; }
@@ -288,7 +314,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     private string ArtifactPath(SequenceReviewReceipt receipt)
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
-            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"))
+            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"
+            or "reenquadramento.json"))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }

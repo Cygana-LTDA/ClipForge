@@ -26,7 +26,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         .Select(t => item is null ? t : t with { Items = t.Items.Where(i => i.Id == item).ToArray() });
 
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
-        bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null)
+        bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
+        bool sourceVideo = false)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -42,7 +43,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         var inputs = new Dictionary<Guid, int>();
         var nodeIndex = 0;
 
-        if (video)
+        if (video && !sourceVideo)
             graph.Add($"color=c=black:s={Width}x{Height}:r={Fps},trim=end_frame={windowFrames},setsar=1[base]");
         if (audio)
             graph.Add($"anullsrc=r={SampleRate}:cl=stereo,atrim=end_sample={windowSamples},aformat=sample_fmts=fltp[silence]");
@@ -74,6 +75,15 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 var fadeOut = fade is not null ? fade.OutFrames * units : HistoricalFade(edit?.Audio.FadeOutSeconds, rate);
                 if (isVideo)
                 {
+                    if (sourceVideo)
+                    {
+                        // Use the identical PTS/CFR sampler before the editorial crop. A face
+                        // missing from the composed pixels may still be present at the source.
+                        if (picture != "base" || item.Id != spec.ItemId || localTo - localFrom != windowFrames)
+                            throw new InvalidOperationException("A amostra de origem exige um único item de vídeo cobrindo a janela.");
+                        picture = DecodeVideo(item, localFrom, localTo, nodeIndex++);
+                        continue;
+                    }
                     var transition = entry?.VideoFinish?.Settings.Transition;
                     var previous = spec.ItemId is null ? outgoing![segment.StartFrame].FirstOrDefault() : null;
                     var transitionLength = transition is null ? 0 : Math.Min(localTo, transition.Frames) - localFrom;
@@ -127,7 +137,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         }
         if (video)
         {
-            var cues = tracks.Where(t => t.Kind is "captions" or "titles").SelectMany(t => t.Items)
+            var cues = !sourceVideo && tracks.Where(t => t.Kind is "captions" or "titles").SelectMany(t => t.Items)
                 .Any(i => i.Start < spec.EndFrame && i.End > spec.StartFrame);
             var captions = cues ? $",setpts=PTS+{spec.StartFrame},subtitles=sequence.ass,setpts=PTS-STARTPTS" : "";
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
@@ -166,20 +176,27 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return input;
         }
 
-        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null)
+        string DecodeVideo(SequenceItem item, long from, long to, int i)
         {
             var segment = segments[item.SegmentId];
-            var edit = Edit(segment);
-            var entry = assembly?.GetValueOrDefault(item.SegmentId);
             var range = item.Source!;
             var stream = streams[range.StreamIndex];
             var input = InputFor(segment);
-            var i = nodeIndex++;
             var lead = item.Start - segment.StartFrame;
             graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
                 $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
                 $"tpad=start={lead}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
                 $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,setsar=1[raw{i}]");
+            return $"raw{i}";
+        }
+
+        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null)
+        {
+            var segment = segments[item.SegmentId];
+            var edit = Edit(segment);
+            var entry = assembly?.GetValueOrDefault(item.SegmentId);
+            var i = nodeIndex++;
+            DecodeVideo(item, from, to, i);
             var fade = entry?.Video?.Fade;
             var incoming = fade?.InFrames ?? HistoricalFade(edit?.Audio.FadeInSeconds, Fps);
             var outgoing = fade?.OutFrames ?? HistoricalFade(edit?.Audio.FadeOutSeconds, Fps);
