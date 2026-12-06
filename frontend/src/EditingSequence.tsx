@@ -8,6 +8,7 @@ import type { RevisionInfo, SegmentInput, SequenceDocument, SequenceRevision, Tr
 import SequenceAssemblyEditor from './SequenceAssemblyEditor'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceReview from './SequenceReview'
+import SequenceReviewContext from './SequenceReviewContext'
 import './EditingSequence.css'
 
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
@@ -154,6 +155,7 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
   if (!data) return <p role="status">Carregando versão…</p>
   return <>
     <SequenceTimeline document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
+    <SequenceReviewContext path={`${path}/revisions/${id}`} revision={data} history={history} />
     <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />
     {id === current ? <>
       <SequenceAssemblyEditor path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onSaved={async (revisionId, from) => {

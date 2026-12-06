@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local e para melhorar gancho, roteiro, ritmo, enquadramento, legendas ou áudio. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # Edição editorial no ClipForge
@@ -46,6 +46,8 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 3. Pela API, consulte `capabilities.finishing` e envie `finish-video`, `finish-audio`, `finish-text` ou `mix-track` no mesmo fluxo de simulação e aplicação. Confira os grupos na revisão v3 e registre o ID e a receita no recibo. Compare o mesmo quadro com a versão anterior e isole a faixa ou o título quando precisar localizar a diferença. Consulte os [limites e unidades](../../docs/index.html#acabamento-sequencia) e os [exemplos de operações](../../docs/index.html#api-acabamento-sequencia).
 
 ## Revise e exporte uma versão
+
+Comece pelo **Pacote compacto de revisão** para verificar um trecho. Consulte o texto literal indexado, os quadros disponíveis, os alertas e o QC. Amplie a janela ou abra detalhes de palavras antes de interpretar uma fala cortada. Consulte **Itens omitidos** para verificar a cobertura e acompanhe a execução pelo mesmo painel. Na API, consulte `/review-context` na revisão. Agende só as evidências necessárias em `/reviews`, use `/reviews/{jobId}/wait` para aguardar localmente e retome com `jobId` no pacote. Registre a revisão, a fonte, a janela e a assinatura das evidências que sustentam a decisão. [Consulta e retomada pela API](../../docs/index.html#api-contexto-revisao-sequencia)
 
 1. Em **Prévia e QC**, selecione **Quadro**, **Trecho em vídeo**, **Prancha** ou **Áudio**. A janela começa no quadro informado e termina antes do fim exclusivo. Confira o início, o último quadro e os dois lados de cada corte relevante. Use **Faixa da prévia** e **Item isolado** para inspecionar a contribuição individual. Em **Comparação lado a lado**, escolha o original ou uma versão do mesmo projeto como referência à direita. A comparação usa a mesma posição na saída.
 2. Execute **Controle de qualidade** e consulte as evidências por quadro ou amostra. Confira no player os avisos de pico, preto, sincronismo e leitura. As lacunas sem itens são registradas. As métricas de legenda estimam a leitura e a geometria dos cues. Verifique com escuta e inspeção visual as decisões editoriais que as medições técnicas não cobrem.

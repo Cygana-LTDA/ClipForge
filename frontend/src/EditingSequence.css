@@ -220,3 +220,71 @@
 .sequence-alert button {
   justify-self: start;
 }
+
+.sequence-context h4 {
+  margin: 0;
+}
+
+.sequence-context:focus-visible {
+  outline: 2px solid var(--workspace-line-strong);
+  outline-offset: 5px;
+}
+
+@media (max-width: 770px) {
+  .sequence-context {
+    scroll-margin-top: 74px;
+  }
+}
+
+.sequence-context-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 8px;
+}
+
+.sequence-context-frames > div,
+.sequence-context-jobs li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border: 1px solid var(--line, #393d43);
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.sequence-context-frames button {
+  justify-self: start;
+}
+
+.sequence-context summary {
+  cursor: pointer;
+}
+
+.sequence-context details[open] summary,
+.sequence-context-speech {
+  margin-block-end: 8px;
+}
+
+.sequence-context-speech {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.sequence-context-literal {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sequence-context-literal sup {
+  padding-inline: 2px;
+  color: var(--muted);
+}
+
+.sequence-context-jobs ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+}

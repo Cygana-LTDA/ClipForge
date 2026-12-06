@@ -5,25 +5,8 @@ import { trackName } from './sequenceAssembly'
 import type { RevisionInfo, SequenceRevision } from './sequenceAssembly'
 import { readLocation, replaceLocation, subscribeLocation } from './navigation'
 import SequencePerception from './SequencePerception'
-
-const modes = {
-  frame: 'Quadro',
-  segment: 'Trecho em vídeo',
-  board: 'Prancha',
-  audio: 'Áudio',
-  'audio-recovery': 'Redução de ruído (A/B)',
-  comparison: 'Comparação lado a lado',
-  qc: 'Controle de qualidade',
-  perception: 'Percepção assistida',
-  export: 'Exportação MP4',
-} as const
-type Mode = keyof typeof modes
-type ReviewJob = {
-  id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; progress: number
-  error?: string; reused: boolean; cacheStatus?: string
-  spec: { mode: Mode; startFrame: number; endFrame: number; frames: number[]; trackId?: string; itemId?: string; referenceRevisionId?: string }
-  result?: { signature: string; artifact: { name: string; sha256: string; contentType: string } }
-}
+import { jsonPost, reviewIsActive as active, reviewModes as modes, reviewStatuses as statuses } from './sequenceReviewApi'
+import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
 type QualityReport = {
   status: 'pass' | 'review' | 'fail'; silentMix: boolean; mixSamplePeakDbfs?: number
@@ -31,14 +14,6 @@ type QualityReport = {
   streams: { kind: string; codec: string; frames?: number; sampleRate?: number; startSeconds: number; durationSeconds: number }[]
   findings: Finding[]
 }
-const statuses: Record<ReviewJob['status'], string> = {
-  queued: 'Na fila', running: 'Processando', completed: 'Concluído', failed: 'Falhou', cancelled: 'Cancelado',
-}
-const jsonPost = (body: object): RequestInit => ({
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-})
-const active = (job: ReviewJob) => job.status === 'queued' || job.status === 'running'
-
 export default function SequenceReview({ path, revision, history }: {
   path: string; revision: SequenceRevision; history: RevisionInfo[]
 }) {

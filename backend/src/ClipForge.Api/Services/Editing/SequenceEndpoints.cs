@@ -28,6 +28,11 @@ public static class SequenceEndpoints
         group.MapGet("/revisions/{revisionId:guid}/transcripts/{transcriptId:guid}/words",
             (Guid projectId, Guid revisionId, Guid transcriptId, int? startIndex, int? count, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyWordsAsync(projectId, revisionId, transcriptId, startIndex ?? 0, count ?? 50, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/review-context",
+            (Guid projectId, Guid revisionId, long? startFrame, long? endFrame, Guid? baseRevisionId, Guid? transcriptId,
+                Guid? jobId, SequenceReviewService reviews, SequenceService sequences, CancellationToken ct) =>
+                RunAsync(() => reviews.ReadContextAsync(projectId, revisionId,
+                    new(startFrame, endFrame, baseRevisionId, transcriptId, jobId), sequences, ct)));
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
@@ -50,6 +55,9 @@ public static class SequenceEndpoints
             RunAsync(() => service.ListAsync(projectId, revisionId, ct)));
         reviews.MapGet("/{jobId:guid}", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
             RunAsync(() => service.ReadAsync(projectId, revisionId, jobId, ct)));
+        reviews.MapGet("/{jobId:guid}/wait", (Guid projectId, Guid revisionId, Guid jobId, string? afterStatus, int? afterProgress,
+            int? timeoutSeconds, SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.WaitAsync(projectId, revisionId, jobId, afterStatus, afterProgress, timeoutSeconds ?? 20, ct)));
         var alerts = reviews.MapGroup("/{jobId:guid}/alerts");
         alerts.MapGet("", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
             RunAsync(() => service.ListAlertsAsync(projectId, revisionId, jobId, ct)));
