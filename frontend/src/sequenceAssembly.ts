@@ -50,6 +50,17 @@ export type SequenceDocument = {
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[] }
 }
 export type SequenceRevision = { revision: RevisionInfo; document: SequenceDocument }
+export type ZoomPreset = 'in' | 'out' | 'punch-in' | 'progressive'
+export const zoomNames: Record<ZoomPreset, string> = {
+  in: 'Aproximar', out: 'Afastar', 'punch-in': 'Punch-in', progressive: 'Zoom progressivo',
+}
+export type ZoomCapabilities = { presets: Record<ZoomPreset, { factor: number; rampFrames: number; requiresReturn: boolean }> }
+type ZoomWord = { transcriptRevisionId: string; contentHash: string; index: number }
+export type ZoomOperation = {
+  op: 'zoom'; segmentId: string; preset: ZoomPreset; region: { x: number; y: number; width: number; height: number }
+  factor: number; rampFrames: number; returnFrame?: number
+} & ({ atFrame: number } | { word: ZoomWord })
+export type ZoomPreview = { operationIndex: number; frames: { before: number | null; during: number; after: number | null } }
 
 type Gap = 'keep' | 'close'
 export type Operation =
@@ -64,7 +75,8 @@ export type Operation =
   | { op: 'captions'; segmentId: string; enabled: boolean }
   | { op: 'put-caption'; segmentId: string; cueId: string; text: string; fromFrame?: number; toFrame?: number }
   | { op: 'delete-caption'; segmentId: string; cueId: string }
-  | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null }
+  | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null; preserveClock?: boolean }
+  | ZoomOperation
   | { op: 'finish-audio'; segmentId: string; settings: { keys: FinishKeys } | null }
   | { op: 'finish-text'; segmentId: string; settings: TextFinish | null }
   | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
@@ -74,6 +86,7 @@ type Changes = { added: string[]; removed: string[]; changed: string[] }
 export type AssemblyResult = {
   revision: RevisionInfo | null; document: SequenceDocument
   diff: { beforeFrames: number; afterFrames: number; segments: Changes; tracks: Changes }
+  zoomPreviews?: ZoomPreview[]
 }
 
 export const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos' }

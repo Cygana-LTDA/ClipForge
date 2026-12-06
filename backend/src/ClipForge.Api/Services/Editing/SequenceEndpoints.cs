@@ -36,6 +36,17 @@ public static class SequenceEndpoints
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/preview/zoom/{operationIndex:int}", (Guid projectId, int operationIndex, JsonElement input,
+            SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                if (operationIndex is < 0 or >= SequenceAssembler.MaxOperations)
+                    throw new ArgumentException("O índice da operação está fora dos limites de um lote.");
+                var result = await service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct);
+                var sample = result.ZoomPreviews?.SingleOrDefault(preview => preview.OperationIndex == operationIndex)
+                    ?? throw new AssemblyOperationException(operationIndex, "O lote não tem quadros para este zoom.");
+                return Results.File(await reviews.RenderZoomPreviewAsync(result.Document, sample.Frames, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/apply", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

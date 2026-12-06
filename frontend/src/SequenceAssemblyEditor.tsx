@@ -3,12 +3,15 @@ import type { FormEvent, ReactNode } from 'react'
 import { readLocation } from './navigation'
 import { request } from './projectMedia'
 import type { Clip } from './projectMedia'
-import { trackName } from './sequenceAssembly'
-import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange } from './sequenceAssembly'
+import { trackName, zoomNames } from './sequenceAssembly'
+import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange,
+  ZoomCapabilities, ZoomOperation, ZoomPreset } from './sequenceAssembly'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceWordPicker from './SequenceWordPicker'
 import SequenceFinishFields from './SequenceFinishFields'
 import { isFinishing, readFinishing } from './sequenceFinishForm'
+import SequenceZoomFields from './SequenceZoomFields'
+import SequenceZoomPreview from './SequenceZoomPreview'
 
 const labels: Record<Operation['op'], string> = {
   split: 'Dividir trecho', trim: 'Aparar trecho', move: 'Mover trecho', insert: 'Inserir trecho',
@@ -17,6 +20,7 @@ const labels: Record<Operation['op'], string> = {
   undo: 'Desfazer última montagem',
   'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Automatizar áudio do trecho',
   'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
+  zoom: 'Aplicar preset de zoom',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
@@ -30,6 +34,18 @@ function readWords(data: FormData): WordRange {
     transcriptRevisionId, contentHash: value(data, 'contentHash'),
     startWordIndex: number(data, 'startWordIndex'), endWordIndex: number(data, 'endWordIndex'),
   }
+}
+
+function readZoom(segmentId: string, data: FormData, usesWords: boolean): ZoomOperation {
+  const command = {
+    op: 'zoom' as const, segmentId, preset: value(data, 'zoomPreset') as ZoomPreset,
+    factor: number(data, 'zoomFactor'), rampFrames: number(data, 'rampFrames'),
+    region: { x: number(data, 'zoomX'), y: number(data, 'zoomY'), width: number(data, 'zoomWidth'), height: number(data, 'zoomHeight') },
+    ...(value(data, 'returnFrame') && { returnFrame: number(data, 'returnFrame') }),
+  }
+  if (!usesWords) return { ...command, atFrame: number(data, 'atFrame') }
+  const { transcriptRevisionId, contentHash, startWordIndex } = readWords(data)
+  return { ...command, word: { transcriptRevisionId, contentHash, index: startWordIndex } }
 }
 
 function readOperation(op: Operation['op'], segmentId: string, data: FormData, usesWords: boolean): Operation {
@@ -57,6 +73,7 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
     case 'put-caption': return { op, segmentId, cueId: cueId || crypto.randomUUID(), text: value(data, 'text'),
       ...(value(data, 'editTiming') === 'on' && { fromFrame: number(data, 'fromFrame'), toFrame: number(data, 'toFrame') }) }
     case 'delete-caption': return { op, segmentId, cueId }
+    case 'zoom': return readZoom(segmentId, data, usesWords)
     case 'undo': return { op }
   }
 }
@@ -67,20 +84,20 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   renderPlan: (document: SequenceDocument) => ReactNode
 }) {
   const [operations, setOperations] = useState<Operation[]>([])
-  const [preview, setPreview] = useState<AssemblyResult | null>(null)
+  const [preview, setPreview] = useState<{ result: AssemblyResult; body: string } | null>(null)
   const [operationName, setOperationName] = useState(basis.revision.name)
   const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
   const [error, setError] = useState('')
-  const [finishing, setFinishing] = useState<FinishCapabilities | null>(null)
+  const [capabilities, setCapabilities] = useState<{ finishing: FinishCapabilities; zoom: ZoomCapabilities } | null>(null)
   const [capabilitiesError, setCapabilitiesError] = useState('')
   const latest = useRef<{ content: string; requestId: string } | null>(null)
-  const draft = preview?.document ?? basis.document
+  const draft = preview?.result.document ?? basis.document
   const undoStaged = operations.some(operation => operation.op === 'undo')
 
   useEffect(() => {
     const controller = new AbortController()
-    void request<{ finishing: FinishCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
-      .then(result => setFinishing(result.finishing))
+    void request<{ finishing: FinishCapabilities; zoom: ZoomCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
+      .then(result => setCapabilities(result))
       .catch((reason: Error) => { if (!controller.signal.aborted) setCapabilitiesError(reason.message) })
     return () => controller.abort()
   }, [path])
@@ -95,12 +112,13 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
     }
     const content = JSON.stringify(body)
     if (latest.current?.content !== content) latest.current = { content, requestId: crypto.randomUUID() }
+    const payload = JSON.stringify({ ...body, requestId: latest.current.requestId })
     try {
       const result = await request<AssemblyResult>(`${path}/operations/${action}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, requestId: latest.current.requestId }),
+        body: payload,
       })
-      if (action === 'preview') setPreview(result)
+      if (action === 'preview') setPreview({ result, body: payload })
       else if (result.revision) await onSaved(result.revision.id, from)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy('') }
@@ -118,14 +136,15 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
       onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
     {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
       document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
-      finishing={finishing}
+      finishing={capabilities?.finishing} zoom={capabilities?.zoom}
       canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
     {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
     {!!operations.length && <>
       <ol className="sequence-draft" aria-label="Operações do lote">
         {operations.map((operation, index) => <li key={index}>
-          {labels[operation.op]}
+          {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
           {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
+          {'word' in operation && ` · palavra ${operation.word.index}`}
           {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
           {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
           {'segmentId' in operation && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
@@ -145,18 +164,20 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
     {error && <div className="assembly-actions"><p role="alert">{error}</p>
       <button type="button" className="secondary" onClick={() => void onReload()}>Atualizar histórico da montagem</button></div>}
     {preview && <>
-      <p role="status">Duração de {preview.diff.beforeFrames} para {preview.diff.afterFrames} quadros.
-        {' '}{preview.diff.segments.added.length} trecho(s) incluído(s), {preview.diff.segments.changed.length} alterado(s)
-        e {preview.diff.segments.removed.length} removido(s).
-        {!!preview.diff.tracks.changed.length && ` ${preview.diff.tracks.changed.length} faixa(s) alterada(s).`}</p>
-      {renderPlan(preview.document)}
+      <p role="status">Duração de {preview.result.diff.beforeFrames} para {preview.result.diff.afterFrames} quadros.
+        {' '}{preview.result.diff.segments.added.length} trecho(s) incluído(s), {preview.result.diff.segments.changed.length} alterado(s)
+        e {preview.result.diff.segments.removed.length} removido(s).
+        {!!preview.result.diff.tracks.changed.length && ` ${preview.result.diff.tracks.changed.length} faixa(s) alterada(s).`}</p>
+      {preview.result.zoomPreviews && <SequenceZoomPreview key={preview.body} path={path} body={preview.body}
+        previews={preview.result.zoomPreviews} />}
+      {renderPlan(preview.result.document)}
     </>}
   </section>
 }
 
-function OperationForm({ document, clips, path, canUndo, disabled, finishing, onAdd }: {
+function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, onAdd }: {
   document: SequenceDocument; clips: Clip[]; path: string; canUndo: boolean; disabled: boolean
-  finishing: FinishCapabilities | null
+  finishing?: FinishCapabilities; zoom?: ZoomCapabilities
   onAdd: (operation: Operation) => void
 }) {
   const [op, setOp] = useState<Operation['op']>(document.segments.length ? 'split' : 'insert')
@@ -176,7 +197,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, on
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
-    (op !== 'delete-caption' || cues.length > 0) && (op !== 'undo' || canUndo) && (!isFinishing(op) || Boolean(finishing))
+    (op !== 'delete-caption' || cues.length > 0) && (op !== 'undo' || canUndo) && (!isFinishing(op) || Boolean(finishing)) &&
+    (op !== 'zoom' || Boolean(zoom && (entry ? entry.video : selected)))
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -194,7 +216,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, on
       }}>
         {(Object.keys(labels) as Operation['op'][]).map(type =>
           (type !== 'undo' || canUndo) && <option value={type} key={type}
-            disabled={(withSegment(type) && !document.segments.length) || (isFinishing(type) && !finishing)}>{labels[type]}</option>)}
+            disabled={(withSegment(type) && !document.segments.length) || (isFinishing(type) && !finishing) || (type === 'zoom' && !zoom)}>
+            {labels[type]}</option>)}
       </select></label>
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
         {document.segments.map((segment, index) => <option key={segment.id} value={segment.id}>
@@ -244,6 +267,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, on
         </select></label>}
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
           entry={entry} document={document} length={length} />}
+        {op === 'zoom' && selected && zoom && (entry && !entry.video ? <p>Associe o trecho a uma faixa de vídeo para aplicar o zoom.</p> :
+          <SequenceZoomFields segment={selected} capabilities={zoom} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
       </div>
       <button type="submit" className="secondary" disabled={!canQueue}>Adicionar ao lote</button>
     </fieldset>

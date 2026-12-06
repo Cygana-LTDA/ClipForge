@@ -38,6 +38,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(PutCaption), "put-caption")]
 [JsonDerivedType(typeof(DeleteCaption), "delete-caption")]
 [JsonDerivedType(typeof(SetVideoFinish), "finish-video")]
+[JsonDerivedType(typeof(ZoomSegment), "zoom")]
 [JsonDerivedType(typeof(SetAudioFinish), "finish-audio")]
 [JsonDerivedType(typeof(SetTextFinish), "finish-text")]
 [JsonDerivedType(typeof(SetTrackMix), "mix-track")]
@@ -58,7 +59,8 @@ public sealed record SetCaptions(Guid SegmentId, [property: JsonRequired] bool E
 public sealed record PutCaption(Guid SegmentId, string CueId, long? FromFrame, long? ToFrame,
     string Text) : AssemblyOperation;
 public sealed record DeleteCaption(Guid SegmentId, string CueId) : AssemblyOperation;
-public sealed record SetVideoFinish(Guid SegmentId, [property: JsonRequired] VideoFinish? Settings) : AssemblyOperation;
+public sealed record SetVideoFinish(Guid SegmentId, [property: JsonRequired] VideoFinish? Settings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation;
 public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] AudioFinish? Settings) : AssemblyOperation;
 public sealed record SetTextFinish(Guid SegmentId, [property: JsonRequired] TextFinish? Settings) : AssemblyOperation;
 public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackMix? Settings) : AssemblyOperation;
@@ -87,7 +89,8 @@ public static class SequenceAssembler
 
     public static SequenceAssembly Apply(SequenceAssembly original, IReadOnlyList<AssemblyOperation> commands,
         bool hasAudio, IReadOnlyDictionary<int, AssemblySegment> insertions, IReadOnlyDictionary<int, AssemblyTranscript> transcripts,
-        CancellationToken ct = default)
+        CancellationToken ct = default, IReadOnlyDictionary<Guid, VideoFinish>? cutFraming = null,
+        Action<int, AssemblySegment, ZoomFrames>? reportZoom = null)
     {
         var tracks = original.Tracks.ToList();
         var segments = original.Segments.ToList();
@@ -161,12 +164,23 @@ public static class SequenceAssembler
                         break;
                     case SetVideoFinish finish:
                         var visual = Find(segments, finish.SegmentId);
-                        if (finish.Settings is { } video)
-                        {
-                            if (visual.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
-                            SequenceFinishing.Validate(video, visual.Length);
-                        }
-                        Replace(segments, visual with { VideoFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        var clock = finish.PreserveClock ? visual.VideoFinish : null;
+                        if (finish.PreserveClock && (clock is null || finish.Settings is null))
+                            throw Invalid("Preservar o relógio exige um acabamento de imagem existente e novos ajustes.");
+                        Replace(segments, FinishVideo(visual, finish.Settings, clock?.Offset ?? 0,
+                            clock?.Settings.Keys));
+                        break;
+                    case ZoomSegment zoom:
+                        var zoomed = Find(segments, zoom.SegmentId);
+                        VideoFinish? inherited = null;
+                        if (zoomed.VideoFinish is null && zoomed.Input.EditRevisionId is Guid cutId &&
+                            cutFraming is not null && !cutFraming.TryGetValue(cutId, out inherited))
+                            throw Invalid("O enquadramento do corte salvo não está disponível.");
+                        var zoomFrame = ResolveZoomAnchor(zoomed, zoom, transcript);
+                        var (zoomFinish, frames) = SequenceZoom.Compile(zoomed, inherited, zoom, zoomFrame);
+                        Replace(segments, FinishVideo(zoomed, zoomFinish, zoomed.VideoFinish?.Offset ?? 0,
+                            zoomed.VideoFinish?.Settings.Keys));
+                        reportZoom?.Invoke(index, zoomed, frames);
                         break;
                     case SetAudioFinish finish:
                         var audible = Find(segments, finish.SegmentId);
@@ -315,6 +329,29 @@ public static class SequenceAssembler
         if (start < entry.Input.StartSeconds || end > entry.Input.EndSeconds || start >= end)
             throw Invalid("O intervalo das palavras precisa estar dentro do trecho de origem e ter duração positiva.");
         return (start, end);
+    }
+
+    private static long ResolveZoomAnchor(AssemblySegment entry, ZoomSegment zoom, AssemblyTranscript? transcript)
+    {
+        if (zoom.AtFrame.HasValue == (zoom.Word is not null))
+            throw Invalid("Escolha um quadro da sequência ou uma palavra da transcrição.");
+        if (zoom.Word is { } word)
+        {
+            var (start, _) = ResolveWords(entry, new(word.TranscriptRevisionId, word.ContentHash, word.Index, word.Index), transcript);
+            return SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, start - entry.Input.StartSeconds, floor: true);
+        }
+        if (zoom.AtFrame < entry.StartFrame || zoom.AtFrame >= entry.EndFrame)
+            throw Invalid("A âncora do zoom precisa estar dentro do trecho.");
+        return zoom.AtFrame!.Value - entry.StartFrame;
+    }
+
+    private static AssemblySegment FinishVideo(AssemblySegment entry, VideoFinish? settings, long offset,
+        IReadOnlyDictionary<string, FinishKey[]>? inheritedKeys)
+    {
+        if (settings is null) return entry with { VideoFinish = null };
+        if (entry.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
+        SequenceFinishing.Validate(settings, entry.Length, offset, inheritedKeys);
+        return entry with { VideoFinish = new(settings, offset) };
     }
 
     private static AssemblySegment Slice(AssemblySegment entry, decimal start, decimal end, long atFrame)

@@ -14,7 +14,7 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
   switch (op) {
     case 'finish-video': {
       const kind = string(data, 'transition')
-      return { op, segmentId, settings: clear ? null : {
+      return { op, segmentId, ...(checked(data, 'preserveClock') && { preserveClock: true }), settings: clear ? null : {
         fit: string(data, 'fit'), background: string(data, 'background'), blur: number(data, 'blur'), keys,
         crop: { left: number(data, 'left'), top: number(data, 'top'), right: number(data, 'right'), bottom: number(data, 'bottom') },
         ...(kind && { transition: { kind, frames: number(data, 'transitionFrames'), curve: string(data, 'transitionCurve') } }),

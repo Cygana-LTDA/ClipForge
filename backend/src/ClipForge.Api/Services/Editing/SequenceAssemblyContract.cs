@@ -10,7 +10,9 @@ public sealed record AssemblyRequest(string Contract, int Version, Guid RequestI
 public sealed record AssemblyChangeSet<T>(T[] Added, T[] Removed, T[] Changed);
 public sealed record AssemblyDiff(int FromVersion, int ToVersion, long BeforeFrames, long AfterFrames,
     AssemblyChangeSet<Guid> Segments, AssemblyChangeSet<string> Tracks);
-public sealed record AssemblyResult(SequenceRevisionInfo? Revision, SequenceDocument Document, AssemblyDiff Diff);
+public sealed record AssemblyZoomPreview(int OperationIndex, ZoomFrames Frames);
+public sealed record AssemblyResult(SequenceRevisionInfo? Revision, SequenceDocument Document, AssemblyDiff Diff,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AssemblyZoomPreview>? ZoomPreviews = null);
 public sealed record AssemblyTranscriptInfo(Guid Id, string ContentHash, int WordCount, bool IsCurrent);
 public sealed record AssemblyWords(AssemblyTranscriptInfo Transcript, int StartIndex, IReadOnlyList<AssemblyWord> Words);
 
@@ -43,7 +45,8 @@ public static class SequenceAssemblyContract
             ["captions"] = ["segmentId", "enabled"],
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
-            ["finish-video"] = ["segmentId", "settings"], ["finish-audio"] = ["segmentId", "settings"],
+            ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings"],
+            ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?"],
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"]
         },
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
@@ -55,6 +58,8 @@ public static class SequenceAssemblyContract
         maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage,
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
+        zoom = new { SequenceZoom.Presets, word = new[] { "transcriptRevisionId", "contentHash", "index" },
+            region = new[] { "x", "y", "width", "height" }, previewFrames = 3 },
         finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title,
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts,
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,

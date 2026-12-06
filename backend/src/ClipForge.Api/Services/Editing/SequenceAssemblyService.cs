@@ -36,6 +36,7 @@ public sealed partial class SequenceService
         RequireCurrent(sequence?.CurrentRevisionId, request.ExpectedCurrentRevisionId);
         var basis = ToRevision(await FindRevisionAsync(db, projectId, request.ExpectedCurrentRevisionId, ct));
         Guid? restored = null;
+        List<ZoomTrace>? zooms = dryRun && request.Operations.Any(op => op is ZoomSegment) ? [] : null;
         SequenceDocument proposed;
         if (request.Operations is [UndoAssembly])
         {
@@ -50,20 +51,22 @@ public sealed partial class SequenceService
             restored = target.Revision.Id;
             proposed = target.Document with { Name = request.Name };
         }
-        else proposed = await CompileAsync(db, basis.Document, request, ct);
+        else proposed = await CompileAsync(db, basis.Document, request, zooms, ct);
 
         var diff = Compare(basis.Document, proposed);
-        if (transaction is null) return new(null, proposed, diff);
+        if (transaction is null)
+            return new(null, proposed, diff, zooms?.Select(trace => trace.Project(request.Operations, proposed)).OfType<AssemblyZoomPreview>().ToArray());
         var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, ct, requestHash, restored);
         await transaction.CommitAsync(ct);
         return new(result.Revision, result.Document, diff);
     }
 
     private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
-        CancellationToken ct)
+        List<ZoomTrace>? zooms, CancellationToken ct)
     {
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
-        var historicalEdits = basis.Assembly is null ? basis.Segments.Select(s => s.EditRevisionId) : [];
+        var hasZoom = request.Operations.Any(op => op is ZoomSegment);
+        var historicalEdits = basis.Assembly is null || hasZoom ? basis.Segments.Select(s => s.EditRevisionId) : [];
         var editIds = historicalEdits.Concat(request.Operations.OfType<InsertSegment>().Select(i => i.EditRevisionId))
             .OfType<Guid>().Distinct().ToArray();
         var edits = await db.EditRevisions.AsNoTracking().Include(r => r.Clip)
@@ -100,11 +103,17 @@ public sealed partial class SequenceService
                             []), insert.AtFrame, hasAudio, edit);
                     }
                 }
-                var words = operation switch { InsertSegment insertion => insertion.Words, TrimSegment trim => trim.Words, _ => null };
-                if (words is null) continue;
-                if (!transcriptCache.TryGetValue(words.TranscriptRevisionId, out var transcript))
+                var transcriptId = operation switch
                 {
-                    var row = await TranscriptRows(db, basis.Source).SingleOrDefaultAsync(r => r.Id == words.TranscriptRevisionId, ct)
+                    InsertSegment insertion => insertion.Words?.TranscriptRevisionId,
+                    TrimSegment trim => trim.Words?.TranscriptRevisionId,
+                    ZoomSegment zoom => zoom.Word?.TranscriptRevisionId,
+                    _ => null
+                };
+                if (transcriptId is not Guid id) continue;
+                if (!transcriptCache.TryGetValue(id, out var transcript))
+                {
+                    var row = await TranscriptRows(db, basis.Source).SingleOrDefaultAsync(r => r.Id == id, ct)
                         ?? throw new ArgumentException("Revisão de transcrição incompatível com o original da sequência.");
                     transcript = await LoadWordsAsync(row, ct);
                     transcriptCache.Add(row.Id, transcript);
@@ -116,7 +125,55 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message);
             }
         }
-        return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations, hasAudio, insertions, transcripts, ct));
+        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => CutFraming(EditRevisionService.Parse(e.Value).Layout)) : null;
+        return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
+            hasAudio, insertions, transcripts, ct, cutFraming,
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames))));
+    }
+
+    private static VideoFinish CutFraming(EditLayout layout)
+    {
+        // A saved cut keeps its static crop, fit, scale and normalized position when its
+        // layout first becomes editable as sequence finishing. The saved cut stays pinned.
+        var crop = new FinishCrop(layout.CropX, layout.CropY, Math.Max(0, 1 - layout.CropX - layout.CropWidth),
+            Math.Max(0, 1 - layout.CropY - layout.CropHeight));
+        return new(Crop: crop, Keys: new Dictionary<string, FinishKey[]>
+        {
+            ["x"] = [new(0, layout.PositionX * SequenceRenderPlan.Width / 2)],
+            ["y"] = [new(0, layout.PositionY * SequenceRenderPlan.Height / 2)],
+            ["scaleX"] = [new(0, layout.Scale)], ["scaleY"] = [new(0, layout.Scale)]
+        });
+    }
+
+    private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)
+    {
+        public AssemblyZoomPreview? Project(IReadOnlyList<AssemblyOperation> commands, SequenceDocument document)
+        {
+            // Later moves and splits can change the output coordinate. Follow the segment
+            // lineage and its finishing clock, which the same compiler advances on slices.
+            var ids = new HashSet<Guid> { Segment.Input.Id };
+            foreach (var command in commands.Skip(Index + 1))
+            {
+                if (command is SplitSegment split && ids.Contains(split.SegmentId)) ids.Add(split.NewSegmentId);
+                if (command is SetVideoFinish finish) ids.Remove(finish.SegmentId);
+            }
+            var pieces = document.Assembly!.Segments.Where(piece => ids.Contains(piece.Input.Id) &&
+                piece.Video is not null && piece.VideoFinish is not null).ToArray();
+            return Map(Frames.During) is long during
+                ? new(Index, new(Map(Frames.Before), during, Map(Frames.After))) : null;
+
+            long? Map(long? frame)
+            {
+                if (frame is null) return null;
+                var clock = frame.Value + (Segment.VideoFinish?.Offset ?? 0);
+                foreach (var piece in pieces)
+                {
+                    var local = clock - piece.VideoFinish!.Offset;
+                    if (local >= 0 && local < piece.Length) return piece.StartFrame + local;
+                }
+                return null;
+            }
+        }
     }
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,

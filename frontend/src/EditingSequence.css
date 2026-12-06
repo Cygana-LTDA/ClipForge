@@ -62,6 +62,10 @@
 .finish-key + .finish-key { margin-block-start: 8px; }
 .finish-details .finish-keys { margin-block-start: 8px; border: 1px solid var(--line); padding: 8px; }
 .sequence-lane[data-kind="titles"] .sequence-bar { background: #664466; }
+.sequence-zoom-preview figure { width: 100%; margin: 0; }
+.sequence-zoom-preview img { display: block; width: 100%; border-radius: 6px; }
+.sequence-zoom-preview figcaption { display: grid; text-align: center; font-size: 13px; gap: 4px; }
+.sequence-zoom-preview label { max-width: 32ch; }
 
 @media (max-width: 520px) {
   .sequence-history li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }

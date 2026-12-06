@@ -113,10 +113,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             ? await ReadReferenceAsync(db, projectId, row, document, spec.ReferenceRevisionId, ct) : null;
         var editIds = document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.EditRevisionId)
             .OfType<Guid>().Distinct().Order().ToArray();
-        var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
-            .ToDictionaryAsync(r => r.Id, ct);
-        if (edits.Count != editIds.Length)
-            throw new SequenceMediaException("A revisão histórica de corte necessária para a composição está indisponível.");
+        var edits = await ReadRenderEditsAsync(db, projectId, editIds, ct);
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
         await using var source = File.OpenRead(project.SourcePath);
         var actualHash = await HashAsync(source, ct);
@@ -210,6 +207,16 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             job.Progress = progress;
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    private static async Task<Dictionary<Guid, EditRevision>> ReadRenderEditsAsync(AppDbContext db, Guid projectId,
+        Guid[] editIds, CancellationToken ct)
+    {
+        var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
+            .ToDictionaryAsync(r => r.Id, ct);
+        if (edits.Count != editIds.Length)
+            throw new SequenceMediaException("A revisão histórica de corte necessária para a composição está indisponível.");
+        return edits;
     }
 
     private static async Task<Reference?> ReadReferenceAsync(AppDbContext db, Guid projectId, EditingSequenceRevision row,

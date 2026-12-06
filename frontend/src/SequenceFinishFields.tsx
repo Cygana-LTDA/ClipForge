@@ -31,6 +31,8 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
     .map(([name, points]) => [name, points.filter(point => point.frame < length)]).filter(([, points]) => points.length > 0))
   const changedClock = Boolean(inheritedKeys && (timed?.offset ||
     Object.values(inheritedKeys).some(points => points.some(point => point.frame >= length))))
+  const videoKeyExtent = Math.max(length + (entry?.videoFinish?.offset ?? 0),
+    ...Object.values(entry?.videoFinish?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)))
 
   return <>
     {operation === 'mix-track' && <label>Faixa para mixar<select name="mixTrack" value={trackId} required
@@ -40,9 +42,10 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
     <label className="assembly-check"><input name="clearFinish" type="checkbox" checked={clear}
       onChange={event => setClear(event.target.checked)} /> Remover ajustes desta operação</label>
     {!clear && <div className="assembly-fields">
-      {changedClock && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior. Os novos quadros-chave começam no trecho atual.</p>}
+      {changedClock && operation !== 'finish-video' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
+        Os novos quadros-chave começam no trecho atual.</p>}
       {operation === 'finish-video' && <VideoFields capabilities={capabilities} initial={entry?.videoFinish?.settings}
-        initialKeys={keys} length={length} />}
+        length={length} offset={entry?.videoFinish?.offset ?? 0} keyExtent={videoKeyExtent} />}
       {operation === 'finish-audio' && <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={length} />}
       {operation === 'mix-track' && <MixFields key={trackId} initial={mix} capabilities={capabilities} />}
       {operation === 'finish-text' && <TextFields entry={entry} capabilities={capabilities} initialKeys={keys} length={length} />}
@@ -50,22 +53,27 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
   </>
 }
 
-function VideoFields({ capabilities, initial, initialKeys, length }: {
-  capabilities: FinishCapabilities; initial?: VideoFinish; initialKeys: FinishKeys; length: number
+function VideoFields({ capabilities, initial, length, offset, keyExtent }: {
+  capabilities: FinishCapabilities; initial?: VideoFinish; length: number; offset: number; keyExtent: number
 }) {
   const [preset, setPreset] = useState('')
   const current = capabilities.videoPresets[preset] ?? initial
+  const preserveClock = !preset && (offset > 0 || keyExtent > length)
   return <>
     <label>Preset de imagem<select value={preset} onChange={event => setPreset(event.target.value)}>
       <option value="">Ajuste manual</option>{options(Object.keys(capabilities.videoPresets))}
     </select></label>
-    <VideoParameters key={preset} settings={current} keys={preset ? current?.keys ?? {} : initialKeys}
-      capabilities={capabilities} length={length} />
+    {preserveClock && <>
+      <input type="hidden" name="preserveClock" value="true" />
+      <p>O trecho começa no quadro {offset} do relógio da animação. As chaves fora do trecho conservam a interpolação das bordas.</p>
+    </>}
+    <VideoParameters key={preset} settings={current} keys={current?.keys ?? {}}
+      capabilities={capabilities} length={length} keyExtent={preserveClock ? keyExtent : length} preserveClock={preserveClock} />
   </>
 }
 
-function VideoParameters({ settings, keys, capabilities, length }: {
-  settings?: VideoFinish; keys: FinishKeys; capabilities: FinishCapabilities; length: number
+function VideoParameters({ settings, keys, capabilities, length, keyExtent, preserveClock }: {
+  settings?: VideoFinish; keys: FinishKeys; capabilities: FinishCapabilities; length: number; keyExtent: number; preserveClock: boolean
 }) {
   const [transition, setTransition] = useState(settings?.transition?.kind ?? '')
   return <>
@@ -94,7 +102,8 @@ function VideoParameters({ settings, keys, capabilities, length }: {
         {options(capabilities.curves)}
       </select></label>
     </div>}
-    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={length} />
+    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent}
+      frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
   </>
 }
 
@@ -157,8 +166,9 @@ function Typography({ prefix, label, fonts, initial }: { prefix: string; label: 
   </details>
 }
 
-function Keyframes({ parameters, initial, capabilities, length, single = false }: {
+function Keyframes({ parameters, initial, capabilities, length, single = false, frameLabel = 'Quadro no trecho' }: {
   parameters: Record<string, FinishParameter>; initial: FinishKeys; capabilities: FinishCapabilities; length: number; single?: boolean
+  frameLabel?: string
 }) {
   const [keys, setKeys] = useState<FinishKeys>(initial)
   const [parameter, setParameter] = useState(Object.keys(parameters)[0])
@@ -193,7 +203,7 @@ function Keyframes({ parameters, initial, capabilities, length, single = false }
     {Object.entries(keys).map(([name, points]) => <fieldset key={name} className="finish-keys">
       <legend>{names[name]}</legend>
       {points.map((point, index) => <div className="finish-key" key={index}>
-        <label>Quadro no trecho<input type="number" min={0} max={length - 1} value={point.frame} required
+        <label>{frameLabel}<input type="number" min={0} max={length - 1} value={point.frame} required
           onChange={event => edit(name, index, 'frame', Number(event.target.value))} /></label>
         <label>Valor ({unitNames[parameters[name].unit] ?? parameters[name].unit})<input type="number" step="any" required
           min={parameters[name].min} max={parameters[name].max} value={point.value}
