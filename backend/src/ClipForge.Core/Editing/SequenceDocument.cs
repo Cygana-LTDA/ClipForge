@@ -24,7 +24,8 @@ public sealed record SequenceSegment(Guid Id, Guid? EditRevisionId, Guid? ClipId
 public sealed record SequenceSourceRange(int StreamIndex, long StartPts, long EndPts);
 
 public sealed record SequenceItem(string Id, Guid SegmentId, long Start, long End,
-    SequenceSourceRange? Source, string? Text);
+    SequenceSourceRange? Source, string? Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null);
 
 public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnlyList<SequenceItem> Items);
 
@@ -34,7 +35,10 @@ public sealed record SequenceDocument(string Schema, int Version, Guid SequenceI
     IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAssembly? Assembly = null);
 
-public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text);
+public sealed record CaptionPosition([property: JsonRequired] double X, [property: JsonRequired] double Y);
+
+public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null);
 
 public sealed record SequenceSegmentInput(Guid Id, Guid? EditRevisionId, Guid? ClipId, string Label,
     decimal StartSeconds, decimal EndSeconds, SequenceTranscript? Transcript, IReadOnlyList<SequenceCaption> Captions);

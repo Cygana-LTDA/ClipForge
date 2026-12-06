@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local e para melhorar gancho, roteiro, ritmo, enquadramento, legendas ou áudio. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
 ---
 
 # Edição editorial no ClipForge
@@ -37,7 +37,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 3. Use **Simular lote** e confira a timeline resultante com **Inspecionar faixa** e **Item da faixa**. **Ver trecho no original** reproduz a fonte. Use **Aplicar lote** para gravar a montagem e confirme a nova versão no histórico. Se precisar reverter, encadeie **Desfazer última montagem**, **Simular lote** e **Aplicar lote**.
 4. Pela API, leia o estado e as capacidades em `/api/projects/{id}/sequence` e `/capabilities`. Para montar, envie o mesmo envelope `clipforge.sequence-operations` v1 a `/operations/preview` e, após revisar o diff, a `/operations/apply`. Fixe a revisão atual esperada. Reenvie o mesmo UUID e conteúdo ao repetir o pedido. Se receber 409, consulte o estado e revise a montagem antes de enviar um novo lote. Confirme a revisão gravada por ID, inclusive após reinício. Os exemplos de criação, leitura de palavras e montagem estão na [documentação da API](../../docs/index.html#api-montagem-sequencia).
 
-Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostras de 48 kHz. A janela do original usa PTS e a base de tempo do stream. Para decisões ligadas à fala, use o ID, o hash e os índices inclusivos da revisão de transcrição. A simulação mostra o plano e oferece quadros renderizados para presets de zoom. Para gerar uma prévia contínua ou exportação, aplique o lote autorizado e selecione a revisão gravada.
+Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostras de 48 kHz. A janela do original usa PTS e a base de tempo do stream. Para decisões ligadas à fala, use o ID, o hash e os índices inclusivos da revisão de transcrição. A simulação mostra o plano e oferece quadros renderizados para presets de zoom e ajustes de legenda. Para gerar uma prévia contínua ou exportação, aplique o lote autorizado e selecione a revisão gravada.
 
 ## Aplique acabamento à sequência
 
@@ -51,11 +51,18 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 Comece pelo **Pacote compacto de revisão** para verificar um trecho. Consulte o texto literal indexado, os quadros disponíveis, os alertas e o QC. Amplie a janela ou abra detalhes de palavras antes de interpretar uma fala cortada. Consulte **Itens omitidos** para verificar a cobertura e acompanhe a execução pelo mesmo painel. Na API, consulte `/review-context` na revisão. Agende só as evidências necessárias em `/reviews`, use `/reviews/{jobId}/wait` para aguardar localmente e retome com `jobId` no pacote. Registre a revisão, a fonte, a janela e a assinatura das evidências que sustentam a decisão. [Consulta e retomada pela API](../../docs/index.html#api-contexto-revisao-sequencia)
 
 1. Em **Prévia e QC**, selecione **Quadro**, **Trecho em vídeo**, **Prancha** ou **Áudio**. A janela começa no quadro informado e termina antes do fim exclusivo. Confira o início, o último quadro e os dois lados de cada corte relevante. Use **Faixa da prévia** e **Item isolado** para inspecionar a contribuição individual. Em **Comparação lado a lado**, escolha o original ou uma versão do mesmo projeto como referência à direita. A comparação usa a mesma posição na saída.
-2. Execute **Controle de qualidade** e consulte as evidências por quadro ou amostra. Confira no player os avisos de pico, preto, sincronismo e leitura. As lacunas sem itens são registradas. As métricas de legenda estimam a leitura e a geometria dos cues. Verifique com escuta e inspeção visual as decisões editoriais que as medições técnicas não cobrem.
+2. Execute **Controle de qualidade** e consulte as evidências por quadro ou amostra. Confira no player os avisos de pico, preto, sincronismo e leitura. As lacunas sem itens são registradas. Use **Legibilidade de legendas** para medir as caixas no ASS e comparar propostas de ajuste. Verifique com escuta e inspeção visual as decisões editoriais que as medições técnicas não cobrem.
 3. Para exportar a sequência autorizada, confirme a versão no histórico, escolha **Exportação MP4** e **Gerar MP4**. Acompanhe em **Execuções desta versão** e baixe o artefato confirmado. O arquivo é local e permanece ligado à revisão exportada. O render por corte continua disponível no editor de corte.
 4. Pela API, envie `clipforge.sequence-review` v1 a `/api/projects/{id}/sequence/revisions/{revisionId}/reviews`. Use o mesmo UUID e corpo para recuperar um pedido. Para repetir um job falho ou cancelado, use outro UUID e os mesmos parâmetros. Consulte `/reviews/{jobId}` após iniciar ou reiniciar a API. Cancele em `/api/jobs/{jobId}/cancel`. Quando o status for `completed`, consulte `/artifact`, confirme o SHA-256 e registre a revisão, a assinatura e as janelas verificadas. Os modos, limites e exemplos estão na [documentação da API](../../docs/index.html#api-revisao-sequencia).
 
 Confira o texto e os tempos no MP4 quando a entrega incluir legendas editadas manualmente. O ASS usa os cues da revisão de corte selecionada. Renderize novamente um MP4 já gerado para incorporar as alterações. O destaque por palavra usa os tempos oficiais quando coincidem com a legenda salva. Em outros cues, confira o trecho com seu intervalo completo.
+
+## Confira a legibilidade das legendas para Reels
+
+1. Em **Prévia e QC**, escolha **Legibilidade de legendas** e execute a janela do trecho. A área dos controles é uma estimativa local. Ajuste o perfil para a superfície de exibição escolhida quando necessário. Use janelas menores se houver amostras omitidas.
+2. Abra um aviso e compare a caixa em pixels, a velocidade de leitura e o quadro indicado. Leia o cue em voz baixa no idioma da edição para escolher uma quebra por sentido. Confira se há título sobreposto, texto tocando a borda ou entrando na área dos controles. Na prévia, procure choques com gráficos, letreiros e legendas já incorporados ao vídeo-fonte.
+3. Edite a quebra ou âncora sugerida, preserve palavras e pontuação e use **Adicionar sugestão ao lote**. Para ajustar manualmente, use **Montagem → Ajustar quebra ou posição da legenda**. Em **Simular lote**, gere a comparação no quadro do aviso e inspecione os outros quadros afetados. Se o cue ainda estiver rápido, registre o aviso e revise o ritmo com a fala indexada. A proposta de layout conserva o intervalo do cue.
+4. Quando autorizado, aplique o lote e execute legibilidade novamente na versão gravada, no mesmo perfil. Confira o MP4 nos quadros avaliados. Pela API, envie `mode: "text-legibility"` a `/reviews` e leia `/artifact`. Inclua a operação `layout-caption` proposta no lote, simule e renderize a comparação em `/operations/preview/caption/{operationIndex}`. Registre revisão, janela, perfil, assinatura e avisos restantes. [Medição de legibilidade e prévia pela API](../../docs/index.html#api-legibilidade-sequencia)
 
 ## Revise os alertas de percepção
 

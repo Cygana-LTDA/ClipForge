@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace ClipForge.Core.Editing;
 
@@ -36,6 +37,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(SetFade), "fade")]
 [JsonDerivedType(typeof(SetCaptions), "captions")]
 [JsonDerivedType(typeof(PutCaption), "put-caption")]
+[JsonDerivedType(typeof(LayoutCaption), "layout-caption")]
 [JsonDerivedType(typeof(DeleteCaption), "delete-caption")]
 [JsonDerivedType(typeof(SetVideoFinish), "finish-video")]
 [JsonDerivedType(typeof(ZoomSegment), "zoom")]
@@ -58,6 +60,8 @@ public sealed record SetFade(Guid SegmentId, string Kind, [property: JsonRequire
 public sealed record SetCaptions(Guid SegmentId, [property: JsonRequired] bool Enabled) : AssemblyOperation;
 public sealed record PutCaption(Guid SegmentId, string CueId, long? FromFrame, long? ToFrame,
     string Text) : AssemblyOperation;
+public sealed record LayoutCaption(Guid SegmentId, string CueId, string? Text, CaptionPosition? Position,
+    bool ClearPosition = false) : AssemblyOperation;
 public sealed record DeleteCaption(Guid SegmentId, string CueId) : AssemblyOperation;
 public sealed record SetVideoFinish(Guid SegmentId, [property: JsonRequired] VideoFinish? Settings,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation;
@@ -156,6 +160,9 @@ public static class SequenceAssembler
                     case PutCaption cue:
                         SetCue(segments, cue);
                         break;
+                    case LayoutCaption layout:
+                        SetCaptionLayout(segments, layout);
+                        break;
                     case DeleteCaption cue:
                         var captioned = Find(segments, cue.SegmentId);
                         if (!captioned.Input.Captions.Any(c => c.Id == cue.CueId)) throw Invalid("Cue não encontrado.");
@@ -240,7 +247,7 @@ public static class SequenceAssembler
                 var from = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true);
                 var to = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.EndSeconds);
                 if (from < to) captions.Add(new($"{input.Id:N}:caption:{cue.Id}", input.Id,
-                    entry.StartFrame + from, entry.StartFrame + to, null, cue.Text));
+                    entry.StartFrame + from, entry.StartFrame + to, null, cue.Text, cue.Position));
             }
         }
         var tracks = assembly.Tracks.Select(t => new SequenceTrack(t.Id, t.Kind, t.Kind == "audio" ? "sample" : "frame",
@@ -248,7 +255,8 @@ public static class SequenceAssembler
         tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
         if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
         var hasFinishing = assembly.Tracks.Any(t => t.Mix is not null) ||
-            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null || s.TextFinish is not null);
+            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
+                s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null));
         return basis with { Version = hasFinishing || basis.Version == FinishVersion ? FinishVersion : Version,
             Name = name, Segments = segments, Tracks = tracks, Assembly = assembly,
             DurationFrames = assembly.DurationFrames };
@@ -411,11 +419,38 @@ public static class SequenceAssembler
         if (cue.FromFrame is null && cue.ToFrame is null && index >= 0) changed = cues[index] with { Text = cue.Text };
         else if (cue.FromFrame is long from && cue.ToFrame is long to && from >= 0 && from < to && to <= entry.Length)
             changed = new(cue.CueId, SourceAt(entry, from) - entry.Input.StartSeconds,
-                SourceAt(entry, to) - entry.Input.StartSeconds, cue.Text);
+                SourceAt(entry, to) - entry.Input.StartSeconds, cue.Text, index >= 0 ? cues[index].Position : null);
         else throw Invalid("Informe as duas bordas relativas em quadros dentro do segmento.");
         if (index >= 0) cues[index] = changed;
         else if (cues.Count < MaxCues) cues.Add(changed);
         else throw Invalid($"O segmento já tem {MaxCues} cues.");
+        Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
+    }
+
+    private static void SetCaptionLayout(List<AssemblySegment> segments, LayoutCaption layout)
+    {
+        var entry = Find(segments, layout.SegmentId);
+        var cues = entry.Input.Captions.ToArray();
+        var index = Array.FindIndex(cues, cue => cue.Id == layout.CueId);
+        if (index < 0) throw Invalid("Cue não encontrado.");
+        if (layout.Position is { } position &&
+            (layout.ClearPosition || !double.IsFinite(position.X) || !double.IsFinite(position.Y) ||
+                position.X is < 0 or > 1080 || position.Y is < 0 or > 1920))
+            throw Invalid("A posição deve estar no quadro de 1080 × 1920.");
+        if (layout.Text is null && layout.Position is null && !layout.ClearPosition)
+            throw Invalid("Informe uma quebra de texto ou posição para o cue.");
+
+        var previous = cues[index];
+        // Layout can change whitespace, never the word sequence, style or exact source clock.
+        if (layout.Text is { } text && (text.Length > MaxCueText || string.IsNullOrWhiteSpace(text) ||
+            text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) ||
+            Regex.Replace(text.Trim(), @"\s+", " ") != Regex.Replace(previous.Text.Trim(), @"\s+", " ")))
+            throw Invalid("Preserve as palavras e a pontuação ao ajustar as quebras do cue.");
+        cues[index] = previous with
+        {
+            Text = layout.Text ?? previous.Text,
+            Position = layout.ClearPosition ? null : layout.Position ?? previous.Position
+        };
         Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
     }
 

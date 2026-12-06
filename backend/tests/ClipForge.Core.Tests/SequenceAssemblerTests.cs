@@ -90,6 +90,26 @@ public sealed class SequenceAssemblerTests
     }
 
     [Fact]
+    public void CaptionLayoutKeepsFractionalTimesAndWordsAcrossSplitAndRestoresDefaultPosition()
+    {
+        var entry = Entry(0, 1, 0, [new("fala", .019m, .488m, "Olhe só, porque funciona.")]);
+        var id = entry.Input.Id;
+        var assembly = State(entry);
+        var position = new CaptionPosition(430, 1200);
+        var updated = Apply(assembly, new LayoutCaption(id, "fala", "Olhe só,\nporque funciona.", position));
+        var caption = Assert.Single(updated.Segments[0].Input.Captions);
+        Assert.Equal((.019m, .488m, position), (caption.StartSeconds, caption.EndSeconds, caption.Position));
+        Assert.Equal(position, Assert.Single(Project(updated).Tracks.Single(track => track.Kind == "captions").Items).Position);
+        Assert.Equal(3, Project(updated).Version);
+        var split = Apply(updated, new SplitSegment(id, Guid.NewGuid(), 6));
+        Assert.All(split.Segments, part => Assert.Equal(position, Assert.Single(part.Input.Captions).Position));
+        var restored = Apply(updated, new LayoutCaption(id, "fala", null, null, ClearPosition: true));
+        Assert.Null(Assert.Single(restored.Segments[0].Input.Captions).Position);
+        Assert.Throws<AssemblyOperationException>(() => Apply(updated, new LayoutCaption(id, "fala", "Olhe porque funciona.", null)));
+        Assert.Throws<AssemblyOperationException>(() => Apply(updated, new LayoutCaption(id, "fala", null, new(double.NaN, 1200))));
+    }
+
+    [Fact]
     public void TrimAndSplitKeepFinishKnotClockAndOriginalCaptionTiming()
     {
         var entry = Entry(0, 1, 0, [new("cue", .1m, .9m, "Texto")]);

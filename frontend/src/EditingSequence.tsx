@@ -156,9 +156,10 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
   return <>
     <SequenceTimeline document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
     <SequenceReviewContext path={`${path}/revisions/${id}`} revision={data} history={history} />
-    <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />
+    {id !== current && <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />}
     {id === current ? <>
-      <SequenceAssemblyEditor path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onSaved={async (revisionId, from) => {
+      <SequenceAssemblyEditor renderReview={stage => <SequenceReview path={path + '/revisions/' + id + '/reviews'}
+        revision={data} history={history} stageCaptionLayout={stage} />} path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onSaved={async (revisionId, from) => {
         await onSaved()
         navigate(revisionLink(projectId, revisionId), from)
       }} renderPlan={document => <SequenceTimeline document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />

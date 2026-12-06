@@ -17,7 +17,10 @@ export type TrackItem = { id: string; segmentId: string; start: number; end: num
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
 type Fade = { inFrames: number; outFrames: number }
 type Route = { trackId: string; fade: Fade | null }
-export type Cue = { id: string; startSeconds: number; endSeconds: number; text: string }
+export type CaptionPosition = { x: number; y: number }
+export type Cue = { id: string; startSeconds: number; endSeconds: number; text: string; position?: CaptionPosition }
+export type CaptionLayout = { op: 'layout-caption'; segmentId: string; cueId: string; text?: string; position?: CaptionPosition; clearPosition?: boolean }
+export type CaptionPreview = { operationIndex: number; startFrame: number; endFrame: number }
 export type FinishKey = { frame: number; value: number; curve: string }
 export type FinishKeys = Record<string, FinishKey[]>
 type TimedFinish<T> = { settings: T; offset: number }
@@ -74,6 +77,7 @@ export type Operation =
   | { op: 'fade'; segmentId: string; kind: AvKind; inFrames: number; outFrames: number }
   | { op: 'captions'; segmentId: string; enabled: boolean }
   | { op: 'put-caption'; segmentId: string; cueId: string; text: string; fromFrame?: number; toFrame?: number }
+  | CaptionLayout
   | { op: 'delete-caption'; segmentId: string; cueId: string }
   | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null; preserveClock?: boolean }
   | ZoomOperation
@@ -87,8 +91,18 @@ export type AssemblyResult = {
   revision: RevisionInfo | null; document: SequenceDocument
   diff: { beforeFrames: number; afterFrames: number; segments: Changes; tracks: Changes }
   zoomPreviews?: ZoomPreview[]
+  captionPreviews?: CaptionPreview[]
 }
 
 export const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos' }
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
   document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]
+
+export function readCaptionLayout(data: FormData, segmentId: string, cueId: string): CaptionLayout {
+  const placement = data.get('layoutPlacement')
+  return {
+    op: 'layout-caption', segmentId, cueId, text: String(data.get('layoutText') ?? ''),
+    ...(placement === 'set' && { position: { x: Number(data.get('layoutX')), y: Number(data.get('layoutY')) } }),
+    ...(placement === 'clear' && { clearPosition: true }),
+  }
+}

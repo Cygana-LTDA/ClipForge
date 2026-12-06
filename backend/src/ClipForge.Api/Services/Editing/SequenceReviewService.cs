@@ -137,6 +137,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var recipe = spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,
+            SequenceReviewRequest.TextLegibilityMode => SequenceReviewRenderer.TextLegibilityRecipe,
             SequenceReviewRequest.AudioRecoveryMode => SequenceReviewRenderer.AudioRecoveryRecipe,
             _ => SequenceReviewRenderer.Recipe
         };
@@ -171,6 +172,13 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 type = "application/json";
                 var report = await renderer.PerceiveAsync(plan, spec, work.RevisionId, signature, project.SourcePath,
                     scratch, publish, Progress, ct);
+                await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
+            }
+            else if (spec.Mode == SequenceReviewRequest.TextLegibilityMode)
+            {
+                name = "legibilidade.json";
+                type = "application/json";
+                var report = await renderer.MeasureTextAsync(plan, spec, work.RevisionId, signature, scratch, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
             else if (spec.Mode == SequenceReviewRequest.AudioRecoveryMode)
@@ -280,7 +288,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     private string ArtifactPath(SequenceReviewReceipt receipt)
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
-            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json"))
+            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }

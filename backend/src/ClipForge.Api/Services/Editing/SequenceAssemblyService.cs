@@ -55,10 +55,32 @@ public sealed partial class SequenceService
 
         var diff = Compare(basis.Document, proposed);
         if (transaction is null)
-            return new(null, proposed, diff, zooms?.Select(trace => trace.Project(request.Operations, proposed)).OfType<AssemblyZoomPreview>().ToArray());
+            return new(null, proposed, diff,
+                zooms?.Select(trace => trace.Project(request.Operations, proposed)).OfType<AssemblyZoomPreview>().ToArray(),
+                CaptionPreviews(request, basis.Document, proposed));
         var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, ct, requestHash, restored);
         await transaction.CommitAsync(ct);
         return new(result.Revision, result.Document, diff);
+    }
+
+    private static AssemblyCaptionPreview[]? CaptionPreviews(AssemblyRequest request, SequenceDocument basis, SequenceDocument proposed)
+    {
+        if (!request.Operations.Any(op => op is LayoutCaption)) return null;
+        var before = Captions(basis);
+        var after = Captions(proposed);
+        return request.Operations.Select((op, index) =>
+        {
+            if (op is not LayoutCaption layout) return null;
+            var id = $"{layout.SegmentId:N}:caption:{layout.CueId}";
+            if (!before.TryGetValue(id, out var original) || !after.TryGetValue(id, out var cue)) return null;
+            var start = Math.Max(original.Start, cue.Start);
+            var end = Math.Min(original.End, cue.End);
+            return start < end ? new AssemblyCaptionPreview(index, start, end) : null;
+        }).OfType<AssemblyCaptionPreview>().ToArray();
+
+        static Dictionary<string, SequenceItem> Captions(SequenceDocument document) =>
+            document.Tracks.Where(track => track.Kind == "captions").SelectMany(track => track.Items)
+                .ToDictionary(cue => cue.Id, StringComparer.Ordinal);
     }
 
     private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,

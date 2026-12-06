@@ -3,21 +3,24 @@ import type { FormEvent, ReactNode } from 'react'
 import { readLocation } from './navigation'
 import { request } from './projectMedia'
 import type { Clip } from './projectMedia'
-import { trackName, zoomNames } from './sequenceAssembly'
+import { readCaptionLayout, trackName, zoomNames } from './sequenceAssembly'
 import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange,
-  ZoomCapabilities, ZoomOperation, ZoomPreset } from './sequenceAssembly'
+  CaptionLayout, ZoomCapabilities, ZoomOperation, ZoomPreset } from './sequenceAssembly'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceWordPicker from './SequenceWordPicker'
 import SequenceFinishFields from './SequenceFinishFields'
 import { isFinishing, readFinishing } from './sequenceFinishForm'
 import SequenceZoomFields from './SequenceZoomFields'
 import SequenceZoomPreview from './SequenceZoomPreview'
+import SequenceCaptionPreview from './SequenceCaptionPreview'
+import { CaptionLayoutFields } from './SequenceCaptionReport'
+import type { StageCaptionLayout } from './SequenceCaptionReport'
 
 const labels: Record<Operation['op'], string> = {
   split: 'Dividir trecho', trim: 'Aparar trecho', move: 'Mover trecho', insert: 'Inserir trecho',
   delete: 'Apagar trecho', 'add-track': 'Adicionar faixa', route: 'Associar ou silenciar faixa', fade: 'Ajustar fades',
   captions: 'Ativar ou ocultar legendas', 'put-caption': 'Adicionar ou editar legenda', 'delete-caption': 'Apagar legenda',
-  undo: 'Desfazer última montagem',
+  'layout-caption': 'Ajustar quebra ou posição da legenda', undo: 'Desfazer última montagem',
   'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Automatizar áudio do trecho',
   'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
   zoom: 'Aplicar preset de zoom',
@@ -72,16 +75,18 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
     case 'captions': return { op, segmentId, enabled: value(data, 'enabled') === 'on' }
     case 'put-caption': return { op, segmentId, cueId: cueId || crypto.randomUUID(), text: value(data, 'text'),
       ...(value(data, 'editTiming') === 'on' && { fromFrame: number(data, 'fromFrame'), toFrame: number(data, 'toFrame') }) }
+    case 'layout-caption': return readCaptionLayout(data, segmentId, cueId)
     case 'delete-caption': return { op, segmentId, cueId }
     case 'zoom': return readZoom(segmentId, data, usesWords)
     case 'undo': return { op }
   }
 }
 
-export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, renderPlan }: {
+export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, renderPlan, renderReview }: {
   path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean
   onSaved: (revisionId: string, from: string) => Promise<void>; onReload: () => Promise<void>
   renderPlan: (document: SequenceDocument) => ReactNode
+  renderReview: (stage: StageCaptionLayout) => ReactNode
 }) {
   const [operations, setOperations] = useState<Operation[]>([])
   const [preview, setPreview] = useState<{ result: AssemblyResult; body: string } | null>(null)
@@ -90,6 +95,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const [error, setError] = useState('')
   const [capabilities, setCapabilities] = useState<{ finishing: FinishCapabilities; zoom: ZoomCapabilities } | null>(null)
   const [capabilitiesError, setCapabilitiesError] = useState('')
+  const [previewFrames, setPreviewFrames] = useState(() => new Map<CaptionLayout, number>())
   const latest = useRef<{ content: string; requestId: string } | null>(null)
   const draft = preview?.result.document ?? basis.document
   const undoStaged = operations.some(operation => operation.op === 'undo')
@@ -130,49 +136,65 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
     setError('')
   }
 
-  return <section className="sequence-assembly" aria-label="Montagem da sequência">
-    <h3>Montagem</h3>
-    <label>Nome da montagem<input value={operationName} maxLength={120} disabled={Boolean(busy)}
-      onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
-    {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
-      document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
-      finishing={capabilities?.finishing} zoom={capabilities?.zoom}
-      canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
-    {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
-    {!!operations.length && <>
-      <ol className="sequence-draft" aria-label="Operações do lote">
-        {operations.map((operation, index) => <li key={index}>
-          {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
-          {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
-          {'word' in operation && ` · palavra ${operation.word.index}`}
-          {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
-          {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
-          {'segmentId' in operation && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
-            ?? basis.document.segments.find(s => s.id === operation.segmentId)?.label) || operation.segmentId.slice(0, 8)}`}
-          <button type="button" className="mini-button" disabled={Boolean(busy)} aria-label={`Remover operação ${index + 1}`}
-            onClick={() => update(operations.filter((_, position) => position !== index))}>Remover</button>
-        </li>)}
-      </ol>
-      <div className="assembly-actions">
-        <button type="button" className="secondary" disabled={Boolean(busy) || !operationName.trim()}
-          onClick={() => void send('preview')}>Simular lote</button>
-        <button type="button" className="primary" disabled={Boolean(busy) || !preview}
-          onClick={() => void send('apply')}>Aplicar lote</button>
-      </div>
-    </>}
-    {busy && <p role="status">{busy === 'preview' ? 'Simulando lote…' : 'Salvando montagem…'}</p>}
-    {error && <div className="assembly-actions"><p role="alert">{error}</p>
-      <button type="button" className="secondary" onClick={() => void onReload()}>Atualizar histórico da montagem</button></div>}
-    {preview && <>
-      <p role="status">Duração de {preview.result.diff.beforeFrames} para {preview.result.diff.afterFrames} quadros.
-        {' '}{preview.result.diff.segments.added.length} trecho(s) incluído(s), {preview.result.diff.segments.changed.length} alterado(s)
-        e {preview.result.diff.segments.removed.length} removido(s).
-        {!!preview.result.diff.tracks.changed.length && ` ${preview.result.diff.tracks.changed.length} faixa(s) alterada(s).`}</p>
-      {preview.result.zoomPreviews && <SequenceZoomPreview key={preview.body} path={path} body={preview.body}
-        previews={preview.result.zoomPreviews} />}
-      {renderPlan(preview.result.document)}
-    </>}
-  </section>
+  const stage: StageCaptionLayout = (operation, frame) => {
+    if (busy || undoStaged || operations.length >= 50) return false
+    setPreviewFrames(previous => new Map(previous).set(operation, frame))
+    update([...operations, operation])
+    document.getElementById('sequence-batch')?.focus()
+    return true
+  }
+
+  return <>
+    {renderReview(stage)}
+    <section className="sequence-assembly" aria-label="Montagem da sequência" id="sequence-batch" tabIndex={-1}>
+      <h3>Montagem</h3>
+      <label>Nome da montagem<input value={operationName} maxLength={120} disabled={Boolean(busy)}
+        onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
+      {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
+        document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
+        finishing={capabilities?.finishing} zoom={capabilities?.zoom}
+        canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
+      {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
+      {!!operations.length && <>
+        <ol className="sequence-draft" aria-label="Operações do lote">
+          {operations.map((operation, index) => <li key={index}>
+            {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
+            {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
+            {'word' in operation && ` · palavra ${operation.word.index}`}
+            {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
+            {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
+            {'segmentId' in operation && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
+              ?? basis.document.segments.find(s => s.id === operation.segmentId)?.label) || operation.segmentId.slice(0, 8)}`}
+            <button type="button" className="mini-button" disabled={Boolean(busy)} aria-label={`Remover operação ${index + 1}`}
+              onClick={() => update(operations.filter((_, position) => position !== index))}>Remover</button>
+          </li>)}
+        </ol>
+        <div className="assembly-actions">
+          <button type="button" className="secondary" disabled={Boolean(busy) || !operationName.trim()}
+            onClick={() => void send('preview')}>Simular lote</button>
+          <button type="button" className="primary" disabled={Boolean(busy) || !preview}
+            onClick={() => void send('apply')}>Aplicar lote</button>
+        </div>
+      </>}
+      {busy && <p role="status">{busy === 'preview' ? 'Simulando lote…' : 'Salvando montagem…'}</p>}
+      {error && <div className="assembly-actions"><p role="alert">{error}</p>
+        <button type="button" className="secondary" onClick={() => void onReload()}>Atualizar histórico da montagem</button></div>}
+      {preview && <>
+        <p role="status">Duração de {preview.result.diff.beforeFrames} para {preview.result.diff.afterFrames} quadros.
+          {' '}{preview.result.diff.segments.added.length} trecho(s) incluído(s), {preview.result.diff.segments.changed.length} alterado(s)
+          e {preview.result.diff.segments.removed.length} removido(s).
+          {!!preview.result.diff.tracks.changed.length && ` ${preview.result.diff.tracks.changed.length} faixa(s) alterada(s).`}</p>
+        {preview.result.zoomPreviews && <SequenceZoomPreview key={preview.body} path={path} body={preview.body}
+          previews={preview.result.zoomPreviews} />}
+        {preview.result.captionPreviews && <SequenceCaptionPreview key={preview.body} path={path} body={preview.body}
+          previews={preview.result.captionPreviews.map(sample => {
+            const operation = operations[sample.operationIndex]
+            return { ...sample, hintedFrame: operation.op === 'layout-caption' ? previewFrames.get(operation) : undefined }
+          })} />}
+        {renderPlan(preview.result.document)}
+      </>}
+    </section>
+  </>
 }
 
 function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, onAdd }: {
@@ -197,7 +219,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
-    (op !== 'delete-caption' || cues.length > 0) && (op !== 'undo' || canUndo) && (!isFinishing(op) || Boolean(finishing)) &&
+    ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!isFinishing(op) || Boolean(finishing)) &&
     (op !== 'zoom' || Boolean(zoom && (entry ? entry.video : selected)))
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -261,6 +283,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
           hasAudio={hasAudio} length={length} entry={entry} />}
         {op === 'captions' && <label className="assembly-check"><input type="checkbox" name="enabled" defaultChecked={entry?.captionsEnabled ?? true} />
           Exibir legendas deste trecho</label>}
+        {op === 'layout-caption' && <ManualCaptionLayout cues={cues} />}
         {op === 'put-caption' && <CaptionFields cues={cues} length={length} />}
         {op === 'delete-caption' && <label>Legenda para apagar<select name="cueId" required>
           {cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
@@ -309,6 +332,18 @@ function TrackFields({ operation, document, hasAudio, length, entry }: {
       <Frame label="Fade de entrada em quadros" name="inFrames" initial={track?.fade?.inFrames ?? 0} max={length} />
       <Frame label="Fade de saída em quadros" name="outFrames" initial={track?.fade?.outFrames ?? 0} max={length} />
     </div>}
+  </>
+}
+
+function ManualCaptionLayout({ cues }: { cues: NonNullable<SequenceDocument['assembly']>['segments'][number]['input']['captions'] }) {
+  const [id, setId] = useState('')
+  const cue = cues.find(item => item.id === id) ?? cues[0]
+  if (!cue) return <p>Este trecho ainda não tem legendas.</p>
+  return <>
+    <label>Legenda para ajustar<select name="cueId" value={cue.id} onChange={event => setId(event.target.value)}>
+      {cues.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}
+    </select></label>
+    <CaptionLayoutFields key={cue.id} text={cue.text} position={cue.position} allowClear />
   </>
 }
 

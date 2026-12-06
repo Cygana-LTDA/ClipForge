@@ -292,3 +292,12 @@
   margin: 8px 0 0;
   padding: 0;
 }
+
+.sequence-caption-report { display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.sequence-caption-finding { padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+.sequence-caption-finding summary { cursor: pointer; }
+.sequence-caption-finding form { min-width: 0; }
+.sequence-caption-finding textarea { width: 100%; box-sizing: border-box; }
+.sequence-caption-literal { white-space: pre-line; }
+.sequence-caption-preview figure { max-width: 74svh; }
+.sequence-zoom-preview figcaption.assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }

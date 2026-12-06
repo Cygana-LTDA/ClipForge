@@ -47,6 +47,22 @@ public static class SequenceEndpoints
                     ?? throw new AssemblyOperationException(operationIndex, "O lote não tem quadros para este zoom.");
                 return Results.File(await reviews.RenderZoomPreviewAsync(result.Document, sample.Frames, ct), "image/png");
             })).WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/preview/caption/{operationIndex:int}", (Guid projectId, int operationIndex, long? frame,
+            JsonElement input, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                if (operationIndex is < 0 or >= SequenceAssembler.MaxOperations)
+                    throw new ArgumentException("O índice da operação está fora dos limites de um lote.");
+                var request = SequenceAssemblyContract.Parse(input);
+                var result = await service.AssembleAsync(projectId, request, dryRun: true, ct);
+                var sample = result.CaptionPreviews?.SingleOrDefault(preview => preview.OperationIndex == operationIndex)
+                    ?? throw new AssemblyOperationException(operationIndex, "O lote não tem quadros comparáveis para esta legenda.");
+                var selected = frame ?? sample.StartFrame + (sample.EndFrame - sample.StartFrame) / 2;
+                if (selected < sample.StartFrame || selected >= sample.EndFrame)
+                    throw new AssemblyOperationException(operationIndex, "Escolha um quadro dentro do intervalo comparável da legenda.");
+                var basis = await service.GetRevisionAsync(projectId, request.ExpectedCurrentRevisionId, ct);
+                return Results.File(await reviews.RenderCaptionPreviewAsync(basis.Document, result.Document, selected, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/apply", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

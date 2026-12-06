@@ -6,6 +6,7 @@ export const reviewModes = {
   'audio-recovery': 'Redução de ruído (A/B)',
   comparison: 'Comparação lado a lado',
   qc: 'Controle de qualidade',
+  'text-legibility': 'Legibilidade de legendas',
   perception: 'Percepção assistida',
   export: 'Exportação MP4',
 } as const

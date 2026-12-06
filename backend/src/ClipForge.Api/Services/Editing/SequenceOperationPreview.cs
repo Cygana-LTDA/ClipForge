@@ -1,0 +1,79 @@
+using ClipForge.Core.Editing;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services.Editing;
+
+public sealed partial class SequenceReviewService
+{
+    private readonly SemaphoreSlim operationPreviewSlot = new(1, 1);
+
+    internal Task<byte[]> RenderZoomPreviewAsync(SequenceDocument document, ZoomFrames frames, CancellationToken ct)
+    {
+        long?[] requested = [frames.Before, frames.During, frames.After];
+        var samples = requested.OfType<long>().ToArray();
+        var spec = new SequenceReviewSpec("board", samples.Min(), samples.Max() + 1, samples, null, null, null);
+        return RenderOperationPreviewAsync(document, null, spec, ct);
+    }
+
+    internal Task<byte[]> RenderCaptionPreviewAsync(SequenceDocument basis, SequenceDocument proposed,
+        long frame, CancellationToken ct) => RenderOperationPreviewAsync(basis, proposed,
+            new("comparison", frame, frame + 1, [frame], null, null, null), ct);
+
+    private async Task<byte[]> RenderOperationPreviewAsync(SequenceDocument document, SequenceDocument? reference,
+        SequenceReviewSpec spec, CancellationToken ct)
+    {
+        if (!await operationPreviewSlot.WaitAsync(0, ct))
+            throw new SequenceConflictException("Outra prévia de montagem está em execução. Tente novamente em instantes.");
+        try
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(90));
+            try { return await RenderProposedAsync(document, reference, spec, deadline.Token); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new SequenceMediaException("A geração dos quadros da proposta excedeu 90 segundos.");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ProcessFailedException)
+            {
+                logger.LogWarning(error, "Falha ao gerar a prévia de montagem do projeto {ProjectId}.", document.Source.ProjectId);
+                throw new SequenceMediaException("Não foi possível gerar os quadros da proposta. Confira o original e o FFmpeg local.");
+            }
+        }
+        finally { operationPreviewSlot.Release(); }
+    }
+
+    private async Task<byte[]> RenderProposedAsync(SequenceDocument document, SequenceDocument? reference,
+        SequenceReviewSpec spec, CancellationToken ct)
+    {
+        var projectId = document.Source.ProjectId;
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var sourcePath = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.SourcePath)
+            .SingleAsync(ct);
+        var editIds = document.Segments.Concat(reference?.Segments ?? []).Select(s => s.EditRevisionId).OfType<Guid>().Distinct().ToArray();
+        var edits = await ReadRenderEditsAsync(db, projectId, editIds, ct);
+        await using var source = File.OpenRead(sourcePath);
+        if (await HashAsync(source, ct) != document.Source.Sha256)
+            throw new SequenceMediaException("O SHA-256 do original diverge da revisão do lote.");
+
+        var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
+        var fonts = new SequenceFonts();
+        var plan = new SequenceRenderPlan(document, parsed, fonts);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference, parsed, fonts);
+        // The compiled proposal lives only in this request. The board uses the same
+        // renderer as saved reviews, and only this request's temporary files are removed.
+        var work = Directory.CreateTempSubdirectory("clipforge-operation-preview-").FullName;
+        try
+        {
+            var (name, _) = await renderer.RenderAsync(plan, referencePlan, spec, sourcePath, work, _ => Task.CompletedTask, ct);
+            source.Position = 0;
+            if (await HashAsync(source, ct) != document.Source.Sha256)
+                throw new SequenceMediaException("O original foi alterado durante a leitura.");
+            return await File.ReadAllBytesAsync(Path.Combine(work, name), ct);
+        }
+        finally
+        {
+            if (Path.GetDirectoryName(work) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())))
+                RemoveScratch(work);
+        }
+    }
+}
