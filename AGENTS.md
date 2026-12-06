@@ -21,7 +21,7 @@ behavior, or production workflows.
 - `skills`: versioned ClipForge workflows and supporting scripts.
 - `radar`: Content Radar research instructions, mode configuration, and package model.
 - `scripts`: local setup and startup scripts.
-- `docs/index.html`: consolidated technical and operational documentation.
+- `docs/index.html`: architecture, versioned contracts, and API reference.
 
 ## Non-negotiable invariants
 
@@ -189,9 +189,11 @@ existing assertion merely to make a change pass.
 
 ## Documentation
 
-Update `docs/index.html` when a change affects installation, configuration,
-architecture, system boundaries, public endpoints, versioned contracts,
-storage locations, user-visible workflows, or operational troubleshooting.
+Update `docs/index.html` when a change affects architecture, system boundaries,
+public endpoints, versioned contracts, or data and configuration models.
+Keep installation and operational procedures in `README.md` and editing
+workflows in the relevant Skills. Keep implementation status out of the
+architecture reference.
 
 Do not create additional phase, status, baseline, or roadmap documents unless
 explicitly requested. Prefer updating the consolidated documentation.

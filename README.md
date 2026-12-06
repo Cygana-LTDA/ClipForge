@@ -31,6 +31,16 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 Abra `http://127.0.0.1:5173`. A API usa
 `http://127.0.0.1:5187`.
 
+Para prévias compostas, o FFmpeg precisa aceitar grafos com
+`-/filter_complex` e oferecer libass, libx264 e AAC. Se o yt-dlp falhar com
+o runtime JavaScript, confira Deno e o setup do worker. O extrator de TikTok
+usa o extra `pin-curl-cffi` do yt-dlp.
+
+A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
+ONNX v1.0 FP32 e seu catálogo de vozes, execute
+`scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN`.
+O script valida os hashes e prepara `.venv-narration` e `models/kokoro`.
+
 ## Fluxos preservados
 
 - upload de MP4, MOV ou MKV com confirmação de autorização;
@@ -116,6 +126,7 @@ npm run lint
 Pop-Location
 
 & .venv/Scripts/python.exe -m pytest worker/tests
+& .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
 ```
 
 Os testes do núcleo cobrem leitura de snapshots, índices globais, contrato de
@@ -125,6 +136,10 @@ revisões, importação, download, mídia, revisão/promoção e fila. Os testes
 Python exercitam agrupamento de palavras e geração de SRT sem executar uma
 transcrição real.
 
+A suíte de Anúncios verticais usa FFmpeg, Node.js, as dependências de
+`skills/clipforge-vertical-ad/renderer` e Chrome ou Edge para os testes de
+render. Os casos de regressão de workspaces dependem dos artefatos locais.
+
 ## Dados locais
 
 Banco, vídeos, transcrições, modelos e renders ficam fora do Git. Os renders
@@ -133,5 +148,13 @@ finais ficam em `Clips\{Nome do Projeto}` e os downloads novos em
 evoluído por migrations; as tabelas e colunas de análises locais permanecem
 para compatibilidade histórica e não devem ser removidas de forma destrutiva.
 
-Consulte a [documentação consolidada](docs/index.html) para arquitetura,
-fluxos, contratos, referência da API, operação e manutenção.
+### Backup e migrations
+
+1. Pare a API antes de copiar ou restaurar o banco.
+2. Preserve o SQLite, o WAL e o SHM do mesmo conjunto, quando presentes, e os
+   originais, transcrições e artefatos referenciados.
+3. Rode a versão nova sobre uma cópia isolada. Verifique a integridade do banco,
+   as revisões atuais, os projetos e as saídas existentes antes de usar a base real.
+
+Consulte a [arquitetura do ClipForge](docs/index.html) para componentes,
+fluxos, contratos, API e persistência.

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080b10">
-  <title>ClipForge — Documentação</title>
+  <title>ClipForge — Arquitetura</title>
   <style>
     :root {
       color-scheme: dark;
@@ -45,6 +45,7 @@
     a:hover { text-decoration: underline; text-underline-offset: .2em; }
     code, pre { font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace; }
     code { color: #c9eaff; font-size: .92em; }
+    :not(pre) > code { overflow-wrap: anywhere; }
     strong { color: #fff; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -129,11 +130,6 @@
       color: var(--text);
       text-decoration: none;
     }
-    .sidebar-foot {
-      margin: 1.2rem .55rem 0;
-      color: var(--faint);
-      font-size: .72rem;
-    }
 
     main {
       width: min(74rem, calc(100% - var(--sidebar)));
@@ -161,29 +157,12 @@
       content: "";
       pointer-events: none;
     }
-    .eyebrow {
-      color: var(--accent);
-      font-size: .75rem;
-      font-weight: 750;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
     h1, h2, h3, h4 { color: #f7f9fc; line-height: 1.22; letter-spacing: -.02em; }
     h1 { max-width: 14ch; margin: .6rem 0 1rem; font-size: clamp(2.2rem, 6vw, 4.5rem); }
     h2 { margin: 0 0 1rem; font-size: clamp(1.65rem, 3vw, 2.35rem); }
     h3 { margin: 2rem 0 .75rem; font-size: 1.25rem; }
     h4 { margin: 1.4rem 0 .4rem; font-size: 1rem; }
     .lead { max-width: 67ch; color: #bec9d9; font-size: 1.05rem; }
-    .meta-row { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.4rem; }
-    .pill {
-      padding: .35rem .7rem;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: rgb(8 11 16 / 55%);
-      color: var(--muted);
-      font-size: .76rem;
-    }
-    .pill.ok { border-color: rgb(94 230 168 / 25%); color: var(--success); }
 
     section.doc-section {
       margin: 0 0 2.2rem;
@@ -194,7 +173,6 @@
       box-shadow: 0 10px 35px rgb(0 0 0 / 12%);
     }
     section.doc-section.search-hidden { display: none; }
-    .section-kicker { margin-bottom: .35rem; color: var(--accent-2); font-size: .72rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
     p, ul, ol { max-width: 78ch; }
     ul, ol { padding-left: 1.25rem; }
     li + li { margin-top: .3rem; }
@@ -255,28 +233,42 @@
       font-size: .68rem;
     }
 
+    .flow-diagram { margin: 1.4rem 0; }
+    .flow-diagram figcaption { margin-bottom: .7rem; color: var(--muted); font-weight: 650; }
     .flow {
       display: flex;
       align-items: stretch;
-      gap: .55rem;
-      margin: 1.25rem 0;
-      overflow-x: auto;
-      padding: .25rem .15rem .75rem;
+      gap: 1.55rem;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
     .flow-step {
+      position: relative;
       display: grid;
-      min-width: 9rem;
-      flex: 1;
-      place-content: center;
-      padding: .85rem;
+      flex: 1 1 0;
+      align-content: center;
+      min-width: 0;
+      margin: 0;
+      padding: .85rem .65rem;
       border: 1px solid var(--border);
       border-radius: .7rem;
       background: linear-gradient(145deg, var(--surface-3), var(--surface-2));
       text-align: center;
+      overflow-wrap: anywhere;
     }
-    .flow-step b { display: block; color: #fff; font-size: .88rem; }
-    .flow-step span { display: block; margin-top: .2rem; color: var(--muted); font-size: .72rem; line-height: 1.35; }
-    .flow-arrow { display: grid; flex: 0 0 auto; place-items: center; color: var(--accent); font-size: 1.25rem; }
+    .flow-step strong { display: block; color: #fff; font-size: .88rem; }
+    .flow-step span { display: block; margin-top: .2rem; color: var(--muted); font-size: .76rem; line-height: 1.35; }
+    .flow-step:not(:last-child)::after {
+      position: absolute;
+      top: 50%;
+      left: calc(100% + .35rem);
+      transform: translateY(-50%);
+      color: var(--accent);
+      line-height: 1;
+      content: "→" / "";
+    }
 
     .table-wrap { margin: 1rem 0; overflow-x: auto; border: 1px solid var(--border); border-radius: .7rem; }
     table { width: 100%; border-collapse: collapse; font-size: .86rem; }
@@ -298,8 +290,8 @@
     .menu-button { display: none; }
 
     @media (max-width: 980px) {
-      .sidebar { transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow); }
-      body.nav-open .sidebar { transform: translateX(0); }
+      .sidebar { visibility: hidden; transform: translateX(-100%); transition: transform .2s ease, visibility .2s; box-shadow: var(--shadow); }
+      body.nav-open .sidebar { visibility: visible; transform: translateX(0); }
       main { width: 100%; margin-left: 0; padding-top: 4.5rem; }
       .menu-button {
         position: fixed;
@@ -318,9 +310,8 @@
     @media (max-width: 720px) {
       .card, .card.wide { grid-column: 1 / -1; }
       section.doc-section { padding: 1.1rem; }
-      .flow { flex-direction: column; overflow: visible; }
-      .flow-step { min-width: 0; }
-      .flow-arrow { transform: rotate(90deg); }
+      .flow { flex-direction: column; }
+      .flow-step:not(:last-child)::after { top: calc(100% + .3rem); left: 50%; transform: translateX(-50%) rotate(90deg); }
     }
     @media print {
       :root { color-scheme: light; }
@@ -328,9 +319,10 @@
       .sidebar, .menu-button, .copy, .back-top { display: none !important; }
       main { width: 100%; margin: 0; padding: 0; }
       .hero, section.doc-section, .card, pre, .flow-step { break-inside: avoid; border-color: #ccc; background: #fff; box-shadow: none; color: #111; }
-      h1, h2, h3, h4, strong, th { color: #111; }
+      h1, h2, h3, h4, strong, th, .flow-step strong { color: #111; }
       code { color: #134e66; }
-      .muted, .lead, .flow-step span { color: #444; }
+      .muted, .lead, .flow-step span, .flow-diagram figcaption { color: #444; }
+      .flow-step:not(:last-child)::after { color: #134e66; }
       a { color: #134e66; }
     }
   </style>
@@ -339,282 +331,202 @@
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   <button class="menu-button" type="button" aria-label="Abrir navegação" aria-expanded="false">☰ Sumário</button>
 
-  <aside class="sidebar" aria-label="Navegação da documentação">
+  <aside class="sidebar" aria-label="Navegação da arquitetura">
     <a class="brand" href="#top">
       <span class="brand-mark">CF</span>
-      <span><strong>ClipForge</strong><span>Documentação técnica</span></span>
+      <span><strong>ClipForge</strong><span>Arquitetura</span></span>
     </a>
-    <input class="search" id="doc-search" type="search" placeholder="Filtrar seções…" aria-label="Filtrar documentação">
-    <nav>
-      <p class="nav-label">Comece aqui</p>
+    <input class="search" id="doc-search" type="search" placeholder="Filtrar seções…" aria-label="Filtrar arquitetura">
+    <nav aria-label="Sumário">
+      <p class="nav-label">Sistema</p>
       <a href="#visao-geral">Visão geral</a>
-      <a href="#inicio-rapido">Início rápido</a>
-      <a href="#arquitetura">Arquitetura</a>
+      <a href="#arquitetura">Componentes e execução</a>
       <p class="nav-label">Fluxos</p>
       <a href="#midia">Entrada de mídia</a>
       <a href="#transcricao">Transcrição</a>
-      <a href="#editorial">Seleção editorial</a>
-      <a href="#producao">Edição e produção</a>
+      <a href="#editorial">Intercâmbio editorial</a>
+      <a href="#producao">Edição e render</a>
+      <a href="#producao-narrativa">Pesquisa e produção narrativa</a>
       <p class="nav-label">Referência</p>
       <a href="#contratos">Contratos</a>
       <a href="#api">API local</a>
-      <a href="#dados">Dados e migrations</a>
+      <a href="#dados">Persistência e recuperação</a>
       <a href="#configuracao">Configuração</a>
-      <a href="#operacao">Operação e diagnóstico</a>
-      <a href="#validacao">Validação</a>
-      <a href="#decisoes">Decisões vigentes</a>
+      <a href="#decisoes">Invariantes</a>
     </nav>
-    <p class="sidebar-foot">Documento consolidado e independente de serviços externos.</p>
   </aside>
 
   <main id="conteudo">
     <header class="hero">
-      <div class="eyebrow">Referência consolidada</div>
-      <h1>ClipForge</h1>
-      <p class="lead">Aplicação local para importar mídia autorizada, transcrever, selecionar momentos editoriais com intercâmbio de arquivos, revisar e renderizar cortes verticais com legendas.</p>
-      <div class="meta-row">
-        <span class="pill ok">Estado: finalizado e testado</span>
-        <span class="pill">API: ASP.NET Core / .NET 10</span>
-        <span class="pill">UI: React 19 + Vite</span>
-        <span class="pill">Dados: SQLite</span>
-        <span class="pill">Mídia: FFmpeg + yt-dlp</span>
-      </div>
+      <h1>Arquitetura do ClipForge</h1>
+      <p class="lead">Componentes locais, fluxos de mídia, contratos e garantias de persistência.</p>
     </header>
 
-    <section class="doc-section" id="visao-geral" data-title="Visão geral estado atual limites">
-      <div class="section-kicker">01 · Produto</div>
+    <section class="doc-section" id="visao-geral" data-title="Visão geral local-first limites responsabilidades">
       <h2>Visão geral</h2>
-      <p>O ClipForge mantém todo o processamento sensível na máquina local. A API coordena armazenamento, fila, transcrição e renderização; o navegador oferece importação, revisão editorial, editor não destrutivo e acompanhamento dos jobs.</p>
+      <p>O ClipForge é uma aplicação <em>local-first</em>. A API mantém projetos e revisões, valida entradas e coordena processos de mídia. SQLite guarda o estado transacional e seus vínculos. O disco guarda arquivos cujo ciclo de vida é controlado pela API ou pela Skill dona do workspace.</p>
       <div class="grid">
-        <article class="card">
-          <h3>Local por padrão</h3>
-          <p class="muted">SQLite, mídia, transcrições, caches e renders ficam fora do Git. Whisper e FFmpeg rodam localmente.</p>
-        </article>
-        <article class="card">
-          <h3>Tempo confiável</h3>
-          <p class="muted">As bordas editoriais usam índices de palavras; timestamps são sempre derivados da revisão local.</p>
-        </article>
-        <article class="card">
-          <h3>Humano no controle</h3>
-          <p class="muted">Download exige autorização. Candidatos precisam de revisão; publicação externa não faz parte do produto.</p>
-        </article>
+        <article class="card"><h3>Origem e autoria</h3><p class="muted">A importação registra a autorização de uso. Mídia original, revisões e resultados confirmados têm identidade própria.</p></article>
+        <article class="card"><h3>Autoridade temporal</h3><p class="muted">Os índices de palavras de uma revisão de transcrição resolvem as bordas do conteúdo falado.</p></article>
+        <article class="card"><h3>Decisão humana</h3><p class="muted">Propostas externas chegam por arquivos versionados. A API valida e registra as decisões sobre candidatos, revisões e entregas locais.</p></article>
       </div>
-      <h3>Capacidades atuais</h3>
-      <ul>
-        <li>upload de MP4, MOV ou MKV e download autorizado de vídeo ou áudio do YouTube, Twitch, TikTok, Instagram, Vimeo e Dailymotion;</li>
-        <li>transcrição atômica com <code>faster-whisper</code>, timestamps por palavra e cache de áudio;</li>
-        <li>intercâmbio editorial por <code>clipforge.analysis-package</code> e <code>clipforge.candidate-import</code>;</li>
-        <li>revisão, ajuste ancorado em palavras, avaliação humana e promoção de candidatos;</li>
-        <li>criação unitária ou em lote, editor versionado, legendas animadas e render assíncrono;</li>
-        <li>importação auditável de métricas reais e preparação aprovada de lotes editoriais;</li>
-        <li>área <strong>Anúncios verticais</strong> sobre os workspaces da Skill de anúncio vertical: escuta assistida, mapa de vozes, trechos e fontes, troca de trilha licenciada por job e prancha de prévia.</li>
-      </ul>
-      <div class="callout warning"><p><strong>Fora de escopo:</strong> o runtime não instala nem consulta Ollama, não chama GPT diretamente, não coleta cookies, não contorna restrições de mídia e não publica em plataformas externas.</p></div>
-      <a class="back-top" href="#top">↑ Voltar ao topo</a>
-    </section>
-
-    <section class="doc-section" id="inicio-rapido" data-title="Início rápido requisitos instalação executar setup start">
-      <div class="section-kicker">02 · Execução</div>
-      <h2>Início rápido</h2>
-      <h3>Requisitos</h3>
-      <div class="grid">
-        <div class="card wide"><strong>Base</strong><p class="muted small">Windows 10/11, .NET SDK 10, Python 3.12, Node.js e npm.</p></div>
-        <div class="card wide"><strong>Mídia</strong><p class="muted small">FFmpeg e ffprobe no <code>PATH</code>; Deno 2+ recomendado para o yt-dlp, com Node.js como fallback.</p></div>
-      </div>
-      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
-powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
-      <p>Abra <a href="http://127.0.0.1:5173">http://127.0.0.1:5173</a>. A API responde em <a href="http://127.0.0.1:5187/api/health">http://127.0.0.1:5187</a>.</p>
-      <div class="callout"><p>O perfil padrão usa Whisper <code>small.en</code>, idioma inglês, CPU/int8, 10 threads e lote 8. O primeiro uso baixa o modelo.</p></div>
+      <p>Os procedimentos de instalação, diagnóstico e testes ficam no <a href="../README.md">README</a>. As Skills mantêm os procedimentos editoriais de cada fluxo.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="arquitetura" data-title="Arquitetura componentes frontend api core worker sqlite ffmpeg fila">
-      <div class="section-kicker">03 · Sistema</div>
-      <h2>Arquitetura</h2>
-      <div class="flow" role="img" aria-label="Frontend chama a API, que coordena o núcleo, o banco e os processos de mídia">
-        <div class="flow-step"><b>React / Vite</b><span>Operação, revisão e editor</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>ASP.NET API</b><span>Contratos, serviços e fila</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Core puro</b><span>Validação e regras determinísticas</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>SQLite + disco</b><span>Estado, mídia e revisões</span></div>
-      </div>
-      <div class="grid">
-        <article class="card wide"><h3>Frontend</h3><p class="muted">O menu compartilhado permanece disponível entre os módulos. A biblioteca de <strong>Projetos</strong> abre em <code>/</code> e reúne os vídeos importados. No módulo <strong>Edição</strong> (<code>/editing</code>), escolha o projeto e acesse fonte, transcrição, candidatos, legendas, cortes e render. O link direto é <code>/editing/{id}</code> e endereços existentes em <code>/projects/{id}</code> continuam abrindo o editor. A Visão geral permanece no menu. A coleta periódica de canais foi desativada. Projetos importados, histórico de descobertas e jobs já autorizados são preservados; Radar e Google Trends têm fluxos próprios. Use <kbd>Tab</kbd> para percorrer os controles e, em tela estreita, abra o <strong>Menu do ClipForge</strong>. Concluída uma importação de vídeo, a biblioteca é atualizada e o aviso oferece <strong>Abrir na edição</strong>. Para operar no navegador, use links e controles pelo nome acessível e confira o estado e a prévia visíveis. As operações da API seguem os contratos existentes. A fonte Exo 2 é servida localmente sob a <a href="../frontend/src/assets/fonts/OFL.txt">licença SIL OFL</a>. Em <code>/vertical-ads</code>, a área Anúncios verticais lê os workspaces da Skill sem renderizar anúncios.</p></article>
-        <article class="card wide"><h3>API</h3><p class="muted">Coordena SQLite, filesystem, yt-dlp, worker Python e FFmpeg. O intercâmbio editorial por arquivo é síncrono; jobs pesados são persistidos.</p></article>
-        <article class="card wide"><h3>ClipForge.Core</h3><p class="muted">Biblioteca sem banco, rede ou processos externos. Valida snapshots e candidatos, mapeia palavras, refina bordas, deduplica e ranqueia.</p></article>
-        <article class="card wide"><h3>Processos</h3><p class="muted"><code>faster-whisper</code> transcreve; FFmpeg inspeciona, extrai áudio, gera legendas e renderiza; yt-dlp consulta e baixa mídia autorizada.</p></article>
-      </div>
-      <h3>Fila consciente de recursos</h3>
-      <div class="table-wrap"><table><thead><tr><th>Lane</th><th>Workers</th><th>Regra</th></tr></thead><tbody>
-        <tr><td>Download</td><td>1</td><td>Limite próprio; não consome o orçamento pesado.</td></tr>
-        <tr><td>Transcrição</td><td>1</td><td>Consome um dos dois slots pesados e tem precedência para evitar starvation.</td></tr>
-        <tr><td>Render</td><td>2</td><td>Até dois simultâneos, ou um junto de uma transcrição.</td></tr>
-        <tr><td>Trilha de anúncio vertical (<code>vertical_ad_music</code>)</td><td>1</td><td>Lane própria com um worker, porque remixes do mesmo workspace gravam na mesma pasta <code>music/&lt;faixa&gt;/</code> da Skill. O remix ocupa um slot de render: não roda junto de dois renders e cede a vez a uma transcrição em espera.</td></tr>
+      <h2>Componentes e execução</h2>
+      <figure class="flow-diagram">
+        <figcaption>Caminho de uma requisição local</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Frontend ou agente</strong><span>React/Vite e clientes da API</span></li>
+          <li class="flow-step"><strong>API ASP.NET Core</strong><span>Valida o contrato e coordena a operação</span></li>
+          <li class="flow-step"><strong>Serviço de aplicação</strong><span>Usa o núcleo, a persistência ou a fila conforme o pedido</span></li>
+        </ol>
+      </figure>
+      <div class="table-wrap"><table><thead><tr><th>Componente</th><th>Responsabilidade</th></tr></thead><tbody>
+        <tr><td><code>frontend/</code></td><td>Interface React/Vite. Acessa o sistema pela API local. Projetos e fluxos têm URLs próprias, como <code>/editing/{id}</code>, <code>/motion</code> e <code>/vertical-ads</code>. Links históricos em <code>/projects/{id}</code> continuam resolvendo para a edição.</td></tr>
+        <tr><td><code>ClipForge.Api</code></td><td>Expõe contratos HTTP, valida entrada, coordena EF Core/SQLite e disco, agenda trabalho e acompanha processos filhos.</td></tr>
+        <tr><td><code>ClipForge.Core</code></td><td>Regras puras de domínio. Valida documentos, projeta relógios e operações, refina bordas e aplica ranking. Recebe entradas da API sem acessar rede, disco, banco ou processos de mídia.</td></tr>
+        <tr><td><code>worker/</code> e processos locais</td><td><code>faster-whisper</code> transcreve. Kokoro gera narração. FFmpeg e ffprobe processam e inspecionam mídia. yt-dlp resolve e baixa conteúdo autorizado. Chromium compõe quadros em Carrossel e Anúncios.</td></tr>
+        <tr><td>SQLite e arquivos</td><td>O banco registra estado, referências, jobs e decisões. Arquivos de mídia, pacotes, caches e recibos ficam no disco. <a href="#dados">Modelo de persistência</a></td></tr>
       </tbody></table></div>
-      <p>Jobs em execução voltam para <code>queued</code> após reinício. Jobs legados <code>analyze</code> pendentes são cancelados sem apagar análises ou candidatos históricos.</p>
-      <h3>Experimentos de produção narrativa</h3>
-      <p>O <a href="production-roadmap.md">roadmap de produção narrativa</a> registra as decisões, medições e aprovações de cada marco. O <a href="../skills/clipforge-milestone-zero-benchmarks/SKILL.md">Marco 0</a> mede voz e processamento de mídia em <code>artifacts/milestone-0/</code>. O <a href="../skills/clipforge-long-form-design-spike/SKILL.md">Marco 0B</a> exercita um editor descartável em <code>artifacts/milestone-0b/</code>.</p>
-      <p>O protótipo narrativo usa Story view e Timeline view em React, com proxies e mídias de teste locais. O <a href="../skills/clipforge-vertical-pilot/SKILL.md">piloto vertical 0C</a> exercita corte, enquadramento, música e legendas por uma API isolada em <code>artifacts/milestone-0c/</code>. O mesmo plano FFmpeg gera prévia, folha de contato e render a partir de uma revisão imutável.</p>
-      <h3>Fundação da produção narrativa</h3>
-      <p>No menu, abra <strong>Produção narrativa</strong> em <code>/production</code>. Crie um briefing com título, audiência e duração-alvo. O formato inicial é 16:9 em inglês. Reabra por <code>/production/{id}</code> para revisar, aprovar, rejeitar ou cancelar conforme as capacidades indicadas pela API. Uma nova revisão conserva a última aprovação, e uma produção cancelada continua disponível para consulta. A <a href="../skills/clipforge-production-manager/SKILL.md">Skill de produção</a> descreve o fluxo por API, a retomada e a revisão humana.</p>
-      <h3>Radar de Conteúdo</h3>
-      <p>Abra <strong>Radar de Conteúdo</strong> no menu principal ou acesse <code>/radar</code> no frontend local. Os modos Lotus, Clipes e Canal Dark usam <a href="../radar/AGENTS.md">instruções próprias de pesquisa</a> e configurações editáveis em <code>radar/config/</code>. O agente usa o navegador para consultar fontes, registrar as janelas de 24 horas, 7 dias e 30 dias quando disponíveis e anexar dados ou exportações oficiais. Use a <a href="../skills/clipforge-content-radar/SKILL.md">skill Radar de Conteúdo</a> para repetir a pesquisa e conferir cada etapa.</p>
-      <p>Em <strong>Importar pesquisa</strong>, escolha um pacote JSON, use <strong>Validar pacote</strong> e confira os efeitos antes de <strong>Adicionar ao Radar</strong>. O banco reúne as fichas mais recentes por modo e chave. Combine os filtros de modo, data da pesquisa, plataforma das evidências, prioridade, dificuldade e status de produção. Cada ficha mostra as fontes observadas e o cálculo da nota editorial. O histórico oferece o relatório, o pacote original, as limitações, os arquivos brutos e os roteiros vinculados às fichas.</p>
-
-      <p>No Histórico do Radar, expanda <strong>Referências em vídeo</strong> na rodada. O painel usa os links diretos registrados como evidência observada e não oferece páginas de busca ou de perfis. Selecione os vídeos, escolha MP4 ou MP3 e confirme a autorização de cada item. O aplicativo prepara <code>briefing.md</code> e <code>manifesto.json</code> com fonte, contexto editorial e autorização, e baixa os itens na fila existente. O histórico mostra o progresso e permite cancelar ou repetir um item. A pasta fica separada dos projetos de edição e do pacote de pesquisa original.</p>
-
-      <h3>Oportunidades e planejamento de vídeos</h3>
-      <p>Abra <strong>Oportunidades</strong> para cadastrar um tema, filtrar observações por origem ou região, conferir os sinais do ranking e registrar a decisão humana. A coleta opcional do Google Trends usa RSS. O vidIQ entra por pacote local de observações, com créditos e custos preservados quando informados. Em <strong>Comparar observações</strong>, confira a evolução da métrica e a composição do ranking. O volume do Trends indica o mínimo da faixa informada. Dados ausentes ficam como lacunas. Veja a <a href="../skills/clipforge-opportunity-researcher/SKILL.md">Skill de oportunidades</a>.</p>
-      <p>Abra <strong>Planejamento</strong> em <code>/production/planning</code> para organizar as pautas em um quadro Kanban. Comece pelo título e tema, depois registre a série, data-alvo, roteiro de trabalho, notas, materiais e checklist. O cartão abre uma ficha com link próprio, exportação de contexto e histórico. Em <strong>Sugestões de pauta</strong>, selecione Oportunidades ou Radar de Conteúdo e preencha a ficha a partir dos dados registrados. A pauta nasce ao confirmar <strong>Criar pauta</strong>. Uma sugestão do Radar leva o identificador da pesquisa e o link do briefing para os materiais. As mudanças de coluna também estão disponíveis pelo teclado.</p>
-      <p>A confirmação humana da revisão atual habilita o encaminhamento quando a pauta tem os dados do briefing. A produção criada dá acesso à revisão exata da pauta, aos materiais e ao roteiro de trabalho. Para continuar por API, use a <a href="../skills/clipforge-video-planner/SKILL.md">Skill de planejamento</a> com prévia, identidade do agente, chave idempotente e consulta de confirmação.</p>
-      <h3>Pesquisa e roteiro em inglês</h3>
-      <p>No detalhe da produção, aprove o briefing e exporte o pacote de pesquisa. O pacote inclui a revisão encaminhada da pauta quando houver vínculo. Importe o dossiê, confira as fontes e os trechos de evidência e resolva conflitos e lacunas em uma nova revisão antes de aprovar. A aprovação de pesquisa habilita o pacote de roteiro com o rascunho de trabalho e o dossiê aprovado.</p>
-      <p>Você pode importar um pacote JSON ou usar <strong>Importar roteiro de texto</strong> com TXT, Markdown e outros arquivos legíveis em UTF-8 ou UTF-16 com marca de codificação. Organize os quatro blocos, classifique os parágrafos, vincule afirmações do dossiê e valide a prévia. O texto usa o mesmo contrato de revisão e a mesma aprovação humana do JSON. A revisão de roteiro divide o texto em gancho, desenvolvimento, desfecho e conclusão. Trechos factuais apontam para afirmações verificadas da revisão de pesquisa vinculada. Leia os trechos, confira as fontes e o glossário de pronúncia e confirme a decisão editorial. A previsão soma as pausas declaradas ao tempo estimado de fala. Consulte a <a href="../skills/clipforge-research-dossier/SKILL.md">Skill de pesquisa</a> e a <a href="../skills/clipforge-english-scriptwriter/SKILL.md">Skill de roteiro em inglês</a>.</p>
-      <h3>Narração e acervo visual</h3>
-      <p>Com a revisão vigente do roteiro aprovada, crie um perfil de voz, confira a prévia da geração e inicie o job. Ouça a narração completa e os WAVs por parágrafo. A regeneração cria outra revisão, reaproveita o áudio dos trechos elegíveis e preserva os WAVs anteriores. As aprovações de cada trecho e da narração completa são decisões humanas. Consulte a <a href="../skills/clipforge-narration-producer/SKILL.md">Skill de narração</a>.</p>
-      <p>Em <strong>Assets visuais</strong>, vincule ao parágrafo um material local com autoria, licença e autorização. O ClipForge guarda uma cópia identificada por hash e oferece créditos por cena. Pexels e Pixabay são opcionais e a busca passa pela API local. A aquisição exige confirmação de direitos e a escolha fica no histórico. Consulte a <a href="../skills/clipforge-visual-asset-curator/SKILL.md">Skill de curadoria visual</a>.</p>
-      <h3>Timeline, prévia e render narrativo</h3>
-      <p>Com a narração atual aprovada e um asset visual confirmado para cada trecho, crie a revisão da timeline em <code>/production/{id}</code>. A narração fixa a ordem, o texto, a duração da fala e as pausas. Ajuste corte, recorte, movimento, keyframes e transição para preto por cena. Novas revisões narrativas são salvas sem música. Revisões, faixas e créditos históricos continuam disponíveis.</p>
-      <p>O FFmpeg usa a mesma revisão para prévia (960×540) e render final (1920×1080), ambos a 30 fps. A legenda de cada parágrafo aparece durante a fala. Arquivos intermediários são validados e reaproveitados por cena. A aprovação humana do render final vigente fica no histórico. Uma revisão nova ou um job interrompido preserva o vídeo já aprovado. Consulte as Skills de <a href="../skills/clipforge-timeline-editor/SKILL.md">edição de timeline</a> e <a href="../skills/clipforge-production-renderer/SKILL.md">render narrativo</a>.</p>
-      <h3>Pacote editorial para upload manual</h3>
-      <p>Com o roteiro atual aprovado, use <strong>Pacote editorial</strong> para preparar e escolher variantes de título, descrição e thumbnail em inglês. Escolha palavras-chave pertinentes e registre o disclosure quando se aplicar. Após aprovação do render final, confira o frame da thumbnail e as fontes, créditos e licenças da saída. A aprovação editorial confirma quatro itens do checklist para esse vídeo.</p>
-      <p>O ZIP inclui <code>video.mp4</code>, <code>metadata.json</code>, <code>thumbnail.png</code>, <code>provenance.json</code> e <code>manifest.json</code>. O PNG usa o frame central da cena escolhida e o texto sugerido fica nos metadados. O manifesto identifica as revisões e o SHA-256 de cada arquivo. O recibo registra o SHA-256 do ZIP. O pacote fica disponível para upload manual. Consulte a <a href="../skills/clipforge-publication-packager/SKILL.md">Skill de empacotamento</a> e a <a href="../skills/clipforge-production-end-to-end/SKILL.md">Skill do fluxo completo</a>.</p>
+      <h3>Fila e isolamento de recursos</h3>
+      <figure class="flow-diagram">
+        <figcaption>Ciclo de um job de mídia</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Pedido validado</strong><span>Persiste estado e parâmetros</span></li>
+          <li class="flow-step"><strong>Fila por tipo</strong><span>Reserva recursos e reivindica o job</span></li>
+          <li class="flow-step"><strong>Processamento</strong><span>Propaga cancelamento e valida a saída</span></li>
+          <li class="flow-step"><strong>Resultado confirmado</strong><span>Grava recibo e conclui o job</span></li>
+        </ol>
+      </figure>
+      <p>O download tem fila própria. Transcrição e narração compartilham a reserva para modelos. Render de corte, render narrativo e de carrossel, revisão de sequência e remix de anúncios passam pelo orçamento de render. A revisão de sequência e o remix de anúncios têm um consumidor cada. Os limites gerais ficam em <a href="#configuracao">Configuração</a>.</p>
+      <p>A reivindicação e o cancelamento na fila fazem transições condicionais no SQLite. O cancelamento ativo alcança os processos filhos. Após reinício, jobs interrompidos retornam à fila e podem recuperar uma saída já selada. Jobs legados de análise local são encerrados com preservação dos registros históricos.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="midia" data-title="Entrada mídia upload youtube twitch tiktok instagram vimeo dailymotion download áudio mp3 yt-dlp autorização">
-      <div class="section-kicker">04 · Fluxo</div>
       <h2>Entrada de mídia</h2>
-      <div class="flow" role="img" aria-label="Fluxo de entrada autorizada de mídia">
-        <div class="flow-step"><b>Fonte autorizada</b><span>Arquivo ou link de vídeo</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Inspeção</b><span>Metadados e dependências</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Job persistido</b><span>Progresso e cancelamento</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Resultado</b><span>Projeto de vídeo ou arquivo MP3</span></div>
-      </div>
-      <h3>Upload</h3>
-      <p>O upload aceita MP4, MOV e MKV mediante confirmação de autorização. O backend inspeciona o arquivo e cria o projeto apenas dentro dos limites configurados.</p>
-      <h3>Download por link</h3>
-      <p>Em <strong>Importar mídia → Link de vídeo</strong>, consulte um vídeo do YouTube, VOD ou clipe da Twitch, vídeo do TikTok (link direto ou curto), ou Reel ou post de vídeo do Instagram. Escolha <strong>Vídeo (MP4)</strong> para criar um projeto ou <strong>Só áudio (MP3)</strong> para baixar um arquivo independente. Confirme a autorização antes de iniciar.</p>
-      <ul>
-        <li>yt-dlp roda com <code>--no-config</code> e contratos JSON para metadados e progresso;</li>
-        <li>links precisam ser de publicações individuais em uma das plataformas aceitas. A disponibilidade depende do acesso que a plataforma oferece à publicação;</li>
-        <li>o extra <code>pin-curl-cffi</code> do yt-dlp instala o cliente HTTP usado pelo extrator do TikTok. Execute o setup novamente se estiver atualizando um ambiente existente;</li>
-        <li>Deno é o runtime JavaScript preferido; Node.js é o fallback;</li>
-        <li>download e pós-processamento têm fases separadas na interface;</li>
-        <li>watchdogs detectam transferência parada, preservam cancelamento e permitem retomada;</li>
-        <li>uma live do YouTube já iniciada usa <code>--live-from-start</code> para tentar recuperar o histórico ainda exposto pela plataforma; o modo é experimental, pode ficar limitado pela janela DVR e pode acompanhar a transmissão até ela terminar;</li>
-        <li>lives agendadas continuam bloqueadas até entrarem no estado <code>is_live</code>;</li>
-        <li>arquivos novos terminam em <code>Clips\Originais\{videoId}.mp4</code>; fontes antigas em <code>videos\</code> continuam válidas.</li>
-      </ul>
-      <p>Em Projetos, abra <strong>Importar vídeo</strong> e escolha <strong>Links de vídeo</strong>. Cole até 20 links, um por linha, e escolha MP3 ou MP4 para cada item. Selecione o tipo de autorização e confirme o uso de cada vídeo. Links inválidos ou sem confirmação são recusados individualmente. A fila processa os demais e mantém progresso, cancelamento e reenvio por item. Reabra a importação e use <strong>Lotes recentes</strong> para acompanhar os jobs após fechar a janela ou reiniciar o aplicativo.</p>
-      <p>A fila de downloads também executa os jobs de áudio. O yt-dlp prioriza uma faixa separada e extrai o som com FFmpeg quando a fonte oferece apenas o vídeo com áudio. Ao concluir, use <strong>Salvar MP3</strong> na janela de importação. Jobs de áudio já ativos ou concluídos, com o arquivo presente no segundo caso, são reutilizados pela identidade do vídeo.</p>
-      <p>A escrita intermediária ocorre no diretório temporário de downloads. O MP4 final e o <code>info.json</code> são promovidos ao destino de originais. O MP3 validado fica disponível com o recibo do job em <code>data/audio-downloads/{jobId}/</code>.</p>
-      <div class="callout danger"><p><strong>Responsabilidade de uso:</strong> importe somente conteúdo que você pode baixar e reutilizar conforme os termos da fonte e a legislação aplicável. O ClipForge não usa cookies nem tenta contornar login, região ou remoção.</p></div>
+      <figure class="flow-diagram">
+        <figcaption>Fluxo de uma fonte autorizada</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Arquivo ou link</strong><span>Confirmação de autorização</span></li>
+          <li class="flow-step"><strong>Inspeção</strong><span>Tipo, identidade e metadados da fonte</span></li>
+          <li class="flow-step"><strong>Ingestão</strong><span>Upload local ou job persistido de download</span></li>
+          <li class="flow-step"><strong>Artefato validado</strong><span>Original vinculado ao projeto ou MP3 com recibo</span></li>
+        </ol>
+      </figure>
+      <p>O upload aceita MP4, MOV e MKV. Para links, a API valida a plataforma e o tipo de URL antes de invocar o yt-dlp. Há suporte a links individuais de YouTube, Twitch, TikTok, Instagram, Vimeo e Dailymotion. O processo usa <code>--no-config</code>, protocolo JSON para metadados e progresso e um runtime JavaScript local. A disponibilidade da mídia depende do acesso oferecido pela fonte.</p>
+      <p>Pedidos em lote guardam autorização, formato e identidade do job por item. Uma falha em um item permite continuar os demais. A fila acompanha transferência e pós-processamento separadamente e pode reaproveitar parciais compatíveis. A coleta de uma live iniciada no YouTube usa <code>--live-from-start</code> dentro da janela DVR exposta pela plataforma.</p>
+      <p>Downloads de vídeo gravam temporários antes de promover o MP4 e seus metadados para <code>Clips/Originais/</code>. Projetos históricos podem apontar para <code>videos/</code>. O MP3 avulso permanece no armazenamento do job. O mesmo cache de identidade permite reaproveitar pedidos de áudio equivalentes quando o arquivo validado está presente.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="transcricao" data-title="Transcrição whisper revisão cache áudio timestamps palavras atômica">
-      <div class="section-kicker">05 · Fluxo</div>
       <h2>Transcrição</h2>
-      <div class="flow" role="img" aria-label="Fluxo atômico de transcrição">
-        <div class="flow-step"><b>Vídeo-fonte</b><span>SHA-256 completo</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Áudio PCM</b><span>mono, 16 kHz, s16le</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Whisper</b><span>palavras, tempos e confiança</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Revisão validada</b><span>promovida como atual</span></div>
-      </div>
-      <p>O cache de áudio usa a identidade SHA-256 do vídeo e é revalidado por manifesto, hash e ffprobe. Uma mudança na fonte cria outra identidade. Retranscrições escrevem em diretório próprio e só substituem o ponteiro da revisão atual depois de passarem pela validação.</p>
-      <ul>
-        <li>falha do worker ou snapshot inválida preserva a revisão anterior;</li>
-        <li>revisões são imutáveis e mantêm índices globais de palavras;</li>
-        <li>transcrições e caches não entram no Git;</li>
-        <li>hotwords, modelo, idioma, threads e lote ficam no bloco <code>Worker</code>.</li>
-      </ul>
+      <figure class="flow-diagram">
+        <figcaption>Geração de uma revisão de transcrição</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Mídia original</strong><span>Identidade SHA-256 da fonte</span></li>
+          <li class="flow-step"><strong>Cache de áudio</strong><span>PCM mono, 16 kHz, s16le</span></li>
+          <li class="flow-step"><strong>Worker Whisper</strong><span>Palavras, tempos e confiança</span></li>
+          <li class="flow-step"><strong>Snapshot validado</strong><span>Revisão imutável e ponteiro atual</span></li>
+        </ol>
+      </figure>
+      <p>O cache de áudio usa o SHA-256 do vídeo e é revalidado por manifesto, hash e ffprobe. Uma mudança na fonte produz outra identidade. Cada retranscrição escreve em seu próprio diretório. A API troca o ponteiro atual após validar o snapshot inteiro, preservando as revisões anteriores e seus índices globais.</p>
+      <p>O perfil de execução, modelo, idioma, hotwords, threads e tamanho de lote ficam no bloco <code>Worker</code>. Os tempos medidos pertencem à revisão que os gerou.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="editorial" data-title="Seleção editorial GPT arquivo análise candidatos revisão aprovação promoção qualidade">
-      <div class="section-kicker">06 · Fluxo</div>
-      <h2>Seleção editorial</h2>
-      <div class="flow" role="img" aria-label="Intercâmbio editorial por arquivos">
-        <div class="flow-step"><b>Revisão atual</b><span>snapshot validada</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>analysis-package v1</b><span>download manual</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Skill 1.2.0</b><span>seleção em duas passagens</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>candidate-import v2</b><span>importação manual</span></div><div class="flow-arrow">→</div>
-        <div class="flow-step"><b>Revisão humana</b><span>aprovar, rejeitar ou ajustar</span></div>
-      </div>
-      <p>O pacote leva palavras indexadas e seus timestamps medidos. O retorno informa apenas índices globais; o backend confere identidade, revisão e hash antes de derivar tempos, refinar bordas, deduplicar e persistir.</p>
-      <h3>Responsabilidades</h3>
-      <div class="grid">
-        <article class="card wide"><h4>Skill editorial</h4><p class="muted small">Cobre a cronologia, escolhe intervalos autossuficientes, classifica a estrutura narrativa, apresenta evidências internas e justifica scores.</p></article>
-        <article class="card wide"><h4>ClipForge</h4><p class="muted small">É autoridade sobre schema, identidade, palavras, duração, timestamps, bordas, deduplicação, persistência, revisão e renderização.</p></article>
-      </div>
-      <h3>Revisão e qualidade</h3>
-      <p>Cada alteração de estado ou borda cria um <code>CandidateReviewEvent</code> append-only. Avaliações humanas usam notas de 1 a 5 para completude, gancho, payoff e bordas, além de redundância e motivos fechados. Relatórios usam a avaliação mais recente por candidato e avaliador, mas preservam o histórico.</p>
-      <div class="callout"><p>Somente um candidato aprovado e pertencente à revisão atual pode ser promovido. A promoção é idempotente, cria um único <code>Clip</code> e os endpoints de aprovação ou promoção agendam seu render automaticamente, sem autorizar publicação externa.</p></div>
+      <h2>Intercâmbio editorial</h2>
+      <figure class="flow-diagram">
+        <figcaption>Ciclo de um candidato editorial</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Transcrição fixada</strong><span>ID, hash e índices globais</span></li>
+          <li class="flow-step"><strong>Pacote de análise</strong><span>Exportação por arquivo versionado</span></li>
+          <li class="flow-step"><strong>Skill editorial</strong><span>Propostas com evidências por palavra</span></li>
+          <li class="flow-step"><strong>Importação validada</strong><span>Bordas resolvidas localmente</span></li>
+          <li class="flow-step"><strong>Revisão humana</strong><span>Decisão registrada e eventual promoção</span></li>
+        </ol>
+      </figure>
+      <p>O intercâmbio usa <code>clipforge.analysis-package</code> v1 e <code>clipforge.candidate-import</code> v2, com leitura de v1. A <a href="../skills/clipforge-editorial-selection/SKILL.md">Skill editorial</a> trabalha fora do runtime. O Core valida schema, identidade, índices e limites, e resolve tempo e deduplicação. A API aplica a importação atomicamente e mantém a proveniência.</p>
+      <p>Cada mudança de estado ou borda gera um <code>CandidateReviewEvent</code> append-only. A promoção verifica a decisão humana e a revisão atual, reutiliza um <code>Clip</code> na repetição do mesmo pedido e agenda seu render. Métricas observadas chegam por pacote de importação e preservam a origem da observação.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="producao" data-title="Edição produção render clip lote legendas captions motion graphics FFmpeg">
-      <div class="section-kicker">07 · Fluxo</div>
-      <h2>Edição e produção</h2>
-      <p>Use a <a href="../skills/clipforge-editorial-editing/SKILL.md">Skill de edição editorial</a> para orientar decisões de gancho, roteiro, enquadramento e revisão do áudio exportado. Ela reúne as três versões do piloto da picape como estudo de caso.</p>
-      <h3 id="sequencia-edicao">Sequência de edição</h3>
-      <p>Em <strong>Edição → Sequência</strong>, nomeie a versão e use o <strong>Original inteiro</strong> ou escolha <strong>Revisões salvas de cortes</strong>. Adicione as revisões na ordem da montagem. Para incluir um corte sem revisão salva, primeiro abra o editor desse corte e salve a edição. <strong>Salvar versão</strong> registra a sequência e a torna atual.</p>
-      <p>O <strong>Histórico de versões</strong> abre cada versão por um link estável em <code>/editing/{id}?sequenceRevision={revisionId}#editing-sequence</code>. Use <strong>Definir como atual</strong> para escolher a base da montagem. Na seção <strong>Montagem</strong>, selecione uma operação e o trecho ou a faixa, informe as bordas e escolha <strong>Adicionar ao lote</strong>. Todos os campos e ações funcionam pelo teclado. Use <strong>Simular lote</strong> para conferir a duração, as mudanças e a timeline proposta. Use <strong>Aplicar lote</strong> para gravar. Para referenciar um trecho criado no mesmo lote, simule antes de adicionar a operação que o usa.</p>
-      <p>Em <strong>Inspecionar faixa</strong> e <strong>Item da faixa</strong>, confira quadros, amostras, PTS, fades e legendas. <strong>Ver trecho no original</strong> reproduz a fonte. Para ajustar uma fala, escolha <strong>Índices de palavras</strong> no trim ou na inserção, consulte a revisão de transcrição e informe o primeiro e o último índice. <strong>Desfazer última montagem</strong> gera uma versão que restaura a montagem anterior. A prévia e a exportação de cada corte continuam no editor de corte.</p>
-      <h3 id="acabamento-sequencia">Acabamento de imagem e áudio</h3>
-      <p>Em <strong>Montagem</strong>, use <strong>Compor e tratar imagem</strong>, <strong>Automatizar áudio do trecho</strong>, <strong>Estilizar título e legendas</strong> ou <strong>Mixar faixa de áudio</strong>. O preset de imagem preenche os parâmetros, que podem ser ajustados antes de adicionar a operação ao lote. A tipografia começa com os modelos de título na área segura e legenda limpa. A janela sobreposta usa fundo transparente e pode ser roteada para uma faixa de vídeo acima da principal. As faixas são compostas na ordem em que foram adicionadas.</p>
-      <p>Simule o lote, confira o diff e aplique a versão. Abra <strong>Prévia e QC</strong> da nova versão para verificar o quadro, comparar com o original ou a revisão anterior, ouvir a mixagem e exportar. A faixa <strong>Títulos</strong> permite isolar o texto gráfico. As legendas preservam os cues e seus tempos. Os títulos são grafismos do trecho, independentes da transcrição.</p>
-      <div class="table-wrap"><table><thead><tr><th>Aplicação</th><th>Parâmetros, unidades e limites</th></tr></thead><tbody>
-        <tr><td>Composição</td><td><code>fit</code> encaixa e <code>fill</code> preenche com recorte central. Fundo <code>blur</code>, <code>black</code> ou <code>transparent</code>. Recortes <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code> em fração da dimensão da fonte, de 0 a 0,9. Cada eixo preserva pelo menos 10%.</td></tr>
-        <tr><td>Transformação</td><td><code>x</code> de −1080 a 1080 px e <code>y</code> de −1920 a 1920 px, relativos ao centro. <code>scaleX</code> e <code>scaleY</code> de 0,1 a 2. <code>anchorX</code> e <code>anchorY</code> de 0 a 1 no quadro lógico do foreground encaixado, com 0,5 no centro. <code>rotation</code> de −180° a 180°, positiva no sentido horário. <code>opacity</code> de 0 a 1 para a camada, incluindo seu fundo.</td></tr>
-        <tr><td>Tratamento de imagem</td><td><code>brightness</code> de −0,5 a 0,5 em deslocamento normalizado de luma, <code>contrast</code> de 0,5 a 2 e <code>saturation</code> de 0 a 2 em fatores. O desfoque gaussiano estático <code>blur</code> tem sigma de 0 a 16 px na fonte após conversão para o formato do filtro. Brilho, contraste e saturação usam o filtro FFmpeg <code>eq</code> e precedem o enquadramento. O fundo desfocado é derivado da imagem tratada.</td></tr>
-        <tr><td>Transição de entrada</td><td>Corte direto com <code>transition: null</code>, <code>dissolve</code>, <code>slide-left</code>, <code>slide-right</code>, <code>dip-black</code> ou <code>dip-white</code>. Use de 2 a 60 quadros, até a duração do trecho, e uma curva do conjunto abaixo. Se houver um trecho adjacente na mesma faixa, seu último quadro fica congelado durante a entrada. Isolar um item exclui o quadro anterior. As transições ocupam o começo do trecho de entrada. Os PTS de origem, o áudio e a duração de saída seguem suas rotas.</td></tr>
-        <tr><td>Tipografia</td><td>Título de 1 a 200 caracteres e estilo de legenda opcional. Famílias locais <code>sans</code>, <code>serif</code> e <code>mono</code>, peso regular ou negrito, tamanho inteiro de 24 a 140 px, cor <code>#RRGGBB</code>, alinhamento esquerda, centro ou direita, contorno e sombra de 0 a 12 px, fundo opcional e espaçamento de −4 a 16 px. A posição absoluta usa <code>x</code> de 0 a 1080 e <code>y</code> de 0 a 1920 px. Quebras de linha podem ser explícitas. Títulos aceitam quadros-chave de posição e opacidade em trechos de até 300 quadros. Trechos mais longos aceitam um valor fixo por parâmetro. Uma família pedida que não esteja disponível no catálogo local usa a sans. A receita registra a impressão digital do ambiente e dos arquivos de fonte selecionados.</td></tr>
-        <tr><td>Mixagem</td><td><code>gain</code> de −60 a +12 dB por trecho e por faixa, <code>pan</code> de −1 a +1 em balanço estéreo e <code>muted</code> por faixa. 0 mantém o balanço original. −1 remove o canal direito e +1 remove o esquerdo. O ganho soma em dB ao ganho histórico e os balanços se multiplicam por canal. O preset de fundo usa −18 dB. A automação de trecho é amostrada a 48 kHz antes do recorte da janela de revisão. A soma float precede o AAC e o QC mede clipping nessa soma.</td></tr>
+      <h2>Edição e render</h2>
+      <h3 id="sequencia-edicao">Cortes e sequência de edição</h3>
+      <figure class="flow-diagram">
+        <figcaption>Da revisão ao artefato da sequência</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Fonte e cortes salvos</strong><span>Original identificado e EditRevision fixada</span></li>
+          <li class="flow-step"><strong>Versão da sequência</strong><span>Trilhas, itens e relógios em documento imutável</span></li>
+          <li class="flow-step"><strong>Plano de composição</strong><span>Projeção compartilhada de imagem, som e legendas</span></li>
+          <li class="flow-step"><strong>Job de revisão</strong><span>Prévia, percepção, QC ou exportação</span></li>
+          <li class="flow-step"><strong>Artefato e recibo</strong><span>Assinatura pela revisão, parâmetros e insumos</span></li>
+        </ol>
+      </figure>
+      <p>A <code>EditRevision</code> guarda enquadramento, áudio e cues de um corte. A prévia e o render do corte consomem a mesma revisão. A sequência projeta o original inteiro ou cortes versionados em trilhas com IDs estáveis. Cada documento se vincula ao original e carrega a referência exata à transcrição quando a edição depende de palavras.</p>
+      <p>Montagem e acabamento entram pelo contrato <code>clipforge.sequence-operations</code>. A simulação e a aplicação usam a mesma projeção. A aplicação verifica a revisão atual esperada e grava atomicamente uma nova versão. O histórico mantém a versão anterior acessível. <a href="#api-montagem-sequencia">Contrato de montagem</a></p>
+      <h3 id="acabamento-sequencia">Acabamento de imagem, áudio e texto</h3>
+      <p>O documento v3 acrescenta tratamento de vídeo e áudio, estilos de texto e mixagem. Os valores e curvas ficam na revisão, de forma que prévia e exportação compilam a mesma composição. Vídeo, títulos e legendas usam quadros de saída a 30 fps. Áudio usa amostras a 48 kHz. Os originais preservam PTS e bases de tempo nativas.</p>
+      <div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Parâmetros de composição</th></tr></thead><tbody>
+        <tr><td>Enquadramento</td><td><code>fit</code> ou <code>fill</code>, fundo preto, desfocado ou transparente e recorte fracionário por borda. A posição é relativa ao centro do quadro lógico.</td></tr>
+        <tr><td>Transformação e imagem</td><td>Posição em pixels, escala de 0,1 a 2 por eixo, âncora normalizada, rotação de −180° a 180° e opacidade de 0 a 1. Brilho, contraste e saturação precedem a composição. O desfoque gaussiano estático usa sigma de até 16 px na fonte.</td></tr>
+        <tr><td>Transições</td><td>Dissolução, deslize ou dip para preto ou branco. Ocupam de 2 a 60 quadros no início do trecho, com curva e a contribuição adjacente especificadas pelo plano.</td></tr>
+        <tr><td>Texto</td><td>Títulos independentes dos cues. Estilo tipográfico com variantes locais <code>sans</code>, <code>serif</code> e <code>mono</code>, 12 a 140 px, posição, alinhamento, contorno, sombra e espaçamento. O ambiente de fontes participa da identidade do resultado.</td></tr>
+        <tr><td>Mixagem</td><td>Ganho de −60 a +12 dB por trecho e faixa. Balanço de −1 a 1 e silêncio por faixa. A soma em float precede a medição de clipping e a codificação.</td></tr>
       </tbody></table></div>
-      <p>Um quadro-chave tem <code>frame</code> inteiro relativo ao início do trecho, <code>value</code> na unidade do parâmetro e <code>curve</code> para o intervalo que segue. Use de 1 a 12 chaves crescentes e únicas por parâmetro. Há curvas <code>hold</code>, <code>linear</code>, <code>ease-in</code>, <code>ease-out</code> e <code>ease-in-out</code>. O valor da borda mais próxima é mantido fora do intervalo de chaves. Após trim ou divisão, o documento preserva a fase da curva no intervalo restante. Uma nova operação de acabamento substitui o grupo editado com as chaves relativas ao novo trecho. Uma transição só acompanha a parte que preserva o início original e é encurtada se necessário.</p>
-      <h3>Prévia e controle de qualidade da sequência</h3>
-      <p>Abra uma versão da sequência e use <strong>Prévia e QC</strong>. Gere um quadro, um trecho MP4, uma prancha ou o áudio WAV. Selecione <strong>Faixa da prévia</strong> e <strong>Item isolado</strong> para observar apenas a contribuição escolhida. Em <strong>Comparação lado a lado</strong>, a composição fica à esquerda e o original ou outra revisão do projeto fica à direita. Ambos usam o mesmo número de quadro de saída.</p>
-      <p>Em <strong>Percepção assistida</strong>, analise até 30 segundos por execução. Abra cada alerta para comparar os quadros, verificar o intervalo e a origem, ou usar <strong>Preparar escuta do intervalo</strong> para configurar um WAV. Selecione uma decisão, acrescente uma nota quando necessário e use <strong>Registrar decisão</strong>. O histórico e o link do alerta continuam disponíveis ao reabrir a revisão. Para editar a montagem, use as operações da sequência e gere uma nova revisão.</p>
-      <p>Em <strong>Redução de ruído (A/B)</strong>, escolha até 30 segundos de mixagem ou isole uma faixa ou um item de áudio. Escute <strong>Antes da redução</strong> e <strong>Com redução de ruído</strong> nos mesmos pontos. Confira as pausas, consoantes e emendas. O link da comparação retoma os WAV da versão escolhida. A redução é aplicada apenas à escuta. Ajustes de montagem e mixagem continuam pelo lote de operações.</p>
-      <p>Use <strong>Controle de qualidade</strong> para obter as evidências da janela. Revise quadros pretos, lacunas, áudio, relógios e cues. Para entregar a montagem inteira, escolha <strong>Exportação MP4</strong> e selecione <strong>Gerar MP4</strong>. Cada execução fica acessível na versão que a originou. Jobs em andamento podem ser cancelados pelo painel, e um pedido equivalente pode reutilizar um artefato validado.</p>
-      <p>Em <strong>Cortes do projeto</strong>, abra <strong>Editar</strong> para ver os trechos da transcrição, a prévia vertical e o inspetor. Clique em um trecho transcrito ou navegue pela régua da linha do tempo para avançar na mídia. A linha do tempo mostra vídeo, áudio quando disponível e legendas. Ela abre enquadrada no corte e oferece zoom e a opção <strong>Fonte inteira</strong> para ver o trecho no contexto do original.</p>
-      <p>No inspetor, ajuste legendas, enquadramento, áudio e intervalo de corte. Selecione uma legenda na faixa ou na lista do inspetor para editar o texto e os tempos relativos ao início do corte. <strong>Salvar e renderizar</strong> cria uma revisão e agenda o render local, disponível no cartão do corte.</p>
-      <h3>Documento não destrutivo</h3>
-      <p><code>clipforge.edit-document</code> v1 é persistido em <code>EditRevision</code> imutável. Salvar cria um novo nó; undo e redo movem o ponteiro do <code>Clip</code>. O documento reúne intervalo absoluto, crop normalizado, escala, posição, volume, fades e cues de legenda relativos ao corte.</p>
-      <p>O job fixa <code>EditRevisionId</code> e usa os cues da revisão para gerar o texto e os tempos do ASS. A prévia lê os mesmos cues. Apagar todos os cues ou desativar legendas preserva os elementos gráficos do corte. O destaque por palavra reaproveita tempos da transcrição histórica quando as palavras e as bordas coincidem com o cue. Nos outros casos, o estilo é aplicado ao trecho inteiro. Cortes automáticos sem uma revisão de edição continuam derivando legendas da transcrição. Se a edição mudar durante o render, a saída antiga não substitui a revisão atual. Para atualizar um MP4 já gerado, renderize novamente a revisão desejada.</p>
-      <h3>Render</h3>
-      <ul>
-        <li>saída vertical 1080×1920, 60 fps, H.264 <code>medium</code>/CRF 20 e AAC 192 kbps;</li>
-        <li>presets de legenda: <span class="tag">karaoke</span><span class="tag">minimal</span><span class="tag">tiktok</span><span class="tag">gaming</span><span class="tag">mrbeast</span><span class="tag">clean</span><span class="tag">custom</span>;</li>
-        <li>validação final de tamanho, duração, decodificação, orientação, codecs, áudio e materialização das legendas;</li>
-        <li>saída em <code>Clips\{Nome do Projeto}\{Número} - {Título}.mp4</code>.</li>
-      </ul>
-      <p>Em lotes, cada item recebe número, metadados, <code>Clip</code> e <code>Job</code> em commit próprio antes de ser enfileirado. <code>requestId</code> produz uma chave estável para repetição idempotente.</p>
+      <p>Os grupos animáveis aceitam até 12 chaves com posições relativas ao trecho e curvas <code>hold</code>, <code>linear</code>, <code>ease-in</code>, <code>ease-out</code> ou <code>ease-in-out</code>. A divisão e o trim preservam a fase das curvas. A API publica faixas exatas, presets e propriedades animáveis em <code>capabilities.finishing</code>. <a href="#api-acabamento-sequencia">Contrato de acabamento</a></p>
+      <p>A percepção e o QC medem a composição antes da codificação e guardam evidências para revisão humana. A escuta A/B reaproveita a mixagem e produz WAVs alinhados como artefatos de revisão. A assinatura do cache inclui revisão, origem, dependências, janela e receita. <a href="#api-revisao-sequencia">Contrato de revisão</a></p>
       <h3 id="composicoes-verticais">Carrossel em vídeo</h3>
-      <p>No menu, abra <strong>Carrossel em vídeo</strong> em <code>/motion</code>. Comece com uma cena vazia ou com o exemplo de seis segundos. Em <strong>Cenas</strong>, adicione, duplique e reordene os cards. Selecione os modelos de título animado ou cartão de destaque, edite as camadas e escolha corte direto, dissolução ou deslize. A transição ocupa os primeiros quadros da cena que entra, sem sobrepor a duração das cenas.</p>
-      <p>Adicione texto, formas, imagens PNG ou JPEG e clipes locais MP4 H.264. Arraste ou redimensione a camada selecionada na prévia. No inspetor, ajuste os quadros-chave de posição, escala e opacidade no intervalo da cena. A sequência usa 1080×1920 a 30 fps, com até 30 segundos, 12 cenas e 24 camadas por cena.</p>
-      <p>Em <strong>Trilha de áudio</strong>, importe um MP3, WAV PCM ou M4A AAC autorizado. Ajuste início e fim no carrossel, recorte na fonte, volume e fades. O áudio da camada de vídeo continua mudo. Composições v1 continuam editáveis e exportam em silêncio. Use <strong>Organizar em cenas e adicionar áudio</strong> para converter a edição atual em uma nova revisão v2.</p>
-      <p><strong>Exportar MP4</strong> salva as alterações e enfileira a revisão selecionada. A prévia e a exportação usam a mesma função Canvas para cada quadro e o mesmo plano de recorte e volume da trilha. A exportação usa Chrome ou Edge local via <code>puppeteer-core</code> e FFmpeg para H.264 e, quando houver trilha, AAC a 48 kHz. Instale as dependências com <code>npm ci --prefix skills/clipforge-vertical-ad/renderer</code>. Se o navegador estiver fora dos caminhos padrão, configure <code>CHROME_PATH</code> com seu executável local.</p>
-      <p>A <a href="../skills/clipforge-motion-composer/SKILL.md">skill de carrossel em vídeo</a> documenta montagem, revisão, progresso, cancelamento e exportação pela interface ou pela API local.</p>
-      <h3>Anúncios verticais no padrão Lotus</h3>
-      <p>Anúncios de clientes com vários trechos, interface animada, kit de marca, trilha licenciada opcional com abaixamento automático e tela final são renderizados pela <a href="../skills/clipforge-vertical-ad/SKILL.md">Skill de anúncio vertical</a>, que continua sendo o motor: Python, FFmpeg e Chrome ou Edge via <code>renderer/frames.js</code>. O fluxo foi validado no anúncio IRISAC 003 e no lote de 30/11/2026, com um anúncio de cada braço (AtomX, Cygana, Pixel e Shiva Labs).</p>
-      <div class="grid">
-        <article class="card wide"><h4>Skill (motor)</h4><p class="muted small">Separa apresentador e ditado (<code>speakers.py</code>, <code>face.py</code>, <code>takes.py</code>), gera a prancha de prévia (<code>preview.py</code>), monta e renderiza (<code>build.py</code>), revisa (<code>review.py</code>) e mede ou aplica trilhas (<code>music.py</code>). Cenas de interface reutilizáveis ficam em <code>template/scenes/</code>.</p></article>
-        <article class="card wide"><h4>App (área Anúncios verticais)</h4><p class="muted small">Em <code>/vertical-ads</code>, lista os workspaces e abre escuta assistida, mapa de vozes, trechos e fontes, trilha e prévia de quadros. Os documentos são validados pelo <code>ClipForge.Core</code>. O app não renderiza anúncios nem altera o <code>edit.json</code>.</p></article>
-      </div>
-      <p>Em lote, os agentes podem preparar vários vídeos. O Whisper mantém sua fila em <code>artifacts/vertical-ad/_whisper-lock/</code>. Para <code>base</code>, <code>frames</code> e <code>compose</code>, o <code>build.py</code> usa uma fila FIFO de render separada, com uma vaga por usuário do sistema, compartilhada entre cópias locais do ClipForge. No Windows, a fila fica em <code>%LOCALAPPDATA%\ClipForge\vertical-ad\render-lock</code>. Use <code>python skills/clipforge-vertical-ad/scripts/render_lock.py</code> para consultar a fila. <code>CLIPFORGE_RENDER_LOCK_DIR</code> permite trocar o caminho desde que os comandos da mesma máquina usem o mesmo diretório.</p>
-      <p>O <code>edit.json</code> (<code>clipforge.vertical-ad-edit</code>) e o <code>timeline.js</code> de cada vídeo formam o documento único consumido pela prévia, pelo render e pela escuta. Eles geram a base graduada, o áudio a −14 LUFS, a camada de UI com alfa e o MP4 em <code>Clips\</code>, sem gravar o anúncio no SQLite. A v2 aceita várias fontes, enquadramento por trecho e normaliza cada bruto para 1080 px de largura antes do recorte. A v1 continua sendo lida, e <code>migrate_edit.py</code> gera uma cópia v2 sem sobrescrever o original. Os campos opcionais <code>colors</code> e <code>overlay.html</code>/<code>overlay.css</code> trocam cores do kit e injetam a cena de um único vídeo. Quando o edit declara <code>destinations</code> com anúncio da Meta, TikTok ou Shorts, o template usa um layout seguro (título, flash da marca e tela final dentro de x 120–780 × y 288–1248); edits sem o campo, como os vídeos aprovados, mantêm o layout histórico.</p>
-      <p>Para revisar um anúncio, mantenha o mesmo <code>--work</code> e escolha uma saída nova. O <code>build.py</code> reaproveita a extração de áudio e as palavras do Whisper por tomada. A base, o mix, os quadros de interface e a imagem composta têm verificações de cache separadas em <code>.build-cache/</code>. Mudanças de grade reconstroem a imagem e preservam o áudio e os quadros de interface válidos. Mudanças só no grafismo preservam a base e o áudio. Se a imagem final continuar válida, a entrega é remontada em MP4 sem recodificar o vídeo. A montagem final ainda é recodificada inteira quando seu conteúdo visual muda. Cada <code>--work</code> aceita um único build de cada vez. Consulte os tempos por etapa no terminal e use um <code>--work</code> novo para medir um build sem cache.</p>
-      <p>O bruto pode conter ditado fora de quadro. O <code>speakers.py</code> só separa duas vozes quando o grupo baixo fica abaixo do piso de −30 dB e a 6 dB ou mais do apresentador. Senão, todas as palavras ficam com o apresentador. Tiras centradas no rosto e o movimento da boca servem de evidência para a conferência visual. Antes do render completo, <code>preview.py</code> gera <code>review/preview.png</code> com cerca de 12 quadros-chave renderizados numa única sessão do navegador (<code>frames.js --list</code>).</p>
-      <p>Para revisar a cor antes da exportação, use <code>color_preview.py &lt;edit.json&gt; --work &lt;work&gt;</code>. A prévia usa a fila de render e gera <code>review/color-preview.png</code> e <code>review/color-preview.json</code> com o mesmo quadro por tomada nas duas colunas, perfil neutro à esquerda e grade do edit à direita. Usa o enquadramento e a conversão HDR do render. Em edições novas, o fluxo começa com <code>"grade": "neutral"</code> e ajusta exposição e balanço de branco antes do visual estilizado.</p>
-      <p>Depois do render, o <code>review.py</code> retranscreve cada trecho, tolera elisões conhecidas e aponta quadro preto, overlay atrasado e capa em animação. Ele também escreve a fila de escuta em <code>review/listen.json</code>. No app, ouça cada item no MP4 entregue e confirme ou peça outra legenda. A decisão fica em <code>review/listen-decisions.json</code>, e o re-render com a legenda nova é feito pela Skill.</p>
-      <p>Para trocar a trilha sem refazer quadros, escolha no app uma faixa do catálogo <code>Clips/_trilhas/catalogo.json</code> com nota de licença, a âncora e o nome da nova saída. O job <code>vertical_ad_music</code> roda <code>music.py apply</code>, remixa voz, efeitos e música e faz o remux de <code>stems/video.mp4</code> sem recodificar o vídeo. A nova versão é gravada ao lado da entrega sem sobrescrever arquivos. Sem o campo <code>music</code>, o vídeo sai só com voz e efeitos. Escutar, decidir e aplicar trilha não autorizam publicação.</p>
+      <figure class="flow-diagram">
+        <figcaption>Composição do carrossel</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Cards e mídia local</strong><span>Camadas de texto, forma, imagem e vídeo</span></li>
+          <li class="flow-step"><strong>Revisão Motion</strong><span>Cenas, transições e trilha de áudio</span></li>
+          <li class="flow-step"><strong>Canvas por quadro</strong><span>Mesma composição na prévia e no render</span></li>
+          <li class="flow-step"><strong>MP4 local</strong><span>Chromium e FFmpeg geram a saída da revisão</span></li>
+        </ol>
+      </figure>
+      <p><code>clipforge.motion-document</code> v2 guarda cenas, transições e áudio. Documentos v1 continuam legíveis e geram saída silenciosa. A trilha de áudio tem recorte, volume e fades próprios. A renderização fixa a versão e reaproveita o plano de recorte da prévia. <a href="../skills/clipforge-motion-composer/SKILL.md">Skill de Carrossel em vídeo</a></p>
+      <h3>Anúncios verticais</h3>
+      <figure class="flow-diagram">
+        <figcaption>Render de anúncios por workspace</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Workspace do anúncio</strong><span>edit.json, timeline.js e kit de marca</span></li>
+          <li class="flow-step"><strong>Skill de Anúncios</strong><span>Python, Chromium, FFmpeg e caches por etapa</span></li>
+          <li class="flow-step"><strong>MP4, evidências e stems</strong><span>Saída local vinculada ao workspace</span></li>
+          <li class="flow-step"><strong>API e painel</strong><span>Leitura validada, escuta e job de trilha</span></li>
+        </ol>
+      </figure>
+      <p>A Skill é dona do render e dos documentos do workspace. A API valida os contratos no Core e serve os artefatos locais. As decisões de escuta ficam em <code>review/listen-decisions.json</code>. A troca de trilha é um job persistido no SQLite que remixa os stems e usa os quadros da entrega existente.</p>
+      <p>O build limita render concorrente por usuário e serializa o uso do mesmo workspace. Extração de áudio, transcrição, base, mixagem, quadros de interface e imagem composta têm identidades de cache separadas. A versão v2 do documento aceita várias fontes e enquadramento por trecho. A v1 permanece legível. <a href="../skills/clipforge-vertical-ad/SKILL.md">Skill de Anúncios verticais</a></p>
+      <a class="back-top" href="#top">↑ Voltar ao topo</a>
+    </section>
+
+    <section class="doc-section" id="producao-narrativa" data-title="Radar oportunidades planejamento pesquisa produção narrativa roteiro Kokoro narração visual assets timeline publicação">
+      <h2>Pesquisa e produção narrativa</h2>
+      <figure class="flow-diagram">
+        <figcaption>Proveniência do planejamento ao vídeo</figcaption>
+        <ol class="flow" role="list">
+          <li class="flow-step"><strong>Radar e Oportunidades</strong><span>Evidências e observações com origem</span></li>
+          <li class="flow-step"><strong>Pauta revisada</strong><span>Briefing vinculado à revisão confirmada</span></li>
+          <li class="flow-step"><strong>Pesquisa e roteiro</strong><span>Fontes, afirmações e parágrafos versionados</span></li>
+          <li class="flow-step"><strong>Narração e cenas</strong><span>Duração da fala, seleção visual e composição</span></li>
+          <li class="flow-step"><strong>Render e pacote</strong><span>MP4 aprovado e ZIP para envio manual</span></li>
+        </ol>
+      </figure>
+      <p>Radar mantém as rodadas de pesquisa no disco, com pacotes, evidências e decisões por modo. Referências de vídeo autorizadas são baixadas em uma área separada, com briefing e manifesto. Oportunidades persiste observações e ranking no banco, com RSS opcional do Google Trends e pacotes locais de vidIQ. Planejamento vincula materiais à pauta e encaminha ao projeto narrativo a revisão confirmada.</p>
+      <p>Pesquisa e roteiro trocam pacotes versionados, com vínculos entre afirmações e fontes. A narração por Kokoro cria revisões locais em WAV mono a 24 kHz, com artefatos por parágrafo. Uma nova geração pode reutilizar segmentos elegíveis. O acervo visual identifica mídia por hash e preserva créditos e autorização. A busca em Pexels ou Pixabay é uma integração opcional.</p>
+      <p>A duração das cenas deriva da narração aprovada. Prévia e render seguem a mesma revisão de timeline e compartilham o cache de cena. Revisões históricas preservam os vínculos já registrados para áudio e créditos. Uma decisão humana sobre o MP4 vigente habilita o pacote local para upload manual. <a href="../skills/clipforge-production-end-to-end/SKILL.md">Skill de produção narrativa</a></p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="contratos" data-title="Contratos JSON schema candidate import performance edit document exemplos">
-      <div class="section-kicker">08 · Referência</div>
       <h2>Contratos versionados</h2>
       <div class="table-wrap"><table><thead><tr><th>Contrato</th><th>Versão</th><th>Uso</th><th>Compatibilidade</th></tr></thead><tbody>
         <tr><td><code>clipforge.analysis-package</code></td><td>1</td><td>Exporta contexto e palavras da revisão atual.</td><td>Atual.</td></tr>
@@ -674,13 +586,12 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
       <p>Erros de envelope, identidade ou raiz impedem qualquer escrita. Erros restritos a um candidato podem preservar irmãos totalmente válidos; o inválido nunca é corrigido silenciosamente. O fingerprint torna a reimportação idempotente.</p>
 
       <h3>Métricas de desempenho</h3>
-      <p>O contrato aceita de 1 a 500 observações de clips existentes: views, impressões, cliques, likes, comentários, compartilhamentos, tempo assistido e, opcionalmente, gasto e moeda. Valores negativos, clips inexistentes ou campos desconhecidos rejeitam o lote inteiro. Veja o <a href="examples/performance-import.example.json">arquivo de exemplo</a>.</p>
+      <p>O contrato aceita de 1 a 500 observações de clips existentes: views, impressões, cliques, likes, comentários, compartilhamentos, tempo assistido e, opcionalmente, gasto e moeda. Valores negativos, clips inexistentes ou campos desconhecidos rejeitam o lote inteiro. <a href="../backend/tests/ClipForge.Core.Tests/PerformanceImportContractTests.cs">Exemplos do contrato nos testes</a></p>
       <p>O endpoint de teste <code>/api/test-providers/sandbox/performance-imports</code> gera dados sintéticos determinísticos somente após <code>testModeConfirmed=true</code>. Esses valores não são métricas reais nem previsão de alcance.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="api" data-title="API endpoints rotas projetos clips jobs downloads editorial performance">
-      <div class="section-kicker">09 · Referência</div>
       <h2>API local</h2>
       <p>Base padrão: <code>http://127.0.0.1:5187</code>. A tabela agrupa a superfície pública atual; os contratos exatos vivem nos records de request e nos serviços da API.</p>
       <div class="table-wrap"><table><thead><tr><th>Área</th><th>Rotas principais</th><th>Finalidade</th></tr></thead><tbody>
@@ -832,8 +743,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
     </section>
 
     <section class="doc-section" id="dados" data-title="Dados armazenamento SQLite migrations backup recuperação diretórios compatibilidade">
-      <div class="section-kicker">10 · Manutenção</div>
-      <h2>Dados, armazenamento e migrations</h2>
+      <h2>Persistência e recuperação</h2>
       <div class="table-wrap"><table><thead><tr><th>Local</th><th>Conteúdo</th><th>Política</th></tr></thead><tbody>
         <tr><td><code>data/</code></td><td>SQLite, projetos, transcrições, manifests, revisões e caches.</td><td>Ignorado pelo Git; faça backup antes de migrations.</td></tr>
         <tr><td><code>data/production/brief-artifacts/</code></td><td>Briefings narrativos identificados pelo SHA-256.</td><td>Preserve os arquivos com o banco para manter a rastreabilidade das revisões.</td></tr>
@@ -856,22 +766,13 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
       <p>A migration aditiva <code>AddVerticalAdMusicJobs</code> cria <code>VerticalAdMusicWorks</code>, ligada a <code>Jobs</code>, com faixa, âncora, saída, chave idempotente e o registro validado da saída (LUFS, pico verdadeiro, SHA-256 e tamanho). O schema evolui por migrations aditivas do Entity Framework. Entidades históricas de análise e campos legados permanecem para abrir bancos antigos sem perda. O startup aplica migrations; não use <code>EnsureCreated</code> sobre bancos reais.</p>
       <p>A migration <code>AddEditingSequences</code> acrescenta <code>EditingSequences</code> e <code>EditingSequenceRevisions</code>. <code>AddSequenceAssemblyRequests</code> acrescenta o hash do lote para replay e a referência restaurada pelo undo. Os documentos imutáveis e o ponteiro ficam no SQLite. A sequência referencia o arquivo original já registrado no projeto. Inclua a base, os originais e os arquivos de transcrição no backup.</p>
       <p>A migration <code>AddSequenceReviewWorks</code> acrescenta a tabela dos pedidos, ligada a <code>Jobs</code> e às revisões de sequência. O job <code>sequence_review</code> é persistido antes do despacho. A fila de revisão tem um worker e participa dos limites de render. A API confirma saída e recibo com renomeação atômica antes da transação final do job. Ao reiniciar, retoma pedidos interrompidos e recupera uma saída já confirmada quando o hash confere.</p>
-      <h3>Procedimento seguro</h3>
-      <ol>
-        <li>pare API e frontend;</li>
-        <li>copie o SQLite real, incluindo arquivos <code>-wal</code> e <code>-shm</code> se existirem;</li>
-        <li>teste a versão nova sobre outra cópia;</li>
-        <li>valide projetos, revisão atual, clips, candidatos e jobs;</li>
-        <li>só então abra o banco de produção.</li>
-      </ol>
-      <p>Para restaurar, pare a API e devolva o conjunto completo do backup. Nunca misture o arquivo principal de uma data com WAL/SHM de outra.</p>
+      <p>O SQLite, seus arquivos WAL e SHM e os artefatos referenciados formam o conjunto de recuperação. <a href="../README.md#backup-e-migrations">Procedimento de backup no README</a></p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="configuracao" data-title="Configuração appsettings storage youtube discovery worker jobqueue">
-      <div class="section-kicker">11 · Manutenção</div>
       <h2>Configuração</h2>
-      <p>A configuração principal está em <code>backend/src/ClipForge.Api/appsettings.json</code>.</p>
+      <p>A API lê a configuração de <code>backend/src/ClipForge.Api/appsettings.json</code> e das variáveis de ambiente do processo. Os blocos abaixo definem os limites de recursos e as integrações do host local.</p>
       <div class="table-wrap"><table><thead><tr><th>Bloco</th><th>Responsabilidade</th><th>Padrões relevantes</th></tr></thead><tbody>
         <tr><td><code>Storage</code></td><td>Raiz dos dados, upload e espaço livre.</td><td><code>data/</code>, upload até 10 GiB, reserva de 5 GiB.</td></tr>
         <tr><td><code>Youtube</code></td><td>yt-dlp, runtime JS, diretórios, fragmentos e watchdogs.</td><td>Deno, 4 fragmentos, 3 tentativas, destino <code>Clips/Originais</code>.</td></tr>
@@ -883,131 +784,24 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1</code></pre></div>
         <tr><td><code>JobQueue</code></td><td>Concorrência por lane e orçamento pesado.</td><td>1 download, 1 transcrição, 2 renders, 2 slots.</td></tr>
         <tr><td><code>VerticalAds</code></td><td>Workspaces, Skill e catálogo de trilhas da área Anúncios verticais.</td><td><code>WorkspaceRoot</code> <code>artifacts/vertical-ad</code>, <code>SkillRoot</code> <code>skills/clipforge-vertical-ad</code>, <code>TrackCatalog</code> <code>Clips/_trilhas/catalogo.json</code>, relativos à raiz do repositório. <code>MusicTimeoutMinutes</code> 30 limita o job de trilha. O Python vem de <code>Worker:PythonExecutable</code>.</td></tr>
       </tbody></table></div>
-      <div class="callout warning"><p>Não altere o modelo Whisper, codecs, FPS ou limites de concorrência sem uma regressão comparável de qualidade, sincronismo e uso de recursos.</p></div>
-      <a class="back-top" href="#top">↑ Voltar ao topo</a>
-    </section>
-
-    <section class="doc-section" id="operacao" data-title="Operação diagnóstico solução problemas yt-dlp ffmpeg deno node falhas">
-      <div class="section-kicker">12 · Manutenção</div>
-      <h2>Operação e diagnóstico</h2>
-      <h3>Instalação da narração local</h3>
-      <p>Com os arquivos licenciados do Kokoro ONNX v1.0 FP32 e seu catálogo de vozes, rode <code>scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN</code>. O script confere os hashes e prepara <code>.venv-narration</code> e <code>models/kokoro</code>. O processamento usa CPU e divide uma reserva com a transcrição para limitar a carga simultânea de modelos. A narração completa usa PCM mono 24 kHz, com normalização alvo de −16 LUFS e validação do pico verdadeiro.</p>
-      <h3>Dependências de download</h3>
-      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>.\.venv\Scripts\python.exe -m yt_dlp --version
-ffmpeg -version
-ffprobe -version
-deno --version</code></pre></div>
-      <ul>
-        <li><strong>Launcher bloqueado:</strong> execute o yt-dlp como módulo Python, que já é o padrão da API.</li>
-        <li><strong>Desafio JavaScript ou formatos ausentes:</strong> instale/atualize Deno e atualize <code>yt-dlp[default]</code> junto de <code>yt-dlp-ejs</code>.</li>
-        <li><strong>FFmpeg não encontrado:</strong> abra outro terminal depois da instalação e confirme <code>ffmpeg</code> e <code>ffprobe</code> no PATH.</li>
-        <li><strong>Prévia composta:</strong> use FFmpeg com suporte à leitura de grafos <code>-/filter_complex</code>, libass, libx264 e AAC. A validação da fase C usou FFmpeg 9.0. Se o SHA-256 do original divergir, confirme o arquivo ligado à versão. Para ler uma saída já confirmada, abra a execução no histórico da mesma versão.</li>
-        <li><strong>Mídia privada, removida ou regional:</strong> o erro é exibido no job; forneça outra fonte autorizada.</li>
-        <li><strong>Job interrompido pelo reinício:</strong> ele volta para a fila; downloads compatíveis reutilizam o <code>.part</code>.</li>
-        <li><strong>Live em andamento:</strong> o ClipForge fixa no job o uso de <code>--live-from-start</code>; falhas em segmentos antigos podem indicar que a plataforma já não mantém toda a janela DVR.</li>
-        <li><strong>Importação editorial rejeitada:</strong> confira contrato, schema, IDs, hash e propriedades extras; timestamps não são aceitos em candidatos.</li>
-      </ul>
-      <h3>Atualização do yt-dlp</h3>
-      <p>Atualize o pin em <code>worker/requirements.txt</code>, execute o setup e rode toda a validação. Registre a versão aprovada para manter instalações reproduzíveis.</p>
-      <a class="back-top" href="#top">↑ Voltar ao topo</a>
-    </section>
-
-    <section class="doc-section" id="validacao" data-title="Validação testes build lint pytest dotnet npm qualidade">
-      <div class="section-kicker">13 · Qualidade</div>
-      <h2>Validação</h2>
-      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>dotnet build ClipForge.slnx
-dotnet test ClipForge.slnx --no-build
-
-Push-Location frontend
-npm run build
-npm run lint
-Pop-Location
-
-&amp; .venv/Scripts/python.exe -m pytest worker/tests
-&amp; .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests</code></pre></div>
-      <div class="grid">
-        <article class="card"><h4>Core</h4><p class="muted small">Snapshots, chunking, índices, contratos, tempos, bordas, deduplicação, ranking e fixtures da Skill.</p></article>
-        <article class="card"><h4>API</h4><p class="muted small">Migrations, importações, mídia, revisão, promoção, edição, desempenho, produção, exclusão e fila.</p></article>
-        <article class="card"><h4>Worker/UI</h4><p class="muted small">Agrupamento e SRT no Python; typecheck, bundle de produção e lint no frontend.</p></article>
-      </div>
-      <p>Testes de mídia podem usar FFmpeg para gerar arquivos sintéticos temporários. A suíte do worker não executa uma transcrição real nem baixa o modelo Whisper.</p>
-      <p>A suíte da Skill de anúncio vertical cobre compose, stems, <code>edit.json</code> v2, rosto, vozes, revisão, trilha, prévia e cenas. Os testes de render usam Chrome ou Edge e o <code>node_modules</code> de <code>renderer/</code>. Sem eles, ou sem FFmpeg e Node.js no <code>PATH</code>, esses testes são pulados. Os testes de regressão sobre workspaces em <code>artifacts/</code> só rodam onde esses arquivos locais existem.</p>
-      <h3 id="validacao-sequencia-edicao">Validação da sequência — fase A</h3>
-      <p>Em 5 de dezembro de 2026, uma cópia SQLite da base histórica recebeu <code>AddEditingSequences</code>. A verificação de integridade e a comparação após reinício da API confirmaram 271 registros históricos preservados. Fixtures de vídeo CFR e VFR geradas com FFmpeg verificaram a diferença entre cadências, os vínculos por SHA-256, os relógios de vídeo e áudio e a reabertura das versões. O Chrome passou pelos fluxos desktop e celular, incluindo navegação pelo teclado, links diretos, voltar e avançar, escolha da versão atual, leitura da mídia e erros de versão e fonte.</p>
-      <p>O corte sintético com uma revisão anterior exportou MP4 vertical H.264 a 60 fps com AAC e os cues daquela revisão. Foram conferidos o texto corrigido, os tempos alterados no ASS, a ausência de legendas faladas depois de remover o último cue e a geração por transcrição em um corte automático. A sequência preservou os vínculos para as revisões anteriores.</p>
-      <p>Passaram 197 testes da API, 231 do Core, 9 do worker e 333 da Skill de anúncios verticais. Build e lint do frontend, build .NET e a checagem do modelo EF também passaram. Oito casos de anúncios foram pulados por ausência dos workspaces locais de AtomX, Cygana, Pixel e Shiva Labs. A verificação usou mídia sintética. A validação da prévia composta e da exportação da sequência está registrada na fase C.</p>
-      <h3 id="validacao-montagem-sequencia">Validação da montagem programática — fase B</h3>
-      <p>Em 5 de dezembro de 2026, uma cópia SQLite isolada recebeu a fase A a partir do commit <code>92d5ecf</code>. As versões v1 e os cortes históricos criados nessa cópia foram reabertos após a migração da fase B. As verificações SQLite preservaram 251 registros históricos em 57 tabelas e os hashes dos originais e das transcrições sintéticas. FFmpeg gerou as duas fontes de teste, uma CFR e outra VFR. Foram conferidos quadros de saída, amostras a 48 kHz e PTS nativos, além dos cues históricos na exportação por corte H.264/AAC.</p>
-      <p>A simulação e a aplicação retornaram o mesmo documento e diff. Um lote inválido e uma falha forçada na gravação do ponteiro deixaram o histórico intacto. Entre dois pedidos concorrentes com a mesma base, um foi gravado e outro recebeu 409. O replay após reinício devolveu a revisão original. Chrome a 1280 px e a 390 px verificou teclado, links diretos, histórico, ajustes de faixas, fades e legendas, consulta de palavras, simulação, aplicação, recuperação de conflito e desfazer.</p>
-      <p>Passaram 202 testes da API, 237 do Core, 9 do worker e 333 da Skill de anúncios verticais. Oito casos dependem de workspaces locais de anúncios e foram pulados. Passaram também build .NET, build e lint do frontend e a verificação do modelo EF. A validação da migração e do navegador usou processos e arquivos em área temporária.</p>
-      <h3 id="validacao-revisao-sequencia">Validação de prévia e QC — fase C</h3>
-      <p>Em 5 de dezembro de 2026, <code>AddSequenceReviewWorks</code> foi aplicada a uma cópia isolada do SQLite histórico da fase B. Foram conferidos 290 registros em 59 tabelas, as chaves estrangeiras, os hashes dos originais e das transcrições sintéticas e a reabertura de versões v1 e v2.</p>
-      <p>Com FFmpeg 9.0, a validação comparou 24 quadros de início, fim e fronteiras de cortes em PNG e MP4 em fontes CFR e VFR. A maior diferença média absoluta por canal RGB foi 2,684 de 255, com limite de 4 na comparação após reduzir a imagem a 108×192. As amostras PCM de prévias parciais coincidiram byte a byte com os mesmos intervalos do WAV inteiro. O teste de pulso com mudança de cor mediu o início do áudio AAC com tolerância de um quadro. O QC detectou lacunas iniciais e finais, preto, clipping em duas faixas simultâneas e cues rápidos e sobrepostos.</p>
-      <p>Cancelamento na fila e em FFmpeg ativo deixou apenas os resultados confirmados acessíveis. Um reinício durante o render retomou o mesmo ID. Uma interrupção após a renomeação, antes da transação final do job, recuperou o artefato e o recibo. Foram verificados replay, reutilização, rejeição de original modificado e geração separada quando o hash de um artefato em cache divergiu. A exportação confirmada da revisão anterior manteve o SHA-256 original.</p>
-      <p>Chrome a 1280 px e 390 px verificou navegação por versão, foco e teclado, quadro, isolamento de cue, prancha, player de vídeo e áudio, comparação, relatório e download. Foram conferidos a recuperação após um quadro fora da janela de comparação, o cancelamento por teclado e a resposta Range 206 com ETag SHA-256.</p>
-      <p>Passaram 208 testes da API, 237 do Core, 9 do worker e 333 da Skill de anúncios verticais. Oito casos de anúncios foram pulados por ausência dos workspaces locais de AtomX, Cygana, Pixel e Shiva Labs. Build .NET, verificação do modelo EF, build e lint do frontend passaram.</p>
-      <p>A validação usou mídia sintética. Segue pendente uma amostra real curta com autorização e crédito registrados e arquivo disponível.</p>
-      <h3 id="validacao-acabamento-sequencia">Validação do acabamento — fase D</h3>
-      <p>Em 5 de dezembro de 2026, uma cópia isolada do SQLite da fase C abriu versões v1, v2 e v3 sem nova migration. As verificações preservaram 464 registros históricos em 60 tabelas, confirmaram as chaves estrangeiras e conferiram os SHA-256 dos dois originais sintéticos e das duas transcrições. Chrome a 1280 px e 390 px percorreu as quatro operações, simulação, aplicação, quadro PNG, áudio WAV, QC e exportação MP4 na revisão gravada.</p>
-      <p>Com FFmpeg 9.0 e fontes CFR/VFR, os testes compararam dissolução, deslize e dip branco nas mesmas posições em quadro isolado, trecho e MP4 exportado. O limite de diferença média absoluta foi 4 de 255 por canal RGB após redução para 32×56. A janela sobreposta preservou a região inferior, e seu centro foi conferido em três quadros a 108×192. O teste de título conferiu a região de texto, o fallback para sans e o SHA-256. Os testes de áudio verificaram balanço, entrada do pulso, paridade byte a byte da janela PCM e sincronismo após trim e fades. Também passaram simulação e aplicação equivalentes, replay, reutilização de artefato e identificação por revisão e receita.</p>
-      <p>Após reinício da API isolada, o mesmo lote recuperou cada revisão v3. As duas exportações anteriores conservaram o SHA-256 e voltaram a responder Range 206 com o ETag esperado.</p>
-      <p>Passaram 212 testes da API, 239 do Core, 9 do worker e 333 da Skill de anúncios verticais. Oito testes de anúncios foram pulados por ausência dos workspaces locais de AtomX, Cygana, Pixel e Shiva Labs. Também passaram build .NET, build do frontend e lint.</p>
-      <p>A validação usou mídia sintética. A revisão com amostra real curta depende de autorização e crédito registrados.</p>
-      <h3 id="validacao-percepcao-sequencia">Validação da percepção assistida — fase E</h3>
-      <p>Em 5 de dezembro de 2026, uma cópia isolada do SQLite da fase D recebeu <code>AddSequenceAlertDecisions</code>. Foram reabertas revisões v1, v2 e v3 e conferidos 503 registros históricos em 60 tabelas, integridade, chaves estrangeiras e SHA-256 dos originais sintéticos e das transcrições. As quatro exportações encontradas na cópia conservaram seus hashes. Outros cinco recibos já estavam sem MP4 na cópia de origem.</p>
-      <p>No corpus rotulado, FFmpeg 9.0 encontrou o corte de alto contraste em ambas as cadências, dentro de um quadro da posição marcada. O segundo corte, de baixo contraste, passou despercebido nas duas fontes. Um flash gerou um falso alerta na fonte CFR e dois na VFR. A pausa de 500 ms foi identificada com tolerância de 48 amostras em cada borda. A pausa de 100 ms ficou abaixo do limite. A sequência com lacuna inicial de 15 quadros sinalizou a cobertura ausente de vídeo e áudio e o silêncio associado. Uma fixture de medições densas verificou o total de 59 mudanças e a apresentação das primeiras 24.</p>
-      <p>Chrome 157 a 1280 px e 390 px verificou 17 alertas nas montagens históricas com evidências PNG, SHA-256, respostas Range 206, preparo da escuta, navegação por teclado, voltar e avançar, reabertura por link, estado vazio, link inválido, recuperação após erro de leitura e decisão concorrente. Replays idempotentes, regeneração de PNG alterado e isolamento entre janelas preservaram o histórico de decisões.</p>
-      <p>Pela API local foram exercitados cancelamentos antes da execução, durante a medição e na geração dos quadros. Os três jobs cancelados ficaram sem artefato e sem temporários. Após interromper o processo da API durante outra análise, o job retomou com o mesmo UUID. Uma nova execução reutilizou o resultado confirmado, e as decisões anteriores permaneceram acessíveis.</p>
-      <p>Passaram 215 testes da API, 239 do Core, 9 do worker e 333 da Skill de anúncios verticais. Oito testes de anúncios dependem dos workspaces locais de AtomX, Cygana, Pixel e Shiva Labs e foram pulados. Também passaram build .NET, build e lint do frontend e a verificação do modelo EF.</p>
-      <p>A validação usou mídia sintética. A etapa com mídia real curta aguarda uma amostra com autorização e crédito registrados. O benchmark no i7 e o MVP narrativo seguem em espera.</p>
-      <h3 id="validacao-recuperacao-audio-sequencia">Validação da redução de ruído A/B — fase F</h3>
-      <p>O primeiro recorte da fase F usa o relógio de áudio, a mixagem, a fila e o cache das fases anteriores. O corpus da fase E cobre cortes, lacunas e silêncio. Para testar recuperação com rótulos conhecidos, foram acrescentadas quatro janelas estéreo sintéticas de 1,5 s. Cada janela contém pulsos de sincronismo e tons de 430, 1.160 e 6.400 Hz. O ruído de banda larga usou semente 150. Foi medido o RMS entre as amostras 3.500 e 10.000 da janela, durante uma pausa no sinal útil.</p>
-      <div class="table-wrap"><table><thead><tr><th>Janela rotulada</th><th>Antes</th><th>EQ manual</th><th>Redução no ClipForge</th></tr></thead><tbody>
-        <tr><td>Banda larga estacionária</td><td>−39,64 dBFS</td><td>−45,42 dBFS</td><td>−48,89 dBFS</td></tr>
-        <tr><td>Limpa</td><td>Silêncio</td><td>Silêncio</td><td>Silêncio</td></tr>
-        <tr><td>Zumbido de 60 Hz</td><td>−31,01 dBFS</td><td>−40,35 dBFS</td><td>−31,01 dBFS</td></tr>
-        <tr><td>Ruído intermitente</td><td>−25,72 dBFS</td><td>−31,25 dBFS</td><td>−26,00 dBFS</td></tr>
-      </tbody></table></div>
-      <p>O EQ manual do ensaio usou passa-altas a 100 Hz e passa-baixas a 6.500 Hz. Ele reduziu mais o zumbido e o ruído intermitente. A redução espectral retirou 9,25 dB de ruído estacionário e preservou a amplitude de 430 Hz com variação inferior a 0,02 dB. O componente fraco de 6.400 Hz perdeu de 3,01 a 3,25 dB com o tratamento e 2,86 dB com o EQ. O ganho manual de −9 dB atenua o ruído e a fala por igual. Em sete processamentos de 30 s com FFmpeg 9.0, as medianas de execução do filtro foram 5 ms para ganho, 15 ms para EQ e 83 ms para redução espectral, excluindo a composição, a fila e os downloads. Os sinais artificiais permitem medir atenuação e relógio. A inteligibilidade e a naturalidade da fala ficam para escuta com amostra autorizada.</p>
-      <p>O WAV de referência foi idêntico, amostra por amostra, à prévia comum para a mesma faixa e janela. Os pulsos conservaram posição após a redução e o fim exclusivo recebeu a contagem esperada de amostras. Uma saída WAV alterada foi rejeitada e refeita em uma nova execução. A cópia SQLite reabriu versões v1, v2 e v3, preservou 576 registros em 61 tabelas e passou nas verificações de integridade, chaves estrangeiras e hashes dos dois originais e das duas transcrições. Quatro exportações históricas presentes conservaram seus hashes. Outros cinco recibos já estavam sem MP4 na base de origem.</p>
-      <p>Chrome 157 a 1.280 e 390 px verificou o modo A/B, o isolamento por faixa e item, execução por teclado, reprodução dos dois WAV, download, link direto, voltar e avançar, aviso de link inválido e recuperação de um WAV indisponível. As respostas Range 206, os ETags e os hashes dos arquivos coincidiram com os recibos. Em SQLite isolado, um cancelamento na fila e outro após a geração dos WAV deixaram os artefatos indisponíveis e limparam a área temporária. A interrupção da API durante a geração retomou o mesmo UUID. Um pedido equivalente reutilizou o resultado.</p>
-      <p>Passaram 216 testes da API, 239 do Core, 9 do worker e 333 da Skill de anúncios verticais. Oito casos da Skill foram pulados por ausência dos workspaces locais. Passaram também os builds .NET e do frontend, o lint, a validação da Skill editorial e a verificação do modelo EF.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
     <section class="doc-section" id="decisoes" data-title="Decisões vigentes ADR segurança confiança compatibilidade design">
-      <div class="section-kicker">14 · Contexto</div>
-      <h2>Decisões técnicas vigentes</h2>
-      <p>Este resumo conserva decisões que ainda orientam manutenção. Experimentos substituídos com seleção local e marcos de fases encerradas não fazem parte da operação atual.</p>
-      <div class="table-wrap"><table><thead><tr><th>Decisão</th><th>Consequência</th></tr></thead><tbody>
-        <tr><td>ASP.NET coordena processos locais</td><td>Uma API mantém o estado transacional e trata Python/FFmpeg/yt-dlp como workers com contratos explícitos.</td></tr>
-        <tr><td>Núcleo determinístico e puro</td><td>Validação editorial não depende de banco, rede, mídia ou provedor de LLM.</td></tr>
-        <tr><td>Revisões imutáveis</td><td>Transcrição e edição são auditáveis; ponteiros atuais mudam apenas após validação.</td></tr>
-        <tr><td>Intercâmbio editorial por arquivo</td><td>Não há credenciais ou chamadas GPT no runtime; identidade e proveniência viajam no contrato.</td></tr>
-        <tr><td>Palavras são a autoridade temporal</td><td>Candidatos externos não fornecem timestamps; bordas são materializadas localmente.</td></tr>
-        <tr><td>Histórico é preservado</td><td>Entidades e campos legados continuam legíveis, mas não reativam análise local removida.</td></tr>
-        <tr><td>Preview e render fixam a revisão de corte</td><td><code>EditRevision</code> identifica as decisões de edição, incluindo o texto e os tempos dos cues usados na prévia e no ASS.</td></tr>
-        <tr><td>Prévia, QC e exportação da sequência usam a mesma composição</td><td>A receita FFmpeg lê o documento da sequência, as revisões fixadas de corte e o original verificado. Cada artefato confirmado preserva a identidade da execução.</td></tr>
-        <tr><td>Automação exige aprovação</td><td>Lotes podem ser preparados, mas download, promoção e futuras ações externas mantêm gates humanos.</td></tr>
-        <tr><td>Métricas não são previsão</td><td>Desempenho observado é ligado ao clip e à proveniência sem alegar causalidade ou viralização.</td></tr>
-        <tr><td>A Skill renderiza anúncios verticais; o app lê os workspaces</td><td>O render continua na Skill (Python, FFmpeg e navegador). A API valida os documentos do workspace com o <code>ClipForge.Core</code>, não altera o <code>edit.json</code> e serve só arquivos dentro da raiz do repositório. O <code>edit.json</code> é o documento único da prévia, do render e da escuta.</td></tr>
-        <tr><td>Decisões da escuta ficam no workspace</td><td><code>review/listen-decisions.json</code> é gravado de forma atômica e idempotente pela API, fora do SQLite, porque o fluxo do anúncio é baseado em arquivos e o <code>review.py</code> precisa ler as decisões.</td></tr>
-        <tr><td>Troca de trilha é um job persistido</td><td><code>vertical_ad_music</code> é gravado em <code>Jobs</code> e <code>VerticalAdMusicWorks</code> antes do dispatch, mostra progresso, pode ser cancelado e só registra a saída depois de validar o JSON final. O vídeo já renderizado é reaproveitado sem recalcular quadros.</td></tr>
+      <h2>Invariantes e limites de confiança</h2>
+      <div class="table-wrap"><table><thead><tr><th>Invariante</th><th>Como o sistema aplica</th></tr></thead><tbody>
+        <tr><td>Autoridade temporal</td><td>Índices de palavras são resolvidos contra a revisão e o hash da transcrição. Timestamps para materializar bordas vêm dessa revisão local.</td></tr>
+        <tr><td>Originais e revisões imutáveis</td><td>Uma alteração escreve nova revisão e atualiza o ponteiro após validação. A saída fica vinculada à revisão que a produziu.</td></tr>
+        <tr><td>Prévia e render coerentes</td><td>A revisão de corte fixa texto, tempos e enquadramento. O documento de sequência, os vínculos de corte e a origem verificada alimentam o mesmo plano de composição.</td></tr>
+        <tr><td>Compatibilidade dos dados</td><td>O schema evolui por migrations aditivas. Leitores versionados e registros legados preservam acesso ao histórico.</td></tr>
+        <tr><td>Intercâmbio por arquivos locais</td><td>O agente usa pacotes versionados. A API é autoridade sobre validação e persistência. O runtime dispensa credenciais e chamadas GPT e provedores locais de LLM.</td></tr>
+        <tr><td>Autorização e decisões humanas</td><td>O download depende de confirmação de direitos. Aprovação e promoção habilitam processamento e preparação locais. A publicação ocorre fora do aplicativo.</td></tr>
+        <tr><td>Validação de I/O</td><td>Entradas externas têm schema e identidade verificados. A API restringe arquivos acessíveis à raiz autorizada e confere a identidade e a integridade de resultados antes de servir ou reutilizar.</td></tr>
       </tbody></table></div>
-      <h3>Limites de confiança</h3>
-      <ul>
-        <li>o vídeo original é imutável;</li>
-        <li>candidatos nunca sobrescrevem transcrições;</li>
-        <li>uma revisão antiga não pode ser promovida contra outra revisão atual;</li>
-        <li>resultados de render antigos não substituem a edição corrente;</li>
-        <li>download e preparação dependem de autorização explícita;</li>
-        <li>escuta assistida, decisões de legenda e troca de trilha de anúncios verticais não autorizam publicação, e só faixas com nota de licença podem ser aplicadas;</li>
-        <li>nenhum fluxo autoriza publicação externa.</li>
-      </ul>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
-    <footer>ClipForge · documentação consolidada · atualizada em 1 de dezembro de 2026</footer>
+    <footer>ClipForge · referência de arquitetura</footer>
   </main>
 
   <script>
