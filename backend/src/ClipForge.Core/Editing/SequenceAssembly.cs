@@ -19,7 +19,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 }
 
 /// <summary>The editable decisions behind the v2 and v3 projections. Media and saved cut revisions are pinned by reference.</summary>
-public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments);
+public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
+    [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null);
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -44,6 +45,8 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(SetAudioFinish), "finish-audio")]
 [JsonDerivedType(typeof(SetTextFinish), "finish-text")]
 [JsonDerivedType(typeof(SetTrackMix), "mix-track")]
+[JsonDerivedType(typeof(PutBroll), "put-broll")]
+[JsonDerivedType(typeof(DeleteBroll), "delete-broll")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -94,10 +97,12 @@ public static class SequenceAssembler
     public static SequenceAssembly Apply(SequenceAssembly original, IReadOnlyList<AssemblyOperation> commands,
         bool hasAudio, IReadOnlyDictionary<int, AssemblySegment> insertions, IReadOnlyDictionary<int, AssemblyTranscript> transcripts,
         CancellationToken ct = default, IReadOnlyDictionary<Guid, VideoFinish>? cutFraming = null,
-        Action<int, AssemblySegment, ZoomFrames>? reportZoom = null)
+        Action<int, AssemblySegment, ZoomFrames>? reportZoom = null,
+        IReadOnlyDictionary<int, SequenceBrollAsset>? visualAssets = null)
     {
         var tracks = original.Tracks.ToList();
         var segments = original.Segments.ToList();
+        var broll = (original.Broll ?? []).ToList();
         var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
         var duration = original.DurationFrames;
         for (var index = 0; index < commands.Count; index++)
@@ -209,15 +214,19 @@ public static class SequenceAssembler
                         if (mix.Settings is not null) SequenceFinishing.Validate(mix.Settings);
                         tracks[trackIndex] = tracks[trackIndex] with { Mix = mix.Settings };
                         break;
+                    case PutBroll or DeleteBroll:
+                        SequenceBroll.Change(broll, commands[index], visualAssets?.GetValueOrDefault(index));
+                        break;
                     default: throw Invalid("Operação não permitida no lote.");
                 }
                 // Keep even leading/trailing blank frames until an operation explicitly closes space.
                 if (segments.Count != 0) duration = Math.Max(duration, segments.Max(s => s.EndFrame));
                 ValidatePlacement(segments, duration);
+                SequenceBroll.Validate(broll, duration);
             }
             catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
         }
-        return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray());
+        return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -257,9 +266,11 @@ public static class SequenceAssembler
         var hasFinishing = assembly.Tracks.Any(t => t.Mix is not null) ||
             assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null));
-        return basis with { Version = hasFinishing || basis.Version == FinishVersion ? FinishVersion : Version,
-            Name = name, Segments = segments, Tracks = tracks, Assembly = assembly,
-            DurationFrames = assembly.DurationFrames };
+        return SequenceBroll.Project(basis with
+        {
+            Version = hasFinishing || basis.BaseVersion == FinishVersion ? FinishVersion : Version,
+            Segments = segments, Tracks = tracks, Assembly = assembly, DurationFrames = assembly.DurationFrames, Broll = null
+        }, name, assembly.Broll);
     }
 
     public static AssemblySegment FromCut(SequenceSegmentInput input, long atFrame, bool hasAudio, bool captionsEnabled,

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Services.Publication;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
 
@@ -111,7 +112,8 @@ internal sealed record SequenceVariantApprovedMovie(Guid JobId, string Kind, str
     Guid? BaseExportJobId = null, string? BaseExportSha256 = null);
 internal sealed record SequenceVariantPlan(string Schema, int Version, Guid ProjectId, Guid RevisionId, string RevisionSha256,
     Guid RequestId, SequenceVariantApprovedMovie Movie, SequenceVariantEditorial Editorial, IReadOnlyDictionary<string, string> Mp4Tags,
-    long DurationFrames);
+    long DurationFrames,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceBrollAsset>? BrollCredits = null);
 internal sealed record SequenceVariantPreview(SequenceVariantPlan Plan, string PreviewSha256);
 internal sealed record SequenceVariantApproval(bool Confirmed, DateTimeOffset ApprovedAt);
 internal sealed record SequenceVariantStream(string Kind, string Codec, string Sha256);

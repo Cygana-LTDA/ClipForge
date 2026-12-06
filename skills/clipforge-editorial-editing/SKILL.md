@@ -1,8 +1,8 @@
 ---
 name: clipforge-editorial-editing
-description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local, ajustar gancho, roteiro, ritmo, enquadramento, legendas ou áudio e preparar variantes locais por conta. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
+description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local, ajustar gancho, roteiro, ritmo, enquadramento, legendas ou áudio, inserir B-roll autorizado e preparar variantes locais por conta. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.12.0"
+  version: "1.13.0"
 ---
 
 # Edição editorial no ClipForge
@@ -14,7 +14,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição que c
 | Pedido | Leia |
 |---|---|
 | Melhorar a abertura, escrever o roteiro ou tirar barriga | [Gancho e roteiro](references/gancho-e-roteiro.md) |
-| Ajustar zoom, legibilidade ou a composição de rosto e tela | [Enquadramento](references/enquadramento.md) |
+| Ajustar zoom, legibilidade, rosto e tela ou inserir B-roll | [Enquadramento](references/enquadramento.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
 | Calibrar a edição com um exemplo concreto ou retomar o piloto | [As três versões da picape](references/piloto-da-picape.md) |
 
@@ -46,6 +46,7 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 3. Pela API, consulte `capabilities.finishing` e envie `finish-video`, `finish-audio`, `finish-text` ou `mix-track` no mesmo fluxo de simulação e aplicação. Confira os grupos na revisão v3 e registre o ID e a receita no recibo. Compare o mesmo quadro com a versão anterior e isole a faixa ou o título quando precisar localizar a diferença. Consulte os [limites e unidades](../../docs/index.html#acabamento-sequencia) e os [exemplos de operações](../../docs/index.html#api-acabamento-sequencia).
 4. Use **Aplicar preset de zoom** quando o pedido definir uma mudança de enquadramento em um ponto da sequência. Consulte [Enquadramento e zoom](references/enquadramento.md#aplique-um-preset-de-zoom-na-sequência) para escolher a âncora, revisar a prancha do lote e conferir a saída.
 5. Use [Reenquadramento assistido](references/enquadramento.md#revise-o-reenquadramento-assistido) para revisar uma pessoa por tomada em 9:16 ou proteger um detalhe fixo da fonte. Compare a origem com o enquadramento atual e a proposta. Preserve o ajuste manual quando o relatório mostrar uma lacuna.
+6. Use [B-roll com fala contínua](references/enquadramento.md#insira-b-roll-com-fala-contínua) quando uma imagem ou vídeo autorizado ajudar a explicar a fala. Confira as bordas, a legibilidade e a escuta na revisão resultante.
 
 ## Revise e exporte uma versão
 

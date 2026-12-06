@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
-    SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration)
+    SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
+    SequenceBrollAssets brollAssets)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
@@ -155,9 +156,13 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var actualHash = await HashAsync(source, ct);
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
+        var visual = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
+            SequenceReviewRequest.TextLegibilityMode ? [] :
+            (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
+        await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts, visualInputs);
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
         foreach (var entry in (document.Assembly?.Segments ?? []).Concat(reference?.Document.Assembly?.Segments ?? []))
@@ -195,7 +200,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             pausePlan = SequencePause.Plan(document, assembly, report, alert, pause, transcript, work.RevisionId);
             var proposed = SequenceAssembler.Apply(assembly, pausePlan.Operations, true,
                 new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct);
-            pauseProposed = new SequenceRenderPlan(SequenceAssembler.Project(document, document.Name, proposed), parsed, fonts);
+            pauseProposed = plan with { Document = SequenceAssembler.Project(document, document.Name, proposed) };
             perception = receipt;
         }
         var inputs = new SequenceReviewInputs(recipe, Hash(row.DocumentJson), actualHash,
@@ -203,7 +208,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.Transcript).OfType<SequenceTranscript>()
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
             reference?.Hash ?? perception?.Signature, Hash(detector is null ? tools : tools + "\n" + detector.Identity),
-            hasText ? FontEnvironment(fonts.Digests()) : null, perception?.Artifact.Sha256);
+            hasText ? FontEnvironment(fonts.Digests()) : null, perception?.Artifact.Sha256,
+            visual.Length == 0 ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
+                .Distinct().OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray());
         await PublishAsync(inputs, async (signature, publish) =>
         {
             string name, type;
@@ -253,6 +260,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             source.Position = 0;
             if (await HashAsync(source, ct) != actualHash)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
+            await visualInputs.RecheckAsync(ct);
             return (name, type);
         });
 

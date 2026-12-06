@@ -71,7 +71,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
 
         await using (var db = factory.CreateDbContext()) await db.Database.MigrateAsync();
 
-        var service = new SequenceService(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader());
+        var service = OpenService(factory);
         Assert.Empty((await service.GetStateAsync(projectId, default)).History);
         var original = await service.SaveAsync(projectId, new(Guid.NewGuid(), null, "Original", [new(Guid.NewGuid(), null)]), default);
         Assert.Equal(sourceHash, original.Document.Source.Sha256);
@@ -91,7 +91,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         var clipEdits = new EditRevisionService(factory);
         var next = await clipEdits.CreateAsync(clipId, new(originalEditId,
             edit with { Captions = edit.Captions with { Cues = [new("c1", .02, .31, "Legenda nova")] } }), default);
-        var reopened = new SequenceService(new Factory(factory.Path), new(_runner), TimeProvider.System, new TranscriptSnapshotReader());
+        var reopened = OpenService(new Factory(factory.Path));
         Assert.Equal(assembled.Revision.Id, (await reopened.GetStateAsync(projectId, default)).CurrentRevisionId);
         Assert.Equal(assembled.Revision.Id, (await reopened.SaveAsync(projectId, request, default)).Revision.Id);
         await Assert.ThrowsAsync<SequenceConflictException>(() => reopened.SaveAsync(projectId, request with { Name = "Mudou" }, default));
@@ -160,7 +160,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         Assert.Equal(trimmed.StartFrame * 1600, mapped.Start);
         Assert.Equal(6_720, mapped.End - mapped.Start);
 
-        var newService = new SequenceService(new Factory(factory.Path), new(_runner), TimeProvider.System, new TranscriptSnapshotReader());
+        var newService = OpenService(new Factory(factory.Path));
         var reread = await newService.GetRevisionAsync(projectId, applied.Revision!.Id, default);
         Assert.Equal(JsonSerializer.Serialize(applied.Document), JsonSerializer.Serialize(reread.Document));
         Assert.Equal(applied.Revision.Id, (await newService.AssembleAsync(projectId, batch, false, default)).Revision!.Id);
@@ -227,6 +227,13 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         new(SequenceAssemblyContract.Name, SequenceAssemblyContract.Version, Guid.NewGuid(), basis, "Montagem B", operations);
 
     private static string Hash(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
+
+    private SequenceService OpenService(Factory factory)
+    {
+        var paths = new AppPaths(Path.Combine(_root, "data"));
+        return new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader(),
+            new(factory, paths, new(paths, _runner), TimeProvider.System));
+    }
 
     public Task InitializeAsync()
     {

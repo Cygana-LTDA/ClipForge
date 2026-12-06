@@ -237,6 +237,7 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
         services.AddSingleton<IDbContextFactory<AppDbContext>>(factory);
         services.AddSingleton<IExternalProcessRunner>(_runner);
         services.AddSingleton(sequences);
+        services.AddSingleton(OpenBroll(factory, paths));
         services.AddSingleton(Service(factory, paths));
         services.AddSingleton<SequenceAccountVariantMedia>();
         services.AddSingleton<SequenceAccountVariantService>();

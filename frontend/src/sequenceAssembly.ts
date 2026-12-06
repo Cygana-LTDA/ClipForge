@@ -13,7 +13,7 @@ type SourceStream = { index: number; kind: AvKind; timeBase: TimeBase; sampleRat
 type SourceRange = { streamIndex: number; startPts: number; endPts: number }
 export type AvKind = 'video' | 'audio'
 export type TrackKind = AvKind | 'captions' | 'titles'
-export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null }
+export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null; assetId?: string }
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
 type Fade = { inFrames: number; outFrames: number }
 type Route = { trackId: string; fade: Fade | null }
@@ -47,10 +47,22 @@ export type AssemblyEntry = {
   videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<{ keys?: FinishKeys }>
   textFinish?: TimedFinish<TextFinish>
 }
+export const brollTrackId = 'broll:video'
+export type BrollAsset = {
+  id: string
+  media: { sha256: string; extension: 'jpg' | 'png' | 'webp' | 'mp4'; bytes: number; durationSeconds: number | null }
+  credit: { title: string; creator: string; license: string; authorization: string; accessedAt: string; restrictions: string | null
+    sourceUrl: string | null; licenseUrl: string | null; reviewFlags: string[]
+  }
+}
+export type BrollPlacement = { id: string; startFrame: number; endFrame: number; asset: BrollAsset }
+export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; startFrame: number; endFrame: number; creditsConfirmed: true }
+  | { op: 'delete-broll'; id: string }
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { fileName: string; sha256: string; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[] }
+  broll?: { baseVersion: number; items: BrollPlacement[] }
 }
 export type SequenceRevision = { revision: RevisionInfo; document: SequenceDocument }
 export type ZoomPreset = 'in' | 'out' | 'punch-in' | 'progressive'
@@ -84,6 +96,7 @@ export type Operation =
   | { op: 'finish-audio'; segmentId: string; settings: { keys: FinishKeys } | null }
   | { op: 'finish-text'; segmentId: string; settings: TextFinish | null }
   | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
+  | BrollOperation
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
@@ -96,7 +109,7 @@ export type AssemblyResult = {
 
 export const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos' }
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
-  document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]
+  id === brollTrackId ? 'B-roll' : document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]
 
 export function readCaptionLayout(data: FormData, segmentId: string, cueId: string): CaptionLayout {
   const placement = data.get('layoutPlacement')

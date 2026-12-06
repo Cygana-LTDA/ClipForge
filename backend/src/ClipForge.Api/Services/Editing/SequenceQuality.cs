@@ -38,6 +38,7 @@ internal static partial class SequenceQuality
                 findings.Add(new("empty_track", "info", track.Unit, from, to, "Nenhum item nesta faixa na janela.", track.Id));
             foreach (var item in overlaps)
             {
+                if (track.Id == SequenceBroll.TrackId) continue; // B-roll blobs are verified by content hash before rendering.
                 if (item.Source is not { } range || !sourceStreams.TryGetValue(range.StreamIndex, out var stream) ||
                     stream.Kind != track.Kind || range.StartPts >= range.EndPts)
                     findings.Add(new("track_source", "error", track.Unit, Math.Max(item.Start, from), Math.Min(item.End, to),
@@ -70,7 +71,7 @@ internal static partial class SequenceQuality
 
         foreach (var segment in plan.Document.Segments.Where(s => s.StartFrame < window.EndFrame && s.EndFrame > window.StartFrame))
         {
-            var v = video[segment.Id].FirstOrDefault();
+            var v = video[segment.Id].FirstOrDefault(item => item.Source is not null);
             var a = audio[segment.Id].FirstOrDefault();
             if (v?.Source is null || a?.Source is null) continue;
             var vOffset = SourceSeconds(v.Source) - (decimal)v.Start / SequenceRenderPlan.Fps;

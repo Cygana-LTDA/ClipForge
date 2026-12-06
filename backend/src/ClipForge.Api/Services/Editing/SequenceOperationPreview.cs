@@ -19,6 +19,14 @@ public sealed partial class SequenceReviewService
         long frame, CancellationToken ct) => RenderOperationPreviewAsync(basis, proposed,
             new("comparison", frame, frame + 1, [frame], null, null, null), ct);
 
+    internal Task<byte[]> RenderBrollPreviewAsync(SequenceDocument document, SequenceBrollPlacement item, CancellationToken ct)
+    {
+        var frames = new[] { item.StartFrame - 1, item.StartFrame, item.EndFrame - 1, item.EndFrame }
+            .Where(frame => frame >= 0 && frame < document.DurationFrames).Distinct().ToArray();
+        return RenderOperationPreviewAsync(document, null,
+            new("board", frames[0], frames[^1] + 1, frames, null, null, null), ct);
+    }
+
     private async Task<byte[]> RenderOperationPreviewAsync(SequenceDocument document, SequenceDocument? reference,
         SequenceReviewSpec spec, CancellationToken ct)
     {
@@ -56,9 +64,10 @@ public sealed partial class SequenceReviewService
             throw new SequenceMediaException("O SHA-256 do original diverge da revisão do lote.");
 
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
+        await using var visual = await brollAssets.VerifyAsync((document.Broll?.Items ?? []).Concat(reference?.Broll?.Items ?? []), ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference, parsed, fonts);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visual);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference, parsed, fonts, visual);
         // The compiled proposal lives only in this request. The board uses the same
         // renderer as saved reviews, and only this request's temporary files are removed.
         var work = Directory.CreateTempSubdirectory("clipforge-operation-preview-").FullName;
@@ -68,6 +77,7 @@ public sealed partial class SequenceReviewService
             source.Position = 0;
             if (await HashAsync(source, ct) != document.Source.Sha256)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
+            await visual.RecheckAsync(ct);
             return await File.ReadAllBytesAsync(Path.Combine(work, name), ct);
         }
         finally

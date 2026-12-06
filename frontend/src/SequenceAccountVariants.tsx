@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request } from './projectMedia'
-import type { SequenceRevision } from './sequenceAssembly'
+import type { BrollAsset, SequenceRevision } from './sequenceAssembly'
+import { BrollCredits } from './SequenceBrollEditor'
 import { jsonPost } from './sequenceReviewApi'
 import type { ReviewJob } from './sequenceReviewApi'
 
@@ -18,6 +19,7 @@ type VariantRequest = {
 type VariantPlan = {
   revisionId: string; revisionSha256: string; movie: Source & { artifact: { sha256: string } }; editorial: Editorial
   mp4Tags: Partial<Record<Tag, string>>; durationFrames: number
+  brollCredits?: BrollAsset[]
 }
 type Preview = { plan: VariantPlan; previewSha256: string }
 type Variant = {
@@ -256,6 +258,12 @@ function VariantFields({ plan, version }: { plan: VariantPlan; version: number }
     <dl className="sequence-variant-values">
       {labels.filter(([, value]) => value).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
     </dl>
+    {!!plan.brollCredits?.length && <details className="finish-details">
+      <summary>Créditos vinculados ao B-roll</summary>
+      {plan.brollCredits.map(asset => <div key={asset.id}>
+        <strong>{asset.credit.title}</strong><BrollCredits asset={asset} />
+      </div>)}
+    </details>}
     <h5>Tags gravadas no MP4</h5>
     {Object.keys(mp4Tags).length ? <dl className="sequence-variant-values">
       {(Object.entries(mp4Tags) as [Tag, string][]).map(([key, value]) => <div key={key}>

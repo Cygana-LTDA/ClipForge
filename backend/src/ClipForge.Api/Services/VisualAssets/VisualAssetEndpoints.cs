@@ -51,6 +51,13 @@ internal static class VisualAssetEndpoints
         if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1 || keys[0] is not { } key)
             throw Error(400, "invalid_idempotency_key", "Informe um único Idempotency-Key válido.");
         RequireKey(key);
+        var (input, file) = await ReadLocalUploadAsync(request, ct);
+        await using var stream = file.OpenReadStream();
+        return await assets.ImportLocalAsync(id, input, stream, key, ct);
+    }
+
+    internal static async Task<(LocalVisualAssetInput Input, IFormFile File)> ReadLocalUploadAsync(HttpRequest request, CancellationToken ct)
+    {
         if (!request.HasFormContentType || request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) != true)
             throw Error(415, "invalid_content_type", "Envie multipart/form-data com file e metadata.");
         const long bodyLimit = VisualAssetStorage.MaximumBytes + 64 * 1024;
@@ -85,8 +92,7 @@ internal static class VisualAssetEndpoints
         catch (JsonException) { throw Error(400, "invalid_asset_metadata", "Envie os metadados de proveniência como um objeto JSON válido."); }
         if (input is null)
             throw Error(400, "invalid_asset_metadata", "Informe os metadados de proveniência.");
-        await using var stream = file.OpenReadStream();
-        return await assets.ImportLocalAsync(id, input, stream, key, ct);
+        return (input, file);
     }
 
     private static ProductionRequestException TooLarge() =>

@@ -24,6 +24,7 @@ type ReviewContext = {
   window: FrameWindow
   changes: { baseRevisionId: string; diff: AssemblyResult['diff'] } | null
   speech: Speech[]
+  broll?: (FrameWindow & { id: string; assetId: string; sha256: string; title: string; creator: string; license: string })[]
   frames: { role: 'opening' | 'change' | 'ending'; frame: number | null; evidence: Evidence | null }[]
   perception: { coverage: FrameWindow; alerts: Alert[]; href: string; jobId: string } | null
   qc: { coverage: FrameWindow; status: string; findings: { index: number; code: string; severity: string }[]; href: string; jobId: string } | null
@@ -254,6 +255,10 @@ export default function SequenceReviewContext({ path, revision, history }: {
     </div>}
     {data && <>
       <p>v{data.revision.number} · {data.source.fileName} · quadros {range(data.window)}</p>
+      {!!data.broll?.length && <details className="finish-details">
+        <summary>B-roll nesta janela</summary>
+        <ul>{data.broll.map(item => <li key={item.id}>{item.title} · {item.creator} · {item.license} · quadros {range(item)}</li>)}</ul>
+      </details>}
       <div className="assembly-actions">
         <button type="button" className="secondary" onClick={expand} disabled={submitting ||
           data.window.endFrame - data.window.startFrame >= data.links.maxFrames || (data.window.startFrame === 0 && data.window.endFrame === duration)}>

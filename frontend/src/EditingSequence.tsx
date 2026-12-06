@@ -9,6 +9,7 @@ import SequenceAssemblyEditor from './SequenceAssemblyEditor'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceReview from './SequenceReview'
 import SequenceReviewContext from './SequenceReviewContext'
+import { BrollCredits } from './SequenceBrollEditor'
 import './EditingSequence.css'
 
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
@@ -182,14 +183,16 @@ function SequenceTimeline({ document, title, onInspectSource }: {
   const duration = document.durationFrames / fps
   const selectedTrack = document.tracks.find(track => track.id === trackId) ?? document.tracks[0]
   const selectedItem = selectedTrack.items.find(item => item.id === itemId) ?? selectedTrack.items[0]
-  const relatedSegment = document.segments.find(segment => segment.id === selectedItem?.segmentId)
+  const selectedBroll = selectedItem?.assetId ? document.broll?.items.find(item => item.id === selectedItem.segmentId) : undefined
+  const relatedSegment = selectedBroll ? undefined : document.segments.find(segment => segment.id === selectedItem?.segmentId)
   const entry = document.assembly?.segments.find(segment => segment.input.id === relatedSegment?.id)
   const fade = selectedTrack.kind === 'video' || selectedTrack.kind === 'audio' ? entry?.[selectedTrack.kind]?.fade : null
   const mix = document.assembly?.tracks.find(track => track.id === selectedTrack.id)?.mix
   const transition = entry?.videoFinish?.settings.transition
   const selectedStream = document.source.streams.find(stream => stream.index === selectedItem?.source?.streamIndex)
   const labels = new Map(document.segments.map(segment => [segment.id, segment.label]))
-  const label = (item: TrackItem) => item.text ?? labels.get(item.segmentId) ?? ''
+  const brollLabels = new Map(document.broll?.items.map(item => [item.id, item.asset.credit.title]))
+  const label = (item: TrackItem) => item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ?? ''
 
   return <section className="sequence-timeline" aria-labelledby={titleId}>
     <header className="sequence-heading">
@@ -233,6 +236,7 @@ function SequenceTimeline({ document, title, onInspectSource }: {
         {selectedTrack.kind === 'video' && transition && <div><dt>Transição de entrada</dt><dd>{transition.frames} quadros · {transition.kind}</dd></div>}
         {mix && <div><dt>Mixagem da faixa</dt><dd>{mix.muted ? 'Silenciada' : `${mix.gain} dB · balanço ${mix.pan}`}</dd></div>}
       </dl>}
+      {selectedBroll && <BrollCredits asset={selectedBroll.asset} />}
       {relatedSegment && <button type="button" className="secondary sequence-source-button"
         onClick={() => onInspectSource(relatedSegment.sourceStartSeconds, relatedSegment.sourceEndSeconds)}>Ver trecho no original</button>}
     </div>

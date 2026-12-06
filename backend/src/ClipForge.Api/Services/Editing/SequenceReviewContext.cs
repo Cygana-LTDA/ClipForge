@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ClipForge.Api.Models;
 
 namespace ClipForge.Api.Services.Editing;
@@ -22,7 +23,8 @@ internal sealed record ReviewContextLinks(string Self, string Revision, string T
 internal sealed record SequenceReviewContext(string Schema, int Version, Guid ProjectId, ReviewContextRevision Revision,
     ReviewContextSource Source, ReviewContextWindow Window, ReviewContextChanges? Changes, ReviewContextSpeech[] Speech,
     ReviewContextFrame[] Frames, ReviewContextPerception? Perception, ReviewContextQc? Qc, ReviewContextJob[] Jobs,
-    ReviewContextOmission[] Omitted, ReviewContextLinks Links);
+    ReviewContextOmission[] Omitted, ReviewContextLinks Links,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReviewContextBroll[]? Broll = null);
 
 public sealed partial class SequenceReviewService
 {
@@ -99,7 +101,8 @@ public sealed partial class SequenceReviewService
 
         return new("clipforge.sequence-review-context", 1, projectId, basis.Revision, basis.Source, window, basis.Changes,
             basis.Speech, frames, perception, qc, retained.Select(job => ContextJob(job, reviewsPath)).ToArray(),
-            omitted.ToArray(), new(self, revisionPath, $"{revisionPath}/transcripts", reviewsPath, SequenceReviewRequest.MaxPreviewFrames));
+            omitted.ToArray(), new(self, revisionPath, $"{revisionPath}/transcripts", reviewsPath, SequenceReviewRequest.MaxPreviewFrames),
+            basis.Broll.Length == 0 ? null : basis.Broll);
 
         SequenceReviewJob? SelectReport(string mode) => overlapping.Where(job => job.Spec.Mode == mode && job.Result is not null)
             .OrderByDescending(job => job.Id == pinned?.Id)

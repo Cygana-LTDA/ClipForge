@@ -77,7 +77,8 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         await using var db = await factory.CreateDbContextAsync(ct);
         var row = await SequenceService.FindRevisionAsync(db, projectId, revisionId, ct);
         var revisionSha = SequenceReviewService.Hash(row.DocumentJson);
-        var duration = SequenceService.ToRevision(row).Document.DurationFrames;
+        var document = SequenceService.ToRevision(row).Document;
+        var duration = document.DurationFrames;
         if (request.Editorial.CoverFrame >= duration)
             throw new ArgumentException("O quadro de capa está fora da duração desta revisão.");
         var job = await reviews.ReadAsync(projectId, revisionId, request.Source.JobId, ct);
@@ -107,7 +108,8 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
             approved = new(job.Id, request.Source.Kind, receipt.Signature, artifact, level.ExportJobId, originalSha);
         }
         var plan = new SequenceVariantPlan(SequenceVariantRequest.Contract, SequenceVariantRequest.ContractVersion, projectId, revisionId,
-            revisionSha, request.RequestId, approved, request.Editorial, tags, duration);
+            revisionSha, request.RequestId, approved, request.Editorial, tags, duration,
+            document.Broll?.Items.Select(item => item.Asset).DistinctBy(asset => asset.Id).ToArray());
         return (new(plan, SequenceReviewService.Hash(SequenceReviewJson.Write(plan))), movie);
     }
 

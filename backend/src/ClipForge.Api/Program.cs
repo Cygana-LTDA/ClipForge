@@ -56,6 +56,7 @@ builder.Services.AddSingleton<EditorialQualityService>();
 builder.Services.AddSingleton<EditRevisionService>();
 builder.Services.AddSingleton<SequenceSourceReader>();
 builder.Services.AddSingleton<SequenceService>();
+builder.Services.AddSingleton<SequenceBrollAssets>();
 builder.Services.AddSingleton<SequenceReviewRenderer>();
 builder.Services.AddSingleton<SequenceReviewService>();
 builder.Services.AddSingleton<SequenceAccountVariantMedia>();

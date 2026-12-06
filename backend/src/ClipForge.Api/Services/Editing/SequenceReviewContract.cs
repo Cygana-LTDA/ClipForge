@@ -70,8 +70,8 @@ public sealed record SequenceReviewRequest(
                 throw new ArgumentException("O item isolado não pertence à faixa.");
             if (Mode is ("audio" or AudioRecoveryMode) && track.Kind != "audio")
                 throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
-            if (Mode == ReframingMode && track.Kind != "video")
-                throw new ArgumentException("Selecione um item ou uma faixa de vídeo para o reenquadramento.");
+            if (Mode == ReframingMode && (track.Kind != "video" || track.Id == SequenceBroll.TrackId))
+                throw new ArgumentException("Selecione um item ou uma faixa de vídeo do original para o reenquadramento.");
         }
         if (Mode == "export" && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A exportação usa a sequência inteira.");
@@ -110,8 +110,10 @@ public sealed record SequenceReviewSpec(string Mode, long StartFrame, long EndFr
 public sealed record SequenceReviewInputs(string Recipe, string RevisionSha256, string SourceSha256,
     IReadOnlyList<SequenceDependency> Cuts, IReadOnlyList<SequenceDependency> Transcripts,
     string? ReferenceSha256, string ToolsSha256, string? FontsSha256,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceArtifactSha256 = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceArtifactSha256 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceVisualDependency>? VisualAssets = null);
 public sealed record SequenceDependency(Guid Id, string Sha256);
+public sealed record SequenceVisualDependency(string Id, string Sha256);
 public sealed record SequenceReviewArtifact(string Name, string ContentType, long Bytes, string Sha256);
 public sealed record SequenceReviewReceipt(string Schema, int Version, Guid ProjectId, Guid RevisionId, Guid OwnerJobId,
     string Signature, SequenceReviewInputs Inputs, SequenceReviewSpec Spec, SequenceReviewArtifact Artifact);

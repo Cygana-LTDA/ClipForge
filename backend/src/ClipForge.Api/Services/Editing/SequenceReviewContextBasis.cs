@@ -29,13 +29,15 @@ internal sealed record ReviewContextWindow(long StartFrame, long EndFrame)
 internal sealed record ReviewContextRequest(long? StartFrame, long? EndFrame, Guid? BaseRevisionId, Guid? TranscriptId, Guid? JobId);
 internal sealed record ReviewContextRevision(Guid Id, int Number, string Name, string Sha256, long DurationFrames);
 internal sealed record ReviewContextSource(string FileName, string Sha256, SequenceRate FrameRate, int AudioSampleRate);
+internal sealed record ReviewContextBroll(Guid Id, string AssetId, string Sha256, long StartFrame, long EndFrame,
+    string Title, string Creator, string License);
 internal sealed record ReviewContextChanges(Guid BaseRevisionId, string BaseRevisionSha256, AssemblyDiff Diff);
 internal sealed record ReviewContextWord(int Index, string Text);
 internal sealed record ReviewContextSpeech(Guid SegmentId, long StartFrame, long EndFrame, decimal SourceStartSeconds,
     decimal SourceEndSeconds, Guid? TranscriptRevisionId, string? TranscriptSha256, string Status,
     int? FirstWordIndex, int? LastWordIndex, int OmittedWords, string? WordsHref, IReadOnlyList<ReviewContextWord> Words);
 internal sealed record ReviewContextBasis(ReviewContextRevision Revision, ReviewContextSource Source, ReviewContextWindow Window,
-    ReviewContextChanges? Changes, ReviewContextSpeech[] Speech, long[] SequenceChanges);
+    ReviewContextChanges? Changes, ReviewContextSpeech[] Speech, long[] SequenceChanges, ReviewContextBroll[] Broll);
 
 public sealed partial class SequenceService
 {
@@ -119,7 +121,11 @@ public sealed partial class SequenceService
             .Distinct().Order().ToArray();
         return new(new(revisionId, row.Number, row.Name, Digest(row.DocumentJson), document.DurationFrames),
             new(document.Source.FileName, document.Source.Sha256, document.FrameRate, document.AudioSampleRate),
-            window, changes, speech.ToArray(), boundaries);
+            window, changes, speech.ToArray(), boundaries,
+            (document.Broll?.Items ?? []).Where(item => window.Overlap(item.StartFrame, item.EndFrame) > 0)
+                .Select(item => new ReviewContextBroll(item.Id, item.Asset.Id, item.Asset.Media.Sha256,
+                    item.StartFrame, item.EndFrame, item.Asset.Credit.Title, item.Asset.Credit.Creator, item.Asset.Credit.License))
+                .ToArray());
     }
 
     private static string Digest(string json) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json)));

@@ -33,7 +33,7 @@ public static class SequenceAssemblyContract
 
     public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null) => new
     {
-        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion },
+        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
@@ -50,7 +50,8 @@ public static class SequenceAssemblyContract
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
             ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings"],
             ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?"],
-            ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"]
+            ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
+            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"]
         },
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
         avKinds = new[] { "video", "audio" },
@@ -59,6 +60,7 @@ public static class SequenceAssemblyContract
         maxOperations = SequenceAssembler.MaxOperations, maxSegments = SequenceAssembler.MaxSegments,
         maxTracksPerKind = SequenceAssembler.MaxTracksPerKind, maxFrame = SequenceAssembler.MaxFrame,
         maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage,
+        broll = new { SequenceBroll.TrackId, SequenceBroll.MaxItems, maxBytes = VisualAssets.VisualAssetStorage.MaximumBytes },
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
         audioLevel = new { profile = localAudioProfile ?? SequenceAudioDeliveryProfile.Default,

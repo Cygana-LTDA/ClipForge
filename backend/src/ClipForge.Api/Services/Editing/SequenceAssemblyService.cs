@@ -86,6 +86,15 @@ public sealed partial class SequenceService
     private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
         List<ZoomTrace>? zooms, CancellationToken ct)
     {
+        var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, ct);
+        if (request.Operations.All(operation => operation is PutBroll or DeleteBroll))
+        {
+            // A visual-only batch leaves even v1 historical stream ranges and clocks untouched.
+            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items);
+            var updated = SequenceAssembler.Apply(visual, request.Operations, false,
+                new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct, visualAssets: visualAssets);
+            return SequenceBroll.Project(basis, request.Name, updated.Broll);
+        }
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
         var historicalEdits = basis.Assembly is null || hasZoom ? basis.Segments.Select(s => s.EditRevisionId) : [];
@@ -149,7 +158,37 @@ public sealed partial class SequenceService
         var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => CutFraming(EditRevisionService.Parse(e.Value).Layout)) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
-            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames))));
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets));
+    }
+
+    private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
+        IReadOnlyList<AssemblyOperation> operations, CancellationToken ct)
+    {
+        var assets = new Dictionary<int, SequenceBrollAsset>();
+        var verified = new Dictionary<string, SequenceBrollAsset>(StringComparer.Ordinal);
+        for (var index = 0; index < operations.Count; index++)
+        {
+            if (operations[index] is not PutBroll operation) continue;
+            try
+            {
+                if (!operation.CreditsConfirmed)
+                    throw new ArgumentException("Confirme os créditos e a autorização antes de aplicar a inserção.");
+                if (string.IsNullOrEmpty(operation.AssetId))
+                    throw new ArgumentException("Escolha um asset autorizado do projeto.");
+                if (!verified.TryGetValue(operation.AssetId, out var asset))
+                {
+                    asset = await brollAssets.GetAsync(projectId, operation.AssetId, ct);
+                    await using var input = await brollAssets.VerifyAsync([new(operation.Id, operation.StartFrame, operation.EndFrame, asset)], ct);
+                    verified.Add(asset.Id, asset);
+                }
+                assets.Add(index, asset);
+            }
+            catch (Exception error) when (error is ArgumentException or KeyNotFoundException or SequenceMediaException)
+            {
+                throw new AssemblyOperationException(index, error.Message);
+            }
+        }
+        return assets;
     }
 
     internal static VideoFinish CutFraming(EditLayout layout)
@@ -198,8 +237,8 @@ public sealed partial class SequenceService
     }
 
     internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
-        bool hasAudio) => basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
-            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray());
+        bool hasAudio) => (basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
+            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with { Broll = basis.Broll?.Items };
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)

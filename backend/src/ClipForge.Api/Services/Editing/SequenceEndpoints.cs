@@ -12,6 +12,18 @@ public static class SequenceEndpoints
     public static void MapEditingSequences(this WebApplication app)
     {
         var group = app.MapGroup("/api/projects/{projectId:guid}/sequence");
+        var broll = group.MapGroup("/broll-assets");
+        broll.MapGet("", (Guid projectId, SequenceBrollAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, ct)));
+        broll.MapPost("", (Guid projectId, HttpRequest request, SequenceBrollAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ImportAsync(projectId, request, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(VisualAssets.VisualAssetStorage.MaximumBytes + 64 * 1024));
+        broll.MapGet("/{assetId}/content", (Guid projectId, string assetId, SequenceBrollAssets service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, contentType) = await service.OpenContentAsync(projectId, assetId, ct);
+                return Results.File(stream, contentType, enableRangeProcessing: true);
+            }));
         group.MapGet("", (Guid projectId, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.GetStateAsync(projectId, ct)));
         group.MapGet("/revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
@@ -67,6 +79,14 @@ public static class SequenceEndpoints
         group.MapPost("/operations/apply", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
+            SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var result = await service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct);
+                var item = result.Document.Broll?.Items.SingleOrDefault(item => item.Id == insertionId)
+                    ?? throw new KeyNotFoundException("Inserção de B-roll ausente na proposta.");
+                return Results.File(await reviews.RenderBrollPreviewAsync(result.Document, item, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
 
         var reviews = group.MapGroup("/revisions/{revisionId:guid}/reviews");
         reviews.MapPost("", async (Guid projectId, Guid revisionId, JsonElement input,
@@ -173,6 +193,7 @@ public static class SequenceEndpoints
         catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
         catch (SequenceMediaException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
+        catch (Production.ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
         catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }
 }

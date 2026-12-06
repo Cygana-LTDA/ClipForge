@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import { API, request } from './projectMedia'
-import { trackName } from './sequenceAssembly'
+import { brollTrackId, trackName } from './sequenceAssembly'
 import type { RevisionInfo, SequenceRevision } from './sequenceAssembly'
 import { readLocation, replaceLocation, subscribeLocation } from './navigation'
 import SequencePerception from './SequencePerception'
@@ -45,12 +45,15 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const [jobId, setJobId] = useState('')
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
+  const [brollId, setBrollId] = useState('')
+  const broll = document.broll?.items.find(item => item.id === brollId) ?? document.broll?.items[0]
   const textReview = mode === 'text-legibility'
   const reframing = mode === 'reframing'
   const audioLevelReview = mode === 'audio-level'
   const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception' && !textReview && !audioLevelReview
   const audioOnly = mode === 'audio' || mode === 'audio-recovery'
-  const tracks = audioOnly || reframing ? document.tracks.filter(lane => lane.kind === (reframing ? 'video' : 'audio')) : document.tracks
+  const tracks = audioOnly || reframing ? document.tracks.filter(lane =>
+    reframing ? lane.kind === 'video' && lane.id !== brollTrackId : lane.kind === 'audio') : document.tracks
   const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
   const useWindow = mode !== 'export' && (!audioLevelReview || adjustment !== 'measure')
   const interval = useWindow && mode !== 'frame' && mode !== 'comparison'
@@ -184,6 +187,17 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview || reframing || audioLevelReview
   return <section className="sequence-review" aria-labelledby={id}>
     <h3 id={id}>Prévia e QC</h3>
+    {broll && <div className="sequence-broll-listen">
+      <label>B-roll para conferir a fala
+        <select value={broll.id} onChange={event => setBrollId(event.target.value)}>
+          {document.broll?.items.map(item => <option value={item.id} key={item.id}>
+            {item.asset.credit.title} · {item.startFrame}–{item.endFrame}
+          </option>)}
+        </select>
+      </label>
+      <button type="button" className="secondary" disabled={pending} onClick={() => prepareAudio(
+        broll.startFrame * 1600, Math.min(broll.startFrame + 900, broll.endFrame) * 1600)}>Preparar escuta da fala no B-roll</button>
+    </div>}
     {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
       <label>Modo de revisão
         <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
@@ -220,7 +234,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         <select value={itemId} onChange={event => selectItem(event.target.value)}>
           <option value="">Todos os itens da faixa</option>
           {track.items.map(item => <option value={item.id} key={item.id}>
-            {item.start}–{item.end} {track.unit === 'sample' ? 'amostras' : 'quadros'} · {item.text ?? document.segments.find(segment => segment.id === item.segmentId)?.label}
+            {item.start}–{item.end} {track.unit === 'sample' ? 'amostras' : 'quadros'} · {item.text ??
+              (item.assetId ? document.broll?.items.find(entry => entry.id === item.segmentId)?.asset.credit.title
+                : document.segments.find(segment => segment.id === item.segmentId)?.label)}
           </option>)}
         </select>
       </label>}

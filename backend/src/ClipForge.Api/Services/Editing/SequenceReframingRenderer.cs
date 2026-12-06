@@ -78,7 +78,8 @@ public sealed partial class SequenceReviewRenderer
             if (start != segment.StartFrame || end != segment.EndFrame)
                 Add("gap", "incomplete-item", [], [], evidence);
             else if (allVideo.SelectMany(lane => lane.Items).Any(other =>
-                other.Id != item.Id && other.Source is not null && other.Start < end && other.End > start))
+                other.Id != item.Id && (other.Source is not null || other.AssetId is not null) &&
+                other.Start < end && other.End > start))
                 Add("gap", "overlapping-video", [], [], evidence);
             else if (entry.VideoFinish?.Settings.Transition is not null ||
                 entry.Video?.Fade is { InFrames: > 0 } or { OutFrames: > 0 } ||
@@ -172,7 +173,7 @@ public sealed partial class SequenceReviewRenderer
     private static bool HasLegacyVideoFade(SequenceRenderPlan plan, EditDocument? edit) =>
         // The v1 renderer borrows audio fades for video. The hydrated assembly seeds
         // audio only, so even a fade outside the analyzed item could change on promotion.
-        plan.Document.Version == SequenceProjection.Version && edit?.Audio is { FadeInSeconds: > 0 } or { FadeOutSeconds: > 0 };
+        plan.Document.BaseVersion == SequenceProjection.Version && edit?.Audio is { FadeInSeconds: > 0 } or { FadeOutSeconds: > 0 };
 
     private static bool SameProjection(SequenceDocument before, SequenceDocument after) =>
         before.DurationFrames == after.DurationFrames &&

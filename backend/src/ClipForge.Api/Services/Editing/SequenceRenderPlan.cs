@@ -4,7 +4,7 @@ using ClipForge.Core.Editing;
 namespace ClipForge.Api.Services.Editing;
 
 internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IReadOnlyDictionary<Guid, EditDocument> Edits,
-    SequenceFonts? Fonts = null)
+    SequenceFonts? Fonts = null, SequenceBrollInputs? VisualInputs = null)
 {
     internal const int Width = 1080;
     internal const int Height = 1920;
@@ -41,6 +41,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         var picture = "base";
         var sound = new List<string> { "[silence]" };
         var inputs = new Dictionary<Guid, int>();
+        var nextInput = 0;
         var nodeIndex = 0;
 
         if (video && !sourceVideo)
@@ -51,6 +52,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         foreach (var track in tracks)
         {
             if (!(video && track.Kind == "video" || audio && track.Kind == "audio")) continue;
+            if (track.Id == SequenceBroll.TrackId)
+            {
+                if (!sourceVideo) OverlayBroll(track);
+                continue;
+            }
             var isVideo = track.Kind == "video";
             var units = isVideo ? 1 : SamplesPerFrame;
             var windowStart = spec.StartFrame * units;
@@ -149,7 +155,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             graph.Add($"{string.Concat(sound)}amix=inputs={sound.Count}:duration=first:normalize=0:dropout_transition=0," +
                 $"atrim=end_sample={windowSamples},asetpts=N/SR/TB{(measure ? ",astats=metadata=0:reset=0" : "")}[audio]");
         // With only scaffolds FFmpeg still needs a finite input for filter_complex.
-        if (inputs.Count == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
+        if (nextInput == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
         args.AddRange(["-/filter_complex", "sequence.ffgraph"]);
         if (outputArguments is not null) args.AddRange(outputArguments);
         else
@@ -167,7 +173,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         int InputFor(SequenceSegment segment)
         {
             if (inputs.TryGetValue(segment.Id, out var input)) return input;
-            input = inputs.Count;
+            input = nextInput++;
             inputs.Add(segment.Id, input);
             // Independent decoders bound buffering when montage order differs from source order.
             // Preroll lets the CFR sampler retain a predecessor at a VFR cut.
@@ -222,15 +228,48 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return $"layer{i}";
         }
 
-        void Overlay(string layer, string x = "0")
+        void Overlay(string layer, string x = "0", string enable = "")
         {
             var next = $"picture{nodeIndex++}";
-            graph.Add($"[{picture}][{layer}]overlay=x={x}:eof_action=pass:repeatlast=0[{next}]");
+            graph.Add($"[{picture}][{layer}]overlay=x={x}:eof_action=pass:repeatlast=0{enable}[{next}]");
             picture = next;
         }
 
+        void OverlayBroll(SequenceTrack track)
+        {
+            var placements = Document.Broll!.Items.ToDictionary(item => item.Id);
+            foreach (var item in track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame))
+            {
+                var from = Math.Max(item.Start, spec.StartFrame);
+                var to = Math.Min(item.End, spec.EndFrame);
+                var offset = from - spec.StartFrame;
+                var length = to - from;
+                var media = placements[item.SegmentId].Asset.Media;
+                var path = VisualInputs!.PathFor(media);
+                var input = nextInput++;
+                var layer = $"broll{nodeIndex++}";
+                args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-f", media.Extension switch
+                {
+                    "mp4" => "mov", "jpg" => "jpeg_pipe", "png" => "png_pipe", "webp" => "webp_pipe",
+                    _ => throw new InvalidOperationException("Extensão de B-roll inválida.")
+                }]);
+                if (media.Extension == "mp4") args.AddRange(["-enable_drefs", "0"]);
+                args.AddRange(["-i", path]);
+                var sample = media.Extension == "mp4"
+                    ? $"setpts=PTS-STARTPTS,fps=fps={Fps}:start_time=0:round=up,tpad=stop=1:stop_mode=clone," +
+                        $"trim=start_frame={from - item.Start}:end_frame={to - item.Start}"
+                    : $"trim=end_frame=1,settb=1/{Fps},setpts=0,tpad=stop={length - 1}:stop_mode=clone,trim=end_frame={length}";
+                // Normalize the layer clock before framesync. The half-frame margins make the
+                // [start,end) decision independent of rounding at rational timestamp boundaries.
+                var enable = $":enable='between(t,({offset}-0.5)/{Fps},({offset + length}-0.5)/{Fps})'";
+                graph.Add($"[{input}:V:0]{sample},scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
+                    $"crop={Width}:{Height},setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]");
+                Overlay(layer, enable: enable);
+            }
+        }
+
         long HistoricalFade(double? seconds, int rate) =>
-            Document.Version == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;
+            Document.BaseVersion == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;
     }
 
     private static string FadeFactor(long fadeIn, long fadeOut, long length, long localFrom)
