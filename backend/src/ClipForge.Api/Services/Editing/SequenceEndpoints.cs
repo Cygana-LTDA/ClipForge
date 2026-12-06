@@ -12,6 +12,18 @@ public static class SequenceEndpoints
     public static void MapEditingSequences(this WebApplication app)
     {
         var group = app.MapGroup("/api/projects/{projectId:guid}/sequence");
+        var broll = group.MapGroup("/broll-assets");
+        broll.MapGet("", (Guid projectId, SequenceBrollAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, ct)));
+        broll.MapPost("", (Guid projectId, HttpRequest request, SequenceBrollAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ImportAsync(projectId, request, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(VisualAssets.VisualAssetStorage.MaximumBytes + 64 * 1024));
+        broll.MapGet("/{assetId}/content", (Guid projectId, string assetId, SequenceBrollAssets service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, contentType) = await service.OpenContentAsync(projectId, assetId, ct);
+                return Results.File(stream, contentType, enableRangeProcessing: true);
+            }));
         group.MapGet("", (Guid projectId, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.GetStateAsync(projectId, ct)));
         group.MapGet("/revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
@@ -21,19 +33,60 @@ public static class SequenceEndpoints
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
-        group.MapGet("/capabilities", () => Results.Ok(SequenceAssemblyContract.Capabilities()));
+        group.MapGet("/capabilities", (IConfiguration configuration) =>
+            Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration))));
         group.MapGet("/revisions/{revisionId:guid}/transcripts",
             (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyTranscriptsAsync(projectId, revisionId, ct)));
         group.MapGet("/revisions/{revisionId:guid}/transcripts/{transcriptId:guid}/words",
             (Guid projectId, Guid revisionId, Guid transcriptId, int? startIndex, int? count, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyWordsAsync(projectId, revisionId, transcriptId, startIndex ?? 0, count ?? 50, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/review-context",
+            (Guid projectId, Guid revisionId, long? startFrame, long? endFrame, Guid? baseRevisionId, Guid? transcriptId,
+                Guid? jobId, SequenceReviewService reviews, SequenceService sequences, CancellationToken ct) =>
+                RunAsync(() => reviews.ReadContextAsync(projectId, revisionId,
+                    new(startFrame, endFrame, baseRevisionId, transcriptId, jobId), sequences, ct)));
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/preview/zoom/{operationIndex:int}", (Guid projectId, int operationIndex, JsonElement input,
+            SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                if (operationIndex is < 0 or >= SequenceAssembler.MaxOperations)
+                    throw new ArgumentException("O índice da operação está fora dos limites de um lote.");
+                var result = await service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct);
+                var sample = result.ZoomPreviews?.SingleOrDefault(preview => preview.OperationIndex == operationIndex)
+                    ?? throw new AssemblyOperationException(operationIndex, "O lote não tem quadros para este zoom.");
+                return Results.File(await reviews.RenderZoomPreviewAsync(result.Document, sample.Frames, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/preview/caption/{operationIndex:int}", (Guid projectId, int operationIndex, long? frame,
+            JsonElement input, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                if (operationIndex is < 0 or >= SequenceAssembler.MaxOperations)
+                    throw new ArgumentException("O índice da operação está fora dos limites de um lote.");
+                var request = SequenceAssemblyContract.Parse(input);
+                var result = await service.AssembleAsync(projectId, request, dryRun: true, ct);
+                var sample = result.CaptionPreviews?.SingleOrDefault(preview => preview.OperationIndex == operationIndex)
+                    ?? throw new AssemblyOperationException(operationIndex, "O lote não tem quadros comparáveis para esta legenda.");
+                var selected = frame ?? sample.StartFrame + (sample.EndFrame - sample.StartFrame) / 2;
+                if (selected < sample.StartFrame || selected >= sample.EndFrame)
+                    throw new AssemblyOperationException(operationIndex, "Escolha um quadro dentro do intervalo comparável da legenda.");
+                var basis = await service.GetRevisionAsync(projectId, request.ExpectedCurrentRevisionId, ct);
+                return Results.File(await reviews.RenderCaptionPreviewAsync(basis.Document, result.Document, selected, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/apply", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
+            SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var result = await service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct);
+                var item = result.Document.Broll?.Items.SingleOrDefault(item => item.Id == insertionId)
+                    ?? throw new KeyNotFoundException("Inserção de B-roll ausente na proposta.");
+                return Results.File(await reviews.RenderBrollPreviewAsync(result.Document, item, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
 
         var reviews = group.MapGroup("/revisions/{revisionId:guid}/reviews");
         reviews.MapPost("", async (Guid projectId, Guid revisionId, JsonElement input,
@@ -50,6 +103,9 @@ public static class SequenceEndpoints
             RunAsync(() => service.ListAsync(projectId, revisionId, ct)));
         reviews.MapGet("/{jobId:guid}", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
             RunAsync(() => service.ReadAsync(projectId, revisionId, jobId, ct)));
+        reviews.MapGet("/{jobId:guid}/wait", (Guid projectId, Guid revisionId, Guid jobId, string? afterStatus, int? afterProgress,
+            int? timeoutSeconds, SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.WaitAsync(projectId, revisionId, jobId, afterStatus, afterProgress, timeoutSeconds ?? 20, ct)));
         var alerts = reviews.MapGroup("/{jobId:guid}/alerts");
         alerts.MapGet("", (Guid projectId, Guid revisionId, Guid jobId, SequenceReviewService service, CancellationToken ct) =>
             RunAsync(() => service.ListAlertsAsync(projectId, revisionId, jobId, ct)));
@@ -84,6 +140,44 @@ public static class SequenceEndpoints
                 return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
                     enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
             }));
+        reviews.MapGet("/{jobId:guid}/reframing/frames/{frame:long}/{side}", (Guid projectId, Guid revisionId, Guid jobId,
+            long frame, string side, SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, artifact) = await service.OpenReframeEvidenceAsync(projectId, revisionId, jobId, frame, side, ct);
+                return Results.File(stream, artifact.ContentType, enableRangeProcessing: true,
+                    entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
+            }));
+        foreach (var mode in new[] { SequenceReviewRequest.AudioLevelMode, SequenceReviewRequest.PauseMode })
+            reviews.MapGet($"/{{jobId:guid}}/{mode}/{{side}}", (Guid projectId, Guid revisionId, Guid jobId,
+                string side, bool? download, SequenceReviewService service, CancellationToken ct) =>
+                RunResultAsync(async () =>
+                {
+                    var (stream, artifact) = await service.OpenAudioFinishingAsync(projectId, revisionId, jobId, mode, side, ct);
+                    return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
+                        enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
+                }));
+        var variants = group.MapGroup("/revisions/{revisionId:guid}/variants");
+        variants.MapPost("/preview", (Guid projectId, Guid revisionId, JsonElement input, SequenceAccountVariantService service,
+            CancellationToken ct) => RunAsync(() => service.PreviewAsync(projectId, revisionId, SequenceVariantRequest.Parse(input, confirm: false), ct)));
+        variants.MapPost("", (Guid projectId, Guid revisionId, JsonElement input, SequenceAccountVariantService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var result = await service.CreateAsync(projectId, revisionId, SequenceVariantRequest.Parse(input, confirm: true), ct);
+                return result.Replayed ? Results.Ok(result) : Results.Created(
+                    $"/api/projects/{projectId}/sequence/revisions/{revisionId}/variants/{result.Manifest.Id}", result);
+            }));
+        variants.MapGet("", (Guid projectId, Guid revisionId, int? offset, int? limit, SequenceAccountVariantService service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, revisionId, offset ?? 0, limit ?? 30, ct)));
+        variants.MapGet("/{id:guid}", (Guid projectId, Guid revisionId, Guid id, SequenceAccountVariantService service, CancellationToken ct) =>
+            RunAsync(() => service.ReadAsync(projectId, revisionId, id, ct)));
+        variants.MapGet("/{id:guid}/files/{name}", (Guid projectId, Guid revisionId, Guid id, string name, bool? download,
+            SequenceAccountVariantService service, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var (stream, file) = await service.OpenAsync(projectId, revisionId, id, name, ct);
+                return Results.File(stream, file.MediaType, download == true ? file.Path : null,
+                    enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{file.Sha256}\""));
+            }));
         group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 
@@ -99,6 +193,7 @@ public static class SequenceEndpoints
         catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
         catch (SequenceMediaException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
+        catch (Production.ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
         catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }
 }

@@ -2262,6 +2262,46 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("ResearchDossierRevisions", (string)null);
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.SequenceAccountVariant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtcTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ManifestJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ManifestSha256")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestSha256")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("RevisionId", "CreatedAtUtcTicks");
+
+                    b.ToTable("SequenceAccountVariants");
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.SequenceAlertDecision", b =>
                 {
                     b.Property<Guid>("RevisionId")
@@ -3615,6 +3655,15 @@ namespace ClipForge.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ProductionProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.SequenceAccountVariant", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.EditingSequenceRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

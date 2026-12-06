@@ -1,11 +1,10 @@
 using System.Globalization;
-using System.Text;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
 
 internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IReadOnlyDictionary<Guid, EditDocument> Edits,
-    SequenceFonts? Fonts = null)
+    SequenceFonts? Fonts = null, SequenceBrollInputs? VisualInputs = null)
 {
     internal const int Width = 1080;
     internal const int Height = 1920;
@@ -27,7 +26,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         .Select(t => item is null ? t : t with { Items = t.Items.Where(i => i.Id == item).ToArray() });
 
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
-        bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null)
+        bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
+        bool sourceVideo = false)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -41,9 +41,10 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         var picture = "base";
         var sound = new List<string> { "[silence]" };
         var inputs = new Dictionary<Guid, int>();
+        var nextInput = 0;
         var nodeIndex = 0;
 
-        if (video)
+        if (video && !sourceVideo)
             graph.Add($"color=c=black:s={Width}x{Height}:r={Fps},trim=end_frame={windowFrames},setsar=1[base]");
         if (audio)
             graph.Add($"anullsrc=r={SampleRate}:cl=stereo,atrim=end_sample={windowSamples},aformat=sample_fmts=fltp[silence]");
@@ -51,6 +52,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         foreach (var track in tracks)
         {
             if (!(video && track.Kind == "video" || audio && track.Kind == "audio")) continue;
+            if (track.Id == SequenceBroll.TrackId)
+            {
+                if (!sourceVideo) OverlayBroll(track);
+                continue;
+            }
             var isVideo = track.Kind == "video";
             var units = isVideo ? 1 : SamplesPerFrame;
             var windowStart = spec.StartFrame * units;
@@ -75,6 +81,15 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 var fadeOut = fade is not null ? fade.OutFrames * units : HistoricalFade(edit?.Audio.FadeOutSeconds, rate);
                 if (isVideo)
                 {
+                    if (sourceVideo)
+                    {
+                        // Use the identical PTS/CFR sampler before the editorial crop. A face
+                        // missing from the composed pixels may still be present at the source.
+                        if (picture != "base" || item.Id != spec.ItemId || localTo - localFrom != windowFrames)
+                            throw new InvalidOperationException("A amostra de origem exige um único item de vídeo cobrindo a janela.");
+                        picture = DecodeVideo(item, localFrom, localTo, nodeIndex++);
+                        continue;
+                    }
                     var transition = entry?.VideoFinish?.Settings.Transition;
                     var previous = spec.ItemId is null ? outgoing![segment.StartFrame].FirstOrDefault() : null;
                     var transitionLength = transition is null ? 0 : Math.Min(localTo, transition.Frames) - localFrom;
@@ -128,7 +143,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         }
         if (video)
         {
-            var cues = tracks.Where(t => t.Kind is "captions" or "titles").SelectMany(t => t.Items)
+            var cues = !sourceVideo && tracks.Where(t => t.Kind is "captions" or "titles").SelectMany(t => t.Items)
                 .Any(i => i.Start < spec.EndFrame && i.End > spec.StartFrame);
             var captions = cues ? $",setpts=PTS+{spec.StartFrame},subtitles=sequence.ass,setpts=PTS-STARTPTS" : "";
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
@@ -140,7 +155,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             graph.Add($"{string.Concat(sound)}amix=inputs={sound.Count}:duration=first:normalize=0:dropout_transition=0," +
                 $"atrim=end_sample={windowSamples},asetpts=N/SR/TB{(measure ? ",astats=metadata=0:reset=0" : "")}[audio]");
         // With only scaffolds FFmpeg still needs a finite input for filter_complex.
-        if (inputs.Count == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
+        if (nextInput == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
         args.AddRange(["-/filter_complex", "sequence.ffgraph"]);
         if (outputArguments is not null) args.AddRange(outputArguments);
         else
@@ -158,7 +173,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         int InputFor(SequenceSegment segment)
         {
             if (inputs.TryGetValue(segment.Id, out var input)) return input;
-            input = inputs.Count;
+            input = nextInput++;
             inputs.Add(segment.Id, input);
             // Independent decoders bound buffering when montage order differs from source order.
             // Preroll lets the CFR sampler retain a predecessor at a VFR cut.
@@ -167,20 +182,27 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return input;
         }
 
-        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null)
+        string DecodeVideo(SequenceItem item, long from, long to, int i)
         {
             var segment = segments[item.SegmentId];
-            var edit = Edit(segment);
-            var entry = assembly?.GetValueOrDefault(item.SegmentId);
             var range = item.Source!;
             var stream = streams[range.StreamIndex];
             var input = InputFor(segment);
-            var i = nodeIndex++;
             var lead = item.Start - segment.StartFrame;
             graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
                 $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
                 $"tpad=start={lead}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
                 $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,setsar=1[raw{i}]");
+            return $"raw{i}";
+        }
+
+        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null)
+        {
+            var segment = segments[item.SegmentId];
+            var edit = Edit(segment);
+            var entry = assembly?.GetValueOrDefault(item.SegmentId);
+            var i = nodeIndex++;
+            DecodeVideo(item, from, to, i);
             var fade = entry?.Video?.Fade;
             var incoming = fade?.InFrames ?? HistoricalFade(edit?.Audio.FadeInSeconds, Fps);
             var outgoing = fade?.OutFrames ?? HistoricalFade(edit?.Audio.FadeOutSeconds, Fps);
@@ -206,102 +228,48 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return $"layer{i}";
         }
 
-        void Overlay(string layer, string x = "0")
+        void Overlay(string layer, string x = "0", string enable = "")
         {
             var next = $"picture{nodeIndex++}";
-            graph.Add($"[{picture}][{layer}]overlay=x={x}:eof_action=pass:repeatlast=0[{next}]");
+            graph.Add($"[{picture}][{layer}]overlay=x={x}:eof_action=pass:repeatlast=0{enable}[{next}]");
             picture = next;
         }
 
-        long HistoricalFade(double? seconds, int rate) =>
-            Document.Version == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;
-    }
-
-    internal string Captions(SequenceReviewSpec spec)
-    {
-        var tracks = Tracks(spec.TrackId, spec.ItemId).ToArray();
-        var captions = tracks.Where(t => t.Kind == "captions").SelectMany(t => t.Items)
-            .Where(i => i.Start < spec.EndFrame && i.End > spec.StartFrame).ToArray();
-        var titles = tracks.Where(t => t.Kind == "titles").SelectMany(t => t.Items)
-            .Where(i => i.Start < spec.EndFrame && i.End > spec.StartFrame).ToArray();
-        if (captions.Length == 0 && titles.Length == 0) return "";
-        var segments = Document.Segments.ToDictionary(s => s.Id);
-        var finishing = Document.Assembly?.Segments.Where(s => s.TextFinish is not null)
-            .ToDictionary(s => s.Input.Id, s => s.TextFinish!);
-        var styles = captions.Select(c => c.SegmentId).Distinct().Select((id, index) => (id, name: $"Caption{index}", style: CaptionStyle(segments[id])))
-            .ToDictionary(item => item.id);
-        var ass = new StringBuilder("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\n")
-            .AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
-        foreach (var (id, name, style) in styles.Values)
+        void OverlayBroll(SequenceTrack track)
         {
-            if (finishing?.GetValueOrDefault(id)?.Settings.CaptionStyle is { } custom)
-                ass.AppendLine(FinishStyle(name, custom, title: false));
-            else
-                ass.AppendLine($"Style: {name},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,{Math.Max(1, style.BorderStyle)},{style.Outline},1,2,70,70,{Height - style.PositionY},1");
-        }
-        foreach (var title in titles)
-            ass.AppendLine(FinishStyle(TitleStyle(title), TypeFor(title), title: true));
-        ass.AppendLine("\n[Events]").AppendLine("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text");
-        foreach (var cue in captions)
-        {
-            var (_, name, style) = styles[cue.SegmentId];
-            var custom = finishing?.GetValueOrDefault(cue.SegmentId)?.Settings.CaptionStyle;
-            var text = custom is null && style.Uppercase ? cue.Text!.ToUpperInvariant() : cue.Text!;
-            var position = custom is null ? "" : TextPosition(custom.X, custom.Y, 1);
-            AddEvent(0, cue.Start, cue.End, name, position, EscapeText(text));
-        }
-        foreach (var title in titles)
-        {
-            var finish = finishing![title.SegmentId];
-            var style = TypeFor(title);
-            var keys = finish.Settings.Keys;
-            var text = EscapeText(title.Text!);
-            var name = TitleStyle(title);
-            var animated = keys?.Values.Any(points => points.Length > 1) == true;
-            var start = Math.Max(title.Start, spec.StartFrame);
-            var end = Math.Min(title.End, spec.EndFrame);
-            for (var frame = start; frame < end; frame++)
+            var placements = Document.Broll!.Items.ToDictionary(item => item.Id);
+            foreach (var item in track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame))
             {
-                var clock = finish.Offset + frame - title.Start;
-                var x = SequenceFinishing.Sample(keys?.GetValueOrDefault("x"), clock, style.X);
-                var y = SequenceFinishing.Sample(keys?.GetValueOrDefault("y"), clock, style.Y);
-                var opacity = SequenceFinishing.Sample(keys?.GetValueOrDefault("opacity"), clock, 1);
-                AddEvent(1, frame, animated ? frame + 1 : end, name, TextPosition(x, y, opacity), text);
-                if (!animated) break;
+                var from = Math.Max(item.Start, spec.StartFrame);
+                var to = Math.Min(item.End, spec.EndFrame);
+                var offset = from - spec.StartFrame;
+                var length = to - from;
+                var media = placements[item.SegmentId].Asset.Media;
+                var path = VisualInputs!.PathFor(media);
+                var input = nextInput++;
+                var layer = $"broll{nodeIndex++}";
+                args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-f", media.Extension switch
+                {
+                    "mp4" => "mov", "jpg" => "jpeg_pipe", "png" => "png_pipe", "webp" => "webp_pipe",
+                    _ => throw new InvalidOperationException("Extensão de B-roll inválida.")
+                }]);
+                if (media.Extension == "mp4") args.AddRange(["-enable_drefs", "0"]);
+                args.AddRange(["-i", path]);
+                var sample = media.Extension == "mp4"
+                    ? $"setpts=PTS-STARTPTS,fps=fps={Fps}:start_time=0:round=up,tpad=stop=1:stop_mode=clone," +
+                        $"trim=start_frame={from - item.Start}:end_frame={to - item.Start}"
+                    : $"trim=end_frame=1,settb=1/{Fps},setpts=0,tpad=stop={length - 1}:stop_mode=clone,trim=end_frame={length}";
+                // Normalize the layer clock before framesync. The half-frame margins make the
+                // [start,end) decision independent of rounding at rational timestamp boundaries.
+                var enable = $":enable='between(t,({offset}-0.5)/{Fps},({offset + length}-0.5)/{Fps})'";
+                graph.Add($"[{input}:V:0]{sample},scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
+                    $"crop={Width}:{Height},setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]");
+                Overlay(layer, enable: enable);
             }
         }
-        return ass.ToString();
 
-        string TitleStyle(SequenceItem title) => $"Title{title.SegmentId:N}";
-        FinishType TypeFor(SequenceItem title) =>
-            finishing![title.SegmentId].Settings.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"];
-        void AddEvent(int layer, long start, long end, string name, string position, string text) =>
-            ass.AppendLine($"Dialogue: {layer},{AssTime(start)},{AssTime(end)},{name},,0,0,0,,{position}{text}");
-    }
-
-    private string FinishStyle(string name, FinishType style, bool title)
-    {
-        var font = (Fonts ?? new SequenceFonts()).Resolve(style.Font, style.Bold);
-        var align = (style.Align switch { "left" => 1, "right" => 3, _ => 2 }) + (title ? 3 : 0);
-        var color = CaptionStyles.ToAssColor(style.Color);
-        return $"Style: {name},{font},{style.Size},{color},{color},&H30000000,&H78000000," +
-            $"{(style.Bold ? -1 : 0)},0,0,0,100,100,{Num(style.Tracking)},0,{(style.Box ? 3 : 1)}," +
-            $"{Num(style.Outline)},{Num(style.Shadow)},{align},70,70,0,1";
-    }
-
-    private static string TextPosition(double x, double y, double opacity) =>
-        $"{{\\pos({Num(x)},{Num(y)})\\alpha&H{(int)Math.Round((1 - opacity) * 255):X2}&}}";
-
-    // ASS overrides are code. Substitute literal lookalikes before including user text.
-    private static string EscapeText(string text) => text.Replace('\\', '＼').Replace('{', '｛').Replace('}', '｝')
-        .Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Replace("\n", "\\N", StringComparison.Ordinal);
-
-    private static string AssTime(long frame)
-    {
-        // Floor both endpoints to ASS centiseconds. Every 30 fps PTS then falls on
-        // the correct side of a half-open cue, even when PTS is converted to integer ms.
-        var centiseconds = frame * 100 / Fps;
-        return FormattableString.Invariant($"{centiseconds / 360000}:{centiseconds / 6000 % 60:00}:{centiseconds / 100 % 60:00}.{centiseconds % 100:00}");
+        long HistoricalFade(double? seconds, int rate) =>
+            Document.BaseVersion == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;
     }
 
     private static string FadeFactor(long fadeIn, long fadeOut, long length, long localFrom)

@@ -75,6 +75,9 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
         Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
     {
         var psi = new ProcessStartInfo { FileName = executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory };
+        // ffprobe emits JSON strings as UTF-8 even under a different Windows console code page.
+        if (Path.GetFileNameWithoutExtension(executable).Equals("ffprobe", StringComparison.OrdinalIgnoreCase))
+            psi.StandardOutputEncoding = Encoding.UTF8;
         foreach (var argument in arguments) psi.ArgumentList.Add(argument);
         using var process = new Process { StartInfo = psi };
         var stdout = new StringBuilder(); var stderr = new StringBuilder();

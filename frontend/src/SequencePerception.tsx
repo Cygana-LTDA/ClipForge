@@ -36,8 +36,10 @@ function interval(alert: Alert) {
   return `${alert.start}–${alert.end} ${alert.clock === 'sample' ? 'amostras' : 'quadros'} · ${numbers.format(alert.start / rate)}–${numbers.format(alert.end / rate)} s`
 }
 
-export default function SequencePerception({ path, revisionId, jobId, alertId, prepareAudio }: {
-  path: string; revisionId: string; jobId: string; alertId: string | null; prepareAudio: (start: number, end: number) => void
+export default function SequencePerception({ path, revisionId, jobId, alertId, prepareAudio, proposePause }: {
+  path: string; revisionId: string; jobId: string; alertId: string | null
+  prepareAudio: (start: number, end: number, recoverNoise?: boolean) => void
+  proposePause: (id: string, marginFrames: number) => Promise<void>
 }) {
   const [data, setData] = useState<Perception | null>(null)
   const [failure, setFailure] = useState('')
@@ -91,7 +93,7 @@ export default function SequencePerception({ path, revisionId, jobId, alertId, p
       {omitted.map(count => ` ${kinds[count.kind]} (${count.returned} de ${count.detected}).`)}</p>}
     {alertId && !selected && <p role="alert">O alerta do link não pertence a esta execução.</p>}
     {selected && <AlertDetails key={selected.id} path={`${path}/${selected.id}`} report={report}
-      back={link()} follow={follow} prepareAudio={prepareAudio}
+      back={link()} follow={follow} prepareAudio={prepareAudio} proposePause={proposePause}
       onDecision={updateLatest} />}
     <details className="sequence-review-receipt">
       <summary>Métodos e limites da análise</summary>
@@ -103,9 +105,10 @@ export default function SequencePerception({ path, revisionId, jobId, alertId, p
   </div>
 }
 
-function AlertDetails({ path, report, back, follow, prepareAudio, onDecision }: {
+function AlertDetails({ path, report, back, follow, prepareAudio, proposePause, onDecision }: {
   path: string; report: Perception['report']; back: string; follow: (event: MouseEvent<HTMLAnchorElement>) => void
-  prepareAudio: (start: number, end: number) => void; onDecision: (id: string, entry?: Entry) => void
+  prepareAudio: (start: number, end: number, recoverNoise?: boolean) => void; onDecision: (id: string, entry?: Entry) => void
+  proposePause: (id: string, marginFrames: number) => Promise<void>
 }) {
   const [view, setView] = useState<AlertView | null>(null)
   const [failure, setFailure] = useState('')
@@ -194,6 +197,11 @@ function AlertDetails({ path, report, back, follow, prepareAudio, onDecision }: 
     })}</div>
     {alert.clock === 'sample' && <button type="button" className="secondary"
       onClick={() => prepareAudio(alert.start, alert.end)}>Preparar escuta do intervalo</button>}
+    {alert.kind === 'silence' && <>
+      <button type="button" className="secondary"
+        onClick={() => prepareAudio(alert.start, alert.end, true)}>Comparar redução de ruído estacionário</button>
+      <PauseForm alertId={alert.id} propose={proposePause} />
+    </>}
     <details className="sequence-review-receipt">
       <summary>Origem da evidência</summary>
       {alert.annotation.origins.length ? <ul>{alert.annotation.origins.map(origin => <li key={origin.itemId}>
@@ -226,4 +234,28 @@ function AlertDetails({ path, report, back, follow, prepareAudio, onDecision }: 
       </li>)}</ol> : <p>Nenhuma decisão registrada.</p>}
     </details>
   </section>
+}
+
+function PauseForm({ alertId, propose }: { alertId: string; propose: (id: string, margin: number) => Promise<void> }) {
+  const [margin, setMargin] = useState('5')
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    setPending(true)
+    setFailure('')
+    try { await propose(alertId, Number(margin)) }
+    catch (reason) { setFailure((reason as Error).message) }
+    finally { setPending(false) }
+  }
+
+  return <form aria-label="Sugerir corte de pausa" className="sequence-alert-decision" onSubmit={event => void submit(event)}>
+    <label>Margem por borda (quadros)<input type="number" min="2" max="30" step="1" value={margin} required
+      onChange={event => setMargin(event.target.value)} /></label>
+    <p>Aumente a margem para conservar mais tempo de pausa. Pela escuta, decida se a pausa deve ser mantida.</p>
+    <button type="submit" className="secondary" disabled={pending}>{pending ? 'Enviando…' : 'Comparar corte de pausa (A/B)'}</button>
+    {failure && <p role="alert">{failure}</p>}
+  </form>
 }

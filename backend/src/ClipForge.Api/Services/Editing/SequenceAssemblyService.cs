@@ -36,6 +36,7 @@ public sealed partial class SequenceService
         RequireCurrent(sequence?.CurrentRevisionId, request.ExpectedCurrentRevisionId);
         var basis = ToRevision(await FindRevisionAsync(db, projectId, request.ExpectedCurrentRevisionId, ct));
         Guid? restored = null;
+        List<ZoomTrace>? zooms = dryRun && request.Operations.Any(op => op is ZoomSegment) ? [] : null;
         SequenceDocument proposed;
         if (request.Operations is [UndoAssembly])
         {
@@ -50,27 +51,59 @@ public sealed partial class SequenceService
             restored = target.Revision.Id;
             proposed = target.Document with { Name = request.Name };
         }
-        else proposed = await CompileAsync(db, basis.Document, request, ct);
+        else proposed = await CompileAsync(db, basis.Document, request, zooms, ct);
 
         var diff = Compare(basis.Document, proposed);
-        if (transaction is null) return new(null, proposed, diff);
+        if (transaction is null)
+            return new(null, proposed, diff,
+                zooms?.Select(trace => trace.Project(request.Operations, proposed)).OfType<AssemblyZoomPreview>().ToArray(),
+                CaptionPreviews(request, basis.Document, proposed));
         var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, ct, requestHash, restored);
         await transaction.CommitAsync(ct);
         return new(result.Revision, result.Document, diff);
     }
 
-    private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
-        CancellationToken ct)
+    private static AssemblyCaptionPreview[]? CaptionPreviews(AssemblyRequest request, SequenceDocument basis, SequenceDocument proposed)
     {
+        if (!request.Operations.Any(op => op is LayoutCaption)) return null;
+        var before = Captions(basis);
+        var after = Captions(proposed);
+        return request.Operations.Select((op, index) =>
+        {
+            if (op is not LayoutCaption layout) return null;
+            var id = $"{layout.SegmentId:N}:caption:{layout.CueId}";
+            if (!before.TryGetValue(id, out var original) || !after.TryGetValue(id, out var cue)) return null;
+            var start = Math.Max(original.Start, cue.Start);
+            var end = Math.Min(original.End, cue.End);
+            return start < end ? new AssemblyCaptionPreview(index, start, end) : null;
+        }).OfType<AssemblyCaptionPreview>().ToArray();
+
+        static Dictionary<string, SequenceItem> Captions(SequenceDocument document) =>
+            document.Tracks.Where(track => track.Kind == "captions").SelectMany(track => track.Items)
+                .ToDictionary(cue => cue.Id, StringComparer.Ordinal);
+    }
+
+    private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
+        List<ZoomTrace>? zooms, CancellationToken ct)
+    {
+        var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, ct);
+        if (request.Operations.All(operation => operation is PutBroll or DeleteBroll))
+        {
+            // A visual-only batch leaves even v1 historical stream ranges and clocks untouched.
+            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items);
+            var updated = SequenceAssembler.Apply(visual, request.Operations, false,
+                new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct, visualAssets: visualAssets);
+            return SequenceBroll.Project(basis, request.Name, updated.Broll);
+        }
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
-        var historicalEdits = basis.Assembly is null ? basis.Segments.Select(s => s.EditRevisionId) : [];
+        var hasZoom = request.Operations.Any(op => op is ZoomSegment);
+        var historicalEdits = basis.Assembly is null || hasZoom ? basis.Segments.Select(s => s.EditRevisionId) : [];
         var editIds = historicalEdits.Concat(request.Operations.OfType<InsertSegment>().Select(i => i.EditRevisionId))
             .OfType<Guid>().Distinct().ToArray();
         var edits = await db.EditRevisions.AsNoTracking().Include(r => r.Clip)
             .Where(r => r.Clip.ProjectId == basis.Source.ProjectId && editIds.Contains(r.Id))
             .ToDictionaryAsync(r => r.Id, ct);
-        var assembly = basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
-            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray());
+        var assembly = AssemblyBasis(basis, edits, hasAudio);
         var insertions = new Dictionary<int, AssemblySegment>();
         var transcripts = new Dictionary<int, AssemblyTranscript>();
         var transcriptCache = new Dictionary<Guid, AssemblyTranscript>();
@@ -100,11 +133,17 @@ public sealed partial class SequenceService
                             []), insert.AtFrame, hasAudio, edit);
                     }
                 }
-                var words = operation switch { InsertSegment insertion => insertion.Words, TrimSegment trim => trim.Words, _ => null };
-                if (words is null) continue;
-                if (!transcriptCache.TryGetValue(words.TranscriptRevisionId, out var transcript))
+                var transcriptId = operation switch
                 {
-                    var row = await TranscriptRows(db, basis.Source).SingleOrDefaultAsync(r => r.Id == words.TranscriptRevisionId, ct)
+                    InsertSegment insertion => insertion.Words?.TranscriptRevisionId,
+                    TrimSegment trim => trim.Words?.TranscriptRevisionId,
+                    ZoomSegment zoom => zoom.Word?.TranscriptRevisionId,
+                    _ => null
+                };
+                if (transcriptId is not Guid id) continue;
+                if (!transcriptCache.TryGetValue(id, out var transcript))
+                {
+                    var row = await TranscriptRows(db, basis.Source).SingleOrDefaultAsync(r => r.Id == id, ct)
                         ?? throw new ArgumentException("Revisão de transcrição incompatível com o original da sequência.");
                     transcript = await LoadWordsAsync(row, ct);
                     transcriptCache.Add(row.Id, transcript);
@@ -116,8 +155,90 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message);
             }
         }
-        return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations, hasAudio, insertions, transcripts, ct));
+        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => CutFraming(EditRevisionService.Parse(e.Value).Layout)) : null;
+        return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
+            hasAudio, insertions, transcripts, ct, cutFraming,
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets));
     }
+
+    private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
+        IReadOnlyList<AssemblyOperation> operations, CancellationToken ct)
+    {
+        var assets = new Dictionary<int, SequenceBrollAsset>();
+        var verified = new Dictionary<string, SequenceBrollAsset>(StringComparer.Ordinal);
+        for (var index = 0; index < operations.Count; index++)
+        {
+            if (operations[index] is not PutBroll operation) continue;
+            try
+            {
+                if (!operation.CreditsConfirmed)
+                    throw new ArgumentException("Confirme os créditos e a autorização antes de aplicar a inserção.");
+                if (string.IsNullOrEmpty(operation.AssetId))
+                    throw new ArgumentException("Escolha um asset autorizado do projeto.");
+                if (!verified.TryGetValue(operation.AssetId, out var asset))
+                {
+                    asset = await brollAssets.GetAsync(projectId, operation.AssetId, ct);
+                    await using var input = await brollAssets.VerifyAsync([new(operation.Id, operation.StartFrame, operation.EndFrame, asset)], ct);
+                    verified.Add(asset.Id, asset);
+                }
+                assets.Add(index, asset);
+            }
+            catch (Exception error) when (error is ArgumentException or KeyNotFoundException or SequenceMediaException)
+            {
+                throw new AssemblyOperationException(index, error.Message);
+            }
+        }
+        return assets;
+    }
+
+    internal static VideoFinish CutFraming(EditLayout layout)
+    {
+        // A saved cut keeps its static crop, fit, scale and normalized position when its
+        // layout first becomes editable as sequence finishing. The saved cut stays pinned.
+        var crop = new FinishCrop(layout.CropX, layout.CropY, Math.Max(0, 1 - layout.CropX - layout.CropWidth),
+            Math.Max(0, 1 - layout.CropY - layout.CropHeight));
+        return new(Crop: crop, Keys: new Dictionary<string, FinishKey[]>
+        {
+            ["x"] = [new(0, layout.PositionX * SequenceRenderPlan.Width / 2)],
+            ["y"] = [new(0, layout.PositionY * SequenceRenderPlan.Height / 2)],
+            ["scaleX"] = [new(0, layout.Scale)], ["scaleY"] = [new(0, layout.Scale)]
+        });
+    }
+
+    private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)
+    {
+        public AssemblyZoomPreview? Project(IReadOnlyList<AssemblyOperation> commands, SequenceDocument document)
+        {
+            // Later moves and splits can change the output coordinate. Follow the segment
+            // lineage and its finishing clock, which the same compiler advances on slices.
+            var ids = new HashSet<Guid> { Segment.Input.Id };
+            foreach (var command in commands.Skip(Index + 1))
+            {
+                if (command is SplitSegment split && ids.Contains(split.SegmentId)) ids.Add(split.NewSegmentId);
+                if (command is SetVideoFinish finish) ids.Remove(finish.SegmentId);
+            }
+            var pieces = document.Assembly!.Segments.Where(piece => ids.Contains(piece.Input.Id) &&
+                piece.Video is not null && piece.VideoFinish is not null).ToArray();
+            return Map(Frames.During) is long during
+                ? new(Index, new(Map(Frames.Before), during, Map(Frames.After))) : null;
+
+            long? Map(long? frame)
+            {
+                if (frame is null) return null;
+                var clock = frame.Value + (Segment.VideoFinish?.Offset ?? 0);
+                foreach (var piece in pieces)
+                {
+                    var local = clock - piece.VideoFinish!.Offset;
+                    if (local >= 0 && local < piece.Length) return piece.StartFrame + local;
+                }
+                return null;
+            }
+        }
+    }
+
+    internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
+        bool hasAudio) => (basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
+            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with { Broll = basis.Broll?.Items };
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)
@@ -167,6 +288,15 @@ public sealed partial class SequenceService
     private static IQueryable<TranscriptRevision> TranscriptRows(AppDbContext db, SequenceSource source) =>
         db.TranscriptRevisions.AsNoTracking().Where(r => r.ProjectId == source.ProjectId && r.IsWordAnalysisCompatible &&
             r.SourceFingerprint.ToLower() == source.Sha256 && r.ContentHash != "");
+
+    internal async Task<AssemblyTranscript> LoadPinnedWordsAsync(AppDbContext db, SequenceSource source,
+        SequenceTranscript pin, CancellationToken ct)
+    {
+        var row = await TranscriptRows(db, source).SingleOrDefaultAsync(r => r.Id == pin.RevisionId, ct);
+        if (row is null || row.ContentHash != pin.ContentHash)
+            throw new SequenceMediaException("A revisão de transcrição vinculada está indisponível ou alterada.");
+        return await LoadWordsAsync(row, ct);
+    }
 
     private async Task<AssemblyTranscript> LoadWordsAsync(TranscriptRevision row, CancellationToken ct)
     {

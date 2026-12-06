@@ -1,0 +1,137 @@
+using System.Text.Json.Serialization;
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Services.Editing;
+
+/// <summary>A rectangle in the decoded source frame, normalized from its top-left corner.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SequenceReframeRegion([property: JsonRequired] double X, [property: JsonRequired] double Y,
+    [property: JsonRequired] double Width, [property: JsonRequired] double Height)
+{
+    [JsonIgnore] public double Right => X + Width;
+    [JsonIgnore] public double Bottom => Y + Height;
+    [JsonIgnore] public bool IsValid => double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Width) &&
+        double.IsFinite(Height) && X >= 0 && Y >= 0 && Width > 0 && Height > 0 && Right <= 1 && Bottom <= 1;
+}
+
+internal sealed record ReframeSample(long Frame, SequenceReframeRegion? Region, double? Confidence, string? Gap);
+internal sealed record ReframeFinding(Guid? SegmentId, string? ItemId, string? TrackId, string? Label,
+    long StartFrame, long EndFrame, string Status, string? Reason, long[] Cuts, ReframeSample[] Samples,
+    long[] EvidenceFrames, AssemblyOperation? Operation);
+internal sealed record ReframeEvidence(long Frame, SequenceReviewArtifact? Source,
+    SequenceReviewArtifact Current, SequenceReviewArtifact? Proposed);
+internal sealed record SequenceReframeReport(string Schema, int Version, Guid RevisionId, string Signature,
+    string SourceSha256, long StartFrame, long EndFrame, string Method, double MinConfidence,
+    int OmittedItems, int OmittedGaps, bool ExternalTextGeometryPreserved, ReframeFinding[] Findings, ReframeEvidence[] Evidence);
+
+internal static class SequenceReframing
+{
+    internal const string Schema = "clipforge.sequence-reframing";
+    internal const int MaxItems = 8;
+    internal const double MinConfidence = .70;
+    private const double W = SequenceRenderPlan.Width;
+    private const double H = SequenceRenderPlan.Height;
+    private static readonly string[] Geometry = ["x", "y", "scaleX", "scaleY", "anchorX", "anchorY", "rotation"];
+
+    internal static long[][] Bursts(long length)
+    {
+        if (length < 7) return [Enumerable.Range(0, (int)length).Select(frame => (long)frame).ToArray()];
+        // Cover either boundary with short bursts and take regular observations throughout.
+        return Enumerable.Range(0, (int)((length - 7) / 15) + 1).Select(i => 15L * i)
+            .Append(length - 7).Distinct().Select(start => new[] { start, start + 3, start + 6 }).ToArray();
+    }
+
+    internal static (string Status, string? Reason, SetVideoFinish? Operation) Suggest(Guid segmentId, VideoFinish? finish,
+        EditLayout historical, IReadOnlyList<ReframeSample> samples, int width, int height, bool manual)
+    {
+        if (samples.Count == 0 || samples.Any(sample => sample.Region is null || sample.Gap is not null ||
+            !manual && sample.Confidence is null or < MinConfidence))
+            return Gap("confidence-loss");
+        var existing = finish ?? SequenceService.CutFraming(historical);
+        var keys = existing.Keys;
+        double Value(string key) => keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
+        if (keys is not null && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
+            Math.Abs(Value("rotation")) > .00001 || Math.Abs(Value("anchorX") - .5) > .00001 ||
+            Math.Abs(Value("anchorY") - .5) > .00001 ||
+            keys?.GetValueOrDefault("opacity")?.Any(point => point.Value < .9) == true)
+            return Gap("manual-geometry");
+
+        var regions = samples.Select(sample => sample.Region!).ToArray();
+        var left = regions.Min(r => r.X);
+        var right = regions.Max(r => r.Right);
+        var top = regions.Min(r => r.Y);
+        var bottom = regions.Max(r => r.Bottom);
+        var union = new SequenceReframeRegion(left, top, right - left, bottom - top);
+        if (!manual && (right - left - regions.Min(r => r.Width) > .43 ||
+            bottom - top - regions.Min(r => r.Height) > .38))
+            return Gap("subject-movement");
+
+        var current = new Placement(width, height, existing.Crop ?? new(), existing.Fit == "fill",
+            Value("x"), Value("y"), Value("scaleX"), Value("scaleY"));
+        if (regions.All(region => current.Safe(region, manual)))
+            return ("safe", null, null);
+
+        // Use a single rectangle for all observations. Independent corrections per frame
+        // would chase detector jitter and could switch subjects at a difficult frame.
+        var fit = Math.Min(W / width, H / height);
+        var minimumSize = regions.Min(r => r.Width) * width * fit;
+        var room = Math.Min(.86 * W / (union.Width * width * fit), .76 * H / (union.Height * height * fit));
+        var preferred = Math.Clamp(.21 * W / minimumSize, 1, 2);
+        var scale = Math.Floor(Math.Min(preferred, room) * 1000) / 1000;
+        if (scale < .85) return Gap("subject-movement");
+        var sourceW = width * fit * scale;
+        var sourceH = height * fit * scale;
+        var x = Position((.5 - (left + right) / 2) * sourceW, -.448 * W - (left - .5) * sourceW,
+            .448 * W - (right - .5) * sourceW, sourceW, W);
+        var y = Position(-.07 * H + (.5 - (top + bottom) / 2) * sourceH, -.458 * H - (top - .5) * sourceH,
+            .418 * H - (bottom - .5) * sourceH, sourceH, H);
+        var proposed = new Placement(width, height, new(), false, x, y, scale, scale);
+        if (!regions.All(region => proposed.Safe(region, manual))) return Gap("no-static-fit");
+        var next = keys?.Where(entry => !Geometry.Contains(entry.Key)).ToDictionary() ?? [];
+        next["x"] = [new(0, x)];
+        next["y"] = [new(0, y)];
+        next["scaleX"] = [new(0, scale)];
+        next["scaleY"] = [new(0, scale)];
+        var settings = existing with { Fit = "fit", Crop = null, Keys = next };
+        return ("proposal", null, new(segmentId, settings, PreserveClock: finish is not null));
+
+        static (string, string, SetVideoFinish?) Gap(string reason) => ("gap", reason, null);
+    }
+
+    private static double Position(double preferred, double minimum, double maximum, double imageSize, double canvasSize)
+    {
+        // Stay within the spare image area when possible. A portrait source that already
+        // fills the canvas should not acquire a strip of background just to center a face.
+        // The even-sized analysis proxy may differ from the real aspect ratio by a few pixels.
+        var margin = Math.Max(0, Math.Floor(Math.Abs(imageSize - canvasSize) / 2 - 8));
+        var lower = Math.Max(minimum, -margin);
+        var upper = Math.Min(maximum, margin);
+        return Math.Round(lower <= upper ? Math.Clamp(preferred, lower, upper) : Math.Clamp(0, minimum, maximum));
+    }
+
+    private sealed record Placement(int SourceWidth, int SourceHeight, FinishCrop Crop, bool Fill,
+        double X, double Y, double ScaleX, double ScaleY)
+    {
+        internal bool Safe(SequenceReframeRegion r, bool manual)
+        {
+            if (r.X < Crop.Left || r.Right > 1 - Crop.Right || r.Y < Crop.Top || r.Bottom > 1 - Crop.Bottom)
+                return false;
+            var centerX = (1 + Crop.Left - Crop.Right) / 2;
+            var centerY = (1 + Crop.Top - Crop.Bottom) / 2;
+            var croppedW = SourceWidth * (1 - Crop.Left - Crop.Right);
+            var croppedH = SourceHeight * (1 - Crop.Top - Crop.Bottom);
+            var zoom = Fill ? Math.Max(W / croppedW, H / croppedH) : Math.Min(W / croppedW, H / croppedH);
+            var left = (r.X - centerX) * SourceWidth * zoom;
+            var right = (r.Right - centerX) * SourceWidth * zoom;
+            var top = (r.Y - centerY) * SourceHeight * zoom;
+            var bottom = (r.Bottom - centerY) * SourceHeight * zoom;
+            if (Fill && (left < -W / 2 || right > W / 2 || top < -H / 2 || bottom > H / 2))
+                return false;
+            // Allow for the proxy's aspect-ratio and the final FFmpeg's even-pixel rounding.
+            const double minimumWidth = .095 * W;
+            return left * ScaleX + X >= -.45 * W && right * ScaleX + X <= .45 * W &&
+                top * ScaleY + Y >= -.46 * H && bottom * ScaleY + Y <= .42 * H &&
+                (manual || (right - left) * ScaleX >= minimumWidth);
+        }
+    }
+}

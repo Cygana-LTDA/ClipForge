@@ -24,7 +24,9 @@ public sealed record SequenceSegment(Guid Id, Guid? EditRevisionId, Guid? ClipId
 public sealed record SequenceSourceRange(int StreamIndex, long StartPts, long EndPts);
 
 public sealed record SequenceItem(string Id, Guid SegmentId, long Start, long End,
-    SequenceSourceRange? Source, string? Text);
+    SequenceSourceRange? Source, string? Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AssetId = null);
 
 public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnlyList<SequenceItem> Items);
 
@@ -32,9 +34,16 @@ public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnl
 public sealed record SequenceDocument(string Schema, int Version, Guid SequenceId, string Name,
     SequenceRate FrameRate, int AudioSampleRate, long DurationFrames, SequenceSource Source,
     IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAssembly? Assembly = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAssembly? Assembly = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceBrollDocument? Broll = null)
+{
+    [JsonIgnore] public int BaseVersion => Broll?.BaseVersion ?? Version;
+}
 
-public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text);
+public sealed record CaptionPosition([property: JsonRequired] double X, [property: JsonRequired] double Y);
+
+public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null);
 
 public sealed record SequenceSegmentInput(Guid Id, Guid? EditRevisionId, Guid? ClipId, string Label,
     decimal StartSeconds, decimal EndSeconds, SequenceTranscript? Transcript, IReadOnlyList<SequenceCaption> Captions);

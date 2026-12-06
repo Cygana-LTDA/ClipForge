@@ -7,12 +7,16 @@ export type Project = { id: string; name: string; originalFileName: string; dura
 export type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; activityAt?: string }
 
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  return (await requestResponse(url, init)).json() as Promise<T>
+}
+
+export async function requestResponse(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`${API}${url}`, init)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw new Error(body.error || body.detail || `Falha na requisição (${response.status})`)
   }
-  return response.json() as Promise<T>
+  return response
 }
 
 export function formatTime(seconds: number) {

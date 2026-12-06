@@ -32,17 +32,18 @@ public sealed class VisualAssetStorage(AppPaths paths, IExternalProcessRunner pr
     {
         var path = PathFor(asset.Sha256, asset.Media.Extension);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        if (File.Exists(path))
+        try
+        {
+            // The rename publishes complete bytes and allows concurrent acquisitions of the same asset.
+            File.Move(asset.TemporaryPath, path);
+        }
+        catch (IOException) when (File.Exists(path))
         {
             await using var existing = File.OpenRead(path);
             var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(existing, ct));
             if (!string.Equals(hash, asset.Sha256, StringComparison.Ordinal))
                 throw Error(409, "visual_blob_invalid", "O arquivo local no endereço do hash foi alterado.");
-            return;
         }
-        // A complete blob must exist before a transaction can commit an asset reference.
-        // Repeating a write after an interrupted commit safely reuses the same content address.
-        File.Move(asset.TemporaryPath, path);
     }
 
     internal string PathFor(string sha256, string extension)
@@ -104,7 +105,7 @@ public sealed class VisualAssetStorage(AppPaths paths, IExternalProcessRunner pr
             var arguments = new List<string> { "-v", "error", "-protocol_whitelist", "file", "-f", type.Demuxer };
             if (type.Kind == "video")
                 arguments.AddRange(["-enable_drefs", "0"]);
-            arguments.AddRange(["-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height:format=duration", "-of", "json", path]);
+            arguments.AddRange(["-select_streams", "V:0", "-show_entries", "stream=codec_name,width,height,duration:format=duration", "-of", "json", path]);
             var result = await processes.RunAsync("ffprobe", arguments, ct, timeout: TimeSpan.FromSeconds(30));
             using var payload = JsonDocument.Parse(result.StandardOutput);
             var stream = payload.RootElement.GetProperty("streams").EnumerateArray().Single();
@@ -118,7 +119,11 @@ public sealed class VisualAssetStorage(AppPaths paths, IExternalProcessRunner pr
                 || !double.TryParse(observed.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out duration)
                 || !double.IsFinite(duration) || duration <= 0d))
                 throw InvalidMedia();
-            return new VisualMediaInspection(type.Kind, type.Extension, width, height, type.Kind == "video" ? duration : null);
+            // An audio stream can outlast its video. Editing limits insertions to the video duration.
+            double? videoDuration = stream.TryGetProperty("duration", out var visual) &&
+                double.TryParse(visual.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) &&
+                double.IsFinite(seconds) && seconds > 0 ? seconds : null;
+            return new VisualMediaInspection(type.Kind, type.Extension, width, height, type.Kind == "video" ? duration : null, videoDuration);
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException
             or ProcessFailedException or FormatException || error is OperationCanceledException && !ct.IsCancellationRequested)
@@ -146,7 +151,8 @@ public sealed class VisualAssetStorage(AppPaths paths, IExternalProcessRunner pr
     private sealed record StagedBytes(string Sha256, long Length, byte[] Header);
 }
 
-internal sealed record VisualMediaInspection(string Kind, string Extension, int Width, int Height, double? DurationSeconds);
+internal sealed record VisualMediaInspection(string Kind, string Extension, int Width, int Height, double? DurationSeconds,
+    double? VideoDurationSeconds);
 
 internal sealed record StagedVisualAsset(string TemporaryPath, string Sha256, long ByteLength, VisualMediaInspection Media) : IDisposable
 {

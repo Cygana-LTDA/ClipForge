@@ -20,4 +20,8 @@
     <InternalsVisibleTo Include="ClipForge.Api.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="../../../worker/reframing/detect.py;../../../skills/clipforge-vertical-ad/scripts/face.py;../../../skills/clipforge-vertical-ad/scripts/adlib.py"
+      Link="reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -24,7 +24,7 @@ public sealed record SequenceState(Guid? Id, Guid? CurrentRevisionId, IReadOnlyL
 public sealed class SequenceConflictException(string message) : Exception(message);
 
 public sealed partial class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock,
-    ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader)
+    ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -207,8 +207,9 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     {
         var document = JsonSerializer.Deserialize<SequenceDocument>(row.DocumentJson, Json);
         if (document is not { Schema: SequenceProjection.Schema } || document.SequenceId != row.SequenceId ||
-            !(document is { Version: SequenceProjection.Version, Assembly: null } or
-                { Version: SequenceAssembler.Version or SequenceAssembler.FinishVersion, Assembly: not null }))
+            !((document.BaseVersion == SequenceProjection.Version && document.Assembly is null) ||
+                (document.BaseVersion is SequenceAssembler.Version or SequenceAssembler.FinishVersion && document.Assembly is not null)) ||
+            !(document.Version == SequenceBroll.DocumentVersion ? document.Broll is { Items.Count: > 0 } : document.Broll is null))
             throw new InvalidDataException("O documento da sequência é incompatível.");
         return new(Info(row), document);
     }

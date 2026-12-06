@@ -446,11 +446,18 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
         await db.Database.MigrateAsync();
         db.Projects.Add(new() { Id = projectId, Name = "Pulso sintético", OriginalFileName = "pulse.mkv", SourcePath = source, DurationSeconds = duration });
         await db.SaveChangesAsync();
-        return (projectId, source, factory, paths, new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader()));
+        return (projectId, source, factory, paths, OpenSequences(factory, paths));
     }
 
     private SequenceReviewService Service(Factory factory, AppPaths paths) => new(factory, paths, new(_runner),
-        NullLogger<SequenceReviewService>.Instance);
+        NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths),
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths));
+
+    private SequenceService OpenSequences(Factory factory, AppPaths paths) =>
+        new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader(), OpenBroll(factory, paths));
+
+    private SequenceBrollAssets OpenBroll(Factory factory, AppPaths paths) =>
+        new(factory, paths, new(paths, _runner), TimeProvider.System);
 
     private static SequenceReviewRequest Request(string mode, long? start = null, long? end = null) =>
         new(SequenceReviewRequest.Contract, 1, Guid.NewGuid(), mode, start, end, null, null, null, null);

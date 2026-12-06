@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
-    SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger)
+    SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
+    SequenceBrollAssets brollAssets)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
@@ -18,10 +19,23 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var row = await SequenceService.FindRevisionAsync(db, projectId, revisionId, ct);
         var document = SequenceService.ToRevision(row).Document;
         var reference = input.Mode == "comparison" ? await ReadReferenceAsync(db, projectId, row, document, input.ReferenceRevisionId, ct) : null;
-        var spec = input.Resolve(document, reference?.Document.DurationFrames);
-        var specJson = SequenceReviewJson.Write(spec);
         var previous = await FindRequestAsync(db, revisionId, input.RequestId, ct);
+        // An omitted profile resolves once. Replaying the UUID after a local configuration
+        // change must still recover the original execution and its frozen values.
+        var spec = input.Resolve(document, reference?.Document.DurationFrames,
+            input.Mode == SequenceReviewRequest.AudioLevelMode && input.AudioLevel?.Profile is null
+                ? previous is null ? SequenceAudioDeliveryProfile.Local(configuration)
+                    : SequenceReviewJson.Read<SequenceReviewSpec>(previous.SpecJson).AudioLevel?.Profile
+                : null);
+        var specJson = SequenceReviewJson.Write(spec);
         if (previous is not null) return Replay(previous, specJson);
+        if (spec.AudioLevel is { } audioLevel)
+            await FindExportAsync(projectId, revisionId, audioLevel.ExportJobId, ct);
+        if (spec.Pause is { } pause)
+        {
+            var (report, _) = await LoadPerceptionAsync(projectId, revisionId, pause.PerceptionJobId, ct);
+            SequencePause.SelectSegment(document, report, FindAlert(report, pause.AlertId));
+        }
         var job = Job.Create(JobKinds.SequenceReview, projectId);
         var work = new SequenceReviewWork { Job = job, JobId = job.Id, RevisionId = revisionId, RequestId = input.RequestId, SpecJson = specJson };
         db.SequenceReviewWorks.Add(work);
@@ -62,7 +76,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         return (stream, receipt);
     }
 
-    private static async Task<FileStream> OpenVerifiedFileAsync(string path, long bytes, string sha256, string error,
+    internal static async Task<FileStream> OpenVerifiedFileAsync(string path, long bytes, string sha256, string error,
         CancellationToken ct)
     {
         FileStream? stream = null;
@@ -106,25 +120,49 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (Directory.Exists(sealedFolder))
             throw new InvalidDataException("O resultado desta execução está alterado. Solicite um novo job para preservá-lo.");
 
-        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
         var row = await SequenceService.FindRevisionAsync(db, projectId, work.RevisionId, ct);
         var document = SequenceService.ToRevision(row).Document;
+        if (spec.AudioLevel is { } level)
+        {
+            var export = await FindExportAsync(projectId, work.RevisionId, level.ExportJobId, ct);
+            var exportPath = ArtifactPath(export);
+            await using var movie = await OpenVerifiedFileAsync(exportPath, export.Artifact.Bytes, export.Artifact.Sha256,
+                "O MP4 de exportação está ausente ou alterado.", ct);
+            // The confirmed export already binds all render dependencies. Measurement must
+            // follow those bytes even when the original media is no longer online.
+            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.AudioLevelRecipe,
+                ReferenceSha256 = export.Signature, ReferenceArtifactSha256 = export.Artifact.Sha256,
+                ToolsSha256 = Hash(await renderer.ToolIdentityAsync(ct)) };
+            await PublishAsync(audioInputs, async (signature, publish) =>
+            {
+                var report = await renderer.ReviewAudioLevelAsync(spec, document.DurationFrames, work.RevisionId,
+                    signature, export, exportPath, scratch, publish, Progress, ct);
+                movie.Position = 0;
+                if (await HashAsync(movie, ct) != export.Artifact.Sha256)
+                    throw new SequenceMediaException("O MP4 de exportação foi alterado durante a leitura.");
+                return await WriteReportAsync(publish, SequenceReviewRenderer.AudioLevelManifest, report, ct);
+            });
+            return;
+        }
+
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
         var reference = spec.Mode == "comparison"
             ? await ReadReferenceAsync(db, projectId, row, document, spec.ReferenceRevisionId, ct) : null;
         var editIds = document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.EditRevisionId)
             .OfType<Guid>().Distinct().Order().ToArray();
-        var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
-            .ToDictionaryAsync(r => r.Id, ct);
-        if (edits.Count != editIds.Length)
-            throw new SequenceMediaException("A revisão histórica de corte necessária para a composição está indisponível.");
+        var edits = await ReadRenderEditsAsync(db, projectId, editIds, ct);
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
         await using var source = File.OpenRead(project.SourcePath);
         var actualHash = await HashAsync(source, ct);
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
+        var visual = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
+            SequenceReviewRequest.TextLegibilityMode ? [] :
+            (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
+        await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts, visualInputs);
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
         foreach (var entry in (document.Assembly?.Segments ?? []).Concat(reference?.Document.Assembly?.Segments ?? []))
@@ -140,33 +178,41 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var recipe = spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,
+            SequenceReviewRequest.ReframingMode => SequenceReviewRenderer.ReframingRecipe,
+            SequenceReviewRequest.TextLegibilityMode => SequenceReviewRenderer.TextLegibilityRecipe,
             SequenceReviewRequest.AudioRecoveryMode => SequenceReviewRenderer.AudioRecoveryRecipe,
+            SequenceReviewRequest.PauseMode => SequencePause.Recipe,
             _ => SequenceReviewRenderer.Recipe
         };
+        var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
+            await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null, ct) : null;
+        var tools = await renderer.ToolIdentityAsync(ct);
+        SequenceReviewReceipt? perception = null;
+        SequencePausePlan? pausePlan = null;
+        SequenceRenderPlan? pauseProposed = null;
+        if (spec.Pause is { } pause)
+        {
+            var (report, receipt) = await LoadPerceptionAsync(projectId, work.RevisionId, pause.PerceptionJobId, ct);
+            var alert = FindAlert(report, pause.AlertId);
+            var segment = SequencePause.SelectSegment(document, report, alert);
+            var transcript = await sequences.LoadPinnedWordsAsync(db, document.Source, segment.Transcript!, ct);
+            var assembly = SequenceService.AssemblyBasis(document, edits, document.Source.Streams.Any(stream => stream.Kind == "audio"));
+            pausePlan = SequencePause.Plan(document, assembly, report, alert, pause, transcript, work.RevisionId);
+            var proposed = SequenceAssembler.Apply(assembly, pausePlan.Operations, true,
+                new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct);
+            pauseProposed = plan with { Document = SequenceAssembler.Project(document, document.Name, proposed) };
+            perception = receipt;
+        }
         var inputs = new SequenceReviewInputs(recipe, Hash(row.DocumentJson), actualHash,
             editIds.Select(id => new SequenceDependency(id, Hash(edits[id].DocumentJson))).ToArray(),
             document.Segments.Concat(reference?.Document.Segments ?? []).Select(s => s.Transcript).OfType<SequenceTranscript>()
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
-            reference?.Hash, Hash(await renderer.ToolIdentityAsync(ct)), hasText ? FontEnvironment(fonts.Digests()) : null);
-        var signature = Signature(projectId, work.RevisionId, inputs, spec);
-        var candidates = await db.SequenceReviewWorks.AsNoTracking()
-            .Where(w => w.RevisionId == work.RevisionId && w.Signature == signature && w.Job.Status == JobStatus.Completed
-                && w.ResultJson != null)
-            .Select(w => w.ResultJson!).Distinct().ToListAsync(ct);
-        foreach (var cached in candidates.Select(SequenceReviewJson.Read<SequenceReviewReceipt>))
+            reference?.Hash ?? perception?.Signature, Hash(detector is null ? tools : tools + "\n" + detector.Identity),
+            hasText ? FontEnvironment(fonts.Digests()) : null, perception?.Artifact.Sha256,
+            visual.Length == 0 ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
+                .Distinct().OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray());
+        await PublishAsync(inputs, async (signature, publish) =>
         {
-            if (!await ValidArtifactAsync(cached, ct)) continue;
-            ct.ThrowIfCancellationRequested();
-            Confirm(work, cached, "reused");
-            return;
-        }
-        work.Signature = signature;
-        await Progress(20);
-        Directory.CreateDirectory(scratch);
-        try
-        {
-            var publish = Path.Combine(scratch, "result");
-            Directory.CreateDirectory(publish);
             string name, type;
             if (spec.Mode == "perception")
             {
@@ -174,6 +220,22 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 type = "application/json";
                 var report = await renderer.PerceiveAsync(plan, spec, work.RevisionId, signature, project.SourcePath,
                     scratch, publish, Progress, ct);
+                await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
+            }
+            else if (detector is not null)
+            {
+                name = "reenquadramento.json";
+                type = "application/json";
+                var assembly = SequenceService.AssemblyBasis(document, edits, document.Source.Streams.Any(stream => stream.Kind == "audio"));
+                var report = await renderer.ReframeAsync(plan, assembly, spec, detector, work.RevisionId, signature,
+                    project.SourcePath, scratch, publish, Progress, ct);
+                await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
+            }
+            else if (spec.Mode == SequenceReviewRequest.TextLegibilityMode)
+            {
+                name = "legibilidade.json";
+                type = "application/json";
+                var report = await renderer.MeasureTextAsync(plan, spec, work.RevisionId, signature, scratch, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
             else if (spec.Mode == SequenceReviewRequest.AudioRecoveryMode)
@@ -184,6 +246,12 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                     scratch, publish, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
+            else if (pausePlan is not null)
+            {
+                var report = await renderer.ComparePauseAsync(plan, pauseProposed!, spec, pausePlan, perception!,
+                    work.RevisionId, signature, project.SourcePath, scratch, publish, Progress, ct);
+                (name, type) = await WriteReportAsync(publish, SequencePause.Manifest, report, ct);
+            }
             else
             {
                 (name, type) = await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
@@ -192,24 +260,60 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             source.Position = 0;
             if (await HashAsync(source, ct) != actualHash)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
-            var artifact = await DescribeArtifactAsync(Path.Combine(publish, name), name, type, ct);
-            var receipt = new SequenceReviewReceipt("clipforge.sequence-review-result", 1, projectId, work.RevisionId, job.Id,
-                signature, inputs, spec, artifact);
-            await File.WriteAllTextAsync(Path.Combine(publish, "receipt.json"), SequenceReviewJson.Write(receipt), ct);
-            Directory.CreateDirectory(Path.GetDirectoryName(sealedFolder)!);
-            ct.ThrowIfCancellationRequested();
-            // Same-volume rename publishes an inseparable receipt and file. The queue commits
-            // the work row and Completed together, or recovers this directory after an interruption.
-            Directory.Move(publish, sealedFolder);
-            Confirm(work, receipt, candidates.Count == 0 ? "generated" : "replaced_invalid_cache");
+            await visualInputs.RecheckAsync(ct);
+            return (name, type);
+        });
+
+        async Task PublishAsync(SequenceReviewInputs executionInputs, Func<string, string, Task<(string Name, string Type)>> generate)
+        {
+            var signature = Signature(projectId, work.RevisionId, executionInputs, spec);
+            var candidates = await db.SequenceReviewWorks.AsNoTracking()
+                .Where(w => w.RevisionId == work.RevisionId && w.Signature == signature && w.Job.Status == JobStatus.Completed
+                    && w.ResultJson != null)
+                .Select(w => w.ResultJson!).Distinct().ToListAsync(ct);
+            foreach (var cached in candidates.Select(SequenceReviewJson.Read<SequenceReviewReceipt>))
+            {
+                if (!await ValidArtifactAsync(cached, ct)) continue;
+                ct.ThrowIfCancellationRequested();
+                Confirm(work, cached, "reused");
+                return;
+            }
+            work.Signature = signature;
+            await Progress(20);
+            try
+            {
+                var publish = Path.Combine(scratch, "result");
+                Directory.CreateDirectory(publish);
+                var (name, type) = await generate(signature, publish);
+                var artifact = await DescribeArtifactAsync(Path.Combine(publish, name), name, type, ct);
+                var receipt = new SequenceReviewReceipt("clipforge.sequence-review-result", 1, projectId, work.RevisionId, job.Id,
+                    signature, executionInputs, spec, artifact);
+                await File.WriteAllTextAsync(Path.Combine(publish, "receipt.json"), SequenceReviewJson.Write(receipt), ct);
+                Directory.CreateDirectory(Path.GetDirectoryName(sealedFolder)!);
+                ct.ThrowIfCancellationRequested();
+                // Same-volume rename publishes an inseparable receipt and file. The queue commits
+                // the work row and Completed together, or recovers this directory after an interruption.
+                Directory.Move(publish, sealedFolder);
+                Confirm(work, receipt, candidates.Count == 0 ? "generated" : "replaced_invalid_cache");
+            }
+            finally { RemoveScratch(jobScratch); }
         }
-        finally { RemoveScratch(jobScratch); }
 
         async Task Progress(int progress)
         {
             job.Progress = progress;
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    private static async Task<Dictionary<Guid, EditRevision>> ReadRenderEditsAsync(AppDbContext db, Guid projectId,
+        Guid[] editIds, CancellationToken ct)
+    {
+        var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
+            .ToDictionaryAsync(r => r.Id, ct);
+        if (edits.Count != editIds.Length)
+            throw new SequenceMediaException("A revisão histórica de corte necessária para a composição está indisponível.");
+        return edits;
     }
 
     private static async Task<Reference?> ReadReferenceAsync(AppDbContext db, Guid projectId, EditingSequenceRevision row,
@@ -261,6 +365,24 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 await using (await OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
                 await using (await OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
             }
+            else if (receipt.Spec.Mode == SequenceReviewRequest.ReframingMode)
+            {
+                var report = await ReadReframeReportAsync(file, receipt, ct);
+                foreach (var evidence in report.Evidence)
+                {
+                    await using (await OpenReframeImageAsync(receipt, evidence.Frame, "current", evidence.Current, ct)) { }
+                    if (evidence.Source is { } source)
+                        await using (await OpenReframeImageAsync(receipt, evidence.Frame, "source", source, ct)) { }
+                    if (evidence.Proposed is { } proposed)
+                        await using (await OpenReframeImageAsync(receipt, evidence.Frame, "proposed", proposed, ct)) { }
+                }
+            }
+            else if (receipt.Spec.Mode is SequenceReviewRequest.AudioLevelMode or SequenceReviewRequest.PauseMode)
+            {
+                var artifacts = await ReadAudioFinishingArtifactsAsync(file, receipt, ct);
+                foreach (var artifact in artifacts.Values)
+                    await using (await OpenAudioFinishingFileAsync(receipt, artifact, ct)) { }
+            }
             return true;
         }
         catch (IOException) { return false; }
@@ -273,7 +395,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     private string ArtifactPath(SequenceReviewReceipt receipt)
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
-            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json"))
+            "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"
+            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }
@@ -308,7 +431,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
 
     private static string Signature(Guid projectId, Guid revisionId, SequenceReviewInputs inputs, SequenceReviewSpec spec) =>
         Hash(SequenceReviewJson.Write(new { projectId, revisionId, inputs, spec }));
-    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    internal static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     internal static async Task<SequenceReviewArtifact> DescribeArtifactAsync(string path, string name, string type, CancellationToken ct)
     {

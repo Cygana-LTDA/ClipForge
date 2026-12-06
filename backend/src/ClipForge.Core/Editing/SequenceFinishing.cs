@@ -70,7 +70,8 @@ public static partial class SequenceFinishing
             ["dialogue"] = new(), ["background"] = new(-18)
         });
 
-    public static void Validate(VideoFinish finish, long length)
+    public static void Validate(VideoFinish finish, long length, long offset = 0,
+        IReadOnlyDictionary<string, FinishKey[]>? inheritedKeys = null)
     {
         if (finish.Fit is not ("fit" or "fill") || finish.Background is not ("blur" or "black" or "transparent"))
             throw new ArgumentException("Escolha fit/fill e um fundo blur/black/transparent.");
@@ -88,7 +89,10 @@ public static partial class SequenceFinishing
             (!Transitions.Contains(transition.Kind) || !Curves.Contains(transition.Curve) ||
              transition.Frames < 2 || transition.Frames > Math.Min(length, MaxTransition)))
             throw new ArgumentException("Transição inválida. Informe tipo, curva e 2 a 60 quadros dentro do trecho.");
-        Validate(finish.Keys, Video, length);
+        // A trimmed segment keeps the original interpolation knots and advances its clock.
+        // Keep that extent editable without extending the original key grid.
+        var inheritedEnd = inheritedKeys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
+        Validate(finish.Keys, Video, Math.Max(length + offset, inheritedEnd));
     }
 
     public static void Validate(TextFinish finish, long length)

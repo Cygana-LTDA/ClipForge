@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -9,7 +10,8 @@ public sealed record SequencePerceptionLimits(double SceneScore, double SilenceD
 public sealed record SequencePerceptionOrigin(string TrackId, string ItemId, Guid SegmentId, string OutputUnit,
     long OutputStart, long OutputEnd, int StreamIndex, SequenceRate TimeBase, long ItemStartPts, long ItemEndPts,
     SequenceTranscript? Transcript, WordRange? WordSelection);
-public sealed record SequencePerceptionAnnotation(string Text, IReadOnlyList<SequencePerceptionOrigin> Origins);
+public sealed record SequencePerceptionAnnotation(string Text, IReadOnlyList<SequencePerceptionOrigin> Origins,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceVisualDependency>? VisualAssets = null);
 public sealed record SequencePerceptionAlert(string Id, string Kind, string Priority, string Clock, long Start, long End,
     string Method, double? SceneScore, bool? CoveredByGap, SequencePerceptionAnnotation Annotation, IReadOnlyList<long> Frames);
 public sealed record SequencePerceptionFrame(long Frame, string Name, long Bytes, string Sha256);
@@ -82,10 +84,13 @@ internal static partial class SequencePerception
             // A scene alert is anchored to the incoming frame. Both sides are evidence and provenance.
             var contextStart = kind == "scene_cut" ? from - 1 : from;
             var origins = Origins(document, tracks, contextStart, to);
+            var visual = audioClock ? [] : (document.Broll?.Items ?? []).Where(item => item.StartFrame < to && item.EndFrame > contextStart)
+                .Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256)).Distinct().ToArray();
             long[] frames = kind == "scene_cut" ? [firstFrame - 1, firstFrame] :
                 firstFrame == lastFrame ? [firstFrame] : [firstFrame, lastFrame];
             var id = FormattableString.Invariant($"{kind}-{from}-{to}");
-            alerts.Add(new(id, kind, priority, clock, from, to, method, score, coveredByGap, new(text, origins), frames));
+            alerts.Add(new(id, kind, priority, clock, from, to, method, score, coveredByGap,
+                new(text, origins, visual.Length == 0 ? null : visual), frames));
         }
     }
 
@@ -104,11 +109,12 @@ internal static partial class SequencePerception
                 segments[item.SegmentId].Transcript, selections?.GetValueOrDefault(item.SegmentId)))).ToArray();
     }
 
-    private static (long Start, long End)[] Gaps(SequenceTrack[] tracks, long start, long end)
+    internal static (long Start, long End)[] Gaps(SequenceTrack[] tracks, long start, long end)
     {
         var gaps = new List<(long, long)>();
         var cursor = start;
-        foreach (var item in tracks.SelectMany(track => track.Items).Where(item => item.Source is not null && item.Start < end && item.End > start)
+        foreach (var item in tracks.SelectMany(track => track.Items)
+            .Where(item => (item.Source is not null || item.AssetId is not null) && item.Start < end && item.End > start)
             .OrderBy(item => item.Start))
         {
             if (item.Start > cursor) gaps.Add((cursor, item.Start));
@@ -118,7 +124,7 @@ internal static partial class SequencePerception
         return gaps.ToArray();
     }
 
-    private static IEnumerable<(long Frame, double Score)> ReadSceneScores(string[] rows, long frameCount)
+    internal static IEnumerable<(long Frame, double Score)> ReadSceneScores(string[] rows, long frameCount)
     {
         if (rows.LongLength != frameCount * 2)
             throw new InvalidDataException("A medição de cena não cobre todos os quadros da janela.");
