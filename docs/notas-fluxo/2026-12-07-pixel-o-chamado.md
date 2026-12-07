@@ -32,6 +32,8 @@ Roteiro «Mesmo problema, dois chamados» (03/12). O bruto foi um zip do Drive c
     - «Ah, desde ontem» vai sobre o plano na parede;
     - o plano deitado no chão batendo palma sai, e a parede corta direto para os pés na mesa.
 
+    Na segunda revisão, ele pediu para tirar também a abertura. O plano 0205 era ele olhando para a Elen enquanto ela gravava. Como a fala dela vem antes do pré-roll do T.I., a solução foi congelar o primeiro quadro dele ao telefone durante a voz e descongelar quando ele responde (`picture.freeze`, versão 003).
+
     Esse contraplano não existia no contrato: imagem e som de um trecho vinham sempre do mesmo arquivo e do mesmo tempo. Eu também não confirmei quem era cada plano antes do primeiro render.
 
 ## O que virou recurso da Skill (versão 1.1.0)

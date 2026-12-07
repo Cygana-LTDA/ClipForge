@@ -321,6 +321,10 @@ class Take:
         return float(self.picture["start"]) if self.picture else self.start
 
     @property
+    def video_freeze(self) -> bool:
+        return bool(self.picture and self.picture.get("freeze"))
+
+    @property
     def video_tonemap(self) -> str:
         return self.picture_tonemap if self.picture else self.tonemap
 
@@ -629,20 +633,27 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
 
 
 def validate_picture(pic, tid: str, sources: dict) -> dict:
-    """takes[].picture (v2): {"source": declared source id, "start": seconds >= 0 of that file}.
-    The take keeps its own duration, so the picture runs from start to start + take length."""
+    """takes[].picture (v2): {"source": declared source id, "start": seconds >= 0 of that file,
+    "freeze": optional bool}. The take keeps its own duration, so the picture runs from start to
+    start + take length; with freeze the frame at `start` is held for the whole take (Pixel 07/12:
+    the client's voice over a still of the T.I. on the phone, which unfreezes when he answers)."""
     if not isinstance(pic, dict):
         raise ValueError(f"take {tid}: picture must be an object with source and start")
-    extra = set(pic) - {"source", "start"}
+    extra = set(pic) - {"source", "start", "freeze"}
     if extra:
-        raise ValueError(f"take {tid}: picture has unknown field(s) {', '.join(sorted(extra))} (allowed: source, start)")
+        raise ValueError(f"take {tid}: picture has unknown field(s) {', '.join(sorted(extra))} (allowed: source, start, freeze)")
+    if "freeze" in pic and not isinstance(pic["freeze"], bool):
+        raise ValueError(f"take {tid}: picture.freeze must be true or false")
     sid = pic.get("source")
     if not isinstance(sid, str) or sid not in sources:
         raise ValueError(f"take {tid}: picture.source {sid!r} is not declared in `sources` ({', '.join(sources)})")
     st = pic.get("start")
     if isinstance(st, bool) or not isinstance(st, (int, float)) or st < 0:
         raise ValueError(f"take {tid}: picture.start must be a number >= 0 (seconds of {sid})")
-    return {"source": sid, "start": float(st)}
+    out = {"source": sid, "start": float(st)}
+    if pic.get("freeze"):
+        out["freeze"] = True
+    return out
 
 
 def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:

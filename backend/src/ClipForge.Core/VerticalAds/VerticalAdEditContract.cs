@@ -37,7 +37,7 @@ public sealed record VerticalAdTake(
 
 /// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
 /// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
-public sealed record VerticalAdPicture(string Source, double Start);
+public sealed record VerticalAdPicture(string Source, double Start, bool Freeze = false);
 
 /// <summary>
 /// <c>music</c>. <see cref="File"/> is a path relative to edit.json or a catalog id of Clips/_trilhas/catalogo.json
@@ -634,8 +634,14 @@ public static class VerticalAdEditContract
             return null;
         }
         foreach (var property in element.EnumerateObject())
-            if (property.Name is not ("source" or "start"))
-                reader.Error("unknown_field", path + "." + property.Name, "picture aceita apenas source e start.");
+            if (property.Name is not ("source" or "start" or "freeze"))
+                reader.Error("unknown_field", path + "." + property.Name, "picture aceita apenas source, start e freeze.");
+        var freeze = false;
+        if (element.TryGetProperty("freeze", out var freezeElement))
+        {
+            if (freezeElement.ValueKind is JsonValueKind.True or JsonValueKind.False) freeze = freezeElement.GetBoolean();
+            else reader.Error("invalid_type", path + ".freeze", "freeze deve ser true ou false.");
+        }
         var source = reader.RequiredString(element, "source", path + ".source", 32);
         if (source is not null && !sourceIds.Contains(source))
         {
@@ -643,7 +649,7 @@ public static class VerticalAdEditContract
             source = null;
         }
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
-        return source is not null && start is not null ? new(source, start.Value) : null;
+        return source is not null && start is not null ? new(source, start.Value, freeze) : null;
     }
 
     private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version)

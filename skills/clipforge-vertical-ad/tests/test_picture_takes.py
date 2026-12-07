@@ -53,6 +53,7 @@ def test_picture_moves_only_the_image(tmp_path):
     ({"source": "TI", "start": True}, ">= 0"),
     ({"source": "TI", "start": 0, "frame": {}}, "unknown field"),
     ("TI", "must be an object"),
+    ({"source": "TI", "start": 0, "freeze": "yes"}, "true or false"),
 ])
 def test_invalid_pictures_are_errors(tmp_path, picture, msg):
     with pytest.raises(ValueError, match=msg):
@@ -98,3 +99,23 @@ def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
     assert float(first[first.index("-ss") + 1]) == pytest.approx(0.6167 - 0.0, abs=1e-3)
     assert adlib.TONEMAP_HDR in first[first.index("-vf") + 1]        # HDR of the picture source, not of the audio one
     assert first[first.index("-frames:v") + 1] == str(ed.takes[0].frames)
+
+
+def test_freeze_holds_the_picture_frame(tmp_path, monkeypatch):
+    # the client's voice over a still of the T.I. on the phone; he moves again when he answers
+    doc = _doc([{**LINE, "picture": {"source": "TI", "start": 0.45, "freeze": True}}, ANSWER])
+    doc["intro"]["videoLead"] = 0.1
+    p = tmp_path / "edit.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    ed = adlib.load_edit(p)
+    k = ed.takes[0]
+    assert k.video_freeze and k.picture == {"source": "TI", "start": 0.45, "freeze": True}
+    assert not ed.takes[1].video_freeze
+    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    calls = []
+    monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: calls.append(cmd) or SimpleNamespace(stdout=str(ed.total_frames)))
+    build.stage_base(ed, tmp_path)
+    first = [c for c in calls if "-an" in c][0]
+    assert float(first[first.index("-ss") + 1]) == pytest.approx(0.45)          # no lead before the still
+    assert first[first.index("-vf") + 1].endswith(",loop=loop=-1:size=1:start=0")
+    assert first[first.index("-frames:v") + 1] == str(k.frames + 3)             # take + intro lead

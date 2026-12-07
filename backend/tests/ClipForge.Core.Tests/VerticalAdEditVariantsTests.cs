@@ -205,6 +205,11 @@ public sealed class VerticalAdEditVariantsTests
         Assert.Equal(new VerticalAdPicture("B", 0.6167), edit.Takes[0].Picture);
         Assert.Null(edit.Takes[1].Picture);
 
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0.45, ["freeze"] = true };
+        Assert.Equal(new VerticalAdPicture("B", 0.45, true), Parse(doc).Require().Takes[0].Picture);
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0.45, ["freeze"] = "sim" };
+        AssertError(doc, "invalid_type", "$.takes[0].picture.freeze");
+
         take["picture"] = new JsonObject { ["source"] = "Z", ["start"] = 0 };
         AssertError(doc, "unknown_source", "$.takes[0].picture.source");
         take["picture"] = new JsonObject { ["source"] = "B", ["start"] = -1 };

@@ -480,10 +480,17 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
         src = take_picture(k)
         lf = lead_frames if i == 0 else 0
         vf = take_video_filter(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)))
+        if k.video_freeze:
+            # hold the frame at picture.start: the intro lead shows it too (no earlier frame), and
+            # the loop repeats the one processed frame until -frames:v
+            lf_seek = 0.0
+            vf += ",loop=loop=-1:size=1:start=0"
+        else:
+            lf_seek = lf / ed.fps
         # -ss before -i seeks in the take's own file timeline (format start_time added by FFmpeg);
         # -frames:v counts OUTPUT frames, so after the fps filter the take has exactly k.frames
         # (+ the intro lead) frames whatever the source frame rate.
-        args = ["-ss", f"{k.video_start - lf / ed.fps:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
+        args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
         cached = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), args)}.mp4" if cache else None
