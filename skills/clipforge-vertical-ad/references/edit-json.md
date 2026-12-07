@@ -19,6 +19,7 @@ A v2 (vários brutos e enquadramento por trecho) está na seção [v2](#v2-vári
 | `hooks` | Opcional. Aberturas alternativas sobre o mesmo miolo; cada uma vira uma entrega (seção [Ganchos](#ganchos-hooks)). |
 | `intro` | `seconds`: duração da abertura antes do primeiro trecho. `videoLead`: quanto do vídeo do primeiro trecho aparece por baixo da transição da abertura. |
 | `takes[]` | `id`, `start`/`end` no bruto (arredondados para quadros), `zoom` e `text` verificado. No `text`, `\|` quebra a legenda e `*` marca a palavra-chave. Opcional: `keywords[]`. Ids repetidos são erro. Em v2: `source` e `frame` (abaixo). |
+| `takes[].audio` | Opcional. `voice` (padrão: fala do apresentador, transcrita, legendada e nivelada a −20 LUFS), `ambient` (B-roll com o som do próprio bruto no nível original, como uma palma ou um escorregão na parede) ou `mute` (B-roll em silêncio, como uma tela inserida). Trecho sem fala não passa pelo Whisper nem pela revisão de voz e não tem palavras: âncoras usam o início dele (`B1`, `B1+0.4`), nunca `B1:palavra`. `text` e `keywords` nele são erro. Exemplo: `artifacts/vertical-ad/pixel-mesmo-problema/edit.json` (Pixel, 07/12/2026). |
 | `endCard.seconds` | Duração da tela final. Obrigatório em `ad`. Em `organic`: padrão 2,0 s, aceito de 1,5 a 2,5 s, ou `"endCard": "none"`. |
 | `captions` | `maxWords` (3) e `problemUntil` (âncora; grupos antes dela usam a pílula da fase do problema). |
 | `glitch[]` | `{at, before, after}`: janelas de glitch no vídeo e na UI. |
@@ -139,7 +140,7 @@ As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `
 
 - `4.2`: segundo absoluto da saída.
 - `R1`: início do trecho R1 na saída. `end`: início da tela final. `total`: fim do vídeo.
-- `R1:recado`: início da palavra (sem pontuação nem maiúsculas). `R1:o#2`: segunda ocorrência.
+- `R1:recado`: início da palavra (sem pontuação nem maiúsculas, **com acento**: `R9:máquina`, não `R9:maquina`; o erro sugere a grafia certa). `R1:o#2`: segunda ocorrência.
 - `R2@2`: terceira palavra do trecho (índice a partir de 0).
 - Sufixo `+0.1` / `-0.3` desloca a âncora.
 

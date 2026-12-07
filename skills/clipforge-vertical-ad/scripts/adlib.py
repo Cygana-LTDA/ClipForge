@@ -277,6 +277,9 @@ class Source:
     tonemap: str
 
 
+TAKE_AUDIO = ("voice", "ambient", "mute")
+
+
 @dataclass
 class Take:
     id: str
@@ -285,6 +288,10 @@ class Take:
     zoom: float
     text: str
     frames: int = 0
+    # "voice" (default): the presenter speaks; transcribed, captioned and levelled to -20 LUFS.
+    # "ambient": B-roll with its own sound (a clap, a slide down the wall) kept at the raw level,
+    # no Whisper, no caption. "mute": B-roll in silence. Non-voice takes have no words.
+    audio: str = "voice"
     out: float = 0.0
     out_end: float = 0.0
     words: list = field(default_factory=list)   # [{text, start, end}] in OUTPUT time
@@ -639,6 +646,12 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         k = Take(t["id"], float(t["start"]), float(t["end"]), float(t.get("zoom", 1.0)), t.get("text", ""))
         if k.end <= k.start:
             raise ValueError(f"take {k.id}: end must be after start")
+        k.audio = t.get("audio", "voice")
+        if k.audio not in TAKE_AUDIO:
+            raise ValueError(f"take {k.id}: audio {k.audio!r} is invalid; allowed: {', '.join(TAKE_AUDIO)}")
+        if k.audio != "voice" and (k.text.strip() or t.get("keywords")):
+            raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so `text`/`keywords` must be empty "
+                             "(captions follow the presenter's words only)")
         if version == 2:
             sid = t.get("source")
             if not isinstance(sid, str) or not sid:
@@ -675,6 +688,23 @@ def norm(s: str) -> str:
     return re.sub(r"[^\w]", "", s.lower())
 
 
+def fold(s: str) -> str:
+    """norm() without accents: only for suggestions, anchors still match accents exactly
+    ("e" and "é" are different words, so folding them would shift `#n` occurrences)."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", norm(s)) if unicodedata.category(c) != "Mn")
+
+
+def anchor_hint(words: list, w: str) -> str:
+    """'; did you mean ...?' when the anchor only differs by accents (Pixel 07/12: R9:maquina for
+    "máquina"), else the take's words, so the fix does not need a look at words.json."""
+    same = sorted({norm(x["text"]) for x in words if fold(x["text"]) == fold(w)})
+    if same:
+        return f"; did you mean {', '.join(same)}? (anchors keep accents)"
+    have = " ".join(norm(x["text"]) for x in words)
+    return f"; words: {have}" if have else "; the take has no words (audio ambient/mute?)"
+
+
 def resolve(ed: Edit, spec) -> float:
     """Anchor grammar: number | 'R1' (take start) | 'R1:recado' | 'R1:o#2' (nth match) |
     'R1@2' (word index) | 'end' (end-card start) | 'total'; optional '+0.1' / '-0.3' suffix."""
@@ -697,7 +727,7 @@ def resolve(ed: Edit, spec) -> float:
             nth = int(n)
         hits = [x for x in ed.take(tid).words if norm(x["text"]) == norm(w)]
         if len(hits) < nth:
-            raise KeyError(f"anchor {spec}: word not found in take {tid}")
+            raise KeyError(f"anchor {spec}: word not found in take {tid}" + anchor_hint(ed.take(tid).words, w))
         v = hits[nth - 1]["start"]
     else:
         v = ed.take(base).out

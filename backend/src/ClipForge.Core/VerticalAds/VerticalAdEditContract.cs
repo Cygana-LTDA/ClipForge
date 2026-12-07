@@ -31,7 +31,8 @@ public sealed record VerticalAdTake(
     string? Text,
     IReadOnlyList<string> Keywords,
     VerticalAdFrameOverride? FrameOverride,
-    VerticalAdFrame Frame);
+    VerticalAdFrame Frame,
+    string Audio = "voice");
 
 /// <summary>
 /// <c>music</c>. <see cref="File"/> is a path relative to edit.json or a catalog id of Clips/_trilhas/catalogo.json
@@ -116,6 +117,8 @@ public static class VerticalAdEditContract
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
     public static readonly string[] Variants = ["ad", "organic"];
+    /// <summary><c>takes[].audio</c> (adlib.TAKE_AUDIO): voice (default), ambient or mute B-roll without speech.</summary>
+    public static readonly string[] TakeAudio = ["voice", "ambient", "mute"];
     // zones.DEFAULT_DESTINATIONS: the safe zones review.py checks when `destinations` is absent.
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
     // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
@@ -569,6 +572,13 @@ public static class VerticalAdEditContract
                 }
             }
 
+            // adlib: B-roll takes have no speech, so a caption text or keywords would never be shown
+            var audio = reader.OptionalString(item, "audio", path + ".audio", 16) ?? "voice";
+            if (!VerticalAdEditContract.TakeAudio.Contains(audio))
+                reader.Error("invalid_value", path + ".audio", $"Use um destes valores: {string.Join(", ", VerticalAdEditContract.TakeAudio)}.");
+            else if (audio != "voice" && (!string.IsNullOrWhiteSpace(text) || keywords.Count > 0))
+                reader.Error("broll_take_has_text", path + ".text", "Trecho sem fala (audio ambient ou mute) não tem text nem keywords.");
+
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
             if (version == 1)
@@ -594,7 +604,7 @@ public static class VerticalAdEditContract
                 }
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides)));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio));
         }
         return takes;
     }

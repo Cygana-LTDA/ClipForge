@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios verticais 9:16 de clientes da Lotus no padrão aprovado do IRISAC 003 (só a fala do apresentador, legenda de 1 a 3 palavras com palavra-chave em pílula, elementos de interface animados, glitch de marca, trilha gerada por código ou licenciada com abaixamento e tela final; variante orgânica e ganchos alternativos). Use quando o usuário pedir para editar, refazer ou montar um vídeo/anúncio vertical a partir de um bruto gravado com apresentador e roteiro; não use para cortes automáticos de candidatos do ClipForge, para publicar ou para usar música sem licença confirmada nem aprovação.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -45,6 +45,11 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
 ## Fluxo
 
 1. **Material.** Localize o bruto, o roteiro e a referência visual. Se houver um projeto no ClipForge, use a transcrição dele só como pista: ela usa VAD e pode ter perdido a fala do apresentador.
+   - **Gravação em várias tomadas curtas** (o zip do Drive com dezenas de MOV de poucos segundos): comece pelo `ingest.py`. Ele descompacta normalizando os nomes (pasta terminada em espaço quebra o `Expand-Archive`), faz o probe de cada tomada (tamanho já girado, fps, HDR), grava uma prancha de 6 quadros por tomada (`sheets/`) e transcreve todas numa carga só do Whisper, pela fila, com nível (dB) e altura (Hz) por palavra. Quando há duas vozes no mesmo nível (a cliente ao telefone e o apresentador), a altura separa (`voice: low|high`). Tomada sem palavra acima de −40 dB sai `speech: false`: o Whisper inventa texto em silêncio.
+     ```powershell
+     & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/ingest.py "<zip ou pasta>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>"
+     ```
+   - **Compare o roteiro com o que foi gravado.** A equipe toma liberdades: falas trocadas, cenas novas, cenas do roteiro que não foram gravadas. O plano parte do material, não do roteiro, e as diferenças entram nas correções de premissa.
 2. **Quem fala.** Rode o mapa de vozes. O apresentador usa lapela e fica perto de −20 dB; quem dita fora de quadro fica entre −32 e −48 dB. Só o apresentador entra no vídeo.
    ```powershell
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" --gaze
@@ -58,6 +63,8 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
    ```powershell
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/takes.py "<bruto>" --work artifacts/vertical-ad/<slug> 59.5:64.5 82.3:86.2
    ```
+   **B-roll sem fala** (escorregar na parede, palmas, tela inserida) entra como trecho com `"audio": "ambient"` (som do bruto no nível original) ou `"mute"`, sem `text`: não passa pelo Whisper nem pela legenda e não é nivelado a −20 LUFS ([edit-json.md](references/edit-json.md)).
+
    Abra as tiras em `gaze/`. Elas são centradas no rosto de cada trecho (o mesmo `--face`; com `--edit`, o enquadramento do take que cobre o trecho; senão o rosto, ou o bloco do `faceTrack`, do `speakers.json` do mesmo bruto; senão a detecção automática no próprio trecho), com 10 quadros por linha. Sem `--threshold`, as palavras baixas são marcadas pelo limiar do `speakers.json` do mesmo bruto (pelo piso, quando `split=false`). Se o apresentador não gravou uma frase do roteiro, use a versão que ele falou e avise o usuário; nunca use o ditado. A legenda segue a fala real.
 4. **Plano para aprovação.** Monte a tabela de [references/plan-template.md](references/plan-template.md) com tempo, fala, legenda, elemento visual, motivo, efeito sonoro e cor. Defina a variante (anúncio ou orgânico) e os destinos (Reels, anúncio da Meta, TikTok, Shorts), que decidem a tela final e as áreas seguras. **Ritmo:** um evento visual novo a cada ~1,5–3 s (corte, punch-in, B-roll ou elemento; troca de legenda não conta), só com informação nova; frase de impacto segura o plano; glitch só nas viradas reais (no máximo 2). Diga o que falta (trilha, fonte, dados) e **espere a aprovação do usuário antes de renderizar**.
 5. **Trilha.** Ofereça até três faixas populares do Pixabay sem o selo "Content ID Registered" e deixe o usuário escolher. Pergunte antes de baixar. Guarde a faixa e uma nota de licença em `Clips\_trilhas\`. Sem licença confirmada, não há trilha. Se o usuário preferir pôr a música depois, no app de publicação, omita `music` no `edit.json`: o vídeo sai só com voz e efeitos.
@@ -109,7 +116,14 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/review.py <edit.json> --work artifacts/vertical-ad/<slug> --reference "<referência.mp4>" --compare 2.5:7.0,16.0:12.0
    ```
    Abra `review/sheet.png` (áreas cobertas dos destinos em vermelho) só quando o resumo apontar algo visual, `review/cuts.png` (viradas de cabeça e saltos nos cortes) e `review/compare.png`. O `review.py` retranscreve cada trecho isolado de `voice.wav` e compara com o texto aprovado dele: trecho com similaridade abaixo de 0,8 é problema automático. Também são problemas automáticos quadro preto inesperado e overlay fora de sincronia com a base (quadro repetido, pulado ou atrasado). Elisões conhecidas (pra/para, "usa assim"/"usa sim", artigo ou preposição curta a mais ou a menos) não são problema. Elas vão, com as outras divergências de legenda, o ditado a menos de 0,25 s de um corte no bruto e a capa em animação (aviso não bloqueante), para a fila de escuta `review/listen.json` (`clipforge.listening-queue` v1). Ouça cada item pendente; as decisões ficam em `review/listen-decisions.json`, que o app grava, e marcam os itens como resolvidos na próxima revisão. A composição só é checada se `base.mp4` e `ov/` estiverem na pasta de trabalho. `--no-transcribe` pula o Whisper. Itere até a revisão passar. Para conferir quadros isolados, use `preview.py --frames N,M` (substitui o antigo `renderer/frames.js --from N --to N`).
-9. **Entrega.** Gere um MP4 com número novo em `Clips\<Projeto>\` (`NNN - Título.mp4`) e a capa, sem sobrescrever nada; com ganchos, uma entrega por gancho (`NNN - Título - <id>.mp4`). Escreva uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os testes feitos e o que não foi verificado (por exemplo: áudio medido, não ouvido).
+9. **Capa.** Escolha o quadro numa prancha (`cover_frames.py`, que já converte HDR com libplacebo bt.2446a) e componha a capa com `covers/cover.js` e um `capa.json` na pasta do vídeo: rosto de boca fechada olhando para a câmera, plano médio nítido, título de até 5 palavras com pílula, só cores do kit, degradê neutro.
+   ```powershell
+   & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/cover_frames.py "<bruto>" --out <pasta>/capa/work --from 1.0 --to 3.2 --count 12
+   & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/cover_frames.py "<bruto>" --out <pasta>/capa/work --pick 2.58
+   node skills/clipforge-vertical-ad/covers/cover.js <pasta>/capa/capa.json --guias
+   ```
+   O `capa.json` aceita `brand`, `image` (o quadro do `--pick`) ou `base` + `at`, `face` [x, y] nos pixels da imagem, `zoom` (1,5), `offset`, `logo`, `logoH`, `kicker`, `lines` (`*palavra*` vira pílula), `out` e `outAbs`. Exemplo: `artifacts/vertical-ad/pixel-mesmo-problema/capa/capa.json`. Nada é sobrescrito.
+10. **Entrega.** Gere um MP4 com número novo em `Clips\<Projeto>\` (`NNN - Título.mp4`) e a capa, sem sobrescrever nada; com ganchos, uma entrega por gancho (`NNN - Título - <id>.mp4`). Escreva uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os testes feitos e o que não foi verificado (por exemplo: áudio medido, não ouvido).
 
 ## Limites
 

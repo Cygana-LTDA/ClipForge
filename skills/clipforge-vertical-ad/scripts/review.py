@@ -436,6 +436,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
     hot, lang = ed.data.get("hotwords", ""), ed.data.get("language", "pt")
     takes, all_exp, all_heard = [], [], []
     for k in ed.takes:
+        if k.audio != "voice":
+            continue  # B-roll ("ambient"/"mute"): no approved text to compare
         # Each take alone: one pass over the whole voice.wav skipped the AtomX hook after 2 s of
         # intro silence and raised a false alarm.
         exp_raw = adlib.parse_marked_text(k.text)
@@ -510,6 +512,8 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
     """Dictation right next to a cut: the presenter's take may carry its first/last syllable."""
     found = []
     for n_take, k in enumerate(ed.takes):
+        if k.audio != "voice":
+            continue  # no speech in a B-roll take, so no dictation can leak through its cuts
         src = take_source(ed, k.id)
         prev = ed.takes[n_take - 1] if n_take else None
         nxt = ed.takes[n_take + 1] if n_take + 1 < len(ed.takes) else None

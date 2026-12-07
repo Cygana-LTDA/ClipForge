@@ -156,6 +156,13 @@ def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None):
     max_words = int(cap.get("maxWords", 3))
     all_words = {}
     for k in ed.takes:
+        if k.audio != "voice":
+            # B-roll (audio "ambient"/"mute"): nobody speaks, so no Whisper and no caption. Anchors
+            # can still use the take start ("R5", "R5+0.4"), never its words.
+            k.words = []
+            all_words[k.id] = []
+            adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
+            continue
         wav = extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
         a, sr = adlib.read_wav(wav)
         ww = cached_transcription(k, a, hot, d.get("language", "pt"), cache)
@@ -516,6 +523,18 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
 
 # ------------------------------------------------------------------ audio
 
+def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
+    """Gain filter of one take on the voice bus. Speech is matched to -20 LUFS (the IRISAC CTA take
+    was 15 dB louder than the others). B-roll is not levelled: normalising a clap or room tone to
+    speech loudness would blow it up by 30 dB or more, so "ambient" keeps the raw level and "mute"
+    silences the take (same duration, so the concat stays frame-exact)."""
+    if k.audio == "mute":
+        return "volume=0"
+    if k.audio == "ambient":
+        return "volume=0.00dB"
+    return f"volume={-20.0 - (measure or loudness)(wav):.2f}dB"
+
+
 def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
     d = ed.data
     load_timing(ed, work)
@@ -535,7 +554,8 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         music_inputs = [file_stamp(track["path"]), music_filter(ed, m, track)[0]] if track else None
         sfx_inputs = [[t, pan, hashlib.sha256(samples.tobytes()).hexdigest()] for t, samples, pan in evs]
         key = input_key("audio-v1", tool_stamp("ffmpeg"), ed.fps, ed.intro, ed.end_frames, ed.total,
-                        [[k.id, k.frames, take_audio_key(k)] for k in ed.takes], mix, music_inputs, sfx_inputs)
+                        [[k.id, k.frames, take_audio_key(k)] + ([k.audio] if k.audio != "voice" else []) for k in ed.takes],
+                        mix, music_inputs, sfx_inputs)
         mix_outputs = [work / f for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")]
         receipt = StageReceipt(work, "audio", key, [*audio_takes, *mix_outputs])
         if receipt.matches():
@@ -545,16 +565,15 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
             return
         receipt.invalidate()
         adlib.log("audio: reconstruindo voz, trilha, efeitos e mix")
-    # voice: every take matched to -20 LUFS first (the IRISAC CTA take was 15 dB louder than others)
+    # voice: every speech take matched to -20 LUFS first (take_voice_gain)
     chains, ins = [], []
     for i, (k, out) in enumerate(zip(ed.takes, audio_takes)):
         # each take is cut from its own raw file at the same -ss as its video (stage_base), so a
         # take's voice and picture come from the same file timeline (v2: no concat offset to add)
         w = extract_take_wav(k, out, 48000, cache)
-        g = -20.0 - loudness(w)
         ins += ["-i", str(w)]
         dur = k.frames / ed.fps
-        chains.append(f"[{i}]volume={g:.2f}dB,afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
+        chains.append(f"[{i}]{take_voice_gain(k, w)},afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
     n = len(ed.takes)
     chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
                   (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
@@ -678,6 +697,9 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
     return info
 
 
+DROP_ROUNDING_S = 0.002  # dropAt is stored with 3 decimals
+
+
 def music_filter(ed: adlib.Edit, m: dict, tr: dict) -> tuple[str, str]:
     """(filter_complex for input 0 = the track, log line). The track starts so its drop (dropAt)
     lands on music.dropOn. Endings:
@@ -691,8 +713,11 @@ def music_filter(ed: adlib.Edit, m: dict, tr: dict) -> tuple[str, str]:
     """
     drop_on = adlib.resolve(ed, m["dropOn"])
     start = float(tr["dropAt"]) - drop_on
-    if start < 0:
+    # catalogs and licence notes keep dropAt to 3 decimals, so a track generated for this very
+    # anchor (musicgen --edit) can sit a fraction of a millisecond before it: that is rounding
+    if start < -DROP_ROUNDING_S:
         raise ValueError("music.dropAt is earlier than the anchor: pick a later drop or an earlier anchor")
+    start = max(0.0, start)
     end_cfg = m.get("ending")
     head = f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06"
     if end_cfg == "outro":

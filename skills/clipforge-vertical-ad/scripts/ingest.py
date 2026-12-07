@@ -1,0 +1,287 @@
+"""First look at a raw shoot made of many short takes: unpack, probe, contact sheets, transcript.
+
+Usage (from the repository root):
+    python skills/clipforge-vertical-ad/scripts/ingest.py "<zip or folder>" --work artifacts/vertical-ad/<slug>
+        [--hotwords "..."] [--language pt] [--no-transcribe] [--no-sheets] [--lock-dir DIR]
+
+Why: the Pixel shoot «Mesmo problema, dois chamados» (07/12/2026) came as a Drive zip with 14 MOV
+takes of 2-9 s (4K HLG, two at 60 fps) and a sub-folder with a separate voice track. The Skill's
+tools start from one long raw (speakers.py per file); here every take needed the same first look,
+done by hand: unzip (the zip's top folder ended in a space, which Expand-Archive cannot create on
+Windows), ffprobe, a strip of frames per take, one Whisper pass per take with the level and pitch of
+every word (two voices at the same level, a woman on the phone and the presenter, only separated by
+pitch), and a guard against Whisper inventing words in silent takes.
+
+Writes into --work:
+- brutos/: the unpacked takes (each path part stripped of surrounding spaces; a single top folder
+  is dropped). A folder input is read in place, nothing is copied.
+- sheets/<take>.jpg: 6 frames per take, decoded with the display rotation applied; sheets/all.jpg
+  stacks them in the order of ingest.json (no text: FFmpeg's drawtext crashes without fontconfig).
+- ingest.json (`clipforge.vertical-ad-ingest` v1): per take its probe (size after rotation, fps,
+  HDR, duration, audio), loudness envelope peak, words with level (dB) and median pitch (Hz),
+  `speech` (false when no word reaches SPEECH_MIN_DB: the words are dropped as hallucinations) and
+  the voice group of each word when the shoot has two voices apart in pitch (`low`/`high`).
+
+Whisper runs once per machine at a time: the transcription holds the FIFO queue of
+whisper_lock.py itself (same folder, same --lock-dir / CLIPFORGE_WHISPER_LOCK_DIR). No
+initial_prompt is passed: in silent takes it came back as the transcript.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import adlib  # noqa: E402
+
+SCHEMA = "clipforge.vertical-ad-ingest"
+VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}
+SPEECH_MIN_DB = -40.0     # loudest word below this: no speech (Pixel IMG_0215/0219 sat at -43..-52 dB)
+F0_MIN, F0_MAX = 70.0, 400.0
+F0_FRAME = 0.04           # 40 ms analysis frames, 20 ms hop
+PITCH_MIN_SEP = 1.35      # two voices only when the group medians differ by >= 35 % (~5 semitones)
+SHEET_FRAMES = 6
+
+
+# ------------------------------------------------------------------ unpack
+
+def clean_parts(name: str) -> list[str]:
+    """Zip member path -> safe relative parts: '/' or '\\' separated, each part stripped of
+    surrounding spaces and dots (Windows cannot create 'folder ' or 'folder.'), no '..' or empty."""
+    raw = [p.strip() for p in name.replace("\\", "/").split("/")]
+    if any(p == ".." for p in raw) or name.startswith(("/", "\\")) or ":" in name:
+        raise ValueError(f"unsafe path in archive: {name!r}")
+    parts = [p.rstrip(".").strip() for p in raw]
+    return [p for p in parts if p]
+
+
+def unpack(zip_path: Path, dest: Path) -> list[Path]:
+    """Extract every file of the zip under dest. A single top folder shared by all members is
+    dropped. Refuses to overwrite an existing different file."""
+    with zipfile.ZipFile(zip_path) as z:
+        members = [(i, clean_parts(i.filename)) for i in z.infolist() if not i.is_dir()]
+        members = [(i, p) for i, p in members if p]
+        tops = {p[0] for _, p in members if len(p) > 1}
+        if len(tops) == 1 and all(len(p) > 1 for _, p in members):
+            members = [(i, p[1:]) for i, p in members]
+        out = []
+        for info, parts in members:
+            target = dest.joinpath(*parts)
+            if target.exists():
+                if target.stat().st_size == info.file_size:
+                    out.append(target)
+                    continue
+                raise FileExistsError(f"{target} exists with another size; not overwriting")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(target.name + ".partial")
+            with z.open(info) as src, open(tmp, "wb") as dst:
+                while chunk := src.read(1 << 20):
+                    dst.write(chunk)
+            os.replace(tmp, target)
+            out.append(target)
+    return out
+
+
+def list_videos(root: Path) -> list[Path]:
+    return sorted((p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXT),
+                  key=lambda p: (p.name.lower(), str(p).lower()))
+
+
+# ------------------------------------------------------------------ audio analysis
+
+def f0_frame(x: np.ndarray, sr: int) -> float | None:
+    """Autocorrelation pitch of one frame, None when unvoiced or too quiet."""
+    x = x - x.mean()
+    if len(x) < sr * 0.02 or np.sqrt((x ** 2).mean()) < 1e-3:
+        return None
+    ac = np.correlate(x, x, "full")[len(x) - 1:]
+    lo, hi = int(sr / F0_MAX), min(int(sr / F0_MIN), len(ac) - 1)
+    if hi <= lo or ac[0] <= 0:
+        return None
+    k = lo + int(np.argmax(ac[lo:hi]))
+    return sr / k if ac[k] > 0.3 * ac[0] else None
+
+
+def median_f0(seg: np.ndarray, sr: int) -> float | None:
+    n, hop = int(sr * F0_FRAME), int(sr * F0_FRAME / 2)
+    vals = [f0_frame(seg[i:i + n], sr) for i in range(0, max(0, len(seg) - n) + 1, hop)]
+    vals = [v for v in vals if v]
+    return float(np.median(vals)) if vals else None
+
+
+def measure_words(words: list[dict], a: np.ndarray, sr: int) -> None:
+    for w in words:
+        seg = a[int(w["start"] * sr):int(max(w["end"], w["start"] + 0.08) * sr)]
+        w["db"] = round(adlib.db(seg), 1) if len(seg) else -99.0
+        f = median_f0(seg, sr) if len(seg) else None
+        w["f0"] = round(f) if f else None
+
+
+def pitch_groups(values: list[float], min_sep: float = PITCH_MIN_SEP) -> dict:
+    """Two voices by pitch: 1-D two-means on log-F0. Split only when the group medians are at
+    least `min_sep` apart (ratio), so one voice's intonation is not cut in two."""
+    v = np.log(np.array([x for x in values if x], dtype=float))
+    if len(v) < 4:
+        return {"split": False, "threshold": None, "low": None, "high": None, "reason": "too few voiced words"}
+    lo, hi = float(np.percentile(v, 20)), float(np.percentile(v, 80))
+    for _ in range(50):
+        m = (lo + hi) / 2
+        a, b = v[v < m], v[v >= m]
+        if not len(a) or not len(b):
+            break
+        nlo, nhi = float(np.median(a)), float(np.median(b))
+        if (nlo, nhi) == (lo, hi):
+            break
+        lo, hi = nlo, nhi
+    ratio = float(np.exp(hi - lo))
+    base = {"low": round(float(np.exp(lo))), "high": round(float(np.exp(hi))), "ratio": round(ratio, 2)}
+    if ratio < min_sep:
+        return {"split": False, "threshold": None, **base, "reason": f"pitch groups only {ratio:.2f}x apart: one voice"}
+    return {"split": True, "threshold": round(float(np.exp((lo + hi) / 2))), **base,
+            "reason": f"two voices: ~{base['low']} Hz and ~{base['high']} Hz"}
+
+
+# ------------------------------------------------------------------ sheets
+
+def sheet(video: Path, out: Path, duration: float, frames: int = SHEET_FRAMES) -> None:
+    rate = frames / max(duration, 0.1)
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf",
+               f"fps={rate:.5f},scale=320:-2,tile={frames}x1", "-frames:v", "1", str(out)])
+
+
+def stack(sheets: list[Path], out: Path) -> None:
+    if not sheets:
+        return
+    ins = [x for p in sheets for x in ("-i", str(p))]
+    flt = f"vstack=inputs={len(sheets)}" if len(sheets) > 1 else "null"
+    # sheets of different widths (landscape and portrait takes) are padded to the widest
+    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
+               "".join(f"[{i}]pad=1920:ih:0:0:black[p{i}];" for i in range(len(sheets))) +
+               "".join(f"[p{i}]" for i in range(len(sheets))) + (flt if len(sheets) > 1 else "copy"), str(out)])
+
+
+# ------------------------------------------------------------------ main
+
+def take_name(path: Path, root: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def analyse(videos: list[Path], root: Path, work: Path, args) -> dict:
+    takes = []
+    for v in videos:
+        info = adlib.probe_source(str(v))
+        meta = adlib.ffprobe_json(str(v))
+        dur = float(meta.get("format", {}).get("duration") or 0.0)
+        has_audio = info["audioStart"] is not None
+        takes.append({"name": take_name(v, root), "file": str(v), "duration": round(dur, 3),
+                      "width": info["width"], "height": info["height"], "fps": round(info["fps"], 3),
+                      "hdr": info["hdr"], "audio": has_audio})
+    if not args.no_sheets:
+        sd = work / "sheets"
+        sd.mkdir(parents=True, exist_ok=True)
+        made = []
+        for t in takes:
+            out = sd / (Path(t["name"]).stem + ".jpg")
+            sheet(Path(t["file"]), out, t["duration"])
+            t["sheet"] = out.relative_to(work).as_posix()
+            made.append(out)
+        stack(made, sd / "all.jpg")
+    doc = {"schema": SCHEMA, "version": 1, "root": str(root), "takes": takes}
+    if not args.no_transcribe:
+        doc["pitch"] = transcribe_all(takes, work, args)
+    return doc
+
+
+def transcribe_all(takes: list[dict], work: Path, args) -> dict:
+    import whisper_lock
+    queue = whisper_lock.lock_dir(args.lock_dir) / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    tmp = work / "_ingest16k.wav"
+    with whisper_lock.fifo_turn(queue, "ingest.py " + str(work), label="ingest"):
+        for t in takes:
+            if not t["audio"]:
+                t.update(speech=False, peakDb=None, words=[])
+                continue
+            a, sr = adlib.read_wav(adlib.extract_wav(t["file"], tmp))
+            env = adlib.envelope(a, sr, 0.1)
+            words = adlib.transcribe(a, args.hotwords, args.language)
+            measure_words(words, a, sr)
+            peak = max((w["db"] for w in words), default=-99.0)
+            t["peakDb"] = round(float(env.max()) if len(env) else -99.0, 1)
+            t["speech"] = bool(words) and peak >= SPEECH_MIN_DB
+            if words and not t["speech"]:
+                t["droppedWords"] = " ".join(w["text"] for w in words)
+                words = []
+            t["words"] = [{"text": w["text"], "start": round(w["start"], 2), "end": round(w["end"], 2),
+                           "p": round(w["p"], 2), "db": w["db"], "f0": w["f0"]} for w in words]
+    tmp.unlink(missing_ok=True)
+    groups = pitch_groups([w["f0"] for t in takes for w in t.get("words", [])])
+    for t in takes:
+        for w in t.get("words", []):
+            w["voice"] = None if not groups["split"] or not w["f0"] else ("high" if w["f0"] >= groups["threshold"] else "low")
+    return groups
+
+
+def summary(doc: dict) -> str:
+    rows = []
+    for t in doc["takes"]:
+        hdr = "HDR" if t["hdr"] else "SDR"
+        head = f"{t['name']:<28} {t['duration']:5.1f}s {t['width']}x{t['height']} {t['fps']:g}fps {hdr}"
+        if "speech" not in t:
+            rows.append(head)
+        elif not t["speech"]:
+            extra = f" (descartado: {t['droppedWords']})" if t.get("droppedWords") else ""
+            rows.append(f"{head}  sem fala{extra}")
+        else:
+            txt = " ".join(w["text"] + (f"[{w['voice'][0]}]" if w.get("voice") else "") for w in t["words"])
+            rows.append(f"{head}  {txt}")
+    p = doc.get("pitch")
+    if p:
+        rows.append(f"vozes por altura: {p['reason']}")
+    return "\n".join(rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("input", help="zip from Drive or a folder of takes")
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--hotwords", default="")
+    ap.add_argument("--language", default="pt")
+    ap.add_argument("--no-transcribe", action="store_true")
+    ap.add_argument("--no-sheets", action="store_true")
+    ap.add_argument("--lock-dir", default=None)
+    args = ap.parse_args(argv)
+    src, work = Path(args.input), Path(args.work)
+    work.mkdir(parents=True, exist_ok=True)
+    if src.is_file() and zipfile.is_zipfile(src):
+        root = work / "brutos"
+        root.mkdir(exist_ok=True)
+        unpack(src, root)
+    elif src.is_dir():
+        root = src
+    else:
+        print(f"ingest: {src} is neither a zip nor a folder", file=sys.stderr)
+        return 2
+    videos = list_videos(root)
+    if not videos:
+        print(f"ingest: no video in {root}", file=sys.stderr)
+        return 2
+    doc = analyse(videos, root, work, args)
+    out = work / "ingest.json"
+    tmp = out.with_suffix(".json.partial")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, out)
+    print(summary(doc))
+    print(f"-> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

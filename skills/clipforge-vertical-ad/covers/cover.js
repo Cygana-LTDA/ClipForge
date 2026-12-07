@@ -1,0 +1,150 @@
+// Cover (thumbnail) of a vertical video, from a capa.json next to the video's work folder.
+// Usage (from the repository root):  node skills/clipforge-vertical-ad/covers/cover.js <capa.json> [--guias]
+//
+// Before 07/12/2026 this generator was copied from video folder to video folder (Lote 30-11 ->
+// Lote 03-12 -> pixel-backup-v3 -> pixel-cta-fornecedor), each copy with its own fixes. This is the
+// approved state of 04/12 (Pixel «Não paga esse boleto!»), made generic:
+// - photo: `image` (a frame picked with scripts/cover_frames.py, already tonemapped from HDR) or
+//   `base` + `at` (a frame of the treated base.mp4); `face` [x, y] in the image's pixels, `zoom`
+//   (default 1.5 for a 1080-wide image) or `offset` [x, y] for a free position;
+// - neutral dark gradients, no red glow (03/12: "nada de laranja", only kit colours), pill shadow black;
+// - kit colours by default: pill = accentDeep, kicker = accentHi, kicker dashes = accent;
+// - title of up to 5 words in 1-2 lines (`*word*` = pill), shrunk to fit 800 px; kicker above it;
+// - everything inside the 3:4 grid crop (y 240-1680) and out of the Reels bands (top 220, bottom
+//   from 1500, buttons x 940+ y 1000-1500); --guias draws them.
+// Outputs (`out`, relative to capa.json; optional `outAbs`) are never overwritten.
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { pathToFileURL } = require('url');
+
+const SKILL = path.resolve(__dirname, '..');
+const ROOT = path.resolve(SKILL, '..', '..');
+const BRANDS = path.join(SKILL, 'brands');
+const puppeteer = require(path.join(SKILL, 'renderer/node_modules/puppeteer-core'));
+
+const args = process.argv.slice(2);
+const guias = args.includes('--guias');
+const cfgPath = args.find(a => !a.startsWith('--'));
+if (!cfgPath) { console.error('uso: node cover.js <capa.json> [--guias]'); process.exit(2); }
+const HERE = path.dirname(path.resolve(cfgPath));
+const WORK = path.join(HERE, 'work');
+fs.mkdirSync(WORK, { recursive: true });
+const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+const covers = cfg.covers || [cfg];
+
+function browserPath() {
+  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'];
+  return c.find(x => x && fs.existsSync(x));
+}
+
+const rel = p => path.isAbsolute(p) ? p : path.join(HERE, p);
+
+function photo(c) {
+  if (c.image) return rel(c.image);
+  if (!c.base) throw new Error(`${c.id}: informe image ou base + at`);
+  const out = path.join(WORK, `${c.id}-frame.png`);
+  const base = path.isAbsolute(c.base) ? c.base : path.join(ROOT, c.base);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(c.at || 0), '-i', base, '-frames:v', '1', out]);
+  if (r.status !== 0) throw new Error(`ffmpeg ${c.id}: ${r.stderr}`);
+  return out;
+}
+
+function imageSize(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]);
+  const [w, h] = String(r.stdout).trim().split(',').map(Number);
+  if (!(w > 0 && h > 0)) throw new Error(`ffprobe ${file}: tamanho inválido`);
+  return [w, h];
+}
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const line = s => esc(s).replace(/\*([^*]+)\*/g, '<span class="pill">$1</span>');
+
+function html(c, img) {
+  const brandDir = path.join(BRANDS, c.brand);
+  const brand = JSON.parse(fs.readFileSync(path.join(brandDir, 'brand.json'), 'utf8'));
+  const col = brand.colors || {};
+  const accent = c.accent || col.accent, pill = c.pill || col.accentDeep || accent, hi = c.hi || col.accentHi || accent;
+  const font = pathToFileURL(path.join(brandDir, brand.font.file)).href;
+  const logo = pathToFileURL(path.isAbsolute(c.logo) ? c.logo : path.join(brandDir, c.logo)).href;
+  // the photo is drawn 1080*zoom wide whatever its pixel size, so `face` is converted to 1080 units
+  const [iw, ih] = imageSize(img);
+  const k = 1080 / iw;
+  const z = c.zoom || cfg.zoom || 1.5, [tx, ty] = c.faceTarget || cfg.faceTarget || [540, 760];
+  const fx = c.face[0] * k, fy = c.face[1] * k;
+  const W = 1080 * z, H = ih * k * z;
+  const left = c.offset ? c.offset[0] : Math.min(0, Math.max(1080 - W, tx - fx * z));
+  const top = c.offset ? c.offset[1] : Math.min(0, Math.max(1920 - H, ty - fy * z));
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: 'Brand'; src: url('${font}'); font-weight: 100 900; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1920px; background: #0A0A0A; overflow: hidden; }
+body { position: relative; font-family: 'Brand', sans-serif; }
+.photo { position: absolute; left: ${left}px; top: ${top}px; width: ${W}px; height: ${H}px; }
+.shade { position: absolute; inset: 0; background:
+  linear-gradient(to bottom, rgba(10,10,10,.96) 0, rgba(10,10,10,.82) 260px, rgba(10,10,10,.35) 480px, rgba(10,10,10,0) 620px),
+  linear-gradient(to top, #0A0A0A 0, rgba(10,10,10,.97) 420px, rgba(10,10,10,.80) 700px, rgba(10,10,10,.25) 960px, rgba(10,10,10,0) 1080px),
+  radial-gradient(ellipse 140% 70% at 50% 45%, rgba(10,10,10,0) 55%, rgba(10,10,10,.55) 100%); }
+.edge { position: absolute; left: 0; right: 0; top: 1060px; height: 4px;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.35) 50%, rgba(255,255,255,0)); opacity: .55; }
+.logo { position: absolute; left: 0; right: 0; top: 262px; height: ${c.logoH || 74}px; display: flex; justify-content: center; }
+.logo img { height: 100%; filter: drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
+.text { position: absolute; left: 140px; right: 140px; top: ${c.textTop || 1110}px; text-align: center; }
+.kicker { display: inline-flex; align-items: center; gap: 18px; color: ${hi}; font-weight: 700; font-size: 40px;
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 26px; }
+.kicker::before, .kicker::after { content: ''; width: 46px; height: 4px; border-radius: 2px; background: ${accent}; }
+.title { color: #fff; font-weight: 800; font-size: 124px; line-height: 1.12; letter-spacing: -1px;
+  text-shadow: 0 6px 28px rgba(0,0,0,.65); }
+.title div { white-space: nowrap; }
+.pill { display: inline-block; background: ${pill}; color: #fff; padding: 0 .2em .04em; border-radius: .2em;
+  line-height: 1.05; box-shadow: 0 10px 34px rgba(0,0,0,.55); text-shadow: none; }
+${guias ? `.g { position: absolute; pointer-events: none; }
+.crop { left: 0; right: 0; top: 240px; height: 1440px; outline: 4px dashed #0f0; }
+.ui { background: rgba(255,0,255,.22); }` : ''}
+</style></head><body>
+<img class="photo" src="${pathToFileURL(img).href}">
+<div class="shade"></div><div class="edge"></div>
+<div class="logo"><img src="${logo}"></div>
+<div class="text">${c.kicker ? `<div class="kicker">${esc(c.kicker)}</div>` : ''}
+<div class="title">${c.lines.map(l => `<div>${line(l)}</div>`).join('')}</div></div>
+${guias ? `<div class="g crop"></div><div class="g ui" style="left:0;right:0;top:0;height:220px"></div>
+<div class="g ui" style="left:0;right:0;top:1500px;bottom:0"></div><div class="g ui" style="left:940px;right:0;top:1000px;height:500px"></div>` : ''}
+<script>
+document.fonts.ready.then(() => {
+  const t = document.querySelector('.title'); let s = 124;
+  while ([...t.children].some(d => d.scrollWidth > 800) && s > 80) { s -= 2; t.style.fontSize = s + 'px'; }
+  document.body.dataset.ready = '1';
+});
+</script></body></html>`;
+}
+
+(async () => {
+  const exe = browserPath();
+  if (!exe) throw new Error('Chrome/Edge não encontrado (defina CHROME_PATH)');
+  const browser = await puppeteer.launch({ executablePath: exe, headless: true, args: ['--allow-file-access-from-files'] });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
+    for (const c of covers) {
+      c.id = c.id || 'capa';
+      const out = guias ? path.join(WORK, `${c.id}-guias.jpg`) : rel(c.out);
+      if (!guias && fs.existsSync(out)) throw new Error(`não sobrescreve: ${out}`);
+      if (!guias && c.outAbs && fs.existsSync(c.outAbs)) throw new Error(`não sobrescreve: ${c.outAbs}`);
+      const file = path.join(WORK, `${c.id}.html`);
+      fs.writeFileSync(file, html(c, photo(c)));
+      await page.goto(pathToFileURL(file).href, { waitUntil: 'networkidle0' });
+      await page.waitForSelector('body[data-ready="1"]');
+      const box = await page.$eval('.text', e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; });
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      await page.screenshot({ path: out, type: 'jpeg', quality: 93 });
+      console.log(`${c.id}: texto y ${Math.round(box[0])}–${Math.round(box[1])} -> ${out}`);
+      if (box[0] < 240 || box[1] > 1500) console.warn(`! ${c.id}: texto fora do recorte 3:4 / faixa de baixo do Reels`);
+      if (!guias && c.outAbs) {
+        fs.mkdirSync(path.dirname(c.outAbs), { recursive: true });
+        fs.copyFileSync(out, c.outAbs); console.log(`cópia -> ${c.outAbs}`);
+      }
+    }
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e.message || e); process.exit(1); });

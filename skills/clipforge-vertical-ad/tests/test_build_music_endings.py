@@ -154,3 +154,13 @@ def test_stage_music_warns_while_a_generated_track_is_not_approved(tmp_path, cap
     assert build.music_track(ed, ed.data["music"])["approved"] is True
     build.stage_music(ed, ed.data["music"], tmp_path)
     assert "sem aprovação" not in capsys.readouterr().out
+
+
+def test_drop_rounded_to_milliseconds_still_lands_on_its_anchor(tmp_path):
+    # musicgen --edit writes dropAt with 3 decimals (17.333 for an anchor at 17.3333...): rounding,
+    # not a drop before the anchor (Pixel «O chamado que todo T.I. recebe», 07/12/2026)
+    ed = _edit(tmp_path, {"file": "t.wav", "license": "x", "dropAt": 1.0, "dropOn": "R1"})
+    fc, _ = build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=0.9995, duration=ed.total + 0.02))
+    assert "atrim=0.000:" in fc
+    with pytest.raises(ValueError, match="earlier than the anchor"):
+        build.music_filter(ed, ed.data["music"], _tr(dropAt=0.99))

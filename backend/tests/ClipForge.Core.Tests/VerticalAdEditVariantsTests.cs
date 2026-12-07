@@ -174,4 +174,24 @@ public sealed class VerticalAdEditVariantsTests
     [InlineData("C:\\Clips\\003.mp4", "pergunta", "C:\\Clips\\003 - pergunta.mp4")]
     public void Suffixed_matches_the_skill(string path, string id, string expected) =>
         Assert.Equal(expected, VerticalAdEditContract.Suffixed(path, id));
+    [Fact]
+    public void Broll_takes_declare_their_audio_and_carry_no_text()
+    {
+        var doc = Irisac();
+        var takes = doc["takes"]!.AsArray();
+        var broll = takes[1]!.AsObject();
+        broll.Remove("text");
+        broll.Remove("keywords");
+        broll["audio"] = "ambient";
+        var edit = Parse(doc).Require();
+        Assert.Equal("voice", edit.Takes[0].Audio);
+        Assert.Equal("ambient", edit.Takes[1].Audio);
+
+        broll["audio"] = "silent";
+        AssertError(doc, "invalid_value", "$.takes[1].audio");
+
+        broll["audio"] = "mute";
+        broll["text"] = "Chamado bom";
+        AssertError(doc, "broll_take_has_text", "$.takes[1].text");
+    }
 }

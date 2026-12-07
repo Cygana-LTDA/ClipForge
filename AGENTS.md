@@ -67,6 +67,7 @@ Current contracts and versions:
 - `clipforge.publication-package` v1;
 - `clipforge.vertical-ad-edit` v2, with v1 read compatibility (local file of
   the `clipforge-vertical-ad` Skill);
+- `clipforge.vertical-ad-ingest` v1 (`ingest.py` of the `clipforge-vertical-ad` Skill);
 - `clipforge.speaker-map` v1, with legacy v0 (no `schema`) read compatibility;
 - `clipforge.listening-queue` v1;
 - `clipforge.listening-decisions` v1;
