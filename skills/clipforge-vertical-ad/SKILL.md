@@ -66,7 +66,7 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
    ```
    **B-roll sem fala** (escorregar na parede, palmas, tela inserida) entra como trecho com `"audio": "ambient"` (som do bruto no nível original) ou `"mute"`, sem `text`: não passa pelo Whisper nem pela legenda e não é nivelado a −20 LUFS ([edit-json.md](references/edit-json.md)).
 
-   **Esquete de diálogo** (uma pessoa fora de quadro, ou a mesma pessoa em dois papéis): antes do primeiro render, mostre ao usuário a montagem no papel e espere o ok. Para cada fala, informe o tempo, de quem é a voz, quem aparece e fazendo o quê, e o momento do roteiro. Regras que vieram da Pixel de 07/12, que levou três rodadas de revisão:
+   **Esquete de diálogo** (uma pessoa fora de quadro, ou a mesma pessoa em dois papéis): antes do primeiro render, mostre ao usuário a montagem no papel e espere o ok. Para cada fala, informe o tempo, de quem é a voz, quem aparece e fazendo o quê, e o momento do roteiro. A tabela sai pronta de `scripts/paperedit.py <edit.json> --work <build> --roles "IMG_0205=Cliente,IMG_0208=T.I."` (`paper-edit.md` e `.html` na pasta de trabalho: tempo no vídeo, imagem com corte, rampa ou congelamento, voz, fala ouvida no `words.json`, legenda e o aviso «fala ≠ legenda»); acrescente o que cada um faz e o momento do roteiro. Regras que vieram da Pixel de 07/12, que levou três rodadas de revisão:
    - a fala de quem não aparece, ou de quem aparece dublando, vai sobre quem escuta reagindo, com `takes[].picture`;
    - tomada em que o rosto olha para fora da câmera enquanto outra pessoa grava é bastidor e não entra;
    - cada plano novo entra no lugar do momento do roteiro que ele substitui, junto da fala;
