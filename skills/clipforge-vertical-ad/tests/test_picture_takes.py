@@ -1,0 +1,100 @@
+"""takes[].picture (2026-12-07, Pixel «O chamado que todo T.I. recebe»): cutaways in a dialogue skit.
+
+The client is only a voice (Elen) and the T.I. is Leon on the phone. Leon asked that, every time the
+client speaks, the screen shows the T.I. reacting: the client's line (audio, words, captions of its
+own take) over the picture of the T.I. take that follows. Before, a take's image and sound always
+came from the same file and time."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+import adlib
+import build
+
+
+def _doc(takes, version=2):
+    d = {"schema": "clipforge.vertical-ad-edit", "version": version, "title": "t", "brand": "pixel", "fps": 30,
+         "intro": {"seconds": 0.1}, "variant": "organic", "endCard": "none", "takes": takes,
+         "overlay": {"timeline": "timeline.js"}, "cover": {"at": 0.0, "output": "out/capa.png"}, "output": "out/001 - T.mp4"}
+    if version == 2:
+        d["sources"] = {"CLI": {"file": "cliente.mov"}, "TI": {"file": "ti.mov"}}
+    else:
+        d["source"] = "raw.mp4"
+    return d
+
+
+def _load(tmp_path, takes, version=2):
+    p = tmp_path / "edit.json"
+    p.write_text(json.dumps(_doc(takes, version), ensure_ascii=False), encoding="utf-8")
+    return adlib.load_edit(p)
+
+
+LINE = {"id": "R3", "source": "CLI", "start": 0.40, "end": 1.32, "text": "O *meu, né?",
+        "picture": {"source": "TI", "start": 0.6167}}
+ANSWER = {"id": "R4", "source": "TI", "start": 1.55, "end": 3.78, "text": "Tá, mas o que aparece?"}
+
+
+def test_picture_moves_only_the_image(tmp_path):
+    ed = _load(tmp_path, [LINE, ANSWER])
+    k, nxt = ed.takes
+    assert k.picture == {"source": "TI", "start": 0.6167}
+    assert (k.source, k.video_source) == ("CLI", "TI")
+    assert build.take_source(k).endswith("cliente.mov")          # audio, words and captions
+    assert build.take_picture(k).endswith("ti.mov")              # plate
+    assert k.video_start == pytest.approx(0.6167) and k.start == pytest.approx(0.40)
+    # without picture nothing changes
+    assert nxt.picture is None and build.take_picture(nxt) == build.take_source(nxt) and nxt.video_start == nxt.start
+
+
+@pytest.mark.parametrize("picture,msg", [
+    ({"source": "XX", "start": 0}, "not declared"),
+    ({"source": "TI", "start": -0.1}, ">= 0"),
+    ({"source": "TI", "start": True}, ">= 0"),
+    ({"source": "TI", "start": 0, "frame": {}}, "unknown field"),
+    ("TI", "must be an object"),
+])
+def test_invalid_pictures_are_errors(tmp_path, picture, msg):
+    with pytest.raises(ValueError, match=msg):
+        _load(tmp_path, [{**LINE, "picture": picture}, ANSWER])
+
+
+def test_picture_requires_v2(tmp_path):
+    with pytest.raises(ValueError, match="requires version 2"):
+        _load(tmp_path, [{"id": "R1", "start": 0.0, "end": 1.0, "text": "oi", "picture": {"source": "main", "start": 0}}], version=1)
+
+
+def test_sources_used_only_as_picture_are_probed_and_cropped_against(tmp_path, monkeypatch):
+    # the client's source is not an image of any take; the T.I. source is only a picture here
+    ed = _load(tmp_path, [LINE, {**ANSWER, "source": "CLI", "start": 2.0, "end": 3.0}])
+    for s in ed.sources.values():
+        s.path.write_bytes(b"x")
+    sizes = {"cliente.mov": (1080, 1920), "ti.mov": (720, 1280)}
+    monkeypatch.setattr(adlib, "probe_source", lambda f: {"width": sizes[f.split("\\")[-1].split("/")[-1]][0],
+                                                          "height": sizes[f.split("\\")[-1].split("/")[-1]][1], "fps": 30.0,
+                                                          "hdr": False, "videoStart": 0.0, "audioStart": 0.0})
+    probes = build.check_v2_sources(ed)
+    assert set(probes) == {"CLI", "TI"}
+    ed.takes[0].frame = {**ed.takes[0].frame, "scale": 1.0, "cropX": 50}
+    with pytest.raises(ValueError, match="source TI"):
+        build.check_v2_sources(ed)
+
+
+def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
+    ed = _load(tmp_path, [LINE, ANSWER])
+    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": True}})
+    calls = []
+
+    def run(cmd, *a, **kw):
+        calls.append(cmd)
+        return SimpleNamespace(stdout=str(ed.total_frames), returncode=0)
+
+    monkeypatch.setattr(adlib, "run", run)
+    build.stage_base(ed, tmp_path)
+    plates = [c for c in calls if "-an" in c]
+    assert len(plates) == 2
+    first = plates[0]
+    assert first[first.index("-i") + 1].endswith("ti.mov")
+    assert float(first[first.index("-ss") + 1]) == pytest.approx(0.6167 - 0.0, abs=1e-3)
+    assert adlib.TONEMAP_HDR in first[first.index("-vf") + 1]        # HDR of the picture source, not of the audio one
+    assert first[first.index("-frames:v") + 1] == str(ed.takes[0].frames)

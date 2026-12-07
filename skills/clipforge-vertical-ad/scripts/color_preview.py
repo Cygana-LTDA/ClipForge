@@ -25,7 +25,7 @@ def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> n
              f"[raw_right]{after},{thumbnail}[right];[left][right]hstack[out]")
     result = subprocess.run(
         ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2",
-         "-ss", f"{at:.6f}", "-i", build.take_source(take), "-filter_complex", graph,
+         "-ss", f"{at:.6f}", "-i", build.take_picture(take), "-filter_complex", graph,
          "-map", "[out]", "-frames:v", "1", "-threads:v", "1", "-f", "rawvideo", "-"],
         capture_output=True,
     )
@@ -39,15 +39,15 @@ def write_preview(ed: adlib.Edit, takes: list[adlib.Take], review: Path) -> Path
     rows, measurements = [], []
     is_hdr = {}
     for take in takes:
-        source = build.take_source(take)
-        if take.tonemap == "auto" and source not in is_hdr:
+        source = build.take_picture(take)
+        if take.video_tonemap == "auto" and source not in is_hdr:
             is_hdr[source] = adlib.is_hdr(source)
-        tonemap = build.wants_tonemap(take.tonemap, is_hdr.get(source, False))
-        at = (take.start + take.end) / 2
+        tonemap = build.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))
+        at = take.video_start + (take.end - take.start) / 2
         row = sample_pair(ed, take, at, tonemap)
         rows.append(row)
         measurements.append({
-            "take": take.id, "source": take.source, "sourceSeconds": round(at, 6),
+            "take": take.id, "source": take.video_source, "sourceSeconds": round(at, 6),
             "neutral": qc.frame_stats(row[None, :, :WIDTH, :]),
             "edited": qc.frame_stats(row[None, :, WIDTH:, :]),
         })

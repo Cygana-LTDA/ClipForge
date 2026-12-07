@@ -32,7 +32,12 @@ public sealed record VerticalAdTake(
     IReadOnlyList<string> Keywords,
     VerticalAdFrameOverride? FrameOverride,
     VerticalAdFrame Frame,
-    string Audio = "voice");
+    string Audio = "voice",
+    VerticalAdPicture? Picture = null);
+
+/// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
+/// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
+public sealed record VerticalAdPicture(string Source, double Start);
 
 /// <summary>
 /// <c>music</c>. <see cref="File"/> is a path relative to edit.json or a catalog id of Clips/_trilhas/catalogo.json
@@ -581,6 +586,7 @@ public static class VerticalAdEditContract
 
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
+            VerticalAdPicture? picture = null;
             if (version == 1)
             {
                 // build.py v1 ignores these fields; accepting them would let a v1 file look multi-source while
@@ -589,6 +595,8 @@ public static class VerticalAdEditContract
                     reader.Error("take_source_requires_v2", path + ".source", "takes[].source só existe na versão 2.");
                 if (ContractReader.Has(item, "frame"))
                     reader.Error("take_frame_requires_v2", path + ".frame", "takes[].frame só existe na versão 2.");
+                if (ContractReader.Has(item, "picture"))
+                    reader.Error("take_picture_requires_v2", path + ".picture", "takes[].picture só existe na versão 2.");
             }
             else
             {
@@ -602,9 +610,11 @@ public static class VerticalAdEditContract
                     if (frameElement.ValueKind == JsonValueKind.Object) overrides = ReadFrame(reader, frameElement, path + ".frame", strict: true);
                     else reader.Error("invalid_type", path + ".frame", "frame deve ser um objeto {scale, cropX, cropY, face}.");
                 }
+                if (item.TryGetProperty("picture", out var pictureElement))
+                    picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture));
         }
         return takes;
     }
@@ -615,6 +625,27 @@ public static class VerticalAdEditContract
     /// (<c>{**FRAME_DEFAULTS, **global_frame, ...}</c>). v1 keeps its historical reading (<c>d.get("frame") or {}</c>:
     /// null means absent, unknown keys are ignored); v2 is validated like <c>adlib.validate_frame</c>.
     /// </summary>
+    /// <summary>adlib.validate_picture: {source: declared id, start: seconds &gt;= 0}, no other field.</summary>
+    private static VerticalAdPicture? ReadPicture(ContractReader reader, JsonElement element, string path, IReadOnlySet<string> sourceIds)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "picture deve ser um objeto {source, start}.");
+            return null;
+        }
+        foreach (var property in element.EnumerateObject())
+            if (property.Name is not ("source" or "start"))
+                reader.Error("unknown_field", path + "." + property.Name, "picture aceita apenas source e start.");
+        var source = reader.RequiredString(element, "source", path + ".source", 32);
+        if (source is not null && !sourceIds.Contains(source))
+        {
+            reader.Error("unknown_source", path + ".source", $"A fonte \"{source}\" não existe em sources.");
+            source = null;
+        }
+        var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
+        return source is not null && start is not null ? new(source, start.Value) : null;
+    }
+
     private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version)
     {
         if (!root.TryGetProperty("frame", out var value)) return VerticalAdFrame.BuildDefaults;

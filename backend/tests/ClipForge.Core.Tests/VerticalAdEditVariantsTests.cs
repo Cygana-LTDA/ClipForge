@@ -194,4 +194,26 @@ public sealed class VerticalAdEditVariantsTests
         broll["text"] = "Chamado bom";
         AssertError(doc, "broll_take_has_text", "$.takes[1].text");
     }
+
+    [Fact]
+    public void Cutaway_takes_cut_their_picture_from_another_source()
+    {
+        var doc = JsonNode.Parse(VerticalAdEditContractTests.Read("edit-v2-pixel.json"))!.AsObject();
+        var take = doc["takes"]!.AsArray()[0]!.AsObject();
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0.6167 };
+        var edit = Parse(doc).Require();
+        Assert.Equal(new VerticalAdPicture("B", 0.6167), edit.Takes[0].Picture);
+        Assert.Null(edit.Takes[1].Picture);
+
+        take["picture"] = new JsonObject { ["source"] = "Z", ["start"] = 0 };
+        AssertError(doc, "unknown_source", "$.takes[0].picture.source");
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = -1 };
+        Assert.False(Parse(doc).IsValid);
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["frame"] = 1 };
+        AssertError(doc, "unknown_field", "$.takes[0].picture.frame");
+
+        var v1 = Irisac();
+        v1["takes"]!.AsArray()[0]!.AsObject()["picture"] = new JsonObject { ["source"] = "main", ["start"] = 0 };
+        AssertError(v1, "take_picture_requires_v2", "$.takes[0].picture");
+    }
 }

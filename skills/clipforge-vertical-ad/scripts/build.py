@@ -349,6 +349,16 @@ def take_source(k: adlib.Take) -> str:
     return str(k.source_path)
 
 
+def take_picture(k: adlib.Take) -> str:
+    """Raw file the take's IMAGE is cut from: takes[].picture.source when the take is a cutaway,
+    else the take's own source. Audio, words and captions always come from take_source()."""
+    if k.picture:
+        if k.video_path is None:
+            raise ValueError(f"take {k.id}: picture source {k.picture['source']} has no file")
+        return str(k.video_path)
+    return take_source(k)
+
+
 # v2 source normalization (contract clipforge.vertical-ad-edit v2): every raw file becomes a
 # 1080-px-wide plate at the output fps BEFORE frame.scale/crop, so frame.scale means the same thing
 # for a 1080x1920@30 take and a 2160x3840@60 one (the 4K60 Cygana take needed scale 0.65 in v1).
@@ -404,7 +414,7 @@ def check_v2_sources(ed: adlib.Edit) -> dict:
     'Invalid too big or non positive size')."""
     probes = {}
     for sid, s in ed.sources.items():
-        if not any(k.source == sid for k in ed.takes):
+        if not any(k.video_source == sid for k in ed.takes):
             continue
         if not s.path.is_file():
             raise FileNotFoundError(f"sources.{sid}: {s.path} not found")
@@ -418,13 +428,13 @@ def check_v2_sources(ed: adlib.Edit) -> dict:
             adlib.log(f"! source {sid}: video starts at {p['videoStart']:.4f} s, audio at {p['audioStart']:.4f} s; "
                       "take times must be read in this file's timeline")
     for k in ed.takes:
-        p = probes[k.source]
+        p = probes[k.video_source]           # the plate is cut from the picture source when there is one
         nw, nh = normalized_size(p["width"], p["height"])
         sc, cx, cy = float(k.frame["scale"]), int(k.frame["cropX"]), int(k.frame["cropY"])
         sw, sh = int(nw * sc), int(nh * sc)
         if cx + 1080 > sw or cy + 1920 > sh:
             raise ValueError(f"take {k.id}: crop 1080x1920 at ({cx},{cy}) does not fit the {sw}x{sh} plate "
-                             f"(source {k.source} normalized to {nw}x{nh}, scale {sc}); raise frame.scale or lower cropX/cropY")
+                             f"(source {k.video_source} normalized to {nw}x{nh}, scale {sc}); raise frame.scale or lower cropX/cropY")
     return probes
 
 
@@ -448,6 +458,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
         key = input_key("base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
                         ed.end_frames, ed.total_frames, adlib.grade_filter(ed.data.get("grade")),
                         [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
+                         + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
                          for k in ed.takes])
         receipt = StageReceipt(work, "base", key, [output, *parts])
         if receipt.matches():
@@ -459,20 +470,20 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
     hdr_cache: dict[str, bool] = {}
 
     def hdr_of(k: adlib.Take) -> bool:
-        if k.source in probes:
-            return probes[k.source]["hdr"]
-        if k.source not in hdr_cache:
-            hdr_cache[k.source] = adlib.is_hdr(take_source(k))
-        return hdr_cache[k.source]
+        if k.video_source in probes:
+            return probes[k.video_source]["hdr"]
+        if k.video_source not in hdr_cache:
+            hdr_cache[k.video_source] = adlib.is_hdr(take_picture(k))
+        return hdr_cache[k.video_source]
 
     for i, (k, out) in enumerate(zip(ed.takes, parts)):
-        src = take_source(k)
+        src = take_picture(k)
         lf = lead_frames if i == 0 else 0
-        vf = take_video_filter(ed, k, wants_tonemap(k.tonemap, lambda: hdr_of(k)))
+        vf = take_video_filter(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)))
         # -ss before -i seeks in the take's own file timeline (format start_time added by FFmpeg);
         # -frames:v counts OUTPUT frames, so after the fps filter the take has exactly k.frames
         # (+ the intro lead) frames whatever the source frame rate.
-        args = ["-ss", f"{k.start - lf / ed.fps:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
+        args = ["-ss", f"{k.video_start - lf / ed.fps:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
         cached = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), args)}.mp4" if cache else None

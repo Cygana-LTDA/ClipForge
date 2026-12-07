@@ -301,6 +301,28 @@ class Take:
     tonemap: str = "auto"                        # effective tonemap of the take's source
     frame: dict = field(default_factory=dict)    # effective frame: defaults < global frame < take frame
     frame_override: dict | None = None           # takes[].frame as written (v2), None when absent
+    # v2 cutaway: the IMAGE of the take comes from another source/time while its audio, words and
+    # captions stay its own (a dialogue skit shows who listens while the other one speaks: Pixel
+    # 07/12, the client's voice over the T.I. reacting). {"source": id, "start": seconds}.
+    picture: dict | None = None
+    picture_path: Path | None = None
+    picture_tonemap: str = "auto"
+
+    @property
+    def video_source(self) -> str:
+        return self.picture["source"] if self.picture else self.source
+
+    @property
+    def video_path(self) -> Path | None:
+        return self.picture_path if self.picture else self.source_path
+
+    @property
+    def video_start(self) -> float:
+        return float(self.picture["start"]) if self.picture else self.start
+
+    @property
+    def video_tonemap(self) -> str:
+        return self.picture_tonemap if self.picture else self.tonemap
 
 
 @dataclass
@@ -606,6 +628,23 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
     return derived[hook]
 
 
+def validate_picture(pic, tid: str, sources: dict) -> dict:
+    """takes[].picture (v2): {"source": declared source id, "start": seconds >= 0 of that file}.
+    The take keeps its own duration, so the picture runs from start to start + take length."""
+    if not isinstance(pic, dict):
+        raise ValueError(f"take {tid}: picture must be an object with source and start")
+    extra = set(pic) - {"source", "start"}
+    if extra:
+        raise ValueError(f"take {tid}: picture has unknown field(s) {', '.join(sorted(extra))} (allowed: source, start)")
+    sid = pic.get("source")
+    if not isinstance(sid, str) or sid not in sources:
+        raise ValueError(f"take {tid}: picture.source {sid!r} is not declared in `sources` ({', '.join(sources)})")
+    st = pic.get("start")
+    if isinstance(st, bool) or not isinstance(st, (int, float)) or st < 0:
+        raise ValueError(f"take {tid}: picture.start must be a number >= 0 (seconds of {sid})")
+    return {"source": sid, "start": float(st)}
+
+
 def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
     if not isinstance(d.get("takes"), list) or not d["takes"]:
         raise ValueError("edit.json takes must be a non-empty list")
@@ -615,7 +654,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         if "sources" in d:
             raise ValueError("edit.json: `sources` requires version 2 (v1 has one top-level `source`); run migrate_edit.py")
         for t in d["takes"]:
-            for key in ("source", "frame"):
+            for key in ("source", "frame", "picture"):
                 if isinstance(t, dict) and key in t:
                     raise ValueError(f"take {t.get('id')}: takes[].{key} requires version 2; run migrate_edit.py")
         # v1 never required `source` at load time (review/music only read timing); the stages that
@@ -661,6 +700,10 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             k.source = sid
             if "frame" in t:
                 k.frame_override = validate_frame(t["frame"], f"take {k.id} frame")
+            if "picture" in t:
+                k.picture = validate_picture(t["picture"], k.id, sources)
+                k.picture_path = sources[k.picture["source"]].path
+                k.picture_tonemap = sources[k.picture["source"]].tonemap
         if k.source in sources:
             k.source_path = sources[k.source].path
             k.tonemap = sources[k.source].tonemap

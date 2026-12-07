@@ -27,6 +27,13 @@ Roteiro «Mesmo problema, dois chamados» (03/12). O bruto foi um zip do Drive c
 13. **Trilha recusada por arredondamento.** O `musicgen --edit` gravou o drop com 3 casas (17,333), e a âncora R8 vale 17,3333…. Por isso o `music.py apply` recusou com «dropAt is earlier than the anchor».
 14. **Teste do Core quebrado por um arquivo local.** `Real_workspace_edits_remain_valid_when_present` falha em `artifacts/vertical-ad/shiva-labs-0212-v3/edit.json` (falta `music.license`). Esse arquivo é anterior a este trabalho e fica fora do Git.
 
+15. **Quem aparece em cada fala (revisão do Leon).** A versão 001 alternava os planos de cada fala: Leon fazendo a cliente na mesa branca, com a voz da Elen, e Leon como T.I. ao telefone. O pedido foi outro:
+    - toda vez que a cliente fala, aparece o T.I. reagindo;
+    - «Ah, desde ontem» vai sobre o plano na parede;
+    - o plano deitado no chão batendo palma sai, e a parede corta direto para os pés na mesa.
+
+    Esse contraplano não existia no contrato: imagem e som de um trecho vinham sempre do mesmo arquivo e do mesmo tempo. Eu também não confirmei quem era cada plano antes do primeiro render.
+
 ## O que virou recurso da Skill (versão 1.1.0)
 
 - **`scripts/ingest.py`**, com o contrato `clipforge.vertical-ad-ingest` v1. Ele:
@@ -40,10 +47,12 @@ Roteiro «Mesmo problema, dois chamados» (03/12). O bruto foi um zip do Drive c
 - **`scripts/cover_frames.py`**: prancha de candidatos e `--pick` com tonemap bt.2446a, limitado ao último quadro (dificuldades 10 e 11).
 - **`covers/cover.js`**: o gerador de capa genérico, com um `capa.json` por vídeo (dificuldade 10).
 - **Tolerância de 2 ms** no drop da trilha (dificuldade 13).
+- **`takes[].picture`** (contraplano): a imagem do trecho sai de outra fonte, e o áudio, as palavras e a legenda continuam dele. O ClipForge.Core espelha o campo (dificuldade 15). Na versão 002, R3 e R5 usam o pré-roll da tomada seguinte do T.I. (plano contínuo até a resposta), e R7 fica sobre a parede.
 - Novos itens 16 a 21 no `pitfalls.md` e os passos 1, 3 e 9 do `SKILL.md`.
 
 ## Ideias ainda não feitas
 
+- **Confirmar os papéis antes do primeiro render.** Num diálogo em que uma pessoa faz dois papéis, mostrar uma prancha com «quem é cada plano» e esperar o ok economiza um render.
 - **Bilhete da gravação.** Pedir à equipe um bilhete curto no Drive com «o que mudou do roteiro» e a ordem pretendida das tomadas. Isso economiza a etapa de adivinhar a montagem (dificuldade 6).
 - **Separação por altura no `speakers.py`** (`--by pitch`) para brutos longos. Hoje ela só existe no `ingest.py`.
 - **Prévia das áreas seguras com as legendas reais** antes do render completo. A prévia mostrou 1 saída de +9 px, e o render mostrou 5. Outra opção é quebrar sozinho o grupo que passa da largura segura do TikTok.
