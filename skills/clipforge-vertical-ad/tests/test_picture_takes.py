@@ -119,3 +119,58 @@ def test_freeze_holds_the_picture_frame(tmp_path, monkeypatch):
     assert float(first[first.index("-ss") + 1]) == pytest.approx(0.45)          # no lead before the still
     assert first[first.index("-vf") + 1].endswith(",loop=loop=-1:size=1:start=0")
     assert first[first.index("-frames:v") + 1] == str(k.frames + 3)             # take + intro lead
+
+
+def test_ramp_times_ease_in_to_real_speed():
+    # the approved opening of 07/12: 0.5 s of source over 97 frames, 8% -> 100%
+    times = adlib.ramp_times(97, 30, 0.50, 0.08, 1.0)
+    assert times[0] == 0.0
+    steps = [b - a for a, b in zip(times, times[1:])]
+    assert all(b >= a - 1e-12 for a, b in zip(steps, steps[1:]))           # never decelerates
+    assert steps[0] == pytest.approx(0.08 / 30, rel=0.01)                  # starts at 8%
+    # the gap from the last frame to `end` (the first frame of the next take) is almost a real-speed
+    # frame: no jump and no hold on the cut
+    assert 0.8 / 30 < 0.50 - times[-1] < 1 / 30
+    assert adlib.ramp_exponent(97, 30, 0.50, 0.08, 1.0) == pytest.approx(11.33, abs=0.01)
+
+
+@pytest.mark.parametrize("picture,msg", [
+    ({"source": "TI", "start": 0, "speed": {"from": 0.1}}, "go together"),
+    ({"source": "TI", "start": 0.5, "end": 0.4, "speed": {"from": 0.1}}, "after picture.start"),
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 1.2}}, "0 < from < to"),
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"to": 1}}, "picture.speed must be"),
+    ({"source": "TI", "start": 0, "end": 0.5, "freeze": True, "speed": {"from": 0.1}}, "exclusive"),
+    # 0.92 s at 10%..100% covers 0.09..0.51 s of source: 2 s does not fit
+    ({"source": "TI", "start": 0, "end": 2.0, "speed": {"from": 0.1}}, "covers between"),
+])
+def test_invalid_ramps_are_errors(tmp_path, picture, msg):
+    with pytest.raises(ValueError, match=msg):
+        _load(tmp_path, [{**LINE, "picture": picture}, ANSWER])
+
+
+def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
+    ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 0.3, "speed": {"from": 0.1}}}, ANSWER])
+    k = ed.takes[0]
+    assert k.video_ramp == {"end": 0.3, "from": 0.1, "to": 1.0} and not k.video_freeze
+    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    calls = []
+
+    def run(cmd, *a, **kw):
+        calls.append(cmd)
+        if cmd[-1].endswith("f%05d.png"):                   # the interpolated frames
+            from pathlib import Path
+            for i in range(1, 80):
+                (Path(cmd[-1]).parent / f"f{i:05d}.png").write_bytes(b"")
+        if "-f" in cmd and "concat" in cmd:
+            lst = cmd[cmd.index("-i") + 1]
+            calls.append(open(lst, encoding="utf-8").read())
+        return SimpleNamespace(stdout=str(ed.total_frames))
+
+    monkeypatch.setattr(adlib, "run", run)
+    build.stage_base(ed, tmp_path)
+    interp = next(c for c in calls if isinstance(c, list) and c[-1].endswith("f%05d.png"))
+    assert interp[interp.index("-i") + 1].endswith("ti.mov") and "minterpolate=fps=240" in interp[interp.index("-vf") + 1]
+    listing = next(c for c in calls if isinstance(c, str))
+    picked = [line.split("f")[-1] for line in listing.splitlines() if line.startswith("file")]
+    assert len(picked) == k.frames
+    assert not (tmp_path / "ramp_R3").exists()                # interpolated frames are removed

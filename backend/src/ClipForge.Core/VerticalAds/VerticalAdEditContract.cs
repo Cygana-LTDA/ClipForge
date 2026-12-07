@@ -37,7 +37,8 @@ public sealed record VerticalAdTake(
 
 /// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
 /// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
-public sealed record VerticalAdPicture(string Source, double Start, bool Freeze = false);
+public sealed record VerticalAdPicture(string Source, double Start, bool Freeze = false, double? End = null,
+    double? SpeedFrom = null, double? SpeedTo = null);
 
 /// <summary>
 /// <c>music</c>. <see cref="File"/> is a path relative to edit.json or a catalog id of Clips/_trilhas/catalogo.json
@@ -634,8 +635,8 @@ public static class VerticalAdEditContract
             return null;
         }
         foreach (var property in element.EnumerateObject())
-            if (property.Name is not ("source" or "start" or "freeze"))
-                reader.Error("unknown_field", path + "." + property.Name, "picture aceita apenas source, start e freeze.");
+            if (property.Name is not ("source" or "start" or "freeze" or "end" or "speed"))
+                reader.Error("unknown_field", path + "." + property.Name, "picture aceita apenas source, start, freeze, end e speed.");
         var freeze = false;
         if (element.TryGetProperty("freeze", out var freezeElement))
         {
@@ -649,7 +650,31 @@ public static class VerticalAdEditContract
             source = null;
         }
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
-        return source is not null && start is not null ? new(source, start.Value, freeze) : null;
+        // adlib.validate_picture: speed {from, to = 1} and end go together, ease-in only, not with freeze.
+        // The span-versus-duration check needs the take length and stays in adlib.ramp_exponent.
+        double? end = null, speedFrom = null, speedTo = null;
+        var hasSpeed = ContractReader.Has(element, "speed");
+        if (hasSpeed != ContractReader.Has(element, "end"))
+            reader.Error("picture_ramp_incomplete", path, "picture.speed e picture.end andam juntos.");
+        if (hasSpeed)
+        {
+            if (freeze) reader.Error("picture_freeze_and_speed", path, "picture.freeze e picture.speed são exclusivos.");
+            end = reader.OptionalNumber(element, "end", path + ".end", 0, 86_400);
+            if (end is not null && start is not null && end <= start)
+                reader.Error("end_before_start", path + ".end", "picture.end deve ser maior que picture.start.");
+            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in speed.EnumerateObject())
+                    if (property.Name is not ("from" or "to"))
+                        reader.Error("unknown_field", path + ".speed." + property.Name, "speed aceita apenas from e to.");
+                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, 4, exclusiveMinimum: true);
+                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, 4, exclusiveMinimum: true) ?? 1.0;
+                if (speedFrom is not null && speedFrom >= speedTo)
+                    reader.Error("invalid_value", path + ".speed", "A rampa acelera: from deve ser menor que to.");
+            }
+            else reader.Error("invalid_type", path + ".speed", "speed deve ser um objeto {from, to}.");
+        }
+        return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
     }
 
     private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version)

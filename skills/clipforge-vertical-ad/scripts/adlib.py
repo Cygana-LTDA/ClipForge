@@ -321,6 +321,13 @@ class Take:
         return float(self.picture["start"]) if self.picture else self.start
 
     @property
+    def video_ramp(self) -> dict | None:
+        """{"end", "from", "to"} when the picture is a speed ramp, else None."""
+        if not self.picture or "speed" not in self.picture:
+            return None
+        return {"end": self.picture["end"], **self.picture["speed"]}
+
+    @property
     def video_freeze(self) -> bool:
         return bool(self.picture and self.picture.get("freeze"))
 
@@ -634,14 +641,18 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
 
 def validate_picture(pic, tid: str, sources: dict) -> dict:
     """takes[].picture (v2): {"source": declared source id, "start": seconds >= 0 of that file,
-    "freeze": optional bool}. The take keeps its own duration, so the picture runs from start to
-    start + take length; with freeze the frame at `start` is held for the whole take (Pixel 07/12:
-    the client's voice over a still of the T.I. on the phone, which unfreezes when he answers)."""
+    "freeze": optional bool, "end" + "speed": optional ramp}. The take keeps its own duration, so
+    the picture runs from start to start + take length; with freeze the frame at `start` is held for
+    the whole take; with speed {"from": f, "to": t (default 1)} the source span [start, end] is
+    stretched over the take, slow at `from` x and accelerating to `to` x on the cut (Pixel 07/12:
+    the client's voice over the T.I. on the phone in slow motion, back to real speed when he
+    answers; the still of the freeze looked odd)."""
     if not isinstance(pic, dict):
         raise ValueError(f"take {tid}: picture must be an object with source and start")
-    extra = set(pic) - {"source", "start", "freeze"}
+    extra = set(pic) - {"source", "start", "freeze", "end", "speed"}
     if extra:
-        raise ValueError(f"take {tid}: picture has unknown field(s) {', '.join(sorted(extra))} (allowed: source, start, freeze)")
+        raise ValueError(f"take {tid}: picture has unknown field(s) {', '.join(sorted(extra))} "
+                         "(allowed: source, start, freeze, end, speed)")
     if "freeze" in pic and not isinstance(pic["freeze"], bool):
         raise ValueError(f"take {tid}: picture.freeze must be true or false")
     sid = pic.get("source")
@@ -653,7 +664,40 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
     out = {"source": sid, "start": float(st)}
     if pic.get("freeze"):
         out["freeze"] = True
+    if ("speed" in pic) != ("end" in pic):
+        raise ValueError(f"take {tid}: picture.speed and picture.end go together (the ramp covers start..end)")
+    if "speed" in pic:
+        if out.get("freeze"):
+            raise ValueError(f"take {tid}: picture.freeze and picture.speed are exclusive")
+        en, sp = pic["end"], pic["speed"]
+        if isinstance(en, bool) or not isinstance(en, (int, float)) or en <= st:
+            raise ValueError(f"take {tid}: picture.end must be a number after picture.start")
+        if not isinstance(sp, dict) or set(sp) - {"from", "to"} or "from" not in sp:
+            raise ValueError(f"take {tid}: picture.speed must be {{\"from\": x, \"to\": y (default 1)}}")
+        lo, hi = sp["from"], sp.get("to", 1.0)
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lo, hi)) or not 0 < lo < hi <= 4:
+            raise ValueError(f"take {tid}: picture.speed needs 0 < from < to <= 4 (an ease-in ramp)")
+        out["end"] = float(en)
+        out["speed"] = {"from": float(lo), "to": float(hi)}
     return out
+
+
+def ramp_exponent(frames: int, fps: int, span: float, lo: float, hi: float) -> float:
+    """Exponent p of the ease-in speed s(t) = lo + (hi - lo) (t/D)^p, D = frames/fps, whose area is
+    the source span (so the take ends exactly on picture.end at `hi` x speed)."""
+    dur = frames / fps
+    avg = span / dur
+    if not lo < avg <= (lo + hi) / 2:
+        raise ValueError(f"a ramp from {lo}x to {hi}x over {dur:.2f} s covers between {lo * dur:.2f} and "
+                         f"{(lo + hi) / 2 * dur:.2f} s of source, not {span:.2f} s; change picture.end or speed.from")
+    return (hi - lo) / (avg - lo) - 1
+
+
+def ramp_times(frames: int, fps: int, span: float, lo: float, hi: float) -> list[float]:
+    """Source offset (seconds after picture.start) of each output frame of a speed ramp."""
+    p = ramp_exponent(frames, fps, span, lo, hi)
+    dur = frames / fps
+    return [lo * t + (hi - lo) * dur / (p + 1) * (t / dur) ** (p + 1) for t in (n / fps for n in range(frames))]
 
 
 def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
@@ -722,6 +766,12 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         # frame-exact durations keep audio and video aligned after concatenation
         k.frames = int(round((k.end - k.start) * fps))
         k.end = k.start + k.frames / fps
+        if k.video_ramp:
+            r = k.video_ramp
+            try:
+                ramp_exponent(k.frames, fps, r["end"] - k.video_start, r["from"], r["to"])
+            except ValueError as e:
+                raise ValueError(f"take {k.id}: {e}") from None
         takes.append(k)
     intro_frames = int(round(intro * fps))
     t = intro_frames / fps

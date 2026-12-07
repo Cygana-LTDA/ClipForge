@@ -449,6 +449,38 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+RAMP_FPS = 240   # motion-interpolated frames per second the ramp picks from
+
+
+def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path) -> None:
+    """Plate of a speed-ramp picture: the processed source span [picture.start, end] is motion
+    interpolated to RAMP_FPS (minterpolate, as in the approved opening test of 07/12), then each
+    output frame takes the interpolated frame at its ramp time (adlib.ramp_times)."""
+    span = ramp["end"] - k.video_start
+    times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
+    if tmp_dir.exists():
+        shutil.rmtree(tmp_dir)
+    tmp_dir.mkdir(parents=True)
+    try:
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-t", f"{span + 0.15:.4f}", "-i", src,
+                   "-an", "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+                   str(tmp_dir / "f%05d.png")])
+        hi = sorted(tmp_dir.glob("f*.png"))
+        if not hi:
+            raise RuntimeError(f"take {k.id}: the ramp produced no frames from {src}")
+        lines = []
+        for t in times:
+            f = hi[min(len(hi) - 1, round(t * RAMP_FPS))]
+            lines += [f"file '{f.as_posix()}'", f"duration {1 / ed.fps:.6f}"]
+        lst = tmp_dir / "ramp.txt"
+        lst.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-vf", f"fps={ed.fps}",
+                   "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12",
+                   "-pix_fmt", "yuv420p", str(dst)])
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
     lead_frames = int(round(ed.lead * ed.fps))
     output = work / "base.mp4"
@@ -480,11 +512,13 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
         src = take_picture(k)
         lf = lead_frames if i == 0 else 0
         vf = take_video_filter(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)))
-        if k.video_freeze:
-            # hold the frame at picture.start: the intro lead shows it too (no earlier frame), and
-            # the loop repeats the one processed frame until -frames:v
+        if k.video_freeze or k.video_ramp:
+            # freeze: hold the frame at picture.start (the intro lead shows it too, no earlier frame;
+            # the loop repeats the one processed frame until -frames:v). Ramp: the lead is the
+            # start of the slow part, so the ramp spans the take plus the lead.
             lf_seek = 0.0
-            vf += ",loop=loop=-1:size=1:start=0"
+            if k.video_freeze:
+                vf += ",loop=loop=-1:size=1:start=0"
         else:
             lf_seek = lf / ed.fps
         # -ss before -i seeks in the take's own file timeline (format start_time added by FFmpeg);
@@ -493,9 +527,18 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
         args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
-        cached = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), args)}.mp4" if cache else None
+        ramp = k.video_ramp
+        key_args = args + ([f"ramp-v1:{RAMP_FPS}", ramp] if ramp else [])
+
+        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf):
+            if ramp:
+                ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst)
+            else:
+                adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
+
+        cached = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), key_args)}.mp4" if cache else None
         if cached is None:
-            adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(out)])
+            encode(out)
         elif file_stamp(cached) is not None:
             _link_or_copy(cached, out)
             adlib.log(f"take {k.id}: plate from cache")
@@ -503,7 +546,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
             # out can still be a hard link to a previous grade. Never let FFmpeg truncate it.
             tmp = _temp_sibling(cached)
             try:
-                adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(tmp)])
+                encode(tmp)
                 os.replace(tmp, cached)
             finally:
                 tmp.unlink(missing_ok=True)

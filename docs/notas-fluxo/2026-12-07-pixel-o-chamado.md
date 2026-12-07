@@ -32,7 +32,7 @@ Roteiro «Mesmo problema, dois chamados» (03/12). O bruto foi um zip do Drive c
     - «Ah, desde ontem» vai sobre o plano na parede;
     - o plano deitado no chão batendo palma sai, e a parede corta direto para os pés na mesa.
 
-    Na segunda revisão, ele pediu para tirar também a abertura. O plano 0205 era ele olhando para a Elen enquanto ela gravava. Como a fala dela vem antes do pré-roll do T.I., a solução foi congelar o primeiro quadro dele ao telefone durante a voz e descongelar quando ele responde (`picture.freeze`, versão 003).
+    Na segunda revisão, ele pediu para tirar também a abertura. O plano 0205 era ele olhando para a Elen enquanto ela gravava. Como a fala dela vem antes do pré-roll do T.I., a solução foi congelar o primeiro quadro dele ao telefone durante a voz e descongelar quando ele responde (`picture.freeze`, versão 003). O congelado «ficou levemente estranho». Antes de renderizar de novo, comparei três testes só da abertura (5 s, sem interface): câmera lenta, congelado com zoom e câmera lenta acelerando. O Leon escolheu a rampa: 8% acelerando até a velocidade real no corte (`picture.speed`, versão 004). Testar só a abertura economizou dois renders completos.
 
     Esse contraplano não existia no contrato: imagem e som de um trecho vinham sempre do mesmo arquivo e do mesmo tempo. Eu também não confirmei quem era cada plano antes do primeiro render.
 
