@@ -157,6 +157,7 @@ As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `
 - `frames-sigs.json` (`clipforge.vertical-ad-frame-sigs` v1): assinatura do que cada quadro pinta, para os ganchos reaproveitarem quadros.
 - `cache/`: palavras do Whisper (`words-<chave>.json`) e placas de trecho (`plate-<chave>.mp4`), reaproveitadas por novos `--stages words`/`base` e pelos ganchos.
 - `hooks/<id>/`: pasta de trabalho de cada gancho (mesma estrutura).
+- `preview/range-<a>-<b>.mp4`: prévia de um trecho da saída (`build.py --range A:B`, segundos ou âncoras), com placas, interface, legendas e áudio mixado. Uma prévia do mesmo intervalo é substituída; a pasta temporária `preview/.range-*.tmp` é apagada no fim.
 - `review/`: pranchas, `review.json` (com `safeZones`, `rhythm`, `style`, `color` e `audio`), `review.log` (com `--summary`) e `rects.json` do probe.
 
 ## Trocar a trilha depois (`music.py apply`)

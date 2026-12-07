@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios verticais 9:16 de clientes da Lotus no padrão aprovado do IRISAC 003 (só a fala do apresentador, legenda de 1 a 3 palavras com palavra-chave em pílula, elementos de interface animados, glitch de marca, trilha gerada por código ou licenciada com abaixamento e tela final; variante orgânica e ganchos alternativos). Use quando o usuário pedir para editar, refazer ou montar um vídeo/anúncio vertical a partir de um bruto gravado com apresentador e roteiro; não use para cortes automáticos de candidatos do ClipForge, para publicar ou para usar música sem licença confirmada nem aprovação.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -70,7 +70,7 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
    - tomada em que o rosto olha para fora da câmera enquanto outra pessoa grava é bastidor e não entra;
    - cada plano novo entra no lugar do momento do roteiro que ele substitui, junto da fala;
    - de duas reações seguidas com a mesma função, fica a mais forte;
-   - quando falta material para cobrir uma fala, use a rampa `picture.speed`, e não um quadro congelado, e mostre 2 ou 3 testes curtos do trecho antes do render completo.
+   - quando falta material para cobrir uma fala, use a rampa `picture.speed`, e não um quadro congelado, e mostre 2 ou 3 testes curtos do trecho antes do render completo (`build.py --range`, passo 7).
 
    Abra as tiras em `gaze/`. Elas são centradas no rosto de cada trecho (o mesmo `--face`; com `--edit`, o enquadramento do take que cobre o trecho; senão o rosto, ou o bloco do `faceTrack`, do `speakers.json` do mesmo bruto; senão a detecção automática no próprio trecho), com 10 quadros por linha. Sem `--threshold`, as palavras baixas são marcadas pelo limiar do `speakers.json` do mesmo bruto (pelo piso, quando `split=false`). Se o apresentador não gravou uma frase do roteiro, use a versão que ele falou e avise o usuário; nunca use o ditado. A legenda segue a fala real.
 4. **Plano para aprovação.** Monte a tabela de [references/plan-template.md](references/plan-template.md) com tempo, fala, legenda, elemento visual, motivo, efeito sonoro e cor. Defina a variante (anúncio ou orgânico) e os destinos (Reels, anúncio da Meta, TikTok, Shorts), que decidem a tela final e as áreas seguras. **Ritmo:** um evento visual novo a cada ~1,5–3 s (corte, punch-in, B-roll ou elemento; troca de legenda não conta), só com informação nova; frase de impacto segura o plano; glitch só nas viradas reais (no máximo 2). Diga o que falta (trilha, fonte, dados) e **espere a aprovação do usuário antes de renderizar**.
@@ -114,6 +114,16 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/preview.py <edit.json> --work artifacts/vertical-ad/<slug> [--frames 12,40,95 | --sample 12]
    ```
    Ele renderiza só esses quadros numa única sessão do navegador (`renderer/frames.js --list`), compõe sobre `base.mp4` com o mesmo glitch do `compose` (sem `base.mp4`, usa fundo cinza e avisa) e grava `review/preview.png` (áreas cobertas de cada destino do edit em vermelho, mais escuro onde mais plataformas cobrem; colunas de ações em amarelo; faixa de legenda em ciano, centrada em y 1180; rótulo com quadro, tempo e motivo) e `review/preview.json`. Também mede os elementos desses quadros e lista no terminal e em `preview.json` (`safeZones`) o que sai da área segura. `--destinations reels,tiktok` troca os destinos; `--hook <id>` mostra um gancho. Os quadros padrão são a capa, o início de cada trecho, o meio de cada glitch, a tela final, o último quadro e momentos ancorados com `word(...)` no `timeline.js`. Leva cerca de 30 s a 1 min. Itere no `timeline.js` com `--stages overlay` + prévia e só rode `frames,compose` quando a prancha estiver certa.
+
+   **Prévia de um trecho em vídeo (`--range`).** Para decidir abertura, câmera lenta, congelado ou transição, renderize só o intervalo, com as placas reais (inclusive `picture` com `freeze` ou rampa), a interface, as legendas e o áudio mixado:
+   ```powershell
+   & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/build.py <edit.json> --work artifacts/vertical-ad/<slug> --range 0:5 --stages overlay,base,audio,frames,compose
+   ```
+   - **Intervalo:** segundos da saída (`0:5`, `2.5:7`) ou âncoras (`R1:R2+1.0`, `R1:máquina..end`). Use `..` quando uma âncora com palavra deixar o `:` ambíguo. O intervalo é arredondado ao quadro e cortado no fim do vídeo.
+   - **Saída:** `<work>/preview/range-<a>-<b>.mp4` (segundos com 2 casas). Uma prévia do mesmo intervalo é substituída. Nunca grava o `output` do edit, nem `base.mp4`, `ov/`, `stems/` ou os recibos do build completo; `--output` e `--cover-output` são recusados. Com ganchos, escolha uma versão com `--hook`.
+   - **Caches:** `words`, `overlay` e `audio` rodam como no build (o mix é medido no vídeo inteiro, então o trecho toca no nível da entrega). Só as placas dos trechos tocados são feitas, pelo cache de placas. A interface vem do render completo quando o recibo dele ainda vale; senão, só os quadros do intervalo são renderizados. Na Pixel de 07/12, os 5 s da abertura com a rampa saíram em 20 s, contra 5 a 6 min do render completo, com os quadros da rampa idênticos aos da entrega.
+   - **Fila:** com `words` nas etapas, passe pela fila do Whisper como no build; sem `words`, as palavras vêm do `timing.js` já gerado.
+   - Para comparar 2 ou 3 opções, salve cada edit numa pasta própria ou renomeie a prévia antes de gerar a seguinte.
 8. **Revisão como espectador.** Comece pelo resumo de QC: uma tabela curta em vez de abrir quadros e formas de onda (o log completo vai para `review/review.log`):
    ```powershell
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary [--hook <id>]
