@@ -7,11 +7,19 @@ of every word and labels it with a two-cluster threshold guarded by a floor (see
 mouth-motion value per word (a still mouth while a voice speaks points to an off-camera voice).
 Treat the labels as evidence to confirm with takes.py and the strips, not as a final decision.
 
+``--by pitch`` (2026-12-07, Pixel «O chamado»: the client is a phone voice at almost the T.I.'s
+level, so the level split cannot tell them apart) labels by voice pitch instead: the median F0 of
+each word (ingest.median_f0, the same measure ingest.py writes per word) and the two-means on log-F0
+of ingest.pitch_groups, which only splits when the group medians are >= 1.35x apart. The presenter
+is the louder group (the lavalier is on the presenter) unless ``--presenter low|high`` says which;
+unvoiced words take the label of the nearest voiced word. The default stays ``--by level``.
+
 Output: ``<work>/speakers.json`` in the ``clipforge.speaker-map`` v1 contract (schema, version,
 floorDb, split, face, words[].speaker/gaze, phrases[].gazeStrip). Extra fields (``window``,
 ``clusters``, ``words[].mouthMotion``...) are additive evidence and do not change the contract.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/speakers.py SOURCE --work DIR
+       [--by level|pitch] [--presenter loud|low|high] [--pitch-min-sep 1.35]
        [--floor -30] [--min-sep 6] [--threshold -27] [--start S --end E]
        [--face x,y | --edit edit.json [--take R1]] [--gaze] [--hotwords "IRISAC fila recado"]
 """
@@ -27,6 +35,7 @@ import numpy as np
 
 import adlib
 import face as facelib
+import ingest
 
 SCHEMA = "clipforge.speaker-map"
 VERSION = 1
@@ -57,6 +66,7 @@ ISLAND_MARGIN = 6.0         # smooth_islands: at most this many dB under the thr
 # the log; labels come from levels.
 MOUTH_STILL = 1.3
 MOUTH_MOVING = 2.0
+PITCH_MIN_SPAN = 0.08       # shortest span (s) a word's pitch is measured over (as ingest.measure_words)
 
 
 def _runs(mask: np.ndarray) -> list[list]:
@@ -219,6 +229,40 @@ def label_words(words: list[dict], threshold: float, split: bool) -> None:
         w["gaze"] = "unknown"
 
 
+def measure_pitch(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.0, min_span: float = PITCH_MIN_SPAN) -> None:
+    """Median F0 (Hz, rounded) of each word, None when unvoiced: ingest.median_f0 over the word,
+    at least ``min_span`` seconds long."""
+    for w in words:
+        s, e = w["start"] - offset, max(w["end"], w["start"] + min_span) - offset
+        seg = a[max(0, int(s * sr)):max(0, int(e * sr))]
+        f = ingest.median_f0(seg, sr) if len(seg) else None
+        w["f0"] = round(f) if f else None
+
+
+def label_by_pitch(words: list[dict], groups: dict, presenter: str = "loud") -> str | None:
+    """Label words from ingest.pitch_groups. Without a split every word is the presenter (as
+    label_words). With one, the presenter is the ``presenter`` group: "low" or "high" pitch, or
+    "loud" = the group with the higher median word level. Unvoiced words (f0 None) take the group
+    of the nearest voiced word in time. Returns the presenter's group ("low"/"high") or None."""
+    if not groups.get("split"):
+        label_words(words, 0.0, False)
+        return None
+    thr = groups["threshold"]
+    voiced = [w for w in words if w.get("f0")]
+    side = {id(w): "high" if w["f0"] >= thr else "low" for w in voiced}
+    for w in words:
+        if id(w) not in side:
+            mid = (w["start"] + w["end"]) / 2
+            side[id(w)] = side[id(min(voiced, key=lambda v: abs((v["start"] + v["end"]) / 2 - mid)))]
+    if presenter == "loud":
+        med = {g: np.median([w["db"] for w in voiced if side[id(w)] == g]) for g in ("low", "high")}
+        presenter = "high" if med["high"] >= med["low"] else "low"
+    for w in words:
+        w["speaker"] = "presenter" if side[id(w)] == presenter else "offscreen"
+        w["gaze"] = "unknown"
+    return presenter
+
+
 def smooth_islands(words: list[dict], threshold: float, max_gap: float = ISLAND_GAP, max_words: int = 2,
                    max_dur: float = 0.8, margin: float = ISLAND_MARGIN) -> list[dict]:
     """Give back to the presenter a short "off-camera" island inside continuous presenter speech.
@@ -318,7 +362,15 @@ def main():
                     help="one Whisper pass over the whole window (faster; merges repeated lines)")
     ap.add_argument("--hotwords", default="")
     ap.add_argument("--language", default="pt")
+    ap.add_argument("--by", choices=["level", "pitch"], default="level",
+                    help="split the voices by word level (default, lavalier vs dictation) or by pitch (two voices at a similar level)")
+    ap.add_argument("--presenter", choices=["loud", "low", "high"], default="loud",
+                    help="with --by pitch: which pitch group is the presenter (default: the louder one)")
+    ap.add_argument("--pitch-min-sep", type=float, default=ingest.PITCH_MIN_SEP,
+                    help="with --by pitch: minimum ratio between the group medians (default 1.35)")
     args = ap.parse_args()
+    if args.by == "pitch" and args.threshold is not None:
+        ap.error("--threshold is a level (dB) cut: it does not apply to --by pitch")
 
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
@@ -347,12 +399,22 @@ def main():
         w["p"] = round(w["p"], 3)
     measure_levels(words, a, sr, offset=t0)
 
+    pitch = None
     if args.threshold is not None:
         cl = {"threshold": round(args.threshold, 1), "split": True, "reason": "threshold given with --threshold"}
     else:
         cl = speaker_threshold([w["db"] for w in words], args.floor, args.min_sep)
-    label_words(words, cl["threshold"], cl["split"])
-    islands = smooth_islands(words, cl["threshold"]) if cl["split"] else []
+    if args.by == "pitch":
+        # threshold/floorDb keep the level decision as evidence; split and the labels come from pitch
+        measure_pitch(words, a, sr, offset=t0)
+        pg = ingest.pitch_groups([w["f0"] for w in words], args.pitch_min_sep)
+        side = label_by_pitch(words, pg, args.presenter)
+        pitch = {**pg, "presenter": side, "presenterRule": args.presenter, "minRatio": args.pitch_min_sep}
+        cl = {**cl, "split": bool(pg["split"]), "levelSplit": cl["split"], "reason": f"by pitch: {pg['reason']}"}
+        islands = []
+    else:
+        label_words(words, cl["threshold"], cl["split"])
+        islands = smooth_islands(words, cl["threshold"]) if cl["split"] else []
 
     fw, fh, hdr = facelib.probe_frame(args.source)
     face = facelib.resolve_face(args.source, args.face, args.edit, (t0, t1), auto=not args.no_auto_face,
@@ -393,6 +455,10 @@ def main():
            "minSeparationDb": round(args.min_sep, 1)}
     if windowed:
         out["window"] = {"start": round(t0, 3), "end": round(t1, 3)}
+    if pitch is not None:
+        out["by"] = "pitch"           # additive: takes.py then does not use `threshold` as the voice cut
+        out["pitch"] = pitch
+        out["clusters"]["levelSplit"] = cl["levelSplit"]
     if len(track) > 1:
         out["faceTrack"] = track      # additive: per-block face used for strips and mouth motion
     if motion is not None:
@@ -401,7 +467,11 @@ def main():
                                       "(1.0 = as still as usual)"}
     write_json_atomic(work / "speakers.json", out)
 
-    adlib.log(f"\nthreshold {cl['threshold']:.1f} dB, floor {args.floor:.1f} dB, split={str(cl['split']).lower()}: {cl['reason']}")
+    if pitch is not None:
+        adlib.log(f"\nby pitch: split={str(pitch['split']).lower()}, low ~{pitch['low']} Hz, high ~{pitch['high']} Hz, "
+                  f"cut {pitch['threshold']} Hz, presenter = {pitch['presenter'] or 'everyone'} ({args.presenter}): {pitch['reason']}")
+    else:
+        adlib.log(f"\nthreshold {cl['threshold']:.1f} dB, floor {args.floor:.1f} dB, split={str(cl['split']).lower()}: {cl['reason']}")
     fdesc = "none" if face.get("x") is None else f"{face['x']:.0f},{face['y']:.0f} ({face['method']})"
     adlib.log(f"face: {fdesc}" + (f", confidence {face['confidence']}" if "confidence" in face else ""))
     if islands:
@@ -411,7 +481,11 @@ def main():
     for p in phrases:
         tag = "P" if p["speaker"] == "presenter" else "d"
         mm = f"  m{p['mouthMotion']:5.2f}" if p.get("mouthMotion") is not None else ""
-        adlib.log(f"{tag} {p['start']:7.2f}-{p['end']:7.2f}  {p['db']:6.1f} dB{mm}  {p['text']}")
+        hz = ""
+        if pitch is not None:
+            f0 = [w["f0"] for w in words if w.get("f0") and p["start"] <= w["start"] and w["end"] <= p["end"]]
+            hz = f"  {round(float(np.median(f0))) if f0 else '-':>4} Hz"
+        adlib.log(f"{tag} {p['start']:7.2f}-{p['end']:7.2f}  {p['db']:6.1f} dB{hz}{mm}  {p['text']}")
     if motion is not None:
         for note in motion_check(phrases):
             adlib.log("   ? " + note)

@@ -88,6 +88,10 @@ def legacy_map(d: dict) -> dict | None:
 def pick_threshold(arg: float | None, smap: dict | None) -> tuple[float, str]:
     if arg is not None:
         return arg, "--threshold"
+    if smap and smap.get("by") == "pitch" and isinstance(smap.get("floorDb"), (int, float)):
+        # speakers.py --by pitch: the voices were told apart by pitch, so its level threshold is
+        # not the cut between them; only the floor still marks a far, quiet voice
+        return float(smap["floorDb"]), "speakers.json por tom (piso de nível)"
     if smap and isinstance(smap.get("threshold"), (int, float)) and isinstance(smap.get("split"), bool):
         name = "speakers.json legado (re-decidido)" if smap.get("legacy") else "speakers.json"
         if smap["split"]:

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using ClipForge.Core.VerticalAds;
 using Xunit.Abstractions;
 
@@ -314,6 +315,25 @@ public sealed class SpeakerMapContractTests
         Assert.Equal("camera", map.Words[0].Gaze);
         Assert.Equal("gaze/p_0003.png", map.Phrases[0].GazeStrip);
         Assert.Null(map.Phrases[1].GazeStrip);
+    }
+
+    [Fact]
+    public void Pitch_map_fields_are_additive()
+    {
+        // speakers.py --by pitch (2026-12-07) adds `by`, `pitch`, `clusters.levelSplit` and words[].f0;
+        // the v1 shape (threshold, floorDb, split, speakers, gaze) is unchanged.
+        var doc = JsonNode.Parse(VerticalAdEditContractTests.Read("speakers-v1.json"))!.AsObject();
+        doc["by"] = "pitch";
+        doc["pitch"] = new JsonObject { ["split"] = true, ["threshold"] = 163, ["low"] = 121, ["high"] = 219, ["presenter"] = "low" };
+        foreach (var word in doc["words"]!.AsArray())
+            word!["f0"] = null;
+        doc["words"]![0]!["f0"] = 121;
+
+        var map = SpeakerMapContract.Parse(doc.ToJsonString()).Require();
+
+        Assert.Equal(1, map.SourceVersion);
+        Assert.True(map.Split);
+        Assert.Equal("camera", map.Words[0].Gaze);
     }
 
     [Theory]
