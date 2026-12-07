@@ -330,7 +330,9 @@ def parse_note(text: str) -> dict:
     platforms  names from a "Plataformas:" line (instagram, facebook, tiktok, youtube, ads), else None
     approved   False when an "Aprovação:" line says "pendente", True for any other text, None without the line
     bpm / dropAt / outroAt  only for generated tracks: the exact values the generator wrote
-               ("BPM:", "Virada:", "Final:")"""
+               ("BPM:", "Virada:", "Final:")
+    derivedFrom  only when the note has a "Derivada de: <id>" line (musicgen --from-track): the
+               track this one is a reajuste of"""
     out = {"title": None, "author": None, "sourceUrl": None, "contentIdFree": None,
            "origin": "licensed", "platforms": None, "approved": None}
     m = re.search(r'^\s*Faixa:\s*"([^"]+)"\s*,\s*de\s+(.+?)\s*$', text, re.M | re.I)
@@ -363,6 +365,9 @@ def parse_note(text: str) -> dict:
         out["approved"] = not re.search(r"pendente|pending|n[ãa]o aprovad", m.group(1), re.I)
     if out["origin"] == "generated":
         out["bpm"], out["dropAt"], out["outroAt"] = _num(text, "BPM"), _num(text, "Virada"), _num(text, "Final")
+    m = re.search(r"^\s*Derivada de\s*:\s*([^\s(]+)", text, re.M | re.I)
+    if m:
+        out["derivedFrom"] = m.group(1)
     return out
 
 
@@ -409,7 +414,7 @@ def scan_track(cat: dict, f: Path) -> dict:
              "licenseNote": None, "contentIdFree": None}
         cat["tracks"].append(t)
     # metadata is filled only where the catalog has nothing: a human edit is never replaced
-    for k in ("title", "author", "sourceUrl", "contentIdFree", "origin", "platforms"):
+    for k in ("title", "author", "sourceUrl", "contentIdFree", "origin", "platforms", "derivedFrom"):
         if t.get(k) is None and meta.get(k) is not None:
             t[k] = meta[k]
     for k in ("origin", "platforms"):
