@@ -101,9 +101,15 @@ Cada correção tinha um sinal no material. Vale para os próximos esquetes.
 ## Ideias ainda não feitas
 
 - **Confirmar os papéis antes do primeiro render.** Num diálogo, mostrar uma prancha com «quem é cada plano e quem fala» e esperar o ok. A regra já está na memória do assistente. Na Skill, isso poderia virar um passo do `SKILL.md` com uma prancha gerada pelo `ingest.py`.
+  - **Feito em parte (07/12, `49b19fa`):** `scripts/paperedit.py` gera a tabela da montagem no papel (tempo, imagem, voz, fala ouvida, legenda, aviso «fala ≠ legenda») e o passo do esquete no `SKILL.md` aponta para ela. A prancha com as imagens de cada plano continua por fazer.
 - **Prévia de um trecho com as placas reais.** Um `build.py --range 0:5` que renderiza só um intervalo, com interface e legenda, para testar abertura, rampa ou corte em segundos. Hoje o teste foi feito à mão com FFmpeg.
+  - **Feito (07/12, `2e6564d`):** `build.py --range A:B` grava `<work>/preview/range-<a>-<b>.mp4` com placas reais, interface, legenda e áudio mixado, reaproveitando os caches. Na Pixel, a prévia 0:5 bateu quadro a quadro com a entrega na rampa de abertura.
 - **Prévia das áreas seguras com as legendas reais** antes do render completo, ou quebra automática do grupo que passa da largura segura do TikTok.
+  - **Feito (07/12, `95d2a96`):** prévia e revisão usam agora os mesmos rects (todos os quadros) e a mesma regra, e sugerem a quebra por palavra; com `"captions": {"fitSafe": true}` o estágio `overlay` aplica a quebra. Na Pixel sem as quebras manuais, as duas dão «TikTok actions +86 px» com as mesmas 8 sugestões.
 - **Trilha que acompanha a edição.** Na `music.py apply`, ajustar uma faixa gerada a uma nova duração sem registrar outra no catálogo, mantendo a aprovação quando só o comprimento muda.
+  - **Feito de outro jeito (07/12, `62b7a21`):** o reajuste ficou no `musicgen.py --from-track <id>` e registra uma faixa nova no catálogo, com `derivedFrom` e a aprovação «herdada de <id>, mesmos parâmetros, só a duração mudou» quando o andamento muda no máximo 3%. O catálogo ganha uma entrada por reajuste, mas nada é sobrescrito.
 - **Bilhete da gravação.** Pedir à equipe um bilhete curto no Drive com «o que mudou do roteiro», a ordem das tomadas e quem faz cada papel.
 - **Separação por altura no `speakers.py`** (`--by pitch`) para brutos longos. Hoje ela só existe no `ingest.py`.
+  - **Feito (07/12, `2459301`):** `speakers.py --by pitch` com as funções do `ingest.py`; o padrão continua por nível e o `speakers.json` mantém o formato v1. Testado só com sinais sintéticos.
 - **Teste de workspace do Core.** Ele deveria pular ou avisar quando o `edit.json` local for de um formato antigo, em vez de falhar a suíte.
+  - **Feito (07/12, `8a00b2a`):** o teste `Real_workspace_edits_remain_valid_when_present` lista os workspaces legados com o motivo (hoje só `shiva-labs-0212-v3`) e os mostra como aviso; os demais continuam obrigados a ser válidos.
