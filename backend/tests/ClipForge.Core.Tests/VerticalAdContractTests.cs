@@ -1,9 +1,10 @@
 using System.Text;
 using ClipForge.Core.VerticalAds;
+using Xunit.Abstractions;
 
 namespace ClipForge.Core.Tests;
 
-public sealed class VerticalAdEditContractTests
+public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
 {
     [Fact]
     public void Irisac_v1_edit_is_read_as_a_single_main_source()
@@ -214,20 +215,60 @@ public sealed class VerticalAdEditContractTests
     public void Output_names_are_plain_numbered_mp4_files(string name, bool valid) =>
         Assert.Equal(valid, VerticalAdNames.ValidateOutputName(name) is null);
 
+    /// <summary>
+    /// Local workspaces (artifacts/vertical-ad/, outside Git) that are known not to satisfy the Core mirror,
+    /// with the reason. They are user data and must not be edited to make this test pass, so they are
+    /// reported as warnings instead of failures. Rule for adding an entry: only an edit written before the
+    /// rule it breaks was enforced (or by a tool that did not validate against Core), whose delivery was
+    /// already accepted; never an edit that is still being worked on. Remove the entry when the workspace is
+    /// deleted or fixed by its owner; an entry that parses again is reported so it can be removed.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> LegacyWorkspaceEdits = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["shiva-labs-0212-v3"] = "music.license missing: written on 2026-12-02 with a catalog id in music.file (build.py takes the " +
+                                 "licence from the catalog note), before agents validated edits against the Core mirror; delivered as 013.",
+    };
+
     [Fact]
     public void Real_workspace_edits_remain_valid_when_present()
     {
-        // Regression base: the delivered batch must keep parsing. Skipped silently outside the developer checkout.
+        // Regression base: the delivered batch must keep parsing. Skipped outside the developer checkout.
+        // Deterministic rule: every non-legacy edit.json must be valid; edits listed in LegacyWorkspaceEdits are
+        // parsed and their errors written to the test output as warnings with the recorded reason, never failing
+        // the suite. Folders starting with '_' (batches, regression, raw files) are not workspaces.
         var root = FindRepositoryRoot();
         if (root is null) return;
         var folder = Path.Combine(root, "artifacts", "vertical-ad");
         if (!Directory.Exists(folder)) return;
-        foreach (var edit in Directory.EnumerateDirectories(folder).Where(path => !Path.GetFileName(path).StartsWith('_'))
-                     .Select(path => Path.Combine(path, "edit.json")).Where(File.Exists))
+        var failures = new List<string>();
+        foreach (var directory in Directory.EnumerateDirectories(folder)
+                     .Where(path => !Path.GetFileName(path).StartsWith('_'))
+                     .OrderBy(path => path, StringComparer.Ordinal))
         {
+            var edit = Path.Combine(directory, "edit.json");
+            if (!File.Exists(edit)) continue;
             var result = VerticalAdEditContract.Parse(File.ReadAllText(edit));
-            Assert.True(result.IsValid, $"{edit}: {string.Join("; ", result.Errors.Select(error => $"{error.Path} {error.Message}"))}");
+            var errors = string.Join("; ", result.Errors.Select(error => $"{error.Path} {error.Message}"));
+            if (LegacyWorkspaceEdits.TryGetValue(Path.GetFileName(directory), out var reason))
+            {
+                output.WriteLine(result.IsValid
+                    ? $"aviso: {edit} está na lista de legados mas é válido; remova a entrada."
+                    : $"aviso (legado): {edit}: {errors} — motivo: {reason}");
+                continue;
+            }
+            if (!result.IsValid) failures.Add($"{edit}: {errors}");
         }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void Legacy_workspace_list_only_names_workspaces_with_a_reason()
+    {
+        Assert.All(LegacyWorkspaceEdits, entry =>
+        {
+            Assert.True(entry.Key.IndexOfAny(['/', '\\']) < 0, entry.Key);
+            Assert.False(string.IsNullOrWhiteSpace(entry.Value));
+        });
     }
 
     internal static string Read(string name) =>

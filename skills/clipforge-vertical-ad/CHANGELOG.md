@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **1.2.0 (2026-12-07, follow-ups of the Pixel «O chamado que todo T.I. recebe» notes, `docs/notas-fluxo/2026-12-07-pixel-o-chamado.md`).**
+  - ClipForge.Core test `Real_workspace_edits_remain_valid_when_present` is deterministic: workspaces in `LegacyWorkspaceEdits` (folder name + reason; today only `shiva-labs-0212-v3`, whose `music` has a catalog id and no `license`) are parsed and reported as warnings in the test output, every other local `edit.json` must still be valid, and all failures are listed at once. The user's `edit.json` is not touched. The rule for adding an entry is documented on the list.
+
 - **1.1.0 (2026-12-07, Pixel «O chamado que todo T.I. recebe»: 14 short takes from a Drive zip, client only as a phone voice, B-roll without speech).**
   - `takes[].audio`: `voice` (default, unchanged), `ambient` (B-roll keeping the raw sound at its level) or `mute`. Non-voice takes skip Whisper (`stage_words` no longer stops with `no speech recognized`), have no words or captions, are not levelled to -20 LUFS (`build.take_voice_gain`; the audio cache key gains the mode only for non-voice takes, so existing receipts stay valid) and are skipped by `review.check_voice`/`check_cut_edges`. `text`/`keywords` on them are errors. Mirrored in ClipForge.Core (`VerticalAdTake.Audio`, `TakeAudio`, error `broll_take_has_text`). Edits without the field render exactly as before. Tests in `tests/test_broll_takes.py` and `VerticalAdEditVariantsTests`.
   - `scripts/ingest.py` (`clipforge.vertical-ad-ingest` v1): zip or folder -> `brutos/` (path parts stripped of trailing spaces/dots, `..` refused, single top folder dropped, never overwrites), probe per take, 6-frame contact sheet per take plus `sheets/all.jpg`, one Whisper load for every take inside the `whisper_lock` FIFO, level and median F0 per word, `speech: false` (words dropped) below -40 dB, voice groups by pitch when two groups are >= 1.35x apart. Tests in `tests/test_ingest.py`.
