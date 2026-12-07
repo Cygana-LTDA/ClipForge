@@ -404,6 +404,10 @@ def validate_optional_fields(d: dict) -> None:
         raise ValueError(f"edit.json variant must be one of {', '.join(VARIANTS)}, got {d['variant']!r}")
     if "destinations" in d:
         validate_destinations(d["destinations"])
+    cap = d.get("captions")
+    if isinstance(cap, dict) and "fitSafe" in cap and not isinstance(cap["fitSafe"], bool):
+        # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
+        raise ValueError(f"edit.json captions.fitSafe must be true or false, got {cap['fitSafe']!r}")
 
 
 VARIANTS = ("ad", "organic")

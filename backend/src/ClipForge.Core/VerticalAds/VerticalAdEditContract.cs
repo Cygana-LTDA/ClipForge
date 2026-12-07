@@ -101,7 +101,8 @@ public sealed record VerticalAdEdit(
     string EndCardMode,
     IReadOnlyList<string> Destinations,
     VerticalAdGrade GradeSettings,
-    IReadOnlyList<VerticalAdHook> Hooks)
+    IReadOnlyList<VerticalAdHook> Hooks,
+    bool CaptionsFitSafe = false)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -232,10 +233,18 @@ public static class VerticalAdEditContract
         var takes = ReadTakes(reader, root, version, frame, sourceIds);
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
+        var captionsFitSafe = false;
         if (reader.OptionalObject(root, "captions", "$.captions") is { } captions)
         {
             reader.OptionalInteger(captions, "maxWords", "$.captions.maxWords", 1, 12);
             ReadAnchor(reader, captions, "problemUntil", "$.captions.problemUntil", takesById, required: false);
+            // captions.fitSafe (opt-in, 2026-12-07): build.py splits caption groups that enter a covered zone of a
+            // destination. Strictly true/false, like adlib.validate_optional_fields (null is not accepted).
+            if (captions.TryGetProperty("fitSafe", out var fitSafe))
+            {
+                if (fitSafe.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsFitSafe = fitSafe.GetBoolean();
+                else reader.Error("invalid_type", "$.captions.fitSafe", "captions.fitSafe deve ser true ou false.");
+            }
         }
         if (reader.OptionalArray(root, "glitch", "$.glitch") is { } glitches)
         {
@@ -294,7 +303,7 @@ public static class VerticalAdEditContract
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
-            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks);
+            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe);
     }
 
     /// <summary>

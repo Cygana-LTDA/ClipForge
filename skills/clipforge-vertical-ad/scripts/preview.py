@@ -9,8 +9,11 @@ uses, and tiles them into <work>/review/preview.png with:
   - the action columns of those destinations outlined in yellow;
   - the caption band (centred on y=1180, where template/overlay.html puts #cap) outlined in cyan;
   - a label with frame number, time, segment and why the frame was picked.
-The UI frames are probed while rendered (renderer/probe.js): captions, cards, CTA and end-card text
-that leave the safe area of a destination are printed and listed in preview.json (`safeZones`).
+Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.py: the frames
+stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
+the same captions, cards, CTA and end-card text outside a destination's safe area; a caption
+overflow also gets a suggested break (renderer/capfit.js). All of it goes to preview.json
+(`safeZones`).
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -33,6 +36,7 @@ import time
 from pathlib import Path
 
 import adlib
+import safearea
 import zones
 
 RENDERER = adlib.SKILL_DIR / "renderer"
@@ -308,9 +312,15 @@ def main():
     rects_path = rv / "preview-rects.json"
     summary = render_ui(html, ovdir, fps, frames, rects_path)
     t_render = time.time() - t0
-    # sparse frames: every probed overflow counts (no minimum duration)
-    violations = zones.check_rects(json.loads(rects_path.read_text(encoding="utf-8")), dests, fps, min_frames=1)
-    for line in zones.summarize(violations):
+    # Safe zones on EVERY frame, with review.py's rects and rule (safearea): the key frames alone
+    # missed the full width of caption groups (Pixel 07/12: +9 px here, +86 px in the review).
+    zone_warnings: list[str] = []
+    all_rects = safearea.load_rects(ed, work, rv, zone_warnings, RENDERER)
+    violations, zone_lines = safearea.check(ed, all_rects, dests) if all_rects is not None else ([], [])
+    caption_fit = safearea.caption_advice(ed, work, dests, violations) if all_rects is not None else []
+    for line in zone_warnings:
+        adlib.log("! " + line)
+    for line in zone_lines + caption_fit:
         adlib.log("prévia: " + line)
 
     base = work / "base.mp4"
@@ -334,7 +344,8 @@ def main():
               "png": str(out), "frames": [{**e, "segment": segment_of(timing, e["frame"])} for e in entries],
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
               "browserSessions": summary.get("sessions"),
-              "safeZones": {"destinations": list(dests), "violations": violations}}
+              "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
+                            "violations": violations, "captionFit": caption_fit}}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
 

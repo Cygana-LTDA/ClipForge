@@ -196,6 +196,23 @@ public sealed class VerticalAdEditVariantsTests
     }
 
     [Fact]
+    public void Caption_fit_is_an_opt_in_boolean()
+    {
+        var doc = Irisac();
+        Assert.False(Parse(doc).Require().CaptionsFitSafe);
+        var captions = doc["captions"] as JsonObject ?? new JsonObject();
+        doc["captions"] = captions;
+        captions["fitSafe"] = true;
+        Assert.True(Parse(doc).Require().CaptionsFitSafe);
+        captions["fitSafe"] = false;
+        Assert.False(Parse(doc).Require().CaptionsFitSafe);
+        captions["fitSafe"] = "yes";
+        AssertError(doc, "invalid_type", "$.captions.fitSafe");
+        captions["fitSafe"] = null;
+        AssertError(doc, "invalid_type", "$.captions.fitSafe");
+    }
+
+    [Fact]
     public void Cutaway_takes_cut_their_picture_from_another_source()
     {
         var doc = JsonNode.Parse(VerticalAdEditContractTests.Read("edit-v2-pixel.json"))!.AsObject();

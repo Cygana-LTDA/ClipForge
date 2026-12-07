@@ -51,6 +51,7 @@ import numpy as np
 
 import adlib
 import qc
+import safearea
 import zones
 from build import repo_path, load_timing, mix_settings, voice_music_filter
 
@@ -624,39 +625,17 @@ def check_composition(ed, work: Path, video: Path, timing: dict, problems: list,
 # ---------------------------------------------------------------- safe zones, rhythm, style, colour, audio
 
 def load_rects(ed, work: Path, rv: Path, report: dict) -> dict | None:
-    """rects.json of the frames stage when it is newer than the overlay, else a probe-only pass of
-    frames.js over every frame (render(t) without screenshots: seconds). None when the overlay or
-    the renderer is missing (the checks are then skipped or approximated, and say so)."""
-    ov = work / "overlay" / "overlay.html"
-    built = work / "rects.json"
-    sources = [ov, work / "overlay" / "timeline.js", work / "overlay" / "timing.js"]
-    newest = max((f.stat().st_mtime for f in sources if f.exists()), default=0)
-    if built.exists() and built.stat().st_mtime >= newest:
-        return json.loads(built.read_text(encoding="utf-8"))
-    if not ov.exists():
-        report["warnings"].append("áreas seguras e ritmo não medidos: falta overlay/ (rode --stages words,overlay)")
-        return None
-    if not (RENDERER / "node_modules" / "puppeteer-core").exists():
-        report["warnings"].append(f"áreas seguras e ritmo não medidos: rode npm install --prefix \"{RENDERER}\"")
-        return None
-    out = rv / "rects.json"
-    r = subprocess.run(["node", str(RENDERER / "frames.js"), str(ov), str(rv / "probe"), "--fps", str(ed.fps),
-                        "--frames", str(ed.total_frames), "--probe-only", "--rects", str(out)],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode != 0 or not out.exists():
-        report["warnings"].append(f"áreas seguras e ritmo não medidos: frames.js --probe-only falhou ({r.stderr.strip()[-200:]})")
-        return None
-    adlib.log(f"probe: {r.stdout.strip().splitlines()[0] if r.stdout.strip() else 'ok'}")
-    return json.loads(out.read_text(encoding="utf-8"))
+    """Per-frame rects of every frame (safearea.load_rects, shared with preview.py so both report
+    the same overflows); warnings go to report["warnings"]."""
+    return safearea.load_rects(ed, work, rv, report["warnings"], RENDERER)
 
 
 def check_safe_zones(ed, rects: dict | None, dests, report: dict):
     if rects is None:
         report["safeZones"] = {"checked": False, "destinations": list(dests), "reason": "sem rects.json", "violations": []}
         return
-    v = zones.check_rects(rects, dests, ed.fps)
+    v, lines = safearea.check(ed, rects, dests)
     report["safeZones"] = {"checked": True, "destinations": list(dests), "violations": v}
-    lines = zones.summarize(v)
     report["warnings"] += lines
     adlib.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
 
@@ -800,6 +779,11 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
     check_cut_edges(ed, rv, items, report)
     rects = load_rects(ed, work, rv, report)
     check_safe_zones(ed, rects, dests, report)
+    if rects is not None:
+        # same suggestion lines as preview.py (capfit.js measures only when a caption overflows)
+        advice = safearea.caption_advice(ed, work, dests, report["safeZones"]["violations"])
+        report["safeZones"]["captionFit"] = advice
+        report["warnings"] += advice
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)
     check_color(ed, work, video, timing, report)

@@ -341,6 +341,14 @@ def stage_overlay(ed: adlib.Edit, work: Path):
     if scene_html is not None or o.get("css"):
         page = ov / "overlay.html"
         page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
+    if (d.get("captions") or {}).get("fitSafe") is True:
+        # Opt-in only: without captions.fitSafe the caption groups (and every approved render) stay
+        # exactly as the words stage wrote them; preview/review then only warn and suggest the break.
+        # The fit measures the groups in this very page (renderer/capfit.js) and rewrites only
+        # overlay/captions.js, so the frames receipt sees the change.
+        import safearea
+        for line in safearea.fit_overlay_captions(ed, work):
+            adlib.log(line)
     adlib.log(f"overlay folder ready: {ov}")
 
 
