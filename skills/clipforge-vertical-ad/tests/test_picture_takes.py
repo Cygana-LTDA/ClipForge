@@ -5,6 +5,8 @@ client speaks, the screen shows the T.I. reacting: the client's line (audio, wor
 own take) over the picture of the T.I. take that follows. Before, a take's image and sound always
 came from the same file and time."""
 import json
+import shutil
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -161,16 +163,40 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
             from pathlib import Path
             for i in range(1, 80):
                 (Path(cmd[-1]).parent / f"f{i:05d}.png").write_bytes(b"")
-        if "-f" in cmd and "concat" in cmd:
-            lst = cmd[cmd.index("-i") + 1]
-            calls.append(open(lst, encoding="utf-8").read())
+        if "-framerate" in cmd:                             # the plate encode reads the numbered picks
+            from pathlib import Path
+            calls.append(sorted(p.name for p in Path(cmd[cmd.index("-i") + 1]).parent.glob("s*.png")))
         return SimpleNamespace(stdout=str(ed.total_frames))
 
     monkeypatch.setattr(adlib, "run", run)
     build.stage_base(ed, tmp_path)
     interp = next(c for c in calls if isinstance(c, list) and c[-1].endswith("f%05d.png"))
     assert interp[interp.index("-i") + 1].endswith("ti.mov") and "minterpolate=fps=240" in interp[interp.index("-vf") + 1]
-    listing = next(c for c in calls if isinstance(c, str))
-    picked = [line.split("f")[-1] for line in listing.splitlines() if line.startswith("file")]
-    assert len(picked) == k.frames
+    enc = next(c for c in calls if "-framerate" in c)
+    assert enc[enc.index("-framerate") + 1] == "30" and "concat" not in enc and "-vf" not in enc
+    picked = next(c for c in calls if c and c[0] == "s00000.png")
+    assert picked == [f"s{j:05d}.png" for j in range(k.frames)]
     assert not (tmp_path / "ramp_R3").exists()                # interpolated frames are removed
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
+def test_ramp_plate_never_repeats_a_frame(tmp_path):
+    # Regression of 08/12: the concat demuxer with `duration 1/30` + fps=30 repeated one frame
+    # and dropped one every 6. 0.25x at 30 fps is 2 interpolated frames per step at 240 fps, so
+    # every pick is distinct and any frame equal to the one before comes from the encode.
+    w, h, fps, frames = 160, 96, 30, 30
+    src = tmp_path / "src.mp4"
+    adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate={fps}:duration=1.5",
+               "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(src)])
+    dst = tmp_path / "plate.mp4"
+    build.ramp_plate(SimpleNamespace(fps=fps), SimpleNamespace(id="R1", video_start=0.0), str(src), "null",
+                     frames, {"end": 0.6, "from": 0.25, "to": 1.0}, tmp_path / "ramp_R1", dst)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(dst), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         capture_output=True, check=True).stdout
+    n = w * h
+    shots = [raw[i:i + n] for i in range(0, len(raw), n)]
+    assert len(shots) == frames
+    # mean absolute luma difference to the previous frame: ~0 for a repeat, >= 0.4 for a real step
+    diffs = [sum(abs(a - b) for a, b in zip(x, y)) / n for x, y in zip(shots, shots[1:])]
+    assert min(diffs) > 0.15, [round(d, 2) for d in diffs]
+    assert not (tmp_path / "ramp_R1").exists()

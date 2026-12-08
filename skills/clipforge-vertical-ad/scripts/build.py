@@ -467,7 +467,12 @@ RAMP_FPS = 240   # motion-interpolated frames per second the ramp picks from
 def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path) -> None:
     """Plate of a speed-ramp picture: the processed source span [picture.start, end] is motion
     interpolated to RAMP_FPS (minterpolate, as in the approved opening test of 07/12), then each
-    output frame takes the interpolated frame at its ramp time (adlib.ramp_times)."""
+    output frame takes the interpolated frame at its ramp time (adlib.ramp_times).
+
+    The picked frames are linked into a numbered sequence read with `-framerate <fps>`, one
+    image per output frame. Not the concat demuxer with `duration 1/fps`: the PNGs come in at
+    25 fps there and the `fps` filter patches the timing, which repeated one frame and dropped
+    one every 6 (measured frame by frame on the Cygana Parte 1 and Pixel R1 previews, 08/12)."""
     span = ramp["end"] - k.video_start
     times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
     if tmp_dir.exists():
@@ -480,13 +485,11 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         hi = sorted(tmp_dir.glob("f*.png"))
         if not hi:
             raise RuntimeError(f"take {k.id}: the ramp produced no frames from {src}")
-        lines = []
-        for t in times:
-            f = hi[min(len(hi) - 1, round(t * RAMP_FPS))]
-            lines += [f"file '{f.as_posix()}'", f"duration {1 / ed.fps:.6f}"]
-        lst = tmp_dir / "ramp.txt"
-        lst.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-vf", f"fps={ed.fps}",
+        seq = tmp_dir / "seq"
+        seq.mkdir()
+        for j, t in enumerate(times):
+            _link_or_copy(hi[min(len(hi) - 1, round(t * RAMP_FPS))], seq / f"s{j:05d}.png")
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-i", str(seq / "s%05d.png"),
                    "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12",
                    "-pix_fmt", "yuv420p", str(dst)])
     finally:
