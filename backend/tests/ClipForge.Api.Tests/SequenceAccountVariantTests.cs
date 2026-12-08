@@ -144,6 +144,26 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
+    public void StreamHashParserAcceptsLegacyAndVersionTwoFfmpegOutput()
+    {
+        var video = new string('a', 64);
+        var audio = new string('b', 64);
+        // FFmpeg <= 8.x.
+        Assert.Equal(new[] { video, audio },
+            SequenceAccountVariantMedia.ParseStreamHashes($"0,v,SHA256={video}\n1,a,SHA256={audio}\n"));
+        // FFmpeg 9.x: "#format: stream checksums" / "#version: 2" header, then "index, bytes, hash".
+        Assert.Equal(new[] { video, audio }, SequenceAccountVariantMedia.ParseStreamHashes(
+            "#format: stream checksums\n#version: 2\n#hash: SHA256\n#extradata 0,    46, " + new string('c', 64) +
+            $"\n#tb 0: 1/15360\n#stream#, size, hash\n0,        7472, {video}\r\n1,        8688, {audio}\r\n"));
+
+        Assert.Throws<SequenceMediaException>(() => SequenceAccountVariantMedia.ParseStreamHashes($"0,v,SHA256={video}\n"));
+        Assert.Throws<SequenceMediaException>(() => SequenceAccountVariantMedia.ParseStreamHashes($"1, 10, {video}\n0, 10, {audio}\n"));
+        Assert.Throws<SequenceMediaException>(() => SequenceAccountVariantMedia.ParseStreamHashes($"0, -1, {video}\n1, 10, {audio}\n"));
+        Assert.Throws<SequenceMediaException>(() => SequenceAccountVariantMedia.ParseStreamHashes($"0, 10, {video.ToUpperInvariant()}\n1, 10, {audio}\n"));
+        Assert.Throws<SequenceMediaException>(() => SequenceAccountVariantMedia.ParseStreamHashes($"0, 10, {video[..63]}\n1, 10, {audio}\n"));
+    }
+
+    [Fact]
     public void AccountVariantContractRejectsInvalidTextShapeAndApproval()
     {
         var valid = VariantRequest(Guid.NewGuid(), "export", "instagram:@destino", "Abertura", 0, ["language", "title"]);

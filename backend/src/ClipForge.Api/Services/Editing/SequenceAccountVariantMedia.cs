@@ -77,12 +77,11 @@ internal sealed class SequenceAccountVariantMedia(IExternalProcessRunner process
             throw new SequenceMediaException("A exportação deve conter um stream de vídeo e um de áudio.");
         var hashes = await FfmpegAsync(folder, ["-protocol_whitelist", "file", "-i", name, "-map", "0:v", "-map", "0:a",
             "-c", "copy", "-f", "streamhash", "-hash", "sha256", "-"], ct);
-        var lines = hashes.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length != 2) throw new SequenceMediaException("O FFmpeg não identificou os hashes dos streams esperados.");
+        var packetHashes = ParseStreamHashes(hashes.StandardOutput);
         var identities = new[]
         {
-            StreamIdentity(streams[0], lines[0], "0,v,SHA256=", "video"),
-            StreamIdentity(streams[1], lines[1], "1,a,SHA256=", "audio")
+            new SequenceVariantStream("video", streams[0].GetProperty("codec_name").GetString()!, packetHashes[0]),
+            new SequenceVariantStream("audio", streams[1].GetProperty("codec_name").GetString()!, packetHashes[1])
         };
         var tags = new Dictionary<string, string>(StringComparer.Ordinal);
         if (info.RootElement.GetProperty("format").TryGetProperty("tags", out var formatTags))
@@ -91,12 +90,39 @@ internal sealed class SequenceAccountVariantMedia(IExternalProcessRunner process
         return new(identities, streams.Select(stream => stream.GetRawText()).ToArray(), tags);
     }
 
-    private static SequenceVariantStream StreamIdentity(JsonElement stream, string line, string prefix, string kind)
+    /// <summary>
+    /// Reads the per-stream packet SHA-256 from FFmpeg's <c>streamhash</c> muxer output, video (0) then audio (1).
+    /// </summary>
+    /// <remarks>
+    /// FFmpeg up to 8.x prints only <c>0,v,SHA256=&lt;hex&gt;</c> lines. FFmpeg 9.x writes format version 2: a
+    /// <c>#</c>-prefixed header (extradata, time base, codec) followed by <c>0, &lt;bytes&gt;, &lt;hex&gt;</c> lines.
+    /// Both hash the same packet data, and before/after remux are always probed by the same binary, so accepting
+    /// either keeps the stream-identity check intact. Anything else is untrusted output and is rejected.
+    /// </remarks>
+    internal static string[] ParseStreamHashes(string output)
     {
-        if (!line.StartsWith(prefix, StringComparison.Ordinal) || line.Length != prefix.Length + 64 ||
-            line.AsSpan(prefix.Length).ContainsAnyExcept("0123456789abcdef"))
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !line.StartsWith('#')).ToArray();
+        if (lines.Length != 2) throw new SequenceMediaException("O FFmpeg não identificou os hashes dos streams esperados.");
+        return [PacketHash(lines[0], 0, 'v'), PacketHash(lines[1], 1, 'a')];
+    }
+
+    private static string PacketHash(string line, int index, char kind)
+    {
+        var legacy = $"{index},{kind},SHA256=";
+        string hash;
+        if (line.StartsWith(legacy, StringComparison.Ordinal)) hash = line[legacy.Length..];
+        else
+        {
+            var fields = line.Split(',', StringSplitOptions.TrimEntries);
+            if (fields.Length != 3 || fields[0] != index.ToString(CultureInfo.InvariantCulture) ||
+                !long.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                throw new SequenceMediaException("O FFmpeg retornou um hash de stream inválido.");
+            hash = fields[2];
+        }
+        if (hash.Length != 64 || hash.AsSpan().ContainsAnyExcept("0123456789abcdef"))
             throw new SequenceMediaException("O FFmpeg retornou um hash de stream inválido.");
-        return new(kind, stream.GetProperty("codec_name").GetString()!, line[prefix.Length..]);
+        return hash;
     }
 
     private async Task<JsonDocument> ProbeAsync(string folder, string name, string entries, CancellationToken ct)
