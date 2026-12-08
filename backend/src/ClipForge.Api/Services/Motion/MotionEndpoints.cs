@@ -8,7 +8,8 @@ namespace ClipForge.Api.Services.Motion;
 public static class MotionEndpoints
 {
     public static IServiceCollection AddMotion(this IServiceCollection services) =>
-        services.AddSingleton<MotionStore>().AddSingleton<MotionRendering>();
+        services.AddSingleton(provider => MotionTools.From(provider.GetRequiredService<IWebHostEnvironment>()))
+            .AddSingleton<MotionStore>().AddSingleton<MotionRendering>();
 
     public static void MapMotion(this WebApplication app)
     {
@@ -56,6 +57,28 @@ public static class MotionEndpoints
         routes.MapGet("/renders/{id:guid}", async (Guid id, MotionRendering renderer, CancellationToken ct) =>
             await renderer.GetOutputAsync(id, ct) is { } output
                 ? Results.File(output, "video/mp4", "composicao.mp4", enableRangeProcessing: true) : Results.NotFound());
+        // Cards exist for v2 exports: one silent MP4 per scene plus the PNG of its last frame.
+        routes.MapGet("/renders/{id:guid}/cards", async (Guid id, MotionRendering renderer, CancellationToken ct) =>
+            await renderer.GetCardsAsync(id, ct) is { } cards
+                ? Results.Ok(cards.Select(card => new
+                {
+                    card.Index, card.SceneId, card.Name, card.DurationFrames,
+                    video = $"/api/motion/renders/{id}/cards/{card.Index}",
+                    poster = $"/api/motion/renders/{id}/cards/{card.Index}/poster",
+                }))
+                : Results.NotFound());
+        routes.MapGet("/renders/{id:guid}/cards/{index:int}", async (Guid id, int index, MotionRendering renderer, CancellationToken ct) =>
+            await renderer.GetCardFileAsync(id, index, false, ct) is { } file
+                ? Results.File(file, "video/mp4", MotionRendering.CardName(index) + ".mp4", enableRangeProcessing: true) : Results.NotFound());
+        routes.MapGet("/renders/{id:guid}/cards/{index:int}/poster", async (Guid id, int index, MotionRendering renderer, CancellationToken ct) =>
+            await renderer.GetCardFileAsync(id, index, true, ct) is { } file
+                ? Results.File(file, "image/png", MotionRendering.CardName(index) + ".png") : Results.NotFound());
+        routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int}",
+            (Guid project, Guid revision, int frame, MotionRendering renderer, CancellationToken ct) => Handle(async () =>
+                Results.File(await renderer.RenderFrameAsync(project, revision, frame, ct), "image/png")));
+        // Brand-kit fonts for the browser preview; the export reads the same files from disk.
+        routes.MapGet("/fonts/{family}", (string family, MotionTools tools) =>
+            tools.FontFile(family) is { } file ? Results.File(file, "font/ttf") : Results.NotFound());
     }
 
     private static async Task<T> Read<T>(HttpRequest request, CancellationToken ct) =>
@@ -69,6 +92,7 @@ public static class MotionEndpoints
         catch (InvalidDataException ex) { return Results.BadRequest(new { error = ex.Message }); }
         catch (KeyNotFoundException ex) { return Results.NotFound(new { error = ex.Message }); }
         catch (MotionConflictException ex) { return Results.Conflict(new { error = ex.Message }); }
+        catch (ProcessFailedException ex) { return Results.Problem(ex.Message, statusCode: StatusCodes.Status500InternalServerError); }
     }
 
     private sealed record MotionCreate([property: JsonRequired] string Name, [property: JsonRequired] MotionDocument Document);

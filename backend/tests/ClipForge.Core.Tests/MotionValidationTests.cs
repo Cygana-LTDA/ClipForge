@@ -75,4 +75,93 @@ public sealed class MotionValidationTests
         Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { Audio = document.Audio! with { EndFrame = 91 } }));
         Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { Audio = document.Audio! with { FadeInFrames = 40, FadeOutFrames = 6 } }));
     }
+
+    private static readonly System.Text.Json.JsonSerializerOptions Web = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    [Theory]
+    [InlineData(1080, 1350)]
+    [InlineData(1080, 1080)]
+    [InlineData(1080, 1920)]
+    public void Accepts_the_feed_square_and_vertical_frames(int width, int height)
+    {
+        var document = Carousel() with { Width = width, Height = height };
+        MotionValidation.Validate(document);
+        Assert.Equal((width, height), (document.FrameWidth, document.FrameHeight));
+    }
+
+    [Theory]
+    [InlineData(1080, null)]
+    [InlineData(1350, 1080)]
+    [InlineData(720, 1280)]
+    public void Rejects_partial_or_unsupported_frames(int? width, int? height)
+    {
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(Carousel() with { Width = width, Height = height }));
+    }
+
+    [Fact]
+    public void Older_revisions_keep_the_vertical_frame_and_serialize_without_new_fields()
+    {
+        var old = Example();
+        Assert.Equal((1080, 1920), (old.FrameWidth, old.FrameHeight));
+        var json = System.Text.Json.JsonSerializer.Serialize(old, Web);
+        foreach (var name in new[] { "\"height\":1920", "frameWidth", "anchorX", "fontFamily", "fontWeight", "align", "padding", "\"color\"" })
+            Assert.DoesNotContain(name, json);
+        var read = System.Text.Json.JsonSerializer.Deserialize<MotionDocument>(json, Web)!;
+        Assert.Null(read.Width);
+        Assert.Null(read.Layers[0].AnchorX);
+    }
+
+    private static MotionLayer Pill() => new(Guid.NewGuid(), "Pílula", "pill", 0, 30, 900, 200, "#be1622", 540, 72,
+        "PEÇA C", null, 0, [new(0, 90, 575, 0.2, 0, "linear"), new(12, 90, 575, 1, 1, "ease-out")],
+        AnchorX: 0.5, AnchorY: 0.5, FontFamily: "Exo 2", FontWeight: 800, Align: "center", Color: "#ffffff", Padding: 40);
+
+    [Fact]
+    public void Accepts_a_centered_brand_font_pill()
+    {
+        var document = Carousel();
+        document.Scenes![0] = document.Scenes[0] with { Layers = [Pill()] };
+        MotionValidation.Validate(document with { Width = 1080, Height = 1350 });
+        var json = System.Text.Json.JsonSerializer.Serialize(Pill(), Web);
+        Assert.Contains("\"fontFamily\":\"Exo 2\"", json);
+        Assert.Equal(Pill() with { Id = Guid.Empty, Keys = [] },
+            System.Text.Json.JsonSerializer.Deserialize<MotionLayer>(json, Web)! with { Id = Guid.Empty, Keys = [] });
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidStyles))]
+    public void Rejects_invalid_or_misplaced_styles(MotionLayer layer)
+    {
+        var document = Carousel();
+        document.Scenes![0] = document.Scenes[0] with { Layers = [layer] };
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document));
+    }
+
+    public static TheoryData<MotionLayer> InvalidStyles()
+    {
+        var shape = Example().Layers[0] with { EndFrame = 30 };
+        var pill = Pill();
+        return
+        [
+            pill with { AnchorX = 1.5 },
+            pill with { AnchorY = -0.1 },
+            pill with { FontFamily = "Comic Sans MS" },
+            pill with { FontWeight = 750 },
+            pill with { FontWeight = 1000 },
+            pill with { Align = "justify" },
+            pill with { Color = "white" },
+            pill with { Padding = 401 },
+            pill with { Kind = "text" }, // text color is the fill; pill-only fields would be ignored
+            shape with { FontFamily = "Exo 2" },
+            shape with { Align = "center" },
+            shape with { FontWeight = 400 },
+        ];
+    }
+
+    [Fact]
+    public void Accepts_an_anchor_on_any_layer_kind()
+    {
+        var example = Example();
+        example.Layers[0] = example.Layers[0] with { AnchorX = 0.5, AnchorY = 1 };
+        MotionValidation.Validate(example);
+    }
 }

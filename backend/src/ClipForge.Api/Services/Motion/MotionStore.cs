@@ -9,7 +9,7 @@ public sealed record MotionWorkspace(MotionProject Project, MotionDocument Docum
 public sealed record MotionAsset(Guid Id, string Name, string Kind, string ContentType, int DurationFrames);
 
 /// <summary>Motion projects store immutable revisions and assets under the configured data root.</summary>
-public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes)
+public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes, MotionTools? tools = null)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -19,6 +19,9 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
     private readonly string _root = paths.SafeUnderRoot(Path.Combine(paths.Root, "motion"));
     private readonly SemaphoreSlim _writes = new(1, 1);
     internal const long MaxAssetBytes = 80L * 1024 * 1024;
+    internal const long MaxSvgBytes = 5L * 1024 * 1024;
+    // Longest side of a rasterized SVG: sharp for a logo even when it is scaled up on a 1080 px frame.
+    internal const int SvgRasterSide = 2048;
 
     private string ProjectPath(Guid id) => Path.Combine(_root, "projects", id.ToString("N"));
     private string ProjectFile(Guid id) => Path.Combine(ProjectPath(id), "project.json");
@@ -26,6 +29,9 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
     private string AssetPath(Guid id, Guid asset) => Path.Combine(ProjectPath(id), "assets", asset.ToString("N"));
     internal string RenderPath(Guid id) => Path.Combine(_root, "renders", id.ToString("N"));
     internal string RenderPointer(Guid id, Guid revision) => Path.Combine(ProjectPath(id), "jobs", $"{revision:N}.json");
+    // Revisions are immutable, so a painted preview frame stays valid for as long as its revision exists.
+    internal string FramePreview(Guid id, Guid revision, int frame) =>
+        Path.Combine(ProjectPath(id), "previews", revision.ToString("N"), $"frame-{frame}.png");
 
     public async Task<IReadOnlyList<MotionProject>> ListAsync(CancellationToken ct)
     {
@@ -129,25 +135,32 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         await RequireProjectAsync(id, ct);
         if (input.Length <= 0 || input.Length > MaxAssetBytes)
             throw new ArgumentException("Selecione um arquivo local de até 80 MB.");
-        (string Format, string Codec, string Mime, string Kind) type = Path.GetExtension(input.FileName).ToLowerInvariant() switch
+        var extension = Path.GetExtension(input.FileName).ToLowerInvariant();
+        var svg = extension == ".svg";
+        if (svg && input.Length > MaxSvgBytes)
+            throw new ArgumentException("Selecione um SVG de até 5 MB.");
+        (string Format, string Codec, string Mime, string Kind) type = extension switch
         {
-            ".png" => ("png_pipe", "png", "image/png", "image"),
+            // An SVG is stored as the PNG rasterized on upload; preview and export never parse SVG.
+            ".png" or ".svg" => ("png_pipe", "png", "image/png", "image"),
             ".jpg" or ".jpeg" => ("jpeg_pipe", "mjpeg", "image/jpeg", "image"),
             ".mp4" => ("mov", "h264", "video/mp4", "video"),
             ".mp3" => ("mp3", "mp3", "audio/mpeg", "audio"),
             ".wav" => ("wav", "", "audio/wav", "audio"),
             ".m4a" => ("mov", "aac", "audio/mp4", "audio"),
-            _ => throw new ArgumentException("Use PNG, JPEG, MP4 com H.264, MP3, WAV PCM ou M4A AAC.")
+            _ => throw new ArgumentException("Use PNG, JPEG, SVG, MP4 com H.264, MP3, WAV PCM ou M4A AAC.")
         };
         var assetId = Guid.NewGuid();
         var folder = AssetPath(id, assetId);
         Directory.CreateDirectory(folder);
         var incoming = Path.Combine(folder, "upload");
+        var raster = Path.Combine(folder, "raster.png");
         string? unpublished = null;
         try
         {
             await using (var upload = File.Create(incoming))
                 await input.CopyToAsync(upload, ct);
+            if (svg) await RasterizeAsync(incoming, raster, ct);
 
             // Force a local demuxer and protocol so an uploaded playlist cannot open other inputs.
             var audio = type.Kind == "audio";
@@ -182,8 +195,26 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         finally
         {
             File.Delete(incoming);
+            File.Delete(raster);
             if (unpublished is not null) File.Delete(unpublished);
         }
+    }
+
+    private async Task RasterizeAsync(string source, string raster, CancellationToken ct)
+    {
+        if (tools is null || !File.Exists(tools.SvgRasterizer))
+            throw new ArgumentException("A conversão de SVG não está disponível nesta instalação.");
+        try
+        {
+            await processes.RunAsync("node", [tools.SvgRasterizer, source, raster, SvgRasterSide.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                ct, tools.Root, TimeSpan.FromMinutes(1));
+        }
+        catch (ProcessFailedException)
+        {
+            throw new ArgumentException("Não foi possível converter o SVG em PNG. Confira se o arquivo tem width/height ou viewBox.");
+        }
+        // The PNG replaces the upload and then goes through the same FFprobe checks as any PNG.
+        File.Move(raster, source, true);
     }
 
     private static int MediaFrames(JsonElement probe, JsonElement stream, bool audio)

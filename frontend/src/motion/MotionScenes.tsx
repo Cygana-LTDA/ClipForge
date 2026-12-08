@@ -76,7 +76,7 @@ export default function MotionScenes({ document, scene, select, onChange }: {
         <option value="blank">Vazia</option><option value="title">Título animado</option><option value="highlight">Cartão de destaque</option>
       </select></label>
       <button type="button" className="motion-primary" disabled={scenes.length >= 12 || remaining < 1}
-        onClick={() => append(newScene('Cena ' + (scenes.length + 1), Math.min(90, remaining), preset))}>Adicionar cena</button>
+        onClick={() => append(newScene('Cena ' + (scenes.length + 1), Math.min(90, remaining), preset, document.height ?? 1920))}>Adicionar cena</button>
     </div>
   </section>
 }

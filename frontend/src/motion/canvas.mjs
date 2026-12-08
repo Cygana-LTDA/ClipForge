@@ -1,7 +1,30 @@
+// Default 9:16 frame. Documents without width/height keep it, so older revisions paint unchanged.
 export const WIDTH = 1080
 export const HEIGHT = 1920
 export const FPS = 30
 export const AUDIO_RATE = 48000
+export const FRAME_SIZES = [[1080, 1920], [1080, 1350], [1080, 1080]]
+// Local brand-kit fonts (skills/clipforge-vertical-ad/brands/*/fonts). Arial is the system default.
+export const FONT_FAMILIES = ['Arial', 'Exo 2', 'Urbanist']
+
+export function frameSize(composition) {
+  return { width: composition.width ?? WIDTH, height: composition.height ?? HEIGHT }
+}
+
+// Registers each brand font once. `source` is a URL (preview) or the font bytes (export).
+// Both files are variable fonts, so one face covers every weight from 100 to 900.
+export async function loadFonts(sources) {
+  for (const { family, source } of sources) {
+    if (family === 'Arial' || [...document.fonts].some(face => face.family.replace(/"/g, '') === family)) continue
+    const face = new FontFace(family, typeof source === 'string' ? 'url("' + source + '")' : source, { weight: '100 900' })
+    document.fonts.add(await face.load())
+  }
+}
+
+export function usedFonts(composition) {
+  const layers = (composition.scenes ?? []).flatMap(scene => scene.layers).concat(composition.layers)
+  return [...new Set(layers.map(layer => layer.fontFamily).filter(family => family && family !== 'Arial'))]
+}
 
 // 48 kHz is divisible by 30 fps, so the export has an exact sample for every edit boundary.
 export function audioPlan(composition) {
@@ -91,24 +114,67 @@ export async function loadMedia(kind, url, cors = true) {
   return video
 }
 
-function drawText(context, layer) {
-  context.font = '700 ' + layer.fontSize + 'px Arial, sans-serif'
-  context.textBaseline = 'top'
-  const lineHeight = layer.fontSize * 1.2
-  let y = 0
-  for (const paragraph of (layer.text ?? '').split('\n')) {
+function fontFor(layer) {
+  const family = layer.fontFamily && layer.fontFamily !== 'Arial' ? '"' + layer.fontFamily + '", ' : ''
+  return (layer.fontWeight ?? 700) + ' ' + layer.fontSize + 'px ' + family + 'Arial, sans-serif'
+}
+
+function wrapLines(context, text, width) {
+  const lines = []
+  for (const paragraph of text.split('\n')) {
     let line = ''
     for (const word of paragraph.split(/\s+/)) {
       const next = line ? line + ' ' + word : word
-      if (line && context.measureText(next).width > layer.width) {
-        context.fillText(line, 0, y, layer.width)
-        y += lineHeight
+      if (line && context.measureText(next).width > width) {
+        lines.push(line)
         line = word
       } else line = next
     }
-    context.fillText(line, 0, y, layer.width)
-    y += lineHeight
+    lines.push(line)
   }
+  return lines
+}
+
+function drawText(context, layer) {
+  context.font = fontFor(layer)
+  context.textBaseline = 'top'
+  context.textAlign = layer.align ?? 'left'
+  const lineHeight = layer.fontSize * 1.2
+  const x = layer.align === 'center' ? layer.width / 2 : layer.align === 'right' ? layer.width : 0
+  wrapLines(context, layer.text ?? '', layer.width)
+    .forEach((line, index) => context.fillText(line, x, index * lineHeight, layer.width))
+}
+
+// A pill fits its background to the measured text, so no width table is needed per font.
+// It is aligned horizontally inside the layer box and centered vertically in it, which lets a
+// centered anchor scale the pill around its own middle.
+export function pillBox(context, layer) {
+  context.font = fontFor(layer)
+  const padX = layer.padding ?? Math.round(layer.fontSize * 0.6)
+  const padY = Math.round(padX / 2)
+  const inner = Math.max(1, layer.width - 2 * padX)
+  const lines = wrapLines(context, layer.text ?? '', inner)
+  const textWidth = Math.min(inner, Math.max(0, ...lines.map(line => context.measureText(line).width)))
+  const lineHeight = layer.fontSize * 1.2
+  const width = Math.min(layer.width, Math.ceil(textWidth) + 2 * padX)
+  const height = Math.ceil(lines.length * lineHeight) + 2 * padY
+  const x = layer.align === 'center' ? (layer.width - width) / 2 : layer.align === 'right' ? layer.width - width : 0
+  return { x, y: (layer.height - height) / 2, width, height, padX, padY, lines, lineHeight }
+}
+
+function drawPill(context, layer) {
+  const box = pillBox(context, layer)
+  context.beginPath()
+  context.roundRect(box.x, box.y, box.width, box.height, Math.min(layer.radius, box.height / 2, box.width / 2))
+  context.fillStyle = layer.fill
+  context.fill()
+  context.fillStyle = layer.color ?? '#ffffff'
+  context.textBaseline = 'alphabetic'
+  context.textAlign = 'center'
+  // Center capitals optically: the baseline sits half a cap height below the middle of each line.
+  const cap = context.measureText('H').actualBoundingBoxAscent
+  box.lines.forEach((line, index) => context.fillText(line, box.x + box.width / 2,
+    box.y + box.padY + index * box.lineHeight + (box.lineHeight + cap) / 2, box.width - 2 * box.padX))
 }
 
 function cover(context, media, layer) {
@@ -121,11 +187,11 @@ function cover(context, media, layer) {
     sourceWidth, sourceHeight, 0, 0, layer.width, layer.height)
 }
 
-async function paintScene(canvas, background, layers, frame, assets) {
+async function paintScene(canvas, size, background, layers, frame, assets) {
   const context = canvas.getContext('2d', { alpha: false })
-  context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0)
+  context.setTransform(canvas.width / size.width, 0, 0, canvas.height / size.height, 0, 0)
   context.fillStyle = background
-  context.fillRect(0, 0, WIDTH, HEIGHT)
+  context.fillRect(0, 0, size.width, size.height)
   for (const layer of layers) {
     if (frame < layer.startFrame || frame >= layer.endFrame) continue
     const relative = frame - layer.startFrame
@@ -138,9 +204,19 @@ async function paintScene(canvas, background, layers, frame, assets) {
         await waitFor(media, 'seeked', () => { media.currentTime = time })
     }
     context.save()
-    context.translate(transform.x, transform.y)
+    // x/y always place the unscaled top-left corner; the anchor only moves the scale pivot.
+    // Without an anchor the pivot is the corner, exactly as before the field existed.
+    const anchorX = (layer.anchorX ?? 0) * layer.width
+    const anchorY = (layer.anchorY ?? 0) * layer.height
+    context.translate(transform.x + anchorX, transform.y + anchorY)
     context.scale(transform.scale, transform.scale)
+    context.translate(-anchorX, -anchorY)
     context.globalAlpha = transform.opacity
+    if (layer.kind === 'pill') {
+      drawPill(context, layer)
+      context.restore()
+      continue
+    }
     context.fillStyle = layer.fill
     context.beginPath()
     context.roundRect(0, 0, layer.width, layer.height, layer.radius)
@@ -155,26 +231,34 @@ async function paintScene(canvas, background, layers, frame, assets) {
 const transitionBuffers = new WeakMap()
 function buffersFor(canvas) {
   let buffers = transitionBuffers.get(canvas)
-  if (!buffers) {
+  // The preview canvas changes size with the frame format, so stale buffers are replaced.
+  if (!buffers || buffers[0].width !== canvas.width || buffers[0].height !== canvas.height) {
     buffers = [new OffscreenCanvas(canvas.width, canvas.height), new OffscreenCanvas(canvas.width, canvas.height)]
     transitionBuffers.set(canvas, buffers)
   }
   return buffers
 }
 
+// A carousel card is its scene painted on its own: the entry transition is replaced by a cut,
+// so each exported card starts clean. Outside transitions it equals the full-video frame.
+export function paintSceneFrame(canvas, composition, scene, relative, assets) {
+  return paintScene(canvas, frameSize(composition), scene.background, scene.layers, relative, assets)
+}
+
 // Preview and export share exactly the same scene and transition painter.
 export async function paintFrame(canvas, composition, frame, assets) {
+  const size = frameSize(composition)
   const active = activeSceneAt(composition, frame)
-  if (!active) return paintScene(canvas, composition.background, composition.layers, frame, assets)
+  if (!active) return paintScene(canvas, size, composition.background, composition.layers, frame, assets)
   const { scene, previous, relative } = active
   if (relative >= scene.transitionFrames || scene.transition === 'cut')
-    return paintScene(canvas, scene.background, scene.layers, relative, assets)
+    return paintScene(canvas, size, scene.background, scene.layers, relative, assets)
 
   // A transition begins on the incoming card. Hold the last outgoing frame instead of
   // overlapping durations, so reordering keeps the sequence and audio clock intact.
   const [from, to] = buffersFor(canvas)
-  await paintScene(from, previous?.background ?? composition.background, previous?.layers ?? [], (previous?.durationFrames ?? 1) - 1, assets)
-  await paintScene(to, scene.background, scene.layers, relative, assets)
+  await paintScene(from, size, previous?.background ?? composition.background, previous?.layers ?? [], (previous?.durationFrames ?? 1) - 1, assets)
+  await paintScene(to, size, scene.background, scene.layers, relative, assets)
   const context = canvas.getContext('2d', { alpha: false })
   const progress = relative / (scene.transitionFrames - 1)
   context.setTransform(1, 0, 0, 1, 0, 0)

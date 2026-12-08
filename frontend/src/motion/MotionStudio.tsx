@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { json, request } from './api'
 import MotionEditor from './MotionEditor'
-import { blankComposition, exampleComposition } from './defaults'
+import { FRAME_FORMATS, blankComposition, exampleComposition } from './defaults'
+import type { FrameFormat } from './defaults'
 import type { Project, Workspace } from './types'
 import './motion.css'
 import { navigate } from '../navigation'
@@ -14,6 +15,7 @@ export default function MotionStudio({ projectId }: { projectId?: string }) {
   const [workspace, setWorkspace] = useState<Workspace>()
   const [name, setName] = useState('')
   const [example, setExample] = useState(false)
+  const [format, setFormat] = useState<FrameFormat>('4:5')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +37,7 @@ export default function MotionStudio({ projectId }: { projectId?: string }) {
     const from = window.location.href
     try {
       const project = await request<Workspace>(motionPath + '/projects', json('POST', {
-        name, document: example ? exampleComposition() : blankComposition(),
+        name, document: example ? exampleComposition(format) : blankComposition(format),
       }))
       navigate(motionPath + '/' + project.project.id, from)
       setBusy(false)
@@ -51,6 +53,9 @@ export default function MotionStudio({ projectId }: { projectId?: string }) {
       <h1>Carrossel em vídeo</h1>
       <form className="motion-create" onSubmit={event => void create(event)}>
         <label>Nome do carrossel<input type="text" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>
+        <label>Formato do quadro<select value={format} onChange={event => setFormat(event.target.value as FrameFormat)}>
+          {FRAME_FORMATS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select></label>
         <label className="motion-check"><input type="checkbox" checked={example} onChange={event => setExample(event.target.checked)} /> Começar com cenas de exemplo</label>
         <button className="motion-primary" disabled={busy}>Criar carrossel</button>
       </form>

@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { API, json, request } from './api'
-import { FPS, transformAt } from './canvas.mjs'
+import { FONT_FAMILIES, FPS, transformAt } from './canvas.mjs'
 import MotionAudio from './MotionAudio'
 import MotionPreview from './MotionPreview'
 import MotionScenes from './MotionScenes'
 import NumberField from './NumberField'
-import { arrangeScenes, newLayer, upgradeComposition } from './defaults'
-import type { Asset, AudioTrack, Easing, Job, Key, Layer, Scene, Workspace } from './types'
+import { FRAME_FORMATS, arrangeScenes, formatOf, newLayer, upgradeComposition, withFormat } from './defaults'
+import type { FrameFormat } from './defaults'
+import type { Align, Asset, AudioTrack, Card, Easing, FontFamily, Job, Key, Layer, Scene, Workspace } from './types'
 
 const CLIP_LIMIT = 900
 const LAYER_LIMIT = 24
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const timeLabel = (frame: number) => (frame / FPS).toFixed(2).replace('.', ',') + ' s'
+const ORIGIN = API.replace(/\/api$/, '')
+// The anchor is the fixed point of scale; x/y keep placing the unscaled top-left corner.
+const ANCHORS = [
+  ['0,0', 'Canto superior esquerdo'], ['0.5,0', 'Topo, centro'], ['1,0', 'Canto superior direito'],
+  ['0,0.5', 'Meio, esquerda'], ['0.5,0.5', 'Centro'], ['1,0.5', 'Meio, direita'],
+  ['0,1', 'Canto inferior esquerdo'], ['0.5,1', 'Base, centro'], ['1,1', 'Canto inferior direito'],
+]
+const WEIGHTS = [400, 500, 600, 700, 800, 900]
 
 function sceneOffset(scenes: Scene[], id: string) {
   let start = 0
@@ -32,6 +41,7 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
   const [playing, setPlaying] = useState(false)
   const [job, setJob] = useState<Job | null>(null)
   const [jobId, setJobId] = useState(initial.renderJobId)
+  const [loadedCards, setCards] = useState<{ jobId: string; items: Card[] }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const playbackStart = useRef(0)
@@ -79,6 +89,17 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
     void poll()
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [jobId])
+
+  const completedId = job?.id === jobId && job?.status === 'completed' ? job.id : undefined
+  useEffect(() => {
+    if (!completedId) return
+    const controller = new AbortController()
+    // v1 documents and exports made before cards existed answer 404: the single MP4 stays available.
+    void request<Card[]>('/motion/renders/' + completedId + '/cards', { signal: controller.signal })
+      .then(items => setCards({ jobId: completedId, items })).catch(() => {})
+    return () => controller.abort()
+  }, [completedId])
+  const cards = loadedCards && loadedCards.jobId === completedId ? loadedCards.items : []
 
   function togglePlay() {
     const start = frame === composition.durationFrames - 1 ? 0 : frame
@@ -216,6 +237,8 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
   const limit = layers.length >= LAYER_LIMIT || busy
   let inspector: ReactNode = null
   if (selected && position) {
+    const typed = selected.kind === 'text' || selected.kind === 'pill'
+    const anchor = (selected.anchorX ?? 0) + ',' + (selected.anchorY ?? 0)
     const span = selected.endFrame - selected.startFrame
     const lastKey = selected.keys.at(-1)?.frame ?? 0
     const endLimit = selected.kind === 'video' && source
@@ -232,12 +255,37 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
         <NumberField label="Largura" value={selected.width} min={1} max={2160} onChange={width => updateLayer({ width })} />
         <NumberField label="Altura" value={selected.height} min={1} max={3840} onChange={height => updateLayer({ height })} />
         {selected.kind !== 'text' && <NumberField label="Cantos" value={selected.radius} min={0} max={540} onChange={radius => updateLayer({ radius })} />}
-        {selected.kind === 'text' && <NumberField label="Tamanho da fonte" value={selected.fontSize} min={8} max={400} onChange={fontSize => updateLayer({ fontSize })} />}
-        {(selected.kind === 'text' || selected.kind === 'shape') && <label>Cor<input type="color" value={selected.fill} onChange={event => updateLayer({ fill: event.target.value })} /></label>}
+        {typed && <NumberField label="Tamanho da fonte" value={selected.fontSize} min={8} max={400} onChange={fontSize => updateLayer({ fontSize })} />}
+        {(typed || selected.kind === 'shape') && <label>{selected.kind === 'pill' ? 'Fundo' : 'Cor'}<input type="color" value={selected.fill} onChange={event => updateLayer({ fill: event.target.value })} /></label>}
+        {selected.kind === 'pill' && <label>Cor do texto<input type="color" value={selected.color ?? '#ffffff'} onChange={event => updateLayer({ color: event.target.value })} /></label>}
+        {selected.kind === 'pill' && <NumberField label="Margem lateral" value={selected.padding ?? Math.round(selected.fontSize * 0.6)} min={0} max={400}
+          onChange={padding => updateLayer({ padding })} />}
         {selected.kind === 'video' && source && <NumberField label="Início no vídeo" value={selected.sourceStartFrame} min={0}
           max={source.durationFrames - span} onChange={sourceStartFrame => updateLayer({ sourceStartFrame })} />}
       </div>
-      {selected.kind === 'text' && <label>Texto<textarea maxLength={500} rows={3} value={selected.text ?? ''} onChange={event => updateLayer({ text: event.target.value })} /></label>}
+      {typed && <label>Texto<textarea maxLength={500} rows={3} value={selected.text ?? ''} onChange={event => updateLayer({ text: event.target.value })} /></label>}
+      {typed && <div className="motion-fields">
+        <label>Fonte<select value={selected.fontFamily ?? 'Arial'}
+          onChange={event => updateLayer({ fontFamily: event.target.value === 'Arial' ? undefined : event.target.value as FontFamily })}>
+          {FONT_FAMILIES.map(family => <option key={family} value={family}>{family}</option>)}
+        </select></label>
+        <label>Peso<select value={selected.fontWeight ?? 700}
+          onChange={event => updateLayer({ fontWeight: Number(event.target.value) === 700 ? undefined : Number(event.target.value) })}>
+          {WEIGHTS.map(weight => <option key={weight} value={weight}>{weight}</option>)}
+        </select></label>
+        <label>Alinhamento<select value={selected.align ?? 'left'}
+          onChange={event => updateLayer({ align: event.target.value === 'left' ? undefined : event.target.value as Align })}>
+          <option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option>
+        </select></label>
+      </div>}
+      <label>Âncora da escala<select value={anchor}
+        onChange={event => {
+          const [anchorX, anchorY] = event.target.value.split(',').map(Number)
+          updateLayer(anchorX === 0 && anchorY === 0 ? { anchorX: undefined, anchorY: undefined } : { anchorX, anchorY })
+        }}>
+        {!ANCHORS.some(([value]) => value === anchor) && <option value={anchor}>Personalizada ({anchor})</option>}
+        {ANCHORS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
       <h2>Quadros-chave</h2>
       <div className="motion-keys">{selected.keys.map(item => <button type="button" key={item.frame} aria-pressed={item.frame === relative}
         onClick={() => { setPlaying(false); setFrame(offset + selected.startFrame + item.frame) }}>{selected.startFrame + item.frame}</button>)}</div>
@@ -267,7 +315,9 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
     </header>
     {error && <p className="motion-error" role="alert">{error}</p>}
     {job && job.id === jobId && <div className="motion-job" role="status">
-      {job.status === 'completed' && <><span>MP4 pronto{dirty && ' da revisão salva'}</span><a href={API + '/motion/renders/' + job.id}>Salvar MP4</a></>}
+      {job.status === 'completed' && <><span>MP4 pronto{dirty && ' da revisão salva'}</span><a href={API + '/motion/renders/' + job.id}>Salvar MP4</a>
+        {cards.length > 0 && <span className="motion-cards">Cards do carrossel:{cards.map(card =>
+          <a key={card.index} href={ORIGIN + card.video} title={card.name + ' (' + timeLabel(card.durationFrames) + ')'}>{card.index}</a>)}</span>}</>}
       {activeJob && <><span>{job.status === 'queued' ? 'Na fila' : 'Renderizando'}</span><progress max={100} value={job.progress} /><button onClick={() => void cancel()}>Cancelar</button></>}
       {job.status === 'failed' && <span>{job.errorMessage ?? 'O render falhou.'}</span>}
       {job.status === 'cancelled' && <span>Render cancelado.</span>}
@@ -280,8 +330,9 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
         <h2>Camadas</h2>
         <div className="motion-actions">
           <button disabled={limit} onClick={() => addLayer('text')}>Texto</button>
+          <button disabled={limit} onClick={() => addLayer('pill')}>Pílula</button>
           <button disabled={limit} onClick={() => addLayer('shape')}>Forma</button>
-          <label className="motion-upload">Imagem ou vídeo<input type="file" accept="image/png,image/jpeg,video/mp4" disabled={limit} onChange={event => void handleUpload(event)} /></label>
+          <label className="motion-upload">Imagem, SVG ou vídeo<input type="file" accept="image/png,image/jpeg,image/svg+xml,.svg,video/mp4" disabled={limit} onChange={event => void handleUpload(event)} /></label>
         </div>
         {workspace.assets.some(asset => asset.kind !== 'audio') && <label>Arquivos do projeto<select value="" disabled={limit} onChange={event => {
           const asset = workspace.assets.find(item => item.id === event.target.value)
@@ -295,6 +346,11 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
           <button disabled={layers[0]?.id === selected.id} onClick={() => reorder(-1)}>Descer</button>
           <button onClick={removeLayer}>Excluir</button>
         </div>}
+        <h2>Quadro</h2>
+        <label>Formato<select value={formatOf(composition)}
+          onChange={event => setComposition(value => withFormat(value, event.target.value as FrameFormat))}>
+          {FRAME_FORMATS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select></label>
         {composition.version === 1 && <>
         <h2>Composição</h2>
         <NumberField label="Duração (quadros)" value={composition.durationFrames} min={minDuration} max={CLIP_LIMIT}

@@ -76,6 +76,8 @@ Current contracts and versions:
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;
 - `clipforge.motion-document` v2, with v1 read, save and silent render compatibility;
+  optional frame size, layer anchor, text font/weight/align and the `pill` kind
+  in both versions, omitted when absent so older revisions render unchanged;
 - editorial editing Skill v1.13.0;
 - editorial rubric v1.0.0.
 

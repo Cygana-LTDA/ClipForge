@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { API } from './api'
-import { AUDIO_RATE, FPS, HEIGHT, WIDTH, activeSceneAt, audioPlan, audioVolumeAt, loadMedia, paintFrame, transformAt } from './canvas.mjs'
+import { AUDIO_RATE, FPS, activeSceneAt, audioPlan, audioVolumeAt, frameSize, loadFonts, loadMedia, paintFrame, transformAt, usedFonts } from './canvas.mjs'
 import type { Asset, Composition, Layer, Transform } from './types'
 
 type Props = {
@@ -16,7 +16,13 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   const chain = useRef(Promise.resolve())
   const drag = useRef<{ pointerId: number; x: number; y: number; from: Transform; mode: 'move' | 'resize' } | null>(null)
   const [media, setMedia] = useState(new Map<string, HTMLImageElement | HTMLVideoElement>())
+  const [fontsReady, setFontsReady] = useState(0)
   const [error, setError] = useState('')
+  const { width: WIDTH, height: HEIGHT } = frameSize(composition)
+  // The preview canvas keeps the document proportion at a third of its export width.
+  const previewWidth = 360
+  const previewHeight = Math.round(previewWidth * HEIGHT / WIDTH)
+  const fontKey = usedFonts(composition).join('|')
   const [audioError, setAudioError] = useState('')
   const audioId = composition.audio?.assetId
   const mediaPath = API + '/motion/projects/' + projectId + '/assets/'
@@ -37,6 +43,16 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   }, [projectId, sources])
 
   useEffect(() => {
+    if (!fontKey) return
+    let active = true
+    // Brand fonts come from the local API (the same files the export embeds). Repaint once they load.
+    void loadFonts(fontKey.split('|').map(family => ({ family, source: API + '/motion/fonts/' + encodeURIComponent(family) })))
+      .then(() => { if (active) setFontsReady(value => value + 1) })
+      .catch(() => { if (active) setError('Uma fonte do kit não abriu na prévia.') })
+    return () => { active = false }
+  }, [fontKey])
+
+  useEffect(() => {
     let active = true
     // Seeking an HTML video is asynchronous. Serialize paints and skip outdated requests.
     chain.current = chain.current.then(async () => {
@@ -44,7 +60,7 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
       await paintFrame(canvas.current, composition, frame, media)
     }).catch(() => { if (active) setError('Não foi possível mostrar o quadro.') })
     return () => { active = false }
-  }, [composition, frame, media])
+  }, [composition, frame, media, fontsReady, previewHeight])
 
   const track = useMemo(() => audioPlan(composition), [composition])
   useEffect(() => {
@@ -68,6 +84,13 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   const visibleScene = !active || (active.scene.id === sceneId && active.relative >= active.scene.transitionFrames)
   const position = selected && !playing && visibleScene && relative >= selected.startFrame && relative < selected.endFrame
     ? transformAt(selected.keys, relative - selected.startFrame) : undefined
+  // Scaled box on the frame. The anchor is the fixed point of the scale, as in the painter.
+  const box = position && selected && {
+    left: position.x + (selected.anchorX ?? 0) * selected.width * (1 - position.scale),
+    top: position.y + (selected.anchorY ?? 0) * selected.height * (1 - position.scale),
+    width: selected.width * position.scale,
+    height: selected.height * position.scale,
+  }
 
   function begin(event: PointerEvent<HTMLButtonElement>, mode: 'move' | 'resize') {
     if (!position) return
@@ -82,8 +105,9 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
     const dx = (event.clientX - gesture.x) * WIDTH / bounds.width
     const dy = (event.clientY - gesture.y) * HEIGHT / bounds.height
     if (gesture.mode === 'resize') {
-      const horizontal = dx / selected.width
-      const vertical = dy / selected.height
+      // The handle moves (1 - anchor) of the size change; a centered anchor grows both ways.
+      const horizontal = dx / (selected.width * Math.max(0.5, 1 - (selected.anchorX ?? 0)))
+      const vertical = dy / (selected.height * Math.max(0.5, 1 - (selected.anchorY ?? 0)))
       const delta = Math.abs(horizontal) >= Math.abs(vertical) ? horizontal : vertical
       onMove({ scale: Number(Math.max(0.05, Math.min(4, gesture.from.scale + delta)).toFixed(2)) })
       return
@@ -97,16 +121,15 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   return <div className="motion-preview">
     {audioId && <audio key={audioId} ref={audioElement} preload="auto" src={mediaPath + audioId}
       onCanPlay={() => setAudioError('')} onError={() => setAudioError('A trilha não abriu na prévia.')} />}
-    <div className="motion-stage" ref={stage}>
-      <canvas aria-label="Prévia vertical da composição" width={360} height={640} ref={canvas} />
-      {position && selected && <>
+    <div className="motion-stage" ref={stage} style={{ aspectRatio: WIDTH + ' / ' + HEIGHT }}>
+      <canvas aria-label={'Prévia da composição em ' + WIDTH + ' × ' + HEIGHT} width={previewWidth} height={previewHeight} ref={canvas} />
+      {box && selected && <>
         <button type="button" className="motion-selection" aria-label={'Arrastar ' + selected.name}
-          style={{ left: position.x / WIDTH * 100 + '%', top: position.y / HEIGHT * 100 + '%',
-            width: selected.width * position.scale / WIDTH * 100 + '%', height: selected.height * position.scale / HEIGHT * 100 + '%' }}
+          style={{ left: box.left / WIDTH * 100 + '%', top: box.top / HEIGHT * 100 + '%',
+            width: box.width / WIDTH * 100 + '%', height: box.height / HEIGHT * 100 + '%' }}
           onPointerDown={event => begin(event, 'move')} onPointerMove={move} onLostPointerCapture={() => { drag.current = null }} />
         <button type="button" className="motion-resize" aria-label={'Redimensionar ' + selected.name}
-          style={{ left: (position.x + selected.width * position.scale) / WIDTH * 100 + '%',
-            top: (position.y + selected.height * position.scale) / HEIGHT * 100 + '%' }}
+          style={{ left: (box.left + box.width) / WIDTH * 100 + '%', top: (box.top + box.height) / HEIGHT * 100 + '%' }}
           onPointerDown={event => begin(event, 'resize')} onPointerMove={move} onLostPointerCapture={() => { drag.current = null }} />
       </>}
     </div>
