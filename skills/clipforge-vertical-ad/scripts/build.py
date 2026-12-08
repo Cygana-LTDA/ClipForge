@@ -992,7 +992,9 @@ def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
     re-encoded, so a new mix (music.py) cannot shift or alter the picture."""
     out.parent.mkdir(parents=True, exist_ok=True)
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
-               "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)])
+               "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)])
+    # apad: a mix a few samples short of the picture (ed.total rounded to 4 decimals, e.g. 1153 frames
+    # = 38.43333 s -> 38.4333 s) made -shortest drop the last 2 frames; padded audio ends with the video.
     return out
 
 

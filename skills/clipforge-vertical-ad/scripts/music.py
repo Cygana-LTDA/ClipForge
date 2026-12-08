@@ -565,7 +565,7 @@ def cmd_apply(args) -> int:
         return 2
     install_signal_handlers()
     progress(0)
-    ed = adlib.load_edit(args.edit)
+    ed = adlib.load_edit(args.edit, hook=args.hook) if getattr(args, "hook", None) else adlib.load_edit(args.edit)
     work = Path(args.work).resolve()
     if not (work / "timing.js").exists():
         raise SystemExit(f"{work / 'timing.js'} not found: run the build first (anchors need the word timings)")
@@ -655,6 +655,7 @@ def main() -> int:
     a.add_argument("--output", required=True)
     a.add_argument("--json", action="store_true")
     a.add_argument("--dir", help="catalog folder for track ids (default Clips/_trilhas)")
+    a.add_argument("--hook", help="hook version (edit.json hooks[]): its timing; pass --work WORK/hooks/<id>")
     args = ap.parse_args()
     # the app reads stdout as UTF-8 (PROGRESS lines, the --json line, Portuguese file names)
     for stream in (sys.stdout, sys.stderr):
