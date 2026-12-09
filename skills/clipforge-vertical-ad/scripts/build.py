@@ -352,6 +352,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
         # additive keys, only when they differ from the approved ad (timing.js of ads is unchanged)
         timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
     timing.update(layout_keys(ed))
+    add_picture_timing(ed, timing)
     (work / "words.json").write_text(json.dumps(timing["words"], ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
@@ -374,6 +375,52 @@ def layout_keys(ed: adlib.Edit) -> dict:
     if declared and SAFE_LAYOUT_DESTINATIONS & set(declared):
         return {"safeLayout": True}
     return {}
+
+
+def take_picture_timing(k: adlib.Take) -> dict:
+    """TIMING.takes[i].picture: where the take's IMAGE comes from, exactly as build_plates cuts it.
+    {"source", "start"} for every take (its own source and start when it has no takes[].picture),
+    plus "freeze": true or "end" + "speed" {"from", "to"} (from == to: constant speed). The values
+    are the edit's own floats, unrounded, so engine.js srcTime(t) lands on the plate's frame times."""
+    pic = {"source": k.video_source, "start": k.video_start}
+    if k.video_freeze:
+        pic["freeze"] = True
+    ramp = k.video_ramp
+    if ramp:
+        pic["end"] = ramp["end"]
+        pic["speed"] = {"from": ramp["from"], "to": ramp["to"]}
+    return pic
+
+
+def add_picture_timing(ed: adlib.Edit, timing: dict) -> dict:
+    """Source time of every output frame for the overlay (2026-12-09, Shiva Switch part 2: the boot
+    stopwatch rebuilt the output -> raw mapping by hand and interpolated straight over a curved
+    ramp). Adds TIMING.lead (the intro frames shown by the first plate, seconds) and
+    TIMING.takes[i].picture (take_picture_timing); engine.js srcTime(t) reads them."""
+    timing["lead"] = int(round(ed.lead * ed.fps)) / ed.fps
+    by_id = {k.id: k for k in ed.takes}
+    for t in timing["takes"]:
+        t["picture"] = take_picture_timing(by_id[t["id"]])
+    return timing
+
+
+def refresh_picture_timing(ed: adlib.Edit, path: Path) -> None:
+    """Rewrite the overlay's timing.js only when its picture keys no longer match the edit: a
+    changed picture.speed or picture.start needs no words stage (it moves no word), but --stages
+    overlay must still hand the new curve to the page. Untouched files keep their bytes, and so
+    does a timing.js written before these keys existed (no "lead"): the words stage adds them."""
+    try:
+        timing = json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
+    except (ValueError, IndexError):
+        return
+    if not isinstance(timing, dict) or "lead" not in timing:
+        return
+    if [t.get("id") for t in timing.get("takes", [])] != [k.id for k in ed.takes]:
+        return                      # stale takes: preview/build regenerate the words stage first
+    before = json.dumps(timing, sort_keys=True)
+    add_picture_timing(ed, timing)
+    if json.dumps(timing, sort_keys=True) != before:
+        adlib.write_js(path, "TIMING", timing)
 
 
 def load_timing(ed: adlib.Edit, work: Path):
@@ -428,6 +475,51 @@ def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
     return html
 
 
+LOGO_DEFAULT = "vertical"
+# Appended to brand.css when the template's logo is a variant (edit.json `logo` or brand.json
+# logos.onDark): on 01/12 the all-red logo lost contrast over the template's red glows, and on 07/12
+# the rule became the all-red logo on a dark background with the red glow moved away from it, not
+# another version of the logo. So the brand flash gets a dark halo instead of the red one and the
+# end card's red glow moves down, behind the title and button. !important: the flash halo is an
+# inline style and the template's own #endbg rule comes after brand.css.
+LOGO_VARIANT_CSS = (
+    "/* logo variant (edit.json logo / brand.json logos.onDark): dark halo, red glow away from the logo */\n"
+    "#logoFlash>div{background:radial-gradient(circle,rgba(var(--bgRgb),.85),transparent 62%) !important}\n"
+    "#endbg{background:radial-gradient(800px 800px at 50% 62%,rgba(var(--accentRgb),.34),transparent 70%),"
+    "radial-gradient(1200px 900px at 50% 100%,rgba(var(--accentDeepRgb),.28),transparent 70%),var(--bg) !important}\n")
+
+
+def overlay_logo_key(ed: adlib.Edit, logos: dict) -> str:
+    """Key of brand.json `logos` shown by the template (#logoFlash, #eLogo): the edit's `logo`, else
+    the kit's `onDark` (the variant for the dark backgrounds of the template), else `vertical`. Kits
+    without `onDark` and edits without `logo` keep the logo every approved video used."""
+    files = {k: v for k, v in logos.items() if k != "onDark"}
+    default = logos.get("onDark", LOGO_DEFAULT)
+    if default not in files:
+        raise ValueError(f"brand {ed.data['brand']}: logos.onDark {default!r} is not a logo of the kit ({', '.join(files)})")
+    key = ed.data.get("logo", default)
+    if key not in files:
+        raise ValueError(f"edit.json logo {key!r}: the {ed.data['brand']} kit has the logos {', '.join(files)}")
+    return key
+
+
+def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
+    """Brand logos of the overlay page: logo-vertical.svg is the logo the template shows
+    (overlay_logo_key), logo-symbol.svg the icon, and every logo of the kit is also copied to
+    logos/<key>.svg so a scene.html can use another one (<img src="logos/red.svg">) instead of
+    pasting the SVG (Shiva 09/12). Returns the key shown."""
+    key = overlay_logo_key(ed, logos)
+    shutil.copy2(brand_dir / logos[key], ov / "logo-vertical.svg")
+    shutil.copy2(brand_dir / logos["symbol"], ov / "logo-symbol.svg")
+    folder = ov / "logos"
+    shutil.rmtree(folder, ignore_errors=True)       # a previous build of another kit left its own logos
+    folder.mkdir()
+    for k, name in logos.items():
+        if k != "onDark":
+            shutil.copy2(brand_dir / name, folder / f"{k}{Path(name).suffix}")
+    return key
+
+
 def stage_overlay(ed: adlib.Edit, work: Path):
     d = ed.data
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
@@ -437,14 +529,15 @@ def stage_overlay(ed: adlib.Edit, work: Path):
                     ignore=shutil.ignore_patterns("__pycache__"))
     brand_dir = adlib.SKILL_DIR / "brands" / d["brand"]
     b = json.loads((brand_dir / "brand.json").read_text(encoding="utf-8"))
-    for key, name in (("vertical", "logo-vertical.svg"), ("symbol", "logo-symbol.svg")):
-        shutil.copy2(brand_dir / b["logos"][key], ov / name)
+    logo = stage_logos(ed, brand_dir, b["logos"], ov)
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
     colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name), encoding="utf-8")
+    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else ""),
+                                  encoding="utf-8")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
+    refresh_picture_timing(ed, ov / "timing.js")
     import capstyle
     if capstyle.has_styles(ed):
         # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
@@ -709,6 +802,48 @@ def nearest_frames(times: list[float], pts: list[float]) -> list[int]:
     return out
 
 
+def _select_expr(indices: list[int]) -> str:
+    """FFmpeg select expression true for the sorted, distinct frame numbers `indices`; runs of
+    consecutive numbers become one between() (the ~1x tail of a ramp easing down)."""
+    terms, i = [], 0
+    while i < len(indices):
+        j = i
+        while j + 1 < len(indices) and indices[j + 1] == indices[j] + 1:
+            j += 1
+        terms.append(f"eq(n,{indices[i]})" if i == j else f"between(n,{indices[i]},{indices[j]})")
+        i = j + 1
+    return "+".join(terms)
+
+
+def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], cut: list[str],
+                          tmp_dir: Path) -> tuple[list[Path], list[int]]:
+    """(PNG per distinct picked frame, index into them per output frame) for a native ramp faster
+    than RAMP_MAX_SPEED. The passthrough of the <= 4x path writes one 1080x1920 PNG per decoded
+    frame: at 8x over a 7.5 s take that is 3600 PNGs (~10 GB) and as many tonemaps. Here a first
+    pass only decodes and reads every frame's time (showinfo, no filter: the plate filter without
+    fps= keeps the timestamps), the picks are made on those times exactly as in the <= 4x path, and
+    a second pass selects just those frames by number before the plate filter. Both passes cut the
+    same span with the same options, so `n` of select counts the same frames showinfo listed."""
+    r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo",
+                   "-fps_mode", "passthrough", "-f", "null", "-"])
+    # (time, frame number) sorted by time; select's n is showinfo's n (decode output order)
+    frames = sorted((float(m.group(2)), int(m.group(1))) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
+    if not frames:
+        raise RuntimeError(f"take {k.id}: no frame decoded for the ramp")
+    picks = [frames[i][1] for i in nearest_frames(times, [t for t, _ in frames])]
+    keep = sorted(set(picks))
+    # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
+    script = tmp_dir / "select.txt"
+    script.write_text(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}", encoding="utf-8")
+    adlib.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
+               str(tmp_dir / "f%05d.png")])
+    hi = sorted(tmp_dir.glob("f*.png"))
+    if len(hi) != len(keep):
+        raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames, {len(keep)} were selected")
+    slot = {n: i for i, n in enumerate(keep)}
+    return hi, [slot[n] for n in picks]
+
+
 def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path,
                post_vf: str = "") -> None:
     """Plate of a speed-ramp picture: output frame n shows the source at picture.start +
@@ -719,14 +854,17 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
     span = ramp["end"] - k.video_start
     times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
     native = ramp_is_native(ramp)
-    adlib.log(f"take {k.id}: rampa de {ramp['from']:g}x a {ramp['to']:g}x, "
+    adlib.log(f"take {k.id}: " + (f"velocidade constante {ramp['from']:g}x, " if ramp["from"] == ramp["to"] else
+                                  f"rampa de {ramp['from']:g}x a {ramp['to']:g}x, ")
               + ("quadros nativos da fonte" if native else f"interpolada a {RAMP_FPS} qps"))
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True)
     try:
         cut = ["-ss", f"{k.video_start:.4f}", "-t", f"{span + 0.15:.4f}", "-i", src, "-an"]
-        if native:
+        if native and max(ramp["from"], ramp["to"]) > adlib.RAMP_MAX_SPEED:
+            hi, picks = _sparse_native_frames(k, vf, ed.fps, times, cut, tmp_dir)
+        elif native:
             # passthrough: one PNG per decoded frame, no fps= resampling; showinfo gives each
             # frame's time after the seek, so a variable-rate phone file is picked by time, not index
             r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,

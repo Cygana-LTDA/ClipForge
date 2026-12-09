@@ -71,7 +71,9 @@ public sealed record VerticalAdCaptionOutline(bool None, double Width, string? C
 public sealed record VerticalAdCaptionShadow(string? Preset, double? X, double? Y, double? Blur, string? Color);
 
 /// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
-/// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
+/// <paramref name="Start"/> seconds while its audio, words and captions stay its own. A speed ramp has
+/// <paramref name="SpeedFrom"/> != <paramref name="SpeedTo"/>; the constant form (<c>"speed": 8</c>) is read as
+/// <paramref name="SpeedFrom"/> == <paramref name="SpeedTo"/>, like adlib.validate_constant_speed.</summary>
 public sealed record VerticalAdPicture(string Source, double Start, bool Freeze = false, double? End = null,
     double? SpeedFrom = null, double? SpeedTo = null);
 
@@ -138,7 +140,8 @@ public sealed record VerticalAdEdit(
     VerticalAdGrade GradeSettings,
     IReadOnlyList<VerticalAdHook> Hooks,
     bool CaptionsFitSafe = false,
-    VerticalAdCaptionStyle? CaptionStyle = null)
+    VerticalAdCaptionStyle? CaptionStyle = null,
+    string? Logo = null)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -170,6 +173,9 @@ public static class VerticalAdEditContract
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
     // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
     public const double OrganicEndCardMin = 1.5, OrganicEndCardMax = 2.5, OrganicEndCardDefault = 2.0;
+    // adlib.RAMP_MAX_SPEED / RAMP_MAX_NATIVE_SPEED: takes[].picture.speed ceiling with a part below 1x (motion
+    // interpolated) and when the speed never goes below 1x (native frames, constant speed included).
+    public const double RampMaxSpeed = 4, RampMaxNativeSpeed = 30;
     // adlib.GRADE_ADJUST ranges.
     private static readonly (string Key, double Min, double Max)[] GradeAdjust =
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
@@ -188,6 +194,7 @@ public static class VerticalAdEditContract
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
+    private static readonly Regex LogoKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
 
     public static VerticalAdParseResult<VerticalAdEdit> Parse(string json)
     {
@@ -207,6 +214,16 @@ public static class VerticalAdEditContract
         edit.Colors.Keys.Where(key => !kitKeys.Contains(key)).Order(StringComparer.Ordinal)
             .Select(key => new VerticalAdContractError("unknown_color_key", $"$.colors.{key}",
                 $"O kit \"{edit.Brand}\" não define a cor \"{key}\" (chaves do kit: {string.Join(", ", kitKeys.Order(StringComparer.Ordinal))}).")).ToArray();
+
+    /// <summary>
+    /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
+    /// than <c>onDark</c>), the same rule as <c>build.overlay_logo_key</c>.
+    /// </summary>
+    public static IReadOnlyList<VerticalAdContractError> ValidateLogo(VerticalAdEdit edit, IReadOnlyCollection<string> kitLogos) =>
+        edit.Logo is null || kitLogos.Contains(edit.Logo)
+            ? []
+            : [new VerticalAdContractError("unknown_logo", "$.logo",
+                $"O kit \"{edit.Brand}\" não tem o logotipo \"{edit.Logo}\" (logotipos do kit: {string.Join(", ", kitLogos.Order(StringComparer.Ordinal))}).")];
 
     /// <summary>Frame-exact output positions: each take is rounded to whole frames and the end is re-derived from them.</summary>
     public static VerticalAdTimeline ComputeTimeline(VerticalAdEdit edit)
@@ -264,6 +281,7 @@ public static class VerticalAdEditContract
         var grade = gradeSettings.Preset;
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
+        var logo = ReadLogo(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
@@ -354,7 +372,8 @@ public static class VerticalAdEditContract
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
-            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle);
+            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
+            logo);
     }
 
     /// <summary>
@@ -386,6 +405,23 @@ public static class VerticalAdEditContract
             reader.Error("organic_end_card_range", "$.endCard.seconds",
                 $"Na variante orgânica a tela final tem de {OrganicEndCardMin} a {OrganicEndCardMax} s (ou use \"none\").");
         return (seconds, "card");
+    }
+
+    /// <summary>
+    /// adlib.validate_logo (2026-12-09, v1 and v2): <c>logo</c> names a key of the kit's <c>logos</c> the template shows
+    /// instead of the kit default (<c>logos.onDark</c>, else <c>vertical</c>). Only the shape is checked here; the kit
+    /// itself is checked by <see cref="ValidateLogo"/>, like <c>colors</c>.
+    /// </summary>
+    private static string? ReadLogo(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("logo", out var element)) return null;
+        var logo = reader.ReadString(element, "$.logo", 64, allowNull: false);
+        if (logo is not null && (!LogoKeyRegex.IsMatch(logo) || logo == "onDark"))
+        {
+            reader.Error("invalid_logo", "$.logo", "logo deve ser o nome de um logotipo do kit da marca (ex.: \"red\").");
+            return null;
+        }
+        return logo;
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)
@@ -729,8 +765,8 @@ public static class VerticalAdEditContract
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
         // adlib.validate_picture: speed {from, to = 1} and end go together, not with freeze. from < to is
         // the slow motion easing in, from > to the fast run slowing down to `to` on the cut (Cygana
-        // 08/12); from == to is not a ramp. The span-versus-duration check needs the take length and
-        // stays in adlib.check_ramp.
+        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12). The
+        // span-versus-duration check needs the take length and stays in adlib.check_ramp.
         double? end = null, speedFrom = null, speedTo = null;
         var hasSpeed = ContractReader.Has(element, "speed");
         if (hasSpeed != ContractReader.Has(element, "end"))
@@ -741,17 +777,32 @@ public static class VerticalAdEditContract
             end = reader.OptionalNumber(element, "end", path + ".end", 0, 86_400);
             if (end is not null && start is not null && end <= start)
                 reader.Error("end_before_start", path + ".end", "picture.end deve ser maior que picture.start.");
-            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Object)
+            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Number)
+            {
+                // adlib.validate_constant_speed: "speed": 8 is a constant speed, read as from == to. Below 1x it
+                // is interpolated and stays within RampMaxSpeed, which (0, RampMaxNativeSpeed] already implies.
+                speedFrom = speedTo = reader.ReadNumber(speed, path + ".speed", 0, RampMaxNativeSpeed, exclusiveMinimum: true, allowNull: false);
+            }
+            else if (speed.ValueKind == JsonValueKind.Object)
             {
                 foreach (var property in speed.EnumerateObject())
                     if (property.Name is not ("from" or "to"))
                         reader.Error("unknown_field", path + ".speed." + property.Name, "speed aceita apenas from e to.");
-                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, 4, exclusiveMinimum: true);
-                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, 4, exclusiveMinimum: true) ?? 1.0;
+                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, RampMaxNativeSpeed, exclusiveMinimum: true);
+                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, RampMaxNativeSpeed, exclusiveMinimum: true) ?? 1.0;
                 if (speedFrom is not null && speedFrom == speedTo)
-                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to.");
+                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to (velocidade constante é um número, \"speed\": 8).");
+                // adlib.validate_picture: a ramp that never goes below 1x picks native frames and may reach
+                // RampMaxNativeSpeed; a ramp with a slow part is interpolated and keeps the RampMaxSpeed ceiling.
+                if (speedFrom is not null && Math.Min(speedFrom.Value, speedTo.Value) < 1)
+                {
+                    if (speedFrom > RampMaxSpeed)
+                        reader.Error("out_of_range", path + ".speed.from", $"Rampa que passa abaixo de 1x vai até {RampMaxSpeed}x.");
+                    if (speedTo > RampMaxSpeed)
+                        reader.Error("out_of_range", path + ".speed.to", $"Rampa que passa abaixo de 1x vai até {RampMaxSpeed}x.");
+                }
             }
-            else reader.Error("invalid_type", path + ".speed", "speed deve ser um objeto {from, to}.");
+            else reader.Error("invalid_type", path + ".speed", "speed deve ser um número (velocidade constante) ou um objeto {from, to}.");
         }
         return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
     }

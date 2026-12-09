@@ -42,6 +42,31 @@ E estes marcos (segundos de saída; use `word('R1','x')`, `take('R2')`, `TIMING.
 
 Marcos ausentes deixam a parte correspondente parada ou escondida, sem erro.
 
+## Tempo do bruto: `srcTime(t)`
+
+Cronômetro, contador ou etiqueta de etapa sobre um plano acelerado precisa do tempo do **bruto**, não do tempo de saída. O build grava no `TIMING` a curva da imagem de cada trecho, e o `engine.js` faz a conta:
+
+- `TIMING.lead`: segundos da introdução mostrados pela primeira placa (`intro.videoLead` arredondado ao quadro).
+- `TIMING.takes[i].picture`: de onde sai a imagem do trecho, como a placa corta. `{source, start}` em todo trecho (a fonte e o início do próprio trecho quando ele não tem `picture`), mais `freeze: true` ou `end` e `speed: {from, to}` (velocidade constante: `from` = `to`).
+- `srcTime(t)` devolve `{take, source, time, frame}` do quadro na tela no segundo de saída `t`: `time` é o segundo do arquivo `source` (id de `sources`) que a placa pediu nesse quadro, e `frame` é o quadro dentro do trecho (negativo na introdução mostrada pela primeira placa). Segue a placa exatamente: rampa curva, velocidade constante, congelado e a introdução da primeira placa. Placas de quadros nativos (rampa que nunca fica abaixo de 1x) mostram o quadro da fonte mais próximo de `time`, a no máximo meio quadro da fonte. Devolve `null` na tela preta da introdução, na tela final e com um `timing.js` gerado antes de 09/12 (rode a etapa `words` de novo).
+- O teste `tests/test_src_time.py` confere `srcTime` contra `adlib.ramp_times` quadro a quadro, no Node.
+
+Exemplo: o cronômetro do console ligando, da Parte 2 do Shiva Switch, sem a tabela `SEG` feita à mão (que interpolava reto sobre a rampa curva):
+
+```js
+const HAND = 10.55;                 // segundo do bruto b0326 em que o Bidu entrega o console
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function scene(t) {
+  const st = srcTime(t);            // {take, source, time, frame} ou null
+  const running = st && st.source === 'b0326' && st.time >= HAND && t < take('H');
+  if (running) {
+    const k = TIMING.takes.find(x => x.id === st.take), sp = k.picture.speed;
+    $('p2TimerTxt').innerHTML = mmss(st.time - HAND) + (sp ? ` <span class="fast">· ${sp.from}x</span>` : '');
+  }
+  S($('p2Timer'), running ? 1 : 0);
+}
+```
+
 ## Catálogo
 
 ### `Scenes.floorplan`: planta de escritório (AtomX)

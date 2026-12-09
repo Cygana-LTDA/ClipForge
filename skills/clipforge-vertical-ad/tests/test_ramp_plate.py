@@ -6,6 +6,7 @@ assembled with the concat demuxer (`duration 1/fps`, then fps=): one frame repea
 skipped every ~6 frames. Now output frame n must be exactly the frame picked for ramp_times[n]."""
 import shutil
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -80,3 +81,52 @@ def test_slow_ramp_interpolates_without_repeats_or_skips(tmp_path):
     assert steps.min() > 0.5 * STEP * SRC_FPS * 0.25 / FPS     # never a repeated frame
     # the old concat repeated a frame and then skipped one: a step of ~2x the expected one
     assert (np.abs(steps - np.diff(want)) < 1.5).all()
+
+
+def _sparse_calls(monkeypatch):
+    """Wrap adlib.run and count the PNGs the select pass of build._sparse_native_frames writes."""
+    calls, written = [], []
+    real = adlib.run
+
+    def run(cmd, *a, **kw):
+        calls.append(cmd)
+        r = real(cmd, *a, **kw)
+        if "-/filter:v" in cmd:
+            written.append(len(list(Path(cmd[-1]).parent.glob("f*.png"))))
+        return r
+    monkeypatch.setattr(adlib, "run", run)
+    return calls, written
+
+
+def test_constant_8x_picks_every_16th_native_frame(tmp_path, monkeypatch):
+    # Shiva 09/12 ("speed": 8): past 4x the plate decodes the span once to read the frame times and
+    # writes only the picked frames (select), never one PNG per decoded frame
+    calls, written = _sparse_calls(monkeypatch)
+    start, frames, speed = 0.05, 9, 8.0
+    end = start + speed * frames / FPS
+    pos, times = _plate(tmp_path, start, end, frames, speed, speed)
+    assert not any("minterpolate" in " ".join(c) for c in calls)
+    assert any(c[-1] == "-" and "showinfo" in c for c in calls)          # the time-only pass
+    assert written == [frames]                                           # 9 PNGs, not ~150
+    assert len(pos) == frames
+    want = [STEP * (round(start * SRC_FPS) + round(t * SRC_FPS)) + STEP / 2 for t in times]
+    assert np.abs(pos - want).max() < 1.0                 # every frame is exactly its native pick
+    assert (np.round(np.diff(pos) / STEP) == 16).all()    # 8x at 60 -> 30 fps: 16 source frames apart
+
+
+def test_fast_native_ramp_past_4x_eases_down_without_repeats(tmp_path, monkeypatch):
+    # 12x easing down to 1x on the cut: sparse picks while fast, consecutive frames at the end
+    calls, written = _sparse_calls(monkeypatch)
+    start, frames = 0.05, 8                             # the block must stay inside the 1280 px strip
+    dur = frames / FPS
+    end = start + 8.0 * dur                                # inside (6.5, 12) x the duration
+    pos, times = _plate(tmp_path, start, end, frames, 12.0, 1.0)
+    assert len(pos) == frames and written == [frames]
+    want = [STEP * (round(start * SRC_FPS) + round(t * SRC_FPS)) + STEP / 2 for t in times]
+    assert np.abs(pos - want).max() < 1.0
+    steps = np.round(np.diff(pos) / STEP)
+    assert steps.min() >= 1 and steps[0] == 24            # 12x: 24 source frames per output frame
+
+
+def test_select_expression_merges_consecutive_frames():
+    assert build._select_expr([3, 5, 6, 7, 9]) == "eq(n,3)+between(n,5,7)+eq(n,9)"
