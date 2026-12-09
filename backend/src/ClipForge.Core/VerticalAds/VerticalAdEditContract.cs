@@ -34,7 +34,19 @@ public sealed record VerticalAdTake(
     VerticalAdFrame Frame,
     string Audio = "voice",
     VerticalAdPicture? Picture = null,
-    VerticalAdCaptionStyle? Caption = null);
+    VerticalAdCaptionStyle? Caption = null,
+    IReadOnlyList<VerticalAdRedaction>? Redact = null);
+
+/// <summary>
+/// One <c>takes[].redact</c> region (adlib.validate_redact, v1 and v2): a blur or a solid fill over part of the
+/// take's plate, under the UI layer. <see cref="Color"/> only for <c>fill</c> (null: the kit's <c>bg</c>, else black).
+/// Keys are strictly increasing in output seconds from the take start; the box is linear between keys and holds
+/// the first and the last key outside them.
+/// </summary>
+public sealed record VerticalAdRedaction(string Mode, string? Color, IReadOnlyList<VerticalAdRedactionKey> Keys);
+
+/// <summary>A keyframe of a redact region: box <c>[x, y, w, h]</c> in pixels of the 1080x1920 output frame.</summary>
+public sealed record VerticalAdRedactionKey(double At, double X, double Y, double W, double H);
 
 /// <summary>
 /// Caption placement and style (<c>captions.style</c> default and <c>takes[].caption</c> per take; capstyle.py),
@@ -144,6 +156,8 @@ public static class VerticalAdEditContract
     public static readonly string[] TakeAudio = ["voice", "ambient", "mute"];
     /// <summary>capstyle.SHADOW_PRESETS.</summary>
     public static readonly string[] CaptionShadowPresets = ["default", "soft", "strong", "none"];
+    /// <summary><c>takes[].redact[].mode</c> (adlib.REDACT_MODES).</summary>
+    public static readonly string[] RedactModes = ["blur", "fill"];
     // zones.DEFAULT_DESTINATIONS: the safe zones review.py checks when `destinations` is absent.
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
     // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
@@ -154,6 +168,8 @@ public static class VerticalAdEditContract
     private static readonly string[] HookKeys = ["id", "title", "takes", "intro", "cover", "output"];
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
+    private const int RedactMaxRegions = 8;   // adlib.REDACT_MAX_REGIONS
+    private const int RedactMaxKeys = 120;    // adlib.REDACT_MAX_KEYS
     private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
     private static readonly string[] SourceKeys = ["file", "tonemap"];
@@ -440,7 +456,9 @@ public static class VerticalAdEditContract
             {
                 // Same validation as the main takes, at the hook's own path.
                 var errors = reader.Errors.Count;
-                var holder = $"{{\"takes\": {hookTakes.GetRawText()}}}";
+                // fps travels with the takes: takes[].redact checks `at` against the frame-exact take length
+                var fpsField = root.TryGetProperty("fps", out var fpsElement) ? $"\"fps\": {fpsElement.GetRawText()}, " : "";
+                var holder = $"{{{fpsField}\"takes\": {hookTakes.GetRawText()}}}";
                 using var document = JsonDocument.Parse(holder);
                 var inner = new ContractReader();
                 takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds);
@@ -577,6 +595,7 @@ public static class VerticalAdEditContract
         }
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var index = 0;
+        var fps = RootFps(root);
         foreach (var item in items.EnumerateArray())
         {
             var path = $"$.takes[{index++}]";
@@ -626,6 +645,11 @@ public static class VerticalAdEditContract
                 else caption = ReadCaptionStyle(reader, captionElement, path + ".caption");
             }
 
+            // takes[].redact: v1 and v2 (both plates are built by build_plates)
+            IReadOnlyList<VerticalAdRedaction>? redact = null;
+            if (item.TryGetProperty("redact", out var redactElement))
+                redact = ReadRedact(reader, redactElement, path + ".redact", TakeDuration(start, end, fps));
+
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
             VerticalAdPicture? picture = null;
@@ -656,7 +680,7 @@ public static class VerticalAdEditContract
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact));
         }
         return takes;
     }
@@ -718,6 +742,119 @@ public static class VerticalAdEditContract
             else reader.Error("invalid_type", path + ".speed", "speed deve ser um objeto {from, to}.");
         }
         return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
+    }
+
+    /// <summary>The edit's fps when valid, else the default 30 (an invalid fps is reported by <c>Read</c>).</summary>
+    private static int RootFps(JsonElement root) =>
+        root.TryGetProperty("fps", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var fps)
+            && Math.Floor(fps) == fps && fps is >= 1 and <= 120 ? (int)fps : 30;
+
+    /// <summary>Frame-exact take length (adlib: frames = round((end - start) * fps), banker's rounding), or null.</summary>
+    private static double? TakeDuration(double? start, double? end, int fps) => start is not null && end is not null && end > start
+        ? Math.Round((end.Value - start.Value) * fps, MidpointRounding.ToEven) / fps
+        : null;
+
+    /// <summary>
+    /// adlib.validate_redact: 1 to <see cref="RedactMaxRegions"/> regions <c>{mode, color?, keys}</c>; keys
+    /// <c>{at, box}</c> with <c>at</c> &gt;= 0, strictly increasing and within the take, and boxes inside the
+    /// 1080x1920 output frame. Out-of-frame boxes are errors, never clamped: a clamped box would leave on screen part
+    /// of what had to be hidden.
+    /// </summary>
+    private static IReadOnlyList<VerticalAdRedaction>? ReadRedact(ContractReader reader, JsonElement element, string path, double? duration)
+    {
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() is 0 or > RedactMaxRegions)
+        {
+            reader.Error("invalid_redact", path,
+                $"redact deve ser uma lista de 1 a {RedactMaxRegions} regiões {{\"mode\": \"blur\" | \"fill\", \"keys\": [{{\"at\": s, \"box\": [x, y, w, h]}}]}}.");
+            return null;
+        }
+        var regions = new List<VerticalAdRedaction>();
+        var regionIndex = 0;
+        foreach (var region in element.EnumerateArray())
+        {
+            var regionPath = $"{path}[{regionIndex++}]";
+            if (region.ValueKind != JsonValueKind.Object)
+            {
+                reader.Error("invalid_type", regionPath, "Cada região deve ser um objeto {mode, keys}.");
+                continue;
+            }
+            RejectUnknownProperties(reader, region, regionPath, ["mode", "color", "keys"]);
+            var mode = reader.RequiredString(region, "mode", regionPath + ".mode", 16);
+            if (mode is not null && !VerticalAdEditContract.RedactModes.Contains(mode))
+            {
+                reader.Error("invalid_redact_mode", regionPath + ".mode", $"Modo desconhecido; use {string.Join(" ou ", VerticalAdEditContract.RedactModes)}.");
+                mode = null;
+            }
+            string? color = null;
+            if (region.TryGetProperty("color", out var colorElement))
+            {
+                if (mode is not null && mode != "fill")
+                    reader.Error("redact_color_requires_fill", regionPath + ".color", "color só vale com mode \"fill\" (o desfoque não tem cor).");
+                else if (colorElement.ValueKind == JsonValueKind.String && ColorValueRegex.IsMatch(colorElement.GetString()!))
+                    color = colorElement.GetString();
+                else reader.Error("invalid_color", regionPath + ".color", "A cor deve ser \"#RRGGBB\".");
+            }
+            var keys = new List<VerticalAdRedactionKey>();
+            if (reader.RequiredArray(region, "keys", regionPath + ".keys") is { } keyItems)
+            {
+                if (keyItems.GetArrayLength() is 0 or > RedactMaxKeys)
+                    reader.Error("invalid_redact_keys", regionPath + ".keys", $"keys deve ter de 1 a {RedactMaxKeys} chaves {{\"at\": s, \"box\": [x, y, w, h]}}.");
+                double? previous = null;
+                var keyIndex = 0;
+                foreach (var key in keyItems.EnumerateArray())
+                {
+                    var keyPath = $"{regionPath}.keys[{keyIndex++}]";
+                    if (key.ValueKind != JsonValueKind.Object)
+                    {
+                        reader.Error("invalid_type", keyPath, "Cada chave deve ser um objeto {at, box}.");
+                        continue;
+                    }
+                    RejectUnknownProperties(reader, key, keyPath, ["at", "box"]);
+                    var at = reader.RequiredNumber(key, "at", keyPath + ".at", 0, 86_400);
+                    if (at is not null && previous is not null && at <= previous)
+                        reader.Error("redact_keys_out_of_order", keyPath + ".at",
+                            "As chaves vão em ordem de tempo, sem repetir: at deve ser maior que o da chave anterior.");
+                    if (at is not null && duration is not null && at > duration + 1e-6)
+                        reader.Error("redact_after_take_end", keyPath + ".at",
+                            $"at passa da duração do trecho ({duration.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s); conta em segundos da saída a partir do início do trecho.");
+                    previous = at ?? previous;
+                    var box = ReadRedactBox(reader, key, keyPath + ".box");
+                    if (at is not null && box is { } b) keys.Add(new(at.Value, b.X, b.Y, b.W, b.H));
+                }
+            }
+            if (mode is not null) regions.Add(new(mode, color, keys));
+        }
+        return regions;
+    }
+
+    private static (double X, double Y, double W, double H)? ReadRedactBox(ContractReader reader, JsonElement key, string path)
+    {
+        if (!key.TryGetProperty("box", out var box))
+        {
+            reader.Error("missing_property", path, "Campo obrigatório ausente.");
+            return null;
+        }
+        var values = box.ValueKind == JsonValueKind.Array && box.GetArrayLength() == 4
+            ? box.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : (double?)null).ToArray()
+            : null;
+        if (values is null || values.Any(v => v is null))
+        {
+            reader.Error("invalid_redact_box", path, "box deve ser [x, y, w, h] em pixels do quadro de saída 1080x1920.");
+            return null;
+        }
+        double x = values[0]!.Value, y = values[1]!.Value, w = values[2]!.Value, h = values[3]!.Value;
+        if (w <= 0 || h <= 0)
+        {
+            reader.Error("invalid_redact_box", path, "Largura e altura da caixa devem ser > 0.");
+            return null;
+        }
+        if (x < 0 || y < 0 || x + w > 1080 || y + h > 1920)
+        {
+            reader.Error("redact_box_outside_frame", path,
+                "A caixa sai do quadro 1080x1920; as caixas são em pixels da saída, depois do corte e da escala.");
+            return null;
+        }
+        return (x, y, w, h);
     }
 
     private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version)

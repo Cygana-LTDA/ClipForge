@@ -84,6 +84,11 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     // capstyle.validate_style: caption y is the line centre, 60-1860; unknown keys are errors.
     [InlineData("edit-v2-invalid-caption-y.json", "out_of_range", "$.takes[0].caption.y")]
     [InlineData("edit-v2-invalid-caption-unknown-key.json", "unknown_property", "$.captions.style.Y")]
+    // adlib.validate_redact: boxes inside the 1080x1920 output, keys in time order and within the take, known modes.
+    [InlineData("edit-v2-invalid-redact-box-outside.json", "redact_box_outside_frame", "$.takes[0].redact[0].keys[1].box")]
+    [InlineData("edit-v2-invalid-redact-keys-order.json", "redact_keys_out_of_order", "$.takes[0].redact[0].keys[1].at")]
+    [InlineData("edit-v2-invalid-redact-after-end.json", "redact_after_take_end", "$.takes[0].redact[0].keys[1].at")]
+    [InlineData("edit-v2-invalid-redact-mode.json", "invalid_redact_mode", "$.takes[0].redact[0].mode")]
     public void Invalid_edits_are_rejected_with_an_explicit_error(string fixture, string code, string path)
     {
         var result = VerticalAdEditContract.Parse(Read(fixture));

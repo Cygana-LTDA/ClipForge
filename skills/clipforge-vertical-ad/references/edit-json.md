@@ -24,6 +24,7 @@ A v2 (vários brutos e enquadramento por trecho) está na seção [v2](#v2-vári
 | `endCard.seconds` | Duração da tela final. Obrigatório em `ad`. Em `organic`: padrão 2,0 s, aceito de 1,5 a 2,5 s, ou `"endCard": "none"`. |
 | `captions` | `maxWords` (3) e `problemUntil` (âncora; grupos antes dela usam a pílula da fase do problema). `fitSafe` (opcional, `true`/`false`, padrão `false`): o estágio `overlay` mede cada grupo de legenda na própria página do overlay (`renderer/capfit.js`, com a fonte, a pílula e o pulo de cada palavra) e quebra, na fronteira de palavra, o grupo que entra numa área coberta dos `destinations` (por exemplo a coluna de botões do TikTok, x ≥ 780 a partir de y 840). Escolhe a quebra que deixa menos sobra e, depois, as partes mais equilibradas. Só divide grupos: as quebras `\|`, o `maxWords` e a palavra-chave `*` continuam valendo. Grava só `overlay/captions.js` (o `captions.js` da etapa `words` fica como estava). Uma palavra sozinha que não cabe, ou uma legenda numa faixa de cima ou de baixo, é avisada e não muda. Sem o campo, nada muda no render: a prévia e o `review.py` avisam e sugerem a quebra (`R4: «Tá, mas o que que» (+37 px) -> «Tá, mas o\|que que»`). `style` (opcional, v1 e v2): posição e estilo padrão da legenda em todos os trechos, `{"y", "size", "outline", "shadow"}`, todos opcionais (veja «Posição e estilo da legenda» abaixo). |
 | `takes[].caption` | Opcional, v1 e v2, só em trecho com fala. Mesmo objeto de `captions.style`; cada campo presente substitui o padrão neste trecho (um `outline` ou `shadow` objeto substitui o do padrão inteiro). Exemplo: `"caption": {"y": 1205}` põe a legenda abaixo do pescoço só no trecho em que a pessoa está mais alta no quadro. |
+| `takes[].redact` | Opcional, v1 e v2. Lista de 1 a 8 regiões que escondem parte da imagem do trecho com desfoque ou tarja, com caixas que acompanham o que se move. Veja «Tarja e desfoque (`redact`)» abaixo. |
 | `glitch[]` | `{at, before, after}`: janelas de glitch no vídeo e na UI. |
 | `music` | Opcional. `file`, `license`, `bpm`, `dropAt` (segundo da virada na faixa) e `dropOn` (âncora onde a virada cai). `file` é um caminho relativo ao `edit.json` ou o **id de uma faixa do catálogo** `Clips/_trilhas/catalogo.json` (sem pasta nem extensão); com id, `bpm`, `dropAt` e `outroAt` ausentes vêm do catálogo (e, se faltarem lá, da nota de licença). Com caminho, `dropAt`/`outroAt` ausentes também vêm do catálogo da pasta ou da nota; `bpm` só do edit (regra antiga do alinhamento ao compasso). `ending` é opcional: `{start, at, gainDb, fadeOutAfter, fadeDur}` (emenda do final real; com `bpm`, `start` é alinhado ao compasso) ou `"outro"` (faixa gerada: seção [Final da trilha](#final-da-trilha)). `outroAt` (opcional): início da cadência final da faixa gerada. Sem `music`, o build gera um `music.wav` silencioso e o `mix.wav` sai só com voz e efeitos. Use isso quando ainda não houver trilha licenciada ou quando a música entrar depois, no app de publicação. |
 | `mix` | `lufs` (−14), `truePeak` (−1,5), `musicDb`, `sfxDb` (−3), `duckThreshold` (0,022), `duckRatio` (4,5). `musicDb` padrão **−11** desde 02/12/2026 (trilha ~19–21 dB sob a voz; era −5, 13–15 dB). Edits que escrevem `musicDb` mantêm o valor; para seguir o novo padrão, omita o campo. |
@@ -155,6 +156,25 @@ Campo desconhecido, `null` ou valor fora da faixa é erro no carregamento e no a
 ```
 
 A prévia confere em seguida se a legenda cai sobre o rosto ou o pescoço (veja o passo da prévia no [SKILL.md](../SKILL.md)).
+
+## Tarja e desfoque (`redact`)
+
+`takes[].redact` esconde partes da placa do trecho: tela de terceiros, marca em destaque, dado de cliente num painel, placa de carro. É aplicado na placa, antes do overlay, então card, legenda e tela final ficam por cima. Vale na v1 e na v2, em trecho comum, com `picture`, congelado (`freeze`) e com rampa (`speed`). Esconder é o recurso para manter um trecho que, sem ele, teria de sair inteiro.
+
+```json
+"redact": [
+  {"mode": "blur", "keys": [{"at": 0.0, "box": [180, 760, 520, 380]}, {"at": 1.2, "box": [240, 820, 460, 330]}]},
+  {"mode": "fill", "color": "#0A0A0A", "keys": [{"at": 0.0, "box": [60, 1650, 300, 90]}]}
+]
+```
+
+| Campo | Valor |
+|---|---|
+| `mode` | `"blur"`: desfoque forte (três passadas de caixa de raio 40 px, para não dar para ler texto nem ícones de uma tela). `"fill"`: tarja sólida. |
+| `color` | Só com `fill`, `"#RRGGBB"`. Padrão: o `bg` do kit da marca (com o `colors.bg` do edit, se houver), ou preto. |
+| `keys` | De 1 a 120 chaves `{"at": s, "box": [x, y, w, h]}`. `box` é em pixels do quadro de **saída** 1080×1920, depois de `frame`, `zoom` e corte: meça na prévia ou numa prancha da `base.mp4`, não no bruto. `at` é em segundos da saída contados do início do trecho (0 = primeiro quadro do trecho), sempre crescente. Entre duas chaves, a caixa anda e muda de tamanho em linha reta; antes da primeira e depois da última, fica parada nelas (o pré-roll do `intro.videoLead` usa a primeira). Uma chave só é uma caixa fixa. |
+
+Caixa fora do quadro, largura ou altura zero, chaves fora de ordem ou repetidas, `at` depois do fim do trecho, `color` em `blur` e modo desconhecido são erros no carregamento e no app, nunca ajustados. Para acompanhar uma tela na mão, ponha uma chave a cada mudança de direção (de 0,3 a 0,5 s costuma bastar) e confira na prévia, que desenha as caixas de cada quadro (verde-limão para `blur`, branco para `fill`) e lista em `preview.json` (`redact`). Mudar uma caixa recodifica só a placa daquele trecho (a chave do cache inclui o filtro) e, com `--blocks`, só o bloco dele.
 
 ## Âncoras de tempo
 
