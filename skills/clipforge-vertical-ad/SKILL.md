@@ -55,6 +55,14 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
      & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/ingest.py "<zip ou pasta>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>"
      ```
    - **Compare o roteiro com o que foi gravado.** A equipe toma liberdades: falas trocadas, cenas novas, cenas do roteiro que não foram gravadas. O plano parte do material, não do roteiro, e as diferenças entram nas correções de premissa.
+   - **Confira o conteúdo arriscado do bruto** antes de escolher trechos, e anote o tempo de cada ocorrência:
+     - telas de terceiros (jogos, lojas, packs, sites e sistemas que não são do cliente);
+     - pirataria ou contorno de proteção, na imagem ou na fala, mesmo em tom de piada;
+     - marcas de terceiros em destaque (logotipo do fabricante, embalagens, camisetas);
+     - dados de clientes ou pessoais (nomes, telefones e conversas num painel, placas de carro, endereços);
+     - palavrões.
+
+     O plano lista o que fica de fora e por quê ([plan-template.md](references/plan-template.md)). Quando o problema é só uma parte do quadro, esconda em vez de cortar: `takes[].redact` desfoca ou tarja a região na placa, com caixas que acompanham uma tela na mão ([edit-json.md](references/edit-json.md#tarja-e-desfoque-redact)). Corte quando o problema está na fala ou ocupa o quadro todo. Na Parte 2 do Shiva Switch (09/12), um card parado sobre a tela do console deixou os ícones do pack escaparem quando o console se mexeu.
 2. **Quem fala.** Rode o mapa de vozes. O apresentador usa lapela e fica perto de −20 dB; quem dita fora de quadro fica entre −32 e −48 dB. Só o apresentador entra no vídeo.
    ```powershell
    & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" --gaze

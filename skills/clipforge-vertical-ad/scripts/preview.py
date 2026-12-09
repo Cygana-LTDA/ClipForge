@@ -12,6 +12,8 @@ uses, and tiles them into <work>/review/preview.png with:
     rects are available;
   - the estimated head (magenta) and neck (orange) of the take, when base.mp4 exists
     (capface.py: caption over the face or the neck, and the infeasible-position advice);
+  - the takes[].redact boxes of the frame outlined in lime (blur) or white (fill), so the plate
+    under them can be checked against what had to be hidden;
   - a label with frame number, time, segment and why the frame was picked.
 Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.py: the frames
 stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
@@ -264,12 +266,34 @@ def frame_marks(entries: list[dict], timing: dict, bands: dict, people: dict) ->
     return out
 
 
+REDACT_COLORS = {"blur": "lime@0.95", "fill": "white@0.95"}
+
+
+def redact_marks(ed: adlib.Edit, entries: list[dict]) -> list[list[tuple]]:
+    """Per key frame: [(mode, (x0, y0, x1, y1))] of the takes[].redact regions on it, interpolated like
+    the plate (adlib.redact_box_at). A frame of the intro lead belongs to the first take's plate."""
+    lead = int(round(ed.lead * ed.fps))
+    out = []
+    for e in entries:
+        marks = []
+        for i, k in enumerate(ed.takes):
+            f0 = int(round(k.out * ed.fps)) - (lead if i == 0 else 0)
+            if k.redact and f0 <= e["frame"] < f0 + k.frames + (lead if i == 0 else 0):
+                t = e["frame"] / ed.fps - k.out
+                for r in k.redact:
+                    x, y, w, h = adlib.redact_box_at(r, t)
+                    marks.append((r["mode"], (round(x), round(y), round(x + w), round(y + h))))
+        out.append(marks)
+    return out
+
+
 def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, font: str | None = None, mask: str | None = None,
-                 dests=None, marks: list[list[tuple]] | None = None) -> str:
+                 dests=None, marks: list[list[tuple]] | None = None, redact: list[list[tuple]] | None = None) -> str:
     """filter_complex for: input 0 = base.mp4 (or a grey color source), inputs 1..N = UI PNGs.
     `dests`: destinations whose zones are drawn (default: the four); `mask` overrides the zone fill.
     `marks` (frame_marks, one list per entry): per-frame caption band, head and neck boxes; None
-    keeps the fixed band at y 1180 (no rects measured)."""
+    keeps the fixed band at y 1180 (no rects measured). `redact` (redact_marks, one list per entry):
+    the takes[].redact boxes of each frame."""
     dests = zones.destinations_of(dests or zones.DEFAULT_DESTINATIONS)
     mask = mask if mask is not None else zones.mask_filter(dests)
     n = len(entries)
@@ -296,6 +320,8 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
         band = "".join(f"drawbox=x={b[0]}:y={b[1]}:w={b[2] - b[0]}:h={b[3] - b[1]}:color={MARK_COLORS[kind]}:t=5:enable='eq(n,{i})',"
                        for i, ms in enumerate(marks) for kind, b in ms)
     columns = "".join(f"drawbox=x={ax}:y={ay}:w={aw}:h={ah}:color=yellow@0.95:t=6," for ax, ay, aw, ah in action_columns(dests))
+    redact_boxes = "".join(f"drawbox=x={b[0]}:y={b[1]}:w={b[2] - b[0]}:h={b[3] - b[1]}:color={REDACT_COLORS[mode]}:t=4:enable='eq(n,{i})',"
+                           for i, ms in enumerate(redact or []) for mode, b in ms)
     labels = ",".join(
         f"drawtext={fo}text='{label_text(e, segment_of(timing, e['frame']))}':x=8:y=8:fontsize=19:fontcolor=white:"
         f"box=1:boxcolor=black@0.7:boxborderw=6:enable='eq(n,{i})'" for i, e in enumerate(entries))
@@ -305,6 +331,8 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
              "ciano = faixa de legenda (y 1180)" if marks is None else "ciano = legenda medida no trecho"]
     if marks is not None and any(kind != "caption" for ms in marks for kind, _ in ms):
         lines.append("magenta = cabeca e laranja = pescoco (estimados)")
+    if any(redact or []):
+        lines.append("verde-limao = desfoque e branco = tarja (redact)")
     lines += [] if has_base else ["SEM base.mp4 - fundo cinza"]
     if cols < 5:                               # a narrow sheet cannot hold the legend on one line
         legend_h = 14 + 26 * len(lines)
@@ -317,6 +345,7 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     sheet = (f"[b][o]overlay=format=auto,{mask},"
              f"{columns}"
              f"{band}"
+             f"{redact_boxes}"
              f"scale={THUMB_W}:-2,{labels},tile={cols}x{rows}:padding=8:margin=8:color=0x101010,"
              f"pad=iw:ih+{legend_h}:0:{legend_h}:color=0x101010,{legend},format=rgb24[v]")
     return ";".join([base, ui, sheet])
@@ -438,7 +467,9 @@ def main():
     out = out if out.is_absolute() else work / out
     out.parent.mkdir(parents=True, exist_ok=True)
     t1 = time.time()
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests, marks=marks),
+    redact = redact_marks(ed, entries)
+    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests,
+                                                                                         marks=marks, redact=redact),
                "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
     t_compose = time.time() - t1
 
@@ -448,7 +479,9 @@ def main():
               "browserSessions": summary.get("sessions"),
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
                             "violations": violations, "captionFit": caption_fit},
-              "captionFace": face_report}
+              "captionFace": face_report,
+              "redact": [{"frame": e["frame"], "boxes": [{"mode": m, "box": list(b)} for m, b in ms]}
+                         for e, ms in zip(entries, redact) if ms]}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
 

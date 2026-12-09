@@ -16,9 +16,21 @@ Apresente no chat, antes de qualquer render:
 | … | … | … | … | … | … | … |
 | fim | — (tela final) | — | Logo, frase de valor, botão clicado, link na bio | CTA | Glitch, clique, final da trilha | Marca |
 
-6. **Ganchos alternativos (opcional):** 2 ou 3 aberturas sobre o mesmo miolo (`hooks[]`: outro título, outro trecho de abertura ou outra introdução), para Trial Reels ou teste de anúncio. Cada uma vira uma entrega com o id no nome.
-7. **Pendências:**
+6. **O que fica de fora e por quê:** o resultado da conferência de conteúdo arriscado do passo 1 do [SKILL.md](../SKILL.md) (telas de terceiros, pirataria ou contorno de proteção, marcas em destaque, dados de clientes, palavrões). Para cada ocorrência, dê o tempo no bruto, o que é e a decisão:
+   - **esconder** com `takes[].redact` (desfoque ou tarja na região, com caixas que acompanham o movimento; [edit-json.md](edit-json.md#tarja-e-desfoque-redact)), quando o problema é só parte do quadro e o trecho vale a pena;
+   - **cortar**, quando está na fala, ocupa o quadro todo ou levaria junto o sentido do trecho;
+   - **manter**, com o motivo (por exemplo, uma miniatura ilegível no canto).
+
+   Sem nada a apontar, escreva «nada a esconder ou cortar». Exemplo:
+
+   | Tempo no bruto | O que aparece | Decisão | Como |
+   |---|---|---|---|
+   | IMG_0326 17,2–19,6 | Ícones de um pack de terceiros na tela do console | Esconder | `redact` blur com chaves a cada 0,4 s |
+   | IMG_0327 40,1–42,0 | Piada sobre pirataria na fala | Cortar | A frase sai do R3 |
+
+7. **Ganchos alternativos (opcional):** 2 ou 3 aberturas sobre o mesmo miolo (`hooks[]`: outro título, outro trecho de abertura ou outra introdução), para Trial Reels ou teste de anúncio. Cada uma vira uma entrega com o id no nome.
+8. **Pendências:**
    - trilha: até 3 opções do Pixabay sem Content ID, e o usuário escolhe;
    - fonte e logo: se não houver kit da marca;
    - qualquer dado da interface que precise ser real em vez de fictício.
-8. **Duração prevista e entrega:** caminho `Clips\<Projeto>\NNN - Título.mp4`, sem sobrescrever entregas anteriores.
+9. **Duração prevista e entrega:** caminho `Clips\<Projeto>\NNN - Título.mp4`, sem sobrescrever entregas anteriores.

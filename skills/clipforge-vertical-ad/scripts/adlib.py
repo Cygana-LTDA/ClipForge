@@ -313,6 +313,9 @@ class Take:
     # takes[].caption as written (capstyle.validate_style), None when absent: caption placement and
     # style of this take over captions.style (applied by build.py's overlay stage, capstyle.py)
     caption: dict | None = None
+    # takes[].redact normalized by validate_redact, None when absent: regions of the plate hidden by
+    # a blur or a solid fill, keyframed in output seconds from the take start (build.redact_filter)
+    redact: list | None = None
 
     @property
     def video_source(self) -> str:
@@ -760,6 +763,94 @@ def ramp_times(frames: int, fps: int, span: float, lo: float, hi: float) -> list
     return [pos(t) for t in ts]
 
 
+# ---------------------------------------------------------------- takes[].redact (blur / fill regions)
+
+# Shiva Switch part 2 (09/12): a third-party pack on a hand-held console screen could only be hidden
+# by a static card, and the icons slipped out from under it as the console moved. takes[].redact
+# hides regions of the PLATE (before the UI layer, so cards and captions stay on top), with boxes
+# keyframed in output time. Mirrored by VerticalAdEditContract.ReadRedact.
+REDACT_MODES = ("blur", "fill")
+REDACT_KEYS = ("mode", "color", "keys")
+REDACT_MAX_REGIONS = 8
+REDACT_MAX_KEYS = 120
+OUTPUT_W, OUTPUT_H = 1080, 1920
+
+
+def validate_redact(v, tid: str, duration: float | None = None) -> list[dict]:
+    """takes[].redact: [{"mode": "blur" | "fill", "color"?: "#RRGGBB" (fill only), "keys": [{"at": s,
+    "box": [x, y, w, h]}, ...]}]. Boxes are pixels of the 1080x1920 OUTPUT frame (after frame/zoom);
+    `at` is output seconds from the take start, strictly increasing and within the take when its
+    `duration` is known. Invalid values are errors, never clamped (a clamped box would leave part of
+    what had to be hidden on screen). Returns the normalized regions (floats, color only if given)."""
+    where = f"take {tid}: redact"
+    if not isinstance(v, list) or not 1 <= len(v) <= REDACT_MAX_REGIONS:
+        raise ValueError(f"{where} deve ser uma lista de 1 a {REDACT_MAX_REGIONS} regiões "
+                         "{\"mode\": \"blur\" | \"fill\", \"keys\": [{\"at\": s, \"box\": [x, y, w, h]}]}")
+    out = []
+    for i, r in enumerate(v):
+        rw = f"{where}[{i}]"
+        if not isinstance(r, dict):
+            raise ValueError(f"{rw} deve ser um objeto {{mode, keys}}")
+        unknown = sorted(set(r) - set(REDACT_KEYS))
+        if unknown:
+            raise ValueError(f"{rw}: campo(s) desconhecido(s) {', '.join(unknown)}; permitidos: {', '.join(REDACT_KEYS)}")
+        mode = r.get("mode")
+        if mode not in REDACT_MODES:
+            raise ValueError(f"{rw}.mode {mode!r} desconhecido; use {' ou '.join(REDACT_MODES)}")
+        region = {"mode": mode}
+        if "color" in r:
+            if mode != "fill":
+                raise ValueError(f"{rw}.color só vale com mode \"fill\" (o desfoque não tem cor)")
+            if not isinstance(r["color"], str) or not HEX_COLOR.match(r["color"]):
+                raise ValueError(f"{rw}.color deve ser \"#RRGGBB\", veio {r['color']!r}")
+            region["color"] = r["color"]
+        keys = r.get("keys")
+        if not isinstance(keys, list) or not 1 <= len(keys) <= REDACT_MAX_KEYS:
+            raise ValueError(f"{rw}.keys deve ser uma lista de 1 a {REDACT_MAX_KEYS} chaves {{\"at\": s, \"box\": [x, y, w, h]}}")
+        norm_keys, prev = [], None
+        for j, key in enumerate(keys):
+            kw = f"{rw}.keys[{j}]"
+            if not isinstance(key, dict) or set(key) != {"at", "box"}:
+                raise ValueError(f"{kw} deve ser {{\"at\": segundos, \"box\": [x, y, w, h]}}, sem outros campos")
+            at = key["at"]
+            if not _is_number(at) or at < 0:
+                raise ValueError(f"{kw}.at deve ser um número de segundos >= 0 (contados do início do trecho), veio {at!r}")
+            if prev is not None and at <= prev:
+                raise ValueError(f"{kw}.at ({at:g} s) deve ser maior que o da chave anterior ({prev:g} s): "
+                                 "as chaves vão em ordem de tempo, sem repetir")
+            if duration is not None and at > duration + 1e-6:
+                raise ValueError(f"{kw}.at ({at:g} s) passa da duração do trecho ({duration:.3f} s); "
+                                 "`at` conta em segundos da saída a partir do início do trecho")
+            box = key["box"]
+            if not (isinstance(box, list) and len(box) == 4 and all(_is_number(x) for x in box)):
+                raise ValueError(f"{kw}.box deve ser [x, y, w, h] em pixels do quadro de saída 1080x1920, veio {box!r}")
+            x, y, w, h = (float(c) for c in box)
+            if w <= 0 or h <= 0:
+                raise ValueError(f"{kw}.box {box}: largura e altura devem ser > 0")
+            if x < 0 or y < 0 or x + w > OUTPUT_W or y + h > OUTPUT_H:
+                raise ValueError(f"{kw}.box {box} sai do quadro 1080x1920 (x {x:g}..{x + w:g}, y {y:g}..{y + h:g}); "
+                                 "as caixas são em pixels da saída, depois do corte e da escala")
+            norm_keys.append({"at": float(at), "box": [x, y, w, h]})
+            prev = at
+        region["keys"] = norm_keys
+        out.append(region)
+    return out
+
+
+def redact_box_at(region: dict, t: float) -> tuple[float, float, float, float]:
+    """(x, y, w, h) of a normalized redact region at `t` output seconds from the take start: linear
+    between keys, the first key before it and the last key after it (the intro lead of the first take
+    has negative t). build.redact_filter writes the same function as an FFmpeg expression."""
+    keys = region["keys"]
+    if t <= keys[0]["at"]:
+        return tuple(keys[0]["box"])
+    for a, b in zip(keys, keys[1:]):
+        if t < b["at"]:
+            u = (t - a["at"]) / (b["at"] - a["at"])
+            return tuple(p + (q - p) * u for p, q in zip(a["box"], b["box"]))
+    return tuple(keys[-1]["box"])
+
+
 def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
     if not isinstance(d.get("takes"), list) or not d["takes"]:
         raise ValueError("edit.json takes must be a non-empty list")
@@ -832,6 +923,8 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         # frame-exact durations keep audio and video aligned after concatenation
         k.frames = int(round((k.end - k.start) * fps))
         k.end = k.start + k.frames / fps
+        if "redact" in t:
+            k.redact = validate_redact(t["redact"], k.id, k.frames / fps)
         if k.video_ramp:
             r = k.video_ramp
             try:
