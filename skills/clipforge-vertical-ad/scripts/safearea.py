@@ -94,8 +94,11 @@ def subgroup(g: dict, i0: int, i1: int) -> dict:
     """Words i0..i1 (inclusive) of a caption group as a group of their own: keywords re-indexed,
     the end at the next word's start (or the group's end), exactly what a split leaves."""
     end = g["w"][i1 + 1][1] if i1 + 1 < len(g["w"]) else g["end"]
-    return {"w": [list(w) for w in g["w"][i0:i1 + 1]], "k": [i - i0 for i in g["k"] if i0 <= i <= i1],
-            "c": g["c"], "end": round(end, 3)}
+    out = {"w": [list(w) for w in g["w"][i0:i1 + 1]], "k": [i - i0 for i in g["k"] if i0 <= i <= i1],
+           "c": g["c"], "end": round(end, 3)}
+    if "s" in g:
+        out["s"] = g["s"]          # the take's caption style (capstyle.py): the parts stay where the group was
+    return out
 
 
 def overflow(box, dests, tol: int = zones.TOLERANCE) -> tuple[int, bool]:
@@ -169,10 +172,15 @@ def apply_caption_fit(caps: list[dict], plans: list[dict]) -> list[dict]:
 
 
 def take_of(timing: dict, t: float) -> str | None:
+    """Take id of a caption group's first word. Word times are rounded to 0.01 s and cuts fall on
+    frames, so a take's first word can read just before its cut: within half a frame it belongs to
+    the take that starts there (same rule as capstyle.take_at)."""
+    tol = 0.5 / (timing.get("fps") or 30)
+    hit = None
     for k in timing.get("takes", []):
-        if k["out"] - 1e-6 <= t < k["end"] + 1e-6:
-            return k["id"]
-    return None
+        if k["out"] - tol <= t < k["end"] + 1e-6:
+            hit = k["id"]
+    return hit
 
 
 def describe(caps: list[dict], plans: list[dict], timing: dict | None = None) -> list[str]:

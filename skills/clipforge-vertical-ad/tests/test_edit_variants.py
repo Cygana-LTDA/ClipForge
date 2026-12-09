@@ -11,6 +11,7 @@ import pytest
 
 import adlib
 import build
+import media_cache
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
 
@@ -233,7 +234,8 @@ def test_base_and_audio_without_end_card(tmp_path):
     work.mkdir()
     cache = tmp_path / "cache"
     build.stage_base(ed, work, cache)                       # raises unless base.mp4 has total_frames
-    assert len(list(cache.glob("plate-*.mp4"))) == 2
+    # plates go to the shared cache (media_cache.root()); the per-folder cache is only read
+    assert len(list((media_cache.root() / "plates").rglob("*.mp4"))) == 2 and not list(cache.glob("plate-*.mp4"))
     first = (work / "v_R1.mp4").stat().st_size
     build.stage_base(ed, work, cache)                       # second run: plates come from the cache
     assert (work / "v_R1.mp4").stat().st_size == first

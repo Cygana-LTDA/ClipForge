@@ -231,8 +231,13 @@ public sealed class VerticalAdEditVariantsTests
         Assert.Equal(new VerticalAdPicture("B", 0, false, 0.5, 0.08, 1.0), Parse(doc).Require().Takes[0].Picture);
         take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["speed"] = new JsonObject { ["from"] = 0.08 } };
         AssertError(doc, "picture_ramp_incomplete", "$.takes[0].picture");
-        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 1.5 } };
+        // from > to: the fast hook slowing down to 1x on the cut (Cygana 08/12)
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 1.6, ["speed"] = new JsonObject { ["from"] = 2 } };
+        Assert.Equal(new VerticalAdPicture("B", 0, false, 1.6, 2.0, 1.0), Parse(doc).Require().Takes[0].Picture);
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 1 } };
         AssertError(doc, "invalid_value", "$.takes[0].picture.speed");
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 4.5 } };
+        AssertError(doc, "out_of_range", "$.takes[0].picture.speed.from");
 
         take["picture"] = new JsonObject { ["source"] = "Z", ["start"] = 0 };
         AssertError(doc, "unknown_source", "$.takes[0].picture.source");
@@ -244,5 +249,55 @@ public sealed class VerticalAdEditVariantsTests
         var v1 = Irisac();
         v1["takes"]!.AsArray()[0]!.AsObject()["picture"] = new JsonObject { ["source"] = "main", ["start"] = 0 };
         AssertError(v1, "take_picture_requires_v2", "$.takes[0].picture");
+    }
+
+    [Fact]
+    public void Caption_style_is_accepted_in_v1()
+    {
+        var doc = Irisac();
+        doc["captions"] = new JsonObject { ["style"] = new JsonObject { ["y"] = 900, ["shadow"] = "soft" } };
+        doc["takes"]!.AsArray()[0]!.AsObject()["caption"] = new JsonObject { ["y"] = 1205, ["size"] = 50 };
+        var edit = Parse(doc).Require();
+
+        Assert.Equal(900, edit.CaptionStyle!.Y);
+        Assert.Equal("soft", edit.CaptionStyle.Shadow!.Preset);
+        Assert.Equal(new VerticalAdCaptionStyle(1205, 50, null, null), edit.Takes[0].Caption);
+    }
+
+    [Theory]
+    [InlineData("y", "59", "out_of_range", "$.takes[0].caption.y")]
+    [InlineData("size", "121", "out_of_range", "$.takes[0].caption.size")]
+    [InlineData("size", "null", "invalid_type", "$.takes[0].caption.size")]
+    [InlineData("outline", "{\"width\": 0}", "out_of_range", "$.takes[0].caption.outline.width")]
+    [InlineData("outline", "{\"color\": \"#000000\"}", "invalid_caption_outline", "$.takes[0].caption.outline")]
+    [InlineData("outline", "{\"width\": 2, \"color\": \"black\"}", "invalid_color", "$.takes[0].caption.outline.color")]
+    [InlineData("shadow", "\"heavy\"", "invalid_value", "$.takes[0].caption.shadow")]
+    [InlineData("shadow", "{\"blur\": 61}", "out_of_range", "$.takes[0].caption.shadow.blur")]
+    [InlineData("shadow", "{\"x\": 1, \"spread\": 2}", "unknown_property", "$.takes[0].caption.shadow.spread")]
+    public void Caption_style_fields_are_validated_like_capstyle(string field, string json, string code, string path)
+    {
+        var doc = Irisac();
+        doc["takes"]!.AsArray()[0]!.AsObject()["caption"] = new JsonObject { [field] = JsonNode.Parse(json) };
+        AssertError(doc, code, path);
+    }
+
+    [Fact]
+    public void Caption_must_be_an_object_and_only_on_takes_with_speech()
+    {
+        var doc = Irisac();
+        doc["takes"]!.AsArray()[0]!.AsObject()["caption"] = null;
+        AssertError(doc, "invalid_type", "$.takes[0].caption");
+
+        doc = Irisac();
+        doc["captions"] = new JsonObject { ["style"] = 900 };
+        AssertError(doc, "invalid_type", "$.captions.style");
+
+        doc = Irisac();
+        var take = doc["takes"]!.AsArray()[0]!.AsObject();
+        take["audio"] = "ambient";
+        take.Remove("text");
+        take.Remove("keywords");
+        take["caption"] = new JsonObject { ["y"] = 900 };
+        AssertError(doc, "broll_take_has_caption", "$.takes[0].caption");
     }
 }

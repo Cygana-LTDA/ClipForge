@@ -7,13 +7,17 @@ uses, and tiles them into <work>/review/preview.png with:
     default Reels, Meta Ads, TikTok and Shorts; zones.py) tinted red, darker where more
     destinations cover it (the same mask as review.py's sheet);
   - the action columns of those destinations outlined in yellow;
-  - the caption band (centred on y=1180, where template/overlay.html puts #cap) outlined in cyan;
+  - the caption band outlined in cyan: where the probe measured the caption in each take
+    (captions.style / takes[].caption / scene.css), or y 1180 of template/overlay.html when no
+    rects are available;
+  - the estimated head (magenta) and neck (orange) of the take, when base.mp4 exists
+    (capface.py: caption over the face or the neck, and the infeasible-position advice);
   - a label with frame number, time, segment and why the frame was picked.
 Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.py: the frames
 stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
 the same captions, cards, CTA and end-card text outside a destination's safe area; a caption
 overflow also gets a suggested break (renderer/capfit.js). All of it goes to preview.json
-(`safeZones`).
+(`safeZones`), and so do the caption-over-face/neck warnings (`captionFace`).
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -25,6 +29,11 @@ usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/preview.py 
        [--hook ID]
 Needs the overlay folder: build.py EDIT --work DIR --stages words,overlay. --hook previews a hook
 version (its folder DIR/hooks/<id>).
+When timing.js no longer matches the edit (frame count or takes changed, e.g. after moving a cut)
+or timing.js/overlay are missing, the words and overlay stages are run again here, from cached
+Whisper words only (build.stage_words cache_only, shared cache of media_cache.py), and the preview
+goes on. If a voice take has no cached words, it stops naming those takes and the queued
+whisper_lock.py command: the preview never loads Whisper.
 """
 import argparse
 import json
@@ -36,6 +45,7 @@ import time
 from pathlib import Path
 
 import adlib
+import capface
 import safearea
 import zones
 
@@ -70,6 +80,49 @@ def review_mask() -> str:
 def load_timing_js(path: Path) -> dict:
     """window.TIMING = {...}; as written by build.py stage_words (adlib.write_js)."""
     return json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
+
+
+def timing_divergence(ed: adlib.Edit, work: Path) -> tuple[str | None, bool]:
+    """(why the words/overlay of `work` no longer describe the edit, whether that blocks the
+    preview), or (None, False). A different frame count, a missing take or a missing timing.js /
+    overlay block it; takes moved with the same frame count only leave the words stale (the
+    preview used them silently before, so without cached words this stays a warning)."""
+    if not (work / "overlay" / "overlay.html").exists() or not (work / "timing.js").exists():
+        return "timing.js ou overlay ausentes", True
+    timing = load_timing_js(work / "timing.js")
+    if int(timing["frames"]) != ed.total_frames:
+        return f"timing.js tem {timing['frames']} quadros e o edit.json dá {ed.total_frames}", True
+    missing = [k.id for k in ed.takes if k.id not in timing.get("words", {})]
+    if missing:
+        return f"timing.js não tem {', '.join(missing)}", True
+    saved = [(t["id"], round(t["out"], 3), round(t["src"][0], 4), round(t["src"][1], 4)) for t in timing.get("takes", [])]
+    if saved != [(k.id, round(k.out, 3), round(k.start, 4), round(k.end, 4)) for k in ed.takes]:
+        return "os trechos do timing.js diferem dos do edit.json", False
+    return None, False
+
+
+def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: str | None = None) -> dict:
+    """timing.js of `work`, regenerated first (words + overlay, cache-only) when it diverges from
+    the edit. Frente A, 07/12: after moving cuts timing.js had 1722 frames and the edit 1713, and
+    the preview refused until the words stage was run again by hand."""
+    why, blocking = timing_divergence(ed, work)
+    if why is not None:
+        import build                                  # heavy import only on this path
+        from build_cache import workspace_lock
+        cache = root / "cache"                        # per-folder legacy cache, as in build.run_build
+        missing = build.missing_words(ed, cache)
+        if not missing:
+            adlib.log(f"prévia: {why}; regenerando palavras e overlay só do cache, sem Whisper")
+            with workspace_lock(root):                # a build of this folder may be writing it
+                build.stage_words(ed, work, cache, cache_only=True)
+                build.stage_overlay(ed, work)
+        elif blocking:
+            raise SystemExit(f"{why}, e {', '.join(missing)} não têm palavras em cache. Rode a etapa words pela fila do Whisper:\n  "
+                             + build.whisper_command(edit_arg, str(root)) + (f" --hook {hook}" if hook else ""))
+        else:
+            adlib.log(f"! prévia: {why}; {', '.join(missing)} sem palavras em cache: legendas desatualizadas "
+                      "até rodar a etapa words pela fila do Whisper")
+    return load_timing_js(work / "timing.js")
 
 
 # ------------------------------------------------------------------ pure helpers (tested without a browser)
@@ -189,10 +242,34 @@ def action_columns(dests) -> list[tuple]:
     return [(r[0], r[1], r[2] - r[0], r[3] - r[1]) for _, z, r in zones.unsafe_rects(dests) if z == "actions"]
 
 
+MARK_COLORS = {"caption": "cyan@0.9", "head": "magenta@0.9", "neck": "orange@0.9"}
+
+
+def frame_marks(entries: list[dict], timing: dict, bands: dict, people: dict) -> list[list[tuple]]:
+    """Per key frame: [(kind, (x0, y0, x1, y1))]: the caption band measured in its take
+    (capface.caption_bands) and the head and neck estimated on the frame itself
+    (capface.frame_boxes, keyed by frame number)."""
+    out = []
+    for e in entries:
+        seg = segment_of(timing, e["frame"])
+        marks = []
+        if seg in bands:
+            y, h = bands[seg]
+            marks.append(("caption", (0, y - h // 2 - 10, W, y + h // 2 + 10)))
+        p = people.get(e["frame"]) or {}
+        for kind in ("head", "neck"):
+            if p.get(kind):
+                marks.append((kind, tuple(p[kind])))
+        out.append(marks)
+    return out
+
+
 def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, font: str | None = None, mask: str | None = None,
-                 dests=None) -> str:
+                 dests=None, marks: list[list[tuple]] | None = None) -> str:
     """filter_complex for: input 0 = base.mp4 (or a grey color source), inputs 1..N = UI PNGs.
-    `dests`: destinations whose zones are drawn (default: the four); `mask` overrides the zone fill."""
+    `dests`: destinations whose zones are drawn (default: the four); `mask` overrides the zone fill.
+    `marks` (frame_marks, one list per entry): per-frame caption band, head and neck boxes; None
+    keeps the fixed band at y 1180 (no rects measured)."""
     dests = zones.destinations_of(dests or zones.DEFAULT_DESTINATIONS)
     mask = mask if mask is not None else zones.mask_filter(dests)
     n = len(entries)
@@ -213,6 +290,11 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     ui = ";".join(f"[{i + 1}]format=rgba[u{i}]" for i in range(n)) + ";" + "".join(f"[u{i}]" for i in range(n)) + \
         f"concat=n={n}:v=1:a=0,setpts=N/({fps}*TB)[o]"
     cx, cy, cw, ch = CAPTION_BAND
+    if marks is None:
+        band = f"drawbox=x={cx}:y={cy}:w={cw}:h={ch}:color=cyan@0.9:t=5,"
+    else:
+        band = "".join(f"drawbox=x={b[0]}:y={b[1]}:w={b[2] - b[0]}:h={b[3] - b[1]}:color={MARK_COLORS[kind]}:t=5:enable='eq(n,{i})',"
+                       for i, ms in enumerate(marks) for kind, b in ms)
     columns = "".join(f"drawbox=x={ax}:y={ay}:w={aw}:h={ah}:color=yellow@0.95:t=6," for ax, ay, aw, ah in action_columns(dests))
     labels = ",".join(
         f"drawtext={fo}text='{label_text(e, segment_of(timing, e['frame']))}':x=8:y=8:fontsize=19:fontcolor=white:"
@@ -220,7 +302,10 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     cols, rows = grid(n)
     names = " ".join(zones.DESTINATIONS[d]["label"] for d in dests)
     lines = [f"vermelho = areas cobertas ({names})", "amarelo = colunas de acoes",
-             "ciano = faixa de legenda (y 1180)"] + ([] if has_base else ["SEM base.mp4 - fundo cinza"])
+             "ciano = faixa de legenda (y 1180)" if marks is None else "ciano = legenda medida no trecho"]
+    if marks is not None and any(kind != "caption" for ms in marks for kind, _ in ms):
+        lines.append("magenta = cabeca e laranja = pescoco (estimados)")
+    lines += [] if has_base else ["SEM base.mp4 - fundo cinza"]
     if cols < 5:                               # a narrow sheet cannot hold the legend on one line
         legend_h = 14 + 26 * len(lines)
         legend = ",".join(f"drawtext={fo}text='{s}':x=12:y={10 + 26 * i}:fontsize=20:fontcolor=white" for i, s in enumerate(lines))
@@ -231,7 +316,7 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     # was dropped and the sheet came out one thumbnail short
     sheet = (f"[b][o]overlay=format=auto,{mask},"
              f"{columns}"
-             f"drawbox=x={cx}:y={cy}:w={cw}:h={ch}:color=cyan@0.9:t=5,"
+             f"{band}"
              f"scale={THUMB_W}:-2,{labels},tile={cols}x{rows}:padding=8:margin=8:color=0x101010,"
              f"pad=iw:ih+{legend_h}:0:{legend_h}:color=0x101010,{legend},format=rgb24[v]")
     return ";".join([base, ui, sheet])
@@ -274,20 +359,13 @@ def main():
     t_start = time.time()
     ed = adlib.load_edit(args.edit, hook=args.hook)
     dests = zones.parse_destinations(args.destinations) or zones.destinations_of(ed)
-    work = Path(args.work).resolve()
-    if ed.hook:
-        work = work / "hooks" / ed.hook["id"]
+    root = Path(args.work).resolve()
+    work = root / "hooks" / ed.hook["id"] if ed.hook else root
     html = work / "overlay" / "overlay.html"
-    if not html.exists() or not (work / "timing.js").exists():
-        raise SystemExit(f"{html} not found: run first\n  build.py {args.edit} --work {args.work} --stages words,overlay")
-    timing = load_timing_js(work / "timing.js")
+    timing = ensure_timing(ed, args.edit, root, work, args.hook)
     for k in ed.takes:                         # adlib.resolve (cover anchor) reads the take words
-        if k.id not in timing["words"]:
-            raise SystemExit(f"timing.js has no take {k.id}: rerun --stages words,overlay")
         k.words = [{"text": w[0], "start": w[1], "end": w[2]} for w in timing["words"][k.id]]
     fps, total = int(timing["fps"]), int(timing["frames"])
-    if total != ed.total_frames:
-        raise SystemExit(f"timing.js has {total} frames but edit.json gives {ed.total_frames}: rerun --stages words,overlay")
 
     if args.frames:
         frames = parse_frame_list(args.frames)
@@ -323,6 +401,30 @@ def main():
     for line in zone_lines + caption_fit:
         adlib.log("prévia: " + line)
 
+    # caption over the face or the neck (capface.py), on a few frames of base.mp4 per take
+    if all_rects is not None:
+        face_report = capface.check(ed, work, all_rects, dests)
+    else:
+        face_report = {"checked": False, "reason": "sem rects.json", "takes": [], "lines": []}
+    if not face_report["checked"]:
+        adlib.log(f"! legenda × rosto não conferida: {face_report['reason']}")
+    for line in face_report["lines"]:
+        adlib.log("prévia: " + line)
+    marks = None
+    if all_rects is not None:
+        bands = capface.caption_bands(ed, all_rects)
+        by_take: dict[str, list[int]] = {}
+        for e in entries:
+            seg = segment_of(timing, e["frame"])
+            if seg in bands:
+                by_take.setdefault(seg, []).append(e["frame"])
+        # a frame's own boxes are drawn only where the take's check found the person (the wood
+        # of a skull close-up passes the skin test in that one frame)
+        heads = {e["take"]: e["head"] for e in face_report["takes"] if e["head"]}
+        people = {f: p for f, p in capface.frame_boxes(ed, work, {t: fs for t, fs in by_take.items() if t in heads}).items()
+                  if capface.gap(p["face"], heads[segment_of(timing, f)]) < 0}
+        marks = frame_marks(entries, timing, bands, people)
+
     base = work / "base.mp4"
     has_base = base.exists()
     if has_base:
@@ -336,7 +438,7 @@ def main():
     out = out if out.is_absolute() else work / out
     out.parent.mkdir(parents=True, exist_ok=True)
     t1 = time.time()
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests),
+    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests, marks=marks),
                "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
     t_compose = time.time() - t1
 
@@ -345,7 +447,8 @@ def main():
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
               "browserSessions": summary.get("sessions"),
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
-                            "violations": violations, "captionFit": caption_fit}}
+                            "violations": violations, "captionFit": caption_fit},
+              "captionFace": face_report}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
 

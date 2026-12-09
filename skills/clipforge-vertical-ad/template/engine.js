@@ -65,6 +65,32 @@ function fillContent(C) {
   $('toggles').innerHTML = (C.toggles || []).map((tg, i) => `<div class="row" style="padding:16px 22px"><div style="font-size:22px;font-weight:700">${tg}</div><div class="tog" id="tg${i + 1}" style="margin-left:auto"><b></b></div></div>`).join('');
 }
 
+// ---------- caption placement and style per take (edit.json captions.style / takes[].caption;
+// build.py's overlay stage writes the take's resolved style into each group as `s`, see
+// scripts/capstyle.py). Inline with priority 'important' so it beats a video's scene.css that
+// moves #cap with !important (Cygana v002 had to do this by hand in timeline.js). Captions
+// without `s` never reach the setProperty calls, so edits without the fields keep their DOM. The
+// properties are cleared on every visible frame of a styled video before the group's own are set,
+// so a frame's DOM depends only on the group shown (frames are rendered out of order).
+const CAP_STYLE_PROPS = [['cap', 'top'], ['capLine', 'font-size'], ['capLine', '-webkit-text-stroke'],
+  ['capLine', 'paint-order'], ['capLine', 'text-shadow']];
+let capStyled = false;
+function capStyle(s) {
+  if (!s && !capStyled) return;
+  for (const [id, p] of CAP_STYLE_PROPS) $(id).style.removeProperty(p);
+  // removeProperty leaves style="" behind: the frame signature (probe.js) reads the markup, so
+  // every frame after a styled take differed from the same frame of an unstyled render and was
+  // never reused (real Pixel: 210 frames re-rendered for a caption fix in R8 alone).
+  for (const id of ['cap', 'capLine']) if (!$(id).getAttribute('style')) $(id).removeAttribute('style');
+  capStyled = !!s;
+  if (!s) return;
+  const set = (id, p, v) => $(id).style.setProperty(p, v, 'important');
+  if (s.y !== undefined) set('cap', 'top', s.y + 'px');
+  if (s.size !== undefined) set('capLine', 'font-size', s.size + 'px');
+  if (s.outline !== undefined) { set('capLine', '-webkit-text-stroke', s.outline); set('capLine', 'paint-order', 'stroke fill'); }
+  if (s.shadow !== undefined) set('capLine', 'text-shadow', s.shadow);
+}
+
 // ---------- captions (window.CAPS from captions.js)
 let capBuilt = -1;
 function caption(t) {
@@ -73,9 +99,13 @@ function caption(t) {
   if (gi < 0) { line.style.opacity = 0; return; }
   const g = CAPS[gi];
   if (capBuilt !== gi) {
-    line.innerHTML = g.w.map((w, i) => `<span class="w${g.k.includes(i) ? ' pill ' + g.c : ''}">${w[0]}</span>`).join('');
+    // keyword pills have their own background: a take's outline stops at them (same markup as
+    // before when the group has no outline)
+    const pill = g.s && g.s.outline !== undefined ? '" style="-webkit-text-stroke:0' : '';
+    line.innerHTML = g.w.map((w, i) => `<span class="w${g.k.includes(i) ? ' pill ' + g.c + pill : ''}">${w[0]}</span>`).join('');
     capBuilt = gi;
   }
+  capStyle(g.s);
   line.style.opacity = 1;
   g.w.forEach((w, i) => {
     const a = P(t, w[1], .16), sp = line.children[i];
