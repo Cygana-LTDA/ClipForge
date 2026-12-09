@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+import capstyle
+
 SKILL_DIR = Path(__file__).resolve().parents[1]
 SR = 16000          # analysis sample rate
 HOTWORDS_DEFAULT = ""
@@ -307,6 +309,9 @@ class Take:
     picture: dict | None = None
     picture_path: Path | None = None
     picture_tonemap: str = "auto"
+    # takes[].caption as written (capstyle.validate_style), None when absent: caption placement and
+    # style of this take over captions.style (applied by build.py's overlay stage, capstyle.py)
+    caption: dict | None = None
 
     @property
     def video_source(self) -> str:
@@ -408,6 +413,9 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "fitSafe" in cap and not isinstance(cap["fitSafe"], bool):
         # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
         raise ValueError(f"edit.json captions.fitSafe must be true or false, got {cap['fitSafe']!r}")
+    if isinstance(cap, dict) and "style" in cap:
+        # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
+        capstyle.validate_style(cap["style"], "edit.json captions.style")
 
 
 VARIANTS = ("ad", "organic")
@@ -750,6 +758,12 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         if k.audio != "voice" and (k.text.strip() or t.get("keywords")):
             raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so `text`/`keywords` must be empty "
                              "(captions follow the presenter's words only)")
+        if "caption" in t:
+            # per-take caption placement/style (capstyle.py), accepted in v1 and v2 like captions.style:
+            # it only changes the overlay page. A take without speech has no caption to place.
+            if k.audio != "voice":
+                raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so it has no `caption` to place")
+            k.caption = capstyle.validate_style(t["caption"], f"take {k.id} caption")
         if version == 2:
             sid = t.get("source")
             if not isinstance(sid, str) or not sid:

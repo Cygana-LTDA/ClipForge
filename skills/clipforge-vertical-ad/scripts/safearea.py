@@ -94,8 +94,11 @@ def subgroup(g: dict, i0: int, i1: int) -> dict:
     """Words i0..i1 (inclusive) of a caption group as a group of their own: keywords re-indexed,
     the end at the next word's start (or the group's end), exactly what a split leaves."""
     end = g["w"][i1 + 1][1] if i1 + 1 < len(g["w"]) else g["end"]
-    return {"w": [list(w) for w in g["w"][i0:i1 + 1]], "k": [i - i0 for i in g["k"] if i0 <= i <= i1],
-            "c": g["c"], "end": round(end, 3)}
+    out = {"w": [list(w) for w in g["w"][i0:i1 + 1]], "k": [i - i0 for i in g["k"] if i0 <= i <= i1],
+           "c": g["c"], "end": round(end, 3)}
+    if "s" in g:
+        out["s"] = g["s"]          # the take's caption style (capstyle.py): the parts stay where the group was
+    return out
 
 
 def overflow(box, dests, tol: int = zones.TOLERANCE) -> tuple[int, bool]:

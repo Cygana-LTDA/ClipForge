@@ -30,7 +30,7 @@ usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/review.py E
        [--video OUT.mp4] [--reference REF.mp4 --compare 2.5:7.0,8.6:5.6] [--no-transcribe]
        [--summary] [--destinations reels,tiktok] [--hook ID]
 --summary prints only a compact QC table (the full log goes to review/review.log); the same data
-is in review.json (keys safeZones, rhythm, style, color, audio). --hook reviews a hook version
+is in review.json (keys safeZones, captionFace, rhythm, style, color, audio). --hook reviews a hook version
 (folder WORK/hooks/<id>, delivery with the hook suffix).
 """
 from __future__ import annotations
@@ -640,6 +640,16 @@ def check_safe_zones(ed, rects: dict | None, dests, report: dict):
     adlib.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
 
 
+def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict):
+    """Caption over the face or the neck (capface.py, the same check and lines as preview.py);
+    warnings only."""
+    import capface
+    r = capface.check(ed, work, rects, dests)
+    report["captionFace"] = r
+    report["warnings"] += r["lines"]
+    adlib.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))
+
+
 def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
     if rects is not None:
         events, source = qc.unit_events(rects), "rects"
@@ -784,6 +794,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         advice = safearea.caption_advice(ed, work, dests, report["safeZones"]["violations"])
         report["safeZones"]["captionFit"] = advice
         report["warnings"] += advice
+    check_caption_face(ed, work, rects, dests, report)
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)
     check_color(ed, work, video, timing, report)

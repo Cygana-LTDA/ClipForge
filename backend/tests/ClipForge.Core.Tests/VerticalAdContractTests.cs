@@ -81,6 +81,9 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     [InlineData("edit-v2-invalid-source-tonemap-null.json", "invalid_type", "$.sources.A.tonemap")]
     [InlineData("edit-v2-invalid-frame-field-null.json", "invalid_type", "$.frame.scale")]
     [InlineData("edit-v2-invalid-take-frame-face-null.json", "invalid_face", "$.takes[0].frame.face")]
+    // capstyle.validate_style: caption y is the line centre, 60-1860; unknown keys are errors.
+    [InlineData("edit-v2-invalid-caption-y.json", "out_of_range", "$.takes[0].caption.y")]
+    [InlineData("edit-v2-invalid-caption-unknown-key.json", "unknown_property", "$.captions.style.Y")]
     public void Invalid_edits_are_rejected_with_an_explicit_error(string fixture, string code, string path)
     {
         var result = VerticalAdEditContract.Parse(Read(fixture));
@@ -88,6 +91,22 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.False(result.IsValid);
         Assert.Null(result.Value);
         Assert.Contains(result.Errors, error => error.Code == code && error.Path == path);
+    }
+
+    [Fact]
+    public void Caption_style_is_read_as_a_default_and_per_take()
+    {
+        var edit = VerticalAdEditContract.Parse(Read("edit-v2-caption-style.json")).Require();
+
+        Assert.Equal(new VerticalAdCaptionStyle(900, 46, new VerticalAdCaptionOutline(false, 1.5, null),
+            new VerticalAdCaptionShadow("strong", null, null, null, null)), edit.CaptionStyle);
+        Assert.Equal(new VerticalAdCaptionStyle(1205, null, new VerticalAdCaptionOutline(true, 0, null),
+            new VerticalAdCaptionShadow(null, 0, 2, 8, "#00000099")), edit.Takes[0].Caption);
+        Assert.Null(edit.Takes[1].Caption);
+        // without the fields nothing changes
+        var plain = VerticalAdEditContract.Parse(Read("edit-v2-pixel.json")).Require();
+        Assert.Null(plain.CaptionStyle);
+        Assert.All(plain.Takes, take => Assert.Null(take.Caption));
     }
 
     [Theory]

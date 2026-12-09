@@ -33,7 +33,22 @@ public sealed record VerticalAdTake(
     VerticalAdFrameOverride? FrameOverride,
     VerticalAdFrame Frame,
     string Audio = "voice",
-    VerticalAdPicture? Picture = null);
+    VerticalAdPicture? Picture = null,
+    VerticalAdCaptionStyle? Caption = null);
+
+/// <summary>
+/// Caption placement and style (<c>captions.style</c> default and <c>takes[].caption</c> per take; capstyle.py),
+/// v1 and v2. <see cref="Y"/> is the output row of the caption line's vertical centre (template: 1180). Absent
+/// fields are null and keep the template or scene.css value; a take's field replaces the default's.
+/// </summary>
+public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow);
+
+/// <summary><c>outline</c>: <see cref="None"/> for <c>"none"</c>, else a stroke of <see cref="Width"/> px.</summary>
+public sealed record VerticalAdCaptionOutline(bool None, double Width, string? Color);
+
+/// <summary><c>shadow</c>: a preset name (<see cref="VerticalAdEditContract.CaptionShadowPresets"/>) or a custom
+/// <c>{x, y, blur, color}</c> (<see cref="Preset"/> null).</summary>
+public sealed record VerticalAdCaptionShadow(string? Preset, double? X, double? Y, double? Blur, string? Color);
 
 /// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
 /// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
@@ -102,7 +117,8 @@ public sealed record VerticalAdEdit(
     IReadOnlyList<string> Destinations,
     VerticalAdGrade GradeSettings,
     IReadOnlyList<VerticalAdHook> Hooks,
-    bool CaptionsFitSafe = false)
+    bool CaptionsFitSafe = false,
+    VerticalAdCaptionStyle? CaptionStyle = null)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -126,6 +142,8 @@ public static class VerticalAdEditContract
     public static readonly string[] Variants = ["ad", "organic"];
     /// <summary><c>takes[].audio</c> (adlib.TAKE_AUDIO): voice (default), ambient or mute B-roll without speech.</summary>
     public static readonly string[] TakeAudio = ["voice", "ambient", "mute"];
+    /// <summary>capstyle.SHADOW_PRESETS.</summary>
+    public static readonly string[] CaptionShadowPresets = ["default", "soft", "strong", "none"];
     // zones.DEFAULT_DESTINATIONS: the safe zones review.py checks when `destinations` is absent.
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
     // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
@@ -136,6 +154,8 @@ public static class VerticalAdEditContract
     private static readonly string[] HookKeys = ["id", "title", "takes", "intro", "cover", "output"];
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
+    private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
+    private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
     private static readonly string[] SourceKeys = ["file", "tonemap"];
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
@@ -234,8 +254,11 @@ public static class VerticalAdEditContract
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         var captionsFitSafe = false;
+        VerticalAdCaptionStyle? captionStyle = null;
         if (reader.OptionalObject(root, "captions", "$.captions") is { } captions)
         {
+            if (captions.TryGetProperty("style", out var styleElement))
+                captionStyle = ReadCaptionStyle(reader, styleElement, "$.captions.style");
             reader.OptionalInteger(captions, "maxWords", "$.captions.maxWords", 1, 12);
             ReadAnchor(reader, captions, "problemUntil", "$.captions.problemUntil", takesById, required: false);
             // captions.fitSafe (opt-in, 2026-12-07): build.py splits caption groups that enter a covered zone of a
@@ -303,7 +326,7 @@ public static class VerticalAdEditContract
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
-            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe);
+            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle);
     }
 
     /// <summary>
@@ -594,6 +617,15 @@ public static class VerticalAdEditContract
             else if (audio != "voice" && (!string.IsNullOrWhiteSpace(text) || keywords.Count > 0))
                 reader.Error("broll_take_has_text", path + ".text", "Trecho sem fala (audio ambient ou mute) não tem text nem keywords.");
 
+            // capstyle: v1 and v2; a take without speech has no caption to place
+            VerticalAdCaptionStyle? caption = null;
+            if (item.TryGetProperty("caption", out var captionElement))
+            {
+                if (audio != "voice")
+                    reader.Error("broll_take_has_caption", path + ".caption", "Trecho sem fala (audio ambient ou mute) não tem legenda para posicionar.");
+                else caption = ReadCaptionStyle(reader, captionElement, path + ".caption");
+            }
+
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
             VerticalAdPicture? picture = null;
@@ -624,7 +656,7 @@ public static class VerticalAdEditContract
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption));
         }
         return takes;
     }
@@ -819,6 +851,67 @@ public static class VerticalAdEditContract
             return null;
         }
         return anchor;
+    }
+
+    /// <summary>
+    /// capstyle.validate_style: <c>{y, size, outline, shadow}</c>, all optional, unknown keys and null rejected (a typo
+    /// such as <c>Y</c> would otherwise leave the caption where it was).
+    /// </summary>
+    private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow}.");
+            return null;
+        }
+        RejectUnknownProperties(reader, element, path, CaptionStyleKeys);
+        var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
+        var size = element.TryGetProperty("size", out var sizeValue)
+            ? reader.ReadNumber(sizeValue, path + ".size", 24, 120, false, allowNull: false) : null;
+        VerticalAdCaptionOutline? outline = null;
+        if (element.TryGetProperty("outline", out var outlineValue))
+        {
+            if (outlineValue.ValueKind == JsonValueKind.String && outlineValue.GetString() == "none") outline = new(true, 0, null);
+            else if (outlineValue.ValueKind != JsonValueKind.Object || !outlineValue.TryGetProperty("width", out var width))
+                reader.Error("invalid_caption_outline", path + ".outline", "outline deve ser \"none\" ou {\"width\": px, \"color\": \"#RRGGBB[AA]\"}.");
+            else
+            {
+                RejectUnknownProperties(reader, outlineValue, path + ".outline", ["width", "color"]);
+                var w = reader.ReadNumber(width, path + ".outline.width", 0, 12, exclusiveMinimum: true, allowNull: false);
+                var color = ReadCaptionColor(reader, outlineValue, path + ".outline.color");
+                if (w is not null) outline = new(false, w.Value, color);
+            }
+        }
+        VerticalAdCaptionShadow? shadow = null;
+        if (element.TryGetProperty("shadow", out var shadowValue))
+        {
+            if (shadowValue.ValueKind == JsonValueKind.String)
+            {
+                var preset = shadowValue.GetString();
+                if (preset is not null && VerticalAdEditContract.CaptionShadowPresets.Contains(preset)) shadow = new(preset, null, null, null, null);
+                else reader.Error("invalid_value", path + ".shadow",
+                    $"Use um destes valores: {string.Join(", ", VerticalAdEditContract.CaptionShadowPresets)} ou um objeto {{x, y, blur, color}}.");
+            }
+            else if (shadowValue.ValueKind == JsonValueKind.Object)
+            {
+                RejectUnknownProperties(reader, shadowValue, path + ".shadow", ["x", "y", "blur", "color"]);
+                double? Offset(string name) => shadowValue.TryGetProperty(name, out var v)
+                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -40, 40, false, allowNull: false) : null;
+                var blur = shadowValue.TryGetProperty("blur", out var blurValue)
+                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, 60, false, allowNull: false) : null;
+                shadow = new(null, Offset("x"), Offset("y"), blur, ReadCaptionColor(reader, shadowValue, path + ".shadow.color"));
+            }
+            else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
+        }
+        return new(y, size, outline, shadow);
+    }
+
+    private static string? ReadCaptionColor(ContractReader reader, JsonElement obj, string path)
+    {
+        if (!obj.TryGetProperty("color", out var value)) return null;
+        if (value.ValueKind == JsonValueKind.String && CaptionColor.IsMatch(value.GetString()!)) return value.GetString();
+        reader.Error("invalid_color", path, "A cor deve ser \"#RRGGBB\" ou \"#RRGGBBAA\".");
+        return null;
     }
 
     private static void RejectUnknownProperties(ContractReader reader, JsonElement obj, string path, IReadOnlyCollection<string> allowed)
