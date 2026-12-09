@@ -5,6 +5,7 @@ client speaks, the screen shows the T.I. reacting: the client's line (audio, wor
 own take) over the picture of the T.I. take that follows. Before, a take's image and sound always
 came from the same file and time."""
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -134,14 +135,59 @@ def test_ramp_times_ease_in_to_real_speed():
     assert adlib.ramp_exponent(97, 30, 0.50, 0.08, 1.0) == pytest.approx(11.33, abs=0.01)
 
 
+def test_ramp_times_fast_easing_out_to_real_speed():
+    # the skull hook of 08/12 (Cygana): 2.5 s of source in 41 frames, ~2x arriving at 1x on the
+    # first word, with the cosine arrival Leon chose over a constant 2x
+    times = adlib.ramp_times(41, 30, 2.5, 2.0, 1.0)
+    assert times[0] == 0.0
+    steps = [(b - a) * 30 for a, b in zip(times, times[1:])]             # speed in x per frame
+    assert all(b <= a + 1e-12 for a, b in zip(steps, steps[1:]))         # never accelerates
+    assert steps[0] == pytest.approx(2.0)
+    ease = adlib.ramp_ease_out(41, 30, 2.5, 2.0, 1.0)
+    assert ease == pytest.approx(2 * (2.0 * 41 / 30 - 2.5))                # 0.47 s of cosine
+    assert sum(s == pytest.approx(2.0) for s in steps) == round((41 / 30 - ease) * 30)   # 0.9 s at 2x
+    # 1x on the cut with zero slope: the last steps flatten out, and the gap to `end` (the first
+    # frame of the 1x take that follows) is a real-speed frame
+    assert steps[-1] == pytest.approx(1.0, abs=0.04) and steps[-2] - steps[-1] < steps[-6] - steps[-5]
+    assert 2.5 - times[-1] == pytest.approx(1 / 30, rel=0.01)
+    # the area is exactly the span at both ends of the admissible range
+    dur = 41 / 30
+    for span in (1.5 * dur, 1.999 * dur):
+        t = adlib.ramp_times(41, 30, span, 2.0, 1.0)
+        assert t[-1] < span < t[-1] + 2.0 / 30
+    assert adlib.ramp_ease_out(41, 30, 1.5 * dur, 2.0, 1.0) == pytest.approx(dur)   # raised cosine
+
+
+def test_ease_in_ramp_times_are_unchanged():
+    # the fast-ramp branch must not move the approved slow-motion frames (Pixel R3/R5/R7)
+    p = adlib.ramp_exponent(97, 30, 0.50, 0.08, 1.0)
+    dur = 97 / 30
+    old = [0.08 * t + 0.92 * dur / (p + 1) * (t / dur) ** (p + 1) for t in (n / 30 for n in range(97))]
+    assert adlib.ramp_times(97, 30, 0.50, 0.08, 1.0) == old
+
+
+def test_fast_ramp_loads(tmp_path):
+    ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.3, "end": 1.9, "speed": {"from": 2}}}, ANSWER])
+    assert ed.takes[0].video_ramp == {"end": 1.9, "from": 2.0, "to": 1.0}
+    assert build.ramp_is_native(ed.takes[0].video_ramp)
+    assert not build.ramp_is_native({"end": 1, "from": 0.08, "to": 1.0})
+    assert not build.ramp_is_native({"end": 1, "from": 2.0, "to": 0.5})      # slows below 1x
+
+
 @pytest.mark.parametrize("picture,msg", [
     ({"source": "TI", "start": 0, "speed": {"from": 0.1}}, "go together"),
     ({"source": "TI", "start": 0.5, "end": 0.4, "speed": {"from": 0.1}}, "after picture.start"),
-    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 1.2}}, "0 < from < to"),
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 1}}, "from != to"),
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 4.5}}, "<= 4"),
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 2, "to": 0}}, "0 < from, to"),
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": True}}, "0 < from, to"),
     ({"source": "TI", "start": 0, "end": 0.5, "speed": {"to": 1}}, "picture.speed must be"),
     ({"source": "TI", "start": 0, "end": 0.5, "freeze": True, "speed": {"from": 0.1}}, "exclusive"),
     # 0.92 s at 10%..100% covers 0.09..0.51 s of source: 2 s does not fit
     ({"source": "TI", "start": 0, "end": 2.0, "speed": {"from": 0.1}}, "covers between"),
+    # 0.93 s from 2x down to 1x covers 1.40..1.87 s of source: 1 s is too little, 1.87 s too much
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": {"from": 2}}, "covers between 1.40 and 1.87"),
+    ({"source": "TI", "start": 0, "end": 1.87, "speed": {"from": 2}}, "covers between"),
 ])
 def test_invalid_ramps_are_errors(tmp_path, picture, msg):
     with pytest.raises(ValueError, match=msg):
@@ -158,19 +204,69 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
     def run(cmd, *a, **kw):
         calls.append(cmd)
         if cmd[-1].endswith("f%05d.png"):                   # the interpolated frames
-            from pathlib import Path
             for i in range(1, 80):
-                (Path(cmd[-1]).parent / f"f{i:05d}.png").write_bytes(b"")
-        if "-f" in cmd and "concat" in cmd:
-            lst = cmd[cmd.index("-i") + 1]
-            calls.append(open(lst, encoding="utf-8").read())
-        return SimpleNamespace(stdout=str(ed.total_frames))
+                (Path(cmd[-1]).parent / f"f{i:05d}.png").write_text(str(i))
+        if "-framerate" in cmd:                             # the numbered sequence of picked frames
+            seq = Path(cmd[cmd.index("-i") + 1]).parent
+            calls.append([p.read_text() for p in sorted(seq.glob("s*.png"))])
+        return SimpleNamespace(stdout=str(ed.total_frames), stderr="")
 
     monkeypatch.setattr(adlib, "run", run)
     build.stage_base(ed, tmp_path)
-    interp = next(c for c in calls if isinstance(c, list) and c[-1].endswith("f%05d.png"))
+    interp = next(c for c in calls if c[-1].endswith("f%05d.png"))
     assert interp[interp.index("-i") + 1].endswith("ti.mov") and "minterpolate=fps=240" in interp[interp.index("-vf") + 1]
-    listing = next(c for c in calls if isinstance(c, str))
-    picked = [line.split("f")[-1] for line in listing.splitlines() if line.startswith("file")]
-    assert len(picked) == k.frames
+    enc = next(c for c in calls if "-framerate" in c)
+    # read at the output rate, no concat demuxer and no fps= patching (it repeated 1 frame in 6)
+    assert enc[enc.index("-framerate") + 1] == "30" and "concat" not in enc and "-vf" not in enc
+    picked = calls[calls.index(enc) + 1]
+    times = adlib.ramp_times(k.frames, 30, 0.3, 0.1, 1.0)
+    assert picked == [str(min(79, round(t * 240) + 1)) for t in times]
     assert not (tmp_path / "ramp_R3").exists()                # interpolated frames are removed
+
+
+def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
+    # 2x easing to 1x: no minterpolate; the plate filter loses its fps= step so the 60 fps frames
+    # reach the picker, and each output frame takes the native frame nearest to its ramp time
+    ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 1.5, "speed": {"from": 2}}}, ANSWER])
+    k = ed.takes[0]
+    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    calls = []
+    pts = [i / 60 + 0.004 for i in range(100)]
+
+    def run(cmd, *a, **kw):
+        calls.append(cmd)
+        err = ""
+        if cmd[-1].endswith("f%05d.png"):
+            for i in range(1, 101):
+                (Path(cmd[-1]).parent / f"f{i:05d}.png").write_text(str(i - 1))
+            err = "\n".join(f"[Parsed_showinfo_9 @ 0] n:{i:4d} pts:{i * 256:7d} pts_time:{t:.6g} duration:256"
+                            for i, t in enumerate(pts))
+        if "-framerate" in cmd:
+            seq = Path(cmd[cmd.index("-i") + 1]).parent
+            calls.append([int(p.read_text()) for p in sorted(seq.glob("s*.png"))])
+        return SimpleNamespace(stdout=str(ed.total_frames), stderr=err)
+
+    monkeypatch.setattr(adlib, "run", run)
+    build.stage_base(ed, tmp_path)
+    dec = next(c for c in calls if c[-1].endswith("f%05d.png"))
+    vf = dec[dec.index("-vf") + 1]
+    assert "minterpolate" not in vf and "fps=30" not in vf.split(",")
+    assert vf.endswith(",showinfo") and dec[dec.index("-fps_mode") + 1] == "passthrough"
+    picked = next(c for c in calls if c and isinstance(c[0], int))
+    times = adlib.ramp_times(k.frames, 30, 1.5, 2.0, 1.0)
+    assert picked == [min(range(100), key=lambda i: abs(pts[i] - t)) for t in times]
+    assert picked[:4] == [0, 4, 8, 12]                                      # 2x: every 4th 60 fps frame
+
+
+def test_ramp_plates_do_not_reuse_v1_cache(tmp_path, monkeypatch):
+    # plates cached before the duplicate-frame fix must be rebuilt, not linked
+    ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 0.3, "speed": {"from": 0.1}}}, ANSWER])
+    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    keys = []
+    real = build.input_key
+    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(a) or real(*a))
+    monkeypatch.setattr(build, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
+    (tmp_path / "cache").mkdir()
+    build.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
+    plate = next(a for a in keys if a[0] == "plate-v2")
+    assert any(isinstance(x, str) and x.startswith("ramp-v2:") for x in plate[-1])

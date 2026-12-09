@@ -362,23 +362,63 @@ def detect_face(frames: np.ndarray) -> dict | None:
 
 # ---------------------------------------------------------------- FFmpeg side
 
-def grab_frames(source: str, times: list[float], width: int = DETECT_WIDTH) -> np.ndarray:
+def last_frame_time(source: str) -> float | None:
+    """Latest seek time that still decodes a frame (None when ffprobe does not report the video
+    duration and rate). takes.py samples up to t1 + 2 s, past the end of a short raw (Cygana
+    07/12: a 13.23 s file sampled at 13.28 s, «ffmpeg returned 0 bytes»).
+
+    The last frame starts at duration - 1/fps, but a seek decodes the first frame at or after
+    its time and grab_frame_samples rounds it to the millisecond: 0.96667 s became 0.967 s and
+    decoded nothing on a 1 s file at 30 fps. Half a frame earlier still lands on the last frame."""
+    info = adlib.ffprobe_json(source)
+    v = next((st for st in info.get("streams", []) if st.get("codec_type") == "video"), None)
+    if v is None:
+        return None
+    try:
+        # the video stream's own duration first: the container's can include a longer audio track
+        dur = float(v.get("duration") or (info.get("format") or {}).get("duration") or 0.0)
+    except (TypeError, ValueError):
+        return None
+    fps = adlib._rate(v.get("avg_frame_rate")) or adlib._rate(v.get("r_frame_rate"))
+    if not (dur > 0 and fps and fps > 0 and math.isfinite(dur)):
+        return None
+    return max(0.0, dur - 1.5 / fps)
+
+
+def grab_frame_samples(source: str, times: list[float], width: int = DETECT_WIDTH,
+                       last: float | None = None) -> list[np.ndarray | None]:
     """RGB frames at ``times`` (decoded with rotation, tone-mapped when HDR so skin has skin
-    colours), scaled to ``width``. One fast seek per frame: cheaper than decoding a long take."""
+    colours), scaled to ``width``. One fast seek per frame: cheaper than decoding a long take.
+    Times are clamped to ``last`` (default: last_frame_time); a seek where FFmpeg still decodes
+    nothing (0 bytes, exit 0: a variable-rate file whose last frame is earlier than its duration
+    says) is a missing sample, None, instead of an error."""
     fw, fh, hdr = probe_frame(source)
     h = int(round(width * fh / fw / 2) * 2)
     chain = ([adlib.TONEMAP_HDR] if hdr else []) + [f"scale={width}:{h}:flags=area", "format=rgb24"]
+    if last is None:
+        last = last_frame_time(source)
 
-    def one(t: float) -> np.ndarray:
-        r = _run_bytes(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", source, "-frames:v", "1",
+    def one(t: float) -> np.ndarray | None:
+        t = max(0.0, t if last is None else min(t, last))
+        r = _run_bytes(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", source, "-frames:v", "1",
                         "-vf", ",".join(chain), "-f", "rawvideo", "-"])
+        if not r:
+            return None
         if len(r) != width * h * 3:   # untrusted process output: never reshape a short read
             raise RuntimeError(f"ffmpeg returned {len(r)} bytes for a {width}x{h} frame at {t:.2f} s")
         return np.frombuffer(r, np.uint8).reshape(h, width, 3)
 
     # each seek decodes from the previous key frame (~1 s of HEVC); a few in parallel
     with ThreadPoolExecutor(max_workers=4) as pool:
-        return np.stack(list(pool.map(one, times)))
+        return list(pool.map(one, times))
+
+
+def grab_frames(source: str, times: list[float], width: int = DETECT_WIDTH) -> np.ndarray:
+    """grab_frame_samples stacked, without the missing samples; an error only when none decoded."""
+    got = [f for f in grab_frame_samples(source, times, width) if f is not None]
+    if not got:
+        raise RuntimeError(f"ffmpeg decoded no frame of {source} at {', '.join(f'{t:.2f}' for t in times)} s")
+    return np.stack(got)
 
 
 def _run_bytes(cmd: list[str]) -> bytes:
@@ -425,18 +465,29 @@ def auto_face(source: str, t0: float, t1: float, bursts: int = 3) -> dict | None
     """``detect_face`` on short bursts of frames in [t0, t1] (``burst_times``), mapped back to raw
     pixels; the median of the bursts that found a face."""
     fw, fh, _ = probe_frame(source)
+    # the window can run past the end of a short raw (takes.py samples t1 + 2 s): sample up to
+    # the last frame instead of holding it, so a burst is not padded with copies of one frame
+    last = last_frame_time(source)
+    if last is not None:
+        t1 = min(t1, last)
+        if t1 <= t0:
+            return None
     plan = burst_times(t0, t1, bursts)
-    frames = grab_frames(source, [t for b in plan for t in b])
-    hits, i = [], 0
+    samples = grab_frame_samples(source, [t for b in plan for t in b], last=last)
+    hits, i, width = [], 0, None
     for b in plan:
-        d = detect_face(frames[i:i + len(b)])
+        got = [f for f in samples[i:i + len(b)] if f is not None]
         i += len(b)
+        if not got:
+            continue
+        width = got[0].shape[1]
+        d = detect_face(np.stack(got))
         if d is not None:
             hits.append(d)
     d = combine_bursts(hits, len(plan))
     if d is None:
         return None
-    k = fw / frames.shape[2]
+    k = fw / width
     return {"x": round(d["x"] * k, 1), "y": round(d["y"] * k, 1), "size": round(d["size"] * k, 1), "method": "auto",
             "confidence": d["confidence"], "bursts": d["bursts"], "staticCamera": d["staticCamera"]}
 

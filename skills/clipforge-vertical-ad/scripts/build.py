@@ -41,6 +41,7 @@ Reusable helpers for other scripts (music.py remixes audio without re-rendering 
   mix_filter, mix_tracks, brand_css, apply_color_overrides.
 """
 import argparse
+import bisect
 import hashlib
 import json
 import math
@@ -461,34 +462,88 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
-RAMP_FPS = 240   # motion-interpolated frames per second the ramp picks from
+RAMP_FPS = 240   # motion-interpolated frames per second a slow-motion ramp picks from
+# Cache version of ramp plates (plate key). v1 plates were assembled with the concat demuxer
+# (`duration 1/fps`, then fps=): the PNGs entered at 25 fps and fps= patched them back, repeating
+# one frame and skipping another every ~6 (Cygana 08/12, also the fast end of Pixel R1). Bumping
+# the version keeps those cached plates from being reused.
+RAMP_PLATE_VERSION = "ramp-v2"
+# showinfo line of one decoded frame: "n:   3 pts:   1536 pts_time:0.05 ..." (untrusted output)
+_SHOWINFO_PTS = re.compile(r"\bn:\s*(\d+)\s+pts:\s*-?\d+\s+pts_time:\s*(-?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)")
+
+
+def ramp_is_native(ramp: dict) -> bool:
+    """A ramp that never goes below 1x (the fast hook easing down to 1x) picks native source frames:
+    there is no motion to invent, and minterpolate at RAMP_FPS is by far the slowest part of a
+    plate. Any slow part keeps the interpolation (a 0.08x ramp would hold each 60 fps frame 4x)."""
+    return min(ramp["from"], ramp["to"]) >= 1.0
+
+
+def _without_fps(vf: str, fps: int) -> str:
+    """The plate filter without its output-rate fps= step, so the native frames (and their times)
+    reach the frame picker. Splitting on commas and joining back keeps every other filter verbatim."""
+    parts = vf.split(",")
+    keep = [f for f in parts if f != f"fps={fps}"]
+    if len(keep) != len(parts) - 1:
+        raise RuntimeError(f"plate filter without a single fps={fps} step: {vf}")
+    return ",".join(keep)
+
+
+def nearest_frames(times: list[float], pts: list[float]) -> list[int]:
+    """Index of the frame of `pts` (sorted seconds) nearest to each time."""
+    out = []
+    for t in times:
+        i = bisect.bisect_left(pts, t)
+        if i == len(pts) or (i > 0 and t - pts[i - 1] <= pts[i] - t):
+            i -= 1
+        out.append(max(0, i))
+    return out
 
 
 def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path) -> None:
-    """Plate of a speed-ramp picture: the processed source span [picture.start, end] is motion
-    interpolated to RAMP_FPS (minterpolate, as in the approved opening test of 07/12), then each
-    output frame takes the interpolated frame at its ramp time (adlib.ramp_times)."""
+    """Plate of a speed-ramp picture: output frame n shows the source at picture.start +
+    adlib.ramp_times[n]. A ramp with a slow part picks from the processed span motion interpolated
+    to RAMP_FPS (minterpolate, as in the approved opening test of 07/12); a ramp that never goes
+    below 1x picks the nearest native frame (ramp_is_native)."""
     span = ramp["end"] - k.video_start
     times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
+    native = ramp_is_native(ramp)
+    adlib.log(f"take {k.id}: rampa de {ramp['from']:g}x a {ramp['to']:g}x, "
+              + ("quadros nativos da fonte" if native else f"interpolada a {RAMP_FPS} qps"))
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True)
     try:
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-t", f"{span + 0.15:.4f}", "-i", src,
-                   "-an", "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
-                   str(tmp_dir / "f%05d.png")])
-        hi = sorted(tmp_dir.glob("f*.png"))
+        cut = ["-ss", f"{k.video_start:.4f}", "-t", f"{span + 0.15:.4f}", "-i", src, "-an"]
+        if native:
+            # passthrough: one PNG per decoded frame, no fps= resampling; showinfo gives each
+            # frame's time after the seek, so a variable-rate phone file is picked by time, not index
+            r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,
+                           "-vf", f"{_without_fps(vf, ed.fps)},showinfo", "-fps_mode", "passthrough",
+                           str(tmp_dir / "f%05d.png")])
+            hi = sorted(tmp_dir.glob("f*.png"))
+            pts = sorted(float(m.group(2)) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
+            if hi and len(pts) != len(hi):
+                raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames but reported {len(pts)} times")
+            picks = nearest_frames(times, pts)
+        else:
+            adlib.run(["ffmpeg", "-v", "error", "-y", *cut,
+                       "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+                       str(tmp_dir / "f%05d.png")])
+            hi = sorted(tmp_dir.glob("f*.png"))
+            picks = [min(len(hi) - 1, round(t * RAMP_FPS)) for t in times]
         if not hi:
             raise RuntimeError(f"take {k.id}: the ramp produced no frames from {src}")
-        lines = []
-        for t in times:
-            f = hi[min(len(hi) - 1, round(t * RAMP_FPS))]
-            lines += [f"file '{f.as_posix()}'", f"duration {1 / ed.fps:.6f}"]
-        lst = tmp_dir / "ramp.txt"
-        lst.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-vf", f"fps={ed.fps}",
-                   "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12",
-                   "-pix_fmt", "yuv420p", str(dst)])
+        # A numbered sequence read at the output rate: output frame n IS picked frame n. The concat
+        # demuxer with `duration 1/fps` repeated and skipped frames (RAMP_PLATE_VERSION). Hard
+        # links: a repeated pick costs no copy.
+        seq = tmp_dir / "seq"
+        seq.mkdir()
+        for n, i in enumerate(picks):
+            _link_or_copy(hi[i], seq / f"s{n:05d}.png")
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
+                   "-i", str(seq / "s%05d.png"), "-frames:v", str(frames), "-an", "-c:v", "libx264",
+                   "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(dst)])
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -581,7 +636,7 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
                 "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
         ramp = k.video_ramp
-        key_args = args + ([f"ramp-v1:{RAMP_FPS}", ramp] if ramp else [])
+        key_args = args + ([f"{RAMP_PLATE_VERSION}:{RAMP_FPS}", ramp] if ramp else [])
 
         def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf):
             if ramp:

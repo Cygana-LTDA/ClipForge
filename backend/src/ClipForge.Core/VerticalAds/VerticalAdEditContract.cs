@@ -659,8 +659,10 @@ public static class VerticalAdEditContract
             source = null;
         }
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
-        // adlib.validate_picture: speed {from, to = 1} and end go together, ease-in only, not with freeze.
-        // The span-versus-duration check needs the take length and stays in adlib.ramp_exponent.
+        // adlib.validate_picture: speed {from, to = 1} and end go together, not with freeze. from < to is
+        // the slow motion easing in, from > to the fast run slowing down to `to` on the cut (Cygana
+        // 08/12); from == to is not a ramp. The span-versus-duration check needs the take length and
+        // stays in adlib.check_ramp.
         double? end = null, speedFrom = null, speedTo = null;
         var hasSpeed = ContractReader.Has(element, "speed");
         if (hasSpeed != ContractReader.Has(element, "end"))
@@ -678,8 +680,8 @@ public static class VerticalAdEditContract
                         reader.Error("unknown_field", path + ".speed." + property.Name, "speed aceita apenas from e to.");
                 speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, 4, exclusiveMinimum: true);
                 speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, 4, exclusiveMinimum: true) ?? 1.0;
-                if (speedFrom is not null && speedFrom >= speedTo)
-                    reader.Error("invalid_value", path + ".speed", "A rampa acelera: from deve ser menor que to.");
+                if (speedFrom is not null && speedFrom == speedTo)
+                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to.");
             }
             else reader.Error("invalid_type", path + ".speed", "speed deve ser um objeto {from, to}.");
         }

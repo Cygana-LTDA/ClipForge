@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -648,9 +649,11 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
     "freeze": optional bool, "end" + "speed": optional ramp}. The take keeps its own duration, so
     the picture runs from start to start + take length; with freeze the frame at `start` is held for
     the whole take; with speed {"from": f, "to": t (default 1)} the source span [start, end] is
-    stretched over the take, slow at `from` x and accelerating to `to` x on the cut (Pixel 07/12:
-    the client's voice over the T.I. on the phone in slow motion, back to real speed when he
-    answers; the still of the freeze looked odd)."""
+    fitted to the take, starting at `from` x and arriving at `to` x on the cut. from < to is the
+    ease-in slow motion (Pixel 07/12: the client's voice over the T.I. on the phone in slow motion,
+    back to real speed when he answers; the still of the freeze looked odd); from > to is the fast
+    run that slows down to `to` (Cygana 08/12: the skull hook at ~2x arriving at 1x on the first
+    word, ramp_ease_out)."""
     if not isinstance(pic, dict):
         raise ValueError(f"take {tid}: picture must be an object with source and start")
     extra = set(pic) - {"source", "start", "freeze", "end", "speed"}
@@ -679,16 +682,24 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
         if not isinstance(sp, dict) or set(sp) - {"from", "to"} or "from" not in sp:
             raise ValueError(f"take {tid}: picture.speed must be {{\"from\": x, \"to\": y (default 1)}}")
         lo, hi = sp["from"], sp.get("to", 1.0)
-        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lo, hi)) or not 0 < lo < hi <= 4:
-            raise ValueError(f"take {tid}: picture.speed needs 0 < from < to <= 4 (an ease-in ramp)")
+        # 4x is the sane ceiling both ways: faster than that a 30 fps plate skips 8+ source frames
+        # per output frame (60 fps raw) and reads as a glitch, not as a ramp. from == to is a
+        # constant speed that the take length would have to match to the frame: not a ramp.
+        if (any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lo, hi))
+                or not (0 < lo <= RAMP_MAX_SPEED and 0 < hi <= RAMP_MAX_SPEED) or lo == hi):
+            raise ValueError(f"take {tid}: picture.speed needs 0 < from, to <= {RAMP_MAX_SPEED:g} and from != to "
+                             "(from < to: slow motion easing in; from > to: fast, slowing down to `to` on the cut)")
         out["end"] = float(en)
         out["speed"] = {"from": float(lo), "to": float(hi)}
     return out
 
 
+RAMP_MAX_SPEED = 4.0   # picture.speed bound, mirrored by VerticalAdEditContract.ReadPicture
+
+
 def ramp_exponent(frames: int, fps: int, span: float, lo: float, hi: float) -> float:
     """Exponent p of the ease-in speed s(t) = lo + (hi - lo) (t/D)^p, D = frames/fps, whose area is
-    the source span (so the take ends exactly on picture.end at `hi` x speed)."""
+    the source span (so the take ends exactly on picture.end at `hi` x speed). Only for lo < hi."""
     dur = frames / fps
     avg = span / dur
     if not lo < avg <= (lo + hi) / 2:
@@ -697,11 +708,48 @@ def ramp_exponent(frames: int, fps: int, span: float, lo: float, hi: float) -> f
     return (hi - lo) / (avg - lo) - 1
 
 
+def ramp_ease_out(frames: int, fps: int, span: float, lo: float, hi: float) -> float:
+    """Seconds T of the cosine arrival of a fast ramp (lo > hi): s(t) = lo until D - T, then
+    hi + (lo - hi) (1 + cos(pi u)) / 2 with u = (t - (D - T)) / T, D = frames/fps.
+
+    Why not the ease-in power law mirrored: Leon compared the skull hook of 08/12 (Cygana) at a
+    constant 2x and at ~2x easing down to 1x in a cosine over the last 0.5 s, and chose the cosine:
+    its speed reaches `hi` with zero slope, so the cut into the 1x take that follows has no jolt.
+    The area lo D - T (lo - hi) / 2 must equal the source span, which fixes T; T = D is a raised
+    cosine over the whole take (the slowest admissible average, (lo + hi) / 2)."""
+    dur = frames / fps
+    avg = span / dur
+    if not (lo + hi) / 2 - 1e-9 <= avg < lo:          # the raised cosine itself is admissible
+        raise ValueError(f"a ramp from {lo:g}x to {hi:g}x over {dur:.2f} s covers between {(lo + hi) / 2 * dur:.2f} and "
+                         f"{lo * dur:.2f} s of source, not {span:.2f} s; change picture.end or speed.from")
+    return min(dur, 2 * (lo * dur - span) / (lo - hi))
+
+
+def check_ramp(frames: int, fps: int, span: float, lo: float, hi: float) -> None:
+    """Raise ValueError when the ramp cannot cover `span` seconds of source in `frames` frames."""
+    if lo < hi:
+        ramp_exponent(frames, fps, span, lo, hi)
+    else:
+        ramp_ease_out(frames, fps, span, lo, hi)
+
+
 def ramp_times(frames: int, fps: int, span: float, lo: float, hi: float) -> list[float]:
     """Source offset (seconds after picture.start) of each output frame of a speed ramp."""
-    p = ramp_exponent(frames, fps, span, lo, hi)
     dur = frames / fps
-    return [lo * t + (hi - lo) * dur / (p + 1) * (t / dur) ** (p + 1) for t in (n / fps for n in range(frames))]
+    ts = [n / fps for n in range(frames)]
+    if lo < hi:
+        p = ramp_exponent(frames, fps, span, lo, hi)
+        return [lo * t + (hi - lo) * dur / (p + 1) * (t / dur) ** (p + 1) for t in ts]
+    ease = ramp_ease_out(frames, fps, span, lo, hi)
+    t1 = dur - ease
+
+    def pos(t: float) -> float:
+        # closed-form integral of the speed: constant lo, then the cosine tail
+        if t <= t1:
+            return lo * t
+        a = t - t1
+        return lo * t1 + hi * a + (lo - hi) / 2 * (a + ease / math.pi * math.sin(math.pi * a / ease))
+    return [pos(t) for t in ts]
 
 
 def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
@@ -773,7 +821,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         if k.video_ramp:
             r = k.video_ramp
             try:
-                ramp_exponent(k.frames, fps, r["end"] - k.video_start, r["from"], r["to"])
+                check_ramp(k.frames, fps, r["end"] - k.video_start, r["from"], r["to"])
             except ValueError as e:
                 raise ValueError(f"take {k.id}: {e}") from None
         takes.append(k)

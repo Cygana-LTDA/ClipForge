@@ -1,5 +1,7 @@
 """face.py: edit -> raw conversion, skin heuristic on synthetic images, strip crop and filter."""
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -315,3 +317,44 @@ def test_span_mean():
     assert face.span_mean(s, 0.1, 0.2) == 2.0
     assert face.span_mean(s, 0.12, 0.13) == 1.0          # no frame inside: nearest one
     assert face.span_mean({"t": [], "signal": []}, 0, 1) is None
+
+
+# ---------------------------------------------------------------- short raw (Cygana 07/12)
+
+FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
+
+
+def _short_raw(tmp_path, seconds=1.0):
+    p = tmp_path / "short.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x568:r=30:d={seconds}",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(p)], check=True)
+    return str(p)
+
+
+@pytest.mark.skipif(not FFMPEG, reason="needs FFmpeg")
+def test_grab_frames_past_the_end_of_a_short_raw(tmp_path, monkeypatch):
+    # takes.py samples t1 + 2 s: a 13.23 s file was read at 13.28 s and the whole run failed
+    src = _short_raw(tmp_path)
+    last = face.last_frame_time(src)
+    assert last == pytest.approx(1.0 - 1.5 / 30, abs=0.005)                # half a frame before the last
+    frames = face.grab_frames(src, [0.5, 0.99, 1.3, 3.0], width=90)
+    assert frames.shape == (4, 160, 90, 3)                      # clamped to the last frame
+    assert np.array_equal(frames[2], frames[3])
+    # without the clamp a seek past the end decodes nothing: a missing sample, not an error
+    got = face.grab_frame_samples(src, [0.5, 3.0], width=90, last=99.0)
+    assert got[0] is not None and got[1] is None
+    monkeypatch.setattr(face, "last_frame_time", lambda s: None)     # ffprobe without a duration
+    assert len(face.grab_frames(src, [0.5, 3.0], width=90)) == 1
+    with pytest.raises(RuntimeError, match="decoded no frame"):
+        face.grab_frames(src, [3.0], width=90)
+
+
+@pytest.mark.skipif(not FFMPEG, reason="needs FFmpeg")
+def test_auto_face_window_past_the_end(tmp_path, monkeypatch):
+    src = _short_raw(tmp_path)
+    seen = []
+    real = face.grab_frame_samples
+    monkeypatch.setattr(face, "grab_frame_samples", lambda s, ts, *a, **kw: seen.extend(ts) or real(s, ts, *a, **kw))
+    face.auto_face(src, 0.0, 3.0)                              # the window ends 2 s after the file
+    assert seen and max(seen) <= 1.0 - 1 / 30                  # sampled inside the file, not held
+    assert face.auto_face(src, 2.0, 3.0) is None               # nothing left to sample
