@@ -231,8 +231,13 @@ public sealed class VerticalAdEditVariantsTests
         Assert.Equal(new VerticalAdPicture("B", 0, false, 0.5, 0.08, 1.0), Parse(doc).Require().Takes[0].Picture);
         take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["speed"] = new JsonObject { ["from"] = 0.08 } };
         AssertError(doc, "picture_ramp_incomplete", "$.takes[0].picture");
-        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 1.5 } };
+        // from > to: the fast hook slowing down to 1x on the cut (Cygana 08/12)
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 1.6, ["speed"] = new JsonObject { ["from"] = 2 } };
+        Assert.Equal(new VerticalAdPicture("B", 0, false, 1.6, 2.0, 1.0), Parse(doc).Require().Takes[0].Picture);
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 1 } };
         AssertError(doc, "invalid_value", "$.takes[0].picture.speed");
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 4.5 } };
+        AssertError(doc, "out_of_range", "$.takes[0].picture.speed.from");
 
         take["picture"] = new JsonObject { ["source"] = "Z", ["start"] = 0 };
         AssertError(doc, "unknown_source", "$.takes[0].picture.source");
