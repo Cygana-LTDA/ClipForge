@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios verticais 9:16 de clientes da Lotus no padrão aprovado do IRISAC 003 (só a fala do apresentador, legenda de 1 a 3 palavras com palavra-chave em pílula, elementos de interface animados, glitch de marca, trilha gerada por código ou licenciada com abaixamento e tela final; variante orgânica e ganchos alternativos). Use quando o usuário pedir para editar, refazer ou montar um vídeo/anúncio vertical a partir de um bruto gravado com apresentador e roteiro; não use para cortes automáticos de candidatos do ClipForge, para publicar ou para usar música sem licença confirmada nem aprovação.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
