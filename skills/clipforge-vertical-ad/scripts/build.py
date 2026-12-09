@@ -628,6 +628,48 @@ def nearest_frames(times: list[float], pts: list[float]) -> list[int]:
     return out
 
 
+def _select_expr(indices: list[int]) -> str:
+    """FFmpeg select expression true for the sorted, distinct frame numbers `indices`; runs of
+    consecutive numbers become one between() (the ~1x tail of a ramp easing down)."""
+    terms, i = [], 0
+    while i < len(indices):
+        j = i
+        while j + 1 < len(indices) and indices[j + 1] == indices[j] + 1:
+            j += 1
+        terms.append(f"eq(n,{indices[i]})" if i == j else f"between(n,{indices[i]},{indices[j]})")
+        i = j + 1
+    return "+".join(terms)
+
+
+def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], cut: list[str],
+                          tmp_dir: Path) -> tuple[list[Path], list[int]]:
+    """(PNG per distinct picked frame, index into them per output frame) for a native ramp faster
+    than RAMP_MAX_SPEED. The passthrough of the <= 4x path writes one 1080x1920 PNG per decoded
+    frame: at 8x over a 7.5 s take that is 3600 PNGs (~10 GB) and as many tonemaps. Here a first
+    pass only decodes and reads every frame's time (showinfo, no filter: the plate filter without
+    fps= keeps the timestamps), the picks are made on those times exactly as in the <= 4x path, and
+    a second pass selects just those frames by number before the plate filter. Both passes cut the
+    same span with the same options, so `n` of select counts the same frames showinfo listed."""
+    r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo",
+                   "-fps_mode", "passthrough", "-f", "null", "-"])
+    # (time, frame number) sorted by time; select's n is showinfo's n (decode output order)
+    frames = sorted((float(m.group(2)), int(m.group(1))) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
+    if not frames:
+        raise RuntimeError(f"take {k.id}: no frame decoded for the ramp")
+    picks = [frames[i][1] for i in nearest_frames(times, [t for t, _ in frames])]
+    keep = sorted(set(picks))
+    # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
+    script = tmp_dir / "select.txt"
+    script.write_text(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}", encoding="utf-8")
+    adlib.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
+               str(tmp_dir / "f%05d.png")])
+    hi = sorted(tmp_dir.glob("f*.png"))
+    if len(hi) != len(keep):
+        raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames, {len(keep)} were selected")
+    slot = {n: i for i, n in enumerate(keep)}
+    return hi, [slot[n] for n in picks]
+
+
 def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path) -> None:
     """Plate of a speed-ramp picture: output frame n shows the source at picture.start +
     adlib.ramp_times[n]. A ramp with a slow part picks from the processed span motion interpolated
@@ -636,14 +678,17 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
     span = ramp["end"] - k.video_start
     times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
     native = ramp_is_native(ramp)
-    adlib.log(f"take {k.id}: rampa de {ramp['from']:g}x a {ramp['to']:g}x, "
+    adlib.log(f"take {k.id}: " + (f"velocidade constante {ramp['from']:g}x, " if ramp["from"] == ramp["to"] else
+                                  f"rampa de {ramp['from']:g}x a {ramp['to']:g}x, ")
               + ("quadros nativos da fonte" if native else f"interpolada a {RAMP_FPS} qps"))
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True)
     try:
         cut = ["-ss", f"{k.video_start:.4f}", "-t", f"{span + 0.15:.4f}", "-i", src, "-an"]
-        if native:
+        if native and max(ramp["from"], ramp["to"]) > adlib.RAMP_MAX_SPEED:
+            hi, picks = _sparse_native_frames(k, vf, ed.fps, times, cut, tmp_dir)
+        elif native:
             # passthrough: one PNG per decoded frame, no fps= resampling; showinfo gives each
             # frame's time after the seek, so a variable-rate phone file is picked by time, not index
             r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,

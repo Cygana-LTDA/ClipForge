@@ -513,7 +513,9 @@ def rows(ed, words: dict | None, roles: dict, notes: dict | None = None, ev: Evi
         if pic:
             img = f"{who(pic['source'], roles)} a partir de {float(pic['start']):.2f} s"
             sp = pic.get("speed")
-            if sp:
+            if sp and sp["from"] == sp["to"]:
+                img += f", a {float(sp['from']):g}x constante"
+            elif sp:
                 img += f", rampa {float(sp['from']):g}x → {float(sp.get('to', 1.0)):g}x"
             if pic.get("freeze"):
                 img += ", congelada"
@@ -592,7 +594,9 @@ def skit_note(ed: adlib.Edit, table: list[dict], roles: dict, notes: dict, ev: E
         speaker = notes["takes"].get(k.id, {}).get("speaks") or role_label(k.source, roles)
         if is_cutaway(k):
             how = ""
-            if k.video_ramp:
+            if k.video_ramp and k.video_ramp["from"] == k.video_ramp["to"]:
+                how = f", a {k.video_ramp['from']:g}x constante"
+            elif k.video_ramp:
                 how = f", em rampa {k.video_ramp['from']:g}x → {k.video_ramp['to']:g}x"
             elif k.video_freeze:
                 how = ", congelado"

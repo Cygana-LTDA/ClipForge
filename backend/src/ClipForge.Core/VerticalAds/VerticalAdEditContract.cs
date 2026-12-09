@@ -51,7 +51,9 @@ public sealed record VerticalAdCaptionOutline(bool None, double Width, string? C
 public sealed record VerticalAdCaptionShadow(string? Preset, double? X, double? Y, double? Blur, string? Color);
 
 /// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
-/// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
+/// <paramref name="Start"/> seconds while its audio, words and captions stay its own. A speed ramp has
+/// <paramref name="SpeedFrom"/> != <paramref name="SpeedTo"/>; the constant form (<c>"speed": 8</c>) is read as
+/// <paramref name="SpeedFrom"/> == <paramref name="SpeedTo"/>, like adlib.validate_constant_speed.</summary>
 public sealed record VerticalAdPicture(string Source, double Start, bool Freeze = false, double? End = null,
     double? SpeedFrom = null, double? SpeedTo = null);
 
@@ -148,6 +150,9 @@ public static class VerticalAdEditContract
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
     // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
     public const double OrganicEndCardMin = 1.5, OrganicEndCardMax = 2.5, OrganicEndCardDefault = 2.0;
+    // adlib.RAMP_MAX_SPEED / RAMP_MAX_NATIVE_SPEED: takes[].picture.speed ceiling with a part below 1x (motion
+    // interpolated) and when the speed never goes below 1x (native frames, constant speed included).
+    public const double RampMaxSpeed = 4, RampMaxNativeSpeed = 30;
     // adlib.GRADE_ADJUST ranges.
     private static readonly (string Key, double Min, double Max)[] GradeAdjust =
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
@@ -693,8 +698,8 @@ public static class VerticalAdEditContract
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
         // adlib.validate_picture: speed {from, to = 1} and end go together, not with freeze. from < to is
         // the slow motion easing in, from > to the fast run slowing down to `to` on the cut (Cygana
-        // 08/12); from == to is not a ramp. The span-versus-duration check needs the take length and
-        // stays in adlib.check_ramp.
+        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12). The
+        // span-versus-duration check needs the take length and stays in adlib.check_ramp.
         double? end = null, speedFrom = null, speedTo = null;
         var hasSpeed = ContractReader.Has(element, "speed");
         if (hasSpeed != ContractReader.Has(element, "end"))
@@ -705,17 +710,32 @@ public static class VerticalAdEditContract
             end = reader.OptionalNumber(element, "end", path + ".end", 0, 86_400);
             if (end is not null && start is not null && end <= start)
                 reader.Error("end_before_start", path + ".end", "picture.end deve ser maior que picture.start.");
-            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Object)
+            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Number)
+            {
+                // adlib.validate_constant_speed: "speed": 8 is a constant speed, read as from == to. Below 1x it
+                // is interpolated and stays within RampMaxSpeed, which (0, RampMaxNativeSpeed] already implies.
+                speedFrom = speedTo = reader.ReadNumber(speed, path + ".speed", 0, RampMaxNativeSpeed, exclusiveMinimum: true, allowNull: false);
+            }
+            else if (speed.ValueKind == JsonValueKind.Object)
             {
                 foreach (var property in speed.EnumerateObject())
                     if (property.Name is not ("from" or "to"))
                         reader.Error("unknown_field", path + ".speed." + property.Name, "speed aceita apenas from e to.");
-                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, 4, exclusiveMinimum: true);
-                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, 4, exclusiveMinimum: true) ?? 1.0;
+                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, RampMaxNativeSpeed, exclusiveMinimum: true);
+                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, RampMaxNativeSpeed, exclusiveMinimum: true) ?? 1.0;
                 if (speedFrom is not null && speedFrom == speedTo)
-                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to.");
+                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to (velocidade constante é um número, \"speed\": 8).");
+                // adlib.validate_picture: a ramp that never goes below 1x picks native frames and may reach
+                // RampMaxNativeSpeed; a ramp with a slow part is interpolated and keeps the RampMaxSpeed ceiling.
+                if (speedFrom is not null && Math.Min(speedFrom.Value, speedTo.Value) < 1)
+                {
+                    if (speedFrom > RampMaxSpeed)
+                        reader.Error("out_of_range", path + ".speed.from", $"Rampa que passa abaixo de 1x vai até {RampMaxSpeed}x.");
+                    if (speedTo > RampMaxSpeed)
+                        reader.Error("out_of_range", path + ".speed.to", $"Rampa que passa abaixo de 1x vai até {RampMaxSpeed}x.");
+                }
             }
-            else reader.Error("invalid_type", path + ".speed", "speed deve ser um objeto {from, to}.");
+            else reader.Error("invalid_type", path + ".speed", "speed deve ser um número (velocidade constante) ou um objeto {from, to}.");
         }
         return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
     }

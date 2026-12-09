@@ -661,7 +661,8 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
     ease-in slow motion (Pixel 07/12: the client's voice over the T.I. on the phone in slow motion,
     back to real speed when he answers; the still of the freeze looked odd); from > to is the fast
     run that slows down to `to` (Cygana 08/12: the skull hook at ~2x arriving at 1x on the first
-    word, ramp_ease_out)."""
+    word, ramp_ease_out). A number ("speed": 8) is a constant speed over start..end (Shiva 09/12:
+    a ~60 s boot on a black screen), stored as {"from": 8, "to": 8}."""
     if not isinstance(pic, dict):
         raise ValueError(f"take {tid}: picture must be an object with source and start")
     extra = set(pic) - {"source", "start", "freeze", "end", "speed"}
@@ -687,22 +688,57 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
         en, sp = pic["end"], pic["speed"]
         if isinstance(en, bool) or not isinstance(en, (int, float)) or en <= st:
             raise ValueError(f"take {tid}: picture.end must be a number after picture.start")
+        if _is_number(sp):
+            out["end"] = float(en)
+            out["speed"] = validate_constant_speed(sp, tid)
+            return out
         if not isinstance(sp, dict) or set(sp) - {"from", "to"} or "from" not in sp:
-            raise ValueError(f"take {tid}: picture.speed must be {{\"from\": x, \"to\": y (default 1)}}")
+            raise ValueError(f"take {tid}: picture.speed must be a number (constant speed) or {{\"from\": x, \"to\": y (default 1)}}")
         lo, hi = sp["from"], sp.get("to", 1.0)
-        # 4x is the sane ceiling both ways: faster than that a 30 fps plate skips 8+ source frames
-        # per output frame (60 fps raw) and reads as a glitch, not as a ramp. from == to is a
-        # constant speed that the take length would have to match to the frame: not a ramp.
+        # A ramp with a slow part (< 1x) is motion interpolated (build.ramp_plate), and 4x is its
+        # sane ceiling: past that the interpolated span gets huge for little visible gain. A ramp
+        # that never goes below 1x picks native frames (build.ramp_is_native), so nothing is
+        # invented and it may go up to RAMP_MAX_NATIVE_SPEED (Shiva 09/12: a ~60 s boot on a black
+        # screen needed two 4 -> 3.5 pieces). from == to is the number form ("speed": 8).
+        bound = RAMP_MAX_NATIVE_SPEED if _is_number(lo) and _is_number(hi) and min(lo, hi) >= 1 else RAMP_MAX_SPEED
         if (any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lo, hi))
-                or not (0 < lo <= RAMP_MAX_SPEED and 0 < hi <= RAMP_MAX_SPEED) or lo == hi):
+                or not (0 < lo <= bound and 0 < hi <= bound) or lo == hi):
             raise ValueError(f"take {tid}: picture.speed needs 0 < from, to <= {RAMP_MAX_SPEED:g} and from != to "
-                             "(from < to: slow motion easing in; from > to: fast, slowing down to `to` on the cut)")
+                             f"(up to {RAMP_MAX_NATIVE_SPEED:g} when neither goes below 1x; for a constant speed "
+                             "use a number, \"speed\": 8) (from < to: slow motion easing in; from > to: fast, "
+                             "slowing down to `to` on the cut)")
         out["end"] = float(en)
         out["speed"] = {"from": float(lo), "to": float(hi)}
     return out
 
 
-RAMP_MAX_SPEED = 4.0   # picture.speed bound, mirrored by VerticalAdEditContract.ReadPicture
+RAMP_MAX_SPEED = 4.0   # picture.speed bound with a part below 1x, mirrored by VerticalAdEditContract.ReadPicture
+# Bound of a speed that never goes below 1x (native frames, no interpolation). At 30x a 30 fps plate
+# shows one native frame per second of source: past that it is a slideshow, not a fast-forward. The
+# plate decodes the whole span once more to pick those frames (build._sparse_native_frames), so the
+# bound also caps that cost (30x over a 10 s take = 5 min of source).
+RAMP_MAX_NATIVE_SPEED = 30.0
+
+
+def validate_constant_speed(sp, tid: str) -> dict:
+    """picture.speed as a number (2026-12-09): a constant speed over start..end, stored as the
+    degenerate ramp {"from": s, "to": s} (check_ramp/ramp_times have a constant branch). Below 1x it
+    is interpolated like a slow ramp, so the same bounds apply: (0, 4] or up to the native bound."""
+    if not (0 < sp <= (RAMP_MAX_NATIVE_SPEED if sp >= 1 else RAMP_MAX_SPEED)):
+        raise ValueError(f"take {tid}: a constant picture.speed needs 0 < speed <= {RAMP_MAX_NATIVE_SPEED:g}")
+    return {"from": float(sp), "to": float(sp)}
+
+
+def ramp_constant(frames: int, fps: int, span: float, speed: float) -> float:
+    """Effective speed of a constant-speed picture: span / duration, so the take ends exactly on
+    picture.end like a ramp does. The declared speed must match it to one output frame (speed / fps
+    seconds of source): the take length is rounded to whole frames, so an end computed as
+    start + speed x (take end - take start) is always accepted."""
+    dur = frames / fps
+    if abs(span - speed * dur) > speed / fps + 1e-9:
+        raise ValueError(f"a constant {speed:g}x over {dur:.3f} s ({frames} frames) covers {speed * dur:.3f} s of source, "
+                         f"not {span:.3f} s; set picture.end to picture.start + {speed * dur:.3f}")
+    return span / dur
 
 
 def ramp_exponent(frames: int, fps: int, span: float, lo: float, hi: float) -> float:
@@ -735,7 +771,9 @@ def ramp_ease_out(frames: int, fps: int, span: float, lo: float, hi: float) -> f
 
 def check_ramp(frames: int, fps: int, span: float, lo: float, hi: float) -> None:
     """Raise ValueError when the ramp cannot cover `span` seconds of source in `frames` frames."""
-    if lo < hi:
+    if lo == hi:
+        ramp_constant(frames, fps, span, lo)
+    elif lo < hi:
         ramp_exponent(frames, fps, span, lo, hi)
     else:
         ramp_ease_out(frames, fps, span, lo, hi)
@@ -745,6 +783,9 @@ def ramp_times(frames: int, fps: int, span: float, lo: float, hi: float) -> list
     """Source offset (seconds after picture.start) of each output frame of a speed ramp."""
     dur = frames / fps
     ts = [n / fps for n in range(frames)]
+    if lo == hi:
+        rate = span / dur          # not ramp_constant(): the first plate also spans the intro lead
+        return [rate * t for t in ts]
     if lo < hi:
         p = ramp_exponent(frames, fps, span, lo, hi)
         return [lo * t + (hi - lo) * dur / (p + 1) * (t / dur) ** (p + 1) for t in ts]
