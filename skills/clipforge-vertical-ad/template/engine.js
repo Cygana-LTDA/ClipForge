@@ -78,6 +78,10 @@ let capStyled = false;
 function capStyle(s) {
   if (!s && !capStyled) return;
   for (const [id, p] of CAP_STYLE_PROPS) $(id).style.removeProperty(p);
+  // removeProperty leaves style="" behind: the frame signature (probe.js) reads the markup, so
+  // every frame after a styled take differed from the same frame of an unstyled render and was
+  // never reused (real Pixel: 210 frames re-rendered for a caption fix in R8 alone).
+  for (const id of ['cap', 'capLine']) if (!$(id).getAttribute('style')) $(id).removeAttribute('style');
   capStyled = !!s;
   if (!s) return;
   const set = (id, p, v) => $(id).style.setProperty(p, v, 'important');

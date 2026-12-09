@@ -313,3 +313,28 @@ def test_a_word_rounded_before_the_cut_keeps_its_own_take():
     assert capstyle.take_at(ed, 17.40).id == "R8"            # a frame before the cut is still R8
     caps = [{"w": [["Chamado", 15.75]], "end": 16.37}, {"w": [["A", 17.43]], "end": 19.03}]
     assert [g.get("s") for g in capstyle.apply_to_caps(ed, caps)] == [{"y": 980}, None]
+
+
+@real_page
+def test_frames_after_a_styled_take_sign_like_an_unstyled_render(tmp_path):
+    # Real Pixel, 09/12: after R8's styled caption, removeProperty left style="" on #cap and every
+    # later frame got a new signature, so a caption fix re-rendered 210 frames instead of R8's 78.
+    import subprocess
+    sigs = {}
+    for name, s in (("styled", {"y": 700}), ("plain", None)):
+        caps = [group(["Um", "dois"], t0=0.5), group(["Três"], t0=2.0)]
+        root = tmp_path / name
+        root.mkdir()
+        ed, work = overlay_workspace(root, caps)
+        build.stage_overlay(ed, work)
+        if s:
+            caps[0]["s"] = s
+        adlib.write_js(work / "overlay" / "captions.js", "CAPS", caps)
+        out = root / "sigs.json"
+        subprocess.run(["node", str(adlib.SKILL_DIR / "renderer" / "frames.js"), str(work / "overlay" / "overlay.html"),
+                        str(root / "ov"), "--fps", "30", "--frames", "90", "--probe-only", "--sigs", str(out)],
+                       check=True, capture_output=True)
+        sigs[name] = json.loads(out.read_text(encoding="utf-8"))["sigs"]
+    assert sigs["styled"]["20"] != sigs["plain"]["20"]                       # the styled group itself
+    after = [f for f in range(50, 90) if sigs["styled"][str(f)] != sigs["plain"][str(f)]]
+    assert after == []
