@@ -154,7 +154,8 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     full = tmp_path / "full.mp4"
     cli("--output", str(full))
     base_before = (work / "base.mp4").read_bytes()
-    receipts = {p.name: p.read_bytes() for p in (work / ".build-cache").glob("*.json")}
+    # reuse.json is the reuse report, not a receipt: the range's words stage may update it
+    receipts = {p.name: p.read_bytes() for p in (work / ".build-cache").glob("*.json") if p.name != "reuse.json"}
 
     # 1) the range crosses the R1/R2 cut, the frozen cutaway and the glitch; UI from the full render
     log = cli("--range", "R1+0.2:R2+0.2")
@@ -172,7 +173,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     # nothing of the full build moved: no delivery, same base and receipts, no leftovers
     assert not (tmp_path / "entrega.mp4").exists()
     assert (work / "base.mp4").read_bytes() == base_before
-    assert {p.name: p.read_bytes() for p in (work / ".build-cache").glob("*.json")} == receipts
+    assert {p.name: p.read_bytes() for p in (work / ".build-cache").glob("*.json") if p.name != "reuse.json"} == receipts
     assert sorted(p.name for p in (work / "preview").iterdir()) == ["range-0.40-0.90.mp4"]
 
     # 2) after a timeline change only the range frames are rendered (and the overlay is rebuilt)

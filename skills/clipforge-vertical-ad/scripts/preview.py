@@ -25,6 +25,11 @@ usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/preview.py 
        [--hook ID]
 Needs the overlay folder: build.py EDIT --work DIR --stages words,overlay. --hook previews a hook
 version (its folder DIR/hooks/<id>).
+When timing.js no longer matches the edit (frame count or takes changed, e.g. after moving a cut)
+or timing.js/overlay are missing, the words and overlay stages are run again here, from cached
+Whisper words only (build.stage_words cache_only, shared cache of media_cache.py), and the preview
+goes on. If a voice take has no cached words, it stops naming those takes and the queued
+whisper_lock.py command: the preview never loads Whisper.
 """
 import argparse
 import json
@@ -70,6 +75,49 @@ def review_mask() -> str:
 def load_timing_js(path: Path) -> dict:
     """window.TIMING = {...}; as written by build.py stage_words (adlib.write_js)."""
     return json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
+
+
+def timing_divergence(ed: adlib.Edit, work: Path) -> tuple[str | None, bool]:
+    """(why the words/overlay of `work` no longer describe the edit, whether that blocks the
+    preview), or (None, False). A different frame count, a missing take or a missing timing.js /
+    overlay block it; takes moved with the same frame count only leave the words stale (the
+    preview used them silently before, so without cached words this stays a warning)."""
+    if not (work / "overlay" / "overlay.html").exists() or not (work / "timing.js").exists():
+        return "timing.js ou overlay ausentes", True
+    timing = load_timing_js(work / "timing.js")
+    if int(timing["frames"]) != ed.total_frames:
+        return f"timing.js tem {timing['frames']} quadros e o edit.json dá {ed.total_frames}", True
+    missing = [k.id for k in ed.takes if k.id not in timing.get("words", {})]
+    if missing:
+        return f"timing.js não tem {', '.join(missing)}", True
+    saved = [(t["id"], round(t["out"], 3), round(t["src"][0], 4), round(t["src"][1], 4)) for t in timing.get("takes", [])]
+    if saved != [(k.id, round(k.out, 3), round(k.start, 4), round(k.end, 4)) for k in ed.takes]:
+        return "os trechos do timing.js diferem dos do edit.json", False
+    return None, False
+
+
+def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: str | None = None) -> dict:
+    """timing.js of `work`, regenerated first (words + overlay, cache-only) when it diverges from
+    the edit. Frente A, 07/12: after moving cuts timing.js had 1722 frames and the edit 1713, and
+    the preview refused until the words stage was run again by hand."""
+    why, blocking = timing_divergence(ed, work)
+    if why is not None:
+        import build                                  # heavy import only on this path
+        from build_cache import workspace_lock
+        cache = root / "cache"                        # per-folder legacy cache, as in build.run_build
+        missing = build.missing_words(ed, cache)
+        if not missing:
+            adlib.log(f"prévia: {why}; regenerando palavras e overlay só do cache, sem Whisper")
+            with workspace_lock(root):                # a build of this folder may be writing it
+                build.stage_words(ed, work, cache, cache_only=True)
+                build.stage_overlay(ed, work)
+        elif blocking:
+            raise SystemExit(f"{why}, e {', '.join(missing)} não têm palavras em cache. Rode a etapa words pela fila do Whisper:\n  "
+                             + build.whisper_command(edit_arg, str(root)) + (f" --hook {hook}" if hook else ""))
+        else:
+            adlib.log(f"! prévia: {why}; {', '.join(missing)} sem palavras em cache: legendas desatualizadas "
+                      "até rodar a etapa words pela fila do Whisper")
+    return load_timing_js(work / "timing.js")
 
 
 # ------------------------------------------------------------------ pure helpers (tested without a browser)
@@ -274,20 +322,13 @@ def main():
     t_start = time.time()
     ed = adlib.load_edit(args.edit, hook=args.hook)
     dests = zones.parse_destinations(args.destinations) or zones.destinations_of(ed)
-    work = Path(args.work).resolve()
-    if ed.hook:
-        work = work / "hooks" / ed.hook["id"]
+    root = Path(args.work).resolve()
+    work = root / "hooks" / ed.hook["id"] if ed.hook else root
     html = work / "overlay" / "overlay.html"
-    if not html.exists() or not (work / "timing.js").exists():
-        raise SystemExit(f"{html} not found: run first\n  build.py {args.edit} --work {args.work} --stages words,overlay")
-    timing = load_timing_js(work / "timing.js")
+    timing = ensure_timing(ed, args.edit, root, work, args.hook)
     for k in ed.takes:                         # adlib.resolve (cover anchor) reads the take words
-        if k.id not in timing["words"]:
-            raise SystemExit(f"timing.js has no take {k.id}: rerun --stages words,overlay")
         k.words = [{"text": w[0], "start": w[1], "end": w[2]} for w in timing["words"][k.id]]
     fps, total = int(timing["fps"]), int(timing["frames"])
-    if total != ed.total_frames:
-        raise SystemExit(f"timing.js has {total} frames but edit.json gives {ed.total_frames}: rerun --stages words,overlay")
 
     if args.frames:
         frames = parse_frame_list(args.frames)

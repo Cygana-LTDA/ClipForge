@@ -7,7 +7,10 @@
 - loudness/true peak, frame count, BT.709 tags;
 - voice: every take is re-transcribed ON ITS OWN (window out..out_end of voice.wav) and diffed
   against its approved text. Known spoken elisions (pra/para, "usa assim"/"usa sim", short
-  articles/prepositions) are not problems but go to the listening queue;
+  articles/prepositions) are not problems but go to the listening queue. The recognition is
+  cached by the hash of the exact voice.wav samples of the take (shared cache, media_cache.py):
+  a caption-only change redoes the comparison without Whisper, and a new cut or new audio
+  re-transcribes only the takes whose samples changed (report key voiceRecognition);
 - cut edges: off-camera speech (below the presenter level) within 0.25 s of a cut in the raw;
 - cover: warns when cover.at falls inside a UI entry/exit animation (non-blocking);
 - composition: unexpected black frames and an overlay that lags the base by one frame;
@@ -38,22 +41,27 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 
 import adlib
+import media_cache
 import qc
 import safearea
 import zones
-from build import repo_path, load_timing, mix_settings, voice_music_filter
+from build import WHISPER_TAG, repo_path, load_timing, mix_settings, valid_cached_words, voice_music_filter
+from build import take_source as build_take_source
+from build_cache import input_key, tool_stamp
 
 # Reels-only mask of the sheets before destinations existed (== zones.mask_filter(["reels"])); the
 # sheets now use zones.mask_filter(<edit destinations>).
@@ -433,9 +441,10 @@ def glitch_frames(timing: dict, fps: int) -> set[int]:
 # ---------------------------------------------------------------- checks
 
 def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: dict):
-    a, sr = adlib.read_wav(adlib.extract_wav(str(work / "voice.wav"), rv / "voice16k.wav"))
+    a, sr = adlib.read_wav(work / "voice.wav")
     hot, lang = ed.data.get("hotwords", ""), ed.data.get("language", "pt")
     takes, all_exp, all_heard = [], [], []
+    recognition = {"reused": [], "transcribed": [], "equivalent": []}
     for k in ed.takes:
         if k.audio != "voice":
             continue  # B-roll ("ambient"/"mute"): no approved text to compare
@@ -444,17 +453,21 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         exp_raw = adlib.parse_marked_text(k.text)
         exp_words = [{"text": t["text"], "norm": adlib.norm(t["text"]), "i": i} for i, t in enumerate(exp_raw) if adlib.norm(t["text"])]
         exp = [w["norm"] for w in exp_words]
-        s0 = max(0.0, k.out - TAKE_PAD)
-        clip = a[int(s0 * sr):int((k.out_end + TAKE_PAD) * sr)]
+        i0 = int(round(max(0.0, k.out - TAKE_PAD) * sr))
+        clip = TakeClip(a[i0:int(round((k.out_end + TAKE_PAD) * sr))], sr, rv, take_identity(k))
+        s0 = i0 / sr
         best = None
         for sil in WHISPER_SILENCES:
-            decoded = _decode_take(clip, sr, sil, s0, k, hot, lang)
+            decoded = _decode_take(clip, sil, s0, k, hot, lang)
             cmp = compare_take(exp, [w["norm"] for w in decoded[1]])
             if best is None or cmp["similarityElided"] > best[2]["similarityElided"]:
                 best = (*decoded, cmp)
             if not cmp["diffs"]:
                 break
         ww, heard_words, cmp = best
+        recognition["transcribed" if clip.transcribed else "reused"].append(k.id)
+        if clip.equivalent and not clip.transcribed:
+            recognition["equivalent"].append(k.id)
         heard = [w["norm"] for w in heard_words]
         all_exp += exp; all_heard += heard
         bad = not heard or cmp["similarityElided"] < TAKE_SIMILARITY_MIN
@@ -483,13 +496,136 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
     ratio = similarity(all_exp, all_heard)
     report["voiceSimilarity"] = round(ratio, 3)
     report["takes"] = takes
+    report["voiceRecognition"] = recognition
+    same = [t for t in recognition["reused"] if t not in recognition["equivalent"]]
+    parts = ([f"reaproveitado: {', '.join(same)} (cache do áudio verificado)"] if same else []) + (
+        [f"reaproveitado: {', '.join(recognition['equivalent'])} (áudio equivalente, deslocado ou a ±{NEAR_LSB} LSB)"]
+        if recognition["equivalent"] else []) + (
+        [f"transcrito: {', '.join(recognition['transcribed'])} (áudio novo)"] if recognition["transcribed"] else [])
+    if parts:
+        adlib.log("reconhecimento de voz: " + " · ".join(parts))
     adlib.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
 
 
-def _decode_take(clip: np.ndarray, sr: int, silence: float, s0: float, k, hot: str, lang: str):
+class TakeClip:
+    """The samples of one take as verified in voice.wav (with TAKE_PAD around it).
+
+    They are cut at whole samples of voice.wav itself (48 kHz: a frame is 1600 samples) and only
+    then resampled for Whisper, so a take whose audio did not change keeps its bytes when nothing
+    before it moved; slicing a 16 kHz copy of the whole file put the take on another resampling
+    phase. `digest` is the key of the recognition cache; `identity` (source content and take
+    interval, None without a readable source) finds equivalent earlier clips (NEAR_LSB)."""
+
+    def __init__(self, samples: np.ndarray, sr: int, tmp_dir: Path, identity: list | None = None):
+        self.samples = np.ascontiguousarray(samples, dtype=np.float32)
+        self.pcm = np.clip(np.round(self.samples * 32768), -32768, 32767).astype("<i2")
+        self.sr = sr
+        self.tmp_dir = tmp_dir
+        self.identity = identity
+        self.digest = hashlib.sha256(self.samples.tobytes()).hexdigest()
+        self.transcribed = False
+        self.equivalent = False
+        self._a16 = None
+
+    def audio16(self) -> np.ndarray:
+        """The clip at Whisper's rate (adlib.SR), resampled by FFmpeg like extract_wav always did."""
+        if self._a16 is None:
+            if self.sr == adlib.SR:
+                self._a16 = self.samples
+            else:
+                fd, name = tempfile.mkstemp(prefix=".voice-take.", suffix=".wav", dir=str(self.tmp_dir))
+                os.close(fd)
+                src, out = Path(name), Path(name).with_suffix(".16k.wav")
+                try:
+                    with wave.open(str(src), "wb") as w:
+                        w.setnchannels(1); w.setsampwidth(2); w.setframerate(self.sr)
+                        w.writeframes(self.pcm.tobytes())
+                    self._a16 = adlib.read_wav(adlib.extract_wav(str(src), out))[0]
+                finally:
+                    src.unlink(missing_ok=True)
+                    out.unlink(missing_ok=True)
+        return self._a16
+
+
+# Equivalent clips. voice.wav runs every take through one stateful chain (afftdn noise tracking,
+# gate, compressor) and each take's audio is cut with a 4-decimal -t, so when an earlier take
+# changes, a later unchanged take comes back a few samples later and with +-1 LSB differences
+# (measured on the build's voice chain: max 1 LSB over the whole take). Bit-exact keys alone would
+# re-transcribe every take after the change. A clip of the same take (same source content and
+# interval) that matches a stored one within NEAR_LSB after the best shift of up to NEAR_LAG
+# samples (0.7 ms at 48 kHz) is the same verified audio for Whisper; a real change (new cut, a
+# neighbour's edge inside the TAKE_PAD margin, another gain) is hundreds of LSB away and misses.
+NEAR_LAG = 32
+NEAR_LSB = 4
+
+
+def take_identity(k) -> list | None:
+    try:
+        return [media_cache.source_id(build_take_source(k)), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def equivalent_pcm(a: np.ndarray, b: np.ndarray, lag: int = NEAR_LAG, lsb: int = NEAR_LSB) -> bool:
+    """True when the int16 clips match within `lsb` after some shift of at most `lag` samples
+    (`lag` samples at each end are not compared: a shift moves them out of the other clip)."""
+    if abs(len(a) - len(b)) > lag or min(len(a), len(b)) <= 4 * lag:
+        return False
+    a, b = a.astype(np.int32), b.astype(np.int32)
+    for shift in sorted(range(-lag, lag + 1), key=abs):
+        x, y = a[max(0, shift):], b[max(0, -shift):]
+        n = min(len(x), len(y)) - lag
+        if np.abs(x[lag:n] - y[lag:n]).max() <= lsb:
+            return True
+    return False
+
+
+def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict]:
+    """Whisper words of the clip padded with `silence` s on both sides (seconds of the padded
+    clip), from the shared recognition cache when these samples (or an equivalent clip of the same
+    take, see NEAR_LSB) were already heard with the same settings. FFmpeg is in the keys because it
+    resamples the clip for Whisper."""
+    settings = [WHISPER_TAG, clip.sr, adlib.SR, f"{silence:.3f}", tool_stamp("ffmpeg"), hot, lang]
+    key = input_key("review-voice-v1", clip.digest, *settings)
+    path = media_cache.root() / "review" / key[:2] / f"{key}.json"
+    words = media_cache.read_words_entry(path)
+    if valid_cached_words(words):
+        return words
+    near = None
+    if clip.identity is not None:
+        near = media_cache.root() / "review" / "takes" / input_key("review-take-v1", clip.identity, *settings)[:32]
+        for entry in sorted(near.glob("*.json")) if near.is_dir() else ():
+            try:
+                stored = np.fromfile(entry.with_suffix(".pcm"), dtype="<i2")
+            except OSError:
+                continue
+            words = media_cache.read_words_entry(entry)
+            if valid_cached_words(words) and equivalent_pcm(clip.pcm, stored):
+                clip.equivalent = True
+                media_cache.write_entry_json(path, {"version": 1, "words": words})
+                return words
+    a16 = clip.audio16()
+    pad = np.zeros(int(silence * adlib.SR), np.float32)
+    words = adlib.transcribe(np.concatenate([pad, a16, pad]), hot, lang)
+    clip.transcribed = True
+    media_cache.write_entry_json(path, {"version": 1, "words": words})
+    if near is not None:
+        # samples first: an entry is only listed (*.json) once the clip it describes is there
+        dest = near / f"{clip.digest[:32]}.pcm"
+        tmp = media_cache.temp_for(dest)
+        try:
+            tmp.write_bytes(clip.pcm.tobytes())
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        media_cache.publish(tmp, dest)
+        media_cache.write_entry_json(dest.with_suffix(".json"), {"version": 1, "words": words})
+    return words
+
+
+def _decode_take(clip: TakeClip, silence: float, s0: float, k, hot: str, lang: str):
     """Whisper words of one take clip (output seconds) and their normalised tokens."""
-    pad = np.zeros(int(silence * sr), np.float32)
-    ww = adlib.transcribe(np.concatenate([pad, clip, pad]), hot, lang)
+    ww = _recognize(clip, silence, hot, lang)
     for w in ww:
         w["start"] += s0 - silence; w["end"] += s0 - silence
     ww = [w for w in words_in_take(ww, k.out, k.out_end) if adlib.norm(w["text"])]

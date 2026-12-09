@@ -11,10 +11,13 @@ if str(SCRIPTS) not in sys.path:
 
 
 @pytest.fixture(autouse=True)
-def _private_queues(tmp_path_factory, monkeypatch):
-    """Tests that run build.main() take render turns; without this they would join the user's
-    real render queue (%LOCALAPPDATA%) and wait behind, or delay, a real render. Subprocesses
-    inherit the variables too."""
-    root = tmp_path_factory.mktemp("queues")
-    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(root / "render"))
-    monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(root / "whisper"))
+def _isolated_machine_state(tmp_path_factory, monkeypatch):
+    """Every test gets its own empty shared cache (media_cache.py) and its own render and Whisper
+    queues: a test must never read or fill the machine's artifacts/vertical-ad/_cache, see entries
+    of another test, or wait behind (or block) a real render running on this machine."""
+    import media_cache
+    monkeypatch.setenv(media_cache.ENV, str(tmp_path_factory.mktemp("va-cache")))
+    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path_factory.mktemp("render-lock")))
+    monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path_factory.mktemp("whisper-lock")))
+    monkeypatch.setattr(media_cache, "_override", None)
+    monkeypatch.setattr(media_cache, "_ids", {})

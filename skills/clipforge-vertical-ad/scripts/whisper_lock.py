@@ -6,8 +6,8 @@ saturate the CPU, while one video at a time takes a whole day. The approved batc
 that loads Whisper (adlib.transcribe) goes through this wrapper:
 
   speakers.py, takes.py, review.py (unless --no-transcribe) and build.py when --stages
-  includes `words` (or is omitted). Run build in two calls: `--stages words` through the
-  queue, the remaining stages outside it.
+  includes `words` (or is omitted) without --no-whisper. Run build in two calls: `--stages words`
+  through the queue, the remaining stages outside it.
 
 usage (from the repository root):
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py -- \
