@@ -348,3 +348,26 @@ def test_check_timeline_rejects_a_gap(setup):
                "-vf", "select='not(eq(n\\,7))'", "-fps_mode", "passthrough", "-c:v", "libx264", str(a)])
     with pytest.raises(RuntimeError, match="not continuous|expected"):
         build.check_timeline(a, 14)
+
+
+def test_join_ignores_a_short_last_frame_in_a_block(setup):
+    # Real Pixel copy, 09/12: the ramp plate R1 and R11 gave base blocks whose last frame was a few
+    # ticks short (97 frames, 3.233008 s at 1/15360), and the concat demuxer started the next block
+    # that early: «timestamps not continuous at the block joints (steps [507, 512])».
+    tmp, _ = setup
+    files, metas = [], []
+    for i, (n, color) in enumerate([(10, "gray"), (7, "white"), (5, "black")]):
+        p = tmp / f"blk{i}.mp4"
+        last = "if(eq(N\\,%d)\\,DURATION-5\\,DURATION)" % (n - 1)
+        enc = tmp / f"enc{i}.mp4"
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=64x64:r=30:d=1",
+                   "-frames:v", str(n), "-c:v", "libx264", "-g", "1", "-video_track_timescale", "15360", str(enc)])
+        # stream copy: packet durations are in 1/15360 here, so the last frame loses 5 ticks
+        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(enc), "-c", "copy", "-bsf:v", f"setts=duration='{last}'", str(p)])
+        files.append(p)
+        metas.append({"frames": n, "extradata": "same"})
+    durations = [float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                       str(p)], capture_output=True, text=True).stdout) for p in files]
+    assert durations[0] < 10 / 30 - 1e-4                      # the defect is really in the block
+    out = tmp / "joined.mp4"
+    build.join_blocks(files, metas, 22, out, [], 30)          # check_timeline inside: one step, from 0

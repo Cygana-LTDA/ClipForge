@@ -1459,7 +1459,7 @@ def publish_block(path: Path, frames: int, encode) -> dict:
     return meta
 
 
-def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, extra: list[str]) -> None:
+def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, extra: list[str], fps: int) -> None:
     """Concat demuxer stream copy of `files` into `out` (a temp path the caller publishes)."""
     extradata = {m["extradata"] for m in metas}
     if len(extradata) != 1:
@@ -1468,8 +1468,12 @@ def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, ex
         raise RuntimeError(f"blocks have different SPS/PPS ({len(extradata)} variants): delete {files[0].parent} and build again")
     lst = _temp_sibling(out.with_suffix(".txt"))
     try:
-        # paths are absolute; the concat syntax escapes a quote as '\''
-        lst.write_text("".join("file '" + f.resolve().as_posix().replace("'", "'\\''") + "'\n" for f in files), encoding="utf-8")
+        # paths are absolute; the concat syntax escapes a quote as '\''. Each block declares its
+        # exact length (frames / fps): the demuxer otherwise places the next block at the end of
+        # the previous one's last packet, and a plate whose last frame came out a few ticks short
+        # (real Pixel ramp R1 and R11: 3.233008 s for 97 frames) shifted every later frame.
+        lst.write_text("".join("file '" + f.resolve().as_posix().replace("'", "'\\''") + "'\n"
+                               f"duration {m['frames'] / fps:.6f}\n" for f, m in zip(files, metas)), encoding="utf-8")
         adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v",
                    "-c", "copy", *extra, str(out)])
     finally:
@@ -1525,7 +1529,7 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
     target = _temp_sibling(output)
     t0 = time.perf_counter()
     try:
-        join_blocks([Path(s["file"]) for s in segments], metas, ed.total_frames, target, [])
+        join_blocks([Path(s["file"]) for s in segments], metas, ed.total_frames, target, [], fps)
         os.replace(target, output)
     finally:
         target.unlink(missing_ok=True)
@@ -1649,7 +1653,7 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
         encoded.append(f"{b['label']} (quadros {b['f0']}-{b['f1'] - 1}, {time.perf_counter() - t0:.1f} s)")
         adlib.log(f"compose: bloco {b['label']} recodificado (quadros {b['f0']}-{b['f1'] - 1}) em {time.perf_counter() - t0:.1f} s")
     t0 = time.perf_counter()
-    join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"])
+    join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
     adlib.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "
               f"recodificados {len(encoded)}: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
               f"total {time.perf_counter() - started:.1f} s")
