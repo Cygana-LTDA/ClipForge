@@ -266,6 +266,9 @@ def test_ramp_plates_do_not_reuse_v1_cache(tmp_path, monkeypatch):
     real = build.input_key
     monkeypatch.setattr(build, "input_key", lambda *a: keys.append(a) or real(*a))
     monkeypatch.setattr(build, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
+    # the shared plate cache (media_cache) keys plates by the source CONTENT, so the raws must exist
+    for s in ed.sources.values():
+        s.path.write_bytes(b"raw " + s.path.name.encode())
     (tmp_path / "cache").mkdir()
     build.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
     plate = next(a for a in keys if a[0] == "plate-v2")
