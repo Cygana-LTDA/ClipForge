@@ -46,6 +46,46 @@ function word(id, text, nth = 1) {
   return hits[nth - 1][1];
 }
 
+// ---------- raw time under the image (TIMING.lead and TIMING.takes[i].picture, build.add_picture_timing)
+// srcTime(t) -> {take, source, time, frame} for the frame on screen at output time t: `time` is the
+// second of the raw file `source` that the plate asked for at that frame (the take's own source,
+// or its takes[].picture), `frame` its index in the take (negative over the intro lead). It follows
+// the plate exactly: the curved speed ramp and the constant speed (adlib.ramp_times), the freeze
+// (always picture.start) and the intro lead of the first take. A plate that picks native frames
+// shows the source frame nearest to `time` (at most half a source frame away). null over the intro
+// black, the end card, or with a timing.js written before 2026-12-09 (run the words stage again).
+// Use it for stopwatches, counters and step labels over accelerated footage (references/scenes.md).
+function rampTime(n, frames, fps, span, lo, hi) {
+  // port of adlib.ramp_times for output frame n of a ramp plate (tests/test_src_time.py keeps them equal)
+  const dur = frames / fps, t = n / fps;
+  if (lo === hi) return span / dur * t;
+  if (lo < hi) {
+    const p = (hi - lo) / (span / dur - lo) - 1;
+    return lo * t + (hi - lo) * dur / (p + 1) * Math.pow(t / dur, p + 1);
+  }
+  const ease = Math.min(dur, 2 * (lo * dur - span) / (lo - hi)), t1 = dur - ease;
+  if (t <= t1) return lo * t;
+  const a = t - t1;
+  return lo * t1 + hi * a + (lo - hi) / 2 * (a + ease / Math.PI * Math.sin(Math.PI * a / ease));
+}
+function srcTime(t) {
+  const T = window.TIMING, fps = T.fps, f = Math.floor(t * fps + 1e-6);
+  if (T.lead === undefined) return null;
+  const lead = Math.round(T.lead * fps);
+  for (let i = 0; i < T.takes.length; i++) {
+    const k = T.takes[i], p = k.picture, o = Math.round(k.out * fps), n = Math.round(k.end * fps) - o;
+    const lf = i === 0 ? lead : 0;                       // the first plate also shows the intro lead
+    if (f < o - lf || f >= o + n) continue;
+    const j = f - (o - lf);                              // frame of the plate
+    let time;
+    if (p.freeze) time = p.start;
+    else if (p.speed) time = p.start + rampTime(j, n + lf, fps, p.end - p.start, p.speed.from, p.speed.to);
+    else time = p.start - lf / fps + j / fps;            // real speed: the plate seeks the lead earlier
+    return { take: k.id, source: p.source, time, frame: j - lf };
+  }
+  return null;
+}
+
 // ---------- content
 function avatar(el, ini, color) { el.textContent = ini; el.style.background = color || '#2D6CDF'; el.style.color = '#fff'; }
 function fillContent(C) {

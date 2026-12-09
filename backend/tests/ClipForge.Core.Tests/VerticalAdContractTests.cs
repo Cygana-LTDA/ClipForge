@@ -84,6 +84,18 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     // capstyle.validate_style: caption y is the line centre, 60-1860; unknown keys are errors.
     [InlineData("edit-v2-invalid-caption-y.json", "out_of_range", "$.takes[0].caption.y")]
     [InlineData("edit-v2-invalid-caption-unknown-key.json", "unknown_property", "$.captions.style.Y")]
+    // adlib.validate_redact: boxes inside the 1080x1920 output, keys in time order and within the take, known modes.
+    [InlineData("edit-v2-invalid-redact-box-outside.json", "redact_box_outside_frame", "$.takes[0].redact[0].keys[1].box")]
+    [InlineData("edit-v2-invalid-redact-keys-order.json", "redact_keys_out_of_order", "$.takes[0].redact[0].keys[1].at")]
+    [InlineData("edit-v2-invalid-redact-after-end.json", "redact_after_take_end", "$.takes[0].redact[0].keys[1].at")]
+    [InlineData("edit-v2-invalid-redact-mode.json", "invalid_redact_mode", "$.takes[0].redact[0].mode")]
+    // capstyle.validate_face_checked: {by, at, note?} only per take, a real date, never a bare true.
+    [InlineData("edit-v2-invalid-face-checked-date.json", "invalid_date", "$.takes[0].caption.faceChecked.at")]
+    [InlineData("edit-v2-invalid-face-checked-true.json", "invalid_type", "$.takes[0].caption.faceChecked")]
+    [InlineData("edit-v2-invalid-face-checked-global.json", "unknown_property", "$.captions.style.faceChecked")]
+    [InlineData("edit-v2-invalid-face-checked-missing-by.json", "missing_property", "$.takes[1].caption.faceChecked.by")]
+    // adlib.validate_logo: the name of a logo of the kit; onDark is the kit's rule, not a logo.
+    [InlineData("edit-v2-invalid-logo.json", "invalid_logo", "$.logo")]
     public void Invalid_edits_are_rejected_with_an_explicit_error(string fixture, string code, string path)
     {
         var result = VerticalAdEditContract.Parse(Read(fixture));
@@ -109,6 +121,22 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.All(plain.Takes, take => Assert.Null(take.Caption));
     }
 
+    [Fact]
+    public void Face_check_is_read_per_take_and_leaves_the_style_alone()
+    {
+        // Shiva Switch parte 2 (09/12): capface.py took the hands for the face on every review; the person who looked
+        // at the frames records it in takes[].caption.faceChecked, which is review metadata, not a style.
+        var edit = VerticalAdEditContract.Parse(Read("edit-v2-caption-face-checked.json")).Require();
+
+        Assert.Equal(new VerticalAdFaceCheck("Leon", "2026-12-09", "mãos no peito, legenda no peito"), edit.Takes[0].Caption!.FaceChecked);
+        Assert.Equal(1205, edit.Takes[0].Caption!.Y);
+        Assert.Equal(new VerticalAdCaptionStyle(null, null, null, null, new VerticalAdFaceCheck("Leon", "2026-12-09", null)),
+            edit.Takes[1].Caption);
+        // the same style without the check reads as before
+        var style = VerticalAdEditContract.Parse(Read("edit-v2-caption-style.json")).Require();
+        Assert.Equal(style.Takes[0].Caption, edit.Takes[0].Caption! with { FaceChecked = null });
+    }
+
     [Theory]
     [InlineData("edit-v1-without-frame.json")]
     [InlineData("edit-v2-without-frame.json")]
@@ -128,6 +156,24 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.Equal("duplicate_property", VerticalAdEditContract.Parse("""{"schema":"a","schema":"b"}""").Errors.Single().Code);
         Assert.Equal("invalid_root", VerticalAdEditContract.Parse("[]").Errors.Single().Code);
         Assert.Equal("invalid_json", VerticalAdEditContract.Parse("{\"schema\": ").Errors.Single().Code);
+    }
+
+    [Fact]
+    public void Free_picture_speed_and_logo_are_read_like_the_skill()
+    {
+        // The same document tests/test_picture_takes.py loads with adlib.load_edit (Shiva 09/12).
+        var edit = VerticalAdEditContract.Parse(Read("edit-v2-picture-speed.json")).Require();
+
+        Assert.Equal(new VerticalAdPicture("b0326", 10.55, false, 70.55, 8, 8), edit.Takes[1].Picture);
+        Assert.Equal(new VerticalAdPicture("b0326", 72, false, 92, 12, 1), edit.Takes[3].Picture);
+        Assert.Equal("red", edit.Logo);
+        Assert.Null(VerticalAdEditContract.Parse(Read("edit-v2-pixel.json")).Require().Logo);
+
+        // build.overlay_logo_key: the kit decides which names exist (onDark is not a logo)
+        Assert.Empty(VerticalAdEditContract.ValidateLogo(edit, ["vertical", "symbol", "red", "color"]));
+        var error = Assert.Single(VerticalAdEditContract.ValidateLogo(edit, ["vertical", "symbol"]));
+        Assert.Equal("unknown_logo", error.Code);
+        Assert.Equal("$.logo", error.Path);
     }
 
     [Fact]

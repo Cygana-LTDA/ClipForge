@@ -17,7 +17,10 @@
   },
   "logos": {
     "vertical": "logo-vertical.svg",
-    "symbol": "logo-symbol.svg"
+    "symbol": "logo-symbol.svg",
+    "red": "logo-vertical-red.svg",
+    "color": "logo-vertical-color.svg",
+    "onDark": "red"
   },
   "notes": [
     "Write the name as Shiva Labs (two words, initial caps), feminine: a Shiva Labs, da Shiva Labs. The wordmark itself reads SHIVALABS (SHIVA bold, LABS thin).",
@@ -27,7 +30,7 @@
     "problem #EB7B88 (problem phase: caption pills, ticks, alerts) is «Rosa Destaque», the manual's highlight for keywords on dark backgrounds; it replaced the functional amber #E07B00 on 2026-12-02 (user: an orange pill with dark text recalls another, unwanted brand; keep any problem colour away from orange). problemInk #0A0A0A («Preto») is the text on it: 7.6:1 (white would be 2.6:1). The phase still turns to accentDeep red at the brand glitch.",
     "accentDeep #A5131D is derived: #BE1622 at HSL lightness 36% (white text 8.1:1). accentLight #F09CA6 is derived: Rosa Destaque mixed 25% with white.",
     "bg #0A0A0A is \"Preto\" (manual page 2, Paleta de cores; Estilo visual: \"Base em #0A0A0A\"). Symbol grey #DDDDDD is \"Cinza Claro\" (page 2).",
-    "Logos were extracted as vectors from page 2 of the manual (no gradient in the logo). logo-vertical.svg and logo-symbol.svg are the manual's \"Monocromática clara · fundo escuro\" and dark-background icon (#DDDDDD), chosen because the overlay puts the logo over red glows. logo-vertical-red.svg (\"Toda vermelha\", the manual's preferred version) and logo-vertical-color.svg (\"Colorida\") are kept as alternatives.",
+    "Logos were extracted as vectors from page 2 of the manual (no gradient in the logo). logo-vertical.svg and logo-symbol.svg are the manual's \"Monocromática clara · fundo escuro\" and dark-background icon (#DDDDDD), chosen because the overlay puts the logo over red glows. logo-vertical-red.svg (\"Toda vermelha\", the manual's preferred version) and logo-vertical-color.svg (\"Colorida\") are kept as alternatives. Since 2026-12-09 logos.onDark is \"red\": the template shows the all-red logo (rule of 07/12: all-red on a dark background, with the red glow moved away from it; build.LOGO_VARIANT_CSS). An edit pins another one with \"logo\": \"vertical\" (the light version every Shiva video before 09/12 used) or \"color\".",
     "Manual rules: do not recolour, rotate, distort, add effects or reduce logo opacity; minimum vertical logo height 80 px, icon 24 px; clear space = height of the S in SHIVA."
   ]
 }

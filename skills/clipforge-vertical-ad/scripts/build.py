@@ -352,6 +352,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
         # additive keys, only when they differ from the approved ad (timing.js of ads is unchanged)
         timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
     timing.update(layout_keys(ed))
+    add_picture_timing(ed, timing)
     (work / "words.json").write_text(json.dumps(timing["words"], ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
@@ -374,6 +375,52 @@ def layout_keys(ed: adlib.Edit) -> dict:
     if declared and SAFE_LAYOUT_DESTINATIONS & set(declared):
         return {"safeLayout": True}
     return {}
+
+
+def take_picture_timing(k: adlib.Take) -> dict:
+    """TIMING.takes[i].picture: where the take's IMAGE comes from, exactly as build_plates cuts it.
+    {"source", "start"} for every take (its own source and start when it has no takes[].picture),
+    plus "freeze": true or "end" + "speed" {"from", "to"} (from == to: constant speed). The values
+    are the edit's own floats, unrounded, so engine.js srcTime(t) lands on the plate's frame times."""
+    pic = {"source": k.video_source, "start": k.video_start}
+    if k.video_freeze:
+        pic["freeze"] = True
+    ramp = k.video_ramp
+    if ramp:
+        pic["end"] = ramp["end"]
+        pic["speed"] = {"from": ramp["from"], "to": ramp["to"]}
+    return pic
+
+
+def add_picture_timing(ed: adlib.Edit, timing: dict) -> dict:
+    """Source time of every output frame for the overlay (2026-12-09, Shiva Switch part 2: the boot
+    stopwatch rebuilt the output -> raw mapping by hand and interpolated straight over a curved
+    ramp). Adds TIMING.lead (the intro frames shown by the first plate, seconds) and
+    TIMING.takes[i].picture (take_picture_timing); engine.js srcTime(t) reads them."""
+    timing["lead"] = int(round(ed.lead * ed.fps)) / ed.fps
+    by_id = {k.id: k for k in ed.takes}
+    for t in timing["takes"]:
+        t["picture"] = take_picture_timing(by_id[t["id"]])
+    return timing
+
+
+def refresh_picture_timing(ed: adlib.Edit, path: Path) -> None:
+    """Rewrite the overlay's timing.js only when its picture keys no longer match the edit: a
+    changed picture.speed or picture.start needs no words stage (it moves no word), but --stages
+    overlay must still hand the new curve to the page. Untouched files keep their bytes, and so
+    does a timing.js written before these keys existed (no "lead"): the words stage adds them."""
+    try:
+        timing = json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
+    except (ValueError, IndexError):
+        return
+    if not isinstance(timing, dict) or "lead" not in timing:
+        return
+    if [t.get("id") for t in timing.get("takes", [])] != [k.id for k in ed.takes]:
+        return                      # stale takes: preview/build regenerate the words stage first
+    before = json.dumps(timing, sort_keys=True)
+    add_picture_timing(ed, timing)
+    if json.dumps(timing, sort_keys=True) != before:
+        adlib.write_js(path, "TIMING", timing)
 
 
 def load_timing(ed: adlib.Edit, work: Path):
@@ -428,6 +475,51 @@ def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
     return html
 
 
+LOGO_DEFAULT = "vertical"
+# Appended to brand.css when the template's logo is a variant (edit.json `logo` or brand.json
+# logos.onDark): on 01/12 the all-red logo lost contrast over the template's red glows, and on 07/12
+# the rule became the all-red logo on a dark background with the red glow moved away from it, not
+# another version of the logo. So the brand flash gets a dark halo instead of the red one and the
+# end card's red glow moves down, behind the title and button. !important: the flash halo is an
+# inline style and the template's own #endbg rule comes after brand.css.
+LOGO_VARIANT_CSS = (
+    "/* logo variant (edit.json logo / brand.json logos.onDark): dark halo, red glow away from the logo */\n"
+    "#logoFlash>div{background:radial-gradient(circle,rgba(var(--bgRgb),.85),transparent 62%) !important}\n"
+    "#endbg{background:radial-gradient(800px 800px at 50% 62%,rgba(var(--accentRgb),.34),transparent 70%),"
+    "radial-gradient(1200px 900px at 50% 100%,rgba(var(--accentDeepRgb),.28),transparent 70%),var(--bg) !important}\n")
+
+
+def overlay_logo_key(ed: adlib.Edit, logos: dict) -> str:
+    """Key of brand.json `logos` shown by the template (#logoFlash, #eLogo): the edit's `logo`, else
+    the kit's `onDark` (the variant for the dark backgrounds of the template), else `vertical`. Kits
+    without `onDark` and edits without `logo` keep the logo every approved video used."""
+    files = {k: v for k, v in logos.items() if k != "onDark"}
+    default = logos.get("onDark", LOGO_DEFAULT)
+    if default not in files:
+        raise ValueError(f"brand {ed.data['brand']}: logos.onDark {default!r} is not a logo of the kit ({', '.join(files)})")
+    key = ed.data.get("logo", default)
+    if key not in files:
+        raise ValueError(f"edit.json logo {key!r}: the {ed.data['brand']} kit has the logos {', '.join(files)}")
+    return key
+
+
+def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
+    """Brand logos of the overlay page: logo-vertical.svg is the logo the template shows
+    (overlay_logo_key), logo-symbol.svg the icon, and every logo of the kit is also copied to
+    logos/<key>.svg so a scene.html can use another one (<img src="logos/red.svg">) instead of
+    pasting the SVG (Shiva 09/12). Returns the key shown."""
+    key = overlay_logo_key(ed, logos)
+    shutil.copy2(brand_dir / logos[key], ov / "logo-vertical.svg")
+    shutil.copy2(brand_dir / logos["symbol"], ov / "logo-symbol.svg")
+    folder = ov / "logos"
+    shutil.rmtree(folder, ignore_errors=True)       # a previous build of another kit left its own logos
+    folder.mkdir()
+    for k, name in logos.items():
+        if k != "onDark":
+            shutil.copy2(brand_dir / name, folder / f"{k}{Path(name).suffix}")
+    return key
+
+
 def stage_overlay(ed: adlib.Edit, work: Path):
     d = ed.data
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
@@ -437,14 +529,15 @@ def stage_overlay(ed: adlib.Edit, work: Path):
                     ignore=shutil.ignore_patterns("__pycache__"))
     brand_dir = adlib.SKILL_DIR / "brands" / d["brand"]
     b = json.loads((brand_dir / "brand.json").read_text(encoding="utf-8"))
-    for key, name in (("vertical", "logo-vertical.svg"), ("symbol", "logo-symbol.svg")):
-        shutil.copy2(brand_dir / b["logos"][key], ov / name)
+    logo = stage_logos(ed, brand_dir, b["logos"], ov)
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
     colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name), encoding="utf-8")
+    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else ""),
+                                  encoding="utf-8")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
+    refresh_picture_timing(ed, ov / "timing.js")
     import capstyle
     if capstyle.has_styles(ed):
         # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
@@ -549,6 +642,87 @@ def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool, *, grade: st
     return ",".join(vf + ["setsar=1"])
 
 
+# ------------------------------------------------------------------ takes[].redact
+
+# Strong enough that text and icons of a phone or console screen cannot be read: three box passes
+# of radius 40 approximate a Gaussian of sigma ~40 px. The chroma planes of yuv420p are half size,
+# hence half the radius (boxblur rejects a chroma radius above half the chroma plane).
+REDACT_BLUR = "boxblur=luma_radius=40:luma_power=3:chroma_radius=20:chroma_power=3"
+REDACT_FILL_FALLBACK = "#000000"
+
+
+def redact_fill_color(ed: adlib.Edit) -> str:
+    """Default colour of a `fill` region: the kit's dark background (`bg`, after edit `colors`
+    overrides), else black. Read here because the plate stage does not otherwise load the kit."""
+    try:
+        kit = json.loads((adlib.SKILL_DIR / "brands" / ed.data["brand"] / "brand.json").read_text(encoding="utf-8"))
+        colors = {**kit.get("colors", {}), **(ed.data.get("colors") or {})}
+    except (OSError, KeyError, TypeError, ValueError):
+        return REDACT_FILL_FALLBACK
+    bg = colors.get("bg")
+    return bg if isinstance(bg, str) and adlib.HEX_COLOR.match(bg) else REDACT_FILL_FALLBACK
+
+
+def _keyed_expr(keys: list[dict], value, lead_frames: int, fps: int) -> str:
+    """FFmpeg expression of a keyframed value in the plate time `t` (redact_filter restarts it at 0 on
+    the plate's first frame, so frame n is at t = n / fps and shows take time t - lead_frames / fps):
+    the first key before it, linear between keys, the last key after it, i.e. adlib.redact_box_at.
+    A flat sum of gated segments instead of nested if(): it stays shallow for 120 keys, and since the
+    function is continuous a frame exactly on a key boundary gets the same value from either side."""
+    pts = [(lead_frames / fps + k["at"], value(k["box"])) for k in keys]
+    if len(pts) == 1:
+        return f"{pts[0][1]:.3f}"
+    terms = [f"lt(t,{pts[0][0]:.6f})*{pts[0][1]:.3f}"]
+    for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
+        terms.append(f"gte(t,{t0:.6f})*lt(t,{t1:.6f})*({v0:.3f}+({v1 - v0:.4f})*(t-{t0:.6f})/{t1 - t0:.6f})")
+    terms.append(f"gte(t,{pts[-1][0]:.6f})*{pts[-1][1]:.3f}")
+    return "round(" + "+".join(terms) + ")"
+
+
+def redact_filter(k: adlib.Take, lead_frames: int, fps: int, fill: str = REDACT_FILL_FALLBACK) -> str:
+    """Filtergraph appended to a plate's -vf (after its last filter, so it acts on the 1080x1920
+    output frame) that hides every takes[].redact region, or "" when the take has none.
+
+    FFmpeg's crop and drawbox evaluate w/h once, so a box that changes size cannot be cut out
+    directly. Each region instead builds a grey mask per frame from three overlays whose x/y are
+    per-frame expressions (eval=frame): white from (x0, y0) to the bottom-right corner, then black
+    from x1 to the right and from y1 down, leaving white exactly on [x0, x1) x [y0, y1). The blurred
+    (or filled) copy of the plate gets that mask as alpha and is overlaid on the plate, so pixels
+    outside the box are the plate's own (alpha 0) and the box can move and resize freely.
+
+    Timing: overlay's `n` is not a stable frame index (FFmpeg 9.1 evaluates it 1-based behind
+    framesync, one frame ahead of the docs), and a plate's own timestamps need not start at 0 (the
+    freeze loop, an input seek), so the graph first restamps the plate as setpts=N/(fps*TB) and the
+    expressions read `t`. Every branch comes from that one restamped stream, so the overlays and
+    alphamerge pair the same frames."""
+    if not k.redact:
+        return ""
+    graph = []
+    for i, r in enumerate(k.redact):
+        # the first region continues the plate's chain, restamped (see Timing above)
+        src = f"setpts=N/({fps}*TB)," if i == 0 else f"[rdp{i}]"
+        nxt = "" if i == len(k.redact) - 1 else f"[rdp{i + 1}]"
+        keys = r["keys"]
+        x0 = _keyed_expr(keys, lambda b: b[0], lead_frames, fps)
+        y0 = _keyed_expr(keys, lambda b: b[1], lead_frames, fps)
+        x1 = _keyed_expr(keys, lambda b: b[0] + b[2], lead_frames, fps)
+        y1 = _keyed_expr(keys, lambda b: b[1] + b[3], lead_frames, fps)
+        layer = REDACT_BLUR if r["mode"] == "blur" else \
+            f"drawbox=x=0:y=0:w=iw:h=ih:color=0x{r.get('color', fill).lstrip('#')}:t=fill"
+        graph += [
+            f"{src}split=3[rdb{i}][rdl{i}][rdm{i}]",
+            f"[rdl{i}]{layer}[rdL{i}]",
+            f"[rdm{i}]format=gray,lut=c0=0,split=4[rdk{i}][rdw{i}][rdx{i}][rdy{i}]",
+            f"[rdw{i}]lut=c0=255[rdW{i}]",
+            f"[rdk{i}][rdW{i}]overlay=x='{x0}':y='{y0}':eval=frame:format=yuv444[rdma{i}]",
+            f"[rdma{i}][rdx{i}]overlay=x='{x1}':y=0:eval=frame:format=yuv444[rdmb{i}]",
+            f"[rdmb{i}][rdy{i}]overlay=x=0:y='{y1}':eval=frame:format=yuv444,format=gray[rdM{i}]",
+            f"[rdL{i}][rdM{i}]alphamerge[rdA{i}]",
+            f"[rdb{i}][rdA{i}]overlay=x=0:y=0{nxt}",
+        ]
+    return ";".join(graph)
+
+
 def check_v2_sources(ed: adlib.Edit) -> dict:
     """Probe every v2 source once: {source id: probe}. Fails before any encode when a file is
     missing or a take's crop does not fit its normalized, scaled plate (FFmpeg would only say
@@ -628,22 +802,69 @@ def nearest_frames(times: list[float], pts: list[float]) -> list[int]:
     return out
 
 
-def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path) -> None:
+def _select_expr(indices: list[int]) -> str:
+    """FFmpeg select expression true for the sorted, distinct frame numbers `indices`; runs of
+    consecutive numbers become one between() (the ~1x tail of a ramp easing down)."""
+    terms, i = [], 0
+    while i < len(indices):
+        j = i
+        while j + 1 < len(indices) and indices[j + 1] == indices[j] + 1:
+            j += 1
+        terms.append(f"eq(n,{indices[i]})" if i == j else f"between(n,{indices[i]},{indices[j]})")
+        i = j + 1
+    return "+".join(terms)
+
+
+def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], cut: list[str],
+                          tmp_dir: Path) -> tuple[list[Path], list[int]]:
+    """(PNG per distinct picked frame, index into them per output frame) for a native ramp faster
+    than RAMP_MAX_SPEED. The passthrough of the <= 4x path writes one 1080x1920 PNG per decoded
+    frame: at 8x over a 7.5 s take that is 3600 PNGs (~10 GB) and as many tonemaps. Here a first
+    pass only decodes and reads every frame's time (showinfo, no filter: the plate filter without
+    fps= keeps the timestamps), the picks are made on those times exactly as in the <= 4x path, and
+    a second pass selects just those frames by number before the plate filter. Both passes cut the
+    same span with the same options, so `n` of select counts the same frames showinfo listed."""
+    r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo",
+                   "-fps_mode", "passthrough", "-f", "null", "-"])
+    # (time, frame number) sorted by time; select's n is showinfo's n (decode output order)
+    frames = sorted((float(m.group(2)), int(m.group(1))) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
+    if not frames:
+        raise RuntimeError(f"take {k.id}: no frame decoded for the ramp")
+    picks = [frames[i][1] for i in nearest_frames(times, [t for t, _ in frames])]
+    keep = sorted(set(picks))
+    # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
+    script = tmp_dir / "select.txt"
+    script.write_text(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}", encoding="utf-8")
+    adlib.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
+               str(tmp_dir / "f%05d.png")])
+    hi = sorted(tmp_dir.glob("f*.png"))
+    if len(hi) != len(keep):
+        raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames, {len(keep)} were selected")
+    slot = {n: i for i, n in enumerate(keep)}
+    return hi, [slot[n] for n in picks]
+
+
+def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path,
+               post_vf: str = "") -> None:
     """Plate of a speed-ramp picture: output frame n shows the source at picture.start +
     adlib.ramp_times[n]. A ramp with a slow part picks from the processed span motion interpolated
     to RAMP_FPS (minterpolate, as in the approved opening test of 07/12); a ramp that never goes
-    below 1x picks the nearest native frame (ramp_is_native)."""
+    below 1x picks the nearest native frame (ramp_is_native). `post_vf` (takes[].redact) runs on the
+    assembled sequence, where frame n is output frame n, never on the frames the picker reads."""
     span = ramp["end"] - k.video_start
     times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
     native = ramp_is_native(ramp)
-    adlib.log(f"take {k.id}: rampa de {ramp['from']:g}x a {ramp['to']:g}x, "
+    adlib.log(f"take {k.id}: " + (f"velocidade constante {ramp['from']:g}x, " if ramp["from"] == ramp["to"] else
+                                  f"rampa de {ramp['from']:g}x a {ramp['to']:g}x, ")
               + ("quadros nativos da fonte" if native else f"interpolada a {RAMP_FPS} qps"))
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True)
     try:
         cut = ["-ss", f"{k.video_start:.4f}", "-t", f"{span + 0.15:.4f}", "-i", src, "-an"]
-        if native:
+        if native and max(ramp["from"], ramp["to"]) > adlib.RAMP_MAX_SPEED:
+            hi, picks = _sparse_native_frames(k, vf, ed.fps, times, cut, tmp_dir)
+        elif native:
             # passthrough: one PNG per decoded frame, no fps= resampling; showinfo gives each
             # frame's time after the seek, so a variable-rate phone file is picked by time, not index
             r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,
@@ -670,7 +891,8 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         for n, i in enumerate(picks):
             _link_or_copy(hi[i], seq / f"s{n:05d}.png")
         adlib.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
-                   "-i", str(seq / "s%05d.png"), "-frames:v", str(frames), "-an", "-c:v", "libx264",
+                   "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
+                   *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", "-c:v", "libx264",
                    "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(dst)])
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -690,6 +912,8 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
                         ed.end_frames, ed.total_frames, adlib.grade_filter(ed.data.get("grade")),
                         [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
                          + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
+                         # only when present, so the base key of edits without redact is unchanged
+                         + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
                          for k in ed.takes])
         receipt = StageReceipt(work, "base", key, [output, *parts] + ([manifest] if blocks else []))
         # block mode also needs the segment files compose reads (cache/blocks may have been deleted)
@@ -770,18 +994,25 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
                 vf += ",loop=loop=-1:size=1:start=0"
         else:
             lf_seek = lf / ed.fps
+        ramp = k.video_ramp
+        # takes[].redact acts on the finished 1080x1920 frame (after the freeze loop too); a ramp
+        # applies it to its assembled sequence instead (ramp_plate post_vf). Empty without redact,
+        # so the plate arguments and cache keys of edits without it are unchanged.
+        redact_vf = redact_filter(k, lf, ed.fps, redact_fill_color(ed)) if k.redact else ""
         # -ss before -i seeks in the take's own file timeline (format start_time added by FFmpeg);
         # -frames:v counts OUTPUT frames, so after the fps filter the take has exactly k.frames
         # (+ the intro lead) frames whatever the source frame rate.
         args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
-                "-vf", vf, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+                "-vf", f"{vf},{redact_vf}" if redact_vf and not ramp else vf,
+                "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
-        ramp = k.video_ramp
         key_args = args + ([f"{RAMP_PLATE_VERSION}:{RAMP_FPS}", ramp] if ramp else [])
+        if redact_vf and ramp:
+            key_args += [f"redact:{redact_vf}"]
 
-        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf):
+        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf):
             if ramp:
-                ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst)
+                ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst, post_vf=redact_vf)
             else:
                 adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
 

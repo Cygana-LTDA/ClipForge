@@ -90,12 +90,24 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         var result = VerticalAdEditContract.Parse(text);
         if (!result.IsValid) return (null, result.Errors);
         var edit = result.Value!;
-        if (edit.Colors.Count == 0) return (edit, []);
+        if (edit.Colors.Count == 0) return await ValidateLogoAsync(edit, ct);
         var kit = await ReadBrandColorKeysAsync(edit.Brand, ct);
         if (kit is null)
             return (null, [new("brand_kit_unavailable", "$.brand", $"O kit da marca \"{edit.Brand}\" não foi encontrado para validar colors.")]);
         var colorErrors = VerticalAdEditContract.ValidateColorKeys(edit, kit);
-        return colorErrors.Count == 0 ? (edit, []) : (null, colorErrors);
+        return colorErrors.Count == 0 ? await ValidateLogoAsync(edit, ct) : (null, colorErrors);
+    }
+
+    /// <summary><c>logo</c> must name a logo of the brand kit (build.overlay_logo_key); edits without it skip the kit.</summary>
+    private async Task<(VerticalAdEdit? Edit, IReadOnlyList<VerticalAdContractError> Errors)> ValidateLogoAsync(
+        VerticalAdEdit edit, CancellationToken ct)
+    {
+        if (edit.Logo is null) return (edit, []);
+        var logos = await ReadBrandLogoKeysAsync(edit.Brand, ct);
+        if (logos is null)
+            return (null, [new("brand_kit_unavailable", "$.brand", $"O kit da marca \"{edit.Brand}\" não foi encontrado para validar logo.")]);
+        var logoErrors = VerticalAdEditContract.ValidateLogo(edit, logos);
+        return logoErrors.Count == 0 ? (edit, []) : (null, logoErrors);
     }
 
     /// <summary>Loads and validates the edit; an invalid document is a 422 with every contract error.</summary>
@@ -255,6 +267,21 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         {
             return (null, new("unreadable_file", "$", $"{Path.GetFileName(path)} não pôde ser lido ({error.Message})."));
         }
+    }
+
+    /// <summary>Keys of the kit's <c>logos</c> that name a file (every key but <c>onDark</c>, which names one of them).</summary>
+    private async Task<IReadOnlyCollection<string>?> ReadBrandLogoKeysAsync(string brand, CancellationToken ct)
+    {
+        if (!guard.TryResolve(Path.Combine(SkillRoot, "brands", brand, "brand.json"), out var path) || !File.Exists(path)) return null;
+        var (text, _) = await TryReadTextAsync(path, 1024 * 1024, ct);
+        if (text is null) return null; // reported as brand_kit_unavailable by the caller
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            if (!document.RootElement.TryGetProperty("logos", out var logos) || logos.ValueKind != JsonValueKind.Object) return null;
+            return logos.EnumerateObject().Where(logo => logo.Name != "onDark").Select(logo => logo.Name).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (JsonException) { return null; }
     }
 
     private async Task<IReadOnlyCollection<string>?> ReadBrandColorKeysAsync(string brand, CancellationToken ct)

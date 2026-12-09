@@ -313,6 +313,13 @@ class Take:
     # takes[].caption as written (capstyle.validate_style), None when absent: caption placement and
     # style of this take over captions.style (applied by build.py's overlay stage, capstyle.py)
     caption: dict | None = None
+    # takes[].redact normalized by validate_redact, None when absent: regions of the plate hidden by
+    # a blur or a solid fill, keyframed in output seconds from the take start (build.redact_filter)
+    redact: list | None = None
+    # takes[].caption.faceChecked (capstyle.validate_face_checked): {"by", "at", "note"?} of the person
+    # who looked at the frames and found the caption clear of the face; capface.py then reports the
+    # take as checked instead of warning. Kept out of `caption`, so it never reaches the overlay.
+    face_checked: dict | None = None
 
     @property
     def video_source(self) -> str:
@@ -410,6 +417,8 @@ def validate_optional_fields(d: dict) -> None:
         raise ValueError(f"edit.json variant must be one of {', '.join(VARIANTS)}, got {d['variant']!r}")
     if "destinations" in d:
         validate_destinations(d["destinations"])
+    if "logo" in d:
+        validate_logo(d["logo"])
     cap = d.get("captions")
     if isinstance(cap, dict) and "fitSafe" in cap and not isinstance(cap["fitSafe"], bool):
         # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
@@ -417,6 +426,19 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")
+
+
+LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+
+
+def validate_logo(v) -> str:
+    """edit.json `logo` (2026-12-09, v1 and v2): key of brand.json `logos` the template shows
+    instead of the kit's default (build.overlay_logo_key), e.g. "red" or "vertical". Only the shape
+    is checked here; whether the kit has that logo is checked by the overlay stage, which reads the
+    kit (same split as `colors`). Mirrored by VerticalAdEditContract.ReadLogo."""
+    if not isinstance(v, str) or not LOGO_KEY.match(v) or v == "onDark":
+        raise ValueError(f"edit.json logo must be the name of a logo of the brand kit (e.g. \"red\"), got {v!r}")
+    return v
 
 
 VARIANTS = ("ad", "organic")
@@ -661,7 +683,8 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
     ease-in slow motion (Pixel 07/12: the client's voice over the T.I. on the phone in slow motion,
     back to real speed when he answers; the still of the freeze looked odd); from > to is the fast
     run that slows down to `to` (Cygana 08/12: the skull hook at ~2x arriving at 1x on the first
-    word, ramp_ease_out)."""
+    word, ramp_ease_out). A number ("speed": 8) is a constant speed over start..end (Shiva 09/12:
+    a ~60 s boot on a black screen), stored as {"from": 8, "to": 8}."""
     if not isinstance(pic, dict):
         raise ValueError(f"take {tid}: picture must be an object with source and start")
     extra = set(pic) - {"source", "start", "freeze", "end", "speed"}
@@ -687,22 +710,57 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
         en, sp = pic["end"], pic["speed"]
         if isinstance(en, bool) or not isinstance(en, (int, float)) or en <= st:
             raise ValueError(f"take {tid}: picture.end must be a number after picture.start")
+        if _is_number(sp):
+            out["end"] = float(en)
+            out["speed"] = validate_constant_speed(sp, tid)
+            return out
         if not isinstance(sp, dict) or set(sp) - {"from", "to"} or "from" not in sp:
-            raise ValueError(f"take {tid}: picture.speed must be {{\"from\": x, \"to\": y (default 1)}}")
+            raise ValueError(f"take {tid}: picture.speed must be a number (constant speed) or {{\"from\": x, \"to\": y (default 1)}}")
         lo, hi = sp["from"], sp.get("to", 1.0)
-        # 4x is the sane ceiling both ways: faster than that a 30 fps plate skips 8+ source frames
-        # per output frame (60 fps raw) and reads as a glitch, not as a ramp. from == to is a
-        # constant speed that the take length would have to match to the frame: not a ramp.
+        # A ramp with a slow part (< 1x) is motion interpolated (build.ramp_plate), and 4x is its
+        # sane ceiling: past that the interpolated span gets huge for little visible gain. A ramp
+        # that never goes below 1x picks native frames (build.ramp_is_native), so nothing is
+        # invented and it may go up to RAMP_MAX_NATIVE_SPEED (Shiva 09/12: a ~60 s boot on a black
+        # screen needed two 4 -> 3.5 pieces). from == to is the number form ("speed": 8).
+        bound = RAMP_MAX_NATIVE_SPEED if _is_number(lo) and _is_number(hi) and min(lo, hi) >= 1 else RAMP_MAX_SPEED
         if (any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lo, hi))
-                or not (0 < lo <= RAMP_MAX_SPEED and 0 < hi <= RAMP_MAX_SPEED) or lo == hi):
+                or not (0 < lo <= bound and 0 < hi <= bound) or lo == hi):
             raise ValueError(f"take {tid}: picture.speed needs 0 < from, to <= {RAMP_MAX_SPEED:g} and from != to "
-                             "(from < to: slow motion easing in; from > to: fast, slowing down to `to` on the cut)")
+                             f"(up to {RAMP_MAX_NATIVE_SPEED:g} when neither goes below 1x; for a constant speed "
+                             "use a number, \"speed\": 8) (from < to: slow motion easing in; from > to: fast, "
+                             "slowing down to `to` on the cut)")
         out["end"] = float(en)
         out["speed"] = {"from": float(lo), "to": float(hi)}
     return out
 
 
-RAMP_MAX_SPEED = 4.0   # picture.speed bound, mirrored by VerticalAdEditContract.ReadPicture
+RAMP_MAX_SPEED = 4.0   # picture.speed bound with a part below 1x, mirrored by VerticalAdEditContract.ReadPicture
+# Bound of a speed that never goes below 1x (native frames, no interpolation). At 30x a 30 fps plate
+# shows one native frame per second of source: past that it is a slideshow, not a fast-forward. The
+# plate decodes the whole span once more to pick those frames (build._sparse_native_frames), so the
+# bound also caps that cost (30x over a 10 s take = 5 min of source).
+RAMP_MAX_NATIVE_SPEED = 30.0
+
+
+def validate_constant_speed(sp, tid: str) -> dict:
+    """picture.speed as a number (2026-12-09): a constant speed over start..end, stored as the
+    degenerate ramp {"from": s, "to": s} (check_ramp/ramp_times have a constant branch). Below 1x it
+    is interpolated like a slow ramp, so the same bounds apply: (0, 4] or up to the native bound."""
+    if not (0 < sp <= (RAMP_MAX_NATIVE_SPEED if sp >= 1 else RAMP_MAX_SPEED)):
+        raise ValueError(f"take {tid}: a constant picture.speed needs 0 < speed <= {RAMP_MAX_NATIVE_SPEED:g}")
+    return {"from": float(sp), "to": float(sp)}
+
+
+def ramp_constant(frames: int, fps: int, span: float, speed: float) -> float:
+    """Effective speed of a constant-speed picture: span / duration, so the take ends exactly on
+    picture.end like a ramp does. The declared speed must match it to one output frame (speed / fps
+    seconds of source): the take length is rounded to whole frames, so an end computed as
+    start + speed x (take end - take start) is always accepted."""
+    dur = frames / fps
+    if abs(span - speed * dur) > speed / fps + 1e-9:
+        raise ValueError(f"a constant {speed:g}x over {dur:.3f} s ({frames} frames) covers {speed * dur:.3f} s of source, "
+                         f"not {span:.3f} s; set picture.end to picture.start + {speed * dur:.3f}")
+    return span / dur
 
 
 def ramp_exponent(frames: int, fps: int, span: float, lo: float, hi: float) -> float:
@@ -735,7 +793,9 @@ def ramp_ease_out(frames: int, fps: int, span: float, lo: float, hi: float) -> f
 
 def check_ramp(frames: int, fps: int, span: float, lo: float, hi: float) -> None:
     """Raise ValueError when the ramp cannot cover `span` seconds of source in `frames` frames."""
-    if lo < hi:
+    if lo == hi:
+        ramp_constant(frames, fps, span, lo)
+    elif lo < hi:
         ramp_exponent(frames, fps, span, lo, hi)
     else:
         ramp_ease_out(frames, fps, span, lo, hi)
@@ -745,6 +805,9 @@ def ramp_times(frames: int, fps: int, span: float, lo: float, hi: float) -> list
     """Source offset (seconds after picture.start) of each output frame of a speed ramp."""
     dur = frames / fps
     ts = [n / fps for n in range(frames)]
+    if lo == hi:
+        rate = span / dur          # not ramp_constant(): the first plate also spans the intro lead
+        return [rate * t for t in ts]
     if lo < hi:
         p = ramp_exponent(frames, fps, span, lo, hi)
         return [lo * t + (hi - lo) * dur / (p + 1) * (t / dur) ** (p + 1) for t in ts]
@@ -758,6 +821,94 @@ def ramp_times(frames: int, fps: int, span: float, lo: float, hi: float) -> list
         a = t - t1
         return lo * t1 + hi * a + (lo - hi) / 2 * (a + ease / math.pi * math.sin(math.pi * a / ease))
     return [pos(t) for t in ts]
+
+
+# ---------------------------------------------------------------- takes[].redact (blur / fill regions)
+
+# Shiva Switch part 2 (09/12): a third-party pack on a hand-held console screen could only be hidden
+# by a static card, and the icons slipped out from under it as the console moved. takes[].redact
+# hides regions of the PLATE (before the UI layer, so cards and captions stay on top), with boxes
+# keyframed in output time. Mirrored by VerticalAdEditContract.ReadRedact.
+REDACT_MODES = ("blur", "fill")
+REDACT_KEYS = ("mode", "color", "keys")
+REDACT_MAX_REGIONS = 8
+REDACT_MAX_KEYS = 120
+OUTPUT_W, OUTPUT_H = 1080, 1920
+
+
+def validate_redact(v, tid: str, duration: float | None = None) -> list[dict]:
+    """takes[].redact: [{"mode": "blur" | "fill", "color"?: "#RRGGBB" (fill only), "keys": [{"at": s,
+    "box": [x, y, w, h]}, ...]}]. Boxes are pixels of the 1080x1920 OUTPUT frame (after frame/zoom);
+    `at` is output seconds from the take start, strictly increasing and within the take when its
+    `duration` is known. Invalid values are errors, never clamped (a clamped box would leave part of
+    what had to be hidden on screen). Returns the normalized regions (floats, color only if given)."""
+    where = f"take {tid}: redact"
+    if not isinstance(v, list) or not 1 <= len(v) <= REDACT_MAX_REGIONS:
+        raise ValueError(f"{where} deve ser uma lista de 1 a {REDACT_MAX_REGIONS} regiões "
+                         "{\"mode\": \"blur\" | \"fill\", \"keys\": [{\"at\": s, \"box\": [x, y, w, h]}]}")
+    out = []
+    for i, r in enumerate(v):
+        rw = f"{where}[{i}]"
+        if not isinstance(r, dict):
+            raise ValueError(f"{rw} deve ser um objeto {{mode, keys}}")
+        unknown = sorted(set(r) - set(REDACT_KEYS))
+        if unknown:
+            raise ValueError(f"{rw}: campo(s) desconhecido(s) {', '.join(unknown)}; permitidos: {', '.join(REDACT_KEYS)}")
+        mode = r.get("mode")
+        if mode not in REDACT_MODES:
+            raise ValueError(f"{rw}.mode {mode!r} desconhecido; use {' ou '.join(REDACT_MODES)}")
+        region = {"mode": mode}
+        if "color" in r:
+            if mode != "fill":
+                raise ValueError(f"{rw}.color só vale com mode \"fill\" (o desfoque não tem cor)")
+            if not isinstance(r["color"], str) or not HEX_COLOR.match(r["color"]):
+                raise ValueError(f"{rw}.color deve ser \"#RRGGBB\", veio {r['color']!r}")
+            region["color"] = r["color"]
+        keys = r.get("keys")
+        if not isinstance(keys, list) or not 1 <= len(keys) <= REDACT_MAX_KEYS:
+            raise ValueError(f"{rw}.keys deve ser uma lista de 1 a {REDACT_MAX_KEYS} chaves {{\"at\": s, \"box\": [x, y, w, h]}}")
+        norm_keys, prev = [], None
+        for j, key in enumerate(keys):
+            kw = f"{rw}.keys[{j}]"
+            if not isinstance(key, dict) or set(key) != {"at", "box"}:
+                raise ValueError(f"{kw} deve ser {{\"at\": segundos, \"box\": [x, y, w, h]}}, sem outros campos")
+            at = key["at"]
+            if not _is_number(at) or at < 0:
+                raise ValueError(f"{kw}.at deve ser um número de segundos >= 0 (contados do início do trecho), veio {at!r}")
+            if prev is not None and at <= prev:
+                raise ValueError(f"{kw}.at ({at:g} s) deve ser maior que o da chave anterior ({prev:g} s): "
+                                 "as chaves vão em ordem de tempo, sem repetir")
+            if duration is not None and at > duration + 1e-6:
+                raise ValueError(f"{kw}.at ({at:g} s) passa da duração do trecho ({duration:.3f} s); "
+                                 "`at` conta em segundos da saída a partir do início do trecho")
+            box = key["box"]
+            if not (isinstance(box, list) and len(box) == 4 and all(_is_number(x) for x in box)):
+                raise ValueError(f"{kw}.box deve ser [x, y, w, h] em pixels do quadro de saída 1080x1920, veio {box!r}")
+            x, y, w, h = (float(c) for c in box)
+            if w <= 0 or h <= 0:
+                raise ValueError(f"{kw}.box {box}: largura e altura devem ser > 0")
+            if x < 0 or y < 0 or x + w > OUTPUT_W or y + h > OUTPUT_H:
+                raise ValueError(f"{kw}.box {box} sai do quadro 1080x1920 (x {x:g}..{x + w:g}, y {y:g}..{y + h:g}); "
+                                 "as caixas são em pixels da saída, depois do corte e da escala")
+            norm_keys.append({"at": float(at), "box": [x, y, w, h]})
+            prev = at
+        region["keys"] = norm_keys
+        out.append(region)
+    return out
+
+
+def redact_box_at(region: dict, t: float) -> tuple[float, float, float, float]:
+    """(x, y, w, h) of a normalized redact region at `t` output seconds from the take start: linear
+    between keys, the first key before it and the last key after it (the intro lead of the first take
+    has negative t). build.redact_filter writes the same function as an FFmpeg expression."""
+    keys = region["keys"]
+    if t <= keys[0]["at"]:
+        return tuple(keys[0]["box"])
+    for a, b in zip(keys, keys[1:]):
+        if t < b["at"]:
+            u = (t - a["at"]) / (b["at"] - a["at"])
+            return tuple(p + (q - p) * u for p, q in zip(a["box"], b["box"]))
+    return tuple(keys[-1]["box"])
 
 
 def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
@@ -811,7 +962,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             # it only changes the overlay page. A take without speech has no caption to place.
             if k.audio != "voice":
                 raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so it has no `caption` to place")
-            k.caption = capstyle.validate_style(t["caption"], f"take {k.id} caption")
+            k.caption, k.face_checked = capstyle.split_face_checked(t["caption"], f"take {k.id} caption")
         if version == 2:
             sid = t.get("source")
             if not isinstance(sid, str) or not sid:
@@ -832,6 +983,8 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         # frame-exact durations keep audio and video aligned after concatenation
         k.frames = int(round((k.end - k.start) * fps))
         k.end = k.start + k.frames / fps
+        if "redact" in t:
+            k.redact = validate_redact(t["redact"], k.id, k.frames / fps)
         if k.video_ramp:
             r = k.video_ramp
             try:

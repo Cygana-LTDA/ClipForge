@@ -380,6 +380,8 @@ def format_summary(rep: dict) -> str:
     if z:
         L.append(f"áreas seguras ({', '.join(z.get('destinations', []))}): {len(z.get('violations', []))} saída(s)"
                  + ("" if z.get("checked", True) else f" - não conferidas: {z.get('reason')}"))
+    for c in (rep.get("captionFace") or {}).get("confirmed") or []:
+        L.append(f"conferido: {c}")          # takes[].caption.faceChecked: who checked and when
     for p in probs:
         L.append(f"PROBLEMA: {p}")
     for w in warns:

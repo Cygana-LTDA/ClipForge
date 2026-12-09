@@ -34,14 +34,34 @@ public sealed record VerticalAdTake(
     VerticalAdFrame Frame,
     string Audio = "voice",
     VerticalAdPicture? Picture = null,
-    VerticalAdCaptionStyle? Caption = null);
+    VerticalAdCaptionStyle? Caption = null,
+    IReadOnlyList<VerticalAdRedaction>? Redact = null);
+
+/// <summary>
+/// One <c>takes[].redact</c> region (adlib.validate_redact, v1 and v2): a blur or a solid fill over part of the
+/// take's plate, under the UI layer. <see cref="Color"/> only for <c>fill</c> (null: the kit's <c>bg</c>, else black).
+/// Keys are strictly increasing in output seconds from the take start; the box is linear between keys and holds
+/// the first and the last key outside them.
+/// </summary>
+public sealed record VerticalAdRedaction(string Mode, string? Color, IReadOnlyList<VerticalAdRedactionKey> Keys);
+
+/// <summary>A keyframe of a redact region: box <c>[x, y, w, h]</c> in pixels of the 1080x1920 output frame.</summary>
+public sealed record VerticalAdRedactionKey(double At, double X, double Y, double W, double H);
 
 /// <summary>
 /// Caption placement and style (<c>captions.style</c> default and <c>takes[].caption</c> per take; capstyle.py),
 /// v1 and v2. <see cref="Y"/> is the output row of the caption line's vertical centre (template: 1180). Absent
 /// fields are null and keep the template or scene.css value; a take's field replaces the default's.
 /// </summary>
-public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow);
+public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
+    VerticalAdFaceCheck? FaceChecked = null);
+
+/// <summary>
+/// <c>takes[].caption.faceChecked</c> (only per take; capstyle.validate_face_checked): who looked at the take's frames
+/// and found the caption clear of the face (<see cref="By"/>) and when (<see cref="At"/>, <c>YYYY-MM-DD</c>). Review
+/// metadata, not a style: capface.py reports the take as checked instead of warning, and the overlay is unchanged.
+/// </summary>
+public sealed record VerticalAdFaceCheck(string By, string At, string? Note);
 
 /// <summary><c>outline</c>: <see cref="None"/> for <c>"none"</c>, else a stroke of <see cref="Width"/> px.</summary>
 public sealed record VerticalAdCaptionOutline(bool None, double Width, string? Color);
@@ -51,7 +71,9 @@ public sealed record VerticalAdCaptionOutline(bool None, double Width, string? C
 public sealed record VerticalAdCaptionShadow(string? Preset, double? X, double? Y, double? Blur, string? Color);
 
 /// <summary>v2 cutaway (<c>takes[].picture</c>): the take's image comes from <paramref name="Source"/> at
-/// <paramref name="Start"/> seconds while its audio, words and captions stay its own.</summary>
+/// <paramref name="Start"/> seconds while its audio, words and captions stay its own. A speed ramp has
+/// <paramref name="SpeedFrom"/> != <paramref name="SpeedTo"/>; the constant form (<c>"speed": 8</c>) is read as
+/// <paramref name="SpeedFrom"/> == <paramref name="SpeedTo"/>, like adlib.validate_constant_speed.</summary>
 public sealed record VerticalAdPicture(string Source, double Start, bool Freeze = false, double? End = null,
     double? SpeedFrom = null, double? SpeedTo = null);
 
@@ -118,7 +140,8 @@ public sealed record VerticalAdEdit(
     VerticalAdGrade GradeSettings,
     IReadOnlyList<VerticalAdHook> Hooks,
     bool CaptionsFitSafe = false,
-    VerticalAdCaptionStyle? CaptionStyle = null)
+    VerticalAdCaptionStyle? CaptionStyle = null,
+    string? Logo = null)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -144,22 +167,34 @@ public static class VerticalAdEditContract
     public static readonly string[] TakeAudio = ["voice", "ambient", "mute"];
     /// <summary>capstyle.SHADOW_PRESETS.</summary>
     public static readonly string[] CaptionShadowPresets = ["default", "soft", "strong", "none"];
+    /// <summary><c>takes[].redact[].mode</c> (adlib.REDACT_MODES).</summary>
+    public static readonly string[] RedactModes = ["blur", "fill"];
     // zones.DEFAULT_DESTINATIONS: the safe zones review.py checks when `destinations` is absent.
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
     // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
     public const double OrganicEndCardMin = 1.5, OrganicEndCardMax = 2.5, OrganicEndCardDefault = 2.0;
+    // adlib.RAMP_MAX_SPEED / RAMP_MAX_NATIVE_SPEED: takes[].picture.speed ceiling with a part below 1x (motion
+    // interpolated) and when the speed never goes below 1x (native frames, constant speed included).
+    public const double RampMaxSpeed = 4, RampMaxNativeSpeed = 30;
     // adlib.GRADE_ADJUST ranges.
     private static readonly (string Key, double Min, double Max)[] GradeAdjust =
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
     private static readonly string[] HookKeys = ["id", "title", "takes", "intro", "cover", "output"];
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
+    private const int RedactMaxRegions = 8;   // adlib.REDACT_MAX_REGIONS
+    private const int RedactMaxKeys = 120;    // adlib.REDACT_MAX_KEYS
     private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
+    // takes[].caption also takes faceChecked; captions.style does not (it would silence takes nobody looked at)
+    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked"];
+    private static readonly string[] FaceCheckKeys = ["by", "at", "note"];
+    private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
     private static readonly string[] SourceKeys = ["file", "tonemap"];
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
+    private static readonly Regex LogoKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
 
     public static VerticalAdParseResult<VerticalAdEdit> Parse(string json)
     {
@@ -179,6 +214,16 @@ public static class VerticalAdEditContract
         edit.Colors.Keys.Where(key => !kitKeys.Contains(key)).Order(StringComparer.Ordinal)
             .Select(key => new VerticalAdContractError("unknown_color_key", $"$.colors.{key}",
                 $"O kit \"{edit.Brand}\" não define a cor \"{key}\" (chaves do kit: {string.Join(", ", kitKeys.Order(StringComparer.Ordinal))}).")).ToArray();
+
+    /// <summary>
+    /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
+    /// than <c>onDark</c>), the same rule as <c>build.overlay_logo_key</c>.
+    /// </summary>
+    public static IReadOnlyList<VerticalAdContractError> ValidateLogo(VerticalAdEdit edit, IReadOnlyCollection<string> kitLogos) =>
+        edit.Logo is null || kitLogos.Contains(edit.Logo)
+            ? []
+            : [new VerticalAdContractError("unknown_logo", "$.logo",
+                $"O kit \"{edit.Brand}\" não tem o logotipo \"{edit.Logo}\" (logotipos do kit: {string.Join(", ", kitLogos.Order(StringComparer.Ordinal))}).")];
 
     /// <summary>Frame-exact output positions: each take is rounded to whole frames and the end is re-derived from them.</summary>
     public static VerticalAdTimeline ComputeTimeline(VerticalAdEdit edit)
@@ -236,6 +281,7 @@ public static class VerticalAdEditContract
         var grade = gradeSettings.Preset;
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
+        var logo = ReadLogo(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
@@ -326,7 +372,8 @@ public static class VerticalAdEditContract
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
-            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle);
+            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
+            logo);
     }
 
     /// <summary>
@@ -358,6 +405,23 @@ public static class VerticalAdEditContract
             reader.Error("organic_end_card_range", "$.endCard.seconds",
                 $"Na variante orgânica a tela final tem de {OrganicEndCardMin} a {OrganicEndCardMax} s (ou use \"none\").");
         return (seconds, "card");
+    }
+
+    /// <summary>
+    /// adlib.validate_logo (2026-12-09, v1 and v2): <c>logo</c> names a key of the kit's <c>logos</c> the template shows
+    /// instead of the kit default (<c>logos.onDark</c>, else <c>vertical</c>). Only the shape is checked here; the kit
+    /// itself is checked by <see cref="ValidateLogo"/>, like <c>colors</c>.
+    /// </summary>
+    private static string? ReadLogo(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("logo", out var element)) return null;
+        var logo = reader.ReadString(element, "$.logo", 64, allowNull: false);
+        if (logo is not null && (!LogoKeyRegex.IsMatch(logo) || logo == "onDark"))
+        {
+            reader.Error("invalid_logo", "$.logo", "logo deve ser o nome de um logotipo do kit da marca (ex.: \"red\").");
+            return null;
+        }
+        return logo;
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)
@@ -440,7 +504,9 @@ public static class VerticalAdEditContract
             {
                 // Same validation as the main takes, at the hook's own path.
                 var errors = reader.Errors.Count;
-                var holder = $"{{\"takes\": {hookTakes.GetRawText()}}}";
+                // fps travels with the takes: takes[].redact checks `at` against the frame-exact take length
+                var fpsField = root.TryGetProperty("fps", out var fpsElement) ? $"\"fps\": {fpsElement.GetRawText()}, " : "";
+                var holder = $"{{{fpsField}\"takes\": {hookTakes.GetRawText()}}}";
                 using var document = JsonDocument.Parse(holder);
                 var inner = new ContractReader();
                 takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds);
@@ -577,6 +643,7 @@ public static class VerticalAdEditContract
         }
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var index = 0;
+        var fps = RootFps(root);
         foreach (var item in items.EnumerateArray())
         {
             var path = $"$.takes[{index++}]";
@@ -623,8 +690,13 @@ public static class VerticalAdEditContract
             {
                 if (audio != "voice")
                     reader.Error("broll_take_has_caption", path + ".caption", "Trecho sem fala (audio ambient ou mute) não tem legenda para posicionar.");
-                else caption = ReadCaptionStyle(reader, captionElement, path + ".caption");
+                else caption = ReadCaptionStyle(reader, captionElement, path + ".caption", perTake: true);
             }
+
+            // takes[].redact: v1 and v2 (both plates are built by build_plates)
+            IReadOnlyList<VerticalAdRedaction>? redact = null;
+            if (item.TryGetProperty("redact", out var redactElement))
+                redact = ReadRedact(reader, redactElement, path + ".redact", TakeDuration(start, end, fps));
 
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
@@ -656,7 +728,7 @@ public static class VerticalAdEditContract
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact));
         }
         return takes;
     }
@@ -693,8 +765,8 @@ public static class VerticalAdEditContract
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
         // adlib.validate_picture: speed {from, to = 1} and end go together, not with freeze. from < to is
         // the slow motion easing in, from > to the fast run slowing down to `to` on the cut (Cygana
-        // 08/12); from == to is not a ramp. The span-versus-duration check needs the take length and
-        // stays in adlib.check_ramp.
+        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12). The
+        // span-versus-duration check needs the take length and stays in adlib.check_ramp.
         double? end = null, speedFrom = null, speedTo = null;
         var hasSpeed = ContractReader.Has(element, "speed");
         if (hasSpeed != ContractReader.Has(element, "end"))
@@ -705,19 +777,147 @@ public static class VerticalAdEditContract
             end = reader.OptionalNumber(element, "end", path + ".end", 0, 86_400);
             if (end is not null && start is not null && end <= start)
                 reader.Error("end_before_start", path + ".end", "picture.end deve ser maior que picture.start.");
-            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Object)
+            if (element.TryGetProperty("speed", out var speed) && speed.ValueKind == JsonValueKind.Number)
+            {
+                // adlib.validate_constant_speed: "speed": 8 is a constant speed, read as from == to. Below 1x it
+                // is interpolated and stays within RampMaxSpeed, which (0, RampMaxNativeSpeed] already implies.
+                speedFrom = speedTo = reader.ReadNumber(speed, path + ".speed", 0, RampMaxNativeSpeed, exclusiveMinimum: true, allowNull: false);
+            }
+            else if (speed.ValueKind == JsonValueKind.Object)
             {
                 foreach (var property in speed.EnumerateObject())
                     if (property.Name is not ("from" or "to"))
                         reader.Error("unknown_field", path + ".speed." + property.Name, "speed aceita apenas from e to.");
-                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, 4, exclusiveMinimum: true);
-                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, 4, exclusiveMinimum: true) ?? 1.0;
+                speedFrom = reader.RequiredNumber(speed, "from", path + ".speed.from", 0, RampMaxNativeSpeed, exclusiveMinimum: true);
+                speedTo = reader.OptionalNumber(speed, "to", path + ".speed.to", 0, RampMaxNativeSpeed, exclusiveMinimum: true) ?? 1.0;
                 if (speedFrom is not null && speedFrom == speedTo)
-                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to.");
+                    reader.Error("invalid_value", path + ".speed", "A rampa muda de velocidade: from deve ser diferente de to (velocidade constante é um número, \"speed\": 8).");
+                // adlib.validate_picture: a ramp that never goes below 1x picks native frames and may reach
+                // RampMaxNativeSpeed; a ramp with a slow part is interpolated and keeps the RampMaxSpeed ceiling.
+                if (speedFrom is not null && Math.Min(speedFrom.Value, speedTo.Value) < 1)
+                {
+                    if (speedFrom > RampMaxSpeed)
+                        reader.Error("out_of_range", path + ".speed.from", $"Rampa que passa abaixo de 1x vai até {RampMaxSpeed}x.");
+                    if (speedTo > RampMaxSpeed)
+                        reader.Error("out_of_range", path + ".speed.to", $"Rampa que passa abaixo de 1x vai até {RampMaxSpeed}x.");
+                }
             }
-            else reader.Error("invalid_type", path + ".speed", "speed deve ser um objeto {from, to}.");
+            else reader.Error("invalid_type", path + ".speed", "speed deve ser um número (velocidade constante) ou um objeto {from, to}.");
         }
         return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
+    }
+
+    /// <summary>The edit's fps when valid, else the default 30 (an invalid fps is reported by <c>Read</c>).</summary>
+    private static int RootFps(JsonElement root) =>
+        root.TryGetProperty("fps", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var fps)
+            && Math.Floor(fps) == fps && fps is >= 1 and <= 120 ? (int)fps : 30;
+
+    /// <summary>Frame-exact take length (adlib: frames = round((end - start) * fps), banker's rounding), or null.</summary>
+    private static double? TakeDuration(double? start, double? end, int fps) => start is not null && end is not null && end > start
+        ? Math.Round((end.Value - start.Value) * fps, MidpointRounding.ToEven) / fps
+        : null;
+
+    /// <summary>
+    /// adlib.validate_redact: 1 to <see cref="RedactMaxRegions"/> regions <c>{mode, color?, keys}</c>; keys
+    /// <c>{at, box}</c> with <c>at</c> &gt;= 0, strictly increasing and within the take, and boxes inside the
+    /// 1080x1920 output frame. Out-of-frame boxes are errors, never clamped: a clamped box would leave on screen part
+    /// of what had to be hidden.
+    /// </summary>
+    private static IReadOnlyList<VerticalAdRedaction>? ReadRedact(ContractReader reader, JsonElement element, string path, double? duration)
+    {
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() is 0 or > RedactMaxRegions)
+        {
+            reader.Error("invalid_redact", path,
+                $"redact deve ser uma lista de 1 a {RedactMaxRegions} regiões {{\"mode\": \"blur\" | \"fill\", \"keys\": [{{\"at\": s, \"box\": [x, y, w, h]}}]}}.");
+            return null;
+        }
+        var regions = new List<VerticalAdRedaction>();
+        var regionIndex = 0;
+        foreach (var region in element.EnumerateArray())
+        {
+            var regionPath = $"{path}[{regionIndex++}]";
+            if (region.ValueKind != JsonValueKind.Object)
+            {
+                reader.Error("invalid_type", regionPath, "Cada região deve ser um objeto {mode, keys}.");
+                continue;
+            }
+            RejectUnknownProperties(reader, region, regionPath, ["mode", "color", "keys"]);
+            var mode = reader.RequiredString(region, "mode", regionPath + ".mode", 16);
+            if (mode is not null && !VerticalAdEditContract.RedactModes.Contains(mode))
+            {
+                reader.Error("invalid_redact_mode", regionPath + ".mode", $"Modo desconhecido; use {string.Join(" ou ", VerticalAdEditContract.RedactModes)}.");
+                mode = null;
+            }
+            string? color = null;
+            if (region.TryGetProperty("color", out var colorElement))
+            {
+                if (mode is not null && mode != "fill")
+                    reader.Error("redact_color_requires_fill", regionPath + ".color", "color só vale com mode \"fill\" (o desfoque não tem cor).");
+                else if (colorElement.ValueKind == JsonValueKind.String && ColorValueRegex.IsMatch(colorElement.GetString()!))
+                    color = colorElement.GetString();
+                else reader.Error("invalid_color", regionPath + ".color", "A cor deve ser \"#RRGGBB\".");
+            }
+            var keys = new List<VerticalAdRedactionKey>();
+            if (reader.RequiredArray(region, "keys", regionPath + ".keys") is { } keyItems)
+            {
+                if (keyItems.GetArrayLength() is 0 or > RedactMaxKeys)
+                    reader.Error("invalid_redact_keys", regionPath + ".keys", $"keys deve ter de 1 a {RedactMaxKeys} chaves {{\"at\": s, \"box\": [x, y, w, h]}}.");
+                double? previous = null;
+                var keyIndex = 0;
+                foreach (var key in keyItems.EnumerateArray())
+                {
+                    var keyPath = $"{regionPath}.keys[{keyIndex++}]";
+                    if (key.ValueKind != JsonValueKind.Object)
+                    {
+                        reader.Error("invalid_type", keyPath, "Cada chave deve ser um objeto {at, box}.");
+                        continue;
+                    }
+                    RejectUnknownProperties(reader, key, keyPath, ["at", "box"]);
+                    var at = reader.RequiredNumber(key, "at", keyPath + ".at", 0, 86_400);
+                    if (at is not null && previous is not null && at <= previous)
+                        reader.Error("redact_keys_out_of_order", keyPath + ".at",
+                            "As chaves vão em ordem de tempo, sem repetir: at deve ser maior que o da chave anterior.");
+                    if (at is not null && duration is not null && at > duration + 1e-6)
+                        reader.Error("redact_after_take_end", keyPath + ".at",
+                            $"at passa da duração do trecho ({duration.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s); conta em segundos da saída a partir do início do trecho.");
+                    previous = at ?? previous;
+                    var box = ReadRedactBox(reader, key, keyPath + ".box");
+                    if (at is not null && box is { } b) keys.Add(new(at.Value, b.X, b.Y, b.W, b.H));
+                }
+            }
+            if (mode is not null) regions.Add(new(mode, color, keys));
+        }
+        return regions;
+    }
+
+    private static (double X, double Y, double W, double H)? ReadRedactBox(ContractReader reader, JsonElement key, string path)
+    {
+        if (!key.TryGetProperty("box", out var box))
+        {
+            reader.Error("missing_property", path, "Campo obrigatório ausente.");
+            return null;
+        }
+        var values = box.ValueKind == JsonValueKind.Array && box.GetArrayLength() == 4
+            ? box.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : (double?)null).ToArray()
+            : null;
+        if (values is null || values.Any(v => v is null))
+        {
+            reader.Error("invalid_redact_box", path, "box deve ser [x, y, w, h] em pixels do quadro de saída 1080x1920.");
+            return null;
+        }
+        double x = values[0]!.Value, y = values[1]!.Value, w = values[2]!.Value, h = values[3]!.Value;
+        if (w <= 0 || h <= 0)
+        {
+            reader.Error("invalid_redact_box", path, "Largura e altura da caixa devem ser > 0.");
+            return null;
+        }
+        if (x < 0 || y < 0 || x + w > 1080 || y + h > 1920)
+        {
+            reader.Error("redact_box_outside_frame", path,
+                "A caixa sai do quadro 1080x1920; as caixas são em pixels da saída, depois do corte e da escala.");
+            return null;
+        }
+        return (x, y, w, h);
     }
 
     private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version)
@@ -859,14 +1059,17 @@ public static class VerticalAdEditContract
     /// capstyle.validate_style: <c>{y, size, outline, shadow}</c>, all optional, unknown keys and null rejected (a typo
     /// such as <c>Y</c> would otherwise leave the caption where it was).
     /// </summary>
-    private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path)
+    private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path,
+        bool perTake = false)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
             reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow}.");
             return null;
         }
-        RejectUnknownProperties(reader, element, path, CaptionStyleKeys);
+        RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
+        var faceChecked = perTake && element.TryGetProperty("faceChecked", out var faceCheckedValue)
+            ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
         var size = element.TryGetProperty("size", out var sizeValue)
             ? reader.ReadNumber(sizeValue, path + ".size", 24, 120, false, allowNull: false) : null;
@@ -905,7 +1108,29 @@ public static class VerticalAdEditContract
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
-        return new(y, size, outline, shadow);
+        return new(y, size, outline, shadow, faceChecked);
+    }
+
+    /// <summary>capstyle.validate_face_checked: <c>{by, at, note?}</c>, <c>at</c> a calendar date <c>YYYY-MM-DD</c>.</summary>
+    private static VerticalAdFaceCheck? ReadFaceCheck(ContractReader reader, JsonElement element, string path)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "faceChecked deve ser um objeto {\"by\": \"quem conferiu\", \"at\": \"AAAA-MM-DD\"}.");
+            return null;
+        }
+        RejectUnknownProperties(reader, element, path, FaceCheckKeys);
+        var by = reader.RequiredString(element, "by", path + ".by", 80);
+        var at = reader.RequiredString(element, "at", path + ".at", 10);
+        if (at is not null && !(FaceCheckDate.IsMatch(at)
+                && DateOnly.TryParseExact(at, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out _)))
+        {
+            reader.Error("invalid_date", path + ".at", "Use a data da conferência no formato AAAA-MM-DD.");
+            at = null;
+        }
+        var note = element.TryGetProperty("note", out var noteValue) ? reader.ReadString(noteValue, path + ".note", 300, allowNull: false) : null;
+        return by is null || at is null ? null : new(by, at, note);
     }
 
     private static string? ReadCaptionColor(ContractReader reader, JsonElement obj, string path)

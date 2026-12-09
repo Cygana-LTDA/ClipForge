@@ -178,7 +178,8 @@ def test_fast_ramp_loads(tmp_path):
     ({"source": "TI", "start": 0, "speed": {"from": 0.1}}, "go together"),
     ({"source": "TI", "start": 0.5, "end": 0.4, "speed": {"from": 0.1}}, "after picture.start"),
     ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 1}}, "from != to"),
-    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 4.5}}, "<= 4"),
+    # past 4x only when the ramp never goes below 1x (2026-12-09): 4.5 -> 1 is valid now, 4.5 -> 0.5 is not
+    ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 4.5, "to": 0.5}}, "<= 4"),
     ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": 2, "to": 0}}, "0 < from, to"),
     ({"source": "TI", "start": 0, "end": 0.5, "speed": {"from": True}}, "0 < from, to"),
     ({"source": "TI", "start": 0, "end": 0.5, "speed": {"to": 1}}, "picture.speed must be"),
@@ -273,3 +274,70 @@ def test_ramp_plates_do_not_reuse_v1_cache(tmp_path, monkeypatch):
     build.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
     plate = next(a for a in keys if a[0] == "plate-v2")
     assert any(isinstance(x, str) and x.startswith("ramp-v2:") for x in plate[-1])
+
+
+# ------------------------------------------------------------------ free speed (2026-12-09, Shiva Switch part 2)
+# A ~60 s boot on a black screen had to be split in two pieces with a time jump and ramp 4 -> 3.5 just
+# to pass validation. A speed that never goes below 1x picks native frames, so it may reach 30x, and
+# a number is a constant speed.
+
+def test_constant_speed_loads_as_a_flat_ramp(tmp_path):
+    # LINE lasts 28 frames (0.9333 s): 8x covers 7.4667 s of source
+    ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 2.0, "end": 2.0 + 8 * 28 / 30, "speed": 8}}, ANSWER])
+    k = ed.takes[0]
+    assert k.picture["speed"] == {"from": 8.0, "to": 8.0}
+    assert k.video_ramp == {"end": pytest.approx(2.0 + 8 * 28 / 30), "from": 8.0, "to": 8.0}
+    assert build.ramp_is_native(k.video_ramp)
+    times = adlib.ramp_times(28, 30, 8 * 28 / 30, 8.0, 8.0)
+    assert times == pytest.approx([8 * n / 30 for n in range(28)])
+    # the end computed from the take's own (unrounded) length is within one output frame: accepted
+    _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 2.0, "end": 2.0 + 8 * (1.32 - 0.40), "speed": 8}}, ANSWER])
+    # constant slow motion is allowed too (interpolated like a slow ramp)
+    assert not build.ramp_is_native(_load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 0.5 * 28 / 30,
+                                                                          "speed": 0.5}}, ANSWER]).takes[0].video_ramp)
+
+
+def test_constant_speed_times_land_on_end_with_the_lead():
+    # the first plate spans the intro lead too: same span over more frames, the take still ends on `end`
+    times = adlib.ramp_times(28 + 7, 30, 8 * 28 / 30, 8.0, 8.0)
+    rate = (8 * 28 / 30) / (35 / 30)
+    assert times[-1] + rate / 30 == pytest.approx(8 * 28 / 30)
+
+
+def test_fast_native_ramps_go_past_4x(tmp_path):
+    dur = 28 / 30
+    # 12x easing down to 1x: covers between 6.5 x and 12 x the duration
+    ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 10 * dur, "speed": {"from": 12}}}, ANSWER])
+    assert ed.takes[0].video_ramp["from"] == 12.0 and build.ramp_is_native(ed.takes[0].video_ramp)
+    times = adlib.ramp_times(28, 30, 10 * dur, 12.0, 1.0)
+    steps = [(b - a) * 30 for a, b in zip(times, times[1:])]
+    assert steps[0] == pytest.approx(12.0) and steps[-1] < 2.0
+    # 1x accelerating to 30x (ease-in, never below 1x)
+    _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 5 * dur, "speed": {"from": 1, "to": 30}}}, ANSWER])
+
+
+@pytest.mark.parametrize("picture,msg", [
+    ({"source": "TI", "start": 0, "end": 30.0, "speed": 31}, "0 < speed <= 30"),
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": 0}, "0 < speed <= 30"),
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": -2}, "0 < speed <= 30"),
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": True}, "picture.speed must be"),
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": "8"}, "picture.speed must be"),
+    ({"source": "TI", "start": 0, "end": 30.0, "speed": {"from": 31}}, "up to 30"),
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": {"from": 0.5, "to": 6}}, "<= 4"),      # slow part: 4x ceiling
+    ({"source": "TI", "start": 0, "end": 1.0, "speed": {"from": 8, "to": 8}}, "from != to"),  # constant = number form
+    # 8x over 28 frames covers 7.467 s; 7.0 s is half a second (15 frames) off
+    ({"source": "TI", "start": 0, "end": 7.0, "speed": 8}, r"set picture.end to picture.start \+ 7.467"),
+])
+def test_invalid_free_speeds_are_errors(tmp_path, picture, msg):
+    with pytest.raises(ValueError, match=msg):
+        _load(tmp_path, [{**LINE, "picture": picture}, ANSWER])
+
+
+def test_backend_fixture_with_free_speed_and_logo_loads_in_the_skill():
+    # the same document the C# contract tests read (VerticalAdContractTests): both sides accept it
+    fixture = Path(__file__).resolve().parents[3] / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad" / "edit-v2-picture-speed.json"
+    ed = adlib.load_edit(fixture)
+    a1, a2 = ed.takes[1], ed.takes[3]
+    assert a1.video_ramp == {"end": 70.55, "from": 8.0, "to": 8.0}
+    assert a2.video_ramp["from"] == 12.0 and a2.video_ramp["to"] == 1.0
+    assert ed.data["logo"] == "red"

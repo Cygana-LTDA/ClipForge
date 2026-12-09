@@ -22,6 +22,9 @@ Fields (all optional; an absent field keeps the template or the scene.css value)
   the Cygana v002 shadow approved for white text over a website, ``"none"``) or
   ``{"x", "y": -40..40 px, "blur": 0..60 px, "color": "#RRGGBB" | "#RRGGBBAA"}``.
 
+`takes[].caption.faceChecked` ({"by", "at", "note"?}) is not a style: split_face_checked takes it
+out before validation and capface.py reports the take as checked instead of warning.
+
 build.py's overlay stage resolves the fields per caption group (resolve/apply_to_caps) and writes
 them as ``s`` into overlay/captions.js only when the edit has any of them, so edits without the
 fields render byte-identically (timing.js and captions.js unchanged, engine.js does not touch the
@@ -66,7 +69,8 @@ def validate_style(st, where: str) -> dict:
         raise ValueError(f"{where} must be an object {{y, size, outline, shadow}}")
     unknown = sorted(set(st) - set(STYLE_KEYS))
     if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(STYLE_KEYS)}")
+        hint = " (faceChecked only exists in takes[].caption)" if "faceChecked" in unknown else ""
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(STYLE_KEYS)}{hint}")
     if "y" in st and not _in(st["y"], *Y_RANGE):
         raise ValueError(f"{where}.y must be the caption centre in output pixels, {Y_RANGE[0]:.0f}-{Y_RANGE[1]:.0f}, got {st['y']!r}")
     if "size" in st and not _in(st["size"], *SIZE_RANGE):
@@ -179,3 +183,48 @@ def effective_y(ed, take_id: str, template_y: float = 1180.0) -> float:
     k = ed.take(take_id)
     s = resolve((ed.data.get("captions") or {}).get("style"), getattr(k, "caption", None))
     return float(s.get("y", template_y))
+
+
+# ---------------------------------------------------------------- takes[].caption.faceChecked
+
+FACE_CHECK_KEYS = ("by", "at", "note")
+FACE_CHECK_BY_MAX, FACE_CHECK_NOTE_MAX = 80, 300
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")        # fullmatch; ASCII digits like the C# contract
+
+
+def validate_face_checked(fc, where: str) -> dict:
+    """`{"by": "Leon", "at": "2026-12-09", "note"?: "..."}`: who looked at the frames of the take and
+    found the caption clear of the face, and when. Shiva Switch parte 2 (09/12): capface.py took the
+    hands for the face and warned «sobre o rosto» on every review of a take whose caption sat on the
+    chest. Only per take (a global confirmation would silence takes nobody looked at); `true` is
+    refused so the review can say who checked."""
+    import datetime
+    if not isinstance(fc, dict):
+        raise ValueError(f"{where} must be {{\"by\": \"<who checked>\", \"at\": \"YYYY-MM-DD\"}}")
+    unknown = sorted(set(fc) - set(FACE_CHECK_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(FACE_CHECK_KEYS)}")
+    def text(v, limit: int) -> bool:          # the C# ContractReader.ReadString rules
+        return isinstance(v, str) and bool(v.strip()) and len(v) <= limit and "\0" not in v
+
+    if not text(fc.get("by"), FACE_CHECK_BY_MAX):
+        raise ValueError(f"{where}.by must be the name of who checked (1-{FACE_CHECK_BY_MAX} characters)")
+    at = fc.get("at")
+    try:
+        ok = isinstance(at, str) and bool(DATE_RE.fullmatch(at)) and datetime.date.fromisoformat(at) is not None
+    except ValueError:
+        ok = False
+    if not ok:
+        raise ValueError(f"{where}.at must be the date of the check, YYYY-MM-DD, got {at!r}")
+    if "note" in fc and not text(fc["note"], FACE_CHECK_NOTE_MAX):
+        raise ValueError(f"{where}.note must be a non-empty text of at most {FACE_CHECK_NOTE_MAX} characters")
+    return fc
+
+
+def split_face_checked(st, where: str) -> tuple[dict, dict | None]:
+    """takes[].caption -> (style for validate_style and the overlay, faceChecked or None). The
+    confirmation is review metadata: the style returned without it renders exactly as before."""
+    if isinstance(st, dict) and "faceChecked" in st:
+        fc = validate_face_checked(st["faceChecked"], f"{where}.faceChecked")
+        return validate_style({k: v for k, v in st.items() if k != "faceChecked"}, where), fc
+    return validate_style(st, where), None
