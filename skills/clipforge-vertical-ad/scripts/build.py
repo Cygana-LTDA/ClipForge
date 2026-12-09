@@ -427,6 +427,14 @@ def stage_overlay(ed: adlib.Edit, work: Path):
     (ov / "brand.css").write_text(brand_css(colors, font.name), encoding="utf-8")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
+    import capstyle
+    if capstyle.has_styles(ed):
+        # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
+        # Only overlay/captions.js changes, so moving a caption needs --stages overlay (no words, no
+        # Whisper queue) and edits without the fields keep the words stage's file byte for byte.
+        # Before captions.fitSafe, so the fit measures the groups where they are drawn.
+        import safearea
+        adlib.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
     # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
     # timelines may branch on HOOK.id); {id: null, title: null} for the main version
     adlib.write_js(ov / "hook.js", "HOOK", {"id": (ed.hook or {}).get("id"), "title": (ed.hook or {}).get("title")})

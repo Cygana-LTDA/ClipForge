@@ -7,13 +7,17 @@ uses, and tiles them into <work>/review/preview.png with:
     default Reels, Meta Ads, TikTok and Shorts; zones.py) tinted red, darker where more
     destinations cover it (the same mask as review.py's sheet);
   - the action columns of those destinations outlined in yellow;
-  - the caption band (centred on y=1180, where template/overlay.html puts #cap) outlined in cyan;
+  - the caption band outlined in cyan: where the probe measured the caption in each take
+    (captions.style / takes[].caption / scene.css), or y 1180 of template/overlay.html when no
+    rects are available;
+  - the estimated head (magenta) and neck (orange) of the take, when base.mp4 exists
+    (capface.py: caption over the face or the neck, and the infeasible-position advice);
   - a label with frame number, time, segment and why the frame was picked.
 Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.py: the frames
 stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
 the same captions, cards, CTA and end-card text outside a destination's safe area; a caption
 overflow also gets a suggested break (renderer/capfit.js). All of it goes to preview.json
-(`safeZones`).
+(`safeZones`), and so do the caption-over-face/neck warnings (`captionFace`).
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -41,6 +45,7 @@ import time
 from pathlib import Path
 
 import adlib
+import capface
 import safearea
 import zones
 
@@ -237,10 +242,34 @@ def action_columns(dests) -> list[tuple]:
     return [(r[0], r[1], r[2] - r[0], r[3] - r[1]) for _, z, r in zones.unsafe_rects(dests) if z == "actions"]
 
 
+MARK_COLORS = {"caption": "cyan@0.9", "head": "magenta@0.9", "neck": "orange@0.9"}
+
+
+def frame_marks(entries: list[dict], timing: dict, bands: dict, people: dict) -> list[list[tuple]]:
+    """Per key frame: [(kind, (x0, y0, x1, y1))]: the caption band measured in its take
+    (capface.caption_bands) and the head and neck estimated on the frame itself
+    (capface.frame_boxes, keyed by frame number)."""
+    out = []
+    for e in entries:
+        seg = segment_of(timing, e["frame"])
+        marks = []
+        if seg in bands:
+            y, h = bands[seg]
+            marks.append(("caption", (0, y - h // 2 - 10, W, y + h // 2 + 10)))
+        p = people.get(e["frame"]) or {}
+        for kind in ("head", "neck"):
+            if p.get(kind):
+                marks.append((kind, tuple(p[kind])))
+        out.append(marks)
+    return out
+
+
 def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, font: str | None = None, mask: str | None = None,
-                 dests=None) -> str:
+                 dests=None, marks: list[list[tuple]] | None = None) -> str:
     """filter_complex for: input 0 = base.mp4 (or a grey color source), inputs 1..N = UI PNGs.
-    `dests`: destinations whose zones are drawn (default: the four); `mask` overrides the zone fill."""
+    `dests`: destinations whose zones are drawn (default: the four); `mask` overrides the zone fill.
+    `marks` (frame_marks, one list per entry): per-frame caption band, head and neck boxes; None
+    keeps the fixed band at y 1180 (no rects measured)."""
     dests = zones.destinations_of(dests or zones.DEFAULT_DESTINATIONS)
     mask = mask if mask is not None else zones.mask_filter(dests)
     n = len(entries)
@@ -261,6 +290,11 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     ui = ";".join(f"[{i + 1}]format=rgba[u{i}]" for i in range(n)) + ";" + "".join(f"[u{i}]" for i in range(n)) + \
         f"concat=n={n}:v=1:a=0,setpts=N/({fps}*TB)[o]"
     cx, cy, cw, ch = CAPTION_BAND
+    if marks is None:
+        band = f"drawbox=x={cx}:y={cy}:w={cw}:h={ch}:color=cyan@0.9:t=5,"
+    else:
+        band = "".join(f"drawbox=x={b[0]}:y={b[1]}:w={b[2] - b[0]}:h={b[3] - b[1]}:color={MARK_COLORS[kind]}:t=5:enable='eq(n,{i})',"
+                       for i, ms in enumerate(marks) for kind, b in ms)
     columns = "".join(f"drawbox=x={ax}:y={ay}:w={aw}:h={ah}:color=yellow@0.95:t=6," for ax, ay, aw, ah in action_columns(dests))
     labels = ",".join(
         f"drawtext={fo}text='{label_text(e, segment_of(timing, e['frame']))}':x=8:y=8:fontsize=19:fontcolor=white:"
@@ -268,7 +302,10 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     cols, rows = grid(n)
     names = " ".join(zones.DESTINATIONS[d]["label"] for d in dests)
     lines = [f"vermelho = areas cobertas ({names})", "amarelo = colunas de acoes",
-             "ciano = faixa de legenda (y 1180)"] + ([] if has_base else ["SEM base.mp4 - fundo cinza"])
+             "ciano = faixa de legenda (y 1180)" if marks is None else "ciano = legenda medida no trecho"]
+    if marks is not None and any(kind != "caption" for ms in marks for kind, _ in ms):
+        lines.append("magenta = cabeca e laranja = pescoco (estimados)")
+    lines += [] if has_base else ["SEM base.mp4 - fundo cinza"]
     if cols < 5:                               # a narrow sheet cannot hold the legend on one line
         legend_h = 14 + 26 * len(lines)
         legend = ",".join(f"drawtext={fo}text='{s}':x=12:y={10 + 26 * i}:fontsize=20:fontcolor=white" for i, s in enumerate(lines))
@@ -279,7 +316,7 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     # was dropped and the sheet came out one thumbnail short
     sheet = (f"[b][o]overlay=format=auto,{mask},"
              f"{columns}"
-             f"drawbox=x={cx}:y={cy}:w={cw}:h={ch}:color=cyan@0.9:t=5,"
+             f"{band}"
              f"scale={THUMB_W}:-2,{labels},tile={cols}x{rows}:padding=8:margin=8:color=0x101010,"
              f"pad=iw:ih+{legend_h}:0:{legend_h}:color=0x101010,{legend},format=rgb24[v]")
     return ";".join([base, ui, sheet])
@@ -364,6 +401,30 @@ def main():
     for line in zone_lines + caption_fit:
         adlib.log("prévia: " + line)
 
+    # caption over the face or the neck (capface.py), on a few frames of base.mp4 per take
+    if all_rects is not None:
+        face_report = capface.check(ed, work, all_rects, dests)
+    else:
+        face_report = {"checked": False, "reason": "sem rects.json", "takes": [], "lines": []}
+    if not face_report["checked"]:
+        adlib.log(f"! legenda × rosto não conferida: {face_report['reason']}")
+    for line in face_report["lines"]:
+        adlib.log("prévia: " + line)
+    marks = None
+    if all_rects is not None:
+        bands = capface.caption_bands(ed, all_rects)
+        by_take: dict[str, list[int]] = {}
+        for e in entries:
+            seg = segment_of(timing, e["frame"])
+            if seg in bands:
+                by_take.setdefault(seg, []).append(e["frame"])
+        # a frame's own boxes are drawn only where the take's check found the person (the wood
+        # of a skull close-up passes the skin test in that one frame)
+        heads = {e["take"]: e["head"] for e in face_report["takes"] if e["head"]}
+        people = {f: p for f, p in capface.frame_boxes(ed, work, {t: fs for t, fs in by_take.items() if t in heads}).items()
+                  if capface.gap(p["face"], heads[segment_of(timing, f)]) < 0}
+        marks = frame_marks(entries, timing, bands, people)
+
     base = work / "base.mp4"
     has_base = base.exists()
     if has_base:
@@ -377,7 +438,7 @@ def main():
     out = out if out.is_absolute() else work / out
     out.parent.mkdir(parents=True, exist_ok=True)
     t1 = time.time()
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests),
+    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests, marks=marks),
                "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
     t_compose = time.time() - t1
 
@@ -386,7 +447,8 @@ def main():
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
               "browserSessions": summary.get("sessions"),
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
-                            "violations": violations, "captionFit": caption_fit}}
+                            "violations": violations, "captionFit": caption_fit},
+              "captionFace": face_report}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
 
