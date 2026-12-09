@@ -11,6 +11,7 @@ import pytest
 
 import adlib
 import build
+import media_cache
 from build_cache import workspace_lock
 from test_build_compose import write_png
 
@@ -135,7 +136,10 @@ def test_whisper_invalidates_replaced_source_with_same_size_and_mtime(tmp_path, 
     assert build.cached_transcription(take, None, "Oi", "pt", cache) == words()
     assert len(calls) == 2
 
-    for entry in cache.glob("words-*.json"):
+    # Entries now live in the shared cache (media_cache.root()), one folder per source content.
+    entries = list((media_cache.root() / "words").rglob("*.json"))
+    assert len(entries) == 2 and not list(cache.glob("words-*.json"))
+    for entry in entries:
         entry.write_text('{"not": "a transcript"}', encoding="utf-8")
     assert build.cached_transcription(take, None, "Oi", "pt", cache) == words()
     assert len(calls) == 3

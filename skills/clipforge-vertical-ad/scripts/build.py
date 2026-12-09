@@ -20,7 +20,7 @@ Stages (default: all, in order):
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py EDIT.json --work DIR
        [--stages words,overlay,...] [--workers 2] [--output OUT.mp4] [--cover-output CAPA.png]
-       [--overwrite] [--hook main,B,C] [--range A:B]
+       [--overwrite] [--hook main,B,C] [--range A:B] [--cache-dir DIR] [--no-whisper]
 The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
 numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.output` of edit.json
 (paths relative to the current directory); the overwrite refusal applies to them as well.
@@ -29,12 +29,22 @@ numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.ou
 output timeline in DIR/preview/range-<a>-<b>.mp4: words/overlay/audio run as usual, base/frames/
 compose render just the interval (see the range preview section). It never writes the delivery.
 
+Shared cache (media_cache.py): Whisper words, take audio (16 and 48 kHz) and take plates live in
+one machine-local cache shared by every work folder, `artifacts/vertical-ad/_cache/` (override:
+--cache-dir or $CLIPFORGE_VA_CACHE_DIR). Keys are the source CONTENT (full SHA-256, memoized per
+file version), the take interval and the processing settings, so a sibling edit of the same raws,
+a hook or a copied/renamed raw reuse them; a modified raw misses. Entries of the old per-folder
+DIR/cache/ still hit and are promoted. The words stage and the plates end with a reuse summary
+("palavras reaproveitadas: R1, R2 (cache compartilhado) · transcritas: R3 (início novo)"), also
+written to DIR/.build-cache/reuse.json. --no-whisper runs the words stage from cached words only
+and fails naming the takes that need Whisper (it can run outside the Whisper queue).
+
 Hooks (edit.json hooks[]): every hook is one more delivery, `<output> - <id>.mp4`, built in
 DIR/hooks/<id>/ after the main version. --hook picks the versions to build (`main` = the edit
 without hooks; default: main and every hook). A hook reuses the main build: Whisper words and
-take plates come from DIR/cache/ (keyed by source, times and settings), and the frames stage copies
-every UI frame whose rendered DOM is identical to one of the main render (frames-sigs.json), so a
-title-only hook re-renders just the opening frames.
+take plates come from the shared cache, and the frames stage copies every UI frame whose rendered
+DOM is identical to one of the main render (frames-sigs.json), so a title-only hook re-renders
+just the opening frames.
 
 Reusable helpers for other scripts (music.py remixes audio without re-rendering frames):
   normalize_overlay_frames, encode_video, mux_delivery, write_stems_manifest, mix_settings,
@@ -56,6 +66,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import adlib
+import media_cache
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
@@ -109,51 +120,143 @@ def valid_cached_words(words) -> bool:
     )
 
 
+# Tag of the Whisper model and decoding options of adlib.transcribe. Bump it when either changes:
+# it is the only part of the words keys that names them.
+WHISPER_TAG = "words-medium-novad-v2"
+# Shared-cache key generation (media_cache); bump to orphan every shared entry of one kind.
+SHARED_KEY = "shared-v1"
+
+
+class WordsNotCached(RuntimeError):
+    """The words stage ran cache-only (build.py --no-whisper, preview.py) and these voice takes
+    have no cached Whisper words."""
+
+    def __init__(self, takes: list[str]):
+        self.takes = list(takes)
+        super().__init__(f"tomadas sem palavras em cache: {', '.join(self.takes)}")
+
+
+_whisper_forbidden = False
+
+
+def take_interval(k: adlib.Take) -> tuple[str, str]:
+    return f"{k.start:.4f}", f"{k.end - k.start:.4f}"
+
+
+def legacy_words_path(k: adlib.Take, hot: str, lang: str, cache: Path) -> Path:
+    """Per-folder entry of builds before the shared cache (key: source path/inode stamp). Only read:
+    a hit is promoted to the shared cache so existing workspaces never transcribe again."""
+    key = input_key(WHISPER_TAG, take_audio_key(k), tool_stamp("ffmpeg"), hot, lang)
+    return cache / f"words-{key}.json"
+
+
+def shared_words(k: adlib.Take, hot: str, lang: str) -> tuple[Path, dict]:
+    """(entry path, metadata) of a take's words in the shared cache. The key is the source CONTENT,
+    the take interval, the FFmpeg that extracts the 16 kHz audio and the Whisper settings."""
+    cid = media_cache.source_id(take_source(k))
+    start, duration = take_interval(k)
+    key = input_key(WHISPER_TAG, SHARED_KEY, cid, start, duration, tool_stamp("ffmpeg"), hot, lang)
+    meta = {"version": media_cache.WORDS_VERSION, "source": cid, "start": start, "duration": duration,
+            "hotwords": hot, "language": lang, "model": WHISPER_TAG}
+    return media_cache.entry("words", cid, key, ".json"), meta
+
+
+def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path) -> tuple[list | None, str | None]:
+    """(words, "shared" | "legacy") from the caches without transcribing, or (None, None)."""
+    shared, meta = shared_words(k, hot, lang)
+    words = media_cache.read_words_entry(shared)
+    if valid_cached_words(words):
+        return words, "shared"
+    words = media_cache.read_words_entry(legacy_words_path(k, hot, lang, cache))
+    if valid_cached_words(words):
+        media_cache.write_entry_json(shared, {**meta, "words": words})
+        return words, "legacy"
+    return None, None
+
+
+def missing_words(ed: adlib.Edit, cache: Path) -> list[str]:
+    """Voice takes of the edit whose Whisper words are in no cache (shared or this folder's)."""
+    d = ed.data
+    hot, lang = d.get("hotwords", ""), d.get("language", "pt")
+    return [k.id for k in ed.takes if k.audio == "voice" and lookup_words(k, hot, lang, cache)[0] is None]
+
+
 def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | None) -> list[dict]:
-    """Whisper words of one take, cached in <cache>/words-<key>.json (key: source file, take times,
-    hotwords, language, model). Re-running `words` after editing only the take text, or building a
-    hook whose body takes are the main ones, does not transcribe again."""
+    """Whisper words of one take, cached in the shared cache (media_cache; key: source content,
+    take times, hotwords, language, model). Re-running `words` after editing only the take text,
+    building a hook or a sibling edit of the same raws in another work folder does not transcribe
+    again. Entries of the old per-folder <cache>/words-*.json still hit and are promoted."""
     if cache is None:
+        media_cache.note(k.id, "words", "processed", "sem cache")
         return adlib.transcribe(a, hot, lang)
-    key = input_key("words-medium-novad-v2", take_audio_key(k), tool_stamp("ffmpeg"), hot, lang)
-    f = cache / f"words-{key}.json"
-    if f.exists():
-        try:
-            words = json.loads(f.read_text(encoding="utf-8"))
-        except (UnicodeError, ValueError):
-            pass  # An interrupted legacy writer can leave an incomplete cache entry.
-        else:
-            if valid_cached_words(words):
-                adlib.log(f"take {k.id}: Whisper do cache")
-                return words
+    words, status = lookup_words(k, hot, lang, cache)
+    if words is not None:
+        adlib.log(f"take {k.id}: Whisper do cache {'compartilhado' if status == 'shared' else 'da pasta (promovido ao compartilhado)'}")
+        media_cache.note(k.id, "words", status)
+        return words
+    if _whisper_forbidden:
+        raise WordsNotCached([k.id])
+    shared, meta = shared_words(k, hot, lang)
+    reason = media_cache.words_miss_reason(meta["source"], meta["start"], meta["duration"])
     ww = adlib.transcribe(a, hot, lang)
-    write_json(f, ww)
+    media_cache.write_entry_json(shared, {**meta, "words": ww})
+    media_cache.note(k.id, "words", "processed", reason)
     return ww
 
 
 def take_audio_key(k: adlib.Take) -> list:
+    # Path/inode identity: keys of the per-folder legacy entries and of the audio stage receipt.
+    # Keep it unchanged, or existing receipts and legacy entries stop matching.
     return [file_stamp(Path(take_source(k))), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
 
 
 def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> Path:
     if cache is None:
+        out.unlink(missing_ok=True)      # may still be a hard link to a cache entry: never write through it
+        media_cache.note(k.id, f"pcm{sr}", "processed", "sem cache")
         return adlib.extract_wav(take_source(k), out, k.start, k.end - k.start, sr=sr)
-    key = input_key("take-pcm-v1", take_audio_key(k), sr, tool_stamp("ffmpeg"))
-    cached = cache / f"pcm-{key}.wav"
-    if file_stamp(cached) is None:
-        tmp = _temp_sibling(cached)
+    cid = media_cache.source_id(take_source(k))
+    start, duration = take_interval(k)
+    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg")), ".wav")
+    legacy = cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'))}.wav"
+    if media_cache.has_file(shared):
+        adlib.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
+        media_cache.note(k.id, f"pcm{sr}", "shared")
+    elif file_stamp(legacy) is not None:
+        media_cache.adopt(legacy, shared)
+        adlib.log(f"take {k.id}: áudio {sr} Hz do cache da pasta (promovido ao compartilhado)")
+        media_cache.note(k.id, f"pcm{sr}", "legacy")
+    else:
+        tmp = media_cache.temp_for(shared)
         try:
             adlib.extract_wav(take_source(k), tmp, k.start, k.end - k.start, sr=sr)
-            os.replace(tmp, cached)
+            media_cache.publish(tmp, shared)
         finally:
             tmp.unlink(missing_ok=True)
-    else:
-        adlib.log(f"take {k.id}: áudio {sr} Hz do cache")
-    _link_or_copy(cached, out)
+        media_cache.note(k.id, f"pcm{sr}", "processed")
+    _link_or_copy(shared, out)
     return out
 
 
-def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None):
+def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_only: bool = False):
+    """Words stage with the reuse summary. cache_only: never load Whisper; fail with WordsNotCached
+    (listing every voice take without cached words) before writing anything."""
+    global _whisper_forbidden
+    if cache_only:
+        if cache is None:
+            raise ValueError("cache_only needs the cache")
+        missing = missing_words(ed, cache)
+        if missing:
+            raise WordsNotCached(missing)
+    forbidden, _whisper_forbidden = _whisper_forbidden, cache_only
+    try:
+        with media_cache.reuse_scope(work, "words", adlib.log):
+            _words_stage(ed, work, cache)
+    finally:
+        _whisper_forbidden = forbidden
+
+
+def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
     d = ed.data
     hot = d.get("hotwords", "")
     cap = d.get("captions", {})
@@ -510,7 +613,8 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None):
             return
         receipt.invalidate()
         adlib.log("base: reconstruindo montagem de imagem")
-    build_plates(ed, work, cache, dict(enumerate(parts)))
+    with media_cache.reuse_scope(work, "plates", adlib.log):
+        build_plates(ed, work, cache, dict(enumerate(parts)))
     inputs, filt = [], []
     n_intro = ed.intro_frames - lead_frames
     inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={n_intro / ed.fps + 1}"]
@@ -589,21 +693,35 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
             else:
                 adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
 
-        cached = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), key_args)}.mp4" if cache else None
-        if cached is None:
+        if cache is None:
+            out.unlink(missing_ok=True)      # may still be a hard link to a cache entry
             encode(out)
-        elif file_stamp(cached) is not None:
-            _link_or_copy(cached, out)
+            media_cache.note(k.id, "plate", "processed", "sem cache")
+            continue
+        # Shared key: the source CONTENT instead of its path, and the path itself masked in the
+        # arguments, so a copied or renamed raw hits; every other argument stays in the key.
+        cid = media_cache.source_id(src)
+        cached = media_cache.entry("plates", cid, input_key("plate-v2", SHARED_KEY, tool_stamp("ffmpeg"), cid,
+                                                            ["<source>" if a == src else a for a in key_args]), ".mp4")
+        legacy = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), key_args)}.mp4"
+        if media_cache.has_file(cached):
             adlib.log(f"take {k.id}: plate from cache")
+            media_cache.note(k.id, "plate", "shared")
+        elif file_stamp(legacy) is not None:
+            media_cache.adopt(legacy, cached)
+            adlib.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
+            media_cache.note(k.id, "plate", "legacy")
         else:
+            reason = "corte, enquadramento ou cor novos" if media_cache.has_entries("plates", cid) else "fonte nova"
             # out can still be a hard link to a previous grade. Never let FFmpeg truncate it.
-            tmp = _temp_sibling(cached)
+            tmp = media_cache.temp_for(cached)
             try:
                 encode(tmp)
-                os.replace(tmp, cached)
+                media_cache.publish(tmp, cached)
             finally:
                 tmp.unlink(missing_ok=True)
-            _link_or_copy(cached, out)
+            media_cache.note(k.id, "plate", "processed", reason)
+        _link_or_copy(cached, out)
 
 
 # ------------------------------------------------------------------ audio
@@ -1174,7 +1292,8 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
     the plate cache when present), trimmed and concatenated like stage_base does."""
     touched = [(seg, start, n) for seg, start, n in base_segments(ed) if n > 0 and start < f1 and start + n > f0]
     plates = {seg: folder / f"v_{ed.takes[seg].id}.mp4" for seg, _, _ in touched if isinstance(seg, int)}
-    build_plates(ed, work, cache, plates)
+    with media_cache.reuse_scope(work, "rangePlates", adlib.log):
+        build_plates(ed, work, cache, plates)
     inputs, filt = [], []
     for j, (seg, start, n) in enumerate(touched):
         lo, hi = max(f0, start) - start, min(f1, start + n) - start
@@ -1267,9 +1386,15 @@ def main():
     ap.add_argument("--output", help="delivered MP4; overrides edit.json output")
     ap.add_argument("--cover-output", help="cover PNG; overrides edit.json cover.output")
     ap.add_argument("--hook", help="versions to build: main and/or hook ids, comma-separated (default: main + every hook)")
+    ap.add_argument("--cache-dir", help="shared cache of words, take audio and plates (default: $CLIPFORGE_VA_CACHE_DIR, "
+                                        "else artifacts/vertical-ad/_cache); an empty folder gives a build without cache")
+    ap.add_argument("--no-whisper", action="store_true",
+                    help="words stage from cached words only: fails listing the takes that need Whisper, never loads it")
     ap.add_argument("--range", help="preview only A:B of the output timeline (seconds or anchors, e.g. 0:5 or R1:R2+1.0) "
                                     "into <work>/preview/range-<a>-<b>.mp4; base/frames/compose render just that interval")
     args = ap.parse_args()
+    if args.cache_dir:
+        media_cache.set_root(args.cache_dir)
     main_ed = adlib.load_edit(args.edit)
     root = Path(args.work).resolve(); root.mkdir(parents=True, exist_ok=True)
     versions = select_versions(main_ed, args.hook)
@@ -1287,12 +1412,33 @@ def main():
     # The workspace lock protects incremental state. The render slot limits heavy
     # stages across workspaces while other workspaces can still prepare words.
     turn = render_turn(f"{root.name}: {', '.join(stages)}") if RENDER_STAGES.intersection(stages) else nullcontext()
-    with workspace_lock(root), turn:
-        run_build(main_ed, root, versions, stages, args)
+    try:
+        with workspace_lock(root), turn:
+            run_build(main_ed, root, versions, stages, args)
+    except WordsNotCached as e:
+        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {whisper_command(args.edit, args.work)}")
+
+
+def whisper_command(edit: str, work: str) -> str:
+    """The queued words command for a message (SKILL.md: everything that loads Whisper goes
+    through whisper_lock.py)."""
+    scripts = Path(__file__).resolve().parent
+    python = r".venv\Scripts\python.exe"
+    return (f'{python} "{scripts / "whisper_lock.py"}" -- {python} '
+            f'"{scripts / "build.py"}" "{edit}" --work "{work}" --stages words,overlay')
+
+
+def audio_with_reuse(ed: adlib.Edit, work: Path, cache: Path | None) -> None:
+    """stage_audio + the "audio" section of the reuse report (48 kHz take audio)."""
+    with media_cache.reuse_scope(work, "audio", adlib.log):
+        stage_audio(ed, work, cache)
 
 
 def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list[str], args) -> None:
+    # <root>/cache is the per-folder cache of builds before the shared one: still read (legacy
+    # entries hit and are promoted), never written. New entries go to media_cache.root().
     cache = root / "cache"
+    cache_only = bool(getattr(args, "no_whisper", False))
     for v in versions:
         ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
         work = root if v == "main" else root / "hooks" / v
@@ -1307,8 +1453,8 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 if st in RENDER_STAGES:
                     continue
                 adlib.log(f"--- {st}{label}")
-                {"words": lambda: stage_words(ed, work, cache), "overlay": lambda: stage_overlay(ed, work),
-                 "audio": lambda: stage_audio(ed, work, cache)}[st]()
+                {"words": lambda: stage_words(ed, work, cache, cache_only), "overlay": lambda: stage_overlay(ed, work),
+                 "audio": lambda: audio_with_reuse(ed, work, cache)}[st]()
             if RENDER_STAGES.intersection(stages):
                 adlib.log(f"--- range {preview_range}{label}")
                 started = time.perf_counter()
@@ -1319,13 +1465,13 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             adlib.log(f"--- {st}{label}")
             started = time.perf_counter()
             if st == "words":
-                stage_words(ed, work, cache)
+                stage_words(ed, work, cache, cache_only)
             elif st == "overlay":
                 stage_overlay(ed, work)
             elif st == "base":
                 stage_base(ed, work, cache)
             elif st == "audio":
-                stage_audio(ed, work, cache)
+                audio_with_reuse(ed, work, cache)
             elif st == "frames":
                 stage_frames(ed, work, args.workers, reuse=root if v != "main" else None)
             elif st == "compose":
