@@ -41,7 +41,15 @@ public sealed record VerticalAdTake(
 /// v1 and v2. <see cref="Y"/> is the output row of the caption line's vertical centre (template: 1180). Absent
 /// fields are null and keep the template or scene.css value; a take's field replaces the default's.
 /// </summary>
-public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow);
+public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
+    VerticalAdFaceCheck? FaceChecked = null);
+
+/// <summary>
+/// <c>takes[].caption.faceChecked</c> (only per take; capstyle.validate_face_checked): who looked at the take's frames
+/// and found the caption clear of the face (<see cref="By"/>) and when (<see cref="At"/>, <c>YYYY-MM-DD</c>). Review
+/// metadata, not a style: capface.py reports the take as checked instead of warning, and the overlay is unchanged.
+/// </summary>
+public sealed record VerticalAdFaceCheck(string By, string At, string? Note);
 
 /// <summary><c>outline</c>: <see cref="None"/> for <c>"none"</c>, else a stroke of <see cref="Width"/> px.</summary>
 public sealed record VerticalAdCaptionOutline(bool None, double Width, string? Color);
@@ -155,6 +163,10 @@ public static class VerticalAdEditContract
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
     private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
+    // takes[].caption also takes faceChecked; captions.style does not (it would silence takes nobody looked at)
+    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked"];
+    private static readonly string[] FaceCheckKeys = ["by", "at", "note"];
+    private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
     private static readonly string[] SourceKeys = ["file", "tonemap"];
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
@@ -623,7 +635,7 @@ public static class VerticalAdEditContract
             {
                 if (audio != "voice")
                     reader.Error("broll_take_has_caption", path + ".caption", "Trecho sem fala (audio ambient ou mute) não tem legenda para posicionar.");
-                else caption = ReadCaptionStyle(reader, captionElement, path + ".caption");
+                else caption = ReadCaptionStyle(reader, captionElement, path + ".caption", perTake: true);
             }
 
             string source = VerticalAdEditContract.MainSourceId;
@@ -859,14 +871,17 @@ public static class VerticalAdEditContract
     /// capstyle.validate_style: <c>{y, size, outline, shadow}</c>, all optional, unknown keys and null rejected (a typo
     /// such as <c>Y</c> would otherwise leave the caption where it was).
     /// </summary>
-    private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path)
+    private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path,
+        bool perTake = false)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
             reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow}.");
             return null;
         }
-        RejectUnknownProperties(reader, element, path, CaptionStyleKeys);
+        RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
+        var faceChecked = perTake && element.TryGetProperty("faceChecked", out var faceCheckedValue)
+            ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
         var size = element.TryGetProperty("size", out var sizeValue)
             ? reader.ReadNumber(sizeValue, path + ".size", 24, 120, false, allowNull: false) : null;
@@ -905,7 +920,29 @@ public static class VerticalAdEditContract
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
-        return new(y, size, outline, shadow);
+        return new(y, size, outline, shadow, faceChecked);
+    }
+
+    /// <summary>capstyle.validate_face_checked: <c>{by, at, note?}</c>, <c>at</c> a calendar date <c>YYYY-MM-DD</c>.</summary>
+    private static VerticalAdFaceCheck? ReadFaceCheck(ContractReader reader, JsonElement element, string path)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "faceChecked deve ser um objeto {\"by\": \"quem conferiu\", \"at\": \"AAAA-MM-DD\"}.");
+            return null;
+        }
+        RejectUnknownProperties(reader, element, path, FaceCheckKeys);
+        var by = reader.RequiredString(element, "by", path + ".by", 80);
+        var at = reader.RequiredString(element, "at", path + ".at", 10);
+        if (at is not null && !(FaceCheckDate.IsMatch(at)
+                && DateOnly.TryParseExact(at, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out _)))
+        {
+            reader.Error("invalid_date", path + ".at", "Use a data da conferência no formato AAAA-MM-DD.");
+            at = null;
+        }
+        var note = element.TryGetProperty("note", out var noteValue) ? reader.ReadString(noteValue, path + ".note", 300, allowNull: false) : null;
+        return by is null || at is null ? null : new(by, at, note);
     }
 
     private static string? ReadCaptionColor(ContractReader reader, JsonElement obj, string path)

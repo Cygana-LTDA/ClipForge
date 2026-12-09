@@ -35,6 +35,8 @@ usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/review.py E
 --summary prints only a compact QC table (the full log goes to review/review.log); the same data
 is in review.json (keys safeZones, captionFace, rhythm, style, color, audio). --hook reviews a hook version
 (folder WORK/hooks/<id>, delivery with the hook suffix).
+Without --video the reviewed MP4 is the last delivery the build wrote for WORK (the compose
+receipt stems/stems.json, so `build.py --output 002...` is reviewed as 002), else edit.json `output`.
 """
 from __future__ import annotations
 
@@ -784,6 +786,8 @@ def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict):
     report["captionFace"] = r
     report["warnings"] += r["lines"]
     adlib.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))
+    for line in r.get("confirmed") or []:
+        adlib.log(line)
 
 
 def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
@@ -874,15 +878,42 @@ def main():
     print(f"(log completo: {rv / 'review.log'}; dados: {rv / 'review.json'})")
 
 
+STEMS_SCHEMA = "clipforge.vertical-ad-stems"
+
+
+def delivered_video(ed, work: Path) -> tuple[Path, str]:
+    """(MP4 to review, where it came from). The compose stage writes <work>/stems/stems.json
+    (clipforge.vertical-ad-stems v1) only after the delivery is in place, with its absolute path:
+    that is the last MP4 the build wrote for this folder, --output included. Shiva Switch parte 2
+    (09/12): `build.py --output 002 ...` and the summary still said «QC 001 - ...», because the
+    review read edit.json `output`. Without a usable receipt (older workspaces, a missing file) the
+    edit's `output` is used, as before."""
+    sp = work / "stems" / "stems.json"
+    try:
+        doc = json.loads(sp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = None
+    ok = isinstance(doc, dict) and doc.get("schema") == STEMS_SCHEMA and doc.get("version") == 1
+    if ok and isinstance(doc.get("output"), str) and doc["output"]:
+        out = Path(doc["output"])
+        if out.is_file():
+            return out.resolve(), "stems/stems.json"
+    return repo_path(ed.data["output"]).resolve(), "edit.json output"
+
+
 def run_review(ed, work: Path, rv: Path, args) -> dict:
     dests = zones.parse_destinations(args.destinations) or zones.destinations_of(ed)
-    video = (Path(args.video) if args.video else repo_path(ed.data["output"])).resolve()
+    if args.video:
+        video, video_from = Path(args.video).resolve(), "--video"
+    else:
+        video, video_from = delivered_video(ed, work)
+    adlib.log(f"reviewing {video} (from {video_from})")
     timing = load_timing(ed, work)
     # decisions are validated first: a malformed file stops the run before minutes of decoding
     dec_path = rv / "listen-decisions.json"
     decisions = validate_decisions(json.loads(dec_path.read_text(encoding="utf-8"))) if dec_path.exists() else []
     problems, items = [], []
-    report = {"video": str(video), "warnings": []}
+    report = {"video": str(video), "videoFrom": video_from, "warnings": []}
 
     info = adlib.ffprobe_json(str(video))
     v = next(s for s in info["streams"] if s["codec_type"] == "video")

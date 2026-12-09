@@ -313,6 +313,10 @@ class Take:
     # takes[].caption as written (capstyle.validate_style), None when absent: caption placement and
     # style of this take over captions.style (applied by build.py's overlay stage, capstyle.py)
     caption: dict | None = None
+    # takes[].caption.faceChecked (capstyle.validate_face_checked): {"by", "at", "note"?} of the person
+    # who looked at the frames and found the caption clear of the face; capface.py then reports the
+    # take as checked instead of warning. Kept out of `caption`, so it never reaches the overlay.
+    face_checked: dict | None = None
 
     @property
     def video_source(self) -> str:
@@ -811,7 +815,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             # it only changes the overlay page. A take without speech has no caption to place.
             if k.audio != "voice":
                 raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so it has no `caption` to place")
-            k.caption = capstyle.validate_style(t["caption"], f"take {k.id} caption")
+            k.caption, k.face_checked = capstyle.split_face_checked(t["caption"], f"take {k.id} caption")
         if version == 2:
             sid = t.get("source")
             if not isinstance(sid, str) or not sid:
