@@ -1085,8 +1085,9 @@ def frames_receipt(ed: adlib.Edit, work: Path) -> StageReceipt:
 
 def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = None):
     """UI frames + rects.json (element boxes per frame: safe zones and rhythm in review.py) +
-    frames-sigs.json (what each frame paints). `reuse`: the work folder of the main version; its
-    frames with an identical signature are copied instead of rendered (hook versions)."""
+    frames-sigs.json (what each frame paints). `reuse`: a work folder whose frames with an identical
+    signature are copied instead of rendered: the main version's for a hook, or `work` itself with
+    --blocks (the previous ov/ stays in place until the new render is complete)."""
     renderer = adlib.SKILL_DIR / "renderer"
     ov = work / "ov"
     dependencies = work / ".build-cache" / "frame-dependencies.json"
@@ -1951,7 +1952,9 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             elif st == "audio":
                 audio_with_reuse(ed, work, cache)
             elif st == "frames":
-                stage_frames(ed, work, args.workers, reuse=root if v != "main" else None)
+                # hooks copy the main version's identical frames; with --blocks the main version
+                # copies its own previous ones (frames.js checks page code and browser first)
+                stage_frames(ed, work, args.workers, reuse=root if v != "main" else (work if block_mode else None))
             elif st == "compose":
                 stage_compose(ed, work, args.overwrite, args.output, args.cover_output, **block_mode, **compose_cache)
             turns.end()

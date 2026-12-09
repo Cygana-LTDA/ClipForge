@@ -121,3 +121,27 @@ def test_reuse_is_refused_when_assets_differ(tmp_path):
     s = _run(b / "overlay.html", tmp_path / "ovb", "--fps", "30", "--list", "0,1",
              "--reuse-from", tmp_path / "ova", "--reuse-sigs", tmp_path / "sigs.json")
     assert s["reused"] == 0
+
+
+def test_rerender_of_the_same_version_reuses_its_frames_unless_the_page_code_changed(tmp_path):
+    # build.py --blocks: the main version re-renders after a caption fix and copies its own frames
+    # whose signature did not change. The signature does not see stylesheets inside overlay.html,
+    # so a change there (a Skill update between two renders) must disable the reuse.
+    a = _folder(tmp_path, "a", "X")
+    _run(a / "overlay.html", tmp_path / "ov1", "--fps", "30", "--list", "0,1,2", "--sigs", tmp_path / "sigs.json")
+    doc = json.loads((tmp_path / "sigs.json").read_text(encoding="utf-8"))
+    assert doc["code"] and doc["browser"]
+    (a / "hook.js").write_text("window.HOOK = {\"title\": \"Y\"};\n", encoding="utf-8")   # data file: only frames 0-1 change
+    s = _run(a / "overlay.html", tmp_path / "ov2", "--fps", "30", "--list", "0,1,2",
+             "--reuse-from", tmp_path / "ov1", "--reuse-sigs", tmp_path / "sigs.json")
+    assert s["reused"] == 1
+    (a / "overlay.html").write_text(PAGE.replace("background:#222", "background:#2a2"), encoding="utf-8")
+    s = _run(a / "overlay.html", tmp_path / "ov3", "--fps", "30", "--list", "0,1,2",
+             "--reuse-from", tmp_path / "ov1", "--reuse-sigs", tmp_path / "sigs.json")
+    assert s["reused"] == 0
+    old = {k: v for k, v in doc.items() if k not in ("code", "browser")}     # signatures from before the guard
+    (tmp_path / "old.json").write_text(json.dumps(old), encoding="utf-8")
+    (a / "overlay.html").write_text(PAGE, encoding="utf-8")
+    s = _run(a / "overlay.html", tmp_path / "ov4", "--fps", "30", "--list", "0,1,2",
+             "--reuse-from", tmp_path / "ov1", "--reuse-sigs", tmp_path / "old.json")
+    assert s["reused"] == 0

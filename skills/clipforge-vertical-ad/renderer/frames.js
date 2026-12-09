@@ -24,7 +24,9 @@
 //   --reuse-from DIR --reuse-sigs FILE
 //                       a frame whose signature is in FILE (rendered with the same assets) is copied
 //                       from DIR/o_NNNN.png instead of screenshotted: hook versions re-render only
-//                       the frames that differ from the main render
+//                       the frames that differ from the main render, and build.py --blocks re-renders
+//                       only the frames that differ from the previous render of the same version.
+//                       FILE must come from the same page code (codeHash) and browser version.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -83,11 +85,35 @@ function assetsHash(dir) {
   return h.digest('hex');
 }
 
-function loadReuse() {
+// Hash of the page code (overlay.html, engine.js, scenes/*.js...) without the per-version data
+// files. The signature serializes the DOM and the inline styles render(t) writes, not stylesheets
+// inside overlay.html nor what a script paints on a canvas: a hook built in the same run shares the
+// code anyway, but a re-render of the same version (build.py --blocks) may follow a Skill update,
+// and a frame rendered by the old code must not be copied then.
+const DATA_FILES = new Set(['timing.js', 'captions.js', 'hook.js', 'timeline.js']);
+function codeHash(dir) {
+  const h = crypto.createHash('sha1');
+  (function walk(d, rel) {
+    for (const name of fs.readdirSync(d).sort()) {
+      const p = path.join(d, name), r = rel ? rel + '/' + name : name;
+      if (fs.statSync(p).isDirectory()) walk(p, r);
+      else if (/\.(js|html?)$/i.test(name) && !(rel === '' && DATA_FILES.has(name))) { h.update(r + '\0'); h.update(fs.readFileSync(p)); }
+    }
+  })(dir, '');
+  return h.digest('hex');
+}
+
+function loadReuse(browserVersion) {
   if (!reuseFrom || !reuseSigs || !fs.existsSync(reuseSigs)) return null;
   const doc = JSON.parse(fs.readFileSync(reuseSigs, 'utf8'));
-  if (doc.assets !== assetsHash(path.dirname(path.resolve(html))) || +doc.fps !== fps) {
+  const dir = path.dirname(path.resolve(html));
+  if (doc.assets !== assetsHash(dir) || +doc.fps !== fps) {
     console.error('frame reuse skipped: the overlay assets or fps differ from the reused render');
+    return null;
+  }
+  // signatures written before these fields existed are never trusted
+  if (doc.code !== codeHash(dir) || doc.browser !== browserVersion) {
+    console.error('frame reuse skipped: the page code or the browser differ from the reused render');
     return null;
   }
   const bySig = new Map();
@@ -117,7 +143,7 @@ async function renderFrames(frames) {
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: browserPath(), headless: true, args: ['--allow-file-access-from-files', '--force-color-profile=srgb'] });
   const page = await browser.newPage();
-  const res = { rects: {}, sigs: {}, reused: 0, allAssetsTracked: true };
+  const res = { rects: {}, sigs: {}, reused: 0, allAssetsTracked: true, browser: await browser.version() };
   if (dependenciesFile) {
     const root = fs.realpathSync(path.dirname(path.resolve(html)));
     page.on('request', request => {
@@ -140,7 +166,7 @@ async function renderFrames(frames) {
     }
   } else {
     await page.evaluate(fs.readFileSync(path.join(__dirname, 'probe.js'), 'utf8'));
-    const reuse = loadReuse(), withSig = !!(sigsFile || reuse);
+    const reuse = loadReuse(res.browser), withSig = !!(sigsFile || reuse);
     for (const f of frames) {
       const r = await page.evaluate((t, s) => { window.render(t); return window.__cfProbe(s); }, f / fps, withSig);
       res.rects[f] = r.units;
@@ -166,7 +192,8 @@ function writeJson(file, obj) {
 function writeProbe(res, count) {
   if (rectsFile) writeJson(rectsFile, { schema: 'clipforge.vertical-ad-rects', version: 1, fps, frames: count, rects: res.rects });
   if (sigsFile) writeJson(sigsFile, { schema: 'clipforge.vertical-ad-frame-sigs', version: 1, fps, frames: count,
-    assets: assetsHash(path.dirname(path.resolve(html))), sigs: res.sigs });
+    assets: assetsHash(path.dirname(path.resolve(html))), code: codeHash(path.dirname(path.resolve(html))),
+    browser: res.browser, sigs: res.sigs });
   if (dependenciesFile) writeJson(dependenciesFile, { allAssetsTracked: res.allAssetsTracked });
 }
 
@@ -210,12 +237,13 @@ function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); ret
   await Promise.all(jobs);
   let reused = 0;
   if (probing) {
-    const res = { rects: {}, sigs: {}, allAssetsTracked: true };
+    const res = { rects: {}, sigs: {}, allAssetsTracked: true, browser: null };
     for (let w = 0; w < jobs.length; w++) {
       const part = path.join(outdir, `.probe.w${w}.json`);
       const r = JSON.parse(fs.readFileSync(part, 'utf8'));
       Object.assign(res.rects, r.rects); Object.assign(res.sigs, r.sigs); reused += r.reused;
       res.allAssetsTracked &&= r.allAssetsTracked;
+      res.browser = res.browser === null || res.browser === r.browser ? r.browser : 'mixed';
       fs.unlinkSync(part);
     }
     writeProbe(res, n);
