@@ -14,19 +14,48 @@ usage (from the repository root):
       .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/speakers.py RAW --work DIR ...
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py --status
 
+The same queue code (`fifo_turn`) runs the render slot of render_lock.py.
+
 Queue rules (what must stay true):
-- FIFO: each caller writes a ticket `<time_ns>-<pid>.ticket` in `<lock-dir>/queue/` and runs
-  only when no older live ticket exists and it owns the slot lock. The first lote used a bare msvcrt lock and one
-  takes.py waited 46 min while later callers went first.
+- Exclusivity comes only from the OS lock on `<lock-dir>/active.lock`; ticket order only decides
+  who may try to take it. A race or a stale view of the queue can change the order, never let
+  two jobs run at once.
+- Each caller writes a ticket in `<lock-dir>/queue/` and runs only when no live ticket is ahead
+  of it and it owns the slot lock. The first lote used a bare msvcrt lock and one takes.py
+  waited 46 min while later callers went first.
+- Ticket name: `<enqueued_ns:020d>-<pid>-<priority>-<seniority_ns:020d>-<seq>.ticket`. The first
+  two fields are the legacy name `<time_ns:020d>-<pid>.ticket`, so older copies of this script
+  (other clones and worktrees of the same user share the render queue) still read the enqueue
+  time from the prefix, keep their creation grace and order every ticket FIFO by name. Legacy
+  tickets are read here as `long` with seniority = enqueue time.
+- Order (`order_key`): (group, seniority, name). Group 0 holds the `short` tickets while short
+  priority is on, group 1 everything else, so a waiting short job goes before waiting long ones
+  when the slot frees; a running job is never preempted. Seniority is when the job first entered
+  the queue: a build that takes the slot per stage re-enters with its first ticket's seniority
+  and keeps its place among long jobs. Every waiter computes the same order from the file names,
+  and every "who is ahead" edge, legacy name order included, strictly lowers this key (seniority
+  <= enqueue time), so a mixed old/new queue has no wait cycle: no deadlock.
+- Starvation guard: when a short job takes the slot while an older long ticket waits, it leaves
+  a mark in `<lock-dir>/bypass/`; a long job taking the slot (or a short one with no older long
+  job waiting) clears them. At MAX_SHORT_BYPASS marks (default 3, env
+  CLIPFORGE_QUEUE_MAX_SHORT_BYPASS) short priority turns off and the queue is FIFO by seniority
+  until a long job runs, so a long job is passed by at most that many short jobs in a row.
+- A job that releases the slot between stages may keep a seat: a live ticket it does not wait
+  on (render_lock.BuildTurns between two render stages). The seat holds its place, so younger
+  long jobs wait as they did when the job kept the slot, while short jobs pass it and run in
+  the gap. The next turn takes the seat over (`replaces`) after enqueuing its own ticket.
 - A live ticket is one whose owner holds an OS byte-range lock on it (msvcrt on Windows, fcntl
   elsewhere). The OS drops that lock when the owner dies, so a crashed caller never blocks the
   queue: its ticket becomes lockable and is removed by the next waiter. A ticket younger than
-  STALE_GRACE_S is never removed, because its owner may not have locked it yet.
+  STALE_GRACE_S (by its enqueue prefix) is never removed, because its owner may not have locked
+  it yet.
 - The ticket stays until the command exits, so "ticket present and locked" means queued or
   running. Killing only this wrapper (not its child) frees the slot while the child keeps
   running; stop the whole process tree.
-- The ticket body is the command line (for --status). The lock sits at LOCK_OFFSET, past the
-  text, because Windows byte-range locks are mandatory and would block reading it.
+- The ticket body is the command line (for --status and the waiting messages). The lock sits at
+  LOCK_OFFSET, past the text, because Windows byte-range locks are mandatory and would block
+  reading it. The holder also writes `<lock-dir>/running.json` (display only: who runs, since
+  when); legacy holders do not, so a busy slot without it is shown as held by an older script.
 
 Lock dir: --lock-dir, else $CLIPFORGE_WHISPER_LOCK_DIR, else `artifacts/vertical-ad/_whisper-lock`
 in the repository (git-ignored). Every caller on the machine must use the same directory.
@@ -34,18 +63,30 @@ in the repository (git-ignored). Every caller on the machine must use the same d
 from __future__ import annotations
 
 import argparse
+import itertools
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 DEFAULT_DIR = REPO / "artifacts" / "vertical-ad" / "_whisper-lock"
 LOCK_OFFSET = 1 << 30
 STALE_GRACE_S = 5.0
+SHORT, LONG = "short", "long"
+MAX_SHORT_BYPASS = 3
+REPORT_EVERY_S = 60.0                  # waiting message refresh when nothing in the queue changed
+PRIORITY_PT = {SHORT: "curta", LONG: "longa"}
+
+_TICKET_RE = re.compile(r"^(\d+)-(\d+)(?:-(short|long)-(\d+)-(\d+))?\.ticket$")
+_seq = itertools.count()               # unique names for several turns of one process
 
 if os.name == "nt":
     import msvcrt
@@ -79,6 +120,44 @@ def lock_dir(arg: str | None) -> Path:
     return Path(arg or os.environ.get("CLIPFORGE_WHISPER_LOCK_DIR") or DEFAULT_DIR)
 
 
+def max_short_bypass() -> int:
+    try:
+        return max(0, int(os.environ.get("CLIPFORGE_QUEUE_MAX_SHORT_BYPASS", MAX_SHORT_BYPASS)))
+    except ValueError:
+        return MAX_SHORT_BYPASS
+
+
+@dataclass(frozen=True)
+class Ticket:
+    path: Path
+    enqueued_ns: int
+    pid: str
+    priority: str
+    seniority_ns: int
+    legacy: bool
+
+    @property
+    def name(self) -> str:
+        return self.path.name
+
+
+def parse_ticket(path: Path) -> Ticket:
+    m = _TICKET_RE.match(path.name)
+    if not m:  # unknown name: ordered by its numeric prefix, as the old code does
+        ns = _ticket_ns(path.name)
+        return Ticket(path, ns, "?", LONG, ns, True)
+    ns = int(m.group(1))
+    if m.group(3) is None:
+        return Ticket(path, ns, m.group(2), LONG, ns, True)
+    return Ticket(path, ns, m.group(2), m.group(3), min(int(m.group(4)), ns), False)
+
+
+def order_key(t: Ticket, shorts_first_now: bool) -> tuple:
+    """Queue order (module docstring). It must stay a function of the ticket name and the shared
+    bypass count only, so every waiter in every process computes the same order."""
+    return (0 if shorts_first_now and t.priority == SHORT else 1, t.seniority_ns, t.name)
+
+
 def _ticket_ns(name: str) -> int:
     try:
         return int(name.split("-", 1)[0])
@@ -100,13 +179,11 @@ def _is_stale(path: Path, now_ns: int) -> bool:
         return False
 
 
-def live_ahead(queue: Path, mine: str, label: str = "whisper_lock") -> list[Path]:
-    """Older live tickets than `mine`, removing stale ones on the way."""
+def live_tickets(queue: Path, label: str = "whisper_lock") -> list[Ticket]:
+    """Live tickets in name order, removing stale ones on the way."""
     now = time.time_ns()
-    ahead = []
+    live = []
     for p in sorted(queue.glob("*.ticket")):
-        if p.name >= mine:
-            break
         if _is_stale(p, now):
             try:
                 p.unlink()
@@ -114,14 +191,66 @@ def live_ahead(queue: Path, mine: str, label: str = "whisper_lock") -> list[Path
                 continue
             except OSError:
                 pass
-        ahead.append(p)
-    return ahead
+        live.append(parse_ticket(p))
+    return live
 
 
-def enqueue(queue: Path, command: str, label: str = "whisper_lock"):
+def _bypass_dir(queue: Path) -> Path:
+    return queue.parent / "bypass"
+
+
+def bypass_count(queue: Path) -> int:
+    d = _bypass_dir(queue)
+    return len(list(d.glob("*.mark"))) if d.exists() else 0
+
+
+def shorts_first(queue: Path) -> bool:
+    return bypass_count(queue) < max_short_bypass()
+
+
+def _note_acquired(queue: Path, me: Ticket, live: list[Ticket]) -> None:
+    """Starvation guard bookkeeping. Only the slot holder writes marks, so updates never race."""
+    try:
+        d = _bypass_dir(queue)
+        if me.priority == SHORT and any(t.priority == LONG and t.seniority_ns < me.seniority_ns
+                                        for t in live if t.name != me.name):
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"{me.path.stem}.mark").touch()
+        elif d.exists():
+            for p in d.glob("*.mark"):
+                p.unlink(missing_ok=True)
+    except OSError:  # bookkeeping only: a failure must not cost the caller its turn
+        pass
+
+
+def ahead_of(me: Ticket, live: list[Ticket], shorts_first_now: bool) -> list[Ticket]:
+    mine = order_key(me, shorts_first_now)
+    return sorted((t for t in live if t.name != me.name and order_key(t, shorts_first_now) < mine),
+                  key=lambda t: order_key(t, shorts_first_now))
+
+
+def live_ahead(queue: Path, mine: str, label: str = "whisper_lock") -> list[Path]:
+    """Live tickets ahead of `mine` in queue order, removing stale ones on the way."""
+    live = live_tickets(queue, label)
+    me = next((t for t in live if t.name == mine), None) or parse_ticket(queue / mine)
+    return [t.path for t in ahead_of(me, live, shorts_first(queue))]
+
+
+def enqueue(queue: Path, command: str, label: str = "whisper_lock", priority: str = LONG,
+            seniority_ns: int | None = None):
+    if priority not in PRIORITY_PT:
+        raise ValueError(f"unknown queue priority {priority!r}")
     queue.mkdir(parents=True, exist_ok=True)
-    name = f"{time.time_ns():020d}-{os.getpid()}.ticket"
-    fh = open(queue / name, "w+", encoding="utf-8")
+    while True:
+        now = time.time_ns()
+        # Seniority is never newer than the enqueue time: the no-deadlock argument relies on it.
+        sen = now if seniority_ns is None else min(seniority_ns, now)
+        name = f"{now:020d}-{os.getpid()}-{priority}-{sen:020d}-{next(_seq)}.ticket"
+        try:
+            fh = open(queue / name, "x+", encoding="utf-8")
+            break
+        except FileExistsError:
+            continue
     fh.write(command)
     fh.flush()
     if not _try_lock(fh):  # brand-new file: only fails if the OS has no byte-range locks
@@ -141,42 +270,193 @@ def release(queue: Path, name: str, fh) -> None:
             pass
 
 
-def status(queue: Path) -> int:
-    tickets = sorted(queue.glob("*.ticket")) if queue.exists() else []
+def _running_path(queue: Path) -> Path:
+    return queue.parent / "running.json"
+
+
+def _write_running(queue: Path, me: Ticket, command: str) -> None:
+    """Display data only; failing to write it never costs the turn."""
+    tmp = None
+    try:
+        fd, name = tempfile.mkstemp(dir=queue.parent, prefix=".running.", suffix=".tmp")
+        tmp = Path(name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"ticket": me.name, "description": command[:200], "priority": me.priority,
+                       "startedNs": time.time_ns()}, f, ensure_ascii=False)
+        # Windows refuses to replace a file that a reader has open; readers hold it for
+        # microseconds, so a few retries are enough.
+        for _ in range(20):
+            try:
+                os.replace(tmp, _running_path(queue))
+                return
+            except PermissionError:
+                time.sleep(0.01)
+    except OSError:
+        pass
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
+def _clear_running(queue: Path, name: str) -> None:
+    path = _running_path(queue)
+    try:
+        if json.loads(path.read_text(encoding="utf-8")).get("ticket") == name:
+            path.unlink()
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def read_running(queue: Path) -> dict | None:
+    try:
+        data = json.loads(_running_path(queue).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) and data.get("ticket") else None
+    except (OSError, ValueError):
+        return None
+
+
+def _say(msg: str, stream=None) -> None:
+    """Print a line that may carry another job's description: a character the stream cannot
+    encode (a pipe on Windows is cp1252) must not crash the caller while it waits its turn."""
+    stream = stream or sys.stderr
+    try:
+        print(msg, file=stream, flush=True)
+    except UnicodeEncodeError:
+        enc = getattr(stream, "encoding", None) or "ascii"
+        print(msg.encode(enc, "replace").decode(enc), file=stream, flush=True)
+
+
+def _description(t: Ticket, limit: int = 120) -> str:
+    try:
+        text = " ".join(t.path.read_text(encoding="utf-8", errors="replace").split())
+    except OSError:
+        return "?"
+    if not text:
+        return "?"
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
+def _priority_label(t: Ticket) -> str:
+    return "legado" if t.legacy else PRIORITY_PT[t.priority]
+
+
+def _who(t: Ticket, running: dict | None, now_ns: int) -> str:
+    if running and running.get("ticket") == t.name:
+        since = (now_ns - int(running.get("startedNs") or now_ns)) / 1e9
+        return f"{_description(t, 80)} (rodando há {since:.0f} s, {_priority_label(t)})"
+    return f"{_description(t, 80)} (na fila há {(now_ns - t.enqueued_ns) / 1e9:.0f} s, {_priority_label(t)})"
+
+
+def queue_view(me: Ticket, live: list[Ticket], running: dict | None, shorts_first_now: bool) -> list[Ticket]:
+    """Tickets shown ahead of `me`: the running job first (it is ahead even when its key is not,
+    because nobody is preempted), then the waiting tickets that go before me."""
+    ahead = ahead_of(me, live, shorts_first_now)
+    run_name = running.get("ticket") if running else None
+    run = next((t for t in live if t.name == run_name and t.name != me.name), None)
+    if run is None:
+        return ahead
+    return [run, *(t for t in ahead if t.name != run.name)]
+
+
+def status(queue: Path, label: str | None = None) -> int:
+    tickets = [parse_ticket(p) for p in sorted(queue.glob("*.ticket"))] if queue.exists() else []
+    if label:
+        print(f"fila {label}: {queue}")
     if not tickets:
         print("fila vazia")
         return 0
+    marks, cap = bypass_count(queue), max_short_bypass()
+    first = marks < cap
+    print(f"ordem: {'curtas primeiro' if first else 'chegada (limite de curtas em sequência atingido)'}; "
+          f"curtas que passaram à frente de longas em sequência: {marks} de {cap}")
     now = time.time_ns()
-    for i, p in enumerate(tickets):
-        try:
-            cmd = p.read_text(encoding="utf-8", errors="replace")[:160]
-        except OSError:
-            cmd = "?"
-        age = (now - _ticket_ns(p.name)) / 1e9
-        state = "abandonado" if _is_stale(p, now) else ("rodando" if i == 0 else "na fila")
-        print(f"{i + 1}. {state:10s} {age:7.0f} s  pid {p.stem.split('-', 1)[-1]}  {cmd}")
+    running = read_running(queue)
+    run_name = running.get("ticket") if running else None
+    ordered = sorted(tickets, key=lambda t: (t.name != run_name, order_key(t, first)))
+    for i, t in enumerate(ordered):
+        if _is_stale(t.path, now):
+            state = "abandonado"
+        elif t.name == run_name:
+            state = "rodando"
+        else:
+            state = "na fila"
+        age = (now - t.enqueued_ns) / 1e9
+        # a build re-entering between stages: show how long ago it first entered the queue
+        extra = f"  (build na fila desde {(now - t.seniority_ns) / 1e9:.0f} s)" if t.seniority_ns < t.enqueued_ns else ""
+        _say(f"{i + 1}. {state:10s} {_priority_label(t):6s} {age:7.0f} s  pid {t.pid}  {_description(t, 160)}{extra}",
+             sys.stdout)
+    if run_name is None and any(t.legacy for t in tickets):
+        print("(sem running.json: quem roda pode ser um processo com a versão anterior do script)")
     return 0
 
 
+@dataclass
+class Turn:
+    """What fifo_turn yields: its ticket and the measured times (run_s is set on exit)."""
+    ticket: str
+    priority: str
+    seniority_ns: int
+    wait_s: float = 0.0
+    run_s: float | None = None
+
+
 @contextmanager
-def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock"):
-    """Keep the ticket locked throughout the caller's work, even when it raises."""
-    name, fh = enqueue(queue, command, label)
+def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
+              priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
+              replaces: tuple | None = None):
+    """Keep the ticket locked throughout the caller's work, even when it raises.
+
+    `priority` is SHORT for jobs of a few minutes at most (range previews), LONG otherwise; the
+    default keeps the historical FIFO. `seniority_ns` (an earlier Turn.seniority_ns) re-enters
+    the queue with that turn's place, for a job that releases the slot between its stages.
+    `replaces` is a (name, fh) seat from enqueue() that this turn takes over: it is released
+    only once the new ticket is in the queue, so the job never leaves the queue in between.
+    Yields a Turn with the queue wait; its run time is filled when the block exits."""
+    try:
+        name, fh = enqueue(queue, command, label, priority, seniority_ns)
+    finally:
+        if replaces is not None:
+            release(queue, *replaces)
+    me = parse_ticket(queue / name)
+    turn = Turn(name, priority, me.seniority_ns)
     try:
         with (queue.parent / "active.lock").open("a+b") as active:
             started = time.monotonic()
-            announced = False
-            # Ticket order provides fairness. The OS lock guarantees exclusivity even if a
-            # process was paused before publishing its ticket or the clock moved backward.
-            while live_ahead(queue, name, label) or not _try_lock(active):
-                if not announced:
-                    print(f"[{label}] fila ocupada; aguardando...", file=sys.stderr, flush=True)
-                    announced = True
+            last_view, last_print = None, 0.0
+            while True:
+                # Ticket order provides fairness. The OS lock guarantees exclusivity even if a
+                # process was paused before publishing its ticket, the clock moved backward or
+                # an older copy of this script orders the queue differently.
+                live = live_tickets(queue, label)
+                first = shorts_first(queue)
+                if not ahead_of(me, live, first) and _try_lock(active):
+                    break
+                running = read_running(queue)
+                ahead = queue_view(me, live, running, first)
+                waited = time.monotonic() - started
+                # Print when the position or the jobs ahead change, else every report_every
+                # seconds, so a long wait stays visible without flooding the log.
+                view = tuple(t.name for t in ahead)
+                if view != last_view or waited - last_print >= report_every:
+                    now = time.time_ns()
+                    who = "; ".join(_who(t, running, now) for t in ahead) if ahead else \
+                        "vaga ocupada por um processo sem registro (versão anterior do script)"
+                    _say(f"[{label}] na fila: posição {len(ahead) + 1} de {max(len(live), len(ahead) + 1)} "
+                         f"({PRIORITY_PT[priority]}, esperando há {waited:.0f} s). À frente: {who}")
+                    last_view, last_print = view, waited
                 time.sleep(poll)
             try:
-                if announced:
-                    print(f"[{label}] vez obtida após {time.monotonic() - started:.0f} s", file=sys.stderr, flush=True)
-                yield
+                turn.wait_s = time.monotonic() - started
+                _note_acquired(queue, me, live)
+                _write_running(queue, me, command)
+                _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {_description(me, 80)}")
+                ran = time.monotonic()
+                try:
+                    yield turn
+                finally:
+                    turn.run_s = time.monotonic() - ran
+                    _clear_running(queue, name)
+                    print(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução", file=sys.stderr, flush=True)
             finally:
                 _unlock(active)
     finally:
@@ -192,7 +472,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     queue = lock_dir(args.lock_dir) / "queue"
     if args.status:
-        return status(queue)
+        return status(queue, "whisper_lock")
 
     cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not cmd:

@@ -51,7 +51,6 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -59,7 +58,7 @@ import adlib
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
-from render_lock import render_turn
+from render_lock import LONG, SHORT, BuildTurns
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 RENDER_STAGES = {"base", "frames", "compose"}
@@ -1284,14 +1283,24 @@ def main():
     for st in stages:
         if st not in STAGES:
             raise SystemExit(f"unknown stage {st}")
-    # The workspace lock protects incremental state. The render slot limits heavy
-    # stages across workspaces while other workspaces can still prepare words.
-    turn = render_turn(f"{root.name}: {', '.join(stages)}") if RENDER_STAGES.intersection(stages) else nullcontext()
-    with workspace_lock(root), turn:
-        run_build(main_ed, root, versions, stages, args)
+    # The workspace lock protects incremental state for the whole build. The render slot limits
+    # heavy stages across workspaces and is taken per stage (render_lock.BuildTurns), so a short
+    # --range preview can run between two stages of a long build; a --range job is short.
+    per_version = len(RENDER_STAGES.intersection(stages))
+    if args.range is not None:
+        per_version = min(per_version, 1)    # base/frames/compose become one range render
+    turns = BuildTurns(root.name, SHORT if args.range is not None else LONG, render_turns=per_version * len(versions))
+    try:
+        with workspace_lock(root), turns:
+            run_build(main_ed, root, versions, stages, args, turns)
+    finally:
+        if turns.stages:
+            adlib.log(f"tempos: {turns.summary()}")
 
 
-def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list[str], args) -> None:
+def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list[str], args,
+              turns: BuildTurns | None = None) -> None:
+    turns = turns or BuildTurns()             # no description: times only, no render slot
     cache = root / "cache"
     for v in versions:
         ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
@@ -1307,16 +1316,21 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 if st in RENDER_STAGES:
                     continue
                 adlib.log(f"--- {st}{label}")
+                turns.begin(f"{st}{label}", render=False)
                 {"words": lambda: stage_words(ed, work, cache), "overlay": lambda: stage_overlay(ed, work),
                  "audio": lambda: stage_audio(ed, work, cache)}[st]()
+                turns.end()
             if RENDER_STAGES.intersection(stages):
                 adlib.log(f"--- range {preview_range}{label}")
+                turns.begin(f"range {preview_range}{label}", render=True)
                 started = time.perf_counter()
                 render_range(ed, work, cache, preview_range, args.workers)
+                turns.end()
                 adlib.log(f"range{label}: {time.perf_counter() - started:.2f} s")
             continue
         for st in stages:
             adlib.log(f"--- {st}{label}")
+            turns.begin(f"{st}{label}", render=st in RENDER_STAGES)
             started = time.perf_counter()
             if st == "words":
                 stage_words(ed, work, cache)
@@ -1330,6 +1344,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 stage_frames(ed, work, args.workers, reuse=root if v != "main" else None)
             elif st == "compose":
                 stage_compose(ed, work, args.overwrite, args.output, args.cover_output)
+            turns.end()
             adlib.log(f"{st}{label}: {time.perf_counter() - started:.2f} s")
 
 

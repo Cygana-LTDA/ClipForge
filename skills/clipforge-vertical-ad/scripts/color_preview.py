@@ -10,7 +10,7 @@ import numpy as np
 import adlib
 import build
 import qc
-from render_lock import render_turn
+from render_lock import SHORT, render_turn
 
 WIDTH, HEIGHT = 270, 480
 
@@ -91,7 +91,7 @@ def main() -> None:
             parser.error(str(ex))
     work = Path(args.work).resolve()
     selected = work / "hooks" / args.hook if args.hook else work
-    with render_turn(f"{work.name}: prévia de cor"):
+    with render_turn(f"{work.name}: prévia de cor", SHORT):  # a few frames: short job, goes before waiting builds
         image = write_preview(ed, takes, selected / "review")
     print(f"{image} | esquerda: neutro, direita: edição | linhas: {', '.join(take.id for take in takes)}")
     print(image.with_suffix(".json"))
