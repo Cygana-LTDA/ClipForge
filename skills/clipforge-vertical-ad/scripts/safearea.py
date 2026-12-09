@@ -172,10 +172,15 @@ def apply_caption_fit(caps: list[dict], plans: list[dict]) -> list[dict]:
 
 
 def take_of(timing: dict, t: float) -> str | None:
+    """Take id of a caption group's first word. Word times are rounded to 0.01 s and cuts fall on
+    frames, so a take's first word can read just before its cut: within half a frame it belongs to
+    the take that starts there (same rule as capstyle.take_at)."""
+    tol = 0.5 / (timing.get("fps") or 30)
+    hit = None
     for k in timing.get("takes", []):
-        if k["out"] - 1e-6 <= t < k["end"] + 1e-6:
-            return k["id"]
-    return None
+        if k["out"] - tol <= t < k["end"] + 1e-6:
+            hit = k["id"]
+    return hit
 
 
 def describe(caps: list[dict], plans: list[dict], timing: dict | None = None) -> list[str]:

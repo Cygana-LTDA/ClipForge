@@ -145,11 +145,17 @@ def take_styles(ed) -> dict:
 
 
 def take_at(ed, t: float):
-    """The take whose output span holds time t (a caption group's first word), or None."""
+    """The take whose output span holds time t (a caption group's first word), or None.
+    Caption word times are rounded to 0.01 s while cuts fall on frames, so the first word of a take
+    can read up to 5 ms before its cut (real Pixel, R9 at frame 523 = 17.4333 s, word at 17.43): it
+    went to the previous take and got R8's caption.y. A word within half a frame of a cut belongs
+    to the take that starts there."""
+    tol = 0.5 / getattr(ed, "fps", 30)
+    hit = None
     for k in ed.takes:
-        if k.out - 1e-6 <= t < k.out_end + 1e-6:
-            return k
-    return None
+        if k.out - tol <= t < k.out_end + 1e-6:
+            hit = k              # later takes win: the cut itself is the next take's first instant
+    return hit
 
 
 def apply_to_caps(ed, caps: list[dict]) -> list[dict]:

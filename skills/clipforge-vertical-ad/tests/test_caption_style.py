@@ -300,3 +300,16 @@ def test_check_reads_base_mp4_and_reports_the_neck(tmp_path):
     assert e["method"] == "edit" and [c["part"] for c in e["collisions"]] == ["pescoço"]
     assert r["lines"] and r["lines"][0].startswith("legenda × rosto: caveira (legenda em y 1110): sobre o pescoço")
     assert capface.caption_bands(ed, rects) == {"caveira": (1110, 60)}
+
+
+def test_a_word_rounded_before_the_cut_keeps_its_own_take():
+    # Real Pixel, 09/12: R8 had caption.y 980 and R9 none; R9 starts at frame 523 (17.4333 s) and
+    # its first word reads 17.43 in captions.js, so the group of R9 got R8's style.
+    from types import SimpleNamespace as NS
+    r8 = NS(id="R8", out=445 / 30, out_end=523 / 30, caption={"y": 980})
+    r9 = NS(id="R9", out=523 / 30, out_end=571 / 30, caption=None)
+    ed = NS(fps=30, takes=[r8, r9], data={"captions": {}})
+    assert capstyle.take_at(ed, 17.43).id == "R9"
+    assert capstyle.take_at(ed, 17.40).id == "R8"            # a frame before the cut is still R8
+    caps = [{"w": [["Chamado", 15.75]], "end": 16.37}, {"w": [["A", 17.43]], "end": 19.03}]
+    assert [g.get("s") for g in capstyle.apply_to_caps(ed, caps)] == [{"y": 980}, None]
