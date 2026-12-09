@@ -410,6 +410,8 @@ def validate_optional_fields(d: dict) -> None:
         raise ValueError(f"edit.json variant must be one of {', '.join(VARIANTS)}, got {d['variant']!r}")
     if "destinations" in d:
         validate_destinations(d["destinations"])
+    if "logo" in d:
+        validate_logo(d["logo"])
     cap = d.get("captions")
     if isinstance(cap, dict) and "fitSafe" in cap and not isinstance(cap["fitSafe"], bool):
         # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
@@ -417,6 +419,19 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")
+
+
+LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+
+
+def validate_logo(v) -> str:
+    """edit.json `logo` (2026-12-09, v1 and v2): key of brand.json `logos` the template shows
+    instead of the kit's default (build.overlay_logo_key), e.g. "red" or "vertical". Only the shape
+    is checked here; whether the kit has that logo is checked by the overlay stage, which reads the
+    kit (same split as `colors`). Mirrored by VerticalAdEditContract.ReadLogo."""
+    if not isinstance(v, str) or not LOGO_KEY.match(v) or v == "onDark":
+        raise ValueError(f"edit.json logo must be the name of a logo of the brand kit (e.g. \"red\"), got {v!r}")
+    return v
 
 
 VARIANTS = ("ad", "organic")

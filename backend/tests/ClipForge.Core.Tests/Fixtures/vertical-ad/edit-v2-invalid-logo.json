@@ -1,0 +1,99 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "001 - logo inválido (onDark é a regra do kit, não um logotipo)",
+  "brand": "shiva-labs",
+  "logo": "onDark",
+  "sources": {
+    "b0326": {
+      "file": "../_brutos/shiva/IMG_0326.MOV"
+    }
+  },
+  "language": "pt",
+  "fps": 30,
+  "variant": "organic",
+  "endCard": "none",
+  "destinations": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "frame": {
+    "scale": 1.0,
+    "cropX": 0,
+    "cropY": 0,
+    "face": [
+      540,
+      450
+    ]
+  },
+  "intro": {
+    "seconds": 0,
+    "videoLead": 0
+  },
+  "takes": [
+    {
+      "id": "R1",
+      "source": "b0326",
+      "start": 1.95,
+      "end": 10.55,
+      "text": "Vou mostrar|pra vocês|ele *iniciando|aqui."
+    },
+    {
+      "id": "A1",
+      "source": "b0326",
+      "start": 10.55,
+      "end": 18.05,
+      "audio": "mute",
+      "picture": {
+        "source": "b0326",
+        "start": 10.55,
+        "end": 70.55,
+        "speed": 8
+      }
+    },
+    {
+      "id": "R2",
+      "source": "b0326",
+      "start": 36.35,
+      "end": 42.6,
+      "text": "Então ele é|um sistema|*dual boot."
+    },
+    {
+      "id": "A2",
+      "source": "b0326",
+      "start": 20.0,
+      "end": 22.0,
+      "audio": "mute",
+      "picture": {
+        "source": "b0326",
+        "start": 72.0,
+        "end": 92.0,
+        "speed": {
+          "from": 12
+        }
+      }
+    }
+  ],
+  "captions": {
+    "maxWords": 3,
+    "problemUntil": "total"
+  },
+  "glitch": [],
+  "sfx": [
+    {
+      "type": "ticks",
+      "at": "A1+0.15",
+      "count": 8,
+      "step": 0.25
+    }
+  ],
+  "overlay": {
+    "timeline": "timeline.js"
+  },
+  "cover": {
+    "at": 4.6,
+    "output": "out/capa.png"
+  },
+  "output": "out/001 - Desbloqueando um Switch - Parte 2.mp4"
+}

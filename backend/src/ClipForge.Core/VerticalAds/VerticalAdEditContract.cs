@@ -120,7 +120,8 @@ public sealed record VerticalAdEdit(
     VerticalAdGrade GradeSettings,
     IReadOnlyList<VerticalAdHook> Hooks,
     bool CaptionsFitSafe = false,
-    VerticalAdCaptionStyle? CaptionStyle = null)
+    VerticalAdCaptionStyle? CaptionStyle = null,
+    string? Logo = null)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -165,6 +166,7 @@ public static class VerticalAdEditContract
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
+    private static readonly Regex LogoKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
 
     public static VerticalAdParseResult<VerticalAdEdit> Parse(string json)
     {
@@ -184,6 +186,16 @@ public static class VerticalAdEditContract
         edit.Colors.Keys.Where(key => !kitKeys.Contains(key)).Order(StringComparer.Ordinal)
             .Select(key => new VerticalAdContractError("unknown_color_key", $"$.colors.{key}",
                 $"O kit \"{edit.Brand}\" não define a cor \"{key}\" (chaves do kit: {string.Join(", ", kitKeys.Order(StringComparer.Ordinal))}).")).ToArray();
+
+    /// <summary>
+    /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
+    /// than <c>onDark</c>), the same rule as <c>build.overlay_logo_key</c>.
+    /// </summary>
+    public static IReadOnlyList<VerticalAdContractError> ValidateLogo(VerticalAdEdit edit, IReadOnlyCollection<string> kitLogos) =>
+        edit.Logo is null || kitLogos.Contains(edit.Logo)
+            ? []
+            : [new VerticalAdContractError("unknown_logo", "$.logo",
+                $"O kit \"{edit.Brand}\" não tem o logotipo \"{edit.Logo}\" (logotipos do kit: {string.Join(", ", kitLogos.Order(StringComparer.Ordinal))}).")];
 
     /// <summary>Frame-exact output positions: each take is rounded to whole frames and the end is re-derived from them.</summary>
     public static VerticalAdTimeline ComputeTimeline(VerticalAdEdit edit)
@@ -241,6 +253,7 @@ public static class VerticalAdEditContract
         var grade = gradeSettings.Preset;
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
+        var logo = ReadLogo(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
@@ -331,7 +344,8 @@ public static class VerticalAdEditContract
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
-            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle);
+            music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
+            logo);
     }
 
     /// <summary>
@@ -363,6 +377,23 @@ public static class VerticalAdEditContract
             reader.Error("organic_end_card_range", "$.endCard.seconds",
                 $"Na variante orgânica a tela final tem de {OrganicEndCardMin} a {OrganicEndCardMax} s (ou use \"none\").");
         return (seconds, "card");
+    }
+
+    /// <summary>
+    /// adlib.validate_logo (2026-12-09, v1 and v2): <c>logo</c> names a key of the kit's <c>logos</c> the template shows
+    /// instead of the kit default (<c>logos.onDark</c>, else <c>vertical</c>). Only the shape is checked here; the kit
+    /// itself is checked by <see cref="ValidateLogo"/>, like <c>colors</c>.
+    /// </summary>
+    private static string? ReadLogo(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("logo", out var element)) return null;
+        var logo = reader.ReadString(element, "$.logo", 64, allowNull: false);
+        if (logo is not null && (!LogoKeyRegex.IsMatch(logo) || logo == "onDark"))
+        {
+            reader.Error("invalid_logo", "$.logo", "logo deve ser o nome de um logotipo do kit da marca (ex.: \"red\").");
+            return null;
+        }
+        return logo;
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)

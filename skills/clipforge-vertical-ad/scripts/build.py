@@ -475,6 +475,51 @@ def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
     return html
 
 
+LOGO_DEFAULT = "vertical"
+# Appended to brand.css when the template's logo is a variant (edit.json `logo` or brand.json
+# logos.onDark): on 01/12 the all-red logo lost contrast over the template's red glows, and on 07/12
+# the rule became the all-red logo on a dark background with the red glow moved away from it, not
+# another version of the logo. So the brand flash gets a dark halo instead of the red one and the
+# end card's red glow moves down, behind the title and button. !important: the flash halo is an
+# inline style and the template's own #endbg rule comes after brand.css.
+LOGO_VARIANT_CSS = (
+    "/* logo variant (edit.json logo / brand.json logos.onDark): dark halo, red glow away from the logo */\n"
+    "#logoFlash>div{background:radial-gradient(circle,rgba(var(--bgRgb),.85),transparent 62%) !important}\n"
+    "#endbg{background:radial-gradient(800px 800px at 50% 62%,rgba(var(--accentRgb),.34),transparent 70%),"
+    "radial-gradient(1200px 900px at 50% 100%,rgba(var(--accentDeepRgb),.28),transparent 70%),var(--bg) !important}\n")
+
+
+def overlay_logo_key(ed: adlib.Edit, logos: dict) -> str:
+    """Key of brand.json `logos` shown by the template (#logoFlash, #eLogo): the edit's `logo`, else
+    the kit's `onDark` (the variant for the dark backgrounds of the template), else `vertical`. Kits
+    without `onDark` and edits without `logo` keep the logo every approved video used."""
+    files = {k: v for k, v in logos.items() if k != "onDark"}
+    default = logos.get("onDark", LOGO_DEFAULT)
+    if default not in files:
+        raise ValueError(f"brand {ed.data['brand']}: logos.onDark {default!r} is not a logo of the kit ({', '.join(files)})")
+    key = ed.data.get("logo", default)
+    if key not in files:
+        raise ValueError(f"edit.json logo {key!r}: the {ed.data['brand']} kit has the logos {', '.join(files)}")
+    return key
+
+
+def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
+    """Brand logos of the overlay page: logo-vertical.svg is the logo the template shows
+    (overlay_logo_key), logo-symbol.svg the icon, and every logo of the kit is also copied to
+    logos/<key>.svg so a scene.html can use another one (<img src="logos/red.svg">) instead of
+    pasting the SVG (Shiva 09/12). Returns the key shown."""
+    key = overlay_logo_key(ed, logos)
+    shutil.copy2(brand_dir / logos[key], ov / "logo-vertical.svg")
+    shutil.copy2(brand_dir / logos["symbol"], ov / "logo-symbol.svg")
+    folder = ov / "logos"
+    shutil.rmtree(folder, ignore_errors=True)       # a previous build of another kit left its own logos
+    folder.mkdir()
+    for k, name in logos.items():
+        if k != "onDark":
+            shutil.copy2(brand_dir / name, folder / f"{k}{Path(name).suffix}")
+    return key
+
+
 def stage_overlay(ed: adlib.Edit, work: Path):
     d = ed.data
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
@@ -484,12 +529,12 @@ def stage_overlay(ed: adlib.Edit, work: Path):
                     ignore=shutil.ignore_patterns("__pycache__"))
     brand_dir = adlib.SKILL_DIR / "brands" / d["brand"]
     b = json.loads((brand_dir / "brand.json").read_text(encoding="utf-8"))
-    for key, name in (("vertical", "logo-vertical.svg"), ("symbol", "logo-symbol.svg")):
-        shutil.copy2(brand_dir / b["logos"][key], ov / name)
+    logo = stage_logos(ed, brand_dir, b["logos"], ov)
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
     colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name), encoding="utf-8")
+    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else ""),
+                                  encoding="utf-8")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
     refresh_picture_timing(ed, ov / "timing.js")

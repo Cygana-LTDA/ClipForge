@@ -84,6 +84,8 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     // capstyle.validate_style: caption y is the line centre, 60-1860; unknown keys are errors.
     [InlineData("edit-v2-invalid-caption-y.json", "out_of_range", "$.takes[0].caption.y")]
     [InlineData("edit-v2-invalid-caption-unknown-key.json", "unknown_property", "$.captions.style.Y")]
+    // adlib.validate_logo: the name of a logo of the kit; onDark is the kit's rule, not a logo.
+    [InlineData("edit-v2-invalid-logo.json", "invalid_logo", "$.logo")]
     public void Invalid_edits_are_rejected_with_an_explicit_error(string fixture, string code, string path)
     {
         var result = VerticalAdEditContract.Parse(Read(fixture));
@@ -128,6 +130,24 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.Equal("duplicate_property", VerticalAdEditContract.Parse("""{"schema":"a","schema":"b"}""").Errors.Single().Code);
         Assert.Equal("invalid_root", VerticalAdEditContract.Parse("[]").Errors.Single().Code);
         Assert.Equal("invalid_json", VerticalAdEditContract.Parse("{\"schema\": ").Errors.Single().Code);
+    }
+
+    [Fact]
+    public void Free_picture_speed_and_logo_are_read_like_the_skill()
+    {
+        // The same document tests/test_picture_takes.py loads with adlib.load_edit (Shiva 09/12).
+        var edit = VerticalAdEditContract.Parse(Read("edit-v2-picture-speed.json")).Require();
+
+        Assert.Equal(new VerticalAdPicture("b0326", 10.55, false, 70.55, 8, 8), edit.Takes[1].Picture);
+        Assert.Equal(new VerticalAdPicture("b0326", 72, false, 92, 12, 1), edit.Takes[3].Picture);
+        Assert.Equal("red", edit.Logo);
+        Assert.Null(VerticalAdEditContract.Parse(Read("edit-v2-pixel.json")).Require().Logo);
+
+        // build.overlay_logo_key: the kit decides which names exist (onDark is not a logo)
+        Assert.Empty(VerticalAdEditContract.ValidateLogo(edit, ["vertical", "symbol", "red", "color"]));
+        var error = Assert.Single(VerticalAdEditContract.ValidateLogo(edit, ["vertical", "symbol"]));
+        Assert.Equal("unknown_logo", error.Code);
+        Assert.Equal("$.logo", error.Path);
     }
 
     [Fact]

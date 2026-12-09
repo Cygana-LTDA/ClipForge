@@ -287,6 +287,21 @@ public sealed class VerticalAdEditVariantsTests
     }
 
     [Fact]
+    public void Logo_is_a_kit_logo_name_in_v1_and_v2()
+    {
+        var doc = Irisac();
+        doc["logo"] = "red";
+        Assert.Equal("red", Parse(doc).Require().Logo);
+        foreach (var bad in new JsonNode?[] { "", "logo red", "1red", "onDark", 3, null })
+        {
+            doc["logo"] = bad;
+            Assert.False(Parse(doc).IsValid);
+        }
+        doc["logo"] = "-x";
+        AssertError(doc, "invalid_logo", "$.logo");
+    }
+
+    [Fact]
     public void Caption_style_is_accepted_in_v1()
     {
         var doc = Irisac();
