@@ -1,0 +1,163 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "002 - Você já testou seu backup (Pixel, legenda conferida)",
+  "brand": "pixel",
+  "sources": {
+    "A": {
+      "file": "../_brutos/pixel/IMG_0016.MOV",
+      "tonemap": "auto"
+    },
+    "B": {
+      "file": "../_brutos/pixel/IMG_0018.MOV"
+    }
+  },
+  "language": "pt",
+  "hotwords": "Pixel backup arquivo de teste restaurar escritório",
+  "fps": 30,
+  "frame": {
+    "scale": 1.1,
+    "cropX": 54,
+    "cropY": 120,
+    "face": [
+      540,
+      700
+    ]
+  },
+  "tonemap": "off",
+  "grade": "lotus-dark",
+  "intro": {
+    "seconds": 2.6,
+    "videoLead": 0.2333
+  },
+  "takes": [
+    {
+      "id": "R1",
+      "source": "A",
+      "start": 4.85,
+      "end": 8.05,
+      "zoom": 1.0,
+      "text": "Se um *arquivo|*sumir,|você consegue|*recuperar?",
+      "frame": {
+        "cropX": 0,
+        "face": [
+          600,
+          650
+        ]
+      },
+      "caption": {
+        "y": 1205,
+        "outline": "none",
+        "shadow": {
+          "x": 0,
+          "y": 2,
+          "blur": 8,
+          "color": "#00000099"
+        },
+        "faceChecked": {
+          "by": "Leon",
+          "at": "2026-12-09",
+          "note": "mãos no peito, legenda no peito"
+        }
+      }
+    },
+    {
+      "id": "R2",
+      "source": "B",
+      "start": 37.05,
+      "end": 41.45,
+      "zoom": 1.06,
+      "text": "Antes de fechar|o *escritório,|abre um|*arquivo de teste|e tenta|*restaurar o arquivo.",
+      "raw": "IMG_0018.MOV 37.05-41.45",
+      "caption": {
+        "faceChecked": {
+          "by": "Leon",
+          "at": "2026-12-09"
+        }
+      }
+    }
+  ],
+  "endCard": {
+    "seconds": 3.2
+  },
+  "captions": {
+    "maxWords": 3,
+    "problemUntil": "R2:escritório-0.1",
+    "style": {
+      "y": 900,
+      "size": 46,
+      "outline": {
+        "width": 1.5
+      },
+      "shadow": "strong"
+    }
+  },
+  "glitch": [
+    {
+      "at": "R2:o#2",
+      "before": 0.09,
+      "after": 0.19
+    },
+    {
+      "at": "end",
+      "before": 0.2,
+      "after": 0.12
+    }
+  ],
+  "colors": {
+    "problem": "#F2A93B"
+  },
+  "music": {
+    "file": "../../../Clips/_trilhas/kulakovka-party-pop-624646.mp3",
+    "license": "Pixabay Content License; approved by the user",
+    "bpm": 126.05,
+    "dropAt": 15.2,
+    "dropOn": "R2@2"
+  },
+  "mix": {
+    "lufs": -14,
+    "truePeak": -1.5,
+    "musicDb": -5,
+    "sfxDb": -3,
+    "duckThreshold": 0.022,
+    "duckRatio": 4.5
+  },
+  "sfx": [
+    {
+      "type": "whoosh",
+      "at": "R1-0.4",
+      "dur": 0.5,
+      "gain": 0.4,
+      "up": false,
+      "pan": 0.3
+    },
+    {
+      "type": "typing",
+      "at": "R2:arquivo",
+      "until": "R2:teste+0.2",
+      "gain": 0.45
+    },
+    {
+      "type": "impact",
+      "at": "end",
+      "gain": 0.7
+    },
+    {
+      "type": "pop",
+      "at": 1.15,
+      "freq": 260,
+      "dur": 0.18,
+      "gain": 0.4
+    }
+  ],
+  "overlay": {
+    "timeline": "timeline.js",
+    "html": "scene.html",
+    "css": "scene.css"
+  },
+  "cover": {
+    "at": 1.6,
+    "output": "Clips/Lote 30-11/Pixel - Teste antes do recesso/002 - capa.png"
+  },
+  "output": "Clips/Lote 30-11/Pixel - Teste antes do recesso/002 - Você já testou seu backup.mp4"
+}

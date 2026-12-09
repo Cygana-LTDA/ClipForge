@@ -13,6 +13,8 @@ usage (from the repository root):
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py -- \
       .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/speakers.py RAW --work DIR ...
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py --status
+  --log stdout | --log FILE: the queue progress (stderr by default) goes to stdout or to FILE, also
+  for the wrapped command's own render turns (Windows PowerShell 5.1 shows stderr as errors).
 
 The same queue code (`fifo_turn`) runs the render slot of render_lock.py.
 
@@ -187,7 +189,7 @@ def live_tickets(queue: Path, label: str = "whisper_lock") -> list[Ticket]:
         if _is_stale(p, now):
             try:
                 p.unlink()
-                print(f"[{label}] ticket abandonado removido: {p.name}", file=sys.stderr, flush=True)
+                _say(f"[{label}] ticket abandonado removido: {p.name}")
                 continue
             except OSError:
                 pass
@@ -315,10 +317,31 @@ def read_running(queue: Path) -> dict | None:
         return None
 
 
+LOG_ENV = "CLIPFORGE_QUEUE_LOG"
+
+
 def _say(msg: str, stream=None) -> None:
     """Print a line that may carry another job's description: a character the stream cannot
-    encode (a pipe on Windows is cp1252) must not crash the caller while it waits its turn."""
-    stream = stream or sys.stderr
+    encode (a pipe on Windows is cp1252) must not crash the caller while it waits its turn.
+
+    Where the queue progress goes (2026-12-09): Windows PowerShell 5.1 turns every stderr line of a
+    native command into a red NativeCommandError, so the queue messages looked like failures. The
+    default stays stderr because stdout is data for some callers (build.py's closing `tempos: ...`
+    line is matched whole by the queue tests). $CLIPFORGE_QUEUE_LOG (or whisper_lock.py --log, which
+    sets it for the wrapped command too) sends it to `stdout` or appends it to a file."""
+    if stream is None:
+        target = os.environ.get(LOG_ENV, "").strip()
+        if target.lower() in ("stdout", "-"):
+            stream = sys.stdout
+        elif target:
+            try:
+                # opened per line: the messages are rare and the file stays readable meanwhile
+                with open(target, "a", encoding="utf-8") as f:
+                    f.write(msg + "\n")
+                return
+            except OSError:
+                pass                      # an unwritable log must not stop the queue
+        stream = stream or sys.stderr
     try:
         print(msg, file=stream, flush=True)
     except UnicodeEncodeError:
@@ -456,7 +479,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 finally:
                     turn.run_s = time.monotonic() - ran
                     _clear_running(queue, name)
-                    print(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução", file=sys.stderr, flush=True)
+                    _say(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução")
             finally:
                 _unlock(active)
     finally:
@@ -468,8 +491,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lock-dir", help="shared lock folder (default: artifacts/vertical-ad/_whisper-lock)")
     ap.add_argument("--poll", type=float, default=2.0, help="seconds between queue checks")
     ap.add_argument("--status", action="store_true", help="list the queue and exit")
+    ap.add_argument("--log", help="queue progress to `stdout` or appended to this file instead of stderr "
+                                  f"(sets ${LOG_ENV} for the command too)")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- command [args...]")
     args = ap.parse_args(argv)
+    if args.log:
+        os.environ[LOG_ENV] = args.log if args.log.lower() in ("stdout", "-") else str(Path(args.log).resolve())
     queue = lock_dir(args.lock_dir) / "queue"
     if args.status:
         return status(queue, "whisper_lock")

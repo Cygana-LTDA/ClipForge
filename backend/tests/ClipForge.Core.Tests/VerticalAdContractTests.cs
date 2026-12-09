@@ -89,6 +89,11 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     [InlineData("edit-v2-invalid-redact-keys-order.json", "redact_keys_out_of_order", "$.takes[0].redact[0].keys[1].at")]
     [InlineData("edit-v2-invalid-redact-after-end.json", "redact_after_take_end", "$.takes[0].redact[0].keys[1].at")]
     [InlineData("edit-v2-invalid-redact-mode.json", "invalid_redact_mode", "$.takes[0].redact[0].mode")]
+    // capstyle.validate_face_checked: {by, at, note?} only per take, a real date, never a bare true.
+    [InlineData("edit-v2-invalid-face-checked-date.json", "invalid_date", "$.takes[0].caption.faceChecked.at")]
+    [InlineData("edit-v2-invalid-face-checked-true.json", "invalid_type", "$.takes[0].caption.faceChecked")]
+    [InlineData("edit-v2-invalid-face-checked-global.json", "unknown_property", "$.captions.style.faceChecked")]
+    [InlineData("edit-v2-invalid-face-checked-missing-by.json", "missing_property", "$.takes[1].caption.faceChecked.by")]
     public void Invalid_edits_are_rejected_with_an_explicit_error(string fixture, string code, string path)
     {
         var result = VerticalAdEditContract.Parse(Read(fixture));
@@ -112,6 +117,22 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         var plain = VerticalAdEditContract.Parse(Read("edit-v2-pixel.json")).Require();
         Assert.Null(plain.CaptionStyle);
         Assert.All(plain.Takes, take => Assert.Null(take.Caption));
+    }
+
+    [Fact]
+    public void Face_check_is_read_per_take_and_leaves_the_style_alone()
+    {
+        // Shiva Switch parte 2 (09/12): capface.py took the hands for the face on every review; the person who looked
+        // at the frames records it in takes[].caption.faceChecked, which is review metadata, not a style.
+        var edit = VerticalAdEditContract.Parse(Read("edit-v2-caption-face-checked.json")).Require();
+
+        Assert.Equal(new VerticalAdFaceCheck("Leon", "2026-12-09", "mãos no peito, legenda no peito"), edit.Takes[0].Caption!.FaceChecked);
+        Assert.Equal(1205, edit.Takes[0].Caption!.Y);
+        Assert.Equal(new VerticalAdCaptionStyle(null, null, null, null, new VerticalAdFaceCheck("Leon", "2026-12-09", null)),
+            edit.Takes[1].Caption);
+        // the same style without the check reads as before
+        var style = VerticalAdEditContract.Parse(Read("edit-v2-caption-style.json")).Require();
+        Assert.Equal(style.Takes[0].Caption, edit.Takes[0].Caption! with { FaceChecked = null });
     }
 
     [Theory]

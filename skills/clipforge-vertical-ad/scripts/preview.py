@@ -437,7 +437,7 @@ def main():
         face_report = {"checked": False, "reason": "sem rects.json", "takes": [], "lines": []}
     if not face_report["checked"]:
         adlib.log(f"! legenda × rosto não conferida: {face_report['reason']}")
-    for line in face_report["lines"]:
+    for line in face_report["lines"] + face_report.get("confirmed", []):
         adlib.log("prévia: " + line)
     marks = None
     if all_rects is not None:

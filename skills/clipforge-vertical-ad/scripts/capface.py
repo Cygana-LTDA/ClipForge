@@ -68,6 +68,12 @@ STRICT_CR = (138.0, 150.0)
 STRICT_CB_MAX = 122.0
 FACE_ASPECT = (0.7, 2.4)    # height / width of the face part of the blob
 FACE_FILL = 0.4
+# Auto-mode blobs whose face top lies more than this below an explicit frame.face are not a face.
+# Shiva Switch parte 2 R1 (09/12): the presenter walked off frame.face [540, 450] (face at the top
+# corner, cut by the edge, no seed patch), and the hands holding the console at y 1245-1749 were
+# the most face-like blob: «sobre o rosto» on the whole take while the caption sat on the chest.
+# A quarter of the frame keeps a person who only sits lower than the point.
+HANDS_BELOW_SEED = H // 4
 REFRAME_STEPS = [round(1.0 + 0.05 * i, 2) for i in range(21)]   # frame.scale x 1.00 .. 2.00
 
 
@@ -244,7 +250,8 @@ def person_boxes(img: np.ndarray, seed=None, step: int = STEP) -> dict | None:
     person's own chroma model (seed_skin) gives the blob that holds the seed (method "edit"; None
     when it is not face-like, e.g. a hand over the face). Otherwise the most face-like blob of the
     Skill's skin box is used (method "auto": screen takes with a cut-out presenter, where the
-    global frame.face describes another take)."""
+    global frame.face describes another take), except, with a seed, blobs whose face starts more
+    than HANDS_BELOW_SEED below it (the hands of a presenter who left the point)."""
     h, w = img.shape[:2]
     min_area = max(30, int(0.0012 * h * w))
     band = BAND / step
@@ -279,6 +286,9 @@ def person_boxes(img: np.ndarray, seed=None, step: int = STEP) -> dict | None:
         c = _candidate(ys[keep], xs[keep], cr, cb) if keep.sum() >= min_area else None
         if c is not None:
             auto.append((c["area"] * c["fill"] * c["strict"], c))
+    if seed is not None:
+        # frame.face says where the face is; skin clearly below it is hands (or a forearm, a lap)
+        auto = [t for t in auto if t[1]["face"][1] * step <= seed[1] + HANDS_BELOW_SEED]
     if not auto:
         return None
     return _boxes(max(auto, key=lambda t: t[0])[1], "auto", step, {})
@@ -600,7 +610,7 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
     except subprocess.CalledProcessError as e:
         return {"checked": False, "reason": f"base.mp4 não decodificado: {e.stderr.decode(errors='replace')[-200:]}",
                 "takes": [], "lines": []}
-    entries, lines = [], []
+    entries, lines, confirmed = [], [], []
     for k, caps, frames in plan:
         seed = explicit_face(ed, k)
         people = {f: person_boxes(imgs[f], seed) if f in imgs else None for f in frames}
@@ -611,8 +621,28 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
             if plate is not None:
                 e = take_entry(ed, k, caps, people, dests, plate)
         entries.append(e)
-        lines += describe(ed, e, dests)
-    return {"checked": True, "margin": MARGIN, "safeBand": list(safe_band(dests)), "takes": entries, "lines": lines}
+        found = describe(ed, e, dests)
+        checked = getattr(k, "face_checked", None)
+        if checked:
+            # takes[].caption.faceChecked: a person looked at the frames; the estimate stays in the
+            # entry and in `confirmed`, but no longer comes back as a warning on every review
+            e["faceChecked"] = dict(checked)
+            confirmed.append(confirmed_line(e, checked, bool(found)))
+        else:
+            lines += found
+    return {"checked": True, "margin": MARGIN, "safeBand": list(safe_band(dests)), "takes": entries, "lines": lines,
+            "confirmed": confirmed}
+
+
+def confirmed_line(entry: dict, checked: dict, warned: bool) -> str:
+    """One line for a take with takes[].caption.faceChecked: who checked, when, and what the
+    estimate would have said (so a caption moved after the check is still visible in the summary)."""
+    note = f" ({checked['note']})" if checked.get("note") else ""
+    head = f"legenda × rosto: {entry['take']} conferido por {checked['by']} em {checked['at']}{note}"
+    if not warned:
+        return head + "; a estimativa não acusa nada"
+    said = ", ".join(f"{c['part']} {c['start']:.2f}-{c['end']:.2f} s" for c in entry["collisions"]) or "fora da área segura"
+    return f"{head}; aviso calado (a estimativa acusa {said}, legenda em y {entry['caption']['y']})"
 
 
 def caption_bands(ed, rects: dict | None) -> dict[str, tuple[int, int]]:
