@@ -165,6 +165,27 @@ def test_legacy_per_folder_entries_still_hit_and_are_promoted(tmp_path, monkeypa
 
 
 @needs_ffmpeg
+def test_cache_only_words_report_legacy_entries_as_legacy(tmp_path, monkeypatch, capsys):
+    # Real Pixel cache, 09/12: with --no-whisper the pre-check (missing_words) promoted the folder
+    # entries, so the stage itself reported them as "cache compartilhado". It must only look.
+    make_raw(tmp_path / "raw.mp4")
+    edit = write_edit(tmp_path)
+    ed = adlib.load_edit(edit)
+    legacy = tmp_path / "antigo" / "cache"
+    legacy.mkdir(parents=True)
+    for k in ed.takes:
+        key = input_key("words-medium-novad-v2", build.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
+        (legacy / f"words-{key}.json").write_text(json.dumps([{"text": "a", "start": 0.05, "end": 0.3, "p": 1.0}]), encoding="utf-8")
+    whisper = FakeWhisper(monkeypatch)
+    assert build.missing_words(ed, legacy) == []
+    assert not list(media_cache.root().rglob("words/**/*.json"))      # the check promoted nothing
+    words_stage(edit, tmp_path / "antigo", cache_only=True)
+    assert whisper.calls == 0
+    assert reuse(tmp_path / "antigo")[("R1", "words")] == ("legacy", None)
+    assert "palavras reaproveitadas: R1, R2, R3 (cache antigo da pasta)" in capsys.readouterr().out
+
+
+@needs_ffmpeg
 def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatch, capsys):
     make_raw(tmp_path / "raw.mp4", size="1080x1920", seconds=2.0)
     takes = [{"id": "R1", "source": "A", "start": 0.2, "end": 0.5, "text": "Oi"},

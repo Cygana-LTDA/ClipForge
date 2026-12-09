@@ -161,15 +161,18 @@ def shared_words(k: adlib.Take, hot: str, lang: str) -> tuple[Path, dict]:
     return media_cache.entry("words", cid, key, ".json"), meta
 
 
-def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path) -> tuple[list | None, str | None]:
-    """(words, "shared" | "legacy") from the caches without transcribing, or (None, None)."""
+def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path, promote: bool = True) -> tuple[list | None, str | None]:
+    """(words, "shared" | "legacy") from the caches without transcribing, or (None, None).
+    `promote=False` only looks: missing_words() runs before the stage, and promoting there made
+    the stage itself report legacy folder entries as "shared" (seen on the real Pixel cache)."""
     shared, meta = shared_words(k, hot, lang)
     words = media_cache.read_words_entry(shared)
     if valid_cached_words(words):
         return words, "shared"
     words = media_cache.read_words_entry(legacy_words_path(k, hot, lang, cache))
     if valid_cached_words(words):
-        media_cache.write_entry_json(shared, {**meta, "words": words})
+        if promote:
+            media_cache.write_entry_json(shared, {**meta, "words": words})
         return words, "legacy"
     return None, None
 
@@ -178,7 +181,7 @@ def missing_words(ed: adlib.Edit, cache: Path) -> list[str]:
     """Voice takes of the edit whose Whisper words are in no cache (shared or this folder's)."""
     d = ed.data
     hot, lang = d.get("hotwords", ""), d.get("language", "pt")
-    return [k.id for k in ed.takes if k.audio == "voice" and lookup_words(k, hot, lang, cache)[0] is None]
+    return [k.id for k in ed.takes if k.audio == "voice" and lookup_words(k, hot, lang, cache, promote=False)[0] is None]
 
 
 def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | None) -> list[dict]:
