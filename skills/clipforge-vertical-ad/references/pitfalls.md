@@ -17,7 +17,7 @@ Cada item abaixo custou uma refação ou uma iteração no piloto IRISAC.
    - **Solução:** transcrever sem VAD, cada trecho isolado.
 3. **O Whisper erra as bordas das palavras.**
    - **O que acontece:** a primeira palavra começa de 0,25 a 0,34 s antes do real; a última se estica até 0,8 s.
-   - **Solução:** `build.py` corrige as duas pela energia do áudio. Os tempos de palavra de uma passada sem VAD no arquivo inteiro podem vir borrados ("do 64,72–68,98"), então use a transcrição por trecho.
+   - **Solução:** `build.py` corrige as duas pela energia do áudio, e `bounds.py` sugere os limites dos trechos (e o ponto de corte quando a fala emenda) pela mesma energia. Os tempos de palavra de uma passada sem VAD no arquivo inteiro podem vir borrados ("do 64,72–68,98"), então use a transcrição por trecho.
 4. **O Whisper erra a marca e as palavras.**
    - **O que acontece:** "IRISAC" saiu como "Wilsack", "ILSAQ" e "ele sai que".
    - **Solução:** o texto verificado do trecho é a autoridade da grafia; o Whisper só dá os tempos (`align_text`). Confira palavras duvidosas com duas decodificações. No 003, ele dizia "a próxima pergunta" e "no link", e não o que estava no roteiro.

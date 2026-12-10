@@ -20,5 +20,6 @@ def _isolated_machine_state(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path_factory.mktemp("render-lock")))
     monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path_factory.mktemp("whisper-lock")))
     monkeypatch.delenv("CLIPFORGE_QUEUE_LOG", raising=False)     # queue messages on stderr, as the tests expect
+    monkeypatch.delenv("CLIPFORGE_WHISPER_LOCK_HELD", raising=False)   # pytest run inside whisper_lock.py
     monkeypatch.setattr(media_cache, "_override", None)
     monkeypatch.setattr(media_cache, "_ids", {})
