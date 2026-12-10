@@ -173,6 +173,9 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
    node skills/clipforge-vertical-ad/covers/cover.js <pasta>/capa/capa.json --guias
    ```
    O `capa.json` aceita `brand`, `image` (o quadro do `--pick`) ou `base` + `at`, `face` [x, y] nos pixels da imagem, `zoom` (1,5), `offset`, `logo`, `logoH`, `kicker`, `lines` (`*palavra*` vira pílula), `out` e `outAbs`. Exemplo: `artifacts/vertical-ad/pixel-mesmo-problema/capa/capa.json`. Nada é sobrescrito.
+   - **Foto do iPhone (HEIC):** `cover_frames.py <foto.HEIC> --out <pasta>` grava o PNG em tamanho cheio (a grade de blocos não aceita filtro no FFmpeg 9.1); o `cover.js` também aceita o HEIC direto em `image`.
+   - **Pessoa recortada sobre um fundo** (react de site): `"cutout": true` recorta a foto com `matte.py --still` (ou `{"ratio": 0.18, "levels": [170, 240]}`, os valores da capa da Cygana); `background` é uma imagem ou um vídeo (quadro em `bgAt` s), desenhado com 1080 de largura sob a foto e deslocado por `bgOffset` [x, y].
+   - **Rosto baixo no quadro:** `"faceFree": true` leva o rosto ao `faceTarget` mesmo que a foto não cubra mais a tela; a parte descoberta mostra o `background` ou o fundo escuro, e a borda da foto esmaece. `"textTop": "auto"` tira o título de cima do rosto (sobe, ou desce se não couber abaixo do logotipo). Sem esses campos, a capa sai igual e o `cover.js` só avisa quando o rosto cai sob o título.
 10. **Entrega.** Gere um MP4 com número novo em `Clips\<Projeto>\` (`NNN - Título.mp4`) e a capa, sem sobrescrever nada; com ganchos, uma entrega por gancho (`NNN - Título - <id>.mp4`). Escreva uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os testes feitos e o que não foi verificado (por exemplo: áudio medido, não ouvido).
 
 ## Limites
