@@ -42,6 +42,8 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
                     (document.Scenes is null || File.Exists(CardManifest(job.Id)))))
                     return job;
             }
+            // Refused before a new job exists, so the caller gets the reason at once instead of a failed job.
+            MotionFontCoverage.Require(document, tools);
             var next = Job.Create(JobKinds.MotionRender);
             // Both files exist before dispatch. A dangling pointer after a failed DB write is safe to replace.
             await MotionStore.WriteAsync(Request(next.Id), new MotionRenderRequest(projectId, revisionId), ct);
@@ -164,6 +166,8 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
             .Select(family => new MotionRenderFont(family, tools.FontFile(family) ??
                 throw new InvalidOperationException($"A fonte “{family}” não foi encontrada nos kits de marca.")))
             .ToArray();
+        // For the same reason a character the brand font lacks blocks the export and the frame preview.
+        MotionFontCoverage.Require(document, tools);
         await MotionStore.WriteAsync(input, new MotionRenderInput(document, used, fonts), ct);
     }
 

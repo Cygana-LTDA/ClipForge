@@ -22,6 +22,9 @@ const ANCHORS = [
   ['0,1', 'Canto inferior esquerdo'], ['0.5,1', 'Base, centro'], ['1,1', 'Canto inferior direito'],
 ]
 const WEIGHTS = [400, 500, 600, 700, 800, 900]
+// The color picker only knows #rrggbb. An alpha byte set through the API survives a change of hue.
+const opaque = (color: string) => color.slice(0, 7)
+const keepAlpha = (picked: string, current: string) => picked + current.slice(7)
 
 function sceneOffset(scenes: Scene[], id: string) {
   let start = 0
@@ -256,8 +259,8 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
         <NumberField label="Altura" value={selected.height} min={1} max={3840} onChange={height => updateLayer({ height })} />
         {selected.kind !== 'text' && <NumberField label="Cantos" value={selected.radius} min={0} max={540} onChange={radius => updateLayer({ radius })} />}
         {typed && <NumberField label="Tamanho da fonte" value={selected.fontSize} min={8} max={400} onChange={fontSize => updateLayer({ fontSize })} />}
-        {(typed || selected.kind === 'shape') && <label>{selected.kind === 'pill' ? 'Fundo' : 'Cor'}<input type="color" value={selected.fill} onChange={event => updateLayer({ fill: event.target.value })} /></label>}
-        {selected.kind === 'pill' && <label>Cor do texto<input type="color" value={selected.color ?? '#ffffff'} onChange={event => updateLayer({ color: event.target.value })} /></label>}
+        {(typed || selected.kind === 'shape') && <label>{selected.kind === 'pill' ? 'Fundo' : 'Cor'}<input type="color" value={opaque(selected.fill)} onChange={event => updateLayer({ fill: keepAlpha(event.target.value, selected.fill) })} /></label>}
+        {selected.kind === 'pill' && <label>Cor do texto<input type="color" value={opaque(selected.color ?? '#ffffff')} onChange={event => updateLayer({ color: keepAlpha(event.target.value, selected.color ?? '#ffffff') })} /></label>}
         {selected.kind === 'pill' && <NumberField label="Margem lateral" value={selected.padding ?? Math.round(selected.fontSize * 0.6)} min={0} max={400}
           onChange={padding => updateLayer({ padding })} />}
         {selected.kind === 'video' && source && <NumberField label="Início no vídeo" value={selected.sourceStartFrame} min={0}

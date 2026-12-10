@@ -85,6 +85,149 @@ public sealed class MotionRenderingTests
         Assert.Empty(await store.AssetsAsync(project.Project.Id, default));
     }
 
+    [RepositoryFact]
+    public void Brand_font_maps_cover_the_ordinal_and_name_what_they_lack()
+    {
+        var tools = new MotionTools(Sandbox.Root()!);
+        var urbanist = MotionFontCoverage.Codepoints(tools.FontFile("Urbanist")!);
+        var exo = MotionFontCoverage.Codepoints(tools.FontFile("Exo 2")!);
+        // «º» exists in both fonts: in Urbanist it is drawn as a raised o without the underline.
+        foreach (var code in new[] { 'º', 'ª', 'ç', 'Ã', '°', '•', '—', '“' })
+        {
+            Assert.Contains(code, urbanist);
+            Assert.Contains(code, exo);
+        }
+        Assert.DoesNotContain(0x2116, urbanist); // №
+        Assert.Contains(0x2116, exo);
+    }
+
+    [RepositoryFact]
+    public async Task Missing_glyph_blocks_export_and_frame_before_any_job_or_chromium()
+    {
+        using var sandbox = new Sandbox();
+        var store = sandbox.Store();
+        var renderer = sandbox.Renderer(store);
+        var tools = new MotionTools(Sandbox.Root()!);
+        var ranking = Text("Ranking", "Urbanist", "5º LUGAR\nNº 1");
+        var project = await store.CreateAsync("Glifos", Document([ranking], []), default);
+        Assert.Empty(MotionFontCoverage.Find((await store.GetAsync(project.Project.Id, default)).Document, tools));
+
+        // Urbanist has the arrow but not the numero sign; Exo 2 is the other way round. The rocket is in neither.
+        var broken = Document([ranking, Text("Selo", "Urbanist", "№ 1 → 🚀"), Text("Título", "Exo 2", "№ 1 → topo")], []);
+        var saved = await store.SaveAsync(project.Project.Id, project.Project.RevisionId, broken, default);
+        Assert.Equal([("Selo", "Urbanist", "№"), ("Selo", "Urbanist", "🚀"), ("Título", "Exo 2", "→")],
+            MotionFontCoverage.Find(broken, tools).Select(glyph => (glyph.Layer, glyph.Family, glyph.Character)));
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => renderer.CreateAsync(project.Project.Id, saved.Project.RevisionId, default));
+        Assert.StartsWith("Render bloqueado: a camada “Selo” usa «№» (U+2116), «🚀» (U+1F680), que não existem na fonte “Urbanist”", error.Message);
+        Assert.Contains("camada “Título” usa «→» (U+2192), que não existe na fonte “Exo 2”", error.Message);
+        Assert.Equal(0, await sandbox.JobCountAsync());
+        error = await Assert.ThrowsAsync<ArgumentException>(() => renderer.RenderFrameAsync(project.Project.Id, saved.Project.RevisionId, 0, default));
+        Assert.Contains("«№»", error.Message);
+
+        // Arial is the system font and is not checked: the browser draws it as before.
+        var arial = Document([Text("Selo", null, "№ 1 → topo")], []);
+        Assert.Empty(MotionFontCoverage.Find(arial, tools));
+    }
+
+    [RendererFact]
+    public async Task Alpha_colors_inner_outlines_and_letter_spacing_paint_as_documented()
+    {
+        using var sandbox = new Sandbox();
+        var store = sandbox.Store();
+        var renderer = sandbox.Renderer(store);
+        MotionLayer Pill(string name, int y, double? spacing) => new(Guid.NewGuid(), name, "pill", 0, 30, 1000, 200, "#be1622", 540, 60,
+            "HHHH", null, 0, [new(0, 40, y, 1, 1, "linear")], FontFamily: "Exo 2", FontWeight: 800, Align: "center",
+            Color: "#ffffff", Padding: 30, LetterSpacing: spacing);
+        MotionLayer Shape(string name, int x, int size, int radius, string fill, string stroke, int width) =>
+            new(Guid.NewGuid(), name, "shape", 0, 30, size, size, fill, radius, 48, null, null, 0, [new(0, x, 700, 1, 1, "linear")],
+                StrokeColor: stroke, StrokeWidth: width);
+        var layers = new[]
+        {
+            Pill("Sem espaço", 100, null), Pill("Espaçada", 300, 50),
+            Shape("Vidro", 100, 400, 0, "#ff000080", "#00ff00", 20),
+            Shape("Moldura", 600, 400, 200, "#ffffff", "#00ff00", 10),
+        };
+        var project = await store.CreateAsync("Estilos", Document([], []), default);
+        var document = Document(layers, []);
+        document.Scenes![0] = document.Scenes[0] with { Background = "#0000ff" };
+        var saved = await store.SaveAsync(project.Project.Id, project.Project.RevisionId, document, default);
+        var png = await renderer.RenderFrameAsync(project.Project.Id, saved.Project.RevisionId, 5, default);
+        var rgb = await sandbox.RgbAsync(png);
+        byte[] At(int x, int y) => rgb.AsSpan((y * 1080 + x) * 3, 3).ToArray();
+        string Show(byte[] pixel) => string.Join(',', pixel);
+
+        // Half-transparent red over the blue scene, and an opaque green band 20 px wide inside its edge.
+        var glass = At(300, 900);
+        Assert.True(Math.Abs(glass[0] - 128) <= 3 && glass[1] <= 3 && Math.Abs(glass[2] - 127) <= 3, $"blended fill ({Show(glass)})");
+        Assert.Equal("0,255,0", Show(At(105, 900)));
+        Assert.Equal("0,255,0", Show(At(118, 900)));
+        var inner = At(125, 900);
+        Assert.True(Math.Abs(inner[0] - 128) <= 3, $"fill after the outline ({Show(inner)})");
+        Assert.Equal("0,0,255", Show(At(95, 900)));
+        // The outline follows the corner radius: the corner itself stays background.
+        Assert.Equal("0,0,255", Show(At(603, 703)));
+        Assert.Equal("0,255,0", Show(At(604, 900)));
+        Assert.Equal("0,255,0", Show(At(800, 705)));
+        Assert.Equal("255,255,255", Show(At(800, 900)));
+
+        // Each pill row: red extent of the pill and white extent of the text, on the middle of the capitals.
+        (int Left, int Right, int InkLeft, int InkRight) Row(int y)
+        {
+            var red = Enumerable.Range(0, 1080).Where(x => At(x, y) is [> 150, < 80, < 80]).ToArray();
+            var white = Enumerable.Range(0, 1080).Where(x => At(x, y) is [> 200, > 200, > 200]).ToArray();
+            return (red.Min(), red.Max(), white.Min(), white.Max());
+        }
+        var plain = Row(200);
+        var spaced = Row(400);
+        // Four letters have three gaps: the pill grows by exactly 3 × 50 px, with no trailing gap.
+        Assert.InRange(spaced.Right - spaced.Left - (plain.Right - plain.Left), 148, 152);
+        Assert.InRange(spaced.InkRight - spaced.InkLeft - (plain.InkRight - plain.InkLeft), 148, 152);
+        // The text stays centered on the pill as without spacing, and the pill stays centered in its box (540).
+        int Offset((int Left, int Right, int InkLeft, int InkRight) row) => row.InkLeft - row.Left - (row.Right - row.InkRight);
+        Assert.InRange(Offset(spaced) - Offset(plain), -2, 2);
+        Assert.InRange(spaced.Left + spaced.Right - 1080, -3, 3);
+    }
+
+    [RendererFact]
+    public async Task Documents_without_the_new_fields_paint_the_same_pixels_as_the_previous_painter()
+    {
+        using var sandbox = new Sandbox();
+        var tools = new MotionTools(Sandbox.Root()!);
+        var baseline = Path.Combine(tools.Root, "backend", "tests", "ClipForge.Api.Tests", "Fixtures", "motion-canvas-b0ac54a.mjs");
+        var pill = new MotionLayer(Guid.NewGuid(), "Pílula", "pill", 0, 30, 1000, 300, "#be1622", 540, 90, "PEÇA C e uma linha longa que quebra", null, 0,
+            [new(0, 40, 300, 0.4, 0, "linear"), new(20, 40, 300, 1, 1, "ease-out")], AnchorX: 0.5, AnchorY: 0.5, FontFamily: "Exo 2",
+            FontWeight: 800, Align: "center", Color: "#ffffff", Padding: 40);
+        var title = new MotionLayer(Guid.NewGuid(), "Título", "text", 0, 30, 900, 400, "#f5f5f5", 0, 96, "5º LUGAR\nNº 1 da região", null, 0,
+            [new(0, 90, 700, 1, 1, "linear")], FontFamily: "Urbanist", FontWeight: 900, Align: "center");
+        var right = new MotionLayer(Guid.NewGuid(), "Nota", "text", 0, 30, 500, 300, "#ffd400", 12, 44, "Texto em Arial à direita com quebra", null, 0,
+            [new(0, 500, 1100, 1, 0.7, "linear")], Align: "right");
+        var card = new MotionLayer(Guid.NewGuid(), "Cartão", "shape", 0, 30, 800, 500, "#14204c", 48, 48, null, null, 0,
+            [new(0, 140, 650, 0.9, 1, "ease-in-out")], AnchorX: 0.5, AnchorY: 0.5);
+        var document = Document([card, title, pill], [right, card with { Id = Guid.NewGuid() }]) with { Width = null, Height = null };
+        var input = Path.Combine(sandbox.Folder, "input.json");
+        await MotionStore.WriteAsync(input, new MotionRenderInput(document, [],
+            [new("Exo 2", tools.FontFile("Exo 2")!), new("Urbanist", tools.FontFile("Urbanist")!)]), default);
+
+        async Task<string> Paint(string painter, string name)
+        {
+            var output = Path.Combine(sandbox.Folder, name);
+            await sandbox.Runner.RunAsync("node", [tools.Renderer, painter, input, output, "--frames", "10,25,33,45"], default, tools.Root);
+            return output;
+        }
+        var before = await Paint(baseline, "antes");
+        var after = await Paint(tools.Compositor, "depois");
+        foreach (var frame in new[] { 10, 25, 33, 45 })
+        {
+            var old = await sandbox.RgbAsync(Path.Combine(before, $"frame-{frame}.png"));
+            var current = await sandbox.RgbAsync(Path.Combine(after, $"frame-{frame}.png"));
+            Assert.True(old.Length == 1080 * 1920 * 3 && old.AsSpan().SequenceEqual(current), $"frame {frame} changed");
+        }
+    }
+
+    private static MotionLayer Text(string name, string? family, string text) => new(Guid.NewGuid(), name, "text", 0, 30, 900, 300,
+        "#ffffff", 0, 96, text, null, 0, [new(0, 90, 300, 1, 1, "linear")], FontFamily: family);
+
     private static MotionDocument Document(MotionLayer[] first, MotionLayer[] second) => new(MotionDocument.ContractName, 2, 60, "#111111", [],
         [new(Guid.NewGuid(), "Capa", 30, "#202020", first, "cut", 0), new(Guid.NewGuid(), "Resposta", 30, "#0000ff", second, "slide", 8)],
         Width: 1080, Height: 1350);
@@ -93,6 +236,15 @@ public sealed class MotionRenderingTests
     {
         var bytes = Encoding.UTF8.GetBytes(content);
         return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", name);
+    }
+
+    /// <summary>Needs the brand-kit fonts of the repository, but neither Chromium nor Node.</summary>
+    private sealed class RepositoryFactAttribute : FactAttribute
+    {
+        public RepositoryFactAttribute()
+        {
+            if (Sandbox.Root() is null) Skip = "Requer a raiz do repositório com os kits de marca.";
+        }
     }
 
     private sealed class RendererFactAttribute : FactAttribute
@@ -111,6 +263,8 @@ public sealed class MotionRenderingTests
         private readonly ProcessRunner runner = new(NullLogger<ProcessRunner>.Instance);
         private readonly Factory factory;
         public MediaService Media { get; }
+        public ProcessRunner Runner => runner;
+        public string Folder => folder;
 
         public Sandbox()
         {
@@ -139,6 +293,20 @@ public sealed class MotionRenderingTests
             var raw = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".rgb");
             await runner.RunAsync("ffmpeg", ["-v", "error", "-i", video, "-vf", $"select=eq(n\\,{frame}),format=rgb24,crop=1:1:{x}:{y}",
                 "-frames:v", "1", "-f", "rawvideo", raw], default);
+            return await System.IO.File.ReadAllBytesAsync(raw);
+        }
+
+        public async Task<int> JobCountAsync()
+        {
+            await using var db = factory.CreateDbContext();
+            return await db.Jobs.CountAsync();
+        }
+
+        /// <summary>Raw RGB bytes of a PNG, row by row.</summary>
+        public async Task<byte[]> RgbAsync(string image)
+        {
+            var raw = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".rgb");
+            await runner.RunAsync("ffmpeg", ["-v", "error", "-i", image, "-f", "rawvideo", "-pix_fmt", "rgb24", raw], default);
             return await System.IO.File.ReadAllBytesAsync(raw);
         }
 
