@@ -19,6 +19,8 @@
   the frames stage, or a probe-only pass of frames.js, a few seconds);
 - rhythm (warnings): UI entries closer than 1.2 s on average, or more than 4 s without any visual
   event (cut, glitch, UI entry or change; caption changes do not count) before the end card;
+- caption background (warnings): caption groups over a light or busy background of base.mp4,
+  with a suggestion (outline, another y, a pill; capcontrast.py);
 - style (warnings): more than 2 glitch windows;
 - colour per take: mean luma, % clipped blacks/whites, mean saturation, takes that deviate from
   the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate); takes
@@ -944,6 +946,20 @@ def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict):
         adlib.log(line)
 
 
+def check_caption_contrast(ed, work: Path, rects: dict | None, dests, report: dict):
+    """Caption groups over a light or busy background of base.mp4 (capcontrast.py); warnings only."""
+    import capcontrast
+    try:
+        r = capcontrast.check(ed, work, rects, dests)
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
+        r = {"checked": False, "reason": str(e)[:200], "groups": [], "lines": []}
+    report["captionContrast"] = {k: v for k, v in r.items() if k != "lines"}
+    report["warnings"] += r["lines"]
+    bad = sum(1 for g in r["groups"] if g.get("issue"))
+    adlib.log("legenda × fundo: " + (f"{bad} de {len(r['groups'])} grupo(s) sobre fundo claro ou carregado" if r["checked"]
+                                    else f"não conferido ({r['reason']})"))
+
+
 def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
     if rects is not None:
         events, source = qc.unit_events(rects), "rects"
@@ -1138,6 +1154,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         report["safeZones"]["captionFit"] = advice
         report["warnings"] += advice
     check_caption_face(ed, work, rects, dests, report)
+    check_caption_contrast(ed, work, rects, dests, report)
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)
     check_color(ed, work, video, timing, report)

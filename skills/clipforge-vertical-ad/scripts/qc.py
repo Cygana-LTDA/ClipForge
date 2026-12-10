@@ -401,6 +401,10 @@ def format_summary(rep: dict) -> str:
             wb = "-" if s.get("whiteRG") is None else f"{s['whiteRG']:+.0f}/{s['whiteBG']:+.0f}"
             alert = "tela (fora da mediana)" if s.get("kind") == SCREEN else ('; '.join(s.get('flags') or []) or 'ok')
             L.append(f"  {s['id']:<8} {s['luma']:5.1f} {s['blacks']:7.2f} {s['whites']:8.2f} {s['saturation']:5.3f}  {wb:>14}  {alert}")
+    cc = rep.get("captionContrast") or {}
+    if cc.get("checked") and cc.get("groups"):
+        bad = [g for g in cc["groups"] if g.get("issue")]
+        L.append(f"legenda × fundo: {len(bad)} de {len(cc['groups'])} grupo(s) sobre fundo claro ou carregado")
     z = rep.get("safeZones") or {}
     if z:
         L.append(f"áreas seguras ({', '.join(z.get('destinations', []))}): {len(z.get('violations', []))} saída(s)"
