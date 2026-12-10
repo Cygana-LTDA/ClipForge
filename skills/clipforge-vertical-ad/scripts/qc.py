@@ -29,7 +29,9 @@ MAX_GLITCHES = 2           # glitch is a rare signature for real turns (problem 
 def unit_events(doc: dict) -> list[dict]:
     """Visual events of the UI layer from rects.json: a unit appears (kind 'entry'), or a unit that
     was still for STABLE s moves/resizes or changes its text (kind 'change': a panel switching
-    views, a phone shrinking into the corner, a counter, typing). Captions never count."""
+    views, a phone shrinking into the corner, a counter, typing). The text hash also carries the
+    unit's data-beat (Scenes.beat: a message, its typing dots, a check, a step), so a change inside
+    a card that adds no text counts too. Captions never count."""
     fps = int(doc.get("fps", 30))
     rects = doc.get("rects") or {}
     stable_frames = max(1, int(round(STABLE * fps)))

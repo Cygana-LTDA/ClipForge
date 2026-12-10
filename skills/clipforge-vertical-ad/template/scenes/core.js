@@ -98,6 +98,15 @@
     return op > 0.001;
   };
 
+  // Beats (2026-12-10): the number of inner marks already reached at t (a message, its typing
+  // dots, a checked item, a step), written as data-beat on the scene root. renderer/probe.js adds
+  // it to the unit's text hash, so the rhythm check of review.py counts a change INSIDE a card as
+  // a visual event (IRISAC 09/12: typing dots in the panel still left "4.5 s sem evento visual").
+  // Pure function of t like the rest of render; it paints nothing.
+  NS.beat = function (el, t, times) {
+    el.dataset.beat = String((times || []).filter(x => num(x) && t >= x).length);
+  };
+
   // Small pop for an inner element that appears at t0 (and optionally leaves at t1).
   NS.pop = function (el, t, t0, t1, dy = 20) {
     if (!num(t0)) { S(el, 0); return 0; }
