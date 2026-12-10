@@ -174,6 +174,7 @@ O `capface.py` estima rosto e pescoço pela cor da pele e pode errar: na Shiva S
 
 - Só em `takes[].caption`, v1 e v2. Em `captions.style` é erro: calaria trechos que ninguém olhou. `true` sozinho também é erro, porque a revisão precisa dizer quem conferiu.
 - Não é estilo: o overlay sai igual, sem render novo. Um `caption` só com `faceChecked` não muda a posição da legenda.
+- É o que libera o trecho no `review.py --strict-caption-face`, que sai com erro quando a legenda cobre cabeça ou pescoço num trecho sem `faceChecked`.
 - A prévia e o `review.py` continuam medindo o trecho, mas o aviso sai da lista de avisos. O `captionFace` do `preview.json` e do `review.json` guarda `faceChecked` no trecho e a linha em `confirmed`. O resumo do `review.py --summary` mostra `conferido: legenda × rosto: R1 conferido por Leon em 2026-12-09 (...)` e, se a estimativa ainda acusa algo, o que ela acusa. Assim, uma legenda movida depois da conferência continua visível.
 - Ao mudar o enquadramento ou a posição da legenda do trecho, confira de novo e atualize `at`.
 

@@ -778,16 +778,26 @@ def check_safe_zones(ed, rects: dict | None, dests, report: dict):
     adlib.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
 
 
-def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict):
-    """Caption over the face or the neck (capface.py, the same check and lines as preview.py);
-    warnings only."""
+def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict, problems: list | None = None,
+                       strict: bool = False):
+    """Caption over the face or the neck (capface.py, the same check and lines as preview.py),
+    plus review/caption-face.png with the boxes of every sample. Warnings only, unless `strict`
+    (--strict-caption-face): then a caption over the head or the neck without
+    takes[].caption.faceChecked, or a check that could not run, is a problem and the run fails."""
     import capface
-    r = capface.check(ed, work, rects, dests)
+    sheet = work / "review" / "caption-face.png"
+    sheet.unlink(missing_ok=True)              # a sheet of an earlier run must not pass for this one
+    r = capface.check(ed, work, rects, dests, sheet=sheet)
     report["captionFace"] = r
     report["warnings"] += r["lines"]
     adlib.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))
     for line in r.get("confirmed") or []:
         adlib.log(line)
+    if strict:
+        fails = capface.strict_failures(r)
+        r["strict"] = {"failures": fails}
+        if problems is not None:
+            problems += [f"legenda × rosto (--strict-caption-face): {f}" for f in fails]
 
 
 def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
@@ -862,6 +872,9 @@ def main():
     ap.add_argument("--summary", action="store_true", help="print only the compact QC table; full log in review/review.log")
     ap.add_argument("--destinations", help="safe zones to check, e.g. reels,tiktok (default: the edit's destinations)")
     ap.add_argument("--hook", help="review a hook version (edit.json hooks[]); its folder is WORK/hooks/<id>")
+    ap.add_argument("--strict-caption-face", action="store_true",
+                    help="exit with an error when the caption covers the head or the neck in a take without "
+                         "takes[].caption.faceChecked (default: a warning)")
     args = ap.parse_args()
     ed = adlib.load_edit(args.edit, hook=args.hook)
     work = Path(args.work).resolve()
@@ -869,13 +882,23 @@ def main():
         work = work / "hooks" / ed.hook["id"]
     rv = work / "review"; rv.mkdir(parents=True, exist_ok=True)
     if not args.summary:
-        return run_review(ed, work, rv, args)
-    with open(rv / "review.log", "w", encoding="utf-8") as logf, contextlib.redirect_stdout(logf):
         report = run_review(ed, work, rv, args)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # Windows consoles default to cp1252
-    print(qc.format_summary(report))
-    print(f"(log completo: {rv / 'review.log'}; dados: {rv / 'review.json'})")
+    else:
+        with open(rv / "review.log", "w", encoding="utf-8") as logf, contextlib.redirect_stdout(logf):
+            report = run_review(ed, work, rv, args)
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # Windows consoles default to cp1252
+        print(qc.format_summary(report))
+        print(f"(log completo: {rv / 'review.log'}; dados: {rv / 'review.json'})")
+    strict_exit(report)
+    return report
+
+
+def strict_exit(report: dict) -> None:
+    """--strict-caption-face: exit 1 when the caption × face check failed (capface.strict_failures)."""
+    fails = ((report.get("captionFace") or {}).get("strict") or {}).get("failures")
+    if fails:
+        raise SystemExit("legenda × rosto (--strict-caption-face) reprovada:\n- " + "\n- ".join(fails))
 
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
@@ -961,7 +984,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         advice = safearea.caption_advice(ed, work, dests, report["safeZones"]["violations"])
         report["safeZones"]["captionFit"] = advice
         report["warnings"] += advice
-    check_caption_face(ed, work, rects, dests, report)
+    check_caption_face(ed, work, rects, dests, report, problems, getattr(args, "strict_caption_face", False))
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)
     check_color(ed, work, video, timing, report)
@@ -980,7 +1003,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
     write_json_atomic(rv / "listen.json", queue)
     report["problems"] = problems
     report["listening"] = {"path": str(rv / "listen.json"), "total": len(items), "pending": sum(not it["resolved"] for it in items)}
-    report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png") if (rv / f).exists()]
+    report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png", "caption-face.png") if (rv / f).exists()]
     write_json_atomic(rv / "review.json", report)
     for it in queue["items"]:
         adlib.log(f"listen {it['id']:<16} {it['start']:6.2f}-{it['end']:6.2f} {'ok ' if it['resolved'] else '...'} "

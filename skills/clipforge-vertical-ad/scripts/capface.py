@@ -45,8 +45,10 @@ v002 check (check_cap_face.py of that video):
 - only samples that agree with each other count (consistent): a take whose samples all
   disagree reports nothing.
 It fails with several people, a hand over the face, or skin-coloured backgrounds next to the
-face. The preview draws the boxes on review/preview.png so they can be checked by eye. Warnings
-never block (same policy as the safe zones).
+face. The preview draws the boxes on review/preview.png and review.py on review/caption-face.png
+(write_sheet: every sample with caption, face, head and neck) so they can be checked by eye.
+Warnings never block (same policy as the safe zones), except with ``review.py
+--strict-caption-face`` (strict_failures).
 
 Not implemented: caption over the TEXT of a website in screen takes. A cheap edge-density test
 cannot tell site text from hair, fabric or a busy background reliably enough to warn on it.
@@ -726,9 +728,10 @@ def take_people(ed, k, work: Path, imgs: dict[int, np.ndarray], frames: list[int
     return out
 
 
-def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = None) -> dict:
+def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = None, sheet: Path | None = None) -> dict:
     """{"checked", "reason"?, "takes": [entry], "lines": [warning]} for the takes with captions.
-    Needs rects (all frames) and <work>/base.mp4; never raises for a missing input."""
+    Needs rects (all frames) and <work>/base.mp4; never raises for a missing input. `sheet`: also
+    write the samples with their boxes there (write_sheet; key "sheet" of the result)."""
     base = work / "base.mp4"
     if rects is None:
         return {"checked": False, "reason": "sem rects.json", "takes": [], "lines": []}
@@ -746,7 +749,7 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
     except subprocess.CalledProcessError as e:
         return {"checked": False, "reason": f"base.mp4 não decodificado: {e.stderr.decode(errors='replace')[-200:]}",
                 "takes": [], "lines": []}
-    entries, lines, confirmed = [], [], []
+    entries, lines, confirmed, tiles = [], [], [], []
     for k, caps, frames in plan:
         people = take_people(ed, k, work, imgs, frames)
         plate = None
@@ -765,8 +768,96 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
             confirmed.append(confirmed_line(e, checked, bool(found)))
         else:
             lines += found
-    return {"checked": True, "margin": MARGIN, "safeBand": list(safe_band(dests)), "takes": entries, "lines": lines,
-            "confirmed": confirmed}
+        tiles += sheet_tiles(ed, e, caps, people, imgs)
+    out = {"checked": True, "margin": MARGIN, "safeBand": list(safe_band(dests)), "takes": entries, "lines": lines,
+           "confirmed": confirmed}
+    if sheet is not None and tiles:
+        try:
+            out["sheet"] = str(write_sheet(tiles, Path(sheet)))
+        except (OSError, subprocess.CalledProcessError) as e:     # the sheet is a convenience
+            adlib.log(f"! legenda × rosto: prancha não gravada ({e})")
+    return out
+
+
+# ---------------------------------------------------------------- sheet with the boxes (review.py)
+
+SHEET_COLORS = {"caption": (0, 255, 255), "face": (0, 255, 0), "head": (255, 0, 255), "neck": (255, 165, 0)}
+SHEET_COLS = 6
+
+
+def sheet_tiles(ed, entry: dict, caps: dict[int, list], people: dict[int, dict | None], imgs: dict) -> list[tuple]:
+    """[(label, image, [(kind, box)])] of the samples of one take: the caption box of the frame and
+    the face, head and neck found on it (output px)."""
+    out = []
+    hit = {c["part"] for c in entry["collisions"]}
+    for f in sorted(people):
+        if f not in imgs:
+            continue
+        marks = [("caption", caps[f])] if f in caps else []
+        p = people[f] or {}
+        marks += [(kind, p[kind]) for kind in ("face", "head", "neck") if p.get(kind)]
+        tag = "conferido" if entry.get("faceChecked") else ("AVISO " + " e ".join(sorted(hit)) if hit else "ok")
+        how = p.get("method", "sem rosto") + (" neck est" if p.get("neckEstimated") else "")
+        out.append((f"{entry['take']} #{f} {f / ed.fps:.2f}s {how} {tag}", imgs[f], marks))
+    return out
+
+
+def draw_tile(img: np.ndarray, marks: list[tuple], step: int = STEP) -> np.ndarray:
+    out = np.array(img, dtype=np.uint8, copy=True)
+    for kind, b in marks:
+        face._rect(out, b[0] / step, b[1] / step, b[2] / step, b[3] / step, SHEET_COLORS[kind], t=2)
+    return out
+
+
+def write_sheet(tiles: list[tuple], out: Path, cols: int = SHEET_COLS, pad: int = 6) -> Path:
+    """PNG with every tile (draw_tile) in a grid, its label above it and a colour legend: the boxes
+    the warnings come from, to be checked by eye (Cygana parte1-v2: drawn by hand in ~30 min)."""
+    import re
+    import preview                               # fonts and drawtext escaping; imported late (it imports capface)
+    th, tw = tiles[0][1].shape[:2]
+    label_h = 24
+    cols = max(1, min(cols, len(tiles)))
+    rows = math.ceil(len(tiles) / cols)
+    legend_h = 34
+    sw, sh = cols * (tw + pad) + pad, legend_h + rows * (th + label_h + pad) + pad
+    canvas = np.full((sh, sw, 3), 16, np.uint8)
+    pos = []
+    for i, (_, img, marks) in enumerate(tiles):
+        r, c = divmod(i, cols)
+        x, y = pad + c * (tw + pad), legend_h + r * (th + label_h + pad) + label_h
+        tile = draw_tile(img, marks)[:th, :tw]
+        canvas[y:y + tile.shape[0], x:x + tile.shape[1]] = tile
+        pos.append((x, y - label_h + 4))
+    fo = preview.ff_font(preview.find_font())
+
+    def clean(t):
+        return re.sub(r"[:%\\'\",;\[\]]", " ", t)
+
+    legend = "ciano = legenda   verde = rosto   magenta = cabeca   laranja = pescoco"
+    draws = [f"drawtext={fo}text='{legend}':x=8:y=8:fontsize=16:fontcolor=white"]
+    draws += [f"drawtext={fo}text='{clean(lbl)}':x={x}:y={y}:fontsize=13:fontcolor=white"
+              for (lbl, _, _), (x, y) in zip(tiles, pos)]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{sw}x{sh}", "-i", "-",
+                    "-vf", ",".join(draws), "-frames:v", "1", "-update", "1", str(out)],
+                   input=canvas.tobytes(), capture_output=True, check=True)
+    return out
+
+
+# ---------------------------------------------------------------- strict mode (review.py --strict-caption-face)
+
+def strict_failures(report: dict) -> list[str]:
+    """Why ``review.py --strict-caption-face`` fails: the check did not run, or a take has the
+    caption over the head or the neck without takes[].caption.faceChecked. Being outside the safe
+    band is the safe-zone check's business; a take where no face was found passes (screen takes)."""
+    if not report.get("checked"):
+        return [f"legenda × rosto não conferida ({report.get('reason', 'sem motivo')})"]
+    out = []
+    for e in report.get("takes") or []:
+        if e.get("collisions") and not e.get("faceChecked"):
+            parts = ", ".join(f"{c['part']} {c['start']:.2f}-{c['end']:.2f} s" for c in e["collisions"])
+            out.append(f"{e['take']}: legenda sobre {parts} sem takes[].caption.faceChecked")
+    return out
 
 
 def confirmed_line(entry: dict, checked: dict, warned: bool) -> str:
