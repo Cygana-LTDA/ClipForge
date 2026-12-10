@@ -1113,16 +1113,38 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
               + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))
 
 
+def music_of_delivery(ed, work: Path, warnings: list | None = None) -> tuple[Path, dict, str]:
+    """(music stem, mix settings, where they came from) of the delivery under review. `music.py
+    apply` remixes into its own folder and writes the additive `music` (path relative to the work
+    folder) and `mix` (the settings of that mix) into stems/stems.json; the voice/music gap must
+    be measured on that track, not on the <work>/music.wav of the build. Without the field (a plain
+    build, older workspaces) it is <work>/music.wav and the edit's `mix`, as before; a `music` that
+    points at a missing file falls back to them with a warning."""
+    doc = load_stems(work)
+    rel = doc.get("music") if doc else None
+    if isinstance(rel, str) and rel.strip():
+        p = Path(rel)
+        p = p if p.is_absolute() else work / p
+        if p.is_file():
+            stem_mix = doc.get("mix") if isinstance(doc.get("mix"), dict) else {}
+            return p, {**mix_settings(ed.data), **stem_mix}, "stems/stems.json"
+        if warnings is not None:
+            warnings.append(f"stems/stems.json aponta a trilha {rel}, que não existe; voz × trilha medida em music.wav")
+    return work / "music.wav", mix_settings(ed.data), "music.wav"
+
+
 def check_audio_gap(ed, work: Path, rv: Path, report: dict):
-    voice, music = work / "voice.wav", work / "music.wav"
+    voice = work / "voice.wav"
+    music, mix, music_from = music_of_delivery(ed, work, report["warnings"])
     a = report.setdefault("audio", {"lufs": report.get("lufs"), "truePeak": report.get("truePeak")})
     if not (voice.exists() and music.exists()):
-        a["voiceMusic"] = {"music": None, "reason": "voice.wav/music.wav ausentes"}
+        a["voiceMusic"] = {"music": None, "reason": f"voice.wav/{music.name} ausentes"}
         return
-    mix = mix_settings(ed.data)
     vb, mb = qc.render_buses(voice, music, voice_music_filter(mix), rv / "buses")
     gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb))
     gap["musicDb"] = mix["musicDb"]
+    if music_from != "music.wav":
+        gap["musicFile"] = str(music)         # additive: only when stems.json names the remix's track
     a["voiceMusic"] = gap
     if gap.get("medianDb") is not None and gap["medianDb"] < qc.GAP_MIN:
         report["warnings"].append(f"trilha {gap['medianDb']:.1f} dB sob a voz (mediana enquanto a voz fala; alvo >= {qc.GAP_MIN:.0f} dB): "
@@ -1162,6 +1184,16 @@ def main():
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
 
 
+def load_stems(work: Path) -> dict | None:
+    """<work>/stems/stems.json when it is a clipforge.vertical-ad-stems v1 object, else None."""
+    try:
+        doc = json.loads((work / "stems" / "stems.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ok = isinstance(doc, dict) and doc.get("schema") == STEMS_SCHEMA and doc.get("version") == 1
+    return doc if ok else None
+
+
 def delivered_video(ed, work: Path) -> tuple[Path, str]:
     """(MP4 to review, where it came from). The compose stage writes <work>/stems/stems.json
     (clipforge.vertical-ad-stems v1) only after the delivery is in place, with its absolute path:
@@ -1169,13 +1201,8 @@ def delivered_video(ed, work: Path) -> tuple[Path, str]:
     (09/12): `build.py --output 002 ...` and the summary still said «QC 001 - ...», because the
     review read edit.json `output`. Without a usable receipt (older workspaces, a missing file) the
     edit's `output` is used, as before."""
-    sp = work / "stems" / "stems.json"
-    try:
-        doc = json.loads(sp.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        doc = None
-    ok = isinstance(doc, dict) and doc.get("schema") == STEMS_SCHEMA and doc.get("version") == 1
-    if ok and isinstance(doc.get("output"), str) and doc["output"]:
+    doc = load_stems(work)
+    if doc and isinstance(doc.get("output"), str) and doc["output"]:
         out = Path(doc["output"])
         if out.is_file():
             return out.resolve(), "stems/stems.json"
