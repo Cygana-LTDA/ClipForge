@@ -70,7 +70,8 @@ def test_site_source_is_read_with_its_spec_and_a_cached_video(tmp_path, cache_ro
     assert w.site == {"url": w.file, "viewport": "mobile", "scroll": SITE["scroll"], "targets": SITE["targets"]}
     assert w.path.parent == cache_root / "site" and w.path.suffix == ".mp4"
     assert ed.take("S0").video_path == w.path and ed.take("S0").video_tonemap == "off"
-    assert ed.sources["C"].kind is None and ed.sources["C"].site is None          # raw files unchanged
+    assert (ed.sources["C"].kind, ed.sources["C"].site) == ("camera", None)     # raw files unchanged
+    assert w.kind_declared and ed.is_screen(ed.take("S0")) and not ed.is_screen(ed.take("S1"))
     # the cache name follows what decides the pixels: same spec, same file; another key, another file
     assert adlib.load_edit(_edit(tmp_path)).sources["W"].path == w.path
     other = dict(SITE, scroll=[{"t": 0, "y": 0}, {"t": 2, "y": "bottom"}])
@@ -80,8 +81,9 @@ def test_site_source_is_read_with_its_spec_and_a_cached_video(tmp_path, cache_ro
 
 
 @pytest.mark.parametrize("site,msg", [
-    ({**SITE, "kind": "camera"}, "kind must be one of site"),
-    ({**SITE, "kind": None}, "kind must be one of site"),
+    ({**SITE, "kind": "panel"}, "kind must be one of camera, screen, site"),
+    ({**SITE, "kind": None}, "kind must be one of camera, screen, site"),
+    ({**SITE, "kind": "camera"}, "unknown field(s) scroll, targets, url"),
     ({**SITE, "file": "x.mp4"}, "unknown field(s) file"),
     ({**SITE, "tonemap": "off"}, "unknown field(s) tonemap"),
     ({k: v for k, v in SITE.items() if k != "url"}, ".url must be"),
@@ -129,15 +131,16 @@ def test_colour_review_treats_site_takes_as_screens(tmp_path, monkeypatch):
     ed = adlib.load_edit(_edit(tmp_path))
     seen = {}
 
-    def fake(src, takes, fps, source):
-        seen["ids"] = [t["id"] for t in takes]
-        return {"source": source, "takes": [], "median": None, "white": None, "cast": None}
+    def fake(src, takes, fps, source, kinds=None):
+        seen["ids"], seen["kinds"] = [t["id"] for t in takes], kinds
+        return {"source": source, "takes": [], "median": None, "white": None, "cast": None, "screenTakes": ["S0"]}
 
     monkeypatch.setattr(review.qc, "color_report", fake)
     timing = {"takes": [{"id": "S0", "out": 0.5, "end": 1.5}, {"id": "S1", "out": 1.5, "end": 2.0}]}
     report = {"warnings": []}
     review.check_color(ed, tmp_path, tmp_path / "v.mp4", timing, report)
-    assert seen["ids"] == ["S1"] and report["color"]["screens"] == ["S0"]
+    # a site is a screen (adlib.SCREEN_KINDS): the same path as "kind": "screen", out of medians and flags
+    assert seen["ids"] == ["S0", "S1"] and seen["kinds"] == {"S0": "screen"}
 
 
 def test_edits_without_site_sources_keep_their_colour_report(tmp_path, monkeypatch):

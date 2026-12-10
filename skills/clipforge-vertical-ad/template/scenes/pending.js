@@ -24,6 +24,7 @@
       if (num(m.lock) && !num(m.shake)) m.shake = m.lock;   // the card shakes when the lock snaps
       if (!NS.place(t, el, o, m)) return;
       const ti = m.items || [];
+      NS.beat(el, t, ti.slice(0, rows.length).concat([m.lock]));
       rows.forEach((r, i) => {
         const t0 = ti[i];
         if (!num(t0)) { S(r, 0); ages[i].textContent = ''; return; }

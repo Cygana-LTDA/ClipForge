@@ -6,7 +6,10 @@
 - compare.png: reference frames next to ours at --compare times (optional);
 - loudness/true peak, frame count, BT.709 tags;
 - voice: every take is re-transcribed ON ITS OWN (window out..out_end of voice.wav) and diffed
-  against its approved text. Known spoken elisions (pra/para, "usa assim"/"usa sim", short
+  against its approved text. Numbers are spelled out on both sides (spoken_tokens). Heard words
+  25 dB or more under the median word level of the take (raw audio) are background voice: they
+  leave the comparison and are listed apart (takes[].background, voiceBackground; a warning when
+  the caption carries one). Known spoken elisions (pra/para, "usa assim"/"usa sim", short
   articles/prepositions) are not problems but go to the listening queue. The recognition is
   cached by the hash of the exact voice.wav samples of the take (shared cache, media_cache.py):
   a caption-only change redoes the comparison without Whisper, and a new cut or new audio
@@ -19,9 +22,13 @@
   the frames stage, or a probe-only pass of frames.js, a few seconds);
 - rhythm (warnings): UI entries closer than 1.2 s on average, or more than 4 s without any visual
   event (cut, glitch, UI entry or change; caption changes do not count) before the end card;
+- caption background (warnings): caption groups over a light or busy background of base.mp4,
+  with a suggestion (outline, another y, a pill; capcontrast.py);
 - style (warnings): more than 2 glitch windows;
 - colour per take: mean luma, % clipped blacks/whites, mean saturation, takes that deviate from
-  the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate);
+  the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate); takes
+  that show a screen source (sources.<id>.kind "screen") are measured but stay out of the median
+  and the warnings;
 - audio: integrated LUFS and true peak of the delivery (problem when off target) and the gap
   between the voice bus and the ducked music bus while the voice is active (warning under 18 dB).
 
@@ -90,6 +97,12 @@ WHISPER_SILENCES = (0.5, 0.0)
 ITEM_CONTEXT = 0.3             # seconds added around a caption/elision item for playback
 EDGE_WINDOW = 0.25             # off-camera speech closer than this to a cut becomes a cut-edge item
 EDGE_STEP = 0.05               # envelope step for the cut-edge check (dictation onsets are ~50 ms)
+# Background voice (Cygana react 07/12): the director's «Localização», at -54 dB, went into
+# Sabrina's line. Heard words this far under the median word level of the take are «fundo».
+BACKGROUND_DB = 25.0
+BACKGROUND_STEP = 0.01         # envelope step of the word levels
+BACKGROUND_MIN_WORDS = 3       # fewer heard words: no median to compare with
+BACKGROUND_SLACK = 0.15        # s around a background word where its caption token is looked for
 
 # ---------------------------------------------------------------- caption comparison (pure)
 
@@ -112,14 +125,155 @@ ELISIONS = (
 _VARIANTS = sorted(((var, canon) for canon, var in ELISIONS), key=lambda p: -len(p[0]))
 
 
-def norm_tokens(text: str) -> list[str]:
-    """Normalised words of a caption or transcript ('|' and '*' marks and punctuation removed)."""
-    out = []
-    for raw in text.replace("|", " ").replace("*", " ").split():
-        t = adlib.norm(raw)
-        if t:
-            out.append(t)
+# ---------------------------------------------------------------- numbers (pt-BR)
+# The caption writes "30", "R$ 1.500" and "30%"; Whisper writes "trinta" or "30" as it likes. Both
+# sides are spelled out before the comparison, so a number in digits is never a divergence by
+# itself (IRISAC 09/12: R5 "Dá 30." x "dá... trinta" was an automatic PROBLEM, similarity 0.12).
+
+_UNITS = ("zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze",
+          "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove")
+_TENS = ("", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa")
+_HUNDREDS = ("", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+             "oitocentos", "novecentos")
+_SCALES = ((10 ** 9, "bilhão", "bilhões"), (10 ** 6, "milhão", "milhões"), (1000, "mil", "mil"))
+# Spoken variants of number words mapped to the form spell_number writes (gender, spelling).
+NUMBER_VARIANTS = {"duas": "dois", "uma": "um", "quatorze": "catorze", "cinqüenta": "cinquenta",
+                   **{h[:-2] + "as": h for h in _HUNDREDS[2:]}}
+SCALE_WORDS = frozenset({"mil", "milhão", "milhões", "bilhão", "bilhões"})
+_PUNCT_L = "\"'«“‘(¿¡["
+_PUNCT_R = ".,;:!?…\"'»”’)]"
+_THOUSANDS = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$")
+_PLAIN = re.compile(r"^\d+(?:,\d+)?$")
+_HOURS = re.compile(r"^(\d{1,2})h$", re.I)
+
+
+def _below_1000(n: int) -> list[str]:
+    if n < 20:
+        return [_UNITS[n]]
+    if n == 100:
+        return ["cem"]
+    c, r = divmod(n, 100)
+    out = [_HUNDREDS[c]] if c else []
+    if r:
+        if out:
+            out.append("e")
+        if r < 20:
+            out.append(_UNITS[r])
+        else:
+            t, u = divmod(r, 10)
+            out += [_TENS[t]] + (["e", _UNITS[u]] if u else [])
     return out
+
+
+def spell_number(n: int) -> list[str]:
+    """Words of a whole number in pt-BR, 0 to 999 999 999 999 ("mil e quinhentos",
+    "dois mil e vinte e três", "um milhão e cem"). Masculine forms; "e" joins the last group
+    when it is under 100 or a round hundred, as it is spoken."""
+    if n < 1000:
+        return _below_1000(n)
+    out, rest = [], n
+    for size, one, many in _SCALES:
+        q, rest = divmod(rest, size)
+        if q:
+            out += ([] if (q == 1 and size == 1000) else spell_number(q)) + [one if q == 1 else many]
+    if rest:
+        if rest < 100 or rest % 100 == 0:
+            out.append("e")
+        out += _below_1000(rest)
+    return out
+
+
+def _number_value(piece: str) -> tuple[int, str | None] | None:
+    """(whole part, decimal digits or None) of '30', '1.500', '2,5', '1.500,00'; None otherwise."""
+    if _THOUSANDS.match(piece) or _PLAIN.match(piece):
+        whole, _, dec = piece.replace(".", "").partition(",")
+        if len(whole) > 12:
+            return None
+        return int(whole), (dec or None)
+    return None
+
+
+def _spell_value(whole: int, dec: str | None) -> list[str]:
+    out = spell_number(whole)
+    if dec is not None and int(dec):
+        out += ["vírgula"] + spell_number(int(dec))
+    return out
+
+
+def _money(whole: int, dec: str | None, scale: list[str]) -> list[str]:
+    """R$ amounts as spoken: "um real", "dois reais", "mil reais", "dois milhões de reais",
+    "um real e cinquenta centavos", "cinquenta centavos" (scale = a "mil"/"milhões" written after
+    the number in the caption)."""
+    cents = int(dec[:2].ljust(2, "0")) if dec else 0
+    out = []
+    if whole or not cents:
+        out = spell_number(whole) + scale
+        if scale and scale[-1] != "mil":
+            out += ["de", "reais"]
+        else:
+            out.append("real" if whole == 1 and not scale else "reais")
+    if cents:
+        out += (["e"] if out else []) + spell_number(cents) + ["centavo" if cents == 1 else "centavos"]
+    return out
+
+
+def _clean(piece: str) -> str:
+    return piece.lstrip(_PUNCT_L).rstrip(_PUNCT_R)
+
+
+def spoken_tokens(raws: list[str]) -> list[tuple[int, str]]:
+    """(index of the raw word, normalised token) for a list of raw words (caption tokens or Whisper
+    words; a raw word with spaces is split). Numbers are spelled out: '30' -> trinta, '1.500' -> mil e
+    quinhentos, 'R$ 30' / 'R$30' -> trinta reais, '30%' / '30 %' -> trinta por cento, '19h' ->
+    dezenove horas; feminine and variant number words map to the same forms ('duas' -> dois).
+    Everything else goes through adlib.norm, as before."""
+    pieces = [(i, p) for i, raw in enumerate(raws) for p in raw.split()]
+    out: list[tuple[int, str]] = []
+
+    def emit(i, words):
+        for w in words:
+            t = adlib.norm(w)
+            if t:
+                out.append((i, NUMBER_VARIANTS.get(t, t)))
+
+    n = 0
+    while n < len(pieces):
+        i, p = pieces[n]
+        core, money = _clean(p), False
+        if core.upper().startswith("R$"):
+            rest = core[2:]
+            if not rest and n + 1 < len(pieces) and _number_value(_clean(pieces[n + 1][1])):
+                n += 1
+                i, p = pieces[n]
+                rest = _clean(p)
+            if _number_value(rest):
+                core, money = rest, True
+        pct = core.endswith("%")
+        val = _number_value(core[:-1] if pct else core)
+        if val is None:
+            hours = _HOURS.match(core)
+            emit(i, spell_number(int(hours.group(1))) + ["horas"] if hours else [p])
+            n += 1
+            continue
+        whole, dec = val
+        nxt = _clean(pieces[n + 1][1]).lower() if n + 1 < len(pieces) else ""
+        if money:
+            scale = []
+            if nxt in SCALE_WORDS:
+                scale, n = [nxt], n + 1
+            emit(i, _money(whole, dec, scale))
+        else:
+            if not pct and nxt == "%":
+                pct, n = True, n + 1
+            emit(i, _spell_value(whole, dec) + (["por", "cento"] if pct else []))
+        n += 1
+    return out
+
+
+def norm_tokens(text: str) -> list[str]:
+    """Normalised words of a caption or transcript ('|' and '*' marks and punctuation removed,
+    numbers spelled out: spoken_tokens)."""
+    return [t for _, t in spoken_tokens(text.replace("|", " ").replace("*", " ").split())]
 
 
 def canonical(tokens: list[str]) -> list[str]:
@@ -454,7 +608,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         # Each take alone: one pass over the whole voice.wav skipped the AtomX hook after 2 s of
         # intro silence and raised a false alarm.
         exp_raw = adlib.parse_marked_text(k.text)
-        exp_words = [{"text": t["text"], "norm": adlib.norm(t["text"]), "i": i} for i, t in enumerate(exp_raw) if adlib.norm(t["text"])]
+        # one entry per spoken token: "R$ 1.500" is 4 tokens that keep the index of their caption word
+        exp_words = [{"text": exp_raw[i]["text"], "norm": tok, "i": i} for i, tok in spoken_tokens([t["text"] for t in exp_raw])]
         exp = [w["norm"] for w in exp_words]
         i0 = int(round(max(0.0, k.out - TAKE_PAD) * sr))
         clip = TakeClip(a[i0:int(round((k.out_end + TAKE_PAD) * sr))], sr, rv, take_identity(k))
@@ -468,6 +623,18 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             if not cmp["diffs"]:
                 break
         ww, heard_words, cmp = best
+        bg = background_of_take(k, ww, a, sr, rv)
+        if bg["words"]:
+            # background words leave the comparison (and the caption tokens that transcribe them)
+            exp_words, heard_words = drop_background(exp_words, heard_words, bg["words"], k.words)
+            exp = [w["norm"] for w in exp_words]
+            cmp = compare_take(exp, [w["norm"] for w in heard_words])
+            for b in bg["words"]:
+                adlib.log(f"take {k.id}: «{b['text']}» em {b['start']:.2f} s é voz de fundo ({b['db']:.0f} dB, "
+                          f"{b['below']:.0f} dB sob a voz){' e está na legenda' if b['inCaption'] else ''}")
+                if b["inCaption"]:
+                    report["warnings"].append(f"voz de fundo na legenda do trecho {k.id}: «{b['text']}» em {b['start']:.2f} s, "
+                                              f"{b['below']:.0f} dB sob a voz; tire a palavra do text do trecho")
         recognition["transcribed" if clip.transcribed else "reused"].append(k.id)
         if clip.equivalent and not clip.transcribed:
             recognition["equivalent"].append(k.id)
@@ -477,8 +644,11 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         if bad:
             problems.append(f"take {k.id}: voice differs from the approved text (similarity {cmp['similarityElided']:.2f}; dictation or wrong take?)")
         adlib.log(f"take {k.id} {k.out:6.2f}-{k.out_end:6.2f} sim {cmp['similarity']:.2f} / elided {cmp['similarityElided']:.2f}\n"
-                  f"   expected: {' '.join(w['text'] for w in exp_words)}\n   heard   : {' '.join(w['text'] for w in ww)}")
-        for dif in cmp["diffs"]:
+                  f"   expected: {' '.join(_unique_text(exp_words))}\n   heard   : {' '.join(w['text'] for w in ww)}")
+        hidden = getattr(k, "caption_hidden", False)
+        for dif in ([] if hidden else cmp["diffs"]):
+            # takes[].caption.hide: no caption to correct, so no caption/elision item to listen to;
+            # the similarity above still makes a wrong take or a dictation a problem
             e1, e2 = dif["e"]; h1, h2 = dif["h"]
             times = []
             for w in exp_words[e1:e2]:
@@ -487,19 +657,24 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             times += [x for w in heard_words[h1:h2] for x in (w["start"], w["end"])]
             st = max(k.out, min(times) - ITEM_CONTEXT) if times else k.out
             en = min(k.out_end, max(times) + ITEM_CONTEXT) if times else k.out_end
-            expected = " ".join(w["text"] for w in exp_words[e1:e2])
+            expected = " ".join(_unique_text(exp_words[e1:e2]))
             heard_t = " ".join(_dedupe_text(heard_words[h1:h2]))
             note = ("elisão conhecida: confirme ouvindo; não é problema automático" if dif["kind"] == "elision"
                     else "retranscrição diverge da legenda")
             items.append({"kind": dif["kind"], "take": k.id, "start": round(st, 2), "end": round(en, 2),
                           "expected": expected, "heard": heard_t, "note": note})
         takes.append({"id": k.id, "out": round(k.out, 3), "end": round(k.out_end, 3),
-                      "expected": " ".join(w["text"] for w in exp_words), "heard": " ".join(w["text"] for w in ww),
-                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad})
+                      "expected": " ".join(_unique_text(exp_words)), "heard": " ".join(w["text"] for w in ww),
+                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad,
+                      **({"captionHidden": True} if hidden else {}),
+                      **({"background": [{key: b[key] for key in ("text", "start", "end", "db", "below", "inCaption")}
+                                         for b in bg["words"]]} if bg["words"] else {})})
+
     ratio = similarity(all_exp, all_heard)
     report["voiceSimilarity"] = round(ratio, 3)
     report["takes"] = takes
     report["voiceRecognition"] = recognition
+    report["voiceBackground"] = [{"take": t["id"], **b} for t in takes for b in t.get("background", [])]
     same = [t for t in recognition["reused"] if t not in recognition["equivalent"]]
     parts = ([f"reaproveitado: {', '.join(same)} (cache do áudio verificado)"] if same else []) + (
         [f"reaproveitado: {', '.join(recognition['equivalent'])} (áudio equivalente, deslocado ou a ±{NEAR_LSB} LSB)"]
@@ -508,6 +683,71 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
     if parts:
         adlib.log("reconhecimento de voz: " + " · ".join(parts))
     adlib.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
+
+
+def word_level(env: np.ndarray, step: float, start: float, end: float) -> float | None:
+    """Level (dB) of a word: 90th percentile of the envelope over its span (seconds from the start
+    of `env`). Whisper spans are loose (the first word starts ~0.3 s early), the p90 keeps the
+    voiced part."""
+    i0 = max(0, int(start / step))
+    i1 = min(len(env), max(i0 + 1, int(np.ceil(end / step))))
+    seg = env[i0:i1]
+    return float(np.percentile(seg, 90)) if len(seg) else None
+
+
+def background_flags(levels: list, below: float = BACKGROUND_DB, min_words: int = BACKGROUND_MIN_WORDS):
+    """(median level, [True for each word at least `below` dB under it]). None levels never count."""
+    valid = [x for x in levels if x is not None]
+    if len(valid) < min_words:
+        return None, [False] * len(levels)
+    med = float(np.median(valid))
+    return med, [x is not None and x <= med - below for x in levels]
+
+
+def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list:
+    """Level of every heard word, measured on the RAW audio of the take (the voice chain of
+    voice.wav gates and compresses, which shrinks the gap to a background voice); voice.wav when
+    the raw file cannot be read."""
+    try:
+        wav = adlib.extract_wav(str(build_take_source(k)), rv / "background16k.wav", k.start, k.end - k.start)
+        a, asr = adlib.read_wav(wav)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
+        a, asr = voice[int(round(k.out * sr)):int(round(k.out_end * sr))], sr
+    env = adlib.envelope(a, asr, BACKGROUND_STEP)
+    return [word_level(env, BACKGROUND_STEP, w["start"] - k.out, w["end"] - k.out) for w in ww]
+
+
+def background_of_take(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> dict:
+    """{"median": dB | None, "words": [{"i", "text", "start", "end", "db", "below", "inCaption"}]}:
+    heard words BACKGROUND_DB or more under the median word level of the take (voz de fundo)."""
+    if len(ww) < BACKGROUND_MIN_WORDS:
+        return {"median": None, "words": []}
+    levels = take_levels(k, ww, voice, sr, rv)
+    med, flags = background_flags(levels)
+    words = [{"i": i, "text": ww[i]["text"].strip(), "start": round(ww[i]["start"], 2), "end": round(ww[i]["end"], 2),
+              "db": round(levels[i], 1), "below": round(med - levels[i], 1), "inCaption": False}
+             for i, f in enumerate(flags) if f]
+    return {"median": med, "words": words}
+
+
+def drop_background(exp_words: list[dict], heard_words: list[dict], bg: list[dict], take_words: list[dict]):
+    """Expected and heard tokens without the background words. A caption token is dropped (and the
+    word marked inCaption) when it spells a background word and its time (take_words, the build's
+    aligned words) falls within BACKGROUND_SLACK s of it: the text then carries the other person's
+    word, which is what the editor must fix."""
+    idx = {b["i"] for b in bg}
+    heard = [h for h in heard_words if h.get("wi") not in idx]
+    toks = {b["i"]: [h["norm"] for h in heard_words if h.get("wi") == b["i"]] for b in bg}
+    drop = set()
+    for b in bg:
+        for n, w in enumerate(exp_words):
+            if n in drop or w["norm"] not in toks[b["i"]] or w["i"] >= len(take_words):
+                continue
+            tw = take_words[w["i"]]
+            if tw["start"] <= b["end"] + BACKGROUND_SLACK and tw["end"] >= b["start"] - BACKGROUND_SLACK:
+                drop.add(n)
+                b["inCaption"] = True
+    return [w for n, w in enumerate(exp_words) if n not in drop], heard
 
 
 class TakeClip:
@@ -632,10 +872,20 @@ def _decode_take(clip: TakeClip, silence: float, s0: float, k, hot: str, lang: s
     for w in ww:
         w["start"] += s0 - silence; w["end"] += s0 - silence
     ww = [w for w in words_in_take(ww, k.out, k.out_end) if adlib.norm(w["text"])]
-    heard_words = []
-    for w in ww:      # one Whisper "word" can hold two tokens ("e-mail" is one, "19h" too)
-        heard_words += [{**w, "norm": t} for t in norm_tokens(w["text"])]
+    # one Whisper "word" can hold several tokens ("1.500" spelled out); the words are read as one
+    # sequence, so "R$" and "30" in two Whisper words are still "trinta reais"
+    heard_words = [{**ww[i], "norm": t, "wi": i} for i, t in spoken_tokens([w["text"] for w in ww])]
     return ww, heard_words
+
+
+def _unique_text(words: list[dict]) -> list[str]:
+    """Caption text of expected tokens, one entry per caption word ("R$ 1.500", spelled as several
+    tokens, is shown once)."""
+    out, last = [], None
+    for w in words:
+        if w["i"] != last:
+            out.append(w["text"]); last = w["i"]
+    return out
 
 
 def _dedupe_text(words: list[dict]) -> list[str]:
@@ -779,16 +1029,40 @@ def check_safe_zones(ed, rects: dict | None, dests, report: dict):
     adlib.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
 
 
-def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict):
-    """Caption over the face or the neck (capface.py, the same check and lines as preview.py);
-    warnings only."""
+def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict, problems: list | None = None,
+                       strict: bool = False):
+    """Caption over the face or the neck (capface.py, the same check and lines as preview.py),
+    plus review/caption-face.png with the boxes of every sample. Warnings only, unless `strict`
+    (--strict-caption-face): then a caption over the head or the neck without
+    takes[].caption.faceChecked, or a check that could not run, is a problem and the run fails."""
     import capface
-    r = capface.check(ed, work, rects, dests)
+    sheet = work / "review" / "caption-face.png"
+    sheet.unlink(missing_ok=True)              # a sheet of an earlier run must not pass for this one
+    r = capface.check(ed, work, rects, dests, sheet=sheet)
     report["captionFace"] = r
     report["warnings"] += r["lines"]
     adlib.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))
     for line in r.get("confirmed") or []:
         adlib.log(line)
+    if strict:
+        fails = capface.strict_failures(r)
+        r["strict"] = {"failures": fails}
+        if problems is not None:
+            problems += [f"legenda × rosto (--strict-caption-face): {f}" for f in fails]
+
+
+def check_caption_contrast(ed, work: Path, rects: dict | None, dests, report: dict):
+    """Caption groups over a light or busy background of base.mp4 (capcontrast.py); warnings only."""
+    import capcontrast
+    try:
+        r = capcontrast.check(ed, work, rects, dests)
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
+        r = {"checked": False, "reason": str(e)[:200], "groups": [], "lines": []}
+    report["captionContrast"] = {k: v for k, v in r.items() if k != "lines"}
+    report["warnings"] += r["lines"]
+    bad = sum(1 for g in r["groups"] if g.get("issue"))
+    adlib.log("legenda × fundo: " + (f"{bad} de {len(r['groups'])} grupo(s) sobre fundo claro ou carregado" if r["checked"]
+                                    else f"não conferido ({r['reason']})"))
 
 
 def check_page_text(ed, rects: dict | None, report: dict):
@@ -827,17 +1101,31 @@ def check_style(ed, report: dict):
         report["warnings"].append(w)
 
 
+def take_kinds(ed) -> dict[str, str]:
+    """Take id -> kind of the source the take SHOWS (sources.<id>.kind, the picture source of a
+    cutaway). Only screens are listed: every other take is a camera take."""
+    return {k.id: "screen" for k in ed.takes if ed.is_screen(k)}
+
+
+def screen_hint(ed, k, flags: list[str]) -> str | None:
+    """Heuristic, never a classification: a take whose source has no declared kind and tonemap
+    "off" (how screen captures and site plates are usually declared) and that clips blacks or
+    whites may be a screen. The review only suggests declaring it; the take stays a camera take,
+    because a dark camera shot with tonemap off is a real exposure problem."""
+    src = ed.picture_source_of(k)
+    if src is None or src.kind_declared or src.tonemap != "off":
+        return None
+    if not any(f.startswith(("pretos estourados", "brancos estourados")) for f in flags):
+        return None
+    return f"se a fonte {src.id} é tela ou site, declare \"kind\": \"screen\" em sources.{src.id}"
+
+
 def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
     base = work / "base.mp4"
     src, source = (base, "base.mp4") if base.exists() else (video, "entrega (com interface)")
-    # takes that show a site source (sources.<id>.kind "site") are a screen, not a shot: white pages and
-    # flat colours would flag luma, whites and saturation against the presenter's takes
-    screens = sorted(k.id for k in ed.takes if getattr(ed.sources.get(k.video_source), "kind", None) == "site")
-    takes = [t for t in timing["takes"] if t["id"] not in screens] if screens else timing["takes"]
     try:
-        c = qc.color_report(src, takes, ed.fps, source)
-        if screens:
-            c["screens"] = screens
+        # screen takes (sources.<id>.kind "screen" or "site", adlib.SCREEN_KINDS) stay out of medians and flags
+        c = qc.color_report(src, timing["takes"], ed.fps, source, take_kinds(ed))
     except RuntimeError as e:
         report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
         report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")
@@ -845,23 +1133,48 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
     report["color"] = c
     if c.get("cast"):
         report["warnings"].append(c["cast"])
+    takes = {k.id: k for k in ed.takes}
     for t in c["takes"]:
         if t["flags"]:
-            report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}")
-    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" for t in c["takes"])
+            hint = screen_hint(ed, takes[t["id"]], t["flags"]) if t["id"] in takes else None
+            report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}" + (f" ({hint})" if hint else ""))
+    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" + (" tela" if t.get("kind") == "screen" else "")
+                                           for t in c["takes"])
               + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))
 
 
+def music_of_delivery(ed, work: Path, warnings: list | None = None) -> tuple[Path, dict, str]:
+    """(music stem, mix settings, where they came from) of the delivery under review. `music.py
+    apply` remixes into its own folder and writes the additive `music` (path relative to the work
+    folder) and `mix` (the settings of that mix) into stems/stems.json; the voice/music gap must
+    be measured on that track, not on the <work>/music.wav of the build. Without the field (a plain
+    build, older workspaces) it is <work>/music.wav and the edit's `mix`, as before; a `music` that
+    points at a missing file falls back to them with a warning."""
+    doc = load_stems(work)
+    rel = doc.get("music") if doc else None
+    if isinstance(rel, str) and rel.strip():
+        p = Path(rel)
+        p = p if p.is_absolute() else work / p
+        if p.is_file():
+            stem_mix = doc.get("mix") if isinstance(doc.get("mix"), dict) else {}
+            return p, {**mix_settings(ed.data), **stem_mix}, "stems/stems.json"
+        if warnings is not None:
+            warnings.append(f"stems/stems.json aponta a trilha {rel}, que não existe; voz × trilha medida em music.wav")
+    return work / "music.wav", mix_settings(ed.data), "music.wav"
+
+
 def check_audio_gap(ed, work: Path, rv: Path, report: dict):
-    voice, music = work / "voice.wav", work / "music.wav"
+    voice = work / "voice.wav"
+    music, mix, music_from = music_of_delivery(ed, work, report["warnings"])
     a = report.setdefault("audio", {"lufs": report.get("lufs"), "truePeak": report.get("truePeak")})
     if not (voice.exists() and music.exists()):
-        a["voiceMusic"] = {"music": None, "reason": "voice.wav/music.wav ausentes"}
+        a["voiceMusic"] = {"music": None, "reason": f"voice.wav/{music.name} ausentes"}
         return
-    mix = mix_settings(ed.data)
     vb, mb = qc.render_buses(voice, music, voice_music_filter(mix), rv / "buses")
     gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb))
     gap["musicDb"] = mix["musicDb"]
+    if music_from != "music.wav":
+        gap["musicFile"] = str(music)         # additive: only when stems.json names the remix's track
     a["voiceMusic"] = gap
     if gap.get("medianDb") is not None and gap["medianDb"] < qc.GAP_MIN:
         report["warnings"].append(f"trilha {gap['medianDb']:.1f} dB sob a voz (mediana enquanto a voz fala; alvo >= {qc.GAP_MIN:.0f} dB): "
@@ -882,6 +1195,9 @@ def main():
     ap.add_argument("--summary", action="store_true", help="print only the compact QC table; full log in review/review.log")
     ap.add_argument("--destinations", help="safe zones to check, e.g. reels,tiktok (default: the edit's destinations)")
     ap.add_argument("--hook", help="review a hook version (edit.json hooks[]); its folder is WORK/hooks/<id>")
+    ap.add_argument("--strict-caption-face", action="store_true",
+                    help="exit with an error when the caption covers the head or the neck in a take without "
+                         "takes[].caption.faceChecked (default: a warning)")
     args = ap.parse_args()
     ed = adlib.load_edit(args.edit, hook=args.hook)
     work = Path(args.work).resolve()
@@ -889,16 +1205,36 @@ def main():
         work = work / "hooks" / ed.hook["id"]
     rv = work / "review"; rv.mkdir(parents=True, exist_ok=True)
     if not args.summary:
-        return run_review(ed, work, rv, args)
-    with open(rv / "review.log", "w", encoding="utf-8") as logf, contextlib.redirect_stdout(logf):
         report = run_review(ed, work, rv, args)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # Windows consoles default to cp1252
-    print(qc.format_summary(report))
-    print(f"(log completo: {rv / 'review.log'}; dados: {rv / 'review.json'})")
+    else:
+        with open(rv / "review.log", "w", encoding="utf-8") as logf, contextlib.redirect_stdout(logf):
+            report = run_review(ed, work, rv, args)
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # Windows consoles default to cp1252
+        print(qc.format_summary(report))
+        print(f"(log completo: {rv / 'review.log'}; dados: {rv / 'review.json'})")
+    strict_exit(report)
+    return report
+
+
+def strict_exit(report: dict) -> None:
+    """--strict-caption-face: exit 1 when the caption × face check failed (capface.strict_failures)."""
+    fails = ((report.get("captionFace") or {}).get("strict") or {}).get("failures")
+    if fails:
+        raise SystemExit("legenda × rosto (--strict-caption-face) reprovada:\n- " + "\n- ".join(fails))
 
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
+
+
+def load_stems(work: Path) -> dict | None:
+    """<work>/stems/stems.json when it is a clipforge.vertical-ad-stems v1 object, else None."""
+    try:
+        doc = json.loads((work / "stems" / "stems.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ok = isinstance(doc, dict) and doc.get("schema") == STEMS_SCHEMA and doc.get("version") == 1
+    return doc if ok else None
 
 
 def delivered_video(ed, work: Path) -> tuple[Path, str]:
@@ -908,13 +1244,8 @@ def delivered_video(ed, work: Path) -> tuple[Path, str]:
     (09/12): `build.py --output 002 ...` and the summary still said «QC 001 - ...», because the
     review read edit.json `output`. Without a usable receipt (older workspaces, a missing file) the
     edit's `output` is used, as before."""
-    sp = work / "stems" / "stems.json"
-    try:
-        doc = json.loads(sp.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        doc = None
-    ok = isinstance(doc, dict) and doc.get("schema") == STEMS_SCHEMA and doc.get("version") == 1
-    if ok and isinstance(doc.get("output"), str) and doc["output"]:
+    doc = load_stems(work)
+    if doc and isinstance(doc.get("output"), str) and doc["output"]:
         out = Path(doc["output"])
         if out.is_file():
             return out.resolve(), "stems/stems.json"
@@ -981,7 +1312,11 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         advice = safearea.caption_advice(ed, work, dests, report["safeZones"]["violations"])
         report["safeZones"]["captionFit"] = advice
         report["warnings"] += advice
-    check_caption_face(ed, work, rects, dests, report)
+    import capstyle                        # groups over captions.maxWords, same lines as preview.py
+    report["captionGroups"], group_lines = capstyle.max_words_report(ed, work)
+    report["warnings"] += group_lines
+    check_caption_face(ed, work, rects, dests, report, problems, getattr(args, "strict_caption_face", False))
+    check_caption_contrast(ed, work, rects, dests, report)
     check_page_text(ed, rects, report)
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)
@@ -1001,7 +1336,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
     write_json_atomic(rv / "listen.json", queue)
     report["problems"] = problems
     report["listening"] = {"path": str(rv / "listen.json"), "total": len(items), "pending": sum(not it["resolved"] for it in items)}
-    report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png") if (rv / f).exists()]
+    report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png", "caption-face.png") if (rv / f).exists()]
     write_json_atomic(rv / "review.json", report)
     for it in queue["items"]:
         adlib.log(f"listen {it['id']:<16} {it['start']:6.2f}-{it['end']:6.2f} {'ok ' if it['resolved'] else '...'} "

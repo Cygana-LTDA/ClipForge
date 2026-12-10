@@ -18,8 +18,12 @@ uses, and tiles them into <work>/review/preview.png with:
 Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.py: the frames
 stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
 the same captions, cards, CTA and end-card text outside a destination's safe area; a caption
-overflow also gets a suggested break (renderer/capfit.js). All of it goes to preview.json
-(`safeZones`), and so do the caption-over-face/neck warnings (`captionFace`).
+overflow also gets a suggested break (renderer/capfit.js), and any other element the largest box
+allowed at its height («em y 860–1240: x 120–760», safearea.free_boxes). All of it goes to
+preview.json (`safeZones`, with `freeBoxes`), and so do the caption-over-face/neck warnings
+(`captionFace`) and the punch-in check (`punchIn`, capface.punch_in): a takes[].zoom that pushes
+the estimated head out of the frame is reported with the largest zoom that keeps it. It only
+warns; the render is not changed.
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -425,9 +429,16 @@ def main():
     all_rects = safearea.load_rects(ed, work, rv, zone_warnings, RENDERER)
     violations, zone_lines = safearea.check(ed, all_rects, dests) if all_rects is not None else ([], [])
     caption_fit = safearea.caption_advice(ed, work, dests, violations) if all_rects is not None else []
+    # the largest box allowed at the height of each card that leaves the safe area (2026-12-09)
+    free = safearea.free_boxes(all_rects, violations, dests, ed.fps) if all_rects is not None else []
     for line in zone_warnings:
         adlib.log("! " + line)
-    for line in zone_lines + caption_fit:
+    for line in zone_lines + caption_fit + safearea.free_box_lines(free):
+        adlib.log("prévia: " + line)
+    # caption groups over captions.maxWords (`|` groups are never split by the words stage)
+    import capstyle
+    group_words, group_lines = capstyle.max_words_report(ed, work)
+    for line in group_lines:
         adlib.log("prévia: " + line)
 
     # caption over the face or the neck (capface.py), on a few frames of base.mp4 per take
@@ -438,6 +449,12 @@ def main():
     if not face_report["checked"]:
         adlib.log(f"! legenda × rosto não conferida: {face_report['reason']}")
     for line in face_report["lines"] + face_report.get("confirmed", []):
+        adlib.log("prévia: " + line)
+    # punch-in × head (capface.punch_in): IRISAC 09/12, zoom 1.12 on R7 cut the top of the head
+    punch = capface.punch_in(ed, work)
+    if not punch["checked"]:
+        adlib.log(f"! punch-in × cabeça não conferido: {punch['reason']}")
+    for line in punch["lines"]:
         adlib.log("prévia: " + line)
     marks = None
     if all_rects is not None:
@@ -478,8 +495,10 @@ def main():
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
               "browserSessions": summary.get("sessions"),
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
-                            "violations": violations, "captionFit": caption_fit},
+                            "violations": violations, "captionFit": caption_fit, "freeBoxes": free},
               "captionFace": face_report,
+              "punchIn": punch,
+              "captionGroups": group_words,
               "redact": [{"frame": e["frame"], "boxes": [{"mode": m, "box": list(b)} for m, b in ms]}
                          for e, ms in zip(entries, redact) if ms]}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")

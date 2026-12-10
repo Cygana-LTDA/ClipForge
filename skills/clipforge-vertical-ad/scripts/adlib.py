@@ -265,6 +265,14 @@ MAIN_SOURCE_ID = "main"
 # Source and take ids (contract v2, same regex as ClipForge.Core VerticalAdNames.IsIdentifier).
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 TONEMAPS = ("auto", "on", "off")
+# sources.<id>.kind (2026-12-10): what the source shows. "camera" (the default) is a filmed shot;
+# "screen" is a screen capture or a plate built from one (a site, a panel). The review leaves
+# screen takes out of the colour median and of the clipping/saturation/white warnings (a dark
+# site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen. "site" is a
+# page the build records scrolling with renderer/site.cjs (validate_site_source): a screen too.
+SOURCE_KINDS = ("camera", "screen", "site")
+SCREEN_KINDS = ("screen", "site")
+DEFAULT_SOURCE_KIND = "camera"
 # Defaults of the base plate when `frame` omits a field. They predate v2 (build.py v1 used
 # fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
 FRAME_DEFAULTS = {"scale": 1.2, "cropX": 0, "cropY": 220, "face": [648, 690]}
@@ -279,10 +287,11 @@ class Source:
     file: str
     path: Path
     tonemap: str
-    # sources.<id>.kind (2026-12-10): None for a raw file; "site" for a page that build.py records
-    # scrolling with renderer/site.cjs (validate_site_source). `site` holds its spec and `path` the
-    # cached video (site_video_path); `file` is the url.
-    kind: str | None = None
+    # "camera" | "screen" | "site" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too).
+    # A "site" is a page build.py records scrolling with renderer/site.cjs (validate_site_source):
+    # `site` holds its spec, `path` the cached video (site_video_path) and `file` the url.
+    kind: str = DEFAULT_SOURCE_KIND
+    kind_declared: bool = False
     site: dict | None = None
 
 
@@ -326,6 +335,9 @@ class Take:
     # who looked at the frames and found the caption clear of the face; capface.py then reports the
     # take as checked instead of warning. Kept out of `caption`, so it never reaches the overlay.
     face_checked: dict | None = None
+    # takes[].caption.hide (capstyle.split_take_caption): no caption in this take (speech read from a
+    # screen or a bubble). The overlay stage drops its groups; the voice review still uses `text`.
+    caption_hidden: bool = False
 
     @property
     def video_source(self) -> str:
@@ -389,6 +401,15 @@ class Edit:
     def source_of(self, k: Take) -> Source:
         return self.sources[k.source]
 
+    def picture_source_of(self, k: Take) -> Source | None:
+        """Source of what the take SHOWS (takes[].picture when it is a cutaway), None without one."""
+        return self.sources.get(k.video_source)
+
+    def is_screen(self, k: Take) -> bool:
+        """True when the picture of the take comes from a source declared as a screen (SCREEN_KINDS)."""
+        s = self.picture_source_of(k)
+        return s is not None and s.kind in SCREEN_KINDS
+
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -434,6 +455,22 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")
+    if "scenes" in d:
+        validate_scenes(d["scenes"])
+
+
+def validate_scenes(v) -> dict:
+    """edit.json `scenes` (2026-12-10, v1 and v2): {"fitSafe": true|false}. With fitSafe the overlay
+    stage loads renderer/fitsafe.js, which keeps the cards of the Scenes library inside the safe area
+    of the destinations. Mirrored by VerticalAdEditContract (scenes.fitSafe)."""
+    if not isinstance(v, dict):
+        raise ValueError("edit.json scenes must be an object {\"fitSafe\": true}")
+    unknown = sorted(set(v) - {"fitSafe"})
+    if unknown:
+        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe")
+    if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
+        raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
+    return v
 
 
 OVERLAY_DATA_MAX = 64
@@ -636,8 +673,7 @@ def _json_pairs(dups: dict):
     return hook
 
 
-# sources.<id>.kind. Only "site" on this branch; the review theme adds "camera" and "screen" to the same enum.
-SOURCE_KINDS = ("site",)
+# sources.<id>.kind "site" (SOURCE_KINDS)
 SITE_VIEWPORTS = ("mobile",)
 SITE_KEYS = ("kind", "url", "viewport", "scroll", "targets", "still")
 SITE_MAX_KEYS = 50
@@ -733,7 +769,8 @@ def site_video_path(spec: dict) -> Path:
 
 
 def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
-    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?}}. Validated, never repaired.
+    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?, "kind": "camera|screen"?}}.
+    Validated, never repaired.
     File existence is not checked here (the app lists missing files; the build stages fail on use)."""
     if "source" in d:
         raise ValueError("edit.json v2 must not have a top-level `source`; declare every raw file in `sources`")
@@ -749,13 +786,14 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
             raise ValueError(f"edit.json sources: invalid id {sid!r}; ids must match {ID_RE.pattern}")
         if not isinstance(s, dict):
             raise ValueError(f"edit.json sources.{sid} must be an object {{\"file\": \"...\"}}")
-        if "kind" in s:
-            if s["kind"] not in SOURCE_KINDS:
-                raise ValueError(f"edit.json sources.{sid}.kind must be one of {', '.join(SOURCE_KINDS)}, got {s['kind']!r}")
+        kind = s.get("kind", DEFAULT_SOURCE_KIND)
+        if not isinstance(kind, str) or kind not in SOURCE_KINDS:
+            raise ValueError(f"edit.json sources.{sid}.kind must be one of {', '.join(SOURCE_KINDS)}, got {kind!r}")
+        if kind == "site":
             spec = validate_site_source(sid, s, ed_dir)
-            out[sid] = Source(sid, spec["url"], site_video_path(spec), "off", "site", spec)
+            out[sid] = Source(sid, spec["url"], site_video_path(spec), "off", kind="site", kind_declared=True, site=spec)
             continue
-        unknown = sorted(set(s) - {"file", "tonemap"})
+        unknown = sorted(set(s) - {"file", "tonemap", "kind"})
         if unknown:
             raise ValueError(f"edit.json sources.{sid}: unknown field(s) {', '.join(unknown)}")
         f = s.get("file")
@@ -765,7 +803,7 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
         if tm not in TONEMAPS:
             raise ValueError(f"edit.json sources.{sid}.tonemap must be one of {', '.join(TONEMAPS)}, got {tm!r}")
         q = Path(f)
-        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm)
+        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm, kind, "kind" in s)
     return out
 
 
@@ -1094,7 +1132,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             # it only changes the overlay page. A take without speech has no caption to place.
             if k.audio != "voice":
                 raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so it has no `caption` to place")
-            k.caption, k.face_checked = capstyle.split_face_checked(t["caption"], f"take {k.id} caption")
+            k.caption, k.face_checked, k.caption_hidden = capstyle.split_take_caption(t["caption"], f"take {k.id} caption")
         if version == 2:
             sid = t.get("source")
             if not isinstance(sid, str) or not sid:

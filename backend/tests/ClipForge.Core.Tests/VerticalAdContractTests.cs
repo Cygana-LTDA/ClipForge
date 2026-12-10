@@ -94,6 +94,10 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     [InlineData("edit-v2-invalid-face-checked-true.json", "invalid_type", "$.takes[0].caption.faceChecked")]
     [InlineData("edit-v2-invalid-face-checked-global.json", "unknown_property", "$.captions.style.faceChecked")]
     [InlineData("edit-v2-invalid-face-checked-missing-by.json", "missing_property", "$.takes[1].caption.faceChecked.by")]
+    // capstyle.split_take_caption: hide is true or false, only per take, and alone when true.
+    [InlineData("edit-v2-invalid-caption-hide-with-style.json", "caption_hide_with_style", "$.takes[0].caption.hide")]
+    [InlineData("edit-v2-invalid-caption-hide-null.json", "invalid_type", "$.takes[0].caption.hide")]
+    [InlineData("edit-v2-invalid-caption-hide-global.json", "unknown_property", "$.captions.style.hide")]
     // adlib.validate_logo: the name of a logo of the kit; onDark is the kit's rule, not a logo.
     [InlineData("edit-v2-invalid-logo.json", "invalid_logo", "$.logo")]
     public void Invalid_edits_are_rejected_with_an_explicit_error(string fixture, string code, string path)
@@ -135,6 +139,21 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         // the same style without the check reads as before
         var style = VerticalAdEditContract.Parse(Read("edit-v2-caption-style.json")).Require();
         Assert.Equal(style.Takes[0].Caption, edit.Takes[0].Caption! with { FaceChecked = null });
+    }
+
+    [Fact]
+    public void Caption_hide_is_read_per_take()
+    {
+        // IRISAC "O desconto das duas" (09/12): the speech was read from a chat bubble on screen, and the caption of those
+        // takes was hidden by hand in timeline.js. takes[].caption.hide says it in the edit.
+        var edit = VerticalAdEditContract.Parse(Read("edit-v2-caption-hide.json")).Require();
+
+        Assert.Equal(new VerticalAdCaptionStyle(null, null, null, null, null, Hide: true), edit.Takes[0].Caption);
+        Assert.Equal(new VerticalAdCaptionStyle(1205, null, null, null), edit.Takes[1].Caption);
+        Assert.False(edit.Takes[1].Caption!.Hide);
+        // without the field nothing changes
+        var style = VerticalAdEditContract.Parse(Read("edit-v2-caption-style.json")).Require();
+        Assert.All(style.Takes, take => Assert.False(take.Caption?.Hide ?? false));
     }
 
     [Theory]

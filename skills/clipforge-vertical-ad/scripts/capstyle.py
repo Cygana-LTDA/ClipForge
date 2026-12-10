@@ -25,6 +25,12 @@ Fields (all optional; an absent field keeps the template or the scene.css value)
 `takes[].caption.faceChecked` ({"by", "at", "note"?}) is not a style: split_face_checked takes it
 out before validation and capface.py reports the take as checked instead of warning.
 
+`takes[].caption.hide` (true/false) hides the caption of one take: the overlay stage drops its
+groups from overlay/captions.js (drop_hidden), so engine.js shows no caption there, the probe
+measures none, and the safe-zone and caption-over-face checks have nothing to check in it. For
+speech read from a screen or a chat bubble (IRISAC «O desconto das duas», 09/12: hidden by hand in
+timeline.js). The take text stays the approved speech: review.py still compares the voice with it.
+
 build.py's overlay stage resolves the fields per caption group (resolve/apply_to_caps) and writes
 them as ``s`` into overlay/captions.js only when the edit has any of them, so edits without the
 fields render byte-identically (timing.js and captions.js unchanged, engine.js does not touch the
@@ -69,7 +75,8 @@ def validate_style(st, where: str) -> dict:
         raise ValueError(f"{where} must be an object {{y, size, outline, shadow}}")
     unknown = sorted(set(st) - set(STYLE_KEYS))
     if unknown:
-        hint = " (faceChecked only exists in takes[].caption)" if "faceChecked" in unknown else ""
+        per_take = [x for x in ("faceChecked", "hide") if x in unknown]
+        hint = f" ({' and '.join(per_take)} only exist{'s' if len(per_take) == 1 else ''} in takes[].caption)" if per_take else ""
         raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(STYLE_KEYS)}{hint}")
     if "y" in st and not _in(st["y"], *Y_RANGE):
         raise ValueError(f"{where}.y must be the caption centre in output pixels, {Y_RANGE[0]:.0f}-{Y_RANGE[1]:.0f}, got {st['y']!r}")
@@ -228,3 +235,79 @@ def split_face_checked(st, where: str) -> tuple[dict, dict | None]:
         fc = validate_face_checked(st["faceChecked"], f"{where}.faceChecked")
         return validate_style({k: v for k, v in st.items() if k != "faceChecked"}, where), fc
     return validate_style(st, where), None
+
+
+# ---------------------------------------------------------------- takes[].caption.hide
+
+def split_take_caption(st, where: str) -> tuple[dict, dict | None, bool]:
+    """takes[].caption -> (style, faceChecked or None, hide). `hide` is true or false (false is the
+    same as leaving it out); with true, a style or a faceChecked next to it is an error, because
+    nothing is drawn to place or to check."""
+    hide = False
+    if isinstance(st, dict) and "hide" in st:
+        hide = st["hide"]
+        if not isinstance(hide, bool):
+            raise ValueError(f"{where}.hide must be true or false, got {hide!r}")
+        st = {k: v for k, v in st.items() if k != "hide"}
+        if hide and st:
+            raise ValueError(f"{where}: hide: true hides the caption of the take, so {', '.join(sorted(st))} "
+                             "has nothing to place or check; remove it")
+    style, fc = split_face_checked(st, where)
+    return style, fc, hide
+
+
+def hidden_takes(ed) -> set[str]:
+    """Ids of the takes whose caption is hidden (takes[].caption.hide)."""
+    return {k.id for k in ed.takes if getattr(k, "caption_hidden", False)}
+
+
+def drop_hidden(ed, caps: list[dict]) -> list[dict]:
+    """Caption groups without those of hidden takes (the take of a group is the one of its first
+    word, as in apply_to_caps)."""
+    hidden = hidden_takes(ed)
+    if not hidden:
+        return caps
+    out = []
+    for g in caps:
+        k = take_at(ed, g["w"][0][1]) if g.get("w") else None
+        if k is None or k.id not in hidden:
+            out.append(g)
+    return out
+
+
+# ---------------------------------------------------------------- groups over captions.maxWords
+
+def max_words(ed) -> int:
+    return int((ed.data.get("captions") or {}).get("maxWords", 3))
+
+
+def groups_over_max_words(ed, caps: list[dict]) -> list[dict]:
+    """Caption groups with more words than captions.maxWords: [{take, words, text}]. The words
+    stage applies maxWords only to takes without `|` marks; a marked group (and a take text with
+    no `|`, which is one group per sentence) is kept whole, so approved renders never change.
+    Cygana frente A (07/12): «que eu me sinto» went out with 4 words and nothing said so."""
+    limit, out = max_words(ed), []
+    for g in caps:
+        n = len(g.get("w") or [])
+        if n > limit:
+            k = take_at(ed, g["w"][0][1])
+            out.append({"take": k.id if k is not None else None, "words": n, "text": " ".join(w[0] for w in g["w"])})
+    return out
+
+
+def max_words_report(ed, work) -> tuple[dict, list[str]]:
+    """({maxWords, over}, warning lines) for preview.py and review.py, from the groups drawn
+    (overlay/captions.js: after caption.hide and fitSafe), else the words stage's captions.js.
+    Never changes a file: break the group with `|` in the take text, or raise maxWords."""
+    import json
+    from pathlib import Path
+    work = Path(work)
+    path = next((p for p in (work / "overlay" / "captions.js", work / "captions.js") if p.exists()), None)
+    if path is None:
+        return {"maxWords": max_words(ed), "checked": False, "over": []}, []
+    text = path.read_text(encoding="utf-8")
+    over = groups_over_max_words(ed, json.loads(text.split("=", 1)[1].strip().rstrip(";")))
+    lines = [f"{o['take'] or '?'}: grupo de legenda «{o['text']}» com {o['words']} palavras, acima de "
+             f"captions.maxWords ({max_words(ed)}); grupos marcados com | não são divididos: quebre com | no "
+             "text do trecho ou aceite" for o in over]
+    return {"maxWords": max_words(ed), "checked": True, "over": over}, lines

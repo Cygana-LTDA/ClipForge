@@ -19,12 +19,10 @@ public sealed record VerticalAdFrame(double Scale, int CropX, int CropY, double 
 /// <summary>Per-take frame (v2 only). Each field present replaces the global one; absent fields inherit it.</summary>
 public sealed record VerticalAdFrameOverride(double? Scale, int? CropX, int? CropY, double? FaceX, double? FaceY);
 
-/// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.</summary>
-/// <summary>
-/// One entry of <c>sources</c>. A raw file has <see cref="Kind"/> null. A site (<c>"kind": "site"</c>, 2026-12-10) is a
-/// page build.py records scrolling with <c>renderer/site.cjs</c>: <see cref="File"/> is its url as written, and
-/// <see cref="Site"/> holds the recording spec. The video lives in the Skill's media cache, never next to the edit.
-/// </summary>
+/// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.
+/// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source). A site
+/// (<c>"kind": "site"</c>, 2026-12-10) is a page build.py records scrolling with <c>renderer/site.cjs</c>: <see cref="File"/>
+/// is its url as written and <see cref="Site"/> holds the recording spec; the video lives in the Skill's media cache.</summary>
 public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null, VerticalAdSiteSource? Site = null);
 
 /// <summary><c>sources.&lt;id&gt;</c> with <c>"kind": "site"</c> (adlib.validate_site_source).</summary>
@@ -67,9 +65,12 @@ public sealed record VerticalAdRedactionKey(double At, double X, double Y, doubl
 /// Caption placement and style (<c>captions.style</c> default and <c>takes[].caption</c> per take; capstyle.py),
 /// v1 and v2. <see cref="Y"/> is the output row of the caption line's vertical centre (template: 1180). Absent
 /// fields are null and keep the template or scene.css value; a take's field replaces the default's.
+/// <para><see cref="Hide"/> (<c>takes[].caption.hide</c>, only per take; capstyle.split_take_caption): no caption in the
+/// take, for speech read from a screen or a chat bubble. The overlay drops the take's caption groups and the voice
+/// review still compares the take text; with <c>true</c>, no other field may be set.</para>
 /// </summary>
 public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
-    VerticalAdFaceCheck? FaceChecked = null);
+    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false);
 
 /// <summary>
 /// <c>takes[].caption.faceChecked</c> (only per take; capstyle.validate_face_checked): who looked at the take's frames
@@ -161,12 +162,19 @@ public sealed record VerticalAdEdit(
     IReadOnlyList<VerticalAdHook> Hooks,
     bool CaptionsFitSafe = false,
     VerticalAdCaptionStyle? CaptionStyle = null,
-    string? Logo = null)
+    string? Logo = null,
+    bool ScenesFitSafe = false)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
     /// <summary>Effective tonemap of a source: its own value in v2, else the top-level one ("padrão = topo").</summary>
     public string TonemapOf(VerticalAdSource source) => source.Tonemap ?? Tonemap;
+
+    /// <summary>Effective kind of a source (adlib.Source.kind): its own value, else "camera".</summary>
+    public static string KindOf(VerticalAdSource source) => source.Kind ?? VerticalAdEditContract.DefaultSourceKind;
+
+    /// <summary>True when the source shows a screen (adlib.SCREEN_KINDS): review.py leaves its takes out of the colour median.</summary>
+    public static bool IsScreen(VerticalAdSource source) => VerticalAdEditContract.ScreenSourceKinds.Contains(KindOf(source));
 }
 
 /// <summary>Output-time layout of the edit, frame-exact like <c>adlib.load_edit</c>.</summary>
@@ -181,6 +189,10 @@ public static class VerticalAdEditContract
     public const int MaximumCharacters = 4 * 1024 * 1024;
     private static readonly int[] Versions = [1, 2];
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
+    /// <summary><c>sources.&lt;id&gt;.kind</c> (adlib.SOURCE_KINDS); <see cref="ScreenSourceKinds"/> mirrors adlib.SCREEN_KINDS.</summary>
+    public static readonly string[] SourceKinds = ["camera", "screen", "site"];
+    public static readonly string[] ScreenSourceKinds = ["screen", "site"];
+    public const string DefaultSourceKind = "camera";
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
     public static readonly string[] Variants = ["ad", "organic"];
     /// <summary><c>takes[].audio</c> (adlib.TAKE_AUDIO): voice (default), ambient or mute B-roll without speech.</summary>
@@ -205,14 +217,13 @@ public static class VerticalAdEditContract
     private const int RedactMaxRegions = 8;   // adlib.REDACT_MAX_REGIONS
     private const int RedactMaxKeys = 120;    // adlib.REDACT_MAX_KEYS
     private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
-    // takes[].caption also takes faceChecked; captions.style does not (it would silence takes nobody looked at)
-    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked"];
+    // takes[].caption also takes faceChecked and hide; captions.style does not (it would silence or hide takes nobody
+    // looked at)
+    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked", "hide"];
     private static readonly string[] FaceCheckKeys = ["by", "at", "note"];
     private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
-    private static readonly string[] SourceKeys = ["file", "tonemap"];
-    /// <summary><c>adlib.SOURCE_KINDS</c>. The review theme adds camera and screen to the same enum.</summary>
-    public static readonly string[] SourceKinds = ["site"];
+    private static readonly string[] SourceKeys = ["file", "tonemap", "kind"];
     private static readonly string[] SiteSourceKeys = ["kind", "url", "viewport", "scroll", "targets", "still"];
     private static readonly string[] SiteKeyKeys = ["t", "y", "text", "offset"];
     private static readonly string[] SiteTargetKeys = ["name", "selector", "text"];
@@ -309,6 +320,7 @@ public static class VerticalAdEditContract
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
         var logo = ReadLogo(reader, root);
+        var scenesFitSafe = ReadScenesFitSafe(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
@@ -401,7 +413,7 @@ public static class VerticalAdEditContract
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
             music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
-            logo);
+            logo, scenesFitSafe);
     }
 
     /// <summary>
@@ -450,6 +462,32 @@ public static class VerticalAdEditContract
             return null;
         }
         return logo;
+    }
+
+    /// <summary>
+    /// <c>scenes</c> (2026-12-10, v1 and v2): <c>{"fitSafe": true|false}</c>. With fitSafe the overlay stage loads
+    /// renderer/fitsafe.js, which keeps the Scenes cards inside the safe area of the destinations. Strict like
+    /// <c>adlib.validate_scenes</c>: the object itself, unknown keys and a non-boolean fitSafe (null included) are errors.
+    /// </summary>
+    private static bool ReadScenesFitSafe(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("scenes", out var scenes)) return false;
+        if (scenes.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", "$.scenes", "scenes deve ser um objeto {\"fitSafe\": true}.");
+            return false;
+        }
+        var fitSafe = false;
+        foreach (var property in scenes.EnumerateObject())
+        {
+            if (property.Name != "fitSafe")
+                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe.");
+            else if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                fitSafe = property.Value.GetBoolean();
+            else
+                reader.Error("invalid_type", "$.scenes.fitSafe", "scenes.fitSafe deve ser true ou false.");
+        }
+        return fitSafe;
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)
@@ -614,12 +652,6 @@ public static class VerticalAdEditContract
     private static VerticalAdSiteSource? ReadSiteSource(ContractReader reader, JsonElement source, string path)
     {
         var errors = reader.Errors.Count;
-        var kind = source.GetProperty("kind");
-        if (kind.ValueKind != JsonValueKind.String || !SourceKinds.Contains(kind.GetString()))
-        {
-            reader.Error("invalid_source_kind", path + ".kind", $"Use um destes valores: {string.Join(", ", SourceKinds)}.");
-            return null;
-        }
         RejectUnknownProperties(reader, source, path, SiteSourceKeys);
         var url = reader.RequiredString(source, "url", path + ".url", 2000);
         if (url is not null && !IsSiteUrl(url.Trim()))
@@ -755,13 +787,24 @@ public static class VerticalAdEditContract
                 reader.Error("invalid_type", path, "Cada fonte deve ser um objeto com file.");
                 continue;
             }
-            if (ContractReader.Has(property.Value, "kind"))
+            // kind (2026-12-10): camera (default), screen or site; null and unknown values are errors, like tonemap.
+            string? kind = null;
+            if (property.Value.TryGetProperty("kind", out var kindValue))
+            {
+                kind = reader.ReadString(kindValue, path + ".kind", 40, allowNull: false);
+                if (kind is not null && !SourceKinds.Contains(kind))
+                {
+                    reader.Error("invalid_value", path + ".kind", $"Use um destes valores: {string.Join(", ", SourceKinds)}.");
+                    kind = null;
+                }
+            }
+            if (kind == "site")
             {
                 if (ReadSiteSource(reader, property.Value, path) is { } site)
                     sources.Add(new(property.Name, site.Url, "off", "site", site));
                 continue;
             }
-            // adlib._load_sources: only file and tonemap; a typo would otherwise be ignored by the render.
+            // adlib._load_sources: only file, tonemap and kind; a typo would otherwise be ignored by the render.
             RejectUnknownProperties(reader, property.Value, path, SourceKeys);
             var file = reader.RequiredString(property.Value, "file", path + ".file", 1000);
             // Absent tonemap inherits the top-level one; an explicit null is not "absent" for the Skill (it is
@@ -776,7 +819,7 @@ public static class VerticalAdEditContract
                     tonemap = null;
                 }
             }
-            if (file is not null) sources.Add(new(property.Name, file, tonemap));
+            if (file is not null) sources.Add(new(property.Name, file, tonemap, kind));
         }
         if (sources.Count == 0 && reader.Errors.All(error => !error.Path.StartsWith("$.sources", StringComparison.Ordinal)))
             reader.Error("missing_sources", "$.sources", "Declare ao menos uma fonte.");
@@ -1264,6 +1307,17 @@ public static class VerticalAdEditContract
             return null;
         }
         RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
+        var hide = false;
+        if (perTake && element.TryGetProperty("hide", out var hideValue))
+        {
+            if (hideValue.ValueKind is JsonValueKind.True or JsonValueKind.False) hide = hideValue.GetBoolean();
+            else reader.Error("invalid_type", path + ".hide", "hide deve ser true ou false.");
+            // capstyle.split_take_caption: a hidden caption has nothing to place or check
+            var others = element.EnumerateObject().Select(property => property.Name).Where(name => name != "hide").ToList();
+            if (hide && others.Count > 0)
+                reader.Error("caption_hide_with_style", path + ".hide",
+                    $"Com hide: true o trecho fica sem legenda; tire {string.Join(", ", others)}.");
+        }
         var faceChecked = perTake && element.TryGetProperty("faceChecked", out var faceCheckedValue)
             ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
@@ -1304,7 +1358,7 @@ public static class VerticalAdEditContract
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
-        return new(y, size, outline, shadow, faceChecked);
+        return new(y, size, outline, shadow, faceChecked, hide);
     }
 
     /// <summary>capstyle.validate_face_checked: <c>{by, at, note?}</c>, <c>at</c> a calendar date <c>YYYY-MM-DD</c>.</summary>

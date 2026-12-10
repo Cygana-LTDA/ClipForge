@@ -8,6 +8,7 @@ Cenas de interface reutilizáveis, extraídas dos vídeos do lote 30/11 (AtomX, 
 - **Sob demanda:** os scripts só definem funções. Uma cena só cria DOM quando o `timeline.js` chama a fábrica dela. Vídeos que não usam a biblioteca renderizam exatamente como antes.
 - **Uma fábrica por cena:** `const x = Scenes.<cena>(root, dados, opts)` devolve `{el, render(t, marcos)}`. Chame a fábrica uma vez, no topo do `timeline.js`, antes de `setup(CONTENT, scene)`. Chame `x.render(t, {...})` dentro de `scene(t)` em todo quadro.
 - **Puro em t:** `render` escreve tudo o que anima em cada quadro visível. Não há transição CSS, timer nem estado entre quadros.
+- **Ritmo:** `chat` (mensagens e pontinhos de digitação), `checklist` (`checks`), `pending` (`items` e `lock`) e `service` (`steps`) gravam em `data-beat` quantos marcos internos já passaram (`Scenes.beat(el, t, tempos)`). O `renderer/probe.js` soma esse número ao hash do texto do card, e o ritmo do `review.py` conta como evento visual a mensagem que entra, os pontinhos ou o item marcado, não só a entrada do card. Num card escrito à mão, ponha `data-beat` no elemento para o mesmo efeito. Não muda nenhum pixel.
 - **Textos:** vêm dos dados (o `CONTENT` do vídeo) e entram como HTML, como os campos `data-k` do template. Por isso `<b>` e `<span class="hl-accent">` funcionam. A biblioteca não guarda texto de cliente.
 - **Cores:** só as variáveis do `brand.css`: `--accent`, `--accentDeep`, `--accentHi`, `--accentLight`, `--problem` e as versões `...Rgb`. Para trocar a cor do problema num vídeo, use `colors` no `edit.json`.
 - **Isolamento:** a biblioteca exporta só o global `Scenes` (cada arquivo é uma IIFE), e todas as classes começam com `scn-`. Ela não colide com o DOM escrito à mão nos timelines antigos.
@@ -29,6 +30,7 @@ Todas as cenas de card aceitam estas `opts`:
 | `intro` | — | `{x, y, scale, push}`: posição grande na abertura (capa). Com o marco `dock`, o card encolhe até `x/y/scale`. `push` é o zoom lento até o `dock` (0,04 no IRISAC). |
 | `exit` | `'left'` | Saída no marco `out`: `'left'`, `'right'`, `'fade'` ou `'none'`. |
 | `marks` | — | Marcos padrão; os passados para `render` têm prioridade. |
+| `fitSafe` | `true` | Só vale com `"scenes": {"fitSafe": true}` no `edit.json`: `false` deixa este card onde o `timeline.js` pôs. |
 
 E estes marcos (segundos de saída; use `word('R1','x')`, `take('R2')`, `TIMING.endCard`):
 
@@ -194,6 +196,7 @@ As áreas do Reels estão em [style.md](style.md).
 - **Lateral:** use a coluna esquerda (x 40–590; x 120–590 quando os destinos incluem anúncio da Meta ou TikTok, que cobrem as laterais: passe `x: 120` explicitamente, os padrões das cenas continuam em x 40–44), longe do rosto e da coluna de botões (x ≥ 940, y 1000–1500). Se o apresentador estiver à esquerda, ponha a cena à direita com `x` ~560 e `exit: 'right'`.
 - **Altura:** cards altos, como o fluxograma (745 px) e o explorador (~470 px em escala 1), ocupam a coluna inteira. Não empilhe outro card embaixo; use um chip.
 - **Capa:** o quadro 0 é a capa. Para a cena aparecer nele, não passe `in` e use `intro`.
+- **Encaixe automático:** com `"scenes": {"fitSafe": true}` no `edit.json`, o estágio de overlay carrega `renderer/fitsafe.js`, e cada card posicionado pela biblioteca (todas as cenas, menos o `chip`) vai para a maior caixa livre na altura dele, nos destinos do edit: desce para baixo da faixa de cima, sobe para cima da faixa de baixo e entra no intervalo livre entre as margens laterais e as colunas de botões, encolhendo só quando não cabe. Vale para a posição de coluna e para a de `intro`; a entrada e a saída animam em volta da posição encaixada. A conta usa a caixa do próprio card (`offsetWidth` × `offsetHeight`); o que sai dele (um balão, um toque) não conta. Sem o campo, nada muda. A prévia mostra a mesma conta para quem não usa o encaixe: «maior caixa permitida em y 860–1240: x 120–780».
 
 ## Tela final
 

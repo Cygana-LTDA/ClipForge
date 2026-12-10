@@ -29,11 +29,12 @@
     function render(t, marks) {
       const m = NS.marks(o, marks);
       if (!NS.place(t, el, o, m)) return;
-      const times = m.msgs || [];
+      const times = m.msgs || [], beats = [];
       msgs.forEach((mm, i) => {
         const w = wraps[i], p = parts[i], ti = times[i];
         const history = !num(ti) || (num(m.in) && ti <= m.in);
         const ty = mm.typing === false || mm.from === 'day' ? 0 : num(mm.typing) ? mm.typing : (mm.from === 'out' ? 0 : o.typing);
+        if (!history) beats.push(ty > 0 ? ti - ty : null, ti);
         const showMsg = history || t >= ti, showTyping = !showMsg && ty > 0 && t >= ti - ty;
         p.typing.style.display = showTyping ? 'block' : 'none';
         p.msg.style.display = showMsg ? 'block' : 'none';
@@ -44,6 +45,7 @@
         p.msg.style.opacity = history ? 1 : showMsg ? clamp(P(t, ti, .2) * 2) : 0;
         p.dots.forEach((dt, k) => { dt.style.opacity = .35 + .65 * Math.max(0, Math.sin(t * 7 - (k + 1) * .9)); });
       });
+      NS.beat(el, t, beats);      // typing dots and each message count for the rhythm check
     }
     return { el, render };
   };

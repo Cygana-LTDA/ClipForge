@@ -75,13 +75,9 @@
 
 ## O que melhoraria no ClipForge
 
-Em ordem de ganho:
+Em ordem de ganho. Já estão na Skill (1.3.0) e saíram desta lista: a rampa sem quadro repetido, a rampa que acelera e chega a 1x, a posição da legenda por trecho, o aviso de posição inviável abaixo do pescoço e o cache de palavras compartilhado.
 
-1. **Corrigir a rampa do `build.py`, que repete 1 quadro a cada 6.** Trocar o concat com `duration` em `ramp_plate` por uma sequência numerada (`-framerate fps -i f%05d.png`), como no `retime.py`, e acrescentar um teste que conte quadros repetidos na placa. Afeta a rampa da Pixel já entregue.
-2. **Rampa que acelera e desacelera no `picture.speed`.** Aceitar `from > to` (ease-out: acelerado chegando a 1x no corte) e `from > 1`. Quando a média passa de 1x, escolher quadros da fonte nativa em vez de usar o `minterpolate`. Elimina o `retime.py` deste lote.
-3. **Posição da legenda por trecho no edit.** Um campo `takes[].captionY` (ou `captions.y` por grupo de trechos) aplicado pelo `engine.js` e medido pelo `capfit`/probe. Evita o truque do `!important` inline no `timeline.js`.
-4. **Conferência «legenda × rosto e pescoço» no `review.py`.** Usar o recorte quando a fonte tem `matte`, e a pele com limiar estrito nas tomadas com fundo; falhar quando a legenda cobre cabeça ou pescoço. Mais uma prancha com as caixas desenhadas. Teria pego o problema do 001 antes da entrega.
-5. **Faixa de pele com limiar próprio por pessoa no `face.py`.** Medir o Cr do rosto no centro detectado e usar um limiar relativo, para que roupa creme e cabelo com luz não entrem como pele.
-6. **Aviso de conflito entre «abaixo do pescoço» e área segura no `preview.py`.** Quando o pescoço medido fica abaixo de y 1248, dizer na hora que não há posição segura abaixo dele e sugerir o reenquadramento (`frame.scale`/`cropY`) que a cria. Teria poupado a rodada 3.
-7. **Cache de palavras compartilhado entre pastas** (já pedido na nota da frente A). Aqui custou copiar 259 MB para reaproveitar 9 de 10 trechos.
-8. **Medição de BPM da faixa derivada sem dobra.** No `musicgen.py`, comparar a medição também com 2x e 0,5x do andamento do gerador antes de acusar divergência.
+1. **Conferência «legenda × rosto e pescoço» mais firme.** O `capface.py` (1.3.0) já mede cabeça e pescoço pela pele da própria pessoa, avisa na prévia e na revisão e desenha as caixas no `preview.png`. Falta usar o recorte quando a fonte tem `matte` e um modo que falha quando a legenda cobre cabeça ou pescoço. Teria pego o problema do 001 antes da entrega.
+2. **Faixa de pele com limiar próprio por pessoa no `face.py`.** O `capface.py` já usa a croma da pele em volta do `frame.face`; o `face.py` (e as tiras do `takes.py`) ainda usa o limiar fixo (Cr ≥ 133), em que roupa creme e cabelo com luz entram como pele.
+3. **Medição de BPM da faixa derivada sem dobra.** No `musicgen.py`, comparar a medição também com 2x e 0,5x do andamento do gerador antes de acusar divergência.
+

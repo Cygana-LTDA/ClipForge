@@ -61,6 +61,17 @@ Queue rules (what must stay true):
 
 Lock dir: --lock-dir, else $CLIPFORGE_WHISPER_LOCK_DIR, else `artifacts/vertical-ad/_whisper-lock`
 in the repository (git-ignored). Every caller on the machine must use the same directory.
+
+Re-entry (IRISAC «O desconto das duas», 09/12/2026): ingest.py takes its own turn (fifo_turn), and
+running it inside this wrapper, as the SKILL.md showed for speakers.py, left it at position 2 waiting
+for the slot its own parent held at position 1. Nothing in the log said so; 20 minutes went by. Now
+the wrapper runs the command with $CLIPFORGE_WHISPER_LOCK_HELD=<its ticket>, and a fifo_turn of the
+same queue that finds that ticket alive goes on inside the parent's turn without a ticket of its
+own (`held_turn`). The variable names a ticket file of this queue folder, so the render queue (and
+a Whisper queue in another --lock-dir, which has its own slot) never matches it. For the impasse
+that is still possible (a child of an older copy of the script, or a parent holding the slot
+without exporting the variable), the waiting message and --status say «impasse» when a ticket
+ahead belongs to an ancestor process of the waiting one (`impasses`).
 """
 from __future__ import annotations
 
@@ -381,6 +392,111 @@ def queue_view(me: Ticket, live: list[Ticket], running: dict | None, shorts_firs
     return [run, *(t for t in ahead if t.name != run.name)]
 
 
+HELD_ENV = "CLIPFORGE_WHISPER_LOCK_HELD"
+
+
+def held_turn(queue: Path) -> Ticket | None:
+    """The live ticket of this queue named by $CLIPFORGE_WHISPER_LOCK_HELD (set by main() for the
+    wrapped command), or None. A name that is not a ticket of THIS folder, a ticket gone (its
+    wrapper exited) or one whose owner died is ignored, and the caller queues as usual."""
+    name = os.environ.get(HELD_ENV, "").strip()
+    if not name or not _TICKET_RE.match(name):
+        return None
+    path = queue / name
+    if not path.is_file() or _is_stale(path, time.time_ns()):
+        return None
+    return parse_ticket(path)
+
+
+def _parent_pids() -> dict[int, int]:
+    """{pid: parent pid} of the processes of the machine, {} when it cannot be read. Display only
+    (the impasse hint): the queue never depends on it."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class Entry(ctypes.Structure):          # PROCESSENTRY32W
+                _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                            ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                            ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                            ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                            ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+            k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+            k32.Process32FirstW.argtypes = k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+            k32.CloseHandle.argtypes = [wintypes.HANDLE]
+            snap = k32.CreateToolhelp32Snapshot(0x2, 0)            # TH32CS_SNAPPROCESS
+            if not snap or snap == wintypes.HANDLE(-1).value:
+                return {}
+            out = {}
+            try:
+                e = Entry()
+                e.dwSize = ctypes.sizeof(Entry)
+                ok = k32.Process32FirstW(snap, ctypes.byref(e))
+                while ok:
+                    out[int(e.th32ProcessID)] = int(e.th32ParentProcessID)
+                    ok = k32.Process32NextW(snap, ctypes.byref(e))
+            finally:
+                k32.CloseHandle(snap)
+            return out
+        proc = Path("/proc")
+        if proc.is_dir():
+            out = {}
+            for d in proc.iterdir():
+                if d.name.isdigit():
+                    try:
+                        out[int(d.name)] = int((d / "stat").read_text().rsplit(")", 1)[1].split()[1])
+                    except (OSError, IndexError, ValueError):
+                        pass
+            return out
+        r = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True, timeout=5)
+        return {int(a): int(b) for a, b in (line.split() for line in r.stdout.splitlines() if len(line.split()) == 2)}
+    except Exception:
+        return {}
+
+
+def ancestors(pid: int, parents: dict[int, int], limit: int = 64) -> list[int]:
+    """Parent, grandparent... of pid (a venv python.exe on Windows is a launcher with the real
+    interpreter as its child, so a wrapped command is a grandchild of the wrapper or deeper)."""
+    out, seen = [], {pid}
+    while len(out) < limit:
+        pid = parents.get(pid, 0)
+        if pid <= 0 or pid in seen:
+            break
+        out.append(pid)
+        seen.add(pid)
+    return out
+
+
+def _pid(t: Ticket) -> int | None:
+    return int(t.pid) if t.pid.isdigit() else None
+
+
+def impasses(ordered: list[Ticket], parents: dict[int, int]) -> list[tuple[int, int]]:
+    """[(i, j)]: positions (0-based, in queue order with the running job first) where ticket i
+    waits behind ticket j and j's process is an ancestor of i's. j only ends when its command
+    ends, and the command (i) waits for j's slot: nobody moves until someone stops the tree."""
+    out = []
+    for i, t in enumerate(ordered):
+        pt = _pid(t)
+        if pt is None or i == 0:
+            continue
+        up = set(ancestors(pt, parents))
+        for j in range(i):
+            pj = _pid(ordered[j])
+            if pj is not None and pj != pt and pj in up:
+                out.append((i, j))
+                break
+    return out
+
+
+IMPASSE_HINT = ("pare a árvore inteira e rode o comando de dentro sem o whisper_lock.py, ou atualize a cópia do "
+                "script: o ingest.py entra na fila sozinho, e o whisper_lock.py passa a vaga ao comando filho")
+
+
 def status(queue: Path, label: str | None = None) -> int:
     tickets = [parse_ticket(p) for p in sorted(queue.glob("*.ticket"))] if queue.exists() else []
     if label:
@@ -396,8 +512,9 @@ def status(queue: Path, label: str | None = None) -> int:
     running = read_running(queue)
     run_name = running.get("ticket") if running else None
     ordered = sorted(tickets, key=lambda t: (t.name != run_name, order_key(t, first)))
+    stale = {t.name for t in ordered if _is_stale(t.path, now)}
     for i, t in enumerate(ordered):
-        if _is_stale(t.path, now):
+        if t.name in stale:
             state = "abandonado"
         elif t.name == run_name:
             state = "rodando"
@@ -410,6 +527,11 @@ def status(queue: Path, label: str | None = None) -> int:
              sys.stdout)
     if run_name is None and any(t.legacy for t in tickets):
         print("(sem running.json: quem roda pode ser um processo com a versão anterior do script)")
+    live = [i for i, t in enumerate(ordered) if t.name not in stale]
+    if len(live) > 1:
+        for a, b in impasses([ordered[i] for i in live], _parent_pids()):
+            _say(f"impasse: a posição {live[a] + 1} é filha da posição {live[b] + 1}, que só termina quando ela "
+                 f"terminar; {IMPASSE_HINT}", sys.stdout)
     return 0
 
 
@@ -421,6 +543,7 @@ class Turn:
     seniority_ns: int
     wait_s: float = 0.0
     run_s: float | None = None
+    held: bool = False                  # True: ran inside the parent's turn ($CLIPFORGE_WHISPER_LOCK_HELD)
 
 
 @contextmanager
@@ -434,7 +557,23 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
     the queue with that turn's place, for a job that releases the slot between its stages.
     `replaces` is a (name, fh) seat from enqueue() that this turn takes over: it is released
     only once the new ticket is in the queue, so the job never leaves the queue in between.
-    Yields a Turn with the queue wait; its run time is filled when the block exits."""
+    Yields a Turn with the queue wait; its run time is filled when the block exits.
+
+    Inside a command wrapped by whisper_lock.py (its live ticket of this queue in
+    $CLIPFORGE_WHISPER_LOCK_HELD), the parent already holds the slot: the block runs at once, with
+    no ticket of its own, and the Turn says `held` (module docstring, «Re-entry»)."""
+    held = held_turn(queue)
+    if held is not None:
+        if replaces is not None:
+            release(queue, *replaces)
+        turn = Turn(held.name, held.priority, held.seniority_ns, held=True)
+        _say(f"[{label}] vez do comando pai (ticket {held.name}): segue sem pedir outra vaga")
+        ran = time.monotonic()
+        try:
+            yield turn
+        finally:
+            turn.run_s = time.monotonic() - ran
+        return
     try:
         name, fh = enqueue(queue, command, label, priority, seniority_ns)
     finally:
@@ -466,6 +605,12 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                         "vaga ocupada por um processo sem registro (versão anterior do script)"
                     _say(f"[{label}] na fila: posição {len(ahead) + 1} de {max(len(live), len(ahead) + 1)} "
                          f"({PRIORITY_PT[priority]}, esperando há {waited:.0f} s). À frente: {who}")
+                    if view != last_view:
+                        up = set(ancestors(os.getpid(), _parent_pids()))
+                        stuck = [t for t in ahead if _pid(t) in up]
+                        if stuck:
+                            _say(f"[{label}] impasse: quem está à frente (pid {stuck[0].pid}) é um processo pai "
+                                 f"deste e só solta a vaga quando ele terminar; {IMPASSE_HINT}")
                     last_view, last_print = view, waited
                 time.sleep(poll)
             try:
@@ -508,8 +653,9 @@ def main(argv: list[str] | None = None) -> int:
     cmd[0] = str(Path(cmd[0]).resolve()) if Path(cmd[0]).exists() else (shutil.which(cmd[0]) or cmd[0])
 
     try:
-        with fifo_turn(queue, subprocess.list2cmdline(cmd), args.poll):
-            return subprocess.call(cmd)
+        with fifo_turn(queue, subprocess.list2cmdline(cmd), args.poll) as turn:
+            # the command (ingest.py, or a build that queues by itself) runs inside this turn
+            return subprocess.call(cmd, env={**os.environ, HELD_ENV: turn.ticket})
     except KeyboardInterrupt:
         return 130
 

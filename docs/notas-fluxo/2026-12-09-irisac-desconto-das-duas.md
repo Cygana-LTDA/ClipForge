@@ -85,7 +85,7 @@ Em ordem de ganho:
 6. **Retângulo livre na prévia.** Para cada elemento fora da área segura, o `preview.py` diria a maior caixa permitida naquela faixa de altura, por exemplo «em y 860–1240: x 120–760». Um `fitSafe` para os cards da biblioteca de `Scenes` faria o mesmo que o `fitSafe` já faz com as legendas.
 7. **Referência neutra no `color_preview.py`** (`--ref take:x,y,w,h`) para medir o branco num objeto escolhido (folha, camisa), em vez das áreas mais claras.
 8. **Normalizar números na revisão.** Converter «30» ↔ «trinta» (e R$, porcentagens) antes da similaridade do `review.py`, para que número escrito em algarismo na legenda não vire PROBLEMA.
-9. **Âncora da virada na nota da trilha.** O `musicgen.py --drop-on` gravaria a âncora na nota e no catálogo, e o `music.py apply` a usaria por padrão, antes do «último trecho».
+9. **Âncora da virada na nota da trilha.** O `music.py apply` já usa o `music.dropOn` do `edit.json` antes do «último trecho». Falta o `musicgen.py --drop-on` gravar a âncora na nota e no catálogo, para que o `apply` a use quando o edit não a declara.
 10. **Ritmo que enxerga a mudança dentro do card.** Contar como evento visual a entrada de mensagem, os pontinhos ou a linha nova dentro de um card da biblioteca (os marcos `msgs`, `items`, `steps`), não só a entrada do elemento.
 11. **Punch-in que respeita a cabeça.** O zoom por trecho poderia limitar a escala para não cortar a caixa da cabeça estimada, ou ao menos avisar na prévia.
 

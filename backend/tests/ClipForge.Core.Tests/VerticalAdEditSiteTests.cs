@@ -92,14 +92,17 @@ public sealed class VerticalAdEditSiteTests
         Assert.Equal("cta", Assert.Single(w.Site.Targets).Name);
         Assert.False(w.Site.Still);
         Assert.All(edit.Sources.Where(source => source.Id != "W"), source => Assert.Null(source.Kind));
+        Assert.True(VerticalAdEdit.IsScreen(w));
+        Assert.Equal("site", VerticalAdEdit.KindOf(w));
 
         var web = Parse(WithSite("""{"kind": "site", "url": "https://example.com/", "viewport": "mobile", "scroll": [{"t": 0, "y": "bottom"}], "still": true}""")).Require();
         Assert.True(web.Sources.Single(source => source.Id == "W").Site!.Still);
     }
 
     [Theory]
-    [InlineData("""{"kind": "camera", "url": "a.html", "scroll": [{"t": 0, "y": 0}]}""", "invalid_source_kind", "$.sources.W.kind")]
-    [InlineData("""{"kind": null, "url": "a.html", "scroll": [{"t": 0, "y": 0}]}""", "invalid_source_kind", "$.sources.W.kind")]
+    [InlineData("""{"kind": "panel", "url": "a.html", "scroll": [{"t": 0, "y": 0}]}""", "invalid_value", "$.sources.W.kind")]
+    [InlineData("""{"kind": null, "url": "a.html", "scroll": [{"t": 0, "y": 0}]}""", "invalid_type", "$.sources.W.kind")]
+    [InlineData("""{"kind": "camera", "url": "a.html", "scroll": [{"t": 0, "y": 0}]}""", "unknown_property", "$.sources.W.url")]
     [InlineData("""{"kind": "site", "file": "a.mp4", "url": "a.html", "scroll": [{"t": 0, "y": 0}]}""", "unknown_property", "$.sources.W.file")]
     [InlineData("""{"kind": "site", "scroll": [{"t": 0, "y": 0}]}""", "missing_property", "$.sources.W.url")]
     [InlineData("""{"kind": "site", "url": "ftp://x", "scroll": [{"t": 0, "y": 0}]}""", "invalid_site_url", "$.sources.W.url")]
