@@ -86,13 +86,14 @@ Em ordem de ganho. Os itens das frentes (cache de palavras compartilhado, overla
 4. **Site como fonte.**
    - **Proposta:** `sources[].kind: "site"` com `url`, `viewport: "mobile"` e `scroll: [{t, y | "#seletor"}]`, renderizado quadro a quadro (o `mobile_scroll.cjs`, com `waitImages`, `settle` e `padBottom`) e com cache por hash da especificação.
    - **Resolve:** os itens 4, 11 e 12, e a reorganização das ferramentas do lote, que hoje vivem copiadas em `tools/`.
-5. **Legenda configurável por edit.**
-   - **Proposta:** `captions.top`, `captions.size` e `captions.style: "outline"`, mais uma checagem de contraste no `review.py`.
-   - **Resolve:** o item 14, sem `!important` em CSS por vídeo.
+5. **Contraste da legenda no review.**
+   - **Feito em parte (1.3.0):** `captions.style` e `takes[].caption` já têm `y`, `size`, `outline` e `shadow`, sem `!important` em CSS por vídeo.
+   - **Falta:** uma checagem de contraste no `review.py`.
    - **Limitação:** mesmo com contorno, palavras brancas sobre texto branco do site ainda disputam a leitura (por exemplo, «são simples» sobre «Maria S.»). Para sites em tela cheia, vale testar uma pílula escura translúcida por palavra.
 6. **Prévia do layout antes de tudo.**
    - **Proposta:** um `layout_test` que compõe 3 quadros (rosto + site + legenda) a partir do primeiro recorte pronto, já com os parâmetros de borda e alfa.
    - **Resolve:** os itens 10 e 14 teriam aparecido no layout e não só nas prévias das frentes.
+   - **Já existe (1.3.0):** a montagem no papel com miniaturas (`paperedit.py`) e o aviso de legenda sobre rosto no `preview.py`. Falta compor o recorte com o site.
 7. **`ingest.py` com caminhos estáveis.**
    - **Proposta:** registrar o hash e aceitar uma pasta reorganizada depois, procurando o arquivo pelo hash.
    - **Resolve:** o item 16.

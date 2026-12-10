@@ -100,17 +100,17 @@ O recorte RVM, a sincronia e o mapa ficam na nota do coordenador.
 
 ## O que melhoraria no ClipForge
 
-Em ordem de ganho:
+Em ordem de ganho. A fila com posição e quem está na frente já está na Skill (1.3.0) e saiu desta lista.
 
 1. **Overlay preso à página.** O `mobile_scroll.cjs` grava, junto do vídeo, um JSON com o `scrollY` de cada quadro e as caixas dos elementos pedidos por seletor ou texto. O `timeline.js` passa a ter `pageAt(take, x, y)` no runtime da Skill (`renderer/`), lendo esse arquivo. Resolve as dificuldades 7 e 2 e acaba com a cópia das chaves de rolagem.
 2. **Medir com a página parada.** O `mobile_map.cjs` (e a futura versão na Skill) desliga animações e transições, com `prefers-reduced-motion` e `*{animation:none!important;transition:none!important}`, rola a página inteira antes de medir e informa a altura de cabeçalhos `position:fixed/sticky`. Resolve as dificuldades 1 e 2.
-3. **Gravação atômica nas ferramentas de placa.** `plate.py`, `mobile_scroll.cjs` e o build gravam em `*.part` e renomeiam no fim. Um `--wait <arquivo>` (ou um marcador `.ok`) dá aos consumidores um jeito de esperar o arquivo pronto. Resolve as dificuldades 11 e 13.
+3. **Gravação atômica nas ferramentas de placa.** O build já grava os quadros, a composição e o cache em arquivos temporários (1.3.0). Faltam o `plate.py` e o `mobile_scroll.cjs`, que devem gravar em `*.part` e renomear no fim, e um `--wait <arquivo>` (ou um marcador `.ok`) para os consumidores esperarem o arquivo pronto. Resolve as dificuldades 11 e 13.
 4. **Limites de tomada pela energia da voz.** Criar um `scripts/bounds.py` na Skill, ou uma opção do `paperedit.py`, que sugere `src [início, fim]` de cada tomada pela energia em volta das palavras do Whisper e marca pausas acima de 0,8 s como pontos de divisão. Resolve as dificuldades 4 e 5.
 5. **Rolagem só do que mudou.** O `mobile_scroll.cjs` guarda o hash da especificação ao lado do vídeo e refaz só as especificações alteradas. Resolve a dificuldade 6.
 6. **Selos que evitam texto.** Com as caixas do item 1, um ajudante no `timeline.js` apaga ou desloca o elemento quando ele cruza texto do site. O `review.py` acusa overlay sobre texto. Resolve a dificuldade 8.
-7. **Checagem do fundo da legenda.** O `review.py` mede o contraste local atrás do `#capLine` em cada grupo e lista os grupos sobre fundo carregado. O contorno de 08/12 pode virar opção de `captions` no `edit.json`. Resolve a dificuldade 9.
+7. **Checagem do fundo da legenda.** O `review.py` mede o contraste local atrás do `#capLine` em cada grupo e lista os grupos sobre fundo carregado. O contorno já é opção de `captions` no `edit.json` (1.3.0). Resolve a dificuldade 9.
 8. **Capa com rosto baixo.** O `cover.js` detecta quando o rosto cairia sobre o título e sobe o texto ou aceita `textTop: "auto"`. Ele também passa a permitir `faceTarget` sem o limite da altura da foto, preenchendo com fundo escuro. Resolve a dificuldade 10.
 9. **Levar as ferramentas de site para a Skill.** `mobile_map`, `mobile_scroll` (com `waitImages`, `settle`, `padBottom`) e `plate.py` saem de `tools/` do lote para `skills/clipforge-vertical-ad/scripts/`, com documentação no `edit-json.md`. Resolve as dificuldades 3 e 12 e evita cópias por lote.
-10. **Fila com posição e previsão.** `whisper_lock.py` e o `render_lock` mostram a posição na fila e quem está na frente. Resolve parte da dificuldade 14.
-11. **Drop medido só em trilhas com batida.** O `musicgen.py --register` marca «não aplicável» em vez de «DIVERGE» quando a faixa não tem ataque claro. Resolve a dificuldade 15.
-12. **Cor por trecho com conteúdo de tela.** No `review.py`, as fontes marcadas como captura de tela ou site (por exemplo, `"kind": "screen"` na fonte do `edit.json`) ficam fora dos alertas de pretos, saturação e branco, ou a análise passa a olhar só a área do rosto. Hoje são 9 avisos falsos por vídeo e eles escondem os avisos reais.
+10. **Drop medido só em trilhas com batida.** O `musicgen.py --register` marca «não aplicável» em vez de «DIVERGE» quando a faixa não tem ataque claro. Resolve a dificuldade 15.
+11. **Cor por trecho com conteúdo de tela.** No `review.py`, as fontes marcadas como captura de tela ou site (por exemplo, `"kind": "screen"` na fonte do `edit.json`) ficam fora dos alertas de pretos, saturação e branco, ou a análise passa a olhar só a área do rosto. Hoje são 9 avisos falsos por vídeo e eles escondem os avisos reais.
+

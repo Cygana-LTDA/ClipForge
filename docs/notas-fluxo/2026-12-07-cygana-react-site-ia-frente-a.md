@@ -80,18 +80,13 @@
 
 ## O que melhoraria no ClipForge
 
-Em ordem de ganho:
+Em ordem de ganho. Os itens já implementados na Skill (cache de palavras compartilhado, prioridade das prévias curtas na fila, `face.py` além do fim do arquivo, `timing.js` regenerado pelo `preview.py`, base por blocos e legenda com contorno, todos na 1.3.0) saíram desta lista.
 
-1. **Cache de palavras compartilhado entre pastas de trabalho.** Chavear `words-*` e `pcm-*` por hash do arquivo e do intervalo numa pasta comum, por exemplo `artifacts/vertical-ad/_cache/words/`, em `build_cache.py` e `build.py`. Resolve a dificuldade 11: 768 s por edit irmão, mais a fila do Whisper.
-2. **Prévia de trecho sem fila atrás de builds longos.** Dar ao `render_lock.py` uma prioridade para `--range` e `preview.py` (trabalhos de menos de 2 min passam à frente de `base` longas), ou uma segunda vaga para trechos curtos. Resolve a dificuldade 13: ~33 min parados por 6 min de render.
-3. **Selo e etiquetas que evitam texto, nativos da biblioteca de cenas.** Uma função `Scenes.avoid(el, rects, scroll)`, com as caixas extraídas pelo `mobile_map.cjs` (ganhando a opção `--text-rects`). Assim a lógica de `site/A/text_rects.cjs` e do plano do selo sai do `timeline.js`. Resolve a dificuldade 7 nos próximos reacts de site.
-4. **Rolagem como fonte de verdade única.** O `mobile_scroll.cjs` grava, ao lado do MP4, um `<id>.scroll.json` com o y por quadro. O `timeline.js` lê esse arquivo (via `timing.js` ou `edit.json` `overlay.data`), em vez de copiar chaves e curva. Resolve a dificuldade 6.
-5. **`face.py grab_frames` limitado ao fim do arquivo.** Cortar t1 + 2 em `min(t1 + 2, duração − 1/fps)` e tratar 0 bytes como amostra ausente, em vez de erro. Resolve a dificuldade 10, e o `takes.py` volta a funcionar em brutos curtos.
-6. **`preview.py` que regenera o `timing.js` quando os quadros divergem.** Rodar a etapa overlay sozinha, que não carrega o Whisper quando as palavras estão em cache, em vez de recusar. Resolve a dificuldade 12.
-7. **Base incremental por trecho.** Reaproveitar os trechos cuja placa não mudou e reencodar só os trechos novos, com concatenação sem reencode quando o GOP permite, em `build.py` (estágio base). Resolve a dificuldade 14: 250 s por troca de placa.
-8. **Capa com recorte e fundo no `cover.js`.** Campos `cutout: true` (RVM de foto parada, como `matte_still.py`) e `background` (imagem ou quadro de vídeo, mais `bgOffset`), e aceitar HEIC em `cover_frames.py`. Resolve as dificuldades 3, 4 e 16.
-9. **Legenda com contorno como opção do edit.** `captions.style: "outline"` aplica o contorno e a sombra pedidos pelo Leon, já com `.pill{-webkit-text-stroke:0}`, sem CSS por vídeo. Resolve a dificuldade 8.
-10. **Grupos marcados também respeitam o `maxWords`.** Ou o `preview.py` avisa quando um grupo `|` passa do limite. Resolve a dificuldade 9.
-11. **Medição da trilha derivada sem falso alarme.** No `musicgen.py`, quando a faixa é curta (menos de 32 tempos depois da virada), pular a ACF de 32 tempos e a virada pelo ebur128, ou rebaixá-las a informação. Resolve a dificuldade 15.
-12. **Revisão de cor que reconhece placas de tela.** No `review.py` (cor por trecho), os trechos de fonte com `tonemap: "off"` (placas, capturas de tela) ficam fora da mediana e dos alertas de pretos e branco, ou ganham uma linha própria «tela». Resolve a dificuldade 17.
-13. **Ponto de corte sugerido por espectro.** Um `cutpoint.py` que, dado um intervalo, procura o vale de energia e o início de fricativas (os 3–8 kHz do «s») entre duas palavras, para cortes de fala sem pausa. Resolve a dificuldade 1.
+1. **Selo e etiquetas que evitam texto, nativos da biblioteca de cenas.** Uma função `Scenes.avoid(el, rects, scroll)`, com as caixas extraídas pelo `mobile_map.cjs` (ganhando a opção `--text-rects`). Assim a lógica de `site/A/text_rects.cjs` e do plano do selo sai do `timeline.js`. Resolve a dificuldade 7 nos próximos reacts de site.
+2. **Rolagem como fonte de verdade única.** O `mobile_scroll.cjs` grava, ao lado do MP4, um `<id>.scroll.json` com o y por quadro. O `timeline.js` lê esse arquivo (via `timing.js` ou `edit.json` `overlay.data`), em vez de copiar chaves e curva. Resolve a dificuldade 6.
+3. **Capa com recorte e fundo no `cover.js`.** Campos `cutout: true` (RVM de foto parada, como `matte_still.py`) e `background` (imagem ou quadro de vídeo, mais `bgOffset`), e aceitar HEIC em `cover_frames.py`. Resolve as dificuldades 3, 4 e 16.
+4. **Grupos marcados também respeitam o `maxWords`.** Ou o `preview.py` avisa quando um grupo `|` passa do limite. Resolve a dificuldade 9.
+5. **Medição da trilha derivada sem falso alarme.** No `musicgen.py`, quando a faixa é curta (menos de 32 tempos depois da virada), pular a ACF de 32 tempos e a virada pelo ebur128, ou rebaixá-las a informação. Resolve a dificuldade 15.
+6. **Revisão de cor que reconhece placas de tela.** No `review.py` (cor por trecho), os trechos de fonte com `tonemap: "off"` (placas, capturas de tela) ficam fora da mediana e dos alertas de pretos e branco, ou ganham uma linha própria «tela». Resolve a dificuldade 17.
+7. **Ponto de corte sugerido por espectro.** Um `cutpoint.py` que, dado um intervalo, procura o vale de energia e o início de fricativas (os 3–8 kHz do «s») entre duas palavras, para cortes de fala sem pausa. Resolve a dificuldade 1.
+
