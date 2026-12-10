@@ -110,4 +110,63 @@
     scrollY: (take, t) => frameAt(take, t).sy,
   };
   window.pageAt = at;
+
+  // ---------- Scenes.avoid(el, take, opts) -> {o, dx, dy, hit}
+  // A seal or label that never covers the site's text (frente A: «SITE FICTÍCIO» hid only in free
+  // windows of 0.8 s; frente B: it faded out while a word passed under it). For the take's frames:
+  //   blocked = the element's box (+ margin) crosses a text box of the page, the band under the
+  //             page's fixed header (opts.header !== false) or one of opts.rects (output boxes);
+  //   o       = 0 on blocked frames, easing back to 1 over opts.fade s (0.15) around them, and 0 in
+  //             free stretches shorter than opts.minOn s (0 = no minimum);
+  //   dx, dy  = with opts.moves [[dx, dy], ...] (output px), the move with the most free frames over
+  //             the whole take, chosen once per take (the element never jumps between positions).
+  // opts.box [x, y, w, h] is the element's output box before the move (default: its layout box) and
+  // opts.t the time (default: the frame being rendered). Outside the take: {o: 1, dx: 0, dy: 0}.
+  // The timeline applies the result: S(seal, base * a.o, a.dx, a.dy).
+  const blockMemo = new Map(), moveMemo = new Map();
+  const cross = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+  function avoid(el, take, opts) {
+    const o = Object.assign({ margin: 8, fade: 0.15, minOn: 0, moves: [[0, 0]], rects: [], header: true }, opts || {});
+    const t = now(o.t), k = takeOf(take), fps = TIMING.fps;
+    const f0 = Math.round(k.out * fps), f1 = Math.round(k.end * fps), F = Math.round(t * fps);
+    if (F < f0 || F >= f1) return { o: 1, dx: 0, dy: 0, hit: false };
+    const b = o.box || [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+    const hb = o.header ? header(take) : 0;
+    const base = JSON.stringify([take, b, o.margin, o.rects, hb]);
+    const blocked = (f, mv) => {
+      if (f < f0 || f >= f1) return false;
+      const key = base + '|' + f + '|' + mv;
+      if (blockMemo.has(key)) return blockMemo.get(key);
+      const r = [b[0] + mv[0] - o.margin, b[1] + mv[1] - o.margin, b[0] + mv[0] + b[2] + o.margin, b[1] + mv[1] + b[3] + o.margin];
+      const hit = (hb > 0 && r[1] < hb) || o.rects.some(x => cross(r, x)) || text(take, f / fps).some(x => cross(r, x));
+      blockMemo.set(key, hit);
+      return hit;
+    };
+    const mkey = base + '|' + JSON.stringify(o.moves);
+    let mv = moveMemo.get(mkey);
+    if (!mv) {
+      let best = -1;
+      for (const m of o.moves) {
+        let free = 0;
+        for (let f = f0; f < f1; f++) if (!blocked(f, m)) free++;
+        if (free > best) { best = free; mv = m; }
+      }
+      moveMemo.set(mkey, mv);
+    }
+    const res = a => ({ o: a, dx: mv[0], dy: mv[1], hit: a === 0 && blocked(F, mv) });
+    if (blocked(F, mv)) return res(0);
+    if (o.minOn > 0) {
+      const need = Math.round(o.minOn * fps);
+      let a = F, z = F;
+      while (a - 1 >= f0 && !blocked(a - 1, mv) && F - a < need) a--;
+      while (z + 1 < f1 && !blocked(z + 1, mv) && z - F < need) z++;
+      if (z - a + 1 < need) return res(0);
+    }
+    const span = Math.max(1, Math.round(o.fade * fps));
+    let d = span;
+    for (let i = 1; i < span; i++) if (blocked(F - i, mv) || blocked(F + i, mv)) { d = i; break; }
+    return res(eIO(clamp(d / span)));
+  }
+  NS.avoid = avoid;
 })();

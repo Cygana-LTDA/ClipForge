@@ -46,7 +46,8 @@ def load_rects(ed, work: Path, rv: Path, warnings: list, renderer: Path | None =
     renderer is missing (the checks are then skipped or approximated, and say so in `warnings`)."""
     renderer = renderer or renderer_dir()
     ov = work / "overlay" / "overlay.html"
-    sources = [ov, work / "overlay" / "timeline.js", work / "overlay" / "timing.js", work / "overlay" / "captions.js"]
+    sources = [ov, work / "overlay" / "timeline.js", work / "overlay" / "timing.js", work / "overlay" / "captions.js",
+               work / "overlay" / "data.js"]
     newest = max((f.stat().st_mtime for f in sources if f.exists()), default=0)
     # rv/rects.json is only ever written by the full probe below (the key-frame probe of preview.py
     # goes to preview-rects.json), so a fresh one covers every frame like the frames stage's file
