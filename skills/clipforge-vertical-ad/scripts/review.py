@@ -9,8 +9,9 @@
   against its approved text. Numbers are spelled out on both sides (spoken_tokens). Heard words
   25 dB or more under the median word level of the take (raw audio) are background voice: they
   leave the comparison and are listed apart (takes[].background, voiceBackground; a warning when
-  the caption carries one). Known spoken elisions (pra/para, "usa assim"/"usa sim", short
-  articles/prepositions) are not problems but go to the listening queue. The recognition is
+  the caption carries one, none when captions.dropBackground took it out: droppedFromCaption).
+  Known spoken elisions (pra/para, "usa assim"/"usa sim", short articles/prepositions) are not
+  problems but go to the listening queue. The recognition is
   cached by the hash of the exact voice.wav samples of the take (shared cache, media_cache.py):
   a caption-only change redoes the comparison without Whisper, and a new cut or new audio
   re-transcribes only the takes whose samples changed (report key voiceRecognition);
@@ -23,7 +24,7 @@
 - rhythm (warnings): UI entries closer than 1.2 s on average, or more than 4 s without any visual
   event (cut, glitch, UI entry or change; caption changes do not count) before the end card;
 - caption background (warnings): caption groups over a light or busy background of base.mp4,
-  with a suggestion (outline, another y, a pill; capcontrast.py);
+  with a suggestion (outline, another y, a box behind each word; capcontrast.py);
 - style (warnings): more than 2 glitch windows;
 - colour per take: mean luma, % clipped blacks/whites, mean saturation, takes that deviate from
   the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate); takes
@@ -66,6 +67,8 @@ import numpy as np
 
 import adlib
 import media_cache
+from bgvoice import (BACKGROUND_DB, BACKGROUND_MIN_WORDS, BACKGROUND_SLACK, BACKGROUND_STEP,  # noqa: F401
+                     background_flags, word_level, word_levels)
 import qc
 import safearea
 import zones
@@ -98,11 +101,8 @@ ITEM_CONTEXT = 0.3             # seconds added around a caption/elision item for
 EDGE_WINDOW = 0.25             # off-camera speech closer than this to a cut becomes a cut-edge item
 EDGE_STEP = 0.05               # envelope step for the cut-edge check (dictation onsets are ~50 ms)
 # Background voice (Cygana react 07/12): the director's «Localização», at -54 dB, went into
-# Sabrina's line. Heard words this far under the median word level of the take are «fundo».
-BACKGROUND_DB = 25.0
-BACKGROUND_STEP = 0.01         # envelope step of the word levels
-BACKGROUND_MIN_WORDS = 3       # fewer heard words: no median to compare with
-BACKGROUND_SLACK = 0.15        # s around a background word where its caption token is looked for
+# Sabrina's line. Heard words this far under the median word level of the take are «fundo». The
+# measure lives in bgvoice.py, shared with the words stage (captions.dropBackground).
 
 # ---------------------------------------------------------------- caption comparison (pure)
 
@@ -602,6 +602,7 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
     hot, lang = ed.data.get("hotwords", ""), ed.data.get("language", "pt")
     takes, all_exp, all_heard = [], [], []
     recognition = {"reused": [], "transcribed": [], "equivalent": []}
+    shown = shown_caption_words(ed, work)
     for k in ed.takes:
         if k.audio != "voice":
             continue  # B-roll ("ambient"/"mute"): no approved text to compare
@@ -626,12 +627,14 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         bg = background_of_take(k, ww, a, sr, rv)
         if bg["words"]:
             # background words leave the comparison (and the caption tokens that transcribe them)
-            exp_words, heard_words = drop_background(exp_words, heard_words, bg["words"], k.words)
+            exp_words, heard_words = drop_background(exp_words, heard_words, bg["words"], k.words, shown)
             exp = [w["norm"] for w in exp_words]
             cmp = compare_take(exp, [w["norm"] for w in heard_words])
             for b in bg["words"]:
+                where = (" e está na legenda" if b["inCaption"] else
+                         " e saiu da legenda (captions.dropBackground)" if b.get("droppedFromCaption") else "")
                 adlib.log(f"take {k.id}: «{b['text']}» em {b['start']:.2f} s é voz de fundo ({b['db']:.0f} dB, "
-                          f"{b['below']:.0f} dB sob a voz){' e está na legenda' if b['inCaption'] else ''}")
+                          f"{b['below']:.0f} dB sob a voz){where}")
                 if b["inCaption"]:
                     report["warnings"].append(f"voz de fundo na legenda do trecho {k.id}: «{b['text']}» em {b['start']:.2f} s, "
                                               f"{b['below']:.0f} dB sob a voz; tire a palavra do text do trecho")
@@ -667,7 +670,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
                       "expected": " ".join(_unique_text(exp_words)), "heard": " ".join(w["text"] for w in ww),
                       "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad,
                       **({"captionHidden": True} if hidden else {}),
-                      **({"background": [{key: b[key] for key in ("text", "start", "end", "db", "below", "inCaption")}
+                      **({"background": [{**{key: b[key] for key in ("text", "start", "end", "db", "below", "inCaption")},
+                                          **({"droppedFromCaption": True} if b.get("droppedFromCaption") else {})}
                                          for b in bg["words"]]} if bg["words"] else {})})
 
     ratio = similarity(all_exp, all_heard)
@@ -685,25 +689,6 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
     adlib.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
 
 
-def word_level(env: np.ndarray, step: float, start: float, end: float) -> float | None:
-    """Level (dB) of a word: 90th percentile of the envelope over its span (seconds from the start
-    of `env`). Whisper spans are loose (the first word starts ~0.3 s early), the p90 keeps the
-    voiced part."""
-    i0 = max(0, int(start / step))
-    i1 = min(len(env), max(i0 + 1, int(np.ceil(end / step))))
-    seg = env[i0:i1]
-    return float(np.percentile(seg, 90)) if len(seg) else None
-
-
-def background_flags(levels: list, below: float = BACKGROUND_DB, min_words: int = BACKGROUND_MIN_WORDS):
-    """(median level, [True for each word at least `below` dB under it]). None levels never count."""
-    valid = [x for x in levels if x is not None]
-    if len(valid) < min_words:
-        return None, [False] * len(levels)
-    med = float(np.median(valid))
-    return med, [x is not None and x <= med - below for x in levels]
-
-
 def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list:
     """Level of every heard word, measured on the RAW audio of the take (the voice chain of
     voice.wav gates and compresses, which shrinks the gap to a background voice); voice.wav when
@@ -713,8 +698,7 @@ def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list
         a, asr = adlib.read_wav(wav)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
         a, asr = voice[int(round(k.out * sr)):int(round(k.out_end * sr))], sr
-    env = adlib.envelope(a, asr, BACKGROUND_STEP)
-    return [word_level(env, BACKGROUND_STEP, w["start"] - k.out, w["end"] - k.out) for w in ww]
+    return word_levels(a, asr, ww, k.out)
 
 
 def background_of_take(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> dict:
@@ -730,11 +714,23 @@ def background_of_take(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) 
     return {"median": med, "words": words}
 
 
-def drop_background(exp_words: list[dict], heard_words: list[dict], bg: list[dict], take_words: list[dict]):
+def shown_caption_words(ed, work: Path) -> set | None:
+    """captions.dropBackground: {(text, start)} of the words of the words stage's captions.js (the
+    words the caption really shows, before caption.hide and fitSafe). None without the field (or
+    without the file): every caption token counts as shown, as before."""
+    if (ed.data.get("captions") or {}).get("dropBackground") is not True or not (work / "captions.js").exists():
+        return None
+    return {(w[0], round(w[1], 3)) for g in safearea.read_caps(work / "captions.js") for w in g.get("w", [])}
+
+
+def drop_background(exp_words: list[dict], heard_words: list[dict], bg: list[dict], take_words: list[dict],
+                    shown: set | None = None):
     """Expected and heard tokens without the background words. A caption token is dropped (and the
     word marked inCaption) when it spells a background word and its time (take_words, the build's
     aligned words) falls within BACKGROUND_SLACK s of it: the text then carries the other person's
-    word, which is what the editor must fix."""
+    word, which is what the editor must fix. `shown` (captions.dropBackground): the (text, start)
+    of the words the generated caption really shows; a token missing from it was taken out of the
+    caption by the words stage, so the word is marked droppedFromCaption instead of inCaption."""
     idx = {b["i"] for b in bg}
     heard = [h for h in heard_words if h.get("wi") not in idx]
     toks = {b["i"]: [h["norm"] for h in heard_words if h.get("wi") == b["i"]] for b in bg}
@@ -746,7 +742,10 @@ def drop_background(exp_words: list[dict], heard_words: list[dict], bg: list[dic
             tw = take_words[w["i"]]
             if tw["start"] <= b["end"] + BACKGROUND_SLACK and tw["end"] >= b["start"] - BACKGROUND_SLACK:
                 drop.add(n)
-                b["inCaption"] = True
+                if shown is not None and (tw["text"], round(tw["start"], 3)) not in shown:
+                    b["droppedFromCaption"] = True
+                else:
+                    b["inCaption"] = True
     return [w for n, w in enumerate(exp_words) if n not in drop], heard
 
 

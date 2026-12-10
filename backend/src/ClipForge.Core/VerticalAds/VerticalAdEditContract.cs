@@ -84,9 +84,18 @@ public sealed record VerticalAdRedactionKey(double At, double X, double Y, doubl
 /// <para><see cref="Hide"/> (<c>takes[].caption.hide</c>, only per take; capstyle.split_take_caption): no caption in the
 /// take, for speech read from a screen or a chat bubble. The overlay drops the take's caption groups and the voice
 /// review still compares the take text; with <c>true</c>, no other field may be set.</para>
+/// <para><see cref="Box"/> (<c>box</c>, 2026-12-10): a translucent box behind each caption word (capstyle.box_css).</para>
 /// </summary>
 public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
-    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false);
+    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false, VerticalAdCaptionBox? Box = null);
+
+/// <summary>
+/// <c>box</c> of a caption style (capstyle.validate_style): <see cref="None"/> for <c>"none"</c> (a take turns the
+/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding 0-40 px, radius 0-40 px}</c>, all
+/// optional (null keeps capstyle.BOX_DEFAULTS: black, 0.55, 8 px, 12 px). engine.js sets it inline on each plain word
+/// span; keyword pills keep their own background.
+/// </summary>
+public sealed record VerticalAdCaptionBox(bool None, string? Color, double? Opacity, double? Padding, double? Radius);
 
 /// <summary>
 /// <c>takes[].caption.faceChecked</c> (only per take; capstyle.validate_face_checked): who looked at the take's frames
@@ -179,7 +188,8 @@ public sealed record VerticalAdEdit(
     bool CaptionsFitSafe = false,
     VerticalAdCaptionStyle? CaptionStyle = null,
     string? Logo = null,
-    bool ScenesFitSafe = false)
+    bool ScenesFitSafe = false,
+    bool CaptionsDropBackground = false)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -237,7 +247,8 @@ public static class VerticalAdEditContract
     private const double LayerMaxWarmup = 5;  // adlib.LAYER_MAX_WARMUP
     private static readonly string[] LayerKeys = ["source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha"];
     private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
-    private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
+    private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow", "box"];
+    private static readonly string[] CaptionBoxKeys = ["color", "opacity", "padding", "radius"];
     // takes[].caption also takes faceChecked and hide; captions.style does not (it would silence or hide takes nobody
     // looked at)
     private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked", "hide"];
@@ -361,6 +372,7 @@ public static class VerticalAdEditContract
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         var captionsFitSafe = false;
+        var captionsDropBackground = false;
         VerticalAdCaptionStyle? captionStyle = null;
         if (reader.OptionalObject(root, "captions", "$.captions") is { } captions)
         {
@@ -374,6 +386,13 @@ public static class VerticalAdEditContract
             {
                 if (fitSafe.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsFitSafe = fitSafe.GetBoolean();
                 else reader.Error("invalid_type", "$.captions.fitSafe", "captions.fitSafe deve ser true ou false.");
+            }
+            // captions.dropBackground (opt-in, 2026-12-10): the words stage leaves background voice (25 dB or more under
+            // the take's median word level, bgvoice.py) out of captions.js. Strictly true/false like adlib.
+            if (captions.TryGetProperty("dropBackground", out var dropBackground))
+            {
+                if (dropBackground.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsDropBackground = dropBackground.GetBoolean();
+                else reader.Error("invalid_type", "$.captions.dropBackground", "captions.dropBackground deve ser true ou false.");
             }
         }
         if (reader.OptionalArray(root, "glitch", "$.glitch") is { } glitches)
@@ -434,7 +453,7 @@ public static class VerticalAdEditContract
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
             music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
-            logo, scenesFitSafe);
+            logo, scenesFitSafe, captionsDropBackground);
     }
 
     /// <summary>
@@ -1428,7 +1447,7 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// capstyle.validate_style: <c>{y, size, outline, shadow}</c>, all optional, unknown keys and null rejected (a typo
+    /// capstyle.validate_style: <c>{y, size, outline, shadow, box}</c>, all optional, unknown keys and null rejected (a typo
     /// such as <c>Y</c> would otherwise leave the caption where it was).
     /// </summary>
     private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path,
@@ -1436,7 +1455,7 @@ public static class VerticalAdEditContract
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow}.");
+            reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow, box}.");
             return null;
         }
         RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
@@ -1491,7 +1510,33 @@ public static class VerticalAdEditContract
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
-        return new(y, size, outline, shadow, faceChecked, hide);
+        var box = element.TryGetProperty("box", out var boxValue) ? ReadCaptionBox(reader, boxValue, path + ".box") : null;
+        return new(y, size, outline, shadow, faceChecked, hide, box);
+    }
+
+    /// <summary>capstyle.validate_style <c>box</c>: <c>"none"</c> or <c>{color, opacity, padding, radius}</c>.</summary>
+    private static VerticalAdCaptionBox? ReadCaptionBox(ContractReader reader, JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.String && element.GetString() == "none") return new(true, null, null, null, null);
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "box deve ser \"none\" ou um objeto {color, opacity, padding, radius}.");
+            return null;
+        }
+        RejectUnknownProperties(reader, element, path, CaptionBoxKeys);
+        string? color = null;
+        if (element.TryGetProperty("color", out var colorValue))
+        {
+            if (colorValue.ValueKind == JsonValueKind.String && ColorValueRegex.IsMatch(colorValue.GetString()!)) color = colorValue.GetString();
+            else reader.Error("invalid_color", path + ".color", "A cor da caixa deve ser \"#RRGGBB\" (a transparência é opacity).");
+        }
+        var opacity = element.TryGetProperty("opacity", out var opacityValue)
+            ? reader.ReadNumber(opacityValue, path + ".opacity", 0, 1, exclusiveMinimum: true, allowNull: false) : null;
+        var padding = element.TryGetProperty("padding", out var paddingValue)
+            ? reader.ReadNumber(paddingValue, path + ".padding", 0, 40, false, allowNull: false) : null;
+        var radius = element.TryGetProperty("radius", out var radiusValue)
+            ? reader.ReadNumber(radiusValue, path + ".radius", 0, 40, false, allowNull: false) : null;
+        return new(false, color, opacity, padding, radius);
     }
 
     /// <summary>capstyle.validate_face_checked: <c>{by, at, note?}</c>, <c>at</c> a calendar date <c>YYYY-MM-DD</c>.</summary>

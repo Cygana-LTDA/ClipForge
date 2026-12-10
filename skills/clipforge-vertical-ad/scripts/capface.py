@@ -22,7 +22,9 @@ fixed estimate (half the face width, half its height: ``neckEstimated``). Wood a
 sample where the cascade finds nothing, or nothing near frame.face, falls back to the heuristic.
 A person matte of the take (``MATTE_PROVIDER``: the hook for takes[].layers / matte.py) limits
 the skin to the person and gives the real top of the head; without it the takes keep their
-background and the skin tests below are the strict ones.
+background and the skin tests below are the strict ones. The default provider
+(layer_matte.provider) reads the alpha of the take's cut-out layers, already placed on the output
+frame, from the matte.py folder or the finished cache entry of the plate; it never runs RVM.
 
 Otherwise face and neck are a numpy HEURISTIC, grown from the one validated by hand in the Cygana
 v002 check (check_cap_face.py of that video):
@@ -91,8 +93,16 @@ FACE_H_PER_W = 1.3          # face height from its width when the top edge cuts 
 EDGE = 2 * STEP             # a face box this close to the top edge is cut by it
 # Hook for a person matte (theme «composição»: takes[].layers and matte.py). A callable
 # (ed, take, work, frames, (w, h)) -> {frame: alpha (h, w) in 0-1} or None. None: no matte, the
-# take keeps its background and only the skin tests are used.
-MATTE_PROVIDER = None
+# take keeps its background and only the skin tests are used. Default: layer_matte_provider, the
+# alpha of the take's cut-out layers (matte.py folder or finished cache entry; never runs RVM).
+def layer_matte_provider(ed, k, work, frames, size):
+    if not any(l.get("matte") for l in (getattr(k, "layers", None) or [])):
+        return None                       # no cut-out layer: nothing imported, nothing read
+    import layer_matte
+    return layer_matte.provider(ed, k, work, frames, size)
+
+
+MATTE_PROVIDER = layer_matte_provider
 FACE_ASPECT = (0.7, 2.4)    # height / width of the face part of the blob
 FACE_FILL = 0.4
 # Auto-mode blobs whose face top lies more than this below an explicit frame.face are not a face.

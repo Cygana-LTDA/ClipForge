@@ -24,8 +24,10 @@ Frames where the caption box overlaps another interface unit (a card, a plate, t
 measured: there the caption sits over the overlay, not over the base. Each flagged group gets a
 suggestion that follows the caption style of its take (capstyle.resolve): the outline (and the
 strong shadow) when the take has none; when it already has them, a caption centre y inside the
-safe band whose background measured better on the same frames, or a dark pill behind the line.
-Check the face (capface) before moving the caption.
+safe band whose background measured better on the same frames, or the translucent box behind
+each word (`box` in takes[].caption or captions.style, capstyle.py). Groups whose take already
+has a box are measured but never flagged (row "box": true). Check the face (capface) before
+moving the caption.
 """
 from __future__ import annotations
 
@@ -132,14 +134,19 @@ def take_at_frame(ed, f: int):
     return capstyle.take_at(ed, f / ed.fps)
 
 
+BOX_HINT = ("caixa escura translúcida atrás de cada palavra: \"box\": {\"opacity\": 0.55} em takes[].caption "
+            "(ou captions.style; capstyle.py)")
+
+
 def suggestion(style: dict, better_y: int | None) -> str:
     has_outline = "outline" in style and not style["outline"].startswith("0px")
     if not has_outline:
         return ("contorno: \"outline\": {\"width\": 1.5} e \"shadow\": \"strong\" em takes[].caption "
                 "(ou captions.style)")
     if better_y is not None:
-        return f"posição: \"y\": {better_y} em takes[].caption (fundo mais limpo nos mesmos quadros; confira o rosto)"
-    return "pílula escura atrás da linha (#capLine) ou outra posição: o contorno não bastou e não há faixa limpa na área segura"
+        return (f"posição: \"y\": {better_y} em takes[].caption (fundo mais limpo nos mesmos quadros; confira o rosto), "
+                f"ou {BOX_HINT}")
+    return f"{BOX_HINT}: o contorno não bastou e não há faixa limpa na área segura"
 
 
 def check(ed, work: Path, rects: dict | None, dests, decode=None) -> dict:
@@ -174,12 +181,15 @@ def check(ed, work: Path, rects: dict | None, dests, decode=None) -> dict:
         if not samples:
             continue
         st = combine(samples)
-        kind = issue(st)
+        style = capstyle.resolve(default, k.caption)
+        # with a box (captions.style / takes[].caption) the words sit on their own dark background
+        kind = None if "box" in style else issue(st)
         box = g["boxes"][fs[0]]
         row = {"take": k.id, "start": round(g["frames"][0] / ed.fps, 2), "end": round((g["frames"][-1] + 1) / ed.fps, 2),
-               "text": g["text"], "y": int(round((box[1] + box[3]) / 2)), **st, "issue": kind}
+               "text": g["text"], "y": int(round((box[1] + box[3]) / 2)), **st, "issue": kind,
+               **({"box": True} if "box" in style else {})}
         if kind:
-            row["suggest"] = suggestion(capstyle.resolve(default, k.caption), _better_y(imgs, g, fs, top, bottom))
+            row["suggest"] = suggestion(style, _better_y(imgs, g, fs, top, bottom))
             flagged.setdefault(k.id, []).append(row)
         out.append(row)
     lines = []

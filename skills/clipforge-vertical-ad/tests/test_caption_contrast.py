@@ -1,6 +1,6 @@
 """Background behind the caption (capcontrast.py, frente B item 7 of the Cygana react 07/12): each
 caption group is measured on base.mp4 inside its rects.json box and listed when the background is
-light or busy, with a suggestion (outline, another y, a pill). Warnings only."""
+light or busy, with a suggestion (outline, another y, the box behind each word). Warnings only."""
 import json
 import shutil
 import subprocess

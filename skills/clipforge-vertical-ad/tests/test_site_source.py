@@ -140,6 +140,14 @@ def test_site_as_a_layer_is_recorded_for_the_layer_span(tmp_path):
     assert not build.site_uses(adlib.load_edit(_edit(tmp_path, takes=plain)), "W")
 
 
+def test_plan_says_a_site_is_still_to_record(tmp_path):
+    ed = adlib.load_edit(_edit(tmp_path))
+    assert build.site_status(ed) == [{"source": "W", "status": "record", "file": str(ed.sources["W"].path),
+                                      "why": "rolagem ainda não gravada"}]
+    plain = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "a"}]
+    assert build.site_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
+
+
 def test_colour_review_treats_site_takes_as_screens(tmp_path, monkeypatch):
     ed = adlib.load_edit(_edit(tmp_path))
     seen = {}
@@ -185,6 +193,13 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     stamp = (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns)
     build.ensure_sites(adlib.load_edit(_edit(tmp_path)))                 # unchanged: not recorded again
     assert (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns) == stamp
+    assert [x["status"] for x in build.site_status(ed)] == ["reuse"]      # build.py --plan agrees
+    longer = [{**t, "end": 4.0} if t["id"] == "S0" else {**t, "start": 4.0, "end": 4.5}
+              for t in json.loads((tmp_path / "edit.json").read_text(encoding="utf-8"))["takes"]]
+    assert build.site_status(adlib.load_edit(_edit(tmp_path, takes=longer)))[0]["why"] == "spec ou duração mudou"
+    (tmp_path / "mock" / "index.html").write_text(FIXTURE.read_text(encoding="utf-8") + "<!-- x -->", encoding="utf-8")
+    assert build.site_status(ed)[0]["why"] == "arquivo local da página mudou"
+    shutil.copy2(FIXTURE, tmp_path / "mock" / "index.html")
     # the page reaches the overlay under the source id, with no overlay.data entry
     ov = tmp_path / "ov"
     shutil.copytree(SKILL / "template", ov)
