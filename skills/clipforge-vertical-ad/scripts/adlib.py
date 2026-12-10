@@ -405,6 +405,8 @@ def validate_optional_fields(d: dict) -> None:
     for key in ("html", "css"):
         if ov and key in ov and (not isinstance(ov[key], str) or not ov[key].strip()):
             raise ValueError(f"edit.json overlay.{key} must be a non-empty path relative to edit.json")
+    if ov and "data" in ov:
+        validate_overlay_data(ov["data"])
     if "grade" in d:
         validate_grade(d["grade"])
     m = d.get("music")
@@ -426,6 +428,28 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")
+
+
+OVERLAY_DATA_MAX = 64
+
+
+def validate_overlay_data(v) -> dict:
+    """edit.json `overlay.data` (2026-12-10, v1 and v2): {"<name>": "<file.json>"}, JSON files the
+    overlay stage hands to the page as window.DATA[name] (build.stage_overlay_data). An entry named
+    after a source id holding a renderer/site.cjs scroll.json is that source's page: Scenes.page /
+    pageAt(take, x, y) follow its scroll. Names follow the source id rule; paths are relative to
+    edit.json and end in .json. Whether the files exist and parse is checked by the overlay stage.
+    Mirrored by VerticalAdEditContract.ReadOverlay."""
+    if not isinstance(v, dict) or not v:
+        raise ValueError("edit.json overlay.data must be an object {\"<name>\": \"<file>.json\"} with at least one entry")
+    if len(v) > OVERLAY_DATA_MAX:
+        raise ValueError(f"edit.json overlay.data takes at most {OVERLAY_DATA_MAX} files")
+    for name, p in v.items():
+        if not ID_RE.match(name):
+            raise ValueError(f"edit.json overlay.data: invalid name {name!r}; names must match {ID_RE.pattern}")
+        if not isinstance(p, str) or not p.strip() or not p.lower().endswith(".json"):
+            raise ValueError(f"edit.json overlay.data.{name} must be a path to a .json file relative to edit.json, got {p!r}")
+    return v
 
 
 LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")

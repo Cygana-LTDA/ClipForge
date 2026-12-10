@@ -85,7 +85,12 @@ public sealed record VerticalAdPicture(string Source, double Start, bool Freeze 
 public sealed record VerticalAdMusic(string File, string License, double? Bpm, double? DropAt, VerticalAdAnchor? DropOn, bool HasEnding,
     string? EndingMode = null, double? OutroAt = null);
 
-public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css);
+/// <summary>
+/// <c>overlay</c>: the video's timeline.js and optional scene files. <see cref="Data"/> (<c>overlay.data</c>, 2026-12-10) maps
+/// names to JSON files the overlay stage hands to the page as <c>window.DATA</c>; an entry named after a source id holding a
+/// <c>renderer/site.cjs</c> scroll.json is the page that source shows (<c>adlib.validate_overlay_data</c>). Null without the field.
+/// </summary>
+public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css, IReadOnlyDictionary<string, string>? Data = null);
 
 public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 
@@ -1018,7 +1023,47 @@ public static class VerticalAdEditContract
             reader.Error("invalid_overlay_html", "$.overlay.html", "overlay.html deve apontar para um arquivo .html.");
         if (css is not null && !css.EndsWith(".css", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_overlay_css", "$.overlay.css", "overlay.css deve apontar para um arquivo .css.");
-        return timeline is null ? null : new(timeline, html, css);
+        var data = ReadOverlayData(reader, overlay);
+        return timeline is null ? null : new(timeline, html, css, data);
+    }
+
+    /// <summary><c>adlib.OVERLAY_DATA_MAX</c>.</summary>
+    public const int OverlayDataMax = 64;
+
+    // adlib.validate_overlay_data: {"<name>": "<file>.json"}, names like source ids, at least one and at most 64 entries.
+    private static IReadOnlyDictionary<string, string>? ReadOverlayData(ContractReader reader, JsonElement overlay)
+    {
+        if (!overlay.TryGetProperty("data", out var value)) return null;
+        const string path = "$.overlay.data";
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_overlay_data", path, "overlay.data deve ser um objeto {\"<nome>\": \"<arquivo>.json\"}.");
+            return null;
+        }
+        var data = new Dictionary<string, string>(StringComparer.Ordinal);
+        var count = 0;
+        foreach (var property in value.EnumerateObject())
+        {
+            count++;
+            var itemPath = $"{path}.{property.Name}";
+            if (!VerticalAdNames.IsIdentifier(property.Name))
+            {
+                reader.Error("invalid_overlay_data_name", itemPath, "O nome deve seguir ^[A-Za-z0-9_-]{1,32}$.");
+                continue;
+            }
+            if (property.Value.ValueKind != JsonValueKind.String || property.Value.GetString() is not { } file
+                || string.IsNullOrWhiteSpace(file) || file.Length > 1000 || !file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                reader.Error("invalid_overlay_data", itemPath, "Cada entrada de overlay.data aponta para um arquivo .json relativo ao edit.json.");
+                continue;
+            }
+            data[property.Name] = file;
+        }
+        if (count == 0)
+            reader.Error("invalid_overlay_data", path, "overlay.data precisa de ao menos uma entrada.");
+        else if (count > OverlayDataMax)
+            reader.Error("invalid_overlay_data", path, $"overlay.data aceita no máximo {OverlayDataMax} arquivos.");
+        return data;
     }
 
     private static VerticalAdAnchor? ReadAnchor(ContractReader reader, JsonElement obj, string name, string path,

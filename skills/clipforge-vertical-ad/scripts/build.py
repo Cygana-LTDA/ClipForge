@@ -520,6 +520,36 @@ def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
     return key
 
 
+DATA_SCRIPT = '<script src="data.js"></script>'
+
+
+def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
+    """overlay.data (2026-12-10): overlay/data.js with window.DATA (the JSON files by name) and
+    window.DATA_TAKES (pagetext.page_takes), loaded right before engine.js. Only edits with the field get the
+    file and the script tag; template/scenes/page.js (Scenes.page, pageAt) reads them."""
+    import pagetext
+    data = pagetext.load_pages(ed)
+    if not data:
+        return
+    for name, doc in data.items():
+        if pagetext.is_page(doc) and name not in ed.sources:
+            adlib.log(f"! overlay.data.{name}: a site scroll named after no source; pageAt only follows a page "
+                      f"named after the source of the take (sources: {', '.join(ed.sources)})")
+    takes = pagetext.page_takes(ed, data)
+    (ov / "data.js").write_text(
+        "window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" +
+        "window.DATA_TAKES = " + json.dumps(takes, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    page = ov / "overlay.html"
+    html = page.read_text(encoding="utf-8")
+    if DATA_SCRIPT not in html:
+        anchor = '<script src="engine.js"></script>'
+        if anchor not in html:
+            raise RuntimeError("overlay.html has no engine.js script tag to load data.js before")
+        page.write_text(html.replace(anchor, DATA_SCRIPT + "\n" + anchor, 1), encoding="utf-8")
+    pages = sorted({t["page"] for t in takes.values()})
+    adlib.log(f"overlay data: {', '.join(data)}" + (f" · páginas: {', '.join(pages)} em {', '.join(takes)}" if takes else ""))
+
+
 def stage_overlay(ed: adlib.Edit, work: Path):
     d = ed.data
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
@@ -563,6 +593,7 @@ def stage_overlay(ed: adlib.Edit, work: Path):
     if scene_html is not None or o.get("css"):
         page = ov / "overlay.html"
         page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
+    stage_overlay_data(ed, ov)
     if (d.get("captions") or {}).get("fitSafe") is True:
         # Opt-in only: without captions.fitSafe the caption groups (and every approved render) stay
         # exactly as the words stage wrote them; preview/review then only warn and suggest the break.

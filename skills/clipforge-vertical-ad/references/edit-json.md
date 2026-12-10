@@ -31,6 +31,7 @@ A v2 (vários brutos e enquadramento por trecho) está na seção [v2](#v2-vári
 | `sfx[]` | `{type, at, pan, gain, ...}`. Tipos e parâmetros em `scripts/sfx.py`. `typing` usa `until`. |
 | `overlay.timeline` | O `timeline.js` do vídeo (`CONTENT` + `scene(t)` + `setup(CONTENT, scene)`). |
 | `overlay.html`, `overlay.css` | Opcionais (caminhos relativos ao `edit.json`). Viram `scene.html`/`scene.css` na pasta `overlay/`: o `scene.html` substitui o marcador `<!--SCENE-->` do `template/overlay.html` e o `scene.css` é ligado antes de `</head>`, depois dos estilos do template. Sem esses campos, a página do template fica intacta. |
+| `overlay.data` | Opcional (v1 e v2). `{"<nome>": "<arquivo>.json"}`, até 64 arquivos JSON (caminhos relativos ao `edit.json`) que a página do overlay lê em `window.DATA[nome]`. O estágio `overlay` grava `overlay/data.js` e o carrega antes do `engine.js`. A entrada com o nome de uma fonte e um `scroll.json` do `site.cjs` é a página que essa fonte mostra (veja [Overlay preso à página](#overlay-preso-à-página-overlaydata-scenespage-e-pageat)). Nome fora de `^[A-Za-z0-9_-]{1,32}$`, caminho que não termina em `.json`, objeto vazio e `null` são erros. Arquivo ausente ou JSON inválido param o estágio `overlay`. Sem o campo, nada muda. |
 | `colors` | Opcional. `{"<chave de colors do brand.json>": "#RRGGBB"}` sobrepõe as cores do kit só neste vídeo (também a variável `--<chave>Rgb` do `brand.css`), por exemplo `{"problem": "#F2A93B"}`. Chave que o kit não define é erro. |
 | `logo` | Opcional (v1 e v2). Nome de um logotipo do kit, uma chave de `logos` do `brand.json` (na Shiva Labs: `vertical`, `red`, `color`), para o logotipo do template (lampejo da marca e tela final) neste vídeo. Sem o campo, vale o `logos.onDark` do kit, o logotipo das áreas escuras do template; sem ele, `vertical`. A Shiva Labs declara `"onDark": "red"` desde 09/12 (regra de 07/12: o todo vermelho em fundo escuro); use `"logo": "vertical"` para refazer um vídeo dela de antes com o logotipo claro. Quando o logotipo do template não é o `vertical`, o `brand.css` ganha um halo escuro no lampejo e o brilho vermelho da tela final desce para trás do título, longe do logotipo. Todos os logotipos do kit vão para `overlay/logos/<chave>.svg`, para o `scene.html` usar outro (`<img src="logos/red.svg">`) sem colar o SVG. Logotipo que o kit não tem é erro no estágio de overlay. Kits e edits sem esses campos renderizam como antes. |
 | `cover` | `{at, output}`: quadro exportado como capa. |
@@ -229,6 +230,36 @@ Para mostrar um site em tela cheia (o react da Cygana de 07/12), a Skill grava a
   - **Composição.** Monta o site em tela cheia com a pessoa recortada no canto e o áudio do bruto no intervalo do recorte. A pasta do recorte tem `fgr.mp4`, `pha.mp4` e `matte.json` (`source`, `start`, `end`, `frames`). Os padrões são o layout aprovado na Cygana.
   - **Gravação.** Grava em `<placa>.mov.part` e renomeia no fim; em seguida grava `<placa>.json`, que registra o `siteScroll` quando a rolagem tem `scroll.json`. `--wait S` espera até S segundos o site e o recorte ficarem prontos.
   - **Entrada no edit.** A placa entra no edit como fonte com `"tonemap": "off"`.
+
+### Overlay preso à página (`overlay.data`, `Scenes.page` e `pageAt`)
+
+O contorno, o selo e a etiqueta que acompanham o site leem a rolagem do `scroll.json` em vez de copiar chaves para o `timeline.js` (frente A: o contorno escorregava sempre que uma spec mudava). Declare o arquivo com o **id da fonte** que mostra o site, seja a placa ou a fonte `site`:
+
+```json
+"sources": {"P0247": {"file": "../plates/A/0247.mov", "tonemap": "off"}, "IMG_0240": {"file": "..."}},
+"overlay": {"timeline": "timeline.js", "data": {"P0247": "../site/A/0247.scroll.json"}}
+```
+
+- **Trechos com página.** Todo trecho cuja imagem vem dessa fonte, a própria ou por `takes[].picture`, passa a ter página. O `data.js` leva também `window.DATA_TAKES`, com o `frame` e o `zoom` efetivos de cada um.
+- **Conversão.** `template/scenes/page.js` converte px da página (CSS, viewport 360) em px da saída no quadro em que o trecho está. O quadro da página vem de `srcTime(t)`, inclusive com `picture.start`, rampa e congelado; a conversão aplica o `frame` (`scale`, `cropX`, `cropY`) e o `zoom` do trecho.
+- **Funções.** Todas são puras de `t`. Sem `t`, valem para o quadro em renderização.
+
+| Função | Devolve |
+|---|---|
+| `pageAt(take, x, y[, t])` (= `Scenes.page.at`) | `{x, y, s, on, sy}`: o ponto (x, y) da página na saída; `s` = px da saída por px da página (3 numa placa sem zoom), `on` = o trecho está na tela em `t`, `sy` = o `scrollY`. Com `{pinned: true}` no 5º argumento, o ponto não rola, como num cabeçalho fixo. Fora do trecho, usa o primeiro ou o último quadro dele. |
+| `Scenes.page.box(take, alvo, t)` | `{x, y, w, h, on}` de um alvo da spec (`targets[].name`) ou de uma caixa `[x, y, w, h]` da página. |
+| `Scenes.page.text(take, t)` | Caixas `[x0, y0, x1, y1]` na saída do texto e dos ícones do site visíveis no quadro. |
+| `Scenes.page.header(take)` | y da saída logo abaixo do cabeçalho fixo da página (0 sem cabeçalho): selos e etiquetas ficam abaixo dele (LE METHOD, 80 px CSS). |
+| `Scenes.page.scrollY(take, t)`, `Scenes.page.data(take)` | O `scrollY` do quadro e o `scroll.json` inteiro. |
+
+```js
+// contorno no CTA que acompanha a rolagem, desenhado na palavra-chave
+const b = Scenes.page.box('cta', 'cta', t);
+ring.style.left = (b.x - 14) + 'px'; ring.style.top = (b.y - 14) + 'px';
+S(ring, b.on && t >= word('cta', 'atenção') ? 1 : 0);
+```
+
+Trecho sem página lança erro com a linha de `overlay.data` que falta. Mudou a spec da rolagem: refaça a rolagem (`site.cjs scroll`), o `scroll.json` muda junto e o `--stages overlay,frames,compose` leva a mudança para o overlay, sem tocar no `timeline.js`.
 
 ## Âncoras de tempo
 
