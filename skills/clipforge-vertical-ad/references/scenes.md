@@ -69,6 +69,23 @@ function scene(t) {
 }
 ```
 
+## Site em tela cheia: `Scenes.page` e `Scenes.avoid`
+
+Num react de site, o overlay acompanha a página que rola na placa pelo `scroll.json` do `renderer/site.cjs`, entregue com `overlay.data` ([edit-json.md](edit-json.md#overlay-preso-à-página-overlaydata-scenespage-e-pageat)). `pageAt(take, x, y)` e `Scenes.page.box(take, alvo)` dão a posição na saída de um ponto ou de um alvo da página no quadro atual, e `Scenes.page.text(take)` dá as caixas do texto do site na tela.
+
+`Scenes.avoid(el, take, opts)` resolve o selo que não pode cobrir texto do site (`SITE FICTÍCIO`, Cygana 08/12). Devolve `{o, dx, dy, hit}`:
+
+- `o` é 0 enquanto a caixa do elemento (`opts.box` [x, y, w, h] na saída, mais `margin` 8 px) cruza texto ou ícone do site, a faixa do cabeçalho fixo (`header: false` desliga) ou uma caixa de `opts.rects`. Volta a 1 em `fade` s (0,15) em volta e fica em 0 em janelas livres menores que `minOn` s.
+- `dx`, `dy` vêm de `opts.moves` (`[[0, 0], [0, -160], [0, 160]]`): a posição com mais quadros livres no trecho, escolhida uma vez por trecho, sem pular de lugar.
+- O resultado se aplica com `S()`:
+
+```js
+const a = Scenes.avoid(seal, 'R3', { box: [580, 300, 300, 60], minOn: 0.8, moves: [[0, 0], [0, 120], [0, 240]] });
+S(seal, base * a.o, a.dx, a.dy);
+```
+
+O `review.py` acusa `overlay sobre texto do site: <elemento> a-b s (trecho R3)` quando um elemento de interface (papéis `ui` e `cta`) cobre texto do site por 0,2 s ou mais num trecho com página (`pageText` no `review.json`). Contornos desenhados em volta do texto de propósito levam `data-safe="decor"` e ficam fora da conferência; a legenda também fica fora.
+
 ## Catálogo
 
 ### `Scenes.floorplan`: planta de escritório (AtomX)

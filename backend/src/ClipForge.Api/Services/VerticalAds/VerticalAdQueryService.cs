@@ -47,7 +47,10 @@ public sealed class VerticalAdQueryService(VerticalAdWorkspaceStore store, Verti
         var spans = timeline.Takes.ToDictionary(span => span.Id, StringComparer.Ordinal);
         var sources = edit.Sources.Select(source =>
         {
-            var check = store.CheckSource(loaded, source.File);
+            // A site source (kind "site") has a url, not a file: the Skill records it into its media cache at build time.
+            var check = VerticalAdEdit.KindOf(source) == "site"
+                ? new VerticalAdSourceCheck(false, false, "Site: o build grava a rolagem no cache de mídia; não há arquivo para conferir.")
+                : store.CheckSource(loaded, source.File);
             return new VerticalAdSourceDto(source.Id, source.File, check.Exists, edit.TonemapOf(source), check.Verified, check.UnverifiedReason);
         }).ToArray();
         var takes = edit.Takes.Select(take => new VerticalAdTakeDto(take.Id, take.Source, take.Start, take.End, take.Zoom, take.Text,

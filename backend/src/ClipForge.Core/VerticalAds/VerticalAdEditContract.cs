@@ -20,8 +20,20 @@ public sealed record VerticalAdFrame(double Scale, int CropX, int CropY, double 
 public sealed record VerticalAdFrameOverride(double? Scale, int? CropX, int? CropY, double? FaceX, double? FaceY);
 
 /// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.
-/// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source).</summary>
-public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null);
+/// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source). A site
+/// (<c>"kind": "site"</c>, 2026-12-10) is a page build.py records scrolling with <c>renderer/site.cjs</c>: <see cref="File"/>
+/// is its url as written and <see cref="Site"/> holds the recording spec; the video lives in the Skill's media cache.</summary>
+public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null, VerticalAdSiteSource? Site = null);
+
+/// <summary><c>sources.&lt;id&gt;</c> with <c>"kind": "site"</c> (adlib.validate_site_source).</summary>
+public sealed record VerticalAdSiteSource(string Url, string Viewport, IReadOnlyList<VerticalAdSiteKey> Scroll,
+    IReadOnlyList<VerticalAdSiteTarget> Targets, bool Still);
+
+/// <summary>A scroll key: at <see cref="T"/> s the page is at <see cref="Y"/> (px, "top", "bottom" or a CSS selector) or at
+/// <see cref="Text"/> (<see cref="Offset"/> px from the top).</summary>
+public sealed record VerticalAdSiteKey(double T, JsonElement? Y, string? Text, double? Offset);
+
+public sealed record VerticalAdSiteTarget(string Name, string? Selector, string? Text);
 
 public sealed record VerticalAdTake(
     string Id,
@@ -114,7 +126,12 @@ public sealed record VerticalAdPicture(string Source, double Start, bool Freeze 
 public sealed record VerticalAdMusic(string File, string License, double? Bpm, double? DropAt, VerticalAdAnchor? DropOn, bool HasEnding,
     string? EndingMode = null, double? OutroAt = null);
 
-public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css);
+/// <summary>
+/// <c>overlay</c>: the video's timeline.js and optional scene files. <see cref="Data"/> (<c>overlay.data</c>, 2026-12-10) maps
+/// names to JSON files the overlay stage hands to the page as <c>window.DATA</c>; an entry named after a source id holding a
+/// <c>renderer/site.cjs</c> scroll.json is the page that source shows (<c>adlib.validate_overlay_data</c>). Null without the field.
+/// </summary>
+public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css, IReadOnlyDictionary<string, string>? Data = null);
 
 public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 
@@ -199,8 +216,8 @@ public static class VerticalAdEditContract
     private static readonly int[] Versions = [1, 2];
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
     /// <summary><c>sources.&lt;id&gt;.kind</c> (adlib.SOURCE_KINDS); <see cref="ScreenSourceKinds"/> mirrors adlib.SCREEN_KINDS.</summary>
-    public static readonly string[] SourceKinds = ["camera", "screen"];
-    public static readonly string[] ScreenSourceKinds = ["screen"];
+    public static readonly string[] SourceKinds = ["camera", "screen", "site"];
+    public static readonly string[] ScreenSourceKinds = ["screen", "site"];
     public const string DefaultSourceKind = "camera";
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
     public static readonly string[] Variants = ["ad", "organic"];
@@ -239,6 +256,11 @@ public static class VerticalAdEditContract
     private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
     private static readonly string[] SourceKeys = ["file", "tonemap", "kind"];
+    private static readonly string[] SiteSourceKeys = ["kind", "url", "viewport", "scroll", "targets", "still"];
+    private static readonly string[] SiteKeyKeys = ["t", "y", "text", "offset"];
+    private static readonly string[] SiteTargetKeys = ["name", "selector", "text"];
+    public const int SiteMaxKeys = 50;
+    public const int SiteMaxTargets = 50;
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
@@ -336,6 +358,7 @@ public static class VerticalAdEditContract
 
         var sources = ReadSources(reader, root, version);
         var sourceIds = sources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var siteIds = sources.Where(source => source.Kind == "site").Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
 
         double intro = 0, lead = 0;
         if (reader.RequiredObject(root, "intro", "$.intro") is { } introElement)
@@ -345,7 +368,7 @@ public static class VerticalAdEditContract
         }
         var (endCard, endCardMode) = ReadEndCard(reader, root, variant);
 
-        var takes = ReadTakes(reader, root, version, frame, sourceIds);
+        var takes = ReadTakes(reader, root, version, frame, sourceIds, siteIds);
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         var captionsFitSafe = false;
@@ -425,7 +448,7 @@ public static class VerticalAdEditContract
         var output = reader.RequiredString(root, "output", "$.output", 1000);
         if (output is not null && !output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_output", "$.output", "output deve apontar para um arquivo .mp4.");
-        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output);
+        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output, siteIds);
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
@@ -550,7 +573,8 @@ public static class VerticalAdEditContract
     /// the same ids, in order, and must leave at least one body take; it changes the title, takes or intro.
     /// </summary>
     private static IReadOnlyList<VerticalAdHook> ReadHooks(ContractReader reader, JsonElement root, int version, VerticalAdFrame frame,
-        IReadOnlySet<string> sourceIds, IReadOnlyList<VerticalAdTake> mainTakes, VerticalAdCover? mainCover, string? output)
+        IReadOnlySet<string> sourceIds, IReadOnlyList<VerticalAdTake> mainTakes, VerticalAdCover? mainCover, string? output,
+        IReadOnlySet<string>? siteIds = null)
     {
         var hooks = new List<VerticalAdHook>();
         if (reader.OptionalArray(root, "hooks", "$.hooks") is not { } items) return hooks;
@@ -592,7 +616,7 @@ public static class VerticalAdEditContract
                 var holder = $"{{{fpsField}\"takes\": {hookTakes.GetRawText()}}}";
                 using var document = JsonDocument.Parse(holder);
                 var inner = new ContractReader();
-                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds);
+                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds, siteIds);
                 foreach (var error in inner.Errors)
                     reader.Error(error.Code, path + error.Path[1..], error.Message);
                 var expected = mainTakes.Take(takes.Count).Select(take => take.Id).ToArray();
@@ -663,6 +687,117 @@ public static class VerticalAdEditContract
         return lines;
     }
 
+    // adlib.validate_site_source: the same fields and rules as a renderer/site.cjs spec, minus out and duration (the build
+    // computes them). Returns null on any error.
+    private static VerticalAdSiteSource? ReadSiteSource(ContractReader reader, JsonElement source, string path)
+    {
+        var errors = reader.Errors.Count;
+        RejectUnknownProperties(reader, source, path, SiteSourceKeys);
+        var url = reader.RequiredString(source, "url", path + ".url", 2000);
+        if (url is not null && !IsSiteUrl(url.Trim()))
+            reader.Error("invalid_site_url", path + ".url", "Use uma URL http(s):// ou file://, ou o caminho de um arquivo .html relativo ao edit.json.");
+        var viewport = "mobile";
+        if (source.TryGetProperty("viewport", out var viewportValue))
+        {
+            viewport = reader.ReadString(viewportValue, path + ".viewport", 40, allowNull: false) ?? viewport;
+            if (viewportValue.ValueKind == JsonValueKind.String && viewport != "mobile")
+                reader.Error("invalid_value", path + ".viewport", "Use um destes valores: mobile.");
+        }
+        var keys = new List<VerticalAdSiteKey>();
+        if (reader.RequiredArray(source, "scroll", path + ".scroll") is { } scroll)
+        {
+            var count = scroll.GetArrayLength();
+            if (count == 0 || count > SiteMaxKeys)
+                reader.Error("invalid_site_scroll", path + ".scroll", $"scroll precisa de 1 a {SiteMaxKeys} chaves {{t, y}} ou {{t, text}}.");
+            var last = -1.0;
+            var index = 0;
+            foreach (var key in scroll.EnumerateArray())
+            {
+                var keyPath = $"{path}.scroll[{index++}]";
+                if (key.ValueKind != JsonValueKind.Object)
+                {
+                    reader.Error("invalid_type", keyPath, "Cada chave deve ser um objeto {t, y}.");
+                    continue;
+                }
+                RejectUnknownProperties(reader, key, keyPath, SiteKeyKeys);
+                var t = reader.RequiredNumber(key, "t", keyPath + ".t", 0);
+                if (t is not null && t <= last)
+                    reader.Error("invalid_site_scroll", keyPath + ".t", "Cada chave vem depois da anterior.");
+                if (t is not null) last = t.Value;
+                var hasY = ContractReader.Has(key, "y");
+                if (hasY == ContractReader.Has(key, "text"))
+                {
+                    reader.Error("invalid_site_scroll", keyPath, "Cada chave tem y (px, \"top\", \"bottom\" ou seletor CSS) ou text, nunca os dois.");
+                    continue;
+                }
+                JsonElement? y = null;
+                string? text = null;
+                if (hasY)
+                {
+                    var value = key.GetProperty("y");
+                    var valid = value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var px) && double.IsFinite(px)
+                        || value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString());
+                    if (!valid) reader.Error("invalid_site_scroll", keyPath + ".y", "y deve ser px, \"top\", \"bottom\" ou um seletor CSS.");
+                    else y = value.Clone();
+                }
+                else text = reader.RequiredString(key, "text", keyPath + ".text", 500);
+                double? offset = null;
+                if (key.TryGetProperty("offset", out var offsetValue))
+                    offset = reader.ReadNumber(offsetValue, keyPath + ".offset", double.MinValue, double.MaxValue, false, allowNull: false);
+                if (t is not null) keys.Add(new(t.Value, y, text, offset));
+            }
+        }
+        var targets = new List<VerticalAdSiteTarget>();
+        if (source.TryGetProperty("targets", out var targetsValue))
+        {
+            if (targetsValue.ValueKind != JsonValueKind.Array || targetsValue.GetArrayLength() > SiteMaxTargets)
+                reader.Error("invalid_site_target", path + ".targets", $"targets é uma lista de até {SiteMaxTargets} {{name, selector | text}}.");
+            else
+            {
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                var index = 0;
+                foreach (var target in targetsValue.EnumerateArray())
+                {
+                    var targetPath = $"{path}.targets[{index++}]";
+                    if (target.ValueKind != JsonValueKind.Object)
+                    {
+                        reader.Error("invalid_site_target", targetPath, "Cada alvo é um objeto {name, selector | text}.");
+                        continue;
+                    }
+                    RejectUnknownProperties(reader, target, targetPath, SiteTargetKeys);
+                    var name = reader.RequiredString(target, "name", targetPath + ".name", 32);
+                    if (name is not null && !VerticalAdNames.IsIdentifier(name))
+                        reader.Error("invalid_site_target", targetPath + ".name", "O nome deve seguir ^[A-Za-z0-9_-]{1,32}$.");
+                    else if (name is not null && !names.Add(name))
+                        reader.Error("invalid_site_target", targetPath + ".name", $"O alvo \"{name}\" está repetido.");
+                    if (ContractReader.Has(target, "selector") == ContractReader.Has(target, "text"))
+                    {
+                        reader.Error("invalid_site_target", targetPath, "Cada alvo tem selector ou text, nunca os dois.");
+                        continue;
+                    }
+                    var selector = reader.OptionalString(target, "selector", targetPath + ".selector", 500);
+                    var text = reader.OptionalString(target, "text", targetPath + ".text", 500);
+                    if (selector is null && text is null && reader.Errors.All(e => !e.Path.StartsWith(targetPath + ".", StringComparison.Ordinal)))
+                        reader.Error("invalid_site_target", targetPath, "selector ou text não pode ser null.");
+                    if (name is not null) targets.Add(new(name, selector, text));
+                }
+            }
+        }
+        var still = false;
+        if (source.TryGetProperty("still", out var stillValue))
+        {
+            if (stillValue.ValueKind is JsonValueKind.True or JsonValueKind.False) still = stillValue.GetBoolean();
+            else reader.Error("invalid_type", path + ".still", "Deve ser booleano.");
+        }
+        return reader.Errors.Count == errors && url is not null ? new(url, viewport, keys, targets, still) : null;
+    }
+
+    private static bool IsSiteUrl(string url)
+    {
+        if (Regex.IsMatch(url, "^(https?|file)://", RegexOptions.IgnoreCase)) return true;
+        return !url.Contains("://", StringComparison.Ordinal) && Regex.IsMatch(url, @"\.html?$", RegexOptions.IgnoreCase);
+    }
+
     private static List<VerticalAdSource> ReadSources(ContractReader reader, JsonElement root, int version)
     {
         var sources = new List<VerticalAdSource>();
@@ -692,6 +827,23 @@ public static class VerticalAdEditContract
                 reader.Error("invalid_type", path, "Cada fonte deve ser um objeto com file.");
                 continue;
             }
+            // kind (2026-12-10): camera (default), screen or site; null and unknown values are errors, like tonemap.
+            string? kind = null;
+            if (property.Value.TryGetProperty("kind", out var kindValue))
+            {
+                kind = reader.ReadString(kindValue, path + ".kind", 40, allowNull: false);
+                if (kind is not null && !SourceKinds.Contains(kind))
+                {
+                    reader.Error("invalid_value", path + ".kind", $"Use um destes valores: {string.Join(", ", SourceKinds)}.");
+                    kind = null;
+                }
+            }
+            if (kind == "site")
+            {
+                if (ReadSiteSource(reader, property.Value, path) is { } site)
+                    sources.Add(new(property.Name, site.Url, "off", "site", site));
+                continue;
+            }
             // adlib._load_sources: only file, tonemap and kind; a typo would otherwise be ignored by the render.
             RejectUnknownProperties(reader, property.Value, path, SourceKeys);
             var file = reader.RequiredString(property.Value, "file", path + ".file", 1000);
@@ -707,17 +859,6 @@ public static class VerticalAdEditContract
                     tonemap = null;
                 }
             }
-            // kind (2026-12-10): camera (default) or screen; null and unknown values are errors, like tonemap.
-            string? kind = null;
-            if (property.Value.TryGetProperty("kind", out var kindValue))
-            {
-                kind = reader.ReadString(kindValue, path + ".kind", 40, allowNull: false);
-                if (kind is not null && !SourceKinds.Contains(kind))
-                {
-                    reader.Error("invalid_value", path + ".kind", $"Use um destes valores: {string.Join(", ", SourceKinds)}.");
-                    kind = null;
-                }
-            }
             if (file is not null) sources.Add(new(property.Name, file, tonemap, kind));
         }
         if (sources.Count == 0 && reader.Errors.All(error => !error.Path.StartsWith("$.sources", StringComparison.Ordinal)))
@@ -726,8 +867,9 @@ public static class VerticalAdEditContract
     }
 
     private static List<VerticalAdTake> ReadTakes(ContractReader reader, JsonElement root, int version, VerticalAdFrame globalFrame,
-        IReadOnlySet<string> sourceIds)
+        IReadOnlySet<string> sourceIds, IReadOnlySet<string>? siteIds = null)
     {
+        siteIds ??= new HashSet<string>();
         var takes = new List<VerticalAdTake>();
         if (reader.RequiredArray(root, "takes", "$.takes") is not { } items) return takes;
         if (items.GetArrayLength() == 0)
@@ -814,6 +956,9 @@ public static class VerticalAdEditContract
                 var declared = reader.RequiredString(item, "source", path + ".source", 32);
                 if (declared is not null && !sourceIds.Contains(declared))
                     reader.Error("unknown_source", path + ".source", $"A fonte \"{declared}\" não existe em sources.");
+                else if (declared is not null && siteIds.Contains(declared))
+                    reader.Error("site_take_source", path + ".source",
+                        $"A fonte \"{declared}\" é um site (sem som nem fala); mostre o site com takes[].picture e mantenha o trecho na fonte de quem fala.");
                 source = declared ?? source;
                 if (item.TryGetProperty("frame", out var frameElement))
                 {
@@ -1224,7 +1369,47 @@ public static class VerticalAdEditContract
             reader.Error("invalid_overlay_html", "$.overlay.html", "overlay.html deve apontar para um arquivo .html.");
         if (css is not null && !css.EndsWith(".css", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_overlay_css", "$.overlay.css", "overlay.css deve apontar para um arquivo .css.");
-        return timeline is null ? null : new(timeline, html, css);
+        var data = ReadOverlayData(reader, overlay);
+        return timeline is null ? null : new(timeline, html, css, data);
+    }
+
+    /// <summary><c>adlib.OVERLAY_DATA_MAX</c>.</summary>
+    public const int OverlayDataMax = 64;
+
+    // adlib.validate_overlay_data: {"<name>": "<file>.json"}, names like source ids, at least one and at most 64 entries.
+    private static IReadOnlyDictionary<string, string>? ReadOverlayData(ContractReader reader, JsonElement overlay)
+    {
+        if (!overlay.TryGetProperty("data", out var value)) return null;
+        const string path = "$.overlay.data";
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_overlay_data", path, "overlay.data deve ser um objeto {\"<nome>\": \"<arquivo>.json\"}.");
+            return null;
+        }
+        var data = new Dictionary<string, string>(StringComparer.Ordinal);
+        var count = 0;
+        foreach (var property in value.EnumerateObject())
+        {
+            count++;
+            var itemPath = $"{path}.{property.Name}";
+            if (!VerticalAdNames.IsIdentifier(property.Name))
+            {
+                reader.Error("invalid_overlay_data_name", itemPath, "O nome deve seguir ^[A-Za-z0-9_-]{1,32}$.");
+                continue;
+            }
+            if (property.Value.ValueKind != JsonValueKind.String || property.Value.GetString() is not { } file
+                || string.IsNullOrWhiteSpace(file) || file.Length > 1000 || !file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                reader.Error("invalid_overlay_data", itemPath, "Cada entrada de overlay.data aponta para um arquivo .json relativo ao edit.json.");
+                continue;
+            }
+            data[property.Name] = file;
+        }
+        if (count == 0)
+            reader.Error("invalid_overlay_data", path, "overlay.data precisa de ao menos uma entrada.");
+        else if (count > OverlayDataMax)
+            reader.Error("invalid_overlay_data", path, $"overlay.data aceita no máximo {OverlayDataMax} arquivos.");
+        return data;
     }
 
     private static VerticalAdAnchor? ReadAnchor(ContractReader reader, JsonElement obj, string name, string path,

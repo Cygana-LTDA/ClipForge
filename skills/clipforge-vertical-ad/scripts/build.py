@@ -605,6 +605,149 @@ def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
     return key
 
 
+DATA_SCRIPT = '<script src="data.js"></script>'
+
+
+# ------------------------------------------------------------------ site sources
+
+SITE_TAIL = 0.5          # seconds recorded past the last frame a take shows (and 1 s past the last scroll key)
+
+
+def site_uses(ed: adlib.Edit, sid: str) -> bool:
+    """True when a take shows source `sid`, as its picture or as one of its takes[].layers."""
+    return any(k.video_source == sid or any(ly["source"] == sid for ly in k.layers or []) for k in ed.takes)
+
+
+def site_needed_seconds(ed: adlib.Edit, sid: str) -> float:
+    """Seconds of the site recording the takes show: the end of every picture and of every
+    takes[].layers entry taken from `sid` (a layer runs at real speed from its start for the take)."""
+    end = 0.0
+    for k in ed.takes:
+        for ly in k.layers or []:
+            if ly["source"] == sid:
+                end = max(end, ly["start"] + k.frames / ed.fps)
+        if k.video_source != sid:
+            continue
+        start = k.video_start
+        if k.video_freeze:
+            e = start
+        elif k.video_ramp:
+            e = k.video_ramp["end"]
+        else:
+            e = start + k.frames / ed.fps
+        end = max(end, e)
+    return end
+
+
+def site_spec(ed: adlib.Edit, sid: str) -> dict:
+    s = ed.sources[sid]
+    last_key = max(float(k["t"]) for k in s.site["scroll"])
+    duration = float(math.ceil(max(last_key + 1.0, site_needed_seconds(ed, sid) + SITE_TAIL)))
+    return {**s.site, "out": s.path.name, "duration": duration, "fps": ed.fps, "overwrite": True}
+
+
+def ensure_sites(ed: adlib.Edit) -> None:
+    """sources.<id>.kind "site": records every site the takes show with renderer/site.cjs into the
+    shared media cache (adlib.site_video_path), before the stages that read it (base cuts the plate
+    from the video, overlay hands its scroll.json to the page). site.cjs skips a recording whose spec,
+    duration and local files did not change; another build recording it is waited for."""
+    site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
+    for sid, s in ed.sources.items():
+        if s.kind != "site" or not site_uses(ed, sid):
+            continue
+        s.path.parent.mkdir(parents=True, exist_ok=True)
+        spec_file = s.path.with_suffix(".spec.json")
+        tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(site_spec(ed, sid), ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, spec_file)
+        for attempt in range(2):
+            r = subprocess.run(["node", str(site_js), "scroll", str(spec_file)], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            if r.returncode == 2 and attempt == 0:          # another build is recording it: wait, then check again
+                adlib.log(f"source {sid}: site em gravação por outro build; aguardando")
+                subprocess.run(["node", str(site_js), "wait", str(site_scroll_json(s.path)), "--timeout", "900"],
+                               capture_output=True, text=True)
+                continue
+            break
+        if r.returncode != 0:
+            raise RuntimeError(f"sources.{sid}: site.cjs scroll failed ({r.returncode}): {(r.stderr or r.stdout)[-800:]}")
+        adlib.log(f"source {sid}: site {s.site['url']} -> {s.path} ({r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''})")
+
+
+def site_scroll_json(video: Path) -> Path:
+    return video.with_name(video.stem + ".scroll.json")
+
+
+def site_status(ed: adlib.Edit) -> list[dict]:
+    """build.py --plan: whether ensure_sites would record each site the takes show, by the same test
+    as site.cjs scroll (spec hash from `site.cjs hash`, frame count, video size, local files)."""
+    import hashlib
+    import tempfile
+    out = []
+    site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
+    for sid, s in ed.sources.items():
+        if s.kind != "site" or not site_uses(ed, sid):
+            continue
+        spec, sj = site_spec(ed, sid), site_scroll_json(s.path)
+        item = {"source": sid, "status": "record", "file": str(s.path)}
+        out.append(item)
+        if not (s.path.is_file() and sj.is_file()) or s.path.with_name(s.path.name + ".part").exists():
+            item["why"] = "rolagem ainda não gravada"
+            continue
+        try:
+            doc = json.loads(sj.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            item["why"] = "scroll.json ilegível"
+            continue
+        with tempfile.TemporaryDirectory(prefix="clipforge-site-") as tmp:
+            f = Path(tmp) / "spec.json"
+            f.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+            r = subprocess.run(["node", str(site_js), "hash", str(f)], capture_output=True, text=True)
+        def changed(path: str, digest: str) -> bool:
+            try:
+                return hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest
+            except OSError:
+                return True
+        if r.returncode != 0 or doc.get("specHash") != r.stdout.strip():
+            item["why"] = "spec ou duração mudou"
+        elif doc.get("frames") != round(spec["duration"] * spec["fps"]) or (doc.get("video") or {}).get("bytes") != s.path.stat().st_size:
+            item["why"] = "vídeo incompleto ou de outra duração"
+        elif any(changed(p, h) for p, h in (doc.get("files") or {}).items()):
+            item["why"] = "arquivo local da página mudou"
+        else:
+            item["status"], item["why"] = "reuse", "spec, duração e arquivos conferem"
+    return out
+
+
+def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
+    """overlay.data (2026-12-10): overlay/data.js with window.DATA (the JSON files by name) and
+    window.DATA_TAKES (pagetext.page_takes), loaded right before engine.js. Only edits with the field get the
+    file and the script tag; template/scenes/page.js (Scenes.page, pageAt) reads them."""
+    import pagetext
+    data = pagetext.load_pages(ed)
+    if not data:
+        # an overlay folder reused after removing overlay.data must hash like a fresh one (stage_fit_safe)
+        (ov / "data.js").unlink(missing_ok=True)
+        return
+    for name, doc in data.items():
+        if pagetext.is_page(doc) and name not in ed.sources:
+            adlib.log(f"! overlay.data.{name}: a site scroll named after no source; pageAt only follows a page "
+                      f"named after the source of the take (sources: {', '.join(ed.sources)})")
+    takes = pagetext.page_takes(ed, data)
+    (ov / "data.js").write_text(
+        "window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" +
+        "window.DATA_TAKES = " + json.dumps(takes, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    page = ov / "overlay.html"
+    html = page.read_text(encoding="utf-8")
+    if DATA_SCRIPT not in html:
+        anchor = '<script src="engine.js"></script>'
+        if anchor not in html:
+            raise RuntimeError("overlay.html has no engine.js script tag to load data.js before")
+        page.write_text(html.replace(anchor, DATA_SCRIPT + "\n" + anchor, 1), encoding="utf-8")
+    pages = sorted({t["page"] for t in takes.values()})
+    adlib.log(f"overlay data: {', '.join(data)}" + (f" · páginas: {', '.join(pages)} em {', '.join(takes)}" if takes else ""))
+
+
 def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
     """`fit_captions=False` (build.py --plan) skips captions.fitSafe, which measures in the browser."""
     d = ed.data
@@ -654,6 +797,7 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
     if scene_html is not None or o.get("css"):
         page = ov / "overlay.html"
         page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
+    stage_overlay_data(ed, ov)
     if stage_fit_safe(ed, ov):
         adlib.log("scenes.fitSafe: os cards da biblioteca de Scenes ficam na área segura dos destinos")
     if fit_captions and (d.get("captions") or {}).get("fitSafe") is True:
@@ -2518,6 +2662,8 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
+            ensure_sites(ed)
         preview_range = getattr(args, "range", None)
         if preview_range is not None:
             # --range: words, overlay and audio run as usual (cached); base, frames and compose

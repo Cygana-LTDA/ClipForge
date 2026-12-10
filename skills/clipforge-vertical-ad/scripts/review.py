@@ -41,7 +41,8 @@ usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/review.py E
        [--video OUT.mp4] [--reference REF.mp4 --compare 2.5:7.0,8.6:5.6] [--no-transcribe]
        [--summary] [--destinations reels,tiktok] [--hook ID]
 --summary prints only a compact QC table (the full log goes to review/review.log); the same data
-is in review.json (keys safeZones, captionFace, rhythm, style, color, audio). --hook reviews a hook version
+is in review.json (keys safeZones, captionFace, rhythm, style, color, audio; pageText when a take shows a
+site page through overlay.data: overlay elements over the site's text, pagetext.py). --hook reviews a hook version
 (folder WORK/hooks/<id>, delivery with the hook suffix).
 Without --video the reviewed MP4 is the last delivery the build wrote for WORK (the compose
 receipt stems/stems.json, so `build.py --output 002...` is reviewed as 002), else edit.json `output`.
@@ -1063,6 +1064,19 @@ def check_caption_contrast(ed, work: Path, rects: dict | None, dests, report: di
                                     else f"não conferido ({r['reason']})"))
 
 
+def check_page_text(ed, rects: dict | None, report: dict):
+    """Overlay (ui, cta) over the text of a site shown full screen, for takes whose source has a
+    scroll.json in overlay.data (pagetext.check); warnings only, and nothing in review.json for
+    edits without a page."""
+    import pagetext
+    r = pagetext.check(ed, rects)
+    if r is None:
+        return
+    report["pageText"] = r
+    report["warnings"] += r["lines"]
+    adlib.log("texto do site × overlay: " + (f"{len(r['hits'])} aviso(s)" if r["checked"] else f"não conferido ({r['reason']})"))
+
+
 def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
     if rects is not None:
         events, source = qc.unit_events(rects), "rects"
@@ -1109,6 +1123,7 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
     base = work / "base.mp4"
     src, source = (base, "base.mp4") if base.exists() else (video, "entrega (com interface)")
     try:
+        # screen takes (sources.<id>.kind "screen" or "site", adlib.SCREEN_KINDS) stay out of medians and flags
         c = qc.color_report(src, timing["takes"], ed.fps, source, take_kinds(ed))
     except RuntimeError as e:
         report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
@@ -1301,6 +1316,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
     report["warnings"] += group_lines
     check_caption_face(ed, work, rects, dests, report, problems, getattr(args, "strict_caption_face", False))
     check_caption_contrast(ed, work, rects, dests, report)
+    check_page_text(ed, rects, report)
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)
     check_color(ed, work, video, timing, report)

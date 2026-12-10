@@ -86,11 +86,11 @@ function assetsHash(dir) {
 }
 
 // Hash of the page code (overlay.html, engine.js, scenes/*.js...) without the per-version data
-// files. The signature serializes the DOM and the inline styles render(t) writes, not stylesheets
+// files (data.js: edit.json overlay.data). The signature serializes the DOM and the inline styles render(t) writes, not stylesheets
 // inside overlay.html nor what a script paints on a canvas: a hook built in the same run shares the
 // code anyway, but a re-render of the same version (build.py --blocks) may follow a Skill update,
 // and a frame rendered by the old code must not be copied then.
-const DATA_FILES = new Set(['timing.js', 'captions.js', 'hook.js', 'timeline.js']);
+const DATA_FILES = new Set(['timing.js', 'captions.js', 'hook.js', 'timeline.js', 'data.js']);
 function codeHash(dir) {
   const h = crypto.createHash('sha1');
   (function walk(d, rel) {

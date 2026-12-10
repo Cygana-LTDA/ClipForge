@@ -242,6 +242,8 @@ class Plan:
             item["error"] = "a entrega já existe: o compose para; dê outro nome ou passe --overwrite"
         if timing is None:
             return {**item, "action": "depends", "dependsOn": timing_dep}
+        if base is not None and base["action"] == "depends":
+            return {**item, "action": "depends", "dependsOn": base["dependsOn"]}
         base_redo = base is not None and base["action"] == "redo"
         frames_action = frames["action"] if frames is not None else "reuse"
         if self.blocks:
@@ -313,7 +315,19 @@ class Plan:
         else:
             timing_dep = "words (timing.js ausente nesta pasta)"
         overlay_dir, overlay_dep = None, None
-        if "overlay" in st:
+        # sources.<id>.kind "site": ensure_sites records them before overlay and base read the video and
+        # its scroll.json; a recording to make leaves both depending on it
+        sites = build.site_status(ed) if set(st) & {"overlay", "base", "frames", "compose"} else []
+        site_dep = None
+        if sites:
+            todo = [x for x in sites if x["status"] == "record"]
+            out["sites"] = {"action": "redo" if todo else "reuse", "sites": sites,
+                            "why": "; ".join(f"{x['source']}: {x['why']}" for x in todo or sites)}
+            if todo:
+                site_dep = f"site ({', '.join(x['source'] for x in todo)} a gravar)"
+        if site_dep and "overlay" in st:
+            out["overlay"], overlay_dep = {"action": "depends", "dependsOn": site_dep}, site_dep
+        elif "overlay" in st:
             out["overlay"], overlay_dir, overlay_dep = self.overlay(ed, work, timing_dir, tmp, timing_dep)
         elif (work / "overlay").is_dir():
             overlay_dir = work / "overlay"
@@ -321,7 +335,9 @@ class Plan:
             overlay_dep = "overlay (pasta ausente)"
         timing = build.load_timing(ed, timing_dir) if timing_dir is not None else None
         base = segments = frames = None
-        if "base" in st:
+        if "base" in st and site_dep:
+            out["base"] = base = {"action": "depends", "dependsOn": site_dep}
+        elif "base" in st:
             out["base"], segments = self.base(ed, v, work)
             base = out["base"]
         if "audio" in st:

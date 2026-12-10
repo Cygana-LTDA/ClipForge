@@ -32,6 +32,7 @@ A v2 (vários brutos e enquadramento por trecho) está na seção [v2](#v2-vári
 | `sfx[]` | `{type, at, pan, gain, ...}`. Tipos e parâmetros em `scripts/sfx.py`. `typing` usa `until`. |
 | `overlay.timeline` | O `timeline.js` do vídeo (`CONTENT` + `scene(t)` + `setup(CONTENT, scene)`). |
 | `overlay.html`, `overlay.css` | Opcionais (caminhos relativos ao `edit.json`). Viram `scene.html`/`scene.css` na pasta `overlay/`: o `scene.html` substitui o marcador `<!--SCENE-->` do `template/overlay.html` e o `scene.css` é ligado antes de `</head>`, depois dos estilos do template. Sem esses campos, a página do template fica intacta. |
+| `overlay.data` | Opcional (v1 e v2). `{"<nome>": "<arquivo>.json"}`, até 64 arquivos JSON (caminhos relativos ao `edit.json`) que a página do overlay lê em `window.DATA[nome]`. O estágio `overlay` grava `overlay/data.js` e o carrega antes do `engine.js`. A entrada com o nome de uma fonte e um `scroll.json` do `site.cjs` é a página que essa fonte mostra (veja [Overlay preso à página](#overlay-preso-à-página-overlaydata-scenespage-e-pageat)). Nome fora de `^[A-Za-z0-9_-]{1,32}$`, caminho que não termina em `.json`, objeto vazio e `null` são erros. Arquivo ausente ou JSON inválido param o estágio `overlay`. Sem o campo, nada muda. |
 | `colors` | Opcional. `{"<chave de colors do brand.json>": "#RRGGBB"}` sobrepõe as cores do kit só neste vídeo (também a variável `--<chave>Rgb` do `brand.css`), por exemplo `{"problem": "#F2A93B"}`. Chave que o kit não define é erro. |
 | `logo` | Opcional (v1 e v2). Nome de um logotipo do kit, uma chave de `logos` do `brand.json` (na Shiva Labs: `vertical`, `red`, `color`), para o logotipo do template (lampejo da marca e tela final) neste vídeo. Sem o campo, vale o `logos.onDark` do kit, o logotipo das áreas escuras do template; sem ele, `vertical`. A Shiva Labs declara `"onDark": "red"` desde 09/12 (regra de 07/12: o todo vermelho em fundo escuro); use `"logo": "vertical"` para refazer um vídeo dela de antes com o logotipo claro. Quando o logotipo do template não é o `vertical`, o `brand.css` ganha um halo escuro no lampejo e o brilho vermelho da tela final desce para trás do título, longe do logotipo. Todos os logotipos do kit vão para `overlay/logos/<chave>.svg`, para o `scene.html` usar outro (`<img src="logos/red.svg">`) sem colar o SVG. Logotipo que o kit não tem é erro no estágio de overlay. Kits e edits sem esses campos renderizam como antes. |
 | `scenes` | Opcional (v1 e v2). `{"fitSafe": true}` (padrão `false`): o estágio `overlay` grava `overlay/safe.js` (as áreas cobertas dos `destinations`), copia `renderer/fitsafe.js` e carrega os dois antes do `timeline.js`. Cada card da biblioteca de cenas (`Scenes.*`, menos o `chip`) vai para a maior caixa livre na altura dele, a mesma conta que a prévia imprime («em y 860–1240: x 120–780»), e encolhe só quando não cabe. `opts.fitSafe: false` deixa um card onde está. Sem o campo (ou com `false`), a pasta `overlay/` sai byte a byte como antes. Objeto com outro campo, `null` ou `fitSafe` que não seja `true`/`false` é erro. Veja [scenes.md](scenes.md#onde-pôr-na-tela). |
@@ -56,7 +57,7 @@ Os demais campos são iguais aos da v1. Exemplo real: `artifacts/vertical-ad/_re
 
 | Campo (v2) | Significado |
 |---|---|
-| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?, "kind"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. `kind` (`camera`, o padrão, ou `screen`) diz o que a fonte mostra: `screen` é captura de tela, site ou placa feita a partir deles. O `review.py` mede a cor dos trechos de tela, mas os deixa fora da mediana e dos alertas de pretos, brancos, saturação e branco (no resumo, a linha sai como «tela»); vale também para o trecho cuja `picture` vem de uma fonte de tela. Não muda o render. Sem `kind`, a fonte é câmera, mesmo com `tonemap: "off"`: o review só sugere declarar `screen` quando uma fonte sem `kind`, com `tonemap: "off"`, estoura pretos ou brancos. `null` ou valor desconhecido é erro. |
+| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?, "kind"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. `kind` diz o que a fonte mostra: `camera` (o padrão), `screen` (captura de tela, site ou placa feita a partir deles) ou `site` (uma página que o build grava rolando, sem `file`; veja [Fonte site](#fonte-site-sourceskind-site)). O `review.py` mede a cor dos trechos de `screen` e de `site`, mas os deixa fora da mediana e dos alertas de pretos, brancos, saturação e branco (no resumo, a linha sai como «tela»); vale também para o trecho cuja `picture` vem de uma fonte de tela. `screen` não muda o render. Sem `kind`, a fonte é câmera, mesmo com `tonemap: "off"`: o review só sugere declarar `screen` quando uma fonte sem `kind`, com `tonemap: "off"`, estoura pretos ou brancos. `null` ou valor desconhecido é erro. |
 | `takes[].source` | Obrigatório. Id de uma fonte de `sources`. `start`/`end` são segundos **desse** bruto (sem deslocamento de concatenação). |
 | `takes[].frame` | Opcional. Sobrepõe campo a campo o `frame` global só neste trecho (`scale`, `cropX`, `cropY`, `face`). O zoom do trecho usa o `face` efetivo dele. |
 
@@ -213,6 +214,90 @@ Quando a fala já está escrita na tela (a mensagem lida de um balão do painel,
 
 Caixa fora do quadro, largura ou altura zero, chaves fora de ordem ou repetidas, `at` depois do fim do trecho, `color` em `blur` e modo desconhecido são erros no carregamento e no app, nunca ajustados. Para acompanhar uma tela na mão, ponha uma chave a cada mudança de direção (de 0,3 a 0,5 s costuma bastar) e confira na prévia, que desenha as caixas de cada quadro (verde-limão para `blur`, branco para `fill`) e lista em `preview.json` (`redact`). Mudar uma caixa recodifica só a placa daquele trecho (a chave do cache inclui o filtro) e, com `--blocks`, só o bloco dele.
 
+## React de site: `renderer/site.cjs` e `scripts/plate.py`
+
+Para mostrar um site em tela cheia (o react da Cygana de 07/12), a Skill grava a versão de celular quadro a quadro e mede a página para o overlay. As ferramentas vieram de `tools/` do lote, sem caminhos fixos: rode da raiz do repositório, com o mesmo Chrome ou Edge do renderizador.
+
+- **Mapa da página parada:** `node skills/clipforge-vertical-ad/renderer/site.cjs map <url> [--text-rects] [--select ".cta"] [--find "Fale conosco"] [--out map.json]`.
+  - **Página parada.** A medida liga `prefers-reduced-motion` e corta animações e transições no estado final (`animation-duration:0s` e `transition:none`, que mantêm o fim de uma entrada com `fill-mode: forwards`, ao contrário de `animation:none`). Antes de medir, a página é rolada inteira, para disparar as revelações ao rolar e as imagens preguiçosas. Cada bloco é medido na tela, onde aparece: na LE METHOD, os blocos fora da tela esperavam 28 px abaixo do lugar. `--live` mede sem parar nada, como o antigo `mobile_map.cjs`.
+  - **Saída.** A saída traz `heads` (y de h1–h4 e do rodapé) e `targets` (caixa de cada `--select`/`--find`). Traz também `header.height` e `header.bottom`, a altura do cabeçalho `position: fixed/sticky` preso no topo e da barra presa embaixo, avisada no terminal (`cabeçalho fixo: 80 px CSS (240 px na saída)`), e `fixed` (todos os elementos presos). Com `--text-rects`, inclui `text`, as caixas de cada linha de texto e ícone com 3 px de margem e 14 px nos elementos com animação infinita, e `textFixed`, as caixas dos elementos presos à tela.
+  - **Unidades.** Tudo em px CSS da página (viewport 360×640; na saída, ×3). Os elementos presos à tela vêm em px da tela.
+- **Rolagem:** `node skills/clipforge-vertical-ad/renderer/site.cjs scroll <spec.json> [<spec.json>...] [--force]` grava `out` (1080×1920, H.264, sem áudio) e, ao lado, `<out sem .mp4>.scroll.json`. O formato da spec está no cabeçalho do `site.cjs`:
+
+  ```json
+  {"url": "file:///C:/.../index.html", "out": "0247.mp4", "duration": 7.7, "fps": 30,
+   "scroll": [{"t": 0, "y": 0}, {"t": 1.5, "y": "#depoimentos"}, {"t": 4, "text": "Fale conosco"}, {"t": 5, "y": "bottom"}],
+   "targets": [{"name": "cta", "selector": ".btn-cta"}, {"name": "preco", "text": "R$ 49"}],
+   "padBottom": 0, "settle": 800, "waitImages": false, "still": false, "overwrite": false}
+  ```
+
+  - **Chaves de rolagem.** `y` aceita px CSS, `"top"`, `"bottom"` ou um seletor CSS; `{"text": ...}` procura o elemento mais interno com o texto. O topo do elemento fica `offset` px (padrão 70) abaixo do topo da tela. `keys`, o nome antigo, continua aceito.
+  - **Opções da frente B.** `padBottom` dá espaço depois do rodapé, na cor dele; `settle` é a espera depois da passada (ms); `waitImages` espera as imagens, inclusive as preguiçosas. `still: true` grava também o vídeo com a página parada. Sem ele, as animações infinitas (neon, emojis) andam no tempo de cada quadro, como antes.
+  - **Saída e regras.** `out` relativo parte da pasta da spec, e o campo desconhecido é erro. Várias specs rodam em sequência.
+- **`<id>.scroll.json`** (`clipforge.site-scroll` v1) é a fonte de verdade da rolagem. Traz:
+  - `scroll`, o `scrollY` real de cada quadro;
+  - `keys`, as chaves resolvidas em px;
+  - `header`, `fixed`, `heads`, `targets`, `text` e `textFixed`, medidos no estado do quadro 0, com as entradas terminadas e as transições no fim, isto é, o que o vídeo mostra;
+  - `specHash` e `files`, o hash de cada arquivo local que a página carregou.
+
+  O overlay lê esse arquivo por `overlay.data` (veja abaixo). Não copie chaves de rolagem nem curvas para o `timeline.js`.
+- **Só o que mudou.** Uma spec cujo vídeo e `scroll.json` já existem, com o mesmo `specHash` e os mesmos arquivos locais, é pulada (`inalterada: ...`; no fim, `rolagens: 1 gravada(s), 6 inalterada(s)`). Mudou a spec ou o HTML do mock, a rolagem é refeita, desde que haja `"overwrite": true`; sem ele, a recusa sai com código 2. `--force` refaz todas. Recursos remotos (site `https://`) não entram na conferência: quando o site muda, use `--force`. `site.cjs hash <spec>` mostra o hash.
+- **Gravação atômica e espera.** O vídeo é gravado em `<out>.part` e renomeado no fim. O `scroll.json`, gravado depois do vídeo, é o marcador de pronto. Uma `.part` recente de outro processo faz a gravação ser recusada (código 2); uma com mais de 2 min é sobra de execução morta e é apagada. `site.cjs wait <arquivo> [--timeout 600]` espera o arquivo existir sem `.part` ao lado (código 3 no fim do prazo).
+- **Placa:** `scripts/plate.py --matte <pasta do recorte> --site <rolagem.mp4> --out <placa.mov> [--scale 0.52 --x -30 --y 922 --feather 220 --alpha-lo 120 --alpha-hi 235] [--wait 600] [--overwrite]`.
+  - **Composição.** Monta o site em tela cheia com a pessoa recortada no canto e o áudio do bruto no intervalo do recorte. A pasta do recorte tem `fgr.mp4`, `pha.mp4` e `matte.json` (`source`, `start`, `end`, `frames`). Os padrões são o layout aprovado na Cygana.
+  - **Gravação.** Grava em `<placa>.mov.part` e renomeia no fim; em seguida grava `<placa>.json`, que registra o `siteScroll` quando a rolagem tem `scroll.json`. `--wait S` espera até S segundos o site e o recorte ficarem prontos.
+  - **Entrada no edit.** A placa entra no edit como fonte com `"tonemap": "off"`.
+
+### Fonte site (`sources.<id>.kind: "site"`)
+
+Em vez de gravar a rolagem à mão e apontar `file` para o vídeo, declare a página como fonte. O build grava o vídeo com o `site.cjs` antes das etapas `overlay` e `base`:
+
+```json
+"sources": {
+  "IMG_0240": {"file": "../brutos/IMG_0240.MOV"},
+  "SITE": {"kind": "site", "url": "https://exemplo.com.br/", "viewport": "mobile",
+         "scroll": [{"t": 0, "y": 0}, {"t": 2.5, "y": "#planos"}, {"t": 5, "text": "Fale conosco", "offset": 90}],
+         "targets": [{"name": "cta", "selector": ".btn-whats"}]}
+},
+"takes": [{"id": "R3", "source": "IMG_0240", "start": 12.4, "end": 16.0, "picture": {"source": "SITE", "start": 0}}]
+```
+
+- **Campos.** Os mesmos da spec do `site.cjs`: `url` (`http(s)://`, `file://` ou caminho de um `.html` relativo ao `edit.json`), `viewport` (`mobile`, o padrão), `scroll` (1 a 50 chaves `{t, y}` ou `{t, text, offset?}`, com `t` crescente), `targets` (até 50) e `still` (opcional). Campo desconhecido, `file` e `tonemap` são erros numa fonte `site`.
+- **Uso.** O site não tem som nem fala, então o trecho fica na fonte de quem fala e mostra o site com `takes[].picture` ou numa camada (`takes[].layers[].source`). Um trecho com `source` num site é erro. A página do overlay (`pageAt`) segue só o site mostrado por `picture`. O vídeo é SDR, com `tonemap` `off` e sai em 1080x1920.
+- **Cache.** O vídeo fica no cache de mídia (`<cache>/site/<hash>.mp4`), com o nome pelo hash da spec. A duração cobre o último quadro que os trechos mostram (+0,5 s) e a última chave (+1 s). O `site.cjs` não grava de novo uma rolagem com a mesma spec, a mesma duração e os mesmos arquivos locais. Outro build gravando o mesmo site é aguardado.
+- **Overlay.** O `scroll.json` vira a página da fonte no overlay, sem entrada em `overlay.data` (`Scenes.page`, `pageAt` e `Scenes.avoid` com o id da fonte).
+- **Revisão.** O site é tela: seus trechos ficam fora da mediana e dos alertas de cor (`color.screenTakes` no `review.json`, linha «tela» no resumo) e entram na conferência de overlay sobre texto do site.
+
+### Overlay preso à página (`overlay.data`, `Scenes.page` e `pageAt`)
+
+O contorno, o selo e a etiqueta que acompanham o site leem a rolagem do `scroll.json` em vez de copiar chaves para o `timeline.js` (frente A: o contorno escorregava sempre que uma spec mudava). Declare o arquivo com o **id da fonte** que mostra o site, seja a placa ou a fonte `site`:
+
+```json
+"sources": {"P0247": {"file": "../plates/A/0247.mov", "tonemap": "off"}, "IMG_0240": {"file": "..."}},
+"overlay": {"timeline": "timeline.js", "data": {"P0247": "../site/A/0247.scroll.json"}}
+```
+
+- **Trechos com página.** Todo trecho cuja imagem vem dessa fonte, a própria ou por `takes[].picture`, passa a ter página. O `data.js` leva também `window.DATA_TAKES`, com o `frame` e o `zoom` efetivos de cada um.
+- **Conversão.** `template/scenes/page.js` converte px da página (CSS, viewport 360) em px da saída no quadro em que o trecho está. O quadro da página vem de `srcTime(t)`, inclusive com `picture.start`, rampa e congelado; a conversão aplica o `frame` (`scale`, `cropX`, `cropY`) e o `zoom` do trecho.
+- **Funções.** Todas são puras de `t`. Sem `t`, valem para o quadro em renderização.
+
+| Função | Devolve |
+|---|---|
+| `pageAt(take, x, y[, t])` (= `Scenes.page.at`) | `{x, y, s, on, sy}`: o ponto (x, y) da página na saída; `s` = px da saída por px da página (3 numa placa sem zoom), `on` = o trecho está na tela em `t`, `sy` = o `scrollY`. Com `{pinned: true}` no 5º argumento, o ponto não rola, como num cabeçalho fixo. Fora do trecho, usa o primeiro ou o último quadro dele. |
+| `Scenes.page.box(take, alvo, t)` | `{x, y, w, h, on}` de um alvo da spec (`targets[].name`) ou de uma caixa `[x, y, w, h]` da página. |
+| `Scenes.page.text(take, t)` | Caixas `[x0, y0, x1, y1]` na saída do texto e dos ícones do site visíveis no quadro. |
+| `Scenes.page.header(take)` | y da saída logo abaixo do cabeçalho fixo da página (0 sem cabeçalho): selos e etiquetas ficam abaixo dele (LE METHOD, 80 px CSS). |
+| `Scenes.page.scrollY(take, t)`, `Scenes.page.data(take)` | O `scrollY` do quadro e o `scroll.json` inteiro. |
+
+```js
+// contorno no CTA que acompanha a rolagem, desenhado na palavra-chave
+const b = Scenes.page.box('cta', 'cta', t);
+ring.style.left = (b.x - 14) + 'px'; ring.style.top = (b.y - 14) + 'px';
+S(ring, b.on && t >= word('cta', 'atenção') ? 1 : 0);
+```
+
+Trecho sem página lança erro com a linha de `overlay.data` que falta. Mudou a spec da rolagem: refaça a rolagem (`site.cjs scroll`), o `scroll.json` muda junto e o `--stages overlay,frames,compose` leva a mudança para o overlay, sem tocar no `timeline.js`.
+
 ## Camadas (`layers`)
 
 `takes[].layers` compõe outra fonte sobre a imagem do trecho, dentro da placa. Substitui a «placa» feita à mão do react da Cygana (07/12: site + recorte com `alphamerge` + áudio do iPhone num MOV usado como fonte). O áudio, as palavras e a legenda continuam do trecho. A camada entra depois do enquadramento (`frame`) e antes da cor e do zoom do trecho: o `grade`, a vinheta incluída, e o punch-in valem para o quadro composto, como valiam para a placa aprovada.
@@ -226,7 +311,7 @@ Caixa fora do quadro, largura ou altura zero, chaves fora de ordem ou repetidas,
 
 | Campo | Valor |
 |---|---|
-| `source` | Obrigatório. Id de `sources`. A fonte é normalizada como as outras (fps, largura 1080, tonemap da fonte). |
+| `source` | Obrigatório. Id de `sources`. A fonte é normalizada como as outras (fps, largura 1080, tonemap da fonte). Uma fonte `site` também serve: o build grava a rolagem cobrindo o intervalo da camada e compõe o vídeo do cache. |
 | `start` | Segundos do arquivo da camada no primeiro quadro do trecho. Padrão: o `start` do trecho quando a camada vem da fonte do próprio trecho (mesmo arquivo do áudio, em sincronia). Para outra fonte é obrigatório; o deslocamento sai do `sync.py`. |
 | `matte` | `"auto"`: o build recorta a camada com o `matte.py` (RVM) no intervalo exato dela, com cache compartilhado e aquecimento que não atravessa os cortes de pausa. Ou a pasta de um `matte.py --out` (relativa ao `edit.json`), que precisa cobrir o intervalo da camada e vir da mesma fonte. Sem o campo, a camada é retangular (imagem sobre imagem). |
 | `warmup` | Só com `"auto"`. Segundos de aquecimento do RVM antes do trecho (padrão 1, de 0 a 5). |
@@ -258,7 +343,7 @@ As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `
 - `rects.json` (`clipforge.vertical-ad-rects` v1): caixa visível de cada elemento da interface por quadro (nome, papel, x0/y0/x1/y1, texto), medida pelo `renderer/probe.js` no estágio `frames`. Base das áreas seguras e do ritmo no `review.py`; sem ele (ou se o overlay mudou depois), o `review.py` roda um `frames.js --probe-only` em segundos.
 - `frames-sigs.json` (`clipforge.vertical-ad-frame-sigs` v1): assinatura do que cada quadro pinta, para os ganchos (e a versão principal com `--blocks`) reaproveitarem quadros. Guarda também `assets` (CSS, fontes e imagens do overlay), `code` (código da página, sem `timing.js`, `captions.js`, `hook.js` e `timeline.js`) e `browser`; sem `code` e `browser` iguais, nada é reaproveitado.
 - `cache/`: cache por pasta dos builds anteriores ao cache compartilhado (`words-<chave>.json`, `pcm-<chave>.wav`, `plate-<chave>.mp4`). Só é lido: uma entrada encontrada ali é promovida ao compartilhado. As entradas novas vão para `artifacts/vertical-ad/_cache/` (`--cache-dir` ou `CLIPFORGE_VA_CACHE_DIR`), comum a todas as pastas de trabalho e chaveado pelo conteúdo do bruto.
-- `.build-cache/`: recibos das etapas e `reuse.json`, o relatório de reaproveitamento (por seção `words`, `audio`, `plates` e `rangePlates`: tomada, tipo, `shared`/`legacy`/`processed` e motivo). `times.json` guarda quanto levou a última reconstrução de `base`, `audio`, `frames` e `compose` (segundos, quadros, `blocks`). `plan.json` é a saída do `build.py --plan` (`version` 1): por versão (`main` e ganchos), cada etapa pedida com `action` (`run` para `words` e `overlay`, que não têm recibo; `reuse`, `redo` ou `depends`), `why` ou `dependsOn`, e os detalhes: `words.takes` e `words.whisper`, `base.plates` e `base.blocks`, `audio.pcm`, `frames.frames` e `frames.reuseFrom`, `compose.blocks`, `compose.output` e `compose.error`; mais `estimate` (segundos pela última reconstrução, `ifDepends`, `noBasis`, `whisperTakes`). Os status são `shared`, `legacy`, `planned` (feito antes no mesmo build, por outra versão), `whisper`, `encode`, `extract`, `reuse` e `depends`.
+- `.build-cache/`: recibos das etapas e `reuse.json`, o relatório de reaproveitamento (por seção `words`, `audio`, `plates` e `rangePlates`: tomada, tipo, `shared`/`legacy`/`processed` e motivo). `times.json` guarda quanto levou a última reconstrução de `base`, `audio`, `frames` e `compose` (segundos, quadros, `blocks`). `plan.json` é a saída do `build.py --plan` (`version` 1): por versão (`main` e ganchos), cada etapa pedida com `action` (`run` para `words` e `overlay`, que não têm recibo; `reuse`, `redo` ou `depends`), `why` ou `dependsOn`, e os detalhes: `words.takes` e `words.whisper`, `base.plates` e `base.blocks`, `audio.pcm`, `frames.frames` e `frames.reuseFrom`, `compose.blocks`, `compose.output` e `compose.error`; `sites.sites` (`source`, `status` `reuse` ou `record`, `why`, `file`) quando há fonte `site`; mais `estimate` (segundos pela última reconstrução, `ifDepends`, `noBasis`, `whisperTakes`). Os status são `shared`, `legacy`, `planned` (feito antes no mesmo build, por outra versão), `whisper`, `encode`, `extract`, `reuse` e `depends`.
 - `hooks/<id>/`: pasta de trabalho de cada gancho (mesma estrutura).
 - `preview/range-<a>-<b>.mp4`: prévia de um trecho da saída (`build.py --range A:B`, segundos ou âncoras), com placas, interface, legendas e áudio mixado. Uma prévia do mesmo intervalo é substituída; a pasta temporária `preview/.range-*.tmp` é apagada no fim.
 - `review/`: pranchas, `review.json` (com `safeZones`, `rhythm`, `style`, `color` e `audio`), `review.log` (com `--summary`) e `rects.json` do probe de todos os quadros (o mesmo para `preview.py` e `review.py`; `safeZones.captionFit` traz as quebras sugeridas).

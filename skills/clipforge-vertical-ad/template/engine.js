@@ -190,8 +190,9 @@ const END_BTN_Y = SAFE_LAYOUT ? 978 : 1112;
 if (SAFE_LAYOUT) document.body.classList.add('safe-layout');
 
 // timeline.js calls this once: fills texts, then exposes window.render(t) for renderer/frames.js.
+// window.cfTime is the output time being rendered (helpers such as Scenes.page and pageAt default to it).
 function setup(CONTENT, scene) {
   fillContent(CONTENT);
-  window.render = t => { scene(t); caption(t); glitch(t, (window.TIMING && TIMING.glitch) || []); centerEndButton(); };
+  window.render = t => { window.cfTime = t; scene(t); caption(t); glitch(t, (window.TIMING && TIMING.glitch) || []); centerEndButton(); };
   window.render(0);
 }

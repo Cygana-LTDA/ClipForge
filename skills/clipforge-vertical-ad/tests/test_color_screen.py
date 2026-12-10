@@ -48,7 +48,7 @@ def test_declared_screen_source_and_cutaway_picture(tmp_path):
     assert review.take_kinds(ed) == {"R2": "screen", "R3": "screen"}
 
 
-@pytest.mark.parametrize("value", ["site", "Screen", None, 1, ""])
+@pytest.mark.parametrize("value", ["panel", "Screen", None, 1, ""])
 def test_unknown_or_null_kind_is_rejected(tmp_path, value):
     doc = _v2(sources={"CAM": {"file": "raw/cam.mov", "kind": value}})
     doc["takes"] = [{"id": "R1", "source": "CAM", "start": 0, "end": 2, "text": "a"}]

@@ -7,6 +7,7 @@ checked before it drives a cut.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import math
 import re
@@ -267,10 +268,10 @@ TONEMAPS = ("auto", "on", "off")
 # sources.<id>.kind (2026-12-10): what the source shows. "camera" (the default) is a filmed shot;
 # "screen" is a screen capture or a plate built from one (a site, a panel). The review leaves
 # screen takes out of the colour median and of the clipping/saturation/white warnings (a dark
-# site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen, so a new
-# kind (the "site" source) only has to be added to both tuples.
-SOURCE_KINDS = ("camera", "screen")
-SCREEN_KINDS = ("screen",)
+# site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen. "site" is a
+# page the build records scrolling with renderer/site.cjs (validate_site_source): a screen too.
+SOURCE_KINDS = ("camera", "screen", "site")
+SCREEN_KINDS = ("screen", "site")
 DEFAULT_SOURCE_KIND = "camera"
 # Defaults of the base plate when `frame` omits a field. They predate v2 (build.py v1 used
 # fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
@@ -286,9 +287,12 @@ class Source:
     file: str
     path: Path
     tonemap: str
-    # "camera" | "screen" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too)
+    # "camera" | "screen" | "site" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too).
+    # A "site" is a page build.py records scrolling with renderer/site.cjs (validate_site_source):
+    # `site` holds its spec, `path` the cached video (site_video_path) and `file` the url.
     kind: str = DEFAULT_SOURCE_KIND
     kind_declared: bool = False
+    site: dict | None = None
 
 
 TAKE_AUDIO = ("voice", "ambient", "mute")
@@ -432,6 +436,8 @@ def validate_optional_fields(d: dict) -> None:
     for key in ("html", "css"):
         if ov and key in ov and (not isinstance(ov[key], str) or not ov[key].strip()):
             raise ValueError(f"edit.json overlay.{key} must be a non-empty path relative to edit.json")
+    if ov and "data" in ov:
+        validate_overlay_data(ov["data"])
     if "grade" in d:
         validate_grade(d["grade"])
     m = d.get("music")
@@ -471,6 +477,28 @@ def validate_scenes(v) -> dict:
         raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe")
     if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
         raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
+    return v
+
+
+OVERLAY_DATA_MAX = 64
+
+
+def validate_overlay_data(v) -> dict:
+    """edit.json `overlay.data` (2026-12-10, v1 and v2): {"<name>": "<file.json>"}, JSON files the
+    overlay stage hands to the page as window.DATA[name] (build.stage_overlay_data). An entry named
+    after a source id holding a renderer/site.cjs scroll.json is that source's page: Scenes.page /
+    pageAt(take, x, y) follow its scroll. Names follow the source id rule; paths are relative to
+    edit.json and end in .json. Whether the files exist and parse is checked by the overlay stage.
+    Mirrored by VerticalAdEditContract.ReadOverlay."""
+    if not isinstance(v, dict) or not v:
+        raise ValueError("edit.json overlay.data must be an object {\"<name>\": \"<file>.json\"} with at least one entry")
+    if len(v) > OVERLAY_DATA_MAX:
+        raise ValueError(f"edit.json overlay.data takes at most {OVERLAY_DATA_MAX} files")
+    for name, p in v.items():
+        if not ID_RE.match(name):
+            raise ValueError(f"edit.json overlay.data: invalid name {name!r}; names must match {ID_RE.pattern}")
+        if not isinstance(p, str) or not p.strip() or not p.lower().endswith(".json"):
+            raise ValueError(f"edit.json overlay.data.{name} must be a path to a .json file relative to edit.json, got {p!r}")
     return v
 
 
@@ -652,6 +680,101 @@ def _json_pairs(dups: dict):
     return hook
 
 
+# sources.<id>.kind "site" (SOURCE_KINDS)
+SITE_VIEWPORTS = ("mobile",)
+SITE_KEYS = ("kind", "url", "viewport", "scroll", "targets", "still")
+SITE_MAX_KEYS = 50
+SITE_MAX_TARGETS = 50
+
+
+def _site_url(url: str, ed_dir: Path) -> str:
+    """http(s):// and file:// URLs as written; anything else is a local .html path relative to edit.json."""
+    if re.match(r"^(https?|file)://", url, re.I):
+        return url
+    if "://" in url:
+        raise ValueError("must be an http(s):// or file:// URL, or a path to a local .html file")
+    if not re.search(r"\.html?$", url, re.I):
+        raise ValueError("a local page must be a path to a .html file")
+    q = Path(url)
+    return (q if q.is_absolute() else ed_dir / q).resolve().as_uri()
+
+
+def validate_site_source(sid: str, s: dict, ed_dir: Path) -> dict:
+    """sources.<id> with "kind": "site": a page renderer/site.cjs records scrolling (the same rules as
+    its spec, references/edit-json.md). Returns the site.cjs spec fields, url resolved."""
+    where = f"edit.json sources.{sid}"
+    unknown = sorted(set(s) - set(SITE_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)} for a site source "
+                         f"(allowed: {', '.join(SITE_KEYS)}; the video is recorded by the build, there is no `file`)")
+    url = s.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError(f"{where}.url must be the page's URL or a local .html path")
+    try:
+        url = _site_url(url.strip(), ed_dir)
+    except ValueError as e:
+        raise ValueError(f"{where}.url {e}") from None
+    vp = s.get("viewport", "mobile")
+    if vp not in SITE_VIEWPORTS:
+        raise ValueError(f"{where}.viewport must be one of {', '.join(SITE_VIEWPORTS)}, got {vp!r}")
+    keys = s.get("scroll")
+    if not isinstance(keys, list) or not keys or len(keys) > SITE_MAX_KEYS:
+        raise ValueError(f"{where}.scroll must be a list of 1 to {SITE_MAX_KEYS} keys {{\"t\", \"y\"}} or {{\"t\", \"text\"}}")
+    last = -1.0
+    for i, k in enumerate(keys):
+        w = f"{where}.scroll[{i}]"
+        if not isinstance(k, dict):
+            raise ValueError(f"{w} must be an object {{\"t\", \"y\"}}")
+        bad = sorted(set(k) - {"t", "y", "text", "offset"})
+        if bad:
+            raise ValueError(f"{w}: unknown field(s) {', '.join(bad)}")
+        if not _is_number(k.get("t")) or k["t"] < 0 or not math.isfinite(k["t"]):
+            raise ValueError(f"{w}.t must be seconds >= 0")
+        if k["t"] <= last:
+            raise ValueError(f"{w}.t must be after the previous key ({last} s)")
+        last = float(k["t"])
+        if ("y" in k) == ("text" in k):
+            raise ValueError(f"{w} needs exactly one of y (px, \"top\", \"bottom\" or a CSS selector) or text")
+        if "y" in k and not ((_is_number(k["y"]) and math.isfinite(k["y"])) or (isinstance(k["y"], str) and k["y"].strip())):
+            raise ValueError(f"{w}.y must be px, \"top\", \"bottom\" or a CSS selector")
+        if "text" in k and not (isinstance(k["text"], str) and k["text"].strip()):
+            raise ValueError(f"{w}.text must be a non-empty string")
+        if "offset" in k and not (_is_number(k["offset"]) and math.isfinite(k["offset"])):
+            raise ValueError(f"{w}.offset must be px")
+    targets = s.get("targets", [])
+    if not isinstance(targets, list) or len(targets) > SITE_MAX_TARGETS:
+        raise ValueError(f"{where}.targets must be a list of at most {SITE_MAX_TARGETS} {{\"name\", \"selector\" | \"text\"}}")
+    names = set()
+    for i, tg in enumerate(targets):
+        w = f"{where}.targets[{i}]"
+        if not isinstance(tg, dict) or set(tg) - {"name", "selector", "text"}:
+            raise ValueError(f"{w} must be {{\"name\", \"selector\" | \"text\"}}")
+        if not isinstance(tg.get("name"), str) or not ID_RE.match(tg["name"]):
+            raise ValueError(f"{w}.name must match {ID_RE.pattern}")
+        if tg["name"] in names:
+            raise ValueError(f"{w}.name {tg['name']!r} is repeated")
+        names.add(tg["name"])
+        if ("selector" in tg) == ("text" in tg) or not isinstance(tg.get("selector", tg.get("text")), str) \
+                or not tg.get("selector", tg.get("text")).strip():
+            raise ValueError(f"{w} needs exactly one non-empty selector or text")
+    if "still" in s and not isinstance(s["still"], bool):
+        raise ValueError(f"{where}.still must be true or false")
+    spec = {"url": url, "viewport": vp, "scroll": keys}
+    if targets:
+        spec["targets"] = targets
+    if s.get("still"):
+        spec["still"] = True
+    return spec
+
+
+def site_video_path(spec: dict) -> Path:
+    """Where the build records a site source: the shared media cache, by the hash of what decides the
+    pixels except the duration (a longer recording replaces the file; site.cjs skips an unchanged one)."""
+    import media_cache
+    key = hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
+    return media_cache.root() / "site" / f"{key}.mp4"
+
+
 def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
     """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?, "kind": "camera|screen"?}}.
     Validated, never repaired.
@@ -670,6 +793,13 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
             raise ValueError(f"edit.json sources: invalid id {sid!r}; ids must match {ID_RE.pattern}")
         if not isinstance(s, dict):
             raise ValueError(f"edit.json sources.{sid} must be an object {{\"file\": \"...\"}}")
+        kind = s.get("kind", DEFAULT_SOURCE_KIND)
+        if not isinstance(kind, str) or kind not in SOURCE_KINDS:
+            raise ValueError(f"edit.json sources.{sid}.kind must be one of {', '.join(SOURCE_KINDS)}, got {kind!r}")
+        if kind == "site":
+            spec = validate_site_source(sid, s, ed_dir)
+            out[sid] = Source(sid, spec["url"], site_video_path(spec), "off", kind="site", kind_declared=True, site=spec)
+            continue
         unknown = sorted(set(s) - {"file", "tonemap", "kind"})
         if unknown:
             raise ValueError(f"edit.json sources.{sid}: unknown field(s) {', '.join(unknown)}")
@@ -679,9 +809,6 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
         tm = s.get("tonemap", top_tonemap)
         if tm not in TONEMAPS:
             raise ValueError(f"edit.json sources.{sid}.tonemap must be one of {', '.join(TONEMAPS)}, got {tm!r}")
-        kind = s.get("kind", DEFAULT_SOURCE_KIND)
-        if not isinstance(kind, str) or kind not in SOURCE_KINDS:
-            raise ValueError(f"edit.json sources.{sid}.kind must be one of {', '.join(SOURCE_KINDS)}, got {kind!r}")
         q = Path(f)
         out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm, kind, "kind" in s)
     return out
@@ -1126,6 +1253,9 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
                 raise ValueError(f"take {k.id}: `source` is required in v2 (one of {', '.join(sources)})")
             if sid not in sources:
                 raise ValueError(f"take {k.id}: source {sid!r} is not declared in `sources` ({', '.join(sources)})")
+            if sources[sid].kind == "site":
+                raise ValueError(f"take {k.id}: source {sid!r} is a site (no sound, no words); keep the take on the "
+                                 f"presenter's source and show the site with \"picture\": {{\"source\": \"{sid}\", \"start\": ...}}")
             k.source = sid
             if "frame" in t:
                 k.frame_override = validate_frame(t["frame"], f"take {k.id} frame")
