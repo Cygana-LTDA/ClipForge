@@ -965,6 +965,9 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         advice = safearea.caption_advice(ed, work, dests, report["safeZones"]["violations"])
         report["safeZones"]["captionFit"] = advice
         report["warnings"] += advice
+    import capstyle                        # groups over captions.maxWords, same lines as preview.py
+    report["captionGroups"], group_lines = capstyle.max_words_report(ed, work)
+    report["warnings"] += group_lines
     check_caption_face(ed, work, rects, dests, report)
     check_rhythm(ed, work, timing, rects, report)
     check_style(ed, report)

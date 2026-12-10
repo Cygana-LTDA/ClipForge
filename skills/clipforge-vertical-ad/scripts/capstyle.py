@@ -273,3 +273,41 @@ def drop_hidden(ed, caps: list[dict]) -> list[dict]:
         if k is None or k.id not in hidden:
             out.append(g)
     return out
+
+
+# ---------------------------------------------------------------- groups over captions.maxWords
+
+def max_words(ed) -> int:
+    return int((ed.data.get("captions") or {}).get("maxWords", 3))
+
+
+def groups_over_max_words(ed, caps: list[dict]) -> list[dict]:
+    """Caption groups with more words than captions.maxWords: [{take, words, text}]. The words
+    stage applies maxWords only to takes without `|` marks; a marked group (and a take text with
+    no `|`, which is one group per sentence) is kept whole, so approved renders never change.
+    Cygana frente A (07/12): «que eu me sinto» went out with 4 words and nothing said so."""
+    limit, out = max_words(ed), []
+    for g in caps:
+        n = len(g.get("w") or [])
+        if n > limit:
+            k = take_at(ed, g["w"][0][1])
+            out.append({"take": k.id if k is not None else None, "words": n, "text": " ".join(w[0] for w in g["w"])})
+    return out
+
+
+def max_words_report(ed, work) -> tuple[dict, list[str]]:
+    """({maxWords, over}, warning lines) for preview.py and review.py, from the groups drawn
+    (overlay/captions.js: after caption.hide and fitSafe), else the words stage's captions.js.
+    Never changes a file: break the group with `|` in the take text, or raise maxWords."""
+    import json
+    from pathlib import Path
+    work = Path(work)
+    path = next((p for p in (work / "overlay" / "captions.js", work / "captions.js") if p.exists()), None)
+    if path is None:
+        return {"maxWords": max_words(ed), "checked": False, "over": []}, []
+    text = path.read_text(encoding="utf-8")
+    over = groups_over_max_words(ed, json.loads(text.split("=", 1)[1].strip().rstrip(";")))
+    lines = [f"{o['take'] or '?'}: grupo de legenda «{o['text']}» com {o['words']} palavras, acima de "
+             f"captions.maxWords ({max_words(ed)}); grupos marcados com | não são divididos: quebre com | no "
+             "text do trecho ou aceite" for o in over]
+    return {"maxWords": max_words(ed), "checked": True, "over": over}, lines

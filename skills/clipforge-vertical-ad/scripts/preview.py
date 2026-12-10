@@ -429,6 +429,11 @@ def main():
         adlib.log("! " + line)
     for line in zone_lines + caption_fit:
         adlib.log("prévia: " + line)
+    # caption groups over captions.maxWords (`|` groups are never split by the words stage)
+    import capstyle
+    group_words, group_lines = capstyle.max_words_report(ed, work)
+    for line in group_lines:
+        adlib.log("prévia: " + line)
 
     # caption over the face or the neck (capface.py), on a few frames of base.mp4 per take
     if all_rects is not None:
@@ -480,6 +485,7 @@ def main():
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
                             "violations": violations, "captionFit": caption_fit},
               "captionFace": face_report,
+              "captionGroups": group_words,
               "redact": [{"frame": e["frame"], "boxes": [{"mode": m, "box": list(b)} for m, b in ms]}
                          for e, ms in zip(entries, redact) if ms]}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
