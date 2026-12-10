@@ -24,6 +24,7 @@
       const m = NS.marks(o, marks);
       if (!NS.place(t, el, o, m)) return;
       const ck = m.checks || [];
+      NS.beat(el, t, ck.slice(0, boxes.length));
       boxes.forEach((b, i) => {
         const k = num(ck[i]) ? P(t, ck[i], .16) : 0;
         b.style.background = k > .5 ? col : 'transparent'; b.style.borderColor = k > .5 ? col : 'rgba(255,255,255,.35)';

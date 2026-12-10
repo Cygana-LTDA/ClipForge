@@ -1,0 +1,107 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "001 - Parte 1 - Site feito por IA (Cygana, rosto recortado sobre o site)",
+  "brand": "cygana",
+  "sources": {
+    "cam": {
+      "file": "../_brutos/cygana/IMG_0249.MOV",
+      "tonemap": "auto"
+    },
+    "site": {
+      "file": "site/A/0249.mp4",
+      "tonemap": "off"
+    }
+  },
+  "language": "pt",
+  "fps": 30,
+  "frame": {
+    "scale": 1.0,
+    "cropX": 0,
+    "cropY": 0,
+    "face": [
+      260,
+      1400
+    ]
+  },
+  "intro": {
+    "seconds": 0.0
+  },
+  "variant": "organic",
+  "endCard": "none",
+  "destinations": [
+    "reels",
+    "tiktok"
+  ],
+  "takes": [
+    {
+      "id": "R1",
+      "source": "cam",
+      "start": 0.6,
+      "end": 12.5,
+      "text": "Olha esse *site.",
+      "picture": {
+        "source": "site",
+        "start": 0.0,
+        "end": 23.8,
+        "speed": 2
+      },
+      "layers": [
+        {
+          "source": "cam",
+          "matte": "auto",
+          "scale": 0.52,
+          "x": -30,
+          "y": 922,
+          "feather": {
+            "right": 220
+          },
+          "alpha": [
+            120,
+            235
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "source": "cam",
+      "start": 14.0,
+      "end": 18.0,
+      "text": "E *depois?",
+      "picture": {
+        "source": "site",
+        "start": 13.4,
+        "freeze": true
+      },
+      "layers": [
+        {
+          "source": "cam",
+          "matte": "matte/0249",
+          "scale": 0.52,
+          "x": -30,
+          "y": 922,
+          "alpha": [
+            120,
+            235
+          ]
+        },
+        {
+          "source": "site",
+          "start": 12.5,
+          "scale": 0.3,
+          "x": 700,
+          "y": 200,
+          "feather": 40
+        }
+      ]
+    }
+  ],
+  "captions": {
+    "maxWords": 3
+  },
+  "overlay": {
+    "timeline": "timeline.js"
+  },
+  "output": "Clips/Prontos/Cygana/cygana-site-ia/001 - Parte 1 - Site feito por IA.mp4"
+}

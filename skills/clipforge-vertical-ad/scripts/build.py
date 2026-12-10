@@ -6,6 +6,7 @@ and may override `frame` per take. Take times are always seconds of the take's o
 Stages (default: all, in order):
   words    transcribe each take without VAD, align it to the verified take text, correct the first
            and last word with the audio energy, write words.json, timing.js and captions.js
+           (captions.dropBackground: background voice, bgvoice.py, stays out of captions.js only)
   overlay  assemble the UI layer folder: the whole template/ folder + brand kit (brand.css, with the
            optional per-video `colors` overrides) + the video's timeline.js and optional scene.html /
            scene.css (`overlay.html` / `overlay.css` in edit.json)
@@ -228,15 +229,31 @@ def take_audio_key(k: adlib.Take) -> list:
     return [file_stamp(Path(take_source(k))), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
 
 
+def take_pcm_paths(k: adlib.Take, sr: int, cache: Path) -> tuple[Path, Path]:
+    """(shared entry, legacy per-folder entry) of a take's audio at `sr` Hz."""
+    cid = media_cache.source_id(take_source(k))
+    start, duration = take_interval(k)
+    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg")), ".wav")
+    return shared, cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'))}.wav"
+
+
+def cached_take_pcm(k: adlib.Take, sr: int, cache: Path) -> tuple[Path | None, str | None]:
+    """(file, "shared" | "legacy") of a take's cached audio at `sr` Hz without extracting or
+    promoting it, or (None, None)."""
+    shared, legacy = take_pcm_paths(k, sr, cache)
+    if media_cache.has_file(shared):
+        return shared, "shared"
+    if file_stamp(legacy) is not None:
+        return legacy, "legacy"
+    return None, None
+
+
 def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> Path:
     if cache is None:
         out.unlink(missing_ok=True)      # may still be a hard link to a cache entry: never write through it
         media_cache.note(k.id, f"pcm{sr}", "processed", "sem cache")
         return adlib.extract_wav(take_source(k), out, k.start, k.end - k.start, sr=sr)
-    cid = media_cache.source_id(take_source(k))
-    start, duration = take_interval(k)
-    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg")), ".wav")
-    legacy = cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'))}.wav"
+    shared, legacy = take_pcm_paths(k, sr, cache)
     if media_cache.has_file(shared):
         adlib.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
         media_cache.note(k.id, f"pcm{sr}", "shared")
@@ -274,11 +291,14 @@ def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_onl
         _whisper_forbidden = forbidden
 
 
-def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
+def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_wav=None, take_words=None):
+    """`take_wav(k)` / `take_words(k, audio)`: the 16 kHz take audio and its Whisper words (default:
+    extracted and transcribed through the caches); build.py --plan passes cache-only readers."""
     d = ed.data
     hot = d.get("hotwords", "")
     cap = d.get("captions", {})
     max_words = int(cap.get("maxWords", 3))
+    drop_bg = cap.get("dropBackground") is True
     all_words = {}
     for k in ed.takes:
         if k.audio != "voice":
@@ -288,9 +308,9 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
             all_words[k.id] = []
             adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
             continue
-        wav = extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
+        wav = take_wav(k) if take_wav else extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
         a, sr = adlib.read_wav(wav)
-        ww = cached_transcription(k, a, hot, d.get("language", "pt"), cache)
+        ww = take_words(k, a) if take_words else cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
             raise RuntimeError(f"take {k.id}: no speech recognized")
         tokens = adlib.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
@@ -298,6 +318,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
         for t in tokens:
             t["kw"] = t["kw"] or adlib.norm(t["text"]) in extra_kw
         al = adlib.align_text(ww, tokens)
+        background = background_tokens(k, al, ww, a, sr) if drop_bg else set()
         on, off = adlib.speech_edges(a, sr, thr=-38.0)
         if on is not None and abs(on - al[0]["start"]) < 0.6:
             al[0]["start"] = on            # Whisper starts the first word early
@@ -312,6 +333,8 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
             adlib.log(f"! take {k.id}: speech runs to {al[-1]['end']:.2f}, past the take end {k.out_end:.2f}")
         k.words = al
         all_words[k.id] = al
+        for j in sorted(background):
+            al[j]["background"] = True     # out of the caption groups only: timing.js keeps every word
         heard = " ".join(w["text"] for w in ww)
         adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  whisper: {heard}")
 
@@ -324,13 +347,16 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
         def flush():
             if cur:
                 groups.append({"take": k.id, "words": list(cur)}); cur.clear()
-        for i, w in enumerate(k.words):
+        shown = caption_words(k.words) if drop_bg else k.words
+        for i, w in enumerate(shown):
             if cur and w.get("group") is not None and w["group"] != cur[-1].get("group"):
                 flush()
             cur.append(w)
             if w.get("group") is None and (len(cur) >= max_words or re.search(r"[.!?,;:]$", w["text"])):
                 flush()
-            elif w.get("group") is not None and re.search(r"[.!?]$", w["text"]) and i + 1 < len(k.words) and k.words[i + 1].get("group") == w["group"]:
+            elif w.get("close"):
+                flush()            # captions.dropBackground: the removed word after it ended a sentence
+            elif w.get("group") is not None and re.search(r"[.!?]$", w["text"]) and i + 1 < len(shown) and shown[i + 1].get("group") == w["group"]:
                 flush()            # a sentence end inside a marked group still closes it
         flush()
     caps = []
@@ -357,6 +383,34 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
     adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
+
+
+def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int) -> set[int]:
+    """captions.dropBackground (opt-in, 2026-12-10): indices of the take's caption tokens that are
+    background voice, by the review's measure (bgvoice.py: heard words 25 dB or more under the
+    median word level of the take, on the raw take audio `a`). `al` and `ww` are take-relative."""
+    import bgvoice
+    if len(ww) < bgvoice.BACKGROUND_MIN_WORDS:
+        return set()
+    levels = bgvoice.word_levels(a, sr, ww)
+    med, flags = bgvoice.background_flags(levels)
+    drops = bgvoice.caption_drops(al, ww, flags)
+    for j in drops:
+        adlib.log(f"take {k.id}: «{al[j]['text']}» em {k.out + al[j]['start']:.2f} s é voz de fundo "
+                  f"(captions.dropBackground): fora da legenda")
+    return set(drops)
+
+
+def caption_words(words: list[dict]) -> list[dict]:
+    """The take's words the caption shows (captions.dropBackground): the background ones leave.
+    A removed word that ended a sentence still closes the caption group before it (`close`)."""
+    shown = []
+    for w in words:
+        if not w.get("background"):
+            shown.append(w)
+        elif shown and re.search(r"[.!?]$", w["text"]):
+            shown[-1] = {**shown[-1], "close": True}
+    return shown
 
 
 # Destinations whose covered zones the template's historical layout breaks: the intro title at
@@ -475,6 +529,37 @@ def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
     return html
 
 
+SAFE_SCRIPTS = '<script src="safe.js"></script>\n<script src="fitsafe.js"></script>\n'
+TIMELINE_TAG = '<script src="timeline.js"></script>'
+
+
+def inject_fit_safe(html: str) -> str:
+    """scenes.fitSafe: load safe.js (window.SAFE) and fitsafe.js after the scene library, right
+    before the video's timeline.js, which is where the cards are created and rendered."""
+    if TIMELINE_TAG not in html:
+        raise ValueError("template overlay.html has no timeline.js script tag: cannot load fitsafe.js")
+    return html.replace(TIMELINE_TAG, SAFE_SCRIPTS + TIMELINE_TAG, 1)
+
+
+def stage_fit_safe(ed: adlib.Edit, ov: Path) -> bool:
+    """scenes.fitSafe (opt-in, 2026-12-10): the Scenes cards stay in the safe area of the edit's
+    destinations (renderer/fitsafe.js, the zones.free_box rule). Writes safe.js, copies fitsafe.js
+    and loads both in overlay.html; without the field both files are removed (an overlay folder
+    reused after turning it off must hash like a fresh one) and the page is the template's."""
+    import zones
+    files = (ov / "safe.js", ov / "fitsafe.js")
+    if (ed.data.get("scenes") or {}).get("fitSafe") is not True:
+        for f in files:
+            f.unlink(missing_ok=True)
+        return False
+    rects = [list(r) for _, _, r in zones.unsafe_rects(zones.destinations_of(ed))]
+    adlib.write_js(files[0], "SAFE", {"w": zones.W, "h": zones.H, "zones": rects})
+    shutil.copy2(adlib.SKILL_DIR / "renderer" / "fitsafe.js", files[1])
+    page = ov / "overlay.html"
+    page.write_text(inject_fit_safe(page.read_text(encoding="utf-8")), encoding="utf-8")
+    return True
+
+
 LOGO_DEFAULT = "vertical"
 # Appended to brand.css when the template's logo is a variant (edit.json `logo` or brand.json
 # logos.onDark): on 01/12 the all-red logo lost contrast over the template's red glows, and on 07/12
@@ -520,7 +605,151 @@ def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
     return key
 
 
-def stage_overlay(ed: adlib.Edit, work: Path):
+DATA_SCRIPT = '<script src="data.js"></script>'
+
+
+# ------------------------------------------------------------------ site sources
+
+SITE_TAIL = 0.5          # seconds recorded past the last frame a take shows (and 1 s past the last scroll key)
+
+
+def site_uses(ed: adlib.Edit, sid: str) -> bool:
+    """True when a take shows source `sid`, as its picture or as one of its takes[].layers."""
+    return any(k.video_source == sid or any(ly["source"] == sid for ly in k.layers or []) for k in ed.takes)
+
+
+def site_needed_seconds(ed: adlib.Edit, sid: str) -> float:
+    """Seconds of the site recording the takes show: the end of every picture and of every
+    takes[].layers entry taken from `sid` (a layer runs at real speed from its start for the take)."""
+    end = 0.0
+    for k in ed.takes:
+        for ly in k.layers or []:
+            if ly["source"] == sid:
+                end = max(end, ly["start"] + k.frames / ed.fps)
+        if k.video_source != sid:
+            continue
+        start = k.video_start
+        if k.video_freeze:
+            e = start
+        elif k.video_ramp:
+            e = k.video_ramp["end"]
+        else:
+            e = start + k.frames / ed.fps
+        end = max(end, e)
+    return end
+
+
+def site_spec(ed: adlib.Edit, sid: str) -> dict:
+    s = ed.sources[sid]
+    last_key = max(float(k["t"]) for k in s.site["scroll"])
+    duration = float(math.ceil(max(last_key + 1.0, site_needed_seconds(ed, sid) + SITE_TAIL)))
+    return {**s.site, "out": s.path.name, "duration": duration, "fps": ed.fps, "overwrite": True}
+
+
+def ensure_sites(ed: adlib.Edit) -> None:
+    """sources.<id>.kind "site": records every site the takes show with renderer/site.cjs into the
+    shared media cache (adlib.site_video_path), before the stages that read it (base cuts the plate
+    from the video, overlay hands its scroll.json to the page). site.cjs skips a recording whose spec,
+    duration and local files did not change; another build recording it is waited for."""
+    site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
+    for sid, s in ed.sources.items():
+        if s.kind != "site" or not site_uses(ed, sid):
+            continue
+        s.path.parent.mkdir(parents=True, exist_ok=True)
+        spec_file = s.path.with_suffix(".spec.json")
+        tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(site_spec(ed, sid), ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, spec_file)
+        for attempt in range(2):
+            r = subprocess.run(["node", str(site_js), "scroll", str(spec_file)], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            if r.returncode == 2 and attempt == 0:          # another build is recording it: wait, then check again
+                adlib.log(f"source {sid}: site em gravação por outro build; aguardando")
+                subprocess.run(["node", str(site_js), "wait", str(site_scroll_json(s.path)), "--timeout", "900"],
+                               capture_output=True, text=True)
+                continue
+            break
+        if r.returncode != 0:
+            raise RuntimeError(f"sources.{sid}: site.cjs scroll failed ({r.returncode}): {(r.stderr or r.stdout)[-800:]}")
+        adlib.log(f"source {sid}: site {s.site['url']} -> {s.path} ({r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''})")
+
+
+def site_scroll_json(video: Path) -> Path:
+    return video.with_name(video.stem + ".scroll.json")
+
+
+def site_status(ed: adlib.Edit) -> list[dict]:
+    """build.py --plan: whether ensure_sites would record each site the takes show, by the same test
+    as site.cjs scroll (spec hash from `site.cjs hash`, frame count, video size, local files)."""
+    import hashlib
+    import tempfile
+    out = []
+    site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
+    for sid, s in ed.sources.items():
+        if s.kind != "site" or not site_uses(ed, sid):
+            continue
+        spec, sj = site_spec(ed, sid), site_scroll_json(s.path)
+        item = {"source": sid, "status": "record", "file": str(s.path)}
+        out.append(item)
+        if not (s.path.is_file() and sj.is_file()) or s.path.with_name(s.path.name + ".part").exists():
+            item["why"] = "rolagem ainda não gravada"
+            continue
+        try:
+            doc = json.loads(sj.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            item["why"] = "scroll.json ilegível"
+            continue
+        with tempfile.TemporaryDirectory(prefix="clipforge-site-") as tmp:
+            f = Path(tmp) / "spec.json"
+            f.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+            r = subprocess.run(["node", str(site_js), "hash", str(f)], capture_output=True, text=True)
+        def changed(path: str, digest: str) -> bool:
+            try:
+                return hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest
+            except OSError:
+                return True
+        if r.returncode != 0 or doc.get("specHash") != r.stdout.strip():
+            item["why"] = "spec ou duração mudou"
+        elif doc.get("frames") != round(spec["duration"] * spec["fps"]) or (doc.get("video") or {}).get("bytes") != s.path.stat().st_size:
+            item["why"] = "vídeo incompleto ou de outra duração"
+        elif any(changed(p, h) for p, h in (doc.get("files") or {}).items()):
+            item["why"] = "arquivo local da página mudou"
+        else:
+            item["status"], item["why"] = "reuse", "spec, duração e arquivos conferem"
+    return out
+
+
+def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
+    """overlay.data (2026-12-10): overlay/data.js with window.DATA (the JSON files by name) and
+    window.DATA_TAKES (pagetext.page_takes), loaded right before engine.js. Only edits with the field get the
+    file and the script tag; template/scenes/page.js (Scenes.page, pageAt) reads them."""
+    import pagetext
+    data = pagetext.load_pages(ed)
+    if not data:
+        # an overlay folder reused after removing overlay.data must hash like a fresh one (stage_fit_safe)
+        (ov / "data.js").unlink(missing_ok=True)
+        return
+    for name, doc in data.items():
+        if pagetext.is_page(doc) and name not in ed.sources:
+            adlib.log(f"! overlay.data.{name}: a site scroll named after no source; pageAt only follows a page "
+                      f"named after the source of the take (sources: {', '.join(ed.sources)})")
+    takes = pagetext.page_takes(ed, data)
+    (ov / "data.js").write_text(
+        "window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" +
+        "window.DATA_TAKES = " + json.dumps(takes, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    page = ov / "overlay.html"
+    html = page.read_text(encoding="utf-8")
+    if DATA_SCRIPT not in html:
+        anchor = '<script src="engine.js"></script>'
+        if anchor not in html:
+            raise RuntimeError("overlay.html has no engine.js script tag to load data.js before")
+        page.write_text(html.replace(anchor, DATA_SCRIPT + "\n" + anchor, 1), encoding="utf-8")
+    pages = sorted({t["page"] for t in takes.values()})
+    adlib.log(f"overlay data: {', '.join(data)}" + (f" · páginas: {', '.join(pages)} em {', '.join(takes)}" if takes else ""))
+
+
+def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
+    """`fit_captions=False` (build.py --plan) skips captions.fitSafe, which measures in the browser."""
     d = ed.data
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
     # copy the whole template folder (overlay.html, engine.js and any subfolder such as scenes/), so
@@ -539,6 +768,11 @@ def stage_overlay(ed: adlib.Edit, work: Path):
         shutil.copy2(work / f, ov / f)
     refresh_picture_timing(ed, ov / "timing.js")
     import capstyle
+    if capstyle.hidden_takes(ed):
+        # takes[].caption.hide: the hidden takes' groups leave overlay/captions.js (the words stage's
+        # file keeps them, with the timing), so engine.js draws no caption there
+        import safearea
+        adlib.write_js(ov / "captions.js", "CAPS", capstyle.drop_hidden(ed, safearea.read_caps(ov / "captions.js")))
     if capstyle.has_styles(ed):
         # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
         # Only overlay/captions.js changes, so moving a caption needs --stages overlay (no words, no
@@ -563,7 +797,10 @@ def stage_overlay(ed: adlib.Edit, work: Path):
     if scene_html is not None or o.get("css"):
         page = ov / "overlay.html"
         page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
-    if (d.get("captions") or {}).get("fitSafe") is True:
+    stage_overlay_data(ed, ov)
+    if stage_fit_safe(ed, ov):
+        adlib.log("scenes.fitSafe: os cards da biblioteca de Scenes ficam na área segura dos destinos")
+    if fit_captions and (d.get("captions") or {}).get("fitSafe") is True:
         # Opt-in only: without captions.fitSafe the caption groups (and every approved render) stay
         # exactly as the words stage wrote them; preview/review then only warn and suggest the break.
         # The fit measures the groups in this very page (renderer/capfit.js) and rewrites only
@@ -720,6 +957,188 @@ def redact_filter(k: adlib.Take, lead_frames: int, fps: int, fill: str = REDACT_
             f"[rdL{i}][rdM{i}]alphamerge[rdA{i}]",
             f"[rdb{i}][rdA{i}]overlay=x=0:y=0{nxt}",
         ]
+    return ";".join(graph)
+
+
+# ------------------------------------------------------------------ takes[].layers
+
+LAYER_PLATE_VERSION = "layers-v1"
+
+
+def take_filter_parts(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> tuple[list[str], list[str]]:
+    """take_video_filter of a v2 take split where the layers go: `pre` normalizes, tonemaps, scales
+    and crops the take's image to 1080x1920; `post` is the grade, the sharpening and the punch-in.
+    The layers are composed between them, so the take's `grade` (vignette included) and zoom act on
+    the whole composite, as they did on the hand-made Cygana plates of 07/12."""
+    fr = k.frame
+    scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
+    pre = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + \
+        [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}"]
+    full = take_video_filter(ed, k, tonemap)
+    head = ",".join(pre) + ","
+    if not full.startswith(head):
+        raise RuntimeError(f"take {k.id}: plate filter does not start with its reframe: {full}")
+    return pre, full[len(head):].split(",")
+
+
+def _smooth_edge(d: str, f: int) -> str:
+    # smoothstep of the distance to an edge over `f` px (plate.py of 08/12: a hand leaving the iPhone
+    # frame faded out instead of ending in a straight line)
+    u = f"min(1,({d})/{f})"
+    return f"pow({u},2)*(3-2*{u})"
+
+
+def feather_edges(layer: dict, size: tuple[int, int], shown: tuple[int, int]) -> dict:
+    """Feather px per edge of the layer's SOURCE frame (`size`). A number fades the edges that fall
+    inside the output frame (x, y and the scaled size `shown`); an edge on or past the frame border
+    is cut by the frame anyway. An object names the edges itself."""
+    f = layer["feather"]
+    if isinstance(f, dict):
+        return dict(f)
+    if not f:
+        return {e: 0 for e in adlib.LAYER_FEATHER_EDGES}
+    x, y = layer["x"], layer["y"]
+    w, h = shown
+    inside = {"left": x > 0, "right": x + w < adlib.OUTPUT_W, "top": y > 0, "bottom": y + h < adlib.OUTPUT_H}
+    return {e: (f if inside[e] else 0) for e in adlib.LAYER_FEATHER_EDGES}
+
+
+def feather_mask(edges: dict, size: tuple[int, int], fps: int, label: str) -> str | None:
+    """A looped grey mask (one frame computed by geq, then repeated) that fades the given edges,
+    or None when nothing is feathered."""
+    w, h = size
+    dist = {"left": "X", "right": "W-1-X", "top": "Y", "bottom": "H-1-Y"}
+    terms = [_smooth_edge(dist[e], px) for e, px in edges.items() if px > 0]
+    if not terms:
+        return None
+    return (f"color=c=white:s={w}x{h}:r={fps},format=gray,trim=end_frame=1,"
+            f"geq=lum='255*{'*'.join(terms)}',loop=loop=-1:size=1:start=0[{label}]")
+
+
+class LayerPlan:
+    """How one takes[].layers entry enters a plate: its FFmpeg inputs (with placeholders for files
+    that may not exist yet), the filter chain ending in [L<i>], and the identity used in the cache
+    key (content ids, never paths). resolve() produces the files (an automatic matte runs here, only
+    on a plate cache miss) and returns placeholder -> path."""
+
+    def __init__(self, ed: adlib.Edit, k: adlib.Take, i: int, layer: dict, frames: int, lead: int, first_input: int):
+        self.i, self.layer, self.fps = i, layer, ed.fps
+        src = ed.sources[layer["source"]]
+        if not src.path.is_file():
+            raise FileNotFoundError(f"take {k.id}: layers[{i}].source {layer['source']}: {src.path} not found")
+        self.src = src.path
+        # first frame of the layer = the take's first plate frame (the intro lead of the first take
+        # included); before the file start the first frame is held (tpad)
+        s0 = layer["start"] - lead / ed.fps
+        self.pad = max(0, math.ceil(-s0 * ed.fps - 1e-6))
+        self.seek = s0 + self.pad / ed.fps
+        self.frames = frames - self.pad
+        if self.frames < 1:
+            raise ValueError(f"take {k.id}: layers[{i}] começa antes do arquivo {src.id} pela duração inteira do trecho")
+        probe = adlib.probe_source(str(self.src))
+        self.hdr = wants_tonemap(src.tonemap, probe["hdr"])
+        self.matte = layer["matte"]
+        self.folder = None
+        if self.matte and self.matte != "auto":
+            import matte as mattelib
+            self.folder = mattelib.read_matte_folder(ed.rel(self.matte))
+            info = self.folder["info"]
+            if int(info["fps"]) != ed.fps:
+                raise ValueError(f"take {k.id}: layers[{i}].matte tem {info['fps']} qps, o edit {ed.fps}")
+            same = Path(str(info.get("source", ""))).resolve() == self.src.resolve() if info.get("source") else False
+            if not same and info.get("sourceId") != media_cache.source_id(self.src):
+                raise ValueError(f"take {k.id}: layers[{i}].matte foi recortado de {info.get('source')}, não de {self.src}")
+            self.offset = int(round((self.seek - float(info["start"])) * ed.fps))
+            if self.offset < 0 or self.offset + self.frames > int(info["frames"]):
+                have = (float(info["start"]), float(info["start"]) + int(info["frames"]) / ed.fps)
+                raise ValueError(f"take {k.id}: layers[{i}].matte cobre {have[0]:.2f}-{have[1]:.2f} s de {src.id}; "
+                                 f"a camada pede {self.seek:.2f}-{self.seek + self.frames / ed.fps:.2f} s")
+            self.size = (int(info.get("width") or 0), int(info.get("height") or 0))
+            if not all(self.size):
+                p = adlib.probe_source(str(self.folder["fgr"]))
+                self.size = (p["width"], p["height"])
+        else:
+            self.size = normalized_size(probe["width"], probe["height"])
+        sc = layer["scale"]
+        self.shown = (max(2, int(round(self.size[0] * sc / 2)) * 2), max(2, int(round(self.size[1] * sc / 2)) * 2))
+        x, y = layer["x"], layer["y"]
+        if x + self.shown[0] <= 0 or y + self.shown[1] <= 0:
+            raise ValueError(f"take {k.id}: layers[{i}] em ({x}, {y}) com {self.shown[0]}x{self.shown[1]} px fica fora do quadro")
+        self.first_input = first_input
+        self.token = {"fgr": f"<layer{i}.fgr>", "pha": f"<layer{i}.pha>", "src": f"<layer{i}.source>"}
+
+    @property
+    def inputs(self) -> list[str]:
+        if self.matte:
+            return ["-i", self.token["fgr"], "-i", self.token["pha"]]
+        return ["-ss", f"{self.seek:.4f}", "-i", self.token["src"]]
+
+    def chain(self) -> str:
+        i, n, fps = self.i, self.frames, self.fps
+        w, h = self.size
+        tail = (f"tpad=start={self.pad}:start_mode=clone," if self.pad else "")
+        mask = feather_mask(feather_edges(self.layer, self.size, self.shown), self.size, fps, f"lm{i}")
+        scale = f"scale={self.shown[0]}:{self.shown[1]}:flags=lanczos"
+        if not self.matte:
+            src = (f"[{self.first_input}:v]{','.join(normalize_filters(fps))}"
+                   f"{',' + adlib.TONEMAP_HDR if self.hdr else ''},scale={w}:{h}:flags=lanczos,"
+                   f"trim=end_frame={n},setpts=PTS-STARTPTS,{tail}format=yuv444p")
+            if mask is None:
+                return f"{src},{scale}[L{i}]"
+            return f"{mask};{src}[ls{i}];[ls{i}][lm{i}]alphamerge,{scale}[L{i}]"
+        cut = (f"trim=start_frame={self.offset}:end_frame={self.offset + n}," if self.folder else f"trim=end_frame={n},")
+        f_in, p_in = self.first_input, self.first_input + 1
+        parts = [f"[{f_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=yuv444p,scale={w}:{h}[lf{i}]"]
+        alpha = f"[{p_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=gray,scale={w}:{h}"
+        if self.layer["alpha"]:
+            lo, hi = self.layer["alpha"]
+            alpha += f",lut=c0='clip((val-{lo})*255/{hi - lo},0,255)'"
+        if mask is None:
+            parts.append(f"{alpha}[la{i}]")
+        else:
+            parts += [mask, f"{alpha}[lp{i}]", f"[lp{i}][lm{i}]blend=all_mode=multiply:shortest=1[la{i}]"]
+        parts.append(f"[lf{i}][la{i}]alphamerge,format=yuva444p,{scale}[L{i}]")
+        return ";".join(parts)
+
+    def identity(self, k: adlib.Take) -> list:
+        if not self.matte:
+            return ["source", media_cache.source_id(self.src)]
+        if self.folder:
+            return ["folder", media_cache.source_id(self.folder["fgr"]), media_cache.source_id(self.folder["pha"])]
+        import matte as mattelib
+        _, key, _ = mattelib.matte_key(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
+                                       warmup=self.layer["warmup"])
+        return ["auto", key]
+
+    def resolve(self) -> dict:
+        if not self.matte:
+            return {self.token["src"]: str(self.src)}
+        if self.folder:
+            return {self.token["fgr"]: str(self.folder["fgr"]), self.token["pha"]: str(self.folder["pha"])}
+        import matte as mattelib
+        r = mattelib.matte_frames(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
+                                  warmup=self.layer["warmup"])
+        return {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
+
+
+def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[LayerPlan]:
+    plans, nxt = [], 1                    # input 0 is the take's image
+    for i, layer in enumerate(k.layers or []):
+        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt))
+        nxt += 2 if layer["matte"] else 1
+    return plans
+
+
+def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[LayerPlan], redact_vf: str) -> str:
+    """-filter_complex of a plate with layers: [0:v] through `pre` (and the freeze loop), each layer
+    overlaid at its x, y, then `post` and takes[].redact; the result is [v]."""
+    pre, post = take_filter_parts(ed, k, tonemap)
+    graph = [f"[0:v]{','.join(pre)}{',loop=loop=-1:size=1:start=0' if k.video_freeze else ''},setpts=PTS-STARTPTS[b0]"]
+    for j, p in enumerate(plans):
+        graph.append(p.chain())
+        graph.append(f"[b{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[b{j + 1}]")
+    tail = f"[b{len(plans)}]format=yuv420p,{','.join(post)}"
+    graph.append(f"{tail},{redact_vf}[v]" if redact_vf else f"{tail}[v]")
     return ";".join(graph)
 
 
@@ -898,6 +1317,32 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def layer_stamps(ed: adlib.Edit, k: adlib.Take) -> list:
+    """File stamps of what the layers of a take read (source, matte folder files), for the base key."""
+    out = []
+    for ly in k.layers or []:
+        out.append(file_stamp(ed.sources[ly["source"]].path))
+        if ly["matte"] and ly["matte"] != "auto":
+            folder = ed.rel(ly["matte"])
+            out += [file_stamp(folder / n) for n in ("fgr.mp4", "pha.mp4", "matte.json")]
+    return out
+
+
+def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageReceipt:
+    """Receipt of base.mp4 and the take plates in <work> (stage_base; build.py --plan reads it too)."""
+    lead_frames = int(round(ed.lead * ed.fps))
+    key = input_key("base-blocks-v1" if blocks else "base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
+                    ed.end_frames, ed.total_frames, adlib.grade_filter(ed.data.get("grade")),
+                    [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
+                     + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
+                     # only when present, so the base key of edits without redact is unchanged
+                     + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
+                     + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
+                     for k in ed.takes])
+    outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
+    return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
+
+
 def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bool = False):
     """base.mp4 = intro black + take plates + end black. Single pass (default): one concat-filter
     encode of the whole timeline. `blocks` (build.py --blocks): one cached encode per segment, joined
@@ -908,14 +1353,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     manifest = work / BASE_BLOCKS_MANIFEST
     receipt = None
     if cache is not None:
-        key = input_key("base-blocks-v1" if blocks else "base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
-                        ed.end_frames, ed.total_frames, adlib.grade_filter(ed.data.get("grade")),
-                        [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
-                         + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
-                         # only when present, so the base key of edits without redact is unchanged
-                         + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
-                         for k in ed.takes])
-        receipt = StageReceipt(work, "base", key, [output, *parts] + ([manifest] if blocks else []))
+        receipt = base_receipt(ed, work, blocks)
         # block mode also needs the segment files compose reads (cache/blocks may have been deleted)
         if receipt.matches() and (not blocks or load_base_blocks(ed, work) is not None):
             adlib.log("base: montagem de imagem reaproveitada")
@@ -967,6 +1405,52 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
     written to outs[index]. The first take of the edit carries the intro lead. Shared by stage_base
     (every take, into <work>/v_<id>.mp4) and the range preview (only the takes the range touches,
     into its own folder), so a preview shows exactly the plates a full build would use."""
+    for i, k, src, key_args, encode in plate_jobs(ed, work, set(outs)):
+        out = outs[i]
+        if cache is None:
+            out.unlink(missing_ok=True)      # may still be a hard link to a cache entry
+            encode(out)
+            media_cache.note(k.id, "plate", "processed", "sem cache")
+            continue
+        cid, cached, legacy = plate_paths(src, key_args, cache)
+        if media_cache.has_file(cached):
+            adlib.log(f"take {k.id}: plate from cache")
+            media_cache.note(k.id, "plate", "shared")
+        elif file_stamp(legacy) is not None:
+            media_cache.adopt(legacy, cached)
+            adlib.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
+            media_cache.note(k.id, "plate", "legacy")
+        else:
+            reason = plate_miss_reason(cid)
+            # out can still be a hard link to a previous grade. Never let FFmpeg truncate it.
+            tmp = media_cache.temp_for(cached)
+            try:
+                encode(tmp)
+                media_cache.publish(tmp, cached)
+            finally:
+                tmp.unlink(missing_ok=True)
+            media_cache.note(k.id, "plate", "processed", reason)
+        _link_or_copy(cached, out)
+
+
+def plate_paths(src: str, key_args: list, cache: Path) -> tuple[str, Path, Path]:
+    """(source content id, shared entry, legacy per-folder entry) of a plate. Shared key: the source
+    CONTENT instead of its path, and the path itself masked in the arguments, so a copied or renamed
+    raw hits; every other argument stays in the key."""
+    cid = media_cache.source_id(src)
+    cached = media_cache.entry("plates", cid, input_key("plate-v2", SHARED_KEY, tool_stamp("ffmpeg"), cid,
+                                                        ["<source>" if a == src else a for a in key_args]), ".mp4")
+    legacy = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), key_args)}.mp4"
+    return cid, cached, legacy
+
+
+def plate_miss_reason(cid: str) -> str:
+    return "corte, enquadramento ou cor novos" if media_cache.has_entries("plates", cid) else "fonte nova"
+
+
+def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
+    """(index, take, picture file, cache key arguments, encode(dst)) of the plates of the takes in
+    `indexes`: build_plates encodes or reuses them, build.py --plan only looks their keys up."""
     probes = check_v2_sources(ed) if ed.version >= 2 else {}
     lead_frames = int(round(ed.lead * ed.fps))
     hdr_cache: dict[str, bool] = {}
@@ -979,9 +1463,8 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
         return hdr_cache[k.video_source]
 
     for i, k in enumerate(ed.takes):
-        if i not in outs:
+        if i not in indexes:
             continue
-        out = outs[i]
         src = take_picture(k)
         lf = lead_frames if i == 0 else 0
         vf = take_video_filter(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)))
@@ -1005,46 +1488,34 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
         args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", f"{vf},{redact_vf}" if redact_vf and not ramp else vf,
                 "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+        plans = layer_plans(ed, k, k.frames + lf, lf) if k.layers else []
+        if plans:
+            # takes[].layers: one filter_complex with the take's image and the layer inputs (the
+            # ramp is refused at load). Without layers the arguments are the ones above, unchanged.
+            graph = layered_graph(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)), plans, redact_vf)
+            args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
+                    "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
+                    "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
         key_args = args + ([f"{RAMP_PLATE_VERSION}:{RAMP_FPS}", ramp] if ramp else [])
         if redact_vf and ramp:
             key_args += [f"redact:{redact_vf}"]
+        if plans:
+            # layer files enter the key by content (an automatic matte by its request), never by path
+            key_args += [LAYER_PLATE_VERSION, [p.identity(k) for p in plans]]
 
-        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf):
+        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf, plans=plans):
             if ramp:
                 ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst, post_vf=redact_vf)
+            elif plans:
+                files = {}
+                for p in plans:
+                    files.update(p.resolve())
+                adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], str(dst)])
             else:
                 adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
 
-        if cache is None:
-            out.unlink(missing_ok=True)      # may still be a hard link to a cache entry
-            encode(out)
-            media_cache.note(k.id, "plate", "processed", "sem cache")
-            continue
-        # Shared key: the source CONTENT instead of its path, and the path itself masked in the
-        # arguments, so a copied or renamed raw hits; every other argument stays in the key.
-        cid = media_cache.source_id(src)
-        cached = media_cache.entry("plates", cid, input_key("plate-v2", SHARED_KEY, tool_stamp("ffmpeg"), cid,
-                                                            ["<source>" if a == src else a for a in key_args]), ".mp4")
-        legacy = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), key_args)}.mp4"
-        if media_cache.has_file(cached):
-            adlib.log(f"take {k.id}: plate from cache")
-            media_cache.note(k.id, "plate", "shared")
-        elif file_stamp(legacy) is not None:
-            media_cache.adopt(legacy, cached)
-            adlib.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
-            media_cache.note(k.id, "plate", "legacy")
-        else:
-            reason = "corte, enquadramento ou cor novos" if media_cache.has_entries("plates", cid) else "fonte nova"
-            # out can still be a hard link to a previous grade. Never let FFmpeg truncate it.
-            tmp = media_cache.temp_for(cached)
-            try:
-                encode(tmp)
-                media_cache.publish(tmp, cached)
-            finally:
-                tmp.unlink(missing_ok=True)
-            media_cache.note(k.id, "plate", "processed", reason)
-        _link_or_copy(cached, out)
+        yield i, k, src, key_args, encode
 
 
 # ------------------------------------------------------------------ audio
@@ -1061,9 +1532,10 @@ def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
     return f"volume={-20.0 - (measure or loudness)(wav):.2f}dB"
 
 
-def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
+def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
+    """(mix, music, track, sfx events, take wavs, receipt or None) of the audio stage. The take words
+    must already be loaded (anchors); build.py --plan loads them from its own words dry run."""
     d = ed.data
-    load_timing(ed, work)
     mix = mix_settings(d)
     m = d.get("music")
     track = music_track(ed, m) if m else None
@@ -1084,6 +1556,13 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
                         mix, music_inputs, sfx_inputs)
         mix_outputs = [work / f for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")]
         receipt = StageReceipt(work, "audio", key, [*audio_takes, *mix_outputs])
+    return mix, m, track, evs, audio_takes, receipt
+
+
+def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
+    load_timing(ed, work)
+    mix, m, track, evs, audio_takes, receipt = audio_inputs(ed, work, cache)
+    if receipt is not None:
         if receipt.matches():
             if track:
                 warn_music_approval(track)
@@ -1297,9 +1776,10 @@ def warn_music_approval(tr: dict):
 
 # ------------------------------------------------------------------ frames / compose
 
-def frames_receipt(ed: adlib.Edit, work: Path) -> StageReceipt:
+def frames_receipt(ed: adlib.Edit, work: Path, overlay: Path | None = None) -> StageReceipt:
     """Receipt of the full UI render in <work>/ov: valid while the overlay folder, the renderer,
-    node and the browser are the ones that produced it. The range preview reads it to reuse frames."""
+    node and the browser are the ones that produced it. The range preview reads it to reuse frames.
+    `overlay`: the overlay folder to key (build.py --plan passes the one its dry run assembled)."""
     renderer = adlib.SKILL_DIR / "renderer"
     frames = [work / "ov" / f"o_{i:04d}.png" for i in range(ed.total_frames)]
     dependencies = work / ".build-cache" / "frame-dependencies.json"
@@ -1308,7 +1788,7 @@ def frames_receipt(ed: adlib.Edit, work: Path) -> StageReceipt:
     browsers = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
                 "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
                 "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
-    key = input_key("frames-v1", ed.fps, ed.total_frames, tree_content(work / "overlay"),
+    key = input_key("frames-v1", ed.fps, ed.total_frames, tree_content(overlay or work / "overlay"),
                     [content_hash(renderer / name) for name in ("frames.js", "probe.js", "package-lock.json")],
                     tool_stamp("node"), [file_stamp(Path(path)) if path else None for path in browsers])
     return StageReceipt(work, "frames", key, [work / "rects.json", work / "frames-sigs.json", dependencies, *frames])
@@ -1514,6 +1994,19 @@ def output_paths(ed: adlib.Edit, output: str | None = None, cover_output: str | 
     return out, (repo_path(cover["output"]) if cover else None)
 
 
+def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] | None) -> StageReceipt:
+    """Receipt of stems/video.mp4. Block mode (`plan`): the key is the list of block keys, each one
+    exactly what its frames depend on; single pass: base.mp4 and the UI PNGs by file stamp."""
+    if plan is not None:
+        key = input_key("compose-blocks-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, BT709_BSF,
+                        [b["key"] for b in plan])
+    else:
+        key = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, timing["glitch"],
+                        X264_FINAL, BT709_BSF, file_stamp(work / "base.mp4"),
+                        [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))])
+    return StageReceipt(work, "compose", key, [work / "stems" / "video.mp4"])
+
+
 def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | None = None, cover_output: str | None = None,
                   *, cache: Path | None = None, blocks: bool = False):
     d = ed.data
@@ -1532,15 +2025,7 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
     stems_video = work / "stems" / "video.mp4"
     base = work / "base.mp4"
     plan = compose_block_plan(ed, work, t, cache) if blocks else None
-    if plan is not None:
-        # Block mode: the key is the list of block keys, each one exactly what its frames depend on.
-        key = input_key("compose-blocks-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, BT709_BSF,
-                        [b["key"] for b in plan])
-    else:
-        key = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, t["glitch"],
-                        X264_FINAL, BT709_BSF, file_stamp(base),
-                        [file_stamp(p) for p in sorted(ov_dir.glob("o_*.png"))])
-    receipt = StageReceipt(work, "compose", key, [stems_video])
+    receipt = compose_receipt(ed, work, t, plan)
     reuse_video = receipt.matches()
     tmp_video = None if reuse_video else _temp_sibling(stems_video)
     tmp_out = _temp_sibling(out)
@@ -1620,10 +2105,11 @@ def blocks_default() -> bool:
     return os.environ.get(BLOCKS_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def blocks_folder(work: Path, cache: Path | None) -> Path:
+def blocks_folder(work: Path, cache: Path | None, create: bool = True) -> Path:
     """<cache>/blocks (shared by the main version and its hooks), or the work folder's own cache."""
     folder = (cache if cache is not None else work / ".build-cache") / "blocks"
-    folder.mkdir(parents=True, exist_ok=True)
+    if create:
+        folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
@@ -1720,6 +2206,22 @@ def _segment_label(ed: adlib.Edit, seg) -> str:
     return ed.takes[seg].id if isinstance(seg, int) else {"intro": "abertura", "end": "tela final"}[seg]
 
 
+def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str, str]:
+    """(FFmpeg inputs, filter, cache key) of one base block: take plate `plate` (keyed by its bytes)
+    for a take segment, colour black for 'intro'/'end'."""
+    fps = ed.fps
+    if isinstance(seg, int):
+        inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(plate)]
+        filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]setsar=1[s1];"
+                f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
+        source = ["plate", file_digest(plate)]
+    else:
+        inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d={n / fps + 1}"]
+        filt = f"[0]format=yuv420p,setsar=1,trim=end_frame={n},fps={fps}[v]"
+        source = ["black"]
+    return inputs, filt, input_key("base-block-v1", tool_stamp("ffmpeg"), fps, n, filt, BASE_X264, BASE_VUI_BSF, source)
+
+
 def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list[Path], output: Path) -> None:
     """base.mp4 from one cached encode per base segment, joined by stream copy, plus
     <work>/base-blocks.json (segments, keys and files) for compose_block_plan.
@@ -1729,23 +2231,13 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
     plates to the unspecified matrix of the colour source, and a plain re-encode of the plate would
     skip that conversion and change the colours of every take against the single-pass base."""
     folder = blocks_folder(work, cache)
-    fps = ed.fps
     started = time.perf_counter()
     segments, metas, reused, encoded = [], [], [], []
     for seg, start, n in base_segments(ed):
         if n == 0:
             continue                       # intro fully covered by the lead of the first plate
         label = _segment_label(ed, seg)
-        if isinstance(seg, int):
-            inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(parts[seg])]
-            filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]setsar=1[s1];"
-                    f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
-            source = ["plate", file_digest(parts[seg])]
-        else:
-            inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d={n / fps + 1}"]
-            filt = f"[0]format=yuv420p,setsar=1,trim=end_frame={n},fps={fps}[v]"
-            source = ["black"]
-        key = input_key("base-block-v1", tool_stamp("ffmpeg"), fps, n, filt, BASE_X264, BASE_VUI_BSF, source)
+        inputs, filt, key = base_block(ed, seg, n, parts[seg] if isinstance(seg, int) else None)
         path = folder / f"base-{key}.mp4"
         meta = cached_block(path, n)
         if meta is None:
@@ -1761,11 +2253,11 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
     target = _temp_sibling(output)
     t0 = time.perf_counter()
     try:
-        join_blocks([Path(s["file"]) for s in segments], metas, ed.total_frames, target, [], fps)
+        join_blocks([Path(s["file"]) for s in segments], metas, ed.total_frames, target, [], ed.fps)
         os.replace(target, output)
     finally:
         target.unlink(missing_ok=True)
-    write_json(work / BASE_BLOCKS_MANIFEST, {"base": file_stamp(output), "fps": fps, "frames": ed.total_frames,
+    write_json(work / BASE_BLOCKS_MANIFEST, {"base": file_stamp(output), "fps": ed.fps, "frames": ed.total_frames,
                                             "segments": segments})
     adlib.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
               f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
@@ -1835,8 +2327,15 @@ def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | N
         raise FileNotFoundError(f"{ov}: {len(missing)} UI frame(s) missing ({missing[0]}...); run the frames stage")
     with ThreadPoolExecutor(max_workers=8) as pool:
         digests = list(pool.map(file_digest, names))
+    return compose_blocks(ed, segments, digests, timing, blocks_folder(work, cache))
+
+
+def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | None, timing: dict,
+                   folder: Path) -> list[dict]:
+    """The compose blocks of the base `segments` with their keys and files. build.py --plan passes
+    segments whose base block key is still unknown (key None) or no UI digests (None): those
+    blocks come back with key and file None."""
     glitched = glitch_frames(timing["glitch"], ed.fps, ed.total_frames)
-    folder = blocks_folder(work, cache)
     cap = max(1, BLOCK_SECONDS * ed.fps)
     plan = []
     for s in segments:
@@ -1845,9 +2344,12 @@ def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | N
             hi = min(s["frames"], lo + cap)
             f0, f1 = s["start"] + lo, s["start"] + hi
             filt = compose_block_filter(lo, hi, [f - f0 for f in range(f0, f1) if f in glitched])
-            key = input_key("compose-block-v1", tool_stamp("ffmpeg"), ed.fps, X264_FINAL, filt, s["key"], digests[f0:f1])
+            key = None
+            if s["key"] is not None and digests is not None:
+                key = input_key("compose-block-v1", tool_stamp("ffmpeg"), ed.fps, X264_FINAL, filt, s["key"], digests[f0:f1])
             plan.append({"label": s["segment"] + (f".{j + 1}" if len(parts) > 1 else ""), "f0": f0, "f1": f1,
-                         "base": Path(s["file"]), "filter": filt, "key": key, "file": folder / f"video-{key}.mp4"})
+                         "base": Path(s["file"]) if s.get("file") else None, "filter": filt, "key": key,
+                         "file": folder / f"video-{key}.mp4" if key else None})
     return plan
 
 
@@ -2077,6 +2579,10 @@ def main():
                     help="words stage from cached words only: fails listing the takes that need Whisper, never loads it")
     ap.add_argument("--range", help="preview only A:B of the output timeline (seconds or anchors, e.g. 0:5 or R1:R2+1.0) "
                                     "into <work>/preview/range-<a>-<b>.mp4; base/frames/compose render just that interval")
+    ap.add_argument("--plan", action="store_true",
+                    help="only say what the build would redo (stages, Whisper per take, plates, --blocks blocks, UI "
+                         "frames) and why, from the same receipts and cache keys: renders and transcribes nothing, takes "
+                         "no render or Whisper turn and writes only <work>/.build-cache/plan.json")
     ap.add_argument("--blocks", action=argparse.BooleanOptionalAction, default=None,
                     help="base and compose by cached blocks: a change re-encodes only the blocks it touches "
                          f"(default: off, or on with {BLOCKS_ENV}=1; the delivered bytes differ from the single pass)")
@@ -2099,6 +2605,12 @@ def main():
     for st in stages:
         if st not in STAGES:
             raise SystemExit(f"unknown stage {st}")
+    if args.plan:
+        if args.range is not None:
+            raise SystemExit("--plan describes the full build; it takes no --range")
+        import buildplan
+        buildplan.main(main_ed, root, versions, stages, args)
+        return
     # The workspace lock protects incremental state for the whole build. The render slot limits
     # heavy stages across workspaces and is taken per stage (render_lock.BuildTurns), so a short
     # --range preview can run between two stages of a long build; a --range job is short.
@@ -2150,6 +2662,8 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
+            ensure_sites(ed)
         preview_range = getattr(args, "range", None)
         if preview_range is not None:
             # --range: words, overlay and audio run as usual (cached); base, frames and compose
@@ -2173,6 +2687,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         for st in stages:
             adlib.log(f"--- {st}{label}")
             turns.begin(f"{st}{label}", render=st in RENDER_STAGES)
+            receipt_before = file_stamp(work / ".build-cache" / f"{st}.json")
             started = time.perf_counter()
             if st == "words":
                 stage_words(ed, work, cache, cache_only)
@@ -2189,7 +2704,33 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             elif st == "compose":
                 stage_compose(ed, work, args.overwrite, args.output, args.cover_output, **block_mode, **compose_cache)
             turns.end()
-            adlib.log(f"{st}{label}: {time.perf_counter() - started:.2f} s")
+            elapsed = time.perf_counter() - started
+            note_stage_time(work, st, receipt_before, elapsed, ed.total_frames, bool(block_mode))
+            adlib.log(f"{st}{label}: {elapsed:.2f} s")
+
+
+TIMES_FILE = "times.json"
+TIMED_STAGES = ("base", "audio", "frames", "compose")
+
+
+def note_stage_time(work: Path, stage: str, receipt_before, seconds: float, frames: int, blocks: bool) -> None:
+    """<work>/.build-cache/times.json: how long the last REBUILD of each heavy stage took (the stage
+    saved a new receipt; a reuse does not count), the time basis of build.py --plan."""
+    if stage not in TIMED_STAGES:
+        return
+    after = file_stamp(work / ".build-cache" / f"{stage}.json")
+    if after is None or after == receipt_before:
+        return
+    path = work / ".build-cache" / TIMES_FILE
+    try:
+        times = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(times, dict):
+            times = {}
+    except (OSError, UnicodeError, ValueError):
+        times = {}
+    times[stage] = {"seconds": round(seconds, 2), "frames": frames, "blocks": blocks,
+                    "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    write_json(path, times)
 
 
 def select_versions(ed: adlib.Edit, spec: str | None) -> list[str]:

@@ -7,6 +7,7 @@ checked before it drives a cut.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import math
 import re
@@ -264,6 +265,14 @@ MAIN_SOURCE_ID = "main"
 # Source and take ids (contract v2, same regex as ClipForge.Core VerticalAdNames.IsIdentifier).
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 TONEMAPS = ("auto", "on", "off")
+# sources.<id>.kind (2026-12-10): what the source shows. "camera" (the default) is a filmed shot;
+# "screen" is a screen capture or a plate built from one (a site, a panel). The review leaves
+# screen takes out of the colour median and of the clipping/saturation/white warnings (a dark
+# site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen. "site" is a
+# page the build records scrolling with renderer/site.cjs (validate_site_source): a screen too.
+SOURCE_KINDS = ("camera", "screen", "site")
+SCREEN_KINDS = ("screen", "site")
+DEFAULT_SOURCE_KIND = "camera"
 # Defaults of the base plate when `frame` omits a field. They predate v2 (build.py v1 used
 # fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
 FRAME_DEFAULTS = {"scale": 1.2, "cropX": 0, "cropY": 220, "face": [648, 690]}
@@ -278,6 +287,12 @@ class Source:
     file: str
     path: Path
     tonemap: str
+    # "camera" | "screen" | "site" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too).
+    # A "site" is a page build.py records scrolling with renderer/site.cjs (validate_site_source):
+    # `site` holds its spec, `path` the cached video (site_video_path) and `file` the url.
+    kind: str = DEFAULT_SOURCE_KIND
+    kind_declared: bool = False
+    site: dict | None = None
 
 
 TAKE_AUDIO = ("voice", "ambient", "mute")
@@ -316,10 +331,17 @@ class Take:
     # takes[].redact normalized by validate_redact, None when absent: regions of the plate hidden by
     # a blur or a solid fill, keyframed in output seconds from the take start (build.redact_filter)
     redact: list | None = None
+    # takes[].layers normalized by validate_layers, None when absent (v2): images composed OVER the
+    # take's image in the plate (build.layer_plan), e.g. the presenter cut out (matte.py) over a site
+    # in full screen (Cygana react of 07/12, which needed a hand-made "placa" per take)
+    layers: list | None = None
     # takes[].caption.faceChecked (capstyle.validate_face_checked): {"by", "at", "note"?} of the person
     # who looked at the frames and found the caption clear of the face; capface.py then reports the
     # take as checked instead of warning. Kept out of `caption`, so it never reaches the overlay.
     face_checked: dict | None = None
+    # takes[].caption.hide (capstyle.split_take_caption): no caption in this take (speech read from a
+    # screen or a bubble). The overlay stage drops its groups; the voice review still uses `text`.
+    caption_hidden: bool = False
 
     @property
     def video_source(self) -> str:
@@ -383,6 +405,15 @@ class Edit:
     def source_of(self, k: Take) -> Source:
         return self.sources[k.source]
 
+    def picture_source_of(self, k: Take) -> Source | None:
+        """Source of what the take SHOWS (takes[].picture when it is a cutaway), None without one."""
+        return self.sources.get(k.video_source)
+
+    def is_screen(self, k: Take) -> bool:
+        """True when the picture of the take comes from a source declared as a screen (SCREEN_KINDS)."""
+        s = self.picture_source_of(k)
+        return s is not None and s.kind in SCREEN_KINDS
+
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -405,6 +436,8 @@ def validate_optional_fields(d: dict) -> None:
     for key in ("html", "css"):
         if ov and key in ov and (not isinstance(ov[key], str) or not ov[key].strip()):
             raise ValueError(f"edit.json overlay.{key} must be a non-empty path relative to edit.json")
+    if ov and "data" in ov:
+        validate_overlay_data(ov["data"])
     if "grade" in d:
         validate_grade(d["grade"])
     m = d.get("music")
@@ -423,9 +456,50 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "fitSafe" in cap and not isinstance(cap["fitSafe"], bool):
         # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
         raise ValueError(f"edit.json captions.fitSafe must be true or false, got {cap['fitSafe']!r}")
+    if isinstance(cap, dict) and "dropBackground" in cap and not isinstance(cap["dropBackground"], bool):
+        # opt-in (2026-12-10): the words stage leaves background voice out of the caption (bgvoice.py)
+        raise ValueError(f"edit.json captions.dropBackground must be true or false, got {cap['dropBackground']!r}")
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")
+    if "scenes" in d:
+        validate_scenes(d["scenes"])
+
+
+def validate_scenes(v) -> dict:
+    """edit.json `scenes` (2026-12-10, v1 and v2): {"fitSafe": true|false}. With fitSafe the overlay
+    stage loads renderer/fitsafe.js, which keeps the cards of the Scenes library inside the safe area
+    of the destinations. Mirrored by VerticalAdEditContract (scenes.fitSafe)."""
+    if not isinstance(v, dict):
+        raise ValueError("edit.json scenes must be an object {\"fitSafe\": true}")
+    unknown = sorted(set(v) - {"fitSafe"})
+    if unknown:
+        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe")
+    if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
+        raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
+    return v
+
+
+OVERLAY_DATA_MAX = 64
+
+
+def validate_overlay_data(v) -> dict:
+    """edit.json `overlay.data` (2026-12-10, v1 and v2): {"<name>": "<file.json>"}, JSON files the
+    overlay stage hands to the page as window.DATA[name] (build.stage_overlay_data). An entry named
+    after a source id holding a renderer/site.cjs scroll.json is that source's page: Scenes.page /
+    pageAt(take, x, y) follow its scroll. Names follow the source id rule; paths are relative to
+    edit.json and end in .json. Whether the files exist and parse is checked by the overlay stage.
+    Mirrored by VerticalAdEditContract.ReadOverlay."""
+    if not isinstance(v, dict) or not v:
+        raise ValueError("edit.json overlay.data must be an object {\"<name>\": \"<file>.json\"} with at least one entry")
+    if len(v) > OVERLAY_DATA_MAX:
+        raise ValueError(f"edit.json overlay.data takes at most {OVERLAY_DATA_MAX} files")
+    for name, p in v.items():
+        if not ID_RE.match(name):
+            raise ValueError(f"edit.json overlay.data: invalid name {name!r}; names must match {ID_RE.pattern}")
+        if not isinstance(p, str) or not p.strip() or not p.lower().endswith(".json"):
+            raise ValueError(f"edit.json overlay.data.{name} must be a path to a .json file relative to edit.json, got {p!r}")
+    return v
 
 
 LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
@@ -606,8 +680,104 @@ def _json_pairs(dups: dict):
     return hook
 
 
+# sources.<id>.kind "site" (SOURCE_KINDS)
+SITE_VIEWPORTS = ("mobile",)
+SITE_KEYS = ("kind", "url", "viewport", "scroll", "targets", "still")
+SITE_MAX_KEYS = 50
+SITE_MAX_TARGETS = 50
+
+
+def _site_url(url: str, ed_dir: Path) -> str:
+    """http(s):// and file:// URLs as written; anything else is a local .html path relative to edit.json."""
+    if re.match(r"^(https?|file)://", url, re.I):
+        return url
+    if "://" in url:
+        raise ValueError("must be an http(s):// or file:// URL, or a path to a local .html file")
+    if not re.search(r"\.html?$", url, re.I):
+        raise ValueError("a local page must be a path to a .html file")
+    q = Path(url)
+    return (q if q.is_absolute() else ed_dir / q).resolve().as_uri()
+
+
+def validate_site_source(sid: str, s: dict, ed_dir: Path) -> dict:
+    """sources.<id> with "kind": "site": a page renderer/site.cjs records scrolling (the same rules as
+    its spec, references/edit-json.md). Returns the site.cjs spec fields, url resolved."""
+    where = f"edit.json sources.{sid}"
+    unknown = sorted(set(s) - set(SITE_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)} for a site source "
+                         f"(allowed: {', '.join(SITE_KEYS)}; the video is recorded by the build, there is no `file`)")
+    url = s.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError(f"{where}.url must be the page's URL or a local .html path")
+    try:
+        url = _site_url(url.strip(), ed_dir)
+    except ValueError as e:
+        raise ValueError(f"{where}.url {e}") from None
+    vp = s.get("viewport", "mobile")
+    if vp not in SITE_VIEWPORTS:
+        raise ValueError(f"{where}.viewport must be one of {', '.join(SITE_VIEWPORTS)}, got {vp!r}")
+    keys = s.get("scroll")
+    if not isinstance(keys, list) or not keys or len(keys) > SITE_MAX_KEYS:
+        raise ValueError(f"{where}.scroll must be a list of 1 to {SITE_MAX_KEYS} keys {{\"t\", \"y\"}} or {{\"t\", \"text\"}}")
+    last = -1.0
+    for i, k in enumerate(keys):
+        w = f"{where}.scroll[{i}]"
+        if not isinstance(k, dict):
+            raise ValueError(f"{w} must be an object {{\"t\", \"y\"}}")
+        bad = sorted(set(k) - {"t", "y", "text", "offset"})
+        if bad:
+            raise ValueError(f"{w}: unknown field(s) {', '.join(bad)}")
+        if not _is_number(k.get("t")) or k["t"] < 0 or not math.isfinite(k["t"]):
+            raise ValueError(f"{w}.t must be seconds >= 0")
+        if k["t"] <= last:
+            raise ValueError(f"{w}.t must be after the previous key ({last} s)")
+        last = float(k["t"])
+        if ("y" in k) == ("text" in k):
+            raise ValueError(f"{w} needs exactly one of y (px, \"top\", \"bottom\" or a CSS selector) or text")
+        if "y" in k and not ((_is_number(k["y"]) and math.isfinite(k["y"])) or (isinstance(k["y"], str) and k["y"].strip())):
+            raise ValueError(f"{w}.y must be px, \"top\", \"bottom\" or a CSS selector")
+        if "text" in k and not (isinstance(k["text"], str) and k["text"].strip()):
+            raise ValueError(f"{w}.text must be a non-empty string")
+        if "offset" in k and not (_is_number(k["offset"]) and math.isfinite(k["offset"])):
+            raise ValueError(f"{w}.offset must be px")
+    targets = s.get("targets", [])
+    if not isinstance(targets, list) or len(targets) > SITE_MAX_TARGETS:
+        raise ValueError(f"{where}.targets must be a list of at most {SITE_MAX_TARGETS} {{\"name\", \"selector\" | \"text\"}}")
+    names = set()
+    for i, tg in enumerate(targets):
+        w = f"{where}.targets[{i}]"
+        if not isinstance(tg, dict) or set(tg) - {"name", "selector", "text"}:
+            raise ValueError(f"{w} must be {{\"name\", \"selector\" | \"text\"}}")
+        if not isinstance(tg.get("name"), str) or not ID_RE.match(tg["name"]):
+            raise ValueError(f"{w}.name must match {ID_RE.pattern}")
+        if tg["name"] in names:
+            raise ValueError(f"{w}.name {tg['name']!r} is repeated")
+        names.add(tg["name"])
+        if ("selector" in tg) == ("text" in tg) or not isinstance(tg.get("selector", tg.get("text")), str) \
+                or not tg.get("selector", tg.get("text")).strip():
+            raise ValueError(f"{w} needs exactly one non-empty selector or text")
+    if "still" in s and not isinstance(s["still"], bool):
+        raise ValueError(f"{where}.still must be true or false")
+    spec = {"url": url, "viewport": vp, "scroll": keys}
+    if targets:
+        spec["targets"] = targets
+    if s.get("still"):
+        spec["still"] = True
+    return spec
+
+
+def site_video_path(spec: dict) -> Path:
+    """Where the build records a site source: the shared media cache, by the hash of what decides the
+    pixels except the duration (a longer recording replaces the file; site.cjs skips an unchanged one)."""
+    import media_cache
+    key = hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
+    return media_cache.root() / "site" / f"{key}.mp4"
+
+
 def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
-    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?}}. Validated, never repaired.
+    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?, "kind": "camera|screen"?}}.
+    Validated, never repaired.
     File existence is not checked here (the app lists missing files; the build stages fail on use)."""
     if "source" in d:
         raise ValueError("edit.json v2 must not have a top-level `source`; declare every raw file in `sources`")
@@ -623,7 +793,14 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
             raise ValueError(f"edit.json sources: invalid id {sid!r}; ids must match {ID_RE.pattern}")
         if not isinstance(s, dict):
             raise ValueError(f"edit.json sources.{sid} must be an object {{\"file\": \"...\"}}")
-        unknown = sorted(set(s) - {"file", "tonemap"})
+        kind = s.get("kind", DEFAULT_SOURCE_KIND)
+        if not isinstance(kind, str) or kind not in SOURCE_KINDS:
+            raise ValueError(f"edit.json sources.{sid}.kind must be one of {', '.join(SOURCE_KINDS)}, got {kind!r}")
+        if kind == "site":
+            spec = validate_site_source(sid, s, ed_dir)
+            out[sid] = Source(sid, spec["url"], site_video_path(spec), "off", kind="site", kind_declared=True, site=spec)
+            continue
+        unknown = sorted(set(s) - {"file", "tonemap", "kind"})
         if unknown:
             raise ValueError(f"edit.json sources.{sid}: unknown field(s) {', '.join(unknown)}")
         f = s.get("file")
@@ -633,7 +810,7 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
         if tm not in TONEMAPS:
             raise ValueError(f"edit.json sources.{sid}.tonemap must be one of {', '.join(TONEMAPS)}, got {tm!r}")
         q = Path(f)
-        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm)
+        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm, kind, "kind" in s)
     return out
 
 
@@ -897,6 +1074,113 @@ def validate_redact(v, tid: str, duration: float | None = None) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- takes[].layers (composed images)
+
+# Cygana react «site feito por IA» (07/12): the presenter, cut out with RVM, sits in a corner over the
+# mobile site in full screen. takes[].picture only swaps the whole image, so each take needed a
+# hand-made "placa" (site + fgr/pha alphamerge + iPhone audio) used as a source. A layer composes
+# another source (optionally cut out) over the take's image inside the plate. Mirrored by
+# VerticalAdEditContract.ReadLayers.
+LAYER_KEYS = ("source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha")
+LAYER_MAX = 4
+LAYER_FEATHER_EDGES = ("left", "right", "top", "bottom")
+LAYER_MAX_SCALE = 4.0
+LAYER_MAX_WARMUP = 5.0
+
+
+def _whole(v) -> bool:
+    return _is_number(v) and float(v).is_integer()
+
+
+def validate_layers(v, tid: str, sources: dict, take_source: str, take_start: float) -> list[dict]:
+    """takes[].layers (v2): [{"source": declared id, "start"?: s of that file (default: the take's
+    start when it is the take's own source), "matte"?: "auto" | "<folder of matte.py --out>",
+    "warmup"?: s (only with "auto"), "scale"?: (0, 4] of the 1080-wide normalized source (default 1),
+    "x"/"y"?: whole px of the layer's top-left corner in the 1080x1920 frame (default 0),
+    "feather"?: px of the source frame (a number: the edges that fall inside the output frame; an
+    object: {left, right, top, bottom}), "alpha"?: [lo, hi] levels of the matte (only with matte)}].
+    Invalid values are errors, never repaired. Returns the layers with every default filled in."""
+    where = f"take {tid}: layers"
+    if not isinstance(v, list) or not 1 <= len(v) <= LAYER_MAX:
+        raise ValueError(f"{where} deve ser uma lista de 1 a {LAYER_MAX} camadas "
+                         "{\"source\", \"matte\"?, \"scale\"?, \"x\"?, \"y\"?, \"feather\"?, \"alpha\"?}")
+    out = []
+    for i, ly in enumerate(v):
+        lw = f"{where}[{i}]"
+        if not isinstance(ly, dict):
+            raise ValueError(f"{lw} deve ser um objeto {{source, matte?, scale?, x?, y?, ...}}")
+        unknown = sorted(set(ly) - set(LAYER_KEYS))
+        if unknown:
+            raise ValueError(f"{lw}: campo(s) desconhecido(s) {', '.join(unknown)}; permitidos: {', '.join(LAYER_KEYS)}")
+        sid = ly.get("source")
+        if not isinstance(sid, str) or sid not in sources:
+            raise ValueError(f"{lw}.source {sid!r} não está declarada em `sources` ({', '.join(sources)})")
+        if "start" in ly:
+            if not _is_number(ly["start"]) or ly["start"] < 0:
+                raise ValueError(f"{lw}.start deve ser um número de segundos >= 0 do arquivo {sid}, veio {ly['start']!r}")
+            start = float(ly["start"])
+        elif sid == take_source:
+            start = float(take_start)        # same file as the take's audio: in sync by definition
+        else:
+            raise ValueError(f"{lw}.start é obrigatório quando a camada vem de outra fonte ({sid}) que a do trecho "
+                             f"({take_source}); use sync.py para achar o deslocamento")
+        layer = {"source": sid, "start": start, "matte": None, "warmup": None, "scale": 1.0, "x": 0, "y": 0,
+                 "feather": 0, "alpha": None}
+        if "matte" in ly:
+            m = ly["matte"]
+            if not isinstance(m, str) or not m.strip():
+                raise ValueError(f"{lw}.matte deve ser \"auto\" (o build recorta com matte.py) ou a pasta de um "
+                                 f"matte.py --out, veio {m!r}")
+            layer["matte"] = m
+        if "warmup" in ly:
+            if layer["matte"] != "auto":
+                raise ValueError(f"{lw}.warmup só vale com \"matte\": \"auto\" (a pasta de recorte já foi aquecida)")
+            if not _is_number(ly["warmup"]) or not 0 <= ly["warmup"] <= LAYER_MAX_WARMUP:
+                raise ValueError(f"{lw}.warmup deve ser um número de 0 a {LAYER_MAX_WARMUP:g} s, veio {ly['warmup']!r}")
+            layer["warmup"] = float(ly["warmup"])
+        elif layer["matte"] == "auto":
+            layer["warmup"] = 1.0
+        if "scale" in ly:
+            if not _is_number(ly["scale"]) or not 0 < ly["scale"] <= LAYER_MAX_SCALE:
+                raise ValueError(f"{lw}.scale deve ser um número de 0 (exclusivo) a {LAYER_MAX_SCALE:g}, veio {ly['scale']!r}")
+            layer["scale"] = float(ly["scale"])
+        for key, size in (("x", OUTPUT_W), ("y", OUTPUT_H)):
+            if key in ly:
+                val = ly[key]
+                if not _whole(val):
+                    raise ValueError(f"{lw}.{key} deve ser um número inteiro de pixels do quadro de saída, veio {val!r}")
+                if not -size * LAYER_MAX_SCALE < val < size:
+                    raise ValueError(f"{lw}.{key} {val} deixa a camada fora do quadro 1080x1920")
+                layer[key] = int(val)
+        if "feather" in ly:
+            f = ly["feather"]
+            if _whole(f):
+                if not 0 <= f <= OUTPUT_H:
+                    raise ValueError(f"{lw}.feather deve ir de 0 a {OUTPUT_H} px, veio {f!r}")
+                layer["feather"] = int(f)
+            elif isinstance(f, dict) and f:
+                bad = sorted(set(f) - set(LAYER_FEATHER_EDGES))
+                if bad:
+                    raise ValueError(f"{lw}.feather: borda(s) desconhecida(s) {', '.join(bad)}; use {', '.join(LAYER_FEATHER_EDGES)}")
+                for e, px in f.items():
+                    if not _whole(px) or not 0 <= px <= OUTPUT_H:
+                        raise ValueError(f"{lw}.feather.{e} deve ser um número inteiro de 0 a {OUTPUT_H} px, veio {px!r}")
+                layer["feather"] = {e: int(f.get(e, 0)) for e in LAYER_FEATHER_EDGES}
+            else:
+                raise ValueError(f"{lw}.feather deve ser um número inteiro de px (bordas dentro do quadro) ou "
+                                 f"{{left, right, top, bottom}}, veio {f!r}")
+        if "alpha" in ly:
+            a = ly["alpha"]
+            if layer["matte"] is None:
+                raise ValueError(f"{lw}.alpha ajusta os níveis da máscara e só vale com matte")
+            if not (isinstance(a, list) and len(a) == 2 and all(_whole(x) for x in a) and 0 <= a[0] < a[1] <= 255):
+                raise ValueError(f"{lw}.alpha deve ser [lo, hi] inteiros com 0 <= lo < hi <= 255 "
+                                 f"(alfa <= lo some, >= hi fica opaco), veio {a!r}")
+            layer["alpha"] = [int(a[0]), int(a[1])]
+        out.append(layer)
+    return out
+
+
 def redact_box_at(region: dict, t: float) -> tuple[float, float, float, float]:
     """(x, y, w, h) of a normalized redact region at `t` output seconds from the take start: linear
     between keys, the first key before it and the last key after it (the intro lead of the first take
@@ -962,13 +1246,16 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             # it only changes the overlay page. A take without speech has no caption to place.
             if k.audio != "voice":
                 raise ValueError(f"take {k.id}: audio {k.audio!r} has no speech, so it has no `caption` to place")
-            k.caption, k.face_checked = capstyle.split_face_checked(t["caption"], f"take {k.id} caption")
+            k.caption, k.face_checked, k.caption_hidden = capstyle.split_take_caption(t["caption"], f"take {k.id} caption")
         if version == 2:
             sid = t.get("source")
             if not isinstance(sid, str) or not sid:
                 raise ValueError(f"take {k.id}: `source` is required in v2 (one of {', '.join(sources)})")
             if sid not in sources:
                 raise ValueError(f"take {k.id}: source {sid!r} is not declared in `sources` ({', '.join(sources)})")
+            if sources[sid].kind == "site":
+                raise ValueError(f"take {k.id}: source {sid!r} is a site (no sound, no words); keep the take on the "
+                                 f"presenter's source and show the site with \"picture\": {{\"source\": \"{sid}\", \"start\": ...}}")
             k.source = sid
             if "frame" in t:
                 k.frame_override = validate_frame(t["frame"], f"take {k.id} frame")
@@ -985,6 +1272,13 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         k.end = k.start + k.frames / fps
         if "redact" in t:
             k.redact = validate_redact(t["redact"], k.id, k.frames / fps)
+        if "layers" in t:
+            if version == 1:
+                raise ValueError(f"take {k.id}: takes[].layers requires version 2; run migrate_edit.py")
+            if k.video_ramp:
+                raise ValueError(f"take {k.id}: layers com picture.speed (rampa) ainda não são suportadas; "
+                                 "use uma imagem em velocidade normal ou congelada (freeze)")
+            k.layers = validate_layers(t["layers"], k.id, sources, k.source, k.start)
         if k.video_ramp:
             r = k.video_ramp
             try:

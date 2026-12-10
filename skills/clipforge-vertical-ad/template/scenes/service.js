@@ -23,6 +23,7 @@
       const m = NS.marks(o, marks);
       if (!NS.place(t, el, o, m)) return;
       const st = m.steps || [];
+      NS.beat(el, t, st.slice(0, nums.length));
       nums.forEach((n, i) => {
         const t0 = st[i], on = num(t0) ? eOut(P(t, t0, .2)) : 0;
         n.style.background = on > .5 ? 'var(--accent)' : 'transparent';

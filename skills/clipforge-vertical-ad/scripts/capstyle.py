@@ -21,9 +21,20 @@ Fields (all optional; an absent field keeps the template or the scene.css value)
 - ``shadow``: a preset (``"default"`` = the template's own shadow, ``"soft"``, ``"strong"`` =
   the Cygana v002 shadow approved for white text over a website, ``"none"``) or
   ``{"x", "y": -40..40 px, "blur": 0..60 px, "color": "#RRGGBB" | "#RRGGBBAA"}``.
+- ``box`` (2026-12-10): ``"none"`` or ``{"color": "#RRGGBB", "opacity": 0-1 (> 0), "padding": 0-40 px,
+  "radius": 0-40 px}`` (defaults black, 0.55, 8 px, 12 px): a translucent box behind EACH caption
+  word (engine.js sets it inline on the word spans), for a caption over a light or busy background
+  that the outline did not fix (capcontrast.py suggests it). Keyword pills keep their own
+  background. ``"none"`` in takes[].caption turns a box of captions.style off for the take.
 
 `takes[].caption.faceChecked` ({"by", "at", "note"?}) is not a style: split_face_checked takes it
 out before validation and capface.py reports the take as checked instead of warning.
+
+`takes[].caption.hide` (true/false) hides the caption of one take: the overlay stage drops its
+groups from overlay/captions.js (drop_hidden), so engine.js shows no caption there, the probe
+measures none, and the safe-zone and caption-over-face checks have nothing to check in it. For
+speech read from a screen or a chat bubble (IRISAC «O desconto das duas», 09/12: hidden by hand in
+timeline.js). The take text stays the approved speech: review.py still compares the voice with it.
 
 build.py's overlay stage resolves the fields per caption group (resolve/apply_to_caps) and writes
 them as ``s`` into overlay/captions.js only when the edit has any of them, so edits without the
@@ -35,13 +46,19 @@ from __future__ import annotations
 
 import re
 
-STYLE_KEYS = ("y", "size", "outline", "shadow")
+STYLE_KEYS = ("y", "size", "outline", "shadow", "box")
 Y_RANGE = (60.0, 1860.0)
 SIZE_RANGE = (24.0, 120.0)
 OUTLINE_WIDTH = (0.0, 12.0)            # exclusive minimum: use "none" for no outline
 SHADOW_OFFSET = (-40.0, 40.0)
 SHADOW_BLUR = (0.0, 60.0)
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
+BOX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")       # the alpha is `opacity`
+BOX_KEYS = ("color", "opacity", "padding", "radius")
+BOX_OPACITY = (0.0, 1.0)               # exclusive minimum: use "none" for no box
+BOX_PADDING = (0.0, 40.0)
+BOX_RADIUS = (0.0, 40.0)
+BOX_DEFAULTS = {"color": "#000000", "opacity": 0.55, "padding": 8, "radius": 12}
 DEFAULT_OUTLINE_COLOR = "#000000D9"
 DEFAULT_SHADOW_COLOR = "#000000BF"
 # CSS text-shadow of each preset. "default" repeats template/overlay.html #capLine so a take can
@@ -66,10 +83,11 @@ def validate_style(st, where: str) -> dict:
     """Type and range check of one style object (captions.style or takes[].caption). Unknown keys
     are errors: a typo such as `Y` would otherwise leave the caption where it was."""
     if not isinstance(st, dict):
-        raise ValueError(f"{where} must be an object {{y, size, outline, shadow}}")
+        raise ValueError(f"{where} must be an object {{y, size, outline, shadow, box}}")
     unknown = sorted(set(st) - set(STYLE_KEYS))
     if unknown:
-        hint = " (faceChecked only exists in takes[].caption)" if "faceChecked" in unknown else ""
+        per_take = [x for x in ("faceChecked", "hide") if x in unknown]
+        hint = f" ({' and '.join(per_take)} only exist{'s' if len(per_take) == 1 else ''} in takes[].caption)" if per_take else ""
         raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(STYLE_KEYS)}{hint}")
     if "y" in st and not _in(st["y"], *Y_RANGE):
         raise ValueError(f"{where}.y must be the caption centre in output pixels, {Y_RANGE[0]:.0f}-{Y_RANGE[1]:.0f}, got {st['y']!r}")
@@ -102,7 +120,31 @@ def validate_style(st, where: str) -> dict:
                 raise ValueError(f"{where}.shadow.color must be \"#RRGGBB\" or \"#RRGGBBAA\", got {s['color']!r}")
         else:
             raise ValueError(f"{where}.shadow must be a preset name or an object {{x, y, blur, color}}")
+    if "box" in st:
+        b = st["box"]
+        if b != "none":
+            if not isinstance(b, dict):
+                raise ValueError(f"{where}.box must be \"none\" or an object {{color, opacity, padding, radius}}")
+            extra = set(b) - set(BOX_KEYS)
+            if extra:
+                raise ValueError(f"{where}.box: unknown field(s) {', '.join(sorted(extra))}; allowed: {', '.join(BOX_KEYS)}")
+            if "color" in b and not (isinstance(b["color"], str) and BOX_COLOR_RE.match(b["color"])):
+                raise ValueError(f"{where}.box.color must be \"#RRGGBB\" (the alpha is box.opacity), got {b['color']!r}")
+            if "opacity" in b and not (_num(b["opacity"]) and BOX_OPACITY[0] < b["opacity"] <= BOX_OPACITY[1]):
+                raise ValueError(f"{where}.box.opacity must be > 0 and <= 1 (use \"none\" for no box)")
+            if "padding" in b and not _in(b["padding"], *BOX_PADDING):
+                raise ValueError(f"{where}.box.padding must be {BOX_PADDING[0]:.0f} to {BOX_PADDING[1]:.0f} px")
+            if "radius" in b and not _in(b["radius"], *BOX_RADIUS):
+                raise ValueError(f"{where}.box.radius must be {BOX_RADIUS[0]:.0f} to {BOX_RADIUS[1]:.0f} px")
     return st
+
+
+def box_css(b: dict) -> str:
+    """Inline CSS of the box behind each caption word (engine.js puts it in the span's style)."""
+    b = {**BOX_DEFAULTS, **b}
+    c = b["color"]
+    rgb = ",".join(str(int(c[i:i + 2], 16)) for i in (1, 3, 5))
+    return f"background:rgba({rgb},{float(b['opacity']):g});padding:{_px(b['padding'])};border-radius:{_px(b['radius'])}"
 
 
 def _px(v) -> str:
@@ -112,7 +154,8 @@ def _px(v) -> str:
 
 def resolve(default: dict | None, take: dict | None) -> dict:
     """Effective style of one take as the `s` object engine.js reads: {"y": px, "size": px,
-    "outline": "<-webkit-text-stroke>", "shadow": "<text-shadow>"}, only the fields set by the
+    "outline": "<-webkit-text-stroke>", "shadow": "<text-shadow>", "box": "<inline CSS of each
+    word span>"}, only the fields set by the
     edit. takes[].caption replaces captions.style field by field (an outline/shadow object is
     replaced whole, not merged)."""
     st = {**(default or {}), **(take or {})}
@@ -129,6 +172,9 @@ def resolve(default: dict | None, take: dict | None) -> dict:
         s = st["shadow"]
         out["shadow"] = SHADOW_PRESETS[s] if isinstance(s, str) else \
             f"{_px(s.get('x', 0))} {_px(s.get('y', 0))} {_px(s.get('blur', 0))} {s.get('color', DEFAULT_SHADOW_COLOR)}"
+    if "box" in st and st["box"] != "none":
+        # "none" leaves no key: the words are rebuilt per group, so there is nothing to clear
+        out["box"] = box_css(st["box"])
     return out
 
 
@@ -228,3 +274,79 @@ def split_face_checked(st, where: str) -> tuple[dict, dict | None]:
         fc = validate_face_checked(st["faceChecked"], f"{where}.faceChecked")
         return validate_style({k: v for k, v in st.items() if k != "faceChecked"}, where), fc
     return validate_style(st, where), None
+
+
+# ---------------------------------------------------------------- takes[].caption.hide
+
+def split_take_caption(st, where: str) -> tuple[dict, dict | None, bool]:
+    """takes[].caption -> (style, faceChecked or None, hide). `hide` is true or false (false is the
+    same as leaving it out); with true, a style or a faceChecked next to it is an error, because
+    nothing is drawn to place or to check."""
+    hide = False
+    if isinstance(st, dict) and "hide" in st:
+        hide = st["hide"]
+        if not isinstance(hide, bool):
+            raise ValueError(f"{where}.hide must be true or false, got {hide!r}")
+        st = {k: v for k, v in st.items() if k != "hide"}
+        if hide and st:
+            raise ValueError(f"{where}: hide: true hides the caption of the take, so {', '.join(sorted(st))} "
+                             "has nothing to place or check; remove it")
+    style, fc = split_face_checked(st, where)
+    return style, fc, hide
+
+
+def hidden_takes(ed) -> set[str]:
+    """Ids of the takes whose caption is hidden (takes[].caption.hide)."""
+    return {k.id for k in ed.takes if getattr(k, "caption_hidden", False)}
+
+
+def drop_hidden(ed, caps: list[dict]) -> list[dict]:
+    """Caption groups without those of hidden takes (the take of a group is the one of its first
+    word, as in apply_to_caps)."""
+    hidden = hidden_takes(ed)
+    if not hidden:
+        return caps
+    out = []
+    for g in caps:
+        k = take_at(ed, g["w"][0][1]) if g.get("w") else None
+        if k is None or k.id not in hidden:
+            out.append(g)
+    return out
+
+
+# ---------------------------------------------------------------- groups over captions.maxWords
+
+def max_words(ed) -> int:
+    return int((ed.data.get("captions") or {}).get("maxWords", 3))
+
+
+def groups_over_max_words(ed, caps: list[dict]) -> list[dict]:
+    """Caption groups with more words than captions.maxWords: [{take, words, text}]. The words
+    stage applies maxWords only to takes without `|` marks; a marked group (and a take text with
+    no `|`, which is one group per sentence) is kept whole, so approved renders never change.
+    Cygana frente A (07/12): «que eu me sinto» went out with 4 words and nothing said so."""
+    limit, out = max_words(ed), []
+    for g in caps:
+        n = len(g.get("w") or [])
+        if n > limit:
+            k = take_at(ed, g["w"][0][1])
+            out.append({"take": k.id if k is not None else None, "words": n, "text": " ".join(w[0] for w in g["w"])})
+    return out
+
+
+def max_words_report(ed, work) -> tuple[dict, list[str]]:
+    """({maxWords, over}, warning lines) for preview.py and review.py, from the groups drawn
+    (overlay/captions.js: after caption.hide and fitSafe), else the words stage's captions.js.
+    Never changes a file: break the group with `|` in the take text, or raise maxWords."""
+    import json
+    from pathlib import Path
+    work = Path(work)
+    path = next((p for p in (work / "overlay" / "captions.js", work / "captions.js") if p.exists()), None)
+    if path is None:
+        return {"maxWords": max_words(ed), "checked": False, "over": []}, []
+    text = path.read_text(encoding="utf-8")
+    over = groups_over_max_words(ed, json.loads(text.split("=", 1)[1].strip().rstrip(";")))
+    lines = [f"{o['take'] or '?'}: grupo de legenda «{o['text']}» com {o['words']} palavras, acima de "
+             f"captions.maxWords ({max_words(ed)}); grupos marcados com | não são divididos: quebre com | no "
+             "text do trecho ou aceite" for o in over]
+    return {"maxWords": max_words(ed), "checked": True, "over": over}, lines

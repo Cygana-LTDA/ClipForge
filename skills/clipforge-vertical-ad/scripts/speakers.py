@@ -10,16 +10,20 @@ Treat the labels as evidence to confirm with takes.py and the strips, not as a f
 ``--by pitch`` (2026-12-07, Pixel «O chamado»: the client is a phone voice at almost the T.I.'s
 level, so the level split cannot tell them apart) labels by voice pitch instead: the median F0 of
 each word (ingest.median_f0, the same measure ingest.py writes per word) and the two-means on log-F0
-of ingest.pitch_groups, which only splits when the group medians are >= 1.35x apart. The presenter
-is the louder group (the lavalier is on the presenter) unless ``--presenter low|high`` says which;
-unvoiced words take the label of the nearest voiced word. The default stays ``--by level``.
+of ingest.pitch_groups, which only splits when the group medians are >= 1.35x apart AND the labels
+are coherent in time (2026-12-09, IRISAC «O desconto das duas»: one man's intonation split 1.68x
+apart, the labels flipping word by word inside his sentences). More than ``--pitch-max-flips`` (4 %)
+of the voiced words flipping alone inside a phrase is one voice; under it, such a word takes its
+neighbours' voice (``relabelled: "pitch"``). The presenter is the louder group (the lavalier is on
+the presenter) unless ``--presenter low|high`` says which; unvoiced words take the label of the
+nearest voiced word. The default stays ``--by level``.
 
 Output: ``<work>/speakers.json`` in the ``clipforge.speaker-map`` v1 contract (schema, version,
 floorDb, split, face, words[].speaker/gaze, phrases[].gazeStrip). Extra fields (``window``,
 ``clusters``, ``words[].mouthMotion``...) are additive evidence and do not change the contract.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/speakers.py SOURCE --work DIR
-       [--by level|pitch] [--presenter loud|low|high] [--pitch-min-sep 1.35]
+       [--by level|pitch] [--presenter loud|low|high] [--pitch-min-sep 1.35] [--pitch-max-flips 0.04]
        [--floor -30] [--min-sep 6] [--threshold -27] [--start S --end E]
        [--face x,y | --edit edit.json [--take R1]] [--gaze] [--hotwords "IRISAC fila recado"]
 """
@@ -250,6 +254,10 @@ def label_by_pitch(words: list[dict], groups: dict, presenter: str = "loud") -> 
     thr = groups["threshold"]
     voiced = [w for w in words if w.get("f0")]
     side = {id(w): "high" if w["f0"] >= thr else "low" for w in voiced}
+    # one voice per phrase: a word flipped alone between two words of the other side follows them
+    for w in ingest.flip_words(ingest.voiced_phrases(words), thr):
+        side[id(w)] = "low" if side[id(w)] == "high" else "high"
+        w["relabelled"] = "pitch"
     for w in words:
         if id(w) not in side:
             mid = (w["start"] + w["end"]) / 2
@@ -368,6 +376,8 @@ def main():
                     help="with --by pitch: which pitch group is the presenter (default: the louder one)")
     ap.add_argument("--pitch-min-sep", type=float, default=ingest.PITCH_MIN_SEP,
                     help="with --by pitch: minimum ratio between the group medians (default 1.35)")
+    ap.add_argument("--pitch-max-flips", type=float, default=ingest.PITCH_MAX_FLIPS,
+                    help="with --by pitch: largest share of voiced words that may flip alone inside a phrase (default 0.04)")
     args = ap.parse_args()
     if args.by == "pitch" and args.threshold is not None:
         ap.error("--threshold is a level (dB) cut: it does not apply to --by pitch")
@@ -407,9 +417,13 @@ def main():
     if args.by == "pitch":
         # threshold/floorDb keep the level decision as evidence; split and the labels come from pitch
         measure_pitch(words, a, sr, offset=t0)
-        pg = ingest.pitch_groups([w["f0"] for w in words], args.pitch_min_sep)
+        pg = ingest.pitch_groups([w["f0"] for w in words], args.pitch_min_sep, ingest.voiced_phrases(words),
+                                 args.pitch_max_flips)
         side = label_by_pitch(words, pg, args.presenter)
         pitch = {**pg, "presenter": side, "presenterRule": args.presenter, "minRatio": args.pitch_min_sep}
+        relabelled = sum(1 for w in words if w.get("relabelled") == "pitch")
+        if relabelled:
+            pitch["smoothed"] = relabelled
         cl = {**cl, "split": bool(pg["split"]), "levelSplit": cl["split"], "reason": f"by pitch: {pg['reason']}"}
         islands = []
     else:
@@ -470,6 +484,11 @@ def main():
     if pitch is not None:
         adlib.log(f"\nby pitch: split={str(pitch['split']).lower()}, low ~{pitch['low']} Hz, high ~{pitch['high']} Hz, "
                   f"cut {pitch['threshold']} Hz, presenter = {pitch['presenter'] or 'everyone'} ({args.presenter}): {pitch['reason']}")
+        if pitch.get("alternating") and pitch["split"]:
+            adlib.log(f"! {pitch['flips']} word(s) flipped alone inside a phrase took their neighbours' voice "
+                      "(relabelled: pitch); check the strips if both voices are real")
+        elif pitch.get("alternating"):
+            adlib.log(f"! the pitch labels alternated word by word ({pitch['flips']} words, {pitch['flipShare']:.0%}): one voice")
     else:
         adlib.log(f"\nthreshold {cl['threshold']:.1f} dB, floor {args.floor:.1f} dB, split={str(cl['split']).lower()}: {cl['reason']}")
     fdesc = "none" if face.get("x") is None else f"{face['x']:.0f},{face['y']:.0f} ({face['method']})"

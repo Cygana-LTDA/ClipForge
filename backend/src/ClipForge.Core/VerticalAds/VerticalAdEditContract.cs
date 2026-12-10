@@ -19,8 +19,21 @@ public sealed record VerticalAdFrame(double Scale, int CropX, int CropY, double 
 /// <summary>Per-take frame (v2 only). Each field present replaces the global one; absent fields inherit it.</summary>
 public sealed record VerticalAdFrameOverride(double? Scale, int? CropX, int? CropY, double? FaceX, double? FaceY);
 
-/// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.</summary>
-public sealed record VerticalAdSource(string Id, string File, string? Tonemap);
+/// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.
+/// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source). A site
+/// (<c>"kind": "site"</c>, 2026-12-10) is a page build.py records scrolling with <c>renderer/site.cjs</c>: <see cref="File"/>
+/// is its url as written and <see cref="Site"/> holds the recording spec; the video lives in the Skill's media cache.</summary>
+public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null, VerticalAdSiteSource? Site = null);
+
+/// <summary><c>sources.&lt;id&gt;</c> with <c>"kind": "site"</c> (adlib.validate_site_source).</summary>
+public sealed record VerticalAdSiteSource(string Url, string Viewport, IReadOnlyList<VerticalAdSiteKey> Scroll,
+    IReadOnlyList<VerticalAdSiteTarget> Targets, bool Still);
+
+/// <summary>A scroll key: at <see cref="T"/> s the page is at <see cref="Y"/> (px, "top", "bottom" or a CSS selector) or at
+/// <see cref="Text"/> (<see cref="Offset"/> px from the top).</summary>
+public sealed record VerticalAdSiteKey(double T, JsonElement? Y, string? Text, double? Offset);
+
+public sealed record VerticalAdSiteTarget(string Name, string? Selector, string? Text);
 
 public sealed record VerticalAdTake(
     string Id,
@@ -35,7 +48,23 @@ public sealed record VerticalAdTake(
     string Audio = "voice",
     VerticalAdPicture? Picture = null,
     VerticalAdCaptionStyle? Caption = null,
-    IReadOnlyList<VerticalAdRedaction>? Redact = null);
+    IReadOnlyList<VerticalAdRedaction>? Redact = null,
+    IReadOnlyList<VerticalAdLayer>? Layers = null);
+
+/// <summary>
+/// One <c>takes[].layers</c> entry (adlib.validate_layers, v2 only): another source composed over the take's image in
+/// the plate, before the take's grade and zoom. <see cref="Start"/> is resolved like adlib: the take's own start when
+/// the layer comes from the take's source, else the written value (required). <see cref="Matte"/> is <c>"auto"</c>
+/// (the build cuts the layer out with matte.py), the folder of a <c>matte.py --out</c>, or null (no cutout).
+/// <see cref="Warmup"/> only with <c>"auto"</c> (default 1 s). The feather is either a number of pixels applied to the
+/// edges that fall inside the output frame (<see cref="Feather"/>) or per edge (<see cref="FeatherEdges"/>).
+/// <see cref="AlphaLo"/>/<see cref="AlphaHi"/> are the levels of the matte (alpha &lt;= lo hidden, &gt;= hi opaque).
+/// </summary>
+public sealed record VerticalAdLayer(string Source, double Start, string? Matte, double? Warmup, double Scale, int X, int Y,
+    int Feather, VerticalAdLayerFeather? FeatherEdges, int? AlphaLo, int? AlphaHi);
+
+/// <summary><c>feather</c> as an object: pixels of the layer's source frame per edge (absent edges are 0).</summary>
+public sealed record VerticalAdLayerFeather(int Left, int Right, int Top, int Bottom);
 
 /// <summary>
 /// One <c>takes[].redact</c> region (adlib.validate_redact, v1 and v2): a blur or a solid fill over part of the
@@ -52,9 +81,21 @@ public sealed record VerticalAdRedactionKey(double At, double X, double Y, doubl
 /// Caption placement and style (<c>captions.style</c> default and <c>takes[].caption</c> per take; capstyle.py),
 /// v1 and v2. <see cref="Y"/> is the output row of the caption line's vertical centre (template: 1180). Absent
 /// fields are null and keep the template or scene.css value; a take's field replaces the default's.
+/// <para><see cref="Hide"/> (<c>takes[].caption.hide</c>, only per take; capstyle.split_take_caption): no caption in the
+/// take, for speech read from a screen or a chat bubble. The overlay drops the take's caption groups and the voice
+/// review still compares the take text; with <c>true</c>, no other field may be set.</para>
+/// <para><see cref="Box"/> (<c>box</c>, 2026-12-10): a translucent box behind each caption word (capstyle.box_css).</para>
 /// </summary>
 public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
-    VerticalAdFaceCheck? FaceChecked = null);
+    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false, VerticalAdCaptionBox? Box = null);
+
+/// <summary>
+/// <c>box</c> of a caption style (capstyle.validate_style): <see cref="None"/> for <c>"none"</c> (a take turns the
+/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding 0-40 px, radius 0-40 px}</c>, all
+/// optional (null keeps capstyle.BOX_DEFAULTS: black, 0.55, 8 px, 12 px). engine.js sets it inline on each plain word
+/// span; keyword pills keep their own background.
+/// </summary>
+public sealed record VerticalAdCaptionBox(bool None, string? Color, double? Opacity, double? Padding, double? Radius);
 
 /// <summary>
 /// <c>takes[].caption.faceChecked</c> (only per take; capstyle.validate_face_checked): who looked at the take's frames
@@ -85,7 +126,12 @@ public sealed record VerticalAdPicture(string Source, double Start, bool Freeze 
 public sealed record VerticalAdMusic(string File, string License, double? Bpm, double? DropAt, VerticalAdAnchor? DropOn, bool HasEnding,
     string? EndingMode = null, double? OutroAt = null);
 
-public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css);
+/// <summary>
+/// <c>overlay</c>: the video's timeline.js and optional scene files. <see cref="Data"/> (<c>overlay.data</c>, 2026-12-10) maps
+/// names to JSON files the overlay stage hands to the page as <c>window.DATA</c>; an entry named after a source id holding a
+/// <c>renderer/site.cjs</c> scroll.json is the page that source shows (<c>adlib.validate_overlay_data</c>). Null without the field.
+/// </summary>
+public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css, IReadOnlyDictionary<string, string>? Data = null);
 
 public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 
@@ -141,12 +187,20 @@ public sealed record VerticalAdEdit(
     IReadOnlyList<VerticalAdHook> Hooks,
     bool CaptionsFitSafe = false,
     VerticalAdCaptionStyle? CaptionStyle = null,
-    string? Logo = null)
+    string? Logo = null,
+    bool ScenesFitSafe = false,
+    bool CaptionsDropBackground = false)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
     /// <summary>Effective tonemap of a source: its own value in v2, else the top-level one ("padrão = topo").</summary>
     public string TonemapOf(VerticalAdSource source) => source.Tonemap ?? Tonemap;
+
+    /// <summary>Effective kind of a source (adlib.Source.kind): its own value, else "camera".</summary>
+    public static string KindOf(VerticalAdSource source) => source.Kind ?? VerticalAdEditContract.DefaultSourceKind;
+
+    /// <summary>True when the source shows a screen (adlib.SCREEN_KINDS): review.py leaves its takes out of the colour median.</summary>
+    public static bool IsScreen(VerticalAdSource source) => VerticalAdEditContract.ScreenSourceKinds.Contains(KindOf(source));
 }
 
 /// <summary>Output-time layout of the edit, frame-exact like <c>adlib.load_edit</c>.</summary>
@@ -161,6 +215,10 @@ public static class VerticalAdEditContract
     public const int MaximumCharacters = 4 * 1024 * 1024;
     private static readonly int[] Versions = [1, 2];
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
+    /// <summary><c>sources.&lt;id&gt;.kind</c> (adlib.SOURCE_KINDS); <see cref="ScreenSourceKinds"/> mirrors adlib.SCREEN_KINDS.</summary>
+    public static readonly string[] SourceKinds = ["camera", "screen", "site"];
+    public static readonly string[] ScreenSourceKinds = ["screen", "site"];
+    public const string DefaultSourceKind = "camera";
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
     public static readonly string[] Variants = ["ad", "organic"];
     /// <summary><c>takes[].audio</c> (adlib.TAKE_AUDIO): voice (default), ambient or mute B-roll without speech.</summary>
@@ -184,13 +242,25 @@ public static class VerticalAdEditContract
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
     private const int RedactMaxRegions = 8;   // adlib.REDACT_MAX_REGIONS
     private const int RedactMaxKeys = 120;    // adlib.REDACT_MAX_KEYS
-    private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
-    // takes[].caption also takes faceChecked; captions.style does not (it would silence takes nobody looked at)
-    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked"];
+    private const int LayerMax = 4;           // adlib.LAYER_MAX
+    private const double LayerMaxScale = 4;   // adlib.LAYER_MAX_SCALE
+    private const double LayerMaxWarmup = 5;  // adlib.LAYER_MAX_WARMUP
+    private static readonly string[] LayerKeys = ["source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha"];
+    private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
+    private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow", "box"];
+    private static readonly string[] CaptionBoxKeys = ["color", "opacity", "padding", "radius"];
+    // takes[].caption also takes faceChecked and hide; captions.style does not (it would silence or hide takes nobody
+    // looked at)
+    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked", "hide"];
     private static readonly string[] FaceCheckKeys = ["by", "at", "note"];
     private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
-    private static readonly string[] SourceKeys = ["file", "tonemap"];
+    private static readonly string[] SourceKeys = ["file", "tonemap", "kind"];
+    private static readonly string[] SiteSourceKeys = ["kind", "url", "viewport", "scroll", "targets", "still"];
+    private static readonly string[] SiteKeyKeys = ["t", "y", "text", "offset"];
+    private static readonly string[] SiteTargetKeys = ["name", "selector", "text"];
+    public const int SiteMaxKeys = 50;
+    public const int SiteMaxTargets = 50;
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
@@ -282,11 +352,13 @@ public static class VerticalAdEditContract
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
         var logo = ReadLogo(reader, root);
+        var scenesFitSafe = ReadScenesFitSafe(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
         var sources = ReadSources(reader, root, version);
         var sourceIds = sources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var siteIds = sources.Where(source => source.Kind == "site").Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
 
         double intro = 0, lead = 0;
         if (reader.RequiredObject(root, "intro", "$.intro") is { } introElement)
@@ -296,10 +368,11 @@ public static class VerticalAdEditContract
         }
         var (endCard, endCardMode) = ReadEndCard(reader, root, variant);
 
-        var takes = ReadTakes(reader, root, version, frame, sourceIds);
+        var takes = ReadTakes(reader, root, version, frame, sourceIds, siteIds);
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         var captionsFitSafe = false;
+        var captionsDropBackground = false;
         VerticalAdCaptionStyle? captionStyle = null;
         if (reader.OptionalObject(root, "captions", "$.captions") is { } captions)
         {
@@ -313,6 +386,13 @@ public static class VerticalAdEditContract
             {
                 if (fitSafe.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsFitSafe = fitSafe.GetBoolean();
                 else reader.Error("invalid_type", "$.captions.fitSafe", "captions.fitSafe deve ser true ou false.");
+            }
+            // captions.dropBackground (opt-in, 2026-12-10): the words stage leaves background voice (25 dB or more under
+            // the take's median word level, bgvoice.py) out of captions.js. Strictly true/false like adlib.
+            if (captions.TryGetProperty("dropBackground", out var dropBackground))
+            {
+                if (dropBackground.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsDropBackground = dropBackground.GetBoolean();
+                else reader.Error("invalid_type", "$.captions.dropBackground", "captions.dropBackground deve ser true ou false.");
             }
         }
         if (reader.OptionalArray(root, "glitch", "$.glitch") is { } glitches)
@@ -368,12 +448,12 @@ public static class VerticalAdEditContract
         var output = reader.RequiredString(root, "output", "$.output", 1000);
         if (output is not null && !output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_output", "$.output", "output deve apontar para um arquivo .mp4.");
-        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output);
+        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output, siteIds);
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
             music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
-            logo);
+            logo, scenesFitSafe, captionsDropBackground);
     }
 
     /// <summary>
@@ -424,6 +504,32 @@ public static class VerticalAdEditContract
         return logo;
     }
 
+    /// <summary>
+    /// <c>scenes</c> (2026-12-10, v1 and v2): <c>{"fitSafe": true|false}</c>. With fitSafe the overlay stage loads
+    /// renderer/fitsafe.js, which keeps the Scenes cards inside the safe area of the destinations. Strict like
+    /// <c>adlib.validate_scenes</c>: the object itself, unknown keys and a non-boolean fitSafe (null included) are errors.
+    /// </summary>
+    private static bool ReadScenesFitSafe(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("scenes", out var scenes)) return false;
+        if (scenes.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", "$.scenes", "scenes deve ser um objeto {\"fitSafe\": true}.");
+            return false;
+        }
+        var fitSafe = false;
+        foreach (var property in scenes.EnumerateObject())
+        {
+            if (property.Name != "fitSafe")
+                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe.");
+            else if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                fitSafe = property.Value.GetBoolean();
+            else
+                reader.Error("invalid_type", "$.scenes.fitSafe", "scenes.fitSafe deve ser true ou false.");
+        }
+        return fitSafe;
+    }
+
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)
     {
         if (reader.OptionalArray(root, "destinations", "$.destinations") is not { } items) return DefaultDestinations;
@@ -467,7 +573,8 @@ public static class VerticalAdEditContract
     /// the same ids, in order, and must leave at least one body take; it changes the title, takes or intro.
     /// </summary>
     private static IReadOnlyList<VerticalAdHook> ReadHooks(ContractReader reader, JsonElement root, int version, VerticalAdFrame frame,
-        IReadOnlySet<string> sourceIds, IReadOnlyList<VerticalAdTake> mainTakes, VerticalAdCover? mainCover, string? output)
+        IReadOnlySet<string> sourceIds, IReadOnlyList<VerticalAdTake> mainTakes, VerticalAdCover? mainCover, string? output,
+        IReadOnlySet<string>? siteIds = null)
     {
         var hooks = new List<VerticalAdHook>();
         if (reader.OptionalArray(root, "hooks", "$.hooks") is not { } items) return hooks;
@@ -509,7 +616,7 @@ public static class VerticalAdEditContract
                 var holder = $"{{{fpsField}\"takes\": {hookTakes.GetRawText()}}}";
                 using var document = JsonDocument.Parse(holder);
                 var inner = new ContractReader();
-                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds);
+                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds, siteIds);
                 foreach (var error in inner.Errors)
                     reader.Error(error.Code, path + error.Path[1..], error.Message);
                 var expected = mainTakes.Take(takes.Count).Select(take => take.Id).ToArray();
@@ -580,6 +687,117 @@ public static class VerticalAdEditContract
         return lines;
     }
 
+    // adlib.validate_site_source: the same fields and rules as a renderer/site.cjs spec, minus out and duration (the build
+    // computes them). Returns null on any error.
+    private static VerticalAdSiteSource? ReadSiteSource(ContractReader reader, JsonElement source, string path)
+    {
+        var errors = reader.Errors.Count;
+        RejectUnknownProperties(reader, source, path, SiteSourceKeys);
+        var url = reader.RequiredString(source, "url", path + ".url", 2000);
+        if (url is not null && !IsSiteUrl(url.Trim()))
+            reader.Error("invalid_site_url", path + ".url", "Use uma URL http(s):// ou file://, ou o caminho de um arquivo .html relativo ao edit.json.");
+        var viewport = "mobile";
+        if (source.TryGetProperty("viewport", out var viewportValue))
+        {
+            viewport = reader.ReadString(viewportValue, path + ".viewport", 40, allowNull: false) ?? viewport;
+            if (viewportValue.ValueKind == JsonValueKind.String && viewport != "mobile")
+                reader.Error("invalid_value", path + ".viewport", "Use um destes valores: mobile.");
+        }
+        var keys = new List<VerticalAdSiteKey>();
+        if (reader.RequiredArray(source, "scroll", path + ".scroll") is { } scroll)
+        {
+            var count = scroll.GetArrayLength();
+            if (count == 0 || count > SiteMaxKeys)
+                reader.Error("invalid_site_scroll", path + ".scroll", $"scroll precisa de 1 a {SiteMaxKeys} chaves {{t, y}} ou {{t, text}}.");
+            var last = -1.0;
+            var index = 0;
+            foreach (var key in scroll.EnumerateArray())
+            {
+                var keyPath = $"{path}.scroll[{index++}]";
+                if (key.ValueKind != JsonValueKind.Object)
+                {
+                    reader.Error("invalid_type", keyPath, "Cada chave deve ser um objeto {t, y}.");
+                    continue;
+                }
+                RejectUnknownProperties(reader, key, keyPath, SiteKeyKeys);
+                var t = reader.RequiredNumber(key, "t", keyPath + ".t", 0);
+                if (t is not null && t <= last)
+                    reader.Error("invalid_site_scroll", keyPath + ".t", "Cada chave vem depois da anterior.");
+                if (t is not null) last = t.Value;
+                var hasY = ContractReader.Has(key, "y");
+                if (hasY == ContractReader.Has(key, "text"))
+                {
+                    reader.Error("invalid_site_scroll", keyPath, "Cada chave tem y (px, \"top\", \"bottom\" ou seletor CSS) ou text, nunca os dois.");
+                    continue;
+                }
+                JsonElement? y = null;
+                string? text = null;
+                if (hasY)
+                {
+                    var value = key.GetProperty("y");
+                    var valid = value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var px) && double.IsFinite(px)
+                        || value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString());
+                    if (!valid) reader.Error("invalid_site_scroll", keyPath + ".y", "y deve ser px, \"top\", \"bottom\" ou um seletor CSS.");
+                    else y = value.Clone();
+                }
+                else text = reader.RequiredString(key, "text", keyPath + ".text", 500);
+                double? offset = null;
+                if (key.TryGetProperty("offset", out var offsetValue))
+                    offset = reader.ReadNumber(offsetValue, keyPath + ".offset", double.MinValue, double.MaxValue, false, allowNull: false);
+                if (t is not null) keys.Add(new(t.Value, y, text, offset));
+            }
+        }
+        var targets = new List<VerticalAdSiteTarget>();
+        if (source.TryGetProperty("targets", out var targetsValue))
+        {
+            if (targetsValue.ValueKind != JsonValueKind.Array || targetsValue.GetArrayLength() > SiteMaxTargets)
+                reader.Error("invalid_site_target", path + ".targets", $"targets é uma lista de até {SiteMaxTargets} {{name, selector | text}}.");
+            else
+            {
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                var index = 0;
+                foreach (var target in targetsValue.EnumerateArray())
+                {
+                    var targetPath = $"{path}.targets[{index++}]";
+                    if (target.ValueKind != JsonValueKind.Object)
+                    {
+                        reader.Error("invalid_site_target", targetPath, "Cada alvo é um objeto {name, selector | text}.");
+                        continue;
+                    }
+                    RejectUnknownProperties(reader, target, targetPath, SiteTargetKeys);
+                    var name = reader.RequiredString(target, "name", targetPath + ".name", 32);
+                    if (name is not null && !VerticalAdNames.IsIdentifier(name))
+                        reader.Error("invalid_site_target", targetPath + ".name", "O nome deve seguir ^[A-Za-z0-9_-]{1,32}$.");
+                    else if (name is not null && !names.Add(name))
+                        reader.Error("invalid_site_target", targetPath + ".name", $"O alvo \"{name}\" está repetido.");
+                    if (ContractReader.Has(target, "selector") == ContractReader.Has(target, "text"))
+                    {
+                        reader.Error("invalid_site_target", targetPath, "Cada alvo tem selector ou text, nunca os dois.");
+                        continue;
+                    }
+                    var selector = reader.OptionalString(target, "selector", targetPath + ".selector", 500);
+                    var text = reader.OptionalString(target, "text", targetPath + ".text", 500);
+                    if (selector is null && text is null && reader.Errors.All(e => !e.Path.StartsWith(targetPath + ".", StringComparison.Ordinal)))
+                        reader.Error("invalid_site_target", targetPath, "selector ou text não pode ser null.");
+                    if (name is not null) targets.Add(new(name, selector, text));
+                }
+            }
+        }
+        var still = false;
+        if (source.TryGetProperty("still", out var stillValue))
+        {
+            if (stillValue.ValueKind is JsonValueKind.True or JsonValueKind.False) still = stillValue.GetBoolean();
+            else reader.Error("invalid_type", path + ".still", "Deve ser booleano.");
+        }
+        return reader.Errors.Count == errors && url is not null ? new(url, viewport, keys, targets, still) : null;
+    }
+
+    private static bool IsSiteUrl(string url)
+    {
+        if (Regex.IsMatch(url, "^(https?|file)://", RegexOptions.IgnoreCase)) return true;
+        return !url.Contains("://", StringComparison.Ordinal) && Regex.IsMatch(url, @"\.html?$", RegexOptions.IgnoreCase);
+    }
+
     private static List<VerticalAdSource> ReadSources(ContractReader reader, JsonElement root, int version)
     {
         var sources = new List<VerticalAdSource>();
@@ -609,7 +827,24 @@ public static class VerticalAdEditContract
                 reader.Error("invalid_type", path, "Cada fonte deve ser um objeto com file.");
                 continue;
             }
-            // adlib._load_sources: only file and tonemap; a typo would otherwise be ignored by the render.
+            // kind (2026-12-10): camera (default), screen or site; null and unknown values are errors, like tonemap.
+            string? kind = null;
+            if (property.Value.TryGetProperty("kind", out var kindValue))
+            {
+                kind = reader.ReadString(kindValue, path + ".kind", 40, allowNull: false);
+                if (kind is not null && !SourceKinds.Contains(kind))
+                {
+                    reader.Error("invalid_value", path + ".kind", $"Use um destes valores: {string.Join(", ", SourceKinds)}.");
+                    kind = null;
+                }
+            }
+            if (kind == "site")
+            {
+                if (ReadSiteSource(reader, property.Value, path) is { } site)
+                    sources.Add(new(property.Name, site.Url, "off", "site", site));
+                continue;
+            }
+            // adlib._load_sources: only file, tonemap and kind; a typo would otherwise be ignored by the render.
             RejectUnknownProperties(reader, property.Value, path, SourceKeys);
             var file = reader.RequiredString(property.Value, "file", path + ".file", 1000);
             // Absent tonemap inherits the top-level one; an explicit null is not "absent" for the Skill (it is
@@ -624,7 +859,7 @@ public static class VerticalAdEditContract
                     tonemap = null;
                 }
             }
-            if (file is not null) sources.Add(new(property.Name, file, tonemap));
+            if (file is not null) sources.Add(new(property.Name, file, tonemap, kind));
         }
         if (sources.Count == 0 && reader.Errors.All(error => !error.Path.StartsWith("$.sources", StringComparison.Ordinal)))
             reader.Error("missing_sources", "$.sources", "Declare ao menos uma fonte.");
@@ -632,8 +867,9 @@ public static class VerticalAdEditContract
     }
 
     private static List<VerticalAdTake> ReadTakes(ContractReader reader, JsonElement root, int version, VerticalAdFrame globalFrame,
-        IReadOnlySet<string> sourceIds)
+        IReadOnlySet<string> sourceIds, IReadOnlySet<string>? siteIds = null)
     {
+        siteIds ??= new HashSet<string>();
         var takes = new List<VerticalAdTake>();
         if (reader.RequiredArray(root, "takes", "$.takes") is not { } items) return takes;
         if (items.GetArrayLength() == 0)
@@ -701,8 +937,11 @@ public static class VerticalAdEditContract
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
             VerticalAdPicture? picture = null;
+            IReadOnlyList<VerticalAdLayer>? layers = null;
             if (version == 1)
             {
+                if (ContractReader.Has(item, "layers"))
+                    reader.Error("take_layers_requires_v2", path + ".layers", "takes[].layers só existe na versão 2.");
                 // build.py v1 ignores these fields; accepting them would let a v1 file look multi-source while
                 // rendering everything from the single source with the global frame.
                 if (ContractReader.Has(item, "source"))
@@ -717,6 +956,9 @@ public static class VerticalAdEditContract
                 var declared = reader.RequiredString(item, "source", path + ".source", 32);
                 if (declared is not null && !sourceIds.Contains(declared))
                     reader.Error("unknown_source", path + ".source", $"A fonte \"{declared}\" não existe em sources.");
+                else if (declared is not null && siteIds.Contains(declared))
+                    reader.Error("site_take_source", path + ".source",
+                        $"A fonte \"{declared}\" é um site (sem som nem fala); mostre o site com takes[].picture e mantenha o trecho na fonte de quem fala.");
                 source = declared ?? source;
                 if (item.TryGetProperty("frame", out var frameElement))
                 {
@@ -726,9 +968,16 @@ public static class VerticalAdEditContract
                 }
                 if (item.TryGetProperty("picture", out var pictureElement))
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
+                if (item.TryGetProperty("layers", out var layersElement))
+                {
+                    // adlib: a ramp picture is assembled from picked frames (ramp_plate), where no layer is composed
+                    if (picture?.SpeedFrom is not null)
+                        reader.Error("layers_with_ramp", path + ".layers", "layers com picture.speed (rampa) ainda não são suportadas.");
+                    else layers = ReadLayers(reader, layersElement, path + ".layers", sourceIds, declared, start);
+                }
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact, layers));
         }
         return takes;
     }
@@ -890,6 +1139,108 @@ public static class VerticalAdEditContract
         return regions;
     }
 
+    /// <summary>
+    /// adlib.validate_layers: 1 to <see cref="LayerMax"/> layers <c>{source, start?, matte?, warmup?, scale?, x?, y?,
+    /// feather?, alpha?}</c>. Invalid values are errors, never repaired; whether the layer intersects the frame depends on
+    /// the source size and is checked by build.py.
+    /// </summary>
+    private static IReadOnlyList<VerticalAdLayer>? ReadLayers(ContractReader reader, JsonElement element, string path,
+        IReadOnlySet<string> sourceIds, string? takeSource, double? takeStart)
+    {
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() is 0 or > LayerMax)
+        {
+            reader.Error("invalid_layers", path, $"layers deve ser uma lista de 1 a {LayerMax} camadas {{source, matte?, scale?, x?, y?, feather?, alpha?}}.");
+            return null;
+        }
+        var layers = new List<VerticalAdLayer>();
+        var index = 0;
+        foreach (var layer in element.EnumerateArray())
+        {
+            var layerPath = $"{path}[{index++}]";
+            if (layer.ValueKind != JsonValueKind.Object)
+            {
+                reader.Error("invalid_type", layerPath, "Cada camada deve ser um objeto {source, matte?, scale?, x?, y?, ...}.");
+                continue;
+            }
+            RejectUnknownProperties(reader, layer, layerPath, LayerKeys);
+            var source = reader.RequiredString(layer, "source", layerPath + ".source", 32);
+            if (source is not null && !sourceIds.Contains(source))
+            {
+                reader.Error("unknown_source", layerPath + ".source", $"A fonte \"{source}\" não existe em sources.");
+                source = null;
+            }
+            double? start = null;
+            if (ContractReader.Has(layer, "start"))
+                start = reader.OptionalNumber(layer, "start", layerPath + ".start", 0, 86_400) ?? NullNumber(reader, layerPath + ".start");
+            else if (source is not null && source == takeSource)
+                start = takeStart;   // the take's own file: in sync with its audio
+            else if (source is not null)
+                reader.Error("layer_start_required", layerPath + ".start",
+                    "start é obrigatório quando a camada vem de outra fonte que a do trecho (use sync.py para achar o deslocamento).");
+            string? matte = null;
+            if (layer.TryGetProperty("matte", out var matteElement))
+                matte = reader.ReadString(matteElement, layerPath + ".matte", 1024, allowNull: false);
+            double? warmup = null;
+            if (ContractReader.Has(layer, "warmup"))
+            {
+                if (matte != "auto")
+                    reader.Error("layer_warmup_requires_auto", layerPath + ".warmup", "warmup só vale com \"matte\": \"auto\".");
+                else warmup = reader.OptionalNumber(layer, "warmup", layerPath + ".warmup", 0, LayerMaxWarmup) ?? NullNumber(reader, layerPath + ".warmup");
+            }
+            else if (matte == "auto") warmup = 1.0;
+            var scale = 1.0;
+            if (ContractReader.Has(layer, "scale"))
+                scale = reader.OptionalNumber(layer, "scale", layerPath + ".scale", 0, LayerMaxScale, exclusiveMinimum: true)
+                    ?? NullNumber(reader, layerPath + ".scale") ?? 1.0;
+            // adlib: -size * LAYER_MAX_SCALE < x < size (a layer starting past the frame is never seen)
+            var x = ContractReader.Has(layer, "x") ? reader.OptionalInteger(layer, "x", layerPath + ".x", -4319, 1079) ?? NullInteger(reader, layerPath + ".x") : 0;
+            var y = ContractReader.Has(layer, "y") ? reader.OptionalInteger(layer, "y", layerPath + ".y", -7679, 1919) ?? NullInteger(reader, layerPath + ".y") : 0;
+            var feather = 0;
+            VerticalAdLayerFeather? edges = null;
+            if (layer.TryGetProperty("feather", out var featherElement))
+            {
+                if (featherElement.ValueKind == JsonValueKind.Number)
+                    feather = reader.ReadInteger(featherElement, layerPath + ".feather", 0, 1920, allowNull: false) ?? 0;
+                else if (featherElement.ValueKind == JsonValueKind.Object && featherElement.EnumerateObject().Any())
+                {
+                    RejectUnknownProperties(reader, featherElement, layerPath + ".feather", LayerFeatherEdges);
+                    int Edge(string name) => reader.OptionalInteger(featherElement, name, $"{layerPath}.feather.{name}", 0, 1920) ?? 0;
+                    edges = new(Edge("left"), Edge("right"), Edge("top"), Edge("bottom"));
+                }
+                else reader.Error("invalid_layer_feather", layerPath + ".feather",
+                    "feather deve ser um número inteiro de px (bordas dentro do quadro) ou {left, right, top, bottom}.");
+            }
+            int? alphaLo = null, alphaHi = null;
+            if (layer.TryGetProperty("alpha", out var alphaElement))
+            {
+                var values = alphaElement.ValueKind == JsonValueKind.Array && alphaElement.GetArrayLength() == 2
+                    ? alphaElement.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && Math.Floor(d) == d ? d : (double?)null).ToArray()
+                    : null;
+                if (matte is null)
+                    reader.Error("layer_alpha_requires_matte", layerPath + ".alpha", "alpha ajusta os níveis da máscara e só vale com matte.");
+                else if (values is null || values.Any(v => v is null) || !(0 <= values[0] && values[0] < values[1] && values[1] <= 255))
+                    reader.Error("invalid_layer_alpha", layerPath + ".alpha", "alpha deve ser [lo, hi] inteiros com 0 <= lo < hi <= 255.");
+                else (alphaLo, alphaHi) = ((int)values[0]!.Value, (int)values[1]!.Value);
+            }
+            if (source is not null && start is not null && x is not null && y is not null)
+                layers.Add(new(source, start.Value, matte, warmup, scale, x.Value, y.Value, feather, edges, alphaLo, alphaHi));
+        }
+        return layers;
+    }
+
+    // OptionalNumber/OptionalInteger accept null; in a layer an explicit null is an error (adlib: not a number)
+    private static double? NullNumber(ContractReader reader, string path)
+    {
+        if (!reader.Errors.Any(e => e.Path == path)) reader.Error("invalid_type", path, "Deve ser número.");
+        return null;
+    }
+
+    private static int? NullInteger(ContractReader reader, string path)
+    {
+        if (!reader.Errors.Any(e => e.Path == path)) reader.Error("invalid_type", path, "Deve ser um número inteiro.");
+        return null;
+    }
+
     private static (double X, double Y, double W, double H)? ReadRedactBox(ContractReader reader, JsonElement key, string path)
     {
         if (!key.TryGetProperty("box", out var box))
@@ -1018,7 +1369,47 @@ public static class VerticalAdEditContract
             reader.Error("invalid_overlay_html", "$.overlay.html", "overlay.html deve apontar para um arquivo .html.");
         if (css is not null && !css.EndsWith(".css", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_overlay_css", "$.overlay.css", "overlay.css deve apontar para um arquivo .css.");
-        return timeline is null ? null : new(timeline, html, css);
+        var data = ReadOverlayData(reader, overlay);
+        return timeline is null ? null : new(timeline, html, css, data);
+    }
+
+    /// <summary><c>adlib.OVERLAY_DATA_MAX</c>.</summary>
+    public const int OverlayDataMax = 64;
+
+    // adlib.validate_overlay_data: {"<name>": "<file>.json"}, names like source ids, at least one and at most 64 entries.
+    private static IReadOnlyDictionary<string, string>? ReadOverlayData(ContractReader reader, JsonElement overlay)
+    {
+        if (!overlay.TryGetProperty("data", out var value)) return null;
+        const string path = "$.overlay.data";
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_overlay_data", path, "overlay.data deve ser um objeto {\"<nome>\": \"<arquivo>.json\"}.");
+            return null;
+        }
+        var data = new Dictionary<string, string>(StringComparer.Ordinal);
+        var count = 0;
+        foreach (var property in value.EnumerateObject())
+        {
+            count++;
+            var itemPath = $"{path}.{property.Name}";
+            if (!VerticalAdNames.IsIdentifier(property.Name))
+            {
+                reader.Error("invalid_overlay_data_name", itemPath, "O nome deve seguir ^[A-Za-z0-9_-]{1,32}$.");
+                continue;
+            }
+            if (property.Value.ValueKind != JsonValueKind.String || property.Value.GetString() is not { } file
+                || string.IsNullOrWhiteSpace(file) || file.Length > 1000 || !file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                reader.Error("invalid_overlay_data", itemPath, "Cada entrada de overlay.data aponta para um arquivo .json relativo ao edit.json.");
+                continue;
+            }
+            data[property.Name] = file;
+        }
+        if (count == 0)
+            reader.Error("invalid_overlay_data", path, "overlay.data precisa de ao menos uma entrada.");
+        else if (count > OverlayDataMax)
+            reader.Error("invalid_overlay_data", path, $"overlay.data aceita no máximo {OverlayDataMax} arquivos.");
+        return data;
     }
 
     private static VerticalAdAnchor? ReadAnchor(ContractReader reader, JsonElement obj, string name, string path,
@@ -1056,7 +1447,7 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// capstyle.validate_style: <c>{y, size, outline, shadow}</c>, all optional, unknown keys and null rejected (a typo
+    /// capstyle.validate_style: <c>{y, size, outline, shadow, box}</c>, all optional, unknown keys and null rejected (a typo
     /// such as <c>Y</c> would otherwise leave the caption where it was).
     /// </summary>
     private static VerticalAdCaptionStyle? ReadCaptionStyle(ContractReader reader, JsonElement element, string path,
@@ -1064,10 +1455,21 @@ public static class VerticalAdEditContract
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow}.");
+            reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow, box}.");
             return null;
         }
         RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
+        var hide = false;
+        if (perTake && element.TryGetProperty("hide", out var hideValue))
+        {
+            if (hideValue.ValueKind is JsonValueKind.True or JsonValueKind.False) hide = hideValue.GetBoolean();
+            else reader.Error("invalid_type", path + ".hide", "hide deve ser true ou false.");
+            // capstyle.split_take_caption: a hidden caption has nothing to place or check
+            var others = element.EnumerateObject().Select(property => property.Name).Where(name => name != "hide").ToList();
+            if (hide && others.Count > 0)
+                reader.Error("caption_hide_with_style", path + ".hide",
+                    $"Com hide: true o trecho fica sem legenda; tire {string.Join(", ", others)}.");
+        }
         var faceChecked = perTake && element.TryGetProperty("faceChecked", out var faceCheckedValue)
             ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
@@ -1108,7 +1510,33 @@ public static class VerticalAdEditContract
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
-        return new(y, size, outline, shadow, faceChecked);
+        var box = element.TryGetProperty("box", out var boxValue) ? ReadCaptionBox(reader, boxValue, path + ".box") : null;
+        return new(y, size, outline, shadow, faceChecked, hide, box);
+    }
+
+    /// <summary>capstyle.validate_style <c>box</c>: <c>"none"</c> or <c>{color, opacity, padding, radius}</c>.</summary>
+    private static VerticalAdCaptionBox? ReadCaptionBox(ContractReader reader, JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.String && element.GetString() == "none") return new(true, null, null, null, null);
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "box deve ser \"none\" ou um objeto {color, opacity, padding, radius}.");
+            return null;
+        }
+        RejectUnknownProperties(reader, element, path, CaptionBoxKeys);
+        string? color = null;
+        if (element.TryGetProperty("color", out var colorValue))
+        {
+            if (colorValue.ValueKind == JsonValueKind.String && ColorValueRegex.IsMatch(colorValue.GetString()!)) color = colorValue.GetString();
+            else reader.Error("invalid_color", path + ".color", "A cor da caixa deve ser \"#RRGGBB\" (a transparência é opacity).");
+        }
+        var opacity = element.TryGetProperty("opacity", out var opacityValue)
+            ? reader.ReadNumber(opacityValue, path + ".opacity", 0, 1, exclusiveMinimum: true, allowNull: false) : null;
+        var padding = element.TryGetProperty("padding", out var paddingValue)
+            ? reader.ReadNumber(paddingValue, path + ".padding", 0, 40, false, allowNull: false) : null;
+        var radius = element.TryGetProperty("radius", out var radiusValue)
+            ? reader.ReadNumber(radiusValue, path + ".radius", 0, 40, false, allowNull: false) : null;
+        return new(false, color, opacity, padding, radius);
     }
 
     /// <summary>capstyle.validate_face_checked: <c>{by, at, note?}</c>, <c>at</c> a calendar date <c>YYYY-MM-DD</c>.</summary>

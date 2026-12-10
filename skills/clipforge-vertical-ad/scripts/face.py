@@ -6,8 +6,13 @@ Coordinates are always pixels of the DECODED raw frame, rotation applied (an iPh
 - ``manual``: ``--face x,y`` given by whoever looked at the take (most reliable);
 - ``edit``: ``frame.face`` of an ``edit.json`` (v1 or v2, read with adlib.load_edit; the effective
   frame of one take), converted from the output frame back to the raw frame (``face_from_edit``);
-- ``auto``: ``detect_face``, a numpy-only HEURISTIC (no OpenCV/mediapipe in the .venv and nothing
-  may be downloaded). It is not a face detector: in short bursts of frames (``burst_times``) it
+- ``auto``: the OpenCV Haar cascade when ``import cv2`` works (optional ``opencv-python-headless`` in
+  the .venv; ``locate_face`` / ``haar_face``), else ``detect_face``, a numpy-only HEURISTIC, with one
+  warning per process. ``CLIPFORGE_FACE_DETECTOR=skin`` forces the heuristic and ``=haar`` makes a
+  missing OpenCV an error. The cascade only sees frontal faces: when it finds nothing in a burst
+  (profile, a hand over the face) the heuristic runs on that burst. The result says which one
+  answered (``detector``: ``haar``, ``skin`` or ``haar+skin``).
+  The heuristic is not a face detector: in short bursts of frames (``burst_times``) it
   looks for a skin-coloured blob inside the part of the picture that moves, preferring the
   upper-centre of a seated vertical shot, and takes the median of the bursts. It fails (returns
   None or a wrong spot) when the camera moves and the background is skin-coloured (warm wood,
@@ -18,7 +23,10 @@ Coordinates are always pixels of the DECODED raw frame, rotation applied (an iPh
   from it can be off-centre. ``size`` is the height of the skin blob (forehead to chin, beard and
   hair excluded), not of the head. Validated on the four Lote 30-11 sets only (light skin, one
   person, seated); check the preview (``face.py SOURCE --preview face.png``) or pass
-  ``--face``/``--edit`` when it matters.
+  ``--face``/``--edit`` when it matters. Its second pass keeps only the person's own skin: the
+  median Cr at the centre found by the first pass minus REL_CR_OFFSET (``relative_cr_floor``), so a
+  cream blouse or lit hair touching the face (Cygana parte1-v2, 08/12: skin Cr 142-174, blouse and
+  hair 129-136, all inside the fixed box) no longer grows the blob. capface.py uses the same floor.
 
 The strip/mouth helpers are pure functions (tested in tests/test_face.py); only ``grab_frames``,
 ``probe_frame``, ``write_strip`` and ``mouth_motion`` run FFmpeg.
@@ -31,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import subprocess
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -60,6 +69,20 @@ FACE_BLOCK = 30.0           # seconds per automatic face position in a long wind
 BURST_FRAMES = 7            # frames per detection burst (burst_times)
 BURST_STEP = 0.6            # seconds between the frames of a burst
 SHORT_FRAMES = 9            # frames spread over a window too short for several bursts
+# Per-person skin (relative_cr_floor): the face's own median Cr minus REL_CR_OFFSET, clamped to
+# REL_CR_FLOOR, and Cb at most REL_CB_MAX. Cygana parte1-v2 (08/12): skin Cr 142-174, the cream
+# blouse and the lit hair 129-136, all inside SKIN_CR.
+REL_CR_OFFSET = 12.0
+REL_CR_FLOOR = (138.0, 150.0)
+REL_CB_MAX = 122.0
+# Optional real detector: OpenCV's frontal-face Haar cascade, shipped inside the cv2 package
+# (cv2.data.haarcascades), so nothing is downloaded. Not installed by default (see SKILL.md).
+DETECTOR_ENV = "CLIPFORGE_FACE_DETECTOR"    # auto (default) | skin | haar
+HAAR_CASCADE = "haarcascade_frontalface_default.xml"
+HAAR_SCALE = 1.1
+HAAR_NEIGHBOURS = 5
+HAAR_MIN_FACE = 0.06        # smallest face side the cascade looks for, x frame width
+HAAR_WIDTH = 360            # analysis width with the cascade: 1080x1920 -> 360x640 (faces of 60+ px)
 
 
 # ---------------------------------------------------------------- probing and parsing
@@ -199,6 +222,39 @@ def skin_mask(rgb: np.ndarray) -> np.ndarray:
     return (cb >= SKIN_CB[0]) & (cb <= SKIN_CB[1]) & (cr >= SKIN_CR[0]) & (cr <= SKIN_CR[1]) & (y > SKIN_MIN_Y)
 
 
+def relative_cr_floor(face_cr: float) -> float:
+    """Lowest Cr still counted as the skin of a person whose face has median ``face_cr``."""
+    return min(max(float(face_cr) - REL_CR_OFFSET, REL_CR_FLOOR[0]), REL_CR_FLOOR[1])
+
+
+def strict_skin(cb: np.ndarray, cr: np.ndarray, face_cr: float) -> np.ndarray:
+    """Chroma test of the person's own skin (relative_cr_floor and REL_CB_MAX) on Cb/Cr arrays."""
+    return (cr >= relative_cr_floor(face_cr)) & (cb <= REL_CB_MAX)
+
+
+def relative_skin_mask(rgb: np.ndarray, face_cr: float) -> np.ndarray:
+    """skin_mask restricted to the skin of one person (strict_skin): cream clothes and lit hair
+    that pass the fixed box are dropped, while a darker or redder face keeps its own range."""
+    _, cb, cr = ycbcr(rgb)
+    return skin_mask(rgb) & strict_skin(cb, cr, face_cr)
+
+
+def face_cr_at(rgb: np.ndarray, x: float, y: float, r: float, mask: np.ndarray | None = None) -> float | None:
+    """Cr of the face around (x, y): the upper quartile of the skin pixels (``mask``, default
+    skin_mask) within ``r`` px, in one frame (H, W, 3) or a stack (N, H, W, 3); None when fewer
+    than 5 pixels qualify. The upper quartile, not the median: when a blouse or lit hair merged
+    with the face, the centre of the first pass can sit on them, and skin is the redder part."""
+    rgb = np.asarray(rgb)
+    _, _, cr = ycbcr(rgb)
+    m = skin_mask(rgb) if mask is None else mask
+    h, w = rgb.shape[-3:-1]
+    ys, xs = np.ogrid[:h, :w]
+    disk = (xs - x) ** 2 + (ys - y) ** 2 <= max(1.0, r) ** 2
+    sel = m & disk
+    vals = cr[sel]
+    return float(np.percentile(vals, 75)) if vals.size >= 5 else None
+
+
 def box_mean(a: np.ndarray, r: int) -> np.ndarray:
     """Mean over a (2r+1)^2 box with edge padding (integral image; no scipy in the .venv)."""
     if r <= 0:
@@ -291,15 +347,16 @@ def _best_blob(mask: np.ndarray) -> tuple[float, float, float] | None:
     return None if best is None else best[1:]
 
 
-def candidate_masks(frames: np.ndarray) -> tuple[np.ndarray, bool]:
+def candidate_masks(frames: np.ndarray, face_cr: float | None = None) -> tuple[np.ndarray, bool]:
     """Per-frame masks of lit skin inside the moving person region, plus whether the camera is
-    static. Split from ``detect_face`` so the masks can be inspected when the detection fails."""
+    static. Split from ``detect_face`` so the masks can be inspected when the detection fails.
+    ``face_cr``: keep only that person's skin (relative_skin_mask) instead of the fixed box."""
     frames = np.asarray(frames)
     if frames.ndim != 4 or frames.shape[-1] != 3 or len(frames) == 0:
         raise ValueError("frames must be (N, H, W, 3)")
     n, h, w, _ = frames.shape
     y, _, _ = ycbcr(frames)
-    skin = skin_mask(frames)
+    skin = skin_mask(frames) if face_cr is None else relative_skin_mask(frames, face_cr)
     std = y.std(0) if n >= 3 else np.zeros((h, w))
     static = n >= 3 and float(np.median(std)) < STATIC_CAMERA_STD
     if static:
@@ -325,11 +382,29 @@ def candidate_masks(frames: np.ndarray) -> tuple[np.ndarray, bool]:
     return masks, bool(static)
 
 
-def detect_face(frames: np.ndarray) -> dict | None:
+def detect_face(frames: np.ndarray, relative: bool = True) -> dict | None:
     """Heuristic face location on N RGB frames (N, H, W, 3) of one shot. Returns analysis-pixel
-    ``{x, y, size, confidence, frames, staticCamera}`` or None. See the module docstring for the
-    cases where it fails; the caller must label the result ``auto`` and keep it overridable."""
-    masks, static = candidate_masks(frames)
+    ``{x, y, size, confidence, frames, staticCamera, skinCr?}`` or None. See the module docstring
+    for the cases where it fails; the caller must label the result ``auto`` and keep it overridable.
+
+    Two passes: the fixed skin box finds the face, then the median Cr at its centre (``skinCr``)
+    gives that person's own floor (relative_cr_floor) and the face is found again with it. The
+    second pass wins when it lands on the first face (within one face size); a blouse or lit hair
+    that had merged with the face then no longer moves its centre nor grows its size."""
+    frames = np.asarray(frames)
+    first = _detect(*candidate_masks(frames))
+    if first is None or not relative:
+        return first
+    cr = face_cr_at(frames, first["x"], first["y"], max(1.0, first["size"] / 4))
+    if cr is None:
+        return first
+    second = _detect(*candidate_masks(frames, face_cr=cr))
+    if second is None or math.hypot(second["x"] - first["x"], second["y"] - first["y"]) > first["size"]:
+        return first
+    return {**second, "skinCr": round(cr, 1)}
+
+
+def _detect(masks: np.ndarray, static: bool) -> dict | None:
     n = len(masks)
     if static and n >= 3:
         # On a tripod the head barely moves while hands come and go (a hand at the chin merges
@@ -358,6 +433,125 @@ def detect_face(frames: np.ndarray) -> dict | None:
     spread = float(np.median(np.abs(a[:, 0] - x) + np.abs(a[:, 1] - yy))) / max(size, 1.0)
     conf = (len(hits) / n) * max(0.0, 1.0 - spread)
     return {"x": x, "y": yy, "size": size, "confidence": round(conf, 2), "frames": len(hits), "staticCamera": bool(static)}
+
+
+# ---------------------------------------------------------------- optional real detector (OpenCV Haar)
+
+_detector = None            # None: not tried yet; False: unavailable; (cv2 module, CascadeClassifier)
+
+
+def reset_detector() -> None:
+    """Forget the cached detector (tests, or after installing OpenCV in a running session)."""
+    global _detector
+    _detector = None
+
+
+def detector_mode() -> str:
+    mode = (os.environ.get(DETECTOR_ENV) or "auto").strip().lower()
+    if mode not in ("auto", "skin", "haar"):
+        raise ValueError(f"{DETECTOR_ENV} must be auto, skin or haar (got {mode!r})")
+    return mode
+
+
+def _load_detector():
+    mode = detector_mode()
+    if mode == "skin":
+        return False
+    why = None
+    try:
+        import cv2                                    # optional: opencv-python-headless
+        path = Path(cv2.data.haarcascades) / HAAR_CASCADE
+        clf = cv2.CascadeClassifier(str(path))
+        if clf.empty():
+            why = f"o OpenCV não carregou {path}"
+    except Exception as e:                            # ImportError, a DLL that does not load, no cv2.data
+        why = f"OpenCV indisponível ({type(e).__name__}: {e})"
+    if why is None:
+        return cv2, clf
+    if mode == "haar":
+        raise RuntimeError(f"{DETECTOR_ENV}=haar, mas {why}")
+    adlib.log(f"! detector de rosto: {why}; usando a heurística de pele (falha com braço, madeira e luz âmbar). "
+              "Para o detector: .venv\\Scripts\\python.exe -m pip install opencv-python-headless")
+    return False
+
+
+def face_detector():
+    """(cv2, CascadeClassifier) of the frontal-face Haar cascade when OpenCV imports, else None.
+    Tried once per process: the warning about the missing detector is printed once."""
+    global _detector
+    if _detector is None:
+        _detector = _load_detector()
+    return _detector or None
+
+
+def detect_faces(rgb: np.ndarray) -> list[tuple[float, float, float, float]]:
+    """Frontal faces (x0, y0, x1, y1) in pixels of one RGB frame (H, W, 3), largest first; [] when
+    there is no detector. The cascade box spans about eyebrows to chin, cheek to cheek."""
+    det = face_detector()
+    if det is None:
+        return []
+    cv2, clf = det
+    y, _, _ = ycbcr(np.asarray(rgb))
+    gray = np.clip(y + 0.5, 0, 255).astype(np.uint8)
+    if hasattr(cv2, "equalizeHist"):
+        gray = cv2.equalizeHist(gray)
+    side = max(20, int(round(HAAR_MIN_FACE * gray.shape[1])))
+    found = clf.detectMultiScale(gray, scaleFactor=HAAR_SCALE, minNeighbors=HAAR_NEIGHBOURS, minSize=(side, side))
+    boxes = [(float(x), float(yy), float(x + w), float(yy + h)) for x, yy, w, h in (np.asarray(found).reshape(-1, 4)
+                                                                                    if len(found) else [])]
+    return sorted(boxes, key=lambda b: -(b[2] - b[0]) * (b[3] - b[1]))
+
+
+def haar_face(frames: np.ndarray) -> dict | None:
+    """``detect_face`` with the cascade: the largest face of each frame, the median of those that
+    agree (within one face size of the median), same keys as detect_face plus ``detector``."""
+    frames = np.asarray(frames)
+    if frames.ndim != 4 or frames.shape[-1] != 3 or len(frames) == 0:
+        raise ValueError("frames must be (N, H, W, 3)")
+    n = len(frames)
+    hits = []
+    for f in frames:
+        b = detect_faces(f)
+        if b:
+            x0, y0, x1, y1 = b[0]
+            hits.append(((x0 + x1) / 2, (y0 + y1) / 2, y1 - y0))
+    if not hits:
+        return None
+    a = np.array(hits)
+    mx, my, ms = np.median(a, 0)
+    a = a[np.hypot(a[:, 0] - mx, a[:, 1] - my) <= ms]
+    if len(a) < (max(2, math.ceil(n / 3)) if n >= 3 else 1):
+        return None
+    x, yy, size = (float(v) for v in np.median(a, 0))
+    lum, _, _ = ycbcr(frames)
+    static = n >= 3 and float(np.median(lum.std(0))) < STATIC_CAMERA_STD
+    return {"x": x, "y": yy, "size": size, "confidence": round(len(a) / n, 2), "frames": int(len(a)),
+            "staticCamera": bool(static), "detector": "haar"}
+
+
+def _halve(frames: np.ndarray, k: int) -> np.ndarray:
+    """Box-downscale (N, H, W, 3) by an integer factor (cropping the remainder)."""
+    if k <= 1:
+        return frames
+    n, h, w, c = frames.shape
+    f = frames[:, :h - h % k, :w - w % k].astype(np.float32)
+    return f.reshape(n, h // k, k, w // k, k, c).mean((2, 4)).round().astype(np.uint8)
+
+
+def locate_face(frames: np.ndarray) -> dict | None:
+    """One burst: the cascade when available, else (or when it finds nothing) the skin heuristic,
+    run at DETECT_WIDTH (frames wider than that are box-downscaled first). Analysis pixels of
+    ``frames``; ``detector`` says which one answered."""
+    frames = np.asarray(frames)
+    if face_detector() is not None:
+        d = haar_face(frames)
+        if d is not None:
+            return d
+    k = max(1, frames.shape[2] // DETECT_WIDTH) if frames.ndim == 4 else 1
+    d = detect_face(_halve(frames, k))
+    if d is None:
+        return None
+    return {**d, "x": d["x"] * k, "y": d["y"] * k, "size": d["size"] * k, "detector": "skin"}
 
 
 # ---------------------------------------------------------------- FFmpeg side
@@ -457,12 +651,17 @@ def combine_bursts(hits: list[dict], bursts: int) -> dict | None:
         return None
     x, y, size = (float(np.median([h[k] for h in hits])) for k in ("x", "y", "size"))
     conf = float(np.mean([h["confidence"] for h in hits])) * len(hits) / bursts
-    return {"x": x, "y": y, "size": size, "confidence": round(conf, 2), "bursts": f"{len(hits)}/{bursts}",
-            "staticCamera": all(h["staticCamera"] for h in hits)}
+    out = {"x": x, "y": y, "size": size, "confidence": round(conf, 2), "bursts": f"{len(hits)}/{bursts}",
+           "staticCamera": all(h["staticCamera"] for h in hits)}
+    used = sorted({h["detector"] for h in hits if h.get("detector")})
+    if used:
+        out["detector"] = "+".join(used)
+    return out
 
 
 def auto_face(source: str, t0: float, t1: float, bursts: int = 3) -> dict | None:
-    """``detect_face`` on short bursts of frames in [t0, t1] (``burst_times``), mapped back to raw
+    """``locate_face`` (the Haar cascade when OpenCV is installed, else the skin heuristic
+    ``detect_face``) on short bursts of frames in [t0, t1] (``burst_times``), mapped back to raw
     pixels; the median of the bursts that found a face."""
     fw, fh, _ = probe_frame(source)
     # the window can run past the end of a short raw (takes.py samples t1 + 2 s): sample up to
@@ -473,7 +672,8 @@ def auto_face(source: str, t0: float, t1: float, bursts: int = 3) -> dict | None
         if t1 <= t0:
             return None
     plan = burst_times(t0, t1, bursts)
-    samples = grab_frame_samples(source, [t for b in plan for t in b], last=last)
+    width = HAAR_WIDTH if face_detector() is not None else DETECT_WIDTH
+    samples = grab_frame_samples(source, [t for b in plan for t in b], width, last=last)
     hits, i, width = [], 0, None
     for b in plan:
         got = [f for f in samples[i:i + len(b)] if f is not None]
@@ -481,7 +681,7 @@ def auto_face(source: str, t0: float, t1: float, bursts: int = 3) -> dict | None
         if not got:
             continue
         width = got[0].shape[1]
-        d = detect_face(np.stack(got))
+        d = locate_face(np.stack(got))
         if d is not None:
             hits.append(d)
     d = combine_bursts(hits, len(plan))
@@ -489,7 +689,8 @@ def auto_face(source: str, t0: float, t1: float, bursts: int = 3) -> dict | None
         return None
     k = fw / width
     return {"x": round(d["x"] * k, 1), "y": round(d["y"] * k, 1), "size": round(d["size"] * k, 1), "method": "auto",
-            "confidence": d["confidence"], "bursts": d["bursts"], "staticCamera": d["staticCamera"]}
+            "confidence": d["confidence"], "bursts": d["bursts"], "staticCamera": d["staticCamera"],
+            "detector": d.get("detector", "skin")}
 
 
 def auto_face_track(source: str, t0: float, t1: float, block: float = FACE_BLOCK, bursts: int = 2) -> list[dict]:
@@ -518,7 +719,7 @@ def fill_track(track: list[dict]) -> list[dict]:
         if k.get("x") is None:
             mid = (k["start"] + k["end"]) / 2
             near = min(found, key=lambda f: abs((f["start"] + f["end"]) / 2 - mid))
-            k.update({f: near[f] for f in ("x", "y", "size", "confidence", "bursts", "staticCamera") if f in near})
+            k.update({f: near[f] for f in ("x", "y", "size", "confidence", "bursts", "staticCamera", "detector") if f in near})
             k["method"] = near.get("method", "auto")
             k["filledFrom"] = near["start"]
     return track

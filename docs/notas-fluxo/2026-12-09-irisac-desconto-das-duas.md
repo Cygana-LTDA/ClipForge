@@ -75,19 +75,10 @@ Montagem proposta (32,4 s): R1 0330 → R2 0331 → R3 0332 → R4 0333 → B1 0
 
 ## O que melhoraria no ClipForge
 
-Em ordem de ganho:
+Os itens 1 a 11 desta nota entraram na Skill 1.5.0 (10/12): fila do Whisper reentrante, `caption.hide`, detector de rosto opcional, `ingest.py --script`, separação de vozes por frase, caixa livre na prévia, `color_preview.py --ref`, números por extenso na revisão, âncora da virada na nota da trilha, ritmo dentro do card e aviso de punch-in. Ficou de fora:
 
-1. **Fila do Whisper reentrante.** O `whisper_lock.py` exporta `CLIPFORGE_WHISPER_LOCK_HELD=<ticket>` para o comando filho. O `fifo_turn` do `ingest.py` (e de quem mais entrar na fila por dentro) vê a variável e segue sem pedir outra vaga. Enquanto isso não existe, o `--status` poderia acusar «a posição 2 é filha da posição 1: impasse». No SKILL.md, uma tabela única com a coluna «entra na fila sozinho?» (ingest: sim; build, takes, speakers, review: não, embrulhe).
-2. **`takes[].caption: {"hide": true}`.** Esconde a legenda do trecho sem mexer no `timeline.js`. É o caso de todo vídeo em que a fala é lida de uma tela ou de um balão.
-3. **Detector de rosto de verdade no `.venv`** (mediapipe ou o Haar do OpenCV) para o `face.py`, as tiras do `takes.py` e o `capface`. A cor de pele falha com braço tatuado, madeira e luz âmbar, e foi o que mais custou nesta sessão e na Cygana de 08/12.
-4. **`ingest.py` contra o roteiro.** Receber o roteiro (`--script <md ou txt>`) e listar o que ele pede e não está na pasta (gravação de tela, close, B-roll), mais as falas gravadas que não estão no roteiro. Isso também pede uma rotina para baixar a aba do Docs de roteiros como texto (`tools/roteiro_aba.py <docId> <tabId>`), sem passar 1,3 MB pela conversa.
-5. **`--min-sep` mais exigente para o `ingest.py` separar vozes por altura.** Exigir coerência no tempo (uma voz por frase), não só 1,35x entre os grupos, e avisar quando os rótulos alternam palavra a palavra.
-6. **Retângulo livre na prévia.** Para cada elemento fora da área segura, o `preview.py` diria a maior caixa permitida naquela faixa de altura, por exemplo «em y 860–1240: x 120–760». Um `fitSafe` para os cards da biblioteca de `Scenes` faria o mesmo que o `fitSafe` já faz com as legendas.
-7. **Referência neutra no `color_preview.py`** (`--ref take:x,y,w,h`) para medir o branco num objeto escolhido (folha, camisa), em vez das áreas mais claras.
-8. **Normalizar números na revisão.** Converter «30» ↔ «trinta» (e R$, porcentagens) antes da similaridade do `review.py`, para que número escrito em algarismo na legenda não vire PROBLEMA.
-9. **Âncora da virada na nota da trilha.** O `musicgen.py --drop-on` gravaria a âncora na nota e no catálogo, e o `music.py apply` a usaria por padrão, antes do «último trecho».
-10. **Ritmo que enxerga a mudança dentro do card.** Contar como evento visual a entrada de mensagem, os pontinhos ou a linha nova dentro de um card da biblioteca (os marcos `msgs`, `items`, `steps`), não só a entrada do elemento.
-11. **Punch-in que respeita a cabeça.** O zoom por trecho poderia limitar a escala para não cortar a caixa da cabeça estimada, ou ao menos avisar na prévia.
+1. **Baixar a aba do roteiro sem passar pela conversa.** Um `tools/roteiro_aba.py <docId> <tabId>` que grava a aba do Docs de roteiros como texto para o `ingest.py --script`. Precisa de uma credencial do Google que o repositório não tem; por enquanto, exporte a aba como .md ou .txt.
+2. **OpenCV no `.venv`.** O detector de rosto usa o Haar do OpenCV quando `opencv-python-headless` está instalado; sem ele, cai na heurística de pele, que falha com braço tatuado, madeira e luz âmbar. Falta instalar nas duas máquinas.
 
 ## Para a gravação (equipe)
 

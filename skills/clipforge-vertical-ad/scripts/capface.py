@@ -14,14 +14,28 @@ adds, for every take that shows a caption:
   is none, that the requested position is infeasible in that framing plus the frame.scale/cropY
   that creates room (reframe_options).
 
-Face and neck are a numpy HEURISTIC (no face detector in the .venv, nothing may be downloaded),
-grown from the one validated by hand in the Cygana v002 check (check_cap_face.py of that video):
+With OpenCV installed (optional opencv-python-headless, face.face_detector), the frontal-face Haar
+cascade finds the face on each sample first (method "detector"): the face box is the cascade's, the
+neck is the person's own skin under it (seed_skin at the detected centre) or, without skin there, a
+fixed estimate (half the face width, half its height: ``neckEstimated``). Wood and amber light
+(IRISAC 09/12: a face «found» at y 0-81 with the real one at ~440) no longer pass for a face. A
+sample where the cascade finds nothing, or nothing near frame.face, falls back to the heuristic.
+A person matte of the take (``MATTE_PROVIDER``: the hook for takes[].layers / matte.py) limits
+the skin to the person and gives the real top of the head; without it the takes keep their
+background and the skin tests below are the strict ones. The default provider
+(layer_matte.provider) reads the alpha of the take's cut-out layers, already placed on the output
+frame, from the matte.py folder or the finished cache entry of the plate; it never runs RVM.
+
+Otherwise face and neck are a numpy HEURISTIC, grown from the one validated by hand in the Cygana
+v002 check (check_cap_face.py of that video):
 - with an explicit frame.face (global or per take), the person's own skin colour is the median
   Cb/Cr of the nearest skin patch around it (seed_skin); the face is the blob of that chroma
   ellipse that holds the patch. Pixel «O chamado» had warm walls, a beige painting and orange
   shelves that pass the Skill's fixed skin box and merged with the face. Without a usable seed
   (no frame.face, or a screen take where it describes another take), the most face-like blob of
-  the fixed skin box is used ("auto");
+  the fixed skin box is used ("auto"), then cut again to the person's own skin (face.strict_skin:
+  the blob's median Cr minus face.REL_CR_OFFSET), so lit hair or a cream blouse touching the face
+  do not stretch the face box;
 - the blob is limited to a column of +-BAND px so a raised arm touching the shoulder does not
   widen it; the chin is where it narrows below 60% of the widest row of its upper half; the head
   box adds 70% of the face height above (hair) and 30% of its width on each side;
@@ -33,8 +47,13 @@ grown from the one validated by hand in the Cygana v002 check (check_cap_face.py
 - only samples that agree with each other count (consistent): a take whose samples all
   disagree reports nothing.
 It fails with several people, a hand over the face, or skin-coloured backgrounds next to the
-face. The preview draws the boxes on review/preview.png so they can be checked by eye. Warnings
-never block (same policy as the safe zones).
+face. The preview draws the boxes on review/preview.png and review.py on review/caption-face.png
+(write_sheet: every sample with caption, face, head and neck) so they can be checked by eye.
+Warnings never block (same policy as the safe zones), except with ``review.py
+--strict-caption-face`` (strict_failures).
+
+punch_in: a takes[].zoom above 1 that pushes the estimated head out of the frame gets a preview
+warning with the largest zoom that keeps it (IRISAC 09/12: 1.12 on R7 cut the top of the head).
 
 Not implemented: caption over the TEXT of a website in screen takes. A cheap edge-density test
 cannot tell site text from hair, fabric or a busy background reliably enough to warn on it.
@@ -63,9 +82,27 @@ SEED_CB, SEED_CR = 10.0, 7.0  # half axes of the chroma ellipse around that colo
 HAIR_UP, HAIR_SIDE, CHIN_DOWN = 0.7, 0.3, 0.04
 NECK_MAX_WIDTH = 1.2        # neck rows wider than this x the face width are shoulders or collar
 NECK_MAX_LEN = 1.0          # the neck ends at most one face height below the chin
-STRICT_CR_OFFSET = 12.0
-STRICT_CR = (138.0, 150.0)
-STRICT_CB_MAX = 122.0
+# the person's own skin (neck, auto blob) is face.strict_skin: one rule for face.py and capface
+STRICT_CR_OFFSET = face.REL_CR_OFFSET
+STRICT_CR = face.REL_CR_FLOOR
+STRICT_CB_MAX = face.REL_CB_MAX
+HAAR_CHIN = 0.08            # the cascade box ends at the mouth or the chin: the chin is a bit lower
+NECK_EST_WIDTH, NECK_EST_LEN = 0.5, 0.5   # neck under a detected face when no skin is found there
+PUNCH_HAIR_UP = 0.4         # skull top above the skin's hairline, x face height (punch-in only)
+FACE_H_PER_W = 1.3          # face height from its width when the top edge cuts the face
+EDGE = 2 * STEP             # a face box this close to the top edge is cut by it
+# Hook for a person matte (theme «composição»: takes[].layers and matte.py). A callable
+# (ed, take, work, frames, (w, h)) -> {frame: alpha (h, w) in 0-1} or None. None: no matte, the
+# take keeps its background and only the skin tests are used. Default: layer_matte_provider, the
+# alpha of the take's cut-out layers (matte.py folder or finished cache entry; never runs RVM).
+def layer_matte_provider(ed, k, work, frames, size):
+    if not any(l.get("matte") for l in (getattr(k, "layers", None) or [])):
+        return None                       # no cut-out layer: nothing imported, nothing read
+    import layer_matte
+    return layer_matte.provider(ed, k, work, frames, size)
+
+
+MATTE_PROVIDER = layer_matte_provider
 FACE_ASPECT = (0.7, 2.4)    # height / width of the face part of the blob
 FACE_FILL = 0.4
 # Auto-mode blobs whose face top lies more than this below an explicit frame.face are not a face.
@@ -183,8 +220,7 @@ def _candidate(ys, xs, cr, cb, skin=None):
     if fw < 4 or not (FACE_ASPECT[0] <= fh / fw <= FACE_ASPECT[1]) or up.sum() / (fw * fh) < FACE_FILL:
         return None
     face_cr = float(np.median(cr[ys[up], xs[up]]))
-    thr = min(max(face_cr - STRICT_CR_OFFSET, STRICT_CR[0]), STRICT_CR[1])
-    strict = skin[ys, xs] if skin is not None else (cr[ys, xs] >= thr) & (cb[ys, xs] <= STRICT_CB_MAX)
+    strict = skin[ys, xs] if skin is not None else face.strict_skin(cb[ys, xs], cr[ys, xs], face_cr)
     srows = _rows(ys[strict & ~up], xs[strict & ~up])
     last, nx0, nx1 = chin, None, None
     # the neck runs under the middle of the face: a hand on the chin and its forearm (Pixel R1, the
@@ -198,10 +234,30 @@ def _candidate(ys, xs, cr, cb, skin=None):
         nx0 = r[0] if nx0 is None else min(nx0, r[0])
         nx1 = r[1] if nx1 is None else max(nx1, r[1])
     return {"face": (fx0, fy0, fx1 + 1, chin), "neck": None if nx0 is None else (nx0, chin, nx1 + 1, last + 1),
-            "area": int(up.sum()), "fill": float(up.sum() / (fw * fh)), "strict": float(np.mean(strict[up]))}
+            "area": int(up.sum()), "fill": float(up.sum() / (fw * fh)), "strict": float(np.mean(strict[up])),
+            "faceCr": face_cr}
 
 
-def seed_skin(img: np.ndarray, seed, step: int = STEP):
+def _own_skin(c: dict, ys, xs, cr, cb, shape, min_area: int) -> dict:
+    """An auto blob cut to the person's own skin (face.strict_skin at its median Cr): lit hair over
+    the forehead or a cream blouse under the chin leave the face. The original candidate stays
+    when the cut is not face-like or lands elsewhere."""
+    keep = face.strict_skin(cb[ys, xs], cr[ys, xs], c["faceCr"])
+    if keep.all() or keep.sum() < min_area:
+        return c
+    m = np.zeros(shape, bool)
+    m[ys[keep], xs[keep]] = True
+    parts = blobs(m, min_area)
+    if not parts:
+        return c
+    ys2, xs2 = max(parts, key=lambda b: len(b[0]))
+    c2 = _candidate(ys2, xs2, cr, cb)
+    if c2 is None or gap(c2["face"], c["face"]) >= 0:
+        return c
+    return {**c2, "relative": True}
+
+
+def seed_skin(img: np.ndarray, seed, step: int = STEP, matte: np.ndarray | None = None):
     """The person's own skin model from the pixels around frame.face: (mask, (Cb, Cr), point
     used) or None when no skin lies near the seed (a screen take whose frame.face describes another take).
 
@@ -209,10 +265,12 @@ def seed_skin(img: np.ndarray, seed, step: int = STEP):
     Skill's fixed skin box, so the face blob merged with the wall. Measured there: face Cb 106-111
     / Cr 151-156, painting 105 / 141, wall 87 / 158; the Cygana blouse and lit hair Cr 129-136
     against her skin 142-174. A chroma ellipse around the face's own median (SEED_CB x SEED_CR)
-    separates all of them."""
+    separates all of them. `matte`: the person's silhouette (bool), when the take has one."""
     h, w = img.shape[:2]
     y, cb, cr = face.ycbcr(img)
     loose = face.skin_mask(img)
+    if matte is not None:
+        loose = loose & matte
     r = max(3, int(SEED_PATCH / step))
     # frame.face is where the edit centres the zoom, not always on the skin (glasses, hair, a face
     # that moved): the nearest patch of skin within SEED_SEARCH px stands for it
@@ -229,69 +287,134 @@ def seed_skin(img: np.ndarray, seed, step: int = STEP):
             if cr0 < SEED_MIN_CR:
                 continue                  # cream clothes, lit hair, a beige painting
             mask = (((cb - cb0) / SEED_CB) ** 2 + ((cr - cr0) / SEED_CR) ** 2 <= 1) & (y > face.SKIN_MIN_Y)
+            if matte is not None:
+                mask &= matte
             return mask, (round(cb0, 1), round(cr0, 1)), (sx * step, sy * step)
     return None
 
 
-def _boxes(c: dict, method: str, step: int, extra: dict) -> dict:
-    x0, y0, x1, y1 = (v * step for v in c["face"])
+def _head_box(face_box, matte: np.ndarray | None = None, step: int = STEP) -> list[int]:
+    """Head box (output px) around a face box: HAIR_UP of the face height above it and HAIR_SIDE of
+    its width on each side; with a matte, its top is the silhouette's top in the face column."""
+    x0, y0, x1, y1 = face_box
     fw, fh = x1 - x0, y1 - y0
-    head = [max(0, int(x0 - HAIR_SIDE * fw)), max(0, int(y0 - HAIR_UP * fh)), min(W, int(x1 + HAIR_SIDE * fw)),
+    top = y0 - HAIR_UP * fh
+    if matte is not None:
+        c0, c1 = int(max(0, (x0 + 0.2 * fw) / step)), int(min(matte.shape[1], (x1 - 0.2 * fw) / step + 1))
+        rows = np.flatnonzero(matte[:, c0:c1].any(axis=1)) if c1 > c0 else np.array([], int)
+        rows = rows[rows * step <= y0]
+        if len(rows):
+            top = float(rows.min() * step)
+    return [max(0, int(x0 - HAIR_SIDE * fw)), max(0, int(top)), min(W, int(x1 + HAIR_SIDE * fw)),
             min(H, int(y1 + CHIN_DOWN * fh))]
+
+
+def _boxes(c: dict, method: str, step: int, extra: dict, matte: np.ndarray | None = None) -> dict:
+    x0, y0, x1, y1 = (v * step for v in c["face"])
     neck = None if c["neck"] is None else [int(v * step) for v in c["neck"]]
-    return {"face": [int(x0), int(y0), int(x1), int(y1)], "head": head, "neck": neck, "method": method, **extra}
+    return {"face": [int(x0), int(y0), int(x1), int(y1)], "head": _head_box((x0, y0, x1, y1), matte, step),
+            "neck": neck, "method": method, **extra}
 
 
-def person_boxes(img: np.ndarray, seed=None, step: int = STEP) -> dict | None:
+def _seeded(img: np.ndarray, model, step: int, min_area: int) -> dict | None:
+    """Face and neck candidate (analysis px) of the blob of the person's own skin model that holds
+    the seed point, or None."""
+    mask, _, seed = model
+    band = BAND / step
+    clean = fill_holes(face.erode(face.dilate(mask, 1), 1))
+    sx, sy = seed[0] / step, seed[1] / step
+    best = None
+    for ys, xs in blobs(clean, min_area):
+        near = float(np.min(np.hypot(ys - sy, xs - sx)))
+        if best is None or near < best[0]:
+            best = (near, ys, xs)
+    if best is None or best[0] * step > 2 * step:
+        return None
+    _, ys, xs = best
+    # the face column: the top quarter of the blob near the seed (a raised arm or the
+    # shoulders widen the lower part)
+    near_x = np.abs(xs - sx) <= 2 * band
+    top = near_x & (ys <= ys[near_x].min() + 0.25 * (ys[near_x].max() - ys[near_x].min()))
+    cx = float(np.median(xs[top]))
+    keep = np.abs(xs - cx) <= band
+    _, cb, cr = face.ycbcr(img)
+    return _candidate(ys[keep], xs[keep], cr, cb, skin=mask) if keep.sum() >= min_area else None
+
+
+def _from_detection(img: np.ndarray, box, step: int, min_area: int, matte) -> dict:
+    """Face, head and neck (output px) around a face found by the Haar cascade (output px box)."""
+    x0, y0, x1, y1 = box
+    fw, fh = x1 - x0, y1 - y0
+    fb = [int(x0), int(y0), int(x1), int(min(H, y1 + HAAR_CHIN * fh))]
+    cx = (x0 + x1) / 2
+    neck, extra = None, {"detector": "haar"}
+    model = seed_skin(img, (cx, (y0 + y1) / 2), step, matte)
+    if model is not None:
+        extra["skinRef"] = list(model[1])
+        c = _seeded(img, model, step, min_area)
+        if c is not None and c["neck"] is not None and gap([v * step for v in c["face"]], fb) < 0:
+            neck = [int(v * step) for v in c["neck"]]
+            neck[1] = max(neck[1], fb[3])
+    if neck is None:
+        neck = [int(cx - NECK_EST_WIDTH * fw / 2), fb[3], int(cx + NECK_EST_WIDTH * fw / 2),
+                int(min(H, fb[3] + NECK_EST_LEN * fh))]
+        extra["neckEstimated"] = True
+    return {"face": fb, "head": _head_box(fb, matte, step), "neck": neck, "method": "detector", **extra}
+
+
+def person_boxes(img: np.ndarray, seed=None, step: int = STEP, faces=None, matte: np.ndarray | None = None) -> dict | None:
     """Face, head and neck boxes [x0, y0, x1, y1] in OUTPUT pixels of one frame decoded at
     1/step of the output size (RGB uint8, H x W x 3), or None.
 
+    `faces`: boxes (output px) the Haar cascade found on this frame (face.detect_faces); the one
+    nearest the seed (the largest without one) is the face (method "detector"), unless all of them
+    lie more than HANDS_BELOW_SEED from the seed. `matte`: the person's silhouette at the analysis
+    size (alpha 0-1 or bool), when the take has one: skin outside it is ignored and it gives the
+    head top.
     `seed`: the take's frame.face (output pixels) or None. When the seed sits on skin, the
     person's own chroma model (seed_skin) gives the blob that holds the seed (method "edit"; None
     when it is not face-like, e.g. a hand over the face). Otherwise the most face-like blob of the
-    Skill's skin box is used (method "auto": screen takes with a cut-out presenter, where the
-    global frame.face describes another take), except, with a seed, blobs whose face starts more
-    than HANDS_BELOW_SEED below it (the hands of a presenter who left the point)."""
+    Skill's skin box, cut to that blob's own skin (_own_skin), is used (method "auto": screen takes
+    with a cut-out presenter, where the global frame.face describes another take), except, with a
+    seed, blobs whose face starts more than HANDS_BELOW_SEED below it (the hands of a presenter
+    who left the point)."""
     h, w = img.shape[:2]
     min_area = max(30, int(0.0012 * h * w))
+    if matte is not None:
+        matte = np.asarray(matte)
+        matte = matte > 0.5 if matte.dtype != bool else matte
+        if matte.shape != (h, w):
+            matte = None                       # a matte of another size says nothing about this frame
+    if faces:
+        cands = list(faces)
+        if seed is not None:
+            cands = [b for b in cands if math.hypot((b[0] + b[2]) / 2 - seed[0], (b[1] + b[3]) / 2 - seed[1])
+                     <= HANDS_BELOW_SEED]
+            cands.sort(key=lambda b: math.hypot((b[0] + b[2]) / 2 - seed[0], (b[1] + b[3]) / 2 - seed[1]))
+        if cands:
+            return _from_detection(img, cands[0], step, min_area, matte)
     band = BAND / step
-    model = seed_skin(img, seed, step) if seed is not None else None
+    model = seed_skin(img, seed, step, matte) if seed is not None else None
     if model is not None:
-        mask, ref, seed = model
-        clean = fill_holes(face.erode(face.dilate(mask, 1), 1))
-        sx, sy = seed[0] / step, seed[1] / step
-        best = None
-        for ys, xs in blobs(clean, min_area):
-            near = float(np.min(np.hypot(ys - sy, xs - sx)))
-            if best is None or near < best[0]:
-                best = (near, ys, xs)
-        if best is None or best[0] * step > 2 * step:
-            return None
-        _, ys, xs = best
-        # the face column: the top quarter of the blob near the seed (a raised arm or the
-        # shoulders widen the lower part)
-        near_x = np.abs(xs - sx) <= 2 * band
-        top = near_x & (ys <= ys[near_x].min() + 0.25 * (ys[near_x].max() - ys[near_x].min()))
-        cx = float(np.median(xs[top]))
-        keep = np.abs(xs - cx) <= band
-        _, cb, cr = face.ycbcr(img)
-        c = _candidate(ys[keep], xs[keep], cr, cb, skin=mask) if keep.sum() >= min_area else None
-        return None if c is None else _boxes(c, "edit", step, {"skinRef": list(ref)})
+        c = _seeded(img, model, step, min_area)
+        return None if c is None else _boxes(c, "edit", step, {"skinRef": list(model[1])}, matte)
     _, cb, cr = face.ycbcr(img)
-    loose = fill_holes(face.erode(face.dilate(face.skin_mask(img), 1), 1))
+    skin = face.skin_mask(img) if matte is None else face.skin_mask(img) & matte
+    loose = fill_holes(face.erode(face.dilate(skin, 1), 1))
     auto = []
     for ys, xs in blobs(loose, min_area):
         top = ys <= ys.min() + 0.25 * (ys.max() - ys.min())
         keep = np.abs(xs - float(np.median(xs[top]))) <= band
         c = _candidate(ys[keep], xs[keep], cr, cb) if keep.sum() >= min_area else None
         if c is not None:
+            c = _own_skin(c, ys[keep], xs[keep], cr, cb, (h, w), min_area)
             auto.append((c["area"] * c["fill"] * c["strict"], c))
     if seed is not None:
         # frame.face says where the face is; skin clearly below it is hands (or a forearm, a lap)
         auto = [t for t in auto if t[1]["face"][1] * step <= seed[1] + HANDS_BELOW_SEED]
     if not auto:
         return None
-    return _boxes(max(auto, key=lambda t: t[0])[1], "auto", step, {})
+    return _boxes(max(auto, key=lambda t: t[0])[1], "auto", step, {}, matte)
 
 
 def consistent(people: list[dict]) -> list[dict]:
@@ -590,9 +713,41 @@ def describe(ed, entry: dict, dests) -> list[str]:
     return lines
 
 
-def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = None) -> dict:
+def take_matte(ed, k, work: Path, frames: list[int], size: tuple[int, int]) -> dict:
+    """{frame: alpha} of the take's person matte at the analysis size (w, h), from MATTE_PROVIDER;
+    {} when there is no provider, no matte for the take or the provider fails (the skin tests
+    then work alone, as on a take with its background)."""
+    if MATTE_PROVIDER is None:
+        return {}
+    try:
+        got = MATTE_PROVIDER(ed, k, work, list(frames), size)
+    except Exception as e:                 # a broken matte must not stop the preview or the review
+        adlib.log(f"! legenda × rosto: matte de {k.id} não lido ({type(e).__name__}: {e}); sigo sem ele")
+        return {}
+    return dict(got or {})
+
+
+def take_people(ed, k, work: Path, imgs: dict[int, np.ndarray], frames: list[int], step: int = STEP) -> dict[int, dict | None]:
+    """person_boxes of each frame of one take: the Haar cascade's faces when OpenCV is installed
+    (face.detect_faces), the take's matte when it has one (take_matte) and frame.face as seed."""
+    seed = explicit_face(ed, k)
+    have = [f for f in frames if f in imgs]
+    size = (imgs[have[0]].shape[1], imgs[have[0]].shape[0]) if have else (W // step, H // step)
+    mattes = take_matte(ed, k, work, have, size) if have else {}
+    out = {}
+    for f in frames:
+        if f not in imgs:
+            out[f] = None
+            continue
+        faces = [tuple(v * step for v in b) for b in face.detect_faces(imgs[f])]
+        out[f] = person_boxes(imgs[f], seed, step, faces=faces, matte=mattes.get(f))
+    return out
+
+
+def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = None, sheet: Path | None = None) -> dict:
     """{"checked", "reason"?, "takes": [entry], "lines": [warning]} for the takes with captions.
-    Needs rects (all frames) and <work>/base.mp4; never raises for a missing input."""
+    Needs rects (all frames) and <work>/base.mp4; never raises for a missing input. `sheet`: also
+    write the samples with their boxes there (write_sheet; key "sheet" of the result)."""
     base = work / "base.mp4"
     if rects is None:
         return {"checked": False, "reason": "sem rects.json", "takes": [], "lines": []}
@@ -602,6 +757,8 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
     for k in ed.takes:
         if takes is not None and k.id not in takes:
             continue
+        if getattr(k, "caption_hidden", False):
+            continue                 # takes[].caption.hide: no caption drawn, nothing to check
         caps = caption_frames(rects, int(round(k.out * ed.fps)), int(round(k.out_end * ed.fps)))
         if caps:
             plan.append((k, caps, sample(sorted(caps))))
@@ -610,10 +767,9 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
     except subprocess.CalledProcessError as e:
         return {"checked": False, "reason": f"base.mp4 não decodificado: {e.stderr.decode(errors='replace')[-200:]}",
                 "takes": [], "lines": []}
-    entries, lines, confirmed = [], [], []
+    entries, lines, confirmed, tiles = [], [], [], []
     for k, caps, frames in plan:
-        seed = explicit_face(ed, k)
-        people = {f: person_boxes(imgs[f], seed) if f in imgs else None for f in frames}
+        people = take_people(ed, k, work, imgs, frames)
         plate = None
         e = take_entry(ed, k, caps, people, dests, None)
         if e["infeasible"]:
@@ -630,8 +786,190 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
             confirmed.append(confirmed_line(e, checked, bool(found)))
         else:
             lines += found
-    return {"checked": True, "margin": MARGIN, "safeBand": list(safe_band(dests)), "takes": entries, "lines": lines,
-            "confirmed": confirmed}
+        tiles += sheet_tiles(ed, e, caps, people, imgs)
+    out = {"checked": True, "margin": MARGIN, "safeBand": list(safe_band(dests)), "takes": entries, "lines": lines,
+           "confirmed": confirmed}
+    if sheet is not None and tiles:
+        try:
+            out["sheet"] = str(write_sheet(tiles, Path(sheet)))
+        except (OSError, subprocess.CalledProcessError) as e:     # the sheet is a convenience
+            adlib.log(f"! legenda × rosto: prancha não gravada ({e})")
+    return out
+
+
+# ---------------------------------------------------------------- sheet with the boxes (review.py)
+
+SHEET_COLORS = {"caption": (0, 255, 255), "face": (0, 255, 0), "head": (255, 0, 255), "neck": (255, 165, 0)}
+SHEET_COLS = 6
+
+
+def sheet_tiles(ed, entry: dict, caps: dict[int, list], people: dict[int, dict | None], imgs: dict) -> list[tuple]:
+    """[(label, image, [(kind, box)])] of the samples of one take: the caption box of the frame and
+    the face, head and neck found on it (output px)."""
+    out = []
+    hit = {c["part"] for c in entry["collisions"]}
+    for f in sorted(people):
+        if f not in imgs:
+            continue
+        marks = [("caption", caps[f])] if f in caps else []
+        p = people[f] or {}
+        marks += [(kind, p[kind]) for kind in ("face", "head", "neck") if p.get(kind)]
+        tag = "conferido" if entry.get("faceChecked") else ("AVISO " + " e ".join(sorted(hit)) if hit else "ok")
+        how = p.get("method", "sem rosto") + (" neck est" if p.get("neckEstimated") else "")
+        out.append((f"{entry['take']} #{f} {f / ed.fps:.2f}s {how} {tag}", imgs[f], marks))
+    return out
+
+
+def draw_tile(img: np.ndarray, marks: list[tuple], step: int = STEP) -> np.ndarray:
+    out = np.array(img, dtype=np.uint8, copy=True)
+    for kind, b in marks:
+        face._rect(out, b[0] / step, b[1] / step, b[2] / step, b[3] / step, SHEET_COLORS[kind], t=2)
+    return out
+
+
+def write_sheet(tiles: list[tuple], out: Path, cols: int = SHEET_COLS, pad: int = 6) -> Path:
+    """PNG with every tile (draw_tile) in a grid, its label above it and a colour legend: the boxes
+    the warnings come from, to be checked by eye (Cygana parte1-v2: drawn by hand in ~30 min)."""
+    import re
+    import preview                               # fonts and drawtext escaping; imported late (it imports capface)
+    th, tw = tiles[0][1].shape[:2]
+    label_h = 24
+    cols = max(1, min(cols, len(tiles)))
+    rows = math.ceil(len(tiles) / cols)
+    legend_h = 34
+    sw, sh = cols * (tw + pad) + pad, legend_h + rows * (th + label_h + pad) + pad
+    canvas = np.full((sh, sw, 3), 16, np.uint8)
+    pos = []
+    for i, (_, img, marks) in enumerate(tiles):
+        r, c = divmod(i, cols)
+        x, y = pad + c * (tw + pad), legend_h + r * (th + label_h + pad) + label_h
+        tile = draw_tile(img, marks)[:th, :tw]
+        canvas[y:y + tile.shape[0], x:x + tile.shape[1]] = tile
+        pos.append((x, y - label_h + 4))
+    fo = preview.ff_font(preview.find_font())
+
+    def clean(t):
+        return re.sub(r"[:%\\'\",;\[\]]", " ", t)
+
+    legend = "ciano = legenda   verde = rosto   magenta = cabeca   laranja = pescoco"
+    draws = [f"drawtext={fo}text='{legend}':x=8:y=8:fontsize=16:fontcolor=white"]
+    draws += [f"drawtext={fo}text='{clean(lbl)}':x={x}:y={y}:fontsize=13:fontcolor=white"
+              for (lbl, _, _), (x, y) in zip(tiles, pos)]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{sw}x{sh}", "-i", "-",
+                    "-vf", ",".join(draws), "-frames:v", "1", "-update", "1", str(out)],
+                   input=canvas.tobytes(), capture_output=True, check=True)
+    return out
+
+
+# ---------------------------------------------------------------- strict mode (review.py --strict-caption-face)
+
+def strict_failures(report: dict) -> list[str]:
+    """Why ``review.py --strict-caption-face`` fails: the check did not run, or a take has the
+    caption over the head or the neck without takes[].caption.faceChecked. Being outside the safe
+    band is the safe-zone check's business; a take where no face was found passes (screen takes)."""
+    if not report.get("checked"):
+        return [f"legenda × rosto não conferida ({report.get('reason', 'sem motivo')})"]
+    out = []
+    for e in report.get("takes") or []:
+        if e.get("collisions") and not e.get("faceChecked"):
+            parts = ", ".join(f"{c['part']} {c['start']:.2f}-{c['end']:.2f} s" for c in e["collisions"])
+            out.append(f"{e['take']}: legenda sobre {parts} sem takes[].caption.faceChecked")
+    return out
+
+
+# ---------------------------------------------------------------- punch-in x head (preview.py)
+
+def head_extent(p: dict) -> list[float]:
+    """Head box (output px, NOT clamped to the frame) for the punch-in check: PUNCH_HAIR_UP of the
+    face height above the face (the skin's top is the hairline; HAIR_UP is the caption's safety
+    margin and would warn on every zoom). A face cut by the top edge gets its height from its width."""
+    x0, y0, x1, y1 = (float(v) for v in p["face"])
+    fw, fh = x1 - x0, y1 - y0
+    if y0 <= EDGE:
+        fh = max(fh, FACE_H_PER_W * fw)
+        y0 = y1 - fh
+    return [x0 - HAIR_SIDE * fw, y0 - PUNCH_HAIR_UP * fh, x1 + HAIR_SIDE * fw, y1]
+
+
+def unzoom(box, zoom: float, ref) -> list[float]:
+    """Output box of a take with takes[].zoom back to the plate before the zoom (build.py centres
+    the zoom on frame.face: out = face + (plate - face) * zoom)."""
+    fx, fy = ref
+    return [fx + (box[0] - fx) / zoom, fy + (box[1] - fy) / zoom, fx + (box[2] - fx) / zoom, fy + (box[3] - fy) / zoom]
+
+
+def max_zoom(head, ref) -> float:
+    """Largest zoom centred on `ref` that keeps the (unzoomed) head box inside the 1080x1920 frame;
+    below 1 when the head is already out of it without any zoom."""
+    fx, fy = float(ref[0]), float(ref[1])
+    x0, y0, x1, y1 = head
+    lim = [math.inf]
+    if y0 < fy:
+        lim.append(fy / (fy - y0))
+    if y1 > fy:
+        lim.append((H - fy) / (y1 - fy))
+    if x0 < fx:
+        lim.append(fx / (fx - x0))
+    if x1 > fx:
+        lim.append((W - fx) / (x1 - fx))
+    return min(lim)
+
+
+def punch_entry(k, people: dict[int, dict | None]) -> dict:
+    """Punch-in report of one take with zoom > 1: the head estimated on the zoomed plate (base.mp4),
+    whether the zoom cuts it and the largest zoom that keeps it (rounded down to 0.01)."""
+    zoom, ref = float(k.zoom), k.frame["face"]
+    entry = {"take": k.id, "zoom": zoom, "head": None, "cuts": False, "maxZoom": None, "method": None}
+    found = consistent([p for p in people.values() if p])
+    if not found:
+        return entry
+    head = None
+    for p in found:
+        e = head_extent(p)
+        head = e if head is None else [min(head[0], e[0]), min(head[1], e[1]), max(head[2], e[2]), max(head[3], e[3])]
+    zmax = max_zoom(unzoom(head, zoom, ref), ref)
+    entry.update({"head": [round(v) for v in head], "method": found[0]["method"],
+                  "maxZoom": math.floor(zmax * 100) / 100 if math.isfinite(zmax) else None,
+                  "cuts": head[1] < 0 or head[0] < 0 or head[2] > W or head[3] > H})
+    return entry
+
+
+def punch_lines(entry: dict) -> list[str]:
+    if not entry["cuts"]:
+        return []
+    k, z, hd = entry["take"], entry["zoom"], entry["head"]
+    where = "o topo" if hd[1] < 0 else "um lado"
+    msg = f"punch-in × cabeça: {k} (zoom {z:g}) corta {where} da cabeça (estimada em x {hd[0]}-{hd[2]}, y {hd[1]}-{hd[3]})"
+    m = entry["maxZoom"]
+    if m is not None and m >= 1.0:
+        return [f"{msg}; a escala máxima que a mantém é {m:.2f}: \"zoom\": {m:.2f} no trecho {k} (ou tire o zoom)"]
+    return [f"{msg}; nem sem zoom ela cabe (o bruto ou o frame já cortam): tire o zoom ou reenquadre com takes[].frame"]
+
+
+def punch_in(ed, work: Path) -> dict:
+    """{"checked", "reason"?, "takes": [punch_entry], "lines": [warning]} for the takes whose
+    takes[].zoom is above 1, on SAMPLES frames of <work>/base.mp4 each. Only warns: the render is
+    never changed. Never raises for a missing input."""
+    zoomed = [k for k in ed.takes if float(k.zoom) > 1.0 + 1e-3]
+    if not zoomed:
+        return {"checked": True, "takes": [], "lines": []}
+    base = work / "base.mp4"
+    if not base.exists():
+        return {"checked": False, "reason": "sem base.mp4 (rode --stages base)", "takes": [], "lines": []}
+    plan = [(k, sample(list(range(int(round(k.out * ed.fps)), int(round(k.out_end * ed.fps)))))) for k in zoomed]
+    plan = [(k, fs) for k, fs in plan if fs]
+    try:
+        imgs = decode_frames(base, [fs for _, fs in plan], ed.fps)
+    except subprocess.CalledProcessError as e:
+        return {"checked": False, "reason": f"base.mp4 não decodificado: {e.stderr.decode(errors='replace')[-200:]}",
+                "takes": [], "lines": []}
+    entries, lines = [], []
+    for k, fs in plan:
+        e = punch_entry(k, take_people(ed, k, work, imgs, fs))
+        entries.append(e)
+        lines += punch_lines(e)
+    return {"checked": True, "takes": entries, "lines": lines}
 
 
 def confirmed_line(entry: dict, checked: dict, warned: bool) -> str:
@@ -653,6 +991,8 @@ def caption_bands(ed, rects: dict | None) -> dict[str, tuple[int, int]]:
     if rects is None:
         return out
     for k in ed.takes:
+        if getattr(k, "caption_hidden", False):
+            continue
         caps = caption_frames(rects, int(round(k.out * ed.fps)), int(round(k.out_end * ed.fps)))
         if caps:
             out[k.id] = (int(round(float(np.median([(b[1] + b[3]) / 2 for b in caps.values()])))),
@@ -673,10 +1013,7 @@ def frame_boxes(ed, work: Path, frames: dict[str, list[int]]) -> dict[int, dict]
         return {}
     out = {}
     for tid, fs in frames.items():
-        seed = explicit_face(ed, ed.take(tid))
-        for f in fs:
-            if f in imgs:
-                p = person_boxes(imgs[f], seed)
-                if p:
-                    out[f] = p
+        for f, p in take_people(ed, ed.take(tid), work, imgs, fs).items():
+            if p:
+                out[f] = p
     return out

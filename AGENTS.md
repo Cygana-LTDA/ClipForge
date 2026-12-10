@@ -72,6 +72,8 @@ Current contracts and versions:
 - `clipforge.listening-queue` v1;
 - `clipforge.listening-decisions` v1;
 - `clipforge.vertical-ad-stems` v1;
+- `clipforge.site-scroll` v1 (`renderer/site.cjs` of the `clipforge-vertical-ad` Skill);
+- `clipforge.vertical-ad-sync` v1 (`sync.py` of the `clipforge-vertical-ad` Skill);
 - `clipforge.track-catalog` v1;
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;
