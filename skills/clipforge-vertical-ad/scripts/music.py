@@ -4,6 +4,9 @@
          catalogo.json (clipforge.track-catalog v1; additive fields origin, platforms, approved,
          outroAt). Tracks made by musicgen.py ("Origem: gerada por código" in the note) keep the
          exact BPM / drop / outro the generator wrote in the note; the measurement is only logged.
+         Every entry gets measureCheck (additive): the verdict of assess() on the measurement
+         (concorda / dobra / metade / não aplicável / não verificado / ambíguo / DIVERGE per
+         tempo and drop, plus lowConfidence when only listening can decide).
   apply  rebuild music.wav + mix.wav for another licensed track and remux the already rendered
          video with -c:v copy (no frame is re-encoded)
 
@@ -188,18 +191,31 @@ def refine_tempo(env: np.ndarray, bpm0: float, spread: float = 0.03) -> tuple[fl
     return float(best[1]), float(best[2])
 
 
-def tempo_long_lag(env: np.ndarray, bpm: float, beats: int = 32) -> float:
-    """Alternative tempo estimate: the autocorrelation peak at a lag of `beats` beats (+-4 %).
-    Over 32 beats one envelope frame is ~0.1 % of the lag, so this is precise and does not share
-    the comb search's phase grid. Used only to report agreement, never to replace the tempo."""
+LONG_LAG_WINDOW = 0.012      # +-1.2 % around the lag: keeps out the peaks half a beat / one beat away
+
+
+def tempo_long_lag(env: np.ndarray, bpm: float, beats: int = 32, window: float = LONG_LAG_WINDOW) -> float:
+    """Alternative tempo estimate: the autocorrelation peak at a lag of `beats` beats, refined by
+    parabolic interpolation. Over 32 beats one envelope frame is ~0.1 % of the lag, so this is
+    precise and does not share the comb search's phase grid. Used only to report agreement, never
+    to replace the tempo. NaN when the lag does not fit the track or the maximum sits on the edge of
+    the window (no peak there).
+    The window was +-4 % until 2026-12-10: at 32 beats that holds the peaks at 31 and 33 beats
+    (+-3.1 %), and in half-time grooves (calm-tech) one of them wins: «ACF 32 tempos 95,15» against
+    92,2 BPM in the Cygana Curto, 193,2 against 187,25 in the Parte 1 v2."""
     x = env - env.mean()
     n = 1 << int(np.ceil(np.log2(2 * len(x))))
     f = np.fft.rfft(x, n)
     acf = np.fft.irfft(f * np.conj(f))[:len(x)]
-    lo, hi = int(FPS_ENV * 60 / (bpm * 1.04) * beats), int(FPS_ENV * 60 / (bpm * 0.96) * beats)
-    if hi >= len(acf) or lo >= hi:
+    lo, hi = int(FPS_ENV * 60 / (bpm * (1 + window)) * beats), int(np.ceil(FPS_ENV * 60 / (bpm * (1 - window)) * beats))
+    if hi + 1 >= len(acf) or lo >= hi:
         return float("nan")
-    L = lo + int(np.argmax(acf[lo:hi]))
+    i = lo + int(np.argmax(acf[lo:hi + 1]))
+    if i in (lo, hi):
+        return float("nan")
+    y0, y1, y2 = acf[i - 1], acf[i], acf[i + 1]
+    den = y0 - 2 * y1 + y2
+    L = i + (0.5 * (y0 - y2) / den if den else 0.0)
     return 60 * FPS_ENV * beats / L
 
 
@@ -213,11 +229,17 @@ def jump_curve(level: np.ndarray, rate: float, win: float) -> np.ndarray:
     return sc
 
 
-def plateau_jump(level: np.ndarray, rate: float, duration: float) -> float | None:
+JUMP_WIN = 4.0          # s of level compared on each side of a candidate drop: none is found before 4 s
+DROP_TAIL = 6.0         # s at the end where no drop is searched
+
+
+def plateau_jump(level: np.ndarray, rate: float, duration: float, evidence: dict | None = None) -> float | None:
     """Raw drop time: the largest rise of the mean level (4 s after vs 4 s before) among the points
     whose next 8 s sit on the track's main plateau (>= 75th percentile of 1 s levels - 2 dB).
     The plateau rule is what separates the drop from an intro -> verse rise (Party Pop rises at
-    ~7 s into a quieter verse and only reaches the full section at ~15 s)."""
+    ~7 s into a quieter verse and only reaches the full section at ~15 s).
+    `evidence` (optional) receives jumpDb (the rise at the drop) and secondDb (the best rise at
+    least 2 s away, None without one): how clear the attack is."""
     n8 = int(8 * rate)
     sec = moving_avg(level, rate)
     plateau = np.percentile(sec, 75)
@@ -225,25 +247,31 @@ def plateau_jump(level: np.ndarray, rate: float, duration: float) -> float | Non
     idx = np.arange(len(level))
     end = np.minimum(idx + n8, len(level))
     after8 = (c[end] - c[idx]) / np.maximum(1, end - idx)
-    sc = jump_curve(level, rate, 4.0)
+    sc = jump_curve(level, rate, JUMP_WIN)
     t = idx / rate
-    sc[(after8 < plateau - 2) | (t < 3.0) | (t > duration - 6.0)] = -np.inf
+    sc[(after8 < plateau - 2) | (t < 3.0) | (t > duration - DROP_TAIL)] = -np.inf
     if not np.isfinite(sc).any():
         return None
-    return float(t[int(np.argmax(sc))])
+    i = int(np.argmax(sc))
+    if evidence is not None:
+        other = sc.copy()
+        other[max(0, i - int(2 * rate)):i + int(2 * rate) + 1] = -np.inf
+        evidence.update({"jumpDb": float(sc[i]), "secondDb": float(other.max()) if np.isfinite(other).any() else None})
+    return float(t[i])
 
 
-def detect_drop(mag: np.ndarray, bpm: float, duration: float) -> tuple[float, float, float]:
+def detect_drop(mag: np.ndarray, bpm: float, duration: float, evidence: dict | None = None) -> tuple[float, float, float]:
     """Return (raw drop, beat-aligned drop, kick-grid phase).
     The grid is fitted on the LOW-BAND onsets (kick/bass), not on the full-band flux: in Party Pop
     the full-band grid sits ~0.18 s off the kick, and a drop is felt on the kick. The aligned drop
-    is the first kick-grid beat near the raw time whose hit is as strong as the section after it."""
+    is the first kick-grid beat near the raw time whose hit is as strong as the section after it.
+    `evidence`: see plateau_jump."""
     freqs = np.fft.rfftfreq(2 * (mag.shape[1] - 1), 1 / AN_SR)
     lowp = (mag[:, freqs < 200] ** 2).sum(1)
     low_db = 10 * np.log10(lowp + 1e-9)
     tot_db = 10 * np.log10((mag ** 2).sum(1) + 1e-9)
     lvl = moving_avg(0.5 * low_db + 0.5 * tot_db, 0.1 * FPS_ENV)
-    raw = plateau_jump(lvl, FPS_ENV, duration)
+    raw = plateau_jump(lvl, FPS_ENV, duration, evidence)
     if raw is None:
         raise RuntimeError("no sustained energy rise found (track without a drop?)")
     _, kphase = refine_tempo(onset_envelope(mag[:, freqs < 150]), bpm, spread=0.0)
@@ -265,17 +293,26 @@ def detect_drop(mag: np.ndarray, bpm: float, duration: float) -> tuple[float, fl
     return raw, float(min(grid, key=lambda b: abs(b - raw))), kphase
 
 
-def drop_ebur128(series: list[tuple[float, float]], duration: float) -> float | None:
+EBUR_WARMUP = 0.4       # s: ebur128's first momentary values cover a partial 400 ms window
+
+
+def drop_ebur128(series: list[tuple[float, float]], duration: float, evidence: dict | None = None) -> float | None:
     """Alternative drop estimate from FFmpeg's momentary loudness (400 ms window, 10 Hz): same
     plateau rule, independent decoder/filter. Resolution is ~0.5 s, so it checks the section, not
-    the beat."""
+    the beat. The values before the first full window are left out: they read -70 LUFS and, until
+    2026-12-10, made a "rise" at the first allowed point (3,9 s in almost every generated track)."""
+    series = [s for s in series if s[0] >= EBUR_WARMUP - 1e-6]
     if len(series) < 100:
         return None
     m = np.maximum(np.array([s[1] for s in series]), -70)
     t0 = series[0][0]
-    r = plateau_jump(m, 10.0, duration)
+    r = plateau_jump(m, 10.0, duration - t0, evidence)
     # ebur128 timestamps mark the END of the 400 ms window: shift back half a window
     return None if r is None else float(r + t0 - 0.2)
+
+
+def _r(x: float | None, nd: int) -> float | None:
+    return None if x is None or not np.isfinite(x) else round(float(x), nd)
 
 
 def analyze(path: Path) -> dict:
@@ -285,23 +322,141 @@ def analyze(path: Path) -> dict:
     env = onset_envelope(mag)
     bpm0 = tempo_acf(env)
     bpm, phase = refine_tempo(env, bpm0)
-    raw, drop, kphase = detect_drop(mag, bpm, duration)
+    ev, ev_e = {}, {}
+    raw, drop, kphase = detect_drop(mag, bpm, duration, ev)
     series, _, _ = ebur128(path)
-    drop_alt = drop_ebur128(series, duration)
+    drop_alt = drop_ebur128(series, duration, ev_e)
     return {"duration": round(duration, 3), "bpm": round(bpm, 2), "dropAt": round(drop, 3),
-            "check": {"bpmAcf": round(bpm0, 2), "bpmLongLag": round(tempo_long_lag(env, bpm), 2),
+            "check": {"bpmAcf": round(bpm0, 2), "bpmLongLag": _r(tempo_long_lag(env, bpm, 32), 2),
+                      "bpmLongLag16": _r(tempo_long_lag(env, bpm, 16), 2),
                       "kickPhase": round(kphase, 3), "dropRaw": round(raw, 3),
-                      "dropEbur128": None if drop_alt is None else round(drop_alt, 2)}}
+                      "dropJumpDb": _r(ev.get("jumpDb"), 2), "dropSecondDb": _r(ev.get("secondDb"), 2),
+                      "dropEbur128": _r(drop_alt, 2),
+                      "ebur128JumpDb": _r(ev_e.get("jumpDb"), 2), "ebur128SecondDb": _r(ev_e.get("secondDb"), 2)}}
 
 
-def confidence(m: dict) -> str:
+# Thresholds of assess() (2026-12-10, measured on the generated tracks of 07-09/12 and the
+# synthetic tracks of the tests).
+BPM_TOL = 0.005             # relative: two tempo estimates agree
+DROP_TOL = 0.15             # s: measured drop vs the generator's
+EBUR_TOL = 1.0              # s: STFT raw rise vs ebur128 rise (ebur128 resolution ~0.5 s)
+CLEAR_JUMP_DB = 3.0         # a drop is a clear attack when the level rises at least this much...
+CLEAR_MARGIN_DB = 1.0       # ...and this much more than at any other point 2 s away
+EBUR_CLEAR_MARGIN_DB = 2.0  # ebur128 rises are flatter (LUFS, 400 ms): only this margin makes a disagreement DIVERGE
+LONG_LAG_BEATS = (32, 16)   # the long ACF needs twice its lag after the drop: 32 beats, else 16, else none
+
+
+def _octave(measured: float, ref: float, tol: float = BPM_TOL) -> float | None:
+    """1, 2 or 0.5 when `measured` is `ref` (or its double / half) within `tol`, else None."""
+    for f in (1.0, 2.0, 0.5):
+        if abs(measured / (ref * f) - 1) < tol:
+            return f
+    return None
+
+
+def _clear(jump: float | None, second: float | None, margin: float) -> bool:
+    return jump is not None and jump >= CLEAR_JUMP_DB and (second is None or jump - second >= margin)
+
+
+def assess(m: dict, declared: dict | None = None) -> dict:
+    """Read the measurement of analyze() without false alarms. `declared` = {"bpm", "dropAt"} of a
+    generated track (its note): then the generator is the reference and the measurement only checks.
+
+    Tempo: against the generator, a measurement at 2x or 0.5x is "dobra"/"metade" (the meter caught
+    the off-beats of a half-time groove; the generator's value holds), not a divergence. Without a
+    generator, the comb tempo is checked by the long ACF, which needs twice its lag after the drop:
+    32 beats, else 16 (short tracks), else nothing ("não verificado": a short track is not a doubt).
+    Drop: outside the measurable window (4 s of level on each side, 6 s before the end) or without a
+    clear attack (rise < 3 dB, or barely above other rises) it is "não aplicável". With a generator,
+    the measured drop is compared with it; ebur128 is only reported. Without one, ebur128 confirms
+    the STFT rise; in a short track (< 32 beats after the drop) it is only reported.
+    -> {"bpm", "drop": status, "lowConfidence": bool, "reasons": [...], "text": log line}.
+    lowConfidence marks a measurement that only listening can settle (the catalog keeps its values)."""
     c = m["check"]
-    bpm_ok = np.isfinite(c["bpmLongLag"]) and abs(c["bpmLongLag"] - m["bpm"]) / m["bpm"] < 0.005
-    # ebur128 (400 ms window) locates the section rise, like dropRaw; the beat-aligned dropAt is
-    # then by construction within [-1, +4] beats of dropRaw, so compare the two raw estimates.
-    drop_ok = c["dropEbur128"] is not None and abs(c["dropEbur128"] - c["dropRaw"]) <= 1.0
-    return (f"bpm {'concorda' if bpm_ok else 'DIVERGE'} (ACF curta {c['bpmAcf']}, ACF 32 tempos {c['bpmLongLag']}), "
-            f"drop {'concorda' if drop_ok else 'DIVERGE'} (subida bruta {c['dropRaw']}, ebur128 {c['dropEbur128']})")
+    dur, bpm, drop = float(m["duration"]), float(m["bpm"]), float(m["dropAt"])
+    d_bpm = (declared or {}).get("bpm")
+    d_drop = (declared or {}).get("dropAt")
+    low: list[str] = []
+    ref_drop = float(d_drop) if d_drop is not None else drop
+    post = max(0.0, dur - ref_drop)
+    post_beats = post * float(d_bpm or bpm) / 60
+    short = post_beats < 32 - 0.5
+
+    # ---- tempo
+    # beats at the measured tempo (the lag of tempo_long_lag), half a beat of slack for rounding
+    beats = next((b for b in LONG_LAG_BEATS if post * bpm / 60 >= 2 * b - 0.5), None)
+    ll = c.get("bpmLongLag" if beats == 32 else f"bpmLongLag{beats}") if beats else None
+    ll_ok = ll is not None and abs(ll / bpm - 1) < BPM_TOL
+    if beats is None:
+        ll_txt = f"ACF longa não aplicável: {post_beats:.0f} tempos depois da virada"
+    else:
+        ll_txt = f"ACF {beats} tempos {ll if ll is not None else 'sem pico'}" + (", faixa curta" if beats < 32 else "")
+    if d_bpm:
+        f = _octave(bpm, float(d_bpm))
+        if f == 1.0:
+            b_stat, b_txt = "concorda", f"bpm concorda com o gerador (medido {bpm:.2f}, gerador {d_bpm:g}; {ll_txt})"
+        elif f is not None:
+            b_stat = "dobra" if f == 2.0 else "metade"
+            b_txt = (f"bpm medido em {'dobro' if f == 2.0 else 'metade'} do gerador ({bpm:.2f} = {f:g} x {d_bpm:g}; "
+                     f"vale o do gerador; {ll_txt})")
+        else:
+            b_stat, b_txt = "DIVERGE", f"bpm DIVERGE do gerador (medido {bpm:.2f}, gerador {d_bpm:g}; {ll_txt})"
+            low.append("andamento medido longe do gerador, também no dobro e na metade")
+    elif beats is None:
+        b_stat, b_txt = "não verificado", f"bpm não verificado ({ll_txt}; ACF curta {c['bpmAcf']})"
+    elif ll_ok:
+        b_stat, b_txt = "concorda", f"bpm concorda (ACF curta {c['bpmAcf']}, {ll_txt})"
+    elif ll is None:
+        b_stat, b_txt = "ambíguo", f"bpm ambíguo (ACF curta {c['bpmAcf']}, {ll_txt})"
+        low.append("a ACF longa não tem pico no andamento medido")
+    else:
+        b_stat, b_txt = "DIVERGE", f"bpm DIVERGE (ACF curta {c['bpmAcf']}, {ll_txt})"
+        low.append("as duas medidas de andamento discordam")
+
+    # ---- drop
+    raw, jump, second = c["dropRaw"], c.get("dropJumpDb"), c.get("dropSecondDb")
+    e = c.get("dropEbur128")
+    e_txt = f"ebur128 {e if e is not None else 'sem subida'}" + (" (informativo, faixa curta)" if short and d_drop is None else "")
+    rise = f"subida bruta {raw} s, {jump if jump is not None else '?'} dB"
+    clear = _clear(jump, second, CLEAR_MARGIN_DB)
+    no_attack = f"virada não aplicável: sem ataque claro ({rise}; outra subida de {second} dB)"
+    if d_drop is not None:
+        ok = min(abs(drop - float(d_drop)), abs(raw - float(d_drop))) <= DROP_TOL
+        if not (JUMP_WIN + 0.25 <= ref_drop <= dur - DROP_TAIL):
+            d_stat = "não aplicável"
+            d_txt = (f"virada não aplicável: a do gerador ({ref_drop:g} s) fica fora da janela de medição "
+                     f"(de {JUMP_WIN:g} s até {DROP_TAIL:g} s do fim)")
+        elif ok:
+            d_stat, d_txt = "concorda", f"virada concorda com o gerador (medida {drop} s, gerador {float(d_drop):g} s; {rise}; {e_txt})"
+        elif not clear:
+            d_stat, d_txt = "não aplicável", no_attack
+        else:
+            d_stat, d_txt = "DIVERGE", f"virada DIVERGE do gerador (medida {drop} s, gerador {float(d_drop):g} s; {rise}; {e_txt})"
+            low.append("virada medida longe da do gerador")
+    elif not clear:
+        d_stat, d_txt = "não aplicável", no_attack
+        low.append("virada sem ataque claro: o dropAt medido é só um palpite")
+    elif raw < JUMP_WIN + 0.15:
+        d_stat, d_txt = "ambíguo", f"virada ambígua: {rise}, no limite da janela ({JUMP_WIN:g} s); pode ser anterior"
+        low.append("virada no limite da janela de medição")
+    elif e is not None and abs(e - raw) <= EBUR_TOL:
+        d_stat, d_txt = "concorda", f"virada concorda ({rise}; {e_txt})"
+    elif short or e is None:
+        d_stat, d_txt = "não verificado", f"virada não verificada ({rise}; {e_txt})"
+    elif _clear(c.get("ebur128JumpDb"), c.get("ebur128SecondDb"), EBUR_CLEAR_MARGIN_DB):
+        d_stat, d_txt = "DIVERGE", f"virada DIVERGE ({rise}; {e_txt})"
+        low.append("as duas medidas da virada discordam")
+    else:
+        d_stat, d_txt = "ambíguo", f"virada ambígua ({rise}; {e_txt}, sem subida clara)"
+        low.append("o ebur128 não confirma a virada")
+    text = f"{b_txt}, {d_txt}"
+    if low:
+        text = f"BAIXA CONFIANÇA, decida pela escuta ({'; '.join(low)}): {text}"
+    return {"bpm": b_stat, "drop": d_stat, "lowConfidence": bool(low), "reasons": low, "text": text}
+
+
+def confidence(m: dict, declared: dict | None = None) -> str:
+    return assess(m, declared)["text"]
 
 
 # ---------------------------------------------------------------- licence notes / catalog
@@ -430,7 +585,9 @@ def scan_track(cat: dict, f: Path) -> dict:
         t.update({"duration": duration, "bpm": meta["bpm"], "dropAt": meta["dropAt"], "measuredAt": now_iso()})
         if meta.get("outroAt") is not None:
             t["outroAt"] = meta["outroAt"]
-        check = f"medido: {m['bpm']:.2f} BPM, virada {m['dropAt']:.2f} s; {confidence(m)}" if m else "medição indisponível"
+        a = assess(m, {"bpm": meta["bpm"], "dropAt": meta["dropAt"]}) if m else None
+        t["measureCheck"] = measure_check(m, a)
+        check = f"medido: {m['bpm']:.2f} BPM, virada {m['dropAt']:.2f} s; {a['text']}" if m else "medição indisponível"
         adlib.log(f"{f.name}: gerada por código, {duration:.1f} s, {meta['bpm']} BPM, drop {meta['dropAt']:.3f} s, "
                   f"final {meta.get('outroAt')} s (valores do gerador; {check}); "
                   f"aprovada: {'sim' if t.get('approved') else 'NÃO (ouvir antes de usar)'}")
@@ -438,10 +595,22 @@ def scan_track(cat: dict, f: Path) -> dict:
         if m is None:
             raise RuntimeError(f"{f}: no measurement and no declared BPM/drop")
         t.update({"duration": m["duration"], "bpm": m["bpm"], "dropAt": m["dropAt"], "measuredAt": now_iso()})
+        a = assess(m)
+        t["measureCheck"] = measure_check(m, a)
         adlib.log(f"{f.name}: {m['duration']:.1f} s, {m['bpm']:.2f} BPM, drop {m['dropAt']:.2f} s "
-                  f"(fase do bumbo {m['check']['kickPhase']:.3f}); {confidence(m)}; "
+                  f"(fase do bumbo {m['check']['kickPhase']:.3f}); {a['text']}; "
                   f"licença: {t.get('licenseNote') or 'NENHUMA (não aplicável)'}")
     return t
+
+
+def measure_check(m: dict | None, a: dict | None) -> dict:
+    """Catalog field measureCheck (additive, v1): the verdict of assess() and the measured values.
+    For a generated track bpm/dropAt of the entry stay the generator's; this only records the check."""
+    if m is None or a is None:
+        return {"bpm": "não aplicável", "drop": "não aplicável", "lowConfidence": False, "reasons": [],
+                "measured": None, "text": "medição indisponível"}
+    return {"bpm": a["bpm"], "drop": a["drop"], "lowConfidence": a["lowConfidence"], "reasons": a["reasons"],
+            "measured": {"bpm": m["bpm"], "dropAt": m["dropAt"]}, "text": a["text"]}
 
 
 def cmd_scan(args) -> int:
