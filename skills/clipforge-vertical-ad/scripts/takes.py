@@ -9,7 +9,10 @@ For each START:END range (seconds in the raw file, give ~0.5 s of slack around t
   presenter looks at the camera, and measures mouth motion per word when the face is known.
 
 Face (see face.py): ``--face x,y`` > ``--edit edit.json`` (frame.face) > the face in
-``<work>/speakers.json`` for the same source > heuristic detection > the legacy fixed crop.
+``<work>/speakers.json`` for the same source > automatic detection (OpenCV's Haar cascade when the
+optional opencv-python-headless is in the .venv, else the skin heuristic, which centred the IRISAC
+09/12 strips on a tattooed forearm) > the legacy fixed crop. Each range logs where its strip is
+centred and which detector found it.
 Threshold: ``--threshold`` > ``<work>/speakers.json`` for the same source (v1, or a legacy v0 map
 re-decided from its word levels by legacy_map; its threshold when
 split, else its floor: a one-voice take only flags words below the floor) > -27 dB.
@@ -138,6 +141,14 @@ def range_face(args, fc: dict, smap: dict | None, t0: float, t1: float, auto=Non
     return auto(args.source, max(0.0, t0 - 2.0), t1 + 2.0) or {"x": None, "y": None, "method": "none"}
 
 
+def face_label(f: dict) -> str:
+    """'face 540,700 auto/haar' for the log: where a strip is centred and who said so."""
+    if f.get("x") is None:
+        return "sem rosto: recorte fixo antigo"
+    how = f.get("method", "?") + (f"/{f['detector']}" if f.get("detector") else "")
+    return f"rosto {f['x']:.0f},{f['y']:.0f} {how}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("source")
@@ -151,7 +162,7 @@ def main():
     ap.add_argument("--face", default=None, help="x,y of the face in the decoded (rotated) raw frame")
     ap.add_argument("--edit", default=None, help="edit.json whose frame.face locates the face (per range: the take it overlaps)")
     ap.add_argument("--take", default=None, help="with --edit: use this take's frame for every range")
-    ap.add_argument("--no-auto-face", action="store_true", help="do not run the heuristic face detection")
+    ap.add_argument("--no-auto-face", action="store_true", help="do not run the automatic face detection (Haar or skin heuristic)")
     ap.add_argument("--strip-frac", type=float, default=None, help="gaze strip side as a fraction of the frame height")
     ap.add_argument("--no-motion", action="store_true", help="skip the mouth-motion measurement")
     args = ap.parse_args()
@@ -224,7 +235,7 @@ def main():
             adlib.log(f"   speech {item['onset']}-{item['offset']}  -> suggested take {item['suggestStart']}-{item['suggestEnd']}")
         for wmsg in item.get("warnings", []) + ([item["warning"]] if "warning" in item else []):
             adlib.log("   ! " + wmsg)
-        adlib.log(f"   gaze strip: {strip}")
+        adlib.log(f"   gaze strip: {strip} ({face_label(rfc)})")
     (work / "takes.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
