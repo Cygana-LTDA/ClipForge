@@ -166,7 +166,7 @@ def free_box(box, dests) -> dict:
     interval of that band left by the side zones and action columns, the one that overlaps the
     box most), "clipped": the box's band went past yFree}. 2026-12-09 (IRISAC «O desconto das
     duas»): the panel took three previews to fit because the preview said what it hit, not which
-    rectangle was free at that height («em y 860-1240: x 120-760»). template/optin/fitsafe.js
+    rectangle was free at that height («em y 860-1240: x 120-760»). renderer/fitsafe.js
     (scenes.fitSafe) applies the same rule in the page."""
     x0, y0, x1, y1 = box
     rects = [r for _, _, r in unsafe_rects(dests)]

@@ -475,6 +475,37 @@ def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
     return html
 
 
+SAFE_SCRIPTS = '<script src="safe.js"></script>\n<script src="fitsafe.js"></script>\n'
+TIMELINE_TAG = '<script src="timeline.js"></script>'
+
+
+def inject_fit_safe(html: str) -> str:
+    """scenes.fitSafe: load safe.js (window.SAFE) and fitsafe.js after the scene library, right
+    before the video's timeline.js, which is where the cards are created and rendered."""
+    if TIMELINE_TAG not in html:
+        raise ValueError("template overlay.html has no timeline.js script tag: cannot load fitsafe.js")
+    return html.replace(TIMELINE_TAG, SAFE_SCRIPTS + TIMELINE_TAG, 1)
+
+
+def stage_fit_safe(ed: adlib.Edit, ov: Path) -> bool:
+    """scenes.fitSafe (opt-in, 2026-12-10): the Scenes cards stay in the safe area of the edit's
+    destinations (renderer/fitsafe.js, the zones.free_box rule). Writes safe.js, copies fitsafe.js
+    and loads both in overlay.html; without the field both files are removed (an overlay folder
+    reused after turning it off must hash like a fresh one) and the page is the template's."""
+    import zones
+    files = (ov / "safe.js", ov / "fitsafe.js")
+    if (ed.data.get("scenes") or {}).get("fitSafe") is not True:
+        for f in files:
+            f.unlink(missing_ok=True)
+        return False
+    rects = [list(r) for _, _, r in zones.unsafe_rects(zones.destinations_of(ed))]
+    adlib.write_js(files[0], "SAFE", {"w": zones.W, "h": zones.H, "zones": rects})
+    shutil.copy2(adlib.SKILL_DIR / "renderer" / "fitsafe.js", files[1])
+    page = ov / "overlay.html"
+    page.write_text(inject_fit_safe(page.read_text(encoding="utf-8")), encoding="utf-8")
+    return True
+
+
 LOGO_DEFAULT = "vertical"
 # Appended to brand.css when the template's logo is a variant (edit.json `logo` or brand.json
 # logos.onDark): on 01/12 the all-red logo lost contrast over the template's red glows, and on 07/12
@@ -563,6 +594,8 @@ def stage_overlay(ed: adlib.Edit, work: Path):
     if scene_html is not None or o.get("css"):
         page = ov / "overlay.html"
         page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
+    if stage_fit_safe(ed, ov):
+        adlib.log("scenes.fitSafe: os cards da biblioteca de Scenes ficam na área segura dos destinos")
     if (d.get("captions") or {}).get("fitSafe") is True:
         # Opt-in only: without captions.fitSafe the caption groups (and every approved render) stay
         # exactly as the words stage wrote them; preview/review then only warn and suggest the break.
