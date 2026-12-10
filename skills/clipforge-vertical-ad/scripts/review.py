@@ -113,14 +113,155 @@ ELISIONS = (
 _VARIANTS = sorted(((var, canon) for canon, var in ELISIONS), key=lambda p: -len(p[0]))
 
 
-def norm_tokens(text: str) -> list[str]:
-    """Normalised words of a caption or transcript ('|' and '*' marks and punctuation removed)."""
-    out = []
-    for raw in text.replace("|", " ").replace("*", " ").split():
-        t = adlib.norm(raw)
-        if t:
-            out.append(t)
+# ---------------------------------------------------------------- numbers (pt-BR)
+# The caption writes "30", "R$ 1.500" and "30%"; Whisper writes "trinta" or "30" as it likes. Both
+# sides are spelled out before the comparison, so a number in digits is never a divergence by
+# itself (IRISAC 09/12: R5 "Dá 30." x "dá... trinta" was an automatic PROBLEM, similarity 0.12).
+
+_UNITS = ("zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze",
+          "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove")
+_TENS = ("", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa")
+_HUNDREDS = ("", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+             "oitocentos", "novecentos")
+_SCALES = ((10 ** 9, "bilhão", "bilhões"), (10 ** 6, "milhão", "milhões"), (1000, "mil", "mil"))
+# Spoken variants of number words mapped to the form spell_number writes (gender, spelling).
+NUMBER_VARIANTS = {"duas": "dois", "uma": "um", "quatorze": "catorze", "cinqüenta": "cinquenta",
+                   **{h[:-2] + "as": h for h in _HUNDREDS[2:]}}
+SCALE_WORDS = frozenset({"mil", "milhão", "milhões", "bilhão", "bilhões"})
+_PUNCT_L = "\"'«“‘(¿¡["
+_PUNCT_R = ".,;:!?…\"'»”’)]"
+_THOUSANDS = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$")
+_PLAIN = re.compile(r"^\d+(?:,\d+)?$")
+_HOURS = re.compile(r"^(\d{1,2})h$", re.I)
+
+
+def _below_1000(n: int) -> list[str]:
+    if n < 20:
+        return [_UNITS[n]]
+    if n == 100:
+        return ["cem"]
+    c, r = divmod(n, 100)
+    out = [_HUNDREDS[c]] if c else []
+    if r:
+        if out:
+            out.append("e")
+        if r < 20:
+            out.append(_UNITS[r])
+        else:
+            t, u = divmod(r, 10)
+            out += [_TENS[t]] + (["e", _UNITS[u]] if u else [])
     return out
+
+
+def spell_number(n: int) -> list[str]:
+    """Words of a whole number in pt-BR, 0 to 999 999 999 999 ("mil e quinhentos",
+    "dois mil e vinte e três", "um milhão e cem"). Masculine forms; "e" joins the last group
+    when it is under 100 or a round hundred, as it is spoken."""
+    if n < 1000:
+        return _below_1000(n)
+    out, rest = [], n
+    for size, one, many in _SCALES:
+        q, rest = divmod(rest, size)
+        if q:
+            out += ([] if (q == 1 and size == 1000) else spell_number(q)) + [one if q == 1 else many]
+    if rest:
+        if rest < 100 or rest % 100 == 0:
+            out.append("e")
+        out += _below_1000(rest)
+    return out
+
+
+def _number_value(piece: str) -> tuple[int, str | None] | None:
+    """(whole part, decimal digits or None) of '30', '1.500', '2,5', '1.500,00'; None otherwise."""
+    if _THOUSANDS.match(piece) or _PLAIN.match(piece):
+        whole, _, dec = piece.replace(".", "").partition(",")
+        if len(whole) > 12:
+            return None
+        return int(whole), (dec or None)
+    return None
+
+
+def _spell_value(whole: int, dec: str | None) -> list[str]:
+    out = spell_number(whole)
+    if dec is not None and int(dec):
+        out += ["vírgula"] + spell_number(int(dec))
+    return out
+
+
+def _money(whole: int, dec: str | None, scale: list[str]) -> list[str]:
+    """R$ amounts as spoken: "um real", "dois reais", "mil reais", "dois milhões de reais",
+    "um real e cinquenta centavos", "cinquenta centavos" (scale = a "mil"/"milhões" written after
+    the number in the caption)."""
+    cents = int(dec[:2].ljust(2, "0")) if dec else 0
+    out = []
+    if whole or not cents:
+        out = spell_number(whole) + scale
+        if scale and scale[-1] != "mil":
+            out += ["de", "reais"]
+        else:
+            out.append("real" if whole == 1 and not scale else "reais")
+    if cents:
+        out += (["e"] if out else []) + spell_number(cents) + ["centavo" if cents == 1 else "centavos"]
+    return out
+
+
+def _clean(piece: str) -> str:
+    return piece.lstrip(_PUNCT_L).rstrip(_PUNCT_R)
+
+
+def spoken_tokens(raws: list[str]) -> list[tuple[int, str]]:
+    """(index of the raw word, normalised token) for a list of raw words (caption tokens or Whisper
+    words; a raw word with spaces is split). Numbers are spelled out: '30' -> trinta, '1.500' -> mil e
+    quinhentos, 'R$ 30' / 'R$30' -> trinta reais, '30%' / '30 %' -> trinta por cento, '19h' ->
+    dezenove horas; feminine and variant number words map to the same forms ('duas' -> dois).
+    Everything else goes through adlib.norm, as before."""
+    pieces = [(i, p) for i, raw in enumerate(raws) for p in raw.split()]
+    out: list[tuple[int, str]] = []
+
+    def emit(i, words):
+        for w in words:
+            t = adlib.norm(w)
+            if t:
+                out.append((i, NUMBER_VARIANTS.get(t, t)))
+
+    n = 0
+    while n < len(pieces):
+        i, p = pieces[n]
+        core, money = _clean(p), False
+        if core.upper().startswith("R$"):
+            rest = core[2:]
+            if not rest and n + 1 < len(pieces) and _number_value(_clean(pieces[n + 1][1])):
+                n += 1
+                i, p = pieces[n]
+                rest = _clean(p)
+            if _number_value(rest):
+                core, money = rest, True
+        pct = core.endswith("%")
+        val = _number_value(core[:-1] if pct else core)
+        if val is None:
+            hours = _HOURS.match(core)
+            emit(i, spell_number(int(hours.group(1))) + ["horas"] if hours else [p])
+            n += 1
+            continue
+        whole, dec = val
+        nxt = _clean(pieces[n + 1][1]).lower() if n + 1 < len(pieces) else ""
+        if money:
+            scale = []
+            if nxt in SCALE_WORDS:
+                scale, n = [nxt], n + 1
+            emit(i, _money(whole, dec, scale))
+        else:
+            if not pct and nxt == "%":
+                pct, n = True, n + 1
+            emit(i, _spell_value(whole, dec) + (["por", "cento"] if pct else []))
+        n += 1
+    return out
+
+
+def norm_tokens(text: str) -> list[str]:
+    """Normalised words of a caption or transcript ('|' and '*' marks and punctuation removed,
+    numbers spelled out: spoken_tokens)."""
+    return [t for _, t in spoken_tokens(text.replace("|", " ").replace("*", " ").split())]
 
 
 def canonical(tokens: list[str]) -> list[str]:
@@ -455,7 +596,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         # Each take alone: one pass over the whole voice.wav skipped the AtomX hook after 2 s of
         # intro silence and raised a false alarm.
         exp_raw = adlib.parse_marked_text(k.text)
-        exp_words = [{"text": t["text"], "norm": adlib.norm(t["text"]), "i": i} for i, t in enumerate(exp_raw) if adlib.norm(t["text"])]
+        # one entry per spoken token: "R$ 1.500" is 4 tokens that keep the index of their caption word
+        exp_words = [{"text": exp_raw[i]["text"], "norm": tok, "i": i} for i, tok in spoken_tokens([t["text"] for t in exp_raw])]
         exp = [w["norm"] for w in exp_words]
         i0 = int(round(max(0.0, k.out - TAKE_PAD) * sr))
         clip = TakeClip(a[i0:int(round((k.out_end + TAKE_PAD) * sr))], sr, rv, take_identity(k))
@@ -478,7 +620,7 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         if bad:
             problems.append(f"take {k.id}: voice differs from the approved text (similarity {cmp['similarityElided']:.2f}; dictation or wrong take?)")
         adlib.log(f"take {k.id} {k.out:6.2f}-{k.out_end:6.2f} sim {cmp['similarity']:.2f} / elided {cmp['similarityElided']:.2f}\n"
-                  f"   expected: {' '.join(w['text'] for w in exp_words)}\n   heard   : {' '.join(w['text'] for w in ww)}")
+                  f"   expected: {' '.join(_unique_text(exp_words))}\n   heard   : {' '.join(w['text'] for w in ww)}")
         for dif in cmp["diffs"]:
             e1, e2 = dif["e"]; h1, h2 = dif["h"]
             times = []
@@ -488,14 +630,14 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             times += [x for w in heard_words[h1:h2] for x in (w["start"], w["end"])]
             st = max(k.out, min(times) - ITEM_CONTEXT) if times else k.out
             en = min(k.out_end, max(times) + ITEM_CONTEXT) if times else k.out_end
-            expected = " ".join(w["text"] for w in exp_words[e1:e2])
+            expected = " ".join(_unique_text(exp_words[e1:e2]))
             heard_t = " ".join(_dedupe_text(heard_words[h1:h2]))
             note = ("elisão conhecida: confirme ouvindo; não é problema automático" if dif["kind"] == "elision"
                     else "retranscrição diverge da legenda")
             items.append({"kind": dif["kind"], "take": k.id, "start": round(st, 2), "end": round(en, 2),
                           "expected": expected, "heard": heard_t, "note": note})
         takes.append({"id": k.id, "out": round(k.out, 3), "end": round(k.out_end, 3),
-                      "expected": " ".join(w["text"] for w in exp_words), "heard": " ".join(w["text"] for w in ww),
+                      "expected": " ".join(_unique_text(exp_words)), "heard": " ".join(w["text"] for w in ww),
                       "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad})
     ratio = similarity(all_exp, all_heard)
     report["voiceSimilarity"] = round(ratio, 3)
@@ -633,10 +775,20 @@ def _decode_take(clip: TakeClip, silence: float, s0: float, k, hot: str, lang: s
     for w in ww:
         w["start"] += s0 - silence; w["end"] += s0 - silence
     ww = [w for w in words_in_take(ww, k.out, k.out_end) if adlib.norm(w["text"])]
-    heard_words = []
-    for w in ww:      # one Whisper "word" can hold two tokens ("e-mail" is one, "19h" too)
-        heard_words += [{**w, "norm": t} for t in norm_tokens(w["text"])]
+    # one Whisper "word" can hold several tokens ("1.500" spelled out); the words are read as one
+    # sequence, so "R$" and "30" in two Whisper words are still "trinta reais"
+    heard_words = [{**ww[i], "norm": t} for i, t in spoken_tokens([w["text"] for w in ww])]
     return ww, heard_words
+
+
+def _unique_text(words: list[dict]) -> list[str]:
+    """Caption text of expected tokens, one entry per caption word ("R$ 1.500", spelled as several
+    tokens, is shown once)."""
+    out, last = [], None
+    for w in words:
+        if w["i"] != last:
+            out.append(w["text"]); last = w["i"]
+    return out
 
 
 def _dedupe_text(words: list[dict]) -> list[str]:
