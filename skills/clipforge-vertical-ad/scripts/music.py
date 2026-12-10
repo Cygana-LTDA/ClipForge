@@ -316,7 +316,29 @@ def _r(x: float | None, nd: int) -> float | None:
     return None if x is None or not np.isfinite(x) else round(float(x), nd)
 
 
-def analyze(path: Path) -> dict:
+DECLARED_SEARCH = 0.3   # s: the rise at a declared drop is the best rise within this distance of it
+
+
+def rise_at(mag: np.ndarray, at: float) -> float | None:
+    """Subida de nível (dB, 4 s depois contra 4 s antes, a mesma medida do plateau_jump, sem a regra do
+    platô) no ponto de maior subida a até DECLARED_SEARCH s de `at`. None fora da janela de medição.
+    Serve para conferir a virada declarada pelo gerador quando a maior subida da faixa é outra seção
+    (a entrada do groove numa virada tardia: «virada 6,97 s» no IRISAC de 10/12/2026, gerador 19 s)."""
+    freqs = np.fft.rfftfreq(2 * (mag.shape[1] - 1), 1 / AN_SR)
+    low_db = 10 * np.log10((mag[:, freqs < 200] ** 2).sum(1) + 1e-9)
+    tot_db = 10 * np.log10((mag ** 2).sum(1) + 1e-9)
+    lvl = moving_avg(0.5 * low_db + 0.5 * tot_db, 0.1 * FPS_ENV)
+    sc = jump_curve(lvl, FPS_ENV, JUMP_WIN)
+    i0, i1 = max(0, int((at - DECLARED_SEARCH) * FPS_ENV)), int((at + DECLARED_SEARCH) * FPS_ENV) + 1
+    seg = sc[i0:min(i1, len(sc))]
+    seg = seg[np.isfinite(seg)]
+    return float(seg.max()) if len(seg) else None
+
+
+def analyze(path: Path, declared_drop: float | None = None) -> dict:
+    """Medição de andamento e virada. Com `declared_drop` (a virada do gerador, na nota da faixa),
+    `check.declaredRiseDb` traz a subida de nível nesse ponto (rise_at), que o assess() usa quando a
+    maior subida da faixa cai em outra seção."""
     duration = probe_duration(path)
     a = decode_mono(path)
     mag = stft_mag(a)
@@ -327,8 +349,9 @@ def analyze(path: Path) -> dict:
     raw, drop, kphase = detect_drop(mag, bpm, duration, ev)
     series, _, _ = ebur128(path)
     drop_alt = drop_ebur128(series, duration, ev_e)
+    extra = {} if declared_drop is None else {"declaredRiseDb": _r(rise_at(mag, float(declared_drop)), 2)}
     return {"duration": round(duration, 3), "bpm": round(bpm, 2), "dropAt": round(drop, 3),
-            "check": {"bpmAcf": round(bpm0, 2), "bpmLongLag": _r(tempo_long_lag(env, bpm, 32), 2),
+            "check": {**extra, "bpmAcf": round(bpm0, 2), "bpmLongLag": _r(tempo_long_lag(env, bpm, 32), 2),
                       "bpmLongLag16": _r(tempo_long_lag(env, bpm, 16), 2),
                       "kickPhase": round(kphase, 3), "dropRaw": round(raw, 3),
                       "dropJumpDb": _r(ev.get("jumpDb"), 2), "dropSecondDb": _r(ev.get("secondDb"), 2),
@@ -423,12 +446,20 @@ def assess(m: dict, declared: dict | None = None) -> dict:
     no_attack = f"virada não aplicável: sem ataque claro ({rise}; outra subida de {second} dB)"
     if d_drop is not None:
         ok = min(abs(drop - float(d_drop)), abs(raw - float(d_drop))) <= DROP_TOL
+        at_declared = c.get("declaredRiseDb")
         if not (JUMP_WIN + 0.25 <= ref_drop <= dur - DROP_TAIL):
             d_stat = "não aplicável"
             d_txt = (f"virada não aplicável: a do gerador ({ref_drop:g} s) fica fora da janela de medição "
                      f"(de {JUMP_WIN:g} s até {DROP_TAIL:g} s do fim)")
         elif ok:
             d_stat, d_txt = "concorda", f"virada concorda com o gerador (medida {drop} s, gerador {float(d_drop):g} s; {rise}; {e_txt})"
+        elif at_declared is not None and at_declared >= CLEAR_JUMP_DB:
+            # a maior subida é outra seção (a entrada do groove antes de uma virada tardia), mas no
+            # ponto declarado também há um ataque claro: a virada do gerador está lá
+            d_stat = "concorda"
+            d_txt = (f"virada concorda com o gerador (subida de {at_declared:g} dB em {float(d_drop):g} s; a maior "
+                     f"subida, {raw} s com {jump if jump is not None else '?'} dB, é uma seção anterior, "
+                     f"como a entrada do groove; {e_txt})")
         elif not clear:
             d_stat, d_txt = "não aplicável", no_attack
         else:
@@ -565,7 +596,7 @@ def scan_track(cat: dict, f: Path) -> dict:
     meta = parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {"origin": None}
     generated = meta.get("origin") == "generated"
     try:
-        m = analyze(f)
+        m = analyze(f, meta.get("dropAt") if generated else None)
     except RuntimeError:
         if not generated:
             raise

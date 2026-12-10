@@ -23,3 +23,7 @@ Para reaproveitar a dissolução, o deslize de entrada ou a tipografia de títul
 ## Operar pela API
 
 Use a [referência da API de composição](references/motion-api.md) para montar e aplicar o documento, anexar arquivos, tirar o PNG de um quadro, acompanhar o job e baixar os cards. Preserve o documento atual ao ajustar uma camada. Conflitos de revisão pedem uma nova leitura e reaplicação apenas das mudanças solicitadas.
+
+## Montar por script
+
+Para um carrossel do padrão de motion da Lotus, que tem 9:16 com trilha e feed 4:5 mudo, comece pelo `scripts/exemplo_carrossel.py`. O módulo comum `scripts/motion_base.py` cuida da API, das camadas, dos componentes de marca, da tabela de tempos, do render e da pasta de entrega em `Clips\Prontos`. Depois do render, confira o resultado com `scripts/verificar.py`. O fluxo, as regras de tempo e a organização da pasta estão na [referência dos scripts](references/scripts.md).
