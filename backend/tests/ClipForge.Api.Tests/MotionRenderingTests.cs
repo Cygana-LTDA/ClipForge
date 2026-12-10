@@ -102,13 +102,28 @@ public sealed class MotionRenderingTests
     }
 
     [RepositoryFact]
+    public void Urbanist_ordinals_drawn_as_plain_letters_block_the_render()
+    {
+        var tools = new MotionTools(Sandbox.Root()!);
+        // «5º LUGAR» came out as «5o LUGAR» in the IRISAC carousel of 10/12/2026: the glyph exists but is an «o».
+        var ranking = Document([Text("Ranking", "Urbanist", "5º LUGAR\n1ª vez")], []);
+        Assert.Equal([("Ranking", "Urbanist", "º", "o"), ("Ranking", "Urbanist", "ª", "a")],
+            MotionFontCoverage.Find(ranking, tools).Select(glyph => (glyph.Layer, glyph.Family, glyph.Character, glyph.DrawnAs)));
+        var error = Assert.Throws<ArgumentException>(() => MotionFontCoverage.Require(ranking, tools));
+        Assert.StartsWith("Render bloqueado: a camada “Ranking” usa «º» (U+00BA), «ª» (U+00AA), que a fonte “Urbanist” desenha como «o», «a» comum", error.Message);
+
+        // Exo 2 draws real raised ordinals.
+        Assert.Empty(MotionFontCoverage.Find(Document([Text("Ranking", "Exo 2", "5º LUGAR\n1ª vez")], []), tools));
+    }
+
+    [RepositoryFact]
     public async Task Missing_glyph_blocks_export_and_frame_before_any_job_or_chromium()
     {
         using var sandbox = new Sandbox();
         var store = sandbox.Store();
         var renderer = sandbox.Renderer(store);
         var tools = new MotionTools(Sandbox.Root()!);
-        var ranking = Text("Ranking", "Urbanist", "5º LUGAR\nNº 1");
+        var ranking = Text("Ranking", "Urbanist", "QUINTO LUGAR\nTOP 1 · ç");
         var project = await store.CreateAsync("Glifos", Document([ranking], []), default);
         Assert.Empty(MotionFontCoverage.Find((await store.GetAsync(project.Project.Id, default)).Document, tools));
 

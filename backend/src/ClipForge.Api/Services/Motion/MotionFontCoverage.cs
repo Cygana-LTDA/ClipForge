@@ -6,8 +6,9 @@ using ClipForge.Core;
 
 namespace ClipForge.Api.Services.Motion;
 
-/// <summary>A character of a text or pill layer that the layer's brand font does not draw.</summary>
-public sealed record MotionMissingGlyph(string Layer, string Family, string Character);
+/// <summary>A character of a text or pill layer that the layer's brand font does not draw, or draws as
+/// another letter (<paramref name="DrawnAs"/>).</summary>
+public sealed record MotionMissingGlyph(string Layer, string Family, string Character, string? DrawnAs = null);
 
 /// <summary>Checks the text of each layer against the character map of its brand font. Chromium
 /// would draw an uncovered character in a fallback font, the same silent swap a missing font
@@ -15,6 +16,15 @@ public sealed record MotionMissingGlyph(string Layer, string Family, string Char
 public static class MotionFontCoverage
 {
     private static readonly ConcurrentDictionary<string, (DateTime Stamp, HashSet<int> Codes)> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Glyphs a brand font maps but draws as a plain letter. In the kit's Urbanist the ordinals
+    /// «º» and «ª» are composites of «o» and «a» with no raise or reduction, so «5º LUGAR» reads «5o LUGAR»
+    /// (IRISAC carousel of 10/12/2026). The cmap alone cannot tell them apart.</summary>
+    private static readonly Dictionary<(string Family, int Code), string> Disguised = new()
+    {
+        [("Urbanist", 0x00BA)] = "o",
+        [("Urbanist", 0x00AA)] = "a",
+    };
 
     /// <summary>Characters not covered by the font of their layer. Arial is a system font and is not checked;
     /// a family whose file is missing is left to the missing-font error.</summary>
@@ -31,8 +41,10 @@ public static class MotionFontCoverage
             foreach (var rune in layer.Text.Normalize(NormalizationForm.FormC).EnumerateRunes().Distinct())
             {
                 // Line breaks and other spaces become separators when the painter wraps the lines.
-                if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune) || codes.Contains(rune.Value)) continue;
-                missing.Add(new(layer.Name, layer.FontFamily, rune.ToString()));
+                if (Rune.IsControl(rune) || Rune.IsWhiteSpace(rune)) continue;
+                if (!codes.Contains(rune.Value)) missing.Add(new(layer.Name, layer.FontFamily, rune.ToString()));
+                else if (Disguised.TryGetValue((layer.FontFamily, rune.Value), out var drawnAs))
+                    missing.Add(new(layer.Name, layer.FontFamily, rune.ToString(), drawnAs));
             }
         }
         return missing.ToArray();
@@ -43,12 +55,14 @@ public static class MotionFontCoverage
     {
         var missing = Find(document, tools);
         if (missing.Length == 0) return;
-        var details = missing.GroupBy(glyph => (glyph.Layer, glyph.Family)).Take(3).Select(group =>
+        var details = missing.GroupBy(glyph => (glyph.Layer, glyph.Family, Disguised: glyph.DrawnAs is not null)).Take(3).Select(group =>
             $"a camada “{group.Key.Layer}” usa {string.Join(", ", group.Select(glyph => Describe(glyph.Character)))}, " +
-            $"{(group.Count() == 1 ? "que não existe" : "que não existem")} na fonte “{group.Key.Family}”");
+            (group.Key.Disguised
+                ? $"que a fonte “{group.Key.Family}” desenha como {string.Join(", ", group.Select(glyph => $"«{glyph.DrawnAs}»"))} comum"
+                : $"{(group.Count() == 1 ? "que não existe" : "que não existem")} na fonte “{group.Key.Family}”"));
         var more = missing.Select(glyph => glyph.Layer).Distinct().Count() > 3 ? " Há outras camadas com o mesmo problema." : "";
         throw new ArgumentException("Render bloqueado: " + string.Join("; ", details) +
-            ". O navegador desenharia o caractere com outra fonte. Troque o caractere ou a fonte da camada." + more);
+            ". O navegador desenharia o caractere com outra fonte ou como outra letra. Troque o caractere (no ordinal, escreva por extenso ou só o número) ou a fonte da camada." + more);
     }
 
     private static string Describe(string character) =>
