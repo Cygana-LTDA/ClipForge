@@ -6,7 +6,10 @@
 - compare.png: reference frames next to ours at --compare times (optional);
 - loudness/true peak, frame count, BT.709 tags;
 - voice: every take is re-transcribed ON ITS OWN (window out..out_end of voice.wav) and diffed
-  against its approved text. Known spoken elisions (pra/para, "usa assim"/"usa sim", short
+  against its approved text. Numbers are spelled out on both sides (spoken_tokens). Heard words
+  25 dB or more under the median word level of the take (raw audio) are background voice: they
+  leave the comparison and are listed apart (takes[].background, voiceBackground; a warning when
+  the caption carries one). Known spoken elisions (pra/para, "usa assim"/"usa sim", short
   articles/prepositions) are not problems but go to the listening queue. The recognition is
   cached by the hash of the exact voice.wav samples of the take (shared cache, media_cache.py):
   a caption-only change redoes the comparison without Whisper, and a new cut or new audio
@@ -93,6 +96,12 @@ WHISPER_SILENCES = (0.5, 0.0)
 ITEM_CONTEXT = 0.3             # seconds added around a caption/elision item for playback
 EDGE_WINDOW = 0.25             # off-camera speech closer than this to a cut becomes a cut-edge item
 EDGE_STEP = 0.05               # envelope step for the cut-edge check (dictation onsets are ~50 ms)
+# Background voice (Cygana react 07/12): the director's «Localização», at -54 dB, went into
+# Sabrina's line. Heard words this far under the median word level of the take are «fundo».
+BACKGROUND_DB = 25.0
+BACKGROUND_STEP = 0.01         # envelope step of the word levels
+BACKGROUND_MIN_WORDS = 3       # fewer heard words: no median to compare with
+BACKGROUND_SLACK = 0.15        # s around a background word where its caption token is looked for
 
 # ---------------------------------------------------------------- caption comparison (pure)
 
@@ -613,6 +622,18 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             if not cmp["diffs"]:
                 break
         ww, heard_words, cmp = best
+        bg = background_of_take(k, ww, a, sr, rv)
+        if bg["words"]:
+            # background words leave the comparison (and the caption tokens that transcribe them)
+            exp_words, heard_words = drop_background(exp_words, heard_words, bg["words"], k.words)
+            exp = [w["norm"] for w in exp_words]
+            cmp = compare_take(exp, [w["norm"] for w in heard_words])
+            for b in bg["words"]:
+                adlib.log(f"take {k.id}: «{b['text']}» em {b['start']:.2f} s é voz de fundo ({b['db']:.0f} dB, "
+                          f"{b['below']:.0f} dB sob a voz){' e está na legenda' if b['inCaption'] else ''}")
+                if b["inCaption"]:
+                    report["warnings"].append(f"voz de fundo na legenda do trecho {k.id}: «{b['text']}» em {b['start']:.2f} s, "
+                                              f"{b['below']:.0f} dB sob a voz; tire a palavra do text do trecho")
         recognition["transcribed" if clip.transcribed else "reused"].append(k.id)
         if clip.equivalent and not clip.transcribed:
             recognition["equivalent"].append(k.id)
@@ -640,11 +661,14 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
                           "expected": expected, "heard": heard_t, "note": note})
         takes.append({"id": k.id, "out": round(k.out, 3), "end": round(k.out_end, 3),
                       "expected": " ".join(_unique_text(exp_words)), "heard": " ".join(w["text"] for w in ww),
-                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad})
+                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad,
+                      **({"background": [{key: b[key] for key in ("text", "start", "end", "db", "below", "inCaption")}
+                                         for b in bg["words"]]} if bg["words"] else {})})
     ratio = similarity(all_exp, all_heard)
     report["voiceSimilarity"] = round(ratio, 3)
     report["takes"] = takes
     report["voiceRecognition"] = recognition
+    report["voiceBackground"] = [{"take": t["id"], **b} for t in takes for b in t.get("background", [])]
     same = [t for t in recognition["reused"] if t not in recognition["equivalent"]]
     parts = ([f"reaproveitado: {', '.join(same)} (cache do áudio verificado)"] if same else []) + (
         [f"reaproveitado: {', '.join(recognition['equivalent'])} (áudio equivalente, deslocado ou a ±{NEAR_LSB} LSB)"]
@@ -653,6 +677,71 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
     if parts:
         adlib.log("reconhecimento de voz: " + " · ".join(parts))
     adlib.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
+
+
+def word_level(env: np.ndarray, step: float, start: float, end: float) -> float | None:
+    """Level (dB) of a word: 90th percentile of the envelope over its span (seconds from the start
+    of `env`). Whisper spans are loose (the first word starts ~0.3 s early), the p90 keeps the
+    voiced part."""
+    i0 = max(0, int(start / step))
+    i1 = min(len(env), max(i0 + 1, int(np.ceil(end / step))))
+    seg = env[i0:i1]
+    return float(np.percentile(seg, 90)) if len(seg) else None
+
+
+def background_flags(levels: list, below: float = BACKGROUND_DB, min_words: int = BACKGROUND_MIN_WORDS):
+    """(median level, [True for each word at least `below` dB under it]). None levels never count."""
+    valid = [x for x in levels if x is not None]
+    if len(valid) < min_words:
+        return None, [False] * len(levels)
+    med = float(np.median(valid))
+    return med, [x is not None and x <= med - below for x in levels]
+
+
+def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list:
+    """Level of every heard word, measured on the RAW audio of the take (the voice chain of
+    voice.wav gates and compresses, which shrinks the gap to a background voice); voice.wav when
+    the raw file cannot be read."""
+    try:
+        wav = adlib.extract_wav(str(build_take_source(k)), rv / "background16k.wav", k.start, k.end - k.start)
+        a, asr = adlib.read_wav(wav)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
+        a, asr = voice[int(round(k.out * sr)):int(round(k.out_end * sr))], sr
+    env = adlib.envelope(a, asr, BACKGROUND_STEP)
+    return [word_level(env, BACKGROUND_STEP, w["start"] - k.out, w["end"] - k.out) for w in ww]
+
+
+def background_of_take(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> dict:
+    """{"median": dB | None, "words": [{"i", "text", "start", "end", "db", "below", "inCaption"}]}:
+    heard words BACKGROUND_DB or more under the median word level of the take (voz de fundo)."""
+    if len(ww) < BACKGROUND_MIN_WORDS:
+        return {"median": None, "words": []}
+    levels = take_levels(k, ww, voice, sr, rv)
+    med, flags = background_flags(levels)
+    words = [{"i": i, "text": ww[i]["text"].strip(), "start": round(ww[i]["start"], 2), "end": round(ww[i]["end"], 2),
+              "db": round(levels[i], 1), "below": round(med - levels[i], 1), "inCaption": False}
+             for i, f in enumerate(flags) if f]
+    return {"median": med, "words": words}
+
+
+def drop_background(exp_words: list[dict], heard_words: list[dict], bg: list[dict], take_words: list[dict]):
+    """Expected and heard tokens without the background words. A caption token is dropped (and the
+    word marked inCaption) when it spells a background word and its time (take_words, the build's
+    aligned words) falls within BACKGROUND_SLACK s of it: the text then carries the other person's
+    word, which is what the editor must fix."""
+    idx = {b["i"] for b in bg}
+    heard = [h for h in heard_words if h.get("wi") not in idx]
+    toks = {b["i"]: [h["norm"] for h in heard_words if h.get("wi") == b["i"]] for b in bg}
+    drop = set()
+    for b in bg:
+        for n, w in enumerate(exp_words):
+            if n in drop or w["norm"] not in toks[b["i"]] or w["i"] >= len(take_words):
+                continue
+            tw = take_words[w["i"]]
+            if tw["start"] <= b["end"] + BACKGROUND_SLACK and tw["end"] >= b["start"] - BACKGROUND_SLACK:
+                drop.add(n)
+                b["inCaption"] = True
+    return [w for n, w in enumerate(exp_words) if n not in drop], heard
 
 
 class TakeClip:
@@ -779,7 +868,7 @@ def _decode_take(clip: TakeClip, silence: float, s0: float, k, hot: str, lang: s
     ww = [w for w in words_in_take(ww, k.out, k.out_end) if adlib.norm(w["text"])]
     # one Whisper "word" can hold several tokens ("1.500" spelled out); the words are read as one
     # sequence, so "R$" and "30" in two Whisper words are still "trinta reais"
-    heard_words = [{**ww[i], "norm": t} for i, t in spoken_tokens([w["text"] for w in ww])]
+    heard_words = [{**ww[i], "norm": t, "wi": i} for i, t in spoken_tokens([w["text"] for w in ww])]
     return ww, heard_words
 
 
