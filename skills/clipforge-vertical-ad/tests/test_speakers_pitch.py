@@ -131,3 +131,69 @@ def test_cli_by_pitch_keeps_the_speaker_map_shape(tmp_path, monkeypatch, dialogu
     assert {w["speaker"] for w in d["words"]} == {"presenter"} and "f0" not in d["words"][0]
     with pytest.raises(SystemExit):
         run("--by", "pitch", "--threshold", "-27")
+
+
+# IRISAC «O desconto das duas» (09/12): one man reading the client and answering, his intonation
+# spread 1.68x, and the labels flipping inside the same sentence. Ratio alone called it two voices.
+ONE_MAN = [("Então", 130, .25, -22), ("me", 140, .2, -22), ("manda", 215, .25, -22), ("uma", 135, .2, -22),
+           ("só", 128, .25, -22), ("com", 210, .2, -22), ("o", 132, .15, -22), ("desconto", 220, .35, -22),
+           ("das", 138, .2, -22), ("duas", 125, .3, -22), ("Fica", 230, .25, -22), ("trinta", 225, .3, -22),
+           ("reais", 140, .3, -22), ("para", 205, .2, -22), ("você", 130, .3, -22)]
+
+
+def test_labels_that_alternate_word_by_word_are_one_voice():
+    a, words = take(ONE_MAN)
+    speakers.measure_levels(words, a, SR)
+    speakers.measure_pitch(words, a, SR)
+    f0 = [w["f0"] for w in words]
+    assert ingest.pitch_groups(f0)["split"] is True                           # ratio alone: "two voices"
+    g = ingest.pitch_groups(f0, phrases=ingest.voiced_phrases(words))
+    assert g["split"] is False and g["threshold"] is None
+    assert g["alternating"] is True and g["flips"] >= 4 and "alternate word by word" in g["reason"]
+    assert g["ratio"] >= 1.35                                                  # the evidence stays
+    assert speakers.label_by_pitch(words, g) is None
+    assert {w["speaker"] for w in words} == {"presenter"}
+
+
+def test_a_lone_flip_inside_a_turn_takes_the_voice_of_its_phrase(dialogue):
+    _, words = dialogue
+    words[11]["f0"] = 230               # "desde", inside the T.I.'s last line, reads high for one word
+    phrases = ingest.voiced_phrases(words)
+    g = ingest.pitch_groups([w["f0"] for w in words], phrases=phrases)
+    # one lone flip (8 % of this short window) is not enough to call it one voice: it takes 2
+    assert g["split"] is True and g["flips"] == 1 and g["alternating"] is True
+    assert speakers.label_by_pitch(words, g) == "low"
+    desde = words[11]
+    assert desde["speaker"] == "presenter" and desde["relabelled"] == "pitch"
+    assert [p["speaker"] for p in speakers.group_phrases(words)] == ["offscreen", "presenter", "offscreen", "presenter"]
+
+
+def test_a_pause_ends_the_phrase_so_a_one_word_reply_is_a_turn():
+    w = lambda text, f0, s, e: {"text": text, "f0": f0, "start": s, "end": e}
+    words = [w("Bom", 120, 0, .3), w("dia", 125, .3, .6), w("Oi?", 240, 1.4, 1.7), w("Tudo", 118, 2.5, 2.8), w("bem", 122, 2.8, 3.1)]
+    phrases = ingest.voiced_phrases(words)
+    assert [[x["text"] for x in p] for p in phrases] == [["Bom", "dia"], ["Oi?"], ["Tudo", "bem"]]
+    assert ingest.flip_words(phrases, 170) == []
+    glued = ingest.voiced_phrases([{**x, "start": i * .3, "end": i * .3 + .3} for i, x in enumerate(words)])
+    assert [x["text"] for x in ingest.flip_words(glued, 170)] == ["Oi?"]
+
+
+def test_cli_by_pitch_one_voice_alternating_keeps_everyone_presenter(tmp_path, monkeypatch):
+    a, words = take(ONE_MAN)
+    plain = [{k: w[k] for k in ("text", "start", "end", "p")} for w in words]
+    monkeypatch.setattr(adlib, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
+    monkeypatch.setattr(adlib, "extract_wav", lambda src, out, *rest: out)
+    monkeypatch.setattr(adlib, "read_wav", lambda p: (a, SR))
+    monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
+    monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
+    monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
+    monkeypatch.setattr(sys, "argv", ["speakers.py", "raw.MOV", "--work", str(tmp_path), "--by", "pitch"])
+    speakers.main()
+    d = json.loads((tmp_path / "speakers.json").read_text(encoding="utf-8"))
+    assert (d["schema"], d["version"], d["split"]) == ("clipforge.speaker-map", 1, False)
+    assert d["pitch"]["alternating"] is True and d["pitch"]["split"] is False
+    assert {w["speaker"] for w in d["words"]} == {"presenter"}
+    # the old rule (no coherence) is one option away
+    monkeypatch.setattr(sys, "argv", ["speakers.py", "raw.MOV", "--work", str(tmp_path), "--by", "pitch", "--pitch-max-flips", "1"])
+    speakers.main()
+    assert json.loads((tmp_path / "speakers.json").read_text(encoding="utf-8"))["split"] is True

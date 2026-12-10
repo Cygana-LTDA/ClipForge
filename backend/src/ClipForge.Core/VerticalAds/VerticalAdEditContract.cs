@@ -145,7 +145,8 @@ public sealed record VerticalAdEdit(
     IReadOnlyList<VerticalAdHook> Hooks,
     bool CaptionsFitSafe = false,
     VerticalAdCaptionStyle? CaptionStyle = null,
-    string? Logo = null)
+    string? Logo = null,
+    bool ScenesFitSafe = false)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -297,6 +298,7 @@ public static class VerticalAdEditContract
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
         var logo = ReadLogo(reader, root);
+        var scenesFitSafe = ReadScenesFitSafe(reader, root);
 
         var frame = ReadGlobalFrame(reader, root, version);
 
@@ -388,7 +390,7 @@ public static class VerticalAdEditContract
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
             music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
-            logo);
+            logo, scenesFitSafe);
     }
 
     /// <summary>
@@ -437,6 +439,32 @@ public static class VerticalAdEditContract
             return null;
         }
         return logo;
+    }
+
+    /// <summary>
+    /// <c>scenes</c> (2026-12-10, v1 and v2): <c>{"fitSafe": true|false}</c>. With fitSafe the overlay stage loads
+    /// renderer/fitsafe.js, which keeps the Scenes cards inside the safe area of the destinations. Strict like
+    /// <c>adlib.validate_scenes</c>: the object itself, unknown keys and a non-boolean fitSafe (null included) are errors.
+    /// </summary>
+    private static bool ReadScenesFitSafe(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("scenes", out var scenes)) return false;
+        if (scenes.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", "$.scenes", "scenes deve ser um objeto {\"fitSafe\": true}.");
+            return false;
+        }
+        var fitSafe = false;
+        foreach (var property in scenes.EnumerateObject())
+        {
+            if (property.Name != "fitSafe")
+                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe.");
+            else if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                fitSafe = property.Value.GetBoolean();
+            else
+                reader.Error("invalid_type", "$.scenes.fitSafe", "scenes.fitSafe deve ser true ou false.");
+        }
+        return fitSafe;
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)

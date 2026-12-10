@@ -449,6 +449,22 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")
+    if "scenes" in d:
+        validate_scenes(d["scenes"])
+
+
+def validate_scenes(v) -> dict:
+    """edit.json `scenes` (2026-12-10, v1 and v2): {"fitSafe": true|false}. With fitSafe the overlay
+    stage loads renderer/fitsafe.js, which keeps the cards of the Scenes library inside the safe area
+    of the destinations. Mirrored by VerticalAdEditContract (scenes.fitSafe)."""
+    if not isinstance(v, dict):
+        raise ValueError("edit.json scenes must be an object {\"fitSafe\": true}")
+    unknown = sorted(set(v) - {"fitSafe"})
+    if unknown:
+        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe")
+    if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
+        raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
+    return v
 
 
 LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")

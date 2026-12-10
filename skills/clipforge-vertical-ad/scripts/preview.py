@@ -18,10 +18,12 @@ uses, and tiles them into <work>/review/preview.png with:
 Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.py: the frames
 stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
 the same captions, cards, CTA and end-card text outside a destination's safe area; a caption
-overflow also gets a suggested break (renderer/capfit.js). All of it goes to preview.json
-(`safeZones`), and so do the caption-over-face/neck warnings (`captionFace`) and the punch-in
-check (`punchIn`, capface.punch_in): a takes[].zoom that pushes the estimated head out of the frame
-is reported with the largest zoom that keeps it. It only warns; the render is not changed.
+overflow also gets a suggested break (renderer/capfit.js), and any other element the largest box
+allowed at its height («em y 860–1240: x 120–760», safearea.free_boxes). All of it goes to
+preview.json (`safeZones`, with `freeBoxes`), and so do the caption-over-face/neck warnings
+(`captionFace`) and the punch-in check (`punchIn`, capface.punch_in): a takes[].zoom that pushes
+the estimated head out of the frame is reported with the largest zoom that keeps it. It only
+warns; the render is not changed.
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -427,9 +429,11 @@ def main():
     all_rects = safearea.load_rects(ed, work, rv, zone_warnings, RENDERER)
     violations, zone_lines = safearea.check(ed, all_rects, dests) if all_rects is not None else ([], [])
     caption_fit = safearea.caption_advice(ed, work, dests, violations) if all_rects is not None else []
+    # the largest box allowed at the height of each card that leaves the safe area (2026-12-09)
+    free = safearea.free_boxes(all_rects, violations, dests, ed.fps) if all_rects is not None else []
     for line in zone_warnings:
         adlib.log("! " + line)
-    for line in zone_lines + caption_fit:
+    for line in zone_lines + caption_fit + safearea.free_box_lines(free):
         adlib.log("prévia: " + line)
     # caption groups over captions.maxWords (`|` groups are never split by the words stage)
     import capstyle
@@ -491,7 +495,7 @@ def main():
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
               "browserSessions": summary.get("sessions"),
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
-                            "violations": violations, "captionFit": caption_fit},
+                            "violations": violations, "captionFit": caption_fit, "freeBoxes": free},
               "captionFace": face_report,
               "punchIn": punch,
               "captionGroups": group_words,
