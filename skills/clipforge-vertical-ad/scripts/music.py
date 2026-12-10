@@ -733,6 +733,31 @@ def load_stems(work: Path) -> dict | None:
     return s
 
 
+def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id: str, mix: dict) -> bool:
+    """After a remix is in place, point <work>/stems/stems.json at it, so review.py (which reviews the
+    manifest's `output`) reviews the remix and not the previous delivery (Shiva Switch parte 2, 09/12;
+    known gap of 1.4.0). Additive fields (still clipforge.vertical-ad-stems v1): `music` and
+    `mixAudio` (work-relative music and mix of `output`; without them they are music.wav and mix.wav),
+    `apply` (the apply.json) and `trackId`; `mix` becomes the settings of this mix. video, voice, sfx,
+    fps, frames, total and createdAt stay. A fresh build rewrites the whole manifest (without the
+    additive fields). The manifest is replaced atomically; nothing is done when it changed since the
+    apply started (a build in between) and the delivery files are never touched."""
+    now = load_stems(work)
+    if now is None or any(now.get(k) != before.get(k) for k in ("video", "voice", "sfx", "frames", "total", "createdAt")):
+        adlib.log("! stems/stems.json mudou durante o apply; manifesto mantido (revise a remixagem com --video)")
+        return False
+    rel = lambda p: Path(os.path.relpath(p, work)).as_posix()
+    import build
+    now.update({"output": str(Path(output).resolve()), "music": rel(mdir / "music.wav"), "mixAudio": rel(mdir / "mix.wav"),
+                "apply": rel(mdir / "apply.json"), "trackId": track_id,
+                "mix": {k: mix[k] for k in build.MIX_DEFAULTS if k in mix}, "remixedAt": now_iso()})
+    sp = work / "stems" / "stems.json"
+    tmp = sp.with_name(f".{sp.name}.tmp-{os.getpid()}")
+    tmp.write_text(json.dumps(now, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, sp)
+    return True
+
+
 def mux(video: Path, audio: Path, out: Path) -> None:
     """Fallback for build.mux_delivery (same settings) while build.py does not expose it: video
     bitstream copied untouched, AAC 256k/48 kHz, +faststart, -shortest."""
@@ -827,11 +852,18 @@ def cmd_apply(args) -> int:
         if partial.exists():
             partial.unlink()
         raise
+    # the remix is now the last delivery of this folder: review.py follows stems.json `output`
+    stems_updated = False
+    if stems:
+        try:
+            stems_updated = update_stems(work, stems, output=out, mdir=mdir, track_id=tr["id"], mix=mix)
+        except (OSError, ValueError, SystemExit) as e:      # the delivery is done; only the receipt failed
+            adlib.log(f"! stems/stems.json não atualizado ({e}); revise a remixagem com --video")
     elapsed = time.monotonic() - t0
     res = {"output": str(out), "lufs": lufs, "truePeak": tp, "trackId": tr["id"], "dropOn": round(drop_on, 3), "dropAt": tr["dropAt"]}
     manifest = {**res, "dropOnAnchor": drop_on_spec, "dropOnFrom": drop_on_from, "trackStart": round(tr["dropAt"] - drop_on, 3), "bpm": tr["bpm"],
                 "licenseNote": tr["licenseNote"], "origin": tr["origin"], "approved": tr["approved"], "edit": str(ed.path), "video": str(video), "videoSource": "stems" if stems else "delivered",
-                "mix": mix, "videoPacketsIdentical": same, "seconds": round(elapsed, 2), "createdAt": now_iso()}
+                "stemsUpdated": stems_updated, "mix": mix, "videoPacketsIdentical": same, "seconds": round(elapsed, 2), "createdAt": now_iso()}
     write_atomic(mdir / "apply.json", manifest)
     adlib.log(f"wrote {out} ({lufs} LUFS, TP {tp} dBFS, {elapsed:.1f} s, video packets identical)")
     progress(100)
