@@ -6,6 +6,7 @@ and may override `frame` per take. Take times are always seconds of the take's o
 Stages (default: all, in order):
   words    transcribe each take without VAD, align it to the verified take text, correct the first
            and last word with the audio energy, write words.json, timing.js and captions.js
+           (captions.dropBackground: background voice, bgvoice.py, stays out of captions.js only)
   overlay  assemble the UI layer folder: the whole template/ folder + brand kit (brand.css, with the
            optional per-video `colors` overrides) + the video's timeline.js and optional scene.html /
            scene.css (`overlay.html` / `overlay.css` in edit.json)
@@ -279,6 +280,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
     hot = d.get("hotwords", "")
     cap = d.get("captions", {})
     max_words = int(cap.get("maxWords", 3))
+    drop_bg = cap.get("dropBackground") is True
     all_words = {}
     for k in ed.takes:
         if k.audio != "voice":
@@ -298,6 +300,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
         for t in tokens:
             t["kw"] = t["kw"] or adlib.norm(t["text"]) in extra_kw
         al = adlib.align_text(ww, tokens)
+        background = background_tokens(k, al, ww, a, sr) if drop_bg else set()
         on, off = adlib.speech_edges(a, sr, thr=-38.0)
         if on is not None and abs(on - al[0]["start"]) < 0.6:
             al[0]["start"] = on            # Whisper starts the first word early
@@ -312,6 +315,8 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
             adlib.log(f"! take {k.id}: speech runs to {al[-1]['end']:.2f}, past the take end {k.out_end:.2f}")
         k.words = al
         all_words[k.id] = al
+        for j in sorted(background):
+            al[j]["background"] = True     # out of the caption groups only: timing.js keeps every word
         heard = " ".join(w["text"] for w in ww)
         adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  whisper: {heard}")
 
@@ -324,13 +329,16 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
         def flush():
             if cur:
                 groups.append({"take": k.id, "words": list(cur)}); cur.clear()
-        for i, w in enumerate(k.words):
+        shown = caption_words(k.words) if drop_bg else k.words
+        for i, w in enumerate(shown):
             if cur and w.get("group") is not None and w["group"] != cur[-1].get("group"):
                 flush()
             cur.append(w)
             if w.get("group") is None and (len(cur) >= max_words or re.search(r"[.!?,;:]$", w["text"])):
                 flush()
-            elif w.get("group") is not None and re.search(r"[.!?]$", w["text"]) and i + 1 < len(k.words) and k.words[i + 1].get("group") == w["group"]:
+            elif w.get("close"):
+                flush()            # captions.dropBackground: the removed word after it ended a sentence
+            elif w.get("group") is not None and re.search(r"[.!?]$", w["text"]) and i + 1 < len(shown) and shown[i + 1].get("group") == w["group"]:
                 flush()            # a sentence end inside a marked group still closes it
         flush()
     caps = []
@@ -357,6 +365,34 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None):
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
     adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
+
+
+def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int) -> set[int]:
+    """captions.dropBackground (opt-in, 2026-12-10): indices of the take's caption tokens that are
+    background voice, by the review's measure (bgvoice.py: heard words 25 dB or more under the
+    median word level of the take, on the raw take audio `a`). `al` and `ww` are take-relative."""
+    import bgvoice
+    if len(ww) < bgvoice.BACKGROUND_MIN_WORDS:
+        return set()
+    levels = bgvoice.word_levels(a, sr, ww)
+    med, flags = bgvoice.background_flags(levels)
+    drops = bgvoice.caption_drops(al, ww, flags)
+    for j in drops:
+        adlib.log(f"take {k.id}: «{al[j]['text']}» em {k.out + al[j]['start']:.2f} s é voz de fundo "
+                  f"(captions.dropBackground): fora da legenda")
+    return set(drops)
+
+
+def caption_words(words: list[dict]) -> list[dict]:
+    """The take's words the caption shows (captions.dropBackground): the background ones leave.
+    A removed word that ended a sentence still closes the caption group before it (`close`)."""
+    shown = []
+    for w in words:
+        if not w.get("background"):
+            shown.append(w)
+        elif shown and re.search(r"[.!?]$", w["text"]):
+            shown[-1] = {**shown[-1], "close": True}
+    return shown
 
 
 # Destinations whose covered zones the template's historical layout breaks: the intro title at
