@@ -157,3 +157,33 @@ def summarize(violations: list[dict], max_lines: int = 12) -> list[str]:
         lines = lines[:max_lines] + [f"... e mais {len(lines) - max_lines} elementos fora da área segura (review.json safeZones)"]
     return lines
 
+
+
+def free_box(box, dests) -> dict:
+    """The largest box the selected destinations allow at the height of `box` (x0, y0, x1, y1):
+    {"yFree": [top, bottom] (between the full-width top and bottom bands), "y": [y0, y1] (the box's
+    band clipped to yFree, None when the box sits entirely in a band), "x": [x0, x1] (the free
+    interval of that band left by the side zones and action columns, the one that overlaps the
+    box most), "clipped": the box's band went past yFree}. 2026-12-09 (IRISAC «O desconto das
+    duas»): the panel took three previews to fit because the preview said what it hit, not which
+    rectangle was free at that height («em y 860-1240: x 120-760»). template/optin/fitsafe.js
+    (scenes.fitSafe) applies the same rule in the page."""
+    x0, y0, x1, y1 = box
+    rects = [r for _, _, r in unsafe_rects(dests)]
+    full = [r for r in rects if r[0] <= 0 and r[2] >= W]
+    top = max((r[3] for r in full if r[1] <= 0), default=0)
+    bottom = min((r[1] for r in full if r[3] >= H), default=H)
+    cy0, cy1 = max(y0, top), min(y1, bottom)
+    if cy1 <= cy0:
+        return {"yFree": [top, bottom], "y": None, "x": None, "clipped": True}
+    blocked = sorted((r[0], r[2]) for r in rects if r not in full and r[1] < cy1 and r[3] > cy0)
+    free, cur = [], 0
+    for a, b in blocked:
+        if a > cur:
+            free.append((cur, a))
+        cur = max(cur, b)
+    if cur < W:
+        free.append((cur, W))
+    best = max(free, key=lambda f: (min(f[1], x1) - max(f[0], x0), f[1] - f[0])) if free else None
+    return {"yFree": [top, bottom], "y": [int(cy0), int(cy1)], "x": list(best) if best else None,
+            "clipped": (cy0, cy1) != (y0, y1)}

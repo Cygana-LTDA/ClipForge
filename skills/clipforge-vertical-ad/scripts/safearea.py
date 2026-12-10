@@ -258,3 +258,48 @@ def fit_overlay_captions(ed, work: Path) -> list[str]:
     timing = json.loads((work / "timing.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
     return [("captions.fitSafe: " if p["fixed"] else "! captions.fitSafe: ") + line
             for p, line in zip(plans, describe(caps, plans, timing))]
+
+
+# ---------------------------------------------------------------- free box of a card (2026-12-09)
+
+def free_boxes(rects: dict, violations: list[dict], dests, fps: int | None = None) -> list[dict]:
+    """For every element (not the caption: it has caption_advice) that leaves the safe area: its
+    box over the frames it is out (the union of its rects.json boxes in those runs) and the largest
+    box allowed at that height (zones.free_box). One entry per element: {unit, role, start, end,
+    box, free}. IRISAC «O desconto das duas» (09/12): three rounds of preview to fit the panel,
+    by trial, because the warning named the zone hit and not the rectangle left free."""
+    fps = fps or int(rects.get("fps", 30))
+    frames = rects.get("rects") or {}
+    runs: dict[tuple, list] = {}
+    for v in violations:
+        if v["role"] != "caption":
+            runs.setdefault((v["unit"], v["role"]), []).append(v)
+    out = []
+    for (unit, role), vs in runs.items():
+        box = None
+        for v in vs:
+            for f in range(int(round(v["start"] * fps)), int(round(v["end"] * fps))):
+                for u in frames.get(str(f), []):
+                    if u[0] == unit:
+                        b = list(u[2:6])
+                        box = b if box is None else [min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3])]
+        if box is not None:
+            out.append({"unit": unit, "role": role, "start": min(v["start"] for v in vs), "end": max(v["end"] for v in vs),
+                        "box": box, "free": zones.free_box(box, dests)})
+    return out
+
+
+def free_box_lines(entries: list[dict]) -> list[str]:
+    """«elemento chat 3.10-9.40 s (x 44-1004 × y 860-1240): maior caixa permitida em y 860–1240: x 120–760 (640 px)»."""
+    lines = []
+    for e in entries:
+        b, f = e["box"], e["free"]
+        head = (f"{zones.ROLE_PT.get(e['role'], e['role'])} {e['unit']} {e['start']:.2f}-{e['end']:.2f} s "
+                f"(x {b[0]}–{b[2]} × y {b[1]}–{b[3]})")
+        if f["y"] is None or f["x"] is None:
+            lines.append(f"{head}: está numa faixa coberta; a faixa livre vai de y {f['yFree'][0]} a {f['yFree'][1]}")
+            continue
+        (y0, y1), (x0, x1) = f["y"], f["x"]
+        tail = f"; a faixa livre vai de y {f['yFree'][0]} a {f['yFree'][1]}" if f["clipped"] else ""
+        lines.append(f"{head}: maior caixa permitida em y {y0}–{y1}: x {x0}–{x1} ({x1 - x0} px){tail}")
+    return lines
