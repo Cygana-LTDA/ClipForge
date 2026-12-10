@@ -59,6 +59,10 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
      ```powershell
      & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/sheet.py "<bruto>" --work artifacts/vertical-ad/<slug> [--every 4] [--range 30:90] [--grid 100] [--width 270] [--brand shiva-labs]
      ```
+   - **Várias câmeras sem claquete** (iPhone + gravação de tela do OBS, react de site): sincronize pelo áudio com `sync.py`. Ele acha os pedaços de uma tomada gravada com pausas (o iPhone junta tudo num arquivo; a correlação do arquivo inteiro engana) pelo corte de imagem e pela quebra da correlação, e dá o deslocamento de cada pedaço, já no formato do LEIA-ME. Pedaço «conferir» (sem par, curto, correlação baixa) se ouve antes de usar.
+     ```powershell
+     & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/sync.py "<tela 1>" "<tomada>"... [--ref "<tela 2>"] --md artifacts/vertical-ad/<slug>/sync.md --out artifacts/vertical-ad/<slug>/sync.json
+     ```
    - **Compare o roteiro com o que foi gravado.** A equipe toma liberdades: falas trocadas, cenas novas, cenas do roteiro que não foram gravadas. O plano parte do material, não do roteiro, e as diferenças entram nas correções de premissa.
    - **Confira o conteúdo arriscado do bruto** antes de escolher trechos, e anote o tempo de cada ocorrência:
      - telas de terceiros (jogos, lojas, packs, sites e sistemas que não são do cliente);
