@@ -96,6 +96,20 @@ def test_cli_grava_relatorio_e_sai_com_1(tmp_path):
     assert "PASSOU" in r.stdout
 
 
+def test_versao_por_formato_e_versao_aposentada(tmp_path):
+    """9:16 renderizado de novo (v2) e feed ainda em v1: cada formato usa a sua última versão; a v1 do
+    9:16, movida para trabalho\\anteriores pelo render seguinte, ainda pode ser conferida com --versao 1."""
+    p = montar(tmp_path)
+    p.anteriores.mkdir()
+    shutil.copyfile(p.mp4(1), p.mp4(2))
+    shutil.move(str(p.mp4(1)), str(p.anteriores / p.mp4(1).name))
+    linhas, falhas = verificar.verificar(p.raiz, tol=100, max_tp=0)
+    assert falhas == [] and linhas[0].endswith("(versão 2)")
+    assert any("(v2).mp4" in l for l in linhas) and any("card-01-v1.mp4" in l for l in linhas)
+    linhas, falhas = verificar.verificar(p.raiz, versao=1, tol=100, max_tp=0)
+    assert falhas == [] and any("(v1).mp4" in l for l in linhas)
+
+
 def test_sem_render(tmp_path):
     p = mb.Pastas.de("Pixel", "Sem render")
     p.formatos.write_text(json.dumps({"9x16": {"W": W, "H": H, "safe": ZONAS["9x16"], "audio": True}}), encoding="utf-8")

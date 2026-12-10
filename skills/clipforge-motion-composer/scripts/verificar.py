@@ -57,15 +57,14 @@ def parse_zonas(valores: list[str]) -> dict:
     return out
 
 
-def ultima_versao(pastas: mb.Pastas, fmts: dict) -> int | None:
-    vs = []
-    for nome, f in fmts.items():
-        if f.get("audio"):
-            pat = re.compile(re.escape(f"{pastas.slug} - {nome} (v") + r"(\d+)\)\.mp4$")
-            vs += [int(m.group(1)) for p in pastas.raiz.glob("*.mp4") if (m := pat.match(p.name))]
-        else:
-            vs += [int(m.group(1)) for p in pastas.feed(nome).glob("card-*-v*.mp4")
-                   if (m := re.search(r"-v(\d+)\.mp4$", p.name))]
+def ultima_versao(pastas: mb.Pastas, nome: str, f: dict) -> int | None:
+    """Última versão renderizada do formato: MP4 do topo (com áudio) ou cards do feed (sem áudio)."""
+    if f.get("audio"):
+        pat = re.compile(re.escape(f"{pastas.slug} - {nome} (v") + r"(\d+)\)\.mp4$")
+        vs = [int(m.group(1)) for p in pastas.raiz.glob("*.mp4") if (m := pat.match(p.name))]
+    else:
+        vs = [int(m.group(1)) for p in pastas.feed(nome).glob("card-*-v*.mp4")
+              if (m := re.search(r"-v(\d+)\.mp4$", p.name))]
     return max(vs) if vs else None
 
 
@@ -75,11 +74,15 @@ def verificar(pasta: Path, versao: int | None = None, limiar: int = 24, alvo: fl
     """-> (linhas do relatório, falhas). Sem falhas = tudo passou."""
     pastas = mb.Pastas(Path(pasta).resolve())
     fmts = ler_formatos(pastas, zonas or {})
-    v = versao or ultima_versao(pastas, fmts)
-    if v is None:
+    versoes = {nome: versao or ultima_versao(pastas, nome, f) for nome, f in fmts.items()}
+    if all(v is None for v in versoes.values()):
         return [], [f"nenhum MP4 renderizado em {pastas.raiz}"]
-    linhas, falhas = [f"pasta {pastas.raiz} (versão {v})"], []
+    linhas, falhas = [f"pasta {pastas.raiz} (versão {max(v for v in versoes.values() if v)})"], []
     for nome, f in fmts.items():
+        v = versoes[nome]
+        if v is None:
+            falhas.append(f"{nome}: nenhum render")
+            continue
         fundo = pastas.fundo(nome)
         doc_p = pastas.documento(nome)
         if not fundo.exists() or not doc_p.exists():
@@ -88,6 +91,8 @@ def verificar(pasta: Path, versao: int | None = None, limiar: int = 24, alvo: fl
         doc = json.loads(doc_p.read_text(encoding="utf-8"))
         if f.get("audio"):
             mp4 = pastas.mp4(v, nome)
+            if not mp4.exists() and (pastas.anteriores / mp4.name).exists():
+                mp4 = pastas.anteriores / mp4.name          # versão antiga, aposentada pelo render seguinte
             if not mp4.exists():
                 falhas.append(f"{nome}: falta {mp4.name}")
                 continue
