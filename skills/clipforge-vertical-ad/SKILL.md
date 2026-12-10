@@ -33,9 +33,17 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
   ```powershell
   & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py -- .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> ...
   ```
-  - **Passam pela fila:** `speakers.py`, `takes.py`, `review.py` (a menos que use `--no-transcribe`) e `build.py` quando `--stages` inclui `words` ou é omitido.
-  - **Build:** rode em duas chamadas. Passe `--stages words` pela fila do Whisper e execute `--stages overlay,base,audio,frames,compose` diretamente pelo `build.py`.
-  - **Rodam livres:** `preview.py`, `music.py` e `build.py --stages words --no-whisper` (só palavras em cache; sem elas, falha dizendo quais tomadas precisam da fila).
+  - **Quem embrulhar:**
+
+    | Comando | Entra na fila do Whisper sozinho? | Como rodar |
+    | --- | --- | --- |
+    | `ingest.py` | Sim | Direto, sem o wrapper |
+    | `speakers.py`, `takes.py` | Não | Dentro do `whisper_lock.py` |
+    | `review.py` | Não | Dentro do `whisper_lock.py`; com `--no-transcribe`, direto |
+    | `build.py` com `words` nas etapas (ou sem `--stages`) | Não | `--stages words` dentro do `whisper_lock.py`; `--stages overlay,base,audio,frames,compose` direto |
+    | `build.py --stages words --no-whisper`, `preview.py`, `music.py`, `paperedit.py` | Não usa o Whisper | Direto (só palavras em cache; sem elas, o build falha dizendo quais tomadas precisam da fila) |
+
+    Embrulhar o `ingest.py` também funciona: o wrapper passa a vaga ao comando filho (`CLIPFORGE_WHISPER_LOCK_HELD`), e o log diz `vez do comando pai`. Na IRISAC de 09/12, uma cópia sem isso ficou 20 min na posição 2 esperando a vaga do próprio wrapper. Se ainda acontecer (cópia antiga do script, ou um processo que segura a vaga sem o wrapper), o log de quem espera e o `whisper_lock.py --status` dizem `impasse: a posição 2 é filha da posição 1`: pare a árvore inteira e rode de novo sem o wrapper.
   - **Cache compartilhado.** Palavras, áudio das tomadas e placas ficam em `artifacts/vertical-ad/_cache/`, comum a todas as pastas `--work` da máquina e chaveado pelo **conteúdo** do bruto (SHA-256, calculado uma vez por versão do arquivo), pelo intervalo e pelos parâmetros. Vídeos do mesmo material (Parte 1 e Curto, ganchos, uma cópia ou um bruto renomeado) não transcrevem de novo o que já passou pelo Whisper; um bruto alterado não reaproveita nada. Não copie `cache/` entre pastas. O fim da etapa `words` e das placas mostra o que foi reaproveitado e o que foi processado, com o motivo (`palavras reaproveitadas: R1, R2 (cache compartilhado) · transcritas: R3 (início novo)`), e grava o mesmo em `<work>/.build-cache/reuse.json`. Os caches antigos `<work>/cache/` continuam valendo e são promovidos ao compartilhado no primeiro uso. O `review.py` guarda ali o reconhecimento de cada tomada, pelo áudio verificado no `voice.wav`: corrigir só a legenda refaz a comparação sem Whisper, e um corte ou áudio novo retranscreve só as tomadas cujo áudio mudou (e a vizinha que ouve o corte na margem de 0,12 s). Para trocar a pasta, use `--cache-dir` ou `CLIPFORGE_VA_CACHE_DIR`; ela pode ser apagada a qualquer momento.
   - **Enquanto espera:** adiante o plano, o `edit.json` e o `timeline.js`.
 - **Um render por vez por usuário do sistema.** O `build.py` entra na fila de render em cada etapa pesada (`base`, `frames`, `compose`) e solta a vez ao fim dela; a trava da pasta de trabalho continua valendo no build inteiro. Os agentes podem preparar outros vídeos enquanto esperam, e o render conserva dois workers de quadros por padrão. Ao cancelar à força, finalize a árvore inteira para que nenhum FFmpeg órfão continue consumindo CPU.
