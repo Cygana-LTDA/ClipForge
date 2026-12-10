@@ -30,7 +30,17 @@ def load_pages(ed: adlib.Edit) -> dict:
     """{name: parsed JSON} of edit.json overlay.data (adlib.validate_overlay_data). A missing file
     or invalid JSON is an error naming the entry."""
     out = {}
-    for name, rel in ((ed.data.get("overlay") or {}).get("data") or {}).items():
+    declared = (ed.data.get("overlay") or {}).get("data") or {}
+    for sid, s in ed.sources.items():
+        # sources.<id>.kind "site": its scroll.json is the page of that source, without an overlay.data entry
+        if getattr(s, "kind", None) == "site" and sid not in declared:
+            p = s.path.with_name(s.path.stem + ".scroll.json")
+            if not p.is_file():
+                if not any(k.video_source == sid for k in ed.takes):
+                    continue
+                raise FileNotFoundError(f"sources.{sid}: {p} not found; run the build (it records the site) first")
+            out[sid] = json.loads(p.read_text(encoding="utf-8"))
+    for name, rel in declared.items():
         p = ed.rel(rel)
         if not p.is_file():
             raise FileNotFoundError(f"overlay.data.{name}: {p} not found")

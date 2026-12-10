@@ -830,8 +830,14 @@ def check_style(ed, report: dict):
 def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
     base = work / "base.mp4"
     src, source = (base, "base.mp4") if base.exists() else (video, "entrega (com interface)")
+    # takes that show a site source (sources.<id>.kind "site") are a screen, not a shot: white pages and
+    # flat colours would flag luma, whites and saturation against the presenter's takes
+    screens = sorted(k.id for k in ed.takes if getattr(ed.sources.get(k.video_source), "kind", None) == "site")
+    takes = [t for t in timing["takes"] if t["id"] not in screens] if screens else timing["takes"]
     try:
-        c = qc.color_report(src, timing["takes"], ed.fps, source)
+        c = qc.color_report(src, takes, ed.fps, source)
+        if screens:
+            c["screens"] = screens
     except RuntimeError as e:
         report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
         report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")

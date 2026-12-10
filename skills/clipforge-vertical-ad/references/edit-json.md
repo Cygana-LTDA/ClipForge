@@ -55,7 +55,7 @@ Os demais campos são iguais aos da v1. Exemplo real: `artifacts/vertical-ad/_re
 
 | Campo (v2) | Significado |
 |---|---|
-| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. |
+| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. Uma fonte com `"kind": "site"` é uma página que o build grava rolando, sem `file` (veja [Fonte site](#fonte-site-sourceskind-site)). |
 | `takes[].source` | Obrigatório. Id de uma fonte de `sources`. `start`/`end` são segundos **desse** bruto (sem deslocamento de concatenação). |
 | `takes[].frame` | Opcional. Sobrepõe campo a campo o `frame` global só neste trecho (`scale`, `cropX`, `cropY`, `face`). O zoom do trecho usa o `face` efetivo dele. |
 
@@ -230,6 +230,26 @@ Para mostrar um site em tela cheia (o react da Cygana de 07/12), a Skill grava a
   - **Composição.** Monta o site em tela cheia com a pessoa recortada no canto e o áudio do bruto no intervalo do recorte. A pasta do recorte tem `fgr.mp4`, `pha.mp4` e `matte.json` (`source`, `start`, `end`, `frames`). Os padrões são o layout aprovado na Cygana.
   - **Gravação.** Grava em `<placa>.mov.part` e renomeia no fim; em seguida grava `<placa>.json`, que registra o `siteScroll` quando a rolagem tem `scroll.json`. `--wait S` espera até S segundos o site e o recorte ficarem prontos.
   - **Entrada no edit.** A placa entra no edit como fonte com `"tonemap": "off"`.
+
+### Fonte site (`sources.<id>.kind: "site"`)
+
+Em vez de gravar a rolagem à mão e apontar `file` para o vídeo, declare a página como fonte. O build grava o vídeo com o `site.cjs` antes das etapas `overlay` e `base`:
+
+```json
+"sources": {
+  "IMG_0240": {"file": "../brutos/IMG_0240.MOV"},
+  "SITE": {"kind": "site", "url": "https://exemplo.com.br/", "viewport": "mobile",
+         "scroll": [{"t": 0, "y": 0}, {"t": 2.5, "y": "#planos"}, {"t": 5, "text": "Fale conosco", "offset": 90}],
+         "targets": [{"name": "cta", "selector": ".btn-whats"}]}
+},
+"takes": [{"id": "R3", "source": "IMG_0240", "start": 12.4, "end": 16.0, "picture": {"source": "SITE", "start": 0}}]
+```
+
+- **Campos.** Os mesmos da spec do `site.cjs`: `url` (`http(s)://`, `file://` ou caminho de um `.html` relativo ao `edit.json`), `viewport` (`mobile`, o padrão), `scroll` (1 a 50 chaves `{t, y}` ou `{t, text, offset?}`, com `t` crescente), `targets` (até 50) e `still` (opcional). Campo desconhecido, `file`, `tonemap` e `kind` fora de `site` são erros.
+- **Uso.** O site não tem som nem fala, então o trecho fica na fonte de quem fala e mostra o site com `takes[].picture`. Um trecho com `source` num site é erro. O vídeo é SDR, com `tonemap` `off` e sai em 1080x1920.
+- **Cache.** O vídeo fica no cache de mídia (`<cache>/site/<hash>.mp4`), com o nome pelo hash da spec. A duração cobre o último quadro que os trechos mostram (+0,5 s) e a última chave (+1 s). O `site.cjs` não grava de novo uma rolagem com a mesma spec, a mesma duração e os mesmos arquivos locais. Outro build gravando o mesmo site é aguardado.
+- **Overlay.** O `scroll.json` vira a página da fonte no overlay, sem entrada em `overlay.data` (`Scenes.page`, `pageAt` e `Scenes.avoid` com o id da fonte).
+- **Revisão.** Os trechos que mostram o site ficam fora da comparação de cor, como tela (`color.screens` no `review.json`), e entram na conferência de overlay sobre texto do site.
 
 ### Overlay preso à página (`overlay.data`, `Scenes.page` e `pageAt`)
 

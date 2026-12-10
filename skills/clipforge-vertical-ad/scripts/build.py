@@ -523,6 +523,67 @@ def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
 DATA_SCRIPT = '<script src="data.js"></script>'
 
 
+# ------------------------------------------------------------------ site sources
+
+SITE_TAIL = 0.5          # seconds recorded past the last frame a take shows (and 1 s past the last scroll key)
+
+
+def site_needed_seconds(ed: adlib.Edit, sid: str) -> float:
+    """Seconds of the site recording the takes show: the end of every picture taken from `sid`."""
+    end = 0.0
+    for k in ed.takes:
+        if k.video_source != sid:
+            continue
+        start = k.video_start
+        if k.video_freeze:
+            e = start
+        elif k.video_ramp:
+            e = k.video_ramp["end"]
+        else:
+            e = start + k.frames / ed.fps
+        end = max(end, e)
+    return end
+
+
+def site_spec(ed: adlib.Edit, sid: str) -> dict:
+    s = ed.sources[sid]
+    last_key = max(float(k["t"]) for k in s.site["scroll"])
+    duration = float(math.ceil(max(last_key + 1.0, site_needed_seconds(ed, sid) + SITE_TAIL)))
+    return {**s.site, "out": s.path.name, "duration": duration, "fps": ed.fps, "overwrite": True}
+
+
+def ensure_sites(ed: adlib.Edit) -> None:
+    """sources.<id>.kind "site": records every site the takes show with renderer/site.cjs into the
+    shared media cache (adlib.site_video_path), before the stages that read it (base cuts the plate
+    from the video, overlay hands its scroll.json to the page). site.cjs skips a recording whose spec,
+    duration and local files did not change; another build recording it is waited for."""
+    site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
+    for sid, s in ed.sources.items():
+        if s.kind != "site" or not any(k.video_source == sid for k in ed.takes):
+            continue
+        s.path.parent.mkdir(parents=True, exist_ok=True)
+        spec_file = s.path.with_suffix(".spec.json")
+        tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(site_spec(ed, sid), ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, spec_file)
+        for attempt in range(2):
+            r = subprocess.run(["node", str(site_js), "scroll", str(spec_file)], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            if r.returncode == 2 and attempt == 0:          # another build is recording it: wait, then check again
+                adlib.log(f"source {sid}: site em gravação por outro build; aguardando")
+                subprocess.run(["node", str(site_js), "wait", str(site_scroll_json(s.path)), "--timeout", "900"],
+                               capture_output=True, text=True)
+                continue
+            break
+        if r.returncode != 0:
+            raise RuntimeError(f"sources.{sid}: site.cjs scroll failed ({r.returncode}): {(r.stderr or r.stdout)[-800:]}")
+        adlib.log(f"source {sid}: site {s.site['url']} -> {s.path} ({r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''})")
+
+
+def site_scroll_json(video: Path) -> Path:
+    return video.with_name(video.stem + ".scroll.json")
+
+
 def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
     """overlay.data (2026-12-10): overlay/data.js with window.DATA (the JSON files by name) and
     window.DATA_TAKES (pagetext.page_takes), loaded right before engine.js. Only edits with the field get the
@@ -2181,6 +2242,8 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
+            ensure_sites(ed)
         preview_range = getattr(args, "range", None)
         if preview_range is not None:
             # --range: words, overlay and audio run as usual (cached); base, frames and compose
