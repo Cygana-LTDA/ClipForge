@@ -54,7 +54,7 @@ Os demais campos são iguais aos da v1. Exemplo real: `artifacts/vertical-ad/_re
 
 | Campo (v2) | Significado |
 |---|---|
-| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. |
+| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?, "kind"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. `kind` (`camera`, o padrão, ou `screen`) diz o que a fonte mostra: `screen` é captura de tela, site ou placa feita a partir deles. O `review.py` mede a cor dos trechos de tela, mas os deixa fora da mediana e dos alertas de pretos, brancos, saturação e branco (no resumo, a linha sai como «tela»); vale também para o trecho cuja `picture` vem de uma fonte de tela. Não muda o render. Sem `kind`, a fonte é câmera, mesmo com `tonemap: "off"`: o review só sugere declarar `screen` quando uma fonte sem `kind`, com `tonemap: "off"`, estoura pretos ou brancos. `null` ou valor desconhecido é erro. |
 | `takes[].source` | Obrigatório. Id de uma fonte de `sources`. `start`/`end` são segundos **desse** bruto (sem deslocamento de concatenação). |
 | `takes[].frame` | Opcional. Sobrepõe campo a campo o `frame` global só neste trecho (`scale`, `cropX`, `cropY`, `face`). O zoom do trecho usa o `face` efetivo dele. |
 

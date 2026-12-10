@@ -264,6 +264,14 @@ MAIN_SOURCE_ID = "main"
 # Source and take ids (contract v2, same regex as ClipForge.Core VerticalAdNames.IsIdentifier).
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 TONEMAPS = ("auto", "on", "off")
+# sources.<id>.kind (2026-12-10): what the source shows. "camera" (the default) is a filmed shot;
+# "screen" is a screen capture or a plate built from one (a site, a panel). The review leaves
+# screen takes out of the colour median and of the clipping/saturation/white warnings (a dark
+# site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen, so a new
+# kind (the "site" source) only has to be added to both tuples.
+SOURCE_KINDS = ("camera", "screen")
+SCREEN_KINDS = ("screen",)
+DEFAULT_SOURCE_KIND = "camera"
 # Defaults of the base plate when `frame` omits a field. They predate v2 (build.py v1 used
 # fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
 FRAME_DEFAULTS = {"scale": 1.2, "cropX": 0, "cropY": 220, "face": [648, 690]}
@@ -278,6 +286,9 @@ class Source:
     file: str
     path: Path
     tonemap: str
+    # "camera" | "screen" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too)
+    kind: str = DEFAULT_SOURCE_KIND
+    kind_declared: bool = False
 
 
 TAKE_AUDIO = ("voice", "ambient", "mute")
@@ -382,6 +393,15 @@ class Edit:
 
     def source_of(self, k: Take) -> Source:
         return self.sources[k.source]
+
+    def picture_source_of(self, k: Take) -> Source | None:
+        """Source of what the take SHOWS (takes[].picture when it is a cutaway), None without one."""
+        return self.sources.get(k.video_source)
+
+    def is_screen(self, k: Take) -> bool:
+        """True when the picture of the take comes from a source declared as a screen (SCREEN_KINDS)."""
+        s = self.picture_source_of(k)
+        return s is not None and s.kind in SCREEN_KINDS
 
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -607,7 +627,8 @@ def _json_pairs(dups: dict):
 
 
 def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
-    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?}}. Validated, never repaired.
+    """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?, "kind": "camera|screen"?}}.
+    Validated, never repaired.
     File existence is not checked here (the app lists missing files; the build stages fail on use)."""
     if "source" in d:
         raise ValueError("edit.json v2 must not have a top-level `source`; declare every raw file in `sources`")
@@ -623,7 +644,7 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
             raise ValueError(f"edit.json sources: invalid id {sid!r}; ids must match {ID_RE.pattern}")
         if not isinstance(s, dict):
             raise ValueError(f"edit.json sources.{sid} must be an object {{\"file\": \"...\"}}")
-        unknown = sorted(set(s) - {"file", "tonemap"})
+        unknown = sorted(set(s) - {"file", "tonemap", "kind"})
         if unknown:
             raise ValueError(f"edit.json sources.{sid}: unknown field(s) {', '.join(unknown)}")
         f = s.get("file")
@@ -632,8 +653,11 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
         tm = s.get("tonemap", top_tonemap)
         if tm not in TONEMAPS:
             raise ValueError(f"edit.json sources.{sid}.tonemap must be one of {', '.join(TONEMAPS)}, got {tm!r}")
+        kind = s.get("kind", DEFAULT_SOURCE_KIND)
+        if not isinstance(kind, str) or kind not in SOURCE_KINDS:
+            raise ValueError(f"edit.json sources.{sid}.kind must be one of {', '.join(SOURCE_KINDS)}, got {kind!r}")
         q = Path(f)
-        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm)
+        out[sid] = Source(sid, f, q if q.is_absolute() else ed_dir / q, tm, kind, "kind" in s)
     return out
 
 

@@ -21,7 +21,9 @@
   event (cut, glitch, UI entry or change; caption changes do not count) before the end card;
 - style (warnings): more than 2 glitch windows;
 - colour per take: mean luma, % clipped blacks/whites, mean saturation, takes that deviate from
-  the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate);
+  the median (shot matching) or clip (warnings), measured on base.mp4 (the graded plate); takes
+  that show a screen source (sources.<id>.kind "screen") are measured but stay out of the median
+  and the warnings;
 - audio: integrated LUFS and true peak of the delivery (problem when off target) and the gap
   between the voice bus and the ducked music bus while the voice is active (warning under 18 dB).
 
@@ -813,11 +815,30 @@ def check_style(ed, report: dict):
         report["warnings"].append(w)
 
 
+def take_kinds(ed) -> dict[str, str]:
+    """Take id -> kind of the source the take SHOWS (sources.<id>.kind, the picture source of a
+    cutaway). Only screens are listed: every other take is a camera take."""
+    return {k.id: "screen" for k in ed.takes if ed.is_screen(k)}
+
+
+def screen_hint(ed, k, flags: list[str]) -> str | None:
+    """Heuristic, never a classification: a take whose source has no declared kind and tonemap
+    "off" (how screen captures and site plates are usually declared) and that clips blacks or
+    whites may be a screen. The review only suggests declaring it; the take stays a camera take,
+    because a dark camera shot with tonemap off is a real exposure problem."""
+    src = ed.picture_source_of(k)
+    if src is None or src.kind_declared or src.tonemap != "off":
+        return None
+    if not any(f.startswith(("pretos estourados", "brancos estourados")) for f in flags):
+        return None
+    return f"se a fonte {src.id} é tela ou site, declare \"kind\": \"screen\" em sources.{src.id}"
+
+
 def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
     base = work / "base.mp4"
     src, source = (base, "base.mp4") if base.exists() else (video, "entrega (com interface)")
     try:
-        c = qc.color_report(src, timing["takes"], ed.fps, source)
+        c = qc.color_report(src, timing["takes"], ed.fps, source, take_kinds(ed))
     except RuntimeError as e:
         report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
         report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")
@@ -825,10 +846,13 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
     report["color"] = c
     if c.get("cast"):
         report["warnings"].append(c["cast"])
+    takes = {k.id: k for k in ed.takes}
     for t in c["takes"]:
         if t["flags"]:
-            report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}")
-    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" for t in c["takes"])
+            hint = screen_hint(ed, takes[t["id"]], t["flags"]) if t["id"] in takes else None
+            report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}" + (f" ({hint})" if hint else ""))
+    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" + (" tela" if t.get("kind") == "screen" else "")
+                                           for t in c["takes"])
               + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))
 
 
