@@ -85,6 +85,51 @@ public sealed class MotionRenderingTests
         Assert.Empty(await store.AssetsAsync(project.Project.Id, default));
     }
 
+    [RepositoryFact]
+    public void Brand_font_maps_cover_the_ordinal_and_name_what_they_lack()
+    {
+        var tools = new MotionTools(Sandbox.Root()!);
+        var urbanist = MotionFontCoverage.Codepoints(tools.FontFile("Urbanist")!);
+        var exo = MotionFontCoverage.Codepoints(tools.FontFile("Exo 2")!);
+        // «º» exists in both fonts: in Urbanist it is drawn as a raised o without the underline.
+        foreach (var code in new[] { 'º', 'ª', 'ç', 'Ã', '°', '•', '—', '“' })
+        {
+            Assert.Contains(code, urbanist);
+            Assert.Contains(code, exo);
+        }
+        Assert.DoesNotContain(0x2116, urbanist); // №
+        Assert.Contains(0x2116, exo);
+    }
+
+    [RepositoryFact]
+    public async Task Missing_glyph_blocks_export_and_frame_before_any_job_or_chromium()
+    {
+        using var sandbox = new Sandbox();
+        var store = sandbox.Store();
+        var renderer = sandbox.Renderer(store);
+        var tools = new MotionTools(Sandbox.Root()!);
+        var ranking = Text("Ranking", "Urbanist", "5º LUGAR\nNº 1");
+        var project = await store.CreateAsync("Glifos", Document([ranking], []), default);
+        Assert.Empty(MotionFontCoverage.Find((await store.GetAsync(project.Project.Id, default)).Document, tools));
+
+        // Urbanist has the arrow but not the numero sign; Exo 2 is the other way round. The rocket is in neither.
+        var broken = Document([ranking, Text("Selo", "Urbanist", "№ 1 → 🚀"), Text("Título", "Exo 2", "№ 1 → topo")], []);
+        var saved = await store.SaveAsync(project.Project.Id, project.Project.RevisionId, broken, default);
+        Assert.Equal([("Selo", "Urbanist", "№"), ("Selo", "Urbanist", "🚀"), ("Título", "Exo 2", "→")],
+            MotionFontCoverage.Find(broken, tools).Select(glyph => (glyph.Layer, glyph.Family, glyph.Character)));
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => renderer.CreateAsync(project.Project.Id, saved.Project.RevisionId, default));
+        Assert.StartsWith("Render bloqueado: a camada “Selo” usa «№» (U+2116), «🚀» (U+1F680), que não existem na fonte “Urbanist”", error.Message);
+        Assert.Contains("camada “Título” usa «→» (U+2192), que não existe na fonte “Exo 2”", error.Message);
+        Assert.Equal(0, await sandbox.JobCountAsync());
+        error = await Assert.ThrowsAsync<ArgumentException>(() => renderer.RenderFrameAsync(project.Project.Id, saved.Project.RevisionId, 0, default));
+        Assert.Contains("«№»", error.Message);
+
+        // Arial is the system font and is not checked: the browser draws it as before.
+        var arial = Document([Text("Selo", null, "№ 1 → topo")], []);
+        Assert.Empty(MotionFontCoverage.Find(arial, tools));
+    }
+
     [RendererFact]
     public async Task Alpha_colors_inner_outlines_and_letter_spacing_paint_as_documented()
     {
@@ -144,6 +189,9 @@ public sealed class MotionRenderingTests
         Assert.InRange(spaced.Left + spaced.Right - 1080, -3, 3);
     }
 
+    private static MotionLayer Text(string name, string? family, string text) => new(Guid.NewGuid(), name, "text", 0, 30, 900, 300,
+        "#ffffff", 0, 96, text, null, 0, [new(0, 90, 300, 1, 1, "linear")], FontFamily: family);
+
     private static MotionDocument Document(MotionLayer[] first, MotionLayer[] second) => new(MotionDocument.ContractName, 2, 60, "#111111", [],
         [new(Guid.NewGuid(), "Capa", 30, "#202020", first, "cut", 0), new(Guid.NewGuid(), "Resposta", 30, "#0000ff", second, "slide", 8)],
         Width: 1080, Height: 1350);
@@ -152,6 +200,15 @@ public sealed class MotionRenderingTests
     {
         var bytes = Encoding.UTF8.GetBytes(content);
         return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", name);
+    }
+
+    /// <summary>Needs the brand-kit fonts of the repository, but neither Chromium nor Node.</summary>
+    private sealed class RepositoryFactAttribute : FactAttribute
+    {
+        public RepositoryFactAttribute()
+        {
+            if (Sandbox.Root() is null) Skip = "Requer a raiz do repositório com os kits de marca.";
+        }
     }
 
     private sealed class RendererFactAttribute : FactAttribute
@@ -199,6 +256,12 @@ public sealed class MotionRenderingTests
             await runner.RunAsync("ffmpeg", ["-v", "error", "-i", video, "-vf", $"select=eq(n\\,{frame}),format=rgb24,crop=1:1:{x}:{y}",
                 "-frames:v", "1", "-f", "rawvideo", raw], default);
             return await System.IO.File.ReadAllBytesAsync(raw);
+        }
+
+        public async Task<int> JobCountAsync()
+        {
+            await using var db = factory.CreateDbContext();
+            return await db.Jobs.CountAsync();
         }
 
         /// <summary>Raw RGB bytes of a PNG, row by row.</summary>
