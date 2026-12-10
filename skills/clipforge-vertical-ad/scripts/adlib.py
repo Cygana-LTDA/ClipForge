@@ -316,6 +316,10 @@ class Take:
     # takes[].redact normalized by validate_redact, None when absent: regions of the plate hidden by
     # a blur or a solid fill, keyframed in output seconds from the take start (build.redact_filter)
     redact: list | None = None
+    # takes[].layers normalized by validate_layers, None when absent (v2): images composed OVER the
+    # take's image in the plate (build.layer_plan), e.g. the presenter cut out (matte.py) over a site
+    # in full screen (Cygana react of 07/12, which needed a hand-made "placa" per take)
+    layers: list | None = None
     # takes[].caption.faceChecked (capstyle.validate_face_checked): {"by", "at", "note"?} of the person
     # who looked at the frames and found the caption clear of the face; capface.py then reports the
     # take as checked instead of warning. Kept out of `caption`, so it never reaches the overlay.
@@ -897,6 +901,113 @@ def validate_redact(v, tid: str, duration: float | None = None) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- takes[].layers (composed images)
+
+# Cygana react «site feito por IA» (07/12): the presenter, cut out with RVM, sits in a corner over the
+# mobile site in full screen. takes[].picture only swaps the whole image, so each take needed a
+# hand-made "placa" (site + fgr/pha alphamerge + iPhone audio) used as a source. A layer composes
+# another source (optionally cut out) over the take's image inside the plate. Mirrored by
+# VerticalAdEditContract.ReadLayers.
+LAYER_KEYS = ("source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha")
+LAYER_MAX = 4
+LAYER_FEATHER_EDGES = ("left", "right", "top", "bottom")
+LAYER_MAX_SCALE = 4.0
+LAYER_MAX_WARMUP = 5.0
+
+
+def _whole(v) -> bool:
+    return _is_number(v) and float(v).is_integer()
+
+
+def validate_layers(v, tid: str, sources: dict, take_source: str, take_start: float) -> list[dict]:
+    """takes[].layers (v2): [{"source": declared id, "start"?: s of that file (default: the take's
+    start when it is the take's own source), "matte"?: "auto" | "<folder of matte.py --out>",
+    "warmup"?: s (only with "auto"), "scale"?: (0, 4] of the 1080-wide normalized source (default 1),
+    "x"/"y"?: whole px of the layer's top-left corner in the 1080x1920 frame (default 0),
+    "feather"?: px of the source frame (a number: the edges that fall inside the output frame; an
+    object: {left, right, top, bottom}), "alpha"?: [lo, hi] levels of the matte (only with matte)}].
+    Invalid values are errors, never repaired. Returns the layers with every default filled in."""
+    where = f"take {tid}: layers"
+    if not isinstance(v, list) or not 1 <= len(v) <= LAYER_MAX:
+        raise ValueError(f"{where} deve ser uma lista de 1 a {LAYER_MAX} camadas "
+                         "{\"source\", \"matte\"?, \"scale\"?, \"x\"?, \"y\"?, \"feather\"?, \"alpha\"?}")
+    out = []
+    for i, ly in enumerate(v):
+        lw = f"{where}[{i}]"
+        if not isinstance(ly, dict):
+            raise ValueError(f"{lw} deve ser um objeto {{source, matte?, scale?, x?, y?, ...}}")
+        unknown = sorted(set(ly) - set(LAYER_KEYS))
+        if unknown:
+            raise ValueError(f"{lw}: campo(s) desconhecido(s) {', '.join(unknown)}; permitidos: {', '.join(LAYER_KEYS)}")
+        sid = ly.get("source")
+        if not isinstance(sid, str) or sid not in sources:
+            raise ValueError(f"{lw}.source {sid!r} não está declarada em `sources` ({', '.join(sources)})")
+        if "start" in ly:
+            if not _is_number(ly["start"]) or ly["start"] < 0:
+                raise ValueError(f"{lw}.start deve ser um número de segundos >= 0 do arquivo {sid}, veio {ly['start']!r}")
+            start = float(ly["start"])
+        elif sid == take_source:
+            start = float(take_start)        # same file as the take's audio: in sync by definition
+        else:
+            raise ValueError(f"{lw}.start é obrigatório quando a camada vem de outra fonte ({sid}) que a do trecho "
+                             f"({take_source}); use sync.py para achar o deslocamento")
+        layer = {"source": sid, "start": start, "matte": None, "warmup": None, "scale": 1.0, "x": 0, "y": 0,
+                 "feather": 0, "alpha": None}
+        if "matte" in ly:
+            m = ly["matte"]
+            if not isinstance(m, str) or not m.strip():
+                raise ValueError(f"{lw}.matte deve ser \"auto\" (o build recorta com matte.py) ou a pasta de um "
+                                 f"matte.py --out, veio {m!r}")
+            layer["matte"] = m
+        if "warmup" in ly:
+            if layer["matte"] != "auto":
+                raise ValueError(f"{lw}.warmup só vale com \"matte\": \"auto\" (a pasta de recorte já foi aquecida)")
+            if not _is_number(ly["warmup"]) or not 0 <= ly["warmup"] <= LAYER_MAX_WARMUP:
+                raise ValueError(f"{lw}.warmup deve ser um número de 0 a {LAYER_MAX_WARMUP:g} s, veio {ly['warmup']!r}")
+            layer["warmup"] = float(ly["warmup"])
+        elif layer["matte"] == "auto":
+            layer["warmup"] = 1.0
+        if "scale" in ly:
+            if not _is_number(ly["scale"]) or not 0 < ly["scale"] <= LAYER_MAX_SCALE:
+                raise ValueError(f"{lw}.scale deve ser um número de 0 (exclusivo) a {LAYER_MAX_SCALE:g}, veio {ly['scale']!r}")
+            layer["scale"] = float(ly["scale"])
+        for key, size in (("x", OUTPUT_W), ("y", OUTPUT_H)):
+            if key in ly:
+                val = ly[key]
+                if not _whole(val):
+                    raise ValueError(f"{lw}.{key} deve ser um número inteiro de pixels do quadro de saída, veio {val!r}")
+                if not -size * LAYER_MAX_SCALE < val < size:
+                    raise ValueError(f"{lw}.{key} {val} deixa a camada fora do quadro 1080x1920")
+                layer[key] = int(val)
+        if "feather" in ly:
+            f = ly["feather"]
+            if _whole(f):
+                if not 0 <= f <= OUTPUT_H:
+                    raise ValueError(f"{lw}.feather deve ir de 0 a {OUTPUT_H} px, veio {f!r}")
+                layer["feather"] = int(f)
+            elif isinstance(f, dict) and f:
+                bad = sorted(set(f) - set(LAYER_FEATHER_EDGES))
+                if bad:
+                    raise ValueError(f"{lw}.feather: borda(s) desconhecida(s) {', '.join(bad)}; use {', '.join(LAYER_FEATHER_EDGES)}")
+                for e, px in f.items():
+                    if not _whole(px) or not 0 <= px <= OUTPUT_H:
+                        raise ValueError(f"{lw}.feather.{e} deve ser um número inteiro de 0 a {OUTPUT_H} px, veio {px!r}")
+                layer["feather"] = {e: int(f.get(e, 0)) for e in LAYER_FEATHER_EDGES}
+            else:
+                raise ValueError(f"{lw}.feather deve ser um número inteiro de px (bordas dentro do quadro) ou "
+                                 f"{{left, right, top, bottom}}, veio {f!r}")
+        if "alpha" in ly:
+            a = ly["alpha"]
+            if layer["matte"] is None:
+                raise ValueError(f"{lw}.alpha ajusta os níveis da máscara e só vale com matte")
+            if not (isinstance(a, list) and len(a) == 2 and all(_whole(x) for x in a) and 0 <= a[0] < a[1] <= 255):
+                raise ValueError(f"{lw}.alpha deve ser [lo, hi] inteiros com 0 <= lo < hi <= 255 "
+                                 f"(alfa <= lo some, >= hi fica opaco), veio {a!r}")
+            layer["alpha"] = [int(a[0]), int(a[1])]
+        out.append(layer)
+    return out
+
+
 def redact_box_at(region: dict, t: float) -> tuple[float, float, float, float]:
     """(x, y, w, h) of a normalized redact region at `t` output seconds from the take start: linear
     between keys, the first key before it and the last key after it (the intro lead of the first take
@@ -985,6 +1096,13 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         k.end = k.start + k.frames / fps
         if "redact" in t:
             k.redact = validate_redact(t["redact"], k.id, k.frames / fps)
+        if "layers" in t:
+            if version == 1:
+                raise ValueError(f"take {k.id}: takes[].layers requires version 2; run migrate_edit.py")
+            if k.video_ramp:
+                raise ValueError(f"take {k.id}: layers com picture.speed (rampa) ainda não são suportadas; "
+                                 "use uma imagem em velocidade normal ou congelada (freeze)")
+            k.layers = validate_layers(t["layers"], k.id, sources, k.source, k.start)
         if k.video_ramp:
             r = k.video_ramp
             try:
