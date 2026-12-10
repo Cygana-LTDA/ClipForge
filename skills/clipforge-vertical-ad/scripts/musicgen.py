@@ -30,6 +30,12 @@ usage:
   reajuste: the same track (mood, BPM, key, seed of an earlier musicgen track) at a new length:
   ... musicgen.py --from-track <id|file.wav> (--duration S [--drop-at S] | --edit EDIT.json --work DIR)
        (--out OUT.wav | --register [--dir Clips/_trilhas])
+  carrossel em motion (10/12/2026): cortes secos na batida e acento no corte do fecho:
+  ... musicgen.py --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
+       --cuts escolhe sozinho, na faixa do mood (CUT_RANGE), o BPM em que a virada e o fim caem numa
+       linha de compasso e todos os cortes caem na batida, e imprime a escolha (sem --drop-at, a
+       virada é o primeiro corte). --hit-at (repetível) põe um acento (bumbo, prato, palma e impacto)
+       nesse segundo, além da virada. Sem esses flags a saída é a mesma de antes, amostra por amostra.
 
 Outputs a 48 kHz stereo 24-bit WAV and, beside it, "<id> - licença.txt" (origin, platforms,
 parameters, seed, BPM, drop and outro times and, with --edit, --drop-on or an original that had
@@ -108,7 +114,54 @@ MOODS = {
 }
 
 
+# Faixa de BPM que o --cuts procura em cada mood (o punchy vai até 170: 160 BPM soa como 80, meio tempo).
+CUT_RANGE = {"tech-pulse": (100.0, 140.0), "calm-tech": (80.0, 120.0), "punchy": (110.0, 170.0)}
+CUT_TOL = 0.001                 # s: um corte está na batida quando fica a até 1 ms de um tempo da grade
+
+
 # ---------------------------------------------------------------- timing plan
+
+def bpm_for_cuts(duration: float, drop_at: float, cuts: list[float], lo: float, hi: float,
+                 target: float) -> tuple[float, list[float]]:
+    """--cuts: o andamento em [lo, hi] mais perto de `target` (em escala log) cuja grade, ancorada na
+    virada, põe todos os cortes num tempo e deixa compassos inteiros da virada ao fim (o que o fit_plan
+    mantém sem ajuste). -> (bpm, todos os bpm que servem, em ordem). ValueError quando nenhum serve."""
+    if not 0 <= drop_at < duration:
+        raise ValueError("--drop-at must be inside the track (0 <= drop-at < duration)")
+    bad = [c for c in cuts if not 0 <= c < duration]
+    if bad:
+        raise ValueError(f"--cuts outside the track (0 to {duration:g} s): {', '.join(f'{c:g}' for c in bad)}")
+    span = duration - drop_at
+    ok = []
+    for bars in range(1, 257):
+        bar = span / bars
+        bpm = 240.0 / bar
+        if bpm > hi + 1e-9:
+            break
+        if bpm < lo - 1e-9:
+            continue
+        beat = bar / 4
+        if all(abs((c - drop_at) / beat - round((c - drop_at) / beat)) * beat <= CUT_TOL for c in cuts):
+            ok.append(bpm)
+    if not ok:
+        raise ValueError(f"no tempo in {lo:g}-{hi:g} BPM puts the cuts {', '.join(f'{c:g}' for c in cuts)} s on the "
+                         f"beat with the drop at {drop_at:g} s and the end at {duration:g} s; change a card's length "
+                         f"(the time from each cut to the drop must be whole beats)")
+    best = min(ok, key=lambda b: (abs(np.log(b / target)), b))
+    return best, sorted(ok)
+
+
+def off_beat(times: list[float], info: dict) -> list[tuple[float, float]]:
+    """(tempo, distância em s até a batida mais próxima) de cada instante fora da grade da faixa."""
+    beat = info["barSeconds"] / 4
+    out = []
+    for t in times:
+        k = (t - info["dropAt"]) / beat
+        dist = abs(k - round(k)) * beat
+        if dist > CUT_TOL:
+            out.append((t, dist))
+    return out
+
 
 def fit_plan(bpm: float, *, duration: float | None, bars: int | None, drop_at: float, tol: float = 0.15) -> dict:
     """Bars, exact tempo and drop. With --bars the tempo is kept and the drop goes to the nearest
@@ -453,14 +506,21 @@ class Track:
 
 
 def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale: str | None = None,
-           seed: int = 1, duration: float | None = None, bars: int | None = None, drop_at: float = 5.0) -> tuple[np.ndarray, dict]:
-    """-> (float32 array (n, 2) in [-1, 1], info dict with bpm, dropAt, outroAt, finalAt, duration...)."""
+           seed: int = 1, duration: float | None = None, bars: int | None = None, drop_at: float = 5.0,
+           hits: list[float] | None = None) -> tuple[np.ndarray, dict]:
+    """-> (float32 array (n, 2) in [-1, 1], info dict with bpm, dropAt, outroAt, finalAt, duration...).
+    `hits` (--hit-at): acentos extras nesses segundos (bumbo, prato, palma e impacto), sem consumir o
+    gerador aleatório; sem eles a saída é idêntica à de antes e `info` não ganha a chave `hits`."""
     if mood not in MOODS:
         raise ValueError(f"unknown mood {mood!r} ({', '.join(MOODS)})")
     M = MOODS[mood]
     if duration is None and bars is None:
         duration = 30.0
     plan = fit_plan(float(bpm or M["bpm"]), duration=duration, bars=bars, drop_at=float(drop_at))
+    hits = sorted(float(h) for h in (hits or ()))
+    bad = [h for h in hits if not 0 <= h < plan["total"]]
+    if bad:
+        raise ValueError(f"--hit-at outside the track (0 to {plan['total']:g} s): {', '.join(f'{h:g}' for h in bad)}")
     H = Harmony(key or M["key"], scale or M["scale"], M["sevenths"])
     rng = np.random.default_rng(seed)
     bar, beat = plan["bar"], plan["bar"] / 4
@@ -704,6 +764,19 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
             rev = D.crash_hit(0.6)[:, :n][:, ::-1] * np.linspace(0, 1, n) ** 2
             T.add("fx", rev, t0 + 4 * beat - n / SR, gain=0.22 if mood != "calm-tech" else 0.12)
 
+    # ---- acentos do --hit-at (corte do fecho no carrossel): só amostras já prontas, sem o rng, para
+    # que a mesma seed sem acentos continue dando a mesma faixa
+    for h in hits:
+        kick(h, 1.0)
+        T.add("drums", D.crash_hit(), h, 0, 0.42)
+        accent = D.snap[0] if M["snare"] == "snap" else D.clap[0]
+        T.add("drums", accent, h, 0, 0.6)
+        T.add("send", accent, h, 0, 0.2)
+        if M["impact"]:
+            n = int(0.9 * SR); tt = np.arange(n) / SR
+            boom = np.sin(2 * np.pi * np.cumsum(34 + 40 * np.exp(-tt * 12)) / SR) * env_exp(n, 0.3, 0.002)
+            T.add("fx", boom, h, 0, M["impact"] * 0.6)
+
     # ---- mix: sidechain, reverb, master EQ, level, limiter
     depth, rel = M["sidechain"]
     duck = duck_env(T.n, T.kicks, depth, rel)
@@ -731,6 +804,8 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
             "outroAt": round((by_sec.get("cadence") or by_sec["final"])["t0"], 6),
             "finalAt": round(by_sec["final"]["t0"], 6), "shortCadenceBar": plan["half"],
             "sections": [b["sec"] for b in secs], "progression": M["prog"]}
+    if hits:
+        info["hits"] = [round(h, 6) for h in hits]
     return mix.T.astype(np.float32), info
 
 
@@ -801,6 +876,9 @@ def licence_note(info: dict, track_id: str, command: str, derived: dict | None =
         f"Final: {info['outroAt']:.3f} s (cadência; o arquivo termina no fim do compasso, sem fade)",
         *([f"Âncora da virada: {info['dropOn']} (onde a virada cai no vídeo; o music.py apply usa por padrão)"]
           if info.get("dropOn") else []),
+        *([f"Cortes na batida: {', '.join(f'{c:.3f}' for c in info['cuts'])} s (BPM escolhido pelo --cuts)"]
+          if info.get("cuts") else []),
+        *([f"Acentos: {', '.join(f'{h:.3f}' for h in info['hits'])} s (--hit-at)"] if info.get("hits") else []),
         f"Arquivo: {track_id}.wav (48 kHz, estéreo, 24 bits)",
         f"Gerada em: {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
         f"Comando: {command}",
@@ -962,6 +1040,12 @@ def main() -> int:
     ap.add_argument("--dir", help="track folder for --register (default Clips/_trilhas)")
     ap.add_argument("--id", help="track id / file stem for --register (default musicgen-<mood>-<bpm>bpm-<key>-s<seed>-<dur>s)")
     ap.add_argument("--json", action="store_true", help="print a JSON summary line")
+    ap.add_argument("--hit-at", type=float, action="append", metavar="S",
+                    help="acento extra (bumbo, prato, palma e impacto) neste segundo, além da virada; repetível "
+                         "(ex.: o corte do fecho de um carrossel)")
+    ap.add_argument("--cuts", metavar="S,S,...",
+                    help="cortes secos que precisam cair na batida: escolhe o BPM na faixa do mood (CUT_RANGE) e "
+                         "imprime a escolha; precisa de --duration; sem --drop-at, a virada é o primeiro corte")
     args = ap.parse_args()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -1004,12 +1088,45 @@ def main() -> int:
             print(f"error: {e}", file=sys.stderr)
             return 2
         print(f"edit: {duration:.3f} s, drop on {anchor} at {drop_at:.3f} s", file=sys.stderr)
+    if derived and (args.cuts is not None or args.hit_at):
+        ap.error("--from-track keeps the original's sound: drop --cuts/--hit-at")
+    cuts = None
+    if args.cuts is not None:
+        if args.edit or args.bars:
+            ap.error("--cuts picks the tempo from --duration: do not pass --edit/--bars")
+        if duration is None:
+            ap.error("--cuts needs --duration")
+        try:
+            cuts = sorted(float(c) for c in args.cuts.split(",") if c.strip())
+        except ValueError:
+            ap.error(f"--cuts {args.cuts!r}: use seconds separated by commas, e.g. 19.5,24")
+        if not cuts:
+            ap.error("--cuts is empty")
+        if drop_at is None:
+            drop_at = cuts[0]
+        lo, hi = CUT_RANGE[args.mood]
+        try:
+            chosen, fits = bpm_for_cuts(duration, drop_at, cuts, lo, hi, args.bpm or MOODS[args.mood]["bpm"])
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        others = [f"{b:g}" for b in fits if b != chosen]
+        print(f"--cuts {', '.join(f'{c:g}' for c in cuts)} s: BPM {chosen:g} (compasso {240 / chosen:g} s, virada "
+              f"{drop_at:g} s, fim {duration:g} s; faixa {lo:g}-{hi:g} do {args.mood}"
+              f"{'; também servem ' + ', '.join(others) if others else ''})", file=sys.stderr)
+        args.bpm = chosen
     try:
         x, info = render(args.mood, bpm=args.bpm, key=args.key, scale=args.scale, seed=args.seed,
-                         duration=duration, bars=args.bars, drop_at=5.0 if drop_at is None else drop_at)
+                         duration=duration, bars=args.bars, drop_at=5.0 if drop_at is None else drop_at,
+                         hits=args.hit_at)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if cuts:
+        info["cuts"] = [round(c, 6) for c in cuts]
+    for t, dist in off_beat(info.get("hits", []), info):
+        print(f"aviso: o acento em {t:g} s fica a {1000 * dist:.0f} ms da batida mais próxima "
+              f"(BPM {info['bpm']}, virada {info['dropAt']:g} s); use --cuts para alinhar", file=sys.stderr)
     if derived:
         info["derivedFrom"] = derived["id"]
     if anchor:
