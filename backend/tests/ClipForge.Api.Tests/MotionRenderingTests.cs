@@ -189,6 +189,42 @@ public sealed class MotionRenderingTests
         Assert.InRange(spaced.Left + spaced.Right - 1080, -3, 3);
     }
 
+    [RendererFact]
+    public async Task Documents_without_the_new_fields_paint_the_same_pixels_as_the_previous_painter()
+    {
+        using var sandbox = new Sandbox();
+        var tools = new MotionTools(Sandbox.Root()!);
+        var baseline = Path.Combine(tools.Root, "backend", "tests", "ClipForge.Api.Tests", "Fixtures", "motion-canvas-b0ac54a.mjs");
+        var pill = new MotionLayer(Guid.NewGuid(), "Pílula", "pill", 0, 30, 1000, 300, "#be1622", 540, 90, "PEÇA C e uma linha longa que quebra", null, 0,
+            [new(0, 40, 300, 0.4, 0, "linear"), new(20, 40, 300, 1, 1, "ease-out")], AnchorX: 0.5, AnchorY: 0.5, FontFamily: "Exo 2",
+            FontWeight: 800, Align: "center", Color: "#ffffff", Padding: 40);
+        var title = new MotionLayer(Guid.NewGuid(), "Título", "text", 0, 30, 900, 400, "#f5f5f5", 0, 96, "5º LUGAR\nNº 1 da região", null, 0,
+            [new(0, 90, 700, 1, 1, "linear")], FontFamily: "Urbanist", FontWeight: 900, Align: "center");
+        var right = new MotionLayer(Guid.NewGuid(), "Nota", "text", 0, 30, 500, 300, "#ffd400", 12, 44, "Texto em Arial à direita com quebra", null, 0,
+            [new(0, 500, 1100, 1, 0.7, "linear")], Align: "right");
+        var card = new MotionLayer(Guid.NewGuid(), "Cartão", "shape", 0, 30, 800, 500, "#14204c", 48, 48, null, null, 0,
+            [new(0, 140, 650, 0.9, 1, "ease-in-out")], AnchorX: 0.5, AnchorY: 0.5);
+        var document = Document([card, title, pill], [right, card with { Id = Guid.NewGuid() }]) with { Width = null, Height = null };
+        var input = Path.Combine(sandbox.Folder, "input.json");
+        await MotionStore.WriteAsync(input, new MotionRenderInput(document, [],
+            [new("Exo 2", tools.FontFile("Exo 2")!), new("Urbanist", tools.FontFile("Urbanist")!)]), default);
+
+        async Task<string> Paint(string painter, string name)
+        {
+            var output = Path.Combine(sandbox.Folder, name);
+            await sandbox.Runner.RunAsync("node", [tools.Renderer, painter, input, output, "--frames", "10,25,33,45"], default, tools.Root);
+            return output;
+        }
+        var before = await Paint(baseline, "antes");
+        var after = await Paint(tools.Compositor, "depois");
+        foreach (var frame in new[] { 10, 25, 33, 45 })
+        {
+            var old = await sandbox.RgbAsync(Path.Combine(before, $"frame-{frame}.png"));
+            var current = await sandbox.RgbAsync(Path.Combine(after, $"frame-{frame}.png"));
+            Assert.True(old.Length == 1080 * 1920 * 3 && old.AsSpan().SequenceEqual(current), $"frame {frame} changed");
+        }
+    }
+
     private static MotionLayer Text(string name, string? family, string text) => new(Guid.NewGuid(), name, "text", 0, 30, 900, 300,
         "#ffffff", 0, 96, text, null, 0, [new(0, 90, 300, 1, 1, "linear")], FontFamily: family);
 
@@ -227,6 +263,8 @@ public sealed class MotionRenderingTests
         private readonly ProcessRunner runner = new(NullLogger<ProcessRunner>.Instance);
         private readonly Factory factory;
         public MediaService Media { get; }
+        public ProcessRunner Runner => runner;
+        public string Folder => folder;
 
         public Sandbox()
         {
