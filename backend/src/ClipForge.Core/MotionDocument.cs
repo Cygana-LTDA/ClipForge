@@ -24,6 +24,9 @@ public sealed record MotionDocument(
     public const int MaxLayers = 24;
     public const int MaxScenes = 12;
     public const int MaxTransitionFrames = 30;
+    public const int MaxStrokeWidth = 40;
+    public const double MinLetterSpacing = -20;
+    public const double MaxLetterSpacing = 100;
 
     /// <summary>Feed 4:5, square and vertical 9:16. The export probe and the painter use the same size.</summary>
     public static readonly (int Width, int Height)[] FrameSizes = [(1080, 1920), (1080, 1350), (1080, 1080)];
@@ -82,7 +85,11 @@ public sealed record MotionLayer(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? FontWeight = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Align = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Padding = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Padding = null,
+    // Added on 10/12/2026. Null means no outline and the font's own spacing, as before.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StrokeColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? StrokeWidth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? LetterSpacing = null);
 
 /// <summary>Frame index relative to entry. Easing belongs to the segment entering this key.</summary>
 public sealed record MotionKeyframe(
@@ -165,7 +172,7 @@ public static partial class MotionValidation
         if (layer.Kind is not ("shape" or "text" or "pill" or "image" or "video") ||
             layer.StartFrame < 0 || layer.EndFrame > duration || layer.EndFrame <= layer.StartFrame ||
             layer.Width is < 1 or > MotionDocument.DefaultWidth * 2 || layer.Height is < 1 or > MotionDocument.DefaultHeight * 2 ||
-            !IsColor(layer.Fill) || layer.Radius is < 0 or > 540 || layer.FontSize is < 8 or > 400)
+            !IsLayerColor(layer.Fill) || layer.Radius is < 0 or > 540 || layer.FontSize is < 8 or > 400)
             throw new ArgumentException($"Intervalo, dimensões ou estilo inválido na camada “{layer.Name}”.");
 
         var usesAsset = layer.Kind is "image" or "video";
@@ -201,13 +208,31 @@ public static partial class MotionValidation
         if (layer.FontFamily is { } family && !MotionDocument.FontFamilies.Contains(family) ||
             layer.FontWeight is { } weight && (weight is < 100 or > 900 || weight % 100 != 0) ||
             layer.Align is not (null or "left" or "center" or "right") ||
-            layer.Color is not null && !IsColor(layer.Color) || layer.Padding is < 0 or > 400)
+            layer.Color is not null && !IsLayerColor(layer.Color) || layer.Padding is < 0 or > 400)
             throw new ArgumentException($"Fonte, peso, alinhamento, cor do texto ou margem inválidos na camada “{layer.Name}”.");
+
+        // The outline is painted inside the rounded box, so only shapes and pills have one to draw.
+        if (layer.StrokeColor is not null || layer.StrokeWidth is not null)
+        {
+            if (layer.Kind is not ("shape" or "pill"))
+                throw new ArgumentException($"O contorno só se aplica a camadas shape e pill, não à camada “{layer.Name}”.");
+            if (!IsLayerColor(layer.StrokeColor) || layer.StrokeWidth is not { } stroke || stroke is < 0 or > MotionDocument.MaxStrokeWidth)
+                throw new ArgumentException($"Na camada “{layer.Name}”, envie strokeColor em #RRGGBB ou #RRGGBBAA junto com strokeWidth de 0 a {MotionDocument.MaxStrokeWidth}.");
+        }
+        if (layer.LetterSpacing is { } spacing && (!typed ||
+            !Between(spacing, MotionDocument.MinLetterSpacing, MotionDocument.MaxLetterSpacing)))
+            throw new ArgumentException($"Na camada “{layer.Name}”, letterSpacing vale só para text e pill, de {MotionDocument.MinLetterSpacing:0} a {MotionDocument.MaxLetterSpacing:0} px.");
     }
 
     private static bool Between(double value, double min, double max) => value >= min && value <= max;
+    // Backgrounds stay opaque: the frame has no alpha channel to show through.
     private static bool IsColor(string? value) => value is not null && HexColor().IsMatch(value);
+    // Layer colors may add an alpha byte, #RRGGBBAA, which the painter reads as CSS does.
+    private static bool IsLayerColor(string? value) => value is not null && HexColorWithAlpha().IsMatch(value);
 
     [GeneratedRegex(@"\A#[A-Fa-f0-9]{6}\z")]
     private static partial Regex HexColor();
+
+    [GeneratedRegex(@"\A#[A-Fa-f0-9]{6}(?:[A-Fa-f0-9]{2})?\z")]
+    private static partial Regex HexColorWithAlpha();
 }

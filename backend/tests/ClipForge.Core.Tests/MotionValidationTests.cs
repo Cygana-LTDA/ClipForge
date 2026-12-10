@@ -104,11 +104,13 @@ public sealed class MotionValidationTests
         var old = Example();
         Assert.Equal((1080, 1920), (old.FrameWidth, old.FrameHeight));
         var json = System.Text.Json.JsonSerializer.Serialize(old, Web);
-        foreach (var name in new[] { "\"height\":1920", "frameWidth", "anchorX", "fontFamily", "fontWeight", "align", "padding", "\"color\"" })
+        foreach (var name in new[] { "\"height\":1920", "frameWidth", "anchorX", "fontFamily", "fontWeight", "align", "padding", "\"color\"",
+                     "strokeColor", "strokeWidth", "letterSpacing" })
             Assert.DoesNotContain(name, json);
         var read = System.Text.Json.JsonSerializer.Deserialize<MotionDocument>(json, Web)!;
         Assert.Null(read.Width);
         Assert.Null(read.Layers[0].AnchorX);
+        Assert.Equal((null, null, null), (read.Layers[0].StrokeColor, read.Layers[0].StrokeWidth, read.Layers[0].LetterSpacing));
     }
 
     private static MotionLayer Pill() => new(Guid.NewGuid(), "Pílula", "pill", 0, 30, 900, 200, "#be1622", 540, 72,
@@ -138,7 +140,8 @@ public sealed class MotionValidationTests
 
     public static TheoryData<MotionLayer> InvalidStyles()
     {
-        var shape = Example().Layers[0] with { EndFrame = 30 };
+        // Starts at 0 so the 30-frame scene holds it and only the style under test is wrong.
+        var shape = Example().Layers[0] with { StartFrame = 0, EndFrame = 30 };
         var pill = Pill();
         return
         [
@@ -154,7 +157,48 @@ public sealed class MotionValidationTests
             shape with { FontFamily = "Exo 2" },
             shape with { Align = "center" },
             shape with { FontWeight = 400 },
+            pill with { Fill = "#be162" },
+            pill with { Fill = "#be1622f" },
+            pill with { Color = "#ffffff8" },
+            pill with { StrokeColor = "#000000" }, // the width is required with the color
+            pill with { StrokeWidth = 4 },
+            pill with { StrokeColor = "#00000080", StrokeWidth = 41 },
+            pill with { StrokeColor = "#00000080", StrokeWidth = -1 },
+            pill with { StrokeColor = "black", StrokeWidth = 4 },
+            pill with { Kind = "text", Color = null, Padding = null, StrokeColor = "#000000", StrokeWidth = 4 },
+            shape with { Kind = "image", AssetId = Guid.NewGuid(), StrokeColor = "#000000", StrokeWidth = 4 },
+            pill with { LetterSpacing = 100.5 },
+            pill with { LetterSpacing = -21 },
+            pill with { LetterSpacing = double.NaN },
+            shape with { LetterSpacing = 4 },
         ];
+    }
+
+    [Fact]
+    public void Accepts_alpha_colors_outlines_and_letter_spacing_where_they_apply()
+    {
+        var card = Example().Layers[0] with { StartFrame = 0, EndFrame = 30, Fill = "#FFFFFF1A", StrokeColor = "#ffffff66", StrokeWidth = 3 };
+        var title = Pill() with { Fill = "#be162280", Color = "#FFFFFFCC", StrokeColor = "#000000", StrokeWidth = 40, LetterSpacing = -20 };
+        var kicker = Pill() with { Kind = "text", Color = null, Padding = null, Fill = "#ffffffb3", LetterSpacing = 100 };
+        var bare = Example().Layers[0] with { StartFrame = 0, EndFrame = 30, StrokeColor = "#123456", StrokeWidth = 0 };
+        var document = Carousel();
+        document.Scenes![0] = document.Scenes[0] with { Layers = [card with { Id = Guid.NewGuid() }, title, kicker, bare with { Id = Guid.NewGuid() }] };
+        MotionValidation.Validate(document);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(title, Web);
+        Assert.Contains("\"strokeColor\":\"#000000\"", json);
+        Assert.Contains("\"strokeWidth\":40", json);
+        Assert.Contains("\"letterSpacing\":-20", json);
+        Assert.Equal(title with { Keys = [] }, System.Text.Json.JsonSerializer.Deserialize<MotionLayer>(json, Web)! with { Keys = [] });
+    }
+
+    [Fact]
+    public void Backgrounds_stay_opaque()
+    {
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(Example() with { Background = "#14204c80" }));
+        var document = Carousel();
+        document.Scenes![0] = document.Scenes[0] with { Background = "#22222280" };
+        Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document));
     }
 
     [Fact]

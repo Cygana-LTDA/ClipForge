@@ -11,6 +11,9 @@ export type Layer = {
   // Optional since 08/12/2026; absent means top-left pivot and Arial 700 aligned left.
   anchorX?: number; anchorY?: number; fontFamily?: FontFamily; fontWeight?: number; align?: Align
   color?: string; padding?: number
+  // Optional since 10/12/2026: outline inside the box (shape and pill) and extra letter gap in px (text and pill).
+  // Colors accept #RRGGBB or #RRGGBBAA.
+  strokeColor?: string; strokeWidth?: number; letterSpacing?: number
 }
 export type Transition = 'cut' | 'fade' | 'slide'
 export type Scene = {

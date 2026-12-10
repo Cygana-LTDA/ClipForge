@@ -85,6 +85,65 @@ public sealed class MotionRenderingTests
         Assert.Empty(await store.AssetsAsync(project.Project.Id, default));
     }
 
+    [RendererFact]
+    public async Task Alpha_colors_inner_outlines_and_letter_spacing_paint_as_documented()
+    {
+        using var sandbox = new Sandbox();
+        var store = sandbox.Store();
+        var renderer = sandbox.Renderer(store);
+        MotionLayer Pill(string name, int y, double? spacing) => new(Guid.NewGuid(), name, "pill", 0, 30, 1000, 200, "#be1622", 540, 60,
+            "HHHH", null, 0, [new(0, 40, y, 1, 1, "linear")], FontFamily: "Exo 2", FontWeight: 800, Align: "center",
+            Color: "#ffffff", Padding: 30, LetterSpacing: spacing);
+        MotionLayer Shape(string name, int x, int size, int radius, string fill, string stroke, int width) =>
+            new(Guid.NewGuid(), name, "shape", 0, 30, size, size, fill, radius, 48, null, null, 0, [new(0, x, 700, 1, 1, "linear")],
+                StrokeColor: stroke, StrokeWidth: width);
+        var layers = new[]
+        {
+            Pill("Sem espaço", 100, null), Pill("Espaçada", 300, 50),
+            Shape("Vidro", 100, 400, 0, "#ff000080", "#00ff00", 20),
+            Shape("Moldura", 600, 400, 200, "#ffffff", "#00ff00", 10),
+        };
+        var project = await store.CreateAsync("Estilos", Document([], []), default);
+        var document = Document(layers, []);
+        document.Scenes![0] = document.Scenes[0] with { Background = "#0000ff" };
+        var saved = await store.SaveAsync(project.Project.Id, project.Project.RevisionId, document, default);
+        var png = await renderer.RenderFrameAsync(project.Project.Id, saved.Project.RevisionId, 5, default);
+        var rgb = await sandbox.RgbAsync(png);
+        byte[] At(int x, int y) => rgb.AsSpan((y * 1080 + x) * 3, 3).ToArray();
+        string Show(byte[] pixel) => string.Join(',', pixel);
+
+        // Half-transparent red over the blue scene, and an opaque green band 20 px wide inside its edge.
+        var glass = At(300, 900);
+        Assert.True(Math.Abs(glass[0] - 128) <= 3 && glass[1] <= 3 && Math.Abs(glass[2] - 127) <= 3, $"blended fill ({Show(glass)})");
+        Assert.Equal("0,255,0", Show(At(105, 900)));
+        Assert.Equal("0,255,0", Show(At(118, 900)));
+        var inner = At(125, 900);
+        Assert.True(Math.Abs(inner[0] - 128) <= 3, $"fill after the outline ({Show(inner)})");
+        Assert.Equal("0,0,255", Show(At(95, 900)));
+        // The outline follows the corner radius: the corner itself stays background.
+        Assert.Equal("0,0,255", Show(At(603, 703)));
+        Assert.Equal("0,255,0", Show(At(604, 900)));
+        Assert.Equal("0,255,0", Show(At(800, 705)));
+        Assert.Equal("255,255,255", Show(At(800, 900)));
+
+        // Each pill row: red extent of the pill and white extent of the text, on the middle of the capitals.
+        (int Left, int Right, int InkLeft, int InkRight) Row(int y)
+        {
+            var red = Enumerable.Range(0, 1080).Where(x => At(x, y) is [> 150, < 80, < 80]).ToArray();
+            var white = Enumerable.Range(0, 1080).Where(x => At(x, y) is [> 200, > 200, > 200]).ToArray();
+            return (red.Min(), red.Max(), white.Min(), white.Max());
+        }
+        var plain = Row(200);
+        var spaced = Row(400);
+        // Four letters have three gaps: the pill grows by exactly 3 × 50 px, with no trailing gap.
+        Assert.InRange(spaced.Right - spaced.Left - (plain.Right - plain.Left), 148, 152);
+        Assert.InRange(spaced.InkRight - spaced.InkLeft - (plain.InkRight - plain.InkLeft), 148, 152);
+        // The text stays centered on the pill as without spacing, and the pill stays centered in its box (540).
+        int Offset((int Left, int Right, int InkLeft, int InkRight) row) => row.InkLeft - row.Left - (row.Right - row.InkRight);
+        Assert.InRange(Offset(spaced) - Offset(plain), -2, 2);
+        Assert.InRange(spaced.Left + spaced.Right - 1080, -3, 3);
+    }
+
     private static MotionDocument Document(MotionLayer[] first, MotionLayer[] second) => new(MotionDocument.ContractName, 2, 60, "#111111", [],
         [new(Guid.NewGuid(), "Capa", 30, "#202020", first, "cut", 0), new(Guid.NewGuid(), "Resposta", 30, "#0000ff", second, "slide", 8)],
         Width: 1080, Height: 1350);
@@ -139,6 +198,14 @@ public sealed class MotionRenderingTests
             var raw = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".rgb");
             await runner.RunAsync("ffmpeg", ["-v", "error", "-i", video, "-vf", $"select=eq(n\\,{frame}),format=rgb24,crop=1:1:{x}:{y}",
                 "-frames:v", "1", "-f", "rawvideo", raw], default);
+            return await System.IO.File.ReadAllBytesAsync(raw);
+        }
+
+        /// <summary>Raw RGB bytes of a PNG, row by row.</summary>
+        public async Task<byte[]> RgbAsync(string image)
+        {
+            var raw = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".rgb");
+            await runner.RunAsync("ffmpeg", ["-v", "error", "-i", image, "-f", "rawvideo", "-pix_fmt", "rgb24", raw], default);
             return await System.IO.File.ReadAllBytesAsync(raw);
         }
 

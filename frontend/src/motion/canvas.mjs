@@ -119,13 +119,28 @@ function fontFor(layer) {
   return (layer.fontWeight ?? 700) + ' ' + layer.fontSize + 'px ' + family + 'Arial, sans-serif'
 }
 
-function wrapLines(context, text, width) {
+// Sets the layer's extra space between letters and returns it in pixels. The canvas adds it after
+// every character, the last one included, so measured widths carry one extra gap at the end.
+// Without the field the context is left alone and the text paints exactly as before.
+function spacingFor(context, layer) {
+  const spacing = layer.letterSpacing ?? 0
+  if (!spacing || !('letterSpacing' in context)) return 0
+  context.letterSpacing = spacing + 'px'
+  return spacing
+}
+
+// Visible advance of a line: the trailing gap after the last letter does not count.
+function lineWidth(context, line, spacing) {
+  return context.measureText(line).width - (line ? spacing : 0)
+}
+
+function wrapLines(context, text, width, spacing = 0) {
   const lines = []
   for (const paragraph of text.split('\n')) {
     let line = ''
     for (const word of paragraph.split(/\s+/)) {
       const next = line ? line + ' ' + word : word
-      if (line && context.measureText(next).width > width) {
+      if (line && lineWidth(context, next, spacing) > width) {
         lines.push(line)
         line = word
       } else line = next
@@ -137,12 +152,14 @@ function wrapLines(context, text, width) {
 
 function drawText(context, layer) {
   context.font = fontFor(layer)
+  const spacing = spacingFor(context, layer)
   context.textBaseline = 'top'
   context.textAlign = layer.align ?? 'left'
   const lineHeight = layer.fontSize * 1.2
-  const x = layer.align === 'center' ? layer.width / 2 : layer.align === 'right' ? layer.width : 0
-  wrapLines(context, layer.text ?? '', layer.width)
-    .forEach((line, index) => context.fillText(line, x, index * lineHeight, layer.width))
+  // Center and right alignment place the trailing gap too, so it is shifted back out of the line.
+  const x = layer.align === 'center' ? (layer.width + spacing) / 2 : layer.align === 'right' ? layer.width + spacing : 0
+  wrapLines(context, layer.text ?? '', layer.width, spacing)
+    .forEach((line, index) => context.fillText(line, x, index * lineHeight, layer.width + spacing))
 }
 
 // A pill fits its background to the measured text, so no width table is needed per font.
@@ -150,16 +167,29 @@ function drawText(context, layer) {
 // centered anchor scale the pill around its own middle.
 export function pillBox(context, layer) {
   context.font = fontFor(layer)
+  const spacing = spacingFor(context, layer)
   const padX = layer.padding ?? Math.round(layer.fontSize * 0.6)
   const padY = Math.round(padX / 2)
   const inner = Math.max(1, layer.width - 2 * padX)
-  const lines = wrapLines(context, layer.text ?? '', inner)
-  const textWidth = Math.min(inner, Math.max(0, ...lines.map(line => context.measureText(line).width)))
+  const lines = wrapLines(context, layer.text ?? '', inner, spacing)
+  const textWidth = Math.min(inner, Math.max(0, ...lines.map(line => lineWidth(context, line, spacing))))
   const lineHeight = layer.fontSize * 1.2
   const width = Math.min(layer.width, Math.ceil(textWidth) + 2 * padX)
   const height = Math.ceil(lines.length * lineHeight) + 2 * padY
   const x = layer.align === 'center' ? (layer.width - width) / 2 : layer.align === 'right' ? layer.width - width : 0
-  return { x, y: (layer.height - height) / 2, width, height, padX, padY, lines, lineHeight }
+  return { x, y: (layer.height - height) / 2, width, height, padX, padY, lines, lineHeight, spacing }
+}
+
+// The outline sits inside the rounded box: the current path is clipped and stroked at twice the
+// width, so the inner half follows the corner radius and the box keeps its size.
+function strokeInside(context, layer) {
+  if (!layer.strokeWidth || !layer.strokeColor) return
+  context.save()
+  context.clip()
+  context.lineWidth = layer.strokeWidth * 2
+  context.strokeStyle = layer.strokeColor
+  context.stroke()
+  context.restore()
 }
 
 function drawPill(context, layer) {
@@ -168,13 +198,15 @@ function drawPill(context, layer) {
   context.roundRect(box.x, box.y, box.width, box.height, Math.min(layer.radius, box.height / 2, box.width / 2))
   context.fillStyle = layer.fill
   context.fill()
+  strokeInside(context, layer)
   context.fillStyle = layer.color ?? '#ffffff'
   context.textBaseline = 'alphabetic'
   context.textAlign = 'center'
   // Center capitals optically: the baseline sits half a cap height below the middle of each line.
   const cap = context.measureText('H').actualBoundingBoxAscent
-  box.lines.forEach((line, index) => context.fillText(line, box.x + box.width / 2,
-    box.y + box.padY + index * box.lineHeight + (box.lineHeight + cap) / 2, box.width - 2 * box.padX))
+  // The trailing letter gap is shifted out so spaced text stays centered on the pill.
+  box.lines.forEach((line, index) => context.fillText(line, box.x + (box.width + box.spacing) / 2,
+    box.y + box.padY + index * box.lineHeight + (box.lineHeight + cap) / 2, box.width - 2 * box.padX + box.spacing))
 }
 
 function cover(context, media, layer) {
@@ -223,7 +255,10 @@ async function paintScene(canvas, size, background, layers, frame, assets) {
     context.clip()
     if (layer.kind === 'text') drawText(context, layer)
     else if (media) cover(context, media, layer)
-    else if (layer.kind === 'shape') context.fillRect(0, 0, layer.width, layer.height)
+    else if (layer.kind === 'shape') {
+      context.fillRect(0, 0, layer.width, layer.height)
+      strokeInside(context, layer)
+    }
     context.restore()
   }
 }
