@@ -49,6 +49,7 @@ HASH_LOG_BYTES = 256 << 20          # say so when identifying a source takes mor
 
 _override: Path | None = None
 _ids: dict[tuple, str] = {}         # in-process memo: stat tuple -> content id
+_read_only = False                  # build.py --plan: look entries up, never write the index
 
 
 def set_root(path: str | os.PathLike | None) -> None:
@@ -152,14 +153,26 @@ def source_id(path: str | os.PathLike) -> str:
         if before[3] >= HASH_LOG_BYTES:
             print(f"fonte {path.name}: conteúdo identificado ({before[3] / 1e9:.1f} GB em "
                   f"{time.perf_counter() - started:.1f} s, uma vez por arquivo)", flush=True)
-        try:
-            write_entry_json(index, {"stat": list(before), "sha256": digest})
-        except OSError:
-            pass    # the memo is an optimisation; an unwritable index only costs a re-hash later
+        if not _read_only:
+            try:
+                write_entry_json(index, {"stat": list(before), "sha256": digest})
+            except OSError:
+                pass    # the memo is an optimisation; an unwritable index only costs a re-hash later
         cid = "sha256:" + digest
         _ids[before] = cid
         return cid
     raise RuntimeError(f"{path}: o arquivo mudou durante a leitura; espere a cópia terminar")
+
+
+@contextmanager
+def read_only():
+    """Source ids without writing their index memo (build.py --plan writes nothing in the cache)."""
+    global _read_only
+    before, _read_only = _read_only, True
+    try:
+        yield
+    finally:
+        _read_only = before
 
 
 # ------------------------------------------------------------------ entries
