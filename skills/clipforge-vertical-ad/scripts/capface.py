@@ -50,6 +50,9 @@ face. The preview draws the boxes on review/preview.png and review.py on review/
 Warnings never block (same policy as the safe zones), except with ``review.py
 --strict-caption-face`` (strict_failures).
 
+punch_in: a takes[].zoom above 1 that pushes the estimated head out of the frame gets a preview
+warning with the largest zoom that keeps it (IRISAC 09/12: 1.12 on R7 cut the top of the head).
+
 Not implemented: caption over the TEXT of a website in screen takes. A cheap edge-density test
 cannot tell site text from hair, fabric or a busy background reliably enough to warn on it.
 """
@@ -83,6 +86,9 @@ STRICT_CR = face.REL_CR_FLOOR
 STRICT_CB_MAX = face.REL_CB_MAX
 HAAR_CHIN = 0.08            # the cascade box ends at the mouth or the chin: the chin is a bit lower
 NECK_EST_WIDTH, NECK_EST_LEN = 0.5, 0.5   # neck under a detected face when no skin is found there
+PUNCH_HAIR_UP = 0.4         # skull top above the skin's hairline, x face height (punch-in only)
+FACE_H_PER_W = 1.3          # face height from its width when the top edge cuts the face
+EDGE = 2 * STEP             # a face box this close to the top edge is cut by it
 # Hook for a person matte (theme «composição»: takes[].layers and matte.py). A callable
 # (ed, take, work, frames, (w, h)) -> {frame: alpha (h, w) in 0-1} or None. None: no matte, the
 # take keeps its background and only the skin tests are used.
@@ -858,6 +864,100 @@ def strict_failures(report: dict) -> list[str]:
             parts = ", ".join(f"{c['part']} {c['start']:.2f}-{c['end']:.2f} s" for c in e["collisions"])
             out.append(f"{e['take']}: legenda sobre {parts} sem takes[].caption.faceChecked")
     return out
+
+
+# ---------------------------------------------------------------- punch-in x head (preview.py)
+
+def head_extent(p: dict) -> list[float]:
+    """Head box (output px, NOT clamped to the frame) for the punch-in check: PUNCH_HAIR_UP of the
+    face height above the face (the skin's top is the hairline; HAIR_UP is the caption's safety
+    margin and would warn on every zoom). A face cut by the top edge gets its height from its width."""
+    x0, y0, x1, y1 = (float(v) for v in p["face"])
+    fw, fh = x1 - x0, y1 - y0
+    if y0 <= EDGE:
+        fh = max(fh, FACE_H_PER_W * fw)
+        y0 = y1 - fh
+    return [x0 - HAIR_SIDE * fw, y0 - PUNCH_HAIR_UP * fh, x1 + HAIR_SIDE * fw, y1]
+
+
+def unzoom(box, zoom: float, ref) -> list[float]:
+    """Output box of a take with takes[].zoom back to the plate before the zoom (build.py centres
+    the zoom on frame.face: out = face + (plate - face) * zoom)."""
+    fx, fy = ref
+    return [fx + (box[0] - fx) / zoom, fy + (box[1] - fy) / zoom, fx + (box[2] - fx) / zoom, fy + (box[3] - fy) / zoom]
+
+
+def max_zoom(head, ref) -> float:
+    """Largest zoom centred on `ref` that keeps the (unzoomed) head box inside the 1080x1920 frame;
+    below 1 when the head is already out of it without any zoom."""
+    fx, fy = float(ref[0]), float(ref[1])
+    x0, y0, x1, y1 = head
+    lim = [math.inf]
+    if y0 < fy:
+        lim.append(fy / (fy - y0))
+    if y1 > fy:
+        lim.append((H - fy) / (y1 - fy))
+    if x0 < fx:
+        lim.append(fx / (fx - x0))
+    if x1 > fx:
+        lim.append((W - fx) / (x1 - fx))
+    return min(lim)
+
+
+def punch_entry(k, people: dict[int, dict | None]) -> dict:
+    """Punch-in report of one take with zoom > 1: the head estimated on the zoomed plate (base.mp4),
+    whether the zoom cuts it and the largest zoom that keeps it (rounded down to 0.01)."""
+    zoom, ref = float(k.zoom), k.frame["face"]
+    entry = {"take": k.id, "zoom": zoom, "head": None, "cuts": False, "maxZoom": None, "method": None}
+    found = consistent([p for p in people.values() if p])
+    if not found:
+        return entry
+    head = None
+    for p in found:
+        e = head_extent(p)
+        head = e if head is None else [min(head[0], e[0]), min(head[1], e[1]), max(head[2], e[2]), max(head[3], e[3])]
+    zmax = max_zoom(unzoom(head, zoom, ref), ref)
+    entry.update({"head": [round(v) for v in head], "method": found[0]["method"],
+                  "maxZoom": math.floor(zmax * 100) / 100 if math.isfinite(zmax) else None,
+                  "cuts": head[1] < 0 or head[0] < 0 or head[2] > W or head[3] > H})
+    return entry
+
+
+def punch_lines(entry: dict) -> list[str]:
+    if not entry["cuts"]:
+        return []
+    k, z, hd = entry["take"], entry["zoom"], entry["head"]
+    where = "o topo" if hd[1] < 0 else "um lado"
+    msg = f"punch-in × cabeça: {k} (zoom {z:g}) corta {where} da cabeça (estimada em x {hd[0]}-{hd[2]}, y {hd[1]}-{hd[3]})"
+    m = entry["maxZoom"]
+    if m is not None and m >= 1.0:
+        return [f"{msg}; a escala máxima que a mantém é {m:.2f}: \"zoom\": {m:.2f} no trecho {k} (ou tire o zoom)"]
+    return [f"{msg}; nem sem zoom ela cabe (o bruto ou o frame já cortam): tire o zoom ou reenquadre com takes[].frame"]
+
+
+def punch_in(ed, work: Path) -> dict:
+    """{"checked", "reason"?, "takes": [punch_entry], "lines": [warning]} for the takes whose
+    takes[].zoom is above 1, on SAMPLES frames of <work>/base.mp4 each. Only warns: the render is
+    never changed. Never raises for a missing input."""
+    zoomed = [k for k in ed.takes if float(k.zoom) > 1.0 + 1e-3]
+    if not zoomed:
+        return {"checked": True, "takes": [], "lines": []}
+    base = work / "base.mp4"
+    if not base.exists():
+        return {"checked": False, "reason": "sem base.mp4 (rode --stages base)", "takes": [], "lines": []}
+    plan = [(k, sample(list(range(int(round(k.out * ed.fps)), int(round(k.out_end * ed.fps)))))) for k in zoomed]
+    plan = [(k, fs) for k, fs in plan if fs]
+    try:
+        imgs = decode_frames(base, [fs for _, fs in plan], ed.fps)
+    except subprocess.CalledProcessError as e:
+        return {"checked": False, "reason": f"base.mp4 não decodificado: {e.stderr.decode(errors='replace')[-200:]}",
+                "takes": [], "lines": []}
+    entries, lines = [], []
+    for k, fs in plan:
+        e = punch_entry(k, take_people(ed, k, work, imgs, fs))
+        entries.append(e)
+        lines += punch_lines(e)
+    return {"checked": True, "takes": entries, "lines": lines}
 
 
 def confirmed_line(entry: dict, checked: dict, warned: bool) -> str:

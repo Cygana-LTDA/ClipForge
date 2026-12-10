@@ -19,7 +19,9 @@ Safe zones are checked on EVERY frame with review.py's rects and rule (safearea.
 stage's rects.json or a probe-only pass, overflows of 0.2 s or more), so preview and review report
 the same captions, cards, CTA and end-card text outside a destination's safe area; a caption
 overflow also gets a suggested break (renderer/capfit.js). All of it goes to preview.json
-(`safeZones`), and so do the caption-over-face/neck warnings (`captionFace`).
+(`safeZones`), and so do the caption-over-face/neck warnings (`captionFace`) and the punch-in
+check (`punchIn`, capface.punch_in): a takes[].zoom that pushes the estimated head out of the frame
+is reported with the largest zoom that keeps it. It only warns; the render is not changed.
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
 Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
@@ -439,6 +441,12 @@ def main():
         adlib.log(f"! legenda × rosto não conferida: {face_report['reason']}")
     for line in face_report["lines"] + face_report.get("confirmed", []):
         adlib.log("prévia: " + line)
+    # punch-in × head (capface.punch_in): IRISAC 09/12, zoom 1.12 on R7 cut the top of the head
+    punch = capface.punch_in(ed, work)
+    if not punch["checked"]:
+        adlib.log(f"! punch-in × cabeça não conferido: {punch['reason']}")
+    for line in punch["lines"]:
+        adlib.log("prévia: " + line)
     marks = None
     if all_rects is not None:
         bands = capface.caption_bands(ed, all_rects)
@@ -480,6 +488,7 @@ def main():
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
                             "violations": violations, "captionFit": caption_fit},
               "captionFace": face_report,
+              "punchIn": punch,
               "redact": [{"frame": e["frame"], "boxes": [{"mode": m, "box": list(b)} for m, b in ms]}
                          for e, ms in zip(entries, redact) if ms]}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
