@@ -19,8 +19,9 @@ public sealed record VerticalAdFrame(double Scale, int CropX, int CropY, double 
 /// <summary>Per-take frame (v2 only). Each field present replaces the global one; absent fields inherit it.</summary>
 public sealed record VerticalAdFrameOverride(double? Scale, int? CropX, int? CropY, double? FaceX, double? FaceY);
 
-/// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.</summary>
-public sealed record VerticalAdSource(string Id, string File, string? Tonemap);
+/// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.
+/// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source).</summary>
+public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null);
 
 public sealed record VerticalAdTake(
     string Id,
@@ -150,6 +151,12 @@ public sealed record VerticalAdEdit(
 
     /// <summary>Effective tonemap of a source: its own value in v2, else the top-level one ("padrão = topo").</summary>
     public string TonemapOf(VerticalAdSource source) => source.Tonemap ?? Tonemap;
+
+    /// <summary>Effective kind of a source (adlib.Source.kind): its own value, else "camera".</summary>
+    public static string KindOf(VerticalAdSource source) => source.Kind ?? VerticalAdEditContract.DefaultSourceKind;
+
+    /// <summary>True when the source shows a screen (adlib.SCREEN_KINDS): review.py leaves its takes out of the colour median.</summary>
+    public static bool IsScreen(VerticalAdSource source) => VerticalAdEditContract.ScreenSourceKinds.Contains(KindOf(source));
 }
 
 /// <summary>Output-time layout of the edit, frame-exact like <c>adlib.load_edit</c>.</summary>
@@ -164,6 +171,10 @@ public static class VerticalAdEditContract
     public const int MaximumCharacters = 4 * 1024 * 1024;
     private static readonly int[] Versions = [1, 2];
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
+    /// <summary><c>sources.&lt;id&gt;.kind</c> (adlib.SOURCE_KINDS); <see cref="ScreenSourceKinds"/> mirrors adlib.SCREEN_KINDS.</summary>
+    public static readonly string[] SourceKinds = ["camera", "screen"];
+    public static readonly string[] ScreenSourceKinds = ["screen"];
+    public const string DefaultSourceKind = "camera";
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
     public static readonly string[] Variants = ["ad", "organic"];
     /// <summary><c>takes[].audio</c> (adlib.TAKE_AUDIO): voice (default), ambient or mute B-roll without speech.</summary>
@@ -194,7 +205,7 @@ public static class VerticalAdEditContract
     private static readonly string[] FaceCheckKeys = ["by", "at", "note"];
     private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
-    private static readonly string[] SourceKeys = ["file", "tonemap"];
+    private static readonly string[] SourceKeys = ["file", "tonemap", "kind"];
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
@@ -613,7 +624,7 @@ public static class VerticalAdEditContract
                 reader.Error("invalid_type", path, "Cada fonte deve ser um objeto com file.");
                 continue;
             }
-            // adlib._load_sources: only file and tonemap; a typo would otherwise be ignored by the render.
+            // adlib._load_sources: only file, tonemap and kind; a typo would otherwise be ignored by the render.
             RejectUnknownProperties(reader, property.Value, path, SourceKeys);
             var file = reader.RequiredString(property.Value, "file", path + ".file", 1000);
             // Absent tonemap inherits the top-level one; an explicit null is not "absent" for the Skill (it is
@@ -628,7 +639,18 @@ public static class VerticalAdEditContract
                     tonemap = null;
                 }
             }
-            if (file is not null) sources.Add(new(property.Name, file, tonemap));
+            // kind (2026-12-10): camera (default) or screen; null and unknown values are errors, like tonemap.
+            string? kind = null;
+            if (property.Value.TryGetProperty("kind", out var kindValue))
+            {
+                kind = reader.ReadString(kindValue, path + ".kind", 40, allowNull: false);
+                if (kind is not null && !SourceKinds.Contains(kind))
+                {
+                    reader.Error("invalid_value", path + ".kind", $"Use um destes valores: {string.Join(", ", SourceKinds)}.");
+                    kind = null;
+                }
+            }
+            if (file is not null) sources.Add(new(property.Name, file, tonemap, kind));
         }
         if (sources.Count == 0 && reader.Errors.All(error => !error.Path.StartsWith("$.sources", StringComparison.Ordinal)))
             reader.Error("missing_sources", "$.sources", "Declare ao menos uma fonte.");

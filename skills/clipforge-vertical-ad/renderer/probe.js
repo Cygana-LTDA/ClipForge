@@ -100,7 +100,14 @@
     }
     return parts.join(' ');
   }
-  // FNV-1a of the whole visible text: the rhythm check sees a text change that the 40-char sample hides.
+  // Beats of a unit: the data-beat of the unit and of its descendants (Scenes.beat: messages, typing
+  // dots, checked items, steps reached). Empty for units without them, so their hash is unchanged.
+  function beatsOf(el) {
+    const own = el.dataset && el.dataset.beat !== undefined ? [el.dataset.beat] : [];
+    return own.concat([...el.querySelectorAll('[data-beat]')].map(e => e.dataset.beat)).join(',');
+  }
+  // FNV-1a of the whole visible text (plus the beats): the rhythm check sees a text change that the
+  // 40-char sample hides, and a change inside a card that adds no text (typing dots, a tick).
   function fnv(s) {
     let h = 0x811c9dc5;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -114,7 +121,9 @@
       if (!boxes.length) continue;
       const r = boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
       const full = textOf(u.el);
-      res.push([name, roleOf(u), Math.round(r[0]), Math.round(r[1]), Math.round(r[2]), Math.round(r[3]), full.slice(0, 40), fnv(full)]);
+      const beats = beatsOf(u.el);
+      res.push([name, roleOf(u), Math.round(r[0]), Math.round(r[1]), Math.round(r[2]), Math.round(r[3]), full.slice(0, 40),
+                fnv(beats ? full + '\u0001' + beats : full)]);
     }
     return res;
   }

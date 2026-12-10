@@ -29,7 +29,9 @@ MAX_GLITCHES = 2           # glitch is a rare signature for real turns (problem 
 def unit_events(doc: dict) -> list[dict]:
     """Visual events of the UI layer from rects.json: a unit appears (kind 'entry'), or a unit that
     was still for STABLE s moves/resizes or changes its text (kind 'change': a panel switching
-    views, a phone shrinking into the corner, a counter, typing). Captions never count."""
+    views, a phone shrinking into the corner, a counter, typing). The text hash also carries the
+    unit's data-beat (Scenes.beat: a message, its typing dots, a check, a step), so a change inside
+    a card that adds no text counts too. Captions never count."""
     fps = int(doc.get("fps", 30))
     rects = doc.get("rects") or {}
     stable_frames = max(1, int(round(STABLE * fps)))
@@ -230,21 +232,35 @@ def decode_frames(video: Path, frames: list[int]) -> np.ndarray:
     return np.concatenate([_decode_chunk(video, frames[i:i + DECODE_CHUNK]) for i in range(0, len(frames), DECODE_CHUNK)])
 
 
+SCREEN = "screen"          # stats[].kind of a take that shows a screen (adlib.SCREEN_KINDS)
+
+
 def flag_takes(stats: list[dict]) -> list[dict]:
     """Adds 'flags' to each take: deviation from the median of all takes (shot matching) and
-    absolute clipping. Needs at least 2 takes for the deviation flags."""
+    absolute clipping. Needs at least 2 takes for the deviation flags.
+
+    Takes with kind "screen" (a site, a panel, a screen capture: sources.<id>.kind) are measured
+    but never flagged and stay out of the medians: a dark site has 15-63% clipped blacks by design
+    and made the camera takes look "too bright" against it (Cygana 07/12, ~9 false warnings per
+    video). The camera takes are matched among themselves."""
     if not stats:
         return stats
-    ml = float(np.median([s["luma"] for s in stats]))
-    ms = float(np.median([s["saturation"] for s in stats]))
-    wb = [s for s in stats if s.get("whiteRG") is not None]
+    cam = [s for s in stats if s.get("kind") != SCREEN]
+    for s in stats:
+        if s.get("kind") == SCREEN:
+            s["flags"] = []
+    if not cam:
+        return stats
+    ml = float(np.median([s["luma"] for s in cam]))
+    ms = float(np.median([s["saturation"] for s in cam]))
+    wb = [s for s in cam if s.get("whiteRG") is not None]
     mrg = float(np.median([s["whiteRG"] for s in wb])) if wb else None
     mbg = float(np.median([s["whiteBG"] for s in wb])) if wb else None
-    for s in stats:
+    for s in cam:
         fl = []
-        if len(stats) > 1 and abs(s["luma"] - ml) > LUMA_DEV:
+        if len(cam) > 1 and abs(s["luma"] - ml) > LUMA_DEV:
             fl.append(f"luma {s['luma'] - ml:+.0f} vs mediana")
-        if len(stats) > 1 and ms > 0 and abs(s["saturation"] - ms) / ms > SAT_DEV:
+        if len(cam) > 1 and ms > 0 and abs(s["saturation"] - ms) / ms > SAT_DEV:
             fl.append(f"saturação {100 * (s['saturation'] - ms) / ms:+.0f}% vs mediana")
         if s["blacks"] > BLACK_MAX:
             fl.append(f"pretos estourados {s['blacks']:.1f}%")
@@ -258,7 +274,10 @@ def flag_takes(stats: list[dict]) -> list[dict]:
     return stats
 
 
-def color_report(video: Path, takes: list[dict], fps: int, source: str) -> dict:
+def color_report(video: Path, takes: list[dict], fps: int, source: str, kinds: dict[str, str] | None = None) -> dict:
+    """Colour per take. `kinds`: take id -> "camera" | "screen" (review.py, from sources.<id>.kind of
+    the source the take shows); screen takes get kind "screen" and stay out of medians and flags."""
+    kinds = kinds or {}
     per = take_frames(takes, fps)
     allf = sorted({n for fr in per.values() for n in fr})
     if not allf:
@@ -269,13 +288,19 @@ def color_report(video: Path, takes: list[dict], fps: int, source: str) -> dict:
     for k in takes:
         fr = per[k["id"]]
         if fr:
-            stats.append({"id": k["id"], **frame_stats(arr[[idx[n] for n in fr]])})
+            st = {"id": k["id"], **frame_stats(arr[[idx[n] for n in fr]])}
+            if kinds.get(k["id"]) == SCREEN:
+                st["kind"] = SCREEN        # additive key: camera takes keep the report as it was
+            stats.append(st)
     flag_takes(stats)
+    cam = [s for s in stats if s.get("kind") != SCREEN]
     rep = {"source": source, "takes": stats,
-           "median": {"luma": round(float(np.median([s["luma"] for s in stats])), 1),
-                      "saturation": round(float(np.median([s["saturation"] for s in stats])), 3)} if stats else None,
+           "median": {"luma": round(float(np.median([s["luma"] for s in cam])), 1),
+                      "saturation": round(float(np.median([s["saturation"] for s in cam])), 3)} if cam else None,
            "white": None, "cast": None}
-    wb = [s for s in stats if s.get("whiteRG") is not None]
+    if len(cam) != len(stats):
+        rep["screenTakes"] = [s["id"] for s in stats if s.get("kind") == SCREEN]
+    wb = [s for s in cam if s.get("whiteRG") is not None]
     if wb:
         rg = round(float(np.median([s["whiteRG"] for s in wb])), 1)
         bg = round(float(np.median([s["whiteBG"] for s in wb])), 1)
@@ -374,8 +399,12 @@ def format_summary(rep: dict) -> str:
         L.append(f"cor por trecho ({c.get('source')}):  trecho  luma  pretos%  brancos%  sat   branco R-G/B-G  alerta")
         for s in c["takes"]:
             wb = "-" if s.get("whiteRG") is None else f"{s['whiteRG']:+.0f}/{s['whiteBG']:+.0f}"
-            L.append(f"  {s['id']:<8} {s['luma']:5.1f} {s['blacks']:7.2f} {s['whites']:8.2f} {s['saturation']:5.3f}  {wb:>14}  "
-                     f"{'; '.join(s.get('flags') or []) or 'ok'}")
+            alert = "tela (fora da mediana)" if s.get("kind") == SCREEN else ('; '.join(s.get('flags') or []) or 'ok')
+            L.append(f"  {s['id']:<8} {s['luma']:5.1f} {s['blacks']:7.2f} {s['whites']:8.2f} {s['saturation']:5.3f}  {wb:>14}  {alert}")
+    cc = rep.get("captionContrast") or {}
+    if cc.get("checked") and cc.get("groups"):
+        bad = [g for g in cc["groups"] if g.get("issue")]
+        L.append(f"legenda × fundo: {len(bad)} de {len(cc['groups'])} grupo(s) sobre fundo claro ou carregado")
     z = rep.get("safeZones") or {}
     if z:
         L.append(f"áreas seguras ({', '.join(z.get('destinations', []))}): {len(z.get('violations', []))} saída(s)"
