@@ -8,7 +8,8 @@
          (concorda / dobra / metade / não aplicável / não verificado / ambíguo / DIVERGE per
          tempo and drop, plus lowConfidence when only listening can decide).
   apply  rebuild music.wav + mix.wav for another licensed track and remux the already rendered
-         video with -c:v copy (no frame is re-encoded)
+         video with -c:v copy (no frame is re-encoded). The drop lands on --drop-on, else the
+         edit's music.dropOn, else the track's anchor (dropOn), else the last take.
 
 usage:
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/music.py scan [--dir Clips/_trilhas]
@@ -487,7 +488,10 @@ def parse_note(text: str) -> dict:
     bpm / dropAt / outroAt  only for generated tracks: the exact values the generator wrote
                ("BPM:", "Virada:", "Final:")
     derivedFrom  only when the note has a "Derivada de: <id>" line (musicgen --from-track): the
-               track this one is a reajuste of"""
+               track this one is a reajuste of
+    dropOn     only when the note has an "Âncora da virada: <anchor>" line (musicgen --edit/--drop-on,
+               inherited by --from-track): the edit anchor the drop was fitted to; music.py apply
+               uses it after --drop-on and the edit's music.dropOn"""
     out = {"title": None, "author": None, "sourceUrl": None, "contentIdFree": None,
            "origin": "licensed", "platforms": None, "approved": None}
     m = re.search(r'^\s*Faixa:\s*"([^"]+)"\s*,\s*de\s+(.+?)\s*$', text, re.M | re.I)
@@ -523,6 +527,9 @@ def parse_note(text: str) -> dict:
     m = re.search(r"^\s*Derivada de\s*:\s*([^\s(]+)", text, re.M | re.I)
     if m:
         out["derivedFrom"] = m.group(1)
+    m = re.search(r"^\s*[ÂA]ncora da virada\s*:\s*([^\s(]+)", text, re.M | re.I)
+    if m:
+        out["dropOn"] = m.group(1)
     return out
 
 
@@ -569,7 +576,7 @@ def scan_track(cat: dict, f: Path) -> dict:
              "licenseNote": None, "contentIdFree": None}
         cat["tracks"].append(t)
     # metadata is filled only where the catalog has nothing: a human edit is never replaced
-    for k in ("title", "author", "sourceUrl", "contentIdFree", "origin", "platforms", "derivedFrom"):
+    for k in ("title", "author", "sourceUrl", "contentIdFree", "origin", "platforms", "derivedFrom", "dropOn"):
         if t.get(k) is None and meta.get(k) is not None:
             t[k] = meta[k]
     for k in ("origin", "platforms"):
@@ -693,8 +700,24 @@ def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
     approved = entry.get("approved", meta["approved"]) if entry else meta["approved"]
     if origin == "generated" and approved is not True:
         adlib.log(f"! {tid}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
+    drop_on = (entry.get("dropOn") if entry else None) or meta.get("dropOn")
     return {"id": tid, "path": path, "licenseNote": note.name, "bpm": bpm, "dropAt": float(da),
-            "origin": origin, "approved": approved}
+            "origin": origin, "approved": approved, "dropOn": drop_on}
+
+
+def drop_anchor(ed, cli: str | None, track: dict) -> tuple[str, str]:
+    """(anchor, where it came from) for the drop: --drop-on > the edit's music.dropOn > the anchor
+    of the track (its note / catalog dropOn, written by musicgen --edit) > the last take (CTA).
+    IRISAC «O desconto das duas» (09/12): a track generated with --drop-on R5:30 fell back to the
+    last take in apply and stopped with «music.dropAt is earlier than the anchor»."""
+    music = ed.data.get("music") or {}
+    if cli:
+        return cli, "--drop-on"
+    if music.get("dropOn"):
+        return music["dropOn"], "music.dropOn do edit"
+    if track.get("dropOn"):
+        return track["dropOn"], "âncora da faixa"
+    return ed.takes[-1].id, "último trecho"
 
 
 def load_stems(work: Path) -> dict | None:
@@ -760,8 +783,15 @@ def cmd_apply(args) -> int:
         raise SystemExit(f"video lasts {vdur:.3f} s but the edit says {ed.total:.3f} s: refusing to remix out of sync")
 
     m_edit = ed.data.get("music") or {}
-    drop_on_spec = args.drop_on or m_edit.get("dropOn") or ed.takes[-1].id   # default: the CTA (last take)
-    drop_on = adlib.resolve(ed, drop_on_spec)
+    drop_on_spec, drop_on_from = drop_anchor(ed, args.drop_on, tr)
+    try:
+        drop_on = adlib.resolve(ed, drop_on_spec)
+    except (KeyError, IndexError, ValueError) as e:
+        if drop_on_from != "âncora da faixa":
+            raise
+        raise SystemExit(f"the track's drop anchor {drop_on_spec!r} ({tr['licenseNote']}) does not resolve in this edit: "
+                         f"{e}; pass --drop-on") from None
+    adlib.log(f"virada em {drop_on_spec} ({drop_on:.3f} s; âncora: {drop_on_from})")
     m = {"file": str(tr["path"]), "dropAt": tr["dropAt"], "dropOn": drop_on_spec}
     if tr["bpm"]:
         m["bpm"] = tr["bpm"]
@@ -799,7 +829,7 @@ def cmd_apply(args) -> int:
         raise
     elapsed = time.monotonic() - t0
     res = {"output": str(out), "lufs": lufs, "truePeak": tp, "trackId": tr["id"], "dropOn": round(drop_on, 3), "dropAt": tr["dropAt"]}
-    manifest = {**res, "dropOnAnchor": drop_on_spec, "trackStart": round(tr["dropAt"] - drop_on, 3), "bpm": tr["bpm"],
+    manifest = {**res, "dropOnAnchor": drop_on_spec, "dropOnFrom": drop_on_from, "trackStart": round(tr["dropAt"] - drop_on, 3), "bpm": tr["bpm"],
                 "licenseNote": tr["licenseNote"], "origin": tr["origin"], "approved": tr["approved"], "edit": str(ed.path), "video": str(video), "videoSource": "stems" if stems else "delivered",
                 "mix": mix, "videoPacketsIdentical": same, "seconds": round(elapsed, 2), "createdAt": now_iso()}
     write_atomic(mdir / "apply.json", manifest)
@@ -819,7 +849,8 @@ def main() -> int:
     a.add_argument("edit")
     a.add_argument("--work", required=True)
     a.add_argument("--track", required=True, help="catalog id or audio file (needs '<id> - licença.txt' beside it)")
-    a.add_argument("--drop-on", help="anchor where the drop lands (default: music.dropOn of the edit, else the last take)")
+    a.add_argument("--drop-on", help="anchor where the drop lands (default: music.dropOn of the edit, else the "
+                                     "track's anchor from its note, else the last take)")
     a.add_argument("--drop-at", type=float, help="second of the drop in the track (default: catalog)")
     a.add_argument("--output", required=True)
     a.add_argument("--json", action="store_true")
