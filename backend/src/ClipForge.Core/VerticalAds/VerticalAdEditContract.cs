@@ -52,9 +52,12 @@ public sealed record VerticalAdRedactionKey(double At, double X, double Y, doubl
 /// Caption placement and style (<c>captions.style</c> default and <c>takes[].caption</c> per take; capstyle.py),
 /// v1 and v2. <see cref="Y"/> is the output row of the caption line's vertical centre (template: 1180). Absent
 /// fields are null and keep the template or scene.css value; a take's field replaces the default's.
+/// <para><see cref="Hide"/> (<c>takes[].caption.hide</c>, only per take; capstyle.split_take_caption): no caption in the
+/// take, for speech read from a screen or a chat bubble. The overlay drops the take's caption groups and the voice
+/// review still compares the take text; with <c>true</c>, no other field may be set.</para>
 /// </summary>
 public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
-    VerticalAdFaceCheck? FaceChecked = null);
+    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false);
 
 /// <summary>
 /// <c>takes[].caption.faceChecked</c> (only per take; capstyle.validate_face_checked): who looked at the take's frames
@@ -185,8 +188,9 @@ public static class VerticalAdEditContract
     private const int RedactMaxRegions = 8;   // adlib.REDACT_MAX_REGIONS
     private const int RedactMaxKeys = 120;    // adlib.REDACT_MAX_KEYS
     private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
-    // takes[].caption also takes faceChecked; captions.style does not (it would silence takes nobody looked at)
-    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked"];
+    // takes[].caption also takes faceChecked and hide; captions.style does not (it would silence or hide takes nobody
+    // looked at)
+    private static readonly string[] TakeCaptionKeys = [.. CaptionStyleKeys, "faceChecked", "hide"];
     private static readonly string[] FaceCheckKeys = ["by", "at", "note"];
     private static readonly Regex FaceCheckDate = new("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant);
     private static readonly Regex CaptionColor = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.CultureInvariant);
@@ -1068,6 +1072,17 @@ public static class VerticalAdEditContract
             return null;
         }
         RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
+        var hide = false;
+        if (perTake && element.TryGetProperty("hide", out var hideValue))
+        {
+            if (hideValue.ValueKind is JsonValueKind.True or JsonValueKind.False) hide = hideValue.GetBoolean();
+            else reader.Error("invalid_type", path + ".hide", "hide deve ser true ou false.");
+            // capstyle.split_take_caption: a hidden caption has nothing to place or check
+            var others = element.EnumerateObject().Select(property => property.Name).Where(name => name != "hide").ToList();
+            if (hide && others.Count > 0)
+                reader.Error("caption_hide_with_style", path + ".hide",
+                    $"Com hide: true o trecho fica sem legenda; tire {string.Join(", ", others)}.");
+        }
         var faceChecked = perTake && element.TryGetProperty("faceChecked", out var faceCheckedValue)
             ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
@@ -1108,7 +1123,7 @@ public static class VerticalAdEditContract
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
-        return new(y, size, outline, shadow, faceChecked);
+        return new(y, size, outline, shadow, faceChecked, hide);
     }
 
     /// <summary>capstyle.validate_face_checked: <c>{by, at, note?}</c>, <c>at</c> a calendar date <c>YYYY-MM-DD</c>.</summary>

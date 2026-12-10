@@ -539,6 +539,11 @@ def stage_overlay(ed: adlib.Edit, work: Path):
         shutil.copy2(work / f, ov / f)
     refresh_picture_timing(ed, ov / "timing.js")
     import capstyle
+    if capstyle.hidden_takes(ed):
+        # takes[].caption.hide: the hidden takes' groups leave overlay/captions.js (the words stage's
+        # file keeps them, with the timing), so engine.js draws no caption there
+        import safearea
+        adlib.write_js(ov / "captions.js", "CAPS", capstyle.drop_hidden(ed, safearea.read_caps(ov / "captions.js")))
     if capstyle.has_styles(ed):
         # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
         # Only overlay/captions.js changes, so moving a caption needs --stages overlay (no words, no

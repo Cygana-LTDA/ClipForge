@@ -602,6 +602,8 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
     for k in ed.takes:
         if takes is not None and k.id not in takes:
             continue
+        if getattr(k, "caption_hidden", False):
+            continue                 # takes[].caption.hide: no caption drawn, nothing to check
         caps = caption_frames(rects, int(round(k.out * ed.fps)), int(round(k.out_end * ed.fps)))
         if caps:
             plan.append((k, caps, sample(sorted(caps))))
@@ -653,6 +655,8 @@ def caption_bands(ed, rects: dict | None) -> dict[str, tuple[int, int]]:
     if rects is None:
         return out
     for k in ed.takes:
+        if getattr(k, "caption_hidden", False):
+            continue
         caps = caption_frames(rects, int(round(k.out * ed.fps)), int(round(k.out_end * ed.fps)))
         if caps:
             out[k.id] = (int(round(float(np.median([(b[1] + b[3]) / 2 for b in caps.values()])))),

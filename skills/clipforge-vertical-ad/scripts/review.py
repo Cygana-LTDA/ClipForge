@@ -477,7 +477,10 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             problems.append(f"take {k.id}: voice differs from the approved text (similarity {cmp['similarityElided']:.2f}; dictation or wrong take?)")
         adlib.log(f"take {k.id} {k.out:6.2f}-{k.out_end:6.2f} sim {cmp['similarity']:.2f} / elided {cmp['similarityElided']:.2f}\n"
                   f"   expected: {' '.join(w['text'] for w in exp_words)}\n   heard   : {' '.join(w['text'] for w in ww)}")
-        for dif in cmp["diffs"]:
+        hidden = getattr(k, "caption_hidden", False)
+        for dif in ([] if hidden else cmp["diffs"]):
+            # takes[].caption.hide: no caption to correct, so no caption/elision item to listen to;
+            # the similarity above still makes a wrong take or a dictation a problem
             e1, e2 = dif["e"]; h1, h2 = dif["h"]
             times = []
             for w in exp_words[e1:e2]:
@@ -494,7 +497,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
                           "expected": expected, "heard": heard_t, "note": note})
         takes.append({"id": k.id, "out": round(k.out, 3), "end": round(k.out_end, 3),
                       "expected": " ".join(w["text"] for w in exp_words), "heard": " ".join(w["text"] for w in ww),
-                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad})
+                      "similarity": cmp["similarity"], "similarityElided": cmp["similarityElided"], "problem": bad,
+                      **({"captionHidden": True} if hidden else {})})
     ratio = similarity(all_exp, all_heard)
     report["voiceSimilarity"] = round(ratio, 3)
     report["takes"] = takes

@@ -540,8 +540,11 @@ def rows(ed, words: dict | None, roles: dict, notes: dict | None = None, ev: Evi
             notes_.append(f"corte: a imagem de {who(pic['source'], roles)} sobre a voz de {who(k.source, roles)}")
         if abs(k.zoom - 1.0) > 1e-6:
             notes_.append(f"zoom {k.zoom:g}")
+        hidden = getattr(k, "caption_hidden", False)
+        if hidden:
+            notes_.append("legenda escondida (caption.hide)")
         warnings = list(warnings)
-        if k.audio == "voice" and heard is not None and norm_words(heard) != norm_words(k.text):
+        if k.audio == "voice" and not hidden and heard is not None and norm_words(heard) != norm_words(k.text):
             warnings.insert(0, "fala ≠ legenda")
         if k.audio == "voice" and words is not None and not heard:
             warnings.insert(0, "sem palavras transcritas")
