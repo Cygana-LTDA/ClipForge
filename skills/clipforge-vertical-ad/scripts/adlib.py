@@ -450,6 +450,9 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "fitSafe" in cap and not isinstance(cap["fitSafe"], bool):
         # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
         raise ValueError(f"edit.json captions.fitSafe must be true or false, got {cap['fitSafe']!r}")
+    if isinstance(cap, dict) and "dropBackground" in cap and not isinstance(cap["dropBackground"], bool):
+        # opt-in (2026-12-10): the words stage leaves background voice out of the caption (bgvoice.py)
+        raise ValueError(f"edit.json captions.dropBackground must be true or false, got {cap['dropBackground']!r}")
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")

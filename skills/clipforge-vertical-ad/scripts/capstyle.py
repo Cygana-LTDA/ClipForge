@@ -21,6 +21,11 @@ Fields (all optional; an absent field keeps the template or the scene.css value)
 - ``shadow``: a preset (``"default"`` = the template's own shadow, ``"soft"``, ``"strong"`` =
   the Cygana v002 shadow approved for white text over a website, ``"none"``) or
   ``{"x", "y": -40..40 px, "blur": 0..60 px, "color": "#RRGGBB" | "#RRGGBBAA"}``.
+- ``box`` (2026-12-10): ``"none"`` or ``{"color": "#RRGGBB", "opacity": 0-1 (> 0), "padding": 0-40 px,
+  "radius": 0-40 px}`` (defaults black, 0.55, 8 px, 12 px): a translucent box behind EACH caption
+  word (engine.js sets it inline on the word spans), for a caption over a light or busy background
+  that the outline did not fix (capcontrast.py suggests it). Keyword pills keep their own
+  background. ``"none"`` in takes[].caption turns a box of captions.style off for the take.
 
 `takes[].caption.faceChecked` ({"by", "at", "note"?}) is not a style: split_face_checked takes it
 out before validation and capface.py reports the take as checked instead of warning.
@@ -41,13 +46,19 @@ from __future__ import annotations
 
 import re
 
-STYLE_KEYS = ("y", "size", "outline", "shadow")
+STYLE_KEYS = ("y", "size", "outline", "shadow", "box")
 Y_RANGE = (60.0, 1860.0)
 SIZE_RANGE = (24.0, 120.0)
 OUTLINE_WIDTH = (0.0, 12.0)            # exclusive minimum: use "none" for no outline
 SHADOW_OFFSET = (-40.0, 40.0)
 SHADOW_BLUR = (0.0, 60.0)
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
+BOX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")       # the alpha is `opacity`
+BOX_KEYS = ("color", "opacity", "padding", "radius")
+BOX_OPACITY = (0.0, 1.0)               # exclusive minimum: use "none" for no box
+BOX_PADDING = (0.0, 40.0)
+BOX_RADIUS = (0.0, 40.0)
+BOX_DEFAULTS = {"color": "#000000", "opacity": 0.55, "padding": 8, "radius": 12}
 DEFAULT_OUTLINE_COLOR = "#000000D9"
 DEFAULT_SHADOW_COLOR = "#000000BF"
 # CSS text-shadow of each preset. "default" repeats template/overlay.html #capLine so a take can
@@ -72,7 +83,7 @@ def validate_style(st, where: str) -> dict:
     """Type and range check of one style object (captions.style or takes[].caption). Unknown keys
     are errors: a typo such as `Y` would otherwise leave the caption where it was."""
     if not isinstance(st, dict):
-        raise ValueError(f"{where} must be an object {{y, size, outline, shadow}}")
+        raise ValueError(f"{where} must be an object {{y, size, outline, shadow, box}}")
     unknown = sorted(set(st) - set(STYLE_KEYS))
     if unknown:
         per_take = [x for x in ("faceChecked", "hide") if x in unknown]
@@ -109,7 +120,31 @@ def validate_style(st, where: str) -> dict:
                 raise ValueError(f"{where}.shadow.color must be \"#RRGGBB\" or \"#RRGGBBAA\", got {s['color']!r}")
         else:
             raise ValueError(f"{where}.shadow must be a preset name or an object {{x, y, blur, color}}")
+    if "box" in st:
+        b = st["box"]
+        if b != "none":
+            if not isinstance(b, dict):
+                raise ValueError(f"{where}.box must be \"none\" or an object {{color, opacity, padding, radius}}")
+            extra = set(b) - set(BOX_KEYS)
+            if extra:
+                raise ValueError(f"{where}.box: unknown field(s) {', '.join(sorted(extra))}; allowed: {', '.join(BOX_KEYS)}")
+            if "color" in b and not (isinstance(b["color"], str) and BOX_COLOR_RE.match(b["color"])):
+                raise ValueError(f"{where}.box.color must be \"#RRGGBB\" (the alpha is box.opacity), got {b['color']!r}")
+            if "opacity" in b and not (_num(b["opacity"]) and BOX_OPACITY[0] < b["opacity"] <= BOX_OPACITY[1]):
+                raise ValueError(f"{where}.box.opacity must be > 0 and <= 1 (use \"none\" for no box)")
+            if "padding" in b and not _in(b["padding"], *BOX_PADDING):
+                raise ValueError(f"{where}.box.padding must be {BOX_PADDING[0]:.0f} to {BOX_PADDING[1]:.0f} px")
+            if "radius" in b and not _in(b["radius"], *BOX_RADIUS):
+                raise ValueError(f"{where}.box.radius must be {BOX_RADIUS[0]:.0f} to {BOX_RADIUS[1]:.0f} px")
     return st
+
+
+def box_css(b: dict) -> str:
+    """Inline CSS of the box behind each caption word (engine.js puts it in the span's style)."""
+    b = {**BOX_DEFAULTS, **b}
+    c = b["color"]
+    rgb = ",".join(str(int(c[i:i + 2], 16)) for i in (1, 3, 5))
+    return f"background:rgba({rgb},{float(b['opacity']):g});padding:{_px(b['padding'])};border-radius:{_px(b['radius'])}"
 
 
 def _px(v) -> str:
@@ -119,7 +154,8 @@ def _px(v) -> str:
 
 def resolve(default: dict | None, take: dict | None) -> dict:
     """Effective style of one take as the `s` object engine.js reads: {"y": px, "size": px,
-    "outline": "<-webkit-text-stroke>", "shadow": "<text-shadow>"}, only the fields set by the
+    "outline": "<-webkit-text-stroke>", "shadow": "<text-shadow>", "box": "<inline CSS of each
+    word span>"}, only the fields set by the
     edit. takes[].caption replaces captions.style field by field (an outline/shadow object is
     replaced whole, not merged)."""
     st = {**(default or {}), **(take or {})}
@@ -136,6 +172,9 @@ def resolve(default: dict | None, take: dict | None) -> dict:
         s = st["shadow"]
         out["shadow"] = SHADOW_PRESETS[s] if isinstance(s, str) else \
             f"{_px(s.get('x', 0))} {_px(s.get('y', 0))} {_px(s.get('blur', 0))} {s.get('color', DEFAULT_SHADOW_COLOR)}"
+    if "box" in st and st["box"] != "none":
+        # "none" leaves no key: the words are rebuilt per group, so there is nothing to clear
+        out["box"] = box_css(st["box"])
     return out
 
 

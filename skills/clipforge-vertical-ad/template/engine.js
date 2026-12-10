@@ -142,7 +142,10 @@ function caption(t) {
     // keyword pills have their own background: a take's outline stops at them (same markup as
     // before when the group has no outline)
     const pill = g.s && g.s.outline !== undefined ? '" style="-webkit-text-stroke:0' : '';
-    line.innerHTML = g.w.map((w, i) => `<span class="w${g.k.includes(i) ? ' pill ' + g.c + pill : ''}">${w[0]}</span>`).join('');
+    // captions.style / takes[].caption `box` (capstyle.box_css): a translucent box behind each
+    // plain word, inline on its span; groups without it keep the same markup
+    const box = g.s && g.s.box !== undefined ? '" style="' + g.s.box : '';
+    line.innerHTML = g.w.map((w, i) => `<span class="w${g.k.includes(i) ? ' pill ' + g.c + pill : box}">${w[0]}</span>`).join('');
     capBuilt = gi;
   }
   capStyle(g.s);
