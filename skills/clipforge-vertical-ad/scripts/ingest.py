@@ -5,6 +5,7 @@ Usage (from the repository root):
         [--hotwords "..."] [--language pt] [--no-transcribe] [--no-sheets] [--lock-dir DIR]
         [--pitch-min-sep 1.35] [--pitch-max-flips 0.04]
     python skills/clipforge-vertical-ad/scripts/ingest.py --work artifacts/vertical-ad/<slug> --relocate "<new folder>"
+    python skills/clipforge-vertical-ad/scripts/ingest.py ["<zip or folder>"] --work artifacts/vertical-ad/<slug> --script roteiro.md
 
 Why: the Pixel shoot «Mesmo problema, dois chamados» (07/12/2026) came as a Drive zip with 14 MOV
 takes of 2-9 s (4K HLG, two at 60 fps) and a sub-folder with a separate voice track. The Skill's
@@ -34,6 +35,13 @@ exists at the file with the same content (old ingest.json without contentId: the
 the same name), without probing or transcribing again; paperedit.py finds a moved take by content
 too.
 
+The script (2026-12-09, IRISAC «O desconto das duas»: the script asked for the panel's screen
+recording, the folder had none and nothing said so): `--script <tab exported as .md or .txt>`
+adds a `script` block to ingest.json and lines to the summary (roteiro.py): the screen recordings,
+prints, closes and B-roll the script asks for against what the folder has, the scripted lines not
+found in any take and the takes spoken outside the script. Without an input it checks the
+existing <work>/ingest.json again, with no probe and no Whisper.
+
 Whisper runs once per machine at a time: the transcription holds the FIFO queue of
 whisper_lock.py itself (same folder, same --lock-dir / CLIPFORGE_WHISPER_LOCK_DIR). No
 initial_prompt is passed: in silent takes it came back as the transcript.
@@ -53,6 +61,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adlib  # noqa: E402
 import media_cache  # noqa: E402
+import roteiro  # noqa: E402
 
 SCHEMA = "clipforge.vertical-ad-ingest"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}
@@ -380,6 +389,24 @@ def relocate_main(work: Path, roots: list[Path]) -> int:
     return 0 if len(moved) == len(report) else 1
 
 
+def script_main(work: Path, script: Path) -> int:
+    """--script without an input: the script check on the existing ingest.json."""
+    out = work / "ingest.json"
+    try:
+        doc = json.loads(out.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"ingest: cannot read {out} ({e}); run the ingest with the input first", file=sys.stderr)
+        return 2
+    if doc.get("schema") != SCHEMA:
+        print(f"ingest: {out} is not a {SCHEMA} file", file=sys.stderr)
+        return 2
+    doc["script"] = roteiro.check(doc, script, Path(doc["root"]) if doc.get("root") else None, work)
+    write_doc(out, doc)
+    print("\n".join(roteiro.report_lines(doc["script"])))
+    print(f"-> {out}")
+    return 0
+
+
 def summary(doc: dict) -> str:
     rows = []
     for t in doc["takes"]:
@@ -422,13 +449,24 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--relocate", action="append", metavar="FOLDER",
                     help="the raws moved: point the takes of <work>/ingest.json whose file is gone at the "
                          "same content under FOLDER (repeatable); nothing is probed or transcribed again")
+    ap.add_argument("--script", metavar="FILE",
+                    help="the script tab exported as .md or .txt: list what it asks for and the folder lacks, "
+                         "and the takes spoken outside it (without an input: on the existing ingest.json)")
     args = ap.parse_args(argv)
+    script = Path(args.script) if args.script else None
+    if script is not None:
+        try:
+            roteiro.parse(script.read_text(encoding="utf-8-sig"))     # fail before any probe or Whisper
+        except (OSError, UnicodeError) as e:
+            ap.error(f"--script: cannot read {script} ({e}); export the tab as .md or .txt (UTF-8)")
     if args.relocate:
         if args.input:
             ap.error("--relocate updates <work>/ingest.json: give no input")
         return relocate_main(Path(args.work), [Path(r) for r in args.relocate])
     if not args.input:
-        ap.error("the input (zip or folder) is required")
+        if script is None:
+            ap.error("the input (zip or folder) is required")
+        return script_main(Path(args.work), script)
     src, work = Path(args.input), Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     if src.is_file() and zipfile.is_zipfile(src):
@@ -445,9 +483,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ingest: no video in {root}", file=sys.stderr)
         return 2
     doc = analyse(videos, root, work, args)
+    if script is not None:
+        doc["script"] = roteiro.check(doc, script, root, work)
     out = work / "ingest.json"
     write_doc(out, doc)
     print(summary(doc))
+    if script is not None:
+        print("\n".join(roteiro.report_lines(doc["script"])))
     print(f"-> {out}")
     return 0
 
