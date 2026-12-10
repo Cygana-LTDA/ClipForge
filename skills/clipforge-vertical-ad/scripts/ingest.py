@@ -3,6 +3,7 @@
 Usage (from the repository root):
     python skills/clipforge-vertical-ad/scripts/ingest.py "<zip or folder>" --work artifacts/vertical-ad/<slug>
         [--hotwords "..."] [--language pt] [--no-transcribe] [--no-sheets] [--lock-dir DIR]
+        [--pitch-min-sep 1.35] [--pitch-max-flips 0.04]
 
 Why: the Pixel shoot «Mesmo problema, dois chamados» (07/12/2026) came as a Drive zip with 14 MOV
 takes of 2-9 s (4K HLG, two at 60 fps) and a sub-folder with a separate voice track. The Skill's
@@ -20,7 +21,9 @@ Writes into --work:
 - ingest.json (`clipforge.vertical-ad-ingest` v1): per take its probe (size after rotation, fps,
   HDR, duration, audio), loudness envelope peak, words with level (dB) and median pitch (Hz),
   `speech` (false when no word reaches SPEECH_MIN_DB: the words are dropped as hallucinations) and
-  the voice group of each word when the shoot has two voices apart in pitch (`low`/`high`).
+  the voice group of each word when the shoot has two voices apart in pitch (`low`/`high`) AND
+  coherent in time (one voice per phrase: labels that alternate word by word are one voice's
+  intonation; see pitch_groups).
 
 Whisper runs once per machine at a time: the transcription holds the FIFO queue of
 whisper_lock.py itself (same folder, same --lock-dir / CLIPFORGE_WHISPER_LOCK_DIR). No
@@ -47,6 +50,16 @@ SPEECH_MIN_DB = -40.0     # loudest word below this: no speech (Pixel IMG_0215/0
 F0_MIN, F0_MAX = 70.0, 400.0
 F0_FRAME = 0.04           # 40 ms analysis frames, 20 ms hop
 PITCH_MIN_SEP = 1.35      # two voices only when the group medians differ by >= 35 % (~5 semitones)
+# ...and only when the labels are coherent in time: one voice per phrase. IRISAC «O desconto das
+# duas» (09/12): one man (the João reading the client and answering) split 1.68x apart (~127 and
+# ~213 Hz) because the labels flipped inside the same sentence ("me manda[h] uma[l] só[l]"): 7.2 % of
+# his voiced words were a lone label between two words of the other side in the same phrase; in
+# «5 tipos de cliente», the same man playing the clients, 4.5 %. A real dialogue changes voice at
+# turns, never for one word in the middle of a phrase. No real two-voice shoot was kept to calibrate
+# the other side (the Pixel «Mesmo problema» ingest.json is gone): the limit sits just under 4.5 %.
+PITCH_MAX_FLIPS = 0.04    # share of voiced words that flip alone inside a phrase above which: one voice
+PITCH_MIN_FLIPS = 2       # one lone flip in a short window is not evidence enough
+PITCH_PHRASE_GAP = 0.6    # a pause this long (s) ends a phrase: a one-word reply after it is a turn
 SHEET_FRAMES = 6
 
 
@@ -124,9 +137,38 @@ def measure_words(words: list[dict], a: np.ndarray, sr: int) -> None:
         w["f0"] = round(f) if f else None
 
 
-def pitch_groups(values: list[float], min_sep: float = PITCH_MIN_SEP) -> dict:
+def voiced_phrases(words: list[dict], gap: float = PITCH_PHRASE_GAP) -> list[list[dict]]:
+    """The voiced words (with `f0`) of ONE take or window in time order, cut into phrases where the
+    pause between two words reaches `gap` seconds. Whisper glues most words (gap 0), so a phrase is
+    often the whole take: that is what "one voice per phrase" is checked on."""
+    out: list[list[dict]] = []
+    last_end = None
+    for w in sorted((w for w in words if w.get("f0")), key=lambda w: w["start"]):
+        if not out or w["start"] - last_end >= gap:
+            out.append([])
+        out[-1].append(w)
+        last_end = w["end"]
+    return out
+
+
+def flip_words(phrases: list[list[dict]], threshold: float) -> list[dict]:
+    """Words whose pitch side (>= threshold) differs from BOTH voiced neighbours of the same phrase:
+    the labels alternate word by word there. A turn of two or more words is never a flip."""
+    flips = []
+    for ph in phrases:
+        side = [w["f0"] >= threshold for w in ph]
+        flips += [ph[i] for i in range(1, len(ph) - 1) if side[i - 1] == side[i + 1] != side[i]]
+    return flips
+
+
+def pitch_groups(values: list[float], min_sep: float = PITCH_MIN_SEP, phrases: list[list[dict]] | None = None,
+                 max_flips: float = PITCH_MAX_FLIPS) -> dict:
     """Two voices by pitch: 1-D two-means on log-F0. Split only when the group medians are at
-    least `min_sep` apart (ratio), so one voice's intonation is not cut in two."""
+    least `min_sep` apart (ratio), so one voice's intonation is not cut in two. With `phrases`
+    (voiced_phrases of every take or window) the split must also be coherent in time: when more
+    than `max_flips` of the voiced words flip alone inside a phrase (flip_words), the labels
+    alternate word by word and it is one voice. Additive keys: `flips` (words), `flipShare`,
+    `alternating` (flips seen, even under the limit: warn) and `maxFlips`."""
     v = np.log(np.array([x for x in values if x], dtype=float))
     if len(v) < 4:
         return {"split": False, "threshold": None, "low": None, "high": None, "reason": "too few voiced words"}
@@ -144,7 +186,18 @@ def pitch_groups(values: list[float], min_sep: float = PITCH_MIN_SEP) -> dict:
     base = {"low": round(float(np.exp(lo))), "high": round(float(np.exp(hi))), "ratio": round(ratio, 2)}
     if ratio < min_sep:
         return {"split": False, "threshold": None, **base, "reason": f"pitch groups only {ratio:.2f}x apart: one voice"}
-    return {"split": True, "threshold": round(float(np.exp((lo + hi) / 2))), **base,
+    threshold = round(float(np.exp((lo + hi) / 2)))
+    if phrases is not None:
+        voiced = sum(len(p) for p in phrases)
+        flips = len(flip_words(phrases, threshold))
+        share = flips / voiced if voiced else 0.0
+        base.update(flips=flips, flipShare=round(share, 3), alternating=flips > 0, maxFlips=max_flips)
+        if flips >= PITCH_MIN_FLIPS and share > max_flips:
+            return {"split": False, "threshold": None, **base,
+                    "reason": f"pitch groups {ratio:.2f}x apart, but the labels alternate word by word "
+                              f"({flips} of {voiced} voiced words flip alone inside a phrase, {share:.0%} > {max_flips:.0%}): "
+                              "one voice's intonation"}
+    return {"split": True, "threshold": threshold, **base,
             "reason": f"two voices: ~{base['low']} Hz and ~{base['high']} Hz"}
 
 
@@ -222,10 +275,18 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
             t["words"] = [{"text": w["text"], "start": round(w["start"], 2), "end": round(w["end"], 2),
                            "p": round(w["p"], 2), "db": w["db"], "f0": w["f0"]} for w in words]
     tmp.unlink(missing_ok=True)
-    groups = pitch_groups([w["f0"] for t in takes for w in t.get("words", [])])
+    phrases = [p for t in takes for p in voiced_phrases(t.get("words", []))]
+    groups = pitch_groups([w["f0"] for t in takes for w in t.get("words", [])],
+                          getattr(args, "pitch_min_sep", PITCH_MIN_SEP), phrases,
+                          getattr(args, "pitch_max_flips", PITCH_MAX_FLIPS))
+    # one voice per phrase: a word that flips alone (under the limit) takes its neighbours' voice
+    flipped = {id(w) for w in flip_words(phrases, groups["threshold"])} if groups["split"] else set()
     for t in takes:
         for w in t.get("words", []):
-            w["voice"] = None if not groups["split"] or not w["f0"] else ("high" if w["f0"] >= groups["threshold"] else "low")
+            hi = bool(w["f0"]) and groups["split"] and (w["f0"] >= groups["threshold"]) != (id(w) in flipped)
+            w["voice"] = None if not groups["split"] or not w["f0"] else ("high" if hi else "low")
+    if flipped:
+        groups["smoothed"] = len(flipped)
     return groups
 
 
@@ -245,6 +306,13 @@ def summary(doc: dict) -> str:
     p = doc.get("pitch")
     if p:
         rows.append(f"vozes por altura: {p['reason']}")
+        if p.get("alternating"):
+            if p.get("split"):
+                rows.append(f"! vozes por altura: {p['flips']} palavra(s) com o rótulo trocado sozinho no meio da frase "
+                            f"(passaram para a voz das vizinhas); confira nas pranchas se são duas vozes mesmo")
+            else:
+                rows.append(f"! vozes por altura: os rótulos alternavam palavra a palavra ({p['flips']} palavras, "
+                            f"{p['flipShare']:.0%}): uma voz só, com entonação; nenhuma palavra recebeu voz")
     return "\n".join(rows)
 
 
@@ -257,6 +325,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-transcribe", action="store_true")
     ap.add_argument("--no-sheets", action="store_true")
     ap.add_argument("--lock-dir", default=None)
+    ap.add_argument("--pitch-min-sep", type=float, default=PITCH_MIN_SEP,
+                    help="minimum ratio between the pitch group medians for two voices (default 1.35)")
+    ap.add_argument("--pitch-max-flips", type=float, default=PITCH_MAX_FLIPS,
+                    help="largest share of voiced words that may flip alone inside a phrase for two voices (default 0.04)")
     args = ap.parse_args(argv)
     src, work = Path(args.input), Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
