@@ -91,8 +91,10 @@ Estes campos são opcionais nos documentos v1 e v2. Sem eles, o render é idênt
 | `fontFamily` | `text` e `pill` | `Arial`, `Exo 2` ou `Urbanist` | Arial |
 | `fontWeight` | `text` e `pill` | de 100 a 900, de 100 em 100 | 700 |
 | `align` | `text` e `pill` | `left`, `center` ou `right` | `left` |
-| `color` | `pill` | cor do texto em `#rrggbb`. `fill` é o fundo. | `#ffffff` |
+| `color` | `pill` | cor do texto em `#rrggbb` ou `#rrggbbaa`. `fill` é o fundo. | `#ffffff` |
 | `padding` | `pill` | margem lateral de 0 a 400. A vertical é a metade. | 0,6 × `fontSize` |
+| `strokeColor` e `strokeWidth` | `shape` e `pill` | contorno por dentro da caixa: cor em `#rrggbb` ou `#rrggbbaa` e largura de 0 a 40 px. Envie os dois juntos. | sem contorno |
+| `letterSpacing` | `text` e `pill` | espaço extra entre as letras, de −20 a 100 px | espaçamento da fonte |
 
 O quadro vale para a prévia, o MP4, os cards e os PNGs de quadro. Desenhe direto nele. Os limites de posição e de tamanho das camadas não mudam com o formato.
 
@@ -107,6 +109,10 @@ A âncora é o ponto fixo da escala. `x` e `y` continuam marcando o canto superi
 ```
 
 As fontes Exo 2 e Urbanist são as dos kits em `skills/clipforge-vertical-ad/brands/*/fonts`. A prévia e o export usam os mesmos arquivos. Se faltar uma fonte, o export falha e não troca a fonte pela Arial. No tipo `text`, o alinhamento vale para cada linha dentro de `width`.
+
+Antes do render, a API confere cada caractere das camadas `text` e `pill` em Exo 2 ou Urbanist com o mapa de caracteres do arquivo da fonte. Um caractere ausente bloqueia o export e o PNG de quadro com HTTP 400, sem criar job. A mensagem cita a camada, o caractere com o código Unicode e a fonte, por exemplo: «Render bloqueado: a camada “Selo” usa «№» (U+2116), que não existe na fonte “Urbanist”». Sem o bloqueio, o navegador desenharia só esse caractere com outra fonte. Espaços e quebras de linha não são conferidos. A Arial é fonte do sistema e fica de fora da conferência. Hoje a Urbanist não tem `№` (U+2116), e a Exo 2 não tem `→` (U+2192). Emojis não existem em nenhuma das duas.
+
+A conferência também bloqueia os glifos que existem mas saem como outra letra. Na Urbanist do kit, `º` e `ª` são cópias do `o` e do `a` normais, sem redução nem elevação, e «5º LUGAR» sairia igual a «5o LUGAR»; a mensagem diz «que a fonte “Urbanist” desenha como «o» comum». Em Urbanist, escreva o ordinal por extenso («QUINTO LUGAR»), use só o número («TOP 5») e troque «Nº 1» por «#1» ou «número 1». Na Exo 2, `º`, `ª` e `№` têm o desenho elevado de ordinal.
 
 O tipo `pill` desenha um fundo arredondado ajustado à largura do texto medido na fonte escolhida. Não use tabela de larguras nem forma separada. `width` limita a largura e quebra linhas longas. `align` posiciona a pílula dentro da caixa, e a pílula fica centrada na altura da caixa. `radius` igual ou maior que metade da altura forma uma pílula completa.
 
@@ -133,6 +139,58 @@ O tipo `pill` desenha um fundo arredondado ajustado à largura do texto medido n
   "keys": [{ "frame": 0, "x": 90, "y": 575, "scale": 1, "opacity": 1, "easing": "linear" }]
 }
 ```
+
+### Cor com transparência, contorno e espaçamento
+
+`fill` de qualquer camada, `color` da pílula e `strokeColor` aceitam `#rrggbbaa`. O último par é a opacidade, de `00` (transparente) a `ff` (opaco), como no CSS: `#ffffff33` é branco a 20 %. Na camada `text`, `fill` é a cor das letras. O `background` da raiz e das cenas continua opaco, em `#rrggbb`. A opacidade dos quadros-chave multiplica a da cor.
+
+O contorno é desenhado por dentro da caixa da `shape` ou do fundo ajustado da `pill`, acompanhando o `radius`. A caixa não cresce e o contorno cobre a borda do preenchimento. Use `strokeWidth: 0` para desligar o contorno sem apagar a cor.
+
+`letterSpacing` soma o valor a cada intervalo entre letras. A pílula mede o texto já espaçado e não conta espaço depois da última letra, por isso o texto continua centrado na pílula e alinhado à direita ou ao centro em `text`. Valores negativos aproximam as letras. Um sobretítulo em caixa alta espaçada usa algo entre 8 e 16 px com `fontSize` de 32 a 40.
+
+Um card translúcido com contorno e sobretítulo espaçado, no lugar de duas formas sólidas:
+
+```json
+[
+  {
+    "id": "4c1f0e1a-7b55-4f0e-8e0e-6f2f1a9d2c01",
+    "name": "Card de vidro",
+    "kind": "shape",
+    "startFrame": 0,
+    "endFrame": 90,
+    "width": 800,
+    "height": 440,
+    "fill": "#ffffff33",
+    "radius": 40,
+    "fontSize": 48,
+    "strokeColor": "#ffffffb3",
+    "strokeWidth": 6,
+    "sourceStartFrame": 0,
+    "keys": [{ "frame": 0, "x": 140, "y": 120, "scale": 1, "opacity": 1, "easing": "linear" }]
+  },
+  {
+    "id": "4c1f0e1a-7b55-4f0e-8e0e-6f2f1a9d2c02",
+    "name": "Sobretítulo",
+    "kind": "text",
+    "startFrame": 0,
+    "endFrame": 90,
+    "width": 800,
+    "height": 60,
+    "fill": "#ffffffcc",
+    "radius": 0,
+    "fontSize": 36,
+    "text": "MANUAL DO TÉCNICO",
+    "fontFamily": "Exo 2",
+    "fontWeight": 600,
+    "align": "center",
+    "letterSpacing": 12,
+    "sourceStartFrame": 0,
+    "keys": [{ "frame": 0, "x": 140, "y": 170, "scale": 1, "opacity": 1, "easing": "linear" }]
+  }
+]
+```
+
+Os campos novos são opcionais. Uma revisão sem eles valida, grava e pinta exatamente como antes, pixel a pixel.
 
 ## Cards do carrossel
 
