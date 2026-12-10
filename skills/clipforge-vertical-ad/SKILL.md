@@ -20,6 +20,7 @@ Para aplicar títulos na área segura, enquadramento vertical ou diferença de g
 - **FFmpeg e ffprobe:** precisam estar no PATH.
 - **Navegador:** Chrome ou Edge instalado. Se estiverem em outro caminho, defina `CHROME_PATH`.
 - **Renderizador:** uma vez por máquina, rode `npm install --prefix skills/clipforge-vertical-ad/renderer`. Ele instala o `puppeteer-core` fixado e não baixa navegador.
+- **Recorte (só para `takes[].layers` com `matte` e capa com `cutout`):** o modelo RVM `rvm_mobilenetv3_fp32.onnx` em `artifacts/vertical-ad/_models/rvm/` (ou `CLIPFORGE_RVM_MODEL`). O RVM é GPL-3.0 e o modelo nunca vai para o Git. Se faltar, `scripts/matte.py --download` baixa a release oficial e confere o SHA-256. Recorte de um trecho: `matte.py <bruto> --start S --end E --out <pasta>` (cache compartilhado, aquecimento que para nos cortes de pausa do iPhone); de uma foto, inclusive HEIC: `matte.py --still <foto> --out recorte.png`. Na CPU, ~0,5 s por quadro 1080×1920.
 - **Kit de marca:** precisa existir em `brands/<marca>/` (`brand.json`, logos SVG, fonte com licença). Se não existir, crie a partir do manual da marca e confirme as cores com o usuário. Nunca use a paleta da Lotus no lugar da do cliente.
 
 Trabalhe numa pasta em `artifacts/vertical-ad/<slug>/` (ignorada pelo Git). Rode os comandos a partir da raiz do repositório.
