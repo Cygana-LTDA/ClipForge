@@ -559,10 +559,19 @@ DATA_SCRIPT = '<script src="data.js"></script>'
 SITE_TAIL = 0.5          # seconds recorded past the last frame a take shows (and 1 s past the last scroll key)
 
 
+def site_uses(ed: adlib.Edit, sid: str) -> bool:
+    """True when a take shows source `sid`, as its picture or as one of its takes[].layers."""
+    return any(k.video_source == sid or any(ly["source"] == sid for ly in k.layers or []) for k in ed.takes)
+
+
 def site_needed_seconds(ed: adlib.Edit, sid: str) -> float:
-    """Seconds of the site recording the takes show: the end of every picture taken from `sid`."""
+    """Seconds of the site recording the takes show: the end of every picture and of every
+    takes[].layers entry taken from `sid` (a layer runs at real speed from its start for the take)."""
     end = 0.0
     for k in ed.takes:
+        for ly in k.layers or []:
+            if ly["source"] == sid:
+                end = max(end, ly["start"] + k.frames / ed.fps)
         if k.video_source != sid:
             continue
         start = k.video_start
@@ -590,7 +599,7 @@ def ensure_sites(ed: adlib.Edit) -> None:
     duration and local files did not change; another build recording it is waited for."""
     site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
     for sid, s in ed.sources.items():
-        if s.kind != "site" or not any(k.video_source == sid for k in ed.takes):
+        if s.kind != "site" or not site_uses(ed, sid):
             continue
         s.path.parent.mkdir(parents=True, exist_ok=True)
         spec_file = s.path.with_suffix(".spec.json")
@@ -855,6 +864,188 @@ def redact_filter(k: adlib.Take, lead_frames: int, fps: int, fill: str = REDACT_
     return ";".join(graph)
 
 
+# ------------------------------------------------------------------ takes[].layers
+
+LAYER_PLATE_VERSION = "layers-v1"
+
+
+def take_filter_parts(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> tuple[list[str], list[str]]:
+    """take_video_filter of a v2 take split where the layers go: `pre` normalizes, tonemaps, scales
+    and crops the take's image to 1080x1920; `post` is the grade, the sharpening and the punch-in.
+    The layers are composed between them, so the take's `grade` (vignette included) and zoom act on
+    the whole composite, as they did on the hand-made Cygana plates of 07/12."""
+    fr = k.frame
+    scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
+    pre = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + \
+        [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}"]
+    full = take_video_filter(ed, k, tonemap)
+    head = ",".join(pre) + ","
+    if not full.startswith(head):
+        raise RuntimeError(f"take {k.id}: plate filter does not start with its reframe: {full}")
+    return pre, full[len(head):].split(",")
+
+
+def _smooth_edge(d: str, f: int) -> str:
+    # smoothstep of the distance to an edge over `f` px (plate.py of 08/12: a hand leaving the iPhone
+    # frame faded out instead of ending in a straight line)
+    u = f"min(1,({d})/{f})"
+    return f"pow({u},2)*(3-2*{u})"
+
+
+def feather_edges(layer: dict, size: tuple[int, int], shown: tuple[int, int]) -> dict:
+    """Feather px per edge of the layer's SOURCE frame (`size`). A number fades the edges that fall
+    inside the output frame (x, y and the scaled size `shown`); an edge on or past the frame border
+    is cut by the frame anyway. An object names the edges itself."""
+    f = layer["feather"]
+    if isinstance(f, dict):
+        return dict(f)
+    if not f:
+        return {e: 0 for e in adlib.LAYER_FEATHER_EDGES}
+    x, y = layer["x"], layer["y"]
+    w, h = shown
+    inside = {"left": x > 0, "right": x + w < adlib.OUTPUT_W, "top": y > 0, "bottom": y + h < adlib.OUTPUT_H}
+    return {e: (f if inside[e] else 0) for e in adlib.LAYER_FEATHER_EDGES}
+
+
+def feather_mask(edges: dict, size: tuple[int, int], fps: int, label: str) -> str | None:
+    """A looped grey mask (one frame computed by geq, then repeated) that fades the given edges,
+    or None when nothing is feathered."""
+    w, h = size
+    dist = {"left": "X", "right": "W-1-X", "top": "Y", "bottom": "H-1-Y"}
+    terms = [_smooth_edge(dist[e], px) for e, px in edges.items() if px > 0]
+    if not terms:
+        return None
+    return (f"color=c=white:s={w}x{h}:r={fps},format=gray,trim=end_frame=1,"
+            f"geq=lum='255*{'*'.join(terms)}',loop=loop=-1:size=1:start=0[{label}]")
+
+
+class LayerPlan:
+    """How one takes[].layers entry enters a plate: its FFmpeg inputs (with placeholders for files
+    that may not exist yet), the filter chain ending in [L<i>], and the identity used in the cache
+    key (content ids, never paths). resolve() produces the files (an automatic matte runs here, only
+    on a plate cache miss) and returns placeholder -> path."""
+
+    def __init__(self, ed: adlib.Edit, k: adlib.Take, i: int, layer: dict, frames: int, lead: int, first_input: int):
+        self.i, self.layer, self.fps = i, layer, ed.fps
+        src = ed.sources[layer["source"]]
+        if not src.path.is_file():
+            raise FileNotFoundError(f"take {k.id}: layers[{i}].source {layer['source']}: {src.path} not found")
+        self.src = src.path
+        # first frame of the layer = the take's first plate frame (the intro lead of the first take
+        # included); before the file start the first frame is held (tpad)
+        s0 = layer["start"] - lead / ed.fps
+        self.pad = max(0, math.ceil(-s0 * ed.fps - 1e-6))
+        self.seek = s0 + self.pad / ed.fps
+        self.frames = frames - self.pad
+        if self.frames < 1:
+            raise ValueError(f"take {k.id}: layers[{i}] começa antes do arquivo {src.id} pela duração inteira do trecho")
+        probe = adlib.probe_source(str(self.src))
+        self.hdr = wants_tonemap(src.tonemap, probe["hdr"])
+        self.matte = layer["matte"]
+        self.folder = None
+        if self.matte and self.matte != "auto":
+            import matte as mattelib
+            self.folder = mattelib.read_matte_folder(ed.rel(self.matte))
+            info = self.folder["info"]
+            if int(info["fps"]) != ed.fps:
+                raise ValueError(f"take {k.id}: layers[{i}].matte tem {info['fps']} qps, o edit {ed.fps}")
+            same = Path(str(info.get("source", ""))).resolve() == self.src.resolve() if info.get("source") else False
+            if not same and info.get("sourceId") != media_cache.source_id(self.src):
+                raise ValueError(f"take {k.id}: layers[{i}].matte foi recortado de {info.get('source')}, não de {self.src}")
+            self.offset = int(round((self.seek - float(info["start"])) * ed.fps))
+            if self.offset < 0 or self.offset + self.frames > int(info["frames"]):
+                have = (float(info["start"]), float(info["start"]) + int(info["frames"]) / ed.fps)
+                raise ValueError(f"take {k.id}: layers[{i}].matte cobre {have[0]:.2f}-{have[1]:.2f} s de {src.id}; "
+                                 f"a camada pede {self.seek:.2f}-{self.seek + self.frames / ed.fps:.2f} s")
+            self.size = (int(info.get("width") or 0), int(info.get("height") or 0))
+            if not all(self.size):
+                p = adlib.probe_source(str(self.folder["fgr"]))
+                self.size = (p["width"], p["height"])
+        else:
+            self.size = normalized_size(probe["width"], probe["height"])
+        sc = layer["scale"]
+        self.shown = (max(2, int(round(self.size[0] * sc / 2)) * 2), max(2, int(round(self.size[1] * sc / 2)) * 2))
+        x, y = layer["x"], layer["y"]
+        if x + self.shown[0] <= 0 or y + self.shown[1] <= 0:
+            raise ValueError(f"take {k.id}: layers[{i}] em ({x}, {y}) com {self.shown[0]}x{self.shown[1]} px fica fora do quadro")
+        self.first_input = first_input
+        self.token = {"fgr": f"<layer{i}.fgr>", "pha": f"<layer{i}.pha>", "src": f"<layer{i}.source>"}
+
+    @property
+    def inputs(self) -> list[str]:
+        if self.matte:
+            return ["-i", self.token["fgr"], "-i", self.token["pha"]]
+        return ["-ss", f"{self.seek:.4f}", "-i", self.token["src"]]
+
+    def chain(self) -> str:
+        i, n, fps = self.i, self.frames, self.fps
+        w, h = self.size
+        tail = (f"tpad=start={self.pad}:start_mode=clone," if self.pad else "")
+        mask = feather_mask(feather_edges(self.layer, self.size, self.shown), self.size, fps, f"lm{i}")
+        scale = f"scale={self.shown[0]}:{self.shown[1]}:flags=lanczos"
+        if not self.matte:
+            src = (f"[{self.first_input}:v]{','.join(normalize_filters(fps))}"
+                   f"{',' + adlib.TONEMAP_HDR if self.hdr else ''},scale={w}:{h}:flags=lanczos,"
+                   f"trim=end_frame={n},setpts=PTS-STARTPTS,{tail}format=yuv444p")
+            if mask is None:
+                return f"{src},{scale}[L{i}]"
+            return f"{mask};{src}[ls{i}];[ls{i}][lm{i}]alphamerge,{scale}[L{i}]"
+        cut = (f"trim=start_frame={self.offset}:end_frame={self.offset + n}," if self.folder else f"trim=end_frame={n},")
+        f_in, p_in = self.first_input, self.first_input + 1
+        parts = [f"[{f_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=yuv444p,scale={w}:{h}[lf{i}]"]
+        alpha = f"[{p_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=gray,scale={w}:{h}"
+        if self.layer["alpha"]:
+            lo, hi = self.layer["alpha"]
+            alpha += f",lut=c0='clip((val-{lo})*255/{hi - lo},0,255)'"
+        if mask is None:
+            parts.append(f"{alpha}[la{i}]")
+        else:
+            parts += [mask, f"{alpha}[lp{i}]", f"[lp{i}][lm{i}]blend=all_mode=multiply:shortest=1[la{i}]"]
+        parts.append(f"[lf{i}][la{i}]alphamerge,format=yuva444p,{scale}[L{i}]")
+        return ";".join(parts)
+
+    def identity(self, k: adlib.Take) -> list:
+        if not self.matte:
+            return ["source", media_cache.source_id(self.src)]
+        if self.folder:
+            return ["folder", media_cache.source_id(self.folder["fgr"]), media_cache.source_id(self.folder["pha"])]
+        import matte as mattelib
+        _, key, _ = mattelib.matte_key(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
+                                       warmup=self.layer["warmup"])
+        return ["auto", key]
+
+    def resolve(self) -> dict:
+        if not self.matte:
+            return {self.token["src"]: str(self.src)}
+        if self.folder:
+            return {self.token["fgr"]: str(self.folder["fgr"]), self.token["pha"]: str(self.folder["pha"])}
+        import matte as mattelib
+        r = mattelib.matte_frames(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
+                                  warmup=self.layer["warmup"])
+        return {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
+
+
+def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[LayerPlan]:
+    plans, nxt = [], 1                    # input 0 is the take's image
+    for i, layer in enumerate(k.layers or []):
+        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt))
+        nxt += 2 if layer["matte"] else 1
+    return plans
+
+
+def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[LayerPlan], redact_vf: str) -> str:
+    """-filter_complex of a plate with layers: [0:v] through `pre` (and the freeze loop), each layer
+    overlaid at its x, y, then `post` and takes[].redact; the result is [v]."""
+    pre, post = take_filter_parts(ed, k, tonemap)
+    graph = [f"[0:v]{','.join(pre)}{',loop=loop=-1:size=1:start=0' if k.video_freeze else ''},setpts=PTS-STARTPTS[b0]"]
+    for j, p in enumerate(plans):
+        graph.append(p.chain())
+        graph.append(f"[b{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[b{j + 1}]")
+    tail = f"[b{len(plans)}]format=yuv420p,{','.join(post)}"
+    graph.append(f"{tail},{redact_vf}[v]" if redact_vf else f"{tail}[v]")
+    return ";".join(graph)
+
+
 def check_v2_sources(ed: adlib.Edit) -> dict:
     """Probe every v2 source once: {source id: probe}. Fails before any encode when a file is
     missing or a take's crop does not fit its normalized, scaled plate (FFmpeg would only say
@@ -1030,6 +1221,17 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def layer_stamps(ed: adlib.Edit, k: adlib.Take) -> list:
+    """File stamps of what the layers of a take read (source, matte folder files), for the base key."""
+    out = []
+    for ly in k.layers or []:
+        out.append(file_stamp(ed.sources[ly["source"]].path))
+        if ly["matte"] and ly["matte"] != "auto":
+            folder = ed.rel(ly["matte"])
+            out += [file_stamp(folder / n) for n in ("fgr.mp4", "pha.mp4", "matte.json")]
+    return out
+
+
 def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bool = False):
     """base.mp4 = intro black + take plates + end black. Single pass (default): one concat-filter
     encode of the whole timeline. `blocks` (build.py --blocks): one cached encode per segment, joined
@@ -1046,6 +1248,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
                          + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
                          # only when present, so the base key of edits without redact is unchanged
                          + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
+                         + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
                          for k in ed.takes])
         receipt = StageReceipt(work, "base", key, [output, *parts] + ([manifest] if blocks else []))
         # block mode also needs the segment files compose reads (cache/blocks may have been deleted)
@@ -1137,14 +1340,30 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
         args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", f"{vf},{redact_vf}" if redact_vf and not ramp else vf,
                 "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+        plans = layer_plans(ed, k, k.frames + lf, lf) if k.layers else []
+        if plans:
+            # takes[].layers: one filter_complex with the take's image and the layer inputs (the
+            # ramp is refused at load). Without layers the arguments are the ones above, unchanged.
+            graph = layered_graph(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)), plans, redact_vf)
+            args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
+                    "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
+                    "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
         key_args = args + ([f"{RAMP_PLATE_VERSION}:{RAMP_FPS}", ramp] if ramp else [])
         if redact_vf and ramp:
             key_args += [f"redact:{redact_vf}"]
+        if plans:
+            # layer files enter the key by content (an automatic matte by its request), never by path
+            key_args += [LAYER_PLATE_VERSION, [p.identity(k) for p in plans]]
 
-        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf):
+        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf, plans=plans):
             if ramp:
                 ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst, post_vf=redact_vf)
+            elif plans:
+                files = {}
+                for p in plans:
+                    files.update(p.resolve())
+                adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], str(dst)])
             else:
                 adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
 

@@ -127,6 +127,19 @@ def test_recording_covers_the_takes_and_the_last_key(tmp_path):
     assert build.site_spec(adlib.load_edit(_edit(tmp_path, takes=ramp)), "W")["duration"] == 8.0
 
 
+LAYERED = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "olha esse site",
+            "layers": [{"source": "W", "start": 4.0, "scale": 0.5, "x": 40, "y": 900}]}]
+
+
+def test_site_as_a_layer_is_recorded_for_the_layer_span(tmp_path):
+    ed = adlib.load_edit(_edit(tmp_path, takes=LAYERED))
+    assert build.site_uses(ed, "W") and not ed.is_screen(ed.take("S0"))      # the take still shows the camera
+    assert build.site_needed_seconds(ed, "W") == pytest.approx(5.0)
+    assert build.site_spec(ed, "W")["duration"] == 6.0                        # 4.0 + 1 s of take + 0.5 s, ceil
+    plain = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "a"}]
+    assert not build.site_uses(adlib.load_edit(_edit(tmp_path, takes=plain)), "W")
+
+
 def test_colour_review_treats_site_takes_as_screens(tmp_path, monkeypatch):
     ed = adlib.load_edit(_edit(tmp_path))
     seen = {}
@@ -180,3 +193,9 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     data = json.loads(text.split("window.DATA = ", 1)[1].split(";\nwindow.DATA_TAKES", 1)[0])
     assert list(data) == ["W"] and data["W"]["specHash"] == doc["specHash"]
     assert '"S0"' in text and '"S1"' not in text.split("window.DATA_TAKES", 1)[1]
+    # the same recording works as a takes[].layers source: the plate composes the cached video
+    led = adlib.load_edit(_edit(tmp_path, takes=[{**LAYERED[0], "layers": [{"source": "W", "start": 0.5, "scale": 0.5, "x": 40, "y": 900}]}]))
+    k = led.take("S0")
+    plan = build.LayerPlan(led, k, 0, k.layers[0], k.frames, 0, 1)
+    assert plan.size == (1080, 1920) and plan.shown == (540, 960)
+    assert plan.resolve() == {"<layer0.source>": str(led.sources["W"].path)}

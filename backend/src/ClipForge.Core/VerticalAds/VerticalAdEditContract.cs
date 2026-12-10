@@ -48,7 +48,23 @@ public sealed record VerticalAdTake(
     string Audio = "voice",
     VerticalAdPicture? Picture = null,
     VerticalAdCaptionStyle? Caption = null,
-    IReadOnlyList<VerticalAdRedaction>? Redact = null);
+    IReadOnlyList<VerticalAdRedaction>? Redact = null,
+    IReadOnlyList<VerticalAdLayer>? Layers = null);
+
+/// <summary>
+/// One <c>takes[].layers</c> entry (adlib.validate_layers, v2 only): another source composed over the take's image in
+/// the plate, before the take's grade and zoom. <see cref="Start"/> is resolved like adlib: the take's own start when
+/// the layer comes from the take's source, else the written value (required). <see cref="Matte"/> is <c>"auto"</c>
+/// (the build cuts the layer out with matte.py), the folder of a <c>matte.py --out</c>, or null (no cutout).
+/// <see cref="Warmup"/> only with <c>"auto"</c> (default 1 s). The feather is either a number of pixels applied to the
+/// edges that fall inside the output frame (<see cref="Feather"/>) or per edge (<see cref="FeatherEdges"/>).
+/// <see cref="AlphaLo"/>/<see cref="AlphaHi"/> are the levels of the matte (alpha &lt;= lo hidden, &gt;= hi opaque).
+/// </summary>
+public sealed record VerticalAdLayer(string Source, double Start, string? Matte, double? Warmup, double Scale, int X, int Y,
+    int Feather, VerticalAdLayerFeather? FeatherEdges, int? AlphaLo, int? AlphaHi);
+
+/// <summary><c>feather</c> as an object: pixels of the layer's source frame per edge (absent edges are 0).</summary>
+public sealed record VerticalAdLayerFeather(int Left, int Right, int Top, int Bottom);
 
 /// <summary>
 /// One <c>takes[].redact</c> region (adlib.validate_redact, v1 and v2): a blur or a solid fill over part of the
@@ -216,6 +232,11 @@ public static class VerticalAdEditContract
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
     private const int RedactMaxRegions = 8;   // adlib.REDACT_MAX_REGIONS
     private const int RedactMaxKeys = 120;    // adlib.REDACT_MAX_KEYS
+    private const int LayerMax = 4;           // adlib.LAYER_MAX
+    private const double LayerMaxScale = 4;   // adlib.LAYER_MAX_SCALE
+    private const double LayerMaxWarmup = 5;  // adlib.LAYER_MAX_WARMUP
+    private static readonly string[] LayerKeys = ["source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha"];
+    private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
     private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow"];
     // takes[].caption also takes faceChecked and hide; captions.style does not (it would silence or hide takes nobody
     // looked at)
@@ -897,8 +918,11 @@ public static class VerticalAdEditContract
             string source = VerticalAdEditContract.MainSourceId;
             VerticalAdFrameOverride? overrides = null;
             VerticalAdPicture? picture = null;
+            IReadOnlyList<VerticalAdLayer>? layers = null;
             if (version == 1)
             {
+                if (ContractReader.Has(item, "layers"))
+                    reader.Error("take_layers_requires_v2", path + ".layers", "takes[].layers só existe na versão 2.");
                 // build.py v1 ignores these fields; accepting them would let a v1 file look multi-source while
                 // rendering everything from the single source with the global frame.
                 if (ContractReader.Has(item, "source"))
@@ -925,9 +949,16 @@ public static class VerticalAdEditContract
                 }
                 if (item.TryGetProperty("picture", out var pictureElement))
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
+                if (item.TryGetProperty("layers", out var layersElement))
+                {
+                    // adlib: a ramp picture is assembled from picked frames (ramp_plate), where no layer is composed
+                    if (picture?.SpeedFrom is not null)
+                        reader.Error("layers_with_ramp", path + ".layers", "layers com picture.speed (rampa) ainda não são suportadas.");
+                    else layers = ReadLayers(reader, layersElement, path + ".layers", sourceIds, declared, start);
+                }
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact, layers));
         }
         return takes;
     }
@@ -1087,6 +1118,108 @@ public static class VerticalAdEditContract
             if (mode is not null) regions.Add(new(mode, color, keys));
         }
         return regions;
+    }
+
+    /// <summary>
+    /// adlib.validate_layers: 1 to <see cref="LayerMax"/> layers <c>{source, start?, matte?, warmup?, scale?, x?, y?,
+    /// feather?, alpha?}</c>. Invalid values are errors, never repaired; whether the layer intersects the frame depends on
+    /// the source size and is checked by build.py.
+    /// </summary>
+    private static IReadOnlyList<VerticalAdLayer>? ReadLayers(ContractReader reader, JsonElement element, string path,
+        IReadOnlySet<string> sourceIds, string? takeSource, double? takeStart)
+    {
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() is 0 or > LayerMax)
+        {
+            reader.Error("invalid_layers", path, $"layers deve ser uma lista de 1 a {LayerMax} camadas {{source, matte?, scale?, x?, y?, feather?, alpha?}}.");
+            return null;
+        }
+        var layers = new List<VerticalAdLayer>();
+        var index = 0;
+        foreach (var layer in element.EnumerateArray())
+        {
+            var layerPath = $"{path}[{index++}]";
+            if (layer.ValueKind != JsonValueKind.Object)
+            {
+                reader.Error("invalid_type", layerPath, "Cada camada deve ser um objeto {source, matte?, scale?, x?, y?, ...}.");
+                continue;
+            }
+            RejectUnknownProperties(reader, layer, layerPath, LayerKeys);
+            var source = reader.RequiredString(layer, "source", layerPath + ".source", 32);
+            if (source is not null && !sourceIds.Contains(source))
+            {
+                reader.Error("unknown_source", layerPath + ".source", $"A fonte \"{source}\" não existe em sources.");
+                source = null;
+            }
+            double? start = null;
+            if (ContractReader.Has(layer, "start"))
+                start = reader.OptionalNumber(layer, "start", layerPath + ".start", 0, 86_400) ?? NullNumber(reader, layerPath + ".start");
+            else if (source is not null && source == takeSource)
+                start = takeStart;   // the take's own file: in sync with its audio
+            else if (source is not null)
+                reader.Error("layer_start_required", layerPath + ".start",
+                    "start é obrigatório quando a camada vem de outra fonte que a do trecho (use sync.py para achar o deslocamento).");
+            string? matte = null;
+            if (layer.TryGetProperty("matte", out var matteElement))
+                matte = reader.ReadString(matteElement, layerPath + ".matte", 1024, allowNull: false);
+            double? warmup = null;
+            if (ContractReader.Has(layer, "warmup"))
+            {
+                if (matte != "auto")
+                    reader.Error("layer_warmup_requires_auto", layerPath + ".warmup", "warmup só vale com \"matte\": \"auto\".");
+                else warmup = reader.OptionalNumber(layer, "warmup", layerPath + ".warmup", 0, LayerMaxWarmup) ?? NullNumber(reader, layerPath + ".warmup");
+            }
+            else if (matte == "auto") warmup = 1.0;
+            var scale = 1.0;
+            if (ContractReader.Has(layer, "scale"))
+                scale = reader.OptionalNumber(layer, "scale", layerPath + ".scale", 0, LayerMaxScale, exclusiveMinimum: true)
+                    ?? NullNumber(reader, layerPath + ".scale") ?? 1.0;
+            // adlib: -size * LAYER_MAX_SCALE < x < size (a layer starting past the frame is never seen)
+            var x = ContractReader.Has(layer, "x") ? reader.OptionalInteger(layer, "x", layerPath + ".x", -4319, 1079) ?? NullInteger(reader, layerPath + ".x") : 0;
+            var y = ContractReader.Has(layer, "y") ? reader.OptionalInteger(layer, "y", layerPath + ".y", -7679, 1919) ?? NullInteger(reader, layerPath + ".y") : 0;
+            var feather = 0;
+            VerticalAdLayerFeather? edges = null;
+            if (layer.TryGetProperty("feather", out var featherElement))
+            {
+                if (featherElement.ValueKind == JsonValueKind.Number)
+                    feather = reader.ReadInteger(featherElement, layerPath + ".feather", 0, 1920, allowNull: false) ?? 0;
+                else if (featherElement.ValueKind == JsonValueKind.Object && featherElement.EnumerateObject().Any())
+                {
+                    RejectUnknownProperties(reader, featherElement, layerPath + ".feather", LayerFeatherEdges);
+                    int Edge(string name) => reader.OptionalInteger(featherElement, name, $"{layerPath}.feather.{name}", 0, 1920) ?? 0;
+                    edges = new(Edge("left"), Edge("right"), Edge("top"), Edge("bottom"));
+                }
+                else reader.Error("invalid_layer_feather", layerPath + ".feather",
+                    "feather deve ser um número inteiro de px (bordas dentro do quadro) ou {left, right, top, bottom}.");
+            }
+            int? alphaLo = null, alphaHi = null;
+            if (layer.TryGetProperty("alpha", out var alphaElement))
+            {
+                var values = alphaElement.ValueKind == JsonValueKind.Array && alphaElement.GetArrayLength() == 2
+                    ? alphaElement.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && Math.Floor(d) == d ? d : (double?)null).ToArray()
+                    : null;
+                if (matte is null)
+                    reader.Error("layer_alpha_requires_matte", layerPath + ".alpha", "alpha ajusta os níveis da máscara e só vale com matte.");
+                else if (values is null || values.Any(v => v is null) || !(0 <= values[0] && values[0] < values[1] && values[1] <= 255))
+                    reader.Error("invalid_layer_alpha", layerPath + ".alpha", "alpha deve ser [lo, hi] inteiros com 0 <= lo < hi <= 255.");
+                else (alphaLo, alphaHi) = ((int)values[0]!.Value, (int)values[1]!.Value);
+            }
+            if (source is not null && start is not null && x is not null && y is not null)
+                layers.Add(new(source, start.Value, matte, warmup, scale, x.Value, y.Value, feather, edges, alphaLo, alphaHi));
+        }
+        return layers;
+    }
+
+    // OptionalNumber/OptionalInteger accept null; in a layer an explicit null is an error (adlib: not a number)
+    private static double? NullNumber(ContractReader reader, string path)
+    {
+        if (!reader.Errors.Any(e => e.Path == path)) reader.Error("invalid_type", path, "Deve ser número.");
+        return null;
+    }
+
+    private static int? NullInteger(ContractReader reader, string path)
+    {
+        if (!reader.Errors.Any(e => e.Path == path)) reader.Error("invalid_type", path, "Deve ser um número inteiro.");
+        return null;
     }
 
     private static (double X, double Y, double W, double H)? ReadRedactBox(ContractReader reader, JsonElement key, string path)

@@ -25,6 +25,7 @@ A v2 (vários brutos e enquadramento por trecho) está na seção [v2](#v2-vári
 | `captions` | `maxWords` (3; vale só para trecho sem `text`: os grupos marcados com `\|`, e o `text` sem `\|`, que vira um grupo por frase, nunca são divididos, e a prévia e o `review.py` avisam o trecho e o grupo que passam do limite, em `captionGroups`) e `problemUntil` (âncora; grupos antes dela usam a pílula da fase do problema). `fitSafe` (opcional, `true`/`false`, padrão `false`): o estágio `overlay` mede cada grupo de legenda na própria página do overlay (`renderer/capfit.js`, com a fonte, a pílula e o pulo de cada palavra) e quebra, na fronteira de palavra, o grupo que entra numa área coberta dos `destinations` (por exemplo a coluna de botões do TikTok, x ≥ 780 a partir de y 840). Escolhe a quebra que deixa menos sobra e, depois, as partes mais equilibradas. Só divide grupos: as quebras `\|`, o `maxWords` e a palavra-chave `*` continuam valendo. Grava só `overlay/captions.js` (o `captions.js` da etapa `words` fica como estava). Uma palavra sozinha que não cabe, ou uma legenda numa faixa de cima ou de baixo, é avisada e não muda. Sem o campo, nada muda no render: a prévia e o `review.py` avisam e sugerem a quebra (`R4: «Tá, mas o que que» (+37 px) -> «Tá, mas o\|que que»`). `style` (opcional, v1 e v2): posição e estilo padrão da legenda em todos os trechos, `{"y", "size", "outline", "shadow"}`, todos opcionais (veja «Posição e estilo da legenda» abaixo). |
 | `takes[].caption` | Opcional, v1 e v2, só em trecho com fala. Mesmo objeto de `captions.style`; cada campo presente substitui o padrão neste trecho (um `outline` ou `shadow` objeto substitui o do padrão inteiro). Exemplo: `"caption": {"y": 1205}` põe a legenda abaixo do pescoço só no trecho em que a pessoa está mais alta no quadro. Aceita também `faceChecked` (veja [Legenda × rosto conferida](#legenda--rosto-conferida)) e `hide` (veja [Trecho sem legenda](#trecho-sem-legenda)). |
 | `takes[].redact` | Opcional, v1 e v2. Lista de 1 a 8 regiões que escondem parte da imagem do trecho com desfoque ou tarja, com caixas que acompanham o que se move. Veja «Tarja e desfoque (`redact`)» abaixo. |
+| `takes[].layers` | Opcional, só na v2. Lista de 1 a 4 imagens compostas sobre a imagem do trecho, com ou sem recorte: a pessoa sem fundo no canto sobre o site em tela cheia. Veja «Camadas (`layers`)» abaixo. |
 | `glitch[]` | `{at, before, after}`: janelas de glitch no vídeo e na UI. |
 | `music` | Opcional. `file`, `license`, `bpm`, `dropAt` (segundo da virada na faixa) e `dropOn` (âncora onde a virada cai). `file` é um caminho relativo ao `edit.json` ou o **id de uma faixa do catálogo** `Clips/_trilhas/catalogo.json` (sem pasta nem extensão); com id, `bpm`, `dropAt` e `outroAt` ausentes vêm do catálogo (e, se faltarem lá, da nota de licença). Com caminho, `dropAt`/`outroAt` ausentes também vêm do catálogo da pasta ou da nota; `bpm` só do edit (regra antiga do alinhamento ao compasso). `ending` é opcional: `{start, at, gainDb, fadeOutAfter, fadeDur}` (emenda do final real; com `bpm`, `start` é alinhado ao compasso) ou `"outro"` (faixa gerada: seção [Final da trilha](#final-da-trilha)). `outroAt` (opcional): início da cadência final da faixa gerada. Sem `music`, o build gera um `music.wav` silencioso e o `mix.wav` sai só com voz e efeitos. Use isso quando ainda não houver trilha licenciada ou quando a música entrar depois, no app de publicação. |
 | `mix` | `lufs` (−14), `truePeak` (−1,5), `musicDb`, `sfxDb` (−3), `duckThreshold` (0,022), `duckRatio` (4,5). `musicDb` padrão **−11** desde 02/12/2026 (trilha ~19–21 dB sob a voz; era −5, 13–15 dB). Edits que escrevem `musicDb` mantêm o valor; para seguir o novo padrão, omita o campo. |
@@ -261,7 +262,7 @@ Em vez de gravar a rolagem à mão e apontar `file` para o vídeo, declare a pá
 ```
 
 - **Campos.** Os mesmos da spec do `site.cjs`: `url` (`http(s)://`, `file://` ou caminho de um `.html` relativo ao `edit.json`), `viewport` (`mobile`, o padrão), `scroll` (1 a 50 chaves `{t, y}` ou `{t, text, offset?}`, com `t` crescente), `targets` (até 50) e `still` (opcional). Campo desconhecido, `file` e `tonemap` são erros numa fonte `site`.
-- **Uso.** O site não tem som nem fala, então o trecho fica na fonte de quem fala e mostra o site com `takes[].picture`. Um trecho com `source` num site é erro. O vídeo é SDR, com `tonemap` `off` e sai em 1080x1920.
+- **Uso.** O site não tem som nem fala, então o trecho fica na fonte de quem fala e mostra o site com `takes[].picture` ou numa camada (`takes[].layers[].source`). Um trecho com `source` num site é erro. A página do overlay (`pageAt`) segue só o site mostrado por `picture`. O vídeo é SDR, com `tonemap` `off` e sai em 1080x1920.
 - **Cache.** O vídeo fica no cache de mídia (`<cache>/site/<hash>.mp4`), com o nome pelo hash da spec. A duração cobre o último quadro que os trechos mostram (+0,5 s) e a última chave (+1 s). O `site.cjs` não grava de novo uma rolagem com a mesma spec, a mesma duração e os mesmos arquivos locais. Outro build gravando o mesmo site é aguardado.
 - **Overlay.** O `scroll.json` vira a página da fonte no overlay, sem entrada em `overlay.data` (`Scenes.page`, `pageAt` e `Scenes.avoid` com o id da fonte).
 - **Revisão.** O site é tela: seus trechos ficam fora da mediana e dos alertas de cor (`color.screenTakes` no `review.json`, linha «tela» no resumo) e entram na conferência de overlay sobre texto do site.
@@ -295,6 +296,30 @@ S(ring, b.on && t >= word('cta', 'atenção') ? 1 : 0);
 ```
 
 Trecho sem página lança erro com a linha de `overlay.data` que falta. Mudou a spec da rolagem: refaça a rolagem (`site.cjs scroll`), o `scroll.json` muda junto e o `--stages overlay,frames,compose` leva a mudança para o overlay, sem tocar no `timeline.js`.
+
+## Camadas (`layers`)
+
+`takes[].layers` compõe outra fonte sobre a imagem do trecho, dentro da placa. Substitui a «placa» feita à mão do react da Cygana (07/12: site + recorte com `alphamerge` + áudio do iPhone num MOV usado como fonte). O áudio, as palavras e a legenda continuam do trecho. A camada entra depois do enquadramento (`frame`) e antes da cor e do zoom do trecho: o `grade`, a vinheta incluída, e o punch-in valem para o quadro composto, como valiam para a placa aprovada.
+
+```json
+{"id": "R3", "source": "IMG_0249", "start": 0.6, "end": 12.5, "text": "...",
+ "picture": {"source": "site0249", "start": 0.0},
+ "layers": [{"source": "IMG_0249", "matte": "auto", "scale": 0.52, "x": -30, "y": 922,
+             "feather": {"right": 220}, "alpha": [120, 235]}]}
+```
+
+| Campo | Valor |
+|---|---|
+| `source` | Obrigatório. Id de `sources`. A fonte é normalizada como as outras (fps, largura 1080, tonemap da fonte). Uma fonte `site` também serve: o build grava a rolagem cobrindo o intervalo da camada e compõe o vídeo do cache. |
+| `start` | Segundos do arquivo da camada no primeiro quadro do trecho. Padrão: o `start` do trecho quando a camada vem da fonte do próprio trecho (mesmo arquivo do áudio, em sincronia). Para outra fonte é obrigatório; o deslocamento sai do `sync.py`. |
+| `matte` | `"auto"`: o build recorta a camada com o `matte.py` (RVM) no intervalo exato dela, com cache compartilhado e aquecimento que não atravessa os cortes de pausa. Ou a pasta de um `matte.py --out` (relativa ao `edit.json`), que precisa cobrir o intervalo da camada e vir da mesma fonte. Sem o campo, a camada é retangular (imagem sobre imagem). |
+| `warmup` | Só com `"auto"`. Segundos de aquecimento do RVM antes do trecho (padrão 1, de 0 a 5). |
+| `scale` | Escala sobre o quadro normalizado de 1080 px de largura (padrão 1; até 4). A Sabrina do react: 0,52. |
+| `x`, `y` | Canto superior esquerdo da camada em pixels inteiros do quadro de saída (padrão 0). Pode sair do quadro (x −30), desde que parte da camada fique dentro. |
+| `feather` | Esmaecimento das bordas em pixels do quadro da camada, antes da escala, em curva suave. Um número esmaece as bordas que caem dentro do quadro de saída; um objeto `{left, right, top, bottom}` escolhe as bordas. Resolve a mão que sai do quadro do iPhone e acabaria em linha reta (220 px no react). |
+| `alpha` | Só com `matte`. `[lo, hi]`: níveis da máscara, alfa até `lo` some e a partir de `hi` fica opaco. Tira o encosto da cadeira semitransparente e o halo (120, 235 no react). |
+
+Valores desconhecidos, `null`, fora da faixa, `warmup` sem `"auto"`, `alpha` sem `matte` e camada com `picture.speed` (rampa) são erro no carregamento e no app. Com `picture.freeze`, a imagem do trecho congela e a camada continua andando. O `redact` vale para o quadro composto, então cobre também a camada. O primeiro trecho leva a camada no pré-roll do `intro.videoLead`; antes do início do arquivo, o primeiro quadro da camada fica parado. Mudar uma camada recodifica só a placa daquele trecho (e, com `--blocks`, só o bloco dele); o recorte automático é chaveado pelo conteúdo do bruto, pelo intervalo, pelo aquecimento e pelo modelo, então mover ou escalar a camada não recorta de novo. O recorte custa ~0,5 s por quadro na CPU: confira o layout com o `layout_test.py` antes do build inteiro.
 
 ## Âncoras de tempo
 

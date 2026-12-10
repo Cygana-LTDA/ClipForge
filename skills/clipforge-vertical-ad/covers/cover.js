@@ -12,6 +12,15 @@
 // - title of up to 5 words in 1-2 lines (`*word*` = pill), shrunk to fit 800 px; kicker above it;
 // - everything inside the 3:4 grid crop (y 240-1680) and out of the Reels bands (top 220, bottom
 //   from 1500, buttons x 940+ y 1000-1500); --guias draws them.
+// Cygana react of 07/12 (frente A item 8, frente B item 8), all optional:
+// - `image` may be an iPhone HEIC (decoded to PNG first: Chrome does not show HEIC);
+// - `cutout: true` (or {ratio, levels: [lo, hi]}) cuts the person out with scripts/matte.py --still;
+// - `background`: an image or a video (frame at `bgAt` s) drawn 1080 wide under the photo, moved by
+//   `bgOffset` [x, y] (the site behind the cut-out person);
+// - `faceFree: true` puts the face on `faceTarget` even past the photo's edge; the uncovered part shows
+//   the background or the dark #0A0A0A, and the photo fades out at that edge;
+// - `textTop: "auto"` moves the title off the face (above it, else below); without it the title stays
+//   at `textTop` (1110) and a face under the title is only reported.
 // Outputs (`out`, relative to capa.json; optional `outAbs`) are never overwritten.
 const fs = require('fs');
 const path = require('path');
@@ -41,14 +50,48 @@ function browserPath() {
 }
 
 const rel = p => path.isAbsolute(p) ? p : path.join(HERE, p);
+const NO_BROWSER = /\.(heic|heif|tif|tiff)$/i;          // formats Chrome cannot draw
+const VIDEO = /\.(mp4|mov|m4v|mkv|webm)$/i;
+
+function ffmpegFrame(src, out, at) {
+  // no -vf: an iPhone HEIC is a tile grid that FFmpeg 9.1 assembles itself and refuses to filter
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...(at != null ? ['-ss', String(at)] : []), '-i', src,
+    '-frames:v', '1', '-update', '1', out]);
+  if (r.status !== 0 || !fs.existsSync(out)) throw new Error(`ffmpeg ${src}: ${r.stderr}`);
+  return out;
+}
 
 function photo(c) {
-  if (c.image) return rel(c.image);
+  if (c.image) {
+    const img = rel(c.image);
+    return NO_BROWSER.test(img) ? ffmpegFrame(img, path.join(WORK, `${c.id}-foto.png`)) : img;
+  }
   if (!c.base) throw new Error(`${c.id}: informe image ou base + at`);
-  const out = path.join(WORK, `${c.id}-frame.png`);
   const base = path.isAbsolute(c.base) ? c.base : path.join(ROOT, c.base);
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(c.at || 0), '-i', base, '-frames:v', '1', out]);
-  if (r.status !== 0) throw new Error(`ffmpeg ${c.id}: ${r.stderr}`);
+  return ffmpegFrame(base, path.join(WORK, `${c.id}-frame.png`), c.at || 0);
+}
+
+function background(c) {
+  if (!c.background) return null;
+  const src = rel(c.background);
+  if (VIDEO.test(src)) return ffmpegFrame(src, path.join(WORK, `${c.id}-fundo.png`), c.bgAt || 0);
+  return NO_BROWSER.test(src) ? ffmpegFrame(src, path.join(WORK, `${c.id}-fundo.png`)) : src;
+}
+
+function python() {
+  const c = [process.env.CLIPFORGE_PYTHON, path.join(ROOT, '.venv/Scripts/python.exe'), path.join(ROOT, '.venv/bin/python')];
+  return c.find(x => x && fs.existsSync(x)) || 'python';
+}
+
+function cutout(c, img) {
+  // scripts/matte.py --still (RVM, cached by content): RGBA at 1080 px wide, same aspect as the photo
+  const o = c.cutout === true ? {} : c.cutout;
+  const out = path.join(WORK, `${c.id}-recorte.png`);
+  const args = [path.join(SKILL, 'scripts', 'matte.py'), '--still', img, '--out', out, '--overwrite'];
+  if (o.ratio) args.push('--ratio', String(o.ratio));
+  if (o.levels) args.push('--levels', o.levels.join(','));
+  const r = spawnSync(python(), args, { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`recorte ${c.id}: ${(r.stderr || r.stdout || '').trim()}`);
   return out;
 }
 
@@ -62,7 +105,7 @@ function imageSize(file) {
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const line = s => esc(s).replace(/\*([^*]+)\*/g, '<span class="pill">$1</span>');
 
-function html(c, img) {
+function html(c, img, bg) {
   const brandDir = path.join(BRANDS, c.brand);
   const brand = JSON.parse(fs.readFileSync(path.join(brandDir, 'brand.json'), 'utf8'));
   const col = brand.colors || {};
@@ -75,14 +118,23 @@ function html(c, img) {
   const z = c.zoom || cfg.zoom || 1.5, [tx, ty] = c.faceTarget || cfg.faceTarget || [540, 760];
   const fx = c.face[0] * k, fy = c.face[1] * k;
   const W = 1080 * z, H = ih * k * z;
-  const left = c.offset ? c.offset[0] : Math.min(0, Math.max(1080 - W, tx - fx * z));
-  const top = c.offset ? c.offset[1] : Math.min(0, Math.max(1920 - H, ty - fy * z));
+  const free = c.faceFree || cfg.faceFree;
+  const left = c.offset ? c.offset[0] : free ? tx - fx * z : Math.min(0, Math.max(1080 - W, tx - fx * z));
+  const top = c.offset ? c.offset[1] : free ? ty - fy * z : Math.min(0, Math.max(1920 - H, ty - fy * z));
+  // with faceFree, an edge of the photo inside the canvas fades out instead of ending in a straight line
+  const fade = [top > 0 ? 'transparent 0, #000 160px' : '#000 0', top + H < 1920 ? `#000 ${H - 200}px, transparent ${H}px` : '#000 100%'];
+  const mask = free && (top > 0 || top + H < 1920) ? `-webkit-mask-image: linear-gradient(to bottom, ${fade.join(', ')});` : '';
+  // the face on the canvas, for textTop "auto" and the face-under-title report (half height ~16% of the photo width)
+  const face = { y: top + fy * z, r: c.faceR || 0.16 * W };
+  const textTop = c.textTop === 'auto' ? 'auto' : (c.textTop || 1110);
+  const bgOff = c.bgOffset || [0, 0];
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: 'Brand'; src: url('${font}'); font-weight: 100 900; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 1080px; height: 1920px; background: #0A0A0A; overflow: hidden; }
 body { position: relative; font-family: 'Brand', sans-serif; }
-.photo { position: absolute; left: ${left}px; top: ${top}px; width: ${W}px; height: ${H}px; }
+.photo { position: absolute; left: ${left}px; top: ${top}px; width: ${W}px; height: ${H}px; ${mask} }
+.bg { position: absolute; left: ${bgOff[0]}px; top: ${bgOff[1]}px; width: 1080px; }
 .shade { position: absolute; inset: 0; background:
   linear-gradient(to bottom, rgba(10,10,10,.96) 0, rgba(10,10,10,.82) 260px, rgba(10,10,10,.35) 480px, rgba(10,10,10,0) 620px),
   linear-gradient(to top, #0A0A0A 0, rgba(10,10,10,.97) 420px, rgba(10,10,10,.80) 700px, rgba(10,10,10,.25) 960px, rgba(10,10,10,0) 1080px),
@@ -91,7 +143,7 @@ body { position: relative; font-family: 'Brand', sans-serif; }
   background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.35) 50%, rgba(255,255,255,0)); opacity: .55; }
 .logo { position: absolute; left: 0; right: 0; top: 262px; height: ${c.logoH || 74}px; display: flex; justify-content: center; }
 .logo img { height: 100%; filter: drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
-.text { position: absolute; left: 140px; right: 140px; top: ${c.textTop || 1110}px; text-align: center; }
+.text { position: absolute; left: 140px; right: 140px; top: ${textTop === 'auto' ? 1110 : textTop}px; text-align: center; }
 .kicker { display: inline-flex; align-items: center; gap: 18px; color: ${hi}; font-weight: 700; font-size: 40px;
   letter-spacing: 1px; text-transform: uppercase; margin-bottom: 26px; }
 .kicker::before, .kicker::after { content: ''; width: 46px; height: 4px; border-radius: 2px; background: ${accent}; }
@@ -102,19 +154,33 @@ body { position: relative; font-family: 'Brand', sans-serif; }
   line-height: 1.05; box-shadow: 0 10px 34px rgba(0,0,0,.55); text-shadow: none; }
 ${guias ? `.g { position: absolute; pointer-events: none; }
 .crop { left: 0; right: 0; top: 240px; height: 1440px; outline: 4px dashed #0f0; }
-.ui { background: rgba(255,0,255,.22); }` : ''}
+.ui { background: rgba(255,0,255,.22); }
+.face { left: ${540 - 6}px; top: ${Math.round(face.y - face.r)}px; width: 12px; height: ${Math.round(2 * face.r)}px; background: rgba(0,255,0,.45); }` : ''}
 </style></head><body>
+${bg ? `<img class="bg" src="${pathToFileURL(bg).href}">` : ''}
 <img class="photo" src="${pathToFileURL(img).href}">
 <div class="shade"></div><div class="edge"></div>
 <div class="logo"><img src="${logo}"></div>
 <div class="text">${c.kicker ? `<div class="kicker">${esc(c.kicker)}</div>` : ''}
 <div class="title">${c.lines.map(l => `<div>${line(l)}</div>`).join('')}</div></div>
 ${guias ? `<div class="g crop"></div><div class="g ui" style="left:0;right:0;top:0;height:220px"></div>
-<div class="g ui" style="left:0;right:0;top:1500px;bottom:0"></div><div class="g ui" style="left:940px;right:0;top:1000px;height:500px"></div>` : ''}
+<div class="g ui" style="left:0;right:0;top:1500px;bottom:0"></div><div class="g ui" style="left:940px;right:0;top:1000px;height:500px"></div>
+<div class="g face"></div>` : ''}
 <script>
 document.fonts.ready.then(() => {
   const t = document.querySelector('.title'); let s = 124;
   while ([...t.children].some(d => d.scrollWidth > 800) && s > 80) { s -= 2; t.style.fontSize = s + 'px'; }
+  const box = document.querySelector('.text'), h = box.getBoundingClientRect().height;
+  const face = ${JSON.stringify(face)}, minTop = 262 + ${c.logoH || 74} + 30, gap = 40;
+  const hits = y => y < face.y + face.r && y + h > face.y - face.r;
+  if (${JSON.stringify(textTop)} === 'auto' && hits(1110)) {
+    // above the face when it fits under the logo, else below it inside the Reels bottom band (1500)
+    const above = face.y - face.r - gap - h, below = face.y + face.r + gap;
+    const y = above >= minTop ? above : (below + h <= 1500 ? below : 1110);
+    box.style.top = Math.round(y) + 'px';
+    document.body.dataset.moved = y === 1110 ? 'none' : (y === above ? 'up' : 'down');
+  }
+  document.body.dataset.faceHit = hits(box.getBoundingClientRect().top) ? '1' : '0';
   document.body.dataset.ready = '1';
 });
 </script></body></html>`;
@@ -133,10 +199,14 @@ document.fonts.ready.then(() => {
       if (!guias && fs.existsSync(out)) throw new Error(`não sobrescreve: ${out}`);
       if (!guias && c.outAbs && fs.existsSync(c.outAbs)) throw new Error(`não sobrescreve: ${c.outAbs}`);
       const file = path.join(WORK, `${c.id}.html`);
-      fs.writeFileSync(file, html(c, photo(c)));
+      const img = photo(c);
+      fs.writeFileSync(file, html(c, c.cutout ? cutout(c, img) : img, background(c)));
       await page.goto(pathToFileURL(file).href, { waitUntil: 'networkidle0' });
       await page.waitForSelector('body[data-ready="1"]');
       const box = await page.$eval('.text', e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; });
+      const flags = await page.$eval('body', b => ({ ...b.dataset }));
+      if (flags.moved === 'up' || flags.moved === 'down') console.log(`${c.id}: texto ${flags.moved === 'up' ? 'subiu' : 'desceu'} para fora do rosto (textTop auto)`);
+      if (flags.faceHit === '1') console.warn(`! ${c.id}: o rosto cai sob o título; use "textTop": "auto", "faceFree" com "faceTarget" ou "offset"`);
       fs.mkdirSync(path.dirname(out), { recursive: true });
       await page.screenshot({ path: out, type: 'jpeg', quality: 93 });
       console.log(`${c.id}: texto y ${Math.round(box[0])}–${Math.round(box[1])} -> ${out}`);

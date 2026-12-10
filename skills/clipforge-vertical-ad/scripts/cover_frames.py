@@ -13,6 +13,10 @@ libplacebo bt.2446a: bt.2390 blew out the forehead and FFmpeg without tonemappin
   <out>/prancha.json with the time of each cell (row-major), for choosing a frame by eye.
 - With --pick T: writes <out>/rosto-<T>s.png, the full-size frame at T, tonemapped when the source is
   HDR (HLG/PQ), ready for covers/cover.js (`image`).
+- A photo (HEIC from the iPhone, JPG, PNG...): writes <out>/<name>.png at full size, with or without
+  --pick. The iPhone HEIC is a grid of 512 px HEVC tiles: FFmpeg 9.1 assembles the grid itself but
+  refuses any filter on it, so the photo is decoded with no filter (matte.still_png). It is SDR (the
+  cover of the Cygana react, IMG_0244, 2268x4032).
 Never overwrites: an existing output is an error (exit 2).
 """
 from __future__ import annotations
@@ -24,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adlib  # noqa: E402
+import matte  # noqa: E402
 
 TONEMAP = ("libplacebo=tonemapping=bt.2446a:colorspace=bt709:color_primaries=bt709:color_trc=bt709:"
            "range=tv:format=yuv420p")
@@ -54,6 +59,14 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     src, out = Path(args.source), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if matte.is_still(src):
+        target = out / f"{src.stem}.png"
+        if target.exists():
+            print(f"cover_frames: {target} exists; not overwriting", file=sys.stderr)
+            return 2
+        matte.still_png(src, target)
+        print(f"{target} (foto, sem prancha)")
+        return 0
     hdr = adlib.is_hdr(str(src))
     if args.pick is not None:
         target = out / f"rosto-{args.pick:g}s.png"
