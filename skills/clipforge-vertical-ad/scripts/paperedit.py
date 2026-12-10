@@ -246,6 +246,7 @@ class Evidence:
     ingest_names: dict = field(default_factory=dict)   # lower-case name -> [paths]: folders may have moved
     ingest_split: bool = False
     ingest_files: list = field(default_factory=list)   # [(name, path)] in ingest order
+    ingest_cids: dict = field(default_factory=dict)    # content id (ingest.json contentId) -> path key: raws moved
     speakers: dict = field(default_factory=dict)       # path -> [words with "speaker"]
     found: list = field(default_factory=list)          # files read, for the header
 
@@ -255,8 +256,20 @@ class Evidence:
         rp = path.resolve()
         if rp in self.ingest:
             return self.ingest[rp]
+        cid = _content_id(rp) if self.ingest_cids else None
+        if cid in self.ingest_cids:            # the folder was reorganised after the ingest
+            return self.ingest[self.ingest_cids[cid]]
         same = self.ingest_names.get(path.name.lower(), [])
         return self.ingest[same[0]] if len(same) == 1 else None
+
+
+def _content_id(path: Path) -> str | None:
+    """media_cache.source_id (SHA-256, memoized per file version) or None for a missing file."""
+    import media_cache
+    try:
+        return media_cache.source_id(path) if path.is_file() else None
+    except (OSError, RuntimeError):
+        return None
 
 
 def load_evidence(ed: adlib.Edit, work: Path) -> Evidence:
@@ -273,7 +286,10 @@ def load_evidence(ed: adlib.Edit, work: Path) -> Evidence:
                 found.ingest[hit] = {"speech": t.get("speech"), "words": list(t.get("words") or [])}
                 found.ingest_names.setdefault(hit.name.lower(), []).append(hit)
                 found.ingest_files.append((str(t.get("name") or hit.name), hit))
+                if isinstance(t.get("contentId"), str):
+                    found.ingest_cids[t["contentId"]] = hit
             ev.ingest, ev.ingest_names, ev.ingest_files = found.ingest, found.ingest_names, found.ingest_files
+            ev.ingest_cids = found.ingest_cids
             ev.ingest_split = bool((d.get("pitch") or {}).get("split"))
             ev.found.append(p)
             break
@@ -632,7 +648,9 @@ def skit_note(ed: adlib.Edit, table: list[dict], roles: dict, notes: dict, ev: E
     left = [s for s in ed.sources if s not in used]
     if left:
         lines.append(f"declaradas e não usadas: {', '.join(left)}")
-    out_ingest = [n for n, p in ev.ingest_files if p not in used_files and p.name.lower() not in used_names]
+    used_cids = {_content_id(p) for p in used_files} if ev.ingest_cids else set()
+    moved = {p for c, p in ev.ingest_cids.items() if c in used_cids}
+    out_ingest = [n for n, p in ev.ingest_files if p not in used_files and p.name.lower() not in used_names and p not in moved]
     if out_ingest:
         lines.append(f"tomadas do ingest fora da montagem: {', '.join(out_ingest)} (confirme se são bastidor)")
     if lines:

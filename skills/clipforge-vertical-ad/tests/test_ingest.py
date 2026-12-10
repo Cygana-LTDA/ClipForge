@@ -128,3 +128,93 @@ def test_recorded_one_voice_shoots_are_no_longer_split(shoot):
     assert ingest.pitch_groups(values)["split"] is True                          # what ingest.json said then
     g = ingest.pitch_groups(values, phrases=[p for t in takes for p in ingest.voiced_phrases(t)])
     assert g["split"] is False and g["alternating"] is True
+
+
+# ------------------------------------------------------------------ stable paths (Cygana 07/12, item 7)
+
+def _shoot(root, files):
+    out = {}
+    for rel, data in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        out[rel] = p
+    return out
+
+
+def _doc(paths, with_id=True):
+    takes = []
+    for rel, p in paths.items():
+        t = {"name": rel, "file": str(p), "duration": 1.0}
+        if with_id:
+            t.update(size=p.stat().st_size, contentId=ingest.media_cache.source_id(p))
+        takes.append(t)
+    return {"schema": ingest.SCHEMA, "version": 1, "root": "x", "takes": takes}
+
+
+def test_analyse_records_size_and_content_id(tmp_path, monkeypatch):
+    import argparse
+    v = _shoot(tmp_path / "brutos", {"IMG_1.MOV": b"take one"})["IMG_1.MOV"]
+    monkeypatch.setattr(ingest.adlib, "probe_source", lambda f: {"audioStart": None, "width": 1080, "height": 1920, "fps": 30.0, "hdr": False})
+    monkeypatch.setattr(ingest.adlib, "ffprobe_json", lambda f: {"format": {"duration": "2.5"}})
+    doc = ingest.analyse([v], tmp_path / "brutos", tmp_path, argparse.Namespace(no_sheets=True, no_transcribe=True))
+    t = doc["takes"][0]
+    assert t["size"] == 8 and t["contentId"] == ingest.media_cache.source_id(v) and t["contentId"].startswith("sha256:")
+
+
+def test_relocate_finds_moved_raws_by_content_not_by_name(tmp_path):
+    old = _shoot(tmp_path / "Originais", {"IMG_1.MOV": b"one" * 10, "IMG_2.MOV": b"two" * 10, "IMG_3.MOV": b"three"})
+    doc = _doc(old)
+    # reorganised: renamed into sub-folders, and a different file with IMG_2's size and name
+    new = _shoot(tmp_path / "IRISAC", {"falas/R1 - conta.MOV": b"one" * 10, "IMG_2.MOV": b"TWO" * 10,
+                                        "broll/IMG_2b.MOV": b"two" * 10})
+    for p in old.values():
+        p.unlink()
+    report = ingest.relocate(doc, [tmp_path / "IRISAC"])
+    by = {r["take"]: r for r in report}
+    assert by["IMG_1.MOV"]["to"] == str(new["falas/R1 - conta.MOV"]) and by["IMG_1.MOV"]["by"] == "hash"
+    assert by["IMG_2.MOV"]["to"] == str(new["broll/IMG_2b.MOV"])            # same name, other content: not it
+    assert by["IMG_3.MOV"]["to"] is None
+    assert [t["name"] for t in doc["takes"]] == ["IMG_1.MOV", "IMG_2.MOV", "IMG_3.MOV"]   # labels kept
+    assert doc["takes"][0]["file"] == str(new["falas/R1 - conta.MOV"])
+
+
+def test_relocate_leaves_existing_paths_and_matches_old_docs_by_unique_name(tmp_path):
+    old = _shoot(tmp_path / "a", {"IMG_1.MOV": b"one", "IMG_2.MOV": b"two"})
+    doc = _doc(old, with_id=False)
+    old["IMG_2.MOV"].unlink()
+    new = _shoot(tmp_path / "b", {"x/IMG_2.MOV": b"two", "IMG_1.MOV": b"one"})
+    report = ingest.relocate(doc, [tmp_path / "b"])
+    assert [(r["take"], r["by"]) for r in report] == [("IMG_2.MOV", "nome")]
+    assert doc["takes"][0]["file"] == str(old["IMG_1.MOV"])                   # still there: untouched
+    assert doc["takes"][1]["contentId"] == ingest.media_cache.source_id(new["x/IMG_2.MOV"])
+
+
+def test_cli_relocate_rewrites_ingest_json(tmp_path, capsys):
+    import json
+    work = tmp_path / "work"
+    work.mkdir()
+    old = _shoot(tmp_path / "a", {"IMG_1.MOV": b"one", "IMG_2.MOV": b"two"})
+    (work / "ingest.json").write_text(json.dumps(_doc(old)), encoding="utf-8")
+    for p in old.values():
+        p.unlink()
+    new = _shoot(tmp_path / "b", {"IMG_1.MOV": b"one"})
+    assert ingest.main(["--work", str(work), "--relocate", str(tmp_path / "b")]) == 1     # IMG_2 is gone
+    d = json.loads((work / "ingest.json").read_text(encoding="utf-8"))
+    assert d["takes"][0]["file"] == str(new["IMG_1.MOV"]) and d["root"] == str(tmp_path / "b")
+    assert "pelo hash" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        ingest.main([str(tmp_path / "b"), "--work", str(work), "--relocate", str(tmp_path / "b")])
+
+
+def test_paperedit_finds_an_ingest_take_by_content_after_the_move(tmp_path):
+    import paperedit
+    old = _shoot(tmp_path / "a", {"IMG_1.MOV": b"one"})["IMG_1.MOV"]
+    cid = ingest.media_cache.source_id(old)
+    old.unlink()
+    moved = _shoot(tmp_path / "b", {"R1.MOV": b"one"})["R1.MOV"]
+    data = {"speech": True, "words": [{"text": "oi"}]}
+    ev = paperedit.Evidence(ingest={old.resolve(): data}, ingest_names={"img_1.mov": [old.resolve()]},
+                            ingest_cids={cid: old.resolve()})
+    assert ev.ingest_take(moved) is data
+    assert ev.ingest_take(_shoot(tmp_path / "c", {"R2.MOV": b"two"})["R2.MOV"]) is None

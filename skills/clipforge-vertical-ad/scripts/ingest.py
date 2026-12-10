@@ -4,6 +4,7 @@ Usage (from the repository root):
     python skills/clipforge-vertical-ad/scripts/ingest.py "<zip or folder>" --work artifacts/vertical-ad/<slug>
         [--hotwords "..."] [--language pt] [--no-transcribe] [--no-sheets] [--lock-dir DIR]
         [--pitch-min-sep 1.35] [--pitch-max-flips 0.04]
+    python skills/clipforge-vertical-ad/scripts/ingest.py --work artifacts/vertical-ad/<slug> --relocate "<new folder>"
 
 Why: the Pixel shoot «Mesmo problema, dois chamados» (07/12/2026) came as a Drive zip with 14 MOV
 takes of 2-9 s (4K HLG, two at 60 fps) and a sub-folder with a separate voice track. The Skill's
@@ -19,11 +20,19 @@ Writes into --work:
 - sheets/<take>.jpg: 6 frames per take, decoded with the display rotation applied; sheets/all.jpg
   stacks them in the order of ingest.json (no text: FFmpeg's drawtext crashes without fontconfig).
 - ingest.json (`clipforge.vertical-ad-ingest` v1): per take its probe (size after rotation, fps,
-  HDR, duration, audio), loudness envelope peak, words with level (dB) and median pitch (Hz),
+  HDR, duration, audio), file size and content id (SHA-256), loudness envelope peak, words with level (dB) and median pitch (Hz),
   `speech` (false when no word reaches SPEECH_MIN_DB: the words are dropped as hallucinations) and
   the voice group of each word when the shoot has two voices apart in pitch (`low`/`high`) AND
   coherent in time (one voice per phrase: labels that alternate word by word are one voice's
   intonation; see pitch_groups).
+
+Stable paths (Cygana 07/12: the folder could not be reorganised after the ingest without leaving
+ingest.json pointing at old paths): every take also gets its `size` and `contentId`
+(media_cache.source_id, the SHA-256 the build computes anyway, memoized per file version). When the
+raws move, `ingest.py --work <work> --relocate <new folder>` points each take whose path no longer
+exists at the file with the same content (old ingest.json without contentId: the unique file with
+the same name), without probing or transcribing again; paperedit.py finds a moved take by content
+too.
 
 Whisper runs once per machine at a time: the transcription holds the FIFO queue of
 whisper_lock.py itself (same folder, same --lock-dir / CLIPFORGE_WHISPER_LOCK_DIR). No
@@ -43,6 +52,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adlib  # noqa: E402
+import media_cache  # noqa: E402
 
 SCHEMA = "clipforge.vertical-ad-ingest"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}
@@ -235,7 +245,8 @@ def analyse(videos: list[Path], root: Path, work: Path, args) -> dict:
         has_audio = info["audioStart"] is not None
         takes.append({"name": take_name(v, root), "file": str(v), "duration": round(dur, 3),
                       "width": info["width"], "height": info["height"], "fps": round(info["fps"], 3),
-                      "hdr": info["hdr"], "audio": has_audio})
+                      "hdr": info["hdr"], "audio": has_audio, "size": v.stat().st_size,
+                      "contentId": media_cache.source_id(v)})
     if not args.no_sheets:
         sd = work / "sheets"
         sd.mkdir(parents=True, exist_ok=True)
@@ -290,6 +301,85 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
     return groups
 
 
+# ------------------------------------------------------------------ stable paths
+
+def content_id(path: Path) -> str | None:
+    try:
+        return media_cache.source_id(path)
+    except (OSError, RuntimeError):
+        return None
+
+
+def relocate(doc: dict, roots: list[Path]) -> list[dict]:
+    """Point every take of an ingest.json whose `file` no longer exists at the video under `roots`
+    with the same content: same `size` first (no hashing of the other files), then the same
+    `contentId`. A take without contentId (ingest.json of before 10/12) is matched by its file name
+    when exactly one video under the roots has it, and gets its size and contentId then. Takes whose
+    file still exists are left alone. Returns one entry per missing take: {take, from, to, by}
+    (`to`/`by` None when nothing matched). Changes `doc` in place; `name` (the take's label, the
+    sheet names) is kept."""
+    pool = [p for r in roots for p in list_videos(r)]
+    by_size: dict[int, list[Path]] = {}
+    for p in pool:
+        by_size.setdefault(p.stat().st_size, []).append(p)
+    taken: set[Path] = set()
+    report = []
+    for t in doc["takes"]:
+        old = Path(t["file"])
+        if old.is_file():
+            continue
+        hit, how, cid = None, None, t.get("contentId")
+        if cid:
+            cands = by_size.get(t["size"], []) if isinstance(t.get("size"), int) else pool
+            hit = next((p for p in cands if p not in taken and content_id(p) == cid), None)
+            how = "hash"
+        else:
+            same = [p for p in pool if p.name.lower() == old.name.lower() and p not in taken]
+            if len(same) == 1:
+                hit, how = same[0], "nome"
+        if hit is not None:
+            taken.add(hit)
+            t["file"] = str(hit)
+            if not cid:
+                t["size"], t["contentId"] = hit.stat().st_size, content_id(hit)
+        report.append({"take": t["name"], "from": str(old), "to": str(hit) if hit else None, "by": how if hit else None})
+    return report
+
+
+def write_doc(out: Path, doc: dict) -> None:
+    tmp = out.with_suffix(".json.partial")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, out)
+
+
+def relocate_main(work: Path, roots: list[Path]) -> int:
+    out = work / "ingest.json"
+    try:
+        doc = json.loads(out.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"ingest: cannot read {out} ({e})", file=sys.stderr)
+        return 2
+    if doc.get("schema") != SCHEMA:
+        print(f"ingest: {out} is not a {SCHEMA} file", file=sys.stderr)
+        return 2
+    missing = [r for r in roots if not r.is_dir()]
+    if missing:
+        print(f"ingest: --relocate {missing[0]} is not a folder", file=sys.stderr)
+        return 2
+    report = relocate(doc, roots)
+    moved = [r for r in report if r["to"]]
+    for r in report:
+        print(f"{r['take']}: {r['from']} -> {r['to']} (pelo {r['by']})" if r["to"] else
+              f"! {r['take']}: {r['from']} não existe e nenhum vídeo de {', '.join(map(str, roots))} tem o mesmo conteúdo")
+    if moved:
+        if len(roots) == 1:
+            doc["root"] = str(roots[0])
+        write_doc(out, doc)
+    kept = len(doc["takes"]) - len(report)
+    print(f"{len(moved)} tomada(s) reencontrada(s), {len(report) - len(moved)} sem arquivo, {kept} no lugar -> {out}")
+    return 0 if len(moved) == len(report) else 1
+
+
 def summary(doc: dict) -> str:
     rows = []
     for t in doc["takes"]:
@@ -318,7 +408,7 @@ def summary(doc: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("input", help="zip from Drive or a folder of takes")
+    ap.add_argument("input", nargs="?", help="zip from Drive or a folder of takes")
     ap.add_argument("--work", required=True)
     ap.add_argument("--hotwords", default="")
     ap.add_argument("--language", default="pt")
@@ -329,7 +419,16 @@ def main(argv: list[str] | None = None) -> int:
                     help="minimum ratio between the pitch group medians for two voices (default 1.35)")
     ap.add_argument("--pitch-max-flips", type=float, default=PITCH_MAX_FLIPS,
                     help="largest share of voiced words that may flip alone inside a phrase for two voices (default 0.04)")
+    ap.add_argument("--relocate", action="append", metavar="FOLDER",
+                    help="the raws moved: point the takes of <work>/ingest.json whose file is gone at the "
+                         "same content under FOLDER (repeatable); nothing is probed or transcribed again")
     args = ap.parse_args(argv)
+    if args.relocate:
+        if args.input:
+            ap.error("--relocate updates <work>/ingest.json: give no input")
+        return relocate_main(Path(args.work), [Path(r) for r in args.relocate])
+    if not args.input:
+        ap.error("the input (zip or folder) is required")
     src, work = Path(args.input), Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     if src.is_file() and zipfile.is_zipfile(src):
@@ -347,9 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     doc = analyse(videos, root, work, args)
     out = work / "ingest.json"
-    tmp = out.with_suffix(".json.partial")
-    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, out)
+    write_doc(out, doc)
     print(summary(doc))
     print(f"-> {out}")
     return 0
