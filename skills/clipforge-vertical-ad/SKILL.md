@@ -58,6 +58,7 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
      ```powershell
      & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/sheet.py "<bruto>" --work artifacts/vertical-ad/<slug> [--every 4] [--range 30:90] [--grid 100] [--width 270] [--brand shiva-labs]
      ```
+   - **React de site** (o site de celular em tela cheia, com a pessoa recortada num canto): meça a página parada com `renderer/site.cjs map <url> --text-rects` (y dos títulos, caixas dos alvos e a altura do cabeçalho fixo), grave cada rolagem com `renderer/site.cjs scroll <specs...>` (refaz só as specs alteradas e grava, ao lado do vídeo, o `scroll.json` que o overlay lê) e componha a placa com `scripts/plate.py`. Não copie ferramentas para a pasta do lote ([edit-json.md](references/edit-json.md#react-de-site-renderersitecjs-e-scriptsplatepy)).
    - **Compare o roteiro com o que foi gravado.** A equipe toma liberdades: falas trocadas, cenas novas, cenas do roteiro que não foram gravadas. O plano parte do material, não do roteiro, e as diferenças entram nas correções de premissa.
    - **Confira o conteúdo arriscado do bruto** antes de escolher trechos, e anote o tempo de cada ocorrência:
      - telas de terceiros (jogos, lojas, packs, sites e sistemas que não são do cliente);
