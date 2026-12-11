@@ -23,7 +23,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 
 | Fase | Situação | Observação |
 |---|---|---|
-| F0 — Medições de render e voz | não iniciada | — |
+| F0 — Medições de render e voz | em andamento | Render concluído em 10/12/2026 (`skills/clipforge-animation-benchmarks/references/render-results.md`); voz em medição |
 | F1 — Fundação | não iniciada | depende de F0 (render) |
 | F2 — Primeira peça: DataSound | não iniciada | depende de F1 |
 | F3 — Studio | não iniciada | depende de F1; pode correr junto com F2 |
@@ -67,7 +67,7 @@ Todas foram confirmadas pelo usuário em 10/12/2026.
 | Navegador | `chrome-headless-shell` com versão fixada, baixado na máquina pelo setup | Único com `HeadlessExperimental.beginFrame`; mais rápido e determinístico |
 | Captura | `beginFrame` + seek determinístico, com fallback para `Page.captureScreenshot` | Melhor desempenho e determinismo |
 | Formato | 30 fps; 1080×1920 na entrega, 720×1280 só no rascunho | Specs das redes; 60 fps não compensa em motion |
-| Encode | `libx264` na entrega; `h264_amf` (GPU AMD) no rascunho | As redes recomprimem; o gargalo é a captura, não o encode |
+| Encode | `h264_amf` (GPU AMD) no rascunho e na entrega, `libx264` como alternativa (revisto na F0) | A F0 mediu o AMF com a mesma qualidade do `libx264 slow` no mesmo bitrate, sem disputar CPU com a captura |
 | GPU | O render pesado roda no desktop com a RX 9060 XT | Os notebooks ficam com edição e carrosséis |
 | Lint | Bloqueante para regras duras, aviso para as subjetivas | Qualidade sem travar a criatividade |
 | GSAP | Proibido | Cláusula contra ferramentas que concorram com o construtor da Webflow |
@@ -489,7 +489,7 @@ mínima bloqueia. Ajuste os números na F2 com prévias reais.
 | Perfil | Resolução | Vídeo | Áudio |
 |---|---|---|---|
 | Rascunho | 720×1280 (mesmo layout, escala 2/3), 30 fps constante | `h264_amf -quality quality -rc vbr_peak` com ~12–16 Mbps, ou `libx264 -preset veryfast -crf 23` | AAC 128 kbps, 48 kHz |
-| Entrega | 1080×1920, 30 fps constante | `libx264 -preset slow -crf 18 -profile:v high -pix_fmt yuv420p -maxrate 16M -bufsize 32M -g 30 -keyint_min 30 -sc_threshold 0 -bf 2 -movflags +faststart`, com tags BT.709 | AAC-LC 48 kHz estéreo, 320–384 kbps |
+| Entrega | 1080×1920, 30 fps constante | `h264_amf -usage transcoding -quality quality -rc vbr_peak` com GOP de 30 quadros e `-maxrate 16M` (bitrate final na F1; decisão da F0). Alternativa e caminho sem GPU AMD: `libx264 -preset slow -crf 18 -profile:v high -pix_fmt yuv420p -maxrate 16M -bufsize 32M -g 30 -keyint_min 30 -sc_threshold 0 -bf 2 -movflags +faststart`, com tags BT.709 | AAC-LC 48 kHz estéreo, 320–384 kbps |
 | Overlay (F5) | 1080×1920 com alpha | Sequência PNG ou ProRes 4444, só nos trechos com gráfico | sem áudio |
 
 O ProRes 4444 ocupa cerca de 1 a 1,5 GB por 30 s (estimativa). WebM com alpha
@@ -971,6 +971,13 @@ Acrescente as decisões das fases aqui, com data.
 | Data | Decisão | Origem |
 |---|---|---|
 | 10/12/2026 | Decisões da seção [2](#2-decisões-tomadas) | Conversa de planejamento com o usuário |
+| 10/12/2026 | Navegador fixado em `chrome-headless-shell` **159.0.8154.59** (o estável do Chrome for Testing e a revisão do puppeteer-core 26.1.0 nessa data), no lugar de 157/158 | F0 render; confirmado pelo usuário |
+| 10/12/2026 | Captura por `HeadlessExperimental.beginFrame` (30,8 ms/quadro contra 50,2 ms do `Page.captureScreenshot` em 1080×1920), com `captureScreenshot` como fallback | F0 render |
+| 10/12/2026 | Flags obrigatórias além das do §6.6: `--disable-features=SkiaGraphite` (com o Graphite a captura leva 1,3–2 s e a cena pesada perde o determinismo), `--disable-lcd-text` (sem ela o texto sai com franjas coloridas) e `--force-device-scale-factor` no rascunho com beginFrame | F0 render |
+| 10/12/2026 | GPU escolhida só por flags: `--use-angle=d3d11 --enable-gpu-rasterization --ignore-gpu-blocklist` e `--use-adapter-luid` com o LUID da RX lido do DXGI **em decimal** (em hexadecimal o Chromium desliga a GPU sem avisar); conferir `WEBGL_debug_renderer_info` ao iniciar cada worker. BIOS e configuração gráfica do Windows não foram necessárias | F0 render |
+| 10/12/2026 | Quadro opaco em JPEG q92 (mesmo custo do q80, SSIM do pior recorte de texto 0,987/0,971); PNG com `optimizeForSpeed` só com alpha | F0 render |
+| 10/12/2026 | 5 workers (124 fps somados em cena típica e 67 em cena pesada, cerca de 3× a estimativa; o gargalo é a CPU) | F0 render |
+| 10/12/2026 | Encoder: `h264_amf` no rascunho **e na entrega** (VMAF igual ou maior que o `libx264 slow` no mesmo bitrate, sem disputar CPU com os workers); `libx264 slow` fica como alternativa e como caminho sem GPU AMD. As tags BT.709 exigem `setparams` no FFmpeg 9. Teste de 10 min com 5 sessões AMF sem travamento | F0 render; entrega confirmada pelo usuário |
 
 ## 12. Pendências
 

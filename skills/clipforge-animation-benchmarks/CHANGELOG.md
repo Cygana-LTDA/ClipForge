@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+
+- **0.1.0 (2026-12-10, F0 of `docs/motor-animacao.md`).** First version, render half.
+  - `scripts/render/setup-browser.mjs`: pinned `chrome-headless-shell` 159.0.8154.59 (Chrome for Testing stable on 2026-12-10, also the revision of `puppeteer-core` 26.1.0) installed through `@puppeteer/browsers` 3.3.2 into `%USERPROFILE%\.cache\clipforge\chrome-headless-shell`, with URL, size and SHA-256 of the archive and of the executable in `browser.json`.
+  - `scripts/render/bench.mjs` with dry-run by default and `--apply`: `inventory`, `gpu` (item 1), `capture` (items 2-3), `legibility` (item 3), `workers` (items 4-5), `encode` (item 6) and `stability` (item 7). Measured commands hold the `heavy-measure.lock` shared with the voice benchmarks.
+  - Synthetic deterministic scenes (`scenes/scene.html?scene=typical|heavy`) implementing `window.__clipforge.{ready,durationFrames,seek}`, local Windows fonts through `FontFace`, network limited to `file:`/`data:`.
+  - `dxgi-adapters.ps1` (adapter LUIDs) and `gpu-sampler.ps1` (GPU engine use per LUID, VRAM, free RAM, browser/FFmpeg working set).
+  - `scripts/render/summarize.mjs`: Markdown tables from each command's `latest.json`.
+  - Findings encoded in the scripts: `--disable-features=SkiaGraphite` (Graphite made every capture take ~1.3-2 s and the heavy scene non-deterministic), `--disable-lcd-text`, `--use-adapter-luid` in decimal (hex silently disables the GPU), `--force-device-scale-factor` for the beginFrame draft scale, `setparams` for BT.709 tags (FFmpeg 9 ignores `-color_primaries`/`-color_trc` alone), metrics paired by frame index, AMD's "Video Codec Engine" counter name, free RAM through CIM (the `\Memory` counter path is localized on pt-BR Windows), `CLIPFORGE_F0_LOCK_POLL_MS` for the shared lock.
+  - Offline `node:test` suite in `tests/render/` (14 tests).
+  - Results and recommendations in `references/render-results.md`.
