@@ -31,12 +31,15 @@ import { footnoteText } from '../../elements/label/source-footnote/text.ts';
 import { PillView } from '../../elements/text/pill/PillView.tsx';
 import { GrainView } from '../../elements/texture/grain/GrainView.tsx';
 import { useColor, useFontFamily } from '../../runtime/environment.tsx';
+import { joinPointer, textMark } from '../../runtime/text-marks.ts';
 import { DATA_SOUND_LAYOUTS } from './layout.ts';
-import type { MetricProps, SharedProps } from './props.ts';
+import { METRIC_FIELDS, SHARED_FIELDS, type MetricProps, type SharedProps } from './props.ts';
 
 // Visual constants of data-sound.* v1: changing any of them changes the
 // frames of existing revisions (needs version 2 of both templates).
-export const HOLD_FRAMES = 4;
+// HOLD_FRAMES lives in timing.ts because the Sonify score uses it too.
+export { HOLD_FRAMES } from './timing.ts';
+import { HOLD_FRAMES } from './timing.ts';
 const BACKGROUND = '#000000';
 const GHOST_GRAY = '#8C8C8C';
 const GHOST_OPACITY = { metric: 0.2, gray: 0.16 } as const;
@@ -73,9 +76,14 @@ export interface MetricViewProps {
   durationInFrames: number;
   /** Document frame, for grain continuity across cuts. */
   absoluteFrame: number;
+  /**
+   * Pointer of this metric's fields inside the scene props: '' in data-sound.metric,
+   * '/metrics/k' in data-sound.sequence. Only for the lint marks; no pixel depends on it.
+   */
+  propBase: string;
 }
 
-export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame }: MetricViewProps) {
+export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame, propBase }: MetricViewProps) {
   const series = useDataSeries(metric.dataRef);
   const color = useColor(metric.color);
   const display = useFontFamily('display');
@@ -90,6 +98,8 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
   const valueSize = valueFontSize([points[0][1], points[points.length - 1][1], peak].map((v) => formatNumber(v, valueFormat)));
   const title = (metric.title ?? series.label).toUpperCase();
   const chartCenterY = (zones.chartTop + zones.chartBottom) / 2;
+  // Lint marks (src/runtime/text-marks.ts): every zone below the pill moves with `layout`, so it is the place pointer.
+  const metricProp = (field: string) => joinPointer(propBase, field);
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: BACKGROUND, overflow: 'hidden' }}>
@@ -112,9 +122,11 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
         fontFamily={body}
         scaleLabel={{ y: zones.scaleLabelY, format: { locale: shared.lang, notation: metric.notation, decimals: 'auto', prefix: metric.prefix } }}
         xAxis={{ labelY: zones.axisLabelY, format: shared.xFormat, locale: shared.lang }}
+        marks={{ scale: { prop: metricProp('notation'), place: '/layout', role: 'secondary' }, axis: { prop: '/xFormat', place: '/layout', role: 'secondary' } }}
       />
-      <PillView text={shared.pillText} icon={shared.pillIcon} y={zones.pillY} width={zones.pillWidth} height={zones.pillHeight} background="#FFFFFF" textColor="#000000" fontFamily={display} />
+      <PillView text={shared.pillText} icon={shared.pillIcon} y={zones.pillY} width={zones.pillWidth} height={zones.pillHeight} background="#FFFFFF" textColor="#000000" fontFamily={display} mark={{ prop: '/pillText', maxLines: SHARED_FIELDS.pillText.maxLines }} />
       <div
+        {...textMark({ prop: metricProp('title'), place: '/layout', maxLines: METRIC_FIELDS.title.maxLines })}
         style={{
           position: 'absolute',
           left: TITLE_BOX.left,
@@ -134,9 +146,9 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
         {title}
       </div>
       {page && page.count > 1 && <DotsView count={page.count} active={page.index} frame={frame} x={540} y={zones.dotsY} color={color} inactiveColor="#4A4A4A" />}
-      <NumberText text={formatX(state.head, shared.xFormat, shared.lang)} x={540} y={zones.yearY} size={YEAR_SIZE} color={color} fontFamily={display} weight={600} />
-      <NumberText text={formatNumber(state.value, valueFormat)} x={540} y={zones.valueY} size={valueSize} color="#FFFFFF" fontFamily={display} weight={800} />
-      {shared.showSource && <FootnoteView text={footnoteText(series.source, shared.lang)} top={zones.sourceTop} size={24} color="#8A8A8A" fontFamily={body} />}
+      <NumberText text={formatX(state.head, shared.xFormat, shared.lang)} x={540} y={zones.yearY} size={YEAR_SIZE} color={color} fontFamily={display} weight={600} mark={{ prop: '/xFormat', place: '/layout' }} />
+      <NumberText text={formatNumber(state.value, valueFormat)} x={540} y={zones.valueY} size={valueSize} color="#FFFFFF" fontFamily={display} weight={800} mark={{ prop: metricProp('dataRef'), place: '/layout' }} />
+      {shared.showSource && <FootnoteView text={footnoteText(series.source, shared.lang)} top={zones.sourceTop} size={24} color="#8A8A8A" fontFamily={body} mark={{ prop: metricProp('dataRef'), place: '/layout', role: 'secondary' }} />}
       {shared.grain && <GrainView seed={GRAIN.seed} frame={absoluteFrame} opacity={GRAIN.opacity} grainSize={GRAIN.grainSize} />}
     </div>
   );

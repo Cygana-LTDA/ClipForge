@@ -17,6 +17,8 @@ public static class AnimationEndpoints
         services.AddSingleton(provider => AnimationTools.From(provider.GetRequiredService<IWebHostEnvironment>(),
                 provider.GetRequiredService<IConfiguration>(), provider.GetRequiredService<IExternalProcessRunner>()))
             .AddSingleton<IAnimationNarrationSource, AnimationNarrationSource>()
+            // audio.music tracks come from the vertical-ad track catalog store (registered by AddVerticalAds).
+            .AddSingleton<IAnimationTrackSource, AnimationTrackCatalogSource>()
             .AddSingleton<AnimationContextBuilder>()
             .AddSingleton<AnimationStore>()
             .AddSingleton<IAnimationRendererProcess, AnimationRendererProcess>()
@@ -118,9 +120,18 @@ public static class AnimationEndpoints
             // The job row is committed by CreateAsync before it is dispatched.
             if (job.Status == JobStatus.Queued) queue.Enqueue(job.Id);
             var status = await renderer.GetStatusAsync(job.Id, ct) ?? throw new KeyNotFoundException("Job de render não encontrado.");
+            // Drafts run without waiting for a lint; the cached one (if any) comes along so its warnings are visible.
+            var lint = await renderer.CachedLintAsync(project, revision, ct);
             return job.Status == JobStatus.Completed
-                ? Results.Ok(StatusBody(status, progress))
-                : Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress));
+                ? Results.Ok(StatusBody(status, progress, lint))
+                : Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress, lint));
+        }));
+        // Layout lint (docs/index.html#animacao-lint): runs the renderer's lint profile once per revision and environment.
+        routes.MapPost("/projects/{project:guid}/revisions/{revision:guid}/lint", (Guid project, Guid revision, AnimationRendering renderer,
+            CancellationToken ct) => Handle(async () =>
+        {
+            var (report, cached) = await renderer.LintAsync(project, revision, ct);
+            return Results.Ok(LintBody(report, cached));
         }));
         routes.MapGet("/renders/{job:guid}", (Guid job, AnimationRendering renderer, DownloadProgressStore progress, CancellationToken ct) =>
             Handle(async () => await renderer.GetStatusAsync(job, ct) is { } status
@@ -191,7 +202,10 @@ public static class AnimationEndpoints
         DurationSeconds = composition.DurationFrames / (double)composition.Fps,
         composition.Fps,
         composition.Brand,
+        DocumentVersion = composition.Version,
         Narration = composition.Narration is not null,
+        MusicTrackId = composition.Music?.TrackId,
+        Sonify = composition.Sonify is not null,
         Scenes = composition.Scenes.Select((scene, index) => new
         {
             Index = index, scene.Id, scene.Name, scene.Kind, scene.Template, scene.StartFrame, scene.EndFrame, scene.DurationFrames,
@@ -205,11 +219,21 @@ public static class AnimationEndpoints
         return new
         {
             Document = root + "/document", Composition = root + "/composition", Frame = root + "/frames/{frame}",
-            Frames = root + "/frames?at=0,15,30", ContactSheet = root + "/contact-sheet?samples=6", Renders = root + "/renders",
+            Frames = root + "/frames?at=0,15,30", ContactSheet = root + "/contact-sheet?samples=6", Renders = root + "/renders", Lint = root + "/lint",
         };
     }
 
-    private static object StatusBody(AnimationRenderStatus status, DownloadProgressStore progress)
+    /// <summary>The lint of a revision as agents read it; <c>blocking</c> means a delivery render would get 422.</summary>
+    private static object LintBody(AnimationLintReport report, bool cached) => new
+    {
+        report.ProjectId, report.RevisionId, report.DocumentSha256, report.Blocking, report.Errors, report.Warnings, report.LayoutFrames,
+        report.MotionFrames, report.CaptureMethod, report.LintedAt, Cached = cached, report.Issues,
+        Next = report.Blocking
+            ? "Corrija os erros (path aponta o campo; frame, o quadro: GET …/frames/{frame}) e salve uma revisão nova. O rascunho continua permitido."
+            : "Sem erros de lint: o render de entrega está liberado. Avisos não bloqueiam.",
+    };
+
+    private static object StatusBody(AnimationRenderStatus status, DownloadProgressStore progress, AnimationLintReport? lint = null)
     {
         var id = status.Job.Id;
         return new
@@ -226,6 +250,7 @@ public static class AnimationEndpoints
                 output.Environment, output.CompletedAt,
             } : null,
             status.Failure,
+            Lint = lint is null ? null : new { lint.Blocking, lint.Errors, lint.Warnings, lint.Issues },
             Next = Next(status),
         };
     }
@@ -300,6 +325,16 @@ public static class AnimationEndpoints
     internal static async Task<IResult> Handle(Func<Task<IResult>> action)
     {
         try { return await action(); }
+        catch (AnimationLintBlockedException error)
+        {
+            var report = error.Report;
+            return Results.Json(new
+            {
+                code = "animation.lint_blocking", error = error.Message,
+                hint = "Rode POST …/lint para ver as issues, corrija cada path e salve uma revisão nova; o perfil draft continua permitido.",
+                report.Errors, report.Warnings, issues = report.Issues,
+            }, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
         catch (AnimationValidationFailedException error)
         {
             return Results.Json(new { code = "animation.document_invalid", error = error.Message, issues = error.Issues },

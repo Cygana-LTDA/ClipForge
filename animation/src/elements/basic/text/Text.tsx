@@ -1,5 +1,8 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
-import type { TextProps } from './manifest.ts';
+import { textMark } from '../../../runtime/text-marks.ts';
+import { textEntry, type TextProps } from './manifest.ts';
+
+const MARK = { prop: '/text', maxLines: textEntry.props.text.maxLines } as const;
 
 /**
  * basic.text v1 — static text block centered on (x, y), in 1080 × 1920 units.
@@ -10,6 +13,7 @@ export function Text({ props }: { props: TextProps }) {
   const body = useFontFamily('body');
   return (
     <div
+      {...textMark(MARK)}
       style={{
         position: 'absolute',
         left: props.x,

@@ -1,0 +1,400 @@
+// Pure math of the layout lint (src/lint): WCAG luminance and contrast, safe
+// areas, line grouping, the layout analyzer over crafted measurements, flash
+// counting, static segments and the empty first frame. The DOM side
+// (measure.ts) runs in the browser and is covered by the opt-in E2E lint run.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { importTsx } from './helpers/bundle.ts';
+import {
+  CONSERVATIVE_MARGINS,
+  CONTRAST_NORMAL,
+  CONTRAST_WARNING_BAND,
+  MINIMUM_MARGINS,
+  contrastMinimum,
+  contrastRatio,
+  groupLines,
+  marginOverrun,
+  pixelContrast,
+  quantile,
+  relativeLuminance,
+  worstOverrun,
+} from '../src/lint/math.ts';
+import { LayoutLint, sortIssues, textPath } from '../src/lint/analyze.ts';
+import {
+  FlashDetector,
+  MotionLint,
+  StaticDetector,
+  blockLuminance,
+  contentFraction,
+  type BlockGrid,
+} from '../src/lint/motion.ts';
+import type { FrameMeasurement, LintIssue, MeasuredStroke, MeasuredText, PixelImage, Rect } from '../src/lint/types.ts';
+import { joinPointer, textMark } from '../src/runtime/text-marks.ts';
+
+const hex = (value: string): [number, number, number] => [
+  Number.parseInt(value.slice(1, 3), 16),
+  Number.parseInt(value.slice(3, 5), 16),
+  Number.parseInt(value.slice(5, 7), 16),
+];
+const lum = (value: string) => relativeLuminance(...hex(value));
+
+function solid(width: number, height: number, color: string): PixelImage {
+  const [r, g, b] = hex(color);
+  const data = new Uint8Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) data.set([r, g, b], i * 3);
+  return { width, height, channels: 3, data };
+}
+
+function text(overrides: Partial<MeasuredText> & { lines: Rect[] }): MeasuredText {
+  return {
+    scene: 0,
+    layer: null,
+    prop: '/title',
+    place: null,
+    role: 'critical',
+    maxLines: null,
+    ordinal: 0,
+    text: 'Título',
+    fontSize: 60,
+    fontWeight: 700,
+    color: [255, 255, 255, 1],
+    opacity: 1,
+    clip: null,
+    strokeWidth: 0,
+    ...overrides,
+  };
+}
+
+const box = (left: number, top: number, right: number, bottom: number): Rect => ({ left, top, right, bottom });
+
+function frame(frameNumber: number, texts: MeasuredText[], strokes: MeasuredStroke[] = []): FrameMeasurement {
+  return { frame: frameNumber, texts, strokes };
+}
+
+function lint(frames: FrameMeasurement[], background: PixelImage | null = solid(1080, 1920, '#000000')): LintIssue[] {
+  const layout = new LayoutLint();
+  for (const item of frames) layout.add(item, background);
+  return layout.issues();
+}
+
+const codes = (issues: LintIssue[]) => issues.map((issue) => `${issue.severity} ${issue.code} ${issue.path}`).sort();
+
+describe('WCAG luminance and contrast', () => {
+  test('relative luminance of black, white and mid grays', () => {
+    assert.equal(lum('#000000'), 0);
+    assert.equal(lum('#FFFFFF'), 1);
+    // #777777 on white is the classic 4.48:1 just below AA.
+    assert.ok(Math.abs(contrastRatio(lum('#777777'), 1) - 4.48) < 0.01);
+    assert.ok(Math.abs(contrastRatio(lum('#767676'), 1) - 4.54) < 0.01);
+    assert.equal(contrastRatio(1, 0), 21);
+    assert.equal(contrastRatio(0, 1), 21);
+  });
+
+  test('alpha composites the text over each background pixel', () => {
+    assert.equal(pixelContrast([255, 255, 255], 1, [0, 0, 0]), 21);
+    assert.equal(pixelContrast([255, 255, 255], 0, [0, 0, 0]), 1);
+    const half = pixelContrast([255, 255, 255], 0.5, [0, 0, 0]);
+    assert.ok(half > 4 && half < 6, String(half));
+  });
+
+  test('large text is 66 px, or 52 px bold, in frame pixels', () => {
+    assert.equal(contrastMinimum(40, 800), 4.5);
+    assert.equal(contrastMinimum(52, 700), 3);
+    assert.equal(contrastMinimum(52, 600), 4.5);
+    assert.equal(contrastMinimum(66, 400), 3);
+  });
+
+  test('quantile uses the lower rank', () => {
+    assert.equal(quantile([5, 1, 3, 2, 4], 0), 1);
+    assert.equal(quantile([5, 1, 3, 2, 4], 0.1), 1);
+    assert.equal(quantile([5, 1, 3, 2, 4], 0.5), 3);
+    assert.ok(Number.isNaN(quantile([], 0.5)));
+  });
+});
+
+describe('safe areas and lines', () => {
+  test('overrun per margin', () => {
+    const overrun = marginOverrun(box(40, 100, 960, 1652), MINIMUM_MARGINS);
+    assert.deepEqual(overrun, { top: 20, bottom: 72, left: 8, right: 10 });
+    assert.equal(worstOverrun(overrun), 72);
+    assert.equal(worstOverrun(marginOverrun(box(70, 290, 880, 1240), CONSERVATIVE_MARGINS)), 0);
+  });
+
+  test('client rects become rendered lines', () => {
+    const lines = groupLines([box(100, 10, 200, 50), box(200, 12, 300, 48), box(100, 60, 260, 100), box(0, 0, 0.2, 5), box(90, 110, 150, 150)]);
+    assert.equal(lines.length, 3);
+    assert.deepEqual(lines[0], box(100, 10, 300, 50));
+  });
+
+  test('text marks build escaped pointers and only the attributes given', () => {
+    assert.equal(joinPointer('/metrics/2', 'title'), '/metrics/2/title');
+    assert.equal(joinPointer('', 'a/b', 'c~d'), '/a~1b/c~0d');
+    assert.deepEqual(textMark({ prop: '/title', role: 'critical' }), { 'data-cf-text': '/title' });
+    assert.deepEqual(textMark({ prop: '/x', place: '/layout', role: 'secondary', maxLines: 2 }), {
+      'data-cf-text': '/x',
+      'data-cf-place': '/layout',
+      'data-cf-role': 'secondary',
+      'data-cf-max-lines': '2',
+    });
+    assert.deepEqual(textMark(undefined), {});
+  });
+});
+
+describe('layout analyzer', () => {
+  test('text below y 1580 is a minimum error at the place pointer; between 1240 and 1580 a conservative warning', () => {
+    const issues = lint([
+      frame(0, [
+        text({ prop: '/metrics/0/dataRef', place: '/layout', lines: [box(400, 1600, 680, 1660)] }),
+        text({ prop: '/xFormat', place: '/layout', ordinal: 0, lines: [box(480, 1300, 600, 1340)] }),
+        text({ prop: '/pillText', lines: [box(200, 150, 880, 230)] }),
+      ]),
+    ]);
+    assert.deepEqual(codes(issues), [
+      'error lint.safe_area.minimum /scenes/0/props/layout',
+      'warning lint.safe_area.conservative /scenes/0/props/layout',
+      'warning lint.safe_area.conservative /scenes/0/props/pillText',
+    ]);
+    const minimum = issues.find((issue) => issue.code === 'lint.safe_area.minimum')!;
+    assert.equal(minimum.frame, 0);
+    assert.match(minimum.actual!, /base 260/);
+  });
+
+  test('captions go down to y 1300, secondary text has no conservative warning, decorative text no contrast', () => {
+    const issues = lint([
+      frame(5, [
+        text({ prop: '/caption', role: 'caption', lines: [box(100, 1200, 880, 1290)] }),
+        text({ prop: '/axis', role: 'secondary', lines: [box(100, 1400, 300, 1440)] }),
+        text({ prop: '/ghost', role: 'decorative', color: [20, 20, 20, 1], lines: [box(100, 600, 900, 800)] }),
+      ]),
+    ]);
+    assert.deepEqual(issues, []);
+  });
+
+  test('a sub-pixel overrun is a rounding artifact, not a safe-area issue (1 px tolerance)', () => {
+    // A centered axis label measured at x 47.76 in the DataSound safe layout (E2E).
+    assert.deepEqual(lint([frame(0, [text({ role: 'secondary', lines: [box(47.76, 1254, 112, 1285)] })])]), []);
+    assert.deepEqual(codes(lint([frame(0, [text({ role: 'secondary', lines: [box(46.5, 1254, 112, 1285)] })])])), [
+      'error lint.safe_area.minimum /scenes/0/props/title',
+    ]);
+  });
+
+  test('worst occurrence wins and keeps its frame', () => {
+    const issues = lint([
+      frame(0, [text({ lines: [box(400, 1590, 680, 1600)] })]),
+      frame(10, [text({ lines: [box(400, 1700, 680, 1760)] })]),
+      frame(20, [text({ lines: [box(400, 1600, 680, 1650)] })]),
+    ]);
+    const minimum = issues.filter((issue) => issue.code === 'lint.safe_area.minimum');
+    assert.equal(minimum.length, 1);
+    assert.equal(minimum[0].frame, 10);
+    assert.equal(minimum[0].path, '/scenes/0/props/title');
+  });
+
+  test('size uses the largest size the text reaches (a scale-in is not an error)', () => {
+    const scaleIn = lint([frame(0, [text({ fontSize: 10, lines: [box(400, 800, 600, 840)] })]), frame(10, [text({ fontSize: 40, lines: [box(400, 800, 600, 840)] })])]);
+    assert.deepEqual(scaleIn, []);
+    const small = lint([frame(3, [text({ prop: '/text', layer: 2, fontSize: 20, lines: [box(400, 800, 600, 840)] })])]);
+    assert.deepEqual(codes(small), ['error lint.text.too_small /scenes/0/layers/2/props/text']);
+  });
+
+  test('rendered lines over maxLines and text cut by its box are overflow errors', () => {
+    const lines = lint([frame(0, [text({ maxLines: 2, lines: [box(300, 700, 800, 740), box(300, 750, 800, 790), box(300, 800, 700, 840)] })])]);
+    assert.deepEqual(codes(lines), ['error lint.text.overflow /scenes/0/props/title']);
+    assert.equal(lines[0].actual, '3 linhas');
+    const clipped = lint([frame(0, [text({ prop: '/pillText', clip: box(200, 150, 880, 234), lines: [box(180, 170, 900, 214)] })])]);
+    assert.deepEqual(codes(clipped).filter((code) => code.includes('overflow')), ['error lint.text.overflow /scenes/0/props/pillText']);
+    // Text cut only by the frame edge is the safe area's problem, not an overflow.
+    const edge = lint([frame(0, [text({ clip: box(0, 0, 1080, 1920), lines: [box(400, 1880, 600, 1960)] })])]);
+    assert.deepEqual(codes(edge), ['error lint.safe_area.minimum /scenes/0/props/title']);
+  });
+
+  test('contrast is measured against the rendered background: error below the minimum, warning within +0.5', () => {
+    const black = solid(1080, 1920, '#000000');
+    const gray = lint([frame(0, [text({ prop: '/xFormat', fontSize: 26, fontWeight: 600, color: [...hex('#5C5C5C'), 1], lines: [box(400, 900, 600, 930)] })])], black);
+    assert.deepEqual(codes(gray), ['error lint.contrast.low /scenes/0/props/xFormat']);
+    assert.match(gray[0].actual!, /^3\.\d+:1/);
+    // #6E6E6E on black is ~4.0:1 → below 4.5 (normal) but above 3 + 0.5 (large).
+    const large = lint([frame(0, [text({ fontSize: 92, color: [...hex('#6E6E6E'), 1], lines: [box(300, 900, 800, 990)] })])], black);
+    assert.deepEqual(large, []);
+    // #8A8A8A ≈ 6.1:1 passes; #7A7A7A ≈ 4.9:1 is near 4.5.
+    assert.deepEqual(lint([frame(0, [text({ fontSize: 24, fontWeight: 500, color: [...hex('#8A8A8A'), 1], lines: [box(300, 900, 800, 930)] })])], black), []);
+    const near = lint([frame(0, [text({ fontSize: 24, fontWeight: 500, color: [...hex('#7A7A7A'), 1], lines: [box(300, 900, 800, 930)] })])], black);
+    assert.deepEqual(codes(near), ['warning lint.contrast.near /scenes/0/props/title']);
+  });
+
+  test('line-chart axis labels not reached yet pass contrast with margin on the DataSound background', async () => {
+    const { CHART_INK } = await importTsx<{ CHART_INK: Record<'tickPassed' | 'tickLabelFuture', string> }>(
+      'src/elements/data/line-chart/LineChartView.tsx',
+    );
+    // The E2E lint measured the old #5C5C5C label at 2.93:1, i.e. a rendered
+    // background of luminance ~0.0036 (black plus grain) ≈ #0C0C0C.
+    const measured = solid(1080, 1920, '#0C0C0C');
+    const label = CHART_INK.tickLabelFuture;
+    assert.ok(contrastRatio(lum(label), lum('#0C0C0C')) >= CONTRAST_NORMAL + CONTRAST_WARNING_BAND);
+    assert.deepEqual(lint([frame(0, [text({ prop: '/xFormat', fontSize: 26, fontWeight: 600, color: [...hex(label), 1], lines: [box(400, 900, 600, 930)] })])], measured), []);
+    // Still visibly dimmer than the labels the line already passed.
+    assert.ok(lum(label) < lum(CHART_INK.tickPassed) / 2);
+  });
+
+  test('contrast skips fade-in samples and reads the background behind the line boxes only', () => {
+    const black = solid(1080, 1920, '#000000');
+    const fading = lint([
+      frame(0, [text({ opacity: 0.15, lines: [box(300, 900, 800, 960)] })]),
+      frame(10, [text({ opacity: 1, lines: [box(300, 900, 800, 960)] })]),
+    ], black);
+    assert.deepEqual(fading, []);
+    // White pill behind black text: the text box is inside the white area.
+    const pill = solid(1080, 1920, '#000000');
+    for (let y = 150; y < 234; y++) for (let x = 189; x < 891; x++) pill.data.set([255, 255, 255], (y * 1080 + x) * 3);
+    const contrast = (issues: LintIssue[]) => codes(issues).filter((code) => code.includes('contrast'));
+    assert.deepEqual(contrast(lint([frame(0, [text({ prop: '/pillText', color: [0, 0, 0, 1], fontSize: 44, lines: [box(300, 170, 780, 214)] })])], pill)), []);
+    assert.deepEqual(contrast(lint([frame(0, [text({ prop: '/pillText', color: [0, 0, 0, 1], fontSize: 44, lines: [box(300, 300, 780, 344)] })])], pill)), [
+      'error lint.contrast.low /scenes/0/props/pillText',
+    ]);
+  });
+
+  test('thin strokes block; strokes are judged at their widest sample', () => {
+    const stroke = (frameNumber: number, width: number, ordinal = 0): FrameMeasurement =>
+      frame(frameNumber, [], [{ scene: 1, layer: 0, kind: 'svg', tag: 'path', ordinal, width, bounds: box(100, 600, 900, 900), opacity: 1 }]);
+    assert.deepEqual(codes(lint([stroke(0, 2)])), ['error lint.stroke.too_thin /scenes/1/layers/0/props']);
+    assert.deepEqual(lint([stroke(0, 1), stroke(5, 3)]), []);
+    assert.deepEqual(lint([frame(0, [], [{ scene: 0, layer: null, kind: 'svg', tag: 'line', ordinal: 0, width: 1, bounds: box(0, 0, 10, 10), opacity: 0.05 }])]), []);
+  });
+
+  test('frame 0 text is recorded for the hook rule; paths use the scene and layer indexes', () => {
+    const layout = new LayoutLint();
+    layout.add(frame(0, [text({ lines: [box(300, 900, 800, 960)] })]), null);
+    assert.equal(layout.firstFrameHasText, true);
+    const empty = new LayoutLint();
+    empty.add(frame(0, [text({ opacity: 0, lines: [box(300, 900, 800, 960)] })]), null);
+    assert.equal(empty.firstFrameHasText, false);
+    assert.equal(textPath({ scene: 3, layer: 1, prop: '/text' }), '/scenes/3/layers/1/props/text');
+    assert.equal(textPath({ scene: 3, layer: null, prop: null }), '/scenes/3/props');
+  });
+
+  test('issues sort errors first, then by code, path and frame', () => {
+    const issue = (severity: 'error' | 'warning', code: LintIssue['code'], path: string, frameNumber: number): LintIssue => ({ severity, code, path, frame: frameNumber, message: 'm' });
+    const sorted = sortIssues([
+      issue('warning', 'lint.static_segment', '/scenes/0', 0),
+      issue('error', 'lint.text.overflow', '/scenes/0/props/b', 3),
+      issue('error', 'lint.flash', '/scenes/1', 9),
+      issue('error', 'lint.text.overflow', '/scenes/0/props/a', 5),
+    ]);
+    assert.deepEqual(sorted.map((item) => item.path), ['/scenes/1', '/scenes/0/props/a', '/scenes/0/props/b', '/scenes/0']);
+  });
+});
+
+function grid(values: number[] | number, cols = 27, rows = 48): BlockGrid {
+  const data = new Float32Array(cols * rows);
+  if (typeof values === 'number') data.fill(values);
+  else data.set(values);
+  return { cols, rows, values: data };
+}
+
+/** Grid where only the blocks inside [x0, x1) × [y0, y1) have `inside`. */
+function region(outside: number, inside: number, x0: number, y0: number, x1: number, y1: number): BlockGrid {
+  const g = grid(outside);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g.values[y * g.cols + x] = inside;
+  return g;
+}
+
+describe('flash counting (WCAG 2.3.1 general flash)', () => {
+  test('full-frame black/white alternation every frame is far over 3 flashes per second', () => {
+    const detector = new FlashDetector(30);
+    for (let f = 0; f < 60; f++) detector.add(f, grid(f % 2 === 0 ? 0 : 1));
+    const worst = detector.worstWindow()!;
+    assert.equal(worst.flashes, 15);
+  });
+
+  test('a cut every 10 frames is 1.5 flashes per second; 4 transitions per second is 2', () => {
+    const slow = new FlashDetector(30);
+    for (let f = 0; f < 90; f++) slow.add(f, grid(Math.floor(f / 10) % 2 === 0 ? 0.05 : 0.9));
+    assert.equal(slow.worstWindow()!.flashes, 1.5);
+    const motion = new MotionLint(30, [{ startFrame: 0, endFrame: 90 }]);
+    for (let f = 0; f < 90; f++) motion.add(f, grid(Math.floor(f / 4) % 2 === 0 ? 0.05 : 0.9));
+    // A change every 4 frames: 8 transitions in 30 frames = 4 flashes > 3.
+    assert.deepEqual(codes(motion.issues(true)), ['error lint.flash /scenes/0']);
+  });
+
+  test('changes below 10% or with both states above 0.8 are not transitions', () => {
+    const small = new FlashDetector(30);
+    for (let f = 0; f < 60; f++) small.add(f, grid(f % 2 === 0 ? 0.3 : 0.38));
+    assert.equal(small.worstWindow(), null);
+    const bright = new FlashDetector(30);
+    for (let f = 0; f < 60; f++) bright.add(f, grid(f % 2 === 0 ? 0.85 : 1));
+    assert.equal(bright.worstWindow(), null);
+  });
+
+  test('a flashing area smaller than 25% of the 10° window does not count; a larger one does', () => {
+    // 22 × 22 window = 484 blocks, 25% = 121: 10 × 10 = 100 blocks blinking do not count, 13 × 10 = 130 do.
+    const small = new FlashDetector(30);
+    for (let f = 0; f < 60; f++) small.add(f, region(0, f % 2 === 0 ? 0 : 1, 0, 0, 10, 10));
+    assert.equal(small.worstWindow(), null);
+    const big = new FlashDetector(30);
+    for (let f = 0; f < 60; f++) big.add(f, region(0, f % 2 === 0 ? 0 : 1, 3, 20, 16, 30));
+    assert.ok(big.worstWindow()!.flashes > 3);
+  });
+
+  test('a slow fade counts as one transition', () => {
+    const fade = new FlashDetector(30);
+    for (let f = 0; f < 60; f++) fade.add(f, grid(Math.min(1, f / 59)));
+    assert.equal(fade.worstWindow()!.flashes, 0.5);
+  });
+});
+
+describe('static segments and the first frame', () => {
+  test('more than 3 s without change is a warning at the first frame of the run', () => {
+    const motion = new MotionLint(30, [{ startFrame: 0, endFrame: 30 }, { startFrame: 30, endFrame: 200 }]);
+    for (let f = 0; f < 200; f++) motion.add(f, f < 40 ? grid(f / 100) : grid(0.5));
+    const issues = motion.issues(true);
+    assert.deepEqual(codes(issues), ['warning lint.static_segment /scenes/1']);
+    assert.equal(issues[0].frame, 40);
+    assert.match(issues[0].actual!, /^5\.33 s/);
+  });
+
+  test('grain-level noise stays static; drift is compared with the run start', () => {
+    const detector = new StaticDetector();
+    for (let f = 0; f < 100; f++) detector.add(f, grid(0.1 + (f % 3) * 0.004));
+    assert.deepEqual(detector.runs(), [{ startFrame: 0, endFrame: 100 }]);
+    const drift = new StaticDetector();
+    for (let f = 0; f < 100; f++) drift.add(f, grid(0.1 + f * 0.001));
+    assert.ok(drift.runs().length > 1);
+    assert.deepEqual(drift.longerThan(90), []);
+  });
+
+  test('exactly 3 s is allowed', () => {
+    const motion = new MotionLint(30, [{ startFrame: 0, endFrame: 90 }]);
+    for (let f = 0; f < 90; f++) motion.add(f, grid(0.2));
+    assert.deepEqual(motion.issues(true), []);
+  });
+
+  test('frames must arrive in order', () => {
+    const motion = new MotionLint(30, [{ startFrame: 0, endFrame: 10 }]);
+    motion.add(0, grid(0));
+    assert.throws(() => motion.add(2, grid(0)), /fora de ordem/);
+  });
+
+  test('empty first frame without text is a hook warning; a visible element or a text avoids it', () => {
+    const empty = new MotionLint(30, [{ startFrame: 0, endFrame: 10 }]);
+    for (let f = 0; f < 10; f++) empty.add(f, grid(f === 0 ? 0 : f / 10));
+    assert.deepEqual(codes(empty.issues(false)), ['warning lint.hook.empty_first_frame /scenes/0']);
+    assert.deepEqual(empty.issues(true), []);
+    const chart = new MotionLint(30, [{ startFrame: 0, endFrame: 10 }]);
+    for (let f = 0; f < 10; f++) chart.add(f, f === 0 ? region(0, 0.3, 5, 10, 15, 20) : grid(f / 10));
+    assert.deepEqual(chart.issues(false), []);
+    assert.ok(contentFraction(region(0, 0.3, 5, 10, 15, 20)) > 0.05);
+    assert.equal(contentFraction(grid(0.4)), 0);
+  });
+
+  test('block luminance averages linear light per block', () => {
+    const image: PixelImage = { width: 20, height: 10, channels: 4, data: new Uint8Array(20 * 10 * 4) };
+    for (let y = 0; y < 10; y++) for (let x = 10; x < 20; x++) image.data.set([255, 255, 255, 255], (y * 20 + x) * 4);
+    const blocks = blockLuminance(image, 10);
+    assert.deepEqual([blocks.cols, blocks.rows], [2, 1]);
+    assert.equal(blocks.values[0], 0);
+    assert.equal(blocks.values[1], 1);
+    // Half black, half white in one block → 0.5 in linear light (not 0.21 as averaging sRGB values would give).
+    const mixed = blockLuminance(image, 20);
+    assert.ok(Math.abs(mixed.values[0] - 0.5) < 1e-6);
+  });
+});

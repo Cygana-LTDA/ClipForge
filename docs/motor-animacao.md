@@ -25,7 +25,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 |---|---|---|
 | F0 — Medições de render e voz | medições concluídas | Render e voz medidos (`skills/clipforge-animation-benchmarks/references/`); falta a audição cega com ≥3 ouvintes e a escolha da voz pelo usuário |
 | F1 — Fundação | concluída | 11/12/2026: contratos v1, Core, pacote `animation/`, renderer, API e Skill `clipforge-animation-engine`; validação completa do `AGENTS.md` e E2E com render real passando |
-| F2 — Primeira peça: DataSound | em andamento | Parte 1 pronta em 11/12/2026: elementos de dados, `text.pill`, `text.number-badge`, `label.source-footnote`, `texture.grain` e os templates `data-sound.metric`/`data-sound.sequence`, com demo de dados placeholder; faltam dados reais, Sonify, lint de layout, decisão da área segura e aprovação |
+| F2 — Primeira peça: DataSound | em andamento — parte 2 pronta (áudio v2, Sonify, mix, lint de layout); faltam dados reais revisados e a aprovação da peça pelo usuário | Parte 1 (11/12/2026): elementos de dados, `text.pill`, `text.number-badge`, `label.source-footnote`, `texture.grain` e os templates `data-sound.metric`/`data-sound.sequence`, com demo de dados placeholder. Parte 2 (11/12/2026): documento v2 com `audio.music`/`audio.sonify`, mix na API (−14 LUFS), render-input v2, lint de layout com portão da entrega e lint no Studio |
 | F3 — Studio | concluída | 11/12/2026: página `/animation` com projetos, revisões, cenas, formulário gerado do manifesto, Player, paridade, validação e render; fluxo completo testado ao vivo; `npm run build` e `npm run lint` limpos |
 | F4 — Voz e legendas | não iniciada | depende de F0 (voz) e F1 |
 | F5 — Biblioteca e modo overlay | não iniciada | depende de F2 e F4 |
@@ -990,6 +990,13 @@ Acrescente as decisões das fases aqui, com data.
 | 11/12/2026 | O renderer nunca promove o vídeo: grava o parcial e informa o probe; a API confere com ffprobe e promove. `runtime.bundleSha256` é o SHA-256 de `dist/runtime/runtime.js` e o renderer recusa bundle divergente (`render.bundle_mismatch`) | F1 |
 | 11/12/2026 | Checagens da narração na ordem `not_found` → `transcript_missing` → `transcript_mismatch` → `transcript_not_found` → `transcript_hash_mismatch` → `transcript_incompatible` | F1 |
 | 11/12/2026 | Revisões do motor guardadas em arquivos em `data/animation` (sem tabelas novas no SQLite); o `HeavyWorkGate` passou a ter peso e o render de animação ocupa as duas vagas, mantendo a reserva da transcrição | F1 |
+| 11/12/2026 | `clipforge.animation-document` v2 acrescenta só `audio.music` (faixa do `clipforge.track-catalog`, volume, ducking, `startSeconds`) e `audio.sonify`; a v1 continua sendo lida, salva e renderizada com os mesmos quadros, e a composição v1 mantém a forma v1 | F2 áudio |
+| 11/12/2026 | `clipforge.animation-render-input` v2: `audio` passa a ser `audio.mix` (WAV final montado pela API); o renderer ainda lê a v1 (`audio.narration`) e só codifica, sem mixar. O mesmo contrato ganha o perfil `lint` (resultado `lint.json`, validado pelo Core) | F2 áudio e lint |
+| 11/12/2026 | Sonify: a altura segue o valor da cabeça da linha (`mode: "pitch"`), `scale: "series"` por padrão (domínio do último quadro da métrica; `screen` deixava séries crescentes coladas no agudo), 220–880 Hz em escala exponencial, onda triangular na demo. **Provisório** até o usuário ouvir a demo | F2 áudio |
+| 11/12/2026 | Mix na API: −14 LUFS integrados e −1 dBTP (loudnorm em duas passadas, 48 kHz estéreo); música abaixada 12 dB sob as palavras da transcrição (ataque 120 ms, volta 350 ms) | F2 áudio |
+| 11/12/2026 | Limites do lint de layout: contraste 4,5:1 (texto normal) e 3:1 (grande), aviso até +0,5; tolerância de 1 px nas áreas seguras (caixas sub-pixel); flash acima de 3 por segundo é erro; trecho sem variação por mais de 3 s é aviso | F2 lint |
+| 11/12/2026 | Erros de lint bloqueiam o render de entrega (422 `animation.lint_blocking`); o rascunho nunca espera o lint e avisos nunca bloqueiam | F2 lint |
+| 11/12/2026 | DataSound: rótulos de ano ainda não alcançados pela linha passam de `#5C5C5C` (2,93:1, `lint.contrast.low`) para `#858585` (~5,3:1 sobre o fundo medido); o traço do tique continua `#5C5C5C` | F2 fechamento |
 
 ## 12. Pendências
 
@@ -1000,8 +1007,9 @@ Acrescente as decisões das fases aqui, com data.
   Decidir na F2.
 - **Fonte manuscrita:** qual fonte local com licença livre usar na Lousa dev.
   Decidir na F5.
-- **Sonify:** confirmar ouvindo os vídeos de referência se o tom acompanha o
-  valor. Decidir na F2.
+- **Sonify:** confirmar ouvindo os vídeos de referência e a demo
+  (`animation/examples/data-sound-demo-sonify.json`) se o tom acompanha o
+  valor; o mapeamento atual é provisório. Decidir na F2.
 
 ## 13. Referências
 

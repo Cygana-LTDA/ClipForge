@@ -89,18 +89,43 @@ export type RenderStatus = {
     encoder: string | null; captureMethod: string | null; elapsedMs: number | null; warnings: RenderWarning[]; completedAt: string
   }
   failure: RenderFailure | null
+  /** Cached lint of the revision, when one exists (draft never waits for the lint). */
+  lint?: { blocking: boolean; errors: number; warnings: number; issues: LintIssue[] } | null
   next: string
 }
 
-/** API error with the stable body every animation route uses: { code, error, hint?, issues?, failure? }. */
+/** A layout-lint issue (`lint.*` codes): a validation issue plus the frame of its worst occurrence. */
+export type LintIssue = ValidationIssue & { frame?: number | null }
+
+/** POST …/lint (docs/index.html#animacao-lint); `blocking` means a delivery render would get 422. */
+export type LintReport = {
+  projectId: string
+  revisionId: string
+  documentSha256: string
+  blocking: boolean
+  errors: number
+  warnings: number
+  issues: LintIssue[]
+  layoutFrames: number
+  motionFrames: number
+  captureMethod: string | null
+  lintedAt: string
+  cached: boolean
+  next: string
+}
+
+/**
+ * API error with the stable body every animation route uses: { code, error, hint?, issues?, failure? }.
+ * `animation.lint_blocking` (422 on a delivery request) carries the lint issues, with `frame`, in `issues`.
+ */
 export class AnimationApiError extends Error {
   readonly status: number
   readonly code: string
   readonly hint?: string
-  readonly issues?: ValidationIssue[]
+  readonly issues?: LintIssue[]
   readonly failure?: RenderFailure
 
-  constructor(status: number, body: { code?: string; error?: string; hint?: string; issues?: ValidationIssue[]; failure?: RenderFailure }) {
+  constructor(status: number, body: { code?: string; error?: string; hint?: string; issues?: LintIssue[]; failure?: RenderFailure }) {
     super(body.error ?? 'Falha na API local (' + status + ').')
     this.status = status
     this.code = body.code ?? 'http.' + status
@@ -159,6 +184,9 @@ export const animationApi = {
   /** Long poll: returns when the status changes, the job ends or the timeout passes. */
   waitRender: (job: string, signal?: AbortSignal) => json<RenderStatus>('/renders/' + job + '/wait?timeoutSeconds=20', { signal }),
   cancelRender: (job: string) => json<RenderStatus>('/renders/' + job + '/cancel', { method: 'POST' }),
+  /** Layout lint of a saved revision; the API caches it per revision and environment. */
+  lint: (project: string, revision: string, signal?: AbortSignal) =>
+    json<LintReport>('/projects/' + project + '/revisions/' + revision + '/lint', { method: 'POST', signal }),
 }
 
 export function errorText(error: unknown): string {

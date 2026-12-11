@@ -60,7 +60,7 @@ public static class AnimationProbe
     }
 
     /// <summary>Every mismatch with the expected output, in Portuguese; empty when the file can be promoted.</summary>
-    public static IReadOnlyList<string> Problems(AnimationProbeResult probe, int width, int height, int durationFrames, bool narration)
+    public static IReadOnlyList<string> Problems(AnimationProbeResult probe, int width, int height, int durationFrames, bool audio)
     {
         var problems = new List<string>();
         if (probe.VideoCodec != "h264") problems.Add($"codec de vídeo {probe.VideoCodec ?? "ausente"}, esperado h264");
@@ -74,12 +74,13 @@ public static class AnimationProbe
             problems.Add($"duração {probe.DurationSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s, esperado {expected.ToString("0.###", CultureInfo.InvariantCulture)} s ± {DurationTolerance.ToString(CultureInfo.InvariantCulture)}");
         if (probe.ColorSpace != "bt709" || probe.ColorPrimaries != "bt709" || probe.ColorTransfer != "bt709")
             problems.Add($"tags de cor {probe.ColorSpace ?? "?"}/{probe.ColorPrimaries ?? "?"}/{probe.ColorTransfer ?? "?"}, esperado bt709");
-        if (narration)
+        // audio: the render input carries a mix (narration, music or Sonify); the MP4 must then have exactly one AAC track.
+        if (audio)
         {
             if (probe.AudioStreams != 1 || probe.AudioCodec != "aac" || probe.AudioSampleRate != 48000 || probe.AudioChannels != 2)
                 problems.Add($"áudio {probe.AudioStreams} faixa(s) {probe.AudioCodec ?? "?"} {probe.AudioSampleRate?.ToString(CultureInfo.InvariantCulture) ?? "?"} Hz {probe.AudioChannels?.ToString(CultureInfo.InvariantCulture) ?? "?"} canais, esperado AAC 48 kHz estéreo");
         }
-        else if (probe.AudioStreams != 0) problems.Add("faixa de áudio presente num documento sem narração");
+        else if (probe.AudioStreams != 0) problems.Add("faixa de áudio presente num documento sem áudio");
         return problems;
     }
 

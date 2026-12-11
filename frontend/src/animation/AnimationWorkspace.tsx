@@ -536,8 +536,8 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
           onSeek={setFrame} />
         <ValidationPanel localIssues={local?.issues ?? null} serverCheck={serverCheck} currentText={text} checking={checking} serverError={serverError}
           onServerCheck={() => void checkOnServer()} onFocus={focusIssue}
-          needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => /^(audio\.narration\.|props\.asset\.)/.test(issue.code)))} />
-        {loaded?.revisionId && loadedRevision && <RenderPanel projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} />}
+          needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => /^(audio\.narration\.|audio\.music\.|props\.asset\.)/.test(issue.code)))} />
+        {loaded?.revisionId && loadedRevision && <RenderPanel projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} onFocus={focusIssue} />}
         {!loaded?.revisionId && <section className="animation-panel"><h2>Render</h2><p className="animation-muted">Salve uma revisão para renderizar o rascunho ou a entrega.</p></section>}
       </section>
     </div>

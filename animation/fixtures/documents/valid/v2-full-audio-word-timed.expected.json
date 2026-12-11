@@ -1,0 +1,53 @@
+{
+  "document": "v2-full-audio-word-timed.json",
+  "context": "../../context/default.context.json",
+  "note": "v2 com narração, música e Sonify desligado: a narração resolve as cenas por palavras como na v1; sonify desligado vira null.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 45,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 45,
+        "endFrame": 250,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 250,
+        "endFrame": 270,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ],
+    "version": 2,
+    "music": {
+      "trackId": "trilha-teste-01",
+      "volume": 0.35,
+      "duckUnderSpeech": false,
+      "startSeconds": 12.5
+    },
+    "sonify": null
+  }
+}

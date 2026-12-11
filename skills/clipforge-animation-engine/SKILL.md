@@ -2,13 +2,13 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation), sem interface. Use para escrever um clipforge.animation-document, conferir o manifesto de templates e elementos, salvar revisões imutáveis, checar quadros em PNG ou numa folha de contato e gerar o MP4 de rascunho (720 × 1280) ou de entrega (1080 × 1920). Não use para carrosséis do /motion, anúncios verticais com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Motor de animação do ClipForge (F1)
 
 O motor transforma um documento JSON versionado (`clipforge.animation-document`
-v1) em MP4 vertical. O documento descreve cenas de template ou de camadas; o
+v2; a v1 continua aceita) em MP4 vertical. O documento descreve cenas de template ou de camadas; o
 renderer Node (`animation/render/`) desenha cada quadro num
 `chrome-headless-shell` fixado e codifica com FFmpeg. Tudo roda na máquina: a
 API valida, guarda revisões imutáveis e controla os jobs.
@@ -23,6 +23,16 @@ Referências desta Skill:
   o pacote `animation/`, os templates e elementos e como criar novos.
 - [`references/renderer-cli.md`](references/renderer-cli.md): o renderer
   direto pela CLI, códigos de saída e diagnóstico de GPU e navegador.
+- [`references/elements-data.md`](references/elements-data.md): elementos de
+  dados (gráfico de linha, contador, nota de fonte) e as séries `data[]`.
+- [`references/template-data-sound.md`](references/template-data-sound.md): os
+  templates DataSound ("If X Had Sound"), passo a passo e Sonify.
+- [`references/audio.md`](references/audio.md): música do catálogo de trilhas,
+  Sonify, mix e loudness (documento v2), e como escolher a faixa.
+- [`references/studio.md`](references/studio.md): o Studio `/animation`, para
+  quando o usuário quer ver ou ajustar pela interface.
+- [`references/lint.md`](references/lint.md): lint de layout no navegador
+  (área segura, estouro de texto, contraste) e como corrigir cada achado.
 
 A especificação normativa fica em `docs/index.html#motor-animacao`; o plano e
 as decisões, em `docs/motor-animacao.md`.
@@ -83,7 +93,7 @@ Comece pelo mínimo e cresça. Exemplo de 3 s:
 ```json
 {
   "contract": "clipforge.animation-document",
-  "version": 1,
+  "version": 2,
   "width": 1080,
   "height": 1920,
   "fps": 30,
@@ -104,6 +114,10 @@ Comece pelo mínimo e cresça. Exemplo de 3 s:
 Dê a cada cena um UUID novo e um `name` único e descritivo: é por ele que você
 e o usuário vão falar da cena nos ajustes. As regras de cada campo estão em
 [`references/document-contract.md`](references/document-contract.md).
+
+Som é opcional: `audio.narration` (narração), `audio.music` (faixa do catálogo,
+abaixa sob a fala) e `audio.sonify` (tom que segue a linha DataSound). Os dois
+últimos exigem `"version": 2`; veja [`references/audio.md`](references/audio.md).
 
 ## 4. Validar sem gravar
 
@@ -177,8 +191,10 @@ Invoke-WebRequest "$api/renders/$($job.job.id)/video" -OutFile rascunho.mp4
 - O render ocupa as duas vagas de trabalho pesado da máquina. Uma transcrição
   ou narração na fila passa na frente quando a vaga abre; espere.
 - `output.probe` é a conferência da API (H.264, tamanho do perfil, 30 fps
-  constantes, número de quadros, duração, BT.709 e, com narração, AAC 48 kHz
+  constantes, número de quadros, duração, BT.709 e, com áudio, AAC 48 kHz
   estéreo). Um MP4 que não passa nunca é promovido.
+- Com narração, música ou Sonify, a API monta o áudio antes do render (fase
+  `audio`, −14 LUFS) e `output.audio` traz as fontes e a loudness medida.
 - Cancelar: `POST $api/renders/{jobId}/cancel`. Os parciais são apagados.
 
 ## 8. Ler falhas e decidir o que fazer
@@ -195,6 +211,7 @@ Um job `failed` traz `failure` com `code`, `message`, `exitCode`,
 | `render.probe_mismatch` | O MP4 saiu diferente do esperado (`message` lista o quê). Repita uma vez; se persistir, é defeito do renderer. |
 | `render.timeout`, `render.stalled` | Máquina sobrecarregada ou travada. Feche outras cargas e repita. |
 | `render.protocol_violation`, `render.process_failed` | Defeito do renderer: guarde `failure` e avise quem mantém o motor. |
+| `audio.source_missing`, `audio.mix_failed`, `audio.loudness_failed`, `audio.timeout` | Falha ao montar o áudio: veja [`references/audio.md`](references/audio.md#conferir). |
 
 Uma falha não apaga nada: repita o pedido de render para criar um job novo.
 

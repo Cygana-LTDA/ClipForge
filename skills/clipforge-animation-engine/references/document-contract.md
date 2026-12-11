@@ -1,6 +1,6 @@
 # Contrato do documento de animação
 
-Como escrever um `clipforge.animation-document` v1 que passe na validação e como
+Como escrever um `clipforge.animation-document` v2 (ou v1) que passe na validação e como
 corrigir cada erro. A especificação normativa está em `docs/index.html`, seção
 "Motor de animação" (`#animacao-documento`, `#animacao-validacao`). O validador
 em C# (`ClipForge.Core.Animation.AnimationDocumentValidator`) e o validador em
@@ -26,7 +26,7 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 ```json
 {
   "contract": "clipforge.animation-document",
-  "version": 1,
+  "version": 2,
   "width": 1080,
   "height": 1920,
   "fps": 30,
@@ -51,7 +51,8 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 | `contract`, `version` | `"clipforge.animation-document"` e `1`. Valor diferente encerra a validação com um único erro. |
 | `width`, `height`, `fps` | Sempre `1080`, `1920` e `30`. O rascunho 720 × 1280 é escala do render, não do documento. |
 | `brand` | Slug (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 64) de uma marca do manifesto. As fontes da marca precisam existir no disco com o hash do manifesto; não há fonte substituta. |
-| `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. `music` e `sonify` ainda não existem. |
+| `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. Na v2 aceita `narration`, `music` e `sonify`, todos opcionais e independentes. |
+| `audio.music`, `audio.sonify` | Só na v2. Música do catálogo de trilhas e tom que segue a linha DataSound; campos, padrões e escolha da faixa em [`audio.md`](audio.md). |
 | `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |
 | `data[]` | Opcional, até 32 séries. Veja "Séries de dados". |
 | `scenes[]` | 1 a 120 cenas, contíguas na ordem do array. |
@@ -224,7 +225,7 @@ passa a ser verificável:
 | Código | Causa e correção |
 |---|---|
 | `document.contract_unsupported` | `contract` diferente de `clipforge.animation-document`. |
-| `document.version_unsupported` | `version` diferente de 1. |
+| `document.version_unsupported` | `version` diferente de 1 e 2. Escreva 2 em documentos novos; a v1 continua aceita. |
 | `document.format_unsupported` | `width`, `height` ou `fps` fora de 1080, 1920 e 30. |
 | `document.duration_exceeded` | Total acima de 5400 quadros. Encurte ou remova cenas. |
 | `document.duration_over_reels` (aviso) | Total acima de 2700 quadros. Só afeta o Reels do Facebook. |
@@ -308,6 +309,25 @@ As checagens da narração param na primeira falha, nesta ordem: `not_found`,
 `transcript_missing`, `transcript_mismatch`, `transcript_not_found`,
 `transcript_hash_mismatch`, `transcript_incompatible`. Corrija uma e valide de
 novo para ver a seguinte.
+
+### Música e Sonify (v2)
+
+| Código | Causa e correção |
+|---|---|
+| `schema.unknown_property` em `/audio/music` ou `/audio/sonify` | O documento é v1. Mude `version` para 2. |
+| `audio.music.track_not_found` | `trackId` fora do catálogo; `expected` lista as faixas aplicáveis. |
+| `audio.music.track_unavailable` | Faixa sem arquivo ou sem nota de licença. Escolha outra ou registre a licença no catálogo. |
+| `audio.music.start_after_end` | `startSeconds` igual ou depois do fim da faixa. Diminua. |
+| `audio.music.ends_early` (aviso) | A faixa acaba antes do documento e o fim fica sem música. Use faixa mais longa ou `startSeconds` menor. |
+| `audio.sonify.frequency_range_inverted` | `maxHz` menor ou igual a `minHz` (com os padrões 220 e 880 aplicados). |
+| `audio.sonify.no_data_scenes` (aviso) | Sonify ligado sem cena DataSound: não haverá som. |
+| `schema.range`, `schema.enum`, `schema.type`, `schema.required` em `/audio/music/…` ou `/audio/sonify/…` | Campo fora dos limites de [`audio.md`](audio.md). Erro de campo em `music` suprime as checagens do catálogo. |
+
+As checagens da música contra o catálogo param na primeira falha, nesta ordem:
+`track_not_found`, `track_unavailable`, `start_after_end`. Erro em `music` ou
+`sonify` não invalida a narração. Na v2, `audio` sem `narration` é válido, mas
+cena por palavras continua exigindo narração
+(`scene.timing.requires_narration`).
 
 Os códigos `manifest.*` descrevem defeitos do manifesto gerado pelo pacote, não
 do documento, e os códigos `lint.*` vêm do lint de layout que roda no navegador.

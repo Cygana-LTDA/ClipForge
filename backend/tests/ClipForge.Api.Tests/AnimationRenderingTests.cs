@@ -94,7 +94,8 @@ public sealed class AnimationRenderingTests
 
         await sandbox.Renderer.ProcessAsync(job.Id, default);
 
-        Assert.Equal((1, 1), (sandbox.Processes.RendererCalls, sandbox.Processes.ProbeCalls));
+        // Two renderer runs: the lint that gates a new delivery job (AnimationRendering.Lint.cs), then the render.
+        Assert.Equal((2, 1), (sandbox.Processes.RendererCalls, sandbox.Processes.ProbeCalls));
         Assert.True(File.Exists(sandbox.Renderer.Output(job.Id)));
         Assert.False(Directory.Exists(sandbox.Renderer.WorkDirectory(job.Id)));
         await sandbox.SetStatusAsync(job.Id, JobStatus.Completed);
@@ -235,6 +236,8 @@ public sealed class AnimationRenderingTests
             Assert.True(File.Exists(sandbox.Renderer.Output(interrupted.Id)));
 
             var started = new TaskCompletionSource();
+            // The delivery gate lints first; lint now, with the default renderer, so the gate reads the cached result.
+            await sandbox.Renderer.LintAsync(project.Id, revision.Id, default);
             sandbox.Processes.Renderer = async (input, stdout, stderr, ct) =>
             {
                 started.TrySetResult();

@@ -21,6 +21,7 @@ export function DataSoundSequence({ props }: { props: DataSoundSequenceProps }) 
       frame={frame - slot.from}
       durationInFrames={slot.durationInFrames}
       absoluteFrame={absoluteFrame}
+      propBase={`/metrics/${slot.index}`}
     />
   );
 }

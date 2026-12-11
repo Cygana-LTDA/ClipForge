@@ -233,7 +233,8 @@ internal sealed class FakeAnimationProcesses : IExternalProcessRunner, IAnimatio
         var output = input["output"]!.AsObject();
         var profile = input["profile"]!.GetValue<string>();
         stdout("{\"event\":\"started\",\"profile\":\"" + profile + "\",\"captureMethod\":\"beginFrame\",\"encoder\":\"libx264\",\"environment\":{}}");
-        if (profile == "frame")
+        if (profile == "lint") await WriteLintAsync(input, stdout, "[]", ct); // a clean lint by default
+        else if (profile == "frame")
         {
             var folder = output["framesDir"]!.GetValue<string>();
             Directory.CreateDirectory(folder);
@@ -257,6 +258,25 @@ internal sealed class FakeAnimationProcesses : IExternalProcessRunner, IAnimatio
         stdout("{\"event\":\"result\",\"status\":\"completed\",\"profile\":\"" + profile +
             "\",\"encoder\":\"libx264\",\"captureMethod\":\"beginFrame\",\"elapsedMs\":42,\"environment\":{\"renderer\":\"0.1.0\"}}");
         return 0;
+    }
+
+    /// <summary>What the lint profile writes: progress, then <c>output.lintPath</c> with the given issues (a JSON array).</summary>
+    public static async Task WriteLintAsync(JsonObject input, Action<string> stdout, string issues, CancellationToken ct)
+    {
+        var composition = input["composition"]!;
+        var layout = input["frames"]!.AsArray();
+        stdout((layout.Count + composition["durationFrames"]!.GetValue<int>()).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await File.WriteAllTextAsync(input["output"]!["lintPath"]!.GetValue<string>(), new JsonObject
+        {
+            ["revisionId"] = input["revisionId"]!.GetValue<string>(),
+            ["documentSha256"] = composition["documentSha256"]!.GetValue<string>(),
+            ["profile"] = "lint",
+            ["environment"] = new JsonObject(),
+            ["layoutFrames"] = layout.DeepClone(),
+            ["motion"] = new JsonObject { ["frames"] = composition["durationFrames"]!.GetValue<int>() },
+            ["summary"] = new JsonObject(),
+            ["issues"] = JsonNode.Parse(issues),
+        }.ToJsonString(), ct);
     }
 
     /// <summary>ffprobe JSON of a file that matches the render input (profile size, frame count, tags).</summary>

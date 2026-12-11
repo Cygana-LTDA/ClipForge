@@ -21,7 +21,7 @@ function assertIssue(input, expectedPath, messagePart) {
   return issues;
 }
 
-for (const name of ['draft', 'delivery', 'frame']) {
+for (const name of ['draft', 'delivery', 'frame', 'compat/delivery-v1']) {
   test('fixture ' + name + '.json é válida', () => {
     assert.deepEqual(issuesOf(load(name)), []);
   });
@@ -29,7 +29,7 @@ for (const name of ['draft', 'delivery', 'frame']) {
 
 test('contrato ou versão diferente encerra com uma única issue', () => {
   const input = load('draft');
-  input.version = 2;
+  input.version = 3;
   input.capture = null;
   assert.deepEqual(issuesOf(input), [{ path: '$.version', message: issuesOf(input)[0].message }]);
   const other = load('draft');
@@ -226,11 +226,37 @@ test('encoder: só as duas preferências do contrato', () => {
 
 test('áudio: duração finita e positiva, nulo no perfil frame', () => {
   const input = load('delivery');
-  input.audio.narration.durationSeconds = 0;
-  assertIssue(input, '$.audio.narration.durationSeconds', 'maior que zero');
+  input.audio.mix.durationSeconds = 0;
+  assertIssue(input, '$.audio.mix.durationSeconds', 'maior que zero');
   const frame = load('frame');
   frame.audio = load('delivery').audio;
   assertIssue(frame, '$.audio', 'null');
+  const v1 = load('compat/delivery-v1');
+  v1.audio.narration.durationSeconds = -1;
+  assertIssue(v1, '$.audio.narration.durationSeconds', 'maior que zero');
+});
+
+test('áudio v2 é o mix da API (WAV com a duração exata do documento); v1 é a narração', () => {
+  const wrongLength = load('delivery');
+  wrongLength.audio.mix.durationSeconds = 9.5;
+  assertIssue(wrongLength, '$.audio.mix.durationSeconds', 'durationFrames / 30');
+  const notWav = load('delivery');
+  notWav.audio.mix.path = notWav.audio.mix.path.replace(/\.wav$/, '.m4a');
+  assertIssue(notWav, '$.audio.mix.path', '.wav');
+  // Each version has its own key: the narration of v1 is not accepted in v2 and the mix of v2 not in v1.
+  const narrationInV2 = load('delivery');
+  narrationInV2.audio = load('compat/delivery-v1').audio;
+  assertIssue(narrationInV2, '$.audio.narration', 'desconhecida');
+  assertIssue(narrationInV2, '$.audio.mix', 'obrigatório');
+  const mixInV1 = load('compat/delivery-v1');
+  mixInV1.audio = load('delivery').audio;
+  assertIssue(mixInV1, '$.audio.mix', 'desconhecida');
+  // A v2 document composition renders like a v1 one; other versions are refused.
+  const v2Composition = load('draft');
+  v2Composition.composition.version = 2;
+  assert.deepEqual(issuesOf(v2Composition), []);
+  v2Composition.composition.version = 3;
+  assertIssue(v2Composition, '$.composition.version', '1 ou 2');
 });
 
 test('saídas ficam dentro de workDir e fora das pastas reservadas', () => {

@@ -188,11 +188,23 @@ describe('DataSound frames (static render)', () => {
   test('the sequence and one scene per metric draw the same frames', () => {
     const sequence = resolveDemo();
     const scenes = validate(demoAsScenes()).composition!;
-    // Strip the scene/frame bookkeeping: only the drawing must match.
-    const drawing = (html: string) => visual(html).replace(/data-cf-scene="[^"]+"/g, '');
+    // Strip the scene/frame bookkeeping and the lint marks (their prop pointers differ: /metrics/k/title vs /title);
+    // only the drawing must match.
+    const drawing = (html: string) => visual(html).replace(/data-cf-(?:scene|text|place|role|max-lines)="[^"]*"/g, '');
     for (const frame of [0, 45, 119, 120, 250, 361, 599, 719]) {
       assert.equal(drawing(mod.renderFrame(sequence, frame)), drawing(mod.renderFrame(scenes, frame)), `frame ${frame}`);
     }
+  });
+
+  test('lint marks point every text at the prop that holds or places it', () => {
+    const html = mod.renderFrame(resolveDemo(), 130); // metric 1 of the sequence
+    const marks = [...html.matchAll(/data-cf-text="([^"]*)"((?: data-cf-[a-z-]+="[^"]*")*)/g)].map((m) => m[1] + m[2]);
+    assert.ok(marks.includes('/metrics/1/title data-cf-place="/layout" data-cf-max-lines="2"'), marks.join('\n'));
+    assert.ok(marks.includes('/pillText data-cf-max-lines="1"'), marks.join('\n'));
+    assert.ok(marks.includes('/metrics/1/dataRef data-cf-place="/layout"'), marks.join('\n'));
+    assert.ok(marks.includes('/metrics/1/dataRef data-cf-place="/layout" data-cf-role="secondary"'), marks.join('\n'));
+    assert.ok(marks.includes('/xFormat data-cf-place="/layout" data-cf-role="secondary"'), marks.join('\n'));
+    assert.ok(marks.includes('/xFormat data-cf-place="/layout"'), marks.join('\n'));
   });
 
   test('a frame is a pure function of (composition, frame)', () => {

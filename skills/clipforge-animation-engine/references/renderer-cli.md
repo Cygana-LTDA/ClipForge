@@ -1,7 +1,7 @@
 # Renderer do motor de animação — uso direto pela CLI
 
 O renderer (`animation/render/`) transforma uma entrada
-`clipforge.animation-render-input` v1 em MP4 (perfis `draft` e `delivery`) ou
+`clipforge.animation-render-input` v2 (ou v1) em MP4 (perfis `draft` e `delivery`) ou
 em PNGs de quadros avulsos (perfil `frame`). A API chama o mesmo programa no
 job `AnimationRender` e no endpoint de PNG de quadro. Use a CLI direto para
 conferir quadros enquanto escreve um documento, investigar uma falha de render
@@ -60,19 +60,19 @@ ausência. Caminhos absolutos com letra de unidade.
 
 | Campo | O que pôr |
 |---|---|
-| `profile` | `draft` (720 × 1280, escala 2/3 do mesmo layout), `delivery` (1080 × 1920) ou `frame` (PNGs). |
+| `profile` | `draft` (720 × 1280, escala 2/3 do mesmo layout), `delivery` (1080 × 1920), `frame` (PNGs) ou `lint` (lint de layout, [`lint.md`](lint.md)). |
 | `composition` | A composição resolvida da revisão, com `durationFrames`, 1080 × 1920 e 30 fps. O renderer não altera nada nela e a entrega ao runtime em `window.__clipforgeBoot`. |
 | `runtime.entry` | `index.html` do bundle do pacote `animation/`, dentro de uma pasta de `allowedRoots`. |
 | `runtime.bundleSha256` | SHA-256 de `animation/dist/runtime/runtime.js` (o valor de `files["runtime.js"]` em `build-info.json`). O renderer confere o `runtime.js` da pasta de `entry` antes de abrir o navegador. |
 | `browser` | Caminho, versão `159.0.8154.59`, SHA-256 do executável e `gpu`: `{ mode: "gpu", adapterLuid: "0,85225", expectedAdapter: "AMD Radeon RX 9060 XT" }` ou `{ mode: "software", adapterLuid: null, expectedAdapter: null }`. |
-| `fonts[]`, `assets[]`, `audio.narration` | Arquivos com SHA-256, todos dentro de `allowedRoots`. |
+| `fonts[]`, `assets[]`, `audio` | Arquivos com SHA-256, todos dentro de `allowedRoots`. Na v2, `audio` é `{ mix: { path, sha256, durationSeconds } }`: o WAV 48 kHz estéreo que a API montou (narração, música e Sonify já em −14 LUFS), com `durationSeconds = durationFrames / 30`. Na v1, `{ narration: … }` com o WAV da narração. `null` sem áudio. |
 | `allowedRoots[]` | Únicas pastas que a página pode ler. Nunca a raiz de uma unidade, nem uma pasta que contenha `workDir` ou esteja dentro dele. |
 | `workDir` | Pasta existente e **vazia**. Tudo o que o renderer grava fica nela; `workDir/chunks` e `workDir/.renderer` são reservadas. |
 | `capture` | Valores fixos por perfil: JPEG 92 com `deviceScaleFactor` 0.6666667 (draft) ou 1 (delivery); PNG sem qualidade no `frame`. `method` sempre `beginFrame`. |
 | `plan` | Chunk `k` = `[chunkFrames·k, min(chunkFrames·(k+1), durationFrames))`, worker `k mod workers`. A API usa 300 quadros e `min(5, chunks)` workers. No `frame`: `{ workers: 1, chunkFrames: null, chunks: [] }`. |
-| `frames[]` | Só no `frame`: 1 a 32 quadros crescentes. |
+| `frames[]` | Só no `frame` (1 a 32 quadros crescentes) e no `lint` (as amostras de layout que a API calculou, até `durationFrames`). |
 | `encoder.preference` | `["h264_amf", "libx264"]` ou `["libx264"]`; `null` no `frame`. |
-| `output` | `partialPath`, `finalPath` e `frameHashesPath` (vídeo) ou `framesDir` e `frameHashesPath` (`frame`). Os caminhos de escrita ficam dentro de `workDir`. |
+| `output` | `partialPath`, `finalPath` e `frameHashesPath` (vídeo), `framesDir` e `frameHashesPath` (`frame`) ou `lintPath` e `frameHashesPath` (`lint`). Os caminhos de escrita ficam dentro de `workDir`. |
 
 As fixtures em `animation/fixtures/render-input/` são exemplos válidos de cada
 perfil (com caminhos ilustrativos).
@@ -84,16 +84,19 @@ perfil (com caminhos ilustrativos).
 | `draft` | MP4 720 × 1280, 30 fps constantes | `h264_amf` VBR de pico 14/16 Mbps; sem AMF, `libx264 veryfast crf 23` | AAC 128 kbps, 48 kHz estéreo |
 | `delivery` | MP4 1080 × 1920, 30 fps constantes | `h264_amf` VBR de pico 14/16 Mbps, buffer 32M; sem AMF, `libx264 slow crf 18` | AAC-LC 320 kbps, 48 kHz estéreo |
 | `frame` | `frame-{n}.png` em `framesDir`, 1080 × 1920 | — | — |
+| `lint` | `lint.json` em `lintPath` (issues), capturas PNG 1080 × 1920 nas amostras e 270 × 480 em todos os quadros, descartadas | — | — |
 
 Em todo vídeo: GOP de 30, cor convertida para BT.709 limitado com as quatro
 tags (`setparams` no filtro e `-color_*` na saída), `+faststart`, sem faixa de
-áudio quando não há narração. O encoder é escolhido uma vez por render, pelo
+áudio quando a entrada não tem `audio`. O áudio só é codificado (AAC 128 kbps no
+`draft`, AAC-LC 320 kbps no `delivery`, 48 kHz estéreo); mixagem e loudness são da
+API ([`audio.md`](audio.md)). O encoder é escolhido uma vez por render, pelo
 primeiro da preferência que codifica alguns quadros de teste; se ele falhar no
 meio, o render falha (nunca mistura encoders).
 
 O renderer confere o parcial com as mesmas regras da API (H.264, tamanho, 30 fps
 constantes, número de quadros, duração ± 0,05 s, tags BT.709, AAC 48 kHz
-estéreo só com narração) e põe o resumo em `result.probe`.
+estéreo só com áudio) e põe o resumo em `result.probe`.
 
 ## Conferir quadros (perfil `frame`)
 
@@ -153,6 +156,7 @@ aleatoriedade sem semente, animação CSS livre) ou o ambiente mudou (compare
 | `render.browser_missing`, `render.browser_mismatch` | 3 | Rode `scripts/setup-animation.ps1`. O renderer só aceita a versão fixada. |
 | `render.bundle_mismatch` | 3 | O `runtime.js` ao lado de `runtime.entry` falta ou tem SHA-256 diferente de `runtime.bundleSha256` (`detail.reason`): o bundle mudou depois que a entrada foi gerada. Rode `npm ci && npm run build` em `animation/` e peça o render de novo; nunca edite o hash à mão. Conferido antes de abrir qualquer navegador. |
 | `render.gpu_unexpected` | 3 | O renderer WebGL não é a GPU esperada. Veja "GPU" abaixo. |
+| `render.lint_unavailable` | 3 | Só no `lint`: o Node não carregou `animation/src/lint/*.ts`. Use Node 22.18 ou mais novo (o renderer importa os analisadores em TypeScript). |
 | `render.ffmpeg_missing`, `render.encoder_unavailable` | 3 | Instale ou aponte um FFmpeg com `libx264`; `detail.attempts` mostra por que cada encoder falhou. |
 | `render.runtime_not_ready` | 1 | `ready` não resolveu em 30 s: fonte ou imagem que não carrega. Rode um `frame` de um quadro para isolar. |
 | `render.runtime_error` | 1 | Exceção do runtime ou `seek` rejeitado; `frame` e `chunk` dizem onde. A mensagem começa pelo código do runtime (`runtime.font_load_failed`, `runtime.seek_out_of_range`…). |

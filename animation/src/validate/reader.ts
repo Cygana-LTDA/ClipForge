@@ -147,6 +147,25 @@ export class Reader {
     return value.value;
   }
 
+  /** Finite number in [min, max] (both inclusive); outside it the code is schema.range, as in C#. */
+  number(node: JsonObjectNode, key: string, path: string, rule: { required?: boolean; min: number; max: number }): number | undefined {
+    const value = rule.required ? this.required(node, key, path) : node.map.get(key);
+    if (value === undefined) return undefined;
+    const fieldPath = childPointer(path, key);
+    if (value.kind !== 'number' || !value.finite) {
+      this.typeError(value, fieldPath, 'number');
+      return undefined;
+    }
+    if (value.value < rule.min || value.value > rule.max) {
+      this.issues.error('schema.range', fieldPath, `O valor ${value.value} está fora de ${rule.min}…${rule.max}.`, {
+        expected: { min: rule.min, max: rule.max },
+        actual: value.value,
+      });
+      return undefined;
+    }
+    return value.value;
+  }
+
   boolean(node: JsonObjectNode, key: string, path: string, required = false): boolean | undefined {
     const value = required ? this.required(node, key, path) : node.map.get(key);
     if (value === undefined) return undefined;

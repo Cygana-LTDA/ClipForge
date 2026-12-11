@@ -2,7 +2,8 @@ import { pixel } from '../../../brand/pixel.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { spring } from '../../../time/spring.ts';
-import type { NumberBadgeProps } from './manifest.ts';
+import { textMark } from '../../../runtime/text-marks.ts';
+import { numberBadgeEntry, type NumberBadgeProps } from './manifest.ts';
 
 // Part of v1's visual behaviour: changing the spring changes existing frames.
 const POP_SPRING = pixel.motion.spring;
@@ -27,6 +28,7 @@ export function NumberBadge({ props }: { props: NumberBadgeProps }) {
   const scale = badgeScale(frame, fps, props.pop);
   return (
     <div
+      {...textMark({ prop: '/text', maxLines: numberBadgeEntry.props.text.maxLines })}
       style={{
         position: 'absolute',
         left: props.x - props.size / 2,

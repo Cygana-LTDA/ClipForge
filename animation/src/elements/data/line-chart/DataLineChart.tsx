@@ -6,6 +6,8 @@ import { LineChartView } from './LineChartView.tsx';
 import type { LineChartProps } from './manifest.ts';
 import { chartFrameState } from './state.ts';
 
+const CHART_MARKS = { scale: { prop: '/notation', place: '/plotTop', role: 'secondary' }, axis: { prop: '/xFormat', place: '/plotBottom', role: 'secondary' } } as const;
+
 /** data.line-chart v1 — draws over the whole layer; every value is a function of the layer frame. */
 export function DataLineChart({ props }: { props: LineChartProps }) {
   const { frame, durationInFrames } = useFrameInfo();
@@ -24,6 +26,7 @@ export function DataLineChart({ props }: { props: LineChartProps }) {
       fontFamily={family}
       scaleLabel={props.showScale ? { y: props.plotTop - 40, format: { locale: props.lang, notation: props.notation, decimals: 'auto' } } : null}
       xAxis={props.showXAxis ? { labelY: props.plotBottom + 44, format: props.xFormat, locale: props.lang } : null}
+      marks={CHART_MARKS}
     />
   );
 }

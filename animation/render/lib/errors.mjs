@@ -35,6 +35,8 @@ const EXIT_BY_CODE = new Map([
   ['render.ffmpeg_missing', EXIT_ENVIRONMENT],
   ['render.encoder_unavailable', EXIT_ENVIRONMENT],
   ['render.bundle_mismatch', EXIT_ENVIRONMENT],
+  // Lint profile only: the Node running the renderer cannot load the TypeScript analyzers (animation/src/lint).
+  ['render.lint_unavailable', EXIT_ENVIRONMENT],
 ]);
 
 export const ERROR_CODES = [...EXIT_BY_CODE.keys()];

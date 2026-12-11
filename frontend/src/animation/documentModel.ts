@@ -140,7 +140,8 @@ export function starterDocument(manifest: AnimationManifest): string {
   const scenes = template ? [templateScene(template, 'Abertura', { dataIds: [] })] : []
   return serializeDocument({
     contract: 'clipforge.animation-document',
-    version: 1,
+    // v2 = v1 plus optional audio.music and audio.sonify; new projects start on the current version.
+    version: 2,
     width: 1080,
     height: 1920,
     fps: 30,

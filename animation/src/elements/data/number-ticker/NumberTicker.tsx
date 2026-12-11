@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { Easing, type EasingFn } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import { formatNumber, type NumberFormat } from '../format.ts';
@@ -20,9 +21,10 @@ export function tickerValue(props: Pick<NumberTickerProps, 'from' | 'to' | 'easi
 }
 
 /** Presentational number, centered on (x, y). Used by the DataSound value counter too. */
-export function NumberText({ text, x, y, size, color, fontFamily, weight = 800, style }: { text: string; x: number; y: number; size: number; color: string; fontFamily: string; weight?: number; style?: CSSProperties }) {
+export function NumberText({ text, x, y, size, color, fontFamily, weight = 800, style, mark }: { text: string; x: number; y: number; size: number; color: string; fontFamily: string; weight?: number; style?: CSSProperties; mark?: TextMark }) {
   return (
     <div
+      {...textMark(mark)}
       style={{
         position: 'absolute',
         left: x,
@@ -50,5 +52,5 @@ export function NumberTicker({ props }: { props: NumberTickerProps }) {
   const color = useColor(props.color);
   const family = useFontFamily('display');
   const format: NumberFormat = numberFormatOf(props);
-  return <NumberText text={formatNumber(tickerValue(props, frame, durationInFrames), format)} x={props.x} y={props.y} size={props.size} color={color} fontFamily={family} />;
+  return <NumberText text={formatNumber(tickerValue(props, frame, durationInFrames), format)} x={props.x} y={props.y} size={props.size} color={color} fontFamily={family} mark={{ prop: '/to' }} />;
 }

@@ -120,6 +120,14 @@ public static class AnimationIssueCodes
     public const string NarrationWordsAfterEnd = "audio.narration.words_after_end";
     public const string NarrationTrailingCut = "audio.narration.trailing_cut";
 
+    // v2 audio (docs/index.html#animacao-validacao, "Áudio da v2").
+    public const string MusicTrackNotFound = "audio.music.track_not_found";
+    public const string MusicTrackUnavailable = "audio.music.track_unavailable";
+    public const string MusicStartAfterEnd = "audio.music.start_after_end";
+    public const string MusicEndsEarly = "audio.music.ends_early";
+    public const string SonifyFrequencyRangeInverted = "audio.sonify.frequency_range_inverted";
+    public const string SonifyNoDataScenes = "audio.sonify.no_data_scenes";
+
     public const string TextReadingSpeed = "text.reading_speed";
 
     public const string ManifestContractUnsupported = "manifest.contract_unsupported";

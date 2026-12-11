@@ -17,7 +17,11 @@ export type ServerCheck = {
 
 const key = (issue: ValidationIssue) => issue.severity + ' ' + issue.code + ' ' + issue.path
 
-function IssueItems({ issues, onFocus }: { issues: ValidationIssue[]; onFocus: (issue: ValidationIssue) => void }) {
+/**
+ * Validation and layout-lint issues share this list. Lint issues (API
+ * `lint.*` codes) also carry `frame`, the frame of the worst occurrence.
+ */
+export function IssueItems({ issues, onFocus }: { issues: (ValidationIssue & { frame?: number | null })[]; onFocus: (issue: ValidationIssue) => void }) {
   return <ul className="animation-issues">
     {issues.map((issue, index) => <li key={index} data-severity={issue.severity}>
       <button type="button" onClick={() => onFocus(issue)}>
@@ -25,6 +29,7 @@ function IssueItems({ issues, onFocus }: { issues: ValidationIssue[]; onFocus: (
           <span className="animation-badge" data-status={issue.severity === 'error' ? 'failed' : 'queued'}>{issue.severity === 'error' ? 'erro' : 'aviso'}</span>
           <code>{issue.code}</code>
           <code className="animation-muted">{issue.path || '(raiz)'}</code>
+          {issue.frame != null && <span className="animation-muted">quadro {issue.frame}</span>}
         </span>
         <span>{issue.message}</span>
         {issue.hint && <span className="animation-muted">Dica: {issue.hint}</span>}
@@ -68,7 +73,7 @@ export default function ValidationPanel({ localIssues, serverCheck, currentText,
         {errors.length ? errors.length + (errors.length === 1 ? ' erro bloqueia' : ' erros bloqueiam') + ' o documento' : 'Documento válido no validador local'}
         {warnings.length ? ' · ' + warnings.length + (warnings.length === 1 ? ' aviso' : ' avisos') : ''}
       </p>}
-    {needsServer && <p className="animation-note">Narração, transcrição e assets só existem na API: o validador local não os enxerga. Use "Validar na API" para o resultado definitivo.</p>}
+    {needsServer && <p className="animation-note">Narração, transcrição, trilhas e assets só existem na API: o validador local não os enxerga. Use "Validar na API" para o resultado definitivo.</p>}
     {errors.length > 0 && <IssueItems issues={errors} onFocus={onFocus} />}
     {warnings.length > 0 && <>
       <h3>Avisos</h3>
@@ -87,8 +92,8 @@ export default function ValidationPanel({ localIssues, serverCheck, currentText,
         : <IssueItems issues={serverCheck.issues} onFocus={onFocus} />}
     </div>}
     <details className="animation-lint-pending">
-      <summary>Regras de lint do §6.10 ainda conferidas a olho</summary>
-      <p className="animation-muted">Texto fora da área mínima ou conservadora, tamanho mínimo, contraste, estouro de texto, flash e trecho estático dependem do lint de layout no navegador, que ainda não existe. Use as guias de área segura e a comparação com o PNG do render.</p>
+      <summary>Lint de layout (§6.10) fica no painel de render</summary>
+      <p className="animation-muted">Área segura, tamanho mínimo, contraste, estouro de texto, flash e trecho estático são medidos no navegador sobre a revisão salva: use "Rodar lint" no painel de render. Erros de lint bloqueiam só o render de entrega; o rascunho continua liberado.</p>
     </details>
   </section>
 }

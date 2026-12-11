@@ -144,6 +144,12 @@ public static class AnimationCanonicalJson
             w.Null();
         }
 
+        // v2 keys only in a v2 composition: a v1 composition keeps its v1 bytes (read compatibility).
+        if (c.Version >= 2)
+        {
+            WriteAudio(w, c);
+        }
+
         w.Name("data").BeginArray();
         foreach (var series in c.Data)
         {
@@ -160,6 +166,41 @@ public static class AnimationCanonicalJson
 
         w.EndArray();
         w.EndObject();
+    }
+
+    private static void WriteAudio(CanonicalWriter w, AnimationComposition c)
+    {
+        w.Name("music");
+        if (c.Music is { } music)
+        {
+            w.BeginObject()
+                .Name("trackId").String(music.TrackId)
+                .Name("volume").Number(music.Volume)
+                .Name("duckUnderSpeech").Raw(music.DuckUnderSpeech ? "true" : "false")
+                .Name("startSeconds").Number(music.StartSeconds)
+                .EndObject();
+        }
+        else
+        {
+            w.Null();
+        }
+
+        w.Name("sonify");
+        if (c.Sonify is { } sonify)
+        {
+            w.BeginObject()
+                .Name("mode").String(sonify.Mode)
+                .Name("scale").String(sonify.Scale)
+                .Name("waveform").String(sonify.Waveform)
+                .Name("minHz").Number(sonify.MinHz)
+                .Name("maxHz").Number(sonify.MaxHz)
+                .Name("volume").Number(sonify.Volume)
+                .EndObject();
+        }
+        else
+        {
+            w.Null();
+        }
     }
 
     private static void WriteSeries(CanonicalWriter w, AnimationDataSeries series)
@@ -446,10 +487,10 @@ public static class AnimationCanonicalJson
         w.Name("audio");
         if (input.Audio is { } audio)
         {
-            w.BeginObject().Name("narration").BeginObject()
-                .Name("path").String(audio.Narration.Path)
-                .Name("sha256").String(audio.Narration.Sha256)
-                .Name("durationSeconds").Number(audio.Narration.DurationSeconds)
+            w.BeginObject().Name("mix").BeginObject()
+                .Name("path").String(audio.Mix.Path)
+                .Name("sha256").String(audio.Mix.Sha256)
+                .Name("durationSeconds").Number(audio.Mix.DurationSeconds)
                 .EndObject().EndObject();
         }
         else
@@ -471,6 +512,11 @@ public static class AnimationCanonicalJson
         if (input.Output.FramesDir is not null)
         {
             w.Name("framesDir").String(input.Output.FramesDir);
+        }
+
+        if (input.Output.LintPath is not null)
+        {
+            w.Name("lintPath").String(input.Output.LintPath);
         }
 
         w.Name("frameHashesPath").String(input.Output.FrameHashesPath);

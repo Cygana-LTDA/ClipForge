@@ -38,6 +38,12 @@ describe('document fixtures', () => {
         const composition = result.composition!;
         assert.ok(composition, 'valid document has a composition');
         assert.equal(composition.durationFrames, fixture.resolved!.durationFrames);
+        const resolved = fixture.resolved!;
+        if (resolved.version !== undefined) assert.equal(composition.version, resolved.version);
+        if ('music' in resolved) assert.deepEqual(composition.music, resolved.music);
+        if ('sonify' in resolved) assert.deepEqual(composition.sonify, resolved.sonify);
+        // A v1 composition keeps its exact v1 shape (no audio keys).
+        if (composition.version === 1) assert.ok(!('music' in composition) && !('sonify' in composition));
         assert.equal(composition.scenes.length, fixture.resolved!.scenes.length);
         fixture.resolved!.scenes.forEach((expected, i) => {
           const scene = composition.scenes[i];

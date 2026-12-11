@@ -25,6 +25,10 @@ export interface ExpectedFixture {
   issues: ExpectedIssue[];
   resolved?: {
     durationFrames: number;
+    /** v2 fixtures: the document version and the resolved audio (compared when present). */
+    version?: number;
+    music?: unknown;
+    sonify?: unknown;
     scenes: { id: string; startFrame: number; endFrame: number; props?: unknown; layers?: { id: string; props: unknown }[] }[];
   };
 }
@@ -65,6 +69,7 @@ export function loadContext(contextFile: string): ValidationContext {
     narrations: raw.narrations,
     assets: raw.assets,
     fonts: raw.fonts,
+    tracks: raw.tracks ?? [],
   };
 }
 

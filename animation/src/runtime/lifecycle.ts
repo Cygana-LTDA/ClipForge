@@ -46,8 +46,9 @@ export function readBoot(value: unknown): ClipforgeBoot | string {
   const boot = value as Partial<ClipforgeBoot>;
   const composition = boot.composition as Partial<ResolvedComposition> | undefined;
   if (!composition || typeof composition !== 'object') return '__clipforgeBoot.composition ausente';
-  if (composition.contract !== 'clipforge.animation-document' || composition.version !== 1) {
-    return '__clipforgeBoot.composition não é clipforge.animation-document v1';
+  // v2 only adds audio (music, sonify), which the page never plays: both versions draw the same way.
+  if (composition.contract !== 'clipforge.animation-document' || (composition.version !== 1 && composition.version !== 2)) {
+    return '__clipforgeBoot.composition não é clipforge.animation-document v1 ou v2';
   }
   if (!Number.isInteger(composition.durationFrames) || (composition.durationFrames as number) < 1) {
     return '__clipforgeBoot.composition.durationFrames inválido';

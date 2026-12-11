@@ -1,0 +1,170 @@
+/**
+ * Pure math of the layout lint: WCAG luminance and contrast, rectangles, safe
+ * areas and line grouping. No DOM, no imports with side effects: the renderer
+ * imports this file in Node and the unit tests run it directly.
+ */
+
+import type { Rect } from './types.ts';
+
+export const FRAME_WIDTH = 1080;
+export const FRAME_HEIGHT = 1920;
+export const FRAME_RECT: Rect = { left: 0, top: 0, right: FRAME_WIDTH, bottom: FRAME_HEIGHT };
+
+/** Margins in layout pixels (docs/motor-animacao.md 6.10). */
+export interface Margins {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** Below it the text is under the platform UI on some network: blocks. */
+export const MINIMUM_MARGINS: Margins = { top: 120, bottom: 340, left: 48, right: 130 };
+/** Ad specs (Meta, Google): critical text outside it is only a warning. */
+export const CONSERVATIVE_MARGINS: Margins = { top: 290, bottom: 680, left: 70, right: 200 };
+/** Captions may go down to y ≈ 1300 before the conservative warning (6.10). */
+export const CAPTION_CONSERVATIVE_MARGINS: Margins = { ...CONSERVATIVE_MARGINS, bottom: FRAME_HEIGHT - 1300 };
+
+/** F1 decision: text below 24 px and strokes below 3 px in 1080 × 1920 block. */
+export const MIN_TEXT_PX = 24;
+export const MIN_STROKE_PX = 3;
+
+/**
+ * WCAG 1.4.3 minimums (4.5:1 normal, 3:1 large) with a warning band of +0.5.
+ * "Large" in WCAG is 18 pt (24 CSS px) or 14 pt bold (18.66 CSS px) as seen.
+ * A 1080-wide frame shown on a ~390 CSS px wide phone is scaled by ~0.36, so
+ * large text in frame pixels is ≥ 66 px, or ≥ 52 px with weight ≥ 700.
+ */
+export const CONTRAST_NORMAL = 4.5;
+export const CONTRAST_LARGE = 3;
+export const CONTRAST_WARNING_BAND = 0.5;
+export const LARGE_TEXT_PX = 66;
+export const LARGE_BOLD_TEXT_PX = 52;
+
+export function isLargeText(fontSize: number, fontWeight: number): boolean {
+  return fontSize >= LARGE_TEXT_PX || (fontSize >= LARGE_BOLD_TEXT_PX && fontWeight >= 700);
+}
+
+export function contrastMinimum(fontSize: number, fontWeight: number): number {
+  return isLargeText(fontSize, fontWeight) ? CONTRAST_LARGE : CONTRAST_NORMAL;
+}
+
+/** sRGB 8-bit channel to linear light (IEC 61966-2-1, the threshold WCAG 2.2 cites). */
+export function channelToLinear(value: number): number {
+  const c = value / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+const LINEAR = Float64Array.from({ length: 256 }, (_, value) => channelToLinear(value));
+
+/** WCAG relative luminance of an 8-bit sRGB color, 0 (black) to 1 (white). */
+export function relativeLuminance(r: number, g: number, b: number): number {
+  return 0.2126 * LINEAR[clampByte(r)] + 0.7152 * LINEAR[clampByte(g)] + 0.0722 * LINEAR[clampByte(b)];
+}
+
+/** WCAG contrast ratio, 1 to 21, symmetric. */
+export function contrastRatio(l1: number, l2: number): number {
+  const light = Math.max(l1, l2);
+  const dark = Math.min(l1, l2);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function clampByte(value: number): number {
+  return value <= 0 ? 0 : value >= 255 ? 255 : Math.round(value);
+}
+
+/** Source-over composite of a color with `alpha` (0–1) on an 8-bit background channel, in sRGB as the browser does. */
+export function composite(foreground: number, alpha: number, background: number): number {
+  return alpha * foreground + (1 - alpha) * background;
+}
+
+/** Contrast of a text color (with alpha) over one background pixel. */
+export function pixelContrast(color: readonly [number, number, number], alpha: number, background: readonly [number, number, number]): number {
+  const fg = relativeLuminance(composite(color[0], alpha, background[0]), composite(color[1], alpha, background[1]), composite(color[2], alpha, background[2]));
+  const bg = relativeLuminance(background[0], background[1], background[2]);
+  return contrastRatio(fg, bg);
+}
+
+/** Value at quantile `q` (0–1) with the lower-rank rule; deterministic for equal inputs. */
+export function quantile(values: ArrayLike<number>, q: number): number {
+  if (values.length === 0) return Number.NaN;
+  const sorted = Array.from(values).sort((a, b) => a - b);
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))));
+  return sorted[index];
+}
+
+export function isEmptyRect(rect: Rect): boolean {
+  return !(rect.right > rect.left && rect.bottom > rect.top);
+}
+
+export function intersect(a: Rect, b: Rect): Rect {
+  return { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
+}
+
+export function union(rects: readonly Rect[]): Rect | null {
+  let result: Rect | null = null;
+  for (const rect of rects) {
+    if (isEmptyRect(rect)) continue;
+    result = result
+      ? { left: Math.min(result.left, rect.left), top: Math.min(result.top, rect.top), right: Math.max(result.right, rect.right), bottom: Math.max(result.bottom, rect.bottom) }
+      : { ...rect };
+  }
+  return result;
+}
+
+/**
+ * How far a box goes past each margin, in pixels (0 when inside). The box is
+ * compared with the frame inset by the margins: `bottom` is how far it goes
+ * below y = 1920 − margins.bottom.
+ */
+export function marginOverrun(box: Rect, margins: Margins): Margins {
+  return {
+    top: Math.max(0, margins.top - box.top),
+    bottom: Math.max(0, box.bottom - (FRAME_HEIGHT - margins.bottom)),
+    left: Math.max(0, margins.left - box.left),
+    right: Math.max(0, box.right - (FRAME_WIDTH - margins.right)),
+  };
+}
+
+export function worstOverrun(overrun: Margins): number {
+  return Math.max(overrun.top, overrun.bottom, overrun.left, overrun.right);
+}
+
+/** Margins actually left by a box: distance from each frame edge. */
+export function marginsOf(box: Rect): Margins {
+  return { top: box.top, bottom: FRAME_HEIGHT - box.bottom, left: box.left, right: FRAME_WIDTH - box.right };
+}
+
+/**
+ * Groups the client rects of a text into rendered lines: a rect joins a line
+ * when its vertical center falls inside the line's span. Inline fragments of
+ * one line (several text nodes, a span) become one box.
+ */
+export function groupLines(rects: readonly Rect[]): Rect[] {
+  const usable = rects.filter((rect) => rect.right - rect.left > 0.5 && rect.bottom - rect.top > 0.5);
+  const sorted = [...usable].sort((a, b) => a.top - b.top || a.left - b.left);
+  const lines: Rect[] = [];
+  for (const rect of sorted) {
+    const center = (rect.top + rect.bottom) / 2;
+    const line = lines.find((candidate) => center >= candidate.top && center <= candidate.bottom);
+    if (line) {
+      line.left = Math.min(line.left, rect.left);
+      line.right = Math.max(line.right, rect.right);
+      line.top = Math.min(line.top, rect.top);
+      line.bottom = Math.max(line.bottom, rect.bottom);
+    } else {
+      lines.push({ ...rect });
+    }
+  }
+  return lines.sort((a, b) => a.top - b.top);
+}
+
+/** Pixels of `rect` outside `clip` (largest per-side amount); 0 when inside. */
+export function clipOverrun(rect: Rect, clip: Rect): number {
+  return Math.max(0, clip.left - rect.left, rect.right - clip.right, clip.top - rect.top, rect.bottom - clip.bottom);
+}
+
+/** Rounds for messages and stable JSON (two decimals). */
+export function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}

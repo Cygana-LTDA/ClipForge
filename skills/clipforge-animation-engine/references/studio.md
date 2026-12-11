@@ -4,7 +4,7 @@ O Studio é a interface do motor de animação no frontend
 (`http://127.0.0.1:5173/animation`). Ele usa só a API local
 (`/api/animation`, veja [`api.md`](api.md)) e os componentes do pacote
 `animation/src`. O documento continua sendo um `clipforge.animation-document`
-v1: tudo o que o Studio faz, um agente também faz pela API, e vice-versa.
+(v2 em documentos novos; v1 abre e salva igual): tudo o que o Studio faz, um agente também faz pela API, e vice-versa.
 
 Código: `frontend/src/animation/`. Rota registrada em
 `frontend/src/navigation.ts` e `frontend/src/Workspace.tsx`.
@@ -24,7 +24,8 @@ Código: `frontend/src/animation/`. Rota registrada em
 | Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 290, base 680, esquerda 70, direita 200; aviso), com a linha de legenda em y≈1300. |
 | Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
 | Validação e lint | Validador TypeScript do pacote a cada edição; "Validar na API" roda o validador em C#; a recusa 422 ao salvar aparece igual. Clicar numa issue foca o campo do `path`. |
-| Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. |
+| Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. Se a entrega voltar 422 `animation.lint_blocking`, o cartão lista as issues do lint (código, path, mensagem, dica, quadro). |
+| Lint de layout | "Rodar lint" chama `POST …/revisions/{rev}/lint` ([`lint.md`](lint.md)) na revisão aberta: estado de carregamento (~1 min), falha, contagem de erros e avisos, se bloqueia a entrega, e as issues com o quadro da pior ocorrência. Clicar numa issue foca o campo do `path`. |
 | Pontos de aprovação | Roteiro, voz, primeiro corte e final, como marcadores **locais** (localStorage deste navegador). |
 
 ## Regras que o Studio respeita
@@ -91,9 +92,8 @@ quadro: no Studio, o campo "Quadro" do Player leva direto a ele.
 - Narração: o validador local não enxerga transcrições nem revisões de
   narração. Documentos com `audio.narration` ou cenas por palavras precisam de
   "Validar na API"; o Player usa a composição devolvida pela API nesse caso.
-- O lint de layout no navegador (texto fora da área segura, contraste, estouro,
-  flash, trecho estático) ainda não existe: confira com as guias e com a
-  comparação de PNG.
+- O lint de layout mede a revisão **salva**, não o texto do editor; o Studio
+  não roda o lint sozinho (só pelo botão ou na recusa da entrega).
 - A comparação "Diferença" é visual (modo de mesclagem); o Studio não calcula
   uma diferença numérica de pixels.
 - Os pontos de aprovação são locais ao navegador; não há rota de aprovação na

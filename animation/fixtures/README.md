@@ -1,7 +1,7 @@
 # Fixtures dos contratos do motor de animação
 
-Fixtures compartilhadas de `clipforge.animation-document` v1,
-`clipforge.animation-manifest` v1 e `clipforge.animation-render-input` v1. A
+Fixtures compartilhadas de `clipforge.animation-document` v2 (e v1),
+`clipforge.animation-manifest` v1 e `clipforge.animation-render-input` v2 (e v1). A
 especificação normativa está em `docs/index.html`, seção "Contratos
 versionados › Motor de animação".
 
@@ -21,14 +21,15 @@ e atualize as fixtures e os dois validadores juntos.
 | `transcripts/` | Revisão de transcrição de teste: o JSON bruto do worker (`narration-short.whisper.json`), o snapshot que o Core recebe (`narration-short.snapshot.json`) e um snapshot legado sem palavras. |
 | `documents/valid/` | Documentos válidos. O `*.expected.json` traz os avisos e a resolução esperada. |
 | `documents/invalid/` | Documentos inválidos. O `*.expected.json` traz os erros esperados. |
-| `render-input/` | Um exemplo válido de entrada do renderer por perfil: `draft.json`, `delivery.json` e `frame.json`. |
+| `render-input/` | Um exemplo válido de entrada do renderer (v2) por perfil: `draft.json`, `delivery.json` (com `audio.mix`), `frame.json` e `lint.json` (perfil `lint`, com `frames` igual às amostras de `AnimationLint.SampleFrames` para `documents/valid/all-prop-types.json`); `compat/delivery-v1.json` é uma entrada v1 com `audio.narration`, que o renderer ainda aceita. |
+| `sonify/score.json` | Paridade do Sonify: uma composição mínima (a sequência da demo DataSound e duas cenas `data-sound.metric`) e os níveis por quadro esperados nas escalas `series` e `screen`. O `sonify.ts` e o `AnimationSonify` em C# precisam reproduzir os mesmos segmentos. |
 
 ## Como o harness roda uma fixture de documento
 
 1. Leia o `*.expected.json`. `document` é o arquivo do documento e `context` é o
    contexto, ambos relativos ao próprio `*.expected.json`.
 2. Carregue o contexto. `manifestFile` e `transcriptFiles` são relativos ao
-   arquivo de contexto. Os demais campos (`narrations`, `assets`, `fonts`) vêm
+   arquivo de contexto. Os demais campos (`narrations`, `assets`, `fonts`, `tracks`) vêm
    embutidos. Esse arquivo é um formato do harness, não um contrato público; a
    API monta o mesmo contexto a partir do banco e do disco.
 3. Leia o documento como **texto UTF-8** e chame a entrada por texto do
@@ -45,7 +46,9 @@ e atualize as fixtures e os dois validadores juntos.
    com os defaults aplicados (cena de template) ou `layers[].id` e
    `layers[].props` (cena de camadas). Compare `props` por igualdade de valor
    JSON; a ordem das chaves não importa. O documento armazenado continua como
-   foi escrito: os defaults só aparecem na composição.
+   foi escrito: os defaults só aparecem na composição. Nas fixtures v2,
+   `resolved` traz também `version`, `music` e `sonify` da composição; uma
+   composição v1 não pode ter essas chaves.
 
 As fixtures de manifesto (`manifest/invalid/*.expected.json`) seguem as mesmas
 regras, com `manifest` no lugar de `document` e sem contexto. O manifesto de
@@ -69,6 +72,10 @@ SHA-256 reais dos arquivos de fixture correspondentes.
   uma transcrição `d1000000-…-03` que não existe no contexto) e
   `c1000000-…-05` (`transcriptRevisionId: null`: o áudio ainda não foi
   transcrito, caso `audio.narration.transcript_missing`).
+- Faixas do catálogo (`tracks`, documento v2): `trilha-teste-01` (aplicável,
+  60 s), `trilha-curta` (aplicável, 5 s, para `start_after_end` e
+  `ends_early`), `trilha-sem-licenca` (não aplicável) e `trilha-sem-duracao`
+  (aplicável, sem duração medida).
 - Assets: `e1000000-…-01` imagem, `e1000000-…-02` vídeo, `e1000000-…-03` áudio.
 - Fontes: só o `Exo2-VF.ttf` do kit Pixel está no contexto. A marca
   `test-missing-font` aponta uma fonte que não está, para o caso

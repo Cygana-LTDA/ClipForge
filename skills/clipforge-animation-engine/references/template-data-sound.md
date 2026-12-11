@@ -97,7 +97,7 @@ reais e não podem ir para publicação). Resumo do formato:
 
 ```json
 {
-  "contract": "clipforge.animation-document", "version": 1,
+  "contract": "clipforge.animation-document", "version": 2,
   "width": 1080, "height": 1920, "fps": 30, "brand": "pixel",
   "data": [
     { "id": "population", "label": "World population", "unit": "people", "curve": "linear",
@@ -139,5 +139,23 @@ A mesma métrica como cena própria:
   olhar. Sem navegador instalado, o teste é pulado. O harness pega o lock de
   render pesado (`%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`)
   só enquanto o navegador está aberto.
-- Áudio (Sonify) e o lint de layout no navegador ainda não fazem parte destes
-  templates.
+- Ouvir: com `audio.sonify` (documento v2), cada métrica soa um tom que segue
+  a cabeça da linha e recomeça no corte. O demo
+  `animation/examples/data-sound-demo-sonify.json` é o mesmo documento com
+  Sonify ligado; renderize um `draft` e ouça.
+
+## Sonify (opcional, documento v2)
+
+```json
+"version": 2,
+"audio": { "sonify": { "enabled": true, "waveform": "triangle" } }
+```
+
+- O nível de cada quadro vem da mesma conta do gráfico (cabeça da linha,
+  pausa de 4 quadros no fim, degraus com antecipação). Com `scale: "series"`
+  (padrão), o tom sobe e desce com o valor; `scale: "screen"` segue a altura
+  desenhada, que fica no topo enquanto a série só sobe.
+- Na sequência, cada fatia da métrica é um trecho próprio; o corte reinicia o
+  tom com fade curto, sem clique.
+- Faixa padrão 220–880 Hz (duas oitavas). Parâmetros, música e mix em
+  [`audio.md`](audio.md).

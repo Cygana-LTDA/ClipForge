@@ -11,7 +11,7 @@ import {
   assertPageHealthy, buildBoot, captureFrame, guardPage, launchBrowser, loadRuntime, openPage, probeBrowser, seekFrame,
 } from './browser.mjs';
 import { RenderError, untrustedTail } from './errors.mjs';
-import { concatArgs, concatList, muxArgs, parseProbe, probeArgs, probeMismatches, FPS } from './ffmpeg.mjs';
+import { audioTrack, concatArgs, concatList, muxArgs, parseProbe, probeArgs, probeMismatches, FPS } from './ffmpeg.mjs';
 import { chromiumArgs } from './flags.mjs';
 import { checkGpu } from './gpu.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
@@ -36,6 +36,11 @@ export async function render(input, { protocol, cleanup, signal, forceFallback =
   signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const job = prepare(input, cleanup);
+    if (input.profile === 'lint') {
+      // Loaded on demand: the lint analyzers are TypeScript modules (lib/lint.mjs).
+      const { renderLint } = await import('./lint.mjs');
+      return await renderLint(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, rendererVersion, startedAt, now });
+    }
     return input.profile === 'frame'
       ? await renderFrames(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, rendererVersion, startedAt, now })
       : await renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, rendererVersion, startedAt, now });
@@ -58,11 +63,13 @@ function prepare(input, cleanup) {
     frameHashesPath: cleanup.trackPath(input.output.frameHashesPath),
   };
   if (input.profile === 'frame') job.framesDir = cleanup.trackPath(input.output.framesDir);
+  else if (input.profile === 'lint') job.lintPath = cleanup.trackPath(input.output.lintPath);
   else job.partialPath = cleanup.trackPath(input.output.partialPath);
   return job;
 }
 
-function captureSettings(input) {
+// Exported for the lint profile (lib/lint.mjs), which reuses the browser setup.
+export function captureSettings(input) {
   const capture = input.capture;
   return { format: capture.format, quality: capture.quality, deviceScaleFactor: capture.deviceScaleFactor, width: capture.outputWidth, height: capture.outputHeight };
 }
@@ -70,7 +77,7 @@ function captureSettings(input) {
 // Launches `count` browsers, checks version and GPU in each and probes
 // beginFrame. If any probe fails the whole render switches to the fallback
 // method (one method per render, reported in `started` and `result`).
-async function startBrowsers(input, job, count, { cleanup, protocol, ctx, forceFallback }) {
+export async function startBrowsers(input, job, count, { cleanup, protocol, ctx, forceFallback }) {
   const settings = captureSettings(input);
   const gpu = input.browser.gpu;
   const launchAll = async (beginFrame, tag) => {
@@ -124,7 +131,7 @@ async function startBrowsers(input, job, count, { cleanup, protocol, ctx, forceF
   return { ...(await launchAll(false, 'f')), method: input.capture.fallback };
 }
 
-function environmentOf(input, { args, gpuRenderer, ffmpeg, rendererVersion }) {
+export function environmentOf(input, { args, gpuRenderer, ffmpeg, rendererVersion }) {
   return {
     renderer: rendererVersion,
     manifestSha256: input.composition.manifestSha256,
@@ -140,7 +147,7 @@ function environmentOf(input, { args, gpuRenderer, ffmpeg, rendererVersion }) {
   };
 }
 
-async function writeFrameHashes(input, job, environment, frames) {
+export async function writeFrameHashes(input, job, environment, frames) {
   const document = {
     revisionId: input.revisionId,
     documentSha256: input.composition.documentSha256,
@@ -154,7 +161,7 @@ async function writeFrameHashes(input, job, environment, frames) {
 
 // Opens a fresh page with the runtime ready. A fresh page per chunk keeps each
 // frame's history a function of the static plan (#animacao-determinismo).
-async function openRuntimePage(input, browser, method, where) {
+export async function openRuntimePage(input, browser, method, where) {
   const beginFrame = method === 'beginFrame';
   const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor });
   const state = await guardPage(session, input.allowedRoots);
@@ -162,7 +169,7 @@ async function openRuntimePage(input, browser, method, where) {
   return { page, session, state };
 }
 
-function startWatchdog(activity, abortWith) {
+export function startWatchdog(activity, abortWith) {
   const timer = setInterval(() => {
     const time = Date.now();
     activity.forEach((last, worker) => {
@@ -256,9 +263,9 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
 
   if (hasAudio) {
     protocol.phase('mux');
-    const mux = await runProcess(ffmpeg, muxArgs({ video: concatOutput, narration: input.audio.narration.path, durationSeconds: durationFrames / FPS, profile: input.profile, output: job.partialPath }), { cleanup, timeoutMs: 300_000 });
+    const mux = await runProcess(ffmpeg, muxArgs({ video: concatOutput, audio: audioTrack(input.audio).path, durationSeconds: durationFrames / FPS, profile: input.profile, output: job.partialPath }), { cleanup, timeoutMs: 300_000 });
     if (ctx.aborted) throw ctx.aborted;
-    if (mux.code !== 0) throw new RenderError('render.encoder_failed', 'FFmpeg falhou ao acrescentar a narração (código ' + mux.code + ').', { detail: { phase: 'mux', stderr: untrustedTail(mux.stderr) } });
+    if (mux.code !== 0) throw new RenderError('render.encoder_failed', 'FFmpeg falhou ao acrescentar o áudio (código ' + mux.code + ').', { detail: { phase: 'mux', stderr: untrustedTail(mux.stderr) } });
   }
 
   // Self-check with the API's own probe rules, so a bad partial fails here

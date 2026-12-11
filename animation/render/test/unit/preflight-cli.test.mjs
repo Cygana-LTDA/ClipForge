@@ -39,7 +39,7 @@ async function setup(name) {
   input.browser.sha256 = sha('browser-bytes');
   input.ffmpeg.executablePath = files.ffmpeg[0];
   for (const font of input.fonts) Object.assign(font, { path: files.font[0], sha256: sha('font-bytes') });
-  input.audio.narration = { path: files.narration[0], sha256: sha('wav-bytes'), durationSeconds: 9 };
+  input.audio.mix = { path: files.narration[0], sha256: sha('wav-bytes'), durationSeconds: 9 };
   input.allowedRoots = [dirs.runtime, dirs.fonts, dirs.audio];
   input.workDir = dirs.work;
   input.output = { partialPath: path.join(dirs.work, 'partial.mp4'), finalPath: path.join(base, 'animation.mp4'), frameHashesPath: path.join(dirs.work, 'frame-hashes.json') };
@@ -87,10 +87,20 @@ test('fonte fora das raízes, ausente ou com outro hash', async () => {
   await rejectsWith(checkInputFiles(missing.input), 'render.font_missing');
 });
 
-test('narração ou asset ausente', async () => {
+test('mix de áudio, narração (v1) ou asset ausente', async () => {
   const { input, dirs } = await setup('asset');
-  input.audio.narration.path = path.join(dirs.audio, 'none.wav');
+  input.audio.mix.path = path.join(dirs.audio, 'none.wav');
   await rejectsWith(checkInputFiles(input), 'render.asset_missing');
+  const changed = await setup('mix-hash');
+  changed.input.audio.mix.sha256 = sha('other');
+  await rejectsWith(checkInputFiles(changed.input), 'render.asset_missing');
+  const outside = await setup('mix-outside');
+  outside.input.allowedRoots = [outside.dirs.runtime, outside.dirs.fonts];
+  await rejectsWith(checkInputFiles(outside.input), 'render.path_outside_roots');
+  const v1 = await setup('narration-v1');
+  v1.input.version = 1;
+  v1.input.audio = { narration: { path: path.join(v1.dirs.audio, 'none.wav'), sha256: sha('wav-bytes'), durationSeconds: 9 } };
+  await rejectsWith(checkInputFiles(v1.input), 'render.asset_missing');
   const image = await setup('asset-image');
   image.input.assets = [{ assetId: 'e1000000-0000-4000-8000-000000000001', kind: 'image', path: path.join(image.dirs.fonts, 'img.png'), sha256: sha('png') }];
   await rejectsWith(checkInputFiles(image.input), 'render.asset_missing');

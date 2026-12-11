@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  COLOR_FILTER, COLOR_TAGS, audioArgs, chunkEncodeArgs, codecArgs, concatArgs, concatList, encoderProbeArgs, formatSeconds,
+  COLOR_FILTER, COLOR_TAGS, audioArgs, audioTrack, chunkEncodeArgs, codecArgs, concatArgs, concatList, encoderProbeArgs, formatSeconds,
   muxArgs, parseFfmpegVersion, parseProbe, probeMismatches,
 } from '../../lib/ffmpeg.mjs';
 
@@ -65,9 +65,10 @@ test('concat por cópia; faststart só quando é a saída final', () => {
   assert.ok(!concatArgs({ list: 'l.txt', output: 'v.mp4', faststart: false }).includes('-movflags'));
 });
 
-test('mux: narração do quadro 0 cortada na duração, AAC 48 kHz estéreo por perfil', () => {
-  const args = muxArgs({ video: 'v.mp4', narration: 'n.wav', durationSeconds: 9, profile: 'delivery', output: 'p.mp4' });
-  assert.equal(args.slice(args.indexOf('-t'), args.indexOf('-t') + 4).join(' '), '-t 9 -i n.wav');
+test('mux: áudio do quadro 0 cortado na duração, AAC 48 kHz estéreo por perfil', () => {
+  const args = muxArgs({ video: 'v.mp4', audio: 'mix.wav', durationSeconds: 9, profile: 'delivery', output: 'p.mp4' });
+  assert.equal(args.slice(args.indexOf('-t'), args.indexOf('-t') + 4).join(' '), '-t 9 -i mix.wav');
+  assert.equal(valueAfter(args, '-profile:a'), 'aac_low');
   assert.equal(valueAfter(args, '-c:v'), 'copy');
   assert.equal(valueAfter(args, '-b:a'), '320k');
   assert.equal(valueAfter(args, '-ar'), '48000');
@@ -76,6 +77,14 @@ test('mux: narração do quadro 0 cortada na duração, AAC 48 kHz estéreo por 
   assert.equal(valueAfter(audioArgs('draft'), '-b:a'), '128k');
   assert.equal(formatSeconds(270 / 30), '9');
   assert.equal(formatSeconds(271 / 30), '9.033333');
+});
+
+test('a faixa de áudio é o mix da v2 ou a narração da v1', () => {
+  const mix = { path: 'C:/a/mix.wav', sha256: 'a'.repeat(64), durationSeconds: 9 };
+  const narration = { path: 'C:/a/n.wav', sha256: 'b'.repeat(64), durationSeconds: 9 };
+  assert.equal(audioTrack({ mix }), mix);
+  assert.equal(audioTrack({ narration }), narration);
+  assert.equal(audioTrack(null), null);
 });
 
 test('versão do FFmpeg', () => {

@@ -1,0 +1,33 @@
+{
+  "document": "v2-music-field-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "Erros de campo em music são todos reportados e suprimem a busca da faixa.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.string_length",
+      "path": "/audio/music/trackId"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/audio/music/volume"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/music/duckUnderSpeech"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/audio/music/startSeconds"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/music/loop"
+    }
+  ]
+}

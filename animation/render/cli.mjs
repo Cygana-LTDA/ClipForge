@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ClipForge animation renderer (clipforge.animation-render-input v1).
+// ClipForge animation renderer (clipforge.animation-render-input; profiles draft, delivery, frame and lint).
 //
 //   node animation/render/cli.mjs --input <render-input.json> [options]
 //   node animation/render/cli.mjs <render-input.json>            (API form)
@@ -77,13 +77,14 @@ function dryRunResult(input, version) {
   const result = {
     status: 'dry-run',
     profile: input.profile,
-    frames: input.profile === 'frame' ? input.frames.length : input.composition.durationFrames,
+    frames: input.profile === 'frame' ? input.frames.length : input.profile === 'lint' ? input.frames.length + input.composition.durationFrames : input.composition.durationFrames,
     renderer: version,
     flags: chromiumArgs({ gpuMode: gpu.mode, adapterLuid: gpu.adapterLuid, beginFrame: input.capture.method === 'beginFrame', deviceScaleFactor: input.capture.deviceScaleFactor }),
     encoderPreference: input.encoder?.preference ?? null,
     audio: input.audio !== null,
   };
   if (input.profile === 'frame') result.requestedFrames = input.frames;
+  else if (input.profile === 'lint') result.lint = { layoutFrames: input.frames, motionFrames: input.composition.durationFrames, motionDeviceScaleFactor: 0.25 };
   else result.workers = Array.from({ length: input.plan.workers }, (_, worker) => ({ worker, chunks: chunksForWorker(input.plan, worker) }));
   return result;
 }

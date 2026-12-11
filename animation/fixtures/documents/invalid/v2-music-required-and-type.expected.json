@@ -1,0 +1,18 @@
+{
+  "document": "v2-music-required-and-type.json",
+  "context": "../../context/default.context.json",
+  "note": "trackId ausente; volume como texto é schema.type.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/audio/music/trackId"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/music/volume"
+    }
+  ]
+}

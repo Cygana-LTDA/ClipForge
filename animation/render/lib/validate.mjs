@@ -1,6 +1,10 @@
-// Structural validation of clipforge.animation-render-input v1
-// (docs/index.html#animacao-render-input). Pure: no filesystem access; the
-// existence, hash and emptiness checks live in preflight.mjs.
+// Structural validation of clipforge.animation-render-input v2, and v1 for
+// compatibility (docs/index.html#animacao-render-input). Pure: no filesystem
+// access; the existence, hash and emptiness checks live in preflight.mjs.
+//
+// v1 and v2 differ only in `audio`: v1 = { narration } (the narration WAV,
+// muxed as is), v2 = { mix } (the final mix the API built: narration, music and
+// Sonify at the loudness target). The API writes v2; v1 inputs still render.
 //
 // Rules: closed objects (an unknown property is an error), `null` never means
 // "absent", nothing is repaired or defaulted. Every issue carries a JSON path
@@ -10,9 +14,12 @@ import { isFilesystemRoot, isInside, isStrictAbsolute, samePath } from './paths.
 import { videoPlanIssues } from './plan.mjs';
 
 export const CONTRACT = 'clipforge.animation-render-input';
-export const VERSION = 1;
-export const PROFILES = Object.freeze(['draft', 'delivery', 'frame']);
+export const VERSION = 2;
+export const VERSIONS = Object.freeze([1, 2]);
+export const PROFILES = Object.freeze(['draft', 'delivery', 'frame', 'lint']);
 export const MAX_REQUESTED_FRAMES = 32;
+// Profiles without video: no job, no plan, no encoder, no audio (frame PNGs and the layout lint).
+const STILL_PROFILES = Object.freeze(['frame', 'lint']);
 // 120 scenes x 5400 frames is the document maximum (animation-document v1).
 export const MAX_DURATION_FRAMES = 120 * 5400;
 
@@ -22,6 +29,8 @@ export const PROFILE_CAPTURE = Object.freeze({
   draft: { format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
   delivery: { format: 'jpeg', quality: 92, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
   frame: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  // Layout pass of the lint; the motion pass runs at a fixed 0.25 scale (lib/lint.mjs).
+  lint: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,8 +99,8 @@ export function validateRenderInput(input) {
   }
   // A different contract or version ends validation with a single issue: the
   // rest of the object follows rules this renderer does not know.
-  if (input.contract !== CONTRACT || input.version !== VERSION) {
-    return result({ list: [{ path: input.contract !== CONTRACT ? '$.contract' : '$.version', message: 'este renderer lê só ' + CONTRACT + ' v' + VERSION + '; recebido ' + describe(input.contract) + ' v' + describe(input.version) }] });
+  if (input.contract !== CONTRACT || !VERSIONS.includes(input.version)) {
+    return result({ list: [{ path: input.contract !== CONTRACT ? '$.contract' : '$.version', message: 'este renderer lê só ' + CONTRACT + ' v' + VERSIONS.join(' e v') + '; recebido ' + describe(input.contract) + ' v' + describe(input.version) }] });
   }
 
   const profile = input.profile;
@@ -99,9 +108,9 @@ export function validateRenderInput(input) {
     issues.add('$.profile', 'precisa ser um de ' + PROFILES.join(', ') + '; recebido ' + describe(profile));
     return result(issues);
   }
-  const isFrame = profile === 'frame';
+  const isFrame = STILL_PROFILES.includes(profile);
 
-  if (isFrame) exact(issues, input.jobId, '$.jobId', null, ' no perfil frame');
+  if (isFrame) exact(issues, input.jobId, '$.jobId', null, ' no perfil ' + profile);
   else uuid(issues, input.jobId, '$.jobId');
   uuid(issues, input.projectId, '$.projectId');
   uuid(issues, input.revisionId, '$.revisionId');
@@ -118,8 +127,8 @@ export function validateRenderInput(input) {
   plan(issues, input, durationFrames);
   frames(issues, input, durationFrames);
   encoder(issues, input.encoder, isFrame);
-  audio(issues, input.audio, isFrame);
-  output(issues, input.output, isFrame, workDirValid ? input.workDir : null);
+  audio(issues, input.audio, isFrame, input.version, durationFrames);
+  output(issues, input.output, isFrame, workDirValid ? input.workDir : null, profile);
   if (rootsValid && workDirValid && input.allowedRoots.some(root => isInside(root, input.workDir) || isInside(input.workDir, root))) {
     // The page may read allowed roots; letting it read the folder where
     // captures and chunks are written would let a render read its own output.
@@ -141,7 +150,8 @@ function composition(issues, value, revisionId) {
     return null;
   }
   exact(issues, value.contract, '$.composition.contract', 'clipforge.animation-document');
-  exact(issues, value.version, '$.composition.version', 1);
+  // Document v2 only adds audio, which the API mixes before the render; the page draws v1 and v2 the same way.
+  if (value.version !== 1 && value.version !== 2) issues.add('$.composition.version', 'esperado 1 ou 2; recebido ' + describe(value.version));
   if (typeof value.revisionId !== 'string' || typeof revisionId !== 'string' || value.revisionId.toLowerCase() !== revisionId.toLowerCase()) {
     issues.add('$.composition.revisionId', 'precisa ser igual a $.revisionId (' + describe(revisionId) + '); recebido ' + describe(value.revisionId));
   }
@@ -267,10 +277,10 @@ function capture(issues, value, profile) {
 function plan(issues, input, durationFrames) {
   const value = input.plan;
   if (!closed(issues, value, '$.plan', ['workers', 'chunkFrames', 'chunks'])) return;
-  if (input.profile === 'frame') {
-    exact(issues, value.workers, '$.plan.workers', 1, ' no perfil frame');
-    exact(issues, value.chunkFrames, '$.plan.chunkFrames', null, ' no perfil frame');
-    if (!Array.isArray(value.chunks) || value.chunks.length !== 0) issues.add('$.plan.chunks', 'precisa ser lista vazia no perfil frame; recebido ' + describe(value.chunks));
+  if (STILL_PROFILES.includes(input.profile)) {
+    exact(issues, value.workers, '$.plan.workers', 1, ' no perfil ' + input.profile);
+    exact(issues, value.chunkFrames, '$.plan.chunkFrames', null, ' no perfil ' + input.profile);
+    if (!Array.isArray(value.chunks) || value.chunks.length !== 0) issues.add('$.plan.chunks', 'precisa ser lista vazia no perfil ' + input.profile + '; recebido ' + describe(value.chunks));
     return;
   }
   if (durationFrames === null) return; // already reported on the composition
@@ -278,13 +288,15 @@ function plan(issues, input, durationFrames) {
 }
 
 function frames(issues, input, durationFrames) {
-  if (input.profile !== 'frame') {
-    if ('frames' in input) issues.add('$.frames', 'só existe no perfil frame');
+  if (!STILL_PROFILES.includes(input.profile)) {
+    if ('frames' in input) issues.add('$.frames', 'só existe no perfil frame ou no perfil lint');
     return;
   }
   const value = input.frames;
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_REQUESTED_FRAMES) {
-    issues.add('$.frames', 'precisa ser lista de 1 a ' + MAX_REQUESTED_FRAMES + ' quadros; recebido ' + describe(value));
+  // lint: the layout samples the API chose; at most one per frame of the document.
+  const max = input.profile === 'lint' ? (durationFrames ?? MAX_DURATION_FRAMES) : MAX_REQUESTED_FRAMES;
+  if (!Array.isArray(value) || value.length < 1 || value.length > max) {
+    issues.add('$.frames', 'precisa ser lista de 1 a ' + max + ' quadros no perfil ' + input.profile + '; recebido ' + describe(value));
     return;
   }
   value.forEach((frame, index) => {
@@ -299,7 +311,7 @@ function frames(issues, input, durationFrames) {
 
 function encoder(issues, value, isFrame) {
   if (isFrame) {
-    exact(issues, value, '$.encoder', null, ' no perfil frame');
+    exact(issues, value, '$.encoder', null, ' nos perfis frame e lint');
     return;
   }
   if (!closed(issues, value, '$.encoder', ['preference'])) return;
@@ -309,26 +321,31 @@ function encoder(issues, value, isFrame) {
   }
 }
 
-function audio(issues, value, isFrame) {
+function audio(issues, value, isFrame, version, durationFrames) {
   if (value === null) return;
   if (isFrame) {
-    issues.add('$.audio', 'precisa ser null no perfil frame');
+    issues.add('$.audio', 'precisa ser null nos perfis frame e lint');
     return;
   }
-  if (!closed(issues, value, '$.audio', ['narration'])) return;
-  const narration = value.narration;
-  if (!closed(issues, narration, '$.audio.narration', ['path', 'sha256', 'durationSeconds'])) return;
-  absolute(issues, narration.path, '$.audio.narration.path');
-  sha(issues, narration.sha256, '$.audio.narration.sha256');
-  if (typeof narration.durationSeconds !== 'number' || !Number.isFinite(narration.durationSeconds) || narration.durationSeconds <= 0) {
-    issues.add('$.audio.narration.durationSeconds', 'precisa ser número finito maior que zero; recebido ' + describe(narration.durationSeconds));
+  const key = version === 1 ? 'narration' : 'mix';
+  if (!closed(issues, value, '$.audio', [key])) return;
+  const track = value[key];
+  const at = '$.audio.' + key;
+  if (!closed(issues, track, at, ['path', 'sha256', 'durationSeconds'])) return;
+  absolute(issues, track.path, at + '.path', version === 1 ? undefined : '.wav');
+  sha(issues, track.sha256, at + '.sha256');
+  if (typeof track.durationSeconds !== 'number' || !Number.isFinite(track.durationSeconds) || track.durationSeconds <= 0) {
+    issues.add(at + '.durationSeconds', 'precisa ser número finito maior que zero; recebido ' + describe(track.durationSeconds));
+  } else if (version !== 1 && durationFrames !== null && Math.abs(track.durationSeconds - durationFrames / 30) > 1e-6) {
+    // The mix is built to the exact document length; another length means the API mixed another revision.
+    issues.add(at + '.durationSeconds', 'precisa ser durationFrames / 30 = ' + durationFrames / 30 + ' (o mix tem a duração exata do documento); recebido ' + describe(track.durationSeconds));
   }
 }
 
 // Write paths stay inside workDir: the API deletes workDir on cancellation, so
 // nothing the renderer writes can outlive a killed process elsewhere.
-function output(issues, value, isFrame, workDir) {
-  const keys = isFrame ? ['framesDir', 'frameHashesPath'] : ['partialPath', 'finalPath', 'frameHashesPath'];
+function output(issues, value, isFrame, workDir, profile) {
+  const keys = profile === 'lint' ? ['lintPath', 'frameHashesPath'] : isFrame ? ['framesDir', 'frameHashesPath'] : ['partialPath', 'finalPath', 'frameHashesPath'];
   if (!closed(issues, value, '$.output', keys)) return;
   const inWork = (key, extension) => {
     const at = '$.output.' + key;
@@ -338,6 +355,14 @@ function output(issues, value, isFrame, workDir) {
       issues.add(at, 'não pode usar workDir/chunks nem workDir/.renderer, reservados aos arquivos temporários do renderer');
     }
   };
+  if (profile === 'lint') {
+    inWork('lintPath', '.json');
+    inWork('frameHashesPath', '.json');
+    if (isStrictAbsolute(value.lintPath) && isStrictAbsolute(value.frameHashesPath) && samePath(value.lintPath, value.frameHashesPath)) {
+      issues.add('$.output.frameHashesPath', 'precisa ser diferente de lintPath');
+    }
+    return;
+  }
   if (isFrame) {
     inWork('framesDir');
     inWork('frameHashesPath', '.json');

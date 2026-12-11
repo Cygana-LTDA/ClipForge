@@ -12,10 +12,14 @@ namespace ClipForge.Api.Services.Animation;
 internal sealed record AnimationRenderRequest(Guid ProjectId, Guid RevisionId, string Profile, DateTimeOffset CreatedAt);
 internal sealed record AnimationRenderPointer(Guid JobId);
 
-/// <summary>Written next to the promoted MP4: the probe that admitted it and what the renderer reported.</summary>
+/// <summary>
+/// Written next to the promoted MP4: the probe that admitted it, what the renderer reported and, when the document has
+/// audio, the sources and loudness of the mix (<see cref="Audio"/>; null for renders without audio and older results).
+/// </summary>
 public sealed record AnimationRenderOutcome(
     string Profile, int DurationFrames, string Sha256, long Bytes, AnimationProbeResult Probe, string? Encoder, string? CaptureMethod,
-    long? ElapsedMs, JsonNode? Environment, IReadOnlyList<AnimationRenderWarning> Warnings, DateTimeOffset CompletedAt);
+    long? ElapsedMs, JsonNode? Environment, IReadOnlyList<AnimationRenderWarning> Warnings, DateTimeOffset CompletedAt,
+    AnimationMixReport? Audio = null);
 
 /// <summary>Why a render or a frame request failed, as an agent needs it: stable code, exit code and bounded diagnostics.</summary>
 public sealed record AnimationRenderFailure(
@@ -49,10 +53,14 @@ public sealed record AnimationSheetTile(int Frame, int SceneIndex, string SceneN
 /// <para>Cancellation closes the renderer's stdin (<c>--watch-stdin</c>) so it stops its headless-shell workers and
 /// FFmpeg, with a process-tree kill as the fallback (<see cref="AnimationRendererProcess"/>); the API then deletes
 /// <c>work/</c> in every case, so nothing depends on the renderer cleaning up after a hard kill.</para>
+/// <para>Audio: when the document has narration, music or Sonify, the API builds the final mix in <c>audio/</c>
+/// (<see cref="AnimationAudioMixer"/>) before starting the renderer and hands it over as <c>audio.mix</c> of the
+/// render input (v2); <c>audio/</c> is deleted together with <c>work/</c>.</para>
 /// </remarks>
-public sealed class AnimationRendering(AnimationStore store, AnimationTools tools, IDbContextFactory<AppDbContext> factory,
+public sealed partial class AnimationRendering(AnimationStore store, AnimationTools tools, IDbContextFactory<AppDbContext> factory,
     IExternalProcessRunner processes, IAnimationRendererProcess renderer, DownloadProgressStore progress)
 {
+    private readonly AnimationAudioMixer mixer = new(processes);
     public const int MaxFramesPerRequest = 32;
     public const int MaxContactSheetTiles = 48;
     public const int MaxContactSheetSamples = 24;
@@ -77,6 +85,9 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
         if (!IsVideoProfile(profile))
             throw new ArgumentException("Use o perfil draft (720 × 1280) ou delivery (1080 × 1920). Quadros avulsos usam o endpoint de frames.");
         var revision = await store.LoadValidatedAsync(projectId, revisionId, ct);
+        // Lint gate (AnimationRendering.Lint.cs): a new delivery job needs a lint without errors (422 otherwise); a job
+        // that already exists is returned below as is. Runs before _requests: a first lint takes tens of seconds.
+        await RequireLintAsync(projectId, revisionId, profile, ct);
         await _requests.WaitAsync(ct);
         try
         {
@@ -93,7 +104,9 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
             // Request, render input and pointer exist before the job row: a worker never finds a job without its files.
             // A dangling pointer after a failed DB write names no job and is replaced on the next request.
             await AnimationStore.WriteAsync(Request(next.Id), new AnimationRenderRequest(projectId, revisionId, profile, DateTimeOffset.UtcNow), ct);
-            await WriteInputAsync(next.Id, revision, profile, environment, ct);
+            // Provisional input: the GPU LUID, the bundle and the audio mix (audio stays null here) are resolved again when
+            // the job runs, and ProcessAsync rewrites the file before the renderer reads it.
+            await WriteInputAsync(next.Id, revision, profile, environment, null, ct);
             await AnimationStore.WriteAsync(pointer, new AnimationRenderPointer(next.Id), ct);
             db.Jobs.Add(next);
             await db.SaveChangesAsync(ct);
@@ -109,15 +122,25 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
             ?? throw new InvalidOperationException("Pedido de render de animação não encontrado.");
         if (File.Exists(Output(jobId)) && File.Exists(Outcome(jobId))) return; // restart after the atomic promotion
         var work = WorkDirectory(jobId);
+        var audio = AudioDirectory(jobId);
         try
         {
-            progress.Set(jobId, new("preparing", 5, null, null, null, null));
+            progress.Set(jobId, new("preparing", 2, null, null, null, null));
             var revision = await store.LoadValidatedAsync(request.ProjectId, request.RevisionId, ct);
             // The input is written again: the GPU LUID changes at every boot and the bundle may have been rebuilt
             // since the job was created. The plan and the composition depend only on the revision.
             var environment = await tools.ResolveAsync(ct);
             await ResetDirectoryAsync(work);
-            var input = await WriteInputAsync(jobId, revision, request.Profile, environment, ct);
+            await ResetDirectoryAsync(audio);
+            AnimationMixResult? mix = null;
+            if (AnimationAudioMixer.HasAudio(revision.Composition))
+            {
+                progress.Set(jobId, new("audio", 3, null, null, null, null));
+                mix = await mixer.MixAsync(revision, environment.Ffmpeg, audio, ct);
+            }
+
+            progress.Set(jobId, new("preparing", 5, null, null, null, null));
+            var input = await WriteInputAsync(jobId, revision, request.Profile, environment, mix?.Mix, ct);
             var composition = revision.Composition;
             var protocol = new AnimationRendererProtocol(composition.DurationFrames, (frames, phase) =>
                 progress.Set(jobId, new(phase ?? "capture", phase switch
@@ -145,7 +168,7 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
             var outcome = new AnimationRenderOutcome(request.Profile, composition.DurationFrames, Sha256(partial), new FileInfo(partial).Length,
                 probe, AnimationRendererProtocol.Text(result, "encoder"), AnimationRendererProtocol.Text(result, "captureMethod"),
                 result["elapsedMs"] is JsonValue elapsed && elapsed.TryGetValue<long>(out var ms) ? ms : null,
-                result["environment"]?.DeepClone(), protocol.Warnings, DateTimeOffset.UtcNow);
+                result["environment"]?.DeepClone(), protocol.Warnings, DateTimeOffset.UtcNow, mix?.Report);
             await AnimationStore.WriteAsync(Outcome(jobId), outcome, ct);
             ct.ThrowIfCancellationRequested();
             // Promotion is the last step and never overwrites: the MP4 appears complete or not at all.
@@ -174,6 +197,7 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
         finally
         {
             await DeleteDirectoryAsync(work);
+            await DeleteDirectoryAsync(audio);
             progress.Remove(jobId);
         }
     }
@@ -222,7 +246,7 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
         try
         {
             Directory.CreateDirectory(work);
-            var input = BuildInput(null, revision, AnimationRenderProfiles.Frame, environment, work, frames, null);
+            var input = BuildInput(null, revision, AnimationRenderProfiles.Frame, environment, work, frames, null, null);
             await File.WriteAllBytesAsync(inputFile, AnimationCanonicalJson.SerializeToUtf8(input), ct);
             var protocol = new AnimationRendererProtocol(frames.Length);
             await RunRendererAsync(inputFile, protocol, FrameTimeout, ct);
@@ -350,9 +374,9 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
         (await GetStatusAsync(jobId, ct))?.Output is not null && File.Exists(FrameHashes(jobId)) ? FrameHashes(jobId) : null;
 
     private async Task<AnimationRenderInput> WriteInputAsync(Guid jobId, AnimationValidatedRevision revision, string profile,
-        AnimationRenderEnvironment environment, CancellationToken ct)
+        AnimationRenderEnvironment environment, AnimationRenderMix? mix, CancellationToken ct)
     {
-        var input = BuildInput(jobId, revision, profile, environment, WorkDirectory(jobId), null, Output(jobId));
+        var input = BuildInput(jobId, revision, profile, environment, WorkDirectory(jobId), null, Output(jobId), mix);
         Directory.CreateDirectory(store.RenderPath(jobId));
         var file = InputFile(jobId);
         var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -367,25 +391,32 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
 
     /// <summary>
     /// The render input for one request (docs/index.html#animacao-render-input). <c>allowedRoots</c> lists only the
-    /// folders the page may read: the runtime bundle, the brand font folders and the narration WAV folder; none of them
-    /// contains the work folder, which the renderer requires.
+    /// folders the renderer may read: the runtime bundle, the brand font folders and the folder of the audio mix; none
+    /// of them contains the work folder, which the renderer requires. The narration WAV and the music file are read
+    /// only by the mixer, never by the renderer.
     /// </summary>
     internal AnimationRenderInput BuildInput(Guid? jobId, AnimationValidatedRevision revision, string profile,
-        AnimationRenderEnvironment environment, string work, IReadOnlyList<int>? frames, string? finalPath)
+        AnimationRenderEnvironment environment, string work, IReadOnlyList<int>? frames, string? finalPath, AnimationRenderMix? mix)
     {
         var composition = revision.Composition.WithRevisionId(revision.Revision.Id);
         var brand = revision.Context.Manifest.Manifest.FindBrand(composition.Brand)
             ?? throw new InvalidOperationException("Marca da revisão ausente do manifesto.");
         var fonts = brand.Fonts.Select(font => new AnimationRenderFont(font.Token, font.Family, tools.RepositoryFile(font.File), font.Sha256,
             font.Weight, font.Style)).ToArray();
-        var isFrame = profile == AnimationRenderProfiles.Frame;
-        var narration = isFrame ? null : revision.Context.NarrationAudio;
-        if (composition.Narration is not null && !isFrame && narration is null)
+        // frame and lint render no video: no audio, no chunk plan, no encoder (lint: AnimationRendering.Lint.cs).
+        var isFrame = AnimationRenderProfiles.IsStill(profile);
+        // The sources of the mix must resolve before a job exists; the mixer checks the files again when the job runs.
+        if (!isFrame && composition.Narration is not null && revision.Context.NarrationAudio is null)
             throw new InvalidOperationException("A narração da revisão não foi encontrada no armazenamento local.");
+        if (!isFrame && composition.Music is not null && revision.Context.MusicFile is null)
+            throw new InvalidOperationException($"A faixa \"{composition.Music.TrackId}\" não foi encontrada no catálogo de trilhas.");
+        if (isFrame && mix is not null) throw new ArgumentException("O perfil frame não tem áudio.", nameof(mix));
         var roots = new List<string> { environment.Runtime.Directory };
         roots.AddRange(fonts.Select(font => Path.GetDirectoryName(font.Path)!));
-        if (narration is not null) roots.Add(Path.GetDirectoryName(narration.Path)!);
-        var output = isFrame
+        if (mix is not null) roots.Add(Path.GetDirectoryName(mix.Path)!);
+        var output = profile == AnimationRenderProfiles.Lint
+            ? new AnimationRenderOutput(null, null, null, Path.Combine(work, "frame-hashes.json")) { LintPath = Path.Combine(work, "lint.json") }
+            : isFrame
             ? new AnimationRenderOutput(null, null, Path.Combine(work, "frames"), Path.Combine(work, "frame-hashes.json"))
             : new AnimationRenderOutput(Path.Combine(work, "partial.mp4"), finalPath, null, Path.Combine(work, "frame-hashes.json"));
         return new AnimationRenderInput(
@@ -405,7 +436,7 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
             isFrame ? AnimationRenderPlan.ForFrames() : AnimationRenderPlan.ForVideo(composition.DurationFrames),
             isFrame ? frames : null,
             isFrame ? null : new AnimationRenderEncoder(environment.EncoderPreference),
-            narration is null ? null : new AnimationRenderAudio(new(narration.Path, narration.Sha256, narration.DurationSeconds)),
+            mix is null ? null : new AnimationRenderAudio(mix),
             output);
     }
 
@@ -527,6 +558,8 @@ public sealed class AnimationRendering(AnimationStore store, AnimationTools tool
     private string Request(Guid id) => Path.Combine(store.RenderPath(id), "request.json");
     internal string InputFile(Guid id) => Path.Combine(store.RenderPath(id), "render-input.json");
     internal string WorkDirectory(Guid id) => Path.Combine(store.RenderPath(id), "work");
+    /// <summary>The mix and its intermediate files; a sibling of <c>work/</c>, which the renderer requires empty.</summary>
+    internal string AudioDirectory(Guid id) => Path.Combine(store.RenderPath(id), "audio");
     internal string Output(Guid id) => Path.Combine(store.RenderPath(id), "animation.mp4");
     private string Outcome(Guid id) => Path.Combine(store.RenderPath(id), "result.json");
     private string Failure(Guid id) => Path.Combine(store.RenderPath(id), "failure.json");

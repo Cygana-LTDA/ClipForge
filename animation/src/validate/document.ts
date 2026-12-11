@@ -1,6 +1,6 @@
 /**
- * Validator of `clipforge.animation-document` v1 (docs/index.html#animacao-documento
- * and #animacao-validacao). The C# validator in ClipForge.Core implements the
+ * Validator of `clipforge.animation-document` v2, and v1 for read compatibility
+ * (docs/index.html#animacao-documento and #animacao-validacao). The C# validator in ClipForge.Core implements the
  * same rules; both must produce the same (severity, code, path) set and the
  * same resolved composition for every fixture in animation/fixtures/.
  *
@@ -19,14 +19,26 @@ import {
   DOCUMENT_FPS,
   DOCUMENT_HEIGHT,
   DOCUMENT_VERSION,
+  DOCUMENT_VERSIONS,
   DOCUMENT_WIDTH,
+  MUSIC_DEFAULTS,
+  MUSIC_MAX_START_SECONDS,
+  MUSIC_TRACK_ID_MAX_LENGTH,
+  SONIFY_DEFAULTS,
+  SONIFY_HZ_RANGE,
+  SONIFY_MODES,
+  SONIFY_SCALES,
+  SONIFY_WAVEFORMS,
   microsecondsToFrameCeil,
   microsecondsToFrameFloor,
   secondsToMicroseconds,
   wordFrames,
+  type DocumentVersion,
   type EntryRef,
   type NarrationRef,
   type ResolvedComposition,
+  type ResolvedMusic,
+  type ResolvedSonify,
   type ResolvedDataSeries,
   type ResolvedLayer,
   type ResolvedScene,
@@ -48,6 +60,7 @@ import {
 import { countVisibleWords, resolveProps, validateProps, type PropContext } from './props.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
+import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
 export const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
@@ -83,6 +96,16 @@ export interface NarrationSnapshot {
   durationSeconds: number;
 }
 
+/**
+ * A track of clipforge.track-catalog v1: available = audio file present and a
+ * licence note on disk (the vertical-ad Skill rule); duration when measured.
+ */
+export interface MusicTrackSnapshot {
+  trackId: string;
+  available: boolean;
+  durationSeconds: number | null;
+}
+
 /** Everything the validator needs besides the text; built by the API from the database and disk. */
 export interface ValidationContext {
   manifest: AnimationManifest;
@@ -90,6 +113,8 @@ export interface ValidationContext {
   narrations: NarrationSnapshot[];
   assets: { assetId: string; kind: string }[];
   fonts: { file: string; sha256: string }[];
+  /** Track catalog; absent = empty (the Studio leaves track checks to the API). */
+  tracks?: MusicTrackSnapshot[];
   /**
    * Copied into the composition. The API always supplies all three. Without
    * documentSha256 the validator uses the SHA-256 of the bytes it validated
@@ -140,6 +165,9 @@ const SCENE_KEYS = ['id', 'name', 'kind', 'template', 'timing', 'props', 'layers
 const LAYER_KEYS = ['id', 'element', 'startFrame', 'endFrame', 'z', 'props'] as const;
 const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd'] as const;
 const NARRATION_KEYS = ['narrationRevisionId', 'transcriptRevisionId', 'transcriptContentHash'] as const;
+const AUDIO_KEYS = ['narration', 'music', 'sonify'] as const;
+const MUSIC_KEYS = ['trackId', 'volume', 'duckUnderSpeech', 'startSeconds'] as const;
+const SONIFY_KEYS = ['enabled', 'mode', 'scale', 'waveform', 'minHz', 'maxHz', 'volume'] as const;
 
 function single(code: string, path: string, message: string, extra: Partial<ValidationIssue> = {}): ValidationResult {
   return { valid: false, issues: [{ severity: 'error', code, path, message, ...extra }] };
@@ -186,7 +214,12 @@ class DocumentValidator {
   private readonly templates: Map<string, CatalogEntry[]>;
   private readonly elements: Map<string, CatalogEntry[]>;
   private brandColors: Set<string> | null = null;
+  /** Version as written; decides the audio members and the composition shape. */
+  private version: DocumentVersion = DOCUMENT_VERSION;
   private narration: NarrationState = { status: 'absent' };
+  private music: ResolvedMusic | null = null;
+  private musicTrack: MusicTrackSnapshot | null = null;
+  private sonify: ResolvedSonify | null = null;
   /**
    * First occurrence wins for dataRef when an id repeats (the repeat is an
    * error). null when data is present but not an array: the dataRef lookups
@@ -257,12 +290,14 @@ class DocumentValidator {
     const version = root.map.get('version');
     if (version === undefined) return single('schema.required', '/version', 'O campo obrigatório "version" está ausente.');
     if (version.kind !== 'number') return single('schema.type', '/version', 'version precisa ser número.', { expected: 'integer', actual: version.kind });
-    if (version.value !== DOCUMENT_VERSION) {
-      return single('document.version_unsupported', '/version', `Versão não suportada: ${version.raw}.`, {
-        expected: DOCUMENT_VERSION,
+    // v1 stays readable: revisions saved before v2 validate and render exactly as before.
+    if (!(DOCUMENT_VERSIONS as readonly number[]).includes(version.value)) {
+      return single('document.version_unsupported', '/version', `Versão não suportada: ${version.raw}; existem as versões 1 e 2.`, {
+        expected: [...DOCUMENT_VERSIONS],
         actual: version.raw,
       });
     }
+    this.version = version.value as DocumentVersion;
     return null;
   }
 
@@ -313,11 +348,28 @@ class DocumentValidator {
     this.narration = { status: 'error' };
     const audio = this.read.object(root.map.get('audio'), '/audio');
     if (!audio) return;
-    // v1 only has narration; music and sonify are not part of the contract yet.
-    // An unknown sibling is reported but does not invalidate the narration.
-    this.read.closed(audio, '/audio', ['narration']);
-    const node = this.read.required(audio, 'narration', '/audio');
-    if (node === undefined) return;
+    if (this.version === 1) {
+      // v1 (read compatibility): audio is exactly { narration }. An unknown
+      // sibling (music, sonify) is reported but does not invalidate the narration.
+      this.read.closed(audio, '/audio', ['narration']);
+      const node = this.read.required(audio, 'narration', '/audio');
+      if (node === undefined) return;
+      this.checkNarration(node);
+      return;
+    }
+    // v2: narration, music and sonify are optional and independent; an error in
+    // one does not suppress the checks of the others.
+    this.read.closed(audio, '/audio', AUDIO_KEYS);
+    const narrationNode = audio.map.get('narration');
+    if (narrationNode !== undefined) this.checkNarration(narrationNode);
+    else this.narration = { status: 'absent' };
+    const musicNode = audio.map.get('music');
+    if (musicNode !== undefined) this.checkMusic(musicNode);
+    const sonifyNode = audio.map.get('sonify');
+    if (sonifyNode !== undefined) this.checkSonify(sonifyNode);
+  }
+
+  private checkNarration(node: JsonNode): void {
     const narration = this.read.object(node, '/audio/narration');
     if (!narration) return;
     const path = '/audio/narration';
@@ -394,6 +446,70 @@ class DocumentValidator {
       wordMicros,
       audioMicros: secondsToMicroseconds(known.durationSeconds),
     };
+  }
+
+  private checkMusic(node: JsonNode): void {
+    const path = '/audio/music';
+    const music = this.read.object(node, path);
+    if (!music) return;
+    // Any error inside music stops its lookups.
+    const errors = this.issues.errorCount;
+    this.read.closed(music, path, MUSIC_KEYS);
+    const trackId = this.read.string(music, 'trackId', path, { required: true, minLength: 1, maxLength: MUSIC_TRACK_ID_MAX_LENGTH });
+    const volume = this.read.number(music, 'volume', path, { min: 0, max: 1 }) ?? MUSIC_DEFAULTS.volume;
+    const duck = this.read.boolean(music, 'duckUnderSpeech', path) ?? MUSIC_DEFAULTS.duckUnderSpeech;
+    const start = this.read.number(music, 'startSeconds', path, { min: 0, max: MUSIC_MAX_START_SECONDS }) ?? MUSIC_DEFAULTS.startSeconds;
+    if (this.issues.errorCount !== errors || trackId === undefined) return;
+    // Fixed order, same as C#: track_not_found, track_unavailable, start_after_end.
+    const tracks = this.context.tracks ?? [];
+    const track = tracks.find((t) => t.trackId === trackId);
+    if (!track) {
+      this.issues.error('audio.music.track_not_found', `${path}/trackId`, `A faixa "${trackId}" não existe no catálogo de trilhas.`, {
+        expected: tracks.filter((t) => t.available).map((t) => t.trackId),
+        actual: trackId,
+      });
+      return;
+    }
+    if (!track.available) {
+      this.issues.error('audio.music.track_unavailable', `${path}/trackId`, `A faixa "${trackId}" não pode ser mixada (sem nota de licença ou sem o arquivo de áudio).`, {
+        actual: trackId,
+      });
+      return;
+    }
+    if (track.durationSeconds !== null && start >= track.durationSeconds) {
+      this.issues.error('audio.music.start_after_end', `${path}/startSeconds`, `startSeconds = ${start} não é menor que a duração da faixa (${track.durationSeconds} s).`, {
+        expected: { lessThan: track.durationSeconds },
+        actual: start,
+      });
+      return;
+    }
+    this.music = { trackId, volume, duckUnderSpeech: duck, startSeconds: start };
+    this.musicTrack = track;
+  }
+
+  private checkSonify(node: JsonNode): void {
+    const path = '/audio/sonify';
+    const sonify = this.read.object(node, path);
+    if (!sonify) return;
+    const errors = this.issues.errorCount;
+    this.read.closed(sonify, path, SONIFY_KEYS);
+    const enabled = this.read.boolean(sonify, 'enabled', path, true) ?? false;
+    const mode = this.read.enumeration(sonify, 'mode', path, SONIFY_MODES) ?? SONIFY_DEFAULTS.mode;
+    const scale = this.read.enumeration(sonify, 'scale', path, SONIFY_SCALES) ?? SONIFY_DEFAULTS.scale;
+    const waveform = this.read.enumeration(sonify, 'waveform', path, SONIFY_WAVEFORMS) ?? SONIFY_DEFAULTS.waveform;
+    const minHz = this.read.number(sonify, 'minHz', path, SONIFY_HZ_RANGE) ?? SONIFY_DEFAULTS.minHz;
+    const maxHz = this.read.number(sonify, 'maxHz', path, SONIFY_HZ_RANGE) ?? SONIFY_DEFAULTS.maxHz;
+    const volume = this.read.number(sonify, 'volume', path, { min: 0, max: 1 }) ?? SONIFY_DEFAULTS.volume;
+    if (this.issues.errorCount !== errors) return;
+    // With the defaults applied, also when enabled is false (the range is invalid either way).
+    if (maxHz <= minHz) {
+      this.issues.error('audio.sonify.frequency_range_inverted', path, `maxHz (${maxHz}) precisa ser maior que minHz (${minHz}), com os padrões aplicados.`, {
+        expected: { minHz, maxHzGreaterThan: minHz },
+        actual: maxHz,
+      });
+      return;
+    }
+    if (enabled) this.sonify = { mode, scale, waveform, minHz, maxHz, volume };
   }
 
   private checkData(root: JsonObjectNode): { nodes: (JsonObjectNode | undefined)[]; series: ResolvedDataSeries[] } {
@@ -917,6 +1033,21 @@ class DocumentValidator {
         });
       }
     }
+    if (this.music && this.musicTrack && this.musicTrack.durationSeconds !== null) {
+      // Integer microseconds, as in C#, so both agree on the boundary.
+      const available = secondsToMicroseconds(this.musicTrack.durationSeconds) - secondsToMicroseconds(this.music.startSeconds);
+      if (available * DOCUMENT_FPS < total * 1_000_000) {
+        this.issues.warning('audio.music.ends_early', '/audio/music', 'A faixa acaba antes do fim do documento; o fim fica sem música (ela não é repetida).', {
+          expected: { minSeconds: total / DOCUMENT_FPS },
+          actual: available / 1_000_000,
+        });
+      }
+    }
+    if (this.sonify && !scenes.some((outcome) => outcome.body?.kind === 'template' && isSonifiedTemplate(outcome.body.template))) {
+      this.issues.warning('audio.sonify.no_data_scenes', '/audio/sonify', 'O Sonify está ligado, mas nenhuma cena usa um template DataSound; a trilha sairá em silêncio.', {
+        expected: SONIFIED_TEMPLATES.map((t) => `${t.id}@${t.version}`),
+      });
+    }
     scenes.forEach((outcome, i) => {
       const scene = outcome.body;
       if (!scene || outcome.duration === null) return;
@@ -971,7 +1102,7 @@ class DocumentValidator {
     const narration = this.narration.status === 'ok' ? this.narration : null;
     return {
       contract: DOCUMENT_CONTRACT,
-      version: DOCUMENT_VERSION,
+      version: this.version,
       revisionId: this.context.revisionId ?? null,
       documentSha256: this.context.documentSha256 ?? this.documentHash(),
       manifestSha256: this.context.manifestSha256 ?? null,
@@ -982,6 +1113,9 @@ class DocumentValidator {
       brand,
       narration: narration ? narration.ref : null,
       words: narration ? narration.words : null,
+      // v2 keys only in a v2 composition, in the C# canonical order; a v1
+      // composition keeps its exact v1 shape.
+      ...(this.version >= 2 ? { music: this.music, sonify: this.sonify } : {}),
       data,
       scenes,
     };

@@ -10,5 +10,5 @@ import type { DataSoundMetricProps } from './manifest.ts';
 export function DataSoundMetric({ props }: { props: DataSoundMetricProps }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   const page = props.page !== undefined && props.pageCount !== undefined ? { index: props.page - 1, count: props.pageCount } : null;
-  return <MetricView metric={props} shared={props} page={page} frame={frame} durationInFrames={durationInFrames} absoluteFrame={absoluteFrame} />;
+  return <MetricView metric={props} shared={props} page={page} frame={frame} durationInFrames={durationInFrames} absoluteFrame={absoluteFrame} propBase="" />;
 }

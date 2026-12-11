@@ -79,19 +79,25 @@ public sealed class AnimationNarrationSource(
     }
 }
 
-/// <summary>A validation context and what rendering needs beyond it.</summary>
+/// <summary>
+/// A validation context and what rendering needs beyond it: the narration WAV and the audio file of the
+/// <c>audio.music</c> track (null when the document has none or the track is not usable; validation reports it).
+/// </summary>
 public sealed record AnimationBuiltContext(
     AnimationValidationContext Context,
     AnimationManifestSnapshot Manifest,
     string DocumentSha256,
-    AnimationNarrationAudio? NarrationAudio);
+    AnimationNarrationAudio? NarrationAudio,
+    string? MusicFile = null);
 
 /// <summary>
 /// Assembles <see cref="AnimationValidationContext"/> for the Core: the current manifest, the brand font files on
-/// disk, the narration and transcript revisions the document references and the project assets (none in F1).
-/// The identity (revision id, SHA-256 of the received bytes, manifest SHA-256) is always passed explicitly.
+/// disk, the narration and transcript revisions the document references, the project assets (none in F1) and, when
+/// the document names a music track, the tracks of the track catalog. The identity (revision id, SHA-256 of the
+/// received bytes, manifest SHA-256) is always passed explicitly.
 /// </summary>
-public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarrationSource narrations)
+/// <remarks>Without a track source (tests, or an API without the vertical-ad services) the catalog is empty.</remarks>
+public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarrationSource narrations, IAnimationTrackSource? tracks = null)
 {
     public async Task<AnimationBuiltContext> BuildAsync(ReadOnlyMemory<byte> document, Guid? revisionId, CancellationToken ct)
     {
@@ -100,7 +106,8 @@ public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarr
         var transcripts = new List<AnimationTranscriptRevision>();
         var narrationRevisions = new List<AnimationNarrationRevision>();
         AnimationNarrationAudio? audio = null;
-        if (ReadNarrationReference(document) is { Narration: { } id } reference)
+        var references = ReadAudioReferences(document);
+        if (references is { Narration: { } id } reference)
         {
             var transcriptId = reference.Transcript;
             var lookup = await narrations.FindNarrationAsync(id, transcriptId, ct);
@@ -112,16 +119,21 @@ public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarr
             if (transcriptId is { } transcript && await narrations.FindTranscriptAsync(transcript, ct) is { } snapshot)
                 transcripts.Add(snapshot);
         }
+        // The catalog is read only for documents that name a track (v1 documents never do).
+        IReadOnlyList<AnimationTrackFile> catalog = [];
+        if (references?.Track is not null && tracks is not null)
+            catalog = await tracks.ListAsync(ct);
+        var musicFile = catalog.FirstOrDefault(item => item.Track.Available && item.Track.TrackId == references?.Track)?.Path;
         var context = new AnimationValidationContext(manifest.Manifest, transcripts, narrationRevisions, [], tools.FontFiles(manifest.Manifest),
-            revisionId, sha, manifest.Sha256);
-        return new(context, manifest, sha, audio);
+            revisionId, sha, manifest.Sha256, catalog.Select(item => item.Track).ToArray());
+        return new(context, manifest, sha, audio, musicFile);
     }
 
     /// <summary>
-    /// Reads <c>audio.narration</c> ids only to look the revisions up. This is not validation: a malformed document is
-    /// still sent to the Core, which reports it with the right code and path.
+    /// Reads the <c>audio.narration</c> ids and <c>audio.music.trackId</c> only to look them up. This is not validation:
+    /// a malformed document is still sent to the Core, which reports it with the right code and path.
     /// </summary>
-    private static (Guid? Narration, Guid? Transcript)? ReadNarrationReference(ReadOnlyMemory<byte> document)
+    private static (Guid? Narration, Guid? Transcript, string? Track)? ReadAudioReferences(ReadOnlyMemory<byte> document)
     {
         if (document.Length > AnimationDocumentValidator.MaxDocumentBytes + 3) return null;
         try
@@ -131,13 +143,16 @@ public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarr
             var reader = new Utf8JsonReader(span, new JsonReaderOptions { MaxDepth = 64 });
             using var parsed = JsonDocument.ParseValue(ref reader);
             if (parsed.RootElement.ValueKind != JsonValueKind.Object ||
-                !parsed.RootElement.TryGetProperty("audio", out var audio) || audio.ValueKind != JsonValueKind.Object ||
-                !audio.TryGetProperty("narration", out var narration) || narration.ValueKind != JsonValueKind.Object)
+                !parsed.RootElement.TryGetProperty("audio", out var audio) || audio.ValueKind != JsonValueKind.Object)
                 return null;
             static Guid? Id(JsonElement parent, string name) =>
                 parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out var id)
                     ? id : null;
-            return (Id(narration, "narrationRevisionId"), Id(narration, "transcriptRevisionId"));
+            var hasNarration = audio.TryGetProperty("narration", out var narration) && narration.ValueKind == JsonValueKind.Object;
+            var track = audio.TryGetProperty("music", out var music) && music.ValueKind == JsonValueKind.Object &&
+                music.TryGetProperty("trackId", out var trackValue) && trackValue.ValueKind == JsonValueKind.String
+                    ? trackValue.GetString() : null;
+            return (hasNarration ? Id(narration, "narrationRevisionId") : null, hasNarration ? Id(narration, "transcriptRevisionId") : null, track);
         }
         catch (JsonException) { return null; }
     }

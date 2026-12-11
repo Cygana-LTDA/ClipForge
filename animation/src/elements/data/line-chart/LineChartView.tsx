@@ -10,6 +10,7 @@
  */
 
 import { useId, type CSSProperties } from 'react';
+import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { formatNumber, formatX, type NumberFormat, type XFormat } from '../format.ts';
 import { niceTicks, pathData, project, type PlotBox } from './math.ts';
 import type { ChartFrameState } from './state.ts';
@@ -19,6 +20,14 @@ export const CHART_INK = {
   grid: '#3A3A3A',
   tickPassed: '#C8C8C8',
   tickFuture: '#5C5C5C',
+  /**
+   * Axis labels the line has not reached yet. Lighter than the tick stroke
+   * because it is text: the layout lint measured #5C5C5C at 2.93:1 on the
+   * rendered background (lint.contrast.low). #858585 is the dimmest gray that
+   * keeps ≥ 5.0:1 (above the 4.5:1 minimum plus the +0.5 "near" band) while
+   * staying clearly dimmer than tickPassed. Do not darken it below that.
+   */
+  tickLabelFuture: '#858585',
   scaleLabel: '#9C9C9C',
 } as const;
 
@@ -37,11 +46,13 @@ export interface LineChartViewProps {
   scaleLabel: { y: number; format: NumberFormat } | null;
   /** Year ticks under the plot; null hides the axis labels. */
   xAxis: { labelY: number; format: XFormat; locale: NumberFormat['locale'] } | null;
+  /** Lint marks of the scale label and of the axis labels (src/runtime/text-marks.ts); pixels do not depend on them. */
+  marks?: { scale?: TextMark; axis?: TextMark };
 }
 
 const ABS: CSSProperties = { position: 'absolute', left: 0, top: 0 };
 
-export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel, xAxis }: LineChartViewProps) {
+export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel, xAxis, marks }: LineChartViewProps) {
   // Gradient ids must be valid in url(#…); useId output can contain ':'.
   const uid = `cfdl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const map = project(box, state.xRange, state.domain);
@@ -89,6 +100,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
       </svg>
       {scaleLabel && (
         <div
+          {...textMark(marks?.scale)}
           style={{
             ...ABS,
             left: Math.max(TEXT_LEFT, box.left),
@@ -116,6 +128,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
           return (
             <div
               key={t}
+              {...textMark(marks?.axis)}
               style={{
                 ...ABS,
                 left: center,
@@ -125,7 +138,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
                 fontSize: tickSize,
                 fontWeight: 600,
                 lineHeight: 1,
-                color: t <= state.head ? CHART_INK.tickPassed : CHART_INK.tickFuture,
+                color: t <= state.head ? CHART_INK.tickPassed : CHART_INK.tickLabelFuture,
                 fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
               }}

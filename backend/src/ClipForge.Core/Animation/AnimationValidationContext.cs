@@ -5,8 +5,8 @@ namespace ClipForge.Core.Animation;
 /// <summary>
 /// Everything outside the document that validation needs, assembled by the API from the
 /// database and the disk (the Core never reads them itself): the parsed manifest, the transcript
-/// revisions that a narration may reference, the narration revisions, the assets of the project
-/// and the font files present on disk with their hashes.
+/// revisions that a narration may reference, the narration revisions, the assets of the project,
+/// the font files present on disk with their hashes and the music tracks of the track catalog.
 /// </summary>
 /// <remarks>
 /// <see cref="RevisionId"/>, <see cref="DocumentSha256"/> and <see cref="ManifestSha256"/> identify
@@ -22,7 +22,20 @@ public sealed record AnimationValidationContext(
     IReadOnlyList<AnimationFontFile> Fonts,
     Guid? RevisionId = null,
     string? DocumentSha256 = null,
-    string? ManifestSha256 = null);
+    string? ManifestSha256 = null,
+    IReadOnlyList<AnimationMusicTrack>? Tracks = null)
+{
+    /// <summary>Tracks of the track catalog; empty when the catalog is absent or unreadable.</summary>
+    public IReadOnlyList<AnimationMusicTrack> MusicTracks => Tracks ?? [];
+}
+
+/// <summary>
+/// A track of <c>clipforge.track-catalog</c> v1 as the Core sees it: its id (the file name without
+/// extension), whether it may be mixed (<see cref="Available"/>: audio file present and a licence note
+/// on disk, the same rule as the vertical-ad Skill) and its measured duration, when the catalog has one.
+/// The API reads the catalog; the Core never touches the disk.
+/// </summary>
+public sealed record AnimationMusicTrack(string TrackId, bool Available, double? DurationSeconds);
 
 /// <summary>
 /// A transcript revision as the Core sees it. <see cref="TranscriptSnapshot.ContentHash"/>

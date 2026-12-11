@@ -1,0 +1,13 @@
+{
+  "document": "v2-music-track-unavailable.json",
+  "context": "../../context/default.context.json",
+  "note": "Faixa no catálogo sem licença ou sem arquivo não pode ser mixada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.music.track_unavailable",
+      "path": "/audio/music/trackId"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "document": "v2-music-defaults.json",
+  "context": "../../context/default.context.json",
+  "note": "v2 com música só com trackId: volume 0.2, duckUnderSpeech true e startSeconds 0 aparecem só na composição.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ],
+    "version": 2,
+    "music": {
+      "trackId": "trilha-teste-01",
+      "volume": 0.2,
+      "duckUnderSpeech": true,
+      "startSeconds": 0
+    },
+    "sonify": null
+  }
+}

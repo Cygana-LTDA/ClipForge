@@ -19,6 +19,7 @@ Todo erro tem o mesmo corpo:
 | 409 | `animation.revision_conflict` | `expectedCurrentRevisionId` diferente do ponteiro atual; o corpo traz `expected` e `actual`. |
 | 413 | `animation.document_too_large` | Corpo acima de 4 MiB (o contrato admite até 2 MiB; acima disso o Core responde `json.invalid`). |
 | 422 | `animation.document_invalid` | O Core recusou o documento. `issues` é a lista do Core sem alteração. |
+| 422 | `animation.lint_blocking` | Render `delivery` recusado: o lint de layout da revisão tem erros. Traz `errors`, `warnings` e `issues` (veja [`lint.md`](lint.md)); nenhum job foi criado. |
 | 503 | `environment.*` | Falta algo na máquina; `hint` diz o comando. |
 | 500 | `render.*` | O renderer falhou num pedido de quadro; `failure` traz o detalhe. |
 | 500 | `animation.storage_corrupted` | Um documento gravado não bate mais com o SHA-256 registrado. |
@@ -123,13 +124,24 @@ mudam; trocar a atual só move o ponteiro.
 - Um PNG avulso e o mesmo quadro no vídeo vêm de históricos diferentes:
   compare visualmente, não por hash.
 
+### Lint de layout
+
+`POST /projects/{id}/revisions/{rev}/lint` (sem corpo) → 200 `{ blocking,
+errors, warnings, layoutFrames, motionFrames, captureMethod, lintedAt, cached,
+issues, next }`. Área segura, tamanho de texto, traço, corte de texto,
+contraste no quadro renderizado, flash, trecho parado e gancho; cada issue tem
+`frame`. Em cache por revisão e ambiente; um navegador por vez, como os
+quadros. Códigos e correções em [`lint.md`](lint.md).
+
 ### Render
 
 `POST /projects/{id}/revisions/{rev}/renders` com `{ "profile": "draft" }` ou
 `{ "profile": "delivery" }` → 202 (`Location: /api/animation/renders/{jobId}`)
 ou 200 se já concluído. A revisão é validada de novo e o ambiente é resolvido
 antes de criar o job: documento que não valida mais dá 422 e máquina
-incompleta dá 503, sem job. Repetir o pedido devolve o mesmo job enquanto ele
+incompleta dá 503, sem job. Um job `delivery` novo exige lint sem erros (roda
+o lint ou usa o cache; com erro, 422 `animation.lint_blocking`); o `draft` sai
+mesmo com erros de lint, e a resposta traz `lint` quando há lint em cache. Repetir o pedido devolve o mesmo job enquanto ele
 estiver na fila, rodando, ou concluído com o MP4 presente.
 
 Status (`GET /renders/{jobId}`, `GET /renders/{jobId}/wait?timeoutSeconds=1..30`

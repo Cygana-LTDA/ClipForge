@@ -13,3 +13,5 @@ export { brands, findBrand, pixel } from './brand/index.ts';
 export type { Brand, BrandFont, BrandMotion } from './brand/index.ts';
 export { components } from './catalog/components.ts';
 export { elementEntries, templateEntries } from './catalog/entries.ts';
+export { sonifyLevels, sonifyScore, type SonifySegment } from './audio/sonify.ts';
+export { SONIFIED_TEMPLATES, isSonifiedTemplate } from './audio/sonify-templates.ts';

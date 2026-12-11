@@ -46,5 +46,27 @@
       "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
       "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5"
     }
+  ],
+  "tracks": [
+    {
+      "trackId": "trilha-teste-01",
+      "available": true,
+      "durationSeconds": 60.0
+    },
+    {
+      "trackId": "trilha-curta",
+      "available": true,
+      "durationSeconds": 5.0
+    },
+    {
+      "trackId": "trilha-sem-licenca",
+      "available": false,
+      "durationSeconds": 30.0
+    },
+    {
+      "trackId": "trilha-sem-duracao",
+      "available": true,
+      "durationSeconds": null
+    }
   ]
 }

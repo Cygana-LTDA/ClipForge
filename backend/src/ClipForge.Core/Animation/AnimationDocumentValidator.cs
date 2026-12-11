@@ -6,9 +6,10 @@ using ClipForge.Core.Transcripts;
 namespace ClipForge.Core.Animation;
 
 /// <summary>
-/// Validates <c>clipforge.animation-document</c> v1 text against a context and resolves the
-/// composition. Normative rules, codes and suppression: <c>docs/index.html#animacao-validacao</c>.
-/// The result must match the TypeScript validator on every fixture in <c>animation/fixtures/</c>.
+/// Validates <c>clipforge.animation-document</c> text (v2, and v1 for read compatibility) against a
+/// context and resolves the composition. Normative rules, codes and suppression:
+/// <c>docs/index.html#animacao-validacao</c>. The result must match the TypeScript validator on every
+/// fixture in <c>animation/fixtures/</c>.
 /// </summary>
 public static class AnimationDocumentValidator
 {
@@ -68,6 +69,7 @@ public static class AnimationDocumentValidator
 internal sealed partial class AnimationDocumentValidation
 {
     private static readonly string[] RootFields = ["contract", "version", "width", "height", "fps", "brand", "audio", "data", "scenes"];
+    private static readonly string[] AudioFields = ["narration", "music", "sonify"];
     private static readonly string[] NarrationFields = ["narrationRevisionId", "transcriptRevisionId", "transcriptContentHash"];
     private static readonly string[] SeriesFields = ["id", "label", "unit", "curve", "points", "source"];
     private static readonly string[] SourceFields = ["publisher", "title", "url", "accessedAt"];
@@ -78,6 +80,8 @@ internal sealed partial class AnimationDocumentValidation
     private readonly AnimationFieldReader reader;
     private readonly string documentSha256;
 
+    /// <summary>Version as written (1 or 2); decides which audio members exist and the composition shape.</summary>
+    private int documentVersion = AnimationComposition.CurrentVersion;
     private string? brandId;
     private AnimationBrand? brand;
 
@@ -147,7 +151,7 @@ internal sealed partial class AnimationDocumentValidation
         {
             sink.Error(AnimationIssueCodes.SchemaRequired, "/contract", "O campo obrigatório \"contract\" está ausente.",
                 expected: JsonValue.Create(AnimationComposition.ContractName),
-                hint: $"Comece o documento com \"contract\": \"{AnimationComposition.ContractName}\", \"version\": 1.");
+                hint: $"Comece o documento com \"contract\": \"{AnimationComposition.ContractName}\", \"version\": {AnimationComposition.CurrentVersion}.");
             return false;
         }
 
@@ -174,20 +178,23 @@ internal sealed partial class AnimationDocumentValidation
 
         if (version.ValueKind != JsonValueKind.Number)
         {
-            reader.TypeError("/version", "integer", version, "version precisa ser o número 1.");
+            reader.TypeError("/version", "integer", version, "version precisa ser o número 2 (ou 1, nos documentos antigos).");
             return false;
         }
 
+        // v1 stays readable: revisions saved before v2 validate and render exactly as before.
         var finite = AnimationStrictJson.TryGetFinite(version, out var versionNumber);
-        if (!finite || versionNumber != AnimationComposition.CurrentVersion)
+        if (!finite || !AnimationComposition.IsSupportedVersion(versionNumber))
         {
             sink.Error(AnimationIssueCodes.DocumentVersionUnsupported, "/version",
-                $"A versão {version.GetRawText()} não é suportada; só existe a versão 1.",
-                expected: JsonValue.Create(AnimationComposition.CurrentVersion),
-                actual: finite ? JsonValue.Create(versionNumber) : JsonValue.Create(version.GetRawText()));
+                $"A versão {version.GetRawText()} não é suportada; existem as versões 1 e 2.",
+                expected: new JsonArray(AnimationComposition.FirstVersion, AnimationComposition.CurrentVersion),
+                actual: finite ? JsonValue.Create(versionNumber) : JsonValue.Create(version.GetRawText()),
+                hint: "Documentos novos usam a versão 2.");
             return false;
         }
 
+        documentVersion = (int)versionNumber;
         return true;
     }
 
@@ -265,22 +272,51 @@ internal sealed partial class AnimationDocumentValidation
             return;
         }
 
+        // From here a malformed audio leaves the narration in error, which makes word-timed scenes
+        // unresolvable without errors of their own (they would only repeat the audio error).
         narrationState = NarrationState.Error;
         if (!reader.RequireObject(audio, "/audio", "audio"))
         {
             return;
         }
 
-        // An unknown sibling (music, sonify) is reported but does not invalidate the narration.
-        reader.CheckUnknown(audio, "/audio", ["narration"],
-            "Na v1, audio só aceita narration; music e sonify ainda não fazem parte do contrato. Remova a propriedade.");
-        if (!reader.TryGetRequired(audio, "narration", "/audio", out var narration,
-                hint: "Sem narração, remova audio inteiro e use timing por durationFrames."))
+        if (documentVersion == AnimationComposition.FirstVersion)
         {
+            // v1 (read compatibility): audio is exactly { narration }. An unknown sibling (music,
+            // sonify) is reported but does not invalidate the narration.
+            reader.CheckUnknown(audio, "/audio", ["narration"],
+                "Na v1, audio só aceita narration; music e sonify existem a partir da versão 2 do documento.");
+            if (!reader.TryGetRequired(audio, "narration", "/audio", out var narration,
+                    hint: "Sem narração, remova audio inteiro e use timing por durationFrames."))
+            {
+                return;
+            }
+
+            ReadNarration(narration, "/audio/narration");
             return;
         }
 
-        ReadNarration(narration, "/audio/narration");
+        // v2: narration, music and sonify are all optional and independent; an error in one does not
+        // suppress the checks of the others.
+        reader.CheckUnknown(audio, "/audio", AudioFields, "audio aceita narration, music e sonify.");
+        if (audio.TryGetProperty("narration", out var v2Narration))
+        {
+            ReadNarration(v2Narration, "/audio/narration");
+        }
+        else
+        {
+            narrationState = NarrationState.Absent;
+        }
+
+        if (audio.TryGetProperty("music", out var music))
+        {
+            ReadMusic(music, "/audio/music");
+        }
+
+        if (audio.TryGetProperty("sonify", out var sonify))
+        {
+            ReadSonify(sonify, "/audio/sonify");
+        }
     }
 
     private void ReadNarration(JsonElement narration, string path)

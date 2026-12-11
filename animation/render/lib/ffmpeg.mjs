@@ -76,16 +76,24 @@ export function concatList(fileNames) {
 }
 
 // Stream copy of the chunks. With `faststart` the result is the final file
-// (no narration); otherwise it is the video-only input of the mux step.
+// (no audio); otherwise it is the video-only input of the mux step.
 export function concatArgs({ list, output, faststart }) {
   return [...QUIET, '-y', '-f', 'concat', '-safe', '0', '-i', list, '-map', '0:v:0', '-c', 'copy',
     ...(faststart ? ['-movflags', '+faststart'] : []), '-f', 'mp4', output];
 }
 
-// Narration from frame 0, cut at the end of the document (`-t` on the audio
-// input). A shorter narration just ends earlier; the video keeps every frame.
-export function muxArgs({ video, narration, durationSeconds, profile, output }) {
-  return [...QUIET, '-y', '-i', video, '-t', formatSeconds(durationSeconds), '-i', narration,
+// The audio track of the input: the API's final mix (render-input v2) or the
+// narration WAV (v1). null when the render has no audio.
+export function audioTrack(audio) {
+  if (audio === null || audio === undefined) return null;
+  return audio.mix ?? audio.narration ?? null;
+}
+
+// Audio from frame 0, cut at the end of the document (`-t` on the audio input).
+// The v2 mix already has the exact length; a shorter v1 narration just ends
+// earlier; the video keeps every frame. Encoded per profile (audioArgs).
+export function muxArgs({ video, audio, durationSeconds, profile, output }) {
+  return [...QUIET, '-y', '-i', video, '-t', formatSeconds(durationSeconds), '-i', audio,
     '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...audioArgs(profile),
     '-movflags', '+faststart', '-f', 'mp4', output];
 }
@@ -149,7 +157,7 @@ export function parseProbe(text) {
 
 // The checks the API applies to the partial (docs/index.html#animacao-render-input):
 // H.264, profile size, constant 30 fps, frame count, duration within 0.05 s,
-// BT.709 tags, AAC 48 kHz stereo only when there is narration. Returns the list
+// BT.709 tags, AAC 48 kHz stereo only when the input has audio. Returns the list
 // of mismatches ([] when the file passes).
 export function probeMismatches(probe, { width, height, frames, hasAudio }) {
   const problems = [];

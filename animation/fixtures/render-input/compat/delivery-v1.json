@@ -1,0 +1,352 @@
+{
+  "contract": "clipforge.animation-render-input",
+  "version": 1,
+  "jobId": "f3000000-0000-4000-8000-000000000002",
+  "projectId": "f1000000-0000-4000-8000-000000000001",
+  "revisionId": "f2000000-0000-4000-8000-000000000002",
+  "profile": "delivery",
+  "composition": {
+    "contract": "clipforge.animation-document",
+    "version": 1,
+    "revisionId": "f2000000-0000-4000-8000-000000000002",
+    "documentSha256": "9be135d5fa9d6e6ccb0537de532962891a826949d85a3765c0d94b94146c7abe",
+    "manifestSha256": "70ca4ddcaee621214e0163975fcf2bdaddacacd9312b36bbdf7a26734f4995df",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationFrames": 270,
+    "brand": "pixel",
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    },
+    "words": [
+      {
+        "index": 0,
+        "text": "Se",
+        "startFrame": 0,
+        "endFrame": 6
+      },
+      {
+        "index": 1,
+        "text": "o",
+        "startFrame": 5,
+        "endFrame": 9
+      },
+      {
+        "index": 2,
+        "text": "oceano",
+        "startFrame": 9,
+        "endFrame": 22
+      },
+      {
+        "index": 3,
+        "text": "tivesse",
+        "startFrame": 21,
+        "endFrame": 29
+      },
+      {
+        "index": 4,
+        "text": "som,",
+        "startFrame": 28,
+        "endFrame": 45
+      },
+      {
+        "index": 5,
+        "text": "você",
+        "startFrame": 51,
+        "endFrame": 56
+      },
+      {
+        "index": 6,
+        "text": "ouviria",
+        "startFrame": 55,
+        "endFrame": 62
+      },
+      {
+        "index": 7,
+        "text": "o",
+        "startFrame": 61,
+        "endFrame": 70
+      },
+      {
+        "index": 8,
+        "text": "mar",
+        "startFrame": 69,
+        "endFrame": 73
+      },
+      {
+        "index": 9,
+        "text": "respirar.",
+        "startFrame": 72,
+        "endFrame": 101
+      },
+      {
+        "index": 10,
+        "text": "Cada",
+        "startFrame": 117,
+        "endFrame": 127
+      },
+      {
+        "index": 11,
+        "text": "onda",
+        "startFrame": 126,
+        "endFrame": 137
+      },
+      {
+        "index": 12,
+        "text": "carrega",
+        "startFrame": 136,
+        "endFrame": 150
+      },
+      {
+        "index": 13,
+        "text": "o",
+        "startFrame": 150,
+        "endFrame": 162
+      },
+      {
+        "index": 14,
+        "text": "calor",
+        "startFrame": 161,
+        "endFrame": 168
+      },
+      {
+        "index": 15,
+        "text": "do",
+        "startFrame": 168,
+        "endFrame": 172
+      },
+      {
+        "index": 16,
+        "text": "sol.",
+        "startFrame": 171,
+        "endFrame": 192
+      },
+      {
+        "index": 17,
+        "text": "Escute",
+        "startFrame": 213,
+        "endFrame": 226
+      },
+      {
+        "index": 18,
+        "text": "atentamente.",
+        "startFrame": 225,
+        "endFrame": 250
+      }
+    ],
+    "data": [],
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "name": "Gancho",
+        "kind": "template",
+        "startFrame": 0,
+        "endFrame": 45,
+        "durationFrames": 45,
+        "timing": {
+          "wordStart": 0,
+          "wordEnd": 4
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "template": {
+          "id": "basic.title-card",
+          "version": 1
+        },
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "name": "Respiração",
+        "kind": "layers",
+        "startFrame": 45,
+        "endFrame": 101,
+        "durationFrames": 56,
+        "timing": {
+          "wordStart": 5,
+          "wordEnd": 9
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "element": {
+              "id": "basic.solid",
+              "version": 1
+            },
+            "startFrame": 0,
+            "endFrame": 56,
+            "z": 0,
+            "props": {
+              "color": "bg"
+            }
+          },
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "element": {
+              "id": "basic.text",
+              "version": 1
+            },
+            "startFrame": 0,
+            "endFrame": 56,
+            "z": 1,
+            "props": {
+              "align": "center",
+              "color": "fg",
+              "size": 72,
+              "text": "Você ouviria o mar respirar",
+              "x": 540,
+              "y": 960
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "name": "Calor",
+        "kind": "template",
+        "startFrame": 101,
+        "endFrame": 192,
+        "durationFrames": 91,
+        "timing": {
+          "wordStart": 10,
+          "wordEnd": 16
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "template": {
+          "id": "test.from-words",
+          "version": 1
+        },
+        "props": {
+          "emphasis": "accent"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000004",
+        "name": "Fecho",
+        "kind": "template",
+        "startFrame": 192,
+        "endFrame": 270,
+        "durationFrames": 78,
+        "timing": {
+          "durationFrames": 78
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "template": {
+          "id": "basic.title-card",
+          "version": 1
+        },
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Escute com atenção"
+        }
+      }
+    ]
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "entry": "C:/ClipForge/animation/dist/runtime/index.html",
+    "bundleSha256": "9b2f8c1d0e3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e"
+  },
+  "browser": {
+    "executablePath": "C:/Users/user/.cache/clipforge/chrome-headless-shell/159.0.8154.59/chrome-headless-shell-win64/chrome-headless-shell.exe",
+    "version": "159.0.8154.59",
+    "sha256": "27323491c002802d135d847f02f240c1b6f666aa12a0067f6631ff4e7787adc4",
+    "gpu": {
+      "mode": "gpu",
+      "adapterLuid": "0,85225",
+      "expectedAdapter": "Radeon RX 9060 XT"
+    }
+  },
+  "ffmpeg": {
+    "executablePath": "C:/ffmpeg/bin/ffmpeg.exe"
+  },
+  "fonts": [
+    {
+      "token": "display",
+      "family": "Exo 2",
+      "path": "C:/ClipForge/skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+      "weight": {
+        "min": 100,
+        "max": 900
+      },
+      "style": "normal"
+    },
+    {
+      "token": "body",
+      "family": "Exo 2",
+      "path": "C:/ClipForge/skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+      "weight": {
+        "min": 100,
+        "max": 900
+      },
+      "style": "normal"
+    }
+  ],
+  "assets": [],
+  "allowedRoots": [
+    "C:/ClipForge/animation/dist/runtime",
+    "C:/ClipForge/skills/clipforge-vertical-ad/brands",
+    "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/assets",
+    "C:/ClipForge/data/production/narration"
+  ],
+  "workDir": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/work",
+  "capture": {
+    "method": "beginFrame",
+    "fallback": "captureScreenshot",
+    "format": "jpeg",
+    "quality": 92,
+    "deviceScaleFactor": 1,
+    "outputWidth": 1080,
+    "outputHeight": 1920
+  },
+  "plan": {
+    "workers": 1,
+    "chunkFrames": 300,
+    "chunks": [
+      {
+        "index": 0,
+        "startFrame": 0,
+        "endFrame": 270,
+        "worker": 0
+      }
+    ]
+  },
+  "encoder": {
+    "preference": [
+      "h264_amf",
+      "libx264"
+    ]
+  },
+  "audio": {
+    "narration": {
+      "path": "C:/ClipForge/data/production/narration/c1000000-0000-4000-8000-000000000001.wav",
+      "sha256": "3c1d5e7f9a0b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d",
+      "durationSeconds": 9.0
+    }
+  },
+  "output": {
+    "partialPath": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/work/partial.mp4",
+    "finalPath": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/animation.mp4",
+    "frameHashesPath": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/work/frame-hashes.json"
+  }
+}

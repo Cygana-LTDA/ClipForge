@@ -1,6 +1,6 @@
 {
   "contract": "clipforge.animation-document",
-  "version": 2,
+  "version": 3,
   "width": 1080,
   "height": 1920,
   "fps": 30,

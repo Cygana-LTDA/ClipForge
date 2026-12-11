@@ -86,10 +86,16 @@ export async function checkInputFiles(input) {
     await requireInside(asset.path, roots, at, 'asset ' + asset.assetId);
     await requireHash(asset.path, asset.sha256, 'render.asset_missing', at, 'asset ' + asset.assetId);
   }
+  // v1: the narration WAV; v2: the final mix the API built (audioTrack in ffmpeg.mjs picks the one present).
   const narration = input.audio?.narration;
   if (narration) {
     await requireInside(narration.path, roots, '$.audio.narration.path', 'narração');
     await requireHash(narration.path, narration.sha256, 'render.asset_missing', '$.audio.narration.path', 'narração');
+  }
+  const mix = input.audio?.mix;
+  if (mix) {
+    await requireInside(mix.path, roots, '$.audio.mix.path', 'mix de áudio');
+    await requireHash(mix.path, mix.sha256, 'render.asset_missing', '$.audio.mix.path', 'mix de áudio');
   }
 }
 
@@ -127,7 +133,8 @@ export async function checkEnvironment(input) {
   if (actual !== input.browser.sha256) {
     throw new RenderError('render.browser_mismatch', 'SHA-256 do chrome-headless-shell diferente do informado (' + actual + '). Rode scripts/setup-animation.ps1 para reinstalar a versão fixada.', { detail: { path: '$.browser.sha256', expected: input.browser.sha256, actual } });
   }
-  if (input.profile !== 'frame' && !(await isFile(input.ffmpeg.executablePath))) {
+  // frame and lint encode nothing: FFmpeg is only needed by the video profiles.
+  if (input.profile !== 'frame' && input.profile !== 'lint' && !(await isFile(input.ffmpeg.executablePath))) {
     throw new RenderError('render.ffmpeg_missing', 'FFmpeg não encontrado em ' + input.ffmpeg.executablePath + '.', { detail: { path: '$.ffmpeg.executablePath' } });
   }
 }

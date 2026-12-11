@@ -1,0 +1,126 @@
+# Lint de layout
+
+O lint mede a revisão **renderizada**: onde cada texto caiu, de que tamanho,
+sobre que fundo, se foi cortado, e como os quadros mudam no tempo. Ele
+complementa a validação do documento (que não vê pixels) e decide se o render
+de entrega pode sair. Referência normativa: `docs/index.html#animacao-lint`.
+
+## Como rodar
+
+```http
+POST /api/animation/projects/{id}/revisions/{rev}/lint
+```
+
+Resposta:
+
+```json
+{
+  "projectId": "…", "revisionId": "…", "documentSha256": "…",
+  "blocking": true, "errors": 3, "warnings": 4,
+  "layoutFrames": 81, "motionFrames": 720, "captureMethod": "beginFrame",
+  "lintedAt": "…", "cached": false,
+  "issues": [
+    { "severity": "error", "code": "lint.safe_area.minimum", "path": "/scenes/0/props/layout",
+      "message": "Texto \"1950\" fora da área segura mínima: passa 72 px da margem.",
+      "frame": 119, "expected": "topo 120, base 340, esquerda 48, direita 130 px ou mais",
+      "actual": "topo 1597, base 268, esquerda 466, direita 466 px", "hint": "Altere /scenes/0/props/layout …" }
+  ],
+  "next": "…"
+}
+```
+
+- A primeira chamada leva de segundos a poucos minutos (duas passadas no
+  navegador; uma peça de 25 s mede ~80 quadros inteiros e 750 reduzidos). As
+  seguintes vêm do cache (`cached: true`) até mudar a revisão, o bundle, o
+  manifesto ou as regras do lint.
+- `blocking: true` quer dizer que um render `delivery` responderia **422
+  `animation.lint_blocking`** com estas issues. O `draft` sempre sai; a
+  resposta dele traz `lint` quando já existe um lint em cache.
+- Avisos nunca bloqueiam. Aprovar a peça continua sendo decisão humana.
+
+## Como ler uma issue
+
+- `path`: JSON Pointer no documento. Texto marcado pelo elemento aponta a prop
+  (`/scenes/0/props/metrics/2/title`); issues de área segura apontam a prop que
+  **posiciona** o texto, quando o elemento a declara (`/scenes/0/props/layout`).
+  Texto sem marca e traços apontam as props da cena ou da camada
+  (`/scenes/1/layers/0/props`). Flash, trecho parado e gancho apontam a cena
+  (`/scenes/i`). O ponteiro pode nomear uma prop opcional ausente (é onde ela
+  entraria).
+- `frame`: o quadro da **pior** ocorrência. Veja-o com
+  `GET …/revisions/{rev}/frames/{frame}` antes de mudar o documento.
+- `actual`: o que foi medido (margens que sobraram, px, contraste, linhas).
+- Uma issue por código e caminho, a do texto em pior situação. Vários textos
+  com a mesma prop (rótulos do eixo; ano, valor e fonte posicionados por
+  `layout`) viram uma issue só: corrija a prop e rode o lint de novo.
+
+## Códigos
+
+| Código | Nível | O que mede | Limite | Como corrigir |
+|---|---|---|---|---|
+| `lint.safe_area.minimum` | erro | Caixas de linha do texto (ascendente a descendente da fonte) em todo quadro amostrado em que o texto aparece | topo 120, base 340 (y ≤ 1580), esquerda 48, direita 130 (x ≤ 950); tolerância de 1 px (arredondamento sub-pixel) | Mude a prop do `path` (no DataSound, `layout: "safe"`); mova `x`/`y` de um `basic.text`; encurte o texto se ele cresce para a borda. |
+| `lint.safe_area.conservative` | aviso | O mesmo para texto `critical` e `caption` | topo 290, base 680 (y ≤ 1240; legenda até y 1300), esquerda 70, direita 200 | Opcional. Suba o texto se ele for o principal; rótulos de apoio podem ser marcados como `secondary` no elemento. |
+| `lint.text.too_small` | erro | `font-size` × escala das transformações, no maior tamanho que o texto atinge | < 24 px | Aumente `size`; encurte o texto (templates diminuem a fonte de textos longos). |
+| `lint.stroke.too_thin` | erro | Traço SVG, borda CSS ou contorno de texto, no quadro mais largo | < 3 px | Engrosse o traço no elemento (o valor medido já inclui a escala). |
+| `lint.text.overflow` | erro | Linha cortada pela caixa do elemento, ou mais linhas desenhadas (depois da quebra automática) que o `maxLines` da prop | > 1 px cortado; linhas > `maxLines` | Encurte o texto do `path`. A validação conta `\n`; o lint conta as linhas que a largura da caixa produziu. |
+| `lint.contrast.low` | erro | Contraste WCAG do texto sobre o fundo real atrás dele (capturado sem os glifos), percentil 10 dos pixels | < 4,5:1 (normal); < 3:1 (grande: ≥ 66 px, ou ≥ 52 px com peso ≥ 700) | Mude a cor do texto ou do fundo (`color`, `background`, tokens da marca); afaste o texto de áreas claras/escuras do fundo. |
+| `lint.contrast.near` | aviso | O mesmo | abaixo de 5:1 ou 3,5:1 | Opcional; prefira folga quando o vídeo for comprimido. |
+| `lint.flash` | erro | WCAG 2.3.1 flash geral: variações de ≥ 0,1 de luminância (lado escuro < 0,8) cobrindo 25% de uma janela de 864 × 864 px | > 3 flashes em 1 s | Espace cortes entre cenas claras e escuras, reduza a diferença de brilho ou a área que pisca. |
+| `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
+| `lint.hook.empty_first_frame` | aviso | Quadro 0 sem texto visível e quase uniforme | — | Faça o título ou o valor aparecer já no quadro 0. |
+
+Fora do lint de layout (são regras estáticas da validação): velocidade de
+leitura (`text.reading_speed`) e duração acima de 90 s
+(`document.duration_over_reels`). `lint.narration.does_not_fit` está
+reservado para a F4. O flash vermelho da WCAG não é medido.
+
+## Papéis de texto e marcas
+
+Cada elemento marca a caixa do texto com `textMark()`
+(`animation/src/runtime/text-marks.ts`); as marcas não mudam pixels.
+
+| Atributo | Para quê |
+|---|---|
+| `data-cf-text` | Ponteiro da prop do texto, relativo às props da cena ou da camada. |
+| `data-cf-place` | Ponteiro da prop que posiciona o texto (issues de área segura). |
+| `data-cf-role` | `critical` (padrão), `caption`, `secondary` ou `decorative`. |
+| `data-cf-max-lines` | `maxLines` da prop no manifesto, comparado com as linhas desenhadas. |
+
+- `critical`: conteúdo que precisa ser lido (título, valor, pílula). Texto
+  sem marca é tratado assim.
+- `caption`: legendas; a margem conservadora de baixo vai até y 1300.
+- `secondary`: rótulos de apoio (eixo, escala, fonte); sem aviso de área
+  conservadora.
+- `decorative`: texto como textura; sem contraste nem área conservadora.
+
+Ao criar um elemento ou template novo, marque todo texto. Sem marca, as
+issues apontam só as props da cena, e o agente precisa adivinhar o campo.
+
+## DataSound
+
+No layout `reference` (padrão do template), ano, valor e fonte ficam abaixo de
+y 1580 e geram `lint.safe_area.minimum` em `/scenes/i/props/layout`: a
+entrega fica bloqueada. O layout `safe` traz tudo para dentro da área mínima e
+deixa avisos de área conservadora (valor, pílula). A escolha entre os dois é do
+usuário, com prévias; o lint só relata.
+
+Os rótulos de ano ainda não alcançados pela linha
+(`/scenes/i/props/xFormat`) usam `CHART_INK.tickLabelFuture` = `#858585`
+(~5,3:1 sobre o fundo medido, sem erro nem aviso). Até 11/12/2026 eram
+`#5C5C5C` (2,93:1) e davam `lint.contrast.low` nos dois layouts. O traço do
+tique continua `#5C5C5C` (não é texto). Não escureça o rótulo abaixo de
+`#858585` sem rodar o lint.
+
+## Como o lint funciona
+
+1. A API calcula as amostras (`AnimationLint.SampleFrames`: quadro 0, um a
+   cada 10, último, início/meio/fim de cada cena, início/fim de cada camada) e
+   chama o renderer no perfil `lint` (`docs/index.html#animacao-render-input`).
+2. Passada de layout, escala 1: em cada amostra, `seek`,
+   `window.__clipforgeLint.measure()` e uma captura PNG com os glifos
+   transparentes (o fundo atrás do texto).
+3. Passada de movimento, escala 0,25 (270 × 480): todos os quadros, reduzidos
+   a blocos de luminância para flash, trecho parado e gancho.
+4. Os analisadores (`animation/src/lint/analyze.ts` e `motion.ts`) produzem as
+   issues; o Core valida o arquivo (`AnimationLint.ParseResult`) antes de a API
+   usá-lo.

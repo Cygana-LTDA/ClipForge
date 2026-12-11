@@ -142,6 +142,25 @@ public sealed class AnimationFixtureTests
     {
         Assert.Equal(resolved.GetProperty("durationFrames").GetInt32(), composition.DurationFrames);
         using var serialized = JsonDocument.Parse(AnimationCanonicalJson.Serialize(composition));
+        // v2 fixtures pin the version and the resolved audio; a v1 composition must not carry the v2 keys.
+        if (resolved.TryGetProperty("version", out var version))
+        {
+            Assert.Equal(version.GetInt32(), composition.Version);
+        }
+
+        foreach (var key in new[] { "music", "sonify" })
+        {
+            if (resolved.TryGetProperty(key, out var expectedAudio))
+            {
+                Assert.True(AnimationFixtures.JsonEquals(serialized.RootElement.GetProperty(key), expectedAudio, ordered: false, out var difference), difference);
+            }
+
+            if (composition.Version == 1)
+            {
+                Assert.False(serialized.RootElement.TryGetProperty(key, out _), $"composição v1 com {key}");
+            }
+        }
+
         var scenes = serialized.RootElement.GetProperty("scenes").EnumerateArray().ToArray();
         var expectedScenes = resolved.GetProperty("scenes").EnumerateArray().ToArray();
         Assert.Equal(expectedScenes.Length, scenes.Length);
@@ -210,9 +229,9 @@ public sealed class AnimationFixtureTests
             audio.ValueKind == JsonValueKind.Null
                 ? null
                 : new AnimationRenderAudio(new(
-                    audio.GetProperty("narration").GetProperty("path").GetString()!,
-                    audio.GetProperty("narration").GetProperty("sha256").GetString()!,
-                    audio.GetProperty("narration").GetProperty("durationSeconds").GetDouble())),
+                    audio.GetProperty("mix").GetProperty("path").GetString()!,
+                    audio.GetProperty("mix").GetProperty("sha256").GetString()!,
+                    audio.GetProperty("mix").GetProperty("durationSeconds").GetDouble())),
             new AnimationRenderOutput(
                 OptionalString(output, "partialPath"), OptionalString(output, "finalPath"), OptionalString(output, "framesDir"),
                 output.GetProperty("frameHashesPath").GetString()!));

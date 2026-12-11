@@ -68,6 +68,8 @@ internal sealed partial class AnimationDocumentValidation
                 hint: "Nenhuma palavra é cortada. Alongue a última cena se quiser manter o silêncio final.");
         }
 
+        AddAudioWarnings(total);
+
         foreach (var (path, id, _) in dataSeries)
         {
             if (id is not null && !environment.ReferencedData.Contains(id))
@@ -142,7 +144,7 @@ internal sealed partial class AnimationDocumentValidation
 
         return new AnimationComposition(
             AnimationComposition.ContractName,
-            AnimationComposition.CurrentVersion,
+            documentVersion,
             context.RevisionId,
             context.DocumentSha256 ?? documentSha256,
             context.ManifestSha256 ?? context.Manifest.Sha256,
@@ -154,7 +156,9 @@ internal sealed partial class AnimationDocumentValidation
             narrationReference,
             words,
             dataSeries.Select(item => item.Series!).ToArray(),
-            compositionScenes);
+            compositionScenes,
+            music,
+            sonify);
     }
 
     private static string Seconds(int frames) =>

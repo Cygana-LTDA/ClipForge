@@ -57,7 +57,16 @@ internal static class AnimationFixtures
         var fonts = root.GetProperty("fonts").EnumerateArray()
             .Select(item => new AnimationFontFile(item.GetProperty("file").GetString()!, item.GetProperty("sha256").GetString()!))
             .ToArray();
-        return new(manifest, transcripts, narrations, assets, fonts);
+        // tracks: snapshot of the track catalog (audio.music, document v2); optional so older contexts still load.
+        var tracks = root.TryGetProperty("tracks", out var trackList)
+            ? trackList.EnumerateArray()
+                .Select(item => new AnimationMusicTrack(
+                    item.GetProperty("trackId").GetString()!,
+                    item.GetProperty("available").GetBoolean(),
+                    item.GetProperty("durationSeconds").ValueKind == JsonValueKind.Null ? null : item.GetProperty("durationSeconds").GetDouble()))
+                .ToArray()
+            : [];
+        return new(manifest, transcripts, narrations, assets, fonts, Tracks: tracks);
     }
 
     /// <summary>Reads a snapshot fixture: the TranscriptSnapshot fields plus transcriptRevisionId.</summary>

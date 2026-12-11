@@ -6,7 +6,11 @@
  */
 
 export const DOCUMENT_CONTRACT = 'clipforge.animation-document';
-export const DOCUMENT_VERSION = 1;
+/** Version of new documents (v2 adds audio.music and audio.sonify). */
+export const DOCUMENT_VERSION = 2;
+/** Versions read, validated and rendered; v1 keeps its exact v1 composition shape. */
+export const DOCUMENT_VERSIONS = [1, 2] as const;
+export type DocumentVersion = (typeof DOCUMENT_VERSIONS)[number];
 
 /** The only document format of v1. */
 export const DOCUMENT_WIDTH = 1080;
@@ -92,9 +96,48 @@ export interface NarrationRef {
   transcriptContentHash: string;
 }
 
+/** audio.music of a v2 document with defaults applied (track of clipforge.track-catalog). */
+export interface ResolvedMusic {
+  trackId: string;
+  volume: number;
+  duckUnderSpeech: boolean;
+  startSeconds: number;
+}
+
+export const SONIFY_MODES = ['pitch'] as const;
+/**
+ * series (default): head value on the metric's final Y scale, so the pitch
+ * rises with the data. screen: head height as drawn at each frame (the rescale
+ * keeps a new peak at the top, so a rising series is a flat tone).
+ */
+export const SONIFY_SCALES = ['series', 'screen'] as const;
+export type SonifyScale = (typeof SONIFY_SCALES)[number];
+export const SONIFY_WAVEFORMS = ['sine', 'triangle', 'square', 'sawtooth'] as const;
+export type SonifyWaveform = (typeof SONIFY_WAVEFORMS)[number];
+
+/**
+ * audio.sonify of a v2 document, only when enabled, with defaults applied.
+ * The pitch mapping is inferred (docs/motor-animacao.md §8.4), hence explicit.
+ */
+export interface ResolvedSonify {
+  mode: (typeof SONIFY_MODES)[number];
+  scale: SonifyScale;
+  waveform: SonifyWaveform;
+  minHz: number;
+  maxHz: number;
+  volume: number;
+}
+
+export const MUSIC_DEFAULTS = { volume: 0.2, duckUnderSpeech: true, startSeconds: 0 } as const;
+export const SONIFY_DEFAULTS = { mode: 'pitch', scale: 'series', waveform: 'sine', minHz: 220, maxHz: 880, volume: 0.5 } as const;
+export const SONIFY_HZ_RANGE = { min: 40, max: 4000 } as const;
+export const MUSIC_MAX_START_SECONDS = 3600;
+export const MUSIC_TRACK_ID_MAX_LENGTH = 200;
+
 export interface ResolvedComposition {
   contract: typeof DOCUMENT_CONTRACT;
-  version: typeof DOCUMENT_VERSION;
+  /** Version of the document as written. */
+  version: DocumentVersion;
   /** Assigned by the API; null when validating a draft outside the store. */
   revisionId: string | null;
   documentSha256: string | null;
@@ -106,6 +149,10 @@ export interface ResolvedComposition {
   brand: string;
   narration: NarrationRef | null;
   words: ResolvedWord[] | null;
+  /** v2 only (absent from a v1 composition, null when the v2 document has none). */
+  music?: ResolvedMusic | null;
+  /** v2 only (absent from a v1 composition, null when absent or disabled). */
+  sonify?: ResolvedSonify | null;
   data: ResolvedDataSeries[];
   scenes: ResolvedScene[];
 }

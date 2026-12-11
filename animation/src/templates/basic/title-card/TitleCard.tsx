@@ -18,7 +18,8 @@ import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { cubicBezier } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import { spring } from '../../../time/spring.ts';
-import type { TitleCardProps } from './manifest.ts';
+import { textMark } from '../../../runtime/text-marks.ts';
+import { titleCardEntry, type TitleCardProps } from './manifest.ts';
 
 const SAFE = { top: 290, bottom: 680, left: 70, right: 200 } as const;
 
@@ -85,7 +86,7 @@ export function TitleCard({ props }: { props: TitleCardProps }) {
   return (
     <div style={{ position: 'absolute', inset: 0, background }}>
       <div style={box}>
-        <h1 style={title}>{props.title}</h1>
+        <h1 {...textMark({ prop: '/title', maxLines: titleCardEntry.props.title.maxLines })} style={title}>{props.title}</h1>
         <div style={bar} />
       </div>
     </div>

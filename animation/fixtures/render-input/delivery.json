@@ -1,6 +1,6 @@
 {
   "contract": "clipforge.animation-render-input",
-  "version": 1,
+  "version": 2,
   "jobId": "f3000000-0000-4000-8000-000000000002",
   "projectId": "f1000000-0000-4000-8000-000000000001",
   "revisionId": "f2000000-0000-4000-8000-000000000002",
@@ -307,7 +307,7 @@
     "C:/ClipForge/animation/dist/runtime",
     "C:/ClipForge/skills/clipforge-vertical-ad/brands",
     "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/assets",
-    "C:/ClipForge/data/production/narration"
+    "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/audio"
   ],
   "workDir": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/work",
   "capture": {
@@ -338,10 +338,10 @@
     ]
   },
   "audio": {
-    "narration": {
-      "path": "C:/ClipForge/data/production/narration/c1000000-0000-4000-8000-000000000001.wav",
-      "sha256": "3c1d5e7f9a0b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d",
-      "durationSeconds": 9.0
+    "mix": {
+      "path": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000002/audio/mix.wav",
+      "sha256": "5e0b7c2d9a4f1e3c8b6d0a2f4e6c8a0b2d4f6e8a0c2e4a6c8e0a2c4e6a8c0e2a",
+      "durationSeconds": 9
     }
   },
   "output": {

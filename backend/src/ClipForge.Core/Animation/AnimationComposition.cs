@@ -3,17 +3,21 @@ using System.Text.Json.Nodes;
 namespace ClipForge.Core.Animation;
 
 /// <summary>
-/// The resolved composition: the <c>clipforge.animation-document</c> v1 after validation, in the
-/// same order and with the same ids, plus the resolution (absolute scene frames, word frames,
-/// curve and prop defaults). It is the typed model of a valid document; the stored revision keeps
-/// the bytes as written. The Studio Player and the renderer consume this same object, so
+/// The resolved composition: the <c>clipforge.animation-document</c> (v1 or v2) after validation,
+/// in the same order and with the same ids, plus the resolution (absolute scene frames, word
+/// frames, curve and prop defaults). It is the typed model of a valid document; the stored revision
+/// keeps the bytes as written. The Studio Player and the renderer consume this same object, so
 /// <see cref="AnimationCanonicalJson"/> writes it with a fixed shape (see
 /// <c>docs/index.html#animacao-runtime</c> and <c>animation/fixtures/render-input/</c>).
 /// </summary>
 /// <remarks>
-/// <see cref="RevisionId"/>, <see cref="DocumentSha256"/> and <see cref="ManifestSha256"/> come from
+/// <para><see cref="Version"/> is the version of the document as written. A v1 document keeps the v1
+/// composition shape byte for byte (no <c>music</c>/<c>sonify</c> keys), so revisions saved before
+/// v2 resolve, hash and render exactly as before; a v2 composition always carries both keys
+/// (<c>null</c> when absent).</para>
+/// <para><see cref="RevisionId"/>, <see cref="DocumentSha256"/> and <see cref="ManifestSha256"/> come from
 /// the validation context; without them the hashes are the SHA-256 of the exact bytes validated and
-/// the revision id is null (set it with <see cref="WithRevisionId"/> before serializing).
+/// the revision id is null (set it with <see cref="WithRevisionId"/> before serializing).</para>
 /// </remarks>
 public sealed record AnimationComposition(
     string Contract,
@@ -29,10 +33,17 @@ public sealed record AnimationComposition(
     AnimationNarrationReference? Narration,
     IReadOnlyList<AnimationCompositionWord>? Words,
     IReadOnlyList<AnimationDataSeries> Data,
-    IReadOnlyList<AnimationCompositionScene> Scenes)
+    IReadOnlyList<AnimationCompositionScene> Scenes,
+    AnimationCompositionMusic? Music = null,
+    AnimationCompositionSonify? Sonify = null)
 {
     public const string ContractName = "clipforge.animation-document";
-    public const int CurrentVersion = 1;
+    /// <summary>The version new documents use (v2 adds <c>audio.music</c> and <c>audio.sonify</c>).</summary>
+    public const int CurrentVersion = 2;
+    /// <summary>The first version; still read, validated and rendered unchanged.</summary>
+    public const int FirstVersion = 1;
+
+    public static bool IsSupportedVersion(double version) => version is FirstVersion or CurrentVersion;
     public const int RequiredWidth = 1080;
     public const int RequiredHeight = 1920;
     public const int RequiredFps = 30;
@@ -42,6 +53,51 @@ public sealed record AnimationComposition(
     public const int ReelsDurationFrames = 2700;
 
     public AnimationComposition WithRevisionId(Guid revisionId) => this with { RevisionId = revisionId };
+}
+
+/// <summary>
+/// <c>audio.music</c> of a v2 document with defaults applied: a track of the track catalog
+/// (<c>clipforge.track-catalog</c>), its relative <see cref="Volume"/> in the mix, whether it ducks
+/// under the narration words and the offset into the track where the document's frame 0 starts.
+/// </summary>
+public sealed record AnimationCompositionMusic(string TrackId, double Volume, bool DuckUnderSpeech, double StartSeconds)
+{
+    public const double DefaultVolume = 0.2;
+    public const bool DefaultDuckUnderSpeech = true;
+    public const double DefaultStartSeconds = 0;
+    public const double MaxStartSeconds = 3600;
+    public const int MaxTrackIdLength = 200;
+}
+
+/// <summary>
+/// <c>audio.sonify</c> of a v2 document, present only when <c>enabled</c> is true, with defaults
+/// applied. The mapping is explicit on purpose: that the pitch follows the value is inferred from the
+/// name of the format, not verified by listening (docs/motor-animacao.md §8.4), so every parameter can
+/// change per document without a new version. Synthesis: <see cref="AnimationSonify"/>.
+/// </summary>
+public sealed record AnimationCompositionSonify(string Mode, string Scale, string Waveform, double MinHz, double MaxHz, double Volume)
+{
+    /// <summary>The value at the head of the line sets the pitch, mapped to [minHz, maxHz] by <see cref="Scale"/>.</summary>
+    public const string PitchMode = "pitch";
+    public static readonly IReadOnlyList<string> Modes = [PitchMode];
+    /// <summary>
+    /// Level = head value on the series' final Y scale (the domain of the metric's last frame), so the pitch rises
+    /// when the data rises. The default.
+    /// </summary>
+    public const string SeriesScale = "series";
+    /// <summary>
+    /// Level = head height on the rescaled Y axis as drawn at each frame. The rescale keeps a new peak at the top, so
+    /// a series that only rises stays at maxHz; kept as an option to compare by listening.
+    /// </summary>
+    public const string ScreenScale = "screen";
+    public static readonly IReadOnlyList<string> Scales = [SeriesScale, ScreenScale];
+    public static readonly IReadOnlyList<string> Waveforms = ["sine", "triangle", "square", "sawtooth"];
+    public const string DefaultWaveform = "sine";
+    public const double DefaultMinHz = 220;
+    public const double DefaultMaxHz = 880;
+    public const double DefaultVolume = 0.5;
+    public const double LowestHz = 40;
+    public const double HighestHz = 4000;
 }
 
 /// <summary>The narration as written in <c>audio.narration</c>; it starts at frame 0 of the document.</summary>

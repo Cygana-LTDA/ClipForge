@@ -5,6 +5,7 @@
  * kit) and look different on each machine.
  */
 
+import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import type { PillIcon } from './manifest.ts';
 
 /** Font size by length (decided from props, no text measurement). */
@@ -24,10 +25,11 @@ function SoundGlyph({ size, color }: { size: number; color: string }) {
   );
 }
 
-export function PillView({ text, icon, y, width, height, background, textColor, fontFamily }: { text: string; icon: PillIcon; y: number; width: number; height: number; background: string; textColor: string; fontFamily: string }) {
+export function PillView({ text, icon, y, width, height, background, textColor, fontFamily, mark }: { text: string; icon: PillIcon; y: number; width: number; height: number; background: string; textColor: string; fontFamily: string; mark?: TextMark }) {
   const fontSize = pillFontSize(text, height);
   return (
     <div
+      {...textMark(mark)}
       style={{
         position: 'absolute',
         left: 540 - width / 2,
