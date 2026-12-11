@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **0.2.1 (2026-12-11, F2 user feedback on the DataSound chart).** Fixed Y scale by default.
+  - `references/elements-data.md` and `references/template-data-sound.md`: new prop `yScale` (`fixed` default, `rescale`) in `data.line-chart` v1, `data-sound.metric` v1 and `data-sound.sequence` v1. `fixed` uses one domain for the whole series (top = series max, base 0 for non-negative data, otherwise the series min): the line starts at its real height and reaches the top only at the peak, and the scale label never changes. `rescale` keeps the previous reference-video look (top follows the visible peak). Documents without `yScale` now draw the fixed chart.
+  - `references/audio.md`: Sonify `scale: "series"` is exactly the head height of the fixed chart (`series` ≡ `fixed`); `screen` is the head height of the `rescale` chart. Levels and `animation/fixtures/sonify/score.json` are unchanged.
+
 - **0.2.0 (2026-12-11, F2 audio of `docs/motor-animacao.md`).** Document v2 with music and Sonify.
   - New `references/audio.md`: `audio.music` (track from `clipforge.track-catalog`, volume, ducking under the transcript words, `startSeconds`), `audio.sonify` (mode `pitch`, scale `series`/`screen`, waveform, frequency range, volume), the API mix (−14 LUFS / −1 dBTP, 48 kHz stereo, AAC 128 kbps draft / 320 kbps delivery), how to pick a track and the `audio.*` job failures.
   - `references/document-contract.md`: `clipforge.animation-document` v2 (v1 still accepted), the `audio.music.*` and `audio.sonify.*` codes and their check order.

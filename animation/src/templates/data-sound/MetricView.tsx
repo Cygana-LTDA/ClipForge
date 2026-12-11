@@ -9,8 +9,10 @@
  *    cut, new color, new ghost icon, chart and counters reset);
  * 2. the line draws left to right with linear time in x, pulled by a glowing
  *    white head;
- * 3. Y rescales so the visible peak reaches the top; the scale is printed at
- *    the top-left of the chart;
+ * 3. Y is fixed for the whole metric (`yScale` `fixed`, default: the line
+ *    starts at its real height and reaches the top at the series peak) or
+ *    rescales so the visible peak reaches the top (`rescale`); the scale is
+ *    printed at the top-left of the chart;
  * 4. year and value counters read the head, so they follow the line;
  * 5. the line reaches the right edge HOLD_FRAMES before the end, then the
  *    next metric cuts in.
@@ -90,7 +92,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
   const body = useFontFamily('body');
   const zones = DATA_SOUND_LAYOUTS[shared.layout];
   const curve = curveOf(metric.curve, series.curve);
-  const state = chartFrameState(series.points, curve, frame, durationInFrames, HOLD_FRAMES);
+  const state = chartFrameState(series.points, curve, frame, durationInFrames, HOLD_FRAMES, shared.yScale);
 
   const valueFormat: NumberFormat = numberFormatOf({ ...metric, lang: shared.lang });
   const points = series.points;

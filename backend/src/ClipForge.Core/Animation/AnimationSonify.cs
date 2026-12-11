@@ -19,8 +19,10 @@ public sealed record AnimationSonifySegment(int StartFrame, int EndFrame, string
 /// <c>data-sound.sequence</c> v1 scene, the level of frame k is <c>(value(head) − domain.min) /
 /// (domain.max − domain.min)</c>, with the head, draw progress, hold frames, step look-ahead and Y domain
 /// of <c>animation/src/elements/data/line-chart/math.ts</c>. Scale <c>series</c> (default) uses the domain
-/// of the metric's last frame, so the pitch follows the value; scale <c>screen</c> uses the domain of
-/// frame k, i.e. the head height as drawn (a rising series then stays at the top, a flat tone).
+/// of the metric's last frame, which is the domain of the chart's <c>yScale: "fixed"</c> (the template
+/// default), so the pitch follows the value and the head height as drawn on a fixed chart; scale
+/// <c>screen</c> uses the <c>yScale: "rescale"</c> domain of frame k, i.e. the head height as drawn on a
+/// rescaling chart (a rising series then stays at the top, a flat tone).
 /// The TypeScript twin (<c>animation/src/audio/sonify.ts</c>) and this class must produce the same
 /// levels: the shared fixture <c>animation/fixtures/sonify/</c> checks both. Changing the chart math
 /// or the hold frames changes the frames AND the Sonify of existing revisions.</para>

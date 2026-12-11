@@ -16,7 +16,8 @@ import {
   yDomainAt,
   type Point,
 } from '../src/elements/data/line-chart/math.ts';
-import { chartFrameState, SCALE_LOOKAHEAD_FRAMES, scaleLookahead } from '../src/elements/data/line-chart/state.ts';
+import { chartFrameState, fixedYDomain, SCALE_LOOKAHEAD_FRAMES, scaleLookahead } from '../src/elements/data/line-chart/state.ts';
+import { sonifyLevels } from '../src/audio/sonify.ts';
 import { paginationLayout, DEFAULT_DOTS } from '../src/elements/data/pagination-dots/layout.ts';
 import { curveOf, decimalsOf } from '../src/elements/data/shared-props.ts';
 import { footnoteText } from '../src/elements/label/source-footnote/text.ts';
@@ -103,12 +104,12 @@ describe('line chart: linear time on x', () => {
   });
 });
 
-describe('line chart: Y rescale', () => {
+describe('line chart: Y rescale (yScale rescale)', () => {
   const opts = { curve: 'linear' as const, durationInFrames: 120, holdFrames: 4, lookahead: SCALE_LOOKAHEAD_FRAMES };
 
   test('the scale never lets the head go above the top (peak reaches the top)', () => {
     for (let frame = 0; frame < 120; frame++) {
-      const state = chartFrameState(SERIES, 'linear', frame, 120, 4);
+      const state = chartFrameState(SERIES, 'linear', frame, 120, 4, 'rescale');
       assert.ok(state.value <= state.domain.max + 1e-9, `frame ${frame}: ${state.value} > ${state.domain.max}`);
       for (const [, y] of state.vertices) assert.ok(y <= state.domain.max + 1e-9);
     }
@@ -118,7 +119,7 @@ describe('line chart: Y rescale', () => {
     assert.equal(scaleLookahead('linear'), 0);
     assert.equal(scaleLookahead('step'), SCALE_LOOKAHEAD_FRAMES);
     for (let frame = 0; frame < 120; frame++) {
-      const state = chartFrameState(SERIES, 'linear', frame, 120, 4);
+      const state = chartFrameState(SERIES, 'linear', frame, 120, 4, 'rescale');
       const peak = Math.max(...state.vertices.map(([, y]) => y));
       if (state.value >= peak) close(state.domain.max, state.value, 1e-6);
     }
@@ -126,7 +127,7 @@ describe('line chart: Y rescale', () => {
 
   test('on the finished line the top is exactly the peak, baseline zero for positive data', () => {
     assert.deepEqual(yDomainAt(SERIES, 119, opts), { min: 0, max: 100 });
-    const last = chartFrameState(SERIES, 'linear', 119, 120, 4);
+    const last = chartFrameState(SERIES, 'linear', 119, 120, 4, 'rescale');
     assert.equal(last.head, 2020);
     assert.equal(last.value, 100);
   });
@@ -179,6 +180,96 @@ describe('line chart: Y rescale', () => {
     const forward = [0, 17, 60, 119].map((f) => yDomainAt(SERIES, f, opts));
     const backward = [119, 60, 17, 0].map((f) => yDomainAt(SERIES, f, opts)).reverse();
     assert.deepEqual(forward, backward);
+  });
+});
+
+describe('line chart: fixed Y scale (yScale fixed, default)', () => {
+  const RISING: Point[] = [
+    [1800, 980],
+    [1900, 1650],
+    [1950, 2500],
+    [2000, 6100],
+    [2025, 8200],
+  ];
+  const STEPS: Point[] = [
+    [1900, 20],
+    [1950, 60],
+    [1990, 45],
+    [2020, 120],
+  ];
+
+  test('domain = [0, series max] for positive data, [series min, max] with negatives; flat gets a unit span', () => {
+    assert.deepEqual(fixedYDomain(RISING, 'linear', 120, 4), { min: 0, max: 8200 });
+    assert.deepEqual(fixedYDomain(SERIES, 'linear', 120, 4), { min: 0, max: 100 });
+    const negative: Point[] = [
+      [0, -40],
+      [10, -10],
+      [20, 230],
+    ];
+    assert.deepEqual(fixedYDomain(negative, 'linear', 120, 4), { min: -40, max: 230 });
+    assert.deepEqual(fixedYDomain([[0, 7], [1, 7]], 'linear', 120, 4), { min: 0, max: 7 });
+    assert.deepEqual(fixedYDomain([[0, 0], [1, 0]], 'linear', 120, 4), { min: 0, max: 1 });
+    close(fixedYDomain(STEPS, 'step', 120, 4).max, 120, 1e-9);
+  });
+
+  test('the domain never changes from frame to frame (no rescale jitter)', () => {
+    for (const [points, curve] of [[RISING, 'linear'], [SERIES, 'linear'], [STEPS, 'step']] as const) {
+      const first = chartFrameState(points, curve, 0, 120, 4, 'fixed').domain;
+      for (let frame = 0; frame < 120; frame++) {
+        assert.deepEqual(chartFrameState(points, curve, frame, 120, 4, 'fixed').domain, first, `${curve} frame ${frame}`);
+      }
+    }
+  });
+
+  test('the line starts at its real height and the head climbs with an increasing series, reaching the top only at the end', () => {
+    const box = { left: 80, right: 952, top: 596, bottom: 1444 };
+    const heights: number[] = [];
+    for (let frame = 0; frame < 120; frame++) {
+      const state = chartFrameState(RISING, 'linear', frame, 120, 4, 'fixed');
+      heights.push(project(box, state.xRange, state.domain).y(state.value));
+    }
+    // Frame 0: 980 of 8200 → near the bottom, not at the top.
+    close(heights[0], 1444 - (980 / 8200) * 848, 1e-6);
+    assert.ok(heights[0] > 1300);
+    // y in pixels only goes up (decreases) while the series rises.
+    for (let i = 1; i < heights.length; i++) assert.ok(heights[i] <= heights[i - 1] + 1e-9, `frame ${i}`);
+    assert.ok(heights.slice(0, 115).every((y) => y > 596 + 1e-6), 'top only at the peak');
+    close(heights.at(-1)!, 596, 1e-9);
+  });
+
+  test('a falling stretch moves the head down (it is not pinned to the top)', () => {
+    const peakFirst: Point[] = [
+      [0, 100],
+      [50, 20],
+      [100, 60],
+    ];
+    const at = (frame: number) => chartFrameState(peakFirst, 'linear', frame, 120, 4, 'fixed');
+    assert.equal(at(0).value, at(0).domain.max);
+    assert.ok(at(57).value < at(0).value / 2);
+    assert.equal(at(57).domain.max, 100);
+  });
+
+  test('rescale is unchanged: its last frame equals the fixed domain, its first frame does not', () => {
+    for (const [points, curve] of [[RISING, 'linear'], [STEPS, 'step']] as const) {
+      assert.deepEqual(chartFrameState(points, curve, 119, 120, 4, 'rescale').domain, fixedYDomain(points, curve, 120, 4));
+      assert.equal(chartFrameState(points, curve, 0, 120, 4, 'rescale').domain.max < fixedYDomain(points, curve, 120, 4).max, true);
+    }
+  });
+
+  test('Sonify "series" = head height as drawn on the fixed chart (bit for bit)', () => {
+    for (const [points, curve] of [[RISING, 'linear'], [STEPS, 'step'], [SERIES, 'linear']] as const) {
+      const levels = sonifyLevels(points, curve, 120, 'series');
+      levels.forEach((level, frame) => {
+        const state = chartFrameState(points, curve, frame, 120, 4, 'fixed');
+        const drawn = Math.min(1, Math.max(0, (state.value - state.domain.min) / (state.domain.max - state.domain.min || 1)));
+        assert.equal(level, drawn, `${curve} frame ${frame}`);
+      });
+      const screen = sonifyLevels(points, curve, 120, 'screen');
+      screen.forEach((level, frame) => {
+        const state = chartFrameState(points, curve, frame, 120, 4, 'rescale');
+        assert.equal(level, Math.min(1, Math.max(0, (state.value - state.domain.min) / (state.domain.max - state.domain.min || 1))));
+      });
+    }
   });
 });
 

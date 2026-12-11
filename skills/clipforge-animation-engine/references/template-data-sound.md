@@ -25,8 +25,13 @@ per metric draw the same frames"). No `data-sound.metric`, a paginação vem de
    recomeçando.
 2. A linha se desenha da esquerda para a direita com tempo linear em x,
    puxada por um ponto branco brilhante.
-3. O eixo Y reescala para o pico visível chegar ao topo; a escala aparece no
-   canto superior esquerdo do gráfico.
+3. O eixo Y é fixo na métrica inteira (`yScale: "fixed"`, padrão): a linha
+   começa na altura real do primeiro valor, sobe e desce com o dado e só
+   chega ao topo no pico da série; a escala (o máximo) aparece no canto
+   superior esquerdo do gráfico e não muda. `yScale: "rescale"` volta ao
+   visual das referências: o topo acompanha o pico visível, então a cabeça
+   fica presa no topo enquanto a série bate recordes (para quem quiser o
+   formato exato dos vídeos; fica estranho como leitura de gráfico).
 4. O ano e o valor seguem a cabeça da linha.
 5. A linha chega à borda direita 4 quadros antes do fim da métrica; então
    corta para a próxima.
@@ -82,8 +87,10 @@ troque para `safe` se o lint bloquear o export.
    1.234,5 e mil/mi/bi).
 6. **Variantes.** `fill: true` para a área translúcida; `curve: "step"` (ou
    série com `curve: "step"`) para recordes que só mudam em saltos.
-7. **Cabeçalho.** `pillText` (padrão "If History Had Sound", até 32
-   caracteres), `pillIcon` `sound` ou `none`. Fica igual no vídeo inteiro.
+7. **Cabeçalho e escala.** `pillText` (padrão "If History Had Sound", até 32
+   caracteres), `pillIcon` `sound` ou `none`. `yScale` `fixed` (padrão) ou
+   `rescale` (veja "O que cada métrica faz", item 3). Ficam iguais na cena
+   inteira (no `sequence`, valem para todas as métricas).
 8. **Validar.** O documento passa no validador TypeScript (Studio) e no C#
    (API). Erros típicos: `props.data_ref.not_found` (série inexistente),
    `props.enum.invalid` (ícone ou cor fora da lista), `duration_rule.violation`
@@ -153,8 +160,10 @@ A mesma métrica como cena própria:
 
 - O nível de cada quadro vem da mesma conta do gráfico (cabeça da linha,
   pausa de 4 quadros no fim, degraus com antecipação). Com `scale: "series"`
-  (padrão), o tom sobe e desce com o valor; `scale: "screen"` segue a altura
-  desenhada, que fica no topo enquanto a série só sobe.
+  (padrão), o tom sobe e desce com o valor, que é a altura desenhada no
+  gráfico `yScale: "fixed"` (padrão): `series` ≡ gráfico fixo. `scale:
+  "screen"` segue a altura desenhada no gráfico `rescale`, que fica no topo
+  enquanto a série só sobe.
 - Na sequência, cada fatia da métrica é um trecho próprio; o corte reinicia o
   tom com fade curto, sem clique.
 - Faixa padrão 220–880 Hz (duas oitavas). Parâmetros, música e mix em

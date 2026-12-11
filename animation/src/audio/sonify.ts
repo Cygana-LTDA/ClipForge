@@ -7,14 +7,19 @@
  * picture and the sound.
  *
  * Scale "series" (default) normalizes by the Y domain of the metric's last
- * frame, so the pitch follows the value; "screen" uses the domain of each frame,
- * i.e. the head height as drawn (the running-max rescale keeps a rising series
- * at the top: a flat tone). Mapping of mode "pitch" (inferred, not verified by
- * listening): f = minHz · (maxHz / minHz)^level. Pure: no DOM, no audio API.
+ * frame, which IS the domain of the chart's `yScale: "fixed"` (fixedYDomain,
+ * the template default): the pitch follows the head height as drawn on a fixed
+ * chart, bit for bit. "screen" uses the `yScale: "rescale"` domain of each
+ * frame, i.e. the head height as drawn on a rescaling chart (the running-max
+ * rescale keeps a rising series at the top: a flat tone). The scale is a
+ * document-level choice and does not read the scenes' `yScale`; the levels are
+ * unchanged by the fixed-scale default (fixtures/sonify/score.json still
+ * holds). Mapping of mode "pitch" (inferred, not verified by listening):
+ * f = minHz · (maxHz / minHz)^level. Pure: no DOM, no audio API.
  */
 
 import type { ResolvedComposition, ResolvedScene, SonifyScale } from '../composition/types.ts';
-import { chartFrameState } from '../elements/data/line-chart/state.ts';
+import { chartFrameState, fixedYDomain } from '../elements/data/line-chart/state.ts';
 import { curveOf, type CurveProp } from '../elements/data/shared-props.ts';
 import { metricSlots } from '../templates/data-sound/sequence/slots.ts';
 import { HOLD_FRAMES } from '../templates/data-sound/timing.ts';
@@ -38,10 +43,10 @@ export function sonifyLevels(
   durationInFrames: number,
   scale: SonifyScale,
 ): number[] {
-  const final = chartFrameState(points, curve, durationInFrames - 1, durationInFrames, HOLD_FRAMES).domain;
+  const final = fixedYDomain(points, curve, durationInFrames, HOLD_FRAMES);
   const levels: number[] = [];
   for (let frame = 0; frame < durationInFrames; frame++) {
-    const state = chartFrameState(points, curve, frame, durationInFrames, HOLD_FRAMES);
+    const state = chartFrameState(points, curve, frame, durationInFrames, HOLD_FRAMES, 'rescale');
     const domain = scale === 'screen' ? state.domain : final;
     // Same as project().y in math.ts: the span falls back to 1 when flat.
     const span = domain.max - domain.min || 1;

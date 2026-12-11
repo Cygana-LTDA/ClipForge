@@ -13,11 +13,13 @@ import {
   LOCALE_VALUES,
   NOTATION_VALUES,
   X_FORMAT_VALUES,
+  Y_SCALE_VALUES,
   type CurveProp,
   type DecimalsProp,
   type NumberLocale,
   type Notation,
   type XFormat,
+  type YScale,
 } from '../../elements/data/shared-props.ts';
 import type { DataSoundLayoutName } from './layout.ts';
 
@@ -48,6 +50,14 @@ export const SHARED_FIELDS = {
   pillText: { type: 'text', required: false, default: 'If History Had Sound', maxChars: 32, maxLines: 1, label: 'Texto da pílula' },
   pillIcon: { type: 'enum', required: false, default: 'sound', values: ['sound', 'none'], label: 'Ícone de som na pílula' },
   xFormat: { type: 'enum', required: false, default: 'year', values: [...X_FORMAT_VALUES], label: 'Formato do eixo X' },
+  yScale: {
+    type: 'enum',
+    required: false,
+    default: 'fixed',
+    values: [...Y_SCALE_VALUES],
+    label: 'Escala Y',
+    description: 'fixed = uma escala por métrica (a linha começa na altura real e chega ao topo só no pico); rescale = o topo acompanha o pico visível (visual das referências).',
+  },
   lang: { type: 'enum', required: false, default: 'en', values: [...LOCALE_VALUES], label: 'Idioma dos números e da fonte' },
   showSource: { type: 'boolean', required: false, default: true, label: 'Mostrar fonte' },
   grain: { type: 'boolean', required: false, default: true, label: 'Grão' },
@@ -79,6 +89,7 @@ export interface SharedProps {
   pillText: string;
   pillIcon: 'sound' | 'none';
   xFormat: XFormat;
+  yScale: YScale;
   lang: NumberLocale;
   showSource: boolean;
   grain: boolean;

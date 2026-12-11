@@ -67,11 +67,18 @@ Sem nenhum, o MP4 sai mudo.
 - `mode: "pitch"`: a altura segue o nível da cabeça da linha, de 0 a 1:
   `f = minHz · 2^(nível · log2(maxHz / minHz))`. 220–880 Hz são duas oitavas.
 - `scale` define o nível:
-  - `series` (padrão): valor da cabeça na escala final da métrica. O tom sobe
-    quando o dado sobe e desce quando cai.
-  - `screen`: altura da cabeça como desenhada em cada quadro. Como o eixo Y se
-    reescala para manter o pico no topo, uma série que só sobe vira um tom
-    quase fixo no agudo. Use só para comparar.
+  - `series` (padrão): valor da cabeça na escala final da métrica, que é a
+    escala do gráfico com `yScale: "fixed"` (o padrão dos templates). O tom
+    segue a altura da cabeça como desenhada: sobe quando o dado sobe e desce
+    quando cai. `series` ≡ gráfico fixo, bit a bit.
+  - `screen`: altura da cabeça como desenhada num gráfico com
+    `yScale: "rescale"`. Como esse eixo se reescala para manter o pico no
+    topo, uma série que só sobe vira um tom quase fixo no agudo. Use só para
+    comparar.
+  - O `scale` do Sonify é do documento e não lê o `yScale` das cenas: com
+    `yScale: "rescale"`, `series` continua seguindo o valor (não a altura
+    desenhada). Para som e imagem contarem a mesma história, use o par padrão
+    (`fixed` + `series`).
 - `waveform`: `sine` (suave), `triangle` (suave com mais presença, bom padrão
   para celular), `square` e `sawtooth` (mais ásperos). Todas são limitadas em
   banda.

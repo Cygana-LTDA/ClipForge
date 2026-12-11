@@ -1,10 +1,11 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { CURVE_VALUES, LOCALE_VALUES, NOTATION_VALUES, X_FORMAT_VALUES, type CurveProp, type NumberLocale, type Notation, type XFormat } from '../shared-props.ts';
+import { CURVE_VALUES, LOCALE_VALUES, NOTATION_VALUES, X_FORMAT_VALUES, Y_SCALE_VALUES, type CurveProp, type NumberLocale, type Notation, type XFormat, type YScale } from '../shared-props.ts';
 
 /**
  * `data.line-chart` v1: a data series drawn left to right with linear time on
- * x, a glowing head, Y rescaling to the visible peak, the scale at the top-left
- * and year ticks under the plot (docs/motor-animacao.md 8.2 and 8.4).
+ * x, a glowing head, a Y axis that is fixed for the whole series (`yScale`
+ * `fixed`, default) or rescales to the visible peak (`rescale`), the scale at
+ * the top-left and year ticks under the plot (docs/motor-animacao.md 8.2 and 8.4).
  * The line reaches the right edge `holdFrames` frames before the layer ends.
  * Plot defaults are the DataSound reference zones (chart 27–77% of 1920).
  */
@@ -13,7 +14,7 @@ export const lineChartEntry = defineEntry({
   version: 1,
   name: 'Gráfico de linha (dados)',
   description:
-    'Linha ou área desenhada da esquerda para a direita, tempo linear no x, ponto-cabeça brilhante, eixo Y que reescala até o pico e marcas de ano.',
+    'Linha ou área desenhada da esquerda para a direita, tempo linear no x, ponto-cabeça brilhante, eixo Y fixo na série inteira (ou que reescala até o pico) e marcas de ano.',
   category: 'data',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
@@ -22,6 +23,14 @@ export const lineChartEntry = defineEntry({
     color: { type: 'color', required: false, default: 'accent', label: 'Cor da linha' },
     curve: { type: 'enum', required: false, default: 'series', values: [...CURVE_VALUES], label: 'Curva' },
     fill: { type: 'boolean', required: false, default: false, label: 'Área preenchida' },
+    yScale: {
+      type: 'enum',
+      required: false,
+      default: 'fixed',
+      values: [...Y_SCALE_VALUES],
+      label: 'Escala Y',
+      description: 'fixed = uma escala para a série inteira (a linha sobe até o topo só no pico); rescale = o topo acompanha o pico visível (visual das referências).',
+    },
     plotLeft: { type: 'integer', required: false, default: 80, min: 0, max: 1080 },
     plotRight: { type: 'integer', required: false, default: 952, min: 0, max: 1080 },
     plotTop: { type: 'integer', required: false, default: 596, min: 0, max: 1920 },
@@ -40,6 +49,7 @@ export interface LineChartProps {
   color: string;
   curve: CurveProp;
   fill: boolean;
+  yScale: YScale;
   plotLeft: number;
   plotRight: number;
   plotTop: number;

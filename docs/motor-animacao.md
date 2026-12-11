@@ -675,8 +675,11 @@ HypnoPhysics, The History Chart), com vídeos de 1,9 a 28,3 mi de views.
      vermelho), novo GhostIcon, gráfico zerado e contadores recomeçando.
   2. A linha se desenha da esquerda para a direita, com tempo linear em x
      (anos), puxada por um ponto branco brilhante.
-  3. O eixo Y reescala para os picos chegarem ao topo; a escala do eixo
-     aparece no canto superior esquerdo do gráfico.
+  3. O eixo Y é fixo durante a métrica (de 0, ou do mínimo, até o pico da
+     série): a linha começa na altura real e só toca o topo no pico. A escala
+     aparece no canto superior esquerdo do gráfico. O reescalonamento dos
+     vídeos de referência fica como opção (`yScale: "rescale"`); decisão do
+     usuário em 11/12/2026.
   4. Os contadores de ano e de valor acompanham a ponta da linha.
   5. Quando a linha chega à borda direita, corta para a próxima métrica.
 - **Zonas** (% da altura de 1920):
@@ -982,6 +985,7 @@ Acrescente as decisões das fases aqui, com data.
 | 11/12/2026 | Voz medida (1.395 gerações, WER pelo Whisper do pipeline): Qwen3-TTS 1.7B roda no ROCm sem travar (0 falhas em 372 gerações) com o melhor WER em pt-BR (voz desenhada 2,09%, clone 1,86%), mas RTF ~1,5; VoxCPM2 tem RTF ~0,9–1,0 e WER pt-BR 3,25%, com VRAM estourando 8 GB; Chatterbox pt-BR descartado por fala descontrolada (WER 10–16%). Nenhum candidato pt-BR passa WER ≤ 3% e RTF ≤ 1 ao mesmo tempo. A escolha fica com o usuário depois da audição cega | F0 voz |
 | 11/12/2026 | Modelo de voz: **Qwen3-TTS 1.7B** via PyTorch ROCm na RX 9060 XT (caminho B), para pt-BR e inglês. O critério RTF ≤ 1 deixa de ser obrigatório: o render de voz roda no desktop e pode levar ~1,5× a duração do áudio. A identidade da voz pt-BR (desenhada ou clone do usuário, com consentimento) fica para depois da audição cega; a F4 suporta as duas | Usuário |
 | 11/12/2026 | Audição cega (um ouvinte, o usuário) muda a escolha da voz: **pt-BR = clone da voz do usuário no VoxCPM2** (nota 5/5/5; o clone no Qwen soou robótico, 1/1/5) e **inglês = Kokoro `am_michael`**, que já está no pipeline. Substitui a escolha do Qwen feita antes da audição. A F4 precisa manter o VoxCPM2 abaixo de 8 GB de VRAM e fixar a seed | Usuário |
+| 11/12/2026 | DataSound: eixo Y **fixo por métrica** (de 0 ou do mínimo até o pico da série) como padrão, no lugar do reescalonamento contínuo do §8.4: o usuário achou estranho a linha "já começar no topo" e o ponto ficar preso lá, e pediu a leitura normal de gráfico. O modo `rescale` fica como opção. Dados reais com fonte (6 métricas do Our World in Data) aceitos pelo usuário | Usuário |
 | 11/12/2026 | Contratos v1 fechados: `clipforge.animation-document`, `clipforge.animation-manifest` e `clipforge.animation-render-input`, com catálogo de erros comum ao C# e ao TS (`docs/index.html#motor-animacao`) | F1 |
 | 11/12/2026 | Limites do documento: até 120 cenas, 32 camadas por cena, 32 séries de 2 a 2000 pontos, 2 MiB; acima de 5400 quadros (180 s) é erro e acima de 2700 (90 s) é aviso | F1 |
 | 11/12/2026 | Texto mínimo de 24 px e traço mínimo de 3 px em 1080×1920 (bloqueiam); contraste e flash ficam para a F2 | F1 |
@@ -1007,6 +1011,7 @@ Acrescente as decisões das fases aqui, com data.
 - **Dados:** o fluxo de origem dos dados do DataSound (por exemplo, pacote de
   pesquisa com fontes) e como o usuário confere os números antes do render.
   Decidir na F2.
+- **Métricas e pesquisa da biblioteca:** na F5, revisar com o usuário as métricas do DataSound (incluindo se a mortalidade infantil entra), ampliar a base de dados com fonte e definir termos de pesquisa melhores para achar mais referências e templates.
 - **Fonte manuscrita:** qual fonte local com licença livre usar na Lousa dev.
   Decidir na F5.
 - **Sonify:** confirmar ouvindo os vídeos de referência e a demo

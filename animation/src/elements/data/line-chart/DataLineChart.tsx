@@ -15,7 +15,7 @@ export function DataLineChart({ props }: { props: LineChartProps }) {
   const color = useColor(props.color);
   const family = useFontFamily('body');
   const curve = curveOf(props.curve, series.curve);
-  const state = chartFrameState(series.points, curve, frame, durationInFrames, props.holdFrames);
+  const state = chartFrameState(series.points, curve, frame, durationInFrames, props.holdFrames, props.yScale);
   const box = { left: props.plotLeft, right: props.plotRight, top: props.plotTop, bottom: props.plotBottom };
   return (
     <LineChartView

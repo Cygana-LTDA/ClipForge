@@ -31,12 +31,25 @@ espaçamento dos pontos; o valor é a série avaliada ali. A cabeça é um ponto
 branco com brilho (gradiente radial, sem filtro de blur). A linha chega à
 borda direita `holdFrames` quadros antes do fim da camada.
 
-Eixo Y: o topo é o pico visível (máximo corrente). Na curva `linear`, a
-cabeça fica exatamente no topo enquanto bate um pico novo. Na curva `step`, o
-topo antecipa 8 quadros (média dos próximos), então o salto de um recorde vira
-uma rampa curta e a linha nunca passa do topo. A base é zero para dados positivos; dado negativo
-estende o domínio abaixo de zero (com linha pontilhada no zero). A escala
-(valor do topo) aparece no canto superior esquerdo do gráfico. Marcas do eixo
+Eixo Y (`yScale`):
+
+- `fixed` (padrão): uma escala só para a série inteira, como um gráfico
+  comum. O topo é o máximo da série e a base é zero quando todos os valores
+  são ≥ 0; dado negativo leva a base ao mínimo da série (com linha pontilhada
+  no zero). A linha começa na altura real do primeiro valor (valor baixo perto
+  da base), a cabeça sobe e desce com o dado e só toca a linha tracejada do
+  topo no pico da série. A escala do canto (o máximo) não muda durante a
+  camada, então não há tremor de reescala. Sem folga extra: o brilho da cabeça
+  no pico passa um pouco acima da linha do topo, sem corte (o SVG cobre o
+  quadro inteiro).
+- `rescale`: o visual dos vídeos de referência. O topo é o pico visível
+  (máximo corrente). Na curva `linear`, a cabeça fica exatamente no topo
+  enquanto bate um pico novo; na curva `step`, o topo antecipa 8 quadros
+  (média dos próximos), então o salto de um recorde vira uma rampa curta e a
+  linha nunca passa do topo. A base segue a mesma regra do `fixed`. No último
+  quadro, o domínio é idêntico ao do `fixed`.
+
+A escala (valor do topo) aparece no canto superior esquerdo do gráfico. Marcas do eixo
 X a cada 1, 2, 2,5 ou 5 × 10^k (1800–2025 → de 50 em 50); as já passadas pela
 cabeça ficam claras.
 
@@ -46,6 +59,7 @@ cabeça ficam claras.
 | `color` | color | `accent` | Cor da linha, do brilho e da área. Use `data.*`. |
 | `curve` | enum `series` `linear` `step` | `series` | `series` usa o `curve` da série. `step` = recordes (o valor segura até o próximo ponto). |
 | `fill` | boolean | `false` | Área translúcida sob a linha (variante do §8.4). |
+| `yScale` | enum `fixed` `rescale` | `fixed` | `fixed`: escala única da série (a linha sobe até o topo só no pico). `rescale`: o topo acompanha o pico visível (visual das referências). |
 | `plotLeft` `plotRight` `plotTop` `plotBottom` | integer | 80, 952, 596, 1444 | Caixa do traçado. A direita fica a 128 px da borda para não passar sob os botões da plataforma. |
 | `showScale` / `showXAxis` | boolean | `true` | Escala no canto (40 px acima do topo) e anos (44 px abaixo da base). |
 | `xFormat` | enum `year` `number` | `year` | Ano inteiro (negativo vira "500 BC"/"500 a.C.") ou número. |
