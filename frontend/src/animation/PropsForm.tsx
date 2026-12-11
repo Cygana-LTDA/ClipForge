@@ -1,0 +1,214 @@
+import { parseRichText } from '@clipforge/animation'
+import type { ItemSchema, PropSchema, ValidationIssue } from '@clipforge/animation'
+import { asArr, asObj, blankValue } from './documentModel'
+import type { BlankContext, Obj } from './documentModel'
+
+/**
+ * Props form generated from the manifest schema of a template or element.
+ * Each control carries `data-pointer` (the JSON Pointer of its value in the
+ * document) so clicking a validation issue can focus it.
+ *
+ * Absence matters in the contract: an optional prop that is absent takes its
+ * manifest default; `null` is never absence. Clearing an optional control
+ * removes the key instead of writing an empty or null value.
+ */
+
+export type FieldContext = BlankContext & {
+  brandColors: Record<string, string>
+  issuesAt: (pointer: string) => ValidationIssue[]
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/
+
+const codePoints = (value: string) => Array.from(value).length
+
+function describeDefault(value: unknown) {
+  if (value === undefined) return ''
+  if (typeof value === 'boolean') return value ? 'sim' : 'não'
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+function Issues({ pointer, context }: { pointer: string; context: FieldContext }) {
+  const issues = context.issuesAt(pointer)
+  if (issues.length === 0) return null
+  return <ul className="animation-field-issues">{issues.map((issue, index) =>
+    <li key={index} data-severity={issue.severity}><code>{issue.code}</code> {issue.message}</li>)}</ul>
+}
+
+type ValueProps = {
+  schema: ItemSchema
+  value: unknown
+  pointer: string
+  required: boolean
+  fallback?: unknown
+  label: string
+  onChange: (value: unknown) => void
+  context: FieldContext
+}
+
+function ColorControl({ value, pointer, required, fallback, label, onChange, context, invalid }: Omit<ValueProps, 'schema'> & { invalid: boolean }) {
+  const tokens = Object.keys(context.brandColors)
+  const text = typeof value === 'string' ? value : ''
+  const isHex = HEX.test(text)
+  const resolved = isHex ? text : context.brandColors[text || String(fallback ?? '')]
+  const mode = value === undefined ? '' : isHex ? '#hex' : text
+  return <div className="animation-color">
+    <span className="animation-swatch" style={{ background: resolved ?? 'transparent' }} aria-hidden="true" />
+    <select aria-label={label} data-pointer={pointer} aria-invalid={invalid} value={tokens.includes(mode) || mode === '' || mode === '#hex' ? mode : '?'}
+      onChange={event => {
+        const next = event.target.value
+        if (next === '') onChange(undefined)
+        else if (next === '#hex') onChange(isHex ? text : (resolved ?? '#FFFFFF').toUpperCase())
+        else onChange(next)
+      }}>
+      {!required && <option value="">(padrão: {describeDefault(fallback)})</option>}
+      {required && value === undefined && <option value="">— escolha —</option>}
+      {!tokens.includes(mode) && mode !== '' && mode !== '#hex' && <option value="?">{text} (fora da marca)</option>}
+      {tokens.map(token => <option key={token} value={token}>{token} · {context.brandColors[token]}</option>)}
+      <option value="#hex">Hex personalizado…</option>
+    </select>
+    {isHex && <>
+      <input type="color" aria-label={label + ' (seletor)'} value={text.toLowerCase()} onChange={event => onChange(event.target.value.toUpperCase())} />
+      <input type="text" aria-label={label + ' (hex)'} value={text} maxLength={7} onChange={event => onChange(event.target.value)} />
+    </>}
+  </div>
+}
+
+function ListControl({ schema, value, pointer, label, onChange, context }: ValueProps & { schema: Extract<ItemSchema, { type: 'list' }> }) {
+  const items = asArr(value)
+  const move = (from: number, to: number) => {
+    const next = [...items]
+    const [item] = next.splice(from, 1)
+    next.splice(to, 0, item)
+    onChange(next)
+  }
+  return <div className="animation-list" data-pointer={pointer} tabIndex={-1}>
+    <p className="animation-muted">{items.length} de {schema.min}–{schema.max} itens</p>
+    {items.map((item, index) => <fieldset key={index} className="animation-list-item">
+      <legend>{label} {index + 1}</legend>
+      <div className="animation-row">
+        <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label={'Subir item ' + (index + 1)}>↑</button>
+        <button type="button" disabled={index === items.length - 1} onClick={() => move(index, index + 1)} aria-label={'Descer item ' + (index + 1)}>↓</button>
+        <button type="button" disabled={items.length <= schema.min} onClick={() => onChange(items.filter((_, i) => i !== index))}>Remover</button>
+      </div>
+      <ValueControl schema={schema.of} value={item} pointer={pointer + '/' + index} required label={label + ' ' + (index + 1)}
+        onChange={next => onChange(items.map((old, i) => (i === index ? next : old)))} context={context} />
+    </fieldset>)}
+    <button type="button" disabled={items.length >= schema.max} onClick={() => onChange([...items, blankValue(schema.of, context)])}>Adicionar item</button>
+  </div>
+}
+
+function ValueControl(props: ValueProps) {
+  const { schema, value, pointer, required, fallback, label, onChange, context } = props
+  const invalid = context.issuesAt(pointer).some(issue => issue.severity === 'error')
+  const common = { 'aria-label': label, 'data-pointer': pointer, 'aria-invalid': invalid }
+  const clear = (next: unknown) => onChange(next === '' && !required ? undefined : next)
+
+  switch (schema.type) {
+    case 'text':
+    case 'richText': {
+      const text = typeof value === 'string' ? value : ''
+      const rich = schema.type === 'richText' ? parseRichText(text) : null
+      // Limits count the visible text only (markers excluded), as the validator does.
+      const visible = rich?.ok ? rich.visible : text
+      return <div className="animation-text">
+        {schema.maxLines > 1
+          ? <textarea {...common} rows={Math.min(schema.maxLines, 4)} value={text} placeholder={describeDefault(fallback)} onChange={event => clear(event.target.value)} />
+          : <input {...common} type="text" value={text} placeholder={describeDefault(fallback)} onChange={event => clear(event.target.value)} />}
+        <span className="animation-muted">
+          {codePoints(visible)}/{schema.maxChars} caracteres · até {schema.maxLines} {schema.maxLines === 1 ? 'linha' : 'linhas'}
+          {rich && <> · palavras-chave com [[palavra]]{rich.ok ? ' (' + rich.keywords + ')' : <> · <strong>{rich.reason}</strong></>}</>}
+        </span>
+      </div>
+    }
+    case 'number':
+    case 'integer':
+      return <div className="animation-row">
+        <input {...common} type="number" min={schema.min} max={schema.max} step={schema.type === 'integer' ? 1 : 'any'}
+          value={typeof value === 'number' ? value : ''} placeholder={describeDefault(fallback)}
+          onChange={event => {
+            if (event.target.value === '') onChange(undefined)
+            else if (Number.isFinite(event.target.valueAsNumber)) onChange(event.target.valueAsNumber)
+          }} />
+        <span className="animation-muted">{schema.min} a {schema.max}{schema.type === 'integer' ? ', inteiro' : ''}</span>
+      </div>
+    case 'boolean':
+      return <select {...common} value={value === true ? 'true' : value === false ? 'false' : ''}
+        onChange={event => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}>
+        {(!required || value === undefined) && <option value="">{required ? '— escolha —' : '(padrão: ' + describeDefault(fallback) + ')'}</option>}
+        <option value="true">Sim</option>
+        <option value="false">Não</option>
+      </select>
+    case 'enum':
+      return <select {...common} value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value === '' ? undefined : event.target.value)}>
+        {(!required || value === undefined) && <option value="">{required ? '— escolha —' : '(padrão: ' + describeDefault(fallback) + ')'}</option>}
+        {typeof value === 'string' && !schema.values.includes(value) && <option value={value}>{value} (inválido)</option>}
+        {schema.values.map(option => <option key={option} value={option}>{option}</option>)}
+      </select>
+    case 'color':
+      return <ColorControl {...props} invalid={invalid} />
+    case 'asset':
+      return <div className="animation-text">
+        <input {...common} type="text" value={typeof value === 'string' ? value : ''} placeholder="UUID do asset" onChange={event => clear(event.target.value)} />
+        <span className="animation-muted">Tipos aceitos: {schema.kinds.join(', ')}. A importação de assets ainda não tem rota na API.</span>
+      </div>
+    case 'dataRef':
+      return <select {...common} value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value === '' ? undefined : event.target.value)}>
+        <option value="">{context.dataIds.length ? '— escolha uma série —' : '(nenhuma série: crie na aba Dados)'}</option>
+        {typeof value === 'string' && value !== '' && !context.dataIds.includes(value) && <option value={value}>{value} (não existe)</option>}
+        {context.dataIds.map(id => <option key={id} value={id}>{id}</option>)}
+      </select>
+    case 'list':
+      return <ListControl {...props} schema={schema} />
+    case 'object':
+      return <fieldset className="animation-object" data-pointer={pointer} tabIndex={-1}>
+        <legend>{label}</legend>
+        <PropsForm schema={schema.fields} value={asObj(value)} pointer={pointer} context={context} onChange={onChange} />
+      </fieldset>
+  }
+}
+
+type FormProps = {
+  schema: Record<string, PropSchema>
+  value: Obj
+  pointer: string
+  onChange: (next: Obj) => void
+  context: FieldContext
+}
+
+export default function PropsForm({ schema, value, pointer, onChange, context }: FormProps) {
+  const unknown = Object.keys(value).filter(name => !(name in schema))
+  const set = (name: string, next: unknown) => {
+    const copy = { ...value }
+    if (next === undefined) delete copy[name]
+    else copy[name] = next
+    onChange(copy)
+  }
+  return <div className="animation-props">
+    {Object.entries(schema).map(([name, prop]) => {
+      const fieldPointer = pointer + '/' + name
+      const label = prop.label ?? name
+      const present = name in value
+      return <div className="animation-field" key={name}>
+        <div className="animation-field-head">
+          <span className="animation-field-label">{label}{prop.required && <abbr title="obrigatória"> *</abbr>}</span>
+          <code className="animation-muted">{name} · {prop.type}</code>
+          {!prop.required && present && <button type="button" className="animation-link" onClick={() => set(name, undefined)}>usar padrão</button>}
+        </div>
+        {prop.description && <p className="animation-muted">{prop.description}</p>}
+        <ValueControl schema={prop} value={value[name]} pointer={fieldPointer} required={prop.required} fallback={prop.default}
+          label={label} onChange={next => set(name, next)} context={context} />
+        <Issues pointer={fieldPointer} context={context} />
+      </div>
+    })}
+    {unknown.map(name => <div className="animation-field" key={name}>
+      <div className="animation-field-head">
+        <span className="animation-field-label">{name}</span>
+        <code className="animation-muted">fora do manifesto</code>
+        <button type="button" className="animation-link" onClick={() => set(name, undefined)}>remover</button>
+      </div>
+      <code className="animation-muted" data-pointer={pointer + '/' + name} tabIndex={-1}>{JSON.stringify(value[name])}</code>
+      <Issues pointer={pointer + '/' + name} context={context} />
+    </div>)}
+  </div>
+}

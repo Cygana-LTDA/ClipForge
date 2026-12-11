@@ -1,0 +1,101 @@
+# Studio `/animation`
+
+O Studio é a interface do motor de animação no frontend
+(`http://127.0.0.1:5173/animation`). Ele usa só a API local
+(`/api/animation`, veja [`api.md`](api.md)) e os componentes do pacote
+`animation/src`. O documento continua sendo um `clipforge.animation-document`
+v1: tudo o que o Studio faz, um agente também faz pela API, e vice-versa.
+
+Código: `frontend/src/animation/`. Rota registrada em
+`frontend/src/navigation.ts` e `frontend/src/Workspace.tsx`.
+
+## O que o Studio oferece
+
+| Área | O que faz |
+|---|---|
+| Lista de animações | Cria um projeto (`POST /projects`) e lista os existentes. |
+| Revisões | Histórico imutável (número, data, cenas, duração, avisos, SHA-256). "Abrir" carrega os bytes gravados no editor; "Tornar atual" só move o ponteiro (`PUT /projects/{id}/current`). |
+| Cenas | Lista com ordem, template ou número de camadas, duração escrita (quadros ou palavras) e quadros resolvidos. Subir, descer, duplicar (IDs novos), remover e adicionar cena de template ou de camadas. Clicar numa cena leva o Player ao primeiro quadro dela. |
+| Aba Cena | Nome, tempo (`durationFrames` ou `wordStart`/`wordEnd`), template e o **formulário de props gerado do manifesto** (`GET /manifest`). Cenas de camadas: elemento, `startFrame`, `endFrame`, `z` e props de cada camada. |
+| Aba Dados | Editor mínimo de `data[]`: ID, rótulo, unidade, curva, pontos (`x, y` por linha) e fonte (publicador, título, URL, data de acesso). |
+| Aba Documento | Marca, formato fixo e o bloco `audio` (somente leitura). |
+| Aba JSON | O documento cru. É o texto enviado à API, byte a byte. "Formatar" reescreve com indentação de 2 espaços. |
+| Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. |
+| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 290, base 680, esquerda 70, direita 200; aviso), com a linha de legenda em y≈1300. |
+| Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
+| Validação e lint | Validador TypeScript do pacote a cada edição; "Validar na API" roda o validador em C#; a recusa 422 ao salvar aparece igual. Clicar numa issue foca o campo do `path`. |
+| Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. |
+| Pontos de aprovação | Roteiro, voz, primeiro corte e final, como marcadores **locais** (localStorage deste navegador). |
+
+## Regras que o Studio respeita
+
+- **Prévia e render coerentes.** O Player só recebe um número de quadro. O
+  relógio do navegador existe apenas no host do Studio, para avançar esse
+  número ao reproduzir; templates e elementos nunca veem tempo. Animações
+  CSS/WAAPI dentro do palco são pausadas e posicionadas pelo adaptador do
+  próprio runtime.
+- **Mesmo ambiente do renderer.** O palco é desenhado em 1080 × 1920 e só
+  escalado na tela. O hospedeiro do palco descarta os estilos do app (fonte,
+  cor, `box-sizing`, regras de `h1`), como a página do renderer, que não tem
+  CSS. As fontes são os arquivos dos kits de marca declarados no manifesto,
+  carregadas com `FontFace` depois de conferir o SHA-256; sem fonte, a prévia
+  mostra o erro e não desenha com outra família.
+- **Catálogo igual.** O Studio compila `animation/src`; a API serve
+  `animation/dist`. A barra de estado compara o manifesto que o Studio
+  reconstrói com o da API. Se diferirem, rode `npm run build` em `animation/`
+  e recarregue o Studio antes de confiar na prévia.
+- **Nada é consertado.** Os formulários só escrevem o valor digitado. Limpar
+  uma prop opcional **remove** a chave (o default do manifesto vale); nunca
+  grava `null`. Pontos de dados só entram no documento quando todas as linhas
+  são pares de números; um valor novo de cena, camada ou item pode nascer
+  inválido de propósito, e o validador aponta.
+- **Revisões imutáveis.** "Salvar revisão" envia o texto do editor com
+  `expectedCurrentRevisionId`; 409 significa que outra gravação aconteceu
+  (recarregue o projeto); 422 mostra as issues do Core e não grava nada.
+  Reenviar os mesmos bytes devolve a mesma revisão.
+- **Render só de revisão salva.** Com alterações não salvas, o Studio avisa que
+  o render e o PNG de paridade são da revisão gravada.
+- **Aprovar não é publicar.** Os pontos de aprovação não bloqueiam render e não
+  autorizam publicação.
+
+## Humano e agente juntos
+
+O fluxo recomendado divide o trabalho assim:
+
+1. **Agente escreve.** Seguindo o [`SKILL.md`](../SKILL.md), o agente monta o
+   documento, valida (`POST /validate`), cria o projeto e salva a revisão.
+   Dê às cenas nomes únicos e descritivos: é por eles que a pessoa vai pedir
+   ajustes ("na cena *Gancho*, troque a cor").
+2. **Agente confere sozinho.** Folha de contato e PNGs de quadro
+   (`contact-sheet`, `frames/{n}`) antes de chamar a pessoa.
+3. **Pessoa revisa no Studio.** Abre `/animation/{projectId}`, vê a revisão
+   atual, faz o scrub, liga as guias de área segura e usa "Comparar o quadro"
+   nos quadros que importam (o do meio de cada cena, transições, texto perto
+   das margens). Marca os pontos de aprovação.
+4. **Ajuste.** A pessoa pode editar no Studio (formulário ou JSON) e salvar uma
+   revisão nova, ou pedir ao agente pelo nome da cena. O agente relê o projeto
+   (`GET /projects/{id}`) antes de gravar: se a pessoa salvou no meio, o
+   `expectedCurrentRevisionId` antigo recebe 409 e o agente parte da revisão
+   nova (`GET …/revisions/{rev}/document`).
+5. **Render.** Rascunho primeiro; entrega só depois do "Final" aprovado. O
+   pedido é idempotente: repetir pelo Studio ou pela API devolve o mesmo job.
+
+Para apontar algo à pessoa, cite o número da revisão, o nome da cena e o
+quadro: no Studio, o campo "Quadro" do Player leva direto a ele.
+
+## Limites atuais
+
+- Assets (imagem, vídeo, áudio) ainda não têm rota de importação nem de
+  leitura na API: props `asset` aceitam só o UUID digitado e o Player não
+  carrega arquivos de asset.
+- Narração: o validador local não enxerga transcrições nem revisões de
+  narração. Documentos com `audio.narration` ou cenas por palavras precisam de
+  "Validar na API"; o Player usa a composição devolvida pela API nesse caso.
+- O lint de layout no navegador (texto fora da área segura, contraste, estouro,
+  flash, trecho estático) ainda não existe: confira com as guias e com a
+  comparação de PNG.
+- A comparação "Diferença" é visual (modo de mesclagem); o Studio não calcula
+  uma diferença numérica de pixels.
+- Os pontos de aprovação são locais ao navegador; não há rota de aprovação na
+  API.
+- Não há rota para apagar projetos: projetos de teste ficam na lista.

@@ -26,7 +26,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 | F0 — Medições de render e voz | em andamento | Render concluído em 10/12/2026 (`skills/clipforge-animation-benchmarks/references/render-results.md`); voz em medição |
 | F1 — Fundação | concluída | 11/12/2026: contratos v1, Core, pacote `animation/`, renderer, API e Skill `clipforge-animation-engine`; validação completa do `AGENTS.md` e E2E com render real passando |
 | F2 — Primeira peça: DataSound | em andamento | Parte 1 pronta em 11/12/2026: elementos de dados, `text.pill`, `text.number-badge`, `label.source-footnote`, `texture.grain` e os templates `data-sound.metric`/`data-sound.sequence`, com demo de dados placeholder; faltam dados reais, Sonify, lint de layout, decisão da área segura e aprovação |
-| F3 — Studio | não iniciada | depende de F1; pode correr junto com F2 |
+| F3 — Studio | concluída | 11/12/2026: página `/animation` com projetos, revisões, cenas, formulário gerado do manifesto, Player, paridade, validação e render; fluxo completo testado ao vivo; `npm run build` e `npm run lint` limpos |
 | F4 — Voz e legendas | não iniciada | depende de F0 (voz) e F1 |
 | F5 — Biblioteca e modo overlay | não iniciada | depende de F2 e F4 |
 | F6 — Autoria com Claude | não iniciada | depende de F5 |

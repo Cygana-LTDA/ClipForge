@@ -1,0 +1,218 @@
+import type { AnimationManifest, CatalogEntry, DurationRule, ItemSchema, PropSchema } from '@clipforge/animation'
+
+/**
+ * Editing helpers for `clipforge.animation-document` v1 in the Studio.
+ *
+ * The editor text is the source of truth: forms parse it, change one value and
+ * write it back. Nothing here repairs a document. A blank value created for a
+ * new scene, layer or list item may still be invalid on purpose (for example an
+ * empty dataRef); the validator reports it and the user fixes it.
+ */
+
+export type Obj = Record<string, unknown>
+
+export const isObj = (value: unknown): value is Obj => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const asObj = (value: unknown): Obj => (isObj(value) ? value : {})
+export const asArr = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+
+export type Parsed = { ok: true; doc: Obj } | { ok: false; error: string }
+
+export function parseDocument(text: string): Parsed {
+  try {
+    const value: unknown = JSON.parse(text)
+    return isObj(value) ? { ok: true, doc: value } : { ok: false, error: 'O documento precisa ser um objeto JSON.' }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
+export const serializeDocument = (doc: Obj) => JSON.stringify(doc, null, 2) + '\n'
+
+/** JSON Pointer (RFC 6901) segments. */
+export function pointerSegments(pointer: string): string[] {
+  if (!pointer) return []
+  return pointer.slice(1).split('/').map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'))
+}
+
+export const newId = () => crypto.randomUUID()
+
+export const entryKey = (ref: { id: string; version: number }) => ref.id + '@' + ref.version
+
+export function findEntry(entries: readonly CatalogEntry[], ref: unknown): CatalogEntry | undefined {
+  const value = asObj(ref)
+  return entries.find(entry => entry.id === value.id && entry.version === value.version)
+}
+
+export type BlankContext = { dataIds: string[] }
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+/** A value of the right type for a new required prop or list item. */
+export function blankValue(schema: ItemSchema, context: BlankContext): unknown {
+  switch (schema.type) {
+    case 'text':
+    case 'richText': {
+      const label = (schema.label ?? 'Texto').slice(0, schema.maxChars)
+      return label.length >= (schema.minChars ?? 1) ? label : 'x'.repeat(schema.minChars ?? 1)
+    }
+    case 'number': return clamp(0, schema.min, schema.max)
+    case 'integer': return Math.ceil(clamp(0, schema.min, schema.max))
+    case 'boolean': return false
+    case 'enum': return schema.values[0] ?? ''
+    case 'color': return 'accent'
+    case 'asset': return ''
+    case 'dataRef': return context.dataIds[0] ?? ''
+    case 'list': return Array.from({ length: schema.min }, () => blankValue(schema.of, context))
+    case 'object': return requiredBlanks(schema.fields, context)
+  }
+}
+
+/** Only the required props: optional ones stay absent so their defaults apply. */
+export function requiredBlanks(props: Record<string, PropSchema>, context: BlankContext): Obj {
+  const out: Obj = {}
+  for (const [name, schema] of Object.entries(props)) if (schema.required) out[name] = blankValue(schema, context)
+  return out
+}
+
+/** A duration that satisfies the rule for `items` items (perItem), or 90 frames clamped to the rule. */
+export function defaultDuration(rule: DurationRule, items = 1): number {
+  switch (rule.kind) {
+    case 'fixed': return rule.frames
+    case 'range': return clamp(90, rule.minFrames, rule.maxFrames)
+    case 'perItem': return Math.max(1, items) * clamp(90, rule.minFramesPerItem, rule.maxFramesPerItem)
+    case 'fromWords': return 90
+  }
+}
+
+export function describeRule(rule: DurationRule): string {
+  switch (rule.kind) {
+    case 'fixed': return 'duração fixa de ' + rule.frames + ' quadros'
+    case 'range': return 'de ' + rule.minFrames + ' a ' + rule.maxFrames + ' quadros'
+    case 'perItem': return rule.minFramesPerItem + ' a ' + rule.maxFramesPerItem + ' quadros por item de "' + rule.itemsProp + '"'
+    case 'fromWords': return 'duração pelas palavras da narração'
+  }
+}
+
+export function uniqueSceneName(doc: Obj, base: string): string {
+  const names = new Set(asArr(doc.scenes).map(scene => asObj(scene).name))
+  if (!names.has(base)) return base
+  for (let n = 2; ; n++) if (!names.has(base + ' ' + n)) return base + ' ' + n
+}
+
+export function dataIds(doc: Obj): string[] {
+  return asArr(doc.data).map(series => asObj(series).id).filter((id): id is string => typeof id === 'string')
+}
+
+export function templateScene(entry: CatalogEntry, name: string, context: BlankContext): Obj {
+  const props = requiredBlanks(entry.props, context)
+  const rule = entry.durationRule
+  const items = rule.kind === 'perItem' ? asArr(props[rule.itemsProp]).length : 1
+  return {
+    id: newId(),
+    name,
+    kind: 'template',
+    template: { id: entry.id, version: entry.version },
+    timing: { durationFrames: defaultDuration(rule, items) },
+    props,
+  }
+}
+
+export function elementLayer(entry: CatalogEntry, sceneFrames: number, context: BlankContext, z = 0): Obj {
+  return {
+    id: newId(),
+    element: { id: entry.id, version: entry.version },
+    startFrame: 0,
+    endFrame: Math.max(1, sceneFrames),
+    z,
+    props: requiredBlanks(entry.props, context),
+  }
+}
+
+export function layersScene(entry: CatalogEntry, name: string, context: BlankContext): Obj {
+  return { id: newId(), name, kind: 'layers', timing: { durationFrames: 90 }, layers: [elementLayer(entry, 90, context)] }
+}
+
+/** First document of a new project: one scene of the simplest template. */
+export function starterDocument(manifest: AnimationManifest): string {
+  const template = manifest.templates.find(entry => entry.id === 'basic.title-card') ?? manifest.templates[0]
+  const scenes = template ? [templateScene(template, 'Abertura', { dataIds: [] })] : []
+  return serializeDocument({
+    contract: 'clipforge.animation-document',
+    version: 1,
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    brand: manifest.brands[0]?.id ?? 'pixel',
+    scenes,
+  })
+}
+
+/** Scene duration as written, for the scene list (frames or a word range). */
+export function timingLabel(timing: unknown): string {
+  const value = asObj(timing)
+  if (typeof value.durationFrames === 'number') return value.durationFrames + ' q · ' + (value.durationFrames / 30).toFixed(2).replace('.', ',') + ' s'
+  if (typeof value.wordStart === 'number' || typeof value.wordEnd === 'number') return 'palavras ' + String(value.wordStart ?? '?') + '–' + String(value.wordEnd ?? '?')
+  return 'sem tempo'
+}
+
+/**
+ * Offset of the value at `pointer` in the JSON text, for the raw editor
+ * ("go to the issue"). A small scanner over valid JSON; returns null when the
+ * text does not parse or the pointer does not exist.
+ */
+export function locatePointer(text: string, pointer: string): { start: number; end: number } | null {
+  const target = pointerSegments(pointer)
+  let i = 0
+  const ws = () => { while (i < text.length && ' \t\n\r﻿'.includes(text[i])) i++ }
+  const skipString = () => {
+    i++
+    while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1
+    i++
+  }
+  const readString = () => {
+    const start = i
+    skipString()
+    return JSON.parse(text.slice(start, i)) as string
+  }
+  // Walks one value; when `path` matches the target, records its span.
+  let found: { start: number; end: number } | null = null
+  const value = (depth: number, matching: boolean): void => {
+    ws()
+    const start = i
+    const here = matching && depth === target.length
+    const c = text[i]
+    if (c === '{') {
+      i++; ws()
+      if (text[i] === '}') i++
+      else for (;;) {
+        ws()
+        const key = readString()
+        ws(); i++ // colon
+        value(depth + 1, matching && depth < target.length && target[depth] === key)
+        ws()
+        if (text[i] === ',') { i++; continue }
+        i++; break
+      }
+    } else if (c === '[') {
+      i++; ws()
+      if (text[i] === ']') i++
+      else for (let index = 0; ; index++) {
+        value(depth + 1, matching && depth < target.length && target[depth] === String(index))
+        ws()
+        if (text[i] === ',') { i++; continue }
+        i++; break
+      }
+    } else if (c === '"') skipString()
+    else while (i < text.length && !',}] \t\n\r'.includes(text[i])) i++
+    if (here && !found) found = { start, end: i }
+  }
+  try {
+    JSON.parse(text)
+    value(0, true)
+  } catch {
+    return null
+  }
+  return found
+}

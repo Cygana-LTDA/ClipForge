@@ -1,0 +1,169 @@
+import type { ResolvedComposition, ValidationIssue } from '@clipforge/animation'
+
+/**
+ * Client of the local animation API (/api/animation, docs/index.html "API local",
+ * skills/clipforge-animation-engine/references/api.md). The Studio only talks to
+ * this local API: no other host, no runtime AI call.
+ */
+export const apiRoot = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
+const base = apiRoot + '/animation'
+
+/** Absolute URL of a path returned by the API (output.video, frame urls). */
+export function apiUrl(path: string) {
+  return path.startsWith('/api/') ? apiRoot + path.slice('/api'.length) : path
+}
+
+export type AnimationProject = {
+  id: string
+  name: string
+  currentRevisionId: string | null
+  revisionCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type AnimationRevision = {
+  id: string
+  projectId: string
+  number: number
+  documentSha256: string
+  documentBytes: number
+  manifestSha256: string
+  durationFrames: number
+  sceneCount: number
+  warnings: ValidationIssue[]
+  createdAt: string
+}
+
+export type ProjectDetail = { project: AnimationProject; revisions: AnimationRevision[] }
+
+export type RevisionDetail = {
+  revision: AnimationRevision
+  current: boolean
+  renders: { draft?: string; delivery?: string }
+}
+
+export type EnvironmentComponent = { name: string; ok: boolean; code: string | null; message: string | null; hint: string | null; detail: string | null }
+export type EnvironmentReport = { ready: boolean; components: EnvironmentComponent[] }
+
+export type ValidateResponse = {
+  valid: boolean
+  documentSha256: string
+  manifestSha256: string
+  issues: ValidationIssue[]
+  composition: ResolvedComposition | null
+}
+
+export type SaveResponse = { project: AnimationProject; revision: AnimationRevision; created: boolean }
+
+export type RenderProfile = 'draft' | 'delivery'
+
+export type RenderProbe = {
+  videoCodec: string | null; width: number; height: number; pixelFormat: string | null
+  frameRate: string | null; averageFrameRate: string | null; frames: number | null; durationSeconds: number
+  colorSpace: string | null; colorPrimaries: string | null; colorTransfer: string | null; colorRange: string | null
+  audioStreams: number; audioCodec: string | null; audioSampleRate: number | null; audioChannels: number | null
+}
+
+export type RenderWarning = { code: string; message: string }
+
+export type RenderFailure = {
+  code: string
+  message: string
+  exitCode: number | null
+  detail: unknown
+  stderrTail: string[]
+  garbageLines: number
+  garbageSamples: string[]
+  warnings: RenderWarning[]
+  failedAt: string
+}
+
+export type RenderStatus = {
+  job: { id: string; kind: string; status: string; progress: number; stage: string | null; errorMessage: string | null; createdAt: string; startedAt: string | null; completedAt: string | null }
+  projectId: string
+  revisionId: string
+  profile: RenderProfile
+  output: null | {
+    video: string; frameHashes: string; sha256: string; bytes: number; probe: RenderProbe
+    encoder: string | null; captureMethod: string | null; elapsedMs: number | null; warnings: RenderWarning[]; completedAt: string
+  }
+  failure: RenderFailure | null
+  next: string
+}
+
+/** API error with the stable body every animation route uses: { code, error, hint?, issues?, failure? }. */
+export class AnimationApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly hint?: string
+  readonly issues?: ValidationIssue[]
+  readonly failure?: RenderFailure
+
+  constructor(status: number, body: { code?: string; error?: string; hint?: string; issues?: ValidationIssue[]; failure?: RenderFailure }) {
+    super(body.error ?? 'Falha na API local (' + status + ').')
+    this.status = status
+    this.code = body.code ?? 'http.' + status
+    this.hint = body.hint ?? undefined
+    this.issues = body.issues ?? undefined
+    this.failure = body.failure ?? undefined
+  }
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(base + path, init)
+  } catch (error) {
+    if (init?.signal?.aborted) throw error
+    throw new AnimationApiError(0, { code: 'network.unreachable', error: 'A API local não respondeu em ' + apiRoot + '. Inicie o ClipForge (scripts/start.ps1).' })
+  }
+  if (!response.ok) throw new AnimationApiError(response.status, await response.json().catch(() => ({})))
+  return response
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>
+}
+
+const jsonBody = (method: string, payload: unknown, signal?: AbortSignal): RequestInit =>
+  ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal })
+
+// The document routes take the raw document: the API hashes and stores the
+// bytes exactly as sent, so the editor text is sent unchanged (UTF-8).
+const documentBody = (text: string, signal?: AbortSignal): RequestInit =>
+  ({ method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: new TextEncoder().encode(text), signal })
+
+export const animationApi = {
+  environment: (signal?: AbortSignal) => json<EnvironmentReport>('/environment', { signal }),
+  /** The manifest as served (bytes and text), so the Studio can compare it with its own catalog. */
+  manifestText: async (signal?: AbortSignal) => (await send('/manifest', { signal })).text(),
+  validate: (text: string, signal?: AbortSignal) => json<ValidateResponse>('/validate?includeComposition=true', documentBody(text, signal)),
+  projects: (signal?: AbortSignal) => json<AnimationProject[]>('/projects', { signal }),
+  createProject: (name: string) => json<AnimationProject>('/projects', jsonBody('POST', { name })),
+  project: (id: string, signal?: AbortSignal) => json<ProjectDetail>('/projects/' + id, { signal }),
+  revision: (project: string, revision: string, signal?: AbortSignal) =>
+    json<RevisionDetail>('/projects/' + project + '/revisions/' + revision, { signal }),
+  document: async (project: string, revision: string, signal?: AbortSignal) =>
+    // Bytes as stored: decoded as UTF-8 text without reformatting.
+    new TextDecoder('utf-8', { ignoreBOM: true }).decode(await (await send('/projects/' + project + '/revisions/' + revision + '/document', { signal })).arrayBuffer()),
+  saveRevision: (project: string, text: string, expectedCurrentRevisionId: string | null) =>
+    json<SaveResponse>('/projects/' + project + '/revisions?expectedCurrentRevisionId=' + (expectedCurrentRevisionId ?? 'none'), documentBody(text)),
+  setCurrent: (project: string, revisionId: string, expectedCurrentRevisionId: string | null) =>
+    json<AnimationProject>('/projects/' + project + '/current', jsonBody('PUT', { revisionId, expectedCurrentRevisionId })),
+  frame: async (project: string, revision: string, frame: number, signal?: AbortSignal) =>
+    (await send('/projects/' + project + '/revisions/' + revision + '/frames/' + frame, { signal })).blob(),
+  startRender: (project: string, revision: string, profile: RenderProfile) =>
+    json<RenderStatus>('/projects/' + project + '/revisions/' + revision + '/renders', jsonBody('POST', { profile })),
+  render: (job: string, signal?: AbortSignal) => json<RenderStatus>('/renders/' + job, { signal }),
+  /** Long poll: returns when the status changes, the job ends or the timeout passes. */
+  waitRender: (job: string, signal?: AbortSignal) => json<RenderStatus>('/renders/' + job + '/wait?timeoutSeconds=20', { signal }),
+  cancelRender: (job: string) => json<RenderStatus>('/renders/' + job + '/cancel', { method: 'POST' }),
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof AnimationApiError) return error.code + ': ' + error.message + (error.hint ? ' — ' + error.hint : '')
+  return error instanceof Error ? error.message : String(error)
+}
+
+export const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'

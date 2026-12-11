@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState } from 'react'
+import { animationApi, apiUrl, errorText, isAbort } from './animationApi'
+import type { RenderProfile, RenderStatus } from './animationApi'
+
+/**
+ * Draft and delivery renders of a SAVED revision (jobs are per revision and
+ * profile). The API is idempotent: asking again returns the queued, running or
+ * completed job, so the buttons simply repeat the request. The panel follows a
+ * job with the long-poll route until it ends and shows progress, cancellation,
+ * failure (renderer code, message, stderr) and the probe that admitted the MP4.
+ */
+
+const profiles: { id: RenderProfile; label: string; size: string }[] = [
+  { id: 'draft', label: 'Rascunho', size: '720 × 1280' },
+  { id: 'delivery', label: 'Entrega', size: '1080 × 1920' },
+]
+
+const terminal = (status: string) => status === 'completed' || status === 'failed' || status === 'cancelled'
+
+const stageLabels: Record<string, string> = {
+  preparing: 'preparando', capture: 'capturando quadros', concat: 'juntando trechos', mux: 'multiplexando', probing: 'conferindo o MP4',
+}
+
+const statusLabels: Record<string, string> = {
+  queued: 'na fila', running: 'renderizando', completed: 'concluído', failed: 'falhou', cancelled: 'cancelado',
+}
+
+function ProfileCard({ projectId, revisionId, profile, initialJob }: { projectId: string; revisionId: string; profile: typeof profiles[number]; initialJob?: string }) {
+  const [status, setStatus] = useState<RenderStatus | null>(null)
+  const [jobId, setJobId] = useState(initialJob)
+  const [busy, setBusy] = useState<'' | 'start' | 'cancel' | 'load'>(initialJob ? 'load' : '')
+  const [error, setError] = useState('')
+  const alive = useRef(true)
+  // Set again on mount: StrictMode runs mount → unmount → mount in development.
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+
+  // Follows the job until it ends. The long-poll route only returns early on a
+  // STATUS change, so it is used while the job waits in the queue; while it
+  // runs, a plain read every second keeps the progress and stage current.
+  useEffect(() => {
+    if (!jobId) return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        let current = await animationApi.render(jobId, controller.signal)
+        setStatus(current)
+        setBusy(state => (state === 'load' ? '' : state))
+        while (!terminal(current.job.status)) {
+          if (current.job.status === 'queued') current = await animationApi.waitRender(jobId, controller.signal)
+          else {
+            await new Promise<void>((resolve, reject) => {
+              const timer = window.setTimeout(resolve, 1000)
+              controller.signal.addEventListener('abort', () => { window.clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')) }, { once: true })
+            })
+            current = await animationApi.render(jobId, controller.signal)
+          }
+          setStatus(current)
+        }
+      } catch (err) {
+        if (isAbort(err)) return
+        setError(errorText(err))
+        setBusy('')
+      }
+    })()
+    return () => controller.abort()
+  }, [jobId])
+
+  async function start() {
+    setBusy('start'); setError('')
+    try {
+      const next = await animationApi.startRender(projectId, revisionId, profile.id)
+      if (!alive.current) return
+      setStatus(next)
+      setJobId(next.job.id)
+    } catch (err) {
+      if (alive.current) setError(errorText(err))
+    } finally {
+      if (alive.current) setBusy('')
+    }
+  }
+
+  async function cancel() {
+    if (!jobId) return
+    setBusy('cancel'); setError('')
+    try {
+      setStatus(await animationApi.cancelRender(jobId))
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const job = status?.job
+  const active = !!job && !terminal(job.status)
+  const output = status?.output
+  const failure = status?.failure
+
+  return <article className="animation-render-card" aria-busy={active || busy !== ''}>
+    <header>
+      <h3>{profile.label} <span className="animation-muted">{profile.size}</span></h3>
+      {job && <span className="animation-badge" data-status={job.status}>{statusLabels[job.status] ?? job.status}</span>}
+    </header>
+    <div className="animation-row">
+      <button type="button" className="animation-primary" disabled={busy !== '' || active} onClick={() => void start()}>
+        {busy === 'start' ? 'Pedindo…' : job?.status === 'completed' ? 'Pedir de novo' : 'Renderizar ' + profile.label.toLowerCase()}
+      </button>
+      {active && <button type="button" disabled={busy === 'cancel'} onClick={() => void cancel()}>{busy === 'cancel' ? 'Cancelando…' : 'Cancelar'}</button>}
+    </div>
+    {busy === 'load' && <p role="status" className="animation-muted">Carregando o job existente…</p>}
+    {error && <p role="alert" className="animation-error">{error}</p>}
+    {active && job && <div role="status">
+      <progress max={100} value={job.progress}>{job.progress}%</progress>
+      <p className="animation-muted">{job.progress}% · {job.stage ? stageLabels[job.stage] ?? job.stage : job.status === 'queued' ? 'aguardando as duas vagas de trabalho pesado' : 'iniciando'}</p>
+    </div>}
+    {job?.status === 'cancelled' && <p className="animation-muted">Cancelado; os parciais foram apagados.</p>}
+    {failure && <div className="animation-failure" role="alert">
+      <p><code>{failure.code}</code> {failure.message}{failure.exitCode !== null ? ' (saída ' + failure.exitCode + ')' : ''}</p>
+      {status?.next && <p className="animation-muted">{status.next}</p>}
+      {failure.stderrTail.length > 0 && <details><summary>stderr ({failure.stderrTail.length} linhas)</summary><pre>{failure.stderrTail.join('\n')}</pre></details>}
+      {failure.detail != null && <details><summary>Detalhe</summary><pre>{JSON.stringify(failure.detail, null, 2)}</pre></details>}
+    </div>}
+    {!failure && job?.status === 'failed' && job.errorMessage && <p role="alert" className="animation-error">{job.errorMessage}</p>}
+    {output && <div className="animation-output">
+      <video controls preload="metadata" src={apiUrl(output.video)} />
+      <dl>
+        <dt>Vídeo</dt><dd>{output.probe.videoCodec} · {output.probe.width}×{output.probe.height} · {output.probe.averageFrameRate ?? output.probe.frameRate} fps · {output.probe.frames ?? '?'} quadros · {output.probe.durationSeconds.toFixed(2)} s</dd>
+        <dt>Cor</dt><dd>{[output.probe.pixelFormat, output.probe.colorSpace, output.probe.colorPrimaries, output.probe.colorTransfer, output.probe.colorRange].filter(Boolean).join(' · ')}</dd>
+        <dt>Áudio</dt><dd>{output.probe.audioStreams ? output.probe.audioCodec + ' · ' + output.probe.audioSampleRate + ' Hz · ' + output.probe.audioChannels + ' canais' : 'sem áudio'}</dd>
+        <dt>Render</dt><dd>{output.encoder ?? '?'} · captura {output.captureMethod ?? '?'}{output.elapsedMs != null ? ' · ' + (output.elapsedMs / 1000).toFixed(1) + ' s' : ''} · {(output.bytes / 1048576).toFixed(1)} MiB</dd>
+        <dt>SHA-256</dt><dd><code>{output.sha256.slice(0, 16)}…</code></dd>
+      </dl>
+      {output.warnings.length > 0 && <ul className="animation-warnings">{output.warnings.map((warning, index) => <li key={index}><code>{warning.code}</code> {warning.message}</li>)}</ul>}
+      <p className="animation-row">
+        <a href={apiUrl(output.video)} target="_blank" rel="noreferrer">Abrir MP4</a>
+        <a href={apiUrl(output.frameHashes)} target="_blank" rel="noreferrer">frame-hashes.json</a>
+      </p>
+      <p className="animation-muted">Renderizar ou aprovar não autoriza publicar: a publicação é decisão humana, fora do aplicativo.</p>
+    </div>}
+  </article>
+}
+
+export default function RenderPanel({ projectId, revisionId, revisionNumber, dirty }: { projectId: string; revisionId: string; revisionNumber: number; dirty: boolean }) {
+  const [jobs, setJobs] = useState<{ revisionId: string; draft?: string; delivery?: string } | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    animationApi.revision(projectId, revisionId, controller.signal)
+      .then(detail => { setJobs({ revisionId, ...detail.renders }); setError('') })
+      .catch(err => { if (!isAbort(err)) setError(errorText(err)) })
+    return () => controller.abort()
+  }, [projectId, revisionId])
+
+  return <section className="animation-panel" aria-labelledby="animation-render-title">
+    <h2 id="animation-render-title">Render da revisão {revisionNumber}</h2>
+    {dirty && <p className="animation-note">O editor tem alterações não salvas: o render usa a revisão {revisionNumber} como foi gravada.</p>}
+    {error && <p role="alert" className="animation-error">{error}</p>}
+    {!jobs && !error && <p role="status" className="animation-muted">Carregando os renders da revisão…</p>}
+    {jobs && jobs.revisionId === revisionId && <div className="animation-render-grid">
+      {profiles.map(profile => <ProfileCard key={revisionId + profile.id} projectId={projectId} revisionId={revisionId} profile={profile} initialJob={jobs[profile.id]} />)}
+    </div>}
+  </section>
+}

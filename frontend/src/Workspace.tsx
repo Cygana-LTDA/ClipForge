@@ -13,6 +13,7 @@ const Narrative = lazy(() => import('./ProductionStudio'))
 const Opportunities = lazy(() => import('./OpportunityStudio'))
 const Planning = lazy(() => import('./VideoPlanningStudio'))
 const Motion = lazy(() => import('./motion/MotionStudio'))
+const Animation = lazy(() => import('./animation/AnimationStudio'))
 
 const labels: Record<WorkspaceSection, string> = {
   projects: 'Projetos',
@@ -24,11 +25,12 @@ const labels: Record<WorkspaceSection, string> = {
   planning: 'Planejamento',
   ads: 'Anúncios verticais',
   motion: 'Carrossel em vídeo',
+  animation: 'Animação',
 }
 
 const groups: { label: string; sections: WorkspaceSection[] }[] = [
   { label: 'Biblioteca', sections: ['projects', 'overview'] },
-  { label: 'Produção', sections: ['editing', 'radar', 'narrative', 'opportunities', 'planning', 'ads', 'motion'] },
+  { label: 'Produção', sections: ['editing', 'radar', 'narrative', 'opportunities', 'planning', 'ads', 'motion', 'animation'] },
 ]
 
 type IconName = WorkspaceSection | 'brand' | 'menu' | 'storage'
@@ -43,6 +45,7 @@ const iconPaths: Record<IconName, string> = {
   planning: 'M5 5h14a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2ZM3 10h18M8 3v4m8-4v4M7 14h3m4 0h3',
   ads: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 14h4',
   motion: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
+  animation: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 6v6l5-3-5-3Z',
   brand: 'M4 10h16v9H4zM4 10l-1-4 15-3 1 4-15 3Zm3-5 3 3m4-4 3 3m-7 7 4 2-4 2z',
   menu: 'M4 5h16v14H4zM9 5v14',
   storage: 'M6 5h12l3 9v5H3v-5l3-9Zm-3 9h18m-14 3h.01m4 0h.01',
@@ -74,6 +77,8 @@ function Screen({ route, entry }: { route: WorkspaceRoute; entry: string }) {
       return <Ads key={route.detail} slug={route.detail} />
     case 'motion':
       return <Motion key={route.detail} projectId={route.detail} />
+    case 'animation':
+      return <Animation key={route.detail} projectId={route.detail} />
     case 'missing':
       return <main className="workspace-missing">
         <h1>Página não encontrada</h1>
