@@ -40,8 +40,8 @@ Dependências só para baixo, como em `docs/motor-animacao.md` §6.2.
 | `src/validate/` | Leitor JSON estrito, validador do documento e das props | `composition/`, `manifest/types` |
 | `src/manifest/` | Tipos, montagem (`buildManifest`) e validador do manifesto | `validate/` |
 | `src/runtime/` | `useFrame`, contexto de cena, `<Composition>`, seek, adaptadores, boot | `time/`, `composition/` |
-| `src/elements/` | Elementos (`basic.solid`, `basic.text`) | `runtime/`, `time/`, `brand/` |
-| `src/templates/` | Templates (`basic.title-card`) | `runtime/`, `time/`, `brand/` |
+| `src/elements/` | Elementos (`basic.*`, `data.*`, `text.*`, `label.*`, `texture.*`; os de dados estão em `elements-data.md`) | `runtime/`, `time/`, `brand/` |
+| `src/templates/` | Templates (`basic.title-card`, `data-sound.metric`, `data-sound.sequence`; veja `template-data-sound.md`) | `runtime/`, `time/`, `brand/` |
 | `src/catalog/` | `entries.ts` (manifestos, sem JSX) e `components.ts` (registro de componentes) | templates e elementos |
 | `src/entry/runtime.tsx` | Entrada do bundle do renderer | tudo acima |
 | `scripts/` | `build-runtime.ts`, `build-manifest.ts`, `lint-determinism.ts`, `lib/determinism.ts` | — |
@@ -145,6 +145,11 @@ O Player do Studio (F3) usa o mesmo `<Composition composition frame environment 
 com `components` de `src/catalog/components.ts` e um `RenderEnvironment`
 (cores da marca, família por token de fonte, URLs dos assets).
 
+O próprio `<Composition>` envolve a cena com `DataSeriesProvider`
+(`src/runtime/data.tsx`) e fornece `composition.data`. O renderer e o Player
+resolvem `dataRef` do mesmo jeito; o host não precisa (nem deve) fornecer as
+séries.
+
 ### Hooks para templates e elementos
 
 ```tsx
@@ -154,8 +159,17 @@ const scene = useScene();                       // cena resolvida ativa
 const color = useColor(props.background);       // token da marca ou #RRGGBB → hex
 const family = useFontFamily('display');        // família carregada, sem fallback
 const url = useAssetUrl(props.image);           // URL do asset do boot
+const series = useDataSeries(props.series);     // série de data[] de uma prop dataRef obrigatória
+const maybe = useOptionalDataSeries(props.ref); // dataRef opcional: undefined quando a prop falta
 <Sequence from={10} durationInFrames={20}>…</Sequence>  // desloca o quadro e desmonta fora da janela
 ```
+
+`useDataSeries`, `useOptionalDataSeries` e `DataSeriesProvider` vêm de
+`src/runtime/data.tsx` (exportados por `./runtime` e por `src/index.ts`). Os
+hooks leem as séries que o `<Composition>` fornece; série ausente, ou hook fora
+de uma `<Composition>`, lança `runtime.render_failed` em vez de desenhar um
+gráfico vazio. `DataSeriesProvider` só é necessário para desenhar um elemento
+fora de um `<Composition>` (por exemplo, num teste isolado).
 
 ## Como adicionar um template ou elemento
 

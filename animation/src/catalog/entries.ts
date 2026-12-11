@@ -9,8 +9,29 @@
 import type { CatalogEntry } from '../manifest/types.ts';
 import { solidEntry } from '../elements/basic/solid/manifest.ts';
 import { textEntry } from '../elements/basic/text/manifest.ts';
+import { ghostIconEntry } from '../elements/data/ghost-icon/manifest.ts';
+import { lineChartEntry } from '../elements/data/line-chart/manifest.ts';
+import { numberTickerEntry } from '../elements/data/number-ticker/manifest.ts';
+import { paginationDotsEntry } from '../elements/data/pagination-dots/manifest.ts';
+import { sourceFootnoteEntry } from '../elements/label/source-footnote/manifest.ts';
+import { numberBadgeEntry } from '../elements/text/number-badge/manifest.ts';
+import { pillEntry } from '../elements/text/pill/manifest.ts';
+import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
+import { dataSoundMetricEntry } from '../templates/data-sound/metric/manifest.ts';
+import { dataSoundSequenceEntry } from '../templates/data-sound/sequence/manifest.ts';
 
-export const templateEntries: readonly CatalogEntry[] = [titleCardEntry];
+export const templateEntries: readonly CatalogEntry[] = [titleCardEntry, dataSoundMetricEntry, dataSoundSequenceEntry];
 
-export const elementEntries: readonly CatalogEntry[] = [solidEntry, textEntry];
+export const elementEntries: readonly CatalogEntry[] = [
+  solidEntry,
+  textEntry,
+  lineChartEntry,
+  numberTickerEntry,
+  paginationDotsEntry,
+  ghostIconEntry,
+  pillEntry,
+  numberBadgeEntry,
+  sourceFootnoteEntry,
+  grainEntry,
+];

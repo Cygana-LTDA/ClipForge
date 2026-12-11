@@ -6,6 +6,7 @@ export { FrameProvider, SceneProvider, Sequence, useFrame, useFrameInfo, useScen
 export type { FrameInfo, FrameProviderProps, SequenceProps } from './frame-context.tsx';
 export { EnvironmentProvider, useAssetUrl, useColor, useEnvironment, useFontFamily } from './environment.tsx';
 export type { RenderEnvironment } from './environment.tsx';
+export { DataSeriesProvider, useDataSeries, useOptionalDataSeries } from './data.tsx';
 export { Composition, assertSupported, findActiveScene, visibleLayers } from './composition.tsx';
 export type { CatalogComponent, ComponentRegistry, CompositionProps } from './composition.tsx';
 export { createSeekController } from './seek.ts';

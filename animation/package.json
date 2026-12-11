@@ -17,7 +17,8 @@
     "build:manifest": "node scripts/build-manifest.ts",
     "build": "npm run typecheck && npm run build:runtime && npm run build:manifest",
     "lint:determinism": "node scripts/lint-determinism.ts",
-    "test": "node --test \"tests/**/*.test.ts\""
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "test:golden": "node tests/golden/run.ts"
   },
   "engines": {
     "node": ">=24"

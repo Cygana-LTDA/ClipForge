@@ -1,0 +1,90 @@
+/**
+ * Prop schemas shared by `data-sound.metric` and `data-sound.sequence` (no
+ * JSX: imported by manifests). A metric's fields are the same in both, so a
+ * per-scene document and a one-scene sequence describe a metric the same way
+ * and draw the same frames.
+ */
+
+import type { PropSchema } from '../../manifest/types.ts';
+import { ICON_NAMES, type IconName } from '../../elements/data/ghost-icon/icons.ts';
+import {
+  CURVE_VALUES,
+  DECIMALS_VALUES,
+  LOCALE_VALUES,
+  NOTATION_VALUES,
+  X_FORMAT_VALUES,
+  type CurveProp,
+  type DecimalsProp,
+  type NumberLocale,
+  type Notation,
+  type XFormat,
+} from '../../elements/data/shared-props.ts';
+import type { DataSoundLayoutName } from './layout.ts';
+
+/** Fields of one metric. */
+export const METRIC_FIELDS = {
+  dataRef: { type: 'dataRef', required: true, label: 'Série', description: 'id de uma série de data[] (com source).' },
+  title: {
+    type: 'text',
+    required: false,
+    maxChars: 48,
+    maxLines: 2,
+    label: 'Título da métrica',
+    description: 'Mostrado em caixa alta na cor da métrica. Sem título, usa o label da série.',
+  },
+  color: { type: 'color', required: false, default: 'accent', label: 'Cor', description: 'Cor saturada da métrica (tokens data.* da marca).' },
+  icon: { type: 'enum', required: false, default: 'none', values: ['none', ...ICON_NAMES], label: 'Ícone fantasma' },
+  ghostTint: { type: 'enum', required: false, default: 'metric', values: ['metric', 'gray'], label: 'Cor do ícone' },
+  curve: { type: 'enum', required: false, default: 'series', values: [...CURVE_VALUES], label: 'Curva' },
+  fill: { type: 'boolean', required: false, default: false, label: 'Área preenchida' },
+  unit: { type: 'text', required: false, maxChars: 16, maxLines: 1, label: 'Unidade do valor', description: '"km²", "YEARS", "%"; sem unidade quando ausente.' },
+  prefix: { type: 'text', required: false, maxChars: 4, maxLines: 1, label: 'Prefixo do valor', description: '"$", "R$".' },
+  notation: { type: 'enum', required: false, default: 'compact', values: [...NOTATION_VALUES], label: 'Notação' },
+  decimals: { type: 'enum', required: false, default: 'auto', values: [...DECIMALS_VALUES], label: 'Casas decimais' },
+} satisfies Record<string, PropSchema>;
+
+/** Props that stay the same for the whole video. */
+export const SHARED_FIELDS = {
+  pillText: { type: 'text', required: false, default: 'If History Had Sound', maxChars: 32, maxLines: 1, label: 'Texto da pílula' },
+  pillIcon: { type: 'enum', required: false, default: 'sound', values: ['sound', 'none'], label: 'Ícone de som na pílula' },
+  xFormat: { type: 'enum', required: false, default: 'year', values: [...X_FORMAT_VALUES], label: 'Formato do eixo X' },
+  lang: { type: 'enum', required: false, default: 'en', values: [...LOCALE_VALUES], label: 'Idioma dos números e da fonte' },
+  showSource: { type: 'boolean', required: false, default: true, label: 'Mostrar fonte' },
+  grain: { type: 'boolean', required: false, default: true, label: 'Grão' },
+  layout: {
+    type: 'enum',
+    required: false,
+    default: 'reference',
+    values: ['reference', 'safe'],
+    label: 'Zonas',
+    description: 'reference = medidas do 8.4 (valor e fonte abaixo da margem mínima); safe = tudo acima de y 1580.',
+  },
+} satisfies Record<string, PropSchema>;
+
+export interface MetricProps {
+  dataRef: string;
+  title?: string;
+  color: string;
+  icon: IconName | 'none';
+  ghostTint: 'metric' | 'gray';
+  curve: CurveProp;
+  fill: boolean;
+  unit?: string;
+  prefix?: string;
+  notation: Notation;
+  decimals: DecimalsProp;
+}
+
+export interface SharedProps {
+  pillText: string;
+  pillIcon: 'sound' | 'none';
+  xFormat: XFormat;
+  lang: NumberLocale;
+  showSource: boolean;
+  grain: boolean;
+  layout: DataSoundLayoutName;
+}
+
+/** Frames per metric: 2–6 s (8.4: ~3.3–4 s each, from 2 to 6 s). */
+export const MIN_FRAMES_PER_METRIC = 60;
+export const MAX_FRAMES_PER_METRIC = 180;

@@ -1,0 +1,36 @@
+import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { ICON_NAMES, type IconName } from './icons.ts';
+
+/**
+ * `data.ghost-icon` v1: a big thin-stroke icon (own set, icons.ts) behind a
+ * chart. Defaults are the DataSound zone: 30% of the width, centered on the
+ * chart (27–77% of 1920), translucent.
+ */
+export const ghostIconEntry = defineEntry({
+  id: 'data.ghost-icon',
+  version: 1,
+  name: 'Ícone fantasma',
+  description: 'Ícone grande de traço fino atrás do gráfico, translúcido; conjunto próprio de ícones.',
+  category: 'data',
+  durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
+  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  props: {
+    icon: { type: 'enum', required: true, values: [...ICON_NAMES], label: 'Ícone' },
+    color: { type: 'color', required: false, default: 'muted' },
+    opacity: { type: 'number', required: false, default: 0.22, min: 0.05, max: 1 },
+    size: { type: 'integer', required: false, default: 324, min: 48, max: 1080, label: 'Largura (px)' },
+    strokeWidth: { type: 'integer', required: false, default: 6, min: 3, max: 24, label: 'Traço (px)' },
+    x: { type: 'integer', required: false, default: 540, min: 0, max: 1080 },
+    y: { type: 'integer', required: false, default: 998, min: 0, max: 1920 },
+  },
+});
+
+export interface GhostIconProps {
+  icon: IconName;
+  color: string;
+  opacity: number;
+  size: number;
+  strokeWidth: number;
+  x: number;
+  y: number;
+}

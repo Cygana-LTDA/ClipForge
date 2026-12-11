@@ -1,0 +1,143 @@
+# Template DataSound ("If X Had Sound")
+
+Como um agente monta um documento DataSound. Formato medido nos vídeos de
+referência (`docs/motor-animacao.md` §8.4): 24–25 s, 5 a 7 métricas de
+~3,3–4 s cada (de 2 a 6 s), sem intro, corte seco entre métricas, fundo
+preto. Elementos usados por dentro: `elements-data.md`. Contrato do
+documento: `document-contract.md` e `docs/index.html#animacao-documento`.
+
+## Dois templates, o mesmo desenho
+
+| Template | Quando usar | Duração |
+|---|---|---|
+| `data-sound.sequence` v1 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
+| `data-sound.metric` v1 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
+
+Os dois usam o mesmo componente de métrica: uma métrica com as mesmas props e
+o mesmo quadro local sai idêntica nos dois (teste "the sequence and one scene
+per metric draw the same frames"). No `data-sound.metric`, a paginação vem de
+`page` e `pageCount` (o template não enxerga as outras cenas); no
+`sequence`, é automática.
+
+## O que cada métrica faz
+
+1. Corte seco: cor nova, ícone fantasma novo, gráfico zerado, contadores
+   recomeçando.
+2. A linha se desenha da esquerda para a direita com tempo linear em x,
+   puxada por um ponto branco brilhante.
+3. O eixo Y reescala para o pico visível chegar ao topo; a escala aparece no
+   canto superior esquerdo do gráfico.
+4. O ano e o valor seguem a cabeça da linha.
+5. A linha chega à borda direita 4 quadros antes do fim da métrica; então
+   corta para a próxima.
+
+No quadro 0 já há pílula, título, ano, valor e fonte (gancho com texto no
+primeiro quadro).
+
+## Zonas (`layout`)
+
+| Zona | `reference` (padrão, §8.4) | `safe` |
+|---|---|---|
+| Pílula branca, texto preto, 65% da largura | y 192 (10%) | 192 |
+| Título da métrica, caixa alta na cor | 346 (18%) | 330 |
+| Paginação | 422 (22%) | 400 |
+| Gráfico (ícone fantasma centrado, 30% da largura) | 518–1478 (27–77%) | 462–1262 |
+| Marcas de ano | 1488 (~77%) | 1270 |
+| Ano, na cor da métrica | 1632 (85%) | 1344 |
+| Valor, branco bold | 1692 (88%) | 1410 |
+| Fonte, letra miúda (até 2 linhas) | topo 1762 (92–95%) | topo 1494 |
+
+**Conflito em aberto:** em `reference`, ano, valor e fonte ficam abaixo de
+y 1580, dentro da margem mínima de base (340 px) que o lint de área segura
+bloqueia (§6.10). O §6.10 manda ajustar os números na F2 com prévias reais. Até
+a decisão do usuário, `reference` é o padrão e `safe` mantém todo texto acima
+de 1580 (gráfico mais baixo). Prefira `reference` para prévias de aprovação;
+troque para `safe` se o lint bloquear o export.
+
+## Passo a passo
+
+1. **Séries com fonte.** Para cada métrica, uma série em `data[]`: `id`
+   (slug), `label` (vira o título se a métrica não tiver `title`), `unit`
+   (descritiva), `curve` (`linear` ou `step`), `points` `[[ano, valor], …]`
+   com x estritamente crescente (2 a 2000 pontos) e `source` com `publisher`,
+   `url`, `accessedAt` (AAAA-MM-DD) e `title` opcional. Dado real precisa de
+   fonte verificável e da revisão do usuário; nunca invente número. O rodapé
+   mostra "Source: publisher — title".
+2. **Quantidade e duração.** 5 a 7 métricas; 24–25 s no total. Com o
+   `sequence`, `durationFrames` = soma desejada (6 × 120 = 720 = 24 s;
+   7 × 107 ≈ 750 = 25 s). Com cenas por métrica, 100–120 quadros cada, ou
+   o intervalo de palavras da narração.
+3. **Cores.** Uma cor saturada diferente por métrica, na ordem que quiser:
+   `data.cyan`, `data.pink`, `data.purple`, `data.orange`, `data.green`,
+   `data.red`. Não repita cor em métricas seguidas.
+4. **Ícones.** Um ícone fantasma por métrica, coerente com o tema (`people`
+   para população, `heart` para saúde, `car`, `plane`, `factory`, `phone`,
+   `tree`, `globe`, `coin`, `drop`, `wheat`, `ship`, `skull`, `baby`, `book`,
+   `house`, `lightning`, `flame`, `chart`, `person`) ou `none`. `ghostTint`
+   `metric` (padrão) ou `gray`.
+5. **Valor.** `notation` `compact` (157M, 8.1B) ou `plain` (3,530); `decimals`
+   `auto` ou fixo (`"1"` para "29.0 YEARS"); `unit` ("YEARS", "km²", "%",
+   "km/h"; em caixa alta quando for palavra, como nas referências); `prefix`
+   ("$"). Ano e números seguem `lang` (`en`: 1,234.5 e K/M/B; `pt-BR`:
+   1.234,5 e mil/mi/bi).
+6. **Variantes.** `fill: true` para a área translúcida; `curve: "step"` (ou
+   série com `curve: "step"`) para recordes que só mudam em saltos.
+7. **Cabeçalho.** `pillText` (padrão "If History Had Sound", até 32
+   caracteres), `pillIcon` `sound` ou `none`. Fica igual no vídeo inteiro.
+8. **Validar.** O documento passa no validador TypeScript (Studio) e no C#
+   (API). Erros típicos: `props.data_ref.not_found` (série inexistente),
+   `props.enum.invalid` (ícone ou cor fora da lista), `duration_rule.violation`
+   (métricas demais para a duração, ou de menos).
+
+## Exemplo
+
+`animation/examples/data-sound-demo.json`: 6 métricas, 720 quadros (24 s),
+com dados **PLACEHOLDER** (marcados no `label` e na `source`; não são dados
+reais e não podem ir para publicação). Resumo do formato:
+
+```json
+{
+  "contract": "clipforge.animation-document", "version": 1,
+  "width": 1080, "height": 1920, "fps": 30, "brand": "pixel",
+  "data": [
+    { "id": "population", "label": "World population", "unit": "people", "curve": "linear",
+      "points": [[1800, 980000000], [1900, 1650000000], [2025, 8200000000]],
+      "source": { "publisher": "…", "title": "…", "url": "https://…", "accessedAt": "2026-12-10" } }
+  ],
+  "scenes": [
+    { "id": "d5000000-0000-4000-8000-000000000001", "name": "DataSound", "kind": "template",
+      "template": { "id": "data-sound.sequence", "version": 1 },
+      "timing": { "durationFrames": 720 },
+      "props": {
+        "pillText": "If History Had Sound", "lang": "en",
+        "metrics": [
+          { "dataRef": "population", "color": "data.cyan", "icon": "people" },
+          { "dataRef": "life-expectancy", "color": "data.pink", "icon": "heart", "notation": "plain", "decimals": "1", "unit": "YEARS" },
+          { "dataRef": "speed-record", "color": "data.purple", "icon": "plane", "curve": "step", "notation": "plain", "decimals": "0", "unit": "km/h" }
+        ]
+      } }
+  ]
+}
+```
+
+A mesma métrica como cena própria:
+
+```json
+{ "kind": "template", "template": { "id": "data-sound.metric", "version": 1 },
+  "timing": { "wordStart": 0, "wordEnd": 11 },
+  "props": { "dataRef": "population", "color": "data.cyan", "icon": "people", "page": 1, "pageCount": 6 } }
+```
+
+## Conferir quadros
+
+- Estrutura e pureza: `npm test` (`tests/data-sound.test.ts`).
+- Pixels: `npm run test:golden` renderiza quadros do demo no
+  chrome-headless-shell (modo software), confere que o mesmo quadro sai igual
+  em ordens de seek diferentes e compara com
+  `tests/golden/data-sound.hashes.json` quando o ambiente é o mesmo.
+  `node tests/golden/run.ts --out <pasta> --frames 0,60,119` grava PNGs para
+  olhar. Sem navegador instalado, o teste é pulado. O harness pega o lock de
+  render pesado (`%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`)
+  só enquanto o navegador está aberto.
+- Áudio (Sonify) e o lint de layout no navegador ainda não fazem parte destes
+  templates.

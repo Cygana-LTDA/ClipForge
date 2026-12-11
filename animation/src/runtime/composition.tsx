@@ -17,6 +17,7 @@
 
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene, ResolvedScene, ResolvedTemplateScene } from '../composition/types.ts';
+import { DataSeriesProvider } from './data.tsx';
 import { EnvironmentProvider, type RenderEnvironment } from './environment.tsx';
 import { FrameProvider, SceneProvider } from './frame-context.tsx';
 
@@ -133,7 +134,8 @@ export function Composition({ composition, frame, environment, components }: Com
         data-cf-frame={frame}
         style={{ ...ROOT_STYLE, width: composition.width, height: composition.height, background: environment.colors.bg }}
       >
-        {content}
+        {/* data[] for dataRef props: the renderer and the Player get it from here, never from the host. */}
+        <DataSeriesProvider series={composition.data}>{content}</DataSeriesProvider>
       </div>
     </EnvironmentProvider>
   );

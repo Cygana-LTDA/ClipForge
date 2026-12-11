@@ -1,0 +1,152 @@
+# Elementos de dados, texto, rótulo e textura (F2)
+
+Referência dos elementos P1 que entraram na F2 para o DataSound. Todos estão
+no manifesto (`npm run build:manifest`) com versão 1 e aceitam só 1080 × 1920.
+As props abaixo já mostram o default; prop sem default e não obrigatória fica
+ausente. Coordenadas em px do quadro 1080 × 1920. Contrato de props e de
+validação: `docs/index.html#animacao-manifesto`; regras de determinismo:
+`docs/motor-animacao.md` §6.5; catálogo e prioridades: §8.2.
+
+Código em `animation/src/elements/`. Lógica pura (testada em Node, sem React):
+`data/format.ts`, `data/line-chart/math.ts`, `data/line-chart/state.ts`,
+`data/pagination-dots/layout.ts`, `texture/grain/noise.ts`. Testes em
+`animation/tests/data-elements.test.ts` e `animation/tests/data-sound.test.ts`.
+
+## Dados vêm de `data[]`
+
+Props `dataRef` levam o `id` de uma série de `data[]` do documento (pontos
+`[x, y]` com x estritamente crescente e `source` obrigatório com `publisher`,
+`url` e `accessedAt`). O `<Composition>` do runtime fornece
+`composition.data` e o componente lê a série com `useDataSeries(id)` (ou
+`useOptionalDataSeries`) de `src/runtime/data.tsx`. Assim o renderer e o
+Player do Studio resolvem a série do mesmo jeito; o host não precisa envolver
+nada. Série ausente ou hook fora de uma `<Composition>` falham com
+`runtime.render_failed`.
+
+## `data.line-chart`
+
+Linha desenhada da esquerda para a direita com **tempo linear em x**: no
+progresso p, a cabeça está em `x0 + p·(xN − x0)`, qualquer que seja o
+espaçamento dos pontos; o valor é a série avaliada ali. A cabeça é um ponto
+branco com brilho (gradiente radial, sem filtro de blur). A linha chega à
+borda direita `holdFrames` quadros antes do fim da camada.
+
+Eixo Y: o topo é o pico visível (máximo corrente). Na curva `linear`, a
+cabeça fica exatamente no topo enquanto bate um pico novo. Na curva `step`, o
+topo antecipa 8 quadros (média dos próximos), então o salto de um recorde vira
+uma rampa curta e a linha nunca passa do topo. A base é zero para dados positivos; dado negativo
+estende o domínio abaixo de zero (com linha pontilhada no zero). A escala
+(valor do topo) aparece no canto superior esquerdo do gráfico. Marcas do eixo
+X a cada 1, 2, 2,5 ou 5 × 10^k (1800–2025 → de 50 em 50); as já passadas pela
+cabeça ficam claras.
+
+| Prop | Tipo | Default | Uso |
+|---|---|---|---|
+| `dataRef` | dataRef | obrigatória | Série. |
+| `color` | color | `accent` | Cor da linha, do brilho e da área. Use `data.*`. |
+| `curve` | enum `series` `linear` `step` | `series` | `series` usa o `curve` da série. `step` = recordes (o valor segura até o próximo ponto). |
+| `fill` | boolean | `false` | Área translúcida sob a linha (variante do §8.4). |
+| `plotLeft` `plotRight` `plotTop` `plotBottom` | integer | 80, 952, 596, 1444 | Caixa do traçado. A direita fica a 128 px da borda para não passar sob os botões da plataforma. |
+| `showScale` / `showXAxis` | boolean | `true` | Escala no canto (40 px acima do topo) e anos (44 px abaixo da base). |
+| `xFormat` | enum `year` `number` | `year` | Ano inteiro (negativo vira "500 BC"/"500 a.C.") ou número. |
+| `notation` | enum `compact` `plain` | `compact` | Notação da escala. |
+| `lang` | enum `en` `pt-BR` | `en` | Separadores e sufixos. |
+| `holdFrames` | integer 0–60 | 4 | Quadros com a linha completa antes do fim. |
+
+Use como camada quando a cena não for o template DataSound (por exemplo, um
+gráfico dentro de um explicativo). Para o formato DataSound, use o template.
+
+## `data.number-ticker`
+
+Número de `from` até `to` ao longo da camada (menos `holdFrames`), com easing
+`linear`, `easeOut` (padrão) ou `easeInOut`.
+
+Formatação própria e determinística (`format.ts`), **sem `Intl`/
+`toLocaleString`**, que mudam com o ICU de cada máquina:
+
+- `compact`: K/M/B/T em `en`, " mil"/" mi"/" bi"/" tri" em `pt-BR`. Promove
+  quando o arredondamento chega a 1000 ("999,96K" sai "1.0M").
+- `decimals`: `auto` (0 para zero; 2 abaixo de 1; 1 abaixo de 100; 0 acima,
+  medido depois do arredondamento: 99,96 → "100") ou `0`–`3` fixos.
+- `prefix` ("$") vem depois do sinal; `unit` vem depois do número com espaço,
+  exceto `%` (colado). Valor que arredonda para zero sai sem sinal.
+- Exemplos: `157M`, `1.6M km²`, `29.0 YEARS`, `-$12.5B`, `1,6 mi km²`,
+  `1.234.567,5`.
+
+Props: `from` (0), `to` (obrigatória), `easing`, `holdFrames` (0),
+`notation` (`compact`), `decimals` (`auto`), `prefix`, `unit`, `lang`, `x`
+(540), `y` (960), `size` (96, mínimo 24), `color` (`fg`). Dígitos tabulares:
+a largura não treme durante a contagem.
+
+## `data.pagination-dots`
+
+Linha de pontos centrada em `x`; o ativo (`active`, começando em 1) vira uma
+pílula de 44 px na cor `color` nos primeiros 8 quadros da camada. `active`
+maior que `count` não destaca nenhum. Props: `count` e `active` (1–12,
+obrigatórias), `color` (`accent`), `inactiveColor` (`#4A4A4A`), `x` (540), `y`
+(422, ~22%).
+
+## `data.ghost-icon`
+
+Ícone grande de traço fino atrás do gráfico, do **conjunto próprio** do
+ClipForge (`ghost-icon/icons.ts`, grade 48 × 48, só traço; nenhum pacote de
+ícones de terceiros). Nomes: `baby`, `book`, `car`, `chart`, `coin`, `drop`,
+`factory`, `flame`, `globe`, `heart`, `house`, `lightning`, `people`,
+`person`, `phone`, `plane`, `ship`, `skull`, `tree`, `wheat`.
+
+Props: `icon` (obrigatória), `color` (`muted`), `opacity` (0,22), `size`
+(324 = 30% da largura), `strokeWidth` em px do quadro (6; mínimo 3, regra de
+traço fino do lint), `x` (540), `y` (998, centro da zona 27–77%). Estático:
+troca por corte seco junto com o segmento. Ícone novo muda o enum e exige
+versão nova das entradas que o listam.
+
+## `text.pill`
+
+Pílula fixa com uma linha de texto, centralizada; padrão do cabeçalho do
+DataSound (branca, texto preto, ~10% da altura, 65% da largura). O ícone
+`sound` é um alto-falante em SVG próprio, no lugar do emoji 🔊 (emoji viria de
+fonte do sistema, fora do kit da marca). Tamanho do texto pelo comprimento,
+sem medir texto. Props: `text` (até 36), `icon` (`none`), `background` (`fg`),
+`textColor` (`bg`), `y` (192), `widthPercent` (65), `height` (84).
+
+## `text.number-badge`
+
+Selo redondo ou quadrado com número curto ("#1", "×40"), entrada em mola da
+marca a partir de 60% da escala (visível desde o quadro 0). Props: `text` (até
+6), `background` (`accent`), `textColor` (`fg`), `shape` (`circle`), `size`
+(180), `pop` (`true`), `x`, `y`.
+
+## `label.source-footnote`
+
+Nota de fonte em letra miúda: "Source: Publisher — Title" (`en`) ou "Fonte:
+…" (`pt-BR`). Com `text`, mostra o texto; senão, com `dataRef`, monta da
+`source` da série; sem nenhum dos dois, não desenha. A caixa fica a 130 px de
+cada lado (dentro das margens mínimas mesmo centralizada) e corta em 2 linhas
+com reticências. Props: `dataRef`, `text` (até 200), `lang`, `color`
+(`muted`), `top` (1746), `size` (24–40, padrão 24).
+
+## `texture.grain`
+
+Grão de filme com semente, em canvas 2D: cinza com distribuição triangular,
+`opacity` baixa por cima de tudo. Os pixels do quadro N dependem só de
+(`seed`, quadro do documento): renderizar fora de ordem ou duas vezes dá os
+mesmos bytes. Segue o quadro do documento, então não reinicia a cada corte.
+Desenhado num layout effect, que roda dentro do commit síncrono do seek (não é
+estado de animação). Props: `seed` (1), `opacity` (0,06; até 0,5),
+`grainSize` em px (2 → canvas 540 × 960), `animated` (`true`; `false` repete o
+mesmo ruído).
+
+## Corte seco (`Cut`)
+
+`transition: { "kind": "cut" }` é o padrão e a única transição da v1: a cena
+que sai é desmontada no primeiro quadro da seguinte. Dentro do
+`data-sound.sequence`, o corte entre métricas é a remontagem do componente da
+métrica (chave = índice); o teste "hard cut" confere que nada da métrica
+anterior (texto ou cor) sobra no primeiro quadro da próxima.
+
+## Paleta de dados da marca `pixel`
+
+Tokens `data.cyan` `#00E5FF`, `data.pink` `#FF2E93`, `data.purple` `#A855FF`,
+`data.orange` `#FF8A1F`, `data.green` `#2EF07A`, `data.red` `#FF3B3B`. São
+cores de dado, não da marca; mudar um valor muda os quadros das revisões que o
+usam.

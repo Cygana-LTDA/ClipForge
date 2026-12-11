@@ -23,11 +23,16 @@ export const pixel: Brand = {
     lightGray: '#DDDDDD', // Cinza Claro
     // Functional "system error / blue screen" color of the kit, never a brand color.
     problem: '#0078D7',
-    // First color of the DataSound data palette (docs/motor-animacao.md 8.4),
-    // matching the brand tokens of the contract fixtures. Data colors are not
+    // Saturated data palette of the DataSound template (docs/motor-animacao.md
+    // 8.4): one color per metric, all readable on black. Data colors are not
     // brand colors; they live here so documents can reference them as tokens.
     // Changing a value changes the frames of existing revisions.
     'data.cyan': '#00E5FF',
+    'data.pink': '#FF2E93',
+    'data.purple': '#A855FF',
+    'data.orange': '#FF8A1F',
+    'data.green': '#2EF07A',
+    'data.red': '#FF3B3B',
   },
   fonts: [
     {
