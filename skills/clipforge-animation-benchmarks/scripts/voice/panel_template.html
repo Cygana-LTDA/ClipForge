@@ -37,7 +37,7 @@
   <div class="row">
     <label>Nome do ouvinte: <input id="listener" type="text" autocomplete="off"></label>
     <label><input id="native" type="checkbox"> <span id="nativeLabel"></span></label>
-    <button id="start">Começar / continuar</button>
+    <button id="start">Trocar ouvinte</button>
     <span id="progress" class="muted"></span>
     <button id="exportJson" class="secondary">Exportar JSON</button>
     <button id="exportCsv" class="secondary">Exportar CSV</button>
@@ -79,7 +79,12 @@ function rng(seedText) {
 }
 function shuffled(items, random) { const copy = items.slice(); for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; } return copy; }
 
-function save() { if (state) localStorage.setItem(storageKey(state.listener), JSON.stringify(state)); updateProgress(); }
+// Storage can be blocked (sandboxed previews, private windows): the panel must
+// still list and play every clip, so every access is guarded.
+function storeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function storeSet(key, value) { try { localStorage.setItem(key, value); } catch { /* scores stay in memory until exported */ } }
+const LAST_LISTENER_KEY = storageKey("__last_listener__");
+function save() { if (state) { storeSet(storageKey(state.listener), JSON.stringify(state)); storeSet(LAST_LISTENER_KEY, state.listener); } updateProgress(); }
 function totalClips() { return PANEL.sentences.reduce((sum, s) => sum + s.clips.length, 0); }
 function completeClips() { return state ? Object.values(state.scores).filter(s => DIMENSIONS.every(([d]) => s[d])).length : 0; }
 function updateProgress() {
@@ -145,12 +150,19 @@ function render() {
 document.getElementById("start").addEventListener("click", () => {
   const listener = document.getElementById("listener").value.trim();
   if (!listener) { alert("Digite seu nome (ou apelido) antes de começar."); return; }
-  const stored = localStorage.getItem(storageKey(listener));
+  const stored = storeGet(storageKey(listener));
   state = stored ? JSON.parse(stored) : { listener, nativeSpeaker: false, scores: {} };
   document.getElementById("native").checked = !!state.nativeSpeaker;
   render();
   save();
 });
+// Open straight into the clips: the listener name is prefilled (last one used,
+// or a default) and can be changed with "Trocar ouvinte" before scoring.
+(function autoStart() {
+  const input = document.getElementById("listener");
+  input.value = input.value.trim() || storeGet(LAST_LISTENER_KEY) || "Ouvinte 1";
+  document.getElementById("start").click();
+})();
 document.getElementById("native").addEventListener("change", event => { if (state) { state.nativeSpeaker = event.target.checked; save(); } });
 
 function scorecard() {

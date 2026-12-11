@@ -181,10 +181,14 @@ from listeners.
 
 1. Send each listener the whole `panel\<lang>` folder (zip). pt-BR needs at
    least 3 native Brazilian listeners.
-2. The listener opens `index.html` in Chrome or Edge, types a name, ticks the
-   native-speaker box, scores every clip 1–5 for naturalness, expressiveness
-   and pronunciation, and clicks **Exportar JSON** (or CSV). Progress is saved
-   in the browser between sessions.
+2. The listener opens `index.html` in Chrome or Edge. The panel opens straight
+   on the clips with a prefilled name (the last one used in that browser, or
+   "Ouvinte 1"): each listener types their own name and clicks **Trocar
+   ouvinte** before scoring, because the name seeds the clip order and names
+   the scorecard. Then they tick the native-speaker box, score every clip 1–5
+   for naturalness, expressiveness and pronunciation, and click **Exportar
+   JSON** (or CSV). Progress is saved in the browser between sessions when
+   storage is available; otherwise it stays in memory until exported.
 3. Collect the exported `scorecard-*.json|csv` files in one folder and run:
 
 ```powershell

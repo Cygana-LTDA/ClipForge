@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Voice panel (2026-12-11).** `scripts/voice/panel_template.html` opens straight on the clips with a prefilled listener name (last one used, or "Ouvinte 1"); the button becomes "Trocar ouvinte". Every `localStorage` access is guarded, so the panel still lists and plays the clips where storage is blocked (scores stay in memory until exported). `references/voice-workflow.md` tells each listener to set their own name first.
+
 - **0.1.0 (2026-12-10, F0 of `docs/motor-animacao.md`).** First version, render half.
   - `scripts/render/setup-browser.mjs`: pinned `chrome-headless-shell` 159.0.8154.59 (Chrome for Testing stable on 2026-12-10, also the revision of `puppeteer-core` 26.1.0) installed through `@puppeteer/browsers` 3.3.2 into `%USERPROFILE%\.cache\clipforge\chrome-headless-shell`, with URL, size and SHA-256 of the archive and of the executable in `browser.json`.
   - `scripts/render/bench.mjs` with dry-run by default and `--apply`: `inventory`, `gpu` (item 1), `capture` (items 2-3), `legibility` (item 3), `workers` (items 4-5), `encode` (item 6) and `stability` (item 7). Measured commands hold the `heavy-measure.lock` shared with the voice benchmarks.
