@@ -5,16 +5,37 @@ using ClipForge.Api.Services.Production;
 
 namespace ClipForge.Api.Services.Narration;
 
-public sealed class NarrationWorker(
-    AppPaths paths, IExternalProcessRunner runner, IConfiguration configuration) : INarrationWorker
+/// <summary>
+/// Runs <c>worker/narration/narrate.py</c> in the narration venv. Kokoro renders one paragraph per process on the CPU;
+/// the GPU engines (Qwen3-TTS, VoxCPM2) render a whole job per process (<see cref="RenderBatchAsync"/>,
+/// NarrationWorker.Gpu.cs). The catalog also marks the configured default voice of each language (Narration:DefaultVoices).
+/// </summary>
+public sealed partial class NarrationWorker : INarrationWorker
 {
-    private const string ModelId = "kokoro-fp32";
+    private const string ModelId = NarrationEngines.KokoroModelId;
     private const string ModelVersion = "1.0";
     private const string Provider = "kokoro-onnx-cpu";
     private const string ValidatedModelHash = "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a";
     private const string ValidatedVoicesHash = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d";
     private readonly SemaphoreSlim catalogLock = new(1);
+    private readonly AppPaths paths;
+    private readonly IExternalProcessRunner runner;
+    private readonly IConfiguration configuration;
+    private readonly IReadOnlyList<GpuModelSpec> gpuModels;
     private CatalogEntry? cached;
+
+    public NarrationWorker(AppPaths paths, IExternalProcessRunner runner, IConfiguration configuration)
+        : this(paths, runner, configuration, GpuModelSpec.Pinned) { }
+
+    /// <summary>Tests substitute the pinned GPU weights with small files of known hash.</summary>
+    internal NarrationWorker(AppPaths paths, IExternalProcessRunner runner, IConfiguration configuration,
+        IReadOnlyList<GpuModelSpec> gpuModels)
+    {
+        this.paths = paths;
+        this.runner = runner;
+        this.configuration = configuration;
+        this.gpuModels = gpuModels;
+    }
 
     private string Python => Resolve("PythonExecutable", ".venv-narration/Scripts/python.exe");
     private string Script => Resolve("WorkerScript", "worker/narration/narrate.py");
@@ -23,34 +44,14 @@ public sealed class NarrationWorker(
 
     public async Task<IReadOnlyList<NarrationModel>> GetCatalogAsync(CancellationToken ct)
     {
-        if (!File.Exists(Python) || !File.Exists(Script) || !File.Exists(Model) || !File.Exists(Voices))
-            return [];
-
         await catalogLock.WaitAsync(ct);
         try
         {
-            var stamps = (Stamp(Model), Stamp(Voices));
-            if (cached is not { } current || current.Stamps != stamps)
-            {
-                using var voicesFile = ZipFile.OpenRead(Voices);
-                var voices = voicesFile.Entries.Where(entry => entry.Name == entry.FullName && entry.Name.EndsWith(".npy", StringComparison.Ordinal))
-                    .Select(entry => Path.GetFileNameWithoutExtension(entry.Name))
-                    .Where(voice => voice.Length is > 3 and <= 40 && voice[..3] is ("af_" or "am_" or "bf_" or "bm_")
-                        && voice.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
-                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-                if (voices.Length == 0)
-                    return [];
-
-                var modelHash = await HashAsync(Model, ct);
-                var voicesHash = await HashAsync(Voices, ct);
-                if (stamps != (Stamp(Model), Stamp(Voices)))
-                    throw new IOException("Os arquivos do modelo mudaram durante a leitura do catálogo.");
-                if (modelHash != ValidatedModelHash || voicesHash != ValidatedVoicesHash)
-                    return [];
-                current = new CatalogEntry(stamps, new NarrationModel(ModelId, ModelVersion, Provider, modelHash, voicesHash, voices));
-                cached = current;
-            }
-            return [current.Model];
+            var models = new List<NarrationModel>();
+            if (await KokoroCatalogAsync(ct) is { } kokoro)
+                models.Add(kokoro);
+            models.AddRange(await GpuCatalogAsync(ct));
+            return WithDefaults(models);
         }
         finally
         {
@@ -58,13 +59,42 @@ public sealed class NarrationWorker(
         }
     }
 
+    private async Task<NarrationModel?> KokoroCatalogAsync(CancellationToken ct)
+    {
+        if (!File.Exists(Python) || !File.Exists(Script) || !File.Exists(Model) || !File.Exists(Voices))
+            return null;
+        var stamps = (Stamp(Model), Stamp(Voices));
+        if (cached is not { } current || current.Stamps != stamps)
+        {
+            using var voicesFile = ZipFile.OpenRead(Voices);
+            var voices = voicesFile.Entries.Where(entry => entry.Name == entry.FullName && entry.Name.EndsWith(".npy", StringComparison.Ordinal))
+                .Select(entry => Path.GetFileNameWithoutExtension(entry.Name))
+                .Where(voice => voice.Length is > 3 and <= 40 && voice[..3] is ("af_" or "am_" or "bf_" or "bm_")
+                    && voice.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            if (voices.Length == 0)
+                return null;
+
+            var modelHash = await HashAsync(Model, ct);
+            var voicesHash = await HashAsync(Voices, ct);
+            if (stamps != (Stamp(Model), Stamp(Voices)))
+                throw new IOException("Os arquivos do modelo mudaram durante a leitura do catálogo.");
+            if (modelHash != ValidatedModelHash || voicesHash != ValidatedVoicesHash)
+                return null;
+            current = new CatalogEntry(stamps, new NarrationModel(ModelId, ModelVersion, Provider, modelHash, voicesHash, voices,
+                NarrationEngines.KokoroLanguages));
+            cached = current;
+        }
+        return current.Model;
+    }
+
     public async Task<NarrationAudioMeasurement> RenderAsync(
         NarrationVoiceProfileDocument profile, string text, string outputPath, CancellationToken ct)
     {
+        if (NarrationEngines.IsGpu(profile.ModelId))
+            return (await RenderBatchAsync(profile, [new NarrationRenderItem(text, outputPath, profile.Seed)], null, ct)).Single();
         var catalog = await GetCatalogAsync(ct);
-        if (!catalog.Any(model => model.Id == profile.ModelId && model.Version == profile.ModelVersion
-            && model.ModelSha256 == profile.ModelSha256 && model.VoicesSha256 == profile.VoicesSha256 && model.Voices.Contains(profile.Voice)))
-            throw new InvalidOperationException("O modelo exato e a voz deste perfil precisam estar instalados localmente.");
+        RequireInstalled(catalog, profile);
         return await RunAsync(new
         {
             action = "render", model = Model, voices = Voices, profile.Voice, profile.Speed, profile.Language, text,
@@ -72,11 +102,47 @@ public sealed class NarrationWorker(
     }
 
     public Task<NarrationAudioMeasurement> AssembleAsync(
-        IReadOnlyList<NarrationAssemblyPart> segments, string outputPath, CancellationToken ct)
+        IReadOnlyList<NarrationAssemblyPart> segments, NarrationFinishing? finishing, string outputPath, CancellationToken ct)
     {
         foreach (var segment in segments)
             paths.SafeUnderRoot(segment.Path);
-        return RunAsync(new { action = "assemble", ffmpeg = "ffmpeg", segments }, outputPath, normalized: true, ct);
+        // Kokoro masters get no finishing, so their assembly command and bytes stay as before F4.
+        object? finish = null;
+        if (finishing is not null)
+        {
+            if (finishing.Seed < 0)
+                throw new ArgumentOutOfRangeException(nameof(finishing), "A seed do acabamento precisa ser positiva.");
+            var options = GpuOptions();
+            finish = new { seed = finishing.Seed, roomToneDbfs = options.RoomToneDbfs, breathPath = options.BreathSample };
+        }
+        return RunAsync(new { action = "assemble", ffmpeg = "ffmpeg", segments, finishing = finish }, outputPath, normalized: true, ct);
+    }
+
+    /// <summary>
+    /// Marks each language's default voice (Narration:DefaultVoices:&lt;language&gt; = { ModelId, Voice }) on its model. The
+    /// mark is set even when the voice is unavailable, so a request for the default gets the precise reason.
+    /// </summary>
+    private List<NarrationModel> WithDefaults(List<NarrationModel> models)
+    {
+        var defaults = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var language in NarrationEngines.KokoroLanguages.Concat(NarrationEngines.PortugueseLanguages))
+        {
+            var section = configuration.GetSection($"Narration:DefaultVoices:{language}");
+            if (section["ModelId"] is { Length: > 0 } model && section["Voice"] is { Length: > 0 } voice)
+            {
+                if (!defaults.TryGetValue(model, out var byLanguage))
+                    defaults[model] = byLanguage = new Dictionary<string, string>(StringComparer.Ordinal);
+                byLanguage[language] = voice;
+            }
+        }
+        return models.Select(model => defaults.TryGetValue(model.Id, out var marks) ? model with { DefaultVoices = marks } : model).ToList();
+    }
+
+    private static void RequireInstalled(IReadOnlyList<NarrationModel> catalog, NarrationVoiceProfileDocument profile)
+    {
+        if (!catalog.Any(model => model.Id == profile.ModelId && model.Version == profile.ModelVersion
+            && model.ModelSha256 == profile.ModelSha256 && model.VoicesSha256 == profile.VoicesSha256 && model.Voices.Contains(profile.Voice)))
+            throw new InvalidOperationException("O modelo exato e a voz deste perfil precisam estar instalados localmente.");
     }
 
     private async Task<NarrationAudioMeasurement> RunAsync(object command, string outputPath, bool normalized, CancellationToken ct)
@@ -89,8 +155,7 @@ public sealed class NarrationWorker(
             var result = await runner.RunAsync(Python, [Script, input, path], ct,
                 workingDirectory: Path.GetDirectoryName(path), timeout: TimeSpan.FromMinutes(20));
             var measurement = JsonSerializer.Deserialize<NarrationAudioMeasurement>(result.StandardOutput, ProductionJson.Options);
-            if (measurement is null || measurement.Frames is < 1 or > 24_000L * 86_400 || measurement.SampleRate != 24_000
-                || !File.Exists(path) || new FileInfo(path).Length < measurement.Frames * 2 + 44
+            if (measurement is null || !IsValidSegment(measurement, path)
                 || normalized && (measurement.LoudnessLufs is not (>= -17.5m and <= -14.5m) || measurement.TruePeakDb is not (<= -1.2m)))
                 throw new InvalidDataException("O worker retornou uma medição de áudio inválida.");
             return measurement;
@@ -100,9 +165,18 @@ public sealed class NarrationWorker(
             // Each command uses a unique file with private script text. The job owns the audio paths.
             File.Delete(input);
             if (normalized)
+            {
                 File.Delete(Path.ChangeExtension(path, ".assembly.pcm.wav"));
+                File.Delete(Path.ChangeExtension(path, ".assembly.finished.wav"));
+            }
         }
     }
+
+    // Worker output is untrusted process output: the measurement must describe a 24 kHz WAV that exists with at least
+    // the bytes its frame count implies. NarrationService re-reads the header before staging.
+    private static bool IsValidSegment(NarrationAudioMeasurement measurement, string path) =>
+        measurement.Frames is >= 1 and <= 24_000L * 86_400 && measurement.SampleRate == 24_000
+        && File.Exists(path) && new FileInfo(path).Length >= measurement.Frames * 2 + 44;
 
     private string Resolve(string key, string fallback) =>
         Path.GetFullPath(configuration[$"Narration:{key}"] ?? fallback, paths.RepositoryRoot);

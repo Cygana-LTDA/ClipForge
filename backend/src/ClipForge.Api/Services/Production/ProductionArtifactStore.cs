@@ -9,7 +9,10 @@ public sealed class ProductionArtifactStore(AppPaths paths)
 
     internal async Task<string> StoreBriefAsync(ProductionBrief brief, CancellationToken ct)
     {
-        var content = JsonSerializer.SerializeToUtf8Bytes(new BriefArtifact("clipforge.production-brief", 1, brief),
+        // clipforge.production-brief v2 only adds language pt-BR. English briefs keep being written as v1, so their bytes
+        // (and the content-addressed artifact path) are exactly what they were before v2 existed.
+        var version = brief.Language == ProductionLanguages.English ? 1 : 2;
+        var content = JsonSerializer.SerializeToUtf8Bytes(new BriefArtifact("clipforge.production-brief", version, brief),
             ProductionJson.Options);
         var hash = GetHash(content);
         var fullPath = paths.SafeUnderRoot(Path.Combine(paths.Root, RelativePath(hash)));

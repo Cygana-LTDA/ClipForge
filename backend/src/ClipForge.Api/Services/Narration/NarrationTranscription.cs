@@ -1,0 +1,327 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Threading.Channels;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Api.Services.Production;
+using ClipForge.Core.Transcripts;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services.Narration;
+
+/// <summary>Runs the pipeline Whisper over a narration WAV (worker/transcription/transcribe.py).</summary>
+public interface INarrationTranscriber
+{
+    /// <summary>Model and language for a narration profile language (<c>en-us</c>, <c>en-gb</c> or <c>pt-br</c>).</summary>
+    WhisperSelection Select(string profileLanguage);
+
+    /// <summary>Writes transcript.json and transcript.srt into <paramref name="outputDirectory"/>; reports 0–100.</summary>
+    Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, WhisperSelection whisper,
+        Action<double>? onProgress, CancellationToken ct);
+}
+
+/// <summary>
+/// English narrations use exactly the media pipeline's model and language (Worker:WhisperModel, Worker:Language;
+/// <c>small.en</c>/<c>en</c> by default), so their transcription is the one every other English transcript gets. pt-BR
+/// narrations use the multilingual model (Narration:Transcription:PortugueseModel, <c>small</c> by default) with
+/// <c>pt</c>. The models are read from the local Hugging Face cache by faster-whisper; nothing here downloads one.
+/// </summary>
+public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, IConfiguration configuration) : INarrationTranscriber
+{
+    public const string PortugueseLanguage = "pt";
+
+    public WhisperSelection Select(string profileLanguage) => SelectFor(configuration, profileLanguage);
+
+    public static WhisperSelection SelectFor(IConfiguration configuration, string profileLanguage)
+    {
+        if (!NarrationEngines.PortugueseLanguages.Contains(profileLanguage))
+            return TranscriptService.DefaultWhisperFrom(configuration);
+        var model = configuration["Narration:Transcription:PortugueseModel"] is { Length: > 0 } configured ? configured.Trim() : "small";
+        // An English-only checkpoint (".en") would transcribe Portuguese speech as English words.
+        if (model.EndsWith(".en", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Narration:Transcription:PortugueseModel precisa ser um modelo multilíngue do Whisper.");
+        return new(model, PortugueseLanguage);
+    }
+
+    public Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, WhisperSelection whisper,
+        Action<double>? onProgress, CancellationToken ct) =>
+        transcripts.TranscribeAsync(audioPath, outputDirectory, ct, progress =>
+        {
+            if (progress.Stage == "transcribing") onProgress?.Invoke(progress.Percent);
+        }, whisper);
+}
+
+public sealed partial class NarrationService
+{
+    private static readonly JsonSerializerOptions TranscriptJson = new() { PropertyNameCaseInsensitive = true };
+    // Whisper reports the decoded duration; a larger gap means it did not transcribe this WAV.
+    private const double TranscriptDurationToleranceSeconds = 0.5;
+
+    /// <summary>
+    /// Transcribes the master WAV of the job's narration revision and publishes one immutable transcript revision for it.
+    /// Idempotent per narration revision: when a transcript already exists (a replay after a crash, or another job won)
+    /// the job points to it and publishes nothing. Whisper output is untrusted process output: it is validated with the
+    /// same word rules as media transcripts and re-read through the Core snapshot reader before publication.
+    /// </summary>
+    public async Task ProcessTranscriptionJobAsync(Guid jobId, CancellationToken ct)
+    {
+        var setup = await WithTransactionAsync(write: false, (db, token) => ReadTranscriptionSetupAsync(db, jobId, token), ct);
+        if (setup is null)
+            return;
+        if (setup.Existing is null)
+        {
+            var engine = transcriber ?? throw new InvalidOperationException("A transcrição de narração não está configurada nesta API.");
+            if (!await ArtifactMatchesAsync(setup.Revision.AudioSha256, ct))
+                throw new InvalidDataException("O WAV da narração não está disponível ou não corresponde ao hash registrado.");
+            var whisper = engine.Select(setup.Language);
+            var transcriptId = Guid.NewGuid();
+            var relative = Path.Combine("production", "narration", "transcripts", transcriptId.ToString("N"));
+            var folder = paths.SafeUnderRoot(Path.Combine(paths.Root, relative));
+            var published = false;
+            try
+            {
+                var (json, srt) = await RunWithProgressAsync(jobId,
+                    (report, token) => engine.TranscribeAsync(ArtifactPath(setup.Revision.AudioSha256), folder, whisper, report, token), ct);
+                var transcript = await InspectTranscriptAsync(setup, transcriptId, whisper, relative, json, srt, ct);
+                published = await PublishTranscriptAsync(jobId, transcript, ct);
+            }
+            finally
+            {
+                // Only a published transcript keeps its folder; a failed, cancelled or duplicate pass leaves nothing.
+                if (!published && Directory.Exists(folder))
+                {
+                    try { Directory.Delete(folder, recursive: true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+        else
+            await PublishTranscriptAsync(jobId, null, ct);
+    }
+
+    /// <summary>Queued transcription jobs created when <paramref name="narrationJobId"/> published its revision.</summary>
+    public async Task<IReadOnlyList<Guid>> QueuedTranscriptionJobsAsync(Guid narrationJobId, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var revision = await db.Set<NarrationWork>().AsNoTracking().Where(row => row.JobId == narrationJobId)
+            .Select(row => row.ResultRevisionId).SingleOrDefaultAsync(ct);
+        if (revision is null)
+            return [];
+        return await db.Set<NarrationTranscriptionWork>().AsNoTracking()
+            .Where(row => row.NarrationRevisionId == revision && row.Job.Status == JobStatus.Queued)
+            .Select(row => row.JobId).ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Requests the transcription of a revision that has none: a revision published before automatic transcription, or
+    /// one whose transcription failed or was cancelled. Returns the existing transcript or active job instead of queueing
+    /// a second one, so repeated requests are harmless.
+    /// </summary>
+    public Task<NarrationTranscriptStatus> RequestTranscriptionAsync(Guid id, Guid revisionId, TranscribeNarrationRequest input, string key,
+        CancellationToken ct) =>
+        MutateAsync("transcribe_narration", id, new { revisionId }, input.Actor, key, null, null, async (db, now, token) =>
+        {
+            var revision = await FindRevisionAsync(db, id, revisionId, token);
+            if (await TranscriptStatusAsync(db, revision.Id, token) is { Status: "completed" or JobStatus.Queued or JobStatus.Running })
+                return new OperationTarget(RevisionId: revision.Id);
+            AddTranscriptionJob(db, id, revision.Id, now);
+            return new OperationTarget(RevisionId: revision.Id);
+        }, async (db, target, token) => await TranscriptStatusAsync(db, target.RevisionId!.Value, token), ct);
+
+    /// <summary>The words of a revision's transcript, read through the Core snapshot reader (hash verified).</summary>
+    public async Task<NarrationTranscriptDetail> GetTranscriptAsync(Guid id, Guid revisionId, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var revision = await FindRevisionAsync(db, id, revisionId, ct);
+        var row = await db.Set<NarrationTranscript>().AsNoTracking().SingleOrDefaultAsync(item => item.NarrationRevisionId == revision.Id, ct)
+            ?? throw NotFound("narration_transcript_not_found", "Esta revisão de narração ainda não tem transcrição.");
+        TranscriptSnapshot snapshot;
+        try
+        {
+            snapshot = await new TranscriptSnapshotReader().ReadAsync(TranscriptSource(row), ct);
+        }
+        catch (TranscriptValidationException error)
+        {
+            throw Conflict("narration_transcript_unreadable", $"A transcrição registrada não pôde ser lida: {error.Message}");
+        }
+        return new NarrationTranscriptDetail(row.Id, revision.Id, row.SourceSha256, row.Language, row.Model,
+            checked((int)Math.Round(row.DurationSeconds * 1000, MidpointRounding.AwayFromZero)), row.CreatedAt,
+            snapshot.Words.Select(word => new NarrationTranscriptWord(word.Index, word.Text, word.StartSeconds, word.EndSeconds,
+                word.Probability)).ToArray());
+    }
+
+    /// <summary>Snapshot-reader source of a narration transcript (paths are stored relative to the data root).</summary>
+    internal TranscriptRevisionSource TranscriptSource(NarrationTranscript row) =>
+        TranscriptSourceFor(paths, row);
+
+    internal static TranscriptRevisionSource TranscriptSourceFor(AppPaths paths, NarrationTranscript row) =>
+        new(row.SchemaVersion, paths.SafeUnderRoot(Path.Combine(paths.Root, row.JsonPath)), row.DurationSeconds, row.WordCount,
+            IsWordAnalysisCompatible: true, IncompatibilityReason: null, row.ContentHash);
+
+    /// <summary>Persists the transcription command of a freshly published (or requested) revision in the caller's transaction.</summary>
+    private static void AddTranscriptionJob(AppDbContext db, Guid productionProjectId, Guid revisionId, DateTimeOffset now)
+    {
+        var job = Job.Create(JobKinds.NarrationTranscribe);
+        job.CreatedAt = now;
+        db.Jobs.Add(job);
+        db.Set<NarrationTranscriptionWork>().Add(new NarrationTranscriptionWork
+        {
+            JobId = job.Id, ProductionProjectId = productionProjectId, NarrationRevisionId = revisionId,
+        });
+    }
+
+    private static async Task<NarrationTranscriptStatus> TranscriptStatusAsync(AppDbContext db, Guid revisionId, CancellationToken ct)
+    {
+        var transcript = await db.Set<NarrationTranscript>().AsNoTracking().SingleOrDefaultAsync(row => row.NarrationRevisionId == revisionId, ct);
+        var jobs = await db.Set<NarrationTranscriptionWork>().AsNoTracking().Include(row => row.Job)
+            .Where(row => row.NarrationRevisionId == revisionId).ToListAsync(ct);
+        var latest = jobs.OrderByDescending(row => row.Job.CreatedAt).ThenBy(row => row.JobId).FirstOrDefault();
+        if (transcript is not null)
+            return new NarrationTranscriptStatus("completed", transcript.Id, latest?.JobId, transcript.Language, transcript.Model,
+                transcript.WordCount, null);
+        return latest is null
+            ? new NarrationTranscriptStatus("missing", null, null, null, null, null, null)
+            : new NarrationTranscriptStatus(latest.Job.Status, null, latest.JobId, null, null, null, latest.Job.ErrorMessage);
+    }
+
+    private async Task<TranscriptionSetup?> ReadTranscriptionSetupAsync(AppDbContext db, Guid jobId, CancellationToken ct)
+    {
+        var work = await db.Set<NarrationTranscriptionWork>().AsNoTracking().Include(row => row.Job)
+            .SingleOrDefaultAsync(row => row.JobId == jobId, ct)
+            ?? throw new InvalidOperationException("Job de transcrição de narração sem comando persistido.");
+        if (work.ResultTranscriptId is not null)
+            return null;
+        RequireRunningTranscription(work);
+        var revision = await db.Set<NarrationRevision>().AsNoTracking().SingleAsync(row => row.Id == work.NarrationRevisionId, ct);
+        var profile = ReadProfile(await FindProfileAsync(db, revision.ProductionProjectId, revision.ProfileId, ct));
+        var existing = await db.Set<NarrationTranscript>().AsNoTracking().Where(row => row.NarrationRevisionId == revision.Id)
+            .Select(row => (Guid?)row.Id).SingleOrDefaultAsync(ct);
+        return new TranscriptionSetup(work.ProductionProjectId, revision, profile.Language, existing);
+    }
+
+    private async Task<NarrationTranscript> InspectTranscriptAsync(TranscriptionSetup setup, Guid transcriptId, WhisperSelection whisper,
+        string relativeFolder, string json, string srt, CancellationToken ct)
+    {
+        var folder = paths.SafeUnderRoot(Path.Combine(paths.Root, relativeFolder));
+        if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(json)), folder, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(Path.GetDirectoryName(Path.GetFullPath(srt)), folder, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("A transcrição foi gravada fora da pasta da revisão.");
+        var content = await File.ReadAllBytesAsync(json, ct);
+        TranscriptDocument document;
+        try
+        {
+            document = JsonSerializer.Deserialize<TranscriptDocument>(content, TranscriptJson)
+                ?? throw new InvalidDataException("O JSON da transcrição da narração está vazio.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("O JSON da transcrição da narração é inválido.", error);
+        }
+        if (document.Segments is null || !double.IsFinite(document.Duration))
+            throw new InvalidDataException("O JSON da transcrição da narração não tem duração e segmentos válidos.");
+        var duration = setup.Revision.Frames / (double)setup.Revision.SampleRate;
+        if (Math.Abs(document.Duration - duration) > TranscriptDurationToleranceSeconds)
+            throw new InvalidDataException(
+                $"A transcrição dura {document.Duration:0.###} s, mas o WAV da narração dura {duration:0.###} s.");
+        var words = document.Segments.SelectMany(segment => segment.Words ?? []).ToArray();
+        // The words are the temporal authority of captions and scenes: a transcript without usable word times is refused.
+        if (TranscriptRevisionService.GetWordAnalysisIncompatibility(document, words, duration) is { } reason)
+            throw new InvalidDataException($"A transcrição da narração não pode ser usada por palavra: {reason}");
+        var hash = Convert.ToHexStringLower(SHA256.HashData(content));
+        var row = new NarrationTranscript
+        {
+            Id = transcriptId, ProductionProjectId = setup.ProductionProjectId, NarrationRevisionId = setup.Revision.Id,
+            SourceSha256 = setup.Revision.AudioSha256, SchemaVersion = 1, ContentHash = hash,
+            JsonPath = Path.Combine(relativeFolder, Path.GetFileName(json)).Replace('\\', '/'),
+            SrtPath = Path.Combine(relativeFolder, Path.GetFileName(srt)).Replace('\\', '/'),
+            Language = whisper.Language, Model = document.Processing?.Model ?? whisper.Model,
+            ModelConfigurationJson = JsonSerializer.Serialize(new
+            {
+                model = document.Processing?.Model ?? whisper.Model, language = whisper.Language, device = document.Processing?.Device,
+                computeType = document.Processing?.ComputeType, cpuThreads = document.Processing?.CpuThreads,
+                batchSize = document.Processing?.BatchSize,
+            }),
+            DurationSeconds = document.Duration, WordCount = words.Length, CreatedAt = timeProvider.GetUtcNow(),
+        };
+        try
+        {
+            // The same reader the animation context uses: what is published here is exactly what scenes and captions read.
+            await new TranscriptSnapshotReader().ReadAsync(TranscriptSource(row), ct);
+        }
+        catch (TranscriptValidationException error)
+        {
+            throw new InvalidDataException($"A transcrição da narração é inválida: {error.Message}", error);
+        }
+        return row;
+    }
+
+    /// <summary>Publishes <paramref name="transcript"/> (or attaches the existing one). Returns whether it was published.</summary>
+    private Task<bool> PublishTranscriptAsync(Guid jobId, NarrationTranscript? transcript, CancellationToken ct) =>
+        WithTransactionAsync(write: true, async (db, token) =>
+        {
+            var work = await db.Set<NarrationTranscriptionWork>().Include(row => row.Job).SingleAsync(row => row.JobId == jobId, token);
+            if (work.ResultTranscriptId is not null)
+                return false;
+            RequireRunningTranscription(work);
+            var existing = await db.Set<NarrationTranscript>().Where(row => row.NarrationRevisionId == work.NarrationRevisionId)
+                .Select(row => (Guid?)row.Id).SingleOrDefaultAsync(token);
+            var published = existing is null && transcript is not null;
+            if (published)
+                db.Set<NarrationTranscript>().Add(transcript!);
+            work.ResultTranscriptId = existing ?? transcript?.Id
+                ?? throw new InvalidOperationException("Nenhuma transcrição para registrar.");
+            work.Job.Progress = 98;
+            token.ThrowIfCancellationRequested();
+            await db.SaveChangesAsync(token);
+            return published;
+        }, ct);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> while this task writes its progress (5–90) to the job. If the job stops being Running
+    /// (cancelled elsewhere) the work is cancelled too, which kills the Whisper process tree.
+    /// </summary>
+    private async Task<T> RunWithProgressAsync<T>(Guid jobId, Func<Action<double>, CancellationToken, Task<T>> work, CancellationToken ct)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var reports = Channel.CreateBounded<int>(new BoundedChannelOptions(1)
+        {
+            SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest,
+        });
+        var last = -1;
+        var running = Task.Run(async () =>
+        {
+            try
+            {
+                return await work(percent =>
+                {
+                    var value = 5 + (int)Math.Clamp(Math.Round(percent * 0.85), 0, 85);
+                    if (Interlocked.Exchange(ref last, value) != value)
+                        reports.Writer.TryWrite(value);
+                }, linked.Token);
+            }
+            finally { reports.Writer.TryComplete(); }
+        }, CancellationToken.None);
+        try
+        {
+            await foreach (var value in reports.Reader.ReadAllAsync(linked.Token))
+                await UpdateProgressAsync(jobId, value, linked.Token);
+        }
+        catch
+        {
+            await linked.CancelAsync();
+            try { await running; }
+            catch (Exception) { /* The progress failure is the cause; the transcription only stopped because of it. */ }
+            throw;
+        }
+        return await running;
+    }
+
+    private static void RequireRunningTranscription(NarrationTranscriptionWork work)
+    {
+        if (work.Job.Status != JobStatus.Running || work.Job.Kind != JobKinds.NarrationTranscribe)
+            throw new InvalidOperationException("Job de transcrição de narração fora da fila ativa.");
+    }
+
+    private sealed record TranscriptionSetup(Guid ProductionProjectId, NarrationRevision Revision, string Language, Guid? Existing);
+}

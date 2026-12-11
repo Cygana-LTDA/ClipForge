@@ -29,7 +29,7 @@ public sealed class EnglishScriptService(
             var brief = sources.Brief;
             return new EnglishScriptPackage(id, brief.Id, sources.Research.Id, current?.Id,
                 new ProductionBrief(brief.Title, brief.Language, brief.Audience, brief.Format, brief.TargetDurationSeconds),
-                sources.Research, WorkingDraft: null, current is null ? null : Detail(current), DurationModel);
+                sources.Research, WorkingDraft: null, current is null ? null : Detail(current), DurationModelFor(brief.Language));
         }, ct);
         // The handoff links an immutable planning revision and already exists when the project is created.
         return snapshot with { WorkingDraft = await ResearchDossierService.ReadPlanningSourceAsync(plans, id, ct) };
@@ -160,7 +160,7 @@ public sealed class EnglishScriptService(
         var current = await GetCurrentAsync(db, id, ct);
         if (input.ExpectedRevisionId != current?.Id)
             throw Conflict("stale_script", "O roteiro atual mudou. Exporte um novo pacote antes de importar.");
-        var duration = ValidateDocument(document, sources.Research.Document.Claims);
+        var duration = ValidateDocument(document, sources.Research.Document.Claims, sources.Brief.Language, input.Version);
         var json = JsonSerializer.Serialize(document, ProductionJson.Options);
         return new ValidatedImport((current?.Number ?? 0) + 1, duration, json,
             ProductionArtifactStore.GetHash(Encoding.UTF8.GetBytes(json)));

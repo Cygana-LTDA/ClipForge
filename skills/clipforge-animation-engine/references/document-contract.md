@@ -112,6 +112,14 @@ Acima de 2700 (90 s, limite do Reels do Facebook) a validação só avisa. Com
 narração, nenhuma palavra pode terminar depois do fim do documento; se só o
 silêncio final do áudio passa do fim, o render corta o áudio e a validação avisa.
 
+**Narração que cabe na cena.** Com narração, o fim de cada cena (menos a
+última, que é `audio.narration.words_after_end`) não pode cair no meio de uma
+palavra com mais de 3 quadros dela de cada lado
+(`scene.narration.does_not_fit`, erro). Uma palavra que só raspa o corte é
+aceita e aparece na legenda da cena que guarda a maior parte dela. Cenas por
+palavras cabem por construção; o risco está nas cenas por `durationFrames`
+entre cenas narradas.
+
 Para escolher os índices, leia as palavras da revisão de transcrição (índice,
 texto, início e fim) e converta com as fórmulas acima. A composição resolvida
 devolve `words[]` com `startFrame` e `endFrame` de cada palavra.
@@ -245,6 +253,7 @@ passa a ser verificável:
 | `scene.timing.word_range_inverted` | `wordEnd` menor que `wordStart`. |
 | `scene.timing.words_out_of_order` | `wordStart` não passa do `wordEnd` da cena por palavras anterior. |
 | `scene.timing.starts_after_first_word` | As cenas anteriores terminam depois do início da primeira palavra desta. Encurte-as até o quadro de `expected`. |
+| `scene.narration.does_not_fit` | "Narração não cabe na cena": o fim desta cena cai no meio de uma palavra (mais de 3 quadros dela de cada lado do corte). `expected` traz a palavra e os quadros dela; `actual`, o quadro do corte. Termine a cena antes da palavra ou depois dela (ajuste `durationFrames`), inclua a palavra no intervalo (`wordEnd`) ou passe a cena para timing por palavras. |
 | `duration_rule.violation` | Duração fora da `durationRule` do template ou elemento. Veja `expected`. |
 | `template.not_found`, `element.not_found` | `id` fora do manifesto; `expected` lista os ids. |
 | `template.version_not_found`, `element.version_not_found` | O `id` existe, a versão não; `expected` lista as versões. |

@@ -80,6 +80,9 @@ public static class AnimationIssueCodes
     public const string TimingStartsAfterFirstWord = "scene.timing.starts_after_first_word";
     public const string DurationRuleViolation = "duration_rule.violation";
 
+    /// <summary>"Narração não cabe na cena" (F4): an interior cut lands inside a word (docs/index.html#animacao-validacao).</summary>
+    public const string SceneNarrationDoesNotFit = "scene.narration.does_not_fit";
+
     public const string TemplateNotFound = "template.not_found";
     public const string TemplateVersionNotFound = "template.version_not_found";
     public const string ElementNotFound = "element.not_found";

@@ -40,8 +40,8 @@ Dependências só para baixo, como em `docs/motor-animacao.md` §6.2.
 | `src/validate/` | Leitor JSON estrito, validador do documento e das props | `composition/`, `manifest/types` |
 | `src/manifest/` | Tipos, montagem (`buildManifest`) e validador do manifesto | `validate/` |
 | `src/runtime/` | `useFrame`, contexto de cena, `<Composition>`, seek, adaptadores, boot | `time/`, `composition/` |
-| `src/elements/` | Elementos (`basic.*`, `data.*`, `text.*`, `label.*`, `texture.*`; os de dados estão em `elements-data.md`) | `runtime/`, `time/`, `brand/` |
-| `src/templates/` | Templates (`basic.title-card`, `data-sound.metric`, `data-sound.sequence`; veja `template-data-sound.md`) | `runtime/`, `time/`, `brand/` |
+| `src/elements/` | Elementos (`basic.*`, `data.*`, `text.*`, `label.*`, `texture.*`, `ui.*`; os de dados estão em `elements-data.md`, a legenda e os elementos tech em `captions.md` e `template-tech-stage.md`) | `runtime/`, `time/`, `brand/` |
+| `src/templates/` | Templates (`basic.title-card`, `data-sound.metric`, `data-sound.sequence`, `tech-stage.scene`; veja `template-data-sound.md` e `template-tech-stage.md`) | `runtime/`, `time/`, `brand/` |
 | `src/catalog/` | `entries.ts` (manifestos, sem JSX) e `components.ts` (registro de componentes) | templates e elementos |
 | `src/entry/runtime.tsx` | Entrada do bundle do renderer | tudo acima |
 | `scripts/` | `build-runtime.ts`, `build-manifest.ts`, `lint-determinism.ts`, `lib/determinism.ts` | — |
@@ -161,6 +161,7 @@ const family = useFontFamily('display');        // família carregada, sem fallb
 const url = useAssetUrl(props.image);           // URL do asset do boot
 const series = useDataSeries(props.series);     // série de data[] de uma prop dataRef obrigatória
 const maybe = useOptionalDataSeries(props.ref); // dataRef opcional: undefined quando a prop falta
+const words = useNarrationWords();              // palavras da transcrição (composition.words), [] sem narração
 <Sequence from={10} durationInFrames={20}>…</Sequence>  // desloca o quadro e desmonta fora da janela
 ```
 

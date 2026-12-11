@@ -13,6 +13,18 @@ internal static class ProductionJson
     };
 }
 
+/// <summary>
+/// Languages a narrative production can be made in. <c>en</c> is the original (and default) one; <c>pt-BR</c> arrived
+/// with F4 (<c>clipforge.production-brief</c> v2, <c>clipforge.script-import</c> v2, <c>clipforge.script-package</c> v2).
+/// </summary>
+public static class ProductionLanguages
+{
+    public const string English = "en";
+    public const string BrazilianPortuguese = "pt-BR";
+
+    public static bool IsSupported(string? language) => language is English or BrazilianPortuguese;
+}
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProductionBrief(string Title, string Language, string Audience, string Format, int TargetDurationSeconds);
 

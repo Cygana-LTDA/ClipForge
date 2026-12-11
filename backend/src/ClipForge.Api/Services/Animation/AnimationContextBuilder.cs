@@ -29,9 +29,10 @@ public interface IAnimationNarrationSource
 /// <c>AudioSha256</c>, the same rule the editing sequence uses to pin transcripts to a source.
 /// </summary>
 /// <remarks>
-/// No table links a narration to a transcript yet; F4 automates the Whisper pass over the generated WAV. Until then
-/// the link is derived from the hashes, never from the document: the document only chooses among transcripts that
-/// already transcribe that audio (the newest one is the default when it names another).
+/// Since F4 the narration module transcribes every published revision automatically (<c>NarrationTranscripts</c>,
+/// one immutable transcript per narration revision, <c>SourceSha256</c> = the WAV's SHA-256). Both tables are read with
+/// the same rule: the link is derived from the hashes, never from the document; the document only chooses among
+/// transcripts that already transcribe that audio (the newest one is the default when it names another).
 /// </remarks>
 public sealed class AnimationNarrationSource(
     IDbContextFactory<AppDbContext> factory, AppPaths paths, ITranscriptSnapshotReader snapshots) : IAnimationNarrationSource
@@ -49,6 +50,10 @@ public sealed class AnimationNarrationSource(
             .Where(row => row.SourceFingerprint.ToLower() == sha)
             .Select(row => new { row.Id, row.CreatedAt })
             .ToListAsync(ct);
+        transcripts.AddRange(await db.Set<NarrationTranscript>().AsNoTracking()
+            .Where(row => row.SourceSha256 == sha)
+            .Select(row => new { row.Id, row.CreatedAt })
+            .ToListAsync(ct));
         // DateTimeOffset ordering is done on the client: SQLite cannot translate it.
         // null when the audio has not been transcribed yet: the Core reports audio.narration.transcript_missing.
         Guid? linked = transcripts.Any(row => row.Id == declaredTranscriptRevisionId)
@@ -64,13 +69,19 @@ public sealed class AnimationNarrationSource(
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var row = await db.TranscriptRevisions.AsNoTracking().FirstOrDefaultAsync(item => item.Id == transcriptRevisionId, ct);
-        if (row is null) return null;
+        var narration = row is null
+            ? await db.Set<NarrationTranscript>().AsNoTracking().FirstOrDefaultAsync(item => item.Id == transcriptRevisionId, ct)
+            : null;
+        if (row is null && narration is null) return null;
         try
         {
+            var source = row is not null
+                ? new TranscriptRevisionSource(row.SchemaVersion, row.JsonPath, row.DurationSeconds, row.WordCount,
+                    row.IsWordAnalysisCompatible, row.IncompatibilityReason, row.ContentHash)
+                : Narration.NarrationService.TranscriptSourceFor(paths, narration!);
             // The reader verifies the registered content hash, so the snapshot is the immutable revision.
-            var snapshot = await snapshots.ReadAsync(new TranscriptRevisionSource(row.SchemaVersion, row.JsonPath, row.DurationSeconds,
-                row.WordCount, row.IsWordAnalysisCompatible, row.IncompatibilityReason, row.ContentHash), ct);
-            return new(row.Id, snapshot);
+            var snapshot = await snapshots.ReadAsync(source, ct);
+            return new(transcriptRevisionId, snapshot);
         }
         catch (Exception error) when (error is TranscriptValidationException or InvalidOperationException)
         {

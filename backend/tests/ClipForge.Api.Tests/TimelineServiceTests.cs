@@ -249,7 +249,8 @@ public sealed class TimelineServiceTests
             return Task.FromResult(new NarrationAudioMeasurement(Frames, Rate, null, null));
         }
 
-        public Task<NarrationAudioMeasurement> AssembleAsync(IReadOnlyList<NarrationAssemblyPart> segments, string outputPath, CancellationToken ct)
+        public Task<NarrationAudioMeasurement> AssembleAsync(IReadOnlyList<NarrationAssemblyPart> segments, NarrationFinishing? finishing,
+            string outputPath, CancellationToken ct)
         {
             var frames = segments.Sum(segment => Frames + segment.PauseAfterMilliseconds * 24);
             WriteWav(outputPath, frames);

@@ -61,7 +61,7 @@ Resposta:
 | `lint.safe_area.minimum` | erro | Caixas de linha do texto (ascendente a descendente da fonte) em todo quadro amostrado em que o texto aparece | topo 120, base 340 (y ≤ 1580), esquerda 48, direita 130 (x ≤ 950); tolerância de 1 px (arredondamento sub-pixel) | Mude a prop do `path` (no DataSound, `layout: "safe"`); mova `x`/`y` de um `basic.text`; encurte o texto se ele cresce para a borda. |
 | `lint.safe_area.conservative` | aviso | O mesmo para texto `critical` e `caption` | topo 290, base 680 (y ≤ 1240; legenda até y 1300), esquerda 70, direita 200 | Opcional. Suba o texto se ele for o principal; rótulos de apoio podem ser marcados como `secondary` no elemento. |
 | `lint.text.too_small` | erro | `font-size` × escala das transformações, no maior tamanho que o texto atinge | < 24 px | Aumente `size`; encurte o texto (templates diminuem a fonte de textos longos). |
-| `lint.stroke.too_thin` | erro | Traço SVG, borda CSS ou contorno de texto, no quadro mais largo | < 3 px | Engrosse o traço no elemento (o valor medido já inclui a escala). |
+| `lint.stroke.too_thin` | erro | Traço SVG, borda CSS ou contorno de texto, no quadro mais largo | < 3 px | Engrosse o traço no elemento (o valor medido já inclui a escala; uma diferença de até 0,5 px entre a altura desenhada e o `offsetHeight`, que é arredondado, não conta como escala). |
 | `lint.text.overflow` | erro | Linha cortada pela caixa do elemento, ou mais linhas desenhadas (depois da quebra automática) que o `maxLines` da prop | > 1 px cortado; linhas > `maxLines` | Encurte o texto do `path`. A validação conta `\n`; o lint conta as linhas que a largura da caixa produziu. |
 | `lint.contrast.low` | erro | Contraste WCAG do texto sobre o fundo real atrás dele (capturado sem os glifos), percentil 10 dos pixels | < 4,5:1 (normal); < 3:1 (grande: ≥ 66 px, ou ≥ 52 px com peso ≥ 700) | Mude a cor do texto ou do fundo (`color`, `background`, tokens da marca); afaste o texto de áreas claras/escuras do fundo. |
 | `lint.contrast.near` | aviso | O mesmo | abaixo de 5:1 ou 3,5:1 | Opcional; prefira folga quando o vídeo for comprimido. |
@@ -71,8 +71,11 @@ Resposta:
 
 Fora do lint de layout (são regras estáticas da validação): velocidade de
 leitura (`text.reading_speed`) e duração acima de 90 s
-(`document.duration_over_reels`). `lint.narration.does_not_fit` está
-reservado para a F4. O flash vermelho da WCAG não é medido.
+(`document.duration_over_reels`) e narração que não cabe na cena
+(`scene.narration.does_not_fit`, erro; veja
+[`document-contract.md`](document-contract.md)). O código
+`lint.narration.does_not_fit`, antes reservado, não é usado. O flash vermelho
+da WCAG não é medido.
 
 ## Papéis de texto e marcas
 

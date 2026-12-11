@@ -41,6 +41,27 @@ internal static class NarrationModelConfiguration
         segmentReviews.HasOne<NarrationSegment>().WithMany().HasForeignKey(row => row.InheritedFromSegmentId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        var transcriptionWork = model.Entity<NarrationTranscriptionWork>().ToTable("NarrationTranscriptionWork");
+        transcriptionWork.HasKey(row => row.JobId);
+        transcriptionWork.HasIndex(row => row.NarrationRevisionId);
+        transcriptionWork.HasOne(row => row.Job).WithOne().HasForeignKey<NarrationTranscriptionWork>(row => row.JobId)
+            .OnDelete(DeleteBehavior.Restrict);
+        transcriptionWork.HasOne<ProductionProject>().WithMany().HasForeignKey(row => row.ProductionProjectId).OnDelete(DeleteBehavior.Restrict);
+        transcriptionWork.HasOne<NarrationRevision>().WithMany().HasForeignKey(row => row.NarrationRevisionId).OnDelete(DeleteBehavior.Restrict);
+        transcriptionWork.HasOne<NarrationTranscript>().WithMany().HasForeignKey(row => row.ResultTranscriptId).OnDelete(DeleteBehavior.Restrict);
+
+        var transcripts = model.Entity<NarrationTranscript>().ToTable("NarrationTranscripts");
+        // One immutable transcript per narration revision: a repeated or concurrent job publishes nothing new.
+        transcripts.HasIndex(row => row.NarrationRevisionId).IsUnique();
+        transcripts.HasIndex(row => row.SourceSha256);
+        transcripts.Property(row => row.SourceSha256).HasMaxLength(64);
+        transcripts.Property(row => row.ContentHash).HasMaxLength(64);
+        transcripts.Property(row => row.Language).HasMaxLength(20);
+        transcripts.Property(row => row.Model).HasMaxLength(100);
+        transcripts.HasOne<ProductionProject>().WithMany().HasForeignKey(row => row.ProductionProjectId).OnDelete(DeleteBehavior.Restrict);
+        transcripts.HasOne<NarrationRevision>().WithOne().HasForeignKey<NarrationTranscript>(row => row.NarrationRevisionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         var operations = model.Entity<NarrationOperation>().ToTable("NarrationOperations");
         operations.HasIndex(row => row.IdempotencyKey).IsUnique();
         operations.HasIndex(row => new { row.ProductionProjectId, row.Id });

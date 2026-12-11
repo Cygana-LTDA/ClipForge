@@ -30,6 +30,24 @@ public sealed class AnimationHeavyWorkGateTests
     }
 
     [Fact]
+    public async Task The_narration_whisper_pass_shares_the_speech_reservation_with_narration_and_transcription()
+    {
+        var gate = new HeavyWorkGate(2);
+        var narration = await gate.AcquireAsync(JobKinds.Narrate, default);
+        var whisper = gate.AcquireAsync(JobKinds.NarrationTranscribe, default);
+        // A slot is free, but the Whisper pass waits for the TTS process like any other speech job.
+        Assert.False(whisper.IsCompleted);
+        Assert.Equal((0, 1, 1), gate.Snapshot());
+        narration.Dispose();
+        using var running = await whisper.WaitAsync(Wait);
+        Assert.Equal((0, 1, 0), gate.Snapshot());
+        var media = gate.AcquireAsync(JobKinds.Transcribe, default);
+        Assert.False(media.IsCompleted);
+        running.Dispose();
+        (await media.WaitAsync(Wait)).Dispose();
+    }
+
+    [Fact]
     public async Task A_waiting_animation_render_is_not_overtaken_by_single_slot_renders()
     {
         var gate = new HeavyWorkGate(2);

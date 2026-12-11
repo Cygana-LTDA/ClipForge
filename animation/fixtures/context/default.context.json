@@ -3,7 +3,8 @@
   "manifestFile": "../manifest/animation.manifest.json",
   "transcriptFiles": [
     "../transcripts/narration-short.snapshot.json",
-    "../transcripts/legacy-no-words.snapshot.json"
+    "../transcripts/legacy-no-words.snapshot.json",
+    "../transcripts/narration-zero-length.snapshot.json"
   ],
   "narrations": [
     {
@@ -25,6 +26,11 @@
       "narrationRevisionId": "c1000000-0000-4000-8000-000000000005",
       "transcriptRevisionId": null,
       "durationSeconds": 9.0
+    },
+    {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000006",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000004",
+      "durationSeconds": 3.0
     }
   ],
   "assets": [

@@ -43,7 +43,9 @@ public sealed class HeavyWorkGate
 
     public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct)
     {
-        if (kind == JobKinds.Narrate)
+        // Narration (Kokoro on the CPU or a GPU TTS process) and the Whisper pass over its WAV share the speech
+        // reservation, so they never run beside each other or beside a media transcription.
+        if (kind is JobKinds.Narrate or JobKinds.NarrationTranscribe)
             kind = JobKinds.Transcribe;
         // A vertical-ad remix (two loudnorm passes + an AAC mux) is lighter than a render but still FFmpeg CPU work,
         // so it takes a render slot: it never runs beside two renders and still yields to a waiting transcription.

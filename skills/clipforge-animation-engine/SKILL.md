@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation), sem interface. Use para escrever um clipforge.animation-document, conferir o manifesto de templates e elementos, salvar revisões imutáveis, checar quadros em PNG ou numa folha de contato e gerar o MP4 de rascunho (720 × 1280) ou de entrega (1080 × 1920). Não use para carrosséis do /motion, anúncios verticais com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # Motor de animação do ClipForge (F1)
@@ -33,6 +33,12 @@ Referências desta Skill:
   quando o usuário quer ver ou ajustar pela interface.
 - [`references/lint.md`](references/lint.md): lint de layout no navegador
   (área segura, estouro de texto, contraste) e como corrigir cada achado.
+- [`references/captions.md`](references/captions.md): legenda `text.caption`
+  sincronizada às palavras da transcrição (modos `punch`, `progressive`,
+  `pill` e `minimal`), palavras-chave por índice, agrupamento e posições.
+- [`references/template-tech-stage.md`](references/template-tech-stage.md):
+  template "Palco preto tech" (`tech-stage.scene`), narrado por palavras, e os
+  elementos SelectionBox, chip, linha-guia, mockup, mascote e tabela de specs.
 
 A especificação normativa fica em `docs/index.html#motor-animacao`; o plano e
 as decisões, em `docs/motor-animacao.md`.

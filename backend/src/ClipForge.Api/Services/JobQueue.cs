@@ -168,7 +168,9 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             {
                 JobKinds.Download or JobKinds.DownloadAudio or JobKinds.DownloadReference => _downloads.Writer,
                 JobKinds.Transcribe => _transcriptions.Writer,
-                JobKinds.Narrate => _narrations.Writer,
+                // Same single consumer as the narration jobs: the Whisper pass queued by a narration job starts only
+                // after that job (and its TTS process) finished.
+                JobKinds.Narrate or JobKinds.NarrationTranscribe => _narrations.Writer,
                 JobKinds.NarrativeRender or JobKinds.MotionRender => _narrativeRenders.Writer,
                 JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
                 JobKinds.SequenceReview => _sequenceReviews.Writer,
@@ -255,6 +257,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await db.SaveChangesAsync(ct);
             if (job.Kind == JobKinds.Transcribe) await ProcessTranscriptionAsync(db, job, ct);
             else if (job.Kind == JobKinds.Narrate && narration is not null) await narration.ProcessJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.NarrationTranscribe && narration is not null)
+                await narration.ProcessTranscriptionJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.MotionRender && motion is not null) await motion.ProcessAsync(job.Id, ct);
             else if (job.Kind == JobKinds.AnimationRender && animation is not null) await animation.ProcessAsync(job.Id, ct);
@@ -273,6 +277,11 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             {
                 if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(job.Id, new("completed", 100, null, null, null, null));
                 else downloadProgress.Remove(job.Id);
+                // The transcription job was persisted with the published revision; dispatch it now. A crash before this
+                // line is covered by StartAsync, which re-enqueues every queued job.
+                if (job.Kind == JobKinds.Narrate && narration is not null)
+                    foreach (var followUp in await narration.QueuedTranscriptionJobsAsync(job.Id, CancellationToken.None))
+                        Enqueue(followUp);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

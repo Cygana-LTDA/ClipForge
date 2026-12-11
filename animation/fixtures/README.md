@@ -67,11 +67,17 @@ SHA-256 reais dos arquivos de fixture correspondentes.
   exercitar o arredondamento: a palavra 9 termina em 3,35 s (quadro 100,5 →
   101), a 12 termina exatamente em 5,00 s (quadro 150) e a 18 em 8,31 s
   (249,3 → 250).
-- Narrações no contexto: `c1000000-…-01` (transcrição acima),
+- Transcrição `d1000000-0000-4000-8000-000000000004` (`narration-zero-length`): 8
+  palavras em inglês, 3,0 s. As palavras 3 ("Engineers", 1,00–1,00 s, em cima da
+  fronteira do quadro 30) e 7 ("Done.", 2,51–2,51 s, no meio do quadro 75) têm
+  duração zero, como o Whisper pode devolver; cada uma ocupa um quadro (fim =
+  max(ceil(fim), início + 1)). A palavra 4 começa no mesmo quadro da 3.
+- Narrações no contexto: `c1000000-…-01` (transcrição `narration-short`),
   `c1000000-…-02` (transcrição legada, incompatível), `c1000000-…-04` (aponta
-  uma transcrição `d1000000-…-03` que não existe no contexto) e
+  uma transcrição `d1000000-…-03` que não existe no contexto),
   `c1000000-…-05` (`transcriptRevisionId: null`: o áudio ainda não foi
-  transcrito, caso `audio.narration.transcript_missing`).
+  transcrito, caso `audio.narration.transcript_missing`) e `c1000000-…-06`
+  (transcrição `narration-zero-length`, 3,0 s).
 - Faixas do catálogo (`tracks`, documento v2): `trilha-teste-01` (aplicável,
   60 s), `trilha-curta` (aplicável, 5 s, para `start_after_end` e
   `ends_early`), `trilha-sem-licenca` (não aplicável) e `trilha-sem-duracao`

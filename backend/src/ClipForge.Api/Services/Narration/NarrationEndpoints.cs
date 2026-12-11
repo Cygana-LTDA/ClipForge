@@ -13,6 +13,20 @@ internal static class NarrationEndpoints
             ProductionEditorialHttp.ReadAsync(() => service.GetAsync(id, ct)));
         group.MapGet("/revisions/{revisionId:guid}", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetRevisionAsync(id, revisionId, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/transcript", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetTranscriptAsync(id, revisionId, ct)));
+        group.MapPost("/revisions/{revisionId:guid}/transcription",
+            (Guid id, Guid revisionId, HttpRequest request, NarrationService service, JobQueue queue, CancellationToken ct) =>
+                ProductionEditorialHttp.WriteAsync<TranscribeNarrationRequest, NarrationTranscriptStatus>(request,
+                    async (input, key) =>
+                    {
+                        var status = await service.RequestTranscriptionAsync(id, revisionId, input, key, ct);
+                        // Persisted before dispatch; a repeated request dispatches the same queued job again harmlessly.
+                        if (status is { Status: Models.JobStatus.Queued, JobId: { } jobId })
+                            queue.Enqueue(jobId);
+                        return status;
+                    }, ct))
+            .Accepts<TranscribeNarrationRequest>("application/json");
         group.MapGet("/revisions/{revisionId:guid}/audio", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetAudioAsync(id, revisionId, null, ct), AudioResult));
         group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/audio",

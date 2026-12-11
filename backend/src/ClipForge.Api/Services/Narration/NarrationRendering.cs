@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Channels;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Production;
@@ -25,17 +26,31 @@ public sealed partial class NarrationService
         try
         {
             var revisionId = Guid.NewGuid();
-            var rendered = new List<StagedSegment>(setup.Paragraphs.Count);
+            var plans = new List<SegmentPlan>(setup.Paragraphs.Count);
             foreach (var paragraph in setup.Paragraphs)
             {
                 ct.ThrowIfCancellationRequested();
-                rendered.Add(await RenderSegmentAsync(setup, revisionId, paragraph, workspace, ct));
-                await UpdateProgressAsync(jobId, 5 + 85 * rendered.Count / setup.Paragraphs.Count, ct);
+                plans.Add(await PlanSegmentAsync(setup, paragraph, workspace, ct));
             }
+            var pending = plans.Where(plan => plan.Reused is null).ToArray();
+            var reusedCount = plans.Count - pending.Length;
+            var seed = NarrationEngines.TakeSeed(setup.Profile, setup.NextNumber);
+            IReadOnlyList<NarrationAudioMeasurement> measurements = pending.Length == 0 ? [] : await RenderPendingAsync(jobId, setup.Profile,
+                pending.Select(plan => new NarrationRenderItem(plan.Row.SpokenText, plan.Path, seed)).ToArray(),
+                count => 5 + 85 * (reusedCount + count) / plans.Count, ct);
+            if (measurements.Count != pending.Length)
+                throw new InvalidDataException("O worker não devolveu uma medição por trecho.");
+            var rendered = new List<StagedSegment>(plans.Count);
+            var next = 0;
+            foreach (var plan in plans)
+                rendered.Add(await StageSegmentAsync(setup, revisionId, plan, plan.Reused is null ? measurements[next++] : null, ct));
+            await UpdateProgressAsync(jobId, 90, ct);
             var assembly = rendered.Select(item => new NarrationAssemblyPart(item.Path, item.Segment.PauseAfterMilliseconds))
                 .ToArray();
             var combined = Path.Combine(workspace, "master.wav");
-            var measurement = await worker.AssembleAsync(assembly, combined, ct);
+            // GPU-engine masters get room tone seeded like the take; Kokoro masters are assembled exactly as before.
+            var finishing = seed is { } take && NarrationEngines.IsGpu(setup.Profile.ModelId) ? new NarrationFinishing(take) : null;
+            var measurement = await worker.AssembleAsync(assembly, finishing, combined, ct);
             var expectedFrames = rendered.Sum(item => item.Segment.Frames + item.Segment.PauseAfterMilliseconds * (SampleRate / 1000L));
             if (measurement.LoudnessLufs is not (>= -17.5m and <= -14.5m) || measurement.TruePeakDb is not (>= -90m and <= -1.2m)
                 || Math.Abs((decimal)measurement.Frames - expectedFrames) > 2)
@@ -70,6 +85,9 @@ public sealed partial class NarrationService
                 });
                 work.ResultRevisionId = revisionId;
                 work.Job.Progress = 98;
+                // F4 "Tempo": the Whisper pass is persisted with the revision, so every published revision gets exactly one
+                // queued transcription. The queue dispatches it after this job (and its TTS process) finished.
+                AddTranscriptionJob(db, work.ProductionProjectId, revisionId, timeProvider.GetUtcNow());
                 token.ThrowIfCancellationRequested();
                 await db.SaveChangesAsync(token);
                 return true;
@@ -102,16 +120,13 @@ public sealed partial class NarrationService
         var candidates = await ReusableAudioAsync(db, work.ProductionProjectId,
             paragraphs.Select(row => row.InputSha256).ToHashSet(StringComparer.Ordinal), ct);
         return new RenderingSetup(profile, paragraphs, forced.ToHashSet(), current?.Segments.ToDictionary(row => row.ParagraphId) ?? [],
-            candidates, current is not null && current.ScriptRevisionId == script.Id && current.ProfileId == work.ProfileId);
+            candidates, current is not null && current.ScriptRevisionId == script.Id && current.ProfileId == work.ProfileId,
+            (current?.Number ?? 0) + 1);
     }
 
-    private async Task<StagedSegment> RenderSegmentAsync(RenderingSetup setup, Guid revisionId, RenderingParagraph row,
-        string workspace, CancellationToken ct)
+    /// <summary>Decides whether a paragraph reuses verified audio or needs a new rendering, before any synthesis starts.</summary>
+    private async Task<SegmentPlan> PlanSegmentAsync(RenderingSetup setup, RenderingParagraph row, string workspace, CancellationToken ct)
     {
-        string audioHash;
-        string path;
-        PreparedAudio? prepared = null;
-        NarrationAudioMeasurement measurement;
         NarrationSegment? reused = null;
         if (!setup.Force.Contains(row.Paragraph.Id))
         {
@@ -121,19 +136,57 @@ public sealed partial class NarrationService
             else if (setup.Candidates.TryGetValue(row.InputSha256, out var match) && await ArtifactMatchesAsync(match.AudioSha256, ct))
                 reused = match;
         }
-
         var segmentId = Guid.NewGuid();
+        return new SegmentPlan(row, segmentId, reused is null ? Path.Combine(workspace, $"{segmentId:N}.wav") : ArtifactPath(reused.AudioSha256),
+            reused);
+    }
+
+    /// <summary>
+    /// Renders every pending paragraph in one worker call. Progress is written from this task while the worker reports
+    /// paragraphs; if the job stops being Running (cancelled elsewhere) the worker call is cancelled too.
+    /// </summary>
+    private async Task<IReadOnlyList<NarrationAudioMeasurement>> RenderPendingAsync(Guid jobId, NarrationVoiceProfileDocument profile,
+        IReadOnlyList<NarrationRenderItem> items, Func<int, int> progress, CancellationToken ct)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var counts = Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true });
+        var render = Task.Run(async () =>
+        {
+            try { return await worker.RenderBatchAsync(profile, items, count => counts.Writer.TryWrite(count), linked.Token); }
+            finally { counts.Writer.TryComplete(); }
+        }, CancellationToken.None);
+        try
+        {
+            await foreach (var count in counts.Reader.ReadAllAsync(linked.Token))
+                await UpdateProgressAsync(jobId, progress(count), linked.Token);
+        }
+        catch
+        {
+            await linked.CancelAsync();
+            try { await render; }
+            catch (Exception) { /* The progress failure below is the cause; the worker only stopped because of it. */ }
+            throw;
+        }
+        return await render;
+    }
+
+    private async Task<StagedSegment> StageSegmentAsync(RenderingSetup setup, Guid revisionId, SegmentPlan plan,
+        NarrationAudioMeasurement? rendered, CancellationToken ct)
+    {
+        var row = plan.Row;
+        var reused = plan.Reused;
+        string audioHash;
+        PreparedAudio? prepared = null;
+        NarrationAudioMeasurement measurement;
         if (reused is null)
         {
-            path = Path.Combine(workspace, $"{segmentId:N}.wav");
-            measurement = await worker.RenderAsync(setup.Profile, row.SpokenText, path, ct);
-            prepared = await StageAudioAsync(path, measurement, ct);
+            measurement = rendered ?? throw new InvalidOperationException("Trecho sem medição de renderização.");
+            prepared = await StageAudioAsync(plan.Path, measurement, ct);
             audioHash = prepared.Hash;
         }
         else
         {
             audioHash = reused.AudioSha256;
-            path = ArtifactPath(audioHash);
             measurement = new NarrationAudioMeasurement(reused.Frames, reused.SampleRate, null, null);
         }
 
@@ -144,19 +197,19 @@ public sealed partial class NarrationService
             // The reviewed bytes and timing are unchanged for this paragraph. A forced regeneration requires a fresh review.
             carried = new NarrationSegmentReview
             {
-                SegmentId = segmentId, Decision = review.Decision, Reason = review.Reason,
+                SegmentId = plan.SegmentId, Decision = review.Decision, Reason = review.Reason,
                 ReviewedAt = review.ReviewedAt, InheritedFromSegmentId = reused.Id,
             };
         }
 
         var segment = new NarrationSegment
         {
-            Id = segmentId, NarrationRevisionId = revisionId, ParagraphId = row.Paragraph.Id, Number = row.Number,
+            Id = plan.SegmentId, NarrationRevisionId = revisionId, ParagraphId = row.Paragraph.Id, Number = row.Number,
             Text = row.Paragraph.Text, PauseAfterMilliseconds = row.Paragraph.PauseAfterMilliseconds,
             InputSha256 = row.InputSha256, AudioSha256 = audioHash, Frames = measurement.Frames,
             SampleRate = measurement.SampleRate, Reused = reused is not null, Review = carried,
         };
-        return new StagedSegment(segment, path, prepared);
+        return new StagedSegment(segment, plan.Path, prepared);
     }
 
     private static IReadOnlyList<RenderingParagraph> BuildParagraphs(EnglishScriptDocument script, NarrationVoiceProfileDocument profile)
@@ -295,6 +348,9 @@ public sealed partial class NarrationService
     private sealed record RenderingParagraph(EnglishScriptParagraph Paragraph, int Number, string SpokenText, string InputSha256);
     private sealed record PreparedAudio(string Path, string Hash);
     private sealed record StagedSegment(NarrationSegment Segment, string Path, PreparedAudio? Audio);
+    private sealed record SegmentPlan(RenderingParagraph Row, Guid SegmentId, string Path, NarrationSegment? Reused);
+    /// <param name="NextNumber">Number the published revision will get; it selects the GPU take seed.</param>
     private sealed record RenderingSetup(NarrationVoiceProfileDocument Profile, IReadOnlyList<RenderingParagraph> Paragraphs,
-        HashSet<Guid> Force, Dictionary<Guid, NarrationSegment> Current, Dictionary<string, NarrationSegment> Candidates, bool CarryReview);
+        HashSet<Guid> Force, Dictionary<Guid, NarrationSegment> Current, Dictionary<string, NarrationSegment> Candidates, bool CarryReview,
+        int NextNumber);
 }

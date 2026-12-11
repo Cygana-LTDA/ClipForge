@@ -5,13 +5,19 @@ using ClipForge.Api.Services.Research;
 
 namespace ClipForge.Api.Services.Scriptwriting;
 
+/// <summary>
+/// <c>clipforge.script-import</c>. v2 (F4) lets the document declare <c>language</c> <c>en</c> or <c>pt-BR</c>; v1 stays
+/// accepted and still means English only. Either way the script language must be the approved brief's language.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EnglishScriptImport(
     string Contract, int Version, Guid ProductionProjectId, Guid BriefRevisionId, Guid ResearchRevisionId,
     [property: JsonRequired] Guid? ExpectedRevisionId, EnglishScriptDocument Document, ProductionActor? Actor = null)
 {
     public const string ContractName = "clipforge.script-import";
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
+    /// <summary>English-only version, still accepted for imports produced before pt-BR scripts existed.</summary>
+    public const int EnglishOnlyVersion = 1;
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -31,12 +37,17 @@ public sealed record EnglishScriptPronunciation(string Term, string Pronunciatio
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReviewEnglishScriptRequest(string? Decision, bool Confirmed, string? Reason = null, ProductionActor? Actor = null);
 
+/// <summary>
+/// <c>clipforge.script-package</c>. English productions keep exporting v1, byte for byte as before; a pt-BR production
+/// exports v2, whose brief declares <c>pt-BR</c> and whose duration model is the pt-BR narration baseline. The package
+/// version tells the scriptwriter which <c>clipforge.script-import</c> version and language to answer with.
+/// </summary>
 public sealed record EnglishScriptPackage(Guid ProductionProjectId, Guid BriefRevisionId, Guid ResearchRevisionId,
     Guid? ExpectedRevisionId, ProductionBrief Brief, ResearchDossierRevisionDetail ApprovedResearch,
     VideoPlanProductionSource? WorkingDraft, EnglishScriptRevisionDetail? CurrentScript, EnglishScriptDurationModel DurationModel)
 {
     public string Contract => "clipforge.script-package";
-    public int Version => 1;
+    public int Version => Brief.Language == ProductionLanguages.English ? 1 : 2;
 }
 
 public sealed record EnglishScriptDurationModel(decimal WordsPerMinute, string Baseline, decimal TolerancePercent);

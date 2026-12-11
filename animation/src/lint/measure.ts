@@ -12,7 +12,7 @@
 
 import type { ResolvedComposition } from '../composition/types.ts';
 import { TEXT_MARK_ATTRIBUTES, TEXT_ROLES, type TextRole } from '../runtime/text-marks.ts';
-import { groupLines, intersect } from './math.ts';
+import { groupLines, intersect, layoutScale } from './math.ts';
 import type { MeasuredStroke, MeasuredText, Rect } from './types.ts';
 
 const HIDE_ATTRIBUTE = 'data-cf-lint-hide';
@@ -76,12 +76,9 @@ function ancestorClip(element: Element, root: Element, origin: DOMRect, win: Win
   return clip;
 }
 
-/** Ratio between the drawn and the layout height of an element: the scale its ancestors' transforms apply. */
+/** Ratio between the drawn and the layout height of an element: the scale its ancestors' transforms apply (see layoutScale). */
 function drawnScale(element: Element): number {
-  const html = element as HTMLElement;
-  const layout = html.offsetHeight;
-  if (!layout) return 1;
-  return element.getBoundingClientRect().height / layout;
+  return layoutScale(element.getBoundingClientRect().height, (element as HTMLElement).offsetHeight);
 }
 
 interface Place {

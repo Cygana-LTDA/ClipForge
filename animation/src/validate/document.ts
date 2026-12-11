@@ -73,6 +73,14 @@ export const MAX_SERIES = 32;
 export const MIN_POINTS = 2;
 export const MAX_POINTS = 2000;
 export const MAX_WORDS_PER_SECOND = 10;
+/**
+ * "Narração não cabe na cena" (docs/motor-animacao.md 6.10): a narration word
+ * may cross an interior cut by at most this many frames on its shorter side.
+ * Whisper word edges are approximate and floor/ceil make neighbouring words
+ * share a frame, so a word that only grazes a cut is not a split; the caption
+ * shows it in the scene that holds most of it (its anchor frame).
+ */
+export const NARRATION_CUT_TOLERANCE_FRAMES = 3;
 
 export interface TranscriptWordSnapshot {
   index: number;
@@ -265,7 +273,7 @@ class DocumentValidator {
     const total = scenes?.every((s) => s.duration !== null)
       ? scenes.reduce((sum, s) => sum + (s.duration ?? 0), 0)
       : null;
-    if (total !== null) this.checkTotals(total);
+    if (total !== null) this.checkTotals(total, scenes ?? []);
 
     if (this.issues.errorCount === 0 && total !== null) this.computeWarnings(total, data.nodes, scenes ?? []);
 
@@ -992,7 +1000,7 @@ class DocumentValidator {
     return Array.isArray(fallback) ? fallback.length : null;
   }
 
-  private checkTotals(total: number): void {
+  private checkTotals(total: number, scenes: SceneOutcome[]): void {
     if (total > MAX_TOTAL_FRAMES) {
       this.issues.error('document.duration_exceeded', '/scenes', `O total de ${total} quadros passa de ${MAX_TOTAL_FRAMES} (180 s).`, {
         expected: { max: MAX_TOTAL_FRAMES },
@@ -1007,7 +1015,41 @@ class DocumentValidator {
           actual: total,
         });
       }
+      this.checkNarrationFits(scenes);
     }
+  }
+
+  /**
+   * scene.narration.does_not_fit: an interior cut (the end of every scene but
+   * the last; the document end is audio.narration.words_after_end) must not
+   * land inside a word with more than NARRATION_CUT_TOLERANCE_FRAMES of it on
+   * each side. Only runs when every scene has a duration (called from
+   * checkTotals). One error per scene, for the lowest word index; the path is
+   * the timing that decides the scene end.
+   */
+  private checkNarrationFits(scenes: SceneOutcome[]): void {
+    if (this.narration.status !== 'ok') return;
+    const words = this.narration.words;
+    let cut = 0;
+    scenes.forEach((outcome, i) => {
+      cut += outcome.duration as number;
+      if (i === scenes.length - 1) return;
+      const word = words.find((w) => w.startFrame < cut && cut < w.endFrame && Math.min(cut - w.startFrame, w.endFrame - cut) > NARRATION_CUT_TOLERANCE_FRAMES);
+      if (!word) return;
+      const byWords = outcome.timing !== undefined && 'wordStart' in outcome.timing;
+      this.issues.error(
+        'scene.narration.does_not_fit',
+        byWords ? `/scenes/${i}/timing` : `/scenes/${i}/timing/durationFrames`,
+        `A cena termina no quadro ${cut}, no meio da palavra ${word.index} ("${word.text}", quadros ${word.startFrame}–${word.endFrame}).`,
+        {
+          expected: { word: word.index, startFrame: word.startFrame, endFrame: word.endFrame, toleranceFrames: NARRATION_CUT_TOLERANCE_FRAMES },
+          actual: cut,
+          hint: byWords
+            ? `Inclua a palavra ${word.index} no intervalo (wordEnd) ou termine a cena antes dela.`
+            : `Termine a cena até o quadro ${word.startFrame + NARRATION_CUT_TOLERANCE_FRAMES} ou a partir do ${word.endFrame - NARRATION_CUT_TOLERANCE_FRAMES} (ajuste durationFrames), ou use timing por palavras.`,
+        },
+      );
+    });
   }
 
   /** Warnings are only computed when there is no error. */

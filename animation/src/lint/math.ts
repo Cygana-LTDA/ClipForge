@@ -168,3 +168,20 @@ export function clipOverrun(rect: Rect, clip: Rect): number {
 export function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+/**
+ * Scale the ancestors' transforms apply to an element, from its drawn height
+ * (getBoundingClientRect, fractional) and its layout height (offsetHeight).
+ * offsetHeight is the layout height ROUNDED to an integer, so a box with a
+ * fractional height drawn at scale 1 (the SelectionBox outline around a
+ * caption word, 86.7 px tall) reads 0.997 and its 3 px border 2.99 px: a false
+ * `lint.stroke.too_thin` (and, for text, a false `lint.text.too_small`). A
+ * difference within that rounding (≤ 0.5 px) is not a transform, so the scale
+ * is 1; a real scale that close to 1 changes a stroke or a font size by less
+ * than 0.5 px / height, under 1% for anything taller than 50 px.
+ */
+export function layoutScale(drawnHeight: number, layoutHeight: number): number {
+  if (!layoutHeight) return 1;
+  if (Math.abs(drawnHeight - layoutHeight) <= 0.5) return 1;
+  return drawnHeight / layoutHeight;
+}

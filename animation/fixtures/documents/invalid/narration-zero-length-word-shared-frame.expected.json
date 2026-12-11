@@ -1,0 +1,13 @@
+{
+  "document": "narration-zero-length-word-shared-frame.json",
+  "context": "../../context/default.context.json",
+  "note": "A cena 2 só com a palavra 3 (duração zero, quadros 30–31) termina no quadro 31, mas a palavra 4 (\"taped\") começa no mesmo quadro 30. Uma cena por palavras não pode começar depois da primeira palavra dela: junte as palavras 3 e 4 na mesma cena.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.starts_after_first_word",
+      "path": "/scenes/2/timing/wordStart"
+    }
+  ]
+}

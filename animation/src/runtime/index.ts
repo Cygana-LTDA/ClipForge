@@ -7,6 +7,7 @@ export type { FrameInfo, FrameProviderProps, SequenceProps } from './frame-conte
 export { EnvironmentProvider, useAssetUrl, useColor, useEnvironment, useFontFamily } from './environment.tsx';
 export type { RenderEnvironment } from './environment.tsx';
 export { DataSeriesProvider, useDataSeries, useOptionalDataSeries } from './data.tsx';
+export { NarrationWordsProvider, useNarrationWords } from './words.tsx';
 export { Composition, assertSupported, findActiveScene, visibleLayers } from './composition.tsx';
 export type { CatalogComponent, ComponentRegistry, CompositionProps } from './composition.tsx';
 export { createSeekController } from './seek.ts';

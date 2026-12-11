@@ -1,6 +1,14 @@
-// Golden frames of the DataSound demo (opt-in: `npm run test:golden`).
+// Golden frames of the example documents (opt-in: `npm run test:golden`).
 //
-// Renders frames of examples/data-sound-demo.json in chrome-headless-shell
+// Suites (`--suite <name>`, default: all of them in turn):
+//   data-sound     examples/data-sound-demo.json      (F2)
+//   tech-stage     examples/tech-stage-demo.json      (F4, "Palco preto tech")
+//   caption-modes  examples/caption-modes-demo.json   (F4, text.caption punch/pill/minimal/progressive)
+// The F4 examples are narrated by the shared test transcript of
+// animation/fixtures (context/default.context.json), so their captions follow
+// real word frames without the API.
+//
+// Renders frames of the suite's document in chrome-headless-shell
 // (software mode, the renderer's own flag list) through a test page that
 // mirrors the runtime (tests/golden/page-entry.tsx), and:
 //   1. checks determinism: every frame is rendered twice, in opposite seek
@@ -16,6 +24,7 @@
 //   node tests/golden/run.ts --out <dir>     also write frame-<n>.png for visual review
 //   node tests/golden/run.ts --frames 0,60   other frames (with --out; not compared)
 //   node tests/golden/run.ts --doc <file>    another document (with --out; not compared)
+//   node tests/golden/run.ts --suite <name>  only one suite (needed with --update, --out, --frames, --doc)
 //
 // Heavy renders on the shared machine serialize on a lock file (exclusive
 // create; stale after 3 h), acquired just before the browser starts and
@@ -25,7 +34,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, platform, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
@@ -33,11 +42,21 @@ import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
 import { packageRoot, repoRoot } from '../helpers/fixtures.ts';
 
-const GOLDEN_FRAMES = [0, 60, 119, 120, 180, 239, 300, 420, 719];
-const HASHES_FILE = join(packageRoot, 'tests', 'golden', 'data-sound.hashes.json');
-const DEFAULT_DOC = join(packageRoot, 'examples', 'data-sound-demo.json');
+interface Suite {
+  frames: number[];
+  hashes: string;
+  doc: string;
+}
+
+// Frames: hook (0), entrances, keyword moments and the first/last frame of each scene.
+const SUITES: Record<string, Suite> = {
+  'data-sound': { frames: [0, 60, 119, 120, 180, 239, 300, 420, 719], hashes: 'data-sound.hashes.json', doc: 'data-sound-demo.json' },
+  'tech-stage': { frames: [0, 12, 30, 44, 60, 80, 100, 130, 160, 191, 215, 240, 260], hashes: 'tech-stage.hashes.json', doc: 'tech-stage-demo.json' },
+  'caption-modes': { frames: [0, 10, 30, 50, 66, 75, 110, 130, 165, 185, 200, 226, 240, 255], hashes: 'caption-modes.hashes.json', doc: 'caption-modes-demo.json' },
+};
 const LOCK = join(homedir(), '.cache', 'clipforge', 'animation-f0', 'heavy-measure.lock');
-const LOCK_OWNER = 'f2-visual';
+// Who holds the shared GPU lock (agents set it to their own name).
+const LOCK_OWNER = process.env.CLIPFORGE_LOCK_OWNER ?? 'golden';
 const STALE_MS = 3 * 60 * 60 * 1000;
 
 const args = process.argv.slice(2);
@@ -96,6 +115,34 @@ function browserInfo(): { executablePath: string; version: string } | null {
 }
 
 async function main(): Promise<number> {
+  const only = option('--suite');
+  if (only !== undefined && !SUITES[only]) throw new Error(`suite desconhecida: ${only} (${Object.keys(SUITES).join(', ')})`);
+  if (only === undefined && (flag('--update') || option('--out') || option('--frames') || option('--doc'))) {
+    throw new Error('--update, --out, --frames e --doc exigem --suite');
+  }
+  let code = 0;
+  for (const name of only ? [only] : Object.keys(SUITES)) code = Math.max(code, await runSuite(name, SUITES[name]));
+  return code;
+}
+
+/** Validation context: the real manifest plus the shared test transcript (narrated F4 examples). */
+function goldenContext(manifest: AnimationManifest) {
+  const contextFile = join(packageRoot, 'fixtures', 'context', 'default.context.json');
+  const raw = JSON.parse(readFileSync(contextFile, 'utf8')) as { transcriptFiles: string[]; narrations: unknown[] };
+  const pixel = manifest.brands.find((b) => b.id === 'pixel')!;
+  return {
+    manifest,
+    transcripts: raw.transcriptFiles.map((f) => JSON.parse(readFileSync(join(dirname(contextFile), f), 'utf8'))),
+    narrations: raw.narrations as never,
+    assets: [],
+    fonts: pixel.fonts.map((f) => ({ file: f.file, sha256: f.sha256 })),
+  };
+}
+
+async function runSuite(name: string, suite: Suite): Promise<number> {
+  const HASHES_FILE = join(packageRoot, 'tests', 'golden', suite.hashes);
+  const DEFAULT_DOC = join(packageRoot, 'examples', suite.doc);
+  const GOLDEN_FRAMES = suite.frames;
   const browser = browserInfo();
   if (!browser) {
     console.log('golden: chrome-headless-shell ausente (scripts/setup-animation.ps1); teste pulado.');
@@ -114,13 +161,7 @@ async function main(): Promise<number> {
   const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
   const pixel = manifest.brands.find((b) => b.id === 'pixel')!;
   const docPath = option('--doc');
-  const result = validateDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), {
-    manifest,
-    transcripts: [],
-    narrations: [],
-    assets: [],
-    fonts: pixel.fonts.map((f) => ({ file: f.file, sha256: f.sha256 })),
-  });
+  const result = validateDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), goldenContext(manifest));
   if (!result.composition) throw new Error(`demo inválido: ${JSON.stringify(result.issues)}`);
   const display = pixel.fonts.find((f) => f.token === 'display')!;
 
@@ -179,7 +220,11 @@ async function main(): Promise<number> {
         writeFileSync(join(outDir, `frame-${frame}.png`), png);
       }
     }
-    for (const frame of [...frames].reverse()) await capture(frame);
+    for (const frame of [...frames].reverse()) {
+      const png = await capture(frame);
+      // Diagnostic: keep the reverse-order capture of a frame that changed, to diff it.
+      if (outDir && hashes[frame][0] !== hashes[frame][1]) writeFileSync(join(outDir, `frame-${frame}.reverse.png`), png);
+    }
   } finally {
     await instance?.close().catch(() => {});
     releaseLock();
@@ -198,11 +243,11 @@ async function main(): Promise<number> {
   if (flag('--update')) {
     if (custom) throw new Error('--update grava só os quadros dourados padrão do demo');
     writeFileSync(HASHES_FILE, JSON.stringify({ environment, frames: current }, null, 2) + '\n');
-    console.log(`golden: ${frames.length} hashes gravados em tests/golden/data-sound.hashes.json`);
+    console.log(`golden ${name}: ${frames.length} hashes gravados em tests/golden/${suite.hashes}`);
   } else if (!custom && existsSync(HASHES_FILE)) {
     const stored = JSON.parse(readFileSync(HASHES_FILE, 'utf8')) as { environment: typeof environment; frames: Record<string, string> };
     if (JSON.stringify(stored.environment) !== JSON.stringify(environment)) {
-      console.log(`golden: hashes gravados em outro ambiente (${JSON.stringify(stored.environment)}); só o determinismo foi conferido.`);
+      console.log(`golden ${name}: hashes gravados em outro ambiente (${JSON.stringify(stored.environment)}); só o determinismo foi conferido.`);
     } else {
       for (const frame of frames) {
         if (stored.frames[frame] !== current[frame]) {
@@ -212,7 +257,7 @@ async function main(): Promise<number> {
       }
     }
   }
-  console.log(failures === 0 ? `golden: ok (${frames.length} quadros, ${environment.mode})` : `golden: ${failures} falha(s)`);
+  console.log(failures === 0 ? `golden ${name}: ok (${frames.length} quadros, ${environment.mode})` : `golden ${name}: ${failures} falha(s)`);
   return failures === 0 ? 0 : 1;
 }
 

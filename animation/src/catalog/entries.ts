@@ -20,8 +20,16 @@ import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
 import { dataSoundMetricEntry } from '../templates/data-sound/metric/manifest.ts';
 import { dataSoundSequenceEntry } from '../templates/data-sound/sequence/manifest.ts';
+import { captionEntry } from '../elements/text/caption/manifest.ts';
+import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
+import { chipEntry } from '../elements/label/chip/manifest.ts';
+import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
+import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
+import { reactionMascotEntry } from '../elements/ui/reaction-mascot/manifest.ts';
+import { specTableEntry } from '../elements/ui/spec-table/manifest.ts';
+import { techStageEntry } from '../templates/tech-stage/manifest.ts';
 
-export const templateEntries: readonly CatalogEntry[] = [titleCardEntry, dataSoundMetricEntry, dataSoundSequenceEntry];
+export const templateEntries: readonly CatalogEntry[] = [titleCardEntry, dataSoundMetricEntry, dataSoundSequenceEntry, techStageEntry];
 
 export const elementEntries: readonly CatalogEntry[] = [
   solidEntry,
@@ -34,4 +42,11 @@ export const elementEntries: readonly CatalogEntry[] = [
   numberBadgeEntry,
   sourceFootnoteEntry,
   grainEntry,
+  captionEntry,
+  selectionBoxEntry,
+  chipEntry,
+  leaderLineEntry,
+  deviceMockEntry,
+  reactionMascotEntry,
+  specTableEntry,
 ];

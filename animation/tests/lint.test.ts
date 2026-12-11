@@ -13,6 +13,7 @@ import {
   contrastMinimum,
   contrastRatio,
   groupLines,
+  layoutScale,
   marginOverrun,
   pixelContrast,
   quantile,
@@ -396,5 +397,21 @@ describe('static segments and the first frame', () => {
     // Half black, half white in one block → 0.5 in linear light (not 0.21 as averaging sRGB values would give).
     const mixed = blockLuminance(image, 20);
     assert.ok(Math.abs(mixed.values[0] - 0.5) < 1e-6);
+  });
+});
+
+describe('layout lint: drawn scale', () => {
+  test('offsetHeight rounding is not a transform (no false 2.99 px stroke)', () => {
+    // SelectionBox outline around a caption word: 86.7 px drawn, offsetHeight 87.
+    assert.equal(layoutScale(86.7, 87), 1);
+    assert.equal(3 * layoutScale(86.7, 87), 3);
+    assert.equal(layoutScale(87.5, 87), 1);
+    assert.equal(layoutScale(10, 0), 1);
+  });
+
+  test('a real transform is still measured', () => {
+    assert.ok(Math.abs(layoutScale(69.6, 87) - 0.8) < 1e-9); // punch entrance at 80%
+    assert.ok(3 * layoutScale(80, 87) < 3);
+    assert.ok(Math.abs(layoutScale(112, 100) - 1.12) < 1e-9);
   });
 });

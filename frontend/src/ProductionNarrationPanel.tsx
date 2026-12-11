@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from './productionMediaApi'
 import {
-  cancelNarration, narrationAudio, narrationJobActive, previewNarration, readNarration, readNarrationModels, readNarrationRevision, writeNarration,
+  cancelNarration, narrationAudio, narrationJobActive, previewNarration, readNarration, readNarrationModels, readNarrationRevision, transcriptionActive,
+  writeNarration,
 } from './productionNarrationApi'
 import type {
-  NarrationDecision, NarrationGeneration, NarrationJob, NarrationModel, NarrationPreview, NarrationProfile, NarrationRevision, NarrationSegment, NarrationState, PendingNarration,
+  NarrationDecision, NarrationGeneration, NarrationJob, NarrationLanguage, NarrationModel, NarrationPreview, NarrationProfile, NarrationRevision,
+  NarrationSegment, NarrationState, NarrationTranscriptStatus, PendingNarration,
 } from './productionNarrationApi'
+import type { ProductionLanguage } from './productionApi'
 import './ProductionMediaPanels.css'
 
 const jobLabels: Record<string, string> = {
@@ -36,7 +39,7 @@ function NarrationReviewDialog({ target, onClose, onConfirm }: {
   return <dialog ref={dialog} className="production-dialog" aria-labelledby="narration-review-title" onClose={onClose}>
     <form className="production-form" onSubmit={submit}>
       <h2 id="narration-review-title">{title}</h2>
-      <p>Narração · Revisão {target.revision.number}. Confira o inglês, a pronúncia e o ritmo antes de registrar a decisão.</p>
+      <p>Narração · Revisão {target.revision.number}. Confira o idioma, a pronúncia e o ritmo antes de registrar a decisão.</p>
       <label>Motivo (opcional)<textarea name="reason" rows={3} maxLength={1000} /></label>
       <div className="production-actions">
         <button type="button" className="production-button" autoFocus onClick={() => dialog.current?.close()}>Voltar</button>
@@ -58,37 +61,107 @@ function JobStatus({ job, locked, onCancel }: { job: NarrationJob; locked: boole
   </div>
 }
 
-function ProfileForm({ models, disabled, onCreate }: {
-  models: NarrationModel[]; disabled: boolean; onCreate: (model: NarrationModel, voice: string, speed: number, language: string) => void;
+const languageLabels: Record<NarrationLanguage, string> = {
+  'en-us': 'Inglês (Estados Unidos)', 'en-gb': 'Inglês (Reino Unido)', 'pt-br': 'Português (Brasil)',
+}
+
+type VoiceOption = { key: string; model: NarrationModel; voice: string; reason?: string }
+type ProfileChoice = { modelId: string | null; voice: string | null; speed: number; language: NarrationLanguage; seed?: number; style?: string }
+
+/** Installed and unavailable voices of the models that speak `language` (or do not say), as the API catalog lists them. */
+function voiceOptions(models: NarrationModel[], language: NarrationLanguage): VoiceOption[] {
+  return models.filter(model => !model.languages || model.languages.includes(language)).flatMap(model => [
+    ...model.voices.map(voice => ({ key: `${model.id}|${voice}`, model, voice })),
+    ...Object.entries(model.unavailableVoices ?? {}).map(([voice, reason]) => ({ key: `${model.id}|${voice}`, model, voice, reason })),
+  ])
+}
+
+/** The configured default voice of a language (Narration:DefaultVoices), with the API's reason when it cannot be used. */
+function defaultVoice(models: NarrationModel[], language: NarrationLanguage): VoiceOption | undefined {
+  for (const model of models) {
+    const voice = model.defaultVoices?.[language]
+    if (voice) return { key: `${model.id}|${voice}`, model, voice,
+      reason: model.unavailableVoices?.[voice] ?? (model.voices.includes(voice) ? undefined : 'A voz padrão não está instalada.') }
+  }
+  return undefined
+}
+
+function ProfileForm({ models, initialLanguage, disabled, onCreate }: {
+  models: NarrationModel[]; initialLanguage: NarrationLanguage; disabled: boolean; onCreate: (profile: ProfileChoice) => void;
 }) {
-  const [selectedModelId, setSelectedModelId] = useState('')
-  const [selectedVoice, setSelectedVoice] = useState('')
-  const model = models.find(item => item.id === selectedModelId) ?? models[0]
-  const voice = model?.voices.includes(selectedVoice) ? selectedVoice : model?.voices[0] ?? ''
+  const [language, setLanguage] = useState<NarrationLanguage>(initialLanguage)
+  const [choice, setChoice] = useState('default')
+  const options = voiceOptions(models, language)
+  const fallback = defaultVoice(models, language)
+  const selected = choice === 'default' ? fallback : options.find(option => option.key === choice)
+  const usable = !!selected && !selected.reason
+  const gpu = !!selected?.model.supportsSeed
+  const unavailable = options.filter(option => option.reason)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!model || !voice) return
+    if (!selected || selected.reason) return
     const values = new FormData(event.currentTarget)
-    onCreate(model, voice, Number(values.get('speed')), String(values.get('language')))
+    const seed = String(values.get('seed') ?? '').trim()
+    const style = String(values.get('style') ?? '').trim()
+    onCreate({
+      // The default choice sends neither model nor voice, so the API records the language's configured default.
+      modelId: choice === 'default' ? null : selected.model.id, voice: choice === 'default' ? null : selected.voice,
+      speed: gpu ? 1 : Number(values.get('speed')), language,
+      seed: gpu && seed ? Number(seed) : undefined, style: gpu && selected.model.supportsStyle && style ? style : undefined,
+    })
   }
 
   return <details className="production-media-collapse">
     <summary>Criar perfil de voz</summary>
-    {model ? <form className="production-form" onSubmit={submit}>
+    {models.length ? <form className="production-form" onSubmit={submit}>
       <fieldset className="production-media-fields" disabled={disabled}>
-        <label>Modelo<select value={model.id} onChange={event => setSelectedModelId(event.target.value)}>
-          {models.map(item => <option key={item.id} value={item.id}>{item.id} · {item.version}</option>)}
+        <label>Idioma da narração<select value={language} onChange={event => { setLanguage(event.target.value as NarrationLanguage); setChoice('default') }}>
+          {Object.entries(languageLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <label>Voz<select value={voice} onChange={event => setSelectedVoice(event.target.value)}>
-          {model.voices.map(item => <option key={item}>{item}</option>)}
+        <label>Voz<select value={choice} onChange={event => setChoice(event.target.value)}>
+          <option value="default" disabled={!fallback || !!fallback.reason}>
+            {fallback ? `Padrão do idioma · ${fallback.voice} (${fallback.model.id})${fallback.reason ? ' · indisponível' : ''}` : 'Sem voz padrão configurada'}
+          </option>
+          {options.map(option => <option key={option.key} value={option.key} disabled={!!option.reason}>
+            {option.voice} · {option.model.id}{option.reason ? ' · indisponível' : ''}
+          </option>)}
         </select></label>
-        <label>Variante de inglês<select name="language" defaultValue="en-us"><option value="en-us">Estados Unidos</option><option value="en-gb">Reino Unido</option></select></label>
-        <label>Velocidade<input name="speed" type="number" required min={0.7} max={1.3} step={0.01} defaultValue={1} /></label>
-        <button className="production-button" type="submit" disabled={!voice}>Salvar perfil de voz</button>
+        {gpu
+          ? <>
+            <p className="production-media-metadata">Vozes de GPU usam velocidade 1,0×; ajuste o ritmo pela pontuação{selected?.model.supportsStyle ? ' ou pela instrução de estilo' : ''}.</p>
+            <label>Seed (opcional)<input name="seed" type="number" min={0} max={2147483647} step={1} placeholder="1" /></label>
+            {selected?.model.supportsStyle && <label>Instrução de estilo (opcional)<input name="style" maxLength={300} placeholder="Ex.: tom curioso, ritmo de conversa" /></label>}
+          </>
+          : <label>Velocidade<input name="speed" type="number" required min={0.7} max={1.3} step={0.01} defaultValue={1} /></label>}
+        <button className="production-button" type="submit" disabled={!usable}>Salvar perfil de voz</button>
       </fieldset>
+      {(selected?.reason || unavailable.length > 0) && <ul className="production-media-blocks" aria-label="Vozes indisponíveis">
+        {fallback?.reason && <li>Voz padrão ({fallback.voice}): {fallback.reason}</li>}
+        {unavailable.filter(option => option.key !== fallback?.key).map(option => <li key={option.key}>{option.voice} ({option.model.id}): {option.reason}</li>)}
+      </ul>}
     </form> : <p>Nenhum modelo local disponível. Confira o catálogo de modelos da API.</p>}
   </details>
+}
+
+const transcriptLabels: Record<string, string> = {
+  queued: 'Transcrição na fila', running: 'Transcrevendo o áudio', failed: 'A transcrição falhou',
+  cancelled: 'A transcrição foi cancelada', missing: 'Sem transcrição',
+}
+
+/** Whisper pass over the master WAV; its transcript ID is what an animation names in audio.narration.transcript. */
+function TranscriptStatus({ transcript, disabled, onTranscribe }: {
+  transcript: NarrationTranscriptStatus; disabled: boolean; onTranscribe: () => void;
+}) {
+  if (transcript.status === 'completed')
+    return <p className="production-media-metadata">Transcrição (Whisper {transcript.model}, {transcript.language}): {transcript.wordCount} palavras ·
+      ID <code>{transcript.transcriptRevisionId}</code></p>
+  return <div className="production-media-item">
+    <p role={transcript.status === 'failed' ? 'alert' : 'status'}>{transcriptLabels[transcript.status] ?? transcript.status}
+      {transcript.errorMessage && `: ${transcript.errorMessage}`}</p>
+    {!transcriptionActive(transcript) && <button type="button" className="production-button" disabled={disabled} onClick={onTranscribe}>
+      {transcript.status === 'missing' ? 'Transcrever narração' : 'Transcrever novamente'}</button>}
+  </div>
 }
 
 function GenerationForm({ projectId, state, disabled, onGenerate }: {
@@ -135,7 +208,8 @@ function GenerationForm({ projectId, state, disabled, onGenerate }: {
         <label>Perfil para geração<select value={profile.id} onChange={event => {
           setProfileChoice(event.target.value); setPreview(undefined); setParagraphs([])
         }}>
-          {choices.map(item => <option key={item.id} value={item.id}>Perfil {item.number} · {item.document.voice} · {item.document.speed}×</option>)}
+          {choices.map(item => <option key={item.id} value={item.id}>Perfil {item.number} · {item.document.voice} · {item.document.language}
+            {item.document.seed != null ? ` · seed ${item.document.seed}` : ` · ${item.document.speed}×`}</option>)}
         </select></label>
         {selective && <fieldset className="production-media-choices">
           <legend>Trechos para regenerar</legend>
@@ -165,11 +239,13 @@ function AudioClip({ url, label }: { url: string; label: string }) {
   return <audio controls preload="none" src={url} aria-label={label} />
 }
 
-function RevisionAudio({ projectId, revision, previous, profile, canReviewSegments, canApprove, canReject, disabled, onReview }: {
+function RevisionAudio({ projectId, revision, previous, profile, canReviewSegments, canApprove, canReject, disabled, onReview, onTranscribe }: {
   projectId: string; revision: NarrationRevision; previous?: NarrationRevision; profile?: NarrationProfile;
   canReviewSegments: boolean; canApprove: boolean; canReject: boolean; disabled: boolean; onReview: (target: ReviewTarget) => void;
+  onTranscribe: () => void;
 }) {
   const earlier = new Map(previous?.segments.map(segment => [segment.paragraphId, segment]))
+  const lang = profile?.document.language === 'pt-br' ? 'pt-BR' : 'en'
   return <div className="production-media-group">
     <div className="production-media-heading">
       <h3>Narração · Revisão {revision.number}</h3>
@@ -179,6 +255,7 @@ function RevisionAudio({ projectId, revision, previous, profile, canReviewSegmen
       {revision.loudnessLufs != null && ` · ${revision.loudnessLufs.toFixed(1)} LUFS`}
       {revision.truePeakDb != null && ` · pico ${revision.truePeakDb.toFixed(1)} dBTP`}</p>
     <label className="production-media-audio">Áudio da revisão atual<AudioClip url={narrationAudio(projectId, revision.id)} label={`Narração completa, revisão ${revision.number}`} /></label>
+    {revision.transcript && <TranscriptStatus transcript={revision.transcript} disabled={disabled} onTranscribe={onTranscribe} />}
     {revision.review?.reason && <p>{revision.review.reason}</p>}
     <ol className="production-media-list">
       {revision.segments.map(segment => {
@@ -186,7 +263,7 @@ function RevisionAudio({ projectId, revision, previous, profile, canReviewSegmen
         return <li key={segment.id} className="production-media-item">
           <div className="production-media-heading"><strong>Trecho {segment.number}</strong><span className="production-status" data-status={segment.review?.decision ?? 'pending_review'}>
             {segment.review ? decisionLabels[segment.review.decision] : 'Aguardando revisão'}</span></div>
-          <p lang="en">{segment.text}</p>
+          <p lang={lang}>{segment.text}</p>
           <p className="production-media-metadata">{compactSeconds(segment.durationMilliseconds)}
             {segment.pauseAfterMilliseconds > 0 && ` · pausa ${compactSeconds(segment.pauseAfterMilliseconds)}`}{segment.reused && ' · áudio reutilizado'}</p>
           <div className="production-media-audio-pair">
@@ -210,8 +287,8 @@ function RevisionAudio({ projectId, revision, previous, profile, canReviewSegmen
   </div>
 }
 
-export default function ProductionNarrationPanel({ projectId, refreshKey, disabled = false, onTimelineSourceChange }: {
-  projectId: string; refreshKey?: string; disabled?: boolean; onTimelineSourceChange?: () => void;
+export default function ProductionNarrationPanel({ projectId, language = 'en', refreshKey, disabled = false, onTimelineSourceChange }: {
+  projectId: string; language?: ProductionLanguage; refreshKey?: string; disabled?: boolean; onTimelineSourceChange?: () => void;
 }) {
   const [state, setState] = useState<NarrationState>()
   const [models, setModels] = useState<NarrationModel[]>([])
@@ -254,8 +331,10 @@ export default function ProductionNarrationPanel({ projectId, refreshKey, disabl
 
   const activeJob = state?.jobs.find(narrationJobActive)
   const activeId = activeJob?.id
+  // The Whisper pass runs after the narration job; keep polling until its transcript is published.
+  const transcribing = transcriptionActive(state?.currentRevision?.transcript)
   useEffect(() => {
-    if (!activeId || busy) return
+    if ((!activeId && !transcribing) || busy) return
     const controller = new AbortController()
     let timer: number | undefined
     async function poll() {
@@ -264,7 +343,8 @@ export default function ProductionNarrationPanel({ projectId, refreshKey, disabl
         if (!controller.signal.aborted) {
           setState(latest)
           setPollError('')
-          if (latest.jobs.some(narrationJobActive)) timer = window.setTimeout(() => void poll(), 1500)
+          if (latest.jobs.some(narrationJobActive) || transcriptionActive(latest.currentRevision?.transcript))
+            timer = window.setTimeout(() => void poll(), 1500)
         }
       } catch (failure) {
         if (!controller.signal.aborted) {
@@ -275,7 +355,7 @@ export default function ProductionNarrationPanel({ projectId, refreshKey, disabl
     }
     timer = window.setTimeout(() => void poll(), 1000)
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [activeId, busy, projectId])
+  }, [activeId, transcribing, busy, projectId])
   useEffect(() => () => pastRead.current?.abort(), [])
 
   function storePending(operation: PendingNarration | null) {
@@ -362,9 +442,10 @@ export default function ProductionNarrationPanel({ projectId, refreshKey, disabl
     </div>}
     {!!state?.blockers.length && <ul className="production-media-blocks">{state.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>}
     {state && <>
-      <ProfileForm models={models} disabled={locked || !state.capabilities.canCreateProfile} onCreate={(model, voice, speed, language) => {
-        if (state.scriptRevisionId) void run({ key: crypto.randomUUID(), operation: { action: 'profile', expectedScriptRevisionId: state.scriptRevisionId, modelId: model.id, voice, speed, language } })
-      }} />
+      <ProfileForm models={models} initialLanguage={language === 'pt-BR' ? 'pt-br' : 'en-us'} disabled={locked || !state.capabilities.canCreateProfile}
+        onCreate={profile => {
+          if (state.scriptRevisionId) void run({ key: crypto.randomUUID(), operation: { action: 'profile', expectedScriptRevisionId: state.scriptRevisionId, ...profile } })
+        }} />
       <GenerationForm key={`${state.scriptRevisionId}:${state.currentRevisionId}:${latestJob?.id ?? ''}`} projectId={projectId} state={state}
         disabled={locked || !state.capabilities.canGenerate || !!activeJob} onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />
       {latestJob && <div className="production-media-group">
@@ -388,7 +469,8 @@ export default function ProductionNarrationPanel({ projectId, refreshKey, disabl
         </div>}
         <RevisionAudio projectId={projectId} revision={revision} previous={past?.id === revision.id ? undefined : past} profile={pref}
           disabled={locked || !!activeJob} canReviewSegments={state.capabilities.canReviewSegments} canApprove={state.capabilities.canReview}
-          canReject={state.capabilities.canReject} onReview={setReview} />
+          canReject={state.capabilities.canReject} onReview={setReview}
+          onTranscribe={() => void run({ key: crypto.randomUUID(), operation: { action: 'transcribe', revisionId: revision.id } })} />
       </>}
     </>}
     {review && <NarrationReviewDialog target={review} onClose={() => setReview(undefined)} onConfirm={reason => void run({ key: crypto.randomUUID(),

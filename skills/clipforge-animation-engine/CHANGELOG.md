@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **0.3.0 (2026-12-11, F4 captions of `docs/motor-animacao.md`).** Captions, tech elements and the "Palco preto tech" template.
+  - New `references/captions.md`: `text.caption` v1 (`fromWords`) synced to `composition.words` with the modes `punch`, `progressive`, `pill` and `minimal`; keywords as transcript word indexes; the chunking rules (anchor frame, breaks on `maxWords`/punctuation/0.2 s pause/0.8 s span, 0.3 s minimum, 0.2 s hold); default positions kept above y 1300 (caption conservative area) with `y` to reach the 69–78% of the references.
+  - New `references/template-tech-stage.md`: `tech-stage.scene` v1 (progressive caption with SelectionBox, 1–2 device mockups with leader-line or chip labels, spec table with highlighted column and crown, gray footnote, reacting mascot), word-timed scenes, the `tech-stage-demo.json` example narrated by the fixture transcript and how to plug a real narration; the elements `text.selection-box`, `label.chip`, `label.leader-line`, `ui.device-mock`, `ui.reaction-mascot` and `ui.spec-table`.
+  - `references/document-contract.md` and `references/lint.md`: new blocking validation code `scene.narration.does_not_fit` ("narração não cabe na cena": an interior cut inside a word by more than 3 frames on each side); the reserved `lint.narration.does_not_fit` is not used.
+  - `references/package-and-templates.md`: `useNarrationWords()` and the new folders; `references/template-data-sound.md`: golden suites (`--suite data-sound|tech-stage|caption-modes`).
+  - `SKILL.md`: links the two new references.
+  - `references/captions.md`: zero-length words (Whisper start = end) keep one frame and are always drawn; chunks that would enter on the same frame are merged past the mode limit (rule 5). Shared fixtures `transcripts/narration-zero-length.*` and `documents/*/narration-zero-length-word*`.
+  - `references/lint.md`: the drawn scale ignores the ≤ 0.5 px rounding of `offsetHeight`; a 3 px border on a fractional-height box (the caption SelectionBox) no longer reads 2.99 px (false `lint.stroke.too_thin`).
+
 - **0.2.1 (2026-12-11, F2 user feedback on the DataSound chart).** Fixed Y scale by default.
   - `references/elements-data.md` and `references/template-data-sound.md`: new prop `yScale` (`fixed` default, `rescale`) in `data.line-chart` v1, `data-sound.metric` v1 and `data-sound.sequence` v1. `fixed` uses one domain for the whole series (top = series max, base 0 for non-negative data, otherwise the series min): the line starts at its real height and reaches the top only at the peak, and the scale label never changes. `rescale` keeps the previous reference-video look (top follows the visible peak). Documents without `yScale` now draw the fixed chart.
   - `references/audio.md`: Sonify `scale: "series"` is exactly the head height of the fixed chart (`series` ≡ `fixed`); `screen` is the head height of the `rescale` chart. Levels and `animation/fixtures/sonify/score.json` are unchanged.

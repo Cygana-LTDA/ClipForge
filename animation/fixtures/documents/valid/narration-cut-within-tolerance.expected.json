@@ -1,0 +1,54 @@
+{
+  "document": "narration-cut-within-tolerance.json",
+  "context": "../../context/default.context.json",
+  "note": "O corte no quadro 98 cai na palavra 9 (quadros 72–101) com só 3 quadros depois dele: dentro da tolerância de scene.narration.does_not_fit, sem erro. O corte no quadro 45 fica entre palavras. O áudio tem 9 s (270 quadros) e o documento 250: o silêncio final é cortado (aviso).",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "audio.narration.trailing_cut",
+      "path": "/audio/narration"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 250,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 45,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 45,
+        "endFrame": 98,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "você ouviria"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 98,
+        "endFrame": 250,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Cada onda"
+        }
+      }
+    ],
+    "version": 2,
+    "music": null,
+    "sonify": null
+  }
+}

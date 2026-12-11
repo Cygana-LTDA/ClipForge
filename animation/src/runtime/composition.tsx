@@ -20,6 +20,7 @@ import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene, ResolvedS
 import { DataSeriesProvider } from './data.tsx';
 import { EnvironmentProvider, type RenderEnvironment } from './environment.tsx';
 import { FrameProvider, SceneProvider } from './frame-context.tsx';
+import { NarrationWordsProvider } from './words.tsx';
 
 /** A template or element component: receives its resolved props (defaults applied). */
 export type CatalogComponent<P = any> = ComponentType<{ props: P }>;
@@ -134,8 +135,11 @@ export function Composition({ composition, frame, environment, components }: Com
         data-cf-frame={frame}
         style={{ ...ROOT_STYLE, width: composition.width, height: composition.height, background: environment.colors.bg }}
       >
-        {/* data[] for dataRef props: the renderer and the Player get it from here, never from the host. */}
-        <DataSeriesProvider series={composition.data}>{content}</DataSeriesProvider>
+        {/* data[] for dataRef props and the transcript words for captions: the renderer and the
+            Player get both from here, never from the host. */}
+        <DataSeriesProvider series={composition.data}>
+          <NarrationWordsProvider words={composition.words}>{content}</NarrationWordsProvider>
+        </DataSeriesProvider>
       </div>
     </EnvironmentProvider>
   );

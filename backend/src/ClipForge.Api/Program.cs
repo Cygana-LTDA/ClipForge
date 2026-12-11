@@ -78,6 +78,7 @@ builder.Services.AddSingleton<RadarReferenceService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RadarReferenceService>());
 builder.Services.AddSingleton<EnglishScriptService>();
 builder.Services.AddSingleton<INarrationWorker, NarrationWorker>();
+builder.Services.AddSingleton<INarrationTranscriber, WhisperNarrationTranscriber>();
 builder.Services.AddSingleton<NarrationService>();
 builder.Services.AddVisualAssets(builder.Configuration);
 builder.Services.AddSingleton<INarrativeRenderer, NarrativeRenderer>();

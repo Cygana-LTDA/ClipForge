@@ -391,6 +391,8 @@ public static class JobKinds
 {
     public const string Transcribe = "transcribe";
     public const string Narrate = "narrate";
+    // Whisper over a narration revision's WAV (F4 "Tempo"); queued by the narration job, shares the speech reservation.
+    public const string NarrationTranscribe = "narration_transcribe";
     public const string Render = "render";
     public const string NarrativeRender = "narrative_render";
     public const string Download = "download";

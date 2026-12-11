@@ -12,10 +12,22 @@ internal static partial class EnglishScriptValidation
     public static EnglishScriptDurationModel DurationModel { get; } =
         new(165m, "kokoro-fp32-v1.0-am_michael-en-us-speed-1.0", 10m);
 
+    /// <summary>
+    /// pt-BR estimate calibrated on the default pt-BR voice: the F0 benchmark's 93 VoxCPM2 clone clips speak 177 words per
+    /// minute in aggregate and 185 per sentence at the median (artifacts/animation-f0/voice/asr/vox-clone-pt.jsonl); the
+    /// F4 pipeline also pauses 150–300 ms between sentences. Re-check after synthesis, as with English.
+    /// </summary>
+    public static EnglishScriptDurationModel PortugueseDurationModel { get; } =
+        new(180m, "voxcpm2-clone-user-pt-br-seed-1", 10m);
+
+    public static EnglishScriptDurationModel DurationModelFor(string language) =>
+        language == ProductionLanguages.BrazilianPortuguese ? PortugueseDurationModel : DurationModel;
+
     public static EnglishScriptDocument ValidateEnvelope(Guid id, EnglishScriptImport input)
     {
-        if (input.Contract != EnglishScriptImport.ContractName || input.Version != EnglishScriptImport.CurrentVersion)
-            throw Invalid("unsupported_contract", "Envie clipforge.script-import v1.");
+        if (input.Contract != EnglishScriptImport.ContractName
+            || input.Version is not (EnglishScriptImport.CurrentVersion or EnglishScriptImport.EnglishOnlyVersion))
+            throw Invalid("unsupported_contract", "Envie clipforge.script-import v2 (ou v1, só para roteiros em inglês).");
         if (input.ProductionProjectId != id || id == Guid.Empty || input.BriefRevisionId == Guid.Empty
             || input.ResearchRevisionId == Guid.Empty || input.ExpectedRevisionId == Guid.Empty)
             throw Invalid("invalid_script_identity", "O pacote precisa identificar a produção, o briefing, a pesquisa e a revisão esperada.");
@@ -23,11 +35,22 @@ internal static partial class EnglishScriptValidation
         return input.Document ?? throw Invalid("missing_script_document", "Informe o documento do roteiro.");
     }
 
-    public static EnglishScriptDuration ValidateDocument(EnglishScriptDocument document, IReadOnlyList<ResearchClaim> claims)
+    /// <param name="briefLanguage">Language of the approved brief; the script must be written in it.</param>
+    /// <param name="version">Import version: v1 only knows English.</param>
+    public static EnglishScriptDuration ValidateDocument(EnglishScriptDocument document, IReadOnlyList<ResearchClaim> claims,
+        string briefLanguage, int version)
     {
         RequireText(document.Title, 160, "título do roteiro");
-        if (document.Language != "en")
-            throw Invalid("invalid_script_language", "O roteiro deve declarar language=en. A revisão humana confirma o inglês editorial.");
+        if (version == EnglishScriptImport.EnglishOnlyVersion && document.Language != ProductionLanguages.English)
+            throw Invalid("invalid_script_language",
+                "clipforge.script-import v1 aceita só language=en. Use v2 para um roteiro em pt-BR.");
+        if (!ProductionLanguages.IsSupported(document.Language))
+            throw Invalid("invalid_script_language", "O roteiro deve declarar language=en ou language=pt-BR.");
+        if (document.Language != briefLanguage)
+            throw Invalid("script_language_mismatch",
+                $"O briefing aprovado declara idioma {briefLanguage}; o roteiro deve declarar language={briefLanguage}. "
+                + "A revisão humana confirma o idioma editorial.");
+        var portuguese = document.Language == ProductionLanguages.BrazilianPortuguese;
         if (document.Sections is not { Count: >= 4 and <= 40 } sections || sections.Any(section => section is null)
             || sections[0].Kind != "hook" || sections[^2].Kind != "payoff" || sections[^1].Kind != "conclusion"
             || sections.Skip(1).SkipLast(2).Any(section => section.Kind != "development"))
@@ -53,7 +76,7 @@ internal static partial class EnglishScriptValidation
                     throw Invalid("invalid_script_paragraphs", "Cada parágrafo deve ser um objeto.");
                 RequireUniqueId(usedIds, paragraph.Id);
                 RequireText(paragraph.Text, 6000, "texto do parágrafo");
-                var words = SpokenWordPattern().Count(paragraph.Text);
+                var words = (portuguese ? PortugueseWordPattern() : SpokenWordPattern()).Count(paragraph.Text);
                 if (words == 0)
                     throw Invalid("invalid_script_text", "Cada parágrafo deve conter texto narrável.");
                 if (paragraph.PauseAfterMilliseconds is < 0 or > 10_000)
@@ -65,7 +88,7 @@ internal static partial class EnglishScriptValidation
         }
 
         ValidateGlossary(document.Glossary);
-        var model = DurationModel;
+        var model = DurationModelFor(document.Language);
         var spoken = wordCount * 60_000m / model.WordsPerMinute;
         return new EnglishScriptDuration(wordCount, pauses,
             (int)Math.Round(spoken + pauses, MidpointRounding.AwayFromZero), model.WordsPerMinute,
@@ -135,4 +158,9 @@ internal static partial class EnglishScriptValidation
     // can affect actual narration time and should be checked again after synthesis.
     [GeneratedRegex(@"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex SpokenWordPattern();
+
+    // pt-BR words carry accents and cedilla ("não", "lançamento"), which the English tokenizer would split. Hyphenated
+    // forms ("fazê-lo") count as their spoken parts, like the F0 calibration's whitespace and hyphen split.
+    [GeneratedRegex(@"[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*", RegexOptions.CultureInvariant)]
+    private static partial Regex PortugueseWordPattern();
 }

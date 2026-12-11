@@ -1,0 +1,13 @@
+{
+  "document": "narration-zero-length-word-after-end.json",
+  "context": "../../context/default.context.json",
+  "note": "A última palavra (7, \"Done.\", 2,51–2,51 s) tem duração zero e ainda ocupa o quadro 75 (75–76). Um documento de 75 quadros termina antes dela.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.words_after_end",
+      "path": "/audio/narration"
+    }
+  ]
+}

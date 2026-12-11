@@ -2,7 +2,7 @@
 name: clipforge-production-manager
 description: Cria, inspeciona, revisa o briefing, cancela ou retoma projetos de produção narrativa pela API local do ClipForge. Use para o Marco 1 e para identificar o gate humano pendente de um projeto narrativo. Fluxos de cortes verticais, pesquisa, roteiro, narração, render e publicação pertencem a outros fluxos.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Gerenciar produções narrativas no ClipForge
@@ -21,7 +21,7 @@ Leia `AGENTS.md`, o Marco 1 em `docs/production-roadmap.md` e a [referência do 
 
 1. Consulte `GET /api/health` e, se necessário para resolver a identidade, `GET /api/production-projects`. Consulte `GET /api/production-projects/{id}` para ler revisões e auditoria ou `GET /api/production-projects/{id}/state` para consultar a projeção atual. Valide `contract` e `version` em cada item ou resposta antes de prosseguir. Pare diante de uma versão desconhecida.
 2. Use os campos `capabilities` e `pendingHumanGate` para planejar. Um gate de revisão sinaliza uma decisão humana. Se a tarefa for uma correção explícita do briefing, uma nova revisão pode ser criada enquanto a atual está pendente, desde que a API ofereça `createRevision`. Uma produção cancelada continua visível para leitura.
-3. Antes do POST de agente, registre no ledger da execução a instância, operação, payload, ID do projeto/revisão quando conhecido, `Idempotency-Key` e `actor.requestId`. Inclua `actor.agentRunId`, `actor.skill` igual a `clipforge-production-manager` e `actor.skillVersion` igual a `1.0.0`. Use uma chave nova para cada intenção nova.
+3. Antes do POST de agente, registre no ledger da execução a instância, operação, payload, ID do projeto/revisão quando conhecido, `Idempotency-Key` e `actor.requestId`. Inclua `actor.agentRunId`, `actor.skill` igual a `clipforge-production-manager` e `actor.skillVersion` igual a `1.1.0`. Use uma chave nova para cada intenção nova.
 4. Após o POST, releia o detalhe pelo ID retornado. Confira o efeito no estado e no histórico, o evento correspondente ao `requestId` original e o gate resultante. Em caso de uma alteração concorrente posterior, relate o evento confirmado e a revisão atual observada.
 5. Se a resposta se perder, consulte primeiro o estado e a auditoria. Quando não houver confirmação conclusiva, reenvie o mesmo comando com o mesmo corpo e a mesma chave, inclusive quando a primeira resposta de criação não revelou o ID do projeto. Um replay devolve o estado atual, por isso use o evento de auditoria para comprovar a operação original. Ao receber um conflito de chave, investigue a divergência antes de propor qualquer novo comando.
 6. Para retomar após handoff, leia novamente a projeção e confirme a decisão na revisão entregue à pessoa. Se a revisão atual mudou, use o gate atual. Nunca deduza aprovação de um título, mensagem, ordem da lista ou estado de uma revisão antiga.

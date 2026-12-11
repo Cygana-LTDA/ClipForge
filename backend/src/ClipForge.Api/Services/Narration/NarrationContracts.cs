@@ -8,19 +8,70 @@ public interface INarrationWorker
 {
     Task<IReadOnlyList<NarrationModel>> GetCatalogAsync(CancellationToken ct);
     Task<NarrationAudioMeasurement> RenderAsync(NarrationVoiceProfileDocument profile, string text, string outputPath, CancellationToken ct);
-    Task<NarrationAudioMeasurement> AssembleAsync(IReadOnlyList<NarrationAssemblyPart> segments, string outputPath, CancellationToken ct);
+
+    /// <summary>
+    /// Renders every paragraph of a job that needs new audio, in order, and reports each finished one to
+    /// <paramref name="onRendered"/> with the running count. The default renders one paragraph at a time (Kokoro); the
+    /// GPU engines (Qwen3-TTS, VoxCPM2) override it to load their model once per job instead of once per paragraph.
+    /// </summary>
+    async Task<IReadOnlyList<NarrationAudioMeasurement>> RenderBatchAsync(NarrationVoiceProfileDocument profile,
+        IReadOnlyList<NarrationRenderItem> items, Action<int>? onRendered, CancellationToken ct)
+    {
+        var results = new List<NarrationAudioMeasurement>(items.Count);
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            results.Add(await RenderAsync(profile, item.Text, item.OutputPath, ct));
+            onRendered?.Invoke(results.Count);
+        }
+        return results;
+    }
+
+    /// <summary>Concatenates with the paragraph pauses and normalizes. <paramref name="finishing"/> is null for Kokoro.</summary>
+    Task<NarrationAudioMeasurement> AssembleAsync(IReadOnlyList<NarrationAssemblyPart> segments, NarrationFinishing? finishing,
+        string outputPath, CancellationToken ct);
 }
 
+/// <param name="Languages">Profile languages the model's voices speak; null when the provider does not say.</param>
+/// <param name="UnavailableVoices">Voices of this model that exist but cannot be used now, with the reason (for example
+/// the cloned voice without a configured reference). Kept apart from <paramref name="Voices"/> so a profile can never
+/// select them and the API can explain why.</param>
+/// <param name="DefaultVoices">Profile language → voice of this model that is the configured default for that language.</param>
+/// <param name="SupportsSeed">GPU engines: profiles take a generation seed (Kokoro: null, no seed and free speed).</param>
+/// <param name="SupportsStyle">Whether profiles of this model take a style instruction (built-in and designed GPU voices).</param>
 public sealed record NarrationModel(
-    string Id, string Version, string Provider, string ModelSha256, string VoicesSha256, IReadOnlyList<string> Voices);
+    string Id, string Version, string Provider, string ModelSha256, string VoicesSha256, IReadOnlyList<string> Voices,
+    IReadOnlyList<string>? Languages = null, IReadOnlyDictionary<string, string>? UnavailableVoices = null,
+    IReadOnlyDictionary<string, string>? DefaultVoices = null, bool? SupportsSeed = null, bool? SupportsStyle = null);
+
+/// <summary>Immutable synthesis identity of a profile. Its JSON is part of every segment's input hash.</summary>
+/// <param name="Seed">GPU engines only: base generation seed, recorded at profile creation (default 1). Revision N renders new
+/// paragraphs with <c>Seed + N - 1</c>, so a forced regeneration is a new, reproducible take.</param>
+/// <param name="Style">GPU built-in and designed voices only (not clones): delivery instruction applied to every paragraph.</param>
+/// <remarks>Seed and Style are omitted from the JSON when null, so Kokoro profiles and their segment hashes keep the
+/// exact bytes they had before these fields existed and stay reusable.</remarks>
 public sealed record NarrationVoiceProfileDocument(
-    string ModelId, string ModelVersion, string ModelSha256, string VoicesSha256, string Voice, decimal Speed, string Language);
+    string ModelId, string ModelVersion, string ModelSha256, string VoicesSha256, string Voice, decimal Speed, string Language,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Seed = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Style = null);
 public sealed record NarrationAssemblyPart(string Path, int PauseAfterMilliseconds);
 public sealed record NarrationAudioMeasurement(long Frames, int SampleRate, decimal? LoudnessLufs, decimal? TruePeakDb);
+/// <summary>One paragraph to synthesize. <paramref name="Seed"/> is null for engines without a seed (Kokoro).</summary>
+public sealed record NarrationRenderItem(string Text, string OutputPath, int? Seed);
+/// <summary>
+/// Master finishing of GPU-engine narrations: room tone seeded with <paramref name="Seed"/> and, when configured, a breath
+/// sample at paragraph cuts. Level and breath file come from the worker configuration (Narration:Gpu).
+/// </summary>
+public sealed record NarrationFinishing(int Seed);
 
+/// <summary>
+/// New voice profile. <c>ModelId</c> and <c>Voice</c> go together; leaving both out picks the configured default voice
+/// of <c>Language</c> (Narration:DefaultVoices).
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateNarrationProfileRequest(
-    Guid ExpectedScriptRevisionId, string? ModelId, string? Voice, decimal Speed, string? Language = null, ProductionActor? Actor = null);
+    Guid ExpectedScriptRevisionId, string? ModelId, string? Voice, decimal Speed, string? Language = null, ProductionActor? Actor = null,
+    int? Seed = null, string? Style = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EnqueueNarrationRequest(
@@ -41,9 +92,29 @@ public record NarrationRevisionSummary(
 public sealed record NarrationRevisionDetail : NarrationRevisionSummary
 {
     public IReadOnlyList<NarrationSegmentDetail> Segments { get; }
-    internal NarrationRevisionDetail(NarrationRevisionSummary summary, IReadOnlyList<NarrationSegmentDetail> segments) : base(summary)
-        => Segments = segments;
+    /// <summary>Whisper transcript of the master WAV (the temporal authority of animation scenes and captions).</summary>
+    public NarrationTranscriptStatus Transcript { get; }
+    internal NarrationRevisionDetail(NarrationRevisionSummary summary, IReadOnlyList<NarrationSegmentDetail> segments,
+        NarrationTranscriptStatus transcript) : base(summary)
+        => (Segments, Transcript) = (segments, transcript);
 }
+
+/// <summary>
+/// Transcription state of a narration revision. <paramref name="Status"/> is <c>completed</c> (with
+/// <paramref name="TranscriptRevisionId"/>, the id an animation document names in <c>audio.narration.transcript</c>),
+/// the status of the latest transcription job (<c>queued</c>, <c>running</c>, <c>failed</c>, <c>cancelled</c>), or
+/// <c>missing</c> for revisions published before automatic transcription.
+/// </summary>
+public sealed record NarrationTranscriptStatus(
+    string Status, Guid? TranscriptRevisionId, Guid? JobId, string? Language, string? Model, int? WordCount, string? ErrorMessage);
+/// <summary>One word of a narration transcript: index and times are authoritative; the script text is not.</summary>
+public sealed record NarrationTranscriptWord(int Index, string Text, double StartSeconds, double EndSeconds, double Probability);
+public sealed record NarrationTranscriptDetail(
+    Guid Id, Guid NarrationRevisionId, string AudioSha256, string Language, string Model, int DurationMilliseconds,
+    DateTimeOffset CreatedAt, IReadOnlyList<NarrationTranscriptWord> Words);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TranscribeNarrationRequest(ProductionActor? Actor = null);
 
 public sealed record NarrationJobDetail(
     Guid Id, string Status, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt,

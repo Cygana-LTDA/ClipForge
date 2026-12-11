@@ -247,9 +247,9 @@ public sealed class ProductionProjectService(
     private static ProductionBrief ValidateBrief(ProductionBrief? brief)
     {
         if (brief is null || !HasText(brief.Title, 160) || !HasText(brief.Audience, 400)
-            || brief.Language != "en" || brief.Format != "16:9" || brief.TargetDurationSeconds is < 1 or > 86400)
+            || !ProductionLanguages.IsSupported(brief.Language) || brief.Format != "16:9" || brief.TargetDurationSeconds is < 1 or > 86400)
             throw BadRequest("invalid_brief",
-                "Informe título (até 160), audiência (até 400), idioma en, formato 16:9 e duração de 1 a 86400 segundos.");
+                "Informe título (até 160), audiência (até 400), idioma en ou pt-BR, formato 16:9 e duração de 1 a 86400 segundos.");
         return brief;
     }
 

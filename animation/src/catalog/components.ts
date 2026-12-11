@@ -30,6 +30,22 @@ import { DataSoundMetric } from '../templates/data-sound/metric/DataSoundMetric.
 import { dataSoundMetricEntry } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry } from '../templates/data-sound/sequence/manifest.ts';
+import { captionEntry } from '../elements/text/caption/manifest.ts';
+import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
+import { chipEntry } from '../elements/label/chip/manifest.ts';
+import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
+import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
+import { reactionMascotEntry } from '../elements/ui/reaction-mascot/manifest.ts';
+import { specTableEntry } from '../elements/ui/spec-table/manifest.ts';
+import { techStageEntry } from '../templates/tech-stage/manifest.ts';
+import { Caption } from '../elements/text/caption/Caption.tsx';
+import { SelectionBox } from '../elements/text/selection-box/SelectionBox.tsx';
+import { Chip } from '../elements/label/chip/Chip.tsx';
+import { LeaderLine } from '../elements/label/leader-line/LeaderLine.tsx';
+import { DeviceMock } from '../elements/ui/device-mock/DeviceMock.tsx';
+import { ReactionMascot } from '../elements/ui/reaction-mascot/ReactionMascot.tsx';
+import { SpecTable } from '../elements/ui/spec-table/SpecTable.tsx';
+import { TechStage } from '../templates/tech-stage/TechStage.tsx';
 import { entryKey, type CatalogEntry } from '../manifest/types.ts';
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -43,6 +59,7 @@ export const components: ComponentRegistry = {
     [titleCardEntry, TitleCard],
     [dataSoundMetricEntry, DataSoundMetric],
     [dataSoundSequenceEntry, DataSoundSequence],
+    [techStageEntry, TechStage],
   ]),
   elements: register([
     [solidEntry, Solid],
@@ -55,5 +72,12 @@ export const components: ComponentRegistry = {
     [numberBadgeEntry, NumberBadge],
     [sourceFootnoteEntry, SourceFootnote],
     [grainEntry, Grain],
+    [captionEntry, Caption],
+    [selectionBoxEntry, SelectionBox],
+    [chipEntry, Chip],
+    [leaderLineEntry, LeaderLine],
+    [deviceMockEntry, DeviceMock],
+    [reactionMascotEntry, ReactionMascot],
+    [specTableEntry, SpecTable],
   ]),
 };

@@ -61,11 +61,14 @@ Current contracts and versions:
 - `clipforge.sequence-account-variant` v1;
 - `clipforge.performance-import` v1;
 - `clipforge.production-state` v1;
-- `clipforge.production-brief` v1;
+- `clipforge.production-brief` v2 (`language` `pt-BR`), with v1 (`en`) still written
+  for English briefs and read;
 - `clipforge.opportunity-import` v1;
 - `clipforge.video-plan-package` v1;
 - `clipforge.research-package` e `clipforge.research-import` v1;
-- `clipforge.script-package` e `clipforge.script-import` v1;
+- `clipforge.script-package` e `clipforge.script-import` v2 (`language` `en` or
+  `pt-BR`, matching the brief), with v1 (English only) import compatibility; English
+  productions keep exporting the v1 package;
 - `clipforge.timeline-document` v1;
 - `clipforge.publication-package` v1;
 - `clipforge.vertical-ad-edit` v2, with v1 read compatibility (local file of
@@ -185,6 +188,13 @@ providers.
 - Do not change the default Whisper model without comparable regression tests.
 - Treat FFmpeg and yt-dlp output as untrusted process output.
 - Keep downloads gated by explicit authorization.
+- Narration engines (Kokoro CPU; Qwen3-TTS and VoxCPM2 on the ROCm GPU) run only
+  from pinned, hash-verified local weights; never download models at runtime, and
+  keep the user's voice reference outside the repository.
+- Every published narration revision is transcribed by the pipeline Whisper
+  (English: the `Worker` model and language; pt-BR: the multilingual
+  `Narration:Transcription:PortugueseModel` with `pt`); that immutable transcript,
+  not the script text, is the temporal authority for animation scenes and captions.
 - Preserve cancellation, retry, and partial-file cleanup behavior.
 
 ## Validation

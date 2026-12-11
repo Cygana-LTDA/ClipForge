@@ -1,0 +1,67 @@
+{
+  "transcriptRevisionId": "d1000000-0000-4000-8000-000000000004",
+  "schemaVersion": 1,
+  "language": "en",
+  "durationSeconds": 3.0,
+  "contentHash": "1b6eaaea41be858240db51c0c7da95e49e496ad3460582f7e121c6b3cff6a693",
+  "isWordAnalysisCompatible": true,
+  "incompatibilityReason": null,
+  "words": [
+    {
+      "index": 0,
+      "startSeconds": 0.0,
+      "endSeconds": 0.16,
+      "text": "Did",
+      "probability": 0.98
+    },
+    {
+      "index": 1,
+      "startSeconds": 0.16,
+      "endSeconds": 0.32,
+      "text": "you",
+      "probability": 0.98
+    },
+    {
+      "index": 2,
+      "startSeconds": 0.32,
+      "endSeconds": 0.6,
+      "text": "know?",
+      "probability": 0.98
+    },
+    {
+      "index": 3,
+      "startSeconds": 1.0,
+      "endSeconds": 1.0,
+      "text": "Engineers",
+      "probability": 0.98
+    },
+    {
+      "index": 4,
+      "startSeconds": 1.0,
+      "endSeconds": 1.4,
+      "text": "taped",
+      "probability": 0.98
+    },
+    {
+      "index": 5,
+      "startSeconds": 1.4,
+      "endSeconds": 1.62,
+      "text": "it",
+      "probability": 0.98
+    },
+    {
+      "index": 6,
+      "startSeconds": 1.62,
+      "endSeconds": 2.04,
+      "text": "here.",
+      "probability": 0.98
+    },
+    {
+      "index": 7,
+      "startSeconds": 2.51,
+      "endSeconds": 2.51,
+      "text": "Done.",
+      "probability": 0.98
+    }
+  ]
+}

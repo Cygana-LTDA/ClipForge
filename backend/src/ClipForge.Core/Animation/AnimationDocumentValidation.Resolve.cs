@@ -48,6 +48,64 @@ internal sealed partial class AnimationDocumentValidation
                 expected: JsonValue.Create(lastWordEnd), actual: JsonValue.Create(total),
                 hint: $"O documento precisa de pelo menos {lastWordEnd} quadros para não cortar a fala: alongue as cenas finais.");
         }
+
+        CheckNarrationFits();
+    }
+
+    /// <summary>
+    /// Frames a narration word may cross an interior cut by on its shorter side. Whisper word
+    /// edges are approximate and floor/ceil make neighbouring words share a frame, so a word that
+    /// only grazes a cut is not a split; the caption shows it in the scene holding most of it.
+    /// Same value as NARRATION_CUT_TOLERANCE_FRAMES in animation/src/validate/document.ts.
+    /// </summary>
+    internal const int NarrationCutToleranceFrames = 3;
+
+    /// <summary>
+    /// "Narração não cabe na cena" (docs/motor-animacao.md 6.10, blocking): an interior cut (the
+    /// end of every scene but the last; the document end is words_after_end) must not land inside
+    /// a word with more than <see cref="NarrationCutToleranceFrames"/> of it on each side. Runs
+    /// only when every scene has a duration. One error per scene, for the first such word in
+    /// transcript order, at the timing that decides the scene end.
+    /// </summary>
+    private void CheckNarrationFits()
+    {
+        var cut = 0;
+        for (var i = 0; i < scenes.Count; i++)
+        {
+            var scene = scenes[i];
+            cut += scene.DurationFrames!.Value;
+            if (i == scenes.Count - 1)
+            {
+                break;
+            }
+
+            foreach (var word in transcript!.Words)
+            {
+                var start = AnimationTiming.WordStartFrame(word);
+                var end = AnimationTiming.WordEndFrame(word);
+                if (start >= cut || cut >= end || Math.Min(cut - start, end - cut) <= NarrationCutToleranceFrames)
+                {
+                    continue;
+                }
+
+                var byWords = scene.Timing?.IsWordTimed == true;
+                sink.Error(AnimationIssueCodes.SceneNarrationDoesNotFit,
+                    byWords ? scene.Path + "/timing" : scene.Path + "/timing/durationFrames",
+                    $"A cena termina no quadro {cut}, no meio da palavra {word.Index} (\"{word.Text}\", quadros {start}–{end}).",
+                    expected: new JsonObject
+                    {
+                        ["word"] = word.Index,
+                        ["startFrame"] = start,
+                        ["endFrame"] = end,
+                        ["toleranceFrames"] = NarrationCutToleranceFrames,
+                    },
+                    actual: JsonValue.Create(cut),
+                    hint: byWords
+                        ? $"Inclua a palavra {word.Index} no intervalo (wordEnd) ou termine a cena antes dela."
+                        : $"Termine a cena até o quadro {start + NarrationCutToleranceFrames} ou a partir do {end - NarrationCutToleranceFrames} (ajuste durationFrames), ou use timing por palavras.");
+                break;
+            }
+        }
     }
 
     private void AddWarnings(int total)

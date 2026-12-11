@@ -142,10 +142,13 @@ A mesma métrica como cena própria:
   chrome-headless-shell (modo software), confere que o mesmo quadro sai igual
   em ordens de seek diferentes e compara com
   `tests/golden/data-sound.hashes.json` quando o ambiente é o mesmo.
-  `node tests/golden/run.ts --out <pasta> --frames 0,60,119` grava PNGs para
-  olhar. Sem navegador instalado, o teste é pulado. O harness pega o lock de
-  render pesado (`%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`)
-  só enquanto o navegador está aberto.
+  `node tests/golden/run.ts --suite data-sound --out <pasta> --frames 0,60,119`
+  grava PNGs para olhar (`--out`, `--frames`, `--doc` e `--update` exigem
+  `--suite`; sem ela o comando confere todas as suítes: `data-sound`,
+  `tech-stage` e `caption-modes`). Sem navegador instalado, o teste é pulado.
+  O harness pega o lock de render pesado
+  (`%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`, dono em
+  `CLIPFORGE_LOCK_OWNER`) só enquanto o navegador está aberto.
 - Ouvir: com `audio.sonify` (documento v2), cada métrica soa um tom que segue
   a cabeça da linha e recomeça no corte. O demo
   `animation/examples/data-sound-demo-sonify.json` é o mesmo documento com
