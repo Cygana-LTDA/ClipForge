@@ -23,7 +23,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 
 | Fase | Situação | Observação |
 |---|---|---|
-| F0 — Medições de render e voz | em andamento | Render concluído em 10/12/2026 (`skills/clipforge-animation-benchmarks/references/render-results.md`); voz em medição |
+| F0 — Medições de render e voz | medições concluídas | Render e voz medidos (`skills/clipforge-animation-benchmarks/references/`); falta a audição cega com ≥3 ouvintes e a escolha da voz pelo usuário |
 | F1 — Fundação | concluída | 11/12/2026: contratos v1, Core, pacote `animation/`, renderer, API e Skill `clipforge-animation-engine`; validação completa do `AGENTS.md` e E2E com render real passando |
 | F2 — Primeira peça: DataSound | em andamento | Parte 1 pronta em 11/12/2026: elementos de dados, `text.pill`, `text.number-badge`, `label.source-footnote`, `texture.grain` e os templates `data-sound.metric`/`data-sound.sequence`, com demo de dados placeholder; faltam dados reais, Sonify, lint de layout, decisão da área segura e aprovação |
 | F3 — Studio | concluída | 11/12/2026: página `/animation` com projetos, revisões, cenas, formulário gerado do manifesto, Player, paridade, validação e render; fluxo completo testado ao vivo; `npm run build` e `npm run lint` limpos |
@@ -979,6 +979,7 @@ Acrescente as decisões das fases aqui, com data.
 | 10/12/2026 | 5 workers (124 fps somados em cena típica e 67 em cena pesada, cerca de 3× a estimativa; o gargalo é a CPU) | F0 render |
 | 10/12/2026 | Encoder: `h264_amf` no rascunho **e na entrega** (VMAF igual ou maior que o `libx264 slow` no mesmo bitrate, sem disputar CPU com os workers); `libx264 slow` fica como alternativa e como caminho sem GPU AMD. As tags BT.709 exigem `setparams` no FFmpeg 9. Teste de 10 min com 5 sessões AMF sem travamento | F0 render; entrega confirmada pelo usuário |
 | 10/12/2026 | Nome do módulo e do contrato mantidos: módulo Animation (`/animation`) e `clipforge.animation-document` | Orquestração da F1 |
+| 11/12/2026 | Voz medida (1.395 gerações, WER pelo Whisper do pipeline): Qwen3-TTS 1.7B roda no ROCm sem travar (0 falhas em 372 gerações) com o melhor WER em pt-BR (voz desenhada 2,09%, clone 1,86%), mas RTF ~1,5; VoxCPM2 tem RTF ~0,9–1,0 e WER pt-BR 3,25%, com VRAM estourando 8 GB; Chatterbox pt-BR descartado por fala descontrolada (WER 10–16%). Nenhum candidato pt-BR passa WER ≤ 3% e RTF ≤ 1 ao mesmo tempo. A escolha fica com o usuário depois da audição cega | F0 voz |
 | 11/12/2026 | Contratos v1 fechados: `clipforge.animation-document`, `clipforge.animation-manifest` e `clipforge.animation-render-input`, com catálogo de erros comum ao C# e ao TS (`docs/index.html#motor-animacao`) | F1 |
 | 11/12/2026 | Limites do documento: até 120 cenas, 32 camadas por cena, 32 séries de 2 a 2000 pontos, 2 MiB; acima de 5400 quadros (180 s) é erro e acima de 2700 (90 s) é aviso | F1 |
 | 11/12/2026 | Texto mínimo de 24 px e traço mínimo de 3 px em 1080×1920 (bloqueiam); contraste e flash ficam para a F2 | F1 |
