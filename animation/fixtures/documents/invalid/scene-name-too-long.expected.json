@@ -1,0 +1,13 @@
+{
+  "document": "scene-name-too-long.json",
+  "context": "../../context/default.context.json",
+  "note": "Nome de cena até 80 caracteres.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.string_length",
+      "path": "/scenes/0/name"
+    }
+  ]
+}

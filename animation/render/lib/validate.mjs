@@ -1,0 +1,359 @@
+// Structural validation of clipforge.animation-render-input v1
+// (docs/index.html#animacao-render-input). Pure: no filesystem access; the
+// existence, hash and emptiness checks live in preflight.mjs.
+//
+// Rules: closed objects (an unknown property is an error), `null` never means
+// "absent", nothing is repaired or defaulted. Every issue carries a JSON path
+// ($.capture.quality) and a message that tells an agent what to write instead.
+import path from 'node:path';
+import { isFilesystemRoot, isInside, isStrictAbsolute, samePath } from './paths.mjs';
+import { videoPlanIssues } from './plan.mjs';
+
+export const CONTRACT = 'clipforge.animation-render-input';
+export const VERSION = 1;
+export const PROFILES = Object.freeze(['draft', 'delivery', 'frame']);
+export const MAX_REQUESTED_FRAMES = 32;
+// 120 scenes x 5400 frames is the document maximum (animation-document v1).
+export const MAX_DURATION_FRAMES = 120 * 5400;
+
+// Per-profile capture values fixed by the contract (F0 decisions: JPEG q92 for
+// opaque video, PNG for single frames, 2/3 scale for the 720x1280 draft).
+export const PROFILE_CAPTURE = Object.freeze({
+  draft: { format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
+  delivery: { format: 'jpeg', quality: 92, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  frame: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SHA256 = /^[0-9a-f]{64}$/;
+const TOKEN = /^[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)*$/;
+const LUID = /^-?\d{1,10},\d{1,10}$/;
+const BROWSER_VERSION = /^\d+\.\d+\.\d+\.\d+$/;
+const ENCODER_PREFERENCES = [['h264_amf', 'libx264'], ['libx264']];
+
+class Issues {
+  constructor() { this.list = []; }
+  add(at, message) { this.list.push({ path: at, message }); }
+}
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const describe = value => value === undefined ? 'ausente' : JSON.stringify(value)?.slice(0, 120) ?? String(value);
+
+function closed(issues, value, at, required, optional = []) {
+  if (!isObject(value)) {
+    issues.add(at, 'precisa ser objeto; recebido ' + describe(value));
+    return false;
+  }
+  for (const key of Object.keys(value)) {
+    if (!required.includes(key) && !optional.includes(key)) issues.add(at + '.' + key, 'propriedade desconhecida (o objeto é fechado)');
+  }
+  for (const key of required) {
+    if (!(key in value)) issues.add(at + '.' + key, 'obrigatório');
+  }
+  return true;
+}
+
+function exact(issues, value, at, expected, hint = '') {
+  if (value !== expected) issues.add(at, 'esperado ' + JSON.stringify(expected) + hint + '; recebido ' + describe(value));
+}
+
+function uuid(issues, value, at) {
+  if (typeof value !== 'string' || !UUID.test(value)) issues.add(at, 'precisa ser UUID; recebido ' + describe(value));
+}
+
+function sha(issues, value, at) {
+  if (typeof value !== 'string' || !SHA256.test(value)) issues.add(at, 'precisa ser SHA-256 em hexadecimal minúsculo (64 caracteres); recebido ' + describe(value));
+}
+
+function absolute(issues, value, at, extension) {
+  if (!isStrictAbsolute(value)) {
+    issues.add(at, 'precisa ser caminho absoluto com letra de unidade ou compartilhamento UNC; recebido ' + describe(value));
+    return false;
+  }
+  if (extension && !value.toLowerCase().endsWith(extension)) {
+    issues.add(at, 'precisa terminar em ' + extension + '; recebido ' + describe(value));
+    return false;
+  }
+  return true;
+}
+
+function nonEmptyString(issues, value, at) {
+  if (typeof value !== 'string' || value.trim().length === 0) issues.add(at, 'precisa ser texto não vazio; recebido ' + describe(value));
+}
+
+// Returns { valid, issues }. `issues` is [] when valid.
+export function validateRenderInput(input) {
+  const issues = new Issues();
+  if (!closed(issues, input, '$', ['contract', 'version', 'jobId', 'projectId', 'revisionId', 'profile', 'composition', 'runtime', 'browser',
+    'ffmpeg', 'fonts', 'assets', 'allowedRoots', 'workDir', 'capture', 'plan', 'encoder', 'audio', 'output'], ['frames'])) {
+    return result(issues);
+  }
+  // A different contract or version ends validation with a single issue: the
+  // rest of the object follows rules this renderer does not know.
+  if (input.contract !== CONTRACT || input.version !== VERSION) {
+    return result({ list: [{ path: input.contract !== CONTRACT ? '$.contract' : '$.version', message: 'este renderer lê só ' + CONTRACT + ' v' + VERSION + '; recebido ' + describe(input.contract) + ' v' + describe(input.version) }] });
+  }
+
+  const profile = input.profile;
+  if (!PROFILES.includes(profile)) {
+    issues.add('$.profile', 'precisa ser um de ' + PROFILES.join(', ') + '; recebido ' + describe(profile));
+    return result(issues);
+  }
+  const isFrame = profile === 'frame';
+
+  if (isFrame) exact(issues, input.jobId, '$.jobId', null, ' no perfil frame');
+  else uuid(issues, input.jobId, '$.jobId');
+  uuid(issues, input.projectId, '$.projectId');
+  uuid(issues, input.revisionId, '$.revisionId');
+
+  const durationFrames = composition(issues, input.composition, input.revisionId);
+  runtime(issues, input.runtime);
+  browser(issues, input.browser);
+  if (closed(issues, input.ffmpeg, '$.ffmpeg', ['executablePath'])) absolute(issues, input.ffmpeg.executablePath, '$.ffmpeg.executablePath');
+  fonts(issues, input.fonts);
+  assets(issues, input.assets);
+  const rootsValid = roots(issues, input.allowedRoots);
+  const workDirValid = absolute(issues, input.workDir, '$.workDir');
+  capture(issues, input.capture, profile);
+  plan(issues, input, durationFrames);
+  frames(issues, input, durationFrames);
+  encoder(issues, input.encoder, isFrame);
+  audio(issues, input.audio, isFrame);
+  output(issues, input.output, isFrame, workDirValid ? input.workDir : null);
+  if (rootsValid && workDirValid && input.allowedRoots.some(root => isInside(root, input.workDir) || isInside(input.workDir, root))) {
+    // The page may read allowed roots; letting it read the folder where
+    // captures and chunks are written would let a render read its own output.
+    issues.add('$.workDir', 'não pode estar dentro de allowedRoots nem conter uma delas');
+  }
+  return result(issues);
+}
+
+function result(issues) {
+  return { valid: issues.list.length === 0, issues: issues.list };
+}
+
+// The composition is owned by clipforge.animation-document and was validated by
+// the Core; the renderer checks only what it relies on (size, fps, duration and
+// identity), and passes the object to the runtime untouched.
+function composition(issues, value, revisionId) {
+  if (!isObject(value)) {
+    issues.add('$.composition', 'precisa ser a composição resolvida (objeto); recebido ' + describe(value));
+    return null;
+  }
+  exact(issues, value.contract, '$.composition.contract', 'clipforge.animation-document');
+  exact(issues, value.version, '$.composition.version', 1);
+  if (typeof value.revisionId !== 'string' || typeof revisionId !== 'string' || value.revisionId.toLowerCase() !== revisionId.toLowerCase()) {
+    issues.add('$.composition.revisionId', 'precisa ser igual a $.revisionId (' + describe(revisionId) + '); recebido ' + describe(value.revisionId));
+  }
+  sha(issues, value.documentSha256, '$.composition.documentSha256');
+  sha(issues, value.manifestSha256, '$.composition.manifestSha256');
+  exact(issues, value.width, '$.composition.width', 1080, ' (o rascunho é escala do render, não do documento)');
+  exact(issues, value.height, '$.composition.height', 1920);
+  exact(issues, value.fps, '$.composition.fps', 30);
+  if (!Array.isArray(value.scenes) || value.scenes.length === 0) issues.add('$.composition.scenes', 'precisa ser lista não vazia');
+  const duration = value.durationFrames;
+  if (!Number.isInteger(duration) || duration < 1 || duration > MAX_DURATION_FRAMES) {
+    issues.add('$.composition.durationFrames', 'precisa ser inteiro de 1 a ' + MAX_DURATION_FRAMES + '; recebido ' + describe(duration));
+    return null;
+  }
+  return duration;
+}
+
+function runtime(issues, value) {
+  if (!closed(issues, value, '$.runtime', ['contractVersion', 'entry', 'bundleSha256'])) return;
+  exact(issues, value.contractVersion, '$.runtime.contractVersion', 1, ' (contrato window.__clipforge v1)');
+  absolute(issues, value.entry, '$.runtime.entry', '.html');
+  sha(issues, value.bundleSha256, '$.runtime.bundleSha256');
+}
+
+function browser(issues, value) {
+  if (!closed(issues, value, '$.browser', ['executablePath', 'version', 'sha256', 'gpu'])) return;
+  absolute(issues, value.executablePath, '$.browser.executablePath');
+  if (typeof value.version !== 'string' || !BROWSER_VERSION.test(value.version)) issues.add('$.browser.version', 'precisa ser versão do Chromium como "159.0.8154.59"; recebido ' + describe(value.version));
+  sha(issues, value.sha256, '$.browser.sha256');
+  const gpu = value.gpu;
+  if (!closed(issues, gpu, '$.browser.gpu', ['mode', 'adapterLuid', 'expectedAdapter'])) return;
+  if (gpu.mode !== 'gpu' && gpu.mode !== 'software') {
+    issues.add('$.browser.gpu.mode', 'precisa ser "gpu" ou "software"; recebido ' + describe(gpu.mode));
+    return;
+  }
+  if (gpu.mode === 'software') {
+    // Software rendering ignores both; requiring null keeps a stale LUID from
+    // looking meaningful in the stored input.
+    exact(issues, gpu.adapterLuid, '$.browser.gpu.adapterLuid', null, ' no modo software');
+    exact(issues, gpu.expectedAdapter, '$.browser.gpu.expectedAdapter', null, ' no modo software');
+    return;
+  }
+  if (gpu.adapterLuid !== null) {
+    if (typeof gpu.adapterLuid !== 'string' || !LUID.test(gpu.adapterLuid)) {
+      // Chromium silently disables the GPU for a hex LUID (F0, render-results.md item 1).
+      issues.add('$.browser.gpu.adapterLuid', 'precisa ser "HighPart,LowPart" em DECIMAL lido do DXGI (ex.: "0,85225"); hexadecimal desliga a GPU do Chromium sem aviso; recebido ' + describe(gpu.adapterLuid));
+    }
+  }
+  if (gpu.expectedAdapter !== null) nonEmptyString(issues, gpu.expectedAdapter, '$.browser.gpu.expectedAdapter');
+}
+
+function fonts(issues, value) {
+  if (!Array.isArray(value)) {
+    issues.add('$.fonts', 'precisa ser lista; recebido ' + describe(value));
+    return;
+  }
+  const tokens = new Set();
+  value.forEach((font, index) => {
+    const at = '$.fonts[' + index + ']';
+    if (!closed(issues, font, at, ['token', 'family', 'path', 'sha256', 'weight', 'style'])) return;
+    if (typeof font.token !== 'string' || !TOKEN.test(font.token) || font.token.length > 64) issues.add(at + '.token', 'precisa seguir ^[a-zA-Z][a-zA-Z0-9]*(\\.[a-zA-Z0-9-]+)*$ com até 64 caracteres; recebido ' + describe(font.token));
+    else if (tokens.has(font.token)) issues.add(at + '.token', 'token repetido: ' + font.token);
+    else tokens.add(font.token);
+    nonEmptyString(issues, font.family, at + '.family');
+    absolute(issues, font.path, at + '.path');
+    sha(issues, font.sha256, at + '.sha256');
+    if (closed(issues, font.weight, at + '.weight', ['min', 'max'])) {
+      const { min, max } = font.weight;
+      if (!Number.isInteger(min) || min < 100 || min > 900) issues.add(at + '.weight.min', 'precisa ser inteiro de 100 a 900; recebido ' + describe(min));
+      if (!Number.isInteger(max) || max < 100 || max > 900) issues.add(at + '.weight.max', 'precisa ser inteiro de 100 a 900; recebido ' + describe(max));
+      if (Number.isInteger(min) && Number.isInteger(max) && min > max) issues.add(at + '.weight', 'min maior que max');
+    }
+    if (font.style !== 'normal' && font.style !== 'italic') issues.add(at + '.style', 'precisa ser "normal" ou "italic"; recebido ' + describe(font.style));
+  });
+}
+
+function assets(issues, value) {
+  if (!Array.isArray(value)) {
+    issues.add('$.assets', 'precisa ser lista; recebido ' + describe(value));
+    return;
+  }
+  const ids = new Set();
+  value.forEach((asset, index) => {
+    const at = '$.assets[' + index + ']';
+    if (!closed(issues, asset, at, ['assetId', 'kind', 'path', 'sha256'])) return;
+    uuid(issues, asset.assetId, at + '.assetId');
+    if (typeof asset.assetId === 'string') {
+      const key = asset.assetId.toLowerCase();
+      if (ids.has(key)) issues.add(at + '.assetId', 'assetId repetido');
+      ids.add(key);
+    }
+    if (!['image', 'video', 'audio'].includes(asset.kind)) issues.add(at + '.kind', 'precisa ser "image", "video" ou "audio"; recebido ' + describe(asset.kind));
+    absolute(issues, asset.path, at + '.path');
+    sha(issues, asset.sha256, at + '.sha256');
+  });
+}
+
+function roots(issues, value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    issues.add('$.allowedRoots', 'precisa ser lista não vazia de pastas absolutas');
+    return false;
+  }
+  let valid = true;
+  value.forEach((root, index) => {
+    const at = '$.allowedRoots[' + index + ']';
+    if (!absolute(issues, root, at)) valid = false;
+    else if (isFilesystemRoot(root)) {
+      issues.add(at, 'não pode ser a raiz de uma unidade; autorize só as pastas usadas');
+      valid = false;
+    }
+  });
+  return valid;
+}
+
+function capture(issues, value, profile) {
+  if (!closed(issues, value, '$.capture', ['method', 'fallback', 'format', 'quality', 'deviceScaleFactor', 'outputWidth', 'outputHeight'])) return;
+  exact(issues, value.method, '$.capture.method', 'beginFrame', ' (decisão da F0)');
+  if (value.fallback !== null && value.fallback !== 'captureScreenshot') issues.add('$.capture.fallback', 'precisa ser "captureScreenshot" ou null; recebido ' + describe(value.fallback));
+  const want = PROFILE_CAPTURE[profile];
+  for (const key of Object.keys(want)) exact(issues, value[key], '$.capture.' + key, want[key], ' no perfil ' + profile);
+}
+
+function plan(issues, input, durationFrames) {
+  const value = input.plan;
+  if (!closed(issues, value, '$.plan', ['workers', 'chunkFrames', 'chunks'])) return;
+  if (input.profile === 'frame') {
+    exact(issues, value.workers, '$.plan.workers', 1, ' no perfil frame');
+    exact(issues, value.chunkFrames, '$.plan.chunkFrames', null, ' no perfil frame');
+    if (!Array.isArray(value.chunks) || value.chunks.length !== 0) issues.add('$.plan.chunks', 'precisa ser lista vazia no perfil frame; recebido ' + describe(value.chunks));
+    return;
+  }
+  if (durationFrames === null) return; // already reported on the composition
+  for (const issue of videoPlanIssues(value, durationFrames)) issues.add(issue.path, issue.message);
+}
+
+function frames(issues, input, durationFrames) {
+  if (input.profile !== 'frame') {
+    if ('frames' in input) issues.add('$.frames', 'só existe no perfil frame');
+    return;
+  }
+  const value = input.frames;
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_REQUESTED_FRAMES) {
+    issues.add('$.frames', 'precisa ser lista de 1 a ' + MAX_REQUESTED_FRAMES + ' quadros; recebido ' + describe(value));
+    return;
+  }
+  value.forEach((frame, index) => {
+    const at = '$.frames[' + index + ']';
+    if (!Number.isInteger(frame) || frame < 0 || (durationFrames !== null && frame >= durationFrames)) {
+      issues.add(at, 'precisa ser inteiro de 0 a durationFrames − 1 (' + (durationFrames === null ? '?' : durationFrames - 1) + '); recebido ' + describe(frame));
+    } else if (index > 0 && Number.isInteger(value[index - 1]) && frame <= value[index - 1]) {
+      issues.add(at, 'os quadros precisam ser crescentes e sem repetição');
+    }
+  });
+}
+
+function encoder(issues, value, isFrame) {
+  if (isFrame) {
+    exact(issues, value, '$.encoder', null, ' no perfil frame');
+    return;
+  }
+  if (!closed(issues, value, '$.encoder', ['preference'])) return;
+  const preference = value.preference;
+  if (!ENCODER_PREFERENCES.some(option => Array.isArray(preference) && option.length === preference.length && option.every((name, index) => preference[index] === name))) {
+    issues.add('$.encoder.preference', 'precisa ser ["h264_amf", "libx264"] ou ["libx264"]; recebido ' + describe(preference));
+  }
+}
+
+function audio(issues, value, isFrame) {
+  if (value === null) return;
+  if (isFrame) {
+    issues.add('$.audio', 'precisa ser null no perfil frame');
+    return;
+  }
+  if (!closed(issues, value, '$.audio', ['narration'])) return;
+  const narration = value.narration;
+  if (!closed(issues, narration, '$.audio.narration', ['path', 'sha256', 'durationSeconds'])) return;
+  absolute(issues, narration.path, '$.audio.narration.path');
+  sha(issues, narration.sha256, '$.audio.narration.sha256');
+  if (typeof narration.durationSeconds !== 'number' || !Number.isFinite(narration.durationSeconds) || narration.durationSeconds <= 0) {
+    issues.add('$.audio.narration.durationSeconds', 'precisa ser número finito maior que zero; recebido ' + describe(narration.durationSeconds));
+  }
+}
+
+// Write paths stay inside workDir: the API deletes workDir on cancellation, so
+// nothing the renderer writes can outlive a killed process elsewhere.
+function output(issues, value, isFrame, workDir) {
+  const keys = isFrame ? ['framesDir', 'frameHashesPath'] : ['partialPath', 'finalPath', 'frameHashesPath'];
+  if (!closed(issues, value, '$.output', keys)) return;
+  const inWork = (key, extension) => {
+    const at = '$.output.' + key;
+    if (!absolute(issues, value[key], at, extension) || workDir === null) return;
+    if (!isInside(value[key], workDir) || samePath(value[key], workDir)) issues.add(at, 'precisa ficar dentro de workDir (' + workDir + ')');
+    else if (path.basename(value[key]).toLowerCase() === 'chunks' || isInside(value[key], path.join(workDir, 'chunks')) || isInside(value[key], path.join(workDir, '.renderer'))) {
+      issues.add(at, 'não pode usar workDir/chunks nem workDir/.renderer, reservados aos arquivos temporários do renderer');
+    }
+  };
+  if (isFrame) {
+    inWork('framesDir');
+    inWork('frameHashesPath', '.json');
+    if (typeof value.framesDir === 'string' && typeof value.frameHashesPath === 'string' && isStrictAbsolute(value.framesDir) && isInside(value.frameHashesPath, value.framesDir)) {
+      issues.add('$.output.frameHashesPath', 'não pode ficar dentro de framesDir');
+    }
+    return;
+  }
+  inWork('partialPath', '.mp4');
+  inWork('frameHashesPath', '.json');
+  // finalPath is the API's promotion target; the renderer only writes it with
+  // the explicit --promote CLI option.
+  if (absolute(issues, value.finalPath, '$.output.finalPath', '.mp4') && isStrictAbsolute(value.partialPath) && samePath(value.finalPath, value.partialPath)) {
+    issues.add('$.output.finalPath', 'precisa ser diferente de partialPath');
+  }
+  if (isStrictAbsolute(value.partialPath) && isStrictAbsolute(value.frameHashesPath) && samePath(value.partialPath, value.frameHashesPath)) {
+    issues.add('$.output.frameHashesPath', 'precisa ser diferente de partialPath');
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "document": "data-duplicate-id.json",
+  "context": "../../context/default.context.json",
+  "note": "IDs de série únicos.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/data/1/id"
+    }
+  ]
+}

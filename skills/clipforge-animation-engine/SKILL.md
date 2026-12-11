@@ -1,0 +1,210 @@
+---
+name: clipforge-animation-engine
+description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation), sem interface. Use para escrever um clipforge.animation-document, conferir o manifesto de templates e elementos, salvar revisões imutáveis, checar quadros em PNG ou numa folha de contato e gerar o MP4 de rascunho (720 × 1280) ou de entrega (1080 × 1920). Não use para carrosséis do /motion, anúncios verticais com vídeo gravado ou edição de cortes.
+metadata:
+  version: "0.1.0"
+---
+
+# Motor de animação do ClipForge (F1)
+
+O motor transforma um documento JSON versionado (`clipforge.animation-document`
+v1) em MP4 vertical. O documento descreve cenas de template ou de camadas; o
+renderer Node (`animation/render/`) desenha cada quadro num
+`chrome-headless-shell` fixado e codifica com FFmpeg. Tudo roda na máquina: a
+API valida, guarda revisões imutáveis e controla os jobs.
+
+Referências desta Skill:
+
+- [`references/api.md`](references/api.md): rotas, corpos, respostas e erros
+  da API, com exemplos em PowerShell.
+- [`references/document-contract.md`](references/document-contract.md): como
+  escrever o documento e corrigir cada código de validação.
+- [`references/package-and-templates.md`](references/package-and-templates.md):
+  o pacote `animation/`, os templates e elementos e como criar novos.
+- [`references/renderer-cli.md`](references/renderer-cli.md): o renderer
+  direto pela CLI, códigos de saída e diagnóstico de GPU e navegador.
+
+A especificação normativa fica em `docs/index.html#motor-animacao`; o plano e
+as decisões, em `docs/motor-animacao.md`.
+
+## Regras que não mudam
+
+- A API valida antes de gravar e **nunca conserta** um documento. Erro volta
+  com `code`, `path` (JSON Pointer) e `hint`; corrija o documento e envie de
+  novo.
+- Cada gravação cria uma revisão imutável com os bytes como foram enviados. O
+  render usa sempre uma revisão salva.
+- O tempo da narração vem da transcrição do áudio gerado. Nunca escreva
+  segundos nem quadros de fala inventados: use `durationFrames` ou índices de
+  palavras de uma revisão de transcrição.
+- Renderizar, aprovar ou baixar não autoriza publicar. A publicação é decisão
+  humana, fora do aplicativo.
+
+## 1. Preparar e conferir a máquina
+
+Na raiz do repositório:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-animation.ps1
+Push-Location animation; npm ci; npm run build; Pop-Location
+```
+
+Com a API rodando (`http://127.0.0.1:5187`):
+
+```powershell
+$api = "http://127.0.0.1:5187/api/animation"
+Invoke-RestMethod "$api/environment"
+```
+
+`ready: true` significa que manifesto, runtime, renderer, fontes, FFmpeg,
+navegador e GPU estão prontos. Cada componente com `ok: false` traz `code` e
+`hint` com o comando que resolve (veja "Erros de ambiente" em
+[`references/api.md`](references/api.md)). A validação e a gravação só
+precisam do manifesto e das fontes; quadros e vídeos precisam de tudo.
+
+## 2. Ler o manifesto
+
+```powershell
+$manifest = Invoke-RestMethod "$api/manifest"
+$manifest.templates | Select-Object id, version, name, durationRule
+$manifest.brands | Select-Object id, @{n='cores';e={$_.colors.PSObject.Properties.Name -join ', '}}
+```
+
+O manifesto lista marcas (cores e fontes), templates (cena inteira) e
+elementos (camadas), cada um com `durationRule`, `constraints` e o schema de
+cada prop (`type`, `required`, `default`, limites). Use só o que está nele: um
+template ou prop fora do manifesto é erro. Na F1 há `basic.title-card` v1 e os
+elementos `basic.solid` e `basic.text`.
+
+## 3. Escrever o documento
+
+Comece pelo mínimo e cresça. Exemplo de 3 s:
+
+```json
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Gancho",
+      "kind": "template",
+      "template": { "id": "basic.title-card", "version": 1 },
+      "timing": { "durationFrames": 90 },
+      "props": { "title": "Se o oceano tivesse som" }
+    }
+  ]
+}
+```
+
+Dê a cada cena um UUID novo e um `name` único e descritivo: é por ele que você
+e o usuário vão falar da cena nos ajustes. As regras de cada campo estão em
+[`references/document-contract.md`](references/document-contract.md).
+
+## 4. Validar sem gravar
+
+```powershell
+$doc = Get-Content -Raw -Encoding UTF8 .\peca.json
+$check = Invoke-RestMethod "$api/validate" -Method Post -ContentType "application/json; charset=utf-8" `
+  -Body ([Text.Encoding]::UTF8.GetBytes($doc))
+$check.valid; $check.issues | Format-Table severity, code, path, message
+$check.summary.scenes | Format-Table index, name, startFrame, endFrame, middleFrame
+```
+
+Corrija todos os erros de uma vez: a validação junta os erros independentes.
+Avisos (`severity: warning`, como `document.duration_over_reels` ou
+`text.reading_speed`) não bloqueiam, mas leia cada um e decida.
+
+## 5. Criar o projeto e salvar a revisão
+
+```powershell
+$project = Invoke-RestMethod "$api/projects" -Method Post -ContentType "application/json" -Body '{"name":"Oceano"}'
+$saved = Invoke-RestMethod "$api/projects/$($project.id)/revisions?expectedCurrentRevisionId=none" -Method Post `
+  -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($doc))
+$rev = $saved.revision.id
+```
+
+- O corpo é o documento cru; o SHA-256 dos bytes vira `documentSha256`.
+- `expectedCurrentRevisionId` protege contra gravação concorrente: use `none`
+  na primeira revisão e depois o `currentRevisionId` que você leu. Ponteiro
+  desatualizado recebe 409 (`animation.revision_conflict`): releia o projeto.
+- Documento inválido recebe 422 (`animation.document_invalid`) com `issues`, e
+  nada é gravado.
+- Reenviar os mesmos bytes da revisão atual devolve a mesma revisão
+  (`created: false`).
+
+## 6. Conferir quadros antes de renderizar
+
+Renderize PNGs de quadros e olhe as imagens: texto cortado, área segura,
+contraste, cena errada.
+
+```powershell
+Invoke-WebRequest "$api/projects/$($project.id)/revisions/$rev/contact-sheet?samples=6" -OutFile sheet.png
+Invoke-WebRequest "$api/projects/$($project.id)/revisions/$rev/frames/45" -OutFile frame-45.png
+Invoke-RestMethod "$api/projects/$($project.id)/revisions/$rev/frames?at=0,45,89"
+```
+
+- A **folha de contato** mostra o quadro do meio de cada cena e `samples`
+  quadros espaçados do início ao fim (até 48 blocos), com o número do quadro e
+  o nome da cena embaixo. O cabeçalho `X-Animation-Frames` lista os quadros.
+- O PNG avulso tem 1080 × 1920. Os quadros ficam em cache por revisão e por
+  versão do runtime e do manifesto; pedir de novo é instantâneo.
+- Um navegador por vez: pedidos de quadro esperam um pelo outro.
+
+Leia as imagens (abra os arquivos) antes de seguir. Se algo estiver errado,
+corrija o documento e salve uma revisão nova; a anterior continua disponível.
+
+## 7. Renderizar
+
+```powershell
+$job = Invoke-RestMethod "$api/projects/$($project.id)/revisions/$rev/renders" -Method Post `
+  -ContentType "application/json" -Body '{"profile":"draft"}'
+do { $status = Invoke-RestMethod "$api/renders/$($job.job.id)/wait?timeoutSeconds=20" } `
+  while ($status.job.status -in 'queued','running')
+$status.job.status; $status.output.probe; $status.next
+Invoke-WebRequest "$api/renders/$($job.job.id)/video" -OutFile rascunho.mp4
+```
+
+- `draft` sai em 720 × 1280 com o mesmo layout; `delivery` em 1080 × 1920. A
+  entrega é sempre um render novo do mesmo documento, nunca ampliação do
+  rascunho.
+- O pedido é idempotente por revisão e perfil: repetir devolve o job em
+  andamento ou o concluído com MP4 presente.
+- O render ocupa as duas vagas de trabalho pesado da máquina. Uma transcrição
+  ou narração na fila passa na frente quando a vaga abre; espere.
+- `output.probe` é a conferência da API (H.264, tamanho do perfil, 30 fps
+  constantes, número de quadros, duração, BT.709 e, com narração, AAC 48 kHz
+  estéreo). Um MP4 que não passa nunca é promovido.
+- Cancelar: `POST $api/renders/{jobId}/cancel`. Os parciais são apagados.
+
+## 8. Ler falhas e decidir o que fazer
+
+Um job `failed` traz `failure` com `code`, `message`, `exitCode`,
+`stderrTail` e `detail`, e `next` com a sugestão. Resumo:
+
+| Código | O que fazer |
+|---|---|
+| `animation.document_invalid` | A revisão não valida mais (manifesto ou fontes mudaram). Rode `/validate`, corrija e salve outra revisão. |
+| `environment.*` (503 ou falha do job) | Máquina incompleta. Rode o `hint` (setup ou `npm run build`) e confira `/environment`. |
+| `render.browser_missing`, `render.browser_mismatch`, `render.gpu_unexpected`, `render.ffmpeg_missing`, `render.encoder_unavailable`, `render.bundle_mismatch` | Ambiente do renderer: veja [`references/renderer-cli.md`](references/renderer-cli.md#códigos-de-saída-e-o-que-fazer). |
+| `render.runtime_not_ready`, `render.runtime_error`, `render.seek_timeout`, `render.request_blocked` | O template falhou no navegador. Peça o PNG do quadro indicado em `failure` para isolar a cena. |
+| `render.probe_mismatch` | O MP4 saiu diferente do esperado (`message` lista o quê). Repita uma vez; se persistir, é defeito do renderer. |
+| `render.timeout`, `render.stalled` | Máquina sobrecarregada ou travada. Feche outras cargas e repita. |
+| `render.protocol_violation`, `render.process_failed` | Defeito do renderer: guarde `failure` e avise quem mantém o motor. |
+
+Uma falha não apaga nada: repita o pedido de render para criar um job novo.
+
+## Limites da F1
+
+- Assets do projeto (imagens, vídeo, áudio) ainda não têm rota de importação;
+  documentos com props `asset` não validam.
+- Narração: a revisão de narração precisa de uma revisão de transcrição feita
+  sobre o próprio WAV (mesmo SHA-256). A automação dessa transcrição chega na
+  F4; até lá use `durationFrames` (sem essa transcrição a validação devolve
+  `audio.narration.transcript_missing`).
+- Lint de layout no navegador (área segura, contraste, estouro de texto) ainda
+  não existe: confira pelos PNGs.

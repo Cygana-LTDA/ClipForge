@@ -1,0 +1,13 @@
+{
+  "document": "asset-kind-not-allowed.json",
+  "context": "../../context/default.context.json",
+  "note": "Vídeo numa prop que só aceita imagem.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.asset.kind_not_allowed",
+      "path": "/scenes/0/props/image"
+    }
+  ]
+}

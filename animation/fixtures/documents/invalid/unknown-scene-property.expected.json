@@ -1,0 +1,13 @@
+{
+  "document": "unknown-scene-property.json",
+  "context": "../../context/default.context.json",
+  "note": "Erro comum de agente: duração fora de timing.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/0/duration"
+    }
+  ]
+}

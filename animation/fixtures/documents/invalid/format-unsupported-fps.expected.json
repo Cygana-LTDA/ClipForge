@@ -1,0 +1,13 @@
+{
+  "document": "format-unsupported-fps.json",
+  "context": "../../context/default.context.json",
+  "note": "Só 30 fps.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/fps"
+    }
+  ]
+}

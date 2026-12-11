@@ -1,0 +1,13 @@
+{
+  "document": "color-unknown-token.json",
+  "context": "../../context/default.context.json",
+  "note": "Token fora da marca.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.color.unknown_token",
+      "path": "/scenes/0/props/accent"
+    }
+  ]
+}

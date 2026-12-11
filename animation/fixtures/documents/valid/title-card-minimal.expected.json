@@ -1,0 +1,23 @@
+{
+  "document": "title-card-minimal.json",
+  "context": "../../context/default.context.json",
+  "note": "Template trivial da F1 com uma prop; as opcionais recebem default só na resolução.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "document": "template-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Template inexistente.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "template.not_found",
+      "path": "/scenes/0/template/id"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "narration-transcript-mismatch.json",
+  "context": "../../context/default.context.json",
+  "note": "A transcrição não é a da narração.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_mismatch",
+      "path": "/audio/narration/transcriptRevisionId"
+    }
+  ]
+}

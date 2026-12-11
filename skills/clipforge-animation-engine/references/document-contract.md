@@ -1,0 +1,313 @@
+# Contrato do documento de animação
+
+Como escrever um `clipforge.animation-document` v1 que passe na validação e como
+corrigir cada erro. A especificação normativa está em `docs/index.html`, seção
+"Motor de animação" (`#animacao-documento`, `#animacao-validacao`). O validador
+em C# (`ClipForge.Core.Animation.AnimationDocumentValidator`) e o validador em
+TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
+
+## Princípios
+
+- O documento é um objeto JSON **fechado**: propriedade desconhecida em qualquer
+  nível é erro.
+- `null` nunca equivale a ausência. Para usar o default de uma prop, **omita** a
+  prop.
+- Nada é corrigido. Valor inválido é rejeitado mesmo quando existe default.
+- O documento não tem ID, revisão nem data. A API atribui `revisionId` e a data
+  de criação e grava os bytes como foram enviados.
+- Todo tempo é dado em **quadros** (30 por segundo) ou em **índices de palavras**
+  da transcrição. Segundos só existem na revisão de transcrição.
+- Texto UTF-8, até 2 MiB, sem chave repetida. Um BOM inicial é ignorado.
+- Inteiros valem pelo valor: `90.0` é aceito como 90. `1e400` é erro
+  (`number.not_finite`).
+
+## Documento mínimo
+
+```json
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Abertura",
+      "kind": "template",
+      "template": { "id": "basic.title-card", "version": 1 },
+      "timing": { "durationFrames": 90 },
+      "props": { "title": "Se o oceano tivesse som" }
+    }
+  ]
+}
+```
+
+## Campos
+
+| Campo | Regra |
+|---|---|
+| `contract`, `version` | `"clipforge.animation-document"` e `1`. Valor diferente encerra a validação com um único erro. |
+| `width`, `height`, `fps` | Sempre `1080`, `1920` e `30`. O rascunho 720 × 1280 é escala do render, não do documento. |
+| `brand` | Slug (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 64) de uma marca do manifesto. As fontes da marca precisam existir no disco com o hash do manifesto; não há fonte substituta. |
+| `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. `music` e `sonify` ainda não existem. |
+| `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |
+| `data[]` | Opcional, até 32 séries. Veja "Séries de dados". |
+| `scenes[]` | 1 a 120 cenas, contíguas na ordem do array. |
+
+UUID: formato `8-4-4-4-12` em hexadecimal, maiúsculas ou minúsculas, diferente
+do UUID nulo. UUIDs são comparados sem diferenciar maiúsculas. Tamanhos de
+string contam **code points** Unicode (um emoji vale 1).
+
+### Cena
+
+| Campo | Regra |
+|---|---|
+| `id` | UUID único entre as cenas. |
+| `name` | 1 a 80 caracteres, não só espaços, único no documento (comparação exata). Agentes pedem ajustes pelo nome. |
+| `kind` | `template` ou `layers`. |
+| `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com 1080 × 1920 em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
+| `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
+| `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`. |
+| `transition` | Opcional. Na v1 só `{ "kind": "cut" }`, que também é o padrão. |
+
+### Camada
+
+Todos os campos são obrigatórios: `id` (UUID único entre todas as camadas do
+documento), `element` (`{ "id", "version" }`), `startFrame` (≥ 0), `endFrame`
+(> `startFrame`), `z` (inteiro de −100 a 100) e `props`. Os quadros são
+relativos ao início da cena e `endFrame` é exclusivo: uma camada de um quadro vai
+de `n` a `n + 1`, e `endFrame` vai no máximo até a duração da cena. As camadas
+são desenhadas em `z` crescente; empate segue a ordem do array.
+
+## Tempo: quadros ou palavras
+
+**Por quadros.** `durationFrames` de 1 a 5400. A primeira cena começa no quadro 0
+e cada cena começa onde a anterior termina.
+
+**Por palavras.** `wordStart` e `wordEnd` são índices (a partir de 0) das
+palavras da revisão de transcrição de `audio.narration`; `wordEnd` é inclusivo.
+Exige `audio.narration`.
+
+- Fim da cena: `max(teto(fim da palavra wordEnd), piso(início da palavra wordStart) + 1)`.
+- O início da cena é o fim da anterior e **não pode passar** de
+  `piso(início da palavra wordStart)`. Se passar, as cenas anteriores invadem a
+  fala desta (`scene.timing.starts_after_first_word`, com o quadro máximo em
+  `expected`).
+- Intervalos de cenas sucessivas por palavras crescem sem sobreposição:
+  `wordStart` precisa ser maior que o `wordEnd` da cena por palavras anterior.
+- Palavras fora de qualquer intervalo continuam audíveis sob a cena em que caem.
+  Cenas por quadros podem ficar entre cenas por palavras.
+
+Conversão de segundos para quadros, igual em C# e JavaScript:
+`µs = arredondar(segundos × 1.000.000)` (meio para cima), depois
+`piso` ou `teto` de `µs × 30 / 1.000.000` em aritmética inteira. Exemplos da
+transcrição de teste: a palavra que termina em 3,35 s fecha no quadro 101
+(100,5 → 101); 5,00 s é exatamente o quadro 150; 8,31 s é o quadro 250.
+
+**Duração total.** Soma das cenas de até 5400 quadros (180 s, limite do Shorts).
+Acima de 2700 (90 s, limite do Reels do Facebook) a validação só avisa. Com
+narração, nenhuma palavra pode terminar depois do fim do documento; se só o
+silêncio final do áudio passa do fim, o render corta o áudio e a validação avisa.
+
+Para escolher os índices, leia as palavras da revisão de transcrição (índice,
+texto, início e fim) e converta com as fórmulas acima. A composição resolvida
+devolve `words[]` com `startFrame` e `endFrame` de cada palavra.
+
+## Props
+
+O manifesto declara as props de cada template e elemento. Prop fora do
+manifesto é `props.unknown`; obrigatória ausente é `props.required`; tipo JSON
+errado (inclusive `null`) é `props.type`.
+
+| Tipo | Valor aceito |
+|---|---|
+| `text` | String com `minChars` (padrão 1) a `maxChars` code points e até `maxLines` linhas (`\n` + 1). Só `\n` é aceito entre os caracteres de controle. |
+| `richText` | Como `text`, com palavras-chave entre `[[` e `]]`: sem aninhar, sem `[[]]` vazio, sem `\n` dentro e sem marcador solto. Os limites contam só o texto visível (sem os marcadores). `maxKeywords` opcional. Colchete simples é texto comum; `[[ ]]` (só espaço) é aceito. |
+| `number` | Número finito em `[min, max]` (intervalo fechado). |
+| `integer` | Número de valor inteiro em `[min, max]`. `2.5` é `props.integer.not_integer`. |
+| `boolean` | `true` ou `false` (a string `"true"` é erro). |
+| `enum` | Uma das strings de `values`, exatamente. |
+| `color` | `#RRGGBB` (seis dígitos) ou um token de cor da marca do documento, como `accent` ou `data.cyan`. O token passa intacto e o runtime o resolve. |
+| `asset` | UUID de um asset do projeto com um dos `kinds` aceitos (`image`, `video`, `audio`). |
+| `dataRef` | `id` de uma série de `data[]`. |
+| `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
+| `object` | Objeto fechado, validado como as props de primeiro nível. |
+
+**Defaults.** Um default só preenche uma prop opcional **ausente**, e só na
+composição resolvida; a revisão gravada fica como foi escrita. A aplicação é
+recursiva: um objeto (presente ou default) recebe os defaults dos seus campos, e
+cada item de lista também. Prop opcional sem default continua ausente. Default
+de cor é sempre hex ou token base (`bg`, `fg`, `accent`, `muted`), por isso vale
+em qualquer marca.
+
+## Séries de dados
+
+```json
+{
+  "id": "ocean-heat",
+  "label": "Calor do oceano (0–2000 m)",
+  "unit": "ZJ",
+  "curve": "linear",
+  "points": [[1960, -40.5], [1990, -10.2], [2020, 230.0]],
+  "source": {
+    "publisher": "NOAA National Centers for Environmental Information",
+    "title": "Global Ocean Heat Content",
+    "url": "https://www.ncei.noaa.gov/access/global-ocean-heat-content/",
+    "accessedAt": "2026-12-10"
+  }
+}
+```
+
+- `id`: slug único, até 64. Se repetir, a primeira ocorrência é a que `dataRef`
+  usa, e a segunda é erro.
+- `label`: 1 a 80. `unit`: opcional, até 24. `curve`: `linear` (padrão) ou `step`.
+- `points`: 2 a 2000 pares `[x, y]` de números finitos, com `x` estritamente
+  crescente. Cada violação de `x` é um erro em `/data/i/points/k/0`, comparado ao
+  ponto bem formado anterior; ponto malformado fica fora da comparação.
+- `source`: obrigatório. `publisher` (1 a 120), `url` (`http` ou `https`
+  absoluta, até 2048, sem espaços), `accessedAt` (`AAAA-MM-DD`, data que existe
+  no calendário) e `title` opcional (até 200).
+- Série sem nenhum `dataRef` gera o aviso `data.unused`.
+
+O dado nunca é ajustado: ponto fora de ordem, repetido ou infinito é rejeitado.
+
+## Como ler o resultado
+
+A validação devolve `{ valid, issues[], composition }`. `valid` é falso quando há
+pelo menos uma issue `error`; avisos não bloqueiam. Cada issue traz:
+
+- `severity`: `error` ou `warning`;
+- `code`: estável, listado abaixo;
+- `path`: JSON Pointer (RFC 6901) no documento como foi escrito. `""` é a raiz.
+  Para campo ausente, é onde ele deveria estar. `/` e `~` numa chave viram `~1`
+  e `~0`;
+- `message` em português e, quando ajudam, `expected`, `actual` e `hint`.
+
+A validação junta todos os erros independentes e **suprime os dependentes**.
+Corrija os erros que aparecem; novos erros podem surgir depois, quando um nó
+passa a ser verificável:
+
+- `json.*`, `contract` e `version` inválidos encerram a validação com um único erro.
+- Nó com tipo errado ou ausente não recebe as checagens que dependem dele.
+- Template ou elemento desconhecido suprime a validação das props e da regra de
+  duração daquele nó. Tamanho não aceito não suprime nada.
+- Marca desconhecida suprime a checagem de tokens de cor; hex continua conferido.
+- Narração com erro torna as cenas por palavras irresolvíveis, sem erros nelas.
+- Cena com erro de timing fica sem duração. Sem duração ficam de fora: camadas
+  contra o fim da cena, regra de duração, início das cenas seguintes por
+  palavras, duração total e fim da narração.
+- Avisos só são calculados quando não há erro.
+
+## Códigos e como corrigir
+
+### JSON e esquema
+
+| Código | Causa e correção |
+|---|---|
+| `json.invalid` | Texto não é JSON UTF-8 válido, tem surrogate isolado ou passa de 2 MiB. Envie um único objeto JSON completo, sem comentários nem vírgula sobrando. |
+| `json.duplicate_key` | Chave repetida no mesmo objeto (o `path` é a chave). Deixe uma ocorrência. |
+| `schema.type` | Tipo JSON errado, `null`, ou número não inteiro em campo inteiro. Veja `expected`. |
+| `schema.required` | Campo obrigatório ausente. Acrescente-o no `path`. |
+| `schema.unknown_property` | Campo fora do contrato, como `revisionId`, `createdAt` ou `duration` na cena. Remova-o; `expected` lista os campos aceitos. |
+| `schema.string_length` | String fora do tamanho (em code points). Veja `expected`. |
+| `schema.range` | Número fora do intervalo (`durationFrames`, `z`, quadros, índices). |
+| `schema.format` | UUID, slug, URL, data ou SHA-256 mal formado, ou nome de cena só com espaços. |
+| `schema.enum` | Valor fora do conjunto (`kind`, `curve`, `transition.kind`). |
+| `schema.array_length` | Lista fora dos limites: cenas (1–120), camadas (1–32), séries (até 32), pontos (2–2000), par `[x, y]`. |
+| `schema.duplicate` | ID de cena, camada ou série, ou nome de cena, repetido. O `path` é a segunda ocorrência. |
+| `number.not_finite` | Número que não cabe num double finito, como `1e400`. |
+
+### Documento e marca
+
+| Código | Causa e correção |
+|---|---|
+| `document.contract_unsupported` | `contract` diferente de `clipforge.animation-document`. |
+| `document.version_unsupported` | `version` diferente de 1. |
+| `document.format_unsupported` | `width`, `height` ou `fps` fora de 1080, 1920 e 30. |
+| `document.duration_exceeded` | Total acima de 5400 quadros. Encurte ou remova cenas. |
+| `document.duration_over_reels` (aviso) | Total acima de 2700 quadros. Só afeta o Reels do Facebook. |
+| `brand.not_found` | Marca fora do manifesto; `expected` lista as marcas. |
+| `brand.font_missing` | Fonte da marca ausente ou com outro hash (`actual` traz o arquivo). Restaure o kit ou troque de marca. |
+
+### Cenas, tempo e camadas
+
+| Código | Causa e correção |
+|---|---|
+| `scene.kind_field_mismatch` | `layers` numa cena de template, ou `template`/`props` numa cena de camadas. Remova o campo ou troque `kind`. |
+| `scene.timing.missing` | `timing` ausente ou vazio. |
+| `scene.timing.ambiguous` | `durationFrames` junto com `wordStart`/`wordEnd`. Escolha um formato. |
+| `scene.timing.incomplete` | Só um dos índices de palavra (o `path` aponta o que falta). |
+| `scene.timing.requires_narration` | Palavras sem `audio.narration`. Declare a narração ou use `durationFrames`. |
+| `scene.timing.word_out_of_range` | Índice além da última palavra (`expected` traz o intervalo). |
+| `scene.timing.word_range_inverted` | `wordEnd` menor que `wordStart`. |
+| `scene.timing.words_out_of_order` | `wordStart` não passa do `wordEnd` da cena por palavras anterior. |
+| `scene.timing.starts_after_first_word` | As cenas anteriores terminam depois do início da primeira palavra desta. Encurte-as até o quadro de `expected`. |
+| `duration_rule.violation` | Duração fora da `durationRule` do template ou elemento. Veja `expected`. |
+| `template.not_found`, `element.not_found` | `id` fora do manifesto; `expected` lista os ids. |
+| `template.version_not_found`, `element.version_not_found` | O `id` existe, a versão não; `expected` lista as versões. |
+| `constraint.size_unsupported` | Template ou elemento sem 1080 × 1920. Escolha outro. |
+| `layer.frames_inverted` | `endFrame` ≤ `startFrame`. |
+| `layer.outside_scene` | `endFrame` além da duração da cena (`expected.max`). |
+
+**Regras de duração** (`durationRule` do manifesto):
+
+| `kind` | Exigência |
+|---|---|
+| `fixed` | `durationFrames` igual a `frames`; palavras não são aceitas. |
+| `range` | Duração resolvida entre `minFrames` e `maxFrames`. |
+| `perItem` | Com `n` itens na lista `itemsProp`, duração entre `n × minFramesPerItem` e `n × maxFramesPerItem`. |
+| `fromWords` | Cena com timing por palavras. Num elemento, exige `audio.narration`. |
+
+Numa camada, a regra vale para `endFrame − startFrame`, é conferida mesmo quando
+a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
+`fromWords` sem narração aponta a camada (`…/layers/j`). Numa cena, o erro aponta
+`timing/durationFrames` (cena por quadros) ou `timing` (cena por palavras, inclusive
+`fixed` com palavras).
+
+### Props
+
+| Código | Causa e correção |
+|---|---|
+| `props.unknown` | Prop ou campo de `object` fora do manifesto; `expected` lista as aceitas. |
+| `props.required` | Prop obrigatória ausente. |
+| `props.type` | Tipo JSON incompatível, inclusive `null`. Para usar o default, omita a prop. |
+| `props.text.too_long`, `props.text.too_short` | Caracteres visíveis fora de `minChars`…`maxChars`. |
+| `props.text.too_many_lines` | Mais linhas que `maxLines`. |
+| `props.text.invalid_char` | Caractere de controle diferente de `\n` (tabulação, `\r`). |
+| `props.rich_text.markup` | Marcação `[[ ]]` inválida: aninhada, vazia, com `\n` ou sem par. |
+| `props.rich_text.too_many_keywords` | Mais palavras-chave que `maxKeywords`. |
+| `props.number.out_of_range` | `number` ou `integer` fora de `min`…`max`. |
+| `props.integer.not_integer` | Valor com parte fracionária numa prop inteira. |
+| `props.enum.invalid` | Valor fora de `values`. |
+| `props.color.invalid` | Nem `#RRGGBB` nem token bem formado (`#FFF` é inválido). |
+| `props.color.unknown_token` | Token fora das cores da marca; `expected` lista os tokens. |
+| `props.asset.not_found` | Asset fora do projeto. Importe-o e use o UUID devolvido. |
+| `props.asset.kind_not_allowed` | Asset de tipo não aceito pela prop. |
+| `props.data_ref.not_found` | Série inexistente em `data[]`. |
+| `props.list.length` | Quantidade de itens fora de `min`…`max`. |
+
+### Dados e narração
+
+| Código | Causa e correção |
+|---|---|
+| `data.x_not_increasing` | `x` menor ou igual ao do ponto válido anterior. Ordene e remova repetidos. |
+| `data.unused` (aviso) | Série sem nenhum `dataRef`. |
+| `audio.narration.not_found` | Narração fora do projeto. |
+| `audio.narration.transcript_missing` | A narração existe, mas o áudio dela ainda não foi transcrito (sem `expected`). Transcreva o WAV da narração ou use `durationFrames`. |
+| `audio.narration.transcript_mismatch` | A transcrição não é a vinculada à narração; `expected` traz a correta. |
+| `audio.narration.transcript_not_found` | Revisão de transcrição indisponível. Transcreva o áudio da narração. |
+| `audio.narration.transcript_hash_mismatch` | Hash diferente do registrado; `expected` traz o hash. Releia a transcrição e confira os índices. |
+| `audio.narration.transcript_incompatible` | Transcrição sem palavras com tempo. |
+| `audio.narration.words_after_end` | Alguma palavra termina depois do fim; `expected` é o total mínimo de quadros. |
+| `audio.narration.trailing_cut` (aviso) | Só o silêncio final do áudio passa do fim e será cortado. |
+| `text.reading_speed` (aviso) | Mais de 10 palavras por segundo nos `text` e `richText` (com defaults, separados por espaço) de uma cena de template (`…/props`) ou de uma camada (`…/layers/j/props`). |
+
+As checagens da narração param na primeira falha, nesta ordem: `not_found`,
+`transcript_missing`, `transcript_mismatch`, `transcript_not_found`,
+`transcript_hash_mismatch`, `transcript_incompatible`. Corrija uma e valide de
+novo para ver a seguinte.
+
+Os códigos `manifest.*` descrevem defeitos do manifesto gerado pelo pacote, não
+do documento, e os códigos `lint.*` vêm do lint de layout que roda no navegador.

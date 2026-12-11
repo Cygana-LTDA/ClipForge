@@ -1,0 +1,47 @@
+{
+  "document": "template-and-layers.json",
+  "context": "../../context/default.context.json",
+  "note": "Cena de template e cena de camadas; z, faixa de quadros relativa à cena e transição explícita.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 180,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "props": {
+          "align": "left",
+          "background": "#101820",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 60,
+        "endFrame": 180,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "color": "bg"
+            }
+          },
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "props": {
+              "align": "center",
+              "color": "data.cyan",
+              "size": 96,
+              "text": "Ouça.",
+              "x": 540,
+              "y": 960
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

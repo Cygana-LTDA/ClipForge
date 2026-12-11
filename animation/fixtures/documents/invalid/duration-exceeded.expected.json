@@ -1,0 +1,13 @@
+{
+  "document": "duration-exceeded.json",
+  "context": "../../context/default.context.json",
+  "note": "5401 quadros passam do limite de 180 s.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.duration_exceeded",
+      "path": "/scenes"
+    }
+  ]
+}

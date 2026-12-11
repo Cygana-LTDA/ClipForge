@@ -1,0 +1,18 @@
+{
+  "document": "audio-unknown-sibling-keeps-narration.json",
+  "context": "../../context/default.context.json",
+  "note": "music é reportada, mas a narração continua válida: a cena por palavras ainda é conferida.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/music"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.word_out_of_range",
+      "path": "/scenes/0/timing/wordEnd"
+    }
+  ]
+}

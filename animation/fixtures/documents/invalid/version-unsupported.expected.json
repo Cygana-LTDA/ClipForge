@@ -1,0 +1,13 @@
+{
+  "document": "version-unsupported.json",
+  "context": "../../context/default.context.json",
+  "note": "Só a v1 existe.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.version_unsupported",
+      "path": "/version"
+    }
+  ]
+}

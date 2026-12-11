@@ -1,0 +1,12 @@
+{
+  "manifest": "brand-missing-base-token.json",
+  "note": "Toda marca precisa dos tokens base de cor.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.brand_invalid",
+      "path": "/brands/0/colors"
+    }
+  ]
+}

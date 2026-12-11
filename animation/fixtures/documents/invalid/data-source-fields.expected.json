@@ -1,0 +1,23 @@
+{
+  "document": "data-source-fields.json",
+  "context": "../../context/default.context.json",
+  "note": "Publicador obrigatório, URL http(s) e data de calendário válida.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/data/0/source/publisher"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/data/0/source/url"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/data/0/source/accessedAt"
+    }
+  ]
+}

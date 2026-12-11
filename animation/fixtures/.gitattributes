@@ -1,0 +1,4 @@
+# Fixture bytes are compared and hashed (transcript contentHash, documentSha256 in
+# render-input examples). Line-ending conversion would change the hashes on Windows
+# checkouts with core.autocrlf=true, so every file here is stored and checked out as-is.
+* -text

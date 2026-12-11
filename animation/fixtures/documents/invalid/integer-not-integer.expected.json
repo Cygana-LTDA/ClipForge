@@ -1,0 +1,13 @@
+{
+  "document": "integer-not-integer.json",
+  "context": "../../context/default.context.json",
+  "note": "2.5 não é inteiro.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.integer.not_integer",
+      "path": "/scenes/0/props/count"
+    }
+  ]
+}

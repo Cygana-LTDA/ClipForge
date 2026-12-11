@@ -1,0 +1,9 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": []
+}

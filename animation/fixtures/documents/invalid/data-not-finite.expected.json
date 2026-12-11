@@ -1,0 +1,13 @@
+{
+  "document": "data-not-finite.json",
+  "context": "../../context/default.context.json",
+  "note": "1e400 estoura o double: rejeitado, nunca vira Infinity.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/data/0/points/1/1"
+    }
+  ]
+}

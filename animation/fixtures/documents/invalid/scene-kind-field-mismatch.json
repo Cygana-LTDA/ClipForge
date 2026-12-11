@@ -1,0 +1,50 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Template com camadas",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 30
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "layers": []
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Camadas com props",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ],
+      "props": {}
+    }
+  ]
+}

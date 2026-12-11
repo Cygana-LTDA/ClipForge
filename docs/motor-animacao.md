@@ -24,7 +24,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 | Fase | Situação | Observação |
 |---|---|---|
 | F0 — Medições de render e voz | em andamento | Render concluído em 10/12/2026 (`skills/clipforge-animation-benchmarks/references/render-results.md`); voz em medição |
-| F1 — Fundação | não iniciada | depende de F0 (render) |
+| F1 — Fundação | concluída | 11/12/2026: contratos v1, Core, pacote `animation/`, renderer, API e Skill `clipforge-animation-engine`; validação completa do `AGENTS.md` e E2E com render real passando |
 | F2 — Primeira peça: DataSound | não iniciada | depende de F1 |
 | F3 — Studio | não iniciada | depende de F1; pode correr junto com F2 |
 | F4 — Voz e legendas | não iniciada | depende de F0 (voz) e F1 |
@@ -978,6 +978,17 @@ Acrescente as decisões das fases aqui, com data.
 | 10/12/2026 | Quadro opaco em JPEG q92 (mesmo custo do q80, SSIM do pior recorte de texto 0,987/0,971); PNG com `optimizeForSpeed` só com alpha | F0 render |
 | 10/12/2026 | 5 workers (124 fps somados em cena típica e 67 em cena pesada, cerca de 3× a estimativa; o gargalo é a CPU) | F0 render |
 | 10/12/2026 | Encoder: `h264_amf` no rascunho **e na entrega** (VMAF igual ou maior que o `libx264 slow` no mesmo bitrate, sem disputar CPU com os workers); `libx264 slow` fica como alternativa e como caminho sem GPU AMD. As tags BT.709 exigem `setparams` no FFmpeg 9. Teste de 10 min com 5 sessões AMF sem travamento | F0 render; entrega confirmada pelo usuário |
+| 10/12/2026 | Nome do módulo e do contrato mantidos: módulo Animation (`/animation`) e `clipforge.animation-document` | Orquestração da F1 |
+| 11/12/2026 | Contratos v1 fechados: `clipforge.animation-document`, `clipforge.animation-manifest` e `clipforge.animation-render-input`, com catálogo de erros comum ao C# e ao TS (`docs/index.html#motor-animacao`) | F1 |
+| 11/12/2026 | Limites do documento: até 120 cenas, 32 camadas por cena, 32 séries de 2 a 2000 pontos, 2 MiB; acima de 5400 quadros (180 s) é erro e acima de 2700 (90 s) é aviso | F1 |
+| 11/12/2026 | Texto mínimo de 24 px e traço mínimo de 3 px em 1080×1920 (bloqueiam); contraste e flash ficam para a F2 | F1 |
+| 11/12/2026 | Entrega em `h264_amf` com `-b:v 14M -maxrate 16M -bufsize 32M`; conferir na F2 com a peça real (na cena pesada da F0 o x264 crf18 usou ~17 Mbps) | F1 |
+| 11/12/2026 | `audio.music` e `audio.sonify` ficam fora da v1 do documento e entram na F2 numa v2 com leitura da v1 | F1 |
+| 11/12/2026 | Camada referencia o elemento por `{ id, version }`, como o template; o manifesto ganha a regra de duração `range` (`minFrames`/`maxFrames`) | F1 |
+| 11/12/2026 | Render duplo idêntico: mesma revisão, perfil, plano e ambiente geram o mesmo `frame-hashes.json` (SHA-256 de cada captura antes do FFmpeg); entre planos diferentes, PSNR ≥ 60 dB por quadro. Plano estático: chunk k no worker k mod W, página nova por chunk | F1 |
+| 11/12/2026 | O renderer nunca promove o vídeo: grava o parcial e informa o probe; a API confere com ffprobe e promove. `runtime.bundleSha256` é o SHA-256 de `dist/runtime/runtime.js` e o renderer recusa bundle divergente (`render.bundle_mismatch`) | F1 |
+| 11/12/2026 | Checagens da narração na ordem `not_found` → `transcript_missing` → `transcript_mismatch` → `transcript_not_found` → `transcript_hash_mismatch` → `transcript_incompatible` | F1 |
+| 11/12/2026 | Revisões do motor guardadas em arquivos em `data/animation` (sem tabelas novas no SQLite); o `HeavyWorkGate` passou a ter peso e o render de animação ocupa as duas vagas, mantendo a reserva da transcrição | F1 |
 
 ## 12. Pendências
 
@@ -988,7 +999,6 @@ Acrescente as decisões das fases aqui, com data.
   Decidir na F2.
 - **Fonte manuscrita:** qual fonte local com licença livre usar na Lousa dev.
   Decidir na F5.
-- **Nome final do módulo e do contrato.** Decidir na F1.
 - **Sonify:** confirmar ouvindo os vídeos de referência se o tom acompanha o
   valor. Decidir na F2.
 

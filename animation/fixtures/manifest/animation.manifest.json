@@ -1,0 +1,526 @@
+{
+  "contract": "clipforge.animation-manifest",
+  "version": 1,
+  "package": {
+    "name": "clipforge-animation",
+    "version": "0.1.0"
+  },
+  "runtime": {
+    "contractVersion": 1
+  },
+  "brands": [
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "colors": {
+        "bg": "#0A0A0A",
+        "fg": "#FFFFFF",
+        "accent": "#BE1622",
+        "muted": "#8A8A8A",
+        "accentHi": "#EB7B88",
+        "accentLight": "#F1A3AC",
+        "problem": "#0078D7",
+        "data.cyan": "#00E5FF"
+      },
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "test-missing-font",
+      "name": "Teste: fonte fora do contexto",
+      "colors": {
+        "bg": "#000000",
+        "fg": "#FFFFFF",
+        "accent": "#FFD400",
+        "muted": "#7A7A7A"
+      },
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Missing Sans",
+          "file": "skills/clipforge-vertical-ad/brands/test-missing/fonts/MissingSans-VF.ttf",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "basic.title-card",
+      "version": 1,
+      "name": "Cartão de título",
+      "description": "Título centralizado sobre fundo sólido. Template trivial da F1.",
+      "category": "basic",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 15,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80,
+          "maxLines": 3,
+          "label": "Título"
+        },
+        "background": {
+          "type": "color",
+          "required": false,
+          "default": "bg",
+          "label": "Fundo"
+        },
+        "textColor": {
+          "type": "color",
+          "required": false,
+          "default": "fg",
+          "label": "Cor do texto"
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
+          "label": "Alinhamento"
+        }
+      }
+    },
+    {
+      "id": "test.all-props",
+      "version": 1,
+      "name": "Teste: todos os tipos de prop",
+      "description": "Entrada só de fixture: exercita cada tipo da linguagem de props.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "heading": {
+          "type": "text",
+          "required": true,
+          "maxChars": 40,
+          "maxLines": 2
+        },
+        "body": {
+          "type": "richText",
+          "required": false,
+          "maxChars": 120,
+          "maxLines": 3,
+          "maxKeywords": 2
+        },
+        "opacity": {
+          "type": "number",
+          "required": false,
+          "default": 1,
+          "min": 0,
+          "max": 1
+        },
+        "count": {
+          "type": "integer",
+          "required": false,
+          "default": 3,
+          "min": 1,
+          "max": 10
+        },
+        "loop": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "accent": {
+          "type": "color",
+          "required": false,
+          "default": "accent"
+        },
+        "image": {
+          "type": "asset",
+          "required": false,
+          "kinds": [
+            "image"
+          ]
+        },
+        "series": {
+          "type": "dataRef",
+          "required": false
+        },
+        "tags": {
+          "type": "list",
+          "required": false,
+          "default": [],
+          "min": 0,
+          "max": 4,
+          "of": {
+            "type": "text",
+            "maxChars": 20,
+            "maxLines": 1
+          }
+        },
+        "badge": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "label": {
+              "type": "text",
+              "required": true,
+              "maxChars": 12,
+              "maxLines": 1
+            },
+            "value": {
+              "type": "integer",
+              "required": false,
+              "default": 0,
+              "min": 0,
+              "max": 999
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "test.per-item",
+      "version": 1,
+      "name": "Teste: duração por item",
+      "description": "Entrada só de fixture: duração proporcional ao número de métricas, como o DataSound.",
+      "category": "test",
+      "durationRule": {
+        "kind": "perItem",
+        "itemsProp": "metrics",
+        "minFramesPerItem": 60,
+        "maxFramesPerItem": 180
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "metrics": {
+          "type": "list",
+          "required": true,
+          "min": 1,
+          "max": 7,
+          "of": {
+            "type": "object",
+            "fields": {
+              "title": {
+                "type": "text",
+                "required": true,
+                "maxChars": 40,
+                "maxLines": 1
+              },
+              "series": {
+                "type": "dataRef",
+                "required": true
+              },
+              "color": {
+                "type": "color",
+                "required": false,
+                "default": "accent"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "test.fixed",
+      "version": 1,
+      "name": "Teste: duração fixa",
+      "description": "Entrada só de fixture: exige exatamente 90 quadros.",
+      "category": "test",
+      "durationRule": {
+        "kind": "fixed",
+        "frames": 90
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "label": {
+          "type": "text",
+          "required": false,
+          "default": "Fim",
+          "maxChars": 20,
+          "maxLines": 1
+        }
+      }
+    },
+    {
+      "id": "test.from-words",
+      "version": 1,
+      "name": "Teste: duração pelas palavras",
+      "description": "Entrada só de fixture: a cena precisa de timing por palavras.",
+      "category": "test",
+      "durationRule": {
+        "kind": "fromWords"
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "emphasis": {
+          "type": "color",
+          "required": false,
+          "default": "accent"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "basic.solid",
+      "version": 1,
+      "name": "Fundo sólido",
+      "description": "Preenche o quadro com uma cor.",
+      "category": "background",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "color": {
+          "type": "color",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "basic.text",
+      "version": 1,
+      "name": "Texto",
+      "description": "Bloco de texto posicionado pelo centro.",
+      "category": "text",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "text": {
+          "type": "text",
+          "required": true,
+          "maxChars": 200,
+          "maxLines": 6
+        },
+        "x": {
+          "type": "integer",
+          "required": false,
+          "default": 540,
+          "min": 0,
+          "max": 1080
+        },
+        "y": {
+          "type": "integer",
+          "required": false,
+          "default": 960,
+          "min": 0,
+          "max": 1920
+        },
+        "size": {
+          "type": "integer",
+          "required": false,
+          "default": 72,
+          "min": 24,
+          "max": 400
+        },
+        "color": {
+          "type": "color",
+          "required": false,
+          "default": "fg"
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "test.image",
+      "version": 1,
+      "name": "Teste: imagem",
+      "description": "Entrada só de fixture: imagem do store do projeto.",
+      "category": "media",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "asset": {
+          "type": "asset",
+          "required": true,
+          "kinds": [
+            "image"
+          ]
+        },
+        "fit": {
+          "type": "enum",
+          "required": false,
+          "default": "cover",
+          "values": [
+            "cover",
+            "contain"
+          ]
+        }
+      }
+    },
+    {
+      "id": "test.square-only",
+      "version": 1,
+      "name": "Teste: só quadrado",
+      "description": "Entrada só de fixture: aceita apenas 1080 × 1080.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1080
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "color": {
+          "type": "color",
+          "required": true
+        }
+      }
+    }
+  ]
+}

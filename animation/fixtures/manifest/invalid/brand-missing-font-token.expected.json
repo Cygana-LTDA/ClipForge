@@ -1,0 +1,12 @@
+{
+  "manifest": "brand-missing-font-token.json",
+  "note": "Toda marca precisa das fontes display e body.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.brand_invalid",
+      "path": "/brands/0/fonts"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "layer-outside-scene.json",
+  "context": "../../context/default.context.json",
+  "note": "endFrame além da duração da cena.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "layer.outside_scene",
+      "path": "/scenes/0/layers/0/endFrame"
+    }
+  ]
+}

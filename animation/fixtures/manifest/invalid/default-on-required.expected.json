@@ -1,0 +1,12 @@
+{
+  "manifest": "default-on-required.json",
+  "note": "Prop obrigatória não pode ter default.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.default_invalid",
+      "path": "/templates/0/props/title/default"
+    }
+  ]
+}

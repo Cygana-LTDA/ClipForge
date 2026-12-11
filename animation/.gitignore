@@ -1,0 +1,5 @@
+# Build outputs of this package: `npm run build` regenerates them
+# deterministically from src/. The API and the renderer consume dist/ from a
+# local build, never from Git. Anchored so it does not hide other folders.
+/dist/
+node_modules/

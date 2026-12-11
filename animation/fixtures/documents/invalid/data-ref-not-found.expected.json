@@ -1,0 +1,13 @@
+{
+  "document": "data-ref-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Série inexistente em data[].",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.data_ref.not_found",
+      "path": "/scenes/0/props/series"
+    }
+  ]
+}

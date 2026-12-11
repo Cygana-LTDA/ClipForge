@@ -1,0 +1,449 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Camadas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000013",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000014",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000015",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000016",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000017",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000018",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000019",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000020",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000021",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000022",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000023",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000024",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000025",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000026",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000027",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000028",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000029",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000030",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000031",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000032",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000033",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    }
+  ]
+}

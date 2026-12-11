@@ -1,0 +1,18 @@
+{
+  "document": "scene-kind-field-mismatch.json",
+  "context": "../../context/default.context.json",
+  "note": "Campos de template e de camadas não se misturam.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.kind_field_mismatch",
+      "path": "/scenes/0/layers"
+    },
+    {
+      "severity": "error",
+      "code": "scene.kind_field_mismatch",
+      "path": "/scenes/1/props"
+    }
+  ]
+}

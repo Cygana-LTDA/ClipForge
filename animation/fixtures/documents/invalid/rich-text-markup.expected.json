@@ -1,0 +1,13 @@
+{
+  "document": "rich-text-markup.json",
+  "context": "../../context/default.context.json",
+  "note": "[[ sem fechamento.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.rich_text.markup",
+      "path": "/scenes/0/props/body"
+    }
+  ]
+}

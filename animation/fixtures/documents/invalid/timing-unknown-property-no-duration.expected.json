@@ -1,0 +1,18 @@
+{
+  "document": "timing-unknown-property-no-duration.json",
+  "context": "../../context/default.context.json",
+  "note": "Propriedade desconhecida em timing deixa a cena sem duração: a regra fixed de A não é conferida e B não serve de referência para a ordem de C.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/0/timing/extra"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/1/timing/foo"
+    }
+  ]
+}

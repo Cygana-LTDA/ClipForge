@@ -1,0 +1,29 @@
+{
+  "document": "data-unused-warning.json",
+  "context": "../../context/default.context.json",
+  "note": "Série sem referência gera aviso.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "data.unused",
+      "path": "/data/0"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ]
+  }
+}

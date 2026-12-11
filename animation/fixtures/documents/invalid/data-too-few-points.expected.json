@@ -1,0 +1,13 @@
+{
+  "document": "data-too-few-points.json",
+  "context": "../../context/default.context.json",
+  "note": "De 2 a 2000 pontos.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/data/0/points"
+    }
+  ]
+}

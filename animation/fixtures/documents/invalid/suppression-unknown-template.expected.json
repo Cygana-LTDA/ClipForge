@@ -1,0 +1,13 @@
+{
+  "document": "suppression-unknown-template.json",
+  "context": "../../context/default.context.json",
+  "note": "Template desconhecido suprime a validação das props e da regra de duração.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "template.not_found",
+      "path": "/scenes/0/template/id"
+    }
+  ]
+}

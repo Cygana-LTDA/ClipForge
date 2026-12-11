@@ -1,0 +1,13 @@
+{
+  "document": "brand-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Marca fora do manifesto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "brand.not_found",
+      "path": "/brand"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "manifest": "duplicate-font-token.json",
+  "note": "Token de fonte repetido na mesma marca, mesmo com outro erro na fonte repetida.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/brands/0/fonts/2/token"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/brands/0/fonts/2/style"
+    }
+  ]
+}

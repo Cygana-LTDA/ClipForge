@@ -1,0 +1,13 @@
+{
+  "document": "number-out-of-range.json",
+  "context": "../../context/default.context.json",
+  "note": "opacity de 0 a 1.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.number.out_of_range",
+      "path": "/scenes/0/props/opacity"
+    }
+  ]
+}

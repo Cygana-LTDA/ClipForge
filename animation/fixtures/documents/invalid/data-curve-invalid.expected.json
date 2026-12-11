@@ -1,0 +1,13 @@
+{
+  "document": "data-curve-invalid.json",
+  "context": "../../context/default.context.json",
+  "note": "Curva linear ou step.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/data/0/curve"
+    }
+  ]
+}

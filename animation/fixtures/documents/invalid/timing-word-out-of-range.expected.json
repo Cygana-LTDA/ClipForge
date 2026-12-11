@@ -1,0 +1,13 @@
+{
+  "document": "timing-word-out-of-range.json",
+  "context": "../../context/default.context.json",
+  "note": "A revisão tem palavras 0 a 18.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.word_out_of_range",
+      "path": "/scenes/0/timing/wordEnd"
+    }
+  ]
+}

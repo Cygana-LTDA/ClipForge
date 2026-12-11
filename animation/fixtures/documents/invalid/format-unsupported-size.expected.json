@@ -1,0 +1,18 @@
+{
+  "document": "format-unsupported-size.json",
+  "context": "../../context/default.context.json",
+  "note": "O documento é sempre 1080 × 1920; o rascunho escala no render.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/width"
+    },
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/height"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "too-many-layers.json",
+  "context": "../../context/default.context.json",
+  "note": "Até 32 camadas por cena.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/scenes/0/layers"
+    }
+  ]
+}

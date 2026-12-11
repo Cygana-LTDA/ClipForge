@@ -1,0 +1,219 @@
+{
+  "contract": "clipforge.animation-render-input",
+  "version": 1,
+  "jobId": "f3000000-0000-4000-8000-000000000001",
+  "projectId": "f1000000-0000-4000-8000-000000000001",
+  "revisionId": "f2000000-0000-4000-8000-000000000001",
+  "profile": "draft",
+  "composition": {
+    "contract": "clipforge.animation-document",
+    "version": 1,
+    "revisionId": "f2000000-0000-4000-8000-000000000001",
+    "documentSha256": "f97c8aa93dea917606d412421eae826841486f0e80774563a1f77fa95915acb3",
+    "manifestSha256": "70ca4ddcaee621214e0163975fcf2bdaddacacd9312b36bbdf7a26734f4995df",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationFrames": 3000,
+    "brand": "pixel",
+    "narration": null,
+    "words": null,
+    "data": [],
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "name": "Parte 1",
+        "kind": "layers",
+        "startFrame": 0,
+        "endFrame": 1500,
+        "durationFrames": 1500,
+        "timing": {
+          "durationFrames": 1500
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "element": {
+              "id": "basic.solid",
+              "version": 1
+            },
+            "startFrame": 0,
+            "endFrame": 1500,
+            "z": 0,
+            "props": {
+              "color": "bg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "name": "Parte 2",
+        "kind": "layers",
+        "startFrame": 1500,
+        "endFrame": 3000,
+        "durationFrames": 1500,
+        "timing": {
+          "durationFrames": 1500
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "element": {
+              "id": "basic.solid",
+              "version": 1
+            },
+            "startFrame": 0,
+            "endFrame": 1500,
+            "z": 0,
+            "props": {
+              "color": "accent"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "entry": "C:/ClipForge/animation/dist/runtime/index.html",
+    "bundleSha256": "9b2f8c1d0e3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e"
+  },
+  "browser": {
+    "executablePath": "C:/Users/user/.cache/clipforge/chrome-headless-shell/159.0.8154.59/chrome-headless-shell-win64/chrome-headless-shell.exe",
+    "version": "159.0.8154.59",
+    "sha256": "27323491c002802d135d847f02f240c1b6f666aa12a0067f6631ff4e7787adc4",
+    "gpu": {
+      "mode": "gpu",
+      "adapterLuid": "0,85225",
+      "expectedAdapter": "Radeon RX 9060 XT"
+    }
+  },
+  "ffmpeg": {
+    "executablePath": "C:/ffmpeg/bin/ffmpeg.exe"
+  },
+  "fonts": [
+    {
+      "token": "display",
+      "family": "Exo 2",
+      "path": "C:/ClipForge/skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+      "weight": {
+        "min": 100,
+        "max": 900
+      },
+      "style": "normal"
+    },
+    {
+      "token": "body",
+      "family": "Exo 2",
+      "path": "C:/ClipForge/skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+      "weight": {
+        "min": 100,
+        "max": 900
+      },
+      "style": "normal"
+    }
+  ],
+  "assets": [],
+  "allowedRoots": [
+    "C:/ClipForge/animation/dist/runtime",
+    "C:/ClipForge/skills/clipforge-vertical-ad/brands",
+    "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/assets"
+  ],
+  "workDir": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000001/work",
+  "capture": {
+    "method": "beginFrame",
+    "fallback": "captureScreenshot",
+    "format": "jpeg",
+    "quality": 92,
+    "deviceScaleFactor": 0.6666667,
+    "outputWidth": 720,
+    "outputHeight": 1280
+  },
+  "plan": {
+    "workers": 5,
+    "chunkFrames": 300,
+    "chunks": [
+      {
+        "index": 0,
+        "startFrame": 0,
+        "endFrame": 300,
+        "worker": 0
+      },
+      {
+        "index": 1,
+        "startFrame": 300,
+        "endFrame": 600,
+        "worker": 1
+      },
+      {
+        "index": 2,
+        "startFrame": 600,
+        "endFrame": 900,
+        "worker": 2
+      },
+      {
+        "index": 3,
+        "startFrame": 900,
+        "endFrame": 1200,
+        "worker": 3
+      },
+      {
+        "index": 4,
+        "startFrame": 1200,
+        "endFrame": 1500,
+        "worker": 4
+      },
+      {
+        "index": 5,
+        "startFrame": 1500,
+        "endFrame": 1800,
+        "worker": 0
+      },
+      {
+        "index": 6,
+        "startFrame": 1800,
+        "endFrame": 2100,
+        "worker": 1
+      },
+      {
+        "index": 7,
+        "startFrame": 2100,
+        "endFrame": 2400,
+        "worker": 2
+      },
+      {
+        "index": 8,
+        "startFrame": 2400,
+        "endFrame": 2700,
+        "worker": 3
+      },
+      {
+        "index": 9,
+        "startFrame": 2700,
+        "endFrame": 3000,
+        "worker": 4
+      }
+    ]
+  },
+  "encoder": {
+    "preference": [
+      "h264_amf",
+      "libx264"
+    ]
+  },
+  "audio": null,
+  "output": {
+    "partialPath": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000001/work/partial.mp4",
+    "finalPath": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000001/animation.mp4",
+    "frameHashesPath": "C:/ClipForge/data/animation/renders/f3000000-0000-4000-8000-000000000001/work/frame-hashes.json"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "document": "data-not-array-suppresses-data-ref.json",
+  "context": "../../context/default.context.json",
+  "note": "data que não é lista suprime a checagem de dataRef.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/data"
+    }
+  ]
+}

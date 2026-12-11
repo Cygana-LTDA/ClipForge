@@ -1,0 +1,18 @@
+{
+  "document": "missing-root-fields.json",
+  "context": "../../context/default.context.json",
+  "note": "Campos obrigatórios ausentes.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/brand"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/fps"
+    }
+  ]
+}

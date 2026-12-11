@@ -1,0 +1,23 @@
+{
+  "document": "timing-after-unknown-duration.json",
+  "context": "../../context/default.context.json",
+  "note": "A cena A não tem duração: B e E (por palavras) ficam sem início nem duração, sem erro próprio e sem reancorar. C e D têm durationFrames, então a regra de duração e o fim das camadas continuam conferidos. Sem total, não há duration_exceeded nem words_after_end.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/0/timing/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "duration_rule.violation",
+      "path": "/scenes/2/timing/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "layer.outside_scene",
+      "path": "/scenes/3/layers/0/endFrame"
+    }
+  ]
+}

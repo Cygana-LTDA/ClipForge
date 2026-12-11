@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ClipForge renderer stub host</title>
+<!-- Test double of the runtime bundle (window.__clipforge contract v1) used by
+     the renderer integration test. Not product code: the real host page is the
+     animation/ package build, passed in runtime.entry. -->
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  #stage { position: absolute; inset: 0; }
+  .box { position: absolute; width: 160px; height: 160px; border-radius: 24px; }
+  #label { position: absolute; left: 80px; right: 80px; top: 820px; text-align: center; color: #fff; font-size: 120px; line-height: 1.1; }
+  #sub { position: absolute; left: 80px; right: 80px; top: 1100px; text-align: center; font-size: 56px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+</body>
+</html>

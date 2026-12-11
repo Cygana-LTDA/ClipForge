@@ -1,0 +1,13 @@
+{
+  "document": "contract-unsupported.json",
+  "context": "../../context/default.context.json",
+  "note": "Contrato errado interrompe a validação.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.contract_unsupported",
+      "path": "/contract"
+    }
+  ]
+}

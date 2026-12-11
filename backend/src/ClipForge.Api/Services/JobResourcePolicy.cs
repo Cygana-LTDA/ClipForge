@@ -23,6 +23,14 @@ public sealed record JobQueueOptions
 /// speech job reserves one slot, so continuous renders cannot starve it.
 /// Whisper and Kokoro share one reservation because both load large models.
 /// </summary>
+/// <remarks>
+/// An animation render (<see cref="JobKinds.AnimationRender"/>) runs five headless-shell workers plus FFmpeg and
+/// saturates the CPU, so it takes every slot (docs/motor-animacao.md §6.7): it never runs beside another render or a
+/// transcription. The speech reservation still wins: a waiting transcription blocks a new animation render and gets
+/// the first slot an animation releases. A waiting animation render is not overtaken by single-slot renders (they
+/// would otherwise keep one slot busy forever and starve it); the slot freed meanwhile stays empty until the other
+/// render finishes. Every other kind keeps its previous weight of one slot.
+/// </remarks>
 public sealed class HeavyWorkGate
 {
     private readonly object _sync = new();
@@ -41,7 +49,7 @@ public sealed class HeavyWorkGate
         // so it takes a render slot: it never runs beside two renders and still yields to a waiting transcription.
         if (kind is JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview)
             kind = JobKinds.Render;
-        if (kind is not (JobKinds.Render or JobKinds.Transcribe))
+        if (kind is not (JobKinds.Render or JobKinds.Transcribe or JobKinds.AnimationRender))
             return Task.FromResult<IDisposable>(NoopLease.Instance);
 
         lock (_sync)
@@ -60,16 +68,20 @@ public sealed class HeavyWorkGate
         }
     }
 
+    /// <summary>Occupied render slots (an animation render counts every slot), running transcriptions and waiters.</summary>
     public (int Renders, int Transcriptions, int Waiting) Snapshot()
     {
         lock (_sync) return (_activeRenders, _activeTranscriptions, _waiters.Count);
     }
 
+    /// <summary>Slots a lease of <paramref name="kind"/> occupies: all of them for an animation render, one otherwise.</summary>
+    private int Weight(string kind) => kind == JobKinds.AnimationRender ? _slots : 1;
+
     private bool CanGrantImmediately(string kind)
     {
-        if (_activeRenders + _activeTranscriptions >= _slots) return false;
+        if (_activeRenders + _activeTranscriptions + Weight(kind) > _slots) return false;
         if (kind == "transcribe") return _activeTranscriptions == 0;
-        return !_waiters.Any(waiter => waiter.Kind == "transcribe");
+        return !_waiters.Any(waiter => waiter.Kind is "transcribe" or JobKinds.AnimationRender);
     }
 
     private void Release(string kind)
@@ -78,7 +90,7 @@ public sealed class HeavyWorkGate
         lock (_sync)
         {
             if (kind == "transcribe") _activeTranscriptions--;
-            else _activeRenders--;
+            else _activeRenders -= Weight(kind);
             GrantWaiters(granted);
         }
         Complete(granted);
@@ -86,19 +98,23 @@ public sealed class HeavyWorkGate
 
     private void Cancel(Waiter waiter, CancellationToken token)
     {
+        List<Waiter> granted = [];
         lock (_sync)
         {
             if (waiter.Node?.List is null) return;
             _waiters.Remove(waiter.Node);
             waiter.Node = null;
+            // A cancelled animation render may have been holding back renders behind it while a slot was free.
+            GrantWaiters(granted);
         }
         waiter.Completion.TrySetCanceled(token);
         waiter.Cancellation.Dispose();
+        Complete(granted);
     }
 
     private void GrantWaiters(List<Waiter> granted)
     {
-        while (_activeRenders + _activeTranscriptions < _slots && _waiters.Count > 0)
+        while (_waiters.Count > 0)
         {
             var node = _waiters.First;
             if (_activeTranscriptions == 0)
@@ -109,6 +125,8 @@ public sealed class HeavyWorkGate
             if (node is null) break;
             var waiter = node.Value;
             if (waiter.Kind == "transcribe" && _activeTranscriptions > 0) break;
+            // Strict order: a waiter that does not fit (an animation render needs every slot) keeps the ones behind it waiting.
+            if (_activeRenders + _activeTranscriptions + Weight(waiter.Kind) > _slots) break;
             _waiters.Remove(node);
             waiter.Node = null;
             Activate(waiter.Kind);
@@ -119,7 +137,7 @@ public sealed class HeavyWorkGate
     private void Activate(string kind)
     {
         if (kind == "transcribe") _activeTranscriptions++;
-        else _activeRenders++;
+        else _activeRenders += Weight(kind);
     }
 
     private void Complete(IEnumerable<Waiter> waiters)

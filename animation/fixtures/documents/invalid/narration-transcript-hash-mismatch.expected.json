@@ -1,0 +1,13 @@
+{
+  "document": "narration-transcript-hash-mismatch.json",
+  "context": "../../context/default.context.json",
+  "note": "Hash diferente do registrado na revisão.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_hash_mismatch",
+      "path": "/audio/narration/transcriptContentHash"
+    }
+  ]
+}

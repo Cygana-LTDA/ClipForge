@@ -1,0 +1,13 @@
+{
+  "document": "duration-rule-fixed.json",
+  "context": "../../context/default.context.json",
+  "note": "fixed exige 90.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "duration_rule.violation",
+      "path": "/scenes/0/timing/durationFrames"
+    }
+  ]
+}

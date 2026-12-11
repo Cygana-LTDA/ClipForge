@@ -1,0 +1,40 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "scene-1",
+      "name": "Um",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 30
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "name": "Dois",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 30
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    }
+  ]
+}

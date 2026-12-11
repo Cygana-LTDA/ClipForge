@@ -1,0 +1,13 @@
+{
+  "document": "template-version-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Versão inexistente do template.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "template.version_not_found",
+      "path": "/scenes/0/template/version"
+    }
+  ]
+}

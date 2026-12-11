@@ -1,0 +1,38 @@
+{
+  "document": "unicode-text-limits.json",
+  "context": "../../context/default.context.json",
+  "note": "maxChars conta code points (80 emojis = 80) e ignora a marcação [[ ]] do richText.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 180,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊🔊"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 90,
+        "endFrame": 180,
+        "props": {
+          "accent": "accent",
+          "align": "center",
+          "body": "[[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]",
+          "count": 3,
+          "heading": "Limites",
+          "loop": false,
+          "opacity": 1,
+          "tags": []
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "document": "object-field-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "Campos de object validados como props.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.required",
+      "path": "/scenes/0/props/badge/label"
+    },
+    {
+      "severity": "error",
+      "code": "props.unknown",
+      "path": "/scenes/0/props/badge/extra"
+    }
+  ]
+}

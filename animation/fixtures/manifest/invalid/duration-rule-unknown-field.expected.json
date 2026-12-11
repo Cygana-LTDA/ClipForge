@@ -1,0 +1,12 @@
+{
+  "manifest": "duration-rule-unknown-field.json",
+  "note": "Campo de outro tipo de durationRule: tudo dentro da regra é duration_rule_invalid.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duration_rule_invalid",
+      "path": "/templates/0/durationRule/frames"
+    }
+  ]
+}

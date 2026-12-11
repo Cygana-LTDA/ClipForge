@@ -1,0 +1,81 @@
+# Fixtures dos contratos do motor de animação
+
+Fixtures compartilhadas de `clipforge.animation-document` v1,
+`clipforge.animation-manifest` v1 e `clipforge.animation-render-input` v1. A
+especificação normativa está em `docs/index.html`, seção "Contratos
+versionados › Motor de animação".
+
+**O validador em C# (`ClipForge.Core`) e o validador em TypeScript (pacote
+`animation/`) precisam passar em todas estas fixtures**, com o mesmo resultado.
+Uma divergência entre os dois é um defeito, mesmo que um deles "pareça certo".
+Não altere uma fixture para fazer um teste passar: mude a especificação primeiro
+e atualize as fixtures e os dois validadores juntos.
+
+## Estrutura
+
+| Pasta | Conteúdo |
+|---|---|
+| `manifest/animation.manifest.json` | Manifesto de teste: marcas `pixel` e `test-missing-font`, o template trivial `basic.title-card` v1, entradas `test.*` que exercitam cada tipo de prop e cada `durationRule`, e os elementos `basic.solid`, `basic.text`, `test.image` e `test.square-only`. |
+| `manifest/invalid/` | Manifestos inválidos, cada um com `*.expected.json`. |
+| `context/default.context.json` | Contexto de validação usado por todas as fixtures de documento. |
+| `transcripts/` | Revisão de transcrição de teste: o JSON bruto do worker (`narration-short.whisper.json`), o snapshot que o Core recebe (`narration-short.snapshot.json`) e um snapshot legado sem palavras. |
+| `documents/valid/` | Documentos válidos. O `*.expected.json` traz os avisos e a resolução esperada. |
+| `documents/invalid/` | Documentos inválidos. O `*.expected.json` traz os erros esperados. |
+| `render-input/` | Um exemplo válido de entrada do renderer por perfil: `draft.json`, `delivery.json` e `frame.json`. |
+
+## Como o harness roda uma fixture de documento
+
+1. Leia o `*.expected.json`. `document` é o arquivo do documento e `context` é o
+   contexto, ambos relativos ao próprio `*.expected.json`.
+2. Carregue o contexto. `manifestFile` e `transcriptFiles` são relativos ao
+   arquivo de contexto. Os demais campos (`narrations`, `assets`, `fonts`) vêm
+   embutidos. Esse arquivo é um formato do harness, não um contrato público; a
+   API monta o mesmo contexto a partir do banco e do disco.
+3. Leia o documento como **texto UTF-8** e chame a entrada por texto do
+   validador. Várias fixtures dependem do texto bruto: `json-invalid`,
+   `json-duplicate-key` e `data-not-finite` (`1e400`, que o `JSON.parse` do
+   JavaScript transforma em `Infinity` e o `JsonElement.TryGetDouble` do .NET
+   recusa; os dois precisam devolver `number.not_finite`).
+4. Compare `issues` como **conjunto** de trios `(severity, code, path)`. A ordem
+   não é comparada. `message`, `expected`, `actual` e `hint` também não, mas
+   precisam existir quando a especificação pede. Erro ou aviso a mais é falha.
+5. `valid` precisa ser igual a "nenhuma issue com `severity: "error"`".
+6. Nos documentos válidos, `resolved` é uma projeção da composição resolvida:
+   `durationFrames` e, por cena, `id`, `startFrame`, `endFrame` e as `props`
+   com os defaults aplicados (cena de template) ou `layers[].id` e
+   `layers[].props` (cena de camadas). Compare `props` por igualdade de valor
+   JSON; a ordem das chaves não importa. O documento armazenado continua como
+   foi escrito: os defaults só aparecem na composição.
+
+As fixtures de manifesto (`manifest/invalid/*.expected.json`) seguem as mesmas
+regras, com `manifest` no lugar de `document` e sem contexto. O manifesto de
+teste (`manifest/animation.manifest.json`) precisa validar sem issues.
+
+As entradas de `render-input/` precisam passar na validação de entrada do
+renderer (saída 2 quando falham). Os hashes de runtime, narração e asset
+nesses exemplos são ilustrativos; `documentSha256` e `manifestSha256` são os
+SHA-256 reais dos arquivos de fixture correspondentes.
+
+## Dados de referência
+
+- Transcrição `d1000000-0000-4000-8000-000000000001`: 19 palavras (índices 0 a
+  18), 9,0 s, `contentHash` = SHA-256 dos bytes de
+  `transcripts/narration-short.whisper.json`. As palavras foram escolhidas para
+  exercitar o arredondamento: a palavra 9 termina em 3,35 s (quadro 100,5 →
+  101), a 12 termina exatamente em 5,00 s (quadro 150) e a 18 em 8,31 s
+  (249,3 → 250).
+- Narrações no contexto: `c1000000-…-01` (transcrição acima),
+  `c1000000-…-02` (transcrição legada, incompatível), `c1000000-…-04` (aponta
+  uma transcrição `d1000000-…-03` que não existe no contexto) e
+  `c1000000-…-05` (`transcriptRevisionId: null`: o áudio ainda não foi
+  transcrito, caso `audio.narration.transcript_missing`).
+- Assets: `e1000000-…-01` imagem, `e1000000-…-02` vídeo, `e1000000-…-03` áudio.
+- Fontes: só o `Exo2-VF.ttf` do kit Pixel está no contexto. A marca
+  `test-missing-font` aponta uma fonte que não está, para o caso
+  `brand.font_missing`.
+
+## Manutenção
+
+`.gitattributes` desta pasta desliga a conversão de fim de linha: o hash da
+transcrição e os `documentSha256` dependem dos bytes exatos. Ao mudar um
+arquivo hasheado, recalcule os hashes que apontam para ele.

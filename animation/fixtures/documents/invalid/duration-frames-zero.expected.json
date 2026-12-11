@@ -1,0 +1,13 @@
+{
+  "document": "duration-frames-zero.json",
+  "context": "../../context/default.context.json",
+  "note": "durationFrames vai de 1 a 5400.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/0/timing/durationFrames"
+    }
+  ]
+}

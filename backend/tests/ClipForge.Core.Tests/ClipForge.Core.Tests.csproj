@@ -26,6 +26,10 @@
     <None Include="..\..\..\skills\clipforge-editorial-selection\references\fixtures\*.json"
           Link="Fixtures\EditorialSkill\%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
+    <!-- Shared with the TypeScript validator: both must pass every animation fixture. -->
+    <None Include="..\..\..\animation\fixtures\**\*"
+          Link="Fixtures\animation\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

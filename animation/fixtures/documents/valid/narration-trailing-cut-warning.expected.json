@@ -1,0 +1,37 @@
+{
+  "document": "narration-trailing-cut-warning.json",
+  "context": "../../context/default.context.json",
+  "note": "Todas as palavras cabem (fim em 250), mas a narração tem 270 quadros: a cauda é cortada, com aviso.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "audio.narration.trailing_cut",
+      "path": "/audio/narration"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 250,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 101,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 101,
+        "endFrame": 250,
+        "props": {
+          "emphasis": "accent"
+        }
+      }
+    ]
+  }
+}

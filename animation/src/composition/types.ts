@@ -1,0 +1,141 @@
+/**
+ * Resolved composition (docs/index.html#animacao-runtime): the document after
+ * validation, with absolute frames, resolved defaults and word frames. The
+ * Studio Player and the renderer consume exactly this object; the C# Core
+ * builds the same one with the same rules.
+ */
+
+export const DOCUMENT_CONTRACT = 'clipforge.animation-document';
+export const DOCUMENT_VERSION = 1;
+
+/** The only document format of v1. */
+export const DOCUMENT_WIDTH = 1080;
+export const DOCUMENT_HEIGHT = 1920;
+export const DOCUMENT_FPS = 30;
+
+export interface EntryRef {
+  id: string;
+  version: number;
+}
+
+export type SceneTiming = { durationFrames: number } | { wordStart: number; wordEnd: number };
+
+export interface Transition {
+  kind: 'cut';
+}
+
+export interface ResolvedLayer {
+  id: string;
+  element: EntryRef;
+  /** Relative to the scene start, inclusive. */
+  startFrame: number;
+  /** Relative to the scene start, exclusive. */
+  endFrame: number;
+  z: number;
+  props: Record<string, unknown>;
+}
+
+interface ResolvedSceneBase {
+  id: string;
+  name: string;
+  /** Absolute, inclusive. */
+  startFrame: number;
+  /** Absolute, exclusive. */
+  endFrame: number;
+  durationFrames: number;
+  /** As written in the document. */
+  timing: SceneTiming;
+  transition: Transition;
+}
+
+export interface ResolvedTemplateScene extends ResolvedSceneBase {
+  kind: 'template';
+  template: EntryRef;
+  props: Record<string, unknown>;
+}
+
+export interface ResolvedLayersScene extends ResolvedSceneBase {
+  kind: 'layers';
+  layers: ResolvedLayer[];
+}
+
+export type ResolvedScene = ResolvedTemplateScene | ResolvedLayersScene;
+
+export interface ResolvedWord {
+  index: number;
+  text: string;
+  /** floor of the start. */
+  startFrame: number;
+  /** max(ceil of the end, startFrame + 1). */
+  endFrame: number;
+}
+
+export interface DataSource {
+  publisher: string;
+  title?: string;
+  url: string;
+  accessedAt: string;
+}
+
+export interface ResolvedDataSeries {
+  id: string;
+  label: string;
+  unit?: string;
+  curve: 'linear' | 'step';
+  points: [number, number][];
+  source: DataSource;
+}
+
+export interface NarrationRef {
+  narrationRevisionId: string;
+  transcriptRevisionId: string;
+  transcriptContentHash: string;
+}
+
+export interface ResolvedComposition {
+  contract: typeof DOCUMENT_CONTRACT;
+  version: typeof DOCUMENT_VERSION;
+  /** Assigned by the API; null when validating a draft outside the store. */
+  revisionId: string | null;
+  documentSha256: string | null;
+  manifestSha256: string | null;
+  width: number;
+  height: number;
+  fps: number;
+  durationFrames: number;
+  brand: string;
+  narration: NarrationRef | null;
+  words: ResolvedWord[] | null;
+  data: ResolvedDataSeries[];
+  scenes: ResolvedScene[];
+}
+
+/** Integer microseconds, half up (times are positive), as in C#. */
+export function secondsToMicroseconds(seconds: number): number {
+  return Math.round(seconds * 1_000_000);
+}
+
+const MICROS_PER_SECOND = 1_000_000;
+
+/**
+ * floor(µs × fps / 1e6) with integer arithmetic, so C# and JavaScript agree
+ * exactly (no floating-point division on the frame boundary).
+ */
+export function microsecondsToFrameFloor(micros: number, fps: number = DOCUMENT_FPS): number {
+  const scaled = micros * fps;
+  return (scaled - (scaled % MICROS_PER_SECOND)) / MICROS_PER_SECOND;
+}
+
+/** ceil(µs × fps / 1e6) with integer arithmetic. */
+export function microsecondsToFrameCeil(micros: number, fps: number = DOCUMENT_FPS): number {
+  const scaled = micros * fps;
+  const remainder = scaled % MICROS_PER_SECOND;
+  return (scaled - remainder) / MICROS_PER_SECOND + (remainder > 0 ? 1 : 0);
+}
+
+/** Frame range of a transcript word: start = floor, end = max(ceil, start + 1). */
+export function wordFrames(startSeconds: number, endSeconds: number, fps: number = DOCUMENT_FPS): { startFrame: number; endFrame: number } {
+  const startFrame = microsecondsToFrameFloor(secondsToMicroseconds(startSeconds), fps);
+  const endFrame = Math.max(microsecondsToFrameCeil(secondsToMicroseconds(endSeconds), fps), startFrame + 1);
+  return { startFrame, endFrame };
+}

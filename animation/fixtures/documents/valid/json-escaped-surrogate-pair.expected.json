@@ -1,0 +1,23 @@
+{
+  "document": "json-escaped-surrogate-pair.json",
+  "context": "../../context/default.context.json",
+  "note": "Um par de surrogates escapado é um caractere (U+1F30A) e conta como 1 code point.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Onda 🌊"
+        }
+      }
+    ]
+  }
+}

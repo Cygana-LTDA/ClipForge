@@ -1,0 +1,27 @@
+{
+  "document": "rich-text-whitespace-keyword.json",
+  "context": "../../context/default.context.json",
+  "note": "[[ ]] tem um caractere (espaço) e é aceito; só [[]] é vazio.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 150,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 150,
+        "props": {
+          "accent": "accent",
+          "align": "center",
+          "body": "O mar [[ ]] guarda",
+          "count": 3,
+          "heading": "Calor",
+          "loop": false,
+          "opacity": 1,
+          "tags": []
+        }
+      }
+    ]
+  }
+}

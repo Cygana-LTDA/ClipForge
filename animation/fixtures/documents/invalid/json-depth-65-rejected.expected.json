@@ -1,0 +1,13 @@
+{
+  "document": "json-depth-65-rejected.json",
+  "context": "../../context/default.context.json",
+  "note": "O 65º nível de aninhamento é json.invalid (System.Text.Json com MaxDepth 64).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.invalid",
+      "path": ""
+    }
+  ]
+}

@@ -399,6 +399,8 @@ public static class JobKinds
     // Remix of an already rendered vertical ad with another licensed track (music.py apply); light-to-medium FFmpeg work.
     public const string VerticalAdMusic = "vertical_ad_music";
     public const string MotionRender = "motion_render";
+    // Animation engine render (draft or delivery MP4); takes every HeavyWorkGate slot (docs/motor-animacao.md §6.7).
+    public const string AnimationRender = "animation_render";
     public const string SequenceReview = "sequence_review";
     // Kept only to recognize and terminate persisted jobs created before local selection was removed.
     public const string Analyze = "analyze";

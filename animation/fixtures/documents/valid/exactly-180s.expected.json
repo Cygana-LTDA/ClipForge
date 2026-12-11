@@ -1,0 +1,44 @@
+{
+  "document": "exactly-180s.json",
+  "context": "../../context/default.context.json",
+  "note": "Limite exato de 5400 quadros é aceito.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "document.duration_over_reels",
+      "path": "/scenes"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 5400,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 2700,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "color": "bg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 2700,
+        "endFrame": 5400,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "props": {
+              "color": "fg"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

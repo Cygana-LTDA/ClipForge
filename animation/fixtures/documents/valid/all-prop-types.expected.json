@@ -1,0 +1,36 @@
+{
+  "document": "all-prop-types.json",
+  "context": "../../context/default.context.json",
+  "note": "Cada tipo de prop com valor válido; default aplicado dentro de object.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 150,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 150,
+        "props": {
+          "accent": "data.cyan",
+          "align": "left",
+          "badge": {
+            "label": "Top",
+            "value": 0
+          },
+          "body": "O mar guarda [[90%]] do calor",
+          "count": 5,
+          "heading": "Calor do oceano",
+          "image": "e1000000-0000-4000-8000-000000000001",
+          "loop": true,
+          "opacity": 0.8,
+          "series": "ocean-heat",
+          "tags": [
+            "clima",
+            "oceano"
+          ]
+        }
+      }
+    ]
+  }
+}

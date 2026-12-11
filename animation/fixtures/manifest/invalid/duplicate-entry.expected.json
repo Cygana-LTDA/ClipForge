@@ -1,0 +1,12 @@
+{
+  "manifest": "duplicate-entry.json",
+  "note": "Mesmo id e versão duas vezes.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duplicate_entry",
+      "path": "/templates/1"
+    }
+  ]
+}

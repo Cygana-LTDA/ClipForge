@@ -1,0 +1,18 @@
+{
+  "document": "scene-duplicate-id-and-name.json",
+  "context": "../../context/default.context.json",
+  "note": "ID e nome de cena são únicos (o nome endereça ajustes).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/scenes/1/id"
+    },
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/scenes/1/name"
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "contract": "clipforge.animation-render-input",
+  "version": 1,
+  "jobId": null,
+  "projectId": "f1000000-0000-4000-8000-000000000001",
+  "revisionId": "f2000000-0000-4000-8000-000000000003",
+  "profile": "frame",
+  "composition": {
+    "contract": "clipforge.animation-document",
+    "version": 1,
+    "revisionId": "f2000000-0000-4000-8000-000000000003",
+    "documentSha256": "c199f728a424f697901ab8c3d32778f6d11526ec16fe1a486f9ceeb9b9ead0d9",
+    "manifestSha256": "70ca4ddcaee621214e0163975fcf2bdaddacacd9312b36bbdf7a26734f4995df",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationFrames": 150,
+    "brand": "pixel",
+    "narration": null,
+    "words": null,
+    "data": [
+      {
+        "id": "ocean-heat",
+        "label": "Calor do oceano (0–2000 m)",
+        "unit": "ZJ",
+        "curve": "linear",
+        "points": [
+          [
+            1960,
+            -40.5
+          ],
+          [
+            1990,
+            -10.2
+          ],
+          [
+            2020,
+            230.0
+          ]
+        ],
+        "source": {
+          "publisher": "NOAA National Centers for Environmental Information",
+          "title": "Global Ocean Heat Content",
+          "url": "https://www.ncei.noaa.gov/access/global-ocean-heat-content/",
+          "accessedAt": "2026-12-10"
+        }
+      }
+    ],
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "name": "Todos os tipos",
+        "kind": "template",
+        "startFrame": 0,
+        "endFrame": 150,
+        "durationFrames": 150,
+        "timing": {
+          "durationFrames": 150
+        },
+        "transition": {
+          "kind": "cut"
+        },
+        "template": {
+          "id": "test.all-props",
+          "version": 1
+        },
+        "props": {
+          "accent": "data.cyan",
+          "align": "left",
+          "badge": {
+            "label": "Top",
+            "value": 0
+          },
+          "body": "O mar guarda [[90%]] do calor",
+          "count": 5,
+          "heading": "Calor do oceano",
+          "image": "e1000000-0000-4000-8000-000000000001",
+          "loop": true,
+          "opacity": 0.8,
+          "series": "ocean-heat",
+          "tags": [
+            "clima",
+            "oceano"
+          ]
+        }
+      }
+    ]
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "entry": "C:/ClipForge/animation/dist/runtime/index.html",
+    "bundleSha256": "9b2f8c1d0e3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e"
+  },
+  "browser": {
+    "executablePath": "C:/Users/user/.cache/clipforge/chrome-headless-shell/159.0.8154.59/chrome-headless-shell-win64/chrome-headless-shell.exe",
+    "version": "159.0.8154.59",
+    "sha256": "27323491c002802d135d847f02f240c1b6f666aa12a0067f6631ff4e7787adc4",
+    "gpu": {
+      "mode": "gpu",
+      "adapterLuid": "0,85225",
+      "expectedAdapter": "Radeon RX 9060 XT"
+    }
+  },
+  "ffmpeg": {
+    "executablePath": "C:/ffmpeg/bin/ffmpeg.exe"
+  },
+  "fonts": [
+    {
+      "token": "display",
+      "family": "Exo 2",
+      "path": "C:/ClipForge/skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+      "weight": {
+        "min": 100,
+        "max": 900
+      },
+      "style": "normal"
+    },
+    {
+      "token": "body",
+      "family": "Exo 2",
+      "path": "C:/ClipForge/skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+      "weight": {
+        "min": 100,
+        "max": 900
+      },
+      "style": "normal"
+    }
+  ],
+  "assets": [
+    {
+      "assetId": "e1000000-0000-4000-8000-000000000001",
+      "kind": "image",
+      "path": "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/assets/e1000000-0000-4000-8000-000000000001.png",
+      "sha256": "8e1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8"
+    }
+  ],
+  "allowedRoots": [
+    "C:/ClipForge/animation/dist/runtime",
+    "C:/ClipForge/skills/clipforge-vertical-ad/brands",
+    "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/assets"
+  ],
+  "workDir": "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/frames/work-5d1f0c2e",
+  "capture": {
+    "method": "beginFrame",
+    "fallback": "captureScreenshot",
+    "format": "png",
+    "quality": null,
+    "deviceScaleFactor": 1,
+    "outputWidth": 1080,
+    "outputHeight": 1920
+  },
+  "plan": {
+    "workers": 1,
+    "chunkFrames": null,
+    "chunks": []
+  },
+  "frames": [
+    0,
+    75,
+    149
+  ],
+  "encoder": null,
+  "audio": null,
+  "output": {
+    "framesDir": "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/frames/work-5d1f0c2e/frames",
+    "frameHashesPath": "C:/ClipForge/data/animation/projects/f1000000-0000-4000-8000-000000000001/frames/work-5d1f0c2e/frame-hashes.json"
+  }
+}

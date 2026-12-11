@@ -1,0 +1,12 @@
+{
+  "manifest": "json-lone-surrogate.json",
+  "note": "Surrogate isolado também é json.invalid no manifesto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.invalid",
+      "path": ""
+    }
+  ]
+}

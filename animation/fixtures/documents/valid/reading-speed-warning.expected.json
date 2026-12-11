@@ -1,0 +1,29 @@
+{
+  "document": "reading-speed-warning.json",
+  "context": "../../context/default.context.json",
+  "note": "12 palavras em 1 s passam de 10 palavras por segundo.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "text.reading_speed",
+      "path": "/scenes/0/props"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 30,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 30,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Um dois três quatro cinco seis sete oito nove dez onze doze"
+        }
+      }
+    ]
+  }
+}

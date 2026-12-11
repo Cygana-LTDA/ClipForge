@@ -1,0 +1,44 @@
+{
+  "document": "over-90s-warning.json",
+  "context": "../../context/default.context.json",
+  "note": "3000 quadros (100 s): válido, com aviso de Reels do Facebook.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "document.duration_over_reels",
+      "path": "/scenes"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 3000,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 1500,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "color": "bg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 1500,
+        "endFrame": 3000,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "props": {
+              "color": "accent"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

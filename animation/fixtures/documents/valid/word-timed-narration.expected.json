@@ -1,0 +1,66 @@
+{
+  "document": "word-timed-narration.json",
+  "context": "../../context/default.context.json",
+  "note": "Timing por palavras resolvido contra a revisão: piso no início, teto no fim, cenas contíguas.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 45,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 45,
+        "endFrame": 101,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "color": "bg"
+            }
+          },
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "props": {
+              "align": "center",
+              "color": "fg",
+              "size": 72,
+              "text": "Você ouviria o mar respirar",
+              "x": 540,
+              "y": 960
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 101,
+        "endFrame": 192,
+        "props": {
+          "emphasis": "accent"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000004",
+        "startFrame": 192,
+        "endFrame": 270,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Escute com atenção"
+        }
+      }
+    ]
+  }
+}

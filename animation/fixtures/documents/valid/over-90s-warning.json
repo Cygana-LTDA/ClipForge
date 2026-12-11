@@ -1,0 +1,56 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Parte 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 1500
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 1500,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Parte 2",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 1500
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 1500,
+          "z": 0,
+          "props": {
+            "color": "accent"
+          }
+        }
+      ]
+    }
+  ]
+}

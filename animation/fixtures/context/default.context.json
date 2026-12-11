@@ -1,0 +1,50 @@
+{
+  "description": "Contexto de validação usado por todas as fixtures de documentos. Formato do harness de teste, não é contrato público.",
+  "manifestFile": "../manifest/animation.manifest.json",
+  "transcriptFiles": [
+    "../transcripts/narration-short.snapshot.json",
+    "../transcripts/legacy-no-words.snapshot.json"
+  ],
+  "narrations": [
+    {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "durationSeconds": 9.0
+    },
+    {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000002",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000002",
+      "durationSeconds": 9.0
+    },
+    {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000004",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000003",
+      "durationSeconds": 9.0
+    },
+    {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000005",
+      "transcriptRevisionId": null,
+      "durationSeconds": 9.0
+    }
+  ],
+  "assets": [
+    {
+      "assetId": "e1000000-0000-4000-8000-000000000001",
+      "kind": "image"
+    },
+    {
+      "assetId": "e1000000-0000-4000-8000-000000000002",
+      "kind": "video"
+    },
+    {
+      "assetId": "e1000000-0000-4000-8000-000000000003",
+      "kind": "audio"
+    }
+  ],
+  "fonts": [
+    {
+      "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "asset-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Asset fora do store do projeto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.asset.not_found",
+      "path": "/scenes/0/props/image"
+    }
+  ]
+}

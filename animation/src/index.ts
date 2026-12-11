@@ -1,0 +1,15 @@
+/**
+ * Public entry of the animation package, for the Studio (F3) and tools.
+ * Subpaths (`/time`, `/validate`, `/manifest`, `/runtime`) are also exported in
+ * package.json for consumers that only need one layer.
+ */
+export * from './time/index.ts';
+export * from './runtime/index.ts';
+export * from './validate/index.ts';
+export * from './manifest/types.ts';
+export { buildManifest, serializeManifest } from './manifest/build.ts';
+export * from './composition/types.ts';
+export { brands, findBrand, pixel } from './brand/index.ts';
+export type { Brand, BrandFont, BrandMotion } from './brand/index.ts';
+export { components } from './catalog/components.ts';
+export { elementEntries, templateEntries } from './catalog/entries.ts';

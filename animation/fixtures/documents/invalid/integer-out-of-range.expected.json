@@ -1,0 +1,13 @@
+{
+  "document": "integer-out-of-range.json",
+  "context": "../../context/default.context.json",
+  "note": "count de 1 a 10.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.number.out_of_range",
+      "path": "/scenes/0/props/count"
+    }
+  ]
+}

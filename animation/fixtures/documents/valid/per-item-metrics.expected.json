@@ -1,0 +1,36 @@
+{
+  "document": "per-item-metrics.json",
+  "context": "../../context/default.context.json",
+  "note": "perItem: 3 itens × [60, 180] quadros aceita 330.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 330,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 330,
+        "props": {
+          "metrics": [
+            {
+              "color": "accent",
+              "series": "ocean-heat",
+              "title": "Calor do oceano"
+            },
+            {
+              "color": "data.cyan",
+              "series": "sea-level",
+              "title": "Nível do mar"
+            },
+            {
+              "color": "accent",
+              "series": "arctic-ice",
+              "title": "Gelo do Ártico"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

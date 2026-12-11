@@ -1,0 +1,13 @@
+{
+  "document": "root-not-object.json",
+  "context": "../../context/default.context.json",
+  "note": "A raiz precisa ser objeto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": ""
+    }
+  ]
+}

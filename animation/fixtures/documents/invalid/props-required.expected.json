@@ -1,0 +1,13 @@
+{
+  "document": "props-required.json",
+  "context": "../../context/default.context.json",
+  "note": "Prop obrigatória ausente.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.required",
+      "path": "/scenes/0/props/title"
+    }
+  ]
+}

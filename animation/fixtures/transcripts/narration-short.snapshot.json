@@ -1,0 +1,144 @@
+{
+  "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+  "schemaVersion": 1,
+  "language": "pt",
+  "durationSeconds": 9.0,
+  "contentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5",
+  "isWordAnalysisCompatible": true,
+  "incompatibilityReason": null,
+  "words": [
+    {
+      "index": 0,
+      "startSeconds": 0.0,
+      "endSeconds": 0.18,
+      "text": "Se",
+      "probability": 0.98
+    },
+    {
+      "index": 1,
+      "startSeconds": 0.18,
+      "endSeconds": 0.3,
+      "text": "o",
+      "probability": 0.98
+    },
+    {
+      "index": 2,
+      "startSeconds": 0.3,
+      "endSeconds": 0.72,
+      "text": "oceano",
+      "probability": 0.98
+    },
+    {
+      "index": 3,
+      "startSeconds": 0.72,
+      "endSeconds": 0.95,
+      "text": "tivesse",
+      "probability": 0.98
+    },
+    {
+      "index": 4,
+      "startSeconds": 0.95,
+      "endSeconds": 1.48,
+      "text": "som,",
+      "probability": 0.98
+    },
+    {
+      "index": 5,
+      "startSeconds": 1.7,
+      "endSeconds": 1.86,
+      "text": "você",
+      "probability": 0.98
+    },
+    {
+      "index": 6,
+      "startSeconds": 1.86,
+      "endSeconds": 2.05,
+      "text": "ouviria",
+      "probability": 0.98
+    },
+    {
+      "index": 7,
+      "startSeconds": 2.05,
+      "endSeconds": 2.31,
+      "text": "o",
+      "probability": 0.98
+    },
+    {
+      "index": 8,
+      "startSeconds": 2.31,
+      "endSeconds": 2.42,
+      "text": "mar",
+      "probability": 0.98
+    },
+    {
+      "index": 9,
+      "startSeconds": 2.42,
+      "endSeconds": 3.35,
+      "text": "respirar.",
+      "probability": 0.98
+    },
+    {
+      "index": 10,
+      "startSeconds": 3.9,
+      "endSeconds": 4.21,
+      "text": "Cada",
+      "probability": 0.98
+    },
+    {
+      "index": 11,
+      "startSeconds": 4.21,
+      "endSeconds": 4.55,
+      "text": "onda",
+      "probability": 0.98
+    },
+    {
+      "index": 12,
+      "startSeconds": 4.55,
+      "endSeconds": 5.0,
+      "text": "carrega",
+      "probability": 0.98
+    },
+    {
+      "index": 13,
+      "startSeconds": 5.0,
+      "endSeconds": 5.38,
+      "text": "o",
+      "probability": 0.98
+    },
+    {
+      "index": 14,
+      "startSeconds": 5.38,
+      "endSeconds": 5.6,
+      "text": "calor",
+      "probability": 0.98
+    },
+    {
+      "index": 15,
+      "startSeconds": 5.6,
+      "endSeconds": 5.71,
+      "text": "do",
+      "probability": 0.98
+    },
+    {
+      "index": 16,
+      "startSeconds": 5.71,
+      "endSeconds": 6.4,
+      "text": "sol.",
+      "probability": 0.98
+    },
+    {
+      "index": 17,
+      "startSeconds": 7.1,
+      "endSeconds": 7.52,
+      "text": "Escute",
+      "probability": 0.98
+    },
+    {
+      "index": 18,
+      "startSeconds": 7.52,
+      "endSeconds": 8.31,
+      "text": "atentamente.",
+      "probability": 0.98
+    }
+  ]
+}

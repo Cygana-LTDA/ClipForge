@@ -1,0 +1,13 @@
+{
+  "document": "text-too-long.json",
+  "context": "../../context/default.context.json",
+  "note": "81 caracteres com maxChars 80.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.text.too_long",
+      "path": "/scenes/0/props/title"
+    }
+  ]
+}

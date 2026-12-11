@@ -1,0 +1,13 @@
+{
+  "document": "data-source-missing.json",
+  "context": "../../context/default.context.json",
+  "note": "Fonte obrigatória.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/data/0/source"
+    }
+  ]
+}

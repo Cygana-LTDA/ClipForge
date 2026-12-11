@@ -1,0 +1,12 @@
+{
+  "manifest": "prop-unknown-type.json",
+  "note": "Tipo de prop fora da linguagem do manifesto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/props/title/type"
+    }
+  ]
+}
