@@ -22,6 +22,32 @@ Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e 
 
 Um card mais curto que a fórmula faz o `create` e o `revise` pararem. Use `--aceitar-curto` só para um desvio combinado.
 
+## Cards ilustrados, manual e trilha do banco (padrão de 14/12/2026)
+
+Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de trabalho:
+
+1. **Manual.** Leia o manual do braço (`Downloads\Manual\Manual da Marca - <Braço>.pdf`) e anote a versão preferencial do logotipo para fundo escuro. Na AtomX, é a «toda vermelha», e `logo_toda_vermelha()` gera o SVG a partir do kit.
+2. **Ilustrações.** Faça uma função por card que devolve `(svg, 660, altura)`:
+   - 240 px de altura na capa e no fecho, 380 px nos itens e na virada;
+   - use as primitivas de `ilustracao.py` e só a paleta do manual; outra cor só quando a cor é o assunto;
+   - texto curto, em anotação rosa e sem emoji;
+   - números ilustrativos, nunca dados de cliente.
+
+   `python modelo_ilustracoes.py` gera os PNGs em `scripts\ilustracoes\` e a prancha em `trabalho\prancha-ilustracoes.png`. **Mande a prancha ao Leon e espere a aprovação.**
+3. **Trilha.** Rode `python trilha_banco.py previas --virada <s> --duracao <s> --saida Clips\_trilhas "<Gênero\Artista - Título>" ...` com 3 a 5 faixas com energia, descartando as marcadas «ABRE FRACA». Mande as prévias e espere a escolha. Depois:
+   - `python trilha_banco.py cortar "<faixa>" ... --saida Clips\_trilhas\banco-<faixa>-<braço>-<tema>.wav`, com `--drop-perto <s>` quando a faixa tem vários drops;
+   - ponha na virada os quadros que o comando imprime (`quadros_virada`), para o fecho cair na batida.
+4. **Projetos e quadros.** `create`, com as ilustrações em `midias()` como `ilus-<nome>`. Mande a prancha de quadros ao Leon antes do `render`.
+5. **Render e conferência.** O `verificar.py` pega o que a prancha não mostra, como uma ilustração que sai da área durante a subida.
+
+| Peça | 9:16 | 4:5 |
+| --- | --- | --- |
+| Número e sobretítulo (`cabecalho_item`) | y 288 | y 88 |
+| Título e palavra-chave | a partir de y 400 | a partir de y 250 |
+| Ilustração dos itens (`ILUS_*`) | x 120, y 852, 640 px | x 80, y 690, 760 px |
+| Ilustração da capa (240 de altura) | y 1.000, parada | y 870, parada |
+| Conversa do fecho e assinatura | y 740 e y 1.020 | y 570 e y 870 |
+
 ## Pasta de entrega
 
 | Braço (aceita) | Pasta em `Clips\Prontos` | Prefixo |
@@ -60,7 +86,8 @@ Um card mais curto que a fórmula faz o `create` e o `revise` pararem. Use `--ac
 | API local | `req`, `upload`, `esperar_job`, `revisao_atual`, `quadro_png`, `baixar_cards`, `salvar_revisao`, `render`, `frames`, `ErroApi`, `api_base` |
 | Movimento | `SLIDE`, `SEC_AT`, `STAGGER`, `RISE_F`, `RISE_DY`, `PULSE_F`; `key`, `static`, `rise`, `pulse`, `punch` |
 | Camadas | `layer`, `text`, `pill`, `pill_h`, `shape`, `image`, `background`, `altura_texto` |
-| Marca | `Tema`, `TEMA_ECOSSISTEMA`, `TEMA_IRISAC`, `definir_tema`, `tema_do_braco`, `cor`, `misturar`; `overline`, `translation_card` |
+| Marca | `Tema`, `TEMA_ECOSSISTEMA`, `TEMA_IRISAC`, `definir_tema`, `tema_do_braco`, `cor`, `misturar`; `overline`, `translation_card`, `cabecalho_item`, `assinatura` |
+| Ilustração | `ILUS_W`, `ILUS_9X16`, `ILUS_4X5`, `ilustracao_camada` (desenho em `ilustracao.py`) |
 | Documento | `Card`, `cena`, `documento`, `documento_semente`, `quadros_de_transicao` |
 | Tempos | `contar_caracteres`, `tempo_formula`, `tempo_card`, `quadros_para`, `tabela_tempos`, `leitura`, `cortes`, `bpm_para_cortes`, `resumo_bpm` |
 | Conferência | `ZONAS_9X16`, `ZONAS_4X5`, `png_tamanho`, `salvar_png`, `png_rgb`, `tinta`, `caixa`, `mascara_fora`, `fora_da_area`, `outside_safe`, `quadros_do_video`, `varrer_video`, `loudness`, `avaliar_som`, `guias` |

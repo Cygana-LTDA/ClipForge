@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.0 (2026-12-14)
+
+Padrão do carrossel da AtomX «Ninguém acha o cabo?», aprovado pelo Leon em 14/12/2026. Ele pediu que os próximos já saiam assim.
+
+- **Cards ilustrados.**
+  - `ilustracao.py`: página HTML com o SVG no card translúcido do manual e a fonte do kit, PNG 2x pelo Chrome headless (`html_para_png`, `gerar`), prancha para aprovação (`prancha`).
+  - Primitivas de desenho: trilhos, patch panel, cabo, etiqueta com «?», anotação em pílula rosa, checklist, cronômetro, conversa de encaminhamento, espaguete de cabos e lupa.
+- **Componentes no `motion_base.py`.**
+  - `ilustracao_camada`: a ilustração sobe no quadro 14, ou fica parada desde o quadro 0 na capa e na virada.
+  - `cabecalho_item`: número como pílula secundária na linha do sobretítulo espaçado.
+  - `assinatura`: logotipo, slogan e site num card translúcido.
+  - `ILUS_9X16` e `ILUS_4X5`: no 9:16, 640 px de largura em y 852, para caber na área segura também durante a subida. A v3 do carrossel, com 660 px, saiu 24 px da área.
+- **Trilha do banco.** `trilha_banco.py`:
+  - `previas`: corta várias faixas com o drop no corte da virada, em −14 LUFS, e avisa a prévia que abre fraca;
+  - `cortar`: corta a faixa escolhida, com fade, limitador e silêncio extra de 0,8 s, porque a API recusa trilha com a duração exata do vídeo;
+  - `quadros_virada`: dá a duração da virada para o fecho cair na batida.
+- **Modelos.** `modelo_checklist.py` e `modelo_ilustracoes.py` (AtomX, manual aplicado). O `exemplo_carrossel.py` continua como modelo tipográfico.
+- **Testes.** `tests/test_cards_ilustrados.py`.
+
 ## 1.3.0 (2026-12-10)
 
 Melhorias pedidas nas `NOTAS.md` dos dois primeiros carrosséis em motion, o IRISAC «Onde o pedido se perde» e o Shiva Labs «Dicionário do técnico». Feitas e testadas no LOTUS-BOOK03 nas branches `feat/motion-motor` e `feat/motion-scripts`, juntadas em `feat/melhorias-carrossel`. Documentos sem os campos novos validam e renderizam igual, pixel a pixel, ao pintor de `b0ac54a`.

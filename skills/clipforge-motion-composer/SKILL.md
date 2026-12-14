@@ -2,7 +2,7 @@
 name: clipforge-motion-composer
 description: Cria, edita, revisa e exporta carrosséis em vídeo no ClipForge. Use para montar cards do feed (4:5 ou 1:1) ou verticais (9:16), títulos e pílulas animados com as fontes dos kits, transições e trilhas locais em um MP4 único e em um MP4 por card, com revisões imutáveis.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Carrossel em vídeo no ClipForge
@@ -24,6 +24,26 @@ Para reaproveitar a dissolução, o deslize de entrada ou a tipografia de títul
 
 Use a [referência da API de composição](references/motion-api.md) para montar e aplicar o documento, anexar arquivos, tirar o PNG de um quadro, acompanhar o job e baixar os cards. Preserve o documento atual ao ajustar uma camada. Conflitos de revisão pedem uma nova leitura e reaplicação apenas das mudanças solicitadas.
 
+## Padrão dos carrosséis da Lotus (desde 14/12/2026)
+
+O Leon pediu em 14/12/2026 que todo carrossel novo já saia assim, sem ele precisar pedir:
+
+1. **Ilustração em todo card.** «Só texto fica paia.» Capa, itens, virada e fecho levam um desenho do assunto, e não só do tema principal. O desenho é feito em HTML/SVG com `scripts/ilustracao.py`, sai em PNG pelo Chrome headless e fica num card translúcido do manual. Nos itens, o número vai para a linha do sobretítulo (`cabecalho_item`) e a ilustração ocupa a zona de conteúdo.
+2. **Prévia antes do render.** Mande ao Leon a prancha das ilustrações (`ilustracao.prancha`) e a prancha de quadros do `create`. Só renderize depois da aprovação.
+3. **Manual da marca do braço.** Leia o PDF em `Downloads\Manual\` e aplique tudo o que o motor faz:
+   - logotipo na versão preferencial para fundo escuro;
+   - sobretítulo com traço e caixa alta espaçada;
+   - títulos em SemiBold;
+   - pílula de ação no vermelho do kit;
+   - pílula secundária com contorno branco a 25 %;
+   - card translúcido;
+   - fundo com grade e brilho.
+
+   Só o degradê de título fica de fora.
+4. **Trilha com energia, do Banco de Músicas.** Nada de «música de elevador». Com `scripts/trilha_banco.py`, mande ao Leon 3 a 5 prévias já cortadas, com o drop no corte da virada e o volume final, e espere ele escolher. Depois ajuste a virada para o fecho cair na batida (`quadros_virada`).
+
+O modelo completo é `scripts/modelo_checklist.py` com `scripts/modelo_ilustracoes.py`: o carrossel da AtomX «Ninguém acha o cabo?», aprovado pelo Leon.
+
 ## Montar por script
 
-Para um carrossel do padrão de motion da Lotus, que tem 9:16 com trilha e feed 4:5 mudo, comece pelo `scripts/exemplo_carrossel.py`. O módulo comum `scripts/motion_base.py` cuida da API, das camadas, dos componentes de marca, da tabela de tempos, do render e da pasta de entrega em `Clips\Prontos`. Depois do render, confira o resultado com `scripts/verificar.py`. O fluxo, as regras de tempo e a organização da pasta estão na [referência dos scripts](references/scripts.md).
+Para um carrossel do padrão de motion da Lotus, que tem 9:16 com trilha e feed 4:5 mudo, comece pelo `scripts/modelo_checklist.py` (cards ilustrados, padrão de 14/12/2026). O `scripts/exemplo_carrossel.py` é o modelo só tipográfico de 10/12. O módulo comum `scripts/motion_base.py` cuida da API, das camadas, dos componentes de marca, da tabela de tempos, do render e da pasta de entrega em `Clips\Prontos`. Depois do render, confira o resultado com `scripts/verificar.py`. O fluxo, as regras de tempo e a organização da pasta estão na [referência dos scripts](references/scripts.md).

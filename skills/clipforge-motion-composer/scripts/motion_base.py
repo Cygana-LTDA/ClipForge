@@ -2,7 +2,8 @@
 
 Reúne o que os scripts dos carrosséis copiavam de pasta em pasta: chamadas à API local
 (`req`, `upload`, espera do job), tokens de movimento, camadas (`text`, `pill`, `shape`, `image`),
-componentes de marca (`overline`, `translation_card`), tabela de tempos pela fórmula do padrão,
+componentes de marca (`overline`, `translation_card`,
+`cabecalho_item`, `assinatura`, `ilustracao_camada`), tabela de tempos pela fórmula do padrão,
 BPM da trilha pelos cortes, PNG de quadro, prancha, render, download dos cards, conferência de
 área segura e a pasta de entrega em `Clips\\Prontos`. Um carrossel novo fica só com `CARDS`, `FMT`
 e `build()` num script curto que chama `executar()` (modelo em `exemplo_carrossel.py`).
@@ -481,6 +482,56 @@ def translation_card(f: dict, d: int, lines: str, keyword: str | None = None, st
         keys = punch(X + pad, py) if punch_kw else mv(X + pad, py)
         L.append(pill(f"Pílula: {keyword}", keyword, X + pad, py, w - 2 * pad, 72, t2, d, keys))
     return L
+
+
+# ---------------------------------------------------------------- cards ilustrados (padrão de 14/12/2026)
+# O Leon pediu em 14/12/2026, no carrossel da AtomX «Ninguém acha o cabo?»: ilustração em todo card («só texto
+# fica paia»), boas práticas do manual da marca e prévia antes do render. As ilustrações são HTML/SVG feitas
+# por `ilustracao.py` (PNG 2x pelo Chrome headless, card translúcido do manual, fundo transparente).
+ILUS_W = 660            # largura de desenho das ilustrações, em px (o PNG sai em 2x)
+ILUS_9X16 = dict(IMG_Y=852, IMG_W=640)   # zona de conteúdo: com a subida de 24 px, a base fica até y 1.244
+ILUS_4X5 = dict(IMG_Y=690, IMG_W=760)
+
+
+def ilustracao_camada(f: dict, d: int, asset: str, y: float, altura_desenho: int = 380, nome: str = "Ilustração",
+                      start: int = SEC_AT + STAGGER, w: float | None = None) -> dict:
+    """Camada da ilustração (PNG de `ilustracao.py`, desenhado com ILUS_W de largura) na largura `f["IMG_W"]`.
+
+    Sobe com os secundários (quadro 14). Com `start=0` (capa e virada) fica parada desde o quadro 0. Confira
+    que `y + altura + RISE_DY` cabe na área segura: a base passa da zona durante a subida."""
+    w = f["IMG_W"] if w is None else w
+    h = round(w * altura_desenho / ILUS_W)
+    keys = static(f["X"], y) if start == 0 else rise(f["X"], y)
+    return image(nome, start, d, f["X"], y, w, h, asset, keys=keys)
+
+
+def cabecalho_item(f: dict, d: int, numero: str | int, sobre: str, letter_spacing: float | None = 8,
+                   y: float | None = None) -> list[dict]:
+    """Número do item («01») como pílula secundária do manual (fundo branco a 3 %, contorno branco a 25 %,
+    número em rosa) na linha do sobretítulo, e o sobretítulo espaçado ao lado. Libera a zona de conteúdo
+    para a ilustração. `y` padrão: `f["NUM_Y"]` (288 no 9:16, 88 no 4:5)."""
+    y = f["NUM_Y"] if y is None else y
+    num = str(numero).zfill(2)
+    L = [pill(f"Número {num}", num, f["X"], y, 200, 40, 0, d, fill=cor(TEMA.branco, 0.03), color=TEMA.destaque,
+              stroke_color=cor(TEMA.branco, 0.25), stroke_width=2)]
+    return L + overline(dict(f, X=f["X"] + 96, TW=f.get("TW", 840) - 96), d, sobre, y + 18,
+                        letter_spacing=letter_spacing)
+
+
+def assinatura(f: dict, d: int, logo_asset: str, logo_ar: float, y: float, slogan: str, site: str,
+               logo_h: int = 96, w: float | None = None) -> list[dict]:
+    """Assinatura do fecho num card translúcido do manual (branco a 3 %, borda a 10 %, cantos de 24 px):
+    logotipo vertical à esquerda (`logo_h` ≥ 80 px, o mínimo dos manuais) com 40 px de respiro, slogan
+    e site à direita. Tudo parado desde o quadro 0."""
+    X, w = f["X"], (f.get("CW", 660) if w is None else w)
+    lw = round(logo_h * logo_ar)
+    tx = X + 40 + lw + 32
+    tw = w - (tx - X) - 20
+    return [shape("Card da assinatura", 0, d, X, y, w, logo_h + 80, cor(TEMA.branco, 0.03), 24,
+                  stroke_color=cor(TEMA.branco, 0.10), stroke_width=2),
+            image("Logo", 0, d, X + 40, y + 40, lw, logo_h, logo_asset),
+            text("Slogan", 0, d, tx, y + 50, tw, 36, slogan, fill=TEMA.texto, fontWeight=TEMA.peso_texto),
+            text("Site", 0, d, tx, y + 100, tw, 36, site, fill=TEMA.cinza, fontWeight=TEMA.peso_texto)]
 
 
 # ---------------------------------------------------------------- documento
