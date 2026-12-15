@@ -994,6 +994,7 @@ Acrescente as decisões das fases aqui, com data.
 | 11/12/2026 | Efeitos de blur e sombra borrada que mudavam pixels conforme a ordem dos quadros foram retirados dos elementos do Palco preto tech, para manter o render determinístico | F4 |
 | 11/12/2026 | Palavra de duração zero do Whisper (início = fim) ocupa um quadro nos dois validadores (fim = max(teto, início + 1)); na legenda, blocos que entrariam no mesmo quadro se juntam mesmo passando do limite do modo, para nenhuma palavra sumir. Fixtures compartilhadas `narration-zero-length` | F4 fechamento |
 | 11/12/2026 | Lint de layout: a escala desenhada de um elemento ignora a diferença de até 0,5 px do arredondamento do `offsetHeight` (uma borda de 3 px medida como 2,99 px dava `lint.stroke.too_thin` falso no SelectionBox da legenda) | F4 fechamento |
+| 14/12/2026 | F5: o usuário autorizou baixar a fonte manuscrita **Caveat** (OFL) para a Lousa dev, a **JetBrains Mono** (OFL) para chips, rótulos e terminal, e, para Mapas, `d3-geo` e `topojson-client` (ISC), `world-atlas` (Natural Earth, domínio público) e as bandeiras SVG do `flag-icons` (MIT). Tudo fica local; nada é acessado durante o render | Usuário |
 | 11/12/2026 | Contratos v1 fechados: `clipforge.animation-document`, `clipforge.animation-manifest` e `clipforge.animation-render-input`, com catálogo de erros comum ao C# e ao TS (`docs/index.html#motor-animacao`) | F1 |
 | 11/12/2026 | Limites do documento: até 120 cenas, 32 camadas por cena, 32 séries de 2 a 2000 pontos, 2 MiB; acima de 5400 quadros (180 s) é erro e acima de 2700 (90 s) é aviso | F1 |
 | 11/12/2026 | Texto mínimo de 24 px e traço mínimo de 3 px em 1080×1920 (bloqueiam); contraste e flash ficam para a F2 | F1 |
@@ -1020,8 +1021,7 @@ Acrescente as decisões das fases aqui, com data.
   pesquisa com fontes) e como o usuário confere os números antes do render.
   Decidir na F2.
 - **Métricas e pesquisa da biblioteca:** na F5, revisar com o usuário as métricas do DataSound (incluindo se a mortalidade infantil entra), ampliar a base de dados com fonte e definir termos de pesquisa melhores para achar mais referências e templates.
-- **Fonte manuscrita:** qual fonte local com licença livre usar na Lousa dev.
-  Decidir na F5.
+- **Fonte manuscrita:** decidido em 14/12/2026: Caveat (OFL).
 - **Sonify:** confirmar ouvindo os vídeos de referência e a demo
   (`animation/examples/data-sound-demo-sonify.json`) se o tom acompanha o
   valor; o mapeamento atual é provisório. Decidir na F2.
