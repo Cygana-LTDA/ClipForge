@@ -122,7 +122,7 @@ public sealed class TranscriptRevisionService(
         }
     }
 
-    private static string? GetWordAnalysisIncompatibility(
+    internal static string? GetWordAnalysisIncompatibility(
         TranscriptDocument document,
         IReadOnlyList<TranscriptWord> words,
         double projectDuration)

@@ -1,0 +1,148 @@
+{
+  "contract": "clipforge.animation-manifest",
+  "version": 1,
+  "package": {
+    "name": "clipforge-animation",
+    "version": "0.1.0"
+  },
+  "runtime": {
+    "contractVersion": 1
+  },
+  "brands": [
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "colors": {
+        "bg": "#0A0A0A",
+        "fg": "#FFFFFF",
+        "accent": "#BE1622",
+        "muted": "#8A8A8A",
+        "accentHi": "#EB7B88",
+        "accentLight": "#F1A3AC",
+        "problem": "#0078D7",
+        "data.cyan": "#00E5FF"
+      },
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "oblique"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "basic.title-card",
+      "version": 1,
+      "name": "Cartão de título",
+      "description": "Título centralizado sobre fundo sólido. Template trivial da F1.",
+      "category": "basic",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 15,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80,
+          "maxLines": 3,
+          "label": "Título"
+        },
+        "background": {
+          "type": "color",
+          "required": false,
+          "default": "bg",
+          "label": "Fundo"
+        },
+        "textColor": {
+          "type": "color",
+          "required": false,
+          "default": "fg",
+          "label": "Cor do texto"
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
+          "label": "Alinhamento"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "basic.solid",
+      "version": 1,
+      "name": "Fundo sólido",
+      "description": "Preenche o quadro com uma cor.",
+      "category": "background",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "color": {
+          "type": "color",
+          "required": true
+        }
+      }
+    }
+  ]
+}

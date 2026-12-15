@@ -1,0 +1,18 @@
+{
+  "document": "revision-fields-forbidden.json",
+  "context": "../../context/default.context.json",
+  "note": "Identidade e carimbos de tempo são da API, não do documento.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/revisionId"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/createdAt"
+    }
+  ]
+}

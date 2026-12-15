@@ -2,9 +2,12 @@ export const productionPath = '/production'
 const projectsEndpoint = '/production-projects'
 const api = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
+/** Production language: English or Brazilian Portuguese (clipforge.production-brief v2). */
+export type ProductionLanguage = 'en' | 'pt-BR'
+
 export type Brief = {
   title: string
-  language: 'en'
+  language: ProductionLanguage
   audience: string
   format: '16:9'
   targetDurationSeconds: number

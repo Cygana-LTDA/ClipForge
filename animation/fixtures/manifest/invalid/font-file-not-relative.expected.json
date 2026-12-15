@@ -1,0 +1,12 @@
+{
+  "manifest": "font-file-not-relative.json",
+  "note": "Caminho de fonte sem segmentos vazios, \".\" ou \"..\".",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/brands/0/fonts/0/file"
+    }
+  ]
+}

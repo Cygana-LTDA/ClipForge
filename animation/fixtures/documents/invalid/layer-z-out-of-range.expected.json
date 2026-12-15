@@ -1,0 +1,13 @@
+{
+  "document": "layer-z-out-of-range.json",
+  "context": "../../context/default.context.json",
+  "note": "z vai de -100 a 100.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/0/layers/0/z"
+    }
+  ]
+}

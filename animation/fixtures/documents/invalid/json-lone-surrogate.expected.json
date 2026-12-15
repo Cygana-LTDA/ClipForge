@@ -1,0 +1,13 @@
+{
+  "document": "json-lone-surrogate.json",
+  "context": "../../context/default.context.json",
+  "note": "Escape de surrogate isolado: JSON.parse aceita, .NET não decodifica; os dois devolvem json.invalid.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.invalid",
+      "path": ""
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "brand-font-missing.json",
+  "context": "../../context/default.context.json",
+  "note": "Fonte da marca ausente no contexto: falha sem fallback.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "brand.font_missing",
+      "path": "/brand"
+    }
+  ]
+}

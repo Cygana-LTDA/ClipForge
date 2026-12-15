@@ -1,0 +1,13 @@
+{
+  "document": "narration-transcript-incompatible.json",
+  "context": "../../context/default.context.json",
+  "note": "Transcrição sem palavras com tempo.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_incompatible",
+      "path": "/audio/narration/transcriptRevisionId"
+    }
+  ]
+}

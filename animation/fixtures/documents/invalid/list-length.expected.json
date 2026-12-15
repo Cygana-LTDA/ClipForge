@@ -1,0 +1,13 @@
+{
+  "document": "list-length.json",
+  "context": "../../context/default.context.json",
+  "note": "5 itens com max 4.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.list.length",
+      "path": "/scenes/0/props/tags"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "manifest": "runtime-contract-version.json",
+  "note": "runtime.contractVersion só pode ser 1.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/runtime/contractVersion"
+    }
+  ]
+}

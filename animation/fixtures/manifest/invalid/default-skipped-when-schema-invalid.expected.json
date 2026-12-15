@@ -1,0 +1,12 @@
+{
+  "manifest": "default-skipped-when-schema-invalid.json",
+  "note": "Com erro no schema da prop, o default não é conferido (não há schema coerente para julgá-lo).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/props/title/maxChars"
+    }
+  ]
+}

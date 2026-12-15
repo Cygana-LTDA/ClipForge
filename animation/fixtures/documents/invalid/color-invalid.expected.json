@@ -1,0 +1,13 @@
+{
+  "document": "color-invalid.json",
+  "context": "../../context/default.context.json",
+  "note": "Hex curto não é aceito.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.color.invalid",
+      "path": "/scenes/0/props/accent"
+    }
+  ]
+}

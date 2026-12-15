@@ -1,0 +1,12 @@
+{
+  "manifest": "min-greater-than-max.json",
+  "note": "min maior que max.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/elements/0/props/opacity/max"
+    }
+  ]
+}

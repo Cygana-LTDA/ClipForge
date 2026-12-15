@@ -1,0 +1,13 @@
+{
+  "document": "narration-unknown-property.json",
+  "context": "../../context/default.context.json",
+  "note": "Propriedade desconhecida dentro de narration deixa a narração com erro: as cenas por palavras ficam sem erros próprios.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/narration/language"
+    }
+  ]
+}

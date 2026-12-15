@@ -1,0 +1,39 @@
+{
+  "document": "fixed-and-from-words.json",
+  "context": "../../context/default.context.json",
+  "note": "fixed exige 90 quadros; fromWords exige timing por palavras.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 101,
+        "props": {
+          "emphasis": "#FFD400"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 101,
+        "endFrame": 191,
+        "props": {
+          "label": "Fim"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 191,
+        "endFrame": 270,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Fim da onda"
+        }
+      }
+    ]
+  }
+}

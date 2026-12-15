@@ -1,0 +1,85 @@
+{
+  "contract": "clipforge.script-import",
+  "version": 2,
+  "productionProjectId": "10000000-0000-4000-8000-000000000000",
+  "briefRevisionId": "20000000-0000-4000-8000-000000000000",
+  "researchRevisionId": "30000000-0000-4000-8000-000000000000",
+  "expectedRevisionId": null,
+  "actor": {
+    "requestId": "script-fixture-request",
+    "agentRunId": "script-fixture-run",
+    "skill": "clipforge-english-scriptwriter",
+    "skillVersion": "1.1.0"
+  },
+  "document": {
+    "title": "O movimento por trás das marés",
+    "language": "pt-BR",
+    "sections": [
+      {
+        "id": "40000000-0000-4000-8000-000000000000",
+        "title": "Uma costa em movimento",
+        "kind": "hook",
+        "paragraphs": [
+          {
+            "id": "40000000-0000-4000-8000-000000000001",
+            "text": "O que move a maré? Vamos olhar de perto.",
+            "kind": "editorial",
+            "claimIds": [],
+            "pauseAfterMilliseconds": 500
+          }
+        ]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "title": "Siga a Lua",
+        "kind": "development",
+        "paragraphs": [
+          {
+            "id": "40000000-0000-4000-8000-000000000003",
+            "text": "A Lua contribui para as marés.",
+            "kind": "factual",
+            "claimIds": [
+              "50000000-0000-4000-8000-000000000000"
+            ],
+            "pauseAfterMilliseconds": 250
+          }
+        ]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000004",
+        "title": "Imagine o movimento",
+        "kind": "payoff",
+        "paragraphs": [
+          {
+            "id": "40000000-0000-4000-8000-000000000005",
+            "text": "Imagine a orla observando a Lua, sem pressa e sem cálculo.",
+            "kind": "dramatization",
+            "claimIds": [],
+            "pauseAfterMilliseconds": 0
+          }
+        ]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000006",
+        "title": "De volta à praia",
+        "kind": "conclusion",
+        "paragraphs": [
+          {
+            "id": "40000000-0000-4000-8000-000000000007",
+            "text": "Guarde essa pergunta com você.",
+            "kind": "editorial",
+            "claimIds": [],
+            "pauseAfterMilliseconds": 0
+          }
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "term": "Lua",
+        "pronunciation": "LU-a",
+        "note": "Duas sílabas."
+      }
+    ]
+  }
+}

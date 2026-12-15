@@ -1,0 +1,70 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "ocean-heat",
+      "label": "Calor",
+      "unit": "ZJ",
+      "curve": "linear",
+      "points": [
+        [
+          0,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          "a",
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          6,
+          1
+        ]
+      ],
+      "source": {
+        "publisher": "NOAA National Centers for Environmental Information",
+        "title": "Global Ocean Heat Content",
+        "url": "https://www.ncei.noaa.gov/access/global-ocean-heat-content/",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Dados",
+      "kind": "template",
+      "template": {
+        "id": "test.all-props",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "heading": "Dados",
+        "series": "ocean-heat"
+      }
+    }
+  ]
+}

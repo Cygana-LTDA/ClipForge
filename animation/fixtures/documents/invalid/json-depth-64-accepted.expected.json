@@ -1,0 +1,13 @@
+{
+  "document": "json-depth-64-accepted.json",
+  "context": "../../context/default.context.json",
+  "note": "64 níveis de aninhamento, contando a raiz, ainda são JSON: só a propriedade desconhecida é erro.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/deep"
+    }
+  ]
+}

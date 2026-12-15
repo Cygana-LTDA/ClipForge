@@ -1,0 +1,119 @@
+# Legendas: `text.caption` e as legendas dos templates
+
+Um único componente de legenda, sincronizado pelas palavras da transcrição da
+narração (`docs/motor-animacao.md` §8.1). Ele aparece como elemento
+(`text.caption` v1, numa cena `layers`) e embutido nos templates (o
+`tech-stage.scene` usa o modo `progressive`). Código em
+`animation/src/elements/text/caption/`.
+
+## De onde vem o tempo
+
+- As palavras são as de `composition.words`: índice, texto, `startFrame` (piso
+  do início) e `endFrame` (teto do fim, no mínimo `startFrame + 1`), resolvidas
+  pelo validador a partir da revisão de transcrição de `audio.narration`. É a
+  autoridade temporal do projeto.
+- O documento **nunca** traz segundos, quadros de palavra ou texto de legenda.
+  A legenda mostra o que o Whisper ouviu no áudio gerado. Para mudar uma
+  palavra, mude o roteiro da narração e gere outra revisão.
+- `text.caption` tem `durationRule: fromWords`: como camada, exige
+  `audio.narration` (sem narração é `duration_rule.violation`). Num template,
+  sem narração a legenda simplesmente não aparece.
+
+## Modos
+
+| Modo | Visual | Palavras por troca | Posição padrão (centro do bloco) |
+|---|---|---|---|
+| `punch` | 1 palavra branca heavy (900) com contorno preto duro e sombra; palavra-chave amarela (`#FFD60A`); caixa alta; entra com pop | 1 (2 quando as duas são curtas demais) | y 1220 |
+| `progressive` | 1–4 palavras bold (800) no topo; as já ditas em branco, as por dizer em cinza (`upcomingColor`, `#707070`); a palavra-chave ganha SelectionBox na cor `accent` quando é dita | até 4 | y 370 |
+| `pill` | 2–5 palavras bold brancas; a palavra-chave ganha um pill (`accent`) com pop quando é dita | até 5 | y 1220 |
+| `minimal` | 1–2 palavras finas (300), minúsculas, sem caixa e sem sombra; palavra-chave amarela | até 2 | y 1250 |
+
+`phrase` e `window` ficam para depois (§8.1).
+
+**Posição.** As referências virais põem `punch`, `pill` e `minimal` em 69–78%
+da altura (y 1325–1500). O lint avisa legenda abaixo de y 1300
+(`lint.safe_area.conservative`, papel `caption`), então os padrões ficam em
+64–65%, sem aviso. Use `y` para ir à altura das referências: é só aviso,
+nunca passe de 1560 (a margem mínima de 1580 bloqueia). O bloco fica entre
+recuos de 200 px dos dois lados (margem conservadora direita espelhada).
+
+## Props (`text.caption` e o objeto `caption` dos templates)
+
+| Prop | Tipo | Padrão | Uso |
+|---|---|---|---|
+| `mode` | enum | `punch` (elemento) / `progressive` (tech-stage, que aceita `progressive` ou `none`) | Modo. |
+| `keywords` | lista de inteiros (0–99999, até 32) | — | **Índices** das palavras destacadas. |
+| `maxWords` | inteiro 1–5 | do modo | Máximo de palavras por troca. |
+| `y` | inteiro 160–1560 | do modo | Centro vertical do bloco. |
+| `textCase` | `auto`, `upper`, `lower`, `none` | `auto` | `auto`: caixa alta no `punch`, minúsculas no `minimal`, como foi dito nos outros. |
+| `color` | cor | `fg` | Texto. |
+| `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill; `progressive`: cor da SelectionBox. |
+| `upcomingColor` | cor | `#707070` | Palavras por dizer no `progressive` (3,9:1 sobre o preto, acima do mínimo de texto grande). |
+| `size` | inteiro 24–160 | do modo | Tamanho da fonte; no `punch` é o máximo (a palavra encolhe para caber, até 56 px). |
+
+### Palavras-chave por índice
+
+Marque a palavra pelo **índice da transcrição**, não pelo texto: o índice
+continua valendo com pontuação ou maiúsculas diferentes, e o tempo continua o
+da transcrição. Para achar o índice, leia as palavras da revisão de
+transcrição (a composição resolvida devolve `words[]` com `index` e `text`).
+Índice que não aparece na janela da legenda (ou fora da transcrição) não marca
+nada: o validador não compara uma prop com a transcrição, então confira pelo
+PNG do quadro.
+
+## Agrupamento (regras puras, testadas)
+
+`animation/src/elements/text/caption/chunks.ts`, testes em
+`animation/tests/captions.test.ts`:
+
+1. **Janela.** A legenda mostra as palavras cujo quadro do meio cai na janela
+   do contêiner (a cena, no template; a camada, no elemento). Uma palavra que
+   cruza um corte aparece numa só cena: a que guarda a maior parte dela.
+2. **Quebra.** Um bloco fecha antes de uma palavra quando já tem `maxWords`
+   palavras, quando a anterior termina oração (`. , ; : ! ? …`, inclusive
+   seguida de aspas ou parêntese), quando há pausa de 6 quadros (0,2 s) ou
+   mais, ou quando o bloco passaria de 24 quadros (0,8 s) do início da
+   primeira palavra ao fim da última.
+3. **Mínimo de 0,3 s.** Um bloco que ficaria menos de 9 quadros na tela se
+   junta ao seguinte, se não houver fim de oração entre eles e o total couber
+   no limite do modo (no `punch`, até 2 palavras).
+4. **Na tela.** O bloco entra no primeiro quadro da primeira palavra (o tempo
+   nunca é deslocado) e sai quando o próximo entra, mas no máximo 6 quadros
+   depois da última palavra (silêncio limpa a tela). Fica pelo menos 9
+   quadros, e um vazio de menos de 4 quadros entre dois blocos é preenchido
+   pelo anterior.
+5. **Palavra de duração zero.** O Whisper pode devolver início = fim (no E2E
+   da F4, "Engineers" 6,04–6,04 s). A palavra ocupa um quadro (fim =
+   `max(teto(fim), início + 1)`, a mesma regra dos validadores) e é agrupada
+   como as outras. Se dois blocos fossem entrar no mesmo quadro (a palavra
+   seguinte começa nesse quadro e a regra 3 não junta por limite ou fim de
+   oração), eles se juntam mesmo passando do limite: senão o primeiro bloco
+   não teria nenhum quadro na tela e as palavras dele sumiriam. Fixture
+   compartilhada: `animation/fixtures/transcripts/narration-zero-length.*`.
+
+O resultado é uma troca a cada 0,3–1 s (§7), salvo uma palavra sozinha mais
+longa que isso. Pontuação de borda (`, . ; : …`) some do texto desenhado;
+`?` e `!` ficam.
+
+## Lint e determinismo
+
+- Cada palavra é uma caixa de texto marcada (`data-cf-role="caption"`,
+  `data-cf-text` = `/mode` ou `/caption/mode`, `data-cf-place` = `/y`), então o
+  contraste é medido em cada cor (branco, cinza por dizer, pill).
+- Sombras de texto sem blur e o `minimal` sem sombra: sombra borrada (e
+  gradiente) saíam diferentes conforme o quadro desenhado antes no
+  chrome-headless-shell, e o render duplo precisa dar o mesmo hash.
+
+## "Narração não cabe na cena"
+
+Regra estática dos dois validadores (`scene.narration.does_not_fit`, erro):
+o fim de cada cena, menos a última, não pode cair no meio de uma palavra com
+mais de 3 quadros dela de cada lado do corte. Cenas por palavras cabem por
+construção; o caso típico é uma cena por `durationFrames` entre cenas
+narradas. Correção em [`document-contract.md`](document-contract.md).
+
+## Exemplo
+
+`animation/examples/caption-modes-demo.json` (v2): uma cena por modo, narrada
+pela transcrição de teste das fixtures, com os elementos tech como camadas.
+Quadros dourados: `node tests/golden/run.ts --suite caption-modes`.

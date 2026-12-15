@@ -1,0 +1,13 @@
+{
+  "document": "audio-music-not-in-v1.json",
+  "context": "../../context/default.context.json",
+  "note": "Música e sonify ainda não fazem parte da v1.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/music"
+    }
+  ]
+}

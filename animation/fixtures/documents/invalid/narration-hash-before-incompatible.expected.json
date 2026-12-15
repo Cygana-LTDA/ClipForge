@@ -1,0 +1,13 @@
+{
+  "document": "narration-hash-before-incompatible.json",
+  "context": "../../context/default.context.json",
+  "note": "Transcrição legada (incompatível) com hash errado: só o hash é reportado.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_hash_mismatch",
+      "path": "/audio/narration/transcriptContentHash"
+    }
+  ]
+}

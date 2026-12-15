@@ -1,0 +1,12 @@
+{
+  "manifest": "duration-rule-kind-invalid.json",
+  "note": "kind fora de fixed, range, perItem e fromWords.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duration_rule_invalid",
+      "path": "/templates/0/durationRule/kind"
+    }
+  ]
+}

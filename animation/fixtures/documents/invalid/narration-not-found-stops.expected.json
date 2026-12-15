@@ -1,0 +1,13 @@
+{
+  "document": "narration-not-found-stops.json",
+  "context": "../../context/default.context.json",
+  "note": "Narração inexistente para a sequência: transcrição e hash não são conferidos.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.not_found",
+      "path": "/audio/narration/narrationRevisionId"
+    }
+  ]
+}

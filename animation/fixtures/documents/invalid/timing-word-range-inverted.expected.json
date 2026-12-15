@@ -1,0 +1,13 @@
+{
+  "document": "timing-word-range-inverted.json",
+  "context": "../../context/default.context.json",
+  "note": "wordEnd antes de wordStart.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.word_range_inverted",
+      "path": "/scenes/0/timing"
+    }
+  ]
+}

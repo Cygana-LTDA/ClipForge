@@ -1,0 +1,13 @@
+{
+  "document": "rich-text-too-many-keywords.json",
+  "context": "../../context/default.context.json",
+  "note": "3 palavras-chave com maxKeywords 2.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.rich_text.too_many_keywords",
+      "path": "/scenes/0/props/body"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "document": "timing-requires-narration-with-index-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "Sem audio.narration, requires_narration aparece junto dos erros dos próprios índices; as checagens que dependem das palavras (inversão, intervalo, ordem) não rodam.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.incomplete",
+      "path": "/scenes/0/timing/wordEnd"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.requires_narration",
+      "path": "/scenes/0/timing"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/scenes/1/timing/wordStart"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.requires_narration",
+      "path": "/scenes/1/timing"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.requires_narration",
+      "path": "/scenes/2/timing"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/3/timing/extra"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.requires_narration",
+      "path": "/scenes/3/timing"
+    }
+  ]
+}

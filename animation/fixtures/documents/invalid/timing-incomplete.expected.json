@@ -1,0 +1,13 @@
+{
+  "document": "timing-incomplete.json",
+  "context": "../../context/default.context.json",
+  "note": "wordStart sem wordEnd.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.incomplete",
+      "path": "/scenes/0/timing/wordEnd"
+    }
+  ]
+}

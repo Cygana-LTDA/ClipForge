@@ -1,0 +1,18 @@
+{
+  "document": "v2-word-timing-without-narration.json",
+  "context": "../../context/default.context.json",
+  "note": "Na v2 audio sem narration é válido, mas cena por palavras ainda exige narração; chave desconhecida em audio é erro.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.requires_narration",
+      "path": "/scenes/0/timing"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/voice"
+    }
+  ]
+}

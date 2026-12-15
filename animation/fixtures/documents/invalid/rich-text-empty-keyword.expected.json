@@ -1,0 +1,13 @@
+{
+  "document": "rich-text-empty-keyword.json",
+  "context": "../../context/default.context.json",
+  "note": "Só [[]] (zero caracteres) é palavra-chave vazia.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.rich_text.markup",
+      "path": "/scenes/0/props/body"
+    }
+  ]
+}

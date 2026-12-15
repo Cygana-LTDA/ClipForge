@@ -1,0 +1,12 @@
+{
+  "manifest": "font-weight-inverted.json",
+  "note": "weight.min maior que weight.max é marca inválida (aponta o máximo).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.brand_invalid",
+      "path": "/brands/0/fonts/0/weight/max"
+    }
+  ]
+}

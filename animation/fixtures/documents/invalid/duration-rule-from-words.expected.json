@@ -1,0 +1,13 @@
+{
+  "document": "duration-rule-from-words.json",
+  "context": "../../context/default.context.json",
+  "note": "fromWords exige timing por palavras.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "duration_rule.violation",
+      "path": "/scenes/0/timing"
+    }
+  ]
+}

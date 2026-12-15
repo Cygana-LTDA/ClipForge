@@ -1,0 +1,13 @@
+{
+  "document": "json-duplicate-key.json",
+  "context": "../../context/default.context.json",
+  "note": "Chave repetida é ambígua; o parser estrito rejeita em vez de ficar com a última.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.duplicate_key",
+      "path": "/fps"
+    }
+  ]
+}

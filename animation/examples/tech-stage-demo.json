@@ -1,0 +1,212 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "7ec50000-0000-4000-8000-000000000001",
+      "name": "Gancho — sensor",
+      "kind": "template",
+      "template": {
+        "id": "tech-stage.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 4
+      },
+      "props": {
+        "caption": {
+          "keywords": [
+            2
+          ]
+        },
+        "devices": [
+          {
+            "kind": "phone",
+            "screenText": "OCEANO\nAO VIVO",
+            "label": "Sensor"
+          }
+        ],
+        "mascotPoses": [
+          {
+            "from": 24,
+            "pose": "surprised"
+          }
+        ]
+      }
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000002",
+      "name": "Lado a lado",
+      "kind": "template",
+      "template": {
+        "id": "tech-stage.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 5,
+        "wordEnd": 9
+      },
+      "props": {
+        "caption": {
+          "keywords": [
+            8
+          ]
+        },
+        "devices": [
+          {
+            "kind": "phone",
+            "screenText": "HIDRO\nFONE",
+            "label": "Captura"
+          },
+          {
+            "kind": "laptop",
+            "screenColor": "data.cyan",
+            "screenText": "ESPECTRO",
+            "label": "Análise"
+          }
+        ],
+        "labelStyle": "chip",
+        "mascotPoses": [
+          {
+            "from": 0,
+            "pose": "happy"
+          }
+        ]
+      }
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000003",
+      "name": "Tabela de specs",
+      "kind": "template",
+      "template": {
+        "id": "tech-stage.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 10,
+        "wordEnd": 16
+      },
+      "props": {
+        "caption": {
+          "keywords": [
+            14
+          ]
+        },
+        "stage": "table",
+        "table": {
+          "columns": [
+            "Atlântico",
+            "Pacífico"
+          ],
+          "rows": [
+            {
+              "label": "Altura",
+              "values": [
+                "2,1 m",
+                "3,4 m"
+              ]
+            },
+            {
+              "label": "Período",
+              "values": [
+                "9 s",
+                "12 s"
+              ]
+            },
+            {
+              "label": "Calor",
+              "values": [
+                "+0,8 °C",
+                "+1,1 °C"
+              ]
+            }
+          ],
+          "highlight": 1,
+          "highlightAt": 40
+        },
+        "footnote": "Valores ilustrativos da demonstração, sem fonte real.",
+        "mascotPoses": [
+          {
+            "from": 0,
+            "pose": "thinking"
+          },
+          {
+            "from": 52,
+            "pose": "wow"
+          }
+        ]
+      }
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000004",
+      "name": "Escute",
+      "kind": "template",
+      "template": {
+        "id": "tech-stage.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 17,
+        "wordEnd": 18
+      },
+      "props": {
+        "caption": {
+          "keywords": [
+            18
+          ]
+        },
+        "devices": [
+          {
+            "kind": "laptop",
+            "screenText": "ESCUTE",
+            "label": "Ouça"
+          }
+        ],
+        "mascotPoses": [
+          {
+            "from": 0,
+            "pose": "happy"
+          }
+        ],
+        "mascotCorner": "bottom-right"
+      }
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000005",
+      "name": "Fim",
+      "kind": "template",
+      "template": {
+        "id": "tech-stage.scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 20
+      },
+      "props": {
+        "caption": {
+          "mode": "none"
+        },
+        "stage": "none",
+        "footnote": "Demo do ClipForge.",
+        "mascotPoses": [
+          {
+            "from": 0,
+            "pose": "happy"
+          }
+        ]
+      }
+    }
+  ]
+}

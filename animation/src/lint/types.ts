@@ -1,0 +1,117 @@
+/**
+ * Shapes of the layout lint (docs/index.html#animacao-lint).
+ *
+ * The page measures (measure.ts, in the runtime bundle) and returns plain JSON;
+ * the renderer feeds those measurements and the decoded captures to the pure
+ * analyzers (analyze.ts, motion.ts), which it imports from this folder. No
+ * file here may depend on the DOM except measure.ts and install.ts, and no
+ * file may use non-erasable TypeScript: Node strips the types when the
+ * renderer imports them.
+ */
+
+import type { TextRole } from '../runtime/text-marks.ts';
+
+/** Axis-aligned box in layout pixels of the 1080 × 1920 frame. */
+export interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** One text as rendered in a frame. */
+export interface MeasuredText {
+  /** Index in composition.scenes. */
+  scene: number;
+  /** Index in scene.layers, null in a template scene. */
+  layer: number | null;
+  /** `data-cf-text` pointer relative to the props, null when the element did not mark it. */
+  prop: string | null;
+  /** `data-cf-place` pointer, null when absent. */
+  place: string | null;
+  role: TextRole;
+  maxLines: number | null;
+  /** Position among the texts with the same scene, layer and prop in this frame (axis labels share one prop). */
+  ordinal: number;
+  /** Text content, whitespace collapsed, at most 80 code points. */
+  text: string;
+  /** Rendered line boxes (font ascent to descent), unclipped, in layout pixels. */
+  lines: Rect[];
+  /** Font size after transforms, in layout pixels. */
+  fontSize: number;
+  fontWeight: number;
+  /** Fill color: sRGB 0–255 and alpha 0–1. */
+  color: [number, number, number, number];
+  /** Product of the opacity of the text's parent and all its ancestors. */
+  opacity: number;
+  /** Intersection of the overflow clips of its ancestors inside the frame; null when nothing clips it. */
+  clip: Rect | null;
+  /** `-webkit-text-stroke-width` after transforms (0 = none). */
+  strokeWidth: number;
+}
+
+/** A visible stroke: SVG geometry with a stroke, or an element border. */
+export interface MeasuredStroke {
+  scene: number;
+  layer: number | null;
+  kind: 'svg' | 'border';
+  /** Tag name, for the message (`path`, `line`, `div`). */
+  tag: string;
+  ordinal: number;
+  /** Width in layout pixels after transforms. */
+  width: number;
+  bounds: Rect;
+  opacity: number;
+}
+
+export interface FrameMeasurement {
+  frame: number;
+  texts: MeasuredText[];
+  strokes: MeasuredStroke[];
+}
+
+export type LintSeverity = 'error' | 'warning';
+
+/** Same shape as the validator issues (AnimationIssue), always with `frame`. */
+export interface LintIssue {
+  severity: LintSeverity;
+  code: LintCode;
+  path: string;
+  message: string;
+  frame: number;
+  expected?: string;
+  actual?: string;
+  hint?: string;
+}
+
+/** Stable codes; renaming one is a contract change for every agent that reads them. */
+export const LintCodes = {
+  safeAreaMinimum: 'lint.safe_area.minimum',
+  safeAreaConservative: 'lint.safe_area.conservative',
+  textTooSmall: 'lint.text.too_small',
+  strokeTooThin: 'lint.stroke.too_thin',
+  flash: 'lint.flash',
+  contrastLow: 'lint.contrast.low',
+  contrastNear: 'lint.contrast.near',
+  textOverflow: 'lint.text.overflow',
+  staticSegment: 'lint.static_segment',
+  hookEmptyFirstFrame: 'lint.hook.empty_first_frame',
+} as const;
+
+export type LintCode = (typeof LintCodes)[keyof typeof LintCodes];
+
+export const LINT_CODES: readonly LintCode[] = Object.values(LintCodes);
+
+/** Decoded capture: `channels` bytes per pixel (3 = RGB, 4 = RGBA), rows top to bottom. */
+export interface PixelImage {
+  width: number;
+  height: number;
+  channels: 3 | 4;
+  data: Uint8Array;
+}
+
+/** What the scene-level rules need from the composition. */
+export interface LintScene {
+  startFrame: number;
+  endFrame: number;
+}

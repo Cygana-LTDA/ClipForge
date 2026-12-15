@@ -1,0 +1,12 @@
+{
+  "manifest": "min-chars-greater-than-max.json",
+  "note": "minChars maior que maxChars aponta o máximo, como nas outras restrições incoerentes.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/props/title/maxChars"
+    }
+  ]
+}

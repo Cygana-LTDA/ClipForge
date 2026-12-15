@@ -1,0 +1,13 @@
+{
+  "document": "transition-unknown-kind.json",
+  "context": "../../context/default.context.json",
+  "note": "A v1 só tem corte seco.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/scenes/0/transition/kind"
+    }
+  ]
+}

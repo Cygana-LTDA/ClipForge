@@ -1,0 +1,13 @@
+{
+  "document": "element-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Elemento inexistente.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "element.not_found",
+      "path": "/scenes/0/layers/0/element/id"
+    }
+  ]
+}

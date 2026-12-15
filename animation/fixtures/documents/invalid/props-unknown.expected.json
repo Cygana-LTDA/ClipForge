@@ -1,0 +1,13 @@
+{
+  "document": "props-unknown.json",
+  "context": "../../context/default.context.json",
+  "note": "Prop fora do manifesto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.unknown",
+      "path": "/scenes/0/props/subtitle"
+    }
+  ]
+}

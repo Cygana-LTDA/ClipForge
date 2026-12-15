@@ -1,0 +1,18 @@
+{
+  "document": "narration-does-not-fit.json",
+  "context": "../../context/default.context.json",
+  "note": "Narração não cabe na cena: o corte no quadro 15 cai dentro da palavra 2 (quadros 9–22, 6 e 7 quadros de cada lado) e o corte no quadro 97 dentro da palavra 9 (72–101, 25 e 4). Os dois passam da tolerância de 3 quadros. O fim do documento não conta (é audio.narration.words_after_end).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.narration.does_not_fit",
+      "path": "/scenes/0/timing/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "scene.narration.does_not_fit",
+      "path": "/scenes/1/timing/durationFrames"
+    }
+  ]
+}

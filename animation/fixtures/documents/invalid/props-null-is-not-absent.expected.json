@@ -1,0 +1,13 @@
+{
+  "document": "props-null-is-not-absent.json",
+  "context": "../../context/default.context.json",
+  "note": "null não é ausência: não recebe default.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/props/background"
+    }
+  ]
+}

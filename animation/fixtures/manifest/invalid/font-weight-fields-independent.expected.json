@@ -1,0 +1,17 @@
+{
+  "manifest": "font-weight-fields-independent.json",
+  "note": "min ausente não esconde o erro de max.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/brands/0/fonts/0/weight/min"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/brands/0/fonts/0/weight/max"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "v2-music-track-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "trackId fora do catálogo do contexto.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.music.track_not_found",
+      "path": "/audio/music/trackId"
+    }
+  ]
+}

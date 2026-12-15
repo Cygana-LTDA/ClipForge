@@ -1,0 +1,161 @@
+.animation-studio {
+  --animation-panel: var(--workspace-surface, #151923);
+  --animation-input: var(--workspace-input, #11151d);
+  --animation-line: var(--workspace-line-strong, #d3dfff51);
+  --animation-accent: var(--workspace-accent, #c5d6ff);
+  --animation-ok: #8be0a4;
+  --animation-error: var(--workspace-danger, #ffabb6);
+  --animation-warning: #ffd77a;
+  max-width: 1720px;
+  margin: 0 auto;
+  padding: 24px var(--workspace-gutter, 30px) 56px;
+  color: var(--workspace-ink, #f4f6fa);
+  font-size: 14px;
+}
+.animation-studio h1 { margin: 6px 0 4px; }
+.animation-studio h2 { font-size: 15px; margin: 0 0 10px; }
+.animation-studio h3 { font-size: 14px; margin: 12px 0 6px; }
+.animation-studio a { color: var(--animation-accent); }
+.animation-studio p { margin: 4px 0; }
+.animation-studio :is(button, input, select, textarea) {
+  color: inherit;
+  background: var(--animation-input);
+  border: 1px solid var(--animation-line);
+  border-radius: 6px;
+  padding: 6px 9px;
+  min-width: 0;
+  font-size: 13px;
+}
+.animation-studio button { cursor: pointer; }
+.animation-studio button:disabled { cursor: default; opacity: .5; }
+.animation-studio :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--animation-error); }
+.animation-studio input[type="checkbox"], .animation-studio input[type="radio"] { padding: 0; }
+.animation-studio input[type="color"] { width: 42px; height: 32px; padding: 2px; }
+.animation-studio textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, monospace; }
+.animation-studio .animation-text textarea { font-family: inherit; }
+.animation-studio button.animation-primary { background: var(--animation-accent); color: var(--workspace-accent-ink, #10192d); border-color: transparent; font-weight: 700; }
+.animation-studio button.animation-link { background: none; border: 0; padding: 0; color: var(--animation-accent); text-decoration: underline; }
+.animation-studio button[aria-pressed="true"], .animation-studio button[aria-selected="true"] { border-color: var(--animation-accent); background: #283762; }
+
+.animation-muted { color: var(--workspace-muted, #aeb8cb); font-size: 12px; }
+.animation-error { color: var(--animation-error); }
+.animation-ok { color: var(--animation-ok); }
+.animation-note { padding: 6px 9px; border-left: 3px solid var(--animation-warning); background: #ffd77a14; font-size: 12px; }
+.animation-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.animation-inline { display: inline-flex; align-items: center; gap: 6px; }
+.animation-inline input[type="number"] { width: 76px; }
+.animation-grid-2 { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.animation-grid-3 { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.animation-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11px; border: 1px solid var(--animation-line); }
+.animation-badge[data-status="completed"] { color: var(--animation-ok); border-color: currentColor; }
+.animation-badge[data-status="failed"] { color: var(--animation-error); border-color: currentColor; }
+.animation-badge[data-status="queued"], .animation-badge[data-status="running"] { color: var(--animation-warning); border-color: currentColor; }
+.animation-code { white-space: pre-wrap; font-size: 12px; background: var(--animation-input); padding: 8px; border-radius: 6px; }
+
+.animation-home { max-width: 760px; }
+.animation-create { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 16px 0; }
+.animation-create .animation-field { flex: 1 1 260px; }
+.animation-project-list { list-style: none; padding: 0; display: grid; }
+.animation-project-list li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--animation-line); }
+
+.animation-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+.animation-status-bar { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 16px; font-size: 12px; }
+.animation-env ul { margin: 6px 0; padding-left: 18px; }
+
+.animation-layout { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(230px, 280px) minmax(320px, 1fr) minmax(300px, 440px); }
+@media (max-width: 1250px) { .animation-layout { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); } .animation-preview { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .animation-layout { grid-template-columns: minmax(0, 1fr); } }
+.animation-side, .animation-preview { display: grid; gap: 14px; }
+.animation-panel, .animation-editor { background: var(--animation-panel); border: 1px solid var(--animation-line); border-radius: 10px; padding: 12px; }
+
+.animation-revisions, .animation-scenes { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; max-height: 360px; overflow: auto; }
+.animation-revisions li, .animation-scenes li { display: grid; gap: 4px; padding: 7px; border: 1px solid transparent; border-radius: 8px; }
+.animation-revisions li > div:first-child { display: grid; gap: 1px; }
+.animation-revisions li[aria-current="true"], .animation-scenes li[aria-current="true"] { border-color: var(--animation-accent); background: #c5d6ff10; }
+.animation-studio .animation-scene-button { display: grid; gap: 2px; text-align: left; width: 100%; background: transparent; border: 0; padding: 0; }
+
+.animation-tabs { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+.animation-props, .animation-scene-editor, .animation-data { display: grid; gap: 12px; }
+.animation-field { display: grid; gap: 4px; }
+.animation-field-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.animation-field-label { font-weight: 600; font-size: 13px; }
+.animation-field-issues { margin: 0; padding-left: 16px; font-size: 12px; color: var(--animation-error); }
+.animation-field-issues li[data-severity="warning"], .animation-field-issue { color: var(--animation-warning); font-size: 12px; }
+.animation-fieldset, .animation-object, .animation-list-item, .animation-series { border: 1px solid var(--animation-line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.animation-list { display: grid; gap: 8px; }
+.animation-text { display: grid; gap: 3px; }
+.animation-color { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.animation-swatch { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--animation-line); }
+.animation-segmented { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+.animation-layer { border: 1px solid var(--animation-line); border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
+.animation-layer summary { cursor: pointer; }
+.animation-layers { display: grid; gap: 10px; }
+.animation-json { display: grid; gap: 8px; }
+.animation-json textarea { min-height: 520px; font-size: 12px; line-height: 18px; }
+
+/* Player stage: the composition is laid out in 1080 × 1920 units and scaled. */
+.animation-player { display: grid; gap: 8px; min-width: 0; }
+.animation-preview-row { display: grid; gap: 10px; }
+.animation-preview-row.is-split { grid-template-columns: 1fr 1fr; align-items: start; }
+.animation-stage-box { position: relative; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: #000; border-radius: 6px; }
+.animation-stage-scale { position: absolute; top: 0; left: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+/*
+ * Parity with the renderer page (animation/dist/runtime/index.html), which has
+ * no stylesheet besides margins: the host drops every inherited Studio style
+ * (font, color, line-height, color-scheme…) and every element inside it is
+ * reverted to the browser's own styles, so app rules such as the global
+ * border-box or `.workspace-content h1` never reach the composition. Templates
+ * and elements style themselves inline only, and inline styles still win.
+ * The selector outranks `.workspace-content h1` (0,1,1).
+ */
+.animation-stage-host { all: initial; position: absolute; inset: 0; display: block; width: 1080px; height: 1920px; }
+.workspace-content .animation-studio .animation-stage-host *,
+.workspace-content .animation-studio .animation-stage-host *::before,
+.workspace-content .animation-studio .animation-stage-host *::after,
+.animation-studio .animation-stage-host *,
+.animation-studio .animation-stage-host *::before,
+.animation-studio .animation-stage-host *::after { all: revert; }
+.animation-stage-blocked, .animation-stage-error {
+  position: absolute; inset: 0; display: grid; place-content: center; gap: 24px; padding: 120px; text-align: center;
+  font: 44px/1.3 system-ui, sans-serif; color: #e8ecf8; background: #0b0e13;
+}
+.animation-stage-error { color: #ffb3bc; }
+.animation-stage-blocked button { font-size: 40px; margin-top: 20px; }
+.animation-guides { position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none; font-family: system-ui, sans-serif; }
+.animation-parity-overlay { position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none; }
+.animation-parity-side { margin: 0; display: grid; gap: 6px; }
+.animation-parity-side img { display: block; width: 1080px; height: 1920px; }
+.animation-parity-side figcaption { font-size: 12px; color: var(--workspace-muted, #aeb8cb); }
+.animation-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.animation-scrubber { width: 100%; accent-color: var(--animation-accent); }
+.animation-scene-strip { display: flex; gap: 2px; }
+.animation-studio .animation-scene-strip button { flex: 1 1 0; min-width: 0; padding: 3px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.animation-studio .animation-scene-strip button[aria-current="true"] { border-color: var(--animation-accent); background: #283762; }
+.animation-guides-toggle { border: 1px solid var(--animation-line); border-radius: 8px; display: grid; gap: 4px; font-size: 12px; }
+
+.animation-issues { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; max-height: 340px; overflow: auto; }
+.animation-studio .animation-issues button { width: 100%; display: grid; gap: 2px; text-align: left; }
+.animation-issues li[data-severity="error"] button { border-left: 3px solid var(--animation-error); }
+.animation-issues li[data-severity="warning"] button { border-left: 3px solid var(--animation-warning); }
+.animation-issue-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.animation-issue-head .animation-badge { margin-left: 0; }
+.animation-server-issues { margin-top: 8px; border-top: 1px solid var(--animation-line); padding-top: 6px; }
+.animation-lint-pending { margin-top: 8px; font-size: 12px; }
+
+.animation-render-grid { display: grid; gap: 10px; }
+.animation-render-card { border: 1px solid var(--animation-line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.animation-render-card header { display: flex; justify-content: space-between; align-items: center; }
+.animation-render-card h3 { margin: 0; }
+.animation-render-card progress { width: 100%; }
+.animation-failure pre { white-space: pre-wrap; font-size: 11px; max-height: 220px; overflow: auto; }
+.animation-output video { width: 100%; max-height: 420px; background: #000; border-radius: 6px; }
+.animation-output dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 12px; }
+.animation-output dt { color: var(--workspace-muted, #aeb8cb); }
+.animation-output dd { margin: 0; overflow-wrap: anywhere; }
+.animation-warnings { font-size: 12px; color: var(--animation-warning); padding-left: 16px; }
+
+.animation-checkpoints { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.animation-checkpoints li { display: grid; gap: 2px; }
+.animation-checkpoints label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.animation-checkpoints li[data-state="approved"] label { color: var(--animation-ok); }
+.animation-checkpoints li[data-state="changes"] label { color: var(--animation-warning); }

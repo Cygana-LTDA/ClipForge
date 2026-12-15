@@ -1,0 +1,12 @@
+{
+  "manifest": "per-item-prop-not-list.json",
+  "note": "itemsProp precisa apontar uma prop list de primeiro nível.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duration_rule_invalid",
+      "path": "/templates/0/durationRule/itemsProp"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "manifest": "prop-unknown-constraint.json",
+  "note": "Restrição que não pertence ao tipo (um erro de digitação não pode desligar um limite).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/props/title/maxWords"
+    }
+  ]
+}

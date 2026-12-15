@@ -1,0 +1,13 @@
+{
+  "document": "element-size-unsupported.json",
+  "context": "../../context/default.context.json",
+  "note": "O elemento não declara 1080 × 1920.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "constraint.size_unsupported",
+      "path": "/scenes/0/layers/0/element"
+    }
+  ]
+}

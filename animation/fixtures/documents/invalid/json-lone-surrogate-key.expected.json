@@ -1,0 +1,13 @@
+{
+  "document": "json-lone-surrogate-key.json",
+  "context": "../../context/default.context.json",
+  "note": "Surrogate isolado numa chave também é json.invalid, antes da chave desconhecida.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.invalid",
+      "path": ""
+    }
+  ]
+}

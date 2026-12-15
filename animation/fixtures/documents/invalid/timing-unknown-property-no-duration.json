@@ -1,0 +1,64 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "A",
+      "kind": "template",
+      "template": {
+        "id": "test.fixed",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60,
+        "extra": true
+      },
+      "props": {}
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "B",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 1,
+        "foo": 1
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "C",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 1,
+        "wordEnd": 18
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    }
+  ]
+}

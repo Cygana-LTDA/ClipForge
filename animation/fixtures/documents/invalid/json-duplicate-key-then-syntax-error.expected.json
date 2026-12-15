@@ -1,0 +1,13 @@
+{
+  "document": "json-duplicate-key-then-syntax-error.json",
+  "context": "../../context/default.context.json",
+  "note": "Chave repetida seguida de erro de sintaxe: o texto inteiro não é JSON, então o erro é json.invalid.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.invalid",
+      "path": ""
+    }
+  ]
+}

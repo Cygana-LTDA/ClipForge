@@ -1,0 +1,13 @@
+{
+  "document": "element-version-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Versão inexistente do elemento.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "element.version_not_found",
+      "path": "/scenes/0/layers/0/element/version"
+    }
+  ]
+}

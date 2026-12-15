@@ -1,0 +1,28 @@
+{
+  "document": "timing-words-order-skips-unusable.json",
+  "context": "../../context/default.context.json",
+  "note": "B (fora do intervalo) e C (invertida) não servem de referência: D é comparada com A. D, mesmo fora de ordem, é a referência de E. Sem duração de B em diante, nada mais é conferido.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.word_out_of_range",
+      "path": "/scenes/1/timing/wordStart"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.word_out_of_range",
+      "path": "/scenes/1/timing/wordEnd"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.word_range_inverted",
+      "path": "/scenes/2/timing"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.words_out_of_order",
+      "path": "/scenes/3/timing/wordStart"
+    }
+  ]
+}

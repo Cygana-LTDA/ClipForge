@@ -15,6 +15,29 @@ public sealed class ProductionProjectServiceTests
     private static readonly ProductionActor Agent = new("request-1", "agent-run-1", "clipforge-production-manager", "1.0.0");
 
     [Fact]
+    public async Task Pt_br_briefs_are_stored_as_production_brief_v2_and_english_ones_stay_v1()
+    {
+        using var store = new TestStore();
+        var ct = CancellationToken.None;
+        await store.MigrateAsync(ct);
+        async Task<JsonElement> ArtifactAsync(ProductionDetail detail) =>
+            JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(store.Paths.Root, detail.Revisions[0].Artifact.Path), ct)).RootElement;
+
+        var portuguese = (await store.OpenService().CreateAsync(new(Brief with { Language = "pt-BR" }, null), "pt", ct)).Detail;
+        Assert.Equal("pt-BR", portuguese.Brief.Language);
+        var stored = await ArtifactAsync(portuguese);
+        Assert.Equal((2, "pt-BR"), (stored.GetProperty("version").GetInt32(), stored.GetProperty("brief").GetProperty("language").GetString()));
+        Assert.Equal(1, (await ArtifactAsync((await store.OpenService().CreateAsync(new(Brief, null), "en", ct)).Detail))
+            .GetProperty("version").GetInt32());
+        foreach (var language in new[] { "pt", "pt-br", "es", "" })
+        {
+            var error = await Assert.ThrowsAsync<ProductionRequestException>(() =>
+                store.OpenService().CreateAsync(new(Brief with { Language = language }, null), $"bad-{language}", ct));
+            Assert.Equal("invalid_brief", error.Code);
+        }
+    }
+
+    [Fact]
     public async Task Production_resumes_and_preserves_approved_brief_after_new_revision_and_cancellation()
     {
         using var store = new TestStore();

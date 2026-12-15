@@ -1,0 +1,12 @@
+{
+  "manifest": "min-chars-out-of-range.json",
+  "note": "minChars vai de 0 a 2000.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/props/title/minChars"
+    }
+  ]
+}

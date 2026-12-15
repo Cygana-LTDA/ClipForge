@@ -1,0 +1,13 @@
+{
+  "document": "timing-starts-after-first-word.json",
+  "context": "../../context/default.context.json",
+  "note": "A cena anterior invade a fala desta cena.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.starts_after_first_word",
+      "path": "/scenes/1/timing/wordStart"
+    }
+  ]
+}

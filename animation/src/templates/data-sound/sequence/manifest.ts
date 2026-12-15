@@ -1,0 +1,35 @@
+import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, type MetricProps, type SharedProps } from '../props.ts';
+
+/**
+ * `data-sound.sequence` v1: the whole DataSound structure in one scene
+ * (docs/motor-animacao.md 8.4: 24–25 s, 5–7 metrics of ~3.3–4 s, no intro),
+ * with `durationRule: perItem` over `metrics`. The scene is split evenly
+ * among the metrics; each metric is drawn exactly like `data-sound.metric`
+ * and the pagination dots are automatic.
+ */
+export const dataSoundSequenceEntry = defineEntry({
+  id: 'data-sound.sequence',
+  version: 1,
+  name: 'DataSound — sequência',
+  description: 'Vídeo DataSound inteiro numa cena: N métricas com corte seco entre elas, paginação automática; duração por métrica.',
+  category: 'data-sound',
+  durationRule: { kind: 'perItem', itemsProp: 'metrics', minFramesPerItem: MIN_FRAMES_PER_METRIC, maxFramesPerItem: MAX_FRAMES_PER_METRIC },
+  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  props: {
+    metrics: {
+      type: 'list',
+      required: true,
+      min: 1,
+      max: 12,
+      of: { type: 'object', fields: METRIC_FIELDS },
+      label: 'Métricas',
+      description: 'Na ordem de exibição; o formato pede de 5 a 7.',
+    },
+    ...SHARED_FIELDS,
+  },
+});
+
+export interface DataSoundSequenceProps extends SharedProps {
+  metrics: MetricProps[];
+}

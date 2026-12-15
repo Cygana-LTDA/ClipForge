@@ -1,0 +1,13 @@
+{
+  "document": "timing-missing.json",
+  "context": "../../context/default.context.json",
+  "note": "timing vazio.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.missing",
+      "path": "/scenes/0/timing"
+    }
+  ]
+}

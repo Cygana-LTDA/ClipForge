@@ -1,0 +1,12 @@
+{
+  "manifest": "duration-rule-not-object.json",
+  "note": "durationRule que não é objeto também é duration_rule_invalid; ausente seria schema.required.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duration_rule_invalid",
+      "path": "/templates/0/durationRule"
+    }
+  ]
+}

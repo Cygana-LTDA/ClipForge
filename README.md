@@ -40,6 +40,38 @@ A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
 ONNX v1.0 FP32 e seu catálogo de vozes, execute
 `scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN`.
 O script valida os hashes e prepara `.venv-narration` e `models/kokoro`.
+As vozes de GPU (Qwen3-TTS e VoxCPM2, pt-BR e inglês) usam
+`scripts/setup-narration.ps1 -Gpu`, que confere o SHA-256 dos pesos fixados e
+nunca baixa modelos.
+
+### Configuração da narração nesta máquina
+
+Caminhos da máquina e a referência da voz do usuário não entram no repositório
+(`appsettings.Development.json` é versionado, e o `scripts/start.ps1` sobe a
+API sem perfil de desenvolvimento, então user-secrets não seriam lidos). Defina
+variáveis de ambiente do usuário, que a API lê com `__` no lugar de `:`, e
+reinicie a API. Salve o script como UTF-8 com BOM: o PowerShell 5.1 lê arquivos
+sem BOM como ANSI e corromperia os acentos da transcrição da referência, o que
+muda a identidade da voz clonada.
+
+```powershell
+$venv = "$env:USERPROFILE\.cache\clipforge\narration\venv-narration\Scripts\python.exe"
+[Environment]::SetEnvironmentVariable('Narration__PythonExecutable', $venv, 'User')
+[Environment]::SetEnvironmentVariable('Narration__Gpu__CloneReferenceWav', 'C:\CAMINHO\FORA\DO\REPO\referencia.24k.wav', 'User')
+[Environment]::SetEnvironmentVariable('Narration__Gpu__CloneReferenceText', 'Transcrição exata da referência.', 'User')
+# Só se o Kokoro não estiver em models/kokoro:
+[Environment]::SetEnvironmentVariable('Narration__ModelPath', 'C:\CAMINHO\kokoro-v1.0.onnx', 'User')
+[Environment]::SetEnvironmentVariable('Narration__VoicesPath', 'C:\CAMINHO\voices-v1.0.bin', 'User')
+```
+
+Sem a referência, `GET /api/narration-models` lista a voz clonada em
+`unavailableVoices` com o motivo, e o perfil pt-BR padrão responde
+`narration_voice_unavailable`. A primeira consulta ao catálogo confere o hash
+de cerca de 18 GB de pesos; o resultado fica em
+`data/production/narration/weight-hashes.json` e só é refeito quando caminho,
+tamanho ou data de um arquivo mudam. Cada revisão de narração gerada é
+transcrita pelo Whisper do pipeline (`small.en` em inglês, `small` multilíngue
+em pt-BR, ambos do cache local do Hugging Face).
 
 ## Fluxos preservados
 
@@ -99,6 +131,66 @@ do pacote, seleção editorial em duas passagens, importação auditável, produ
 em pipeline, espera dos jobs e validação final dos MP4s. Ela encaminha cada
 etapa para as skills editorial, importadora e produtora sem duplicar seus
 contratos ou contornar a API local.
+
+## Motor de animação
+
+O motor de animação gera vídeos verticais a partir de um documento JSON
+versionado, pela API local em `/api/animation`. A Skill
+`skills/clipforge-animation-engine/SKILL.md` descreve o fluxo para agentes;
+o plano e as decisões estão em `docs/motor-animacao.md`.
+
+Preparação (idempotente), na raiz do repositório. O pacote `animation/` pede
+Node.js 24 ou mais novo; o renderer, 22 ou mais novo.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-animation.ps1
+Push-Location animation
+npm run build
+Pop-Location
+```
+
+O script confere Node.js, npm, FFmpeg e ffprobe, roda `npm ci` em
+`animation/render` e em `animation/` (com `-SkipNpm`, rode você mesmo
+`npm ci` nas duas pastas antes do build: `npm ci && npm run build` em
+`animation/`), baixa o
+`chrome-headless-shell` 159.0.8154.59 para
+`%USERPROFILE%\.cache\clipforge\chrome-headless-shell\` só quando ele falta,
+confere o SHA-256 do executável e mostra a GPU escolhida com o LUID. Um
+binário com outro hash nunca é sobrescrito: apague a pasta indicada e rode de
+novo. `npm run build` em `animation/` gera `animation/dist/runtime/` (bundle
+com `build-info.json`) e `animation/dist/animation.manifest.json`; rode de novo
+depois de mudar templates ou elementos. A API recusa um bundle cujos arquivos
+não batem com `build-info.json`, e o renderer recusa um `runtime.js` diferente
+do `bundleSha256` da entrada (`render.bundle_mismatch`). Confira a máquina com
+`GET /api/animation/environment`.
+
+Saídas em `data/animation/`: revisões em `projects/{id}/revisions/`, PNGs de
+quadro e folhas de contato em `projects/{id}/previews/`, e cada render em
+`renders/{jobId}/animation.mp4` com `result.json` e `frame-hashes.json`. O
+render ocupa as duas vagas de trabalho pesado da fila. Seção opcional
+`Animation` do `appsettings`: `Ffmpeg`, `Ffprobe`, `GpuMode`
+(`auto`, `gpu` ou `software`), `GpuNameHint` e `PreferHardwareEncoder`.
+
+Uso direto do renderer, para diagnóstico:
+`node animation/render/cli.mjs --input <render-input.json> [--dry-run]`.
+Testes:
+
+```powershell
+Push-Location animation
+npm run typecheck
+npm test                  # validador TS contra as fixtures compartilhadas
+npm run lint:determinism
+Pop-Location
+Push-Location animation/render
+npm test                  # unidade, sem navegador
+npm run test:integration  # render real com chrome-headless-shell e FFmpeg
+Pop-Location
+```
+
+Os validadores C# e TypeScript usam as mesmas fixtures de
+`animation/fixtures/`; os testes do Core rodam com `dotnet test`. O teste de
+ponta a ponta da API, que renderiza de verdade, só roda com
+`CLIPFORGE_ANIMATION_E2E=1`.
 
 ## Configuração
 

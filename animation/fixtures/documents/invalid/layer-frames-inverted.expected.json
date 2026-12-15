@@ -1,0 +1,13 @@
+{
+  "document": "layer-frames-inverted.json",
+  "context": "../../context/default.context.json",
+  "note": "endFrame precisa ser maior que startFrame.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "layer.frames_inverted",
+      "path": "/scenes/0/layers/0/endFrame"
+    }
+  ]
+}

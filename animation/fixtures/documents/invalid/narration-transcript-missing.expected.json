@@ -1,0 +1,13 @@
+{
+  "document": "narration-transcript-missing.json",
+  "context": "../../context/default.context.json",
+  "note": "A narração existe, mas o áudio dela ainda não foi transcrito: não se compara com a transcrição informada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_missing",
+      "path": "/audio/narration/transcriptRevisionId"
+    }
+  ]
+}

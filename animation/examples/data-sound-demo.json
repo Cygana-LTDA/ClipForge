@@ -1,0 +1,228 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "population",
+      "label": "World population (PLACEHOLDER)",
+      "unit": "people",
+      "curve": "linear",
+      "points": [
+        [1800, 980000000],
+        [1850, 1260000000],
+        [1900, 1650000000],
+        [1927, 2000000000],
+        [1950, 2500000000],
+        [1960, 3000000000],
+        [1974, 4000000000],
+        [1987, 5000000000],
+        [1999, 6000000000],
+        [2011, 7000000000],
+        [2022, 8000000000],
+        [2025, 8200000000]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    },
+    {
+      "id": "life-expectancy",
+      "label": "Life expectancy (PLACEHOLDER)",
+      "unit": "years",
+      "curve": "linear",
+      "points": [
+        [1800, 29],
+        [1900, 32],
+        [1920, 35],
+        [1950, 46],
+        [1970, 56.5],
+        [1990, 64],
+        [2000, 66.5],
+        [2019, 72.8],
+        [2020, 72],
+        [2021, 71],
+        [2023, 73.2]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    },
+    {
+      "id": "cars-produced",
+      "label": "Cars produced per year (PLACEHOLDER)",
+      "unit": "cars",
+      "curve": "linear",
+      "points": [
+        [1900, 9000],
+        [1910, 180000],
+        [1920, 2400000],
+        [1930, 4000000],
+        [1940, 4500000],
+        [1950, 10600000],
+        [1960, 16500000],
+        [1970, 22400000],
+        [1980, 29000000],
+        [1990, 36000000],
+        [2000, 41000000],
+        [2010, 58000000],
+        [2017, 73000000],
+        [2020, 56000000],
+        [2023, 68000000]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    },
+    {
+      "id": "speed-record",
+      "label": "Air speed record (PLACEHOLDER)",
+      "unit": "km/h",
+      "curve": "step",
+      "points": [
+        [1906, 41],
+        [1910, 77],
+        [1920, 275],
+        [1923, 375],
+        [1931, 655],
+        [1939, 755],
+        [1947, 1078],
+        [1953, 1215],
+        [1956, 1822],
+        [1961, 2585],
+        [1965, 3331],
+        [1976, 3530],
+        [2024, 3530]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    },
+    {
+      "id": "co2-emissions",
+      "label": "CO2 emissions per year (PLACEHOLDER)",
+      "unit": "Gt",
+      "curve": "linear",
+      "points": [
+        [1850, 0.2],
+        [1900, 2],
+        [1950, 6],
+        [1970, 15],
+        [1990, 22.7],
+        [2000, 25.5],
+        [2010, 33.1],
+        [2019, 37.1],
+        [2020, 35.3],
+        [2023, 37.8]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    },
+    {
+      "id": "internet-users",
+      "label": "Internet users (PLACEHOLDER)",
+      "unit": "people",
+      "curve": "linear",
+      "points": [
+        [1990, 2600000],
+        [1995, 44000000],
+        [2000, 410000000],
+        [2005, 1000000000],
+        [2010, 2000000000],
+        [2015, 3200000000],
+        [2020, 4700000000],
+        [2023, 5400000000]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "d5000000-0000-4000-8000-000000000001",
+      "name": "DataSound (PLACEHOLDER)",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.sequence",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 720
+      },
+      "props": {
+        "metrics": [
+          {
+            "dataRef": "population",
+            "color": "data.cyan",
+            "icon": "people"
+          },
+          {
+            "dataRef": "life-expectancy",
+            "color": "data.pink",
+            "icon": "heart",
+            "notation": "plain",
+            "decimals": "1",
+            "unit": "YEARS"
+          },
+          {
+            "dataRef": "cars-produced",
+            "color": "data.orange",
+            "icon": "car",
+            "fill": true
+          },
+          {
+            "dataRef": "speed-record",
+            "color": "data.purple",
+            "icon": "plane",
+            "notation": "plain",
+            "decimals": "0",
+            "unit": "km/h"
+          },
+          {
+            "dataRef": "co2-emissions",
+            "color": "data.red",
+            "icon": "factory",
+            "notation": "plain",
+            "decimals": "1",
+            "unit": "Gt",
+            "fill": true
+          },
+          {
+            "dataRef": "internet-users",
+            "color": "data.green",
+            "icon": "phone"
+          }
+        ],
+        "pillText": "If History Had Sound",
+        "pillIcon": "sound",
+        "lang": "en"
+      },
+      "transition": {
+        "kind": "cut"
+      }
+    }
+  ]
+}

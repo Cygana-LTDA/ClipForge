@@ -1,0 +1,18 @@
+{
+  "document": "data-point-shape.json",
+  "context": "../../context/default.context.json",
+  "note": "Ponto é [x, y] numérico.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/data/0/points/1"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/data/0/points/2/1"
+    }
+  ]
+}

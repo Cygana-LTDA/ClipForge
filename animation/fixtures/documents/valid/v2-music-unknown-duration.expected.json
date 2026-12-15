@@ -1,0 +1,31 @@
+{
+  "document": "v2-music-unknown-duration.json",
+  "context": "../../context/default.context.json",
+  "note": "Faixa sem duração no catálogo: start_after_end e ends_early não são conferidos.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ],
+    "version": 2,
+    "music": {
+      "trackId": "trilha-sem-duracao",
+      "volume": 0.2,
+      "duckUnderSpeech": true,
+      "startSeconds": 3000
+    },
+    "sonify": null
+  }
+}

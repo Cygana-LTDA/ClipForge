@@ -1,0 +1,68 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Gancho",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som",
+        "background": "#101820",
+        "align": "left"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Camadas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 15,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "text": "Ouça.",
+            "size": 96,
+            "color": "data.cyan"
+          }
+        }
+      ],
+      "transition": {
+        "kind": "cut"
+      }
+    }
+  ]
+}

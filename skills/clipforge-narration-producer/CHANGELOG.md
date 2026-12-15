@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+
+- **1.2.0 (2026-12-11, F4 "Tempo").** Transcrição automática e pt-BR de ponta a ponta.
+  - `references/narration-api.md`: job `narration_transcribe`, `revision.transcript`, `GET /transcript`, `POST /transcription`, modelo Whisper por idioma, `supportsSeed`/`supportsStyle` no catálogo, o fim da limitação do roteiro só em inglês (roteiro e briefing v2 aceitam `pt-BR`) e a configuração da máquina por variáveis de ambiente.
+  - `SKILL.md`: aguarda a transcrição, guarda o `transcriptRevisionId` e relata ID, modelo, palavras e WER; `actor.skillVersion=1.2.0`.
+
+- **1.1.0 (2026-12-11, F4 voz de `docs/motor-animacao.md`).** Motores de GPU e pt-BR.
+  - `references/narration-api.md`: idioma `pt-br`, tabela de motores e vozes (Kokoro, VoxCPM2 clone e desenhada, Qwen3-TTS CustomVoice, VoiceDesign e clone), voz padrão por idioma com `modelId`/`voice` omitidos, `seed` e `style` do perfil, normalização pt-BR, pausas, pós-processamento das vozes de GPU, a limitação do roteiro só em inglês e os novos códigos de erro.
+  - `SKILL.md`: mostra seed e estilo no perfil, usa a voz padrão do idioma e relata motor, voz e seed; `actor.skillVersion=1.1.0`.
+
+- **1.0.0.** Primeira versão: perfis Kokoro em inglês, jobs, regeneração seletiva e audição humana.

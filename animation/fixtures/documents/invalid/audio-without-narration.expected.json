@@ -1,0 +1,13 @@
+{
+  "document": "audio-without-narration.json",
+  "context": "../../context/default.context.json",
+  "note": "audio sem narration é erro da narração, não ausência: as cenas por palavras não recebem requires_narration.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/audio/narration"
+    }
+  ]
+}

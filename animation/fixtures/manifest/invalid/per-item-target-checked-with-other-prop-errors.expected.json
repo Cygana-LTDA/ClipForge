@@ -1,0 +1,17 @@
+{
+  "manifest": "per-item-target-checked-with-other-prop-errors.json",
+  "note": "itemsProp é conferido contra as props como escritas, mesmo com erro em outra prop.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/props/align/values"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.duration_rule_invalid",
+      "path": "/templates/0/durationRule/itemsProp"
+    }
+  ]
+}

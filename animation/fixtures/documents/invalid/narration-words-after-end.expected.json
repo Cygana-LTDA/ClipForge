@@ -1,0 +1,13 @@
+{
+  "document": "narration-words-after-end.json",
+  "context": "../../context/default.context.json",
+  "note": "Documento com 75 quadros; a última palavra termina no quadro 250.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.words_after_end",
+      "path": "/audio/narration"
+    }
+  ]
+}

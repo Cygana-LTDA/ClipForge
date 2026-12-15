@@ -1,0 +1,13 @@
+{
+  "document": "enum-invalid.json",
+  "context": "../../context/default.context.json",
+  "note": "Valor fora de values.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/props/align"
+    }
+  ]
+}

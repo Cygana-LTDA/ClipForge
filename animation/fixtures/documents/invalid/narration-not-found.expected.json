@@ -1,0 +1,13 @@
+{
+  "document": "narration-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "Narração inexistente; as cenas por palavras não geram erros em cascata.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.not_found",
+      "path": "/audio/narration/narrationRevisionId"
+    }
+  ]
+}

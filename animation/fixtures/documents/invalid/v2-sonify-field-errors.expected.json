@@ -1,0 +1,48 @@
+{
+  "document": "v2-sonify-field-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "enabled é obrigatório; enum, faixa e tipo errados são todos reportados e suprimem a checagem da faixa de frequência.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/audio/sonify/enabled"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/audio/sonify/mode"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/audio/sonify/scale"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/audio/sonify/waveform"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/audio/sonify/minHz"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/sonify/maxHz"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/audio/sonify/volume"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/sonify/seed"
+    }
+  ]
+}

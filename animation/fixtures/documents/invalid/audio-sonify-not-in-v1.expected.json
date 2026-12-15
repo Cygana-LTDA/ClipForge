@@ -1,0 +1,18 @@
+{
+  "document": "audio-sonify-not-in-v1.json",
+  "context": "../../context/default.context.json",
+  "note": "Compatibilidade da v1: sonify é propriedade desconhecida e audio continua exigindo narration.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/sonify"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/audio/narration"
+    }
+  ]
+}

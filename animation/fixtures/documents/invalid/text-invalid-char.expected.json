@@ -1,0 +1,13 @@
+{
+  "document": "text-invalid-char.json",
+  "context": "../../context/default.context.json",
+  "note": "Só \\n é aceito entre os caracteres de controle.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.text.invalid_char",
+      "path": "/scenes/0/props/title"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+/**
+ * Types of `clipforge.animation-manifest` v1 (docs/index.html#animacao-manifesto).
+ *
+ * The manifest describes code that already exists in this package: templates
+ * and elements are React components reviewed in Git, and the manifest only
+ * declares their props, duration rule and constraints so the C# Core and the
+ * TypeScript validator can check documents without running any component.
+ */
+
+export const MANIFEST_CONTRACT = 'clipforge.animation-manifest';
+export const MANIFEST_VERSION = 1;
+
+export type TextPropSchema = {
+  type: 'text';
+  maxChars: number;
+  maxLines: number;
+  minChars?: number;
+};
+
+export type RichTextPropSchema = {
+  type: 'richText';
+  maxChars: number;
+  maxLines: number;
+  minChars?: number;
+  maxKeywords?: number;
+};
+
+export type NumberPropSchema = { type: 'number'; min: number; max: number };
+export type IntegerPropSchema = { type: 'integer'; min: number; max: number };
+export type BooleanPropSchema = { type: 'boolean' };
+export type EnumPropSchema = { type: 'enum'; values: string[] };
+export type ColorPropSchema = { type: 'color' };
+export type AssetKind = 'image' | 'video' | 'audio';
+export type AssetPropSchema = { type: 'asset'; kinds: AssetKind[] };
+export type DataRefPropSchema = { type: 'dataRef' };
+export type ListPropSchema = { type: 'list'; of: ItemSchema; min: number; max: number };
+export type ObjectPropSchema = { type: 'object'; fields: Record<string, PropSchema> };
+
+/** Schema of a value, without the per-prop `required`/`default` (used by `list.of`). */
+export type ItemSchema = (
+  | TextPropSchema
+  | RichTextPropSchema
+  | NumberPropSchema
+  | IntegerPropSchema
+  | BooleanPropSchema
+  | EnumPropSchema
+  | ColorPropSchema
+  | AssetPropSchema
+  | DataRefPropSchema
+  | ListPropSchema
+  | ObjectPropSchema
+) & { label?: string; description?: string };
+
+export type PropType = ItemSchema['type'];
+
+export const PROP_TYPES: readonly PropType[] = [
+  'text',
+  'richText',
+  'number',
+  'integer',
+  'boolean',
+  'enum',
+  'color',
+  'asset',
+  'dataRef',
+  'list',
+  'object',
+];
+
+/** A prop: an item schema plus `required` (mandatory boolean) and an optional default. */
+export type PropSchema = ItemSchema & { required: boolean; default?: unknown };
+
+export type DurationRule =
+  | { kind: 'fixed'; frames: number }
+  | { kind: 'range'; minFrames: number; maxFrames: number }
+  | { kind: 'perItem'; itemsProp: string; minFramesPerItem: number; maxFramesPerItem: number }
+  | { kind: 'fromWords' };
+
+export interface Constraints {
+  sizes: { width: number; height: number }[];
+  /** Accepts the overlay (alpha) mode. Not checked by document v1. */
+  alpha: boolean;
+  /** Needs a GPU to render correctly. Not checked by document v1. */
+  requiresGpu: boolean;
+}
+
+/** Manifest entry of a template or an element. */
+export interface CatalogEntry {
+  id: string;
+  version: number;
+  name: string;
+  description: string;
+  category: string;
+  durationRule: DurationRule;
+  constraints: Constraints;
+  props: Record<string, PropSchema>;
+}
+
+export interface ManifestBrandFont {
+  token: string;
+  family: string;
+  /** Path relative to the repository root, with `/` separators. */
+  file: string;
+  /** Lowercase hex SHA-256 of the font file bytes. */
+  sha256: string;
+  weight: { min: number; max: number };
+  style: 'normal' | 'italic';
+}
+
+export interface ManifestBrand {
+  id: string;
+  name: string;
+  /** Token -> #RRGGBB. Every brand has at least bg, fg, accent and muted. */
+  colors: Record<string, string>;
+  fonts: ManifestBrandFont[];
+}
+
+export interface AnimationManifest {
+  contract: typeof MANIFEST_CONTRACT;
+  version: typeof MANIFEST_VERSION;
+  package: { name: string; version: string };
+  runtime: { contractVersion: number };
+  brands: ManifestBrand[];
+  templates: CatalogEntry[];
+  elements: CatalogEntry[];
+}
+
+/** Color tokens every brand must define; also the only tokens a manifest default may use. */
+export const BASE_COLOR_TOKENS = ['bg', 'fg', 'accent', 'muted'] as const;
+/** Font tokens every brand must define. */
+export const BASE_FONT_TOKENS = ['display', 'body'] as const;
+
+export function entryKey(id: string, version: number): string {
+  return `${id}@${version}`;
+}

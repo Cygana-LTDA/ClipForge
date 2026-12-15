@@ -1,0 +1,70 @@
+// Exclusive lock for GPU-heavy F0 measurements, shared with the voice half.
+//
+// The lock is a file created with O_EXCL ("wx"): creation is atomic on NTFS, so
+// two measurements can never both believe they own it. Content is JSON
+// {owner, pid, startedAt} for humans and for the stale check. A lock older than
+// `staleMs` is reported, never deleted automatically: the other half may still
+// be running a long measurement and only a person should break it.
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+export const STALE_MS = 3 * 60 * 60 * 1000;
+
+export async function tryAcquire(lockPath, owner, now = Date.now()) {
+  await mkdir(path.dirname(lockPath), { recursive: true });
+  const record = { owner, pid: process.pid, startedAt: new Date(now).toISOString() };
+  try {
+    await writeFile(lockPath, JSON.stringify(record) + '\n', { flag: 'wx' });
+    return { acquired: true, record };
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    return { acquired: false, holder: await readHolder(lockPath) };
+  }
+}
+
+export async function readHolder(lockPath) {
+  try {
+    return JSON.parse(await readFile(lockPath, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    // A half-written or foreign lock still blocks; it is reported as unreadable.
+    return { owner: 'unknown', unreadable: true };
+  }
+}
+
+export function isStale(holder, now = Date.now(), staleMs = STALE_MS) {
+  const started = Date.parse(holder?.startedAt ?? '');
+  return Number.isFinite(started) && now - started > staleMs;
+}
+
+// Releases only a lock this process owns, so a cleanup path can never delete
+// the other agent's lock.
+export async function release(lockPath, owner, pid = process.pid) {
+  const holder = await readHolder(lockPath);
+  if (!holder || holder.owner !== owner || holder.pid !== pid) return false;
+  await rm(lockPath, { force: true });
+  return true;
+}
+
+// Waits until the lock is free. `sleep`, `log` and `now` are injectable for tests.
+export async function acquire(lockPath, owner, {
+  pollMs = 30_000, timeoutMs = Infinity, staleMs = STALE_MS,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  log = () => {}, now = () => Date.now(),
+} = {}) {
+  const deadline = now() + timeoutMs;
+  let reportedStale = false;
+  for (;;) {
+    const attempt = await tryAcquire(lockPath, owner, now());
+    if (attempt.acquired) return attempt.record;
+    const holder = attempt.holder;
+    if (holder && isStale(holder, now(), staleMs) && !reportedStale) {
+      reportedStale = true;
+      log({ event: 'stale', holder });
+    } else {
+      log({ event: 'waiting', holder });
+    }
+    if (now() >= deadline) throw Object.assign(new Error('Lock ocupado: ' + JSON.stringify(holder)), { code: 'LOCK_TIMEOUT', holder });
+    await sleep(pollMs);
+  }
+}

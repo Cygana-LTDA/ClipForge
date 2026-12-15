@@ -27,7 +27,7 @@ export type ScriptParagraph = {
 }
 export type ScriptSection = { id: string; title: string; kind: 'hook' | 'development' | 'payoff' | 'conclusion'; paragraphs: ScriptParagraph[] }
 export type ScriptDocument = {
-  title: string; language: 'en'; sections: ScriptSection[]; glossary: { term: string; pronunciation: string; note?: string | null }[];
+  title: string; language: 'en' | 'pt-BR'; sections: ScriptSection[]; glossary: { term: string; pronunciation: string; note?: string | null }[];
 }
 export type ScriptDuration = {
   wordCount: number; pauseMilliseconds: number; estimatedMilliseconds: number; wordsPerMinute: number;

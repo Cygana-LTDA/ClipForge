@@ -1,0 +1,13 @@
+{
+  "document": "text-too-short.json",
+  "context": "../../context/default.context.json",
+  "note": "minChars padrão é 1.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.text.too_short",
+      "path": "/scenes/0/props/title"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "text-too-many-lines.json",
+  "context": "../../context/default.context.json",
+  "note": "4 linhas com maxLines 3.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.text.too_many_lines",
+      "path": "/scenes/0/props/title"
+    }
+  ]
+}

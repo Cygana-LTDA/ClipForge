@@ -6,4 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- AnimationDeterministicMath is internal; its accuracy against System.Math is tested directly. -->
+    <InternalsVisibleTo Include="ClipForge.Core.Tests" />
+  </ItemGroup>
+
 </Project>

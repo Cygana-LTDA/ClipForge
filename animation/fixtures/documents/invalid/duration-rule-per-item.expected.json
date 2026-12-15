@@ -1,0 +1,13 @@
+{
+  "document": "duration-rule-per-item.json",
+  "context": "../../context/default.context.json",
+  "note": "3 itens pedem de 180 a 540 quadros.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "duration_rule.violation",
+      "path": "/scenes/0/timing/durationFrames"
+    }
+  ]
+}

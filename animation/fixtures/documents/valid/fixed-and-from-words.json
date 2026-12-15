@@ -1,0 +1,61 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Pelas palavras",
+      "kind": "template",
+      "template": {
+        "id": "test.from-words",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 9
+      },
+      "props": {
+        "emphasis": "#FFD400"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Fixa",
+      "kind": "template",
+      "template": {
+        "id": "test.fixed",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {}
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Fim",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 79
+      },
+      "props": {
+        "title": "Fim da onda"
+      }
+    }
+  ]
+}

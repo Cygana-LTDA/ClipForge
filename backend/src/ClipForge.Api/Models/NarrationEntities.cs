@@ -71,6 +71,48 @@ internal sealed class NarrationRevisionReview
     public DateTimeOffset ReviewedAt { get; init; }
 }
 
+/// <summary>
+/// Persisted command of a Whisper pass over a narration revision's master WAV (F4 "Tempo", docs/motor-animacao.md
+/// §6.9). The narration job creates it in the transaction that publishes the revision, so the transcription is queued
+/// exactly once per published revision and runs only after the TTS process exited.
+/// </summary>
+internal sealed class NarrationTranscriptionWork
+{
+    public Guid JobId { get; init; }
+    public Guid ProductionProjectId { get; init; }
+    public Guid NarrationRevisionId { get; init; }
+    public Guid? ResultTranscriptId { get; set; }
+    public Job Job { get; init; } = null!;
+}
+
+/// <summary>
+/// Immutable transcript revision of one narration revision's master WAV (at most one per narration revision). Its word
+/// indexes and times are the temporal authority for animation scenes and captions; the script text only measures WER.
+/// Same schema as <see cref="TranscriptRevision"/> (worker/transcription/transcribe.py output, schema 1), kept in its
+/// own table because a transcript revision belongs to an imported media project and a narration has none.
+/// </summary>
+internal sealed class NarrationTranscript
+{
+    public Guid Id { get; init; }
+    public Guid ProductionProjectId { get; init; }
+    public Guid NarrationRevisionId { get; init; }
+    /// <summary>SHA-256 of the transcribed WAV: the revision's <c>AudioSha256</c>.</summary>
+    public required string SourceSha256 { get; init; }
+    public int SchemaVersion { get; init; } = 1;
+    /// <summary>SHA-256 of transcript.json; readers refuse a file that no longer matches.</summary>
+    public required string ContentHash { get; init; }
+    /// <summary>Paths relative to the data root.</summary>
+    public required string JsonPath { get; init; }
+    public required string SrtPath { get; init; }
+    /// <summary>Language Whisper was told to transcribe (<c>en</c> or <c>pt</c>).</summary>
+    public required string Language { get; init; }
+    public required string Model { get; init; }
+    public required string ModelConfigurationJson { get; init; }
+    public double DurationSeconds { get; init; }
+    public int WordCount { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
+
 internal sealed class NarrationOperation
 {
     public long Id { get; init; }

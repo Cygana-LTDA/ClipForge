@@ -43,7 +43,7 @@ async function call(route, { command, key, status = 200, code, discard = false }
 }
 
 function agent(key) {
-  return { requestId: key, agentRunId: runId, skill: 'clipforge-production-manager', skillVersion: '1.0.0' }
+  return { requestId: key, agentRunId: runId, skill: 'clipforge-production-manager', skillVersion: '1.1.0' }
 }
 
 function verifyAudit(project, requestId, action) {
@@ -82,7 +82,7 @@ try {
     const createAudit = verifyAudit(original, creationKey, 'create_project')
     assert.equal(createAudit.agentRunId, runId)
     assert.equal(createAudit.skill, 'clipforge-production-manager')
-    assert.equal(createAudit.skillVersion, '1.0.0')
+    assert.equal(createAudit.skillVersion, '1.1.0')
     const revisionId = original.currentRevisionId
     assert.deepEqual(original.pendingHumanGate, { kind: 'brief_review', revisionId })
     assert.match(original.revisions[0].artifact.sha256, /^[0-9a-f]{64}$/)

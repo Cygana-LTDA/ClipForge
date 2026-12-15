@@ -1,0 +1,13 @@
+{
+  "document": "timing-words-out-of-order.json",
+  "context": "../../context/default.context.json",
+  "note": "Intervalos de palavras precisam crescer sem sobreposição.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.words_out_of_order",
+      "path": "/scenes/1/timing/wordStart"
+    }
+  ]
+}

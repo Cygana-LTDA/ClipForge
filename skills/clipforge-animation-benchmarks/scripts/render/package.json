@@ -1,0 +1,12 @@
+{
+  "name": "clipforge-animation-benchmarks-render",
+  "private": true,
+  "description": "F0 render benchmarks for the ClipForge animation engine: chrome-headless-shell capture, frame formats, worker curve and FFmpeg encoders.",
+  "scripts": {
+    "test": "node --test \"../../tests/render/*.test.mjs\""
+  },
+  "dependencies": {
+    "@puppeteer/browsers": "3.3.2",
+    "puppeteer-core": "26.1.0"
+  }
+}

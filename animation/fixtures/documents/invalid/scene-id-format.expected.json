@@ -1,0 +1,18 @@
+{
+  "document": "scene-id-format.json",
+  "context": "../../context/default.context.json",
+  "note": "ID de cena é UUID não nulo.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/scenes/0/id"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/scenes/1/id"
+    }
+  ]
+}

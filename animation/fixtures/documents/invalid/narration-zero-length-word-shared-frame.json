@@ -1,0 +1,63 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000006",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000004",
+      "transcriptContentHash": "1b6eaaea41be858240db51c0c7da95e49e496ad3460582f7e121c6b3cff6a693"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Pergunta",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 2
+      },
+      "props": {
+        "title": "Você sabia?"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Palavra sem duração",
+      "kind": "template",
+      "template": {
+        "id": "test.from-words",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 3,
+        "wordEnd": 3
+      },
+      "props": {}
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Fita",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 4,
+        "wordEnd": 7
+      },
+      "props": {
+        "title": "Na fita"
+      }
+    }
+  ]
+}

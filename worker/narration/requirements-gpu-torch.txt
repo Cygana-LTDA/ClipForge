@@ -1,0 +1,6 @@
+# PyTorch ROCm for the GPU narration engines (Qwen3-TTS, VoxCPM2) on the RX 9060 XT (gfx1200).
+# Same build the F0 voice benchmark validated; installed from AMD's official
+# index https://stable.repo.amd.com/rocm/whl-next/ by scripts/setup-narration.ps1 -Gpu
+# (or offline with -WheelHouse). Python 3.12 only.
+torch[device-gfx1200]==2.15.0+rocm10.2.0
+torchaudio==2.11.1+rocm10.2.0

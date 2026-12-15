@@ -1,0 +1,33 @@
+{
+  "document": "integer-above-int32.json",
+  "context": "../../context/default.context.json",
+  "note": "Índices, quadros e versões vão até 2147483647 (Int32).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/0/template/version"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/0/timing/wordStart"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/0/timing/wordEnd"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/1/layers/0/startFrame"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/1/layers/0/endFrame"
+    }
+  ]
+}

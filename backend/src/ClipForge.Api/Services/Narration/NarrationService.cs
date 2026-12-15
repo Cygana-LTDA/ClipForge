@@ -8,8 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Narration;
 
+/// <param name="transcriber">Whisper over published narration WAVs (F4 "Tempo"); null only in tests that do not transcribe.</param>
 public sealed partial class NarrationService(
-    IDbContextFactory<AppDbContext> dbFactory, INarrationWorker worker, AppPaths paths, TimeProvider timeProvider)
+    IDbContextFactory<AppDbContext> dbFactory, INarrationWorker worker, AppPaths paths, TimeProvider timeProvider,
+    INarrationTranscriber? transcriber = null)
 {
     private const string Approved = "approved";
     private const string Rejected = "rejected";
@@ -22,7 +24,7 @@ public sealed partial class NarrationService(
     public async Task<NarrationRevisionDetail> GetRevisionAsync(Guid id, Guid revisionId, CancellationToken ct)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return Detail(await FindRevisionAsync(db, id, revisionId, ct));
+        return await DetailAsync(db, await FindRevisionAsync(db, id, revisionId, ct), ct);
     }
 
     public async Task<NarrationAudioFile> GetAudioAsync(Guid id, Guid revisionId, Guid? segmentId, CancellationToken ct)
@@ -38,23 +40,42 @@ public sealed partial class NarrationService(
 
     public Task<NarrationVoiceProfile> CreateProfileAsync(Guid id, CreateNarrationProfileRequest input, string key, CancellationToken ct)
     {
-        var language = input.Language ?? "en-us";
-        if (input.ExpectedScriptRevisionId == Guid.Empty || string.IsNullOrWhiteSpace(input.ModelId)
-            || string.IsNullOrWhiteSpace(input.Voice) || input.Speed is < 0.7m or > 1.3m
-            || language is not ("en-us" or "en-gb"))
-            throw BadRequest("invalid_narration_profile", "Informe o roteiro aprovado, modelo, voz, idioma en-us ou en-gb e velocidade de 0,7 a 1,3.");
-        return MutateAsync("create_narration_profile", id,
-            new { input.ExpectedScriptRevisionId, input.ModelId, input.Voice, input.Speed, language }, input.Actor, key, null, null,
+        var language = NarrationEngines.NormalizeLanguage(input.Language ?? NarrationEngines.DefaultLanguage);
+        var useDefault = input.ModelId is null && input.Voice is null;
+        if (input.ExpectedScriptRevisionId == Guid.Empty || !useDefault && (string.IsNullOrWhiteSpace(input.ModelId)
+            || string.IsNullOrWhiteSpace(input.Voice)) || input.Speed is < 0.7m or > 1.3m || language is null)
+            throw BadRequest("invalid_narration_profile",
+                "Informe o roteiro aprovado, modelo e voz juntos (ou nenhum dos dois para a voz padrão do idioma), "
+                + "idioma en-us, en-gb ou pt-br e velocidade de 0,7 a 1,3.");
+        if (!useDefault)
+            ValidateEngineOptions(input.ModelId!, input);
+        // Requests without the F4 options keep the payload, and so the idempotency fingerprint, they always had.
+        object payload = input.Seed is null && input.Style is null
+            ? new { input.ExpectedScriptRevisionId, input.ModelId, input.Voice, input.Speed, language }
+            : new { input.ExpectedScriptRevisionId, input.ModelId, input.Voice, input.Speed, language, input.Seed, input.Style };
+        return MutateAsync("create_narration_profile", id, payload, input.Actor, key, null, null,
             async (db, now, token) =>
             {
-                await EnglishScriptService.RequireCurrentApprovedRevisionAsync(db, id, input.ExpectedScriptRevisionId, token);
+                var script = await EnglishScriptService.RequireCurrentApprovedRevisionAsync(db, id, input.ExpectedScriptRevisionId, token);
                 var catalog = await worker.GetCatalogAsync(token);
-                var candidates = catalog.Where(model => model.Id == input.ModelId && model.Voices.Contains(input.Voice)).ToArray();
+                var (modelId, voice) = useDefault ? DefaultVoice(catalog, language) : (input.ModelId!, input.Voice!);
+                var seed = ValidateEngineOptions(modelId, input);
+                if (catalog.FirstOrDefault(model => model.Id == modelId && model.UnavailableVoices?.ContainsKey(voice) == true)
+                    ?.UnavailableVoices![voice] is { } reason)
+                    throw BadRequest("narration_voice_unavailable", reason);
+                var candidates = catalog.Where(model => model.Id == modelId && model.Voices.Contains(voice)).ToArray();
                 if (candidates.Length != 1)
-                    throw BadRequest("narration_model_unavailable", "Selecione um modelo instalado e uma voz disponível para ele.");
+                    throw BadRequest("narration_model_unavailable",
+                        $"A combinação {modelId} / {voice} não está instalada. Consulte GET /api/narration-models.");
                 var model = candidates[0];
+                if (model.Languages is { } languages && !languages.Contains(language))
+                    throw BadRequest("narration_language_unsupported",
+                        $"A voz {voice} fala {string.Join(", ", languages)}; escolha outra voz ou idioma.");
+                if (!NarrationEngines.MatchesScript(language, script.Document.Language))
+                    throw BadRequest("narration_language_mismatch",
+                        $"O roteiro aprovado declara language={script.Document.Language}; o perfil {language} não pode narrá-lo.");
                 var document = new NarrationVoiceProfileDocument(model.Id, model.Version, model.ModelSha256, model.VoicesSha256,
-                    input.Voice, input.Speed, language);
+                    voice, input.Speed, language, seed, input.Style);
                 var lastNumber = await db.Set<NarrationProfile>().Where(row => row.ProductionProjectId == id)
                     .MaxAsync(row => (int?)row.Number, token) ?? 0;
                 var profileId = Guid.NewGuid();
@@ -231,6 +252,45 @@ public sealed partial class NarrationService(
     {
         if (current?.Id != expected)
             throw Conflict("stale_narration_revision", "A revisão corrente de narração mudou. Consulte o estado atual.");
+    }
+
+    /// <summary>
+    /// Engine-specific profile options. Returns the seed to record: the requested one or 1 for the GPU engine, null for
+    /// Kokoro. Qwen and VoxCPM2 have no speed control, so the speed must stay 1.0 instead of being ignored silently.
+    /// </summary>
+    private static int? ValidateEngineOptions(string modelId, CreateNarrationProfileRequest input)
+    {
+        if (!NarrationEngines.IsGpu(modelId))
+        {
+            if (input.Seed is not null || input.Style is not null)
+                throw BadRequest("narration_option_unsupported", "Seed e instrução de estilo só valem para as vozes de GPU (Qwen e VoxCPM2).");
+            return null;
+        }
+        if (input.Speed != 1m)
+            throw BadRequest("narration_speed_unsupported",
+                "As vozes de GPU (Qwen e VoxCPM2) usam velocidade 1,0. Ajuste o ritmo pela pontuação ou por uma instrução de estilo.");
+        if (input.Seed is < 0)
+            throw BadRequest("invalid_narration_seed", "Informe uma seed de 0 a 2147483647.");
+        if (input.Style is { } style)
+        {
+            if (string.IsNullOrWhiteSpace(style) || style.Length > NarrationEngines.MaxStyleLength || style.Any(char.IsControl))
+                throw BadRequest("invalid_narration_style",
+                    $"A instrução de estilo deve ter texto de até {NarrationEngines.MaxStyleLength} caracteres, sem quebras de linha.");
+            if (!NarrationEngines.SupportsStyle(modelId))
+                throw BadRequest("narration_style_unsupported",
+                    "Esta voz não aceita instrução de estilo: as vozes clonadas seguem só o áudio de referência.");
+        }
+        return input.Seed ?? NarrationEngines.DefaultGpuSeed;
+    }
+
+    /// <summary>The model and voice the catalog marks as the default of a language (Narration:DefaultVoices).</summary>
+    private static (string ModelId, string Voice) DefaultVoice(IReadOnlyList<NarrationModel> catalog, string language)
+    {
+        var marked = catalog.Where(model => model.DefaultVoices?.ContainsKey(language) == true).ToArray();
+        if (marked.Length != 1)
+            throw BadRequest("narration_default_unavailable",
+                $"Não há voz padrão instalada para {language}. Informe modelId e voice ou configure Narration:DefaultVoices.");
+        return (marked[0].Id, marked[0].DefaultVoices![language]);
     }
 
     private static Guid[] ValidateJobInput(EnqueueNarrationRequest input)

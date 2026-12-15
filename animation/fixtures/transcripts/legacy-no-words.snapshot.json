@@ -1,0 +1,10 @@
+{
+  "transcriptRevisionId": "d1000000-0000-4000-8000-000000000002",
+  "schemaVersion": 1,
+  "language": "pt",
+  "durationSeconds": 9.0,
+  "contentHash": "40c417d1108865a7e830552690f5023fb340a6fe4eba0532f82cecba0fc928ee",
+  "isWordAnalysisCompatible": false,
+  "incompatibilityReason": "Transcrição legada sem timestamps por palavra.",
+  "words": []
+}

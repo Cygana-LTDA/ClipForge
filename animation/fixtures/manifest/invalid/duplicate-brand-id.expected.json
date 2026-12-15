@@ -1,0 +1,17 @@
+{
+  "manifest": "duplicate-brand-id.json",
+  "note": "Id de marca repetido, mesmo com outro erro na marca repetida.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/brands/1/id"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.brand_invalid",
+      "path": "/brands/1/fonts/0/sha256"
+    }
+  ]
+}

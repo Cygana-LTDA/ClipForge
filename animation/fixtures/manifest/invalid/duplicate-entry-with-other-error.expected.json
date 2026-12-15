@@ -1,0 +1,17 @@
+{
+  "manifest": "duplicate-entry-with-other-error.json",
+  "note": "Par id + version repetido, mesmo quando a entrada repetida tem outro erro.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duplicate_entry",
+      "path": "/templates/1"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/templates/1/category"
+    }
+  ]
+}

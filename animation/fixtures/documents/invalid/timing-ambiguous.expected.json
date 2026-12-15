@@ -1,0 +1,13 @@
+{
+  "document": "timing-ambiguous.json",
+  "context": "../../context/default.context.json",
+  "note": "durationFrames e palavras juntos.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.ambiguous",
+      "path": "/scenes/0/timing"
+    }
+  ]
+}

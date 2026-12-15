@@ -1,0 +1,12 @@
+{
+  "manifest": "default-color-not-base-token.json",
+  "note": "Default de cor só pode ser hex ou token base (bg, fg, accent, muted).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.default_invalid",
+      "path": "/templates/0/props/background/default"
+    }
+  ]
+}

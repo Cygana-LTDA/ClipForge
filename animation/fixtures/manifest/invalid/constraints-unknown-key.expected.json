@@ -1,0 +1,12 @@
+{
+  "manifest": "constraints-unknown-key.json",
+  "note": "constraints é fechado: sizes, alpha e requiresGpu.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/templates/0/constraints/fps"
+    }
+  ]
+}

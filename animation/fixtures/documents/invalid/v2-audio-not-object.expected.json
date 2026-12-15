@@ -1,0 +1,13 @@
+{
+  "document": "v2-audio-not-object.json",
+  "context": "../../context/default.context.json",
+  "note": "audio que não é objeto deixa a narração em erro: a cena por palavras não ganha erro próprio.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio"
+    }
+  ]
+}

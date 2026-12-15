@@ -1,0 +1,27 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": 1e400,
+      "kind": "template",
+      "template": {
+        "id": "test.all-props",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 1e400
+      },
+      "props": {
+        "heading": 1e400,
+        "count": -1e400
+      }
+    }
+  ],
+  "extra": 1e400
+}

@@ -1,0 +1,13 @@
+{
+  "document": "v2-music-start-after-end.json",
+  "context": "../../context/default.context.json",
+  "note": "startSeconds igual à duração da faixa (5 s).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.music.start_after_end",
+      "path": "/audio/music/startSeconds"
+    }
+  ]
+}

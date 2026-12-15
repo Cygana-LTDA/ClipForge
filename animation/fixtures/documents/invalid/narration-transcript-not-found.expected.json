@@ -1,0 +1,13 @@
+{
+  "document": "narration-transcript-not-found.json",
+  "context": "../../context/default.context.json",
+  "note": "A narração existe, mas a revisão de transcrição não.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_not_found",
+      "path": "/audio/narration/transcriptRevisionId"
+    }
+  ]
+}

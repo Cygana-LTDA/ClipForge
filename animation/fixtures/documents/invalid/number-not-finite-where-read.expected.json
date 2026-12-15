@@ -1,0 +1,33 @@
+{
+  "document": "number-not-finite-where-read.json",
+  "context": "../../context/default.context.json",
+  "note": "1e400 é number.not_finite onde se espera número (durationFrames, prop integer); num campo de texto é erro de tipo, e numa propriedade desconhecida só a propriedade é reportada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/extra"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/scenes/0/name"
+    },
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/scenes/0/timing/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/scenes/0/props/count"
+    },
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/props/heading"
+    }
+  ]
+}

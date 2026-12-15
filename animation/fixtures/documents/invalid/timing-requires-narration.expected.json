@@ -1,0 +1,13 @@
+{
+  "document": "timing-requires-narration.json",
+  "context": "../../context/default.context.json",
+  "note": "Palavras sem narração referenciada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.requires_narration",
+      "path": "/scenes/0/timing"
+    }
+  ]
+}

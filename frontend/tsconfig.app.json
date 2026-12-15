@@ -15,6 +15,8 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    /* Animation package sources, also aliased in vite.config.ts */
+    "paths": { "@clipforge/animation": ["../animation/src/index.ts"] },
 
     /* Linting */
     "noUnusedLocals": true,

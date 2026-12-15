@@ -18,7 +18,7 @@ public sealed partial class NarrationService
         var scriptId = (Guid?)null;
         List<string> blockers = [];
         if (scriptRow is null)
-            blockers.Add("Importe e aprove um roteiro em inglês antes da narração.");
+            blockers.Add("Importe e aprove um roteiro (en ou pt-BR) antes da narração.");
         else
         {
             try
@@ -59,7 +59,7 @@ public sealed partial class NarrationService
         var effective = current is not null && current.ScriptRevisionId == scriptId && current.Review?.Decision == Approved ? current.Id : (Guid?)null;
         var capabilities = new NarrationCapabilities(scriptId is not null, scriptId is not null && profiles.Count > 0 && !active,
             canReview && current!.Segments.Any(row => row.Review is null), canReview && AllSegmentsApproved(current!), canReview);
-        return new NarrationState(id, scriptId, current?.Id, approved?.Id, effective, current is null ? null : Detail(current),
+        return new NarrationState(id, scriptId, current?.Id, approved?.Id, effective, current is null ? null : await DetailAsync(db, current, ct),
             revisions.Select(Summary).ToArray(), profiles.Select(ProfileDetail).ToArray(),
             jobs.OrderByDescending(row => row.Job.CreatedAt).ThenBy(row => row.JobId).Select(JobDetail).ToArray(), capabilities, blockers, audit);
     }
@@ -106,11 +106,13 @@ public sealed partial class NarrationService
         Duration(revision.Frames, revision.SampleRate), revision.LoudnessLufs, revision.TruePeakDb, revision.AudioSha256,
         revision.Review is { } review ? new NarrationReview(review.Decision, review.Reason, review.ReviewedAt) : null);
 
-    private static NarrationRevisionDetail Detail(NarrationRevision revision) => new(Summary(revision),
-        revision.Segments.OrderBy(row => row.Number).Select(row => new NarrationSegmentDetail(row.Id, row.ParagraphId, row.Number,
-            row.Text, row.PauseAfterMilliseconds, row.InputSha256, row.AudioSha256, Duration(row.Frames, row.SampleRate), row.Reused,
-            row.Review is { } review ? new NarrationReview(review.Decision, review.Reason, review.ReviewedAt, review.InheritedFromSegmentId) : null))
-            .ToArray());
+    private static async Task<NarrationRevisionDetail> DetailAsync(AppDbContext db, NarrationRevision revision, CancellationToken ct) =>
+        new(Summary(revision),
+            revision.Segments.OrderBy(row => row.Number).Select(row => new NarrationSegmentDetail(row.Id, row.ParagraphId, row.Number,
+                row.Text, row.PauseAfterMilliseconds, row.InputSha256, row.AudioSha256, Duration(row.Frames, row.SampleRate), row.Reused,
+                row.Review is { } review ? new NarrationReview(review.Decision, review.Reason, review.ReviewedAt, review.InheritedFromSegmentId) : null))
+                .ToArray(),
+            await TranscriptStatusAsync(db, revision.Id, ct));
 
     private static int Duration(long frames, int sampleRate) =>
         checked((int)decimal.Round(frames * 1000m / sampleRate, 0, MidpointRounding.AwayFromZero));

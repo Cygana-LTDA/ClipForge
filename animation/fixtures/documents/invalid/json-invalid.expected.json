@@ -1,0 +1,13 @@
+{
+  "document": "json-invalid.json",
+  "context": "../../context/default.context.json",
+  "note": "Texto que não é JSON completo.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "json.invalid",
+      "path": ""
+    }
+  ]
+}

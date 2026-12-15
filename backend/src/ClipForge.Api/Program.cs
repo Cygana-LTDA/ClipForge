@@ -13,6 +13,7 @@ using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
+using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
@@ -77,6 +78,7 @@ builder.Services.AddSingleton<RadarReferenceService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RadarReferenceService>());
 builder.Services.AddSingleton<EnglishScriptService>();
 builder.Services.AddSingleton<INarrationWorker, NarrationWorker>();
+builder.Services.AddSingleton<INarrationTranscriber, WhisperNarrationTranscriber>();
 builder.Services.AddSingleton<NarrationService>();
 builder.Services.AddVisualAssets(builder.Configuration);
 builder.Services.AddSingleton<INarrativeRenderer, NarrativeRenderer>();
@@ -85,6 +87,7 @@ builder.Services.AddSingleton<IApprovedTimelineOutput>(services => services.GetR
 builder.Services.AddProductionPublication();
 builder.Services.AddVerticalAds(builder.Configuration);
 builder.Services.AddMotion();
+builder.Services.AddAnimation();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<JobQueue>());
@@ -122,6 +125,7 @@ app.MapEditingSequences();
 app.MapProductionPublication();
 app.MapVerticalAdEndpoints();
 app.MapMotion();
+app.MapAnimation();
 app.MapDownloadBatchEndpoints();
 
 app.MapGet("/api/projects/{id:guid}/analysis-package", async (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { previewScript, readResearchRevision } from './productionEditorialApi'
-import type { ResearchClaim, ScriptDetail, ScriptParagraph, ScriptPreview, ScriptSection } from './productionEditorialApi'
+import type { ResearchClaim, ScriptDetail, ScriptDocument, ScriptParagraph, ScriptPreview, ScriptSection } from './productionEditorialApi'
 
 const sections = [
   { kind: 'hook', title: 'Gancho' },
@@ -33,6 +33,8 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
 }) {
   const [source, setSource] = useState('')
   const [title, setTitle] = useState('')
+  // Must be the approved brief's language; the API refuses a mismatch (script_language_mismatch).
+  const [language, setLanguage] = useState<ScriptDocument['language']>('en')
   const [blocks, setBlocks] = useState<string[]>(['', '', '', ''])
   const [draft, setDraft] = useState<DraftSection[]>()
   const [claims, setClaims] = useState<ResearchClaim[]>([])
@@ -90,10 +92,10 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
     setBusy(true); setFeedback(''); setPreview(undefined)
     try {
       const payload = JSON.stringify({
-        contract: 'clipforge.script-import', version: 1, productionProjectId: state.productionProjectId,
+        contract: 'clipforge.script-import', version: 2, productionProjectId: state.productionProjectId,
         briefRevisionId: state.briefRevisionId, researchRevisionId: state.researchRevisionId,
         expectedRevisionId: state.currentRevisionId,
-        document: { title: title.trim(), language: 'en', sections: draft, glossary: [] },
+        document: { title: title.trim(), language, sections: draft, glossary: [] },
       })
       const response = await previewScript(state.productionProjectId, payload, controller.signal)
       if (!controller.signal.aborted) setPreview({ response, payload })
@@ -114,9 +116,12 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
         <label>Título do roteiro<input value={title} maxLength={160} onChange={event => {
           setTitle(event.target.value); setPreview(undefined)
         }} /></label>
+        <label>Idioma do roteiro<select value={language} onChange={event => {
+          setLanguage(event.target.value === 'pt-BR' ? 'pt-BR' : 'en'); setPreview(undefined)
+        }}><option value="en">Inglês</option><option value="pt-BR">Português (Brasil)</option></select></label>
         <details><summary>Consultar texto original</summary><textarea value={source} readOnly rows={6} aria-label="Texto original" /></details>
         {!draft && <>
-          <p>Organize o texto em inglês nos quatro blocos. Separe os parágrafos com uma linha em branco.</p>
+          <p>Organize o texto nos quatro blocos. Separe os parágrafos com uma linha em branco.</p>
           {sections.map((section, index) => <label key={section.kind}>{section.title}
             <textarea value={blocks[index]} rows={4} onChange={event =>
               setBlocks(current => current.map((value, position) => position === index ? event.target.value : value))} />
@@ -129,7 +134,7 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
             <h3>{section.title}</h3>
             <ol className="editorial-entries">
               {section.paragraphs.map((paragraph, index) => <li key={paragraph.id}>
-                <p lang="en">{paragraph.text}</p>
+                <p lang={language}>{paragraph.text}</p>
                 <label>Classificação de {section.title}, parágrafo {index + 1}
                   <select value={paragraph.kind} onChange={event =>
                     update(section.id, { ...paragraph, kind: event.target.value as DraftParagraph['kind'], claimIds: [] })}>

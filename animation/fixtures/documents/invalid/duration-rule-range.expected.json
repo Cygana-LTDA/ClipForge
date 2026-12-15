@@ -1,0 +1,13 @@
+{
+  "document": "duration-rule-range.json",
+  "context": "../../context/default.context.json",
+  "note": "O cartão de título aceita de 15 a 900 quadros.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "duration_rule.violation",
+      "path": "/scenes/0/timing/durationFrames"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "document": "v2-sonify-range-inverted.json",
+  "context": "../../context/default.context.json",
+  "note": "minHz 1000 com o maxHz padrão (880) inverte a faixa, mesmo com o Sonify desligado.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.sonify.frequency_range_inverted",
+      "path": "/audio/sonify"
+    }
+  ]
+}

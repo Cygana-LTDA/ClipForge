@@ -8,8 +8,16 @@ namespace ClipForge.Api.Services;
 
 public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration)
 {
+    /// <summary>Model and language of the media pipeline (Worker:WhisperModel, Worker:Language).</summary>
+    public WhisperSelection DefaultWhisper => DefaultWhisperFrom(configuration);
+
+    public static WhisperSelection DefaultWhisperFrom(IConfiguration configuration) =>
+        new(configuration["Worker:WhisperModel"] ?? "small", configuration["Worker:Language"] ?? "en");
+
+    /// <param name="whisper">Model and language for this pass; null keeps the media pipeline's <see cref="DefaultWhisper"/>.
+    /// Only narration transcription passes one (pt-BR narrations need the multilingual model).</param>
     public async Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, CancellationToken ct,
-        Action<TranscriptionProgress>? onProgress = null)
+        Action<TranscriptionProgress>? onProgress = null, WhisperSelection? whisper = null)
     {
         Directory.CreateDirectory(outputDirectory);
         var configuredPython = configuration["Worker:PythonExecutable"] ?? "python";
@@ -17,8 +25,7 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         var python = Path.IsPathRooted(configuredPython) || configuredPython == "python"
             ? configuredPython
             : Path.GetFullPath(Path.Combine(repositoryRoot, configuredPython));
-        var model = configuration["Worker:WhisperModel"] ?? "small";
-        var language = configuration["Worker:Language"] ?? "en";
+        var (model, language) = whisper ?? DefaultWhisper;
         var cpuThreads = configuration.GetValue("Worker:CpuThreads", Math.Max(1, Environment.ProcessorCount - 2));
         var batchSize = configuration.GetValue("Worker:BatchSize", 8);
         var hotwords = configuration["Worker:Hotwords"] ?? "";
@@ -383,6 +390,8 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
 
 public sealed record TranscriptionProgress(string Stage, double Percent, int? EtaSeconds);
 
+/// <summary>faster-whisper model name and the language passed to <c>--language</c>.</summary>
+public sealed record WhisperSelection(string Model, string Language);
 public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false, TranscriptProcessing? Processing = null);
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);
 public sealed record TranscriptWord(double Start, double End, string Text, double Probability = 1);

@@ -10,12 +10,13 @@ export const workspacePaths = {
   planning: '/production/planning',
   ads: '/vertical-ads',
   motion: '/motion',
+  animation: '/animation',
 } as const
 
 export type WorkspaceSection = keyof typeof workspacePaths
 export type WorkspaceRoute = { section: WorkspaceSection | 'missing'; detail?: string }
 
-const detailRoutes = (['editing', 'narrative', 'opportunities', 'planning', 'motion'] as const)
+const detailRoutes = (['editing', 'narrative', 'opportunities', 'planning', 'motion', 'animation'] as const)
   .map(section => ({
     section,
     pattern: new RegExp('^' + workspacePaths[section] + '/(' + idPattern + ')$', 'i'),

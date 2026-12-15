@@ -164,6 +164,53 @@ public sealed class EnglishScriptServiceTests
         Assert.Null(postBrief.EffectiveApprovedRevisionId);
     }
 
+    [Fact]
+    public async Task Pt_br_briefs_export_package_v2_and_accept_only_v2_scripts_in_their_language()
+    {
+        using var store = new ScriptSandbox();
+        var context = await store.SeedAsync(language: ProductionLanguages.BrazilianPortuguese);
+        var service = store.OpenScripts();
+        var package = await service.ExportPackageAsync(context.ProjectId, Ct);
+        Assert.Equal((2, "pt-BR"), (package.Version, package.Brief.Language));
+        Assert.Equal((180m, "voxcpm2-clone-user-pt-br-seed-1"), (package.DurationModel.WordsPerMinute, package.DurationModel.Baseline));
+
+        var proposed = await ImportFixtureAsync(context, "script.valid.pt-BR.json");
+        var preview = await service.PreviewAsync(context.ProjectId, proposed, Ct);
+        // Accented words count once ("cálculo"), unlike the English tokenizer, and the pt-BR rate sets the estimate.
+        Assert.Equal(31, preview.Duration.WordCount);
+        Assert.Equal(11083, preview.Duration.EstimatedMilliseconds);
+        Assert.Equal(180, preview.Duration.WordsPerMinute);
+
+        async Task<string> Rejected(EnglishScriptImport input, string key) =>
+            (await Assert.ThrowsAsync<ProductionRequestException>(() => service.ImportAsync(context.ProjectId, input, key, Ct))).Code;
+        // v1 knows only English; an English script cannot answer a pt-BR brief; other languages are refused.
+        Assert.Equal("invalid_script_language", await Rejected(proposed with { Version = 1 }, "v1-pt"));
+        Assert.Equal("script_language_mismatch", await Rejected(proposed with { Document = proposed.Document with { Language = "en" } }, "en"));
+        Assert.Equal("invalid_script_language", await Rejected(proposed with { Document = proposed.Document with { Language = "pt-br" } }, "case"));
+        Assert.Empty((await service.GetAsync(context.ProjectId, Ct)).Revisions);
+
+        var created = await service.ImportAsync(context.ProjectId, proposed, "pt-script", Ct);
+        Assert.Equal("pt-BR", created.Revision.Document.Language);
+        Assert.Equal(preview.DocumentSha256, created.Revision.DocumentSha256);
+    }
+
+    [Fact]
+    public async Task English_briefs_keep_package_v1_and_accept_v1_or_v2_english_scripts()
+    {
+        using var store = new ScriptSandbox();
+        var context = await store.SeedAsync();
+        var service = store.OpenScripts();
+        Assert.Equal(1, (await service.ExportPackageAsync(context.ProjectId, Ct)).Version);
+        var english = await ImportFixtureAsync(context);
+        var mismatch = await Assert.ThrowsAsync<ProductionRequestException>(() => service.ImportAsync(context.ProjectId,
+            english with { Version = 2, Document = english.Document with { Language = "pt-BR" } }, "pt", Ct));
+        Assert.Equal("script_language_mismatch", mismatch.Code);
+        var v1 = await service.PreviewAsync(context.ProjectId, english, Ct);
+        var v2 = await service.PreviewAsync(context.ProjectId, english with { Version = 2 }, Ct);
+        // The version does not change what an English script is: same document hash and estimate.
+        Assert.Equal((v1.DocumentSha256, v1.Duration), (v2.DocumentSha256, v2.Duration));
+    }
+
     private static EnglishScriptImport EditDevelopment(EnglishScriptImport input,
         Func<EnglishScriptParagraph, EnglishScriptParagraph> edit)
     {
@@ -210,7 +257,7 @@ public sealed class EnglishScriptServiceTests
         public ResearchDossierService OpenResearch() => new(factory, OpenPlans(), TimeProvider.System);
         public EnglishScriptService OpenScripts() => new(factory, OpenPlans(), TimeProvider.System);
 
-        public async Task<LabContext> SeedAsync(bool withPlanning = false)
+        public async Task<LabContext> SeedAsync(bool withPlanning = false, string language = "en")
         {
             await using (var db = factory.CreateDbContext())
                 await db.Database.MigrateAsync(Ct);
@@ -232,7 +279,7 @@ public sealed class EnglishScriptServiceTests
             }
             else
             {
-                projectId = (await production.CreateAsync(new(new("Tides", "en", "Curious viewers", "16:9", 30), null),
+                projectId = (await production.CreateAsync(new(new("Tides", language, "Curious viewers", "16:9", 30), null),
                     "create-production", Ct)).Detail.Id;
             }
 

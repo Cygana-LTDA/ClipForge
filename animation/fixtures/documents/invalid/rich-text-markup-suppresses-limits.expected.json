@@ -1,0 +1,18 @@
+{
+  "document": "rich-text-markup-suppresses-limits.json",
+  "context": "../../context/default.context.json",
+  "note": "Marcação inválida suprime tamanho, linhas e contagem de palavras-chave; o caractere de controle é independente da marcação.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.rich_text.markup",
+      "path": "/scenes/0/props/body"
+    },
+    {
+      "severity": "error",
+      "code": "props.text.invalid_char",
+      "path": "/scenes/0/props/body"
+    }
+  ]
+}

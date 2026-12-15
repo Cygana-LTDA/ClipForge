@@ -1,0 +1,664 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ClipForge.Core.Animation;
+
+/// <summary>Scenes, layers, timing and duration rules.</summary>
+internal sealed partial class AnimationDocumentValidation
+{
+    private static readonly string[] SceneFields = ["id", "name", "kind", "template", "timing", "props", "layers", "transition"];
+    private static readonly string[] LayerFields = ["id", "element", "startFrame", "endFrame", "z", "props"];
+    private static readonly string[] TimingFields = ["durationFrames", "wordStart", "wordEnd"];
+    private static readonly string[] SceneKinds = [AnimationCompositionScene.TemplateKind, AnimationCompositionScene.LayersKind];
+
+    private readonly List<SceneState> scenes = [];
+    private readonly HashSet<Guid> sceneIds = [];
+    private readonly HashSet<string> sceneNames = new(StringComparer.Ordinal);
+    private readonly HashSet<Guid> layerIds = [];
+    private bool scenesUsable;
+
+    /// <summary>
+    /// Absolute start of the next scene. It becomes null as soon as one scene has no duration;
+    /// from then on the start checks of word-timed scenes, the total duration and the narration
+    /// end are skipped instead of producing cascading errors.
+    /// </summary>
+    private int? cursor = 0;
+
+    /// <summary>wordEnd of the previous word-timed scene whose indexes were usable.</summary>
+    private int? previousWordEnd;
+
+    private sealed class SceneState(string path)
+    {
+        public string Path { get; } = path;
+        public string? Id { get; set; }
+        public string? Name { get; set; }
+        public string? Kind { get; set; }
+        public AnimationEntryReference? TemplateReference { get; set; }
+        public AnimationCatalogEntry? Template { get; set; }
+        public JsonObject? Props { get; set; }
+        public List<LayerState> Layers { get; } = [];
+        public AnimationSceneTiming? Timing { get; set; }
+        public int? StartFrame { get; set; }
+        public int? EndFrame { get; set; }
+
+        /// <summary>
+        /// Known independently of the start: a scene timed by durationFrames keeps its duration
+        /// (and its duration-rule and layer checks) after a scene without one; only its absolute
+        /// start is unknown. A word-timed scene has a duration only once it is placed.
+        /// </summary>
+        public int? DurationFrames { get; set; }
+    }
+
+    private sealed class LayerState(string path)
+    {
+        public string Path { get; } = path;
+        public string? Id { get; set; }
+        public AnimationEntryReference? ElementReference { get; set; }
+        public AnimationCatalogEntry? Element { get; set; }
+        public int? StartFrame { get; set; }
+        public int? EndFrame { get; set; }
+        public int? Z { get; set; }
+        public JsonObject? Props { get; set; }
+        public bool FramesValid => StartFrame is not null && EndFrame > StartFrame;
+    }
+
+    private void ReadScenes(JsonElement root)
+    {
+        if (!reader.TryGetRequired(root, "scenes", "", out var array, hint: "Informe de 1 a 120 cenas.") ||
+            !reader.RequireArray(array, "/scenes", "scenes"))
+        {
+            return;
+        }
+
+        var count = array.GetArrayLength();
+        if (count is < 1 or > AnimationDocumentValidator.MaxScenes)
+        {
+            sink.Error(AnimationIssueCodes.SchemaArrayLength, "/scenes",
+                $"O documento tem {count} cenas; o aceito é de 1 a {AnimationDocumentValidator.MaxScenes}.",
+                expected: AnimationFieldReader.Range(1, AnimationDocumentValidator.MaxScenes), actual: JsonValue.Create(count));
+        }
+
+        scenesUsable = count >= 1;
+        var index = 0;
+        foreach (var scene in array.EnumerateArray())
+        {
+            ReadScene(scene, AnimationJsonPointer.Append("/scenes", index++));
+        }
+    }
+
+    private void ReadScene(JsonElement scene, string path)
+    {
+        var state = new SceneState(path);
+        scenes.Add(state);
+        if (!reader.RequireObject(scene, path, "A cena"))
+        {
+            cursor = null;
+            return;
+        }
+
+        reader.CheckUnknown(scene, path, SceneFields,
+            "Remova a propriedade. A duração vai em timing ({ durationFrames } ou { wordStart, wordEnd }).");
+
+        if (ReadUuid(scene, "id", path) is { } id)
+        {
+            if (!sceneIds.Add(Guid.Parse(id)))
+            {
+                sink.Error(AnimationIssueCodes.SchemaDuplicate, path + "/id", $"O id de cena {id} já foi usado por outra cena.",
+                    actual: JsonValue.Create(id), hint: "Gere um UUID novo para cada cena; ids são comparados sem diferenciar maiúsculas.");
+            }
+
+            state.Id = id;
+        }
+
+        state.Name = ReadSceneName(scene, path);
+        state.Kind = ReadSceneKind(scene, path);
+
+        if (state.Kind == AnimationCompositionScene.TemplateKind)
+        {
+            ReadTemplateScene(scene, state);
+        }
+        else if (state.Kind == AnimationCompositionScene.LayersKind)
+        {
+            ReadLayersScene(scene, state);
+        }
+
+        ReadTransition(scene, path);
+        ReadTiming(scene, state);
+
+        if (state.DurationFrames is not { } duration)
+        {
+            return;
+        }
+
+        if (state.Template is { } template)
+        {
+            var wordTimed = state.Timing!.IsWordTimed;
+            CheckDurationRule(template.DurationRule, duration, wordTimed, state.Props,
+                wordTimed ? path + "/timing" : path + "/timing/durationFrames", path + "/timing", path, isLayer: false);
+        }
+
+        foreach (var layer in state.Layers.Where(layer => layer.FramesValid && layer.EndFrame > duration))
+        {
+            sink.Error(AnimationIssueCodes.LayerOutsideScene, layer.Path + "/endFrame",
+                $"A camada termina no quadro {layer.EndFrame} da cena, mas a cena tem {duration} quadros.",
+                expected: new JsonObject { ["max"] = duration }, actual: JsonValue.Create(layer.EndFrame!.Value),
+                hint: "startFrame e endFrame são relativos ao início da cena, com fim exclusivo; endFrame vai até a duração da cena.");
+        }
+    }
+
+    private string? ReadSceneName(JsonElement scene, string path)
+    {
+        if (!reader.TryGetRequired(scene, "name", path, out var element, hint: "Dê um nome único à cena; ele identifica a cena nos ajustes.") ||
+            !reader.TryText(element, path + "/name", 1, 80, out var name))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            // Aligned with the TypeScript validator: a blank name is a format problem, not a length one.
+            sink.Error(AnimationIssueCodes.SchemaFormat, path + "/name", "O nome da cena não pode ter só espaços.",
+                actual: JsonValue.Create(name), hint: "Dê um nome legível e único, como \"Gancho\".");
+            return null;
+        }
+
+        if (!sceneNames.Add(name))
+        {
+            sink.Error(AnimationIssueCodes.SchemaDuplicate, path + "/name", $"O nome \"{name}\" já foi usado por outra cena.",
+                actual: JsonValue.Create(name), hint: "Nomes de cena são únicos: agentes pedem ajustes pelo nome.");
+        }
+
+        return name;
+    }
+
+    private string? ReadSceneKind(JsonElement scene, string path)
+    {
+        if (!reader.TryGetRequired(scene, "kind", path, out var element, hint: "Use \"template\" ou \"layers\".") ||
+            !reader.TryString(element, path + "/kind", out var kind))
+        {
+            return null;
+        }
+
+        if (SceneKinds.Contains(kind))
+        {
+            return kind;
+        }
+
+        sink.Error(AnimationIssueCodes.SchemaEnum, path + "/kind", $"\"{kind}\" não é um tipo de cena.",
+            expected: AnimationFieldReader.Strings(SceneKinds), actual: JsonValue.Create(kind),
+            hint: "Use \"template\" (template + props) ou \"layers\" (camadas livres).");
+        return null;
+    }
+
+    private void ReadTemplateScene(JsonElement scene, SceneState state)
+    {
+        if (scene.TryGetProperty("layers", out _))
+        {
+            KindMismatch(state.Path + "/layers", "layers", AnimationCompositionScene.TemplateKind);
+        }
+
+        (state.TemplateReference, state.Template) = ReadEntryReference(scene, "template", state.Path, isTemplate: true);
+
+        if (!reader.TryGetRequired(scene, "props", state.Path, out var props, hint: "Use {} quando o template não precisa de props.") ||
+            !reader.RequireObject(props, state.Path + "/props", "props"))
+        {
+            return;
+        }
+
+        // An unknown template suppresses prop validation for this scene.
+        if (state.Template is { } template)
+        {
+            state.Props = AnimationPropValidator.ValidateProps(props, template.Props, state.Path + "/props", environment, sink);
+        }
+    }
+
+    private void ReadLayersScene(JsonElement scene, SceneState state)
+    {
+        foreach (var field in new[] { "template", "props" })
+        {
+            if (scene.TryGetProperty(field, out _))
+            {
+                KindMismatch(AnimationJsonPointer.Append(state.Path, field), field, AnimationCompositionScene.LayersKind);
+            }
+        }
+
+        var layersPath = state.Path + "/layers";
+        if (!reader.TryGetRequired(scene, "layers", state.Path, out var layers, hint: "Uma cena de camadas tem de 1 a 32 camadas.") ||
+            !reader.RequireArray(layers, layersPath, "layers"))
+        {
+            return;
+        }
+
+        var count = layers.GetArrayLength();
+        if (count is < 1 or > AnimationDocumentValidator.MaxLayersPerScene)
+        {
+            sink.Error(AnimationIssueCodes.SchemaArrayLength, layersPath,
+                $"A cena tem {count} camadas; o aceito é de 1 a {AnimationDocumentValidator.MaxLayersPerScene}.",
+                expected: AnimationFieldReader.Range(1, AnimationDocumentValidator.MaxLayersPerScene), actual: JsonValue.Create(count),
+                hint: "Divida a cena em duas ou use um template.");
+        }
+
+        var index = 0;
+        foreach (var layer in layers.EnumerateArray())
+        {
+            var layerState = new LayerState(AnimationJsonPointer.Append(layersPath, index++));
+            state.Layers.Add(layerState);
+            ReadLayer(layer, layerState);
+        }
+    }
+
+    private void KindMismatch(string path, string field, string kind) =>
+        sink.Error(AnimationIssueCodes.SceneKindFieldMismatch, path,
+            $"Uma cena \"{kind}\" não aceita \"{field}\".",
+            hint: kind == AnimationCompositionScene.TemplateKind
+                ? "Cena de template usa template + props; para camadas livres, crie uma cena \"layers\"."
+                : "Cena de camadas usa só layers; props ficam dentro de cada camada.");
+
+    private void ReadLayer(JsonElement layer, LayerState state)
+    {
+        var path = state.Path;
+        if (!reader.RequireObject(layer, path, "A camada"))
+        {
+            return;
+        }
+
+        reader.CheckUnknown(layer, path, LayerFields);
+        if (ReadUuid(layer, "id", path) is { } id)
+        {
+            if (!layerIds.Add(Guid.Parse(id)))
+            {
+                sink.Error(AnimationIssueCodes.SchemaDuplicate, path + "/id", $"O id de camada {id} já foi usado no documento.",
+                    actual: JsonValue.Create(id), hint: "Ids de camada são únicos no documento inteiro.");
+            }
+
+            state.Id = id;
+        }
+
+        (state.ElementReference, state.Element) = ReadEntryReference(layer, "element", path, isTemplate: false);
+
+        if (reader.TryGetRequired(layer, "startFrame", path, out var start) &&
+            reader.TryInteger(start, path + "/startFrame", 0, int.MaxValue, out var startFrame))
+        {
+            state.StartFrame = startFrame;
+        }
+
+        int? endFrame = null;
+        if (reader.TryGetRequired(layer, "endFrame", path, out var end) &&
+            reader.TryInteger(end, path + "/endFrame", 0, int.MaxValue, out var endValue))
+        {
+            endFrame = endValue;
+        }
+
+        if (state.StartFrame is { } first && endFrame is { } last)
+        {
+            if (last <= first)
+            {
+                sink.Error(AnimationIssueCodes.LayerFramesInverted, path + "/endFrame",
+                    $"endFrame ({last}) precisa ser maior que startFrame ({first}).",
+                    expected: new JsonObject { ["greaterThan"] = first }, actual: JsonValue.Create(last),
+                    hint: "endFrame é exclusivo: uma camada de um quadro vai de n a n + 1.");
+            }
+            else
+            {
+                state.EndFrame = last;
+            }
+        }
+
+        if (reader.TryGetRequired(layer, "z", path, out var z) &&
+            reader.TryInteger(z, path + "/z", -100, 100, out var zValue, hint: "z vai de -100 a 100; empate segue a ordem do array."))
+        {
+            state.Z = zValue;
+        }
+
+        if (reader.TryGetRequired(layer, "props", path, out var props, hint: "Use {} quando o elemento não precisa de props.") &&
+            reader.RequireObject(props, path + "/props", "props") &&
+            state.Element is { } element)
+        {
+            state.Props = AnimationPropValidator.ValidateProps(props, element.Props, path + "/props", environment, sink);
+        }
+
+        // The layer rule applies to endFrame − startFrame and does not depend on the scene duration.
+        // A violation points at endFrame (the field to change); fromWords without narration points at the layer.
+        if (state.Element is { } entry && state.FramesValid)
+        {
+            CheckDurationRule(entry.DurationRule, state.EndFrame!.Value - state.StartFrame!.Value, wordTimed: false, state.Props,
+                path + "/endFrame", path, path, isLayer: true);
+        }
+    }
+
+    /// <summary>
+    /// Reads <c>{ id, version }</c> and resolves it in the manifest. Any problem leaves the entry
+    /// unknown, which suppresses prop and duration-rule validation of that node. A missing
+    /// 1080 × 1920 size is reported but suppresses nothing.
+    /// </summary>
+    private (AnimationEntryReference? Reference, AnimationCatalogEntry? Entry) ReadEntryReference(
+        JsonElement parent, string field, string parentPath, bool isTemplate)
+    {
+        var path = AnimationJsonPointer.Append(parentPath, field);
+        var noun = isTemplate ? "template" : "elemento";
+        if (!reader.TryGetRequired(parent, field, parentPath, out var reference, hint: $"Informe o {noun} como {{ \"id\": \"…\", \"version\": 1 }}.") ||
+            !reader.RequireObject(reference, path, field))
+        {
+            return (null, null);
+        }
+
+        reader.CheckUnknown(reference, path, ["id", "version"]);
+        string? id = null;
+        if (reader.TryGetRequired(reference, "id", path, out var idElement) &&
+            reader.TryText(idElement, path + "/id", 1, AnimationFormats.EntryIdMaxLength, out var idText))
+        {
+            if (AnimationFormats.IsEntryId(idText))
+            {
+                id = idText;
+            }
+            else
+            {
+                sink.Error(AnimationIssueCodes.SchemaFormat, path + "/id", $"\"{idText}\" não é um id de {noun} válido.",
+                    actual: JsonValue.Create(idText), hint: "Ids são minúsculos, com segmentos separados por ponto, como basic.title-card.");
+            }
+        }
+
+        int? version = null;
+        if (reader.TryGetRequired(reference, "version", path, out var versionElement) &&
+            reader.TryInteger(versionElement, path + "/version", 1, int.MaxValue, out var versionValue))
+        {
+            version = versionValue;
+        }
+
+        if (id is null || version is null)
+        {
+            return (null, null);
+        }
+
+        var catalog = isTemplate ? context.Manifest.Templates : context.Manifest.Elements;
+        var candidates = catalog.Where(entry => entry.Id == id).ToArray();
+        if (candidates.Length == 0)
+        {
+            sink.Error(isTemplate ? AnimationIssueCodes.TemplateNotFound : AnimationIssueCodes.ElementNotFound, path + "/id",
+                $"O {noun} \"{id}\" não existe no manifesto.",
+                expected: AnimationFieldReader.Strings(catalog.Select(entry => entry.Id).Distinct().Order(StringComparer.Ordinal)),
+                actual: JsonValue.Create(id),
+                hint: $"Use um {noun} do catálogo (veja expected). As props e a regra de duração só são conferidas depois que o {noun} existir.");
+            return (null, null);
+        }
+
+        var match = candidates.FirstOrDefault(entry => entry.Version == version);
+        if (match is null)
+        {
+            sink.Error(isTemplate ? AnimationIssueCodes.TemplateVersionNotFound : AnimationIssueCodes.ElementVersionNotFound, path + "/version",
+                $"O {noun} \"{id}\" não tem a versão {version}.",
+                expected: new JsonArray(candidates.Select(entry => entry.Version).Order().Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
+                actual: JsonValue.Create(version.Value),
+                hint: "Use uma das versões de expected.");
+            return (null, null);
+        }
+
+        if (!match.SupportsSize(AnimationComposition.RequiredWidth, AnimationComposition.RequiredHeight))
+        {
+            sink.Error(AnimationIssueCodes.ConstraintSizeUnsupported, path,
+                $"O {noun} \"{id}\" v{version} não aceita 1080 × 1920.",
+                expected: new JsonArray(match.Constraints.Sizes.Select(size => (JsonNode?)JsonValue.Create($"{size.Width}x{size.Height}")).ToArray()),
+                actual: JsonValue.Create("1080x1920"),
+                hint: $"Escolha um {noun} que declare 1080 × 1920 em constraints.sizes.");
+        }
+
+        return (new(id, version.Value), match);
+    }
+
+    private void ReadTransition(JsonElement scene, string path)
+    {
+        if (!scene.TryGetProperty("transition", out var transition))
+        {
+            return;
+        }
+
+        var transitionPath = path + "/transition";
+        if (!reader.RequireObject(transition, transitionPath, "transition"))
+        {
+            return;
+        }
+
+        reader.CheckUnknown(transition, transitionPath, ["kind"]);
+        if (reader.TryGetRequired(transition, "kind", transitionPath, out var kind) &&
+            reader.TryString(kind, transitionPath + "/kind", out var kindText) &&
+            kindText != AnimationTransition.Cut)
+        {
+            sink.Error(AnimationIssueCodes.SchemaEnum, transitionPath + "/kind", $"A transição \"{kindText}\" não existe na v1.",
+                expected: AnimationFieldReader.Strings([AnimationTransition.Cut]), actual: JsonValue.Create(kindText),
+                hint: "A v1 só tem corte seco: use { \"kind\": \"cut\" } ou omita transition.");
+        }
+    }
+
+    private void ReadTiming(JsonElement scene, SceneState state)
+    {
+        ResolveTiming(scene, state);
+        cursor = cursor is { } start && state.DurationFrames is { } duration ? start + duration : null;
+    }
+
+    private void ResolveTiming(JsonElement scene, SceneState state)
+    {
+        var path = state.Path + "/timing";
+        if (!scene.TryGetProperty("timing", out var timing))
+        {
+            TimingMissing(path);
+            return;
+        }
+
+        if (!reader.RequireObject(timing, path, "timing"))
+        {
+            return;
+        }
+
+        var errors = sink.ErrorCount;
+        reader.CheckUnknown(timing, path, TimingFields, "timing aceita { durationFrames } ou { wordStart, wordEnd }.");
+        var hasFrames = timing.TryGetProperty("durationFrames", out var framesElement);
+        var hasStart = timing.TryGetProperty("wordStart", out var startElement);
+        var hasEnd = timing.TryGetProperty("wordEnd", out var endElement);
+
+        if (hasFrames && (hasStart || hasEnd))
+        {
+            sink.Error(AnimationIssueCodes.TimingAmbiguous, path, "timing tem durationFrames e índices de palavra ao mesmo tempo.",
+                hint: "Escolha um formato: { durationFrames } ou { wordStart, wordEnd }.");
+            return;
+        }
+
+        if (!hasFrames && !hasStart && !hasEnd)
+        {
+            TimingMissing(path);
+            return;
+        }
+
+        if (hasFrames)
+        {
+            if (reader.TryInteger(framesElement, path + "/durationFrames", 1, AnimationComposition.MaxDurationFrames, out var frames,
+                    hint: "durationFrames vai de 1 a 5400 (30 quadros = 1 s).") &&
+                sink.ErrorCount == errors)
+            {
+                state.Timing = new(frames, null, null);
+                state.DurationFrames = frames;
+                if (cursor is { } start)
+                {
+                    state.StartFrame = start;
+                    state.EndFrame = start + frames;
+                }
+            }
+
+            return;
+        }
+
+        if (!hasStart)
+        {
+            Incomplete(path + "/wordStart", "wordStart");
+        }
+
+        if (!hasEnd)
+        {
+            Incomplete(path + "/wordEnd", "wordEnd");
+        }
+
+        var wordStart = 0;
+        var wordEnd = 0;
+        var startOk = hasStart && reader.TryInteger(startElement, path + "/wordStart", 0, int.MaxValue, out wordStart);
+        var endOk = hasEnd && reader.TryInteger(endElement, path + "/wordEnd", 0, int.MaxValue, out wordEnd);
+
+        if (narrationState == NarrationState.Absent)
+        {
+            sink.Error(AnimationIssueCodes.TimingRequiresNarration, path, "Timing por palavras exige audio.narration no documento.",
+                hint: "Declare audio.narration com a narração e a transcrição, ou use { durationFrames }.");
+            return;
+        }
+
+        // A narration with errors makes the scene unresolvable without further errors here.
+        if (narrationState != NarrationState.Ok || !startOk || !endOk || sink.ErrorCount != errors)
+        {
+            return;
+        }
+
+        ResolveWords(state, path, wordStart, wordEnd);
+    }
+
+    private void ResolveWords(SceneState state, string path, int wordStart, int wordEnd)
+    {
+        var words = transcript!.Words;
+        var last = words.Count - 1;
+        var outOfRange = false;
+        foreach (var (name, value) in new[] { ("wordStart", wordStart), ("wordEnd", wordEnd) })
+        {
+            if (value > last)
+            {
+                outOfRange = true;
+                sink.Error(AnimationIssueCodes.TimingWordOutOfRange, path + "/" + name,
+                    $"A palavra {value} não existe; a revisão tem as palavras 0 a {last}.",
+                    expected: AnimationFieldReader.Range(0, last), actual: JsonValue.Create(value),
+                    hint: "Os índices vêm da revisão de transcrição referenciada e começam em 0.");
+            }
+        }
+
+        if (outOfRange)
+        {
+            return;
+        }
+
+        if (wordEnd < wordStart)
+        {
+            sink.Error(AnimationIssueCodes.TimingWordRangeInverted, path, $"wordEnd ({wordEnd}) é menor que wordStart ({wordStart}).",
+                expected: new JsonObject { ["min"] = wordStart }, actual: JsonValue.Create(wordEnd),
+                hint: "wordEnd é inclusivo e precisa ser maior ou igual a wordStart.");
+            return;
+        }
+
+        var previous = previousWordEnd;
+        previousWordEnd = wordEnd;
+        if (previous is { } before && wordStart <= before)
+        {
+            sink.Error(AnimationIssueCodes.TimingWordsOutOfOrder, path + "/wordStart",
+                $"wordStart ({wordStart}) não passa do wordEnd ({before}) da cena anterior por palavras.",
+                expected: new JsonObject { ["min"] = before + 1 }, actual: JsonValue.Create(wordStart),
+                hint: "Os intervalos de palavras precisam crescer sem sobreposição, na ordem das cenas.");
+            return;
+        }
+
+        var firstWordFrame = AnimationTiming.WordStartFrame(words[wordStart]);
+        var end = AnimationTiming.SceneEndFrame(words[wordStart], words[wordEnd]);
+        if (cursor is not { } start)
+        {
+            // An earlier scene has no duration: this scene's start is unknown, so it has none either.
+            return;
+        }
+
+        if (start > firstWordFrame)
+        {
+            sink.Error(AnimationIssueCodes.TimingStartsAfterFirstWord, path + "/wordStart",
+                $"As cenas anteriores terminam no quadro {start}, depois do início da palavra {wordStart} (quadro {firstWordFrame}).",
+                expected: JsonValue.Create(firstWordFrame), actual: JsonValue.Create(start),
+                hint: $"Encurte as cenas anteriores para terminarem até o quadro {firstWordFrame}, ou comece esta cena numa palavra posterior.");
+            return;
+        }
+
+        state.Timing = new(null, wordStart, wordEnd);
+        state.StartFrame = start;
+        state.EndFrame = end;
+        state.DurationFrames = end - start;
+    }
+
+    private void TimingMissing(string path) =>
+        sink.Error(AnimationIssueCodes.TimingMissing, path, "A cena não tem timing.",
+            hint: "Use { \"durationFrames\": n } (30 quadros = 1 s) ou { \"wordStart\": i, \"wordEnd\": j } com narração.");
+
+    private void Incomplete(string path, string name) =>
+        sink.Error(AnimationIssueCodes.TimingIncomplete, path, $"Timing por palavras sem {name}.",
+            hint: "Informe wordStart e wordEnd (inclusivo) juntos.");
+
+    /// <summary>
+    /// Checks a <c>durationRule</c>. For a scene the pointer is <c>timing/durationFrames</c> when
+    /// timed by frames and <c>timing</c> when timed by words; for a layer it is <c>endFrame</c>,
+    /// except <c>fromWords</c> without narration, which points at the layer itself.
+    /// </summary>
+    private void CheckDurationRule(AnimationDurationRule rule, int duration, bool wordTimed, JsonObject? props,
+        string valuePath, string timingPath, string nodePath, bool isLayer)
+    {
+        switch (rule.Kind)
+        {
+            case AnimationDurationRule.Fixed:
+                if (wordTimed)
+                {
+                    RuleViolation(timingPath, $"Este template exige exatamente {rule.Frames} quadros por durationFrames; palavras não são aceitas.",
+                        JsonValue.Create(rule.Frames!.Value), duration, "Use { \"durationFrames\": " + rule.Frames + " }.");
+                }
+                else if (duration != rule.Frames)
+                {
+                    RuleViolation(valuePath, $"A duração precisa ser exatamente {rule.Frames} quadros; recebeu {duration}.",
+                        JsonValue.Create(rule.Frames!.Value), duration,
+                        isLayer ? $"Faça endFrame − startFrame = {rule.Frames}." : $"Use durationFrames = {rule.Frames}.");
+                }
+
+                break;
+            case AnimationDurationRule.Range:
+                if (duration < rule.MinFrames || duration > rule.MaxFrames)
+                {
+                    RuleViolation(valuePath, $"A duração de {duration} quadros está fora do intervalo de {rule.MinFrames} a {rule.MaxFrames}.",
+                        AnimationFieldReader.Range(rule.MinFrames!.Value, rule.MaxFrames!.Value), duration,
+                        wordTimed ? "Ajuste wordStart/wordEnd para mudar a duração." : null);
+                }
+
+                break;
+            case AnimationDurationRule.PerItem:
+                // Without a usable list (type error or absent without default) the rule cannot be evaluated.
+                if (props is null || !props.TryGetPropertyValue(rule.ItemsProp!, out var listNode) || listNode is not JsonArray list)
+                {
+                    break;
+                }
+
+                var min = list.Count * rule.MinFramesPerItem!.Value;
+                var max = list.Count * rule.MaxFramesPerItem!.Value;
+                if (duration < min || duration > max)
+                {
+                    RuleViolation(valuePath,
+                        $"Com {list.Count} itens em {rule.ItemsProp}, a duração vai de {min} a {max} quadros; recebeu {duration}.",
+                        new JsonObject { ["min"] = min, ["max"] = max, ["items"] = list.Count }, duration,
+                        $"Cada item ocupa de {rule.MinFramesPerItem} a {rule.MaxFramesPerItem} quadros: ajuste a duração ou a quantidade de itens.");
+                }
+
+                break;
+            case AnimationDurationRule.FromWords:
+                if (isLayer)
+                {
+                    if (narrationState == NarrationState.Absent)
+                    {
+                        RuleViolation(nodePath, "Este elemento acompanha a narração e exige audio.narration no documento.",
+                            JsonValue.Create("audio.narration"), duration, "Declare audio.narration ou use outro elemento.");
+                    }
+                }
+                else if (!wordTimed)
+                {
+                    RuleViolation(timingPath, "Este template exige timing por palavras ({ wordStart, wordEnd }).",
+                        JsonValue.Create("wordStart/wordEnd"), duration, "Troque durationFrames por wordStart e wordEnd da narração.");
+                }
+
+                break;
+        }
+    }
+
+    private void RuleViolation(string path, string message, JsonNode expected, int actual, string? hint) =>
+        sink.Error(AnimationIssueCodes.DurationRuleViolation, path, message, expected: expected, actual: JsonValue.Create(actual), hint: hint);
+}

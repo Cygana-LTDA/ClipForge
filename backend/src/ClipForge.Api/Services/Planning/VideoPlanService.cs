@@ -431,8 +431,9 @@ public sealed class VideoPlanService(
             blockers.Add("Informe o público.");
         if (document.TargetDurationSeconds is null)
             blockers.Add("Informe a duração estimada.");
-        if (document.Language is not (null or "en") || document.Format is not (null or "16:9"))
-            blockers.Add("A produção narrativa aceita idioma en e formato 16:9.");
+        if (document.Language is not (null or ProductionLanguages.English or ProductionLanguages.BrazilianPortuguese)
+            || document.Format is not (null or "16:9"))
+            blockers.Add("A produção narrativa aceita idioma en ou pt-BR e formato 16:9.");
         return blockers;
     }
 

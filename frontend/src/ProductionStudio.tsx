@@ -59,6 +59,7 @@ function BriefForm({ initial, busy, submitLabel, onSubmit, onBack }: {
       ...initial,
       title: String(data.get('title')),
       audience: String(data.get('audience')),
+      language: data.get('language') === 'pt-BR' ? 'pt-BR' : 'en',
       targetDurationSeconds: Number(data.get('duration')),
     })
   }
@@ -69,7 +70,10 @@ function BriefForm({ initial, busy, submitLabel, onSubmit, onBack }: {
       <label>Audiência<textarea name="audience" defaultValue={initial.audience} maxLength={400} rows={3} required /></label>
       <label>Duração-alvo em segundos<input name="duration" type="number" min={1} max={86400} step={1}
         defaultValue={initial.targetDurationSeconds} required /></label>
-      <dl className="production-format"><div><dt>Idioma</dt><dd>Inglês</dd></div><div><dt>Formato</dt><dd>16:9</dd></div></dl>
+      <label>Idioma<select name="language" defaultValue={initial.language}>
+        <option value="en">Inglês</option><option value="pt-BR">Português (Brasil)</option>
+      </select></label>
+      <dl className="production-format"><div><dt>Formato</dt><dd>16:9</dd></div></dl>
       <div className="production-actions">
         <button className="production-button is-primary" type="submit">{submitLabel}</button>
         {onBack && <button className="production-button" type="button" onClick={onBack}>Fechar formulário</button>}
@@ -218,7 +222,7 @@ function ProductionWorkspace({ project, locked, mutate }: {
         <dl className="production-facts">
           <div className="is-wide"><dt>Audiência</dt><dd>{project.brief.audience}</dd></div>
           <div><dt>Duração-alvo</dt><dd>{duration(project.brief.targetDurationSeconds)}</dd></div>
-          <div><dt>Idioma e formato</dt><dd>Inglês · 16:9</dd></div>
+          <div><dt>Idioma e formato</dt><dd>{project.brief.language === 'pt-BR' ? 'Português (Brasil)' : 'Inglês'} · 16:9</dd></div>
           <div><dt>Revisão atual</dt><dd>{currentRevision?.number ?? '—'}</dd></div>
           <div><dt>Última aprovação</dt><dd>{approvedRevision ? `Revisão ${approvedRevision.number}` : 'Sem revisão aprovada'}</dd></div>
         </dl>
@@ -259,7 +263,7 @@ function ProductionWorkspace({ project, locked, mutate }: {
     </section>
     <ProductionEditorialWorkspace key={project.id} projectId={project.id} disabled={locked}
       refreshKey={editorialRefreshKey} onChange={() => setEditorialChanges(value => value + 1)} />
-    <ProductionNarrationPanel projectId={project.id} refreshKey={mediaRefreshKey} disabled={locked} onTimelineSourceChange={refreshTimelineSources} />
+    <ProductionNarrationPanel projectId={project.id} language={project.brief.language} refreshKey={mediaRefreshKey} disabled={locked} onTimelineSourceChange={refreshTimelineSources} />
     <ProductionVisualAssetsPanel projectId={project.id} refreshKey={mediaRefreshKey} disabled={locked} onTimelineSourceChange={refreshTimelineSources} />
     <ProductionTimelinePanel projectId={project.id} refreshKey={timelineRefreshKey} disabled={locked}
       onChange={() => setTimelineChanges(value => value + 1)} />

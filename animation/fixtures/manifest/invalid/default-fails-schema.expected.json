@@ -1,0 +1,12 @@
+{
+  "manifest": "default-fails-schema.json",
+  "note": "Default precisa passar na própria validação da prop.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.default_invalid",
+      "path": "/templates/0/props/align/default"
+    }
+  ]
+}

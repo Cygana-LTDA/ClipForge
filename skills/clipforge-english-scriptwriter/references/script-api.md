@@ -1,21 +1,21 @@
-# API local de roteiro em inglês
+# API local de roteiro (inglês ou pt-BR)
 
 Prefixo `/api/production-projects/{id}/script` na API local. O servidor retorna `{code,error}` para erros de contrato ou de estado.
 
 | Método e caminho | Efeito |
 | --- | --- |
 | `GET /` | Estado atual, capacidades, bloqueios, revisões, auditoria e gate. |
-| `GET /package` | `clipforge.script-package` v1 com IDs de origem, briefing, pesquisa aprovada, rascunho de trabalho vinculado, roteiro corrente e modelo de duração. |
+| `GET /package` | `clipforge.script-package` (v1 em produções `en`, v2 em produções `pt-BR`) com IDs de origem, briefing, pesquisa aprovada, rascunho de trabalho vinculado, roteiro corrente e modelo de duração. |
 | `GET /revisions/{revisionId}` | Revisão imutável, hash SHA-256 do documento serializado e decisão individual. |
-| `POST /imports/preview` | Validação e duração do `clipforge.script-import` v1 sem escrita. |
+| `POST /imports/preview` | Validação e duração do `clipforge.script-import` v2 (ou v1, só `en`) sem escrita. |
 | `POST /imports/apply` | Mesmo pacote validado, com `Idempotency-Key`. Retorno `{revision,replayed}`. |
 | `POST /revisions/{revisionId}/review` | Decisão humana explícita `{decision:"approved"|"rejected",confirmed:true,reason?}` com `Idempotency-Key`. |
 
 ### Pacote de importação
 
-Copie do export `productionProjectId`, `briefRevisionId`, `researchRevisionId` e `expectedRevisionId`. Use `null` explícito em `expectedRevisionId` quando ainda não existe roteiro. O corpo inclui `contract: "clipforge.script-import"`, `version: 1`, `document` e a identidade da execução em `actor` quando escrito por agente. O servidor revalida os IDs do briefing e da pesquisa atuais aprovados em cada escrita.
+Copie do export `productionProjectId`, `briefRevisionId`, `researchRevisionId` e `expectedRevisionId`. Use `null` explícito em `expectedRevisionId` quando ainda não existe roteiro. O corpo inclui `contract: "clipforge.script-import"`, `version: 2` (a v1 continua aceita para roteiros em inglês), `document` e a identidade da execução em `actor` quando escrito por agente. O servidor revalida os IDs do briefing e da pesquisa atuais aprovados em cada escrita.
 
-`document` exige `title`, `language: "en"`, `sections` e `glossary`. As seções exigem `id`, `title`, `kind` e `paragraphs`. Use um `hook` primeiro, de um a 37 blocos `development`, um `payoff` e uma `conclusion`. UUIDs de seções e parágrafos devem ser distintos. Cada parágrafo tem `id`, `text`, `kind`, `claimIds` e `pauseAfterMilliseconds` de 0 a 10000. Há limite de 200 parágrafos no roteiro.
+`document` exige `title`, `language` (`"en"` ou `"pt-BR"`, igual ao `brief.language` do pacote; outro valor dá `invalid_script_language`, e um idioma diferente do briefing dá `script_language_mismatch`), `sections` e `glossary`. A duração estimada usa 165 palavras por minuto em inglês e 180 em pt-BR; em pt-BR as palavras acentuadas contam uma vez. As seções exigem `id`, `title`, `kind` e `paragraphs`. Use um `hook` primeiro, de um a 37 blocos `development`, um `payoff` e uma `conclusion`. UUIDs de seções e parágrafos devem ser distintos. Cada parágrafo tem `id`, `text`, `kind`, `claimIds` e `pauseAfterMilliseconds` de 0 a 10000. Há limite de 200 parágrafos no roteiro.
 
 | Tipo de parágrafo | Claims aceitos |
 | --- | --- |
@@ -24,11 +24,11 @@ Copie do export `productionProjectId`, `briefRevisionId`, `researchRevisionId` e
 | `dramatization` | Claims `creative` quando citados. Sinalize a dramatização no texto narrado. |
 | `editorial` | Lista vazia para frases de organização ou transição sem afirmação factual. |
 
-`glossary` admite até 100 objetos `{term,pronunciation,note?}`, com termos distintos. Para uma abreviatura, descreva como a voz deve pronunciar suas letras ou sua forma expandida. Propriedades desconhecidas e duplicadas invalidam a entrada. Use as evidências em `approvedResearch.document` para conferir o sentido e cobertura dos vínculos. A API valida estrutura e IDs. A pessoa revisa inglês, cobertura factual, diferenciação entre fato e hipótese e fluidez.
+`glossary` admite até 100 objetos `{term,pronunciation,note?}`, com termos distintos. Para uma abreviatura, descreva como a voz deve pronunciar suas letras ou sua forma expandida. Propriedades desconhecidas e duplicadas invalidam a entrada. Use as evidências em `approvedResearch.document` para conferir o sentido e cobertura dos vínculos. A API valida estrutura e IDs. A pessoa revisa o idioma, cobertura factual, diferenciação entre fato e hipótese e fluidez.
 
 ### Retomada e comparação
 
-Os exemplos [válido](../fixtures/script.valid.json) e [inválido](../fixtures/script.invalid.json) usam IDs de laboratório. Para aplicar ao sandbox, substitua os IDs de produção, briefing, pesquisa e revisão esperada com os dados exportados. Vincule IDs de claims verificados do dossiê escolhido. Evite enviar o fixture a uma produção de trabalho.
+Os exemplos [válido em inglês, v1](../fixtures/script.valid.json), [válido em pt-BR, v2](../fixtures/script.valid.pt-BR.json) e [inválido](../fixtures/script.invalid.json) usam IDs de laboratório. Para aplicar ao sandbox, substitua os IDs de produção, briefing, pesquisa e revisão esperada com os dados exportados. Vincule IDs de claims verificados do dossiê escolhido. Evite enviar o fixture a uma produção de trabalho.
 
 - Verifique `capabilities.canImport`, faça preview e confirme que `currentRevisionId` permanece igual. Envie o pacote inválido e verifique HTTP 400 e histórico intacto.
 - Aplique o arquivo válido com uma chave única. Releia a revisão pelo ID e confirme `documentSha256` e evento `import_script` na auditoria. Após reiniciar a API, repita com o mesmo corpo e chave. A resposta recupera a mesma revisão e o histórico continua intacto.

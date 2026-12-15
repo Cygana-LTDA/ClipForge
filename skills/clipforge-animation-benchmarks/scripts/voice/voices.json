@@ -1,0 +1,44 @@
+{
+  "schema": "clipforge.animation-f0.voice-catalog",
+  "version": 1,
+  "note": "One entry per benchmarked voice. Voices with the same group share one worker process and one model load. Changing a voice's params changes its configHash, so old clips are not reused silently.",
+  "designDescriptions": {
+    "pt-BR": "A warm, natural Brazilian Portuguese male narrator in his early thirties, native accent from Sao Paulo, medium-low pitch, relaxed and confident, clear diction, engaging storytelling pace for short social videos, friendly and human, not robotic and not an exaggerated radio announcer.",
+    "en": "A warm, natural American English male narrator in his early thirties, medium-low pitch, relaxed and confident, clear diction, engaging storytelling pace for short social videos, friendly and human, not robotic and not an exaggerated radio announcer."
+  },
+  "voices": [
+    {"id": "qwen-ryan", "system": "qwen3-tts-1.7b", "lang": "en", "kind": "builtin", "group": "qwen-customvoice", "venv": "gpu", "adapter": "qwen_custom",
+     "params": {"model": "qwen3-tts-1.7b-customvoice", "speaker": "Ryan", "language": "English"}},
+    {"id": "qwen-aiden", "system": "qwen3-tts-1.7b", "lang": "en", "kind": "builtin", "group": "qwen-customvoice", "venv": "gpu", "adapter": "qwen_custom",
+     "params": {"model": "qwen3-tts-1.7b-customvoice", "speaker": "Aiden", "language": "English"}},
+    {"id": "qwen-design-pt", "system": "qwen3-tts-1.7b", "lang": "pt-BR", "kind": "design", "group": "qwen-voicedesign", "venv": "gpu", "adapter": "qwen_design",
+     "params": {"model": "qwen3-tts-1.7b-voicedesign", "language": "Portuguese", "description": "pt-BR"}},
+    {"id": "qwen-clone-pt", "system": "qwen3-tts-1.7b", "lang": "pt-BR", "kind": "clone", "group": "qwen-base", "venv": "gpu", "adapter": "qwen_clone",
+     "params": {"model": "qwen3-tts-1.7b-base", "language": "Portuguese"}},
+
+    {"id": "cbx-v3-en", "system": "chatterbox-multilingual-v3", "lang": "en", "kind": "builtin", "group": "chatterbox-v3", "venv": "chatterbox", "adapter": "chatterbox",
+     "params": {"model": "chatterbox-multilingual-v3", "t3": "chatterbox-multilingual-v3/t3_mtl23ls_v3.safetensors", "language": "en", "exaggeration": 0.5, "cfg_weight": 0.5, "temperature": 0.8}},
+    {"id": "cbx-ptbr-default", "system": "chatterbox-multilingual-pt-br", "lang": "pt-BR", "kind": "builtin", "group": "chatterbox-ptbr", "venv": "chatterbox", "adapter": "chatterbox",
+     "params": {"model": "chatterbox-multilingual-v3", "t3": "chatterbox-multilingual-pt-br/t3_pt_br.safetensors", "language": "pt", "exaggeration": 0.5, "cfg_weight": 0.5, "temperature": 0.8}},
+    {"id": "cbx-ptbr-clone", "system": "chatterbox-multilingual-pt-br", "lang": "pt-BR", "kind": "clone", "group": "chatterbox-ptbr", "venv": "chatterbox", "adapter": "chatterbox",
+     "params": {"model": "chatterbox-multilingual-v3", "t3": "chatterbox-multilingual-pt-br/t3_pt_br.safetensors", "language": "pt", "exaggeration": 0.5, "cfg_weight": 0.5, "temperature": 0.8, "clone": true}},
+
+    {"id": "vox-design-pt", "system": "voxcpm2", "lang": "pt-BR", "kind": "design", "group": "voxcpm2", "venv": "gpu", "adapter": "voxcpm",
+     "params": {"model": "voxcpm2", "description": "pt-BR", "cfg_value": 2.0, "inference_timesteps": 10}},
+    {"id": "vox-design-en", "system": "voxcpm2", "lang": "en", "kind": "design", "group": "voxcpm2", "venv": "gpu", "adapter": "voxcpm",
+     "params": {"model": "voxcpm2", "description": "en", "cfg_value": 2.0, "inference_timesteps": 10}},
+    {"id": "vox-clone-pt", "system": "voxcpm2", "lang": "pt-BR", "kind": "clone", "group": "voxcpm2", "venv": "gpu", "adapter": "voxcpm",
+     "params": {"model": "voxcpm2", "cfg_value": 2.0, "inference_timesteps": 10, "clone": true}},
+
+    {"id": "kokoro-am_michael", "system": "kokoro-82m", "lang": "en", "kind": "anchor", "group": "kokoro", "venv": "cpu", "adapter": "kokoro",
+     "params": {"voice": "am_michael", "lang": "en-us"}},
+    {"id": "kokoro-af_heart", "system": "kokoro-82m", "lang": "en", "kind": "anchor", "group": "kokoro", "venv": "cpu", "adapter": "kokoro",
+     "params": {"voice": "af_heart", "lang": "en-us"}},
+    {"id": "kokoro-pm_alex", "system": "kokoro-82m", "lang": "pt-BR", "kind": "anchor", "group": "kokoro", "venv": "cpu", "adapter": "kokoro",
+     "params": {"voice": "pm_alex", "lang": "pt-br"}},
+    {"id": "kokoro-pf_dora", "system": "kokoro-82m", "lang": "pt-BR", "kind": "anchor", "group": "kokoro", "venv": "cpu", "adapter": "kokoro",
+     "params": {"voice": "pf_dora", "lang": "pt-br"}},
+    {"id": "piper-faber", "system": "piper-pt_BR-faber-medium", "lang": "pt-BR", "kind": "anchor", "group": "piper", "venv": "cpu", "adapter": "piper",
+     "params": {"model": "piper-pt_BR-faber-medium/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx"}}
+  ]
+}

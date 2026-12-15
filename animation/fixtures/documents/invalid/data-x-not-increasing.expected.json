@@ -1,0 +1,18 @@
+{
+  "document": "data-x-not-increasing.json",
+  "context": "../../context/default.context.json",
+  "note": "x estritamente crescente; cada violação é reportada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "data.x_not_increasing",
+      "path": "/data/0/points/2/0"
+    },
+    {
+      "severity": "error",
+      "code": "data.x_not_increasing",
+      "path": "/data/0/points/3/0"
+    }
+  ]
+}

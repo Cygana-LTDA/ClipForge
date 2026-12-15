@@ -1,0 +1,13 @@
+{
+  "document": "list-item-nested-error.json",
+  "context": "../../context/default.context.json",
+  "note": "Erro dentro de item de lista aponta o item.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.text.too_long",
+      "path": "/scenes/0/props/metrics/1/title"
+    }
+  ]
+}

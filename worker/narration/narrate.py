@@ -1,4 +1,15 @@
-"""Local Kokoro synthesis and deterministic PCM assembly for ClipForge."""
+"""Local narration synthesis and deterministic PCM assembly for ClipForge.
+
+Actions (one JSON command file per call, written by NarrationWorker.cs):
+- `render`: one Kokoro paragraph on the CPU (engine absent or "kokoro"); the
+  original behavior, unchanged;
+- `render-batch`: every paragraph of a job that needs new audio, with a GPU
+  engine (Qwen3-TTS or VoxCPM2; gpu_supervisor.py). The second argument is the
+  job workspace that must contain every output;
+- `assemble`: concatenation with the paragraph pauses and two-pass loudnorm.
+  An optional `finishing` object (GPU-engine masters only) adds room tone and the
+  optional breath before loudnorm; without it the bytes are those of before.
+"""
 
 import argparse
 import json
@@ -30,6 +41,8 @@ def measure(path):
 
 
 def render(command, output):
+    if command.get('engine', 'kokoro') != 'kokoro':
+        raise ValueError('The single-paragraph render action only serves Kokoro')
     from kokoro_onnx import Kokoro
     import numpy as np
 
@@ -116,8 +129,19 @@ def loudnorm_stats(ffmpeg, source):
 def assemble(command, output):
     ffmpeg = command['ffmpeg']
     raw = output.with_suffix('.assembly.pcm.wav')
+    finished = output.with_suffix('.assembly.finished.wav')
     try:
         frames = concatenate(command['segments'], raw)
+        finishing = command.get('finishing')
+        if finishing is not None:
+            import audio_post
+
+            parts = command['segments']
+            per_part = [measure(part['path'])['frames'] for part in parts]
+            if audio_post.finish(raw, finished, parts, per_part, finishing) != frames:
+                raise ValueError('Finishing changed the narration duration')
+            raw.unlink()
+            finished.replace(raw)
         stats = loudnorm_stats(ffmpeg, raw)
         choices = f'loudnorm=I={TARGET_LUFS}:TP={TARGET_PEAK}:LRA={TARGET_RANGE}:linear=true'
         options = (f'{choices}:measured_I={stats["input_i"]}:measured_TP={stats["input_tp"]}'
@@ -134,6 +158,15 @@ def assemble(command, output):
         return {**measured, 'loudnessLufs': verified['input_i'], 'truePeakDb': verified['input_tp']}
     finally:
         raw.unlink(missing_ok=True)
+        finished.unlink(missing_ok=True)
+
+
+def render_batch(command, workspace):
+    import gpu_supervisor
+
+    if command.get('engine') not in gpu_supervisor.ENGINES:
+        raise ValueError('render-batch only serves the GPU engines')
+    return gpu_supervisor.render_batch(command, workspace)
 
 
 def main():
@@ -142,7 +175,7 @@ def main():
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     command = json.loads(args.command.read_text(encoding='utf-8'))
-    operations = {'render': render, 'assemble': assemble}
+    operations = {'render': render, 'render-batch': render_batch, 'assemble': assemble}
     result = operations[command['action']](command, args.output)
     print(json.dumps(result, allow_nan=False))
 

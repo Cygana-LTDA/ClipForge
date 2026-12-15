@@ -13,12 +13,59 @@ Base padrão `http://127.0.0.1:5187/api`. Use `GET /narration-models` para IDs, 
 | GET | `/revisions/{revisionId}/segments/{segmentId}/audio` | WAV individual |
 | POST | `/revisions/{revisionId}/segments/{segmentId}/review` | Decisão humana por trecho |
 | POST | `/revisions/{revisionId}/review` | Decisão humana do WAV combinado |
+| GET | `/revisions/{revisionId}/transcript` | Palavras da transcrição Whisper do master, com índice e tempos |
+| POST | `/revisions/{revisionId}/transcription` | Pede a transcrição de uma revisão sem transcrição (ou devolve a existente ou o job ativo) |
 
-O perfil recebe `expectedScriptRevisionId`, `modelId`, `voice`, `speed` de 0,7 a 1,3, `language` como `en-us` ou `en-gb` e `actor` opcional. O perfil gravado preserva modelo, versão, hashes, voz, velocidade e idioma. A disponibilidade depende dos arquivos instalados na máquina.
+O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambos omitidos para a voz padrão do idioma), `speed` de 0,7 a 1,3, `language` como `en-us`, `en-gb` ou `pt-br` (maiúsculas aceitas), `seed` e `style` opcionais e `actor` opcional. O perfil gravado preserva modelo, versão, hashes, voz, velocidade, idioma e, nas vozes de GPU, seed e estilo. A disponibilidade depende dos arquivos instalados na máquina.
+
+## Motores e vozes
+
+| Motor | `modelId` | Vozes | Idiomas | Estilo |
+| --- | --- | --- | --- | --- |
+| Kokoro (CPU) | `kokoro-fp32` | `am_michael` e as demais do catálogo | `en-us`, `en-gb` | não |
+| VoxCPM2 (GPU) | `voxcpm2-clone` | `voxcpm2:clone-user` (padrão pt-BR) | `pt-br` | não |
+| VoxCPM2 (GPU) | `voxcpm2-design` | `voxcpm2:designed-ptbr` | `pt-br` | sim |
+| Qwen3-TTS 1.7B (GPU) | `qwen3-tts-1.7b-customvoice` | `qwen:ryan`, `qwen:aiden` | `en-us`, `en-gb` | sim |
+| Qwen3-TTS 1.7B (GPU) | `qwen3-tts-1.7b-voicedesign` | `qwen:designed-ptbr` | `pt-br` | sim |
+| Qwen3-TTS 1.7B (GPU) | `qwen3-tts-1.7b-base` | `qwen:clone-user` | `pt-br` | não |
+
+- `GET /narration-models` lista só o que está instalado e verificado. `unavailableVoices` explica por que uma voz não pode ser usada (por exemplo, clone sem `Narration:Gpu:CloneReferenceWav`/`CloneReferenceText`); `defaultVoices` marca a voz padrão de cada idioma (`Narration:DefaultVoices`).
+- As vozes de GPU usam velocidade 1,0. O ritmo vem da pontuação e, nas vozes com estilo, de `style` (até 300 caracteres, uma linha). Clones seguem só a referência.
+- `seed` (inteiro ≥ 0, padrão 1) fixa a tomada: a revisão N usa `seed + N − 1`. A mesma seed reproduz o mesmo PCM. Kokoro não aceita `seed` nem `style`.
+- Texto pt-BR passa pelo normalizador antes da síntese: números, datas, horas, moeda, porcentagem, unidades, ordinais e siglas viram extenso. Escreva números como dígitos; não soletre siglas à mão.
+- Pausas entre frases: 150–300 ms conforme a pontuação; entre parágrafos, a pausa da montagem. Nas vozes de GPU o master ainda recebe passa-altas de 80 Hz, de-esser leve e room tone em −62 dBFS com a seed da tomada, antes do loudnorm.
+- O idioma do perfil precisa ser o do roteiro aprovado: perfis `en-us`/`en-gb` narram roteiros `en`; perfis `pt-br` narram roteiros `pt-BR` (`clipforge.script-import` v2, briefing `clipforge.production-brief` v2). Caso contrário a API responde `narration_language_mismatch`.
+- O catálogo também traz `supportsSeed` (vozes de GPU) e `supportsStyle` (vozes de GPU com instrução de estilo), que o Studio usa para mostrar os campos.
+
+| Código | Causa |
+| --- | --- |
+| `invalid_narration_profile` | Campos ausentes, idioma fora de `en-us`/`en-gb`/`pt-br`, `modelId` sem `voice` ou velocidade fora da faixa |
+| `narration_model_unavailable` | Combinação modelo/voz não instalada |
+| `narration_voice_unavailable` | Voz conhecida mas sem configuração (motivo na mensagem) |
+| `narration_default_unavailable` | Sem voz padrão instalada para o idioma |
+| `narration_language_unsupported` | A voz não fala o idioma pedido |
+| `narration_language_mismatch` | O idioma do perfil difere do idioma do roteiro aprovado |
+| `narration_speed_unsupported` | Velocidade diferente de 1,0 em voz de GPU |
+| `narration_option_unsupported` | `seed` ou `style` em voz Kokoro |
+| `narration_style_unsupported` | `style` em voz clonada |
+| `invalid_narration_seed`, `invalid_narration_style` | Seed negativa; estilo vazio, longo ou com quebra de linha |
 
 O job recebe `scriptRevisionId`, `profileId`, `expectedRevisionId` e `regenerateParagraphIds` opcional. Use `null` explícito para a base na primeira geração. A regeneração seletiva exige o mesmo perfil e roteiro da revisão atual. A seleção usa IDs de parágrafo, e a audição e as decisões usam IDs de trecho da revisão gerada. Pronúncias do glossário são aplicadas ao texto de síntese. Pausas são aplicadas durante a montagem do WAV completo.
 
-As escritas recebem `Idempotency-Key`. O histórico guarda `create_narration_profile`, `enqueue_narration`, `approve_narration_segment`, `reject_narration_segment`, `approve_narration` e `reject_narration`. Leia o resultado por ID antes de confirmar sucesso. Use `GET /jobs/{jobId}` para status e `POST /jobs/{jobId}/cancel` quando a pessoa pedir cancelamento. Jobs incompletos não promovem revisão. Se o resultado tiver sido gravado antes de uma interrupção, a retomada recupera a mesma revisão.
+## Configuração da máquina
+
+Os caminhos da máquina (`Narration:PythonExecutable` do venv de narração, `Narration:Gpu:CloneReferenceWav` e `Narration:Gpu:CloneReferenceText` da voz clonada, e `Narration:ModelPath`/`VoicesPath` quando o Kokoro não está em `models/kokoro`) ficam em variáveis de ambiente do usuário (`Narration__PythonExecutable`, `Narration__Gpu__CloneReferenceWav`, ...), nunca no repositório; o procedimento está no `README.md`. A referência da voz do usuário fica fora do repositório. Se o catálogo listar `voxcpm2:clone-user` em `unavailableVoices`, informe o motivo ao operador e pare: não crie perfil com outra voz sem pedido.
+
+## Transcrição da narração
+
+Cada revisão publicada ganha um job `narration_transcribe`, criado na mesma transação da revisão e executado depois do job de narração, na reserva de fala (nunca ao lado de outra narração ou transcrição). O Whisper do pipeline transcreve o WAV master: inglês usa o modelo e o idioma de `Worker` (`small.en`, `en`); pt-BR usa `Narration:Transcription:PortugueseModel` (`small`, multilíngue) com `pt`. Os dois modelos vêm do cache local do Hugging Face; nada é baixado.
+
+- `revision.transcript` traz `status`, `transcriptRevisionId`, `jobId`, `language`, `model`, `wordCount` e `errorMessage`.
+- A transcrição é imutável e única por revisão de narração. Repetir o job ou o pedido devolve a mesma.
+- `GET /revisions/{revisionId}/transcript` devolve `words[]` com `index`, `text`, `startSeconds`, `endSeconds` e `probability`. Um documento de animação cita `narrationRevisionId`, `transcriptRevisionId` e o SHA-256 do `transcript.json` em `audio.narration`; sem transcrição, a validação acusa `audio.narration.transcript_missing`.
+- O texto do roteiro serve só para medir o WER. O Whisper escreve números e numerais romanos como dígitos ("1947", "II"); normalize antes de comparar.
+
+As escritas recebem `Idempotency-Key`. O histórico guarda `create_narration_profile`, `enqueue_narration`, `transcribe_narration`, `approve_narration_segment`, `reject_narration_segment`, `approve_narration` e `reject_narration`. Leia o resultado por ID antes de confirmar sucesso. Use `GET /jobs/{jobId}` para status e `POST /jobs/{jobId}/cancel` quando a pessoa pedir cancelamento. Jobs incompletos não promovem revisão. Se o resultado tiver sido gravado antes de uma interrupção, a retomada recupera a mesma revisão.
 
 ## Audição e aceite
 

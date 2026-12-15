@@ -1,0 +1,134 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ClipForge.Core.Animation;
+
+namespace ClipForge.Core.Tests.Animation;
+
+/// <summary>The lint profile of the render input, its sampled frames, the render gate and the validation of lint results.</summary>
+public sealed class AnimationLintTests
+{
+    private static AnimationComposition Composition(string document = "all-prop-types.json")
+    {
+        var result = AnimationDocumentValidator.Validate(File.ReadAllBytes(AnimationFixtures.FullPath("documents", "valid", document)),
+            AnimationFixtures.DefaultContext);
+        Assert.True(result.Valid);
+        return result.Composition!;
+    }
+
+    [Fact]
+    public void The_lint_fixture_samples_the_frames_the_core_plans_and_captures_like_the_frame_profile()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("render-input", "lint.json")));
+        var root = fixture.RootElement;
+        var composition = Composition().WithRevisionId(root.GetProperty("revisionId").GetGuid());
+
+        Assert.Equal(root.GetProperty("frames").EnumerateArray().Select(frame => frame.GetInt32()), AnimationLint.SampleFrames(composition));
+        var capture = root.GetProperty("capture");
+        Assert.Equal(new AnimationRenderCapture(capture.GetProperty("method").GetString()!, capture.GetProperty("fallback").GetString(),
+            capture.GetProperty("format").GetString()!, null, capture.GetProperty("deviceScaleFactor").GetDouble(),
+            capture.GetProperty("outputWidth").GetInt32(), capture.GetProperty("outputHeight").GetInt32()), AnimationRenderCapture.ForProfile("lint"));
+        Assert.Equal(["lintPath", "frameHashesPath"], root.GetProperty("output").EnumerateObject().Select(property => property.Name));
+        Assert.True(AnimationRenderProfiles.IsStill("lint"));
+        Assert.True(AnimationRenderProfiles.IsStill("frame"));
+        Assert.False(AnimationRenderProfiles.IsStill("delivery"));
+    }
+
+    [Fact]
+    public void Sample_frames_cover_every_tenth_frame_scene_edges_middles_and_layer_edges()
+    {
+        var composition = Composition("template-and-layers.json");
+        Assert.Contains(composition.Scenes, scene => scene.Layers is { Count: > 0 });
+        var frames = AnimationLint.SampleFrames(composition);
+        Assert.Equal(frames.Order().Distinct(), frames);
+        Assert.Equal(0, frames[0]);
+        Assert.Equal(composition.DurationFrames - 1, frames[^1]);
+        foreach (var scene in composition.Scenes)
+        {
+            Assert.Contains(scene.StartFrame, frames);
+            Assert.Contains(scene.StartFrame + (scene.DurationFrames - 1) / 2, frames);
+            Assert.Contains(scene.EndFrame - 1, frames);
+            foreach (var layer in scene.Layers ?? [])
+            {
+                Assert.Contains(scene.StartFrame + layer.StartFrame, frames);
+                Assert.Contains(scene.StartFrame + layer.EndFrame - 1, frames);
+            }
+        }
+        Assert.All(Enumerable.Range(0, composition.DurationFrames).Where(frame => frame % AnimationLint.SampleStride == 0),
+            frame => Assert.Contains(frame, frames));
+    }
+
+    [Fact]
+    public void The_lint_output_path_is_written_before_the_frame_hashes_and_only_when_set()
+    {
+        var output = new AnimationRenderOutput(null, null, null, "C:/w/frame-hashes.json") { LintPath = "C:/w/lint.json" };
+        var input = new AnimationRenderInput(null, Guid.NewGuid(), Guid.NewGuid(), AnimationRenderProfiles.Lint, Composition(),
+            new AnimationRenderRuntime(1, "C:/r/index.html", new string('a', 64)),
+            new AnimationRenderBrowser("C:/b/chrome.exe", "159.0.8154.59", new string('b', 64), new AnimationRenderGpu("software", null, null)),
+            new AnimationRenderFfmpeg("C:/f/ffmpeg.exe"), [], [], ["C:/r"], "C:/w", AnimationRenderCapture.ForProfile("lint"),
+            AnimationRenderPlan.ForFrames(), [0, 10], null, null, output);
+        var json = JsonNode.Parse(AnimationCanonicalJson.Serialize(input))!.AsObject();
+        Assert.Equal(["lintPath", "frameHashesPath"], json["output"]!.AsObject().Select(property => property.Key));
+        Assert.Equal("lint", json["profile"]!.GetValue<string>());
+        var frame = JsonNode.Parse(AnimationCanonicalJson.Serialize(input with { Output = new AnimationRenderOutput(null, null, "C:/w/frames", "C:/w/h.json") }))!;
+        Assert.Equal(["framesDir", "frameHashesPath"], frame["output"]!.AsObject().Select(property => property.Key));
+    }
+
+    [Fact]
+    public void Only_delivery_is_blocked_and_only_by_errors()
+    {
+        var error = new AnimationIssue("error", "lint.flash", "/scenes/0", "x", Frame: 3);
+        var warning = new AnimationIssue("warning", "lint.static_segment", "/scenes/0", "x", Frame: 3);
+        Assert.True(AnimationLint.BlocksProfile("delivery", [warning, error]));
+        Assert.False(AnimationLint.BlocksProfile("delivery", [warning]));
+        Assert.False(AnimationLint.BlocksProfile("draft", [error]));
+        Assert.Equal("warning", AnimationLint.SeverityOf("lint.contrast.near"));
+        Assert.Equal("error", AnimationLint.SeverityOf("lint.contrast.low"));
+    }
+
+    private static byte[] Result(AnimationComposition composition, string issues, string? sha = null) => Encoding.UTF8.GetBytes($$"""
+        {"revisionId":"x","documentSha256":"{{sha ?? composition.DocumentSha256}}","profile":"lint","environment":{},"layoutFrames":[0,10],
+         "motion":{"frames":150},"summary":{"errors":1,"warnings":0},"issues":[{{issues}}]}
+        """);
+
+    [Fact]
+    public void A_lint_result_is_read_with_its_issues_and_frames()
+    {
+        var composition = Composition();
+        var result = AnimationLint.ParseResult(Result(composition, """
+            {"severity":"error","code":"lint.safe_area.minimum","path":"/scenes/0/props/layout","message":"Texto fora","frame":149,
+             "expected":"topo 120","actual":"base 268","hint":"Altere"},
+            {"severity":"warning","code":"lint.static_segment","path":"/scenes/0","message":"Parado","frame":0}
+            """), composition);
+        Assert.Equal((1, 1, 2), (result.Errors, result.Warnings, result.LayoutFrames));
+        var first = result.Issues[0];
+        Assert.Equal(("error", "lint.safe_area.minimum", "/scenes/0/props/layout", 149), (first.Severity, first.Code, first.Path, first.Frame));
+        Assert.Equal("base 268", first.Actual!.GetValue<string>());
+        Assert.Equal("Altere", first.Hint);
+        Assert.Null(result.Issues[1].Expected);
+    }
+
+    [Theory]
+    [InlineData("""{"severity":"error","code":"lint.unknown","path":"/scenes/0","message":"m","frame":0}""")]
+    [InlineData("""{"severity":"warning","code":"lint.flash","path":"/scenes/0","message":"m","frame":0}""")]
+    [InlineData("""{"severity":"error","code":"lint.flash","path":"/data/0","message":"m","frame":0}""")]
+    [InlineData("""{"severity":"error","code":"lint.flash","path":"/scenes/0","message":"m","frame":150}""")]
+    [InlineData("""{"severity":"error","code":"lint.flash","path":"/scenes/0","message":"","frame":0}""")]
+    [InlineData("""{"severity":"error","code":"lint.flash","path":"/scenes/0","message":"m","frame":0,"extra":1}""")]
+    [InlineData("""{"severity":"error","code":"lint.flash","path":"/scenes/0","message":"m","frame":0,"actual":3}""")]
+    [InlineData("""{"severity":"error","code":"lint.flash","path":"/scenes/0","message":"m"}""")]
+    public void A_lint_result_outside_the_contract_is_refused_whole(string issue)
+    {
+        var composition = Composition();
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult(Result(composition, issue), composition));
+    }
+
+    [Fact]
+    public void A_lint_result_of_another_document_or_not_json_is_refused()
+    {
+        var composition = Composition();
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult(Result(composition, "", new string('0', 64)), composition));
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult("{"u8, composition));
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult("[]"u8, composition));
+    }
+}

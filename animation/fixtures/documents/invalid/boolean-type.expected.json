@@ -1,0 +1,13 @@
+{
+  "document": "boolean-type.json",
+  "context": "../../context/default.context.json",
+  "note": "Texto onde se espera boolean.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/props/loop"
+    }
+  ]
+}

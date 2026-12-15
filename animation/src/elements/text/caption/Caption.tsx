@@ -1,0 +1,45 @@
+import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import type { TextMark } from '../../../runtime/text-marks.ts';
+import { useNarrationWords } from '../../../runtime/words.tsx';
+import { activeChunk, captionChunks, chunkRules, type CaptionMode } from './chunks.ts';
+import { CaptionView } from './CaptionView.tsx';
+import { KEYWORD_DEFAULT_COLOR } from './layout.ts';
+import type { CaptionFieldProps, CaptionProps } from './manifest.ts';
+
+/**
+ * Caption of the current container (scene for a template, layer for an
+ * element): its window is [absoluteFrame − frame, + durationInFrames), so a
+ * caption layer shorter than its scene only shows the words said while it is
+ * on. Shared by `text.caption` and the templates that embed a caption.
+ */
+export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; props: CaptionFieldProps; mark: TextMark }) {
+  const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
+  const words = useNarrationWords();
+  const text = useColor(props.color);
+  const keyword = useColor(props.keywordColor ?? KEYWORD_DEFAULT_COLOR[mode]);
+  const upcoming = useColor(props.upcomingColor);
+  const background = useColor('bg');
+  const family = useFontFamily('display');
+  const windowStart = absoluteFrame - frame;
+  const chunks = captionChunks(words, windowStart, windowStart + durationInFrames, chunkRules(mode, props.maxWords));
+  return (
+    <CaptionView
+      chunk={activeChunk(chunks, absoluteFrame)}
+      frame={absoluteFrame}
+      mode={mode}
+      keywords={new Set(props.keywords ?? [])}
+      textCase={props.textCase}
+      y={props.y}
+      size={props.size}
+      colors={{ text, keyword, upcoming, background }}
+      fontFamily={family}
+      mark={mark}
+    />
+  );
+}
+
+/** text.caption v1. */
+export function Caption({ props }: { props: CaptionProps }) {
+  return <ContainerCaption mode={props.mode} props={props} mark={{ prop: '/mode', place: '/y', role: 'caption' }} />;
+}

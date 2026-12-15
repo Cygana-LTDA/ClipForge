@@ -1,0 +1,17 @@
+{
+  "manifest": "size-fields-independent.json",
+  "note": "width ausente não esconde o erro de height.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/templates/0/constraints/sizes/0/width"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/templates/0/constraints/sizes/0/height"
+    }
+  ]
+}

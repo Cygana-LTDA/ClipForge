@@ -1,0 +1,12 @@
+{
+  "manifest": "version-unsupported.json",
+  "note": "Versão de manifesto diferente de 1: um único erro encerra a validação.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.version_unsupported",
+      "path": "/version"
+    }
+  ]
+}

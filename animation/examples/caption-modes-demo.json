@@ -1,0 +1,273 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "7ec50000-0000-4000-8000-000000000011",
+      "name": "punch",
+      "kind": "layers",
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 4
+      },
+      "layers": [
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "label.leader-line",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "text": "Ponto rotulado",
+            "anchorX": 360,
+            "anchorY": 760,
+            "labelX": 520,
+            "labelY": 620
+          }
+        },
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "label.chip",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "text": "Ao vivo",
+            "y": 900
+          }
+        },
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "text.caption",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "mode": "punch",
+            "keywords": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000012",
+      "name": "pill",
+      "kind": "layers",
+      "timing": {
+        "wordStart": 5,
+        "wordEnd": 9
+      },
+      "layers": [
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "ui.device-mock",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 56,
+          "z": 0,
+          "props": {
+            "kind": "phone",
+            "bottom": 1080,
+            "width": 300,
+            "screenText": "PILL"
+          }
+        },
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "text.caption",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 56,
+          "z": 1,
+          "props": {
+            "mode": "pill",
+            "keywords": [
+              8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000013",
+      "name": "minimal",
+      "kind": "layers",
+      "timing": {
+        "wordStart": 10,
+        "wordEnd": 16
+      },
+      "layers": [
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "ui.spec-table",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 91,
+          "z": 0,
+          "props": {
+            "columns": [
+              "A",
+              "B",
+              "C"
+            ],
+            "rows": [
+              {
+                "label": "Bateria",
+                "values": [
+                  "20 h",
+                  "26 h",
+                  "18 h"
+                ]
+              },
+              {
+                "label": "Peso",
+                "values": [
+                  "170 g",
+                  "199 g",
+                  "162 g"
+                ]
+              }
+            ],
+            "highlight": 1,
+            "highlightAt": 20
+          }
+        },
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "text.caption",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 91,
+          "z": 1,
+          "props": {
+            "mode": "minimal",
+            "keywords": [
+              14
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000014",
+      "name": "progressive",
+      "kind": "layers",
+      "timing": {
+        "wordStart": 17,
+        "wordEnd": 18
+      },
+      "layers": [
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "text.selection-box",
+            "version": 1
+          },
+          "startFrame": 10,
+          "endFrame": 58,
+          "z": 0,
+          "props": {
+            "x": 340,
+            "y": 760,
+            "width": 400,
+            "height": 240,
+            "tag": "Frame 1"
+          }
+        },
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "ui.reaction-mascot",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 58,
+          "z": 0,
+          "props": {
+            "poses": [
+              {
+                "from": 20,
+                "pose": "wow"
+              }
+            ]
+          }
+        },
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "text.caption",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 58,
+          "z": 1,
+          "props": {
+            "mode": "progressive",
+            "keywords": [
+              18
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7ec50000-0000-4000-8000-000000000015",
+      "name": "Fim",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 20
+      },
+      "layers": [
+        {
+          "id": "7ec5a000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "ui.reaction-mascot",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 20,
+          "z": 0,
+          "props": {
+            "poses": [
+              {
+                "from": 0,
+                "pose": "happy"
+              }
+            ],
+            "corner": "bottom-right"
+          }
+        }
+      ]
+    }
+  ]
+}

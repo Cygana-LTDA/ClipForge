@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+  Synthetic F0 benchmark scene, 1080x1920. ?scene=typical (DataSound-like motion)
+  or ?scene=heavy (adds large blurs, backdrop blur, shadows, blend layers, grain).
+  Loads only file:// assets. Every animated value comes from window.__clipforge.seek(frame).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; color: #fff; font-family: CFBold, sans-serif; }
+  .abs { position: absolute; }
+  #bg { inset: 0; }
+  #pill { left: 50%; top: 170px; transform: translateX(-50%); background: #fff; color: #000; border-radius: 999px; padding: 18px 54px; font: 44px CFBold; white-space: nowrap; }
+  #title { left: 0; right: 0; top: 330px; text-align: center; font: 58px CFBlack; letter-spacing: 6px; text-transform: uppercase; }
+  #dots { left: 0; right: 0; top: 425px; display: flex; justify-content: center; gap: 22px; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; background: #444; }
+  #ghost { left: 340px; top: 760px; width: 400px; height: 400px; }
+  #chart { left: 40px; top: 520px; width: 1000px; height: 960px; }
+  #scale { left: 70px; top: 540px; font: 30px CFMono; color: #bbb; }
+  #year { left: 0; right: 0; top: 1610px; text-align: center; font: 50px CFBold; }
+  #value { left: 0; right: 0; top: 1670px; text-align: center; font: 124px CFBlack; letter-spacing: 2px; }
+  #source { left: 0; right: 0; top: 1835px; text-align: center; font: 22px CFRegular; color: #8a8a8a; }
+  #source b { font-family: CFBold; }
+  .shape { width: 26px; height: 26px; }
+  /* heavy-only layers */
+  .blob { width: 520px; height: 520px; border-radius: 50%; filter: blur(80px); mix-blend-mode: screen; opacity: 0.75; }
+  #glass { left: 60px; top: 500px; width: 960px; height: 1000px; border-radius: 48px; background: rgba(255,255,255,0.06);
+           backdrop-filter: blur(30px) saturate(140%); box-shadow: 0 40px 120px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(255,255,255,0.12); }
+  .card { width: 210px; height: 130px; border-radius: 26px; }
+  #conic { inset: -400px; opacity: 0.28; mix-blend-mode: overlay; }
+  #grain { left: 0; top: 0; width: 1080px; height: 1920px; opacity: 0.18; mix-blend-mode: overlay; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="scene.js"></script>
+</body>
+</html>

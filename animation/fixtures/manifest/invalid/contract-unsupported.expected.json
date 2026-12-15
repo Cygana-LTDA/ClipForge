@@ -1,0 +1,12 @@
+{
+  "manifest": "contract-unsupported.json",
+  "note": "Manifesto de outro contrato: um único erro encerra a validação.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.contract_unsupported",
+      "path": "/contract"
+    }
+  ]
+}
