@@ -1,0 +1,38 @@
+{
+  "document": "scene-frame-beyond-scene.json",
+  "context": "../../context/templates.context.json",
+  "note": "template.frame_beyond_scene (F5): quadros contados do início da cena que caem no fim dela ou depois. O padrão conta (stampAt 45 numa cena de 45 quadros). Um valor fora da faixa da prop só dá o erro da prop. revealAt = 59 numa cena de 60 seria válido.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/0/props/revealAt"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/1/props/stampAt"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/2/props/labels/1/at"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/2/props/cta/at"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/3/props/steps/1/from"
+    },
+    {
+      "severity": "error",
+      "code": "props.number.out_of_range",
+      "path": "/scenes/4/props/revealAt"
+    }
+  ]
+}

@@ -9,11 +9,14 @@ import type { ResolvedComposition } from '../../src/composition/types.ts';
 import { brands } from '../../src/brand/index.ts';
 import { components } from '../../src/catalog/components.ts';
 import { Composition } from '../../src/runtime/composition.tsx';
+import type { RenderEnvironment } from '../../src/runtime/environment.tsx';
 
 interface ReviewBoot {
   composition: ResolvedComposition;
-  family: string;
-  fontUrl: string;
+  /** Every font of the brand (display, body, hand, mono...), like the renderer's boot.fonts. */
+  fonts: { token: string; family: string; url: string; weight: string; style: string }[];
+  /** Image assets by file URL and video assets with their pre-extracted frames (F5 examples). */
+  assets: RenderEnvironment['assets'];
 }
 
 declare global {
@@ -26,15 +29,17 @@ declare global {
 const boot = window.__reviewBoot;
 const brand = brands.find((b) => b.id === boot.composition.brand);
 if (!brand) throw new Error(`marca ${boot.composition.brand}`);
-const environment = { colors: brand.colors, fonts: { display: boot.family, body: boot.family }, assets: {} };
+const environment = { colors: brand.colors, fonts: Object.fromEntries(boot.fonts.map((font) => [font.token, font.family])), assets: boot.assets };
 const container = document.getElementById('root');
 if (!container) throw new Error('#root ausente');
 const root = createRoot(container);
 
 async function loadFont(): Promise<void> {
-  const face = new FontFace(boot.family, `url("${boot.fontUrl}")`, { weight: '100 900', style: 'normal' });
-  await face.load();
-  document.fonts.add(face);
+  for (const font of boot.fonts) {
+    const face = new FontFace(font.family, `url("${font.url}")`, { weight: font.weight, style: font.style as FontFaceDescriptors['style'] });
+    await face.load();
+    document.fonts.add(face);
+  }
 }
 
 window.__review = {

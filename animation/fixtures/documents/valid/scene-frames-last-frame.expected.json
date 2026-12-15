@@ -1,0 +1,47 @@
+{
+  "document": "scene-frames-last-frame.json",
+  "context": "../../context/templates.context.json",
+  "note": "O último quadro da cena (duração − 1) ainda é aceito por template.frame_beyond_scene; o padrão stampAt 45 cabe numa cena de 46 quadros.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 166,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "props": {
+          "hook": "Por que o céu é azul?",
+          "revealAt": 59
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 60,
+        "endFrame": 106,
+        "props": {
+          "claim": "Raio não cai duas vezes no mesmo lugar.",
+          "stampAt": 45
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 106,
+        "endFrame": 166,
+        "props": {
+          "steps": [
+            {
+              "kind": "icon",
+              "from": 0
+            },
+            {
+              "kind": "text",
+              "from": 59
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

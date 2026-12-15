@@ -24,7 +24,8 @@ public sealed record SequenceState(Guid? Id, Guid? CurrentRevisionId, IReadOnlyL
 public sealed class SequenceConflictException(string message) : Exception(message);
 
 public sealed partial class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock,
-    ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets)
+    ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets,
+    SequenceGraphicsAssets? graphicsAssets = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -209,7 +210,12 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         if (document is not { Schema: SequenceProjection.Schema } || document.SequenceId != row.SequenceId ||
             !((document.BaseVersion == SequenceProjection.Version && document.Assembly is null) ||
                 (document.BaseVersion is SequenceAssembler.Version or SequenceAssembler.FinishVersion && document.Assembly is not null)) ||
-            !(document.Version == SequenceBroll.DocumentVersion ? document.Broll is { Items.Count: > 0 } : document.Broll is null))
+            // v5 = graphics over a v1–v4 projection; v4 = B-roll over v1–v3. Each layer exists only with items.
+            !(document.Version == SequenceGraphics.DocumentVersion
+                ? document.Graphics is { Items.Count: > 0, BaseVersion: >= 1 and < SequenceGraphics.DocumentVersion }
+                : document.Graphics is null) ||
+            !((document.Graphics?.BaseVersion ?? document.Version) == SequenceBroll.DocumentVersion
+                ? document.Broll is { Items.Count: > 0 } : document.Broll is null))
             throw new InvalidDataException("O documento da sequência é incompatível.");
         return new(Info(row), document);
     }

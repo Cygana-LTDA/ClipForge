@@ -60,6 +60,7 @@ import {
 import { countVisibleWords, resolveProps, validateProps, type PropContext } from './props.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
+import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
 import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
@@ -871,10 +872,21 @@ class DocumentValidator {
       });
     }
     if (propsNode?.kind !== 'object') return undefined;
+    const props = resolveProps(toPlain(propsNode) as Record<string, unknown>, entry.props);
+    // Same condition as the duration rule above (the C# twin checks right after it).
+    if (duration !== null && written) {
+      for (const hit of framesBeyondScene(entry, props, duration)) {
+        this.issues.error(FRAME_BEYOND_SCENE, `${path}/props${hit.pointer}`, `O quadro ${hit.value} fica depois do fim da cena (${duration} quadros, de 0 a ${duration - 1}): isso nunca apareceria.`, {
+          expected: { max: duration - 1 },
+          actual: hit.value,
+          hint: 'O quadro é contado do início da cena (com o padrão do manifesto quando a prop não foi escrita). Diminua o valor ou alongue a cena.',
+        });
+      }
+    }
     return {
       kind: 'template',
       template: { id: entry.id, version: entry.version },
-      props: resolveProps(toPlain(propsNode) as Record<string, unknown>, entry.props),
+      props,
     };
   }
 

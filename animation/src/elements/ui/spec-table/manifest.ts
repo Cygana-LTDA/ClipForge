@@ -43,7 +43,9 @@ export const specTableEntry = defineEntry({
   description: 'Tabela de especificações com coluna destacada e coroa no vencedor.',
   category: 'ui',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     ...SPEC_TABLE_FIELDS,
     top: { type: 'integer', required: false, default: 560, min: 160, max: 1400, label: 'Topo da tabela' },

@@ -20,6 +20,8 @@ const EXIT_BY_CODE = new Map([
   ['render.stalled', EXIT_RENDER],
   ['render.concat_failed', EXIT_RENDER],
   ['render.io_failed', EXIT_RENDER],
+  // Overlay profile only: a capture came back without an alpha channel (8-bit RGBA PNG expected).
+  ['render.overlay_not_rgba', EXIT_RENDER],
   // Not in the F1 table: SIGINT/SIGTERM/stdin close. The API itself cancels by
   // killing the process tree (no event is written then); this code only shows
   // up when a person or agent interrupts a direct CLI run.
@@ -29,6 +31,11 @@ const EXIT_BY_CODE = new Map([
   ['render.path_outside_roots', EXIT_INPUT],
   ['render.font_missing', EXIT_INPUT],
   ['render.asset_missing', EXIT_INPUT],
+  // Video frames (lib/video-frames.mjs): the composition plans more than MAX_EXTRACTED_FRAMES extracted frames, or a
+  // video usage starts after the end of its video (startSeconds); both are properties of the input, found before any
+  // browser starts.
+  ['render.video_frames_limit', EXIT_INPUT],
+  ['render.video_start_after_end', EXIT_INPUT],
   ['render.browser_missing', EXIT_ENVIRONMENT],
   ['render.browser_mismatch', EXIT_ENVIRONMENT],
   ['render.gpu_unexpected', EXIT_ENVIRONMENT],

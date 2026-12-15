@@ -98,6 +98,50 @@ export function muxArgs({ video, audio, durationSeconds, profile, output }) {
     '-movflags', '+faststart', '-f', 'mp4', output];
 }
 
+// Overlay profile (render-input v3): the RGBA PNG captures, named by their
+// index in the range (000000.png …), go into a MOV by stream copy. Measured in
+// F5 against ProRes 4444 (yuva444p10le, prores_ks) on 90 frames with soft alpha
+// edges: the copy is bit-exact in RGBA (max error 0; ProRes: alpha ±1 on edges,
+// mean 0.58), takes ~70 ms instead of ~1.8 s and is half the size. The sequence
+// composes the MOV with FFmpeg's overlay filter.
+export const OVERLAY_PATTERN = '%06d.png';
+
+export function overlayFrameName(index) {
+  return String(index).padStart(6, '0') + '.png';
+}
+
+export function packOverlayArgs({ framesDir, output }) {
+  return [...QUIET, '-y', '-f', 'image2', '-framerate', String(FPS), '-start_number', '0', '-c:v', 'png',
+    '-i', framesDir.replace(/[\\/]+$/, '') + '/' + OVERLAY_PATTERN, '-map', '0:v:0', '-c:v', 'copy', '-an', '-f', 'mov', output];
+}
+
+// The checks the API applies to the overlay MOV: one PNG stream with alpha
+// (rgba), 1080x1920, constant 30 fps, the exact frame count and no audio.
+export function overlayProbeMismatches(probe, { frames }) {
+  const problems = [];
+  const expect = (label, actual, expected) => {
+    if (actual !== expected) problems.push(label + ': esperado ' + JSON.stringify(expected) + ', obtido ' + JSON.stringify(actual));
+  };
+  expect('streams de vídeo', probe.videoStreams, 1);
+  const v = probe.video;
+  if (v) {
+    expect('codec de vídeo', v.codec, 'png');
+    expect('largura', v.width, 1080);
+    expect('altura', v.height, 1920);
+    expect('pix_fmt', v.pixFmt, 'rgba');
+    if (v.rFrameRate === null || Math.abs(v.rFrameRate - FPS) > 1e-6 || v.avgFrameRate === null || Math.abs(v.avgFrameRate - FPS) > 1e-6) {
+      problems.push('fps: esperado 30 constante, obtido r=' + v.rFrameRate + ' avg=' + v.avgFrameRate);
+    }
+    expect('quadros', v.frames, frames);
+  }
+  const duration = frames / FPS;
+  if (probe.durationSeconds === null || Math.abs(probe.durationSeconds - duration) > 0.05) {
+    problems.push('duração: esperado ' + duration.toFixed(3) + ' s ± 0,05, obtido ' + probe.durationSeconds);
+  }
+  expect('streams de áudio', probe.audioStreams, 0);
+  return problems;
+}
+
 export function formatSeconds(seconds) {
   return seconds.toFixed(6).replace(/\.?0+$/, '');
 }

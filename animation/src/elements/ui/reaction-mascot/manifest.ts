@@ -36,7 +36,9 @@ export const reactionMascotEntry = defineEntry({
   description: 'Avatar de robô no canto que troca de pose em quadros definidos.',
   category: 'ui',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     poses: MASCOT_POSES_FIELD,
     corner: { type: 'enum', required: false, default: 'bottom-left', values: [...MASCOT_CORNERS], label: 'Canto' },

@@ -12,6 +12,8 @@ namespace ClipForge.Core.Animation;
 /// (<c>audio.narration</c>) and the renderer muxed it as is; v2 carries the final mix the API built
 /// (<c>audio.mix</c>: narration, music and Sonify, loudness-normalized). The API writes only v2; the
 /// renderer still reads v1 inputs. The composition inside may be a v1 or a v2 document composition.
+/// <para>v3 adds the <c>overlay</c> profile and its <see cref="Overlay"/> frame range (F5 overlay mode). The API writes
+/// v3 only for an overlay render, so every other input keeps the v2 bytes; the renderer reads v1, v2 and v3.</para>
 /// </remarks>
 public sealed record AnimationRenderInput(
     Guid? JobId,
@@ -35,11 +37,33 @@ public sealed record AnimationRenderInput(
 {
     public const string ContractName = "clipforge.animation-render-input";
     public const int CurrentVersion = 2;
+    /// <summary>The version written when <see cref="Overlay"/> is set (profile <c>overlay</c>).</summary>
+    public const int OverlayVersion = 3;
+
+    /// <summary>
+    /// The animation frames <c>[StartFrame, EndFrame)</c> of an <c>overlay</c> render; null for every other profile.
+    /// An init property so the v2 constructor and the v2 bytes stay unchanged.
+    /// </summary>
+    public AnimationRenderOverlay? Overlay { get; init; }
+
+    /// <summary>The contract version this input serializes as: 3 with an overlay range, 2 otherwise.</summary>
+    public int ContractVersion => Overlay is null ? CurrentVersion : OverlayVersion;
 }
 
 /// <summary>
-/// Render profiles: <c>draft</c> (720 × 1280 scale), <c>delivery</c> (1080 × 1920), one-off <c>frame</c> PNGs and the
-/// layout <c>lint</c> (no video: sampled frames are measured and a lint file is written; <see cref="AnimationLintPlan"/>).
+/// The frame range of an overlay render, in the animation's own frames (end exclusive). The overlay file holds exactly
+/// <c>EndFrame − StartFrame</c> frames, the first one being animation frame <see cref="StartFrame"/>.
+/// </summary>
+public sealed record AnimationRenderOverlay(int StartFrame, int EndFrame)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public int Frames => EndFrame - StartFrame;
+}
+
+/// <summary>
+/// Render profiles: <c>draft</c> (720 × 1280 scale), <c>delivery</c> (1080 × 1920), one-off <c>frame</c> PNGs, the
+/// layout <c>lint</c> (no video: sampled frames are measured and a lint file is written; <see cref="AnimationLintPlan"/>)
+/// and <c>overlay</c> (render-input v3: a frame range captured as RGBA PNG with a transparent page, packed without
+/// re-encoding in a MOV, no audio; composed over a sequence by FFmpeg).
 /// </summary>
 public static class AnimationRenderProfiles
 {
@@ -47,6 +71,7 @@ public static class AnimationRenderProfiles
     public const string Delivery = "delivery";
     public const string Frame = "frame";
     public const string Lint = "lint";
+    public const string Overlay = "overlay";
 
     /// <summary>Profiles without video: no job, no chunk plan, no encoder and no audio.</summary>
     public static bool IsStill(string profile) => profile is Frame or Lint;
@@ -90,6 +115,8 @@ public sealed record AnimationRenderCapture(
         AnimationRenderProfiles.Frame => new("beginFrame", "captureScreenshot", "png", null, 1, 1080, 1920),
         // The lint's layout pass; its motion pass runs at a fixed 0.25 scale chosen by the renderer (docs, #animacao-lint).
         AnimationRenderProfiles.Lint => new("beginFrame", "captureScreenshot", "png", null, 1, 1080, 1920),
+        // Alpha needs PNG (F0 decision: PNG only with alpha); the page and the default background are transparent.
+        AnimationRenderProfiles.Overlay => new("beginFrame", "captureScreenshot", "png", null, 1, 1080, 1920),
         _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Perfil de render desconhecido."),
     };
 }
@@ -123,6 +150,27 @@ public sealed record AnimationRenderPlan(int Workers, int? ChunkFrames, IReadOnl
         return new(workers, DefaultChunkFrames, chunks);
     }
 
+    /// <summary>
+    /// The overlay plan: the same geometry shifted to the range, chunks <c>[s + 300k, min(s + 300(k+1), e))</c>,
+    /// <c>workers = min(5, chunks)</c> and chunk <c>k</c> on worker <c>k mod workers</c>. Every chunk starts on a fresh
+    /// page, so the frames of a range are a function of the range and not of the rest of the document.
+    /// </summary>
+    public static AnimationRenderPlan ForRange(int startFrame, int endFrame)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(startFrame);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(endFrame, startFrame);
+        var count = (endFrame - startFrame + DefaultChunkFrames - 1) / DefaultChunkFrames;
+        var workers = Math.Min(MaxWorkers, count);
+        var chunks = Enumerable.Range(0, count)
+            .Select(index => new AnimationRenderChunk(
+                index,
+                startFrame + index * DefaultChunkFrames,
+                Math.Min(startFrame + (index + 1) * DefaultChunkFrames, endFrame),
+                index % workers))
+            .ToArray();
+        return new(workers, DefaultChunkFrames, chunks);
+    }
+
     /// <summary>The <c>frame</c> profile: one worker, no chunk size and no chunks.</summary>
     public static AnimationRenderPlan ForFrames() => new(1, null, []);
 }
@@ -144,7 +192,7 @@ public sealed record AnimationRenderMix(string Path, string Sha256, double Durat
 
 /// <summary>
 /// Video profiles set <see cref="PartialPath"/>, <see cref="FinalPath"/> and
-/// <see cref="FrameHashesPath"/>; the frame profile sets <see cref="FramesDir"/> and
+/// <see cref="FrameHashesPath"/> (<c>.mp4</c>; <c>.mov</c> in the overlay profile); the frame profile sets <see cref="FramesDir"/> and
 /// <see cref="FrameHashesPath"/>; the lint profile sets <see cref="LintPath"/> and
 /// <see cref="FrameHashesPath"/>. Null paths are not written.
 /// </summary>

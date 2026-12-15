@@ -55,6 +55,33 @@ export const pixel: Brand = {
       style: 'normal',
       license: 'SIL Open Font License 1.1',
     },
+    // Extra tokens of the F5 library (docs/motor-animacao.md 8.3). They sit AFTER
+    // display/body on purpose: the API takes `Fonts.FirstOrDefault()` of the brand
+    // for the contact-sheet labels, which must stay Exo 2. Files live in
+    // animation/fonts/<family>/ with the OFL.txt beside them; download source,
+    // version and hash are recorded in the animation Skill (references/elements-diagram.md).
+    {
+      // Handwriting of the "Lousa dev" template (dev-board.scene) and of the
+      // hand-drawn diagram elements. Caveat 2.000, variable weight 400-700.
+      token: 'hand',
+      family: 'Caveat',
+      file: 'animation/fonts/caveat/Caveat-VF.ttf',
+      sha256: '0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988',
+      weight: { min: 400, max: 700 },
+      style: 'normal',
+      license: 'SIL Open Font License 1.1',
+    },
+    {
+      // Monospaced text: terminal, code, bit boxes, chips of the F5 templates.
+      // JetBrains Mono 2.304, variable weight 100-800.
+      token: 'mono',
+      family: 'JetBrains Mono',
+      file: 'animation/fonts/jetbrains-mono/JetBrainsMono-VF.ttf',
+      sha256: '662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016',
+      weight: { min: 100, max: 800 },
+      style: 'normal',
+      license: 'SIL Open Font License 1.1',
+    },
   ],
   motion: {
     enterFrames: 12,

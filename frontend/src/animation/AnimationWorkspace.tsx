@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
+  RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, templateStaticIssues, validateDocument,
 } from '@clipforge/animation'
 import type { AnimationManifest, RenderEnvironment, ResolvedComposition, ValidationContext, ValidationIssue } from '@clipforge/animation'
 import AnimationPlayer, { ScaledStage } from './AnimationPlayer'
@@ -17,6 +17,7 @@ import {
 } from './documentModel'
 import type { Obj } from './documentModel'
 import ParityCheck, { ParityOverlay } from './ParityCheck'
+import { usePlayerAssets, useProjectAssets } from './projectAssets'
 import type { ParityMode, ParityShot } from './ParityCheck'
 import type { FieldContext } from './PropsForm'
 import RenderPanel from './RenderPanel'
@@ -129,15 +130,21 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
 
   const parsed = useMemo(() => parseDocument(text), [text])
   const deferredText = useDeferredValue(text)
-  const context = useMemo<ValidationContext | null>(() => catalog && {
+  // --- Project assets (F5): the store's list feeds the local validation, the asset fields and the Player. ---
+  const projectAssets = useProjectAssets(projectId)
+  // Wait for the list before validating locally (an asset prop would flash props.asset.not_found); a failed list
+  // still validates, with no assets, and the error is shown in the asset fields.
+  const assetsForContext = useMemo(() => projectAssets.list ?? (projectAssets.error ? [] : null), [projectAssets.list, projectAssets.error])
+  const context = useMemo<ValidationContext | null>(() => catalog && assetsForContext && {
     manifest: catalog.manifest,
-    // Narration, transcripts and assets live in the API; fonts are assumed to
-    // be the manifest's (the API checks the files on disk).
+    // Narration and transcripts live in the API; assets are the project's store
+    // (same ids and kinds the API puts in its context); fonts are assumed to be
+    // the manifest's (the API checks the files on disk).
     transcripts: [],
     narrations: [],
-    assets: [],
+    assets: assetsForContext.map(asset => ({ assetId: asset.assetId, kind: asset.kind })),
     fonts: catalog.manifest.brands.flatMap(brand => brand.fonts.map(font => ({ file: font.file, sha256: font.sha256 }))),
-  }, [catalog])
+  }, [catalog, assetsForContext])
   const local = useMemo(() => (context && loaded ? validateDocument(deferredText, context) : null), [context, deferredText, loaded])
 
   const serverComposition = serverCheck && serverCheck.text === deferredText ? serverCheck.composition : null
@@ -159,8 +166,10 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   }, [brand, fontAttempt])
   // Fonts of another brand or of an earlier attempt count as still loading.
   const brandFonts = brand && fonts?.brand === brand.id && fonts.attempt === fontAttempt ? fonts : null
+  // Boot assets of the Player (content URLs and, for videos, the frames the API extracted with the renderer's rule).
+  const playerAssets = usePlayerAssets(projectId, deferredText, local?.valid ? local.composition ?? null : null, projectAssets.list)
   const environmentForPlayer = useMemo<RenderEnvironment | null>(() =>
-    brand && brandFonts?.tokens ? { colors: brand.colors, fonts: brandFonts.tokens, assets: {} } : null, [brand, brandFonts])
+    brand && brandFonts?.tokens ? { colors: brand.colors, fonts: brandFonts.tokens, assets: playerAssets.assets } : null, [brand, brandFonts, playerAssets.assets])
 
   const doc = parsed.ok ? parsed.doc : null
   const scenes = doc ? asArr(doc.scenes) : []
@@ -169,17 +178,22 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   const issues = useMemo(() => {
     const list: ValidationIssue[] = [...(local?.issues ?? [])]
     if (serverCheck && serverCheck.text === text) list.push(...serverCheck.issues)
+    // Static template checks (pencil over text in the dev board, F5): warnings computed from the composition the
+    // Player shows, before any render; the API's lint (renderer `lint` profile) reports the same issues.
+    if (fresh) list.push(...templateStaticIssues(fresh).map(({ severity, code, path, message, hint }) => ({ severity, code, path, message, hint })))
     return list
-  }, [local, serverCheck, text])
+  }, [fresh, local, serverCheck, text])
+  const { list: assetList, error: assetError, importFile } = projectAssets
   const fieldContext = useMemo<FieldContext>(() => ({
     dataIds: doc ? dataIds(doc) : [],
+    assets: { list: assetList, error: assetError, importFile },
     brandColors: catalog?.manifest.brands.find(item => item.id === doc?.brand)?.colors ?? {},
     issuesAt: pointer => {
       // Server and local issues may repeat the same (code, path): show each once.
       const seen = new Set<string>()
       return issues.filter(issue => issue.path === pointer && !seen.has(issue.code) && seen.add(issue.code))
     },
-  }), [catalog, doc, issues])
+  }), [catalog, doc, issues, assetList, assetError, importFile])
 
   const edit = useCallback((change: (doc: Obj) => void) => setText(current => {
     const next = parseDocument(current)
@@ -287,7 +301,8 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     const sent = text
     setChecking(true); setServerError('')
     try {
-      const result = await animationApi.validate(sent)
+      // With the project: asset props are checked against its store, as saving does.
+      const result = await animationApi.validate(sent, undefined, projectId)
       setServerCheck({ text: sent, source: 'validate', issues: result.issues, valid: result.valid, composition: result.composition })
     } catch (err) {
       setServerError(errorText(err))
@@ -518,7 +533,11 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         <div className={'animation-preview-row' + (shot && parityMode === 'side' ? ' is-split' : '')}>
           <AnimationPlayer composition={composition} environment={environmentForPlayer} blocked={blocked} frame={frame} onFrameChange={setFrame} guides={guides}
             overlay={shot ? <ParityOverlay shot={shot} mode={parityMode} opacity={parityOpacity} /> : undefined}
-            note={stale ? <p className="animation-note">Prévia da última versão válida: o documento atual tem erros.</p> : null} />
+            note={<>
+              {stale && <p className="animation-note">Prévia da última versão válida: o documento atual tem erros.</p>}
+              {playerAssets.loading && <p role="status" className="animation-muted">Preparando os assets da prévia (quadros de vídeo extraídos pela API)…</p>}
+              {playerAssets.error && <p role="alert" className="animation-error">Assets da prévia: {playerAssets.error} <button type="button" onClick={playerAssets.retry}>Tentar de novo</button></p>}
+            </>} />
           {shot && parityMode === 'side' && <figure className="animation-parity-side">
             <ScaledStage label={'PNG do backend, quadro ' + shot.frame}>
               <img src={shot.url} alt={'PNG renderizado pelo backend, quadro ' + shot.frame} width={1080} height={1920} />

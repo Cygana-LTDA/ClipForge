@@ -60,7 +60,7 @@ ausência. Caminhos absolutos com letra de unidade.
 
 | Campo | O que pôr |
 |---|---|
-| `profile` | `draft` (720 × 1280, escala 2/3 do mesmo layout), `delivery` (1080 × 1920), `frame` (PNGs) ou `lint` (lint de layout, [`lint.md`](lint.md)). |
+| `profile` | `draft` (720 × 1280, escala 2/3 do mesmo layout), `delivery` (1080 × 1920), `frame` (PNGs), `lint` (lint de layout, [`lint.md`](lint.md)) ou `overlay` (só na v3: trecho com alpha para a sequência, [`overlay.md`](overlay.md)). |
 | `composition` | A composição resolvida da revisão, com `durationFrames`, 1080 × 1920 e 30 fps. O renderer não altera nada nela e a entrega ao runtime em `window.__clipforgeBoot`. |
 | `runtime.entry` | `index.html` do bundle do pacote `animation/`, dentro de uma pasta de `allowedRoots`. |
 | `runtime.bundleSha256` | SHA-256 de `animation/dist/runtime/runtime.js` (o valor de `files["runtime.js"]` em `build-info.json`). O renderer confere o `runtime.js` da pasta de `entry` antes de abrir o navegador. |
@@ -71,7 +71,8 @@ ausência. Caminhos absolutos com letra de unidade.
 | `capture` | Valores fixos por perfil: JPEG 92 com `deviceScaleFactor` 0.6666667 (draft) ou 1 (delivery); PNG sem qualidade no `frame`. `method` sempre `beginFrame`. |
 | `plan` | Chunk `k` = `[chunkFrames·k, min(chunkFrames·(k+1), durationFrames))`, worker `k mod workers`. A API usa 300 quadros e `min(5, chunks)` workers. No `frame`: `{ workers: 1, chunkFrames: null, chunks: [] }`. |
 | `frames[]` | Só no `frame` (1 a 32 quadros crescentes) e no `lint` (as amostras de layout que a API calculou, até `durationFrames`). |
-| `encoder.preference` | `["h264_amf", "libx264"]` ou `["libx264"]`; `null` no `frame`. |
+| `overlay` | Só na v3 e só no `overlay`: `{ startFrame, endFrame }`, trecho não vazio dentro de `durationFrames`; o plano é o de 300 quadros deslocado para o trecho. |
+| `encoder.preference` | `["h264_amf", "libx264"]` ou `["libx264"]`; `null` no `frame` e no `overlay`. |
 | `output` | `partialPath`, `finalPath` e `frameHashesPath` (vídeo), `framesDir` e `frameHashesPath` (`frame`) ou `lintPath` e `frameHashesPath` (`lint`). Os caminhos de escrita ficam dentro de `workDir`. |
 
 As fixtures em `animation/fixtures/render-input/` são exemplos válidos de cada
@@ -85,6 +86,7 @@ perfil (com caminhos ilustrativos).
 | `delivery` | MP4 1080 × 1920, 30 fps constantes | `h264_amf` VBR de pico 14/16 Mbps, buffer 32M; sem AMF, `libx264 slow crf 18` | AAC-LC 320 kbps, 48 kHz estéreo |
 | `frame` | `frame-{n}.png` em `framesDir`, 1080 × 1920 | — | — |
 | `lint` | `lint.json` em `lintPath` (issues), capturas PNG 1080 × 1920 nas amostras e 270 × 480 em todos os quadros, descartadas | — | — |
+| `overlay` | MOV de PNG RGBA 8 bits, 1080 × 1920, 30 fps, fundo transparente, montado com `-c:v copy` na fase `pack` (erro `render.overlay_not_rgba` se a captura vier sem alpha) | sem reencode | — |
 
 Em todo vídeo: GOP de 30, cor convertida para BT.709 limitado com as quatro
 tags (`setparams` no filtro e `-color_*` na saída), `+faststart`, sem faixa de
@@ -152,7 +154,9 @@ aleatoriedade sem semente, animação CSS livre) ou o ambiente mudou (compare
 | `render.input_invalid` | 2 | `detail.issues[]` traz `path` e `message` de cada problema. Corrija o campo; não repare valores no renderer. |
 | `render.workdir_not_empty` | 2 | Use uma pasta nova e vazia por pedido. Não apague arquivos de outro render. |
 | `render.path_outside_roots` | 2 | O arquivo citado em `detail.path` está fora de `allowedRoots`. Use um arquivo de pasta autorizada ou acrescente a pasta certa (nunca a raiz de uma unidade). |
-| `render.font_missing`, `render.asset_missing` | 2 | Arquivo ausente ou com outro SHA-256 (`detail.reason`). Gere a entrada de novo a partir do store; não edite o hash à mão. |
+| `render.font_missing`, `render.asset_missing` | 2 | Arquivo ausente ou com outro SHA-256 (`detail.reason`). Gere a entrada de novo a partir do store; não edite o hash à mão. Também quando o FFmpeg não extrai os quadros de um vídeo. |
+| `render.video_frames_limit` | 2 | Os vídeos da composição pedem mais de 10 800 quadros extraídos ([`elements-media.md`](elements-media.md)). Encurte as camadas de vídeo. |
+| `render.video_start_after_end` | 2 | `startSeconds` depois do fim do vídeo (`detail.assetId`). |
 | `render.browser_missing`, `render.browser_mismatch` | 3 | Rode `scripts/setup-animation.ps1`. O renderer só aceita a versão fixada. |
 | `render.bundle_mismatch` | 3 | O `runtime.js` ao lado de `runtime.entry` falta ou tem SHA-256 diferente de `runtime.bundleSha256` (`detail.reason`): o bundle mudou depois que a entrada foi gerada. Rode `npm ci && npm run build` em `animation/` e peça o render de novo; nunca edite o hash à mão. Conferido antes de abrir qualquer navegador. |
 | `render.gpu_unexpected` | 3 | O renderer WebGL não é a GPU esperada. Veja "GPU" abaixo. |

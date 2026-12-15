@@ -108,6 +108,21 @@ public sealed class AnimationLintTests
         Assert.Null(result.Issues[1].Expected);
     }
 
+    [Fact]
+    public void The_static_pen_over_text_check_is_a_warning_that_never_blocks()
+    {
+        // F5: animation/src/templates/static-checks.ts writes it to the same lint.json (TS LintCodes.devBoardPenOverText).
+        var composition = Composition();
+        var result = AnimationLint.ParseResult(Result(composition, """
+            {"severity":"warning","code":"template.dev_board.pen_over_text","path":"/scenes/0/props/steps/6","message":"Lápis sobre texto","frame":42,"hint":"Afaste"}
+            """), composition);
+        Assert.Equal((0, 1), (result.Errors, result.Warnings));
+        Assert.False(AnimationLint.BlocksProfile("delivery", result.Issues));
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult(Result(composition, """
+            {"severity":"error","code":"template.dev_board.pen_over_text","path":"/scenes/0","message":"m","frame":0}
+            """), composition));
+    }
+
     [Theory]
     [InlineData("""{"severity":"error","code":"lint.unknown","path":"/scenes/0","message":"m","frame":0}""")]
     [InlineData("""{"severity":"warning","code":"lint.flash","path":"/scenes/0","message":"m","frame":0}""")]

@@ -28,6 +28,9 @@ public static class SequenceBroll
 
     public static SequenceDocument Project(SequenceDocument basis, string name, IReadOnlyList<SequenceBrollPlacement>? placements)
     {
+        // Graphics (v5) sit above B-roll: project B-roll on the document without them, then put them back on top.
+        if (basis.Graphics is { } graphics)
+            return SequenceGraphics.Project(Project(SequenceGraphics.Strip(basis), name, placements), name, graphics.Items);
         // Adding a visual layer to v1 must not promote its original fades, PTS or cues
         // to assembly semantics. Keep the exact base projection for visual-only edits.
         var baseTracks = basis.Tracks.Where(track => track.Id != TrackId).ToArray();

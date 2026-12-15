@@ -133,7 +133,7 @@ export function Composition({ composition, frame, environment, components }: Com
       <div
         data-cf-root=""
         data-cf-frame={frame}
-        style={{ ...ROOT_STYLE, width: composition.width, height: composition.height, background: environment.colors.bg }}
+        style={{ ...ROOT_STYLE, width: composition.width, height: composition.height, background: environment.transparent ? 'transparent' : environment.colors.bg }}
       >
         {/* data[] for dataRef props and the transcript words for captions: the renderer and the
             Player get both from here, never from the host. */}

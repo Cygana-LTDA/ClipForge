@@ -11,13 +11,17 @@ import {
   assertPageHealthy, buildBoot, captureFrame, guardPage, launchBrowser, loadRuntime, openPage, probeBrowser, seekFrame,
 } from './browser.mjs';
 import { RenderError, untrustedTail } from './errors.mjs';
-import { audioTrack, concatArgs, concatList, muxArgs, parseProbe, probeArgs, probeMismatches, FPS } from './ffmpeg.mjs';
+import {
+  audioTrack, concatArgs, concatList, muxArgs, overlayFrameName, overlayProbeMismatches, packOverlayArgs, parseProbe, probeArgs, probeMismatches, FPS,
+} from './ffmpeg.mjs';
+import { pngColor } from './image.mjs';
 import { chromiumArgs } from './flags.mjs';
 import { checkGpu } from './gpu.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
 import { chunkFileName, chunksForWorker } from './plan.mjs';
 import { ProgressCounter } from './protocol.mjs';
 import { PINNED_BROWSER_VERSION } from './preflight.mjs';
+import { withVideoFrames } from './video-frames.mjs';
 
 export const STALL_TIMEOUT_MS = 60_000;
 
@@ -36,10 +40,15 @@ export async function render(input, { protocol, cleanup, signal, forceFallback =
   signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const job = prepare(input, cleanup);
+    // Video assets become pre-extracted frames before any browser starts (lib/video-frames.mjs); no video, no change.
+    input = await withVideoFrames(input, { dir: path.join(job.privateDir, 'video-frames'), cleanup });
     if (input.profile === 'lint') {
       // Loaded on demand: the lint analyzers are TypeScript modules (lib/lint.mjs).
       const { renderLint } = await import('./lint.mjs');
       return await renderLint(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, rendererVersion, startedAt, now });
+    }
+    if (input.profile === 'overlay') {
+      return await renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, rendererVersion, startedAt, now });
     }
     return input.profile === 'frame'
       ? await renderFrames(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, rendererVersion, startedAt, now })
@@ -163,7 +172,7 @@ export async function writeFrameHashes(input, job, environment, frames) {
 // frame's history a function of the static plan (#animacao-determinismo).
 export async function openRuntimePage(input, browser, method, where) {
   const beginFrame = method === 'beginFrame';
-  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor });
+  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor, transparent: input.profile === 'overlay' });
   const state = await guardPage(session, input.allowedRoots);
   await loadRuntime(session, { entry: input.runtime.entry, boot: buildBoot(input), beginFrame, durationFrames: input.composition.durationFrames, state, where });
   return { page, session, state };
@@ -310,6 +319,123 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
   cleanup.forgetPath(job.partialPath);
   cleanup.forgetPath(job.frameHashesPath);
   await cleanup.run(); // removes chunks/ and .renderer/
+  result.elapsedMs = Math.round(now() - startedAt);
+  return result;
+}
+
+// Overlay profile (render-input v3, F5): the frames [overlay.startFrame,
+// overlay.endFrame) of a transparent page, captured as 8-bit RGBA PNG by the
+// static range plan, written as chunks/frames/<index in range>.png and packed
+// into partialPath (a MOV) by stream copy. No encoder and no audio. The hashes
+// in frame-hashes.json are of the captured PNG bytes, keyed by animation frame.
+async function renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, rendererVersion, startedAt, now }) {
+  const ffmpeg = input.ffmpeg.executablePath;
+  const settings = captureSettings(input);
+  const { startFrame, endFrame } = input.overlay;
+  const total = endFrame - startFrame;
+  const plan = input.plan;
+  const version = await ffmpegVersion(ffmpeg, cleanup);
+  const started = await startBrowsers(input, job, plan.workers, { cleanup, protocol, ctx, forceFallback });
+  const environment = { ...environmentOf(input, { args: started.args, gpuRenderer: started.gpuRenderer, ffmpeg: version, rendererVersion }), background: 'transparent' };
+  protocol.started({ profile: input.profile, captureMethod: started.method, encoder: null, environment });
+
+  protocol.phase('capture');
+  const framesDir = path.join(job.chunksDir, 'frames');
+  await mkdir(framesDir, { recursive: true });
+  const progress = new ProgressCounter(protocol, total);
+  progress.flush();
+  const hashes = new Array(total).fill(null);
+  const activity = started.browsers.map(() => now());
+  const stopWatchdog = startWatchdog(activity, abortWith);
+
+  const runWorker = async worker => {
+    const browser = started.browsers[worker];
+    for (const chunk of chunksForWorker(plan, worker)) {
+      if (ctx.aborted) return;
+      const { page, session, state } = await openRuntimePage(input, browser, started.method, { chunk: chunk.index });
+      activity[worker] = now();
+      for (let frame = chunk.startFrame; frame < chunk.endFrame; frame++) {
+        if (ctx.aborted) return;
+        const at = { chunk: chunk.index, frame };
+        await seekFrame(session, frame, { beginFrame: started.method === 'beginFrame', where: at });
+        const bytes = await captureFrame(session, { method: started.method, ...settings, where: at });
+        assertPageHealthy(state, at);
+        const color = pngColor(bytes);
+        if (!color || color.bitDepth !== 8 || color.colorType !== 6) {
+          throw new RenderError('render.overlay_not_rgba', 'O quadro ' + frame + ' saiu sem canal alpha (PNG ' + (color ? 'tipo ' + color.colorType + ', ' + color.bitDepth + ' bits' : 'ilegível') + '; esperado RGBA de 8 bits).', { ...at, detail: color });
+        }
+        hashes[frame - startFrame] = sha256(bytes);
+        const file = path.join(framesDir, overlayFrameName(frame - startFrame));
+        try {
+          await writeFile(file, bytes);
+        } catch (error) {
+          throw new RenderError('render.io_failed', 'Não foi possível gravar ' + file + ': ' + error.code, at);
+        }
+        progress.add(1);
+        activity[worker] = now();
+      }
+      await page.close().catch(() => {});
+      activity[worker] = now();
+    }
+    activity[worker] = null;
+  };
+
+  try {
+    await Promise.allSettled(started.browsers.map((_, worker) => runWorker(worker).catch(error => abortWith(error))));
+  } finally {
+    stopWatchdog();
+  }
+  if (ctx.aborted) throw ctx.aborted;
+  progress.flush();
+  for (const browser of started.browsers) cleanup.forgetBrowser(browser);
+  await Promise.all(started.browsers.map(browser => browser.close().catch(() => browser.process()?.kill('SIGKILL'))));
+  const missing = hashes.findIndex(hash => hash === null);
+  if (missing !== -1) throw new RenderError('render.capture_failed', 'O quadro ' + (startFrame + missing) + ' não foi capturado.', { frame: startFrame + missing });
+
+  protocol.phase('pack');
+  const pack = await runProcess(ffmpeg, packOverlayArgs({ framesDir, output: job.partialPath }), { cleanup, timeoutMs: 300_000 });
+  if (ctx.aborted) throw ctx.aborted;
+  if (pack.code !== 0) throw new RenderError('render.concat_failed', 'FFmpeg falhou ao montar o MOV do overlay (código ' + pack.code + ').', { detail: { stderr: untrustedTail(pack.stderr) } });
+
+  let probe = null;
+  const ffprobe = ffprobeFor(ffmpeg);
+  if (ffprobe) {
+    const result = await runProcess(ffprobe, probeArgs(job.partialPath), { cleanup, timeoutMs: 60_000 });
+    if (result.code !== 0) throw new RenderError('render.concat_failed', 'ffprobe não leu o MOV do overlay.', { detail: { stderr: untrustedTail(result.stderr) } });
+    try {
+      probe = parseProbe(result.stdout);
+    } catch {
+      throw new RenderError('render.concat_failed', 'ffprobe devolveu JSON ilegível para o MOV do overlay.');
+    }
+    const problems = overlayProbeMismatches(probe, { frames: total });
+    if (problems.length > 0) throw new RenderError('render.concat_failed', 'O MOV do overlay não passou na conferência: ' + problems.join('; ') + '.', { detail: { problems, probe } });
+  } else if (promote) {
+    throw new RenderError('render.ffmpeg_missing', '--promote exige ffprobe ao lado do FFmpeg (' + path.dirname(ffmpeg) + ').');
+  } else {
+    protocol.warning('render.probe_unavailable', 'ffprobe não encontrado ao lado do FFmpeg; a conferência fica só com a API.');
+  }
+
+  await writeFrameHashes(input, job, environment, hashes.map((hash, index) => ({ frame: startFrame + index, sha256: hash })));
+  const result = {
+    status: 'completed',
+    profile: input.profile,
+    frames: total,
+    overlay: { startFrame, endFrame },
+    partialPath: job.partialPath,
+    frameHashesPath: job.frameHashesPath,
+    encoder: null,
+    captureMethod: started.method,
+    elapsedMs: 0,
+    environment,
+  };
+  if (probe) result.probe = probe;
+  if (promote) {
+    await promotePartial(job.partialPath, input.output.finalPath);
+    result.finalPath = input.output.finalPath;
+  }
+  cleanup.forgetPath(job.partialPath);
+  cleanup.forgetPath(job.frameHashesPath);
+  await cleanup.run(); // removes chunks/ (the PNG frames) and .renderer/
   result.elapsedMs = Math.round(now() - startedAt);
   return result;
 }

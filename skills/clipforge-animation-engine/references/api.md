@@ -20,6 +20,12 @@ Todo erro tem o mesmo corpo:
 | 413 | `animation.document_too_large` | Corpo acima de 4 MiB (o contrato admite até 2 MiB; acima disso o Core responde `json.invalid`). |
 | 422 | `animation.document_invalid` | O Core recusou o documento. `issues` é a lista do Core sem alteração. |
 | 422 | `animation.lint_blocking` | Render `delivery` recusado: o lint de layout da revisão tem erros. Traz `errors`, `warnings` e `issues` (veja [`lint.md`](lint.md)); nenhum job foi criado. |
+| 413 | `animation.asset_too_large` | Asset acima de 2 GiB. |
+| 415 | `animation.asset_unsupported` | Extensão de `fileName` fora da lista de imagem, vídeo e áudio. |
+| 422 | `animation.asset_invalid` | Conteúdo vazio ou que não é do tipo da extensão (imagem sem bytes de JPEG/PNG/WebP; vídeo ou áudio sem a faixa no ffprobe). |
+| 422 | `animation.video_frames_limit` | Os vídeos da composição pedem mais de 10 800 quadros extraídos (render ou Player); nenhum job foi criado. |
+| 422 | `animation.video_start_after_end` | `startSeconds` depois do fim do vídeo (`assetId` no corpo). |
+| 500 | `animation.video_frames_failed` | O FFmpeg saiu sem erro mas não produziu os quadros que a composição mostra. |
 | 503 | `environment.*` | Falta algo na máquina; `hint` diz o comando. |
 | 500 | `render.*` | O renderer falhou num pedido de quadro; `failure` traz o detalhe. |
 | 500 | `animation.storage_corrupted` | Um documento gravado não bate mais com o SHA-256 registrado. |
@@ -81,7 +87,34 @@ força `libx264`).
 
 `summary` só existe quando `valid`. `includeComposition=true` devolve a
 composição resolvida (defaults aplicados, quadros absolutos), a mesma que o
-renderer recebe.
+renderer recebe. Com `projectId=<uuid>` as props `asset` são conferidas contra os
+assets desse projeto, como ao salvar (404 se o projeto não existe); sem ele,
+nenhum asset existe e toda prop `asset` dá `props.asset.not_found`.
+
+### Assets do projeto
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `POST /projects/{id}/assets?fileName=clip.mp4` | o arquivo cru | 201 `{ asset, created: true }`; 200 com `created: false` e o asset existente quando o projeto já tem os mesmos bytes (idempotente por SHA-256). |
+| `GET /projects/{id}/assets` | — | Assets do projeto, do mais antigo ao mais novo. |
+| `GET /projects/{id}/assets/{asset}` | — | Um asset. |
+| `GET /projects/{id}/assets/{asset}/content` | — | O arquivo (com Range). |
+| `POST /projects/{id}/player-assets` | documento cru | `{ assets: { "<assetId>": { kind, url, frames } }, extractedFrames }`: os assets do boot do Player para esse documento (salvo ou não; 422 se não valida com o contexto do projeto). |
+| `GET /projects/{id}/assets/{asset}/frames/f-000123.jpg` | — | Um quadro extraído (nome exato `f-` + 6 dígitos + `.jpg`; 404 se ainda não foi extraído). |
+
+Um asset tem `assetId`, `projectId`, `kind` (`image`, `video` ou `audio`, pela
+extensão: `.jpg`, `.jpeg`, `.png`, `.webp`; `.mp4`, `.mov`, `.m4v`, `.webm`,
+`.mkv`; `.wav`, `.mp3`, `.m4a`, `.flac`, `.ogg`), `fileName`, `mediaType`,
+`bytes`, `sha256`, `createdAt`, `video` (`width`, `height`, `durationSeconds`, só
+em vídeo) e `url` (a rota do conteúdo). Os bytes nunca mudam depois da
+importação; use o `assetId` nas props `asset`.
+
+`player-assets` extrai com o FFmpeg, na hora, os quadros de vídeo que o
+documento mostra, com a mesma regra e os mesmos argumentos do renderer, num cache
+por asset; a segunda chamada com o mesmo documento não extrai nada
+(`extractedFrames: 0`). `frames.urlPattern` tem o token `%06d`. Erros:
+`animation.video_frames_limit`, `animation.video_start_after_end` (422) e
+`animation.process_failed` (FFmpeg falhou).
 
 ### Projetos e revisões
 
@@ -144,6 +177,13 @@ o lint ou usa o cache; com erro, 422 `animation.lint_blocking`); o `draft` sai
 mesmo com erros de lint, e a resposta traz `lint` quando há lint em cache. Repetir o pedido devolve o mesmo job enquanto ele
 estiver na fila, rodando, ou concluído com o MP4 presente.
 
+Para a sequência de edição, `{ "profile": "overlay", "startFrame": 0, "endFrame": 90 }`
+renderiza só esse trecho com alpha e sem áudio (MOV de PNG em
+`/renders/{jobId}/video`, `video/quicktime`), idempotente por revisão e trecho,
+sem portão de lint. Trecho recusado: 422 `animation.overlay_invalid` com
+`issues`; `startFrame`/`endFrame` em outro perfil: 400. O status traz
+`overlay: { startFrame, endFrame }`. Veja [`overlay.md`](overlay.md).
+
 Status (`GET /renders/{jobId}`, `GET /renders/{jobId}/wait?timeoutSeconds=1..30`
 e a resposta do POST):
 
@@ -188,3 +228,6 @@ Tudo em `data/animation/`:
 - `scratch/{id}/`: pasta curta e temporária de cada pedido de quadros (os
   perfis do Chromium ficam nela e precisam caber no limite de 260 caracteres
   do Windows); apagada ao fim do pedido.
+- `projects/{id}/assets/{asset}/`: `asset.json`, `content.<ext>` (os bytes
+  importados) e `frames-v1/` (quadros do Player e `ranges/`, um marcador por
+  extração concluída); `assets/.incoming/` guarda só uploads em andamento.

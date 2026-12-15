@@ -4,7 +4,7 @@ using ClipForge.Core.Editing;
 namespace ClipForge.Api.Services.Editing;
 
 internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IReadOnlyDictionary<Guid, EditDocument> Edits,
-    SequenceFonts? Fonts = null, SequenceBrollInputs? VisualInputs = null)
+    SequenceFonts? Fonts = null, SequenceBrollInputs? VisualInputs = null, SequenceGraphicsInputs? GraphicsInputs = null)
 {
     internal const int Width = 1080;
     internal const int Height = 1920;
@@ -51,6 +51,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
 
         foreach (var track in tracks)
         {
+            // Graphics (v5) carry no audio and no source PTS; they only exist in the composed picture.
+            if (track.Id == SequenceGraphics.TrackId)
+            {
+                if (video && !sourceVideo) OverlayGraphics(track);
+                continue;
+            }
             if (!(video && track.Kind == "video" || audio && track.Kind == "audio")) continue;
             if (track.Id == SequenceBroll.TrackId)
             {
@@ -265,6 +271,40 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 graph.Add($"[{input}:V:0]{sample},scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
                     $"crop={Width}:{Height},setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]");
                 Overlay(layer, enable: enable);
+            }
+        }
+
+        void OverlayGraphics(SequenceTrack track)
+        {
+            var items = Document.Graphics!.Items.ToDictionary(item => item.Id);
+            foreach (var entry in track.Items.Where(entry => entry.Start < spec.EndFrame && entry.End > spec.StartFrame))
+            {
+                var item = items[entry.SegmentId];
+                var from = Math.Max(entry.Start, spec.StartFrame);
+                var to = Math.Min(entry.End, spec.EndFrame);
+                var offset = from - spec.StartFrame;
+                var input = nextInput++;
+                var layer = $"graphics{nodeIndex++}";
+                // The overlay is a MOV of RGBA PNG frames written by the animation engine: frame k is animation frame
+                // fromFrame + k, shown at sequence frame startFrame + k (no resampling, both grids are 30 fps).
+                args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0",
+                    "-i", GraphicsInputs!.PathFor(item.Overlay)]);
+                // Straight alpha is kept (overlay's default); opacity scales alpha only. The RGBA → YUV conversion is left
+                // to FFmpeg's colorspace negotiation on purpose: FFmpeg (7.1+) makes both overlay inputs share one
+                // colorspace/range and converts whichever side is flexible. Forcing BT.709 on the overlay (out_color_matrix)
+                // made it convert the *video* chain of untagged sources instead, shifting every exported frame by up to
+                // ~18 levels inside and outside the item (measured in F5); relabelling the video as BT.709 kept its YUV
+                // bytes but changed how the whole frame is read (review PNGs moved ~9 levels). Left flexible, the graphics
+                // take the video's own tags: BT.709 limited for tagged HD sources, swscale's default for untagged ones,
+                // which is also how FFmpeg (and ClipForge's review frames) read that video and how B-roll is converted.
+                // The video bytes never change where the overlay is transparent.
+                var opacity = item.Opacity is { } value ? $",colorchannelmixer=aa={Num(value)}" : "";
+                var enable = $":enable='between(t,({offset}-0.5)/{Fps},({offset + to - from}-0.5)/{Fps})'";
+                graph.Add($"[{input}:V:0]setpts=PTS-STARTPTS,trim=start_frame={from - entry.Start}:end_frame={to - entry.Start}," +
+                    $"format=rgba{opacity},scale,format=yuva420p,settb=1/{Fps},setpts=N+{offset}[{layer}]");
+                var next = $"picture{nodeIndex++}";
+                graph.Add($"[{picture}][{layer}]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0{enable}[{next}]");
+                picture = next;
             }
         }
 

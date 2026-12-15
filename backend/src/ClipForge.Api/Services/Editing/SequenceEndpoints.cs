@@ -88,6 +88,14 @@ public static class SequenceEndpoints
                 return Results.File(await reviews.RenderBrollPreviewAsync(result.Document, item, ct), "image/png");
             })).WithMetadata(new RequestSizeLimitAttribute(196_608));
 
+        group.MapPost("/operations/preview/graphics/{itemId:guid}", (Guid projectId, Guid itemId, JsonElement input,
+            SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var result = await service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct);
+                var item = result.Document.Graphics?.Items.SingleOrDefault(item => item.Id == itemId)
+                    ?? throw new KeyNotFoundException("Item de gráfico ausente na proposta.");
+                return Results.File(await reviews.RenderGraphicsPreviewAsync(result.Document, item, ct), "image/png");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
         var reviews = group.MapGroup("/revisions/{revisionId:guid}/reviews");
         reviews.MapPost("", async (Guid projectId, Guid revisionId, JsonElement input,
             SequenceReviewService service, JobQueue queue, CancellationToken ct) =>

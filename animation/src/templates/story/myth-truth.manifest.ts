@@ -1,0 +1,34 @@
+import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
+import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
+
+/**
+ * `story.myth-truth` v1 — Mito × Verdade (docs/motor-animacao.md §8.3): the
+ * claim under a "MITO OU VERDADE?" chip and, at `stampAt`, a stamp that slams
+ * onto it, red "FALSO" or green "VERDADE", followed by the explanation. One
+ * scene per claim.
+ */
+export const mythTruthEntry = defineEntry({
+  id: 'story.myth-truth',
+  version: 1,
+  name: 'Mito × Verdade',
+  description: 'Uma afirmação com o carimbo FALSO ou VERDADE batendo sobre ela e a explicação em seguida, sobre B-roll opcional.',
+  category: 'story',
+  durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
+  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  props: {
+    claim: { type: 'text', required: true, maxChars: 80, maxLines: 4, label: 'Afirmação' },
+    verdict: { type: 'enum', required: true, values: ['myth', 'truth'], label: 'Veredito', description: 'myth carimba FALSO (vermelho); truth carimba VERDADE (verde).' },
+    stampText: { type: 'text', required: false, maxChars: 10, maxLines: 1, label: 'Texto do carimbo', description: 'Sem valor, "FALSO" ou "VERDADE" conforme o veredito.' },
+    stampAt: { type: 'integer', required: false, default: 45, min: 10, max: 900, label: 'Quadro do carimbo', description: 'Contado do início da cena.' },
+    explanation: { type: 'text', required: false, maxChars: 72, maxLines: 3, label: 'Explicação', description: 'Entra 8 quadros depois do carimbo.' },
+    ...STORY_COMMON_FIELDS,
+  },
+});
+
+export interface MythTruthProps extends StoryCommonProps {
+  claim: string;
+  verdict: 'myth' | 'truth';
+  stampText?: string;
+  stampAt: number;
+  explanation?: string;
+}

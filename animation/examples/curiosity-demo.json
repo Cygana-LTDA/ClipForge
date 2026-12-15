@@ -1,0 +1,174 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "f5c00001-0000-4000-8000-000000000001",
+      "name": "Gancho — faixa, chip e seta",
+      "kind": "template",
+      "template": {
+        "id": "curiosity.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 9
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000003",
+          "zoomTo": 1.2,
+          "fromX": 35,
+          "toX": 65,
+          "dim": 35
+        },
+        "caption": {
+          "keywords": [
+            2
+          ]
+        },
+        "titleBand": {
+          "text": "Você sabia? O som do oceano"
+        },
+        "labels": [
+          {
+            "kind": "chip",
+            "text": "Ao vivo",
+            "at": 14,
+            "x": 300,
+            "y": 640
+          }
+        ],
+        "arrows": [
+          {
+            "x1": 780,
+            "y1": 1040,
+            "x2": 640,
+            "y2": 800,
+            "at": 24
+          }
+        ],
+        "speedBadge": {
+          "text": "2×",
+          "at": 36
+        }
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000002",
+      "name": "Dados — rótulo com linha-guia",
+      "kind": "template",
+      "template": {
+        "id": "curiosity.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 10,
+        "wordEnd": 16
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000002",
+          "zoomFrom": 1.15,
+          "zoomTo": 1,
+          "dim": 35
+        },
+        "caption": {
+          "keywords": [
+            14
+          ]
+        },
+        "titleBand": {
+          "text": "Cada onda carrega calor",
+          "at": 0
+        },
+        "labels": [
+          {
+            "kind": "leader",
+            "text": "Calor do sol",
+            "at": 10,
+            "x": 300,
+            "y": 820,
+            "toX": 560,
+            "toY": 640
+          }
+        ],
+        "arrows": [
+          {
+            "x1": 760,
+            "y1": 1040,
+            "x2": 520,
+            "y2": 860,
+            "at": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000003",
+      "name": "Palavra final",
+      "kind": "template",
+      "template": {
+        "id": "curiosity.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 17,
+        "wordEnd": 18
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000001",
+          "zoomTo": 1.15,
+          "dim": 35
+        },
+        "caption": {
+          "keywords": [
+            18
+          ]
+        },
+        "handle": "@clipforge"
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000004",
+      "name": "CTA — comenta",
+      "kind": "template",
+      "template": {
+        "id": "curiosity.scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000001",
+          "zoomFrom": 1.15,
+          "zoomTo": 1.15,
+          "motion": "static",
+          "dim": 45
+        },
+        "caption": {
+          "mode": "none"
+        },
+        "cta": {
+          "word": "OCEANO",
+          "at": 6
+        },
+        "handle": "@clipforge"
+      }
+    }
+  ]
+}

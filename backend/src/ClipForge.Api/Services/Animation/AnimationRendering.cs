@@ -9,7 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Animation;
 
-internal sealed record AnimationRenderRequest(Guid ProjectId, Guid RevisionId, string Profile, DateTimeOffset CreatedAt);
+/// <summary><see cref="Overlay"/> is the frame range of an <c>overlay</c> job; absent (not written) for the other profiles.</summary>
+internal sealed record AnimationRenderRequest(Guid ProjectId, Guid RevisionId, string Profile, DateTimeOffset CreatedAt,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    AnimationRenderOverlay? Overlay = null);
 internal sealed record AnimationRenderPointer(Guid JobId);
 
 /// <summary>
@@ -33,7 +36,16 @@ public sealed class AnimationRenderFailedException(AnimationRenderFailure failur
 }
 
 public sealed record AnimationRenderStatus(Job Job, Guid ProjectId, Guid RevisionId, string Profile, AnimationRenderOutcome? Output,
-    AnimationRenderFailure? Failure);
+    AnimationRenderFailure? Failure, AnimationRenderOverlay? Overlay = null);
+
+/// <summary>The overlay range was refused by <see cref="AnimationOverlay.Check"/> (422 <c>animation.overlay_invalid</c>).</summary>
+public sealed class AnimationOverlayRefusedException(string message, IReadOnlyList<AnimationIssue> issues) : Exception(message)
+{
+    public IReadOnlyList<AnimationIssue> Issues { get; } = issues;
+}
+
+/// <summary>A completed overlay render: the promoted MOV and the bytes it was admitted with.</summary>
+public sealed record AnimationOverlayFile(Guid JobId, string Path, string Sha256, long Bytes, int StartFrame, int EndFrame);
 
 public sealed record AnimationFrameFile(int Frame, string Path, string Sha256);
 
@@ -53,12 +65,15 @@ public sealed record AnimationSheetTile(int Frame, int SceneIndex, string SceneN
 /// <para>Cancellation closes the renderer's stdin (<c>--watch-stdin</c>) so it stops its headless-shell workers and
 /// FFmpeg, with a process-tree kill as the fallback (<see cref="AnimationRendererProcess"/>); the API then deletes
 /// <c>work/</c> in every case, so nothing depends on the renderer cleaning up after a hard kill.</para>
+/// <para>Overlay (profile <c>overlay</c>, F5): the same job kind and gate, keyed by (revision, frame range); the renderer
+/// packs RGBA PNG captures in <c>work/partial.mov</c>, the API probes codec png, pix_fmt rgba, 30 fps and the frame count,
+/// and promotes it to <c>overlay.mov</c>. No audio mix is built: an overlay is silent (<see cref="AnimationOverlay"/>).</para>
 /// <para>Audio: when the document has narration, music or Sonify, the API builds the final mix in <c>audio/</c>
 /// (<see cref="AnimationAudioMixer"/>) before starting the renderer and hands it over as <c>audio.mix</c> of the
 /// render input (v2); <c>audio/</c> is deleted together with <c>work/</c>.</para>
 /// </remarks>
 public sealed partial class AnimationRendering(AnimationStore store, AnimationTools tools, IDbContextFactory<AppDbContext> factory,
-    IExternalProcessRunner processes, IAnimationRendererProcess renderer, DownloadProgressStore progress)
+    IExternalProcessRunner processes, IAnimationRendererProcess renderer, DownloadProgressStore progress, AnimationAssetStore? assetStore = null)
 {
     private readonly AnimationAudioMixer mixer = new(processes);
     public const int MaxFramesPerRequest = 32;
@@ -76,6 +91,71 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public static bool IsVideoProfile(string? profile) => profile is AnimationRenderProfiles.Draft or AnimationRenderProfiles.Delivery;
 
     /// <summary>
+    /// Creates (or returns) the overlay render of animation frames <c>[startFrame, endFrame)</c>. Idempotent per revision and
+    /// range like <see cref="CreateAsync"/>; the range is checked by <see cref="AnimationOverlay.Check"/> before any job
+    /// exists (422 <c>animation.overlay_invalid</c>). No lint gate: the overlay is an intermediate asset, and the sequence
+    /// that composes it has its own review.
+    /// </summary>
+    public async Task<Job> CreateOverlayAsync(Guid projectId, Guid revisionId, int startFrame, int endFrame, CancellationToken ct)
+    {
+        var revision = await store.LoadValidatedAsync(projectId, revisionId, ct);
+        var issues = AnimationOverlay.Check(revision.Composition, revision.Context.Manifest.Manifest, startFrame, endFrame);
+        if (issues.Count > 0)
+            throw new AnimationOverlayRefusedException("Este trecho da revisão não pode virar overlay.", issues);
+        var range = new AnimationRenderOverlay(startFrame, endFrame);
+        // Assets and the video frame bound are checked before any file or job exists (422 / 500, nothing written).
+        RenderAssets(revision, revision.Composition, AnimationRenderProfiles.Overlay, null, range);
+        await _requests.WaitAsync(ct);
+        try
+        {
+            await using var db = await factory.CreateDbContextAsync(ct);
+            var pointer = OverlayPointer(projectId, revisionId, range);
+            if (await AnimationStore.ReadAsync<AnimationRenderPointer>(pointer, ct) is { } previous &&
+                await db.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.AnimationRender, ct) is { } existing &&
+                (existing.Status is JobStatus.Queued or JobStatus.Running ||
+                 existing.Status == JobStatus.Completed && File.Exists(OverlayOutput(existing.Id))))
+                return existing;
+
+            var environment = await tools.ResolveAsync(ct);
+            var next = Job.Create(JobKinds.AnimationRender);
+            // Same ordering as CreateAsync: files and pointer first, then the job row.
+            await AnimationStore.WriteAsync(Request(next.Id),
+                new AnimationRenderRequest(projectId, revisionId, AnimationRenderProfiles.Overlay, DateTimeOffset.UtcNow, range), ct);
+            await WriteInputAsync(next.Id, revision, AnimationRenderProfiles.Overlay, environment, null, ct, range);
+            await AnimationStore.WriteAsync(pointer, new AnimationRenderPointer(next.Id), ct);
+            db.Jobs.Add(next);
+            await db.SaveChangesAsync(ct);
+            return next;
+        }
+        finally { _requests.Release(); }
+    }
+
+    /// <summary>
+    /// The completed overlay of exactly <c>[startFrame, endFrame)</c> of a revision, with the SHA-256 of its MOV; null when
+    /// there is none (never rendered, still running, failed or its file is gone). The sequence pins what this returns.
+    /// </summary>
+    public async Task<AnimationOverlayFile?> FindOverlayAsync(Guid projectId, Guid revisionId, int startFrame, int endFrame,
+        CancellationToken ct)
+    {
+        if (startFrame < 0 || endFrame <= startFrame) return null;
+        var range = new AnimationRenderOverlay(startFrame, endFrame);
+        if (await AnimationStore.ReadAsync<AnimationRenderPointer>(OverlayPointer(projectId, revisionId, range), ct) is not { } pointer)
+            return null;
+        var status = await GetStatusAsync(pointer.JobId, ct);
+        if (status is not { Output: { } output, Overlay: { } overlay } || status.ProjectId != projectId || status.RevisionId != revisionId ||
+            overlay != range)
+            return null;
+        return new(pointer.JobId, OverlayOutput(pointer.JobId), output.Sha256, output.Bytes, startFrame, endFrame);
+    }
+
+    /// <summary>Where a completed overlay job keeps its MOV (the sequence opens it read-only and checks the pinned hash).</summary>
+    public string OverlayOutput(Guid jobId) => Path.Combine(store.RenderPath(jobId), "overlay.mov");
+
+    private string OverlayPointer(Guid projectId, Guid revisionId, AnimationRenderOverlay range) =>
+        store.RenderPointer(projectId, revisionId,
+            string.Create(CultureInfo.InvariantCulture, $"{AnimationRenderProfiles.Overlay}-{range.StartFrame}-{range.EndFrame}"));
+
+    /// <summary>
     /// Creates (or returns) the render job of a revision and profile. Idempotent: a queued or running job, or a completed
     /// one whose MP4 still exists, is returned as is. The revision is validated again and the environment resolved
     /// first, so a broken document (422) or machine (503) is reported before any job exists.
@@ -85,6 +165,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         if (!IsVideoProfile(profile))
             throw new ArgumentException("Use o perfil draft (720 × 1280) ou delivery (1080 × 1920). Quadros avulsos usam o endpoint de frames.");
         var revision = await store.LoadValidatedAsync(projectId, revisionId, ct);
+        // Assets and the video frame bound are checked before any file or job exists (422 / 500, nothing written).
+        RenderAssets(revision, revision.Composition, profile, null, null);
         // Lint gate (AnimationRendering.Lint.cs): a new delivery job needs a lint without errors (422 otherwise); a job
         // that already exists is returned below as is. Runs before _requests: a first lint takes tens of seconds.
         await RequireLintAsync(projectId, revisionId, profile, ct);
@@ -120,7 +202,11 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     {
         var request = await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct)
             ?? throw new InvalidOperationException("Pedido de render de animação não encontrado.");
-        if (File.Exists(Output(jobId)) && File.Exists(Outcome(jobId))) return; // restart after the atomic promotion
+        var overlay = request.Profile == AnimationRenderProfiles.Overlay
+            ? request.Overlay ?? throw new InvalidOperationException("Pedido de overlay sem o trecho de quadros.")
+            : null;
+        var final = OutputFor(jobId, request.Profile);
+        if (File.Exists(final) && File.Exists(Outcome(jobId))) return; // restart after the atomic promotion
         var work = WorkDirectory(jobId);
         var audio = AudioDirectory(jobId);
         try
@@ -132,47 +218,56 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var environment = await tools.ResolveAsync(ct);
             await ResetDirectoryAsync(work);
             await ResetDirectoryAsync(audio);
+            if (overlay is not null &&
+                AnimationOverlay.Check(revision.Composition, revision.Context.Manifest.Manifest, overlay.StartFrame, overlay.EndFrame) is
+                    { Count: > 0 } refused)
+                throw new AnimationValidationFailedException("O trecho do overlay deixou de ser aceito.", refused);
             AnimationMixResult? mix = null;
-            if (AnimationAudioMixer.HasAudio(revision.Composition))
+            // An overlay never carries audio: no mix, even if a later manifest change let audio in (checked above).
+            if (overlay is null && AnimationAudioMixer.HasAudio(revision.Composition))
             {
                 progress.Set(jobId, new("audio", 3, null, null, null, null));
                 mix = await mixer.MixAsync(revision, environment.Ffmpeg, audio, ct);
             }
 
             progress.Set(jobId, new("preparing", 5, null, null, null, null));
-            var input = await WriteInputAsync(jobId, revision, request.Profile, environment, mix?.Mix, ct);
+            var input = await WriteInputAsync(jobId, revision, request.Profile, environment, mix?.Mix, ct, overlay);
             var composition = revision.Composition;
-            var protocol = new AnimationRendererProtocol(composition.DurationFrames, (frames, phase) =>
+            var totalFrames = overlay?.Frames ?? composition.DurationFrames;
+            var protocol = new AnimationRendererProtocol(totalFrames, (frames, phase) =>
                 progress.Set(jobId, new(phase ?? "capture", phase switch
                 {
-                    "concat" => 92,
+                    "concat" or "pack" => 92,
                     "mux" => 94,
-                    _ => Math.Clamp(5 + 85d * frames / composition.DurationFrames, 5, 90),
+                    _ => Math.Clamp(5 + 85d * frames / totalFrames, 5, 90),
                 }, null, null, null, null)));
             await RunRendererAsync(InputFile(jobId), protocol, VideoTimeout, ct);
 
             progress.Set(jobId, new("probing", 96, null, null, null, null));
             var partial = input.Output.PartialPath!;
-            if (!File.Exists(partial)) throw Failed("render.output_missing", "O renderer terminou sem gravar o MP4 parcial.", protocol);
+            if (!File.Exists(partial)) throw Failed("render.output_missing", "O renderer terminou sem gravar o arquivo parcial.", protocol);
             var probe = await ProbeAsync(environment.Ffprobe, partial, ct);
-            var problems = AnimationProbe.Problems(probe, input.Capture.OutputWidth, input.Capture.OutputHeight, composition.DurationFrames,
-                input.Audio is not null);
+            var problems = overlay is not null
+                ? AnimationProbe.OverlayProblems(probe, overlay.Frames)
+                : AnimationProbe.Problems(probe, input.Capture.OutputWidth, input.Capture.OutputHeight, composition.DurationFrames,
+                    input.Audio is not null);
             if (problems.Count > 0)
-                throw Failed("render.probe_mismatch", "O MP4 não passou na conferência da API: " + string.Join("; ", problems) + ".", protocol);
+                throw Failed("render.probe_mismatch", (overlay is null ? "O MP4" : "O overlay") + " não passou na conferência da API: " +
+                    string.Join("; ", problems) + ".", protocol);
 
             ct.ThrowIfCancellationRequested();
             var folder = store.RenderPath(jobId);
             var hashes = input.Output.FrameHashesPath;
             if (File.Exists(hashes)) File.Move(hashes, FrameHashes(jobId), true);
             var result = protocol.Terminal!;
-            var outcome = new AnimationRenderOutcome(request.Profile, composition.DurationFrames, Sha256(partial), new FileInfo(partial).Length,
+            var outcome = new AnimationRenderOutcome(request.Profile, totalFrames, Sha256(partial), new FileInfo(partial).Length,
                 probe, AnimationRendererProtocol.Text(result, "encoder"), AnimationRendererProtocol.Text(result, "captureMethod"),
                 result["elapsedMs"] is JsonValue elapsed && elapsed.TryGetValue<long>(out var ms) ? ms : null,
                 result["environment"]?.DeepClone(), protocol.Warnings, DateTimeOffset.UtcNow, mix?.Report);
             await AnimationStore.WriteAsync(Outcome(jobId), outcome, ct);
             ct.ThrowIfCancellationRequested();
-            // Promotion is the last step and never overwrites: the MP4 appears complete or not at all.
-            File.Move(partial, Output(jobId), false);
+            // Promotion is the last step and never overwrites: the MP4 (or the overlay MOV) appears complete or not at all.
+            File.Move(partial, final, false);
             File.Delete(Failure(jobId));
         }
         catch (AnimationRenderFailedException error)
@@ -191,6 +286,12 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         catch (AnimationEnvironmentException error)
         {
             var failure = new AnimationRenderFailure(error.Code, error.Message + " " + error.Hint, null, null, [], 0, [], [], DateTimeOffset.UtcNow);
+            await AnimationStore.WriteAsync(Failure(jobId), failure, CancellationToken.None);
+            throw new AnimationRenderFailedException(failure);
+        }
+        catch (AnimationVideoFramesException error)
+        {
+            var failure = new AnimationRenderFailure(AnimationEndpoints.VideoFramesCode(error.Code), error.Message, null, null, [], 0, [], [], DateTimeOffset.UtcNow);
             await AnimationStore.WriteAsync(Failure(jobId), failure, CancellationToken.None);
             throw new AnimationRenderFailedException(failure);
         }
@@ -351,10 +452,10 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         await using var db = await factory.CreateDbContextAsync(ct);
         var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == jobId && item.Kind == JobKinds.AnimationRender, ct);
         if (job is null || await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is not { } request) return null;
-        var output = job.Status == JobStatus.Completed && File.Exists(Output(jobId))
+        var output = job.Status == JobStatus.Completed && File.Exists(OutputFor(jobId, request.Profile))
             ? await AnimationStore.ReadAsync<AnimationRenderOutcome>(Outcome(jobId), ct) : null;
         var failure = job.Status == JobStatus.Failed ? await AnimationStore.ReadAsync<AnimationRenderFailure>(Failure(jobId), ct) : null;
-        return new(job, request.ProjectId, request.RevisionId, request.Profile, output, failure);
+        return new(job, request.ProjectId, request.RevisionId, request.Profile, output, failure, request.Overlay);
     }
 
     /// <summary>Jobs of a revision by profile, from the idempotency pointers.</summary>
@@ -368,15 +469,15 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     }
 
     public async Task<string?> GetOutputAsync(Guid jobId, CancellationToken ct) =>
-        (await GetStatusAsync(jobId, ct))?.Output is not null ? Output(jobId) : null;
+        await GetStatusAsync(jobId, ct) is { Output: not null } status ? OutputFor(jobId, status.Profile) : null;
 
     public async Task<string?> GetFrameHashesAsync(Guid jobId, CancellationToken ct) =>
         (await GetStatusAsync(jobId, ct))?.Output is not null && File.Exists(FrameHashes(jobId)) ? FrameHashes(jobId) : null;
 
     private async Task<AnimationRenderInput> WriteInputAsync(Guid jobId, AnimationValidatedRevision revision, string profile,
-        AnimationRenderEnvironment environment, AnimationRenderMix? mix, CancellationToken ct)
+        AnimationRenderEnvironment environment, AnimationRenderMix? mix, CancellationToken ct, AnimationRenderOverlay? overlay = null)
     {
-        var input = BuildInput(jobId, revision, profile, environment, WorkDirectory(jobId), null, Output(jobId), mix);
+        var input = BuildInput(jobId, revision, profile, environment, WorkDirectory(jobId), null, OutputFor(jobId, profile), mix, overlay);
         Directory.CreateDirectory(store.RenderPath(jobId));
         var file = InputFile(jobId);
         var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -391,13 +492,23 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
 
     /// <summary>
     /// The render input for one request (docs/index.html#animacao-render-input). <c>allowedRoots</c> lists only the
-    /// folders the renderer may read: the runtime bundle, the brand font folders and the folder of the audio mix; none
-    /// of them contains the work folder, which the renderer requires. The narration WAV and the music file are read
-    /// only by the mixer, never by the renderer.
+    /// folders the renderer may read: the runtime bundle, the brand font folders, the folder of the audio mix and, when
+    /// the composition uses a project asset, the project's assets folder; none of them contains the work folder, which
+    /// the renderer requires. The narration WAV and the music file are read only by the mixer, never by the renderer.
     /// </summary>
+    /// <remarks>
+    /// <c>assets</c> lists only the project assets the composition references (<see cref="AnimationAssetReferences"/>),
+    /// each checked against the size and SHA-256 recorded at import. A composition without assets keeps
+    /// <c>assets: []</c> and the same <c>allowedRoots</c>, so its input bytes are what they were before the asset store.
+    /// The video frame bound (<see cref="AnimationVideoFrames.MaxExtractedFrames"/>) is checked here too, for the frames
+    /// the profile shows, so an impossible render is refused (422) before a job or a renderer exists.
+    /// </remarks>
     internal AnimationRenderInput BuildInput(Guid? jobId, AnimationValidatedRevision revision, string profile,
-        AnimationRenderEnvironment environment, string work, IReadOnlyList<int>? frames, string? finalPath, AnimationRenderMix? mix)
+        AnimationRenderEnvironment environment, string work, IReadOnlyList<int>? frames, string? finalPath, AnimationRenderMix? mix,
+        AnimationRenderOverlay? overlay = null)
     {
+        if ((profile == AnimationRenderProfiles.Overlay) != (overlay is not null))
+            throw new ArgumentException("O trecho de quadros existe só no perfil overlay.", nameof(overlay));
         var composition = revision.Composition.WithRevisionId(revision.Revision.Id);
         var brand = revision.Context.Manifest.Manifest.FindBrand(composition.Brand)
             ?? throw new InvalidOperationException("Marca da revisão ausente do manifesto.");
@@ -406,18 +517,22 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         // frame and lint render no video: no audio, no chunk plan, no encoder (lint: AnimationRendering.Lint.cs).
         var isFrame = AnimationRenderProfiles.IsStill(profile);
         // The sources of the mix must resolve before a job exists; the mixer checks the files again when the job runs.
-        if (!isFrame && composition.Narration is not null && revision.Context.NarrationAudio is null)
+        if (!isFrame && overlay is null && composition.Narration is not null && revision.Context.NarrationAudio is null)
             throw new InvalidOperationException("A narração da revisão não foi encontrada no armazenamento local.");
-        if (!isFrame && composition.Music is not null && revision.Context.MusicFile is null)
+        if (!isFrame && overlay is null && composition.Music is not null && revision.Context.MusicFile is null)
             throw new InvalidOperationException($"A faixa \"{composition.Music.TrackId}\" não foi encontrada no catálogo de trilhas.");
-        if (isFrame && mix is not null) throw new ArgumentException("O perfil frame não tem áudio.", nameof(mix));
+        if ((isFrame || overlay is not null) && mix is not null) throw new ArgumentException("Os perfis frame, lint e overlay não têm áudio.", nameof(mix));
+        var assets = RenderAssets(revision, composition, profile, frames, overlay);
         var roots = new List<string> { environment.Runtime.Directory };
         roots.AddRange(fonts.Select(font => Path.GetDirectoryName(font.Path)!));
         if (mix is not null) roots.Add(Path.GetDirectoryName(mix.Path)!);
+        if (assets.Count > 0) roots.Add(revision.Context.AssetsRoot ?? throw new InvalidOperationException("Assets sem a pasta do projeto."));
         var output = profile == AnimationRenderProfiles.Lint
             ? new AnimationRenderOutput(null, null, null, Path.Combine(work, "frame-hashes.json")) { LintPath = Path.Combine(work, "lint.json") }
             : isFrame
             ? new AnimationRenderOutput(null, null, Path.Combine(work, "frames"), Path.Combine(work, "frame-hashes.json"))
+            : overlay is not null
+            ? new AnimationRenderOutput(Path.Combine(work, "partial.mov"), finalPath, null, Path.Combine(work, "frame-hashes.json"))
             : new AnimationRenderOutput(Path.Combine(work, "partial.mp4"), finalPath, null, Path.Combine(work, "frame-hashes.json"));
         return new AnimationRenderInput(
             jobId,
@@ -429,15 +544,42 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             environment.Browser,
             new AnimationRenderFfmpeg(environment.Ffmpeg),
             fonts,
-            [],
+            assets,
             roots.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             work,
             AnimationRenderCapture.ForProfile(profile),
-            isFrame ? AnimationRenderPlan.ForFrames() : AnimationRenderPlan.ForVideo(composition.DurationFrames),
+            isFrame ? AnimationRenderPlan.ForFrames()
+                : overlay is not null ? AnimationRenderPlan.ForRange(overlay.StartFrame, overlay.EndFrame)
+                : AnimationRenderPlan.ForVideo(composition.DurationFrames),
             isFrame ? frames : null,
-            isFrame ? null : new AnimationRenderEncoder(environment.EncoderPreference),
+            // The overlay packs the PNG captures without re-encoding: no H.264 encoder.
+            isFrame || overlay is not null ? null : new AnimationRenderEncoder(environment.EncoderPreference),
             mix is null ? null : new AnimationRenderAudio(mix),
-            output);
+            output) { Overlay = overlay };
+    }
+
+    /// <summary>
+    /// The project assets the composition references, verified against their import record, ordered by id; and the video
+    /// frame bound for the frames <paramref name="profile"/> shows (the overlay range, the frames of a frame request,
+    /// otherwise the whole composition), the same windows the renderer uses (<c>profileWindows</c> in video-frames.mjs).
+    /// </summary>
+    internal IReadOnlyList<AnimationRenderAsset> RenderAssets(AnimationValidatedRevision revision, AnimationComposition composition,
+        string profile, IReadOnlyList<int>? frames, AnimationRenderOverlay? overlay)
+    {
+        var files = revision.Context.ProjectAssets;
+        if (files.Count == 0) return [];
+        var byId = files.ToDictionary(file => file.Asset.AssetId.ToString(), StringComparer.Ordinal);
+        IReadOnlyList<(int Start, int End)>? windows = overlay is not null ? [(overlay.StartFrame, overlay.EndFrame)]
+            : profile == AnimationRenderProfiles.Frame && frames is not null ? frames.Select(frame => (frame, frame + 1)).ToArray()
+            : null;
+        AnimationVideoFrames.CheckLimit(AnimationVideoFrames.Usages(composition,
+            byId.ToDictionary(pair => pair.Key, pair => pair.Value.Asset.Kind), windows));
+        return AnimationAssetReferences.Find(composition, byId.Keys).Select(id =>
+        {
+            var file = byId[id];
+            (assetStore ?? throw new InvalidOperationException("Store de assets ausente.")).Verify(file);
+            return new AnimationRenderAsset(id, file.Asset.Kind, file.Path, file.Asset.Sha256);
+        }).ToArray();
     }
 
     /// <summary>
@@ -561,6 +703,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     /// <summary>The mix and its intermediate files; a sibling of <c>work/</c>, which the renderer requires empty.</summary>
     internal string AudioDirectory(Guid id) => Path.Combine(store.RenderPath(id), "audio");
     internal string Output(Guid id) => Path.Combine(store.RenderPath(id), "animation.mp4");
+    private string OutputFor(Guid id, string profile) => profile == AnimationRenderProfiles.Overlay ? OverlayOutput(id) : Output(id);
     private string Outcome(Guid id) => Path.Combine(store.RenderPath(id), "result.json");
     private string Failure(Guid id) => Path.Combine(store.RenderPath(id), "failure.json");
     private string FrameHashes(Guid id) => Path.Combine(store.RenderPath(id), "frame-hashes.json");

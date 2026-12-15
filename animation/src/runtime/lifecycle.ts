@@ -56,6 +56,7 @@ export function readBoot(value: unknown): ClipforgeBoot | string {
   if (!Array.isArray(composition.scenes)) return '__clipforgeBoot.composition.scenes ausente';
   if (!Array.isArray(boot.fonts)) return '__clipforgeBoot.fonts ausente';
   if (!boot.assets || typeof boot.assets !== 'object') return '__clipforgeBoot.assets ausente';
+  if (boot.background !== undefined && boot.background !== 'transparent') return '__clipforgeBoot.background só aceita "transparent"';
   return boot as ClipforgeBoot;
 }
 

@@ -1,0 +1,289 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "de5b0000-0000-4000-8000-000000000001",
+      "name": "Lousa dev — requisição",
+      "kind": "template",
+      "template": {
+        "id": "dev-board.scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 1000
+      },
+      "props": {
+        "label": "BACKEND · NOÇÕES",
+        "title": "Como a web responde",
+        "steps": [
+          {
+            "kind": "icon",
+            "from": 20,
+            "until": 420,
+            "x": 10,
+            "y": 0,
+            "icon": {
+              "name": "user",
+              "size": 190,
+              "label": "Navegador"
+            }
+          },
+          {
+            "kind": "arrow",
+            "from": 50,
+            "until": 420,
+            "arrow": {
+              "x1": 235,
+              "y1": 80,
+              "x2": 585,
+              "y2": 80,
+              "bend": -110,
+              "counter": "1"
+            }
+          },
+          {
+            "kind": "icon",
+            "wordStart": 7,
+            "wordEnd": 9,
+            "until": 420,
+            "x": 600,
+            "y": 0,
+            "icon": {
+              "name": "server",
+              "size": 190,
+              "label": "Servidor"
+            }
+          },
+          {
+            "kind": "arrow",
+            "from": 108,
+            "until": 420,
+            "arrow": {
+              "x1": 585,
+              "y1": 150,
+              "x2": 235,
+              "y2": 150,
+              "bend": -110,
+              "counter": "2"
+            }
+          },
+          {
+            "kind": "table",
+            "wordStart": 10,
+            "until": 420,
+            "x": 0,
+            "y": 300,
+            "table": {
+              "columns": [
+                "Método",
+                "Rota",
+                "Status"
+              ],
+              "rows": [
+                {
+                  "cells": [
+                    "GET",
+                    "/users",
+                    "200"
+                  ]
+                },
+                {
+                  "cells": [
+                    "POST",
+                    "/users",
+                    "201"
+                  ]
+                },
+                {
+                  "cells": [
+                    "GET",
+                    "/admin",
+                    "404"
+                  ]
+                }
+              ],
+              "rowHeight": 70
+            }
+          },
+          {
+            "kind": "bits",
+            "from": 250,
+            "until": 420,
+            "x": 0,
+            "y": 700,
+            "bits": {
+              "bits": "01001000",
+              "groupSize": 4,
+              "boxSize": 72,
+              "highlights": [
+                {
+                  "from": 0,
+                  "to": 3,
+                  "label": "nibble"
+                }
+              ]
+            }
+          },
+          {
+            "kind": "circle",
+            "from": 340,
+            "until": 420,
+            "x": 455,
+            "y": 700,
+            "width": 324,
+            "height": 72,
+            "annotation": {
+              "padding": 6
+            }
+          },
+          {
+            "kind": "tree",
+            "from": 430,
+            "until": 580,
+            "x": 0,
+            "y": 40,
+            "tree": {
+              "nodes": [
+                {
+                  "label": "/"
+                },
+                {
+                  "label": "api",
+                  "parent": 0
+                },
+                {
+                  "label": "web",
+                  "parent": 0
+                },
+                {
+                  "label": "users",
+                  "parent": 1
+                },
+                {
+                  "label": "posts",
+                  "parent": 1
+                },
+                {
+                  "label": "assets",
+                  "parent": 2
+                }
+              ]
+            }
+          },
+          {
+            "kind": "flowchart",
+            "from": 590,
+            "until": 760,
+            "x": 0,
+            "y": 30,
+            "flowchart": {
+              "nodes": [
+                {
+                  "label": "Requisição",
+                  "shape": "start"
+                },
+                {
+                  "label": "Tem cache?",
+                  "shape": "decision"
+                },
+                {
+                  "label": "Consultar banco",
+                  "col": 0
+                },
+                {
+                  "label": "Resposta",
+                  "shape": "end"
+                }
+              ],
+              "edges": [
+                {
+                  "from": 0,
+                  "to": 1
+                },
+                {
+                  "from": 1,
+                  "to": 2,
+                  "label": "Não"
+                },
+                {
+                  "from": 2,
+                  "to": 3
+                },
+                {
+                  "from": 1,
+                  "to": 3,
+                  "label": "Sim"
+                }
+              ]
+            }
+          },
+          {
+            "kind": "terminal",
+            "from": 770,
+            "x": 0,
+            "y": 20,
+            "terminal": {
+              "title": "zsh",
+              "lines": [
+                {
+                  "text": "curl -I https://exemplo.dev"
+                },
+                {
+                  "text": "HTTP/2 200",
+                  "kind": "output"
+                },
+                {
+                  "text": "content-type: text/html",
+                  "kind": "output"
+                },
+                {
+                  "text": "npm run build"
+                },
+                {
+                  "text": "build concluído em 4,2 s",
+                  "kind": "output"
+                }
+              ]
+            }
+          },
+          {
+            "kind": "menu",
+            "from": 880,
+            "x": 150,
+            "y": 500,
+            "menu": {
+              "items": [
+                "Copiar",
+                "Colar",
+                "Inspecionar",
+                "Recarregar"
+              ],
+              "selected": 2
+            }
+          }
+        ],
+        "pen": true,
+        "caption": {
+          "mode": "minimal",
+          "keywords": [
+            2,
+            8,
+            14
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,357 @@
+{
+  "description": "Range rule of the pre-extracted video frames (docs/index.html#animacao-runtime, 'Video como quadros extraidos'). Each case is run by animation/render/lib/video-frames.mjs (test/unit/video-frames.test.mjs) and by ClipForge.Core AnimationVideoFrames (AnimationVideoFramesTests) with a simulated FFmpeg: extracting [s, s + L) of a video of N frames produces clamp(N - s, 0, L) frames. `composition` is a minimal resolved composition (only the fields the rule reads); `videoFrames` is N per asset; `known` are earlier extraction results (the API frame cache); `windows` are absolute frame ranges [start, end) (overlay range, frame requests). Expected: `usages` compared as a set sorted by (assetId, start, length, loop), `primaryRanges`, `plannedFrames`, `extractions` ([start, length] in call order, per asset) and `count` per asset, or `error` ({ code, assetId }) and nothing else.",
+  "limit": 10800,
+  "cases": [
+    {
+      "name": "layer-basic",
+      "note": "media.video layer: L = min(endFrame, scene.durationFrames) - startFrame = 50; start = round(1.5 * 30) = 45. Long video: no short range, count = largest start + produced.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 60, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 10, "endFrame": 70,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 1.5, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 45, "length": 50, "loop": true }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[45, 95]] },
+        "plannedFrames": 50,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[45, 50]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 95 }
+      }
+    },
+    {
+      "name": "rounding-half-up",
+      "note": "0.15 * 30 = 4.5 rounds to 5 (half up / away from zero, never to even); 2.25 * 30 = 67.5 rounds to 68. Any media.video version counts.",
+      "assets": [
+        { "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" },
+        { "assetId": "e2000000-0000-4000-8000-000000000002", "kind": "video" }
+      ],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000, "e2000000-0000-4000-8000-000000000002": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 10, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 10,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0.15, "loop": true } },
+          { "element": { "id": "media.video", "version": 7 }, "startFrame": 0, "endFrame": 10,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000002", "startSeconds": 2.25, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 5, "length": 10, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000002", "start": 68, "length": 10, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[5, 15]], "e2000000-0000-4000-8000-000000000002": [[68, 78]] },
+        "plannedFrames": 20,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[5, 10]], "e2000000-0000-4000-8000-000000000002": [[68, 10]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 15, "e2000000-0000-4000-8000-000000000002": 78 }
+      }
+    },
+    {
+      "name": "template-convention",
+      "note": "Template scene: every object node with a string `asset` of kind video, recursive and through lists, plays from the scene's frame 0 for the whole scene (startSeconds 0 and loop true when absent). The image node is ignored; the id is matched case-insensitively and reported lowercase. The second video is 100 frames: its range comes up short (N = 100) and the hold frame 99 is already there.",
+      "assets": [
+        { "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" },
+        { "assetId": "e2000000-0000-4000-8000-000000000002", "kind": "video" },
+        { "assetId": "e2000000-0000-4000-8000-000000000003", "kind": "image" }
+      ],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000, "e2000000-0000-4000-8000-000000000002": 100 },
+      "composition": { "scenes": [
+        { "kind": "template", "startFrame": 60, "durationFrames": 90, "props": {
+          "title": "x",
+          "broll": { "asset": "E2000000-0000-4000-8000-000000000001", "dim": 25 },
+          "caption": { "mode": "pill" },
+          "items": [
+            { "asset": "e2000000-0000-4000-8000-000000000003" },
+            { "nested": { "asset": "e2000000-0000-4000-8000-000000000002", "startSeconds": 2, "loop": false } }
+          ]
+        } }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 90, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000002", "start": 60, "length": 90, "loop": false }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 90]], "e2000000-0000-4000-8000-000000000002": [[60, 150]] },
+        "plannedFrames": 180,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[0, 90]], "e2000000-0000-4000-8000-000000000002": [[60, 90]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 90, "e2000000-0000-4000-8000-000000000002": 100 }
+      }
+    },
+    {
+      "name": "loop-wrap-phase-2",
+      "note": "start 30, L 50, N 45: phase 1 [30, 80) produces 15, so N = 45; wanted 45..79 wrap to 0..34, of which 0..29 are missing: phase 2 extracts [0, 30).",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 45 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 50, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 50,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 1, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 30, "length": 50, "loop": true }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[30, 80]] },
+        "plannedFrames": 50,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[30, 50], [0, 30]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 45 }
+      }
+    },
+    {
+      "name": "hold-last-frame",
+      "note": "Same as loop-wrap-phase-2 with loop off: wanted 45..79 hold N - 1 = 44, already extracted; no phase 2.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 45 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 50, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 50,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 1, "loop": false } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 30, "length": 50, "loop": false }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[30, 80]] },
+        "plannedFrames": 50,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[30, 50]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 45 }
+      }
+    },
+    {
+      "name": "short-video-known-end",
+      "note": "The first range finds N = 45; the second range [300, 350) is past N and is not extracted; its wrapped indexes (30..44, 0..34) are all present already.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 45 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 100, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 50,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 50, "endFrame": 100,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 10, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 50, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 300, "length": 50, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 50], [300, 350]] },
+        "plannedFrames": 100,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[0, 50]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 45 }
+      }
+    },
+    {
+      "name": "start-after-end",
+      "note": "The only range starts at frame 300 of a 100-frame video: nothing is produced and N cannot be derived.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 100 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 20, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 20,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 10, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 300, "length": 20, "loop": true }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[300, 320]] },
+        "plannedFrames": 20,
+        "error": { "code": "start_after_end", "assetId": "e2000000-0000-4000-8000-000000000001" }
+      }
+    },
+    {
+      "name": "limit-exceeded",
+      "note": "Three simultaneous videos of 3 601 frames plan 10 803 frames, above the 10 800 limit: refused before any extraction.",
+      "assets": [
+        { "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" },
+        { "assetId": "e2000000-0000-4000-8000-000000000002", "kind": "video" },
+        { "assetId": "e2000000-0000-4000-8000-000000000004", "kind": "video" }
+      ],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 9000, "e2000000-0000-4000-8000-000000000002": 9000, "e2000000-0000-4000-8000-000000000004": 9000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 5400, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 3601, "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 3601, "props": { "asset": "e2000000-0000-4000-8000-000000000002", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 3601, "props": { "asset": "e2000000-0000-4000-8000-000000000004", "startSeconds": 0, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 3601, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000002", "start": 0, "length": 3601, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000004", "start": 0, "length": 3601, "loop": true }
+        ],
+        "primaryRanges": {
+          "e2000000-0000-4000-8000-000000000001": [[0, 3601]],
+          "e2000000-0000-4000-8000-000000000002": [[0, 3601]],
+          "e2000000-0000-4000-8000-000000000004": [[0, 3601]]
+        },
+        "plannedFrames": 10803,
+        "error": { "code": "frames_limit", "assetId": null }
+      }
+    },
+    {
+      "name": "limit-exact",
+      "note": "Two full-length videos plan exactly 10 800 frames: allowed.",
+      "assets": [
+        { "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" },
+        { "assetId": "e2000000-0000-4000-8000-000000000002", "kind": "video" }
+      ],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 6000, "e2000000-0000-4000-8000-000000000002": 6000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 5400, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 5400, "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 5400, "props": { "asset": "e2000000-0000-4000-8000-000000000002", "startSeconds": 0, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 5400, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000002", "start": 0, "length": 5400, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 5400]], "e2000000-0000-4000-8000-000000000002": [[0, 5400]] },
+        "plannedFrames": 10800,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[0, 5400]], "e2000000-0000-4000-8000-000000000002": [[0, 5400]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 5400, "e2000000-0000-4000-8000-000000000002": 5400 }
+      }
+    },
+    {
+      "name": "overlay-window",
+      "note": "The layer starts at absolute frame 60; the window [100, 130) keeps k 40..69 only.",
+      "windows": [[100, 130]],
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 60, "layers": [] },
+        { "kind": "layers", "startFrame": 60, "durationFrames": 200, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 200,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 40, "length": 30, "loop": true }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[40, 70]] },
+        "plannedFrames": 30,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[40, 30]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 70 }
+      }
+    },
+    {
+      "name": "frame-windows",
+      "note": "A frame request for frames 61 and 200 of the same layer: one frame each (k 1 and 140); frame 10 shows no video.",
+      "windows": [[10, 11], [61, 62], [200, 201]],
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 60, "layers": [] },
+        { "kind": "layers", "startFrame": 60, "durationFrames": 200, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 200,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 1, "length": 1, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 140, "length": 1, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[1, 2], [140, 141]] },
+        "plannedFrames": 2,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[1, 1], [140, 1]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 141 }
+      }
+    },
+    {
+      "name": "merge-and-cache",
+      "note": "Ranges [0, 50), [30, 70) and [70, 80) merge into [0, 80) (overlapping and touching); 2.3333333333 * 30 = 69.999999999 rounds to 70. The cache already holds [0, 30): only [30, 80) is extracted.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "known": { "e2000000-0000-4000-8000-000000000001": [{ "start": 0, "length": 30, "produced": 30 }] },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 100, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 50, "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 40, "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 1, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 10, "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 2.3333333333, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 50, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 30, "length": 40, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 70, "length": 10, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 80]] },
+        "plannedFrames": 80,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[30, 50]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 80 }
+      }
+    },
+    {
+      "name": "cache-knows-the-end-but-the-composition-starts-past-it",
+      "note": "The cache already found N = 40 ([0, 60) produced 40), but no range of this composition crosses N and [100, 110) starts past it: the same error a fresh extraction (the renderer) gives, never a silent wrap.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 40 },
+      "known": { "e2000000-0000-4000-8000-000000000001": [{ "start": 0, "length": 60, "produced": 40 }] },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 10, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 10,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 3.3333333333, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 100, "length": 10, "loop": true }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[100, 110]] },
+        "plannedFrames": 10,
+        "error": { "code": "start_after_end", "assetId": "e2000000-0000-4000-8000-000000000001" }
+      }
+    },
+    {
+      "name": "cache-and-composition-know-the-end",
+      "note": "The cache knows N = 40 and the range [30, 50) crosses it: indexes 40..49 wrap to 0..9, all cached; nothing is extracted.",
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 40 },
+      "known": { "e2000000-0000-4000-8000-000000000001": [{ "start": 0, "length": 60, "produced": 40 }] },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 20, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 20,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 1, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 30, "length": 20, "loop": true }],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[30, 50]] },
+        "plannedFrames": 20,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 40 }
+      }
+    },
+    {
+      "name": "not-a-usage",
+      "note": "Ignored: an image element, media.video pointing at an image or at an unknown asset, a layer that starts after its scene ends, and template nodes whose asset is an image or audio.",
+      "assets": [
+        { "assetId": "e2000000-0000-4000-8000-000000000003", "kind": "image" },
+        { "assetId": "e2000000-0000-4000-8000-000000000005", "kind": "audio" },
+        { "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }
+      ],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 20, "layers": [
+          { "element": { "id": "media.image", "version": 1 }, "startFrame": 0, "endFrame": 20, "props": { "asset": "e2000000-0000-4000-8000-000000000003" } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 20, "props": { "asset": "e2000000-0000-4000-8000-000000000003", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 20, "props": { "asset": "e2000000-0000-4000-8000-0000000000ff", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 30, "endFrame": 40, "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } }
+        ] },
+        { "kind": "template", "startFrame": 20, "durationFrames": 30, "props": {
+          "broll": { "asset": "e2000000-0000-4000-8000-000000000003" },
+          "sound": { "asset": "e2000000-0000-4000-8000-000000000005" }
+        } }
+      ] },
+      "expected": {
+        "usages": [],
+        "primaryRanges": {},
+        "plannedFrames": 0,
+        "extractions": {},
+        "count": {}
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation), sem interface. Use para escrever um clipforge.animation-document, conferir o manifesto de templates e elementos, salvar revisões imutáveis, checar quadros em PNG ou numa folha de contato e gerar o MP4 de rascunho (720 × 1280) ou de entrega (1080 × 1920). Não use para carrosséis do /motion, anúncios verticais com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Motor de animação do ClipForge (F1)
@@ -39,6 +39,32 @@ Referências desta Skill:
 - [`references/template-tech-stage.md`](references/template-tech-stage.md):
   template "Palco preto tech" (`tech-stage.scene`), narrado por palavras, e os
   elementos SelectionBox, chip, linha-guia, mockup, mascote e tabela de specs.
+- [`references/elements-media.md`](references/elements-media.md): assets do
+  projeto, imagem, Ken Burns e vídeo (quadros extraídos pelo FFmpeg), faixa de
+  título, selo de acelerado, CTA, @handle e seta.
+- [`references/template-keyword-pill.md`](references/template-keyword-pill.md):
+  template "Pill na palavra-chave" (`keyword-pill.scene`) sobre B-roll.
+- [`references/template-curiosity.md`](references/template-curiosity.md):
+  template "Curiosidade pt-BR" (`curiosity.scene`) com legenda punch e anotações.
+- [`references/narrative-structures.md`](references/narrative-structures.md):
+  Gancho → Revelação, Top N, Mito × Verdade e Fatos em sequência (`story.*`).
+- [`references/template-maps.md`](references/template-maps.md): templates
+  "Mapas" (`maps.compare` "A = B × N" e `maps.timeline`), com número só vindo
+  de série com fonte.
+- [`references/elements-map.md`](references/elements-map.md): mapa com
+  destaques, país com bandeira, território que muda, enxame de ícones,
+  comparação de tamanho; códigos ISO, projeções, bandeiras e licenças.
+- [`references/template-dev-board.md`](references/template-dev-board.md):
+  template "Lousa dev" (`dev-board.scene`): rótulo laranja, título digitado e um
+  canvas que se constrói por passos com tempo (por quadro ou por palavra da
+  narração), terminal, menu e lápis opcional.
+- [`references/elements-diagram.md`](references/elements-diagram.md): elementos
+  de diagrama (traço, ícone, seta curva, árvore, fluxograma, tabela, bits,
+  anotação à mão, lápis), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
+  as fontes locais Caveat e JetBrains Mono (origem, versão, SHA-256, licença).
+- [`references/overlay.md`](references/overlay.md): modo overlay, um trecho
+  renderizado com alpha e sem áudio que a sequência de edição compõe sobre o
+  vídeo (`put-graphics`), com os códigos `overlay.*` e `sequence.graphics.*`.
 
 A especificação normativa fica em `docs/index.html#motor-animacao`; o plano e
 as decisões, em `docs/motor-animacao.md`.

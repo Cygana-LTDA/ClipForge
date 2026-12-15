@@ -32,21 +32,90 @@ import { DataSoundSequence } from '../templates/data-sound/sequence/DataSoundSeq
 import { dataSoundSequenceEntry } from '../templates/data-sound/sequence/manifest.ts';
 import { captionEntry } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
-import { chipEntry } from '../elements/label/chip/manifest.ts';
+import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
 import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
 import { reactionMascotEntry } from '../elements/ui/reaction-mascot/manifest.ts';
 import { specTableEntry } from '../elements/ui/spec-table/manifest.ts';
-import { techStageEntry } from '../templates/tech-stage/manifest.ts';
+import { techStageEntry, techStageEntryV2 } from '../templates/tech-stage/manifest.ts';
 import { Caption } from '../elements/text/caption/Caption.tsx';
 import { SelectionBox } from '../elements/text/selection-box/SelectionBox.tsx';
-import { Chip } from '../elements/label/chip/Chip.tsx';
+import { Chip, ChipV2 } from '../elements/label/chip/Chip.tsx';
 import { LeaderLine } from '../elements/label/leader-line/LeaderLine.tsx';
 import { DeviceMock } from '../elements/ui/device-mock/DeviceMock.tsx';
 import { ReactionMascot } from '../elements/ui/reaction-mascot/ReactionMascot.tsx';
 import { SpecTable } from '../elements/ui/spec-table/SpecTable.tsx';
-import { TechStage } from '../templates/tech-stage/TechStage.tsx';
+import { TechStage, TechStageV2 } from '../templates/tech-stage/TechStage.tsx';
+import { arrowEntry } from '../elements/diagram/arrow/manifest.ts';
+import { handleWatermarkEntry } from '../elements/label/handle-watermark/manifest.ts';
+import { speedBadgeEntry } from '../elements/label/speed-badge/manifest.ts';
+import { imageEntry } from '../elements/media/image/manifest.ts';
+import { kenBurnsEntry } from '../elements/media/ken-burns/manifest.ts';
+import { videoEntry } from '../elements/media/video/manifest.ts';
+import { titleBandEntry } from '../elements/text/title-band/manifest.ts';
+import { ctaEndCardEntry } from '../elements/ui/cta-end-card/manifest.ts';
+import { curiosityEntry } from '../templates/curiosity/manifest.ts';
+import { keywordPillEntry } from '../templates/keyword-pill/manifest.ts';
+import { countdownEntry } from '../templates/story/countdown.manifest.ts';
+import { hookRevealEntry } from '../templates/story/hook-reveal.manifest.ts';
+import { mythTruthEntry } from '../templates/story/myth-truth.manifest.ts';
+import { rapidFactsEntry } from '../templates/story/rapid-facts.manifest.ts';
+import { Arrow } from '../elements/diagram/arrow/Arrow.tsx';
+import { HandleWatermark } from '../elements/label/handle-watermark/HandleWatermark.tsx';
+import { SpeedBadge } from '../elements/label/speed-badge/SpeedBadge.tsx';
+import { ImageLayer } from '../elements/media/image/ImageLayer.tsx';
+import { KenBurns } from '../elements/media/ken-burns/KenBurns.tsx';
+import { VideoLayer } from '../elements/media/video/VideoLayer.tsx';
+import { TitleBand } from '../elements/text/title-band/TitleBand.tsx';
+import { CtaEndCard } from '../elements/ui/cta-end-card/CtaEndCard.tsx';
+import { Curiosity } from '../templates/curiosity/Curiosity.tsx';
+import { KeywordPill } from '../templates/keyword-pill/KeywordPill.tsx';
+import { Countdown } from '../templates/story/Countdown.tsx';
+import { HookReveal } from '../templates/story/HookReveal.tsx';
+import { MythTruth } from '../templates/story/MythTruth.tsx';
+import { RapidFacts } from '../templates/story/RapidFacts.tsx';
 import { entryKey, type CatalogEntry } from '../manifest/types.ts';
+import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { MapReveal } from '../elements/map/reveal/MapReveal.tsx';
+import { mapFlagFillEntry } from '../elements/map/flag-fill/manifest.ts';
+import { FlagFill } from '../elements/map/flag-fill/FlagFill.tsx';
+import { spriteSwarmEntry } from '../elements/map/sprite-swarm/manifest.ts';
+import { SpriteSwarm } from '../elements/map/sprite-swarm/SpriteSwarm.tsx';
+import { scaleCompareEntry } from '../elements/map/scale-compare/manifest.ts';
+import { ScaleCompare } from '../elements/map/scale-compare/ScaleCompare.tsx';
+import { territoryMorphEntry } from '../elements/map/territory-morph/manifest.ts';
+import { TerritoryMorph } from '../elements/map/territory-morph/TerritoryMorph.tsx';
+import { mapsCompareEntry } from '../templates/maps/compare/manifest.ts';
+import { MapsCompare } from '../templates/maps/compare/MapsCompare.tsx';
+import { mapsTimelineEntry } from '../templates/maps/timeline/manifest.ts';
+import { MapsTimeline } from '../templates/maps/timeline/MapsTimeline.tsx';
+
+import { devBoardEntry } from '../templates/dev-board/manifest.ts';
+import { DevBoard } from '../templates/dev-board/DevBoard.tsx';
+import { bitBoxesEntry } from '../elements/diagram/bit-boxes/manifest.ts';
+import { BitBoxes } from '../elements/diagram/bit-boxes/BitBoxes.tsx';
+import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
+import { CurvedArrow } from '../elements/diagram/curved-arrow/CurvedArrow.tsx';
+import { flowchartEntry } from '../elements/diagram/flowchart/manifest.ts';
+import { Flowchart } from '../elements/diagram/flowchart/Flowchart.tsx';
+import { handAnnotationEntry } from '../elements/diagram/hand-annotation/manifest.ts';
+import { HandAnnotation } from '../elements/diagram/hand-annotation/HandAnnotation.tsx';
+import { iconDrawEntry } from '../elements/diagram/icon-draw/manifest.ts';
+import { IconDraw } from '../elements/diagram/icon-draw/IconDraw.tsx';
+import { lineDrawEntry } from '../elements/diagram/line-draw/manifest.ts';
+import { LineDraw } from '../elements/diagram/line-draw/LineDraw.tsx';
+import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
+import { PenCursor } from '../elements/diagram/pen-cursor/PenCursor.tsx';
+import { tableDrawEntry } from '../elements/diagram/table-draw/manifest.ts';
+import { TableDraw } from '../elements/diagram/table-draw/TableDraw.tsx';
+import { treeEntry } from '../elements/diagram/tree/manifest.ts';
+import { Tree } from '../elements/diagram/tree/Tree.tsx';
+import { typewriterEntry } from '../elements/text/typewriter/manifest.ts';
+import { Typewriter } from '../elements/text/typewriter/Typewriter.tsx';
+import { menuCursorEntry } from '../elements/ui/menu-cursor/manifest.ts';
+import { MenuCursor } from '../elements/ui/menu-cursor/MenuCursor.tsx';
+import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
+import { Terminal } from '../elements/ui/terminal/Terminal.tsx';
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
   const out: Record<string, CatalogComponent> = {};
@@ -60,6 +129,18 @@ export const components: ComponentRegistry = {
     [dataSoundMetricEntry, DataSoundMetric],
     [dataSoundSequenceEntry, DataSoundSequence],
     [techStageEntry, TechStage],
+    [techStageEntryV2, TechStageV2],
+    [keywordPillEntry, KeywordPill],
+    [curiosityEntry, Curiosity],
+    [hookRevealEntry, HookReveal],
+    [countdownEntry, Countdown],
+    [mythTruthEntry, MythTruth],
+    [rapidFactsEntry, RapidFacts],
+    // F5 maps.
+    [mapsCompareEntry, MapsCompare],
+    [mapsTimelineEntry, MapsTimeline],
+    // F5 dev board (Lousa dev).
+    [devBoardEntry, DevBoard],
   ]),
   elements: register([
     [solidEntry, Solid],
@@ -75,9 +156,38 @@ export const components: ComponentRegistry = {
     [captionEntry, Caption],
     [selectionBoxEntry, SelectionBox],
     [chipEntry, Chip],
+    [chipEntryV2, ChipV2],
     [leaderLineEntry, LeaderLine],
     [deviceMockEntry, DeviceMock],
     [reactionMascotEntry, ReactionMascot],
     [specTableEntry, SpecTable],
+    // F5 media, text and composition elements.
+    [imageEntry, ImageLayer],
+    [kenBurnsEntry, KenBurns],
+    [videoEntry, VideoLayer],
+    [titleBandEntry, TitleBand],
+    [speedBadgeEntry, SpeedBadge],
+    [ctaEndCardEntry, CtaEndCard],
+    [handleWatermarkEntry, HandleWatermark],
+    [arrowEntry, Arrow],
+    // F5 maps.
+    [mapRevealEntry, MapReveal],
+    [mapFlagFillEntry, FlagFill],
+    [spriteSwarmEntry, SpriteSwarm],
+    [scaleCompareEntry, ScaleCompare],
+    [territoryMorphEntry, TerritoryMorph],
+    // F5 dev board: diagram, typewriter, terminal and menu elements.
+    [lineDrawEntry, LineDraw],
+    [iconDrawEntry, IconDraw],
+    [curvedArrowEntry, CurvedArrow],
+    [treeEntry, Tree],
+    [flowchartEntry, Flowchart],
+    [tableDrawEntry, TableDraw],
+    [bitBoxesEntry, BitBoxes],
+    [handAnnotationEntry, HandAnnotation],
+    [penCursorEntry, PenCursor],
+    [typewriterEntry, Typewriter],
+    [terminalEntry, Terminal],
+    [menuCursorEntry, MenuCursor],
   ]),
 };

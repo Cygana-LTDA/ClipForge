@@ -1,0 +1,142 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f5d00001-0000-4000-8000-000000000001",
+      "name": "Gancho → Revelação",
+      "kind": "template",
+      "template": {
+        "id": "story.hook-reveal",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 150
+      },
+      "props": {
+        "hook": "Você acha que o mar é só água?",
+        "reveal": "Ele guarda [[90%]] da vida do planeta",
+        "revealAt": 60,
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000003",
+          "dim": 45
+        }
+      }
+    },
+    {
+      "id": "f5d00001-0000-4000-8000-000000000002",
+      "name": "Top 3 — baleia-azul",
+      "kind": "template",
+      "template": {
+        "id": "story.countdown",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "rank": "3",
+        "title": "Baleia-azul",
+        "detail": "O maior animal que já existiu",
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000001",
+          "dim": 50
+        }
+      }
+    },
+    {
+      "id": "f5d00001-0000-4000-8000-000000000003",
+      "name": "Top 2 — lula-colossal",
+      "kind": "template",
+      "template": {
+        "id": "story.countdown",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "rank": "2",
+        "title": "Lula-colossal",
+        "detail": "Seus olhos medem 27 cm",
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000002",
+          "dim": 50
+        }
+      }
+    },
+    {
+      "id": "f5d00001-0000-4000-8000-000000000004",
+      "name": "Mito — 10% do cérebro",
+      "kind": "template",
+      "template": {
+        "id": "story.myth-truth",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 120
+      },
+      "props": {
+        "claim": "Usamos só 10% do cérebro",
+        "verdict": "myth",
+        "stampAt": 45,
+        "explanation": "Quase todas as regiões trabalham ao longo do dia.",
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000002",
+          "dim": 55
+        }
+      }
+    },
+    {
+      "id": "f5d00001-0000-4000-8000-000000000005",
+      "name": "Verdade — mel não estraga",
+      "kind": "template",
+      "template": {
+        "id": "story.myth-truth",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 120
+      },
+      "props": {
+        "claim": "O mel nunca estraga",
+        "verdict": "truth",
+        "stampAt": 45,
+        "explanation": "Pouca água e acidez alta impedem as bactérias.",
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000001",
+          "dim": 55
+        }
+      }
+    },
+    {
+      "id": "f5d00001-0000-4000-8000-000000000006",
+      "name": "Fatos em sequência",
+      "kind": "template",
+      "template": {
+        "id": "story.rapid-facts",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 240
+      },
+      "props": {
+        "facts": [
+          {
+            "text": "Polvos têm três corações",
+            "image": "f5a00000-0000-4000-8000-000000000003"
+          },
+          {
+            "text": "O sangue deles é azul",
+            "image": "f5a00000-0000-4000-8000-000000000002"
+          }
+        ],
+        "background": "bg"
+      }
+    }
+  ]
+}

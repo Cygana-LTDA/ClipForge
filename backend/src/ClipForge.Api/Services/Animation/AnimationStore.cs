@@ -42,8 +42,8 @@ public sealed class AnimationConflictException(string message, Guid? expected, G
 /// <remarks>
 /// Layout: <c>projects/{id}/project.json</c> (name and the current pointer),
 /// <c>projects/{id}/revisions/{revision}/document.json</c> (bytes as received, never rewritten) and
-/// <c>revision.json</c>. A revision is written completely before the pointer moves, so a reader never sees a pointer
-/// to a partial revision; a crash in between leaves only an unreferenced, complete revision. Saving never repairs a
+/// <c>revision.json</c>; <c>projects/{id}/assets/</c> belongs to <see cref="AnimationAssetStore"/>. A revision is written
+/// completely before the pointer moves, so a reader never sees a pointer to a partial revision; a crash in between leaves only an unreferenced, complete revision. Saving never repairs a
 /// document: an invalid one is refused with the Core issues and nothing is written.
 /// </remarks>
 public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder contexts)
@@ -130,9 +130,18 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
     }
 
     /// <summary>Validates a document without persisting anything.</summary>
-    public async Task<(AnimationValidationResult Result, AnimationBuiltContext Context)> ValidateAsync(byte[] document, CancellationToken ct)
+    public Task<(AnimationValidationResult Result, AnimationBuiltContext Context)> ValidateAsync(byte[] document, CancellationToken ct) =>
+        ValidateAsync(document, null, ct);
+
+    /// <summary>
+    /// Validates a document without persisting anything; with <paramref name="projectId"/> (which must exist) its asset
+    /// props are checked against that project's asset store, as saving would.
+    /// </summary>
+    public async Task<(AnimationValidationResult Result, AnimationBuiltContext Context)> ValidateAsync(byte[] document, Guid? projectId,
+        CancellationToken ct)
     {
-        var built = await contexts.BuildAsync(document, null, ct);
+        if (projectId is { } project) await RequireProjectAsync(project, ct);
+        var built = await contexts.BuildAsync(document, null, projectId, ct);
         return (AnimationDocumentValidator.Validate(document, built.Context), built);
     }
 
@@ -146,7 +155,8 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
     {
         await RequireProjectAsync(id, ct);
         var revisionId = Guid.NewGuid();
-        var built = await contexts.BuildAsync(document, revisionId, ct);
+        // The project's assets are part of the context: an asset prop must name one of them, of an accepted kind.
+        var built = await contexts.BuildAsync(document, revisionId, id, ct);
         var result = AnimationDocumentValidator.Validate(document, built.Context);
         if (!result.Valid || result.Composition is null)
             throw new AnimationValidationFailedException("O documento não passou na validação; nada foi gravado.", result.Issues);
@@ -206,7 +216,7 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         var project = await RequireProjectAsync(id, ct);
         var revision = await RequireRevisionAsync(id, revisionId, ct);
         var document = await ReadDocumentAsync(id, revisionId, ct);
-        var built = await contexts.BuildAsync(document, revisionId, ct);
+        var built = await contexts.BuildAsync(document, revisionId, id, ct);
         var result = AnimationDocumentValidator.Validate(document, built.Context);
         if (!result.Valid || result.Composition is null)
             throw new AnimationValidationFailedException(

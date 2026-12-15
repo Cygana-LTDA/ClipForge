@@ -13,7 +13,9 @@ export const sourceFootnoteEntry = defineEntry({
   description: 'Nota de fonte em letra miúda, montada da série de dados (data[].source) ou de um texto.',
   category: 'label',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     dataRef: { type: 'dataRef', required: false, label: 'Série' },
     text: { type: 'text', required: false, maxChars: 200, maxLines: 2, label: 'Texto (substitui a série)' },

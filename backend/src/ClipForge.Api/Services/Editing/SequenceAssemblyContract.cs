@@ -33,7 +33,8 @@ public static class SequenceAssemblyContract
 
     public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null) => new
     {
-        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion },
+        contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
+            SequenceGraphics.DocumentVersion },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
@@ -51,7 +52,9 @@ public static class SequenceAssemblyContract
             ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings"],
             ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?"],
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
-            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"]
+            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"],
+            ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
+            ["delete-graphics"] = ["id"]
         },
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
         avKinds = new[] { "video", "audio" },
@@ -61,6 +64,8 @@ public static class SequenceAssemblyContract
         maxTracksPerKind = SequenceAssembler.MaxTracksPerKind, maxFrame = SequenceAssembler.MaxFrame,
         maxCuesPerSegment = SequenceAssembler.MaxCues, maxCueText = SequenceAssembler.MaxCueText, maxWordPage = MaxWordPage,
         broll = new { SequenceBroll.TrackId, SequenceBroll.MaxItems, maxBytes = VisualAssets.VisualAssetStorage.MaximumBytes },
+        graphics = new { SequenceGraphics.TrackId, kind = SequenceGraphics.TrackKind, SequenceGraphics.MaxItems,
+            overlayProfile = Core.Animation.AnimationRenderProfiles.Overlay, fps = 30 },
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
         audioLevel = new { profile = localAudioProfile ?? SequenceAudioDeliveryProfile.Default,

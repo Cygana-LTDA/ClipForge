@@ -124,6 +124,7 @@ const CAPTURE = {
   draft: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
   delivery: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
   frame: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  overlay: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
 };
 
 // Writes render-input.json next to (not inside) an empty work directory.
@@ -367,6 +368,50 @@ test('perfil frame grava os PNGs pedidos', async () => {
   }
   assert.deepEqual(await workDirEntries(workDir), ['frame-hashes.json', 'frames']);
   record('frame', run, { files: run.last.files.map(file => ({ frame: file.frame, sha256: file.sha256 })) });
+});
+
+// Overlay (render-input v3, F5): a range across chunk borders, captured with alpha and packed as a PNG MOV.
+test('perfil overlay captura o trecho com alpha e monta o MOV de PNG RGBA', async () => {
+  const [startFrame, endFrame, chunkFrames, workers] = [20, 95, 30, 2];
+  const { input, inputPath, workDir, caseDir } = await makeInput('overlay', { profile: 'delivery', durationFrames: 120 });
+  const chunks = [];
+  for (let index = 0; startFrame + index * chunkFrames < endFrame; index++) {
+    chunks.push({ index, startFrame: startFrame + index * chunkFrames, endFrame: Math.min(startFrame + (index + 1) * chunkFrames, endFrame), worker: index % workers });
+  }
+  Object.assign(input, {
+    version: 3, profile: 'overlay', capture: { ...CAPTURE.overlay }, plan: { workers, chunkFrames, chunks }, overlay: { startFrame, endFrame },
+    encoder: null, audio: null,
+    output: { partialPath: path.join(workDir, 'partial.mov'), finalPath: path.join(caseDir, 'overlay.mov'), frameHashesPath: path.join(workDir, 'frame-hashes.json') },
+  });
+  await writeFile(inputPath, JSON.stringify(input, null, 2));
+  const run = await runCli(inputPath);
+  assert.equal(run.code, 0, JSON.stringify(run.last) + run.stderr);
+  assertProtocol(run, endFrame - startFrame);
+  assert.ok(run.events.some(event => event.event === 'phase' && event.phase === 'pack'));
+  assert.deepEqual(run.last.overlay, { startFrame, endFrame });
+  const streams = JSON.parse(execFileSync(env.ffprobe, ['-v', 'error', '-count_packets', '-print_format', 'json', '-show_streams', run.last.partialPath],
+    { encoding: 'utf8' })).streams;
+  assert.deepEqual(streams.map(stream => [stream.codec_type, stream.codec_name, stream.pix_fmt, stream.width, stream.height, stream.r_frame_rate, stream.nb_read_packets]),
+    [['video', 'png', 'rgba', 1080, 1920, '30/1', String(endFrame - startFrame)]]);
+  // Frame hashes keyed by animation frame; the MOV holds those PNG bytes unchanged (stream copy).
+  const hashes = JSON.parse(await readFile(path.join(workDir, 'frame-hashes.json'), 'utf8')).frames;
+  assert.deepEqual(hashes.map(entry => entry.frame), Array.from({ length: endFrame - startFrame }, (_, index) => startFrame + index));
+  const sampled = path.join(caseDir, 'overlay-frame-40.png');
+  // Every packet is a key frame: an input seek to the middle of frame 40 copies exactly that packet.
+  execFileSync(env.ffmpeg, ['-v', 'error', '-y', '-ss', String((40 - startFrame + 0.5) / 30), '-i', run.last.partialPath, '-frames:v', '1', '-c:v', 'copy',
+    '-f', 'image2', sampled]);
+  assert.equal(sha256File(sampled), hashes[40 - startFrame].sha256, 'o MOV guarda os PNGs capturados sem reencode');
+  // Alpha: the unpainted page is transparent, the boxes and texts are opaque.
+  const rgba = execFileSync(env.ffmpeg, ['-v', 'error', '-i', sampled, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 16 * 1024 * 1024 });
+  let transparent = 0;
+  let opaque = 0;
+  for (let offset = 3; offset < rgba.length; offset += 4) {
+    if (rgba[offset] === 0) transparent++;
+    else if (rgba[offset] === 255) opaque++;
+  }
+  assert.equal(rgba[3], 0, 'canto superior esquerdo transparente');
+  assert.ok(transparent > 1_500_000 && opaque > 50_000, 'transparentes ' + transparent + ', opacos ' + opaque);
+  record('overlay', run, { transparent, opaque, frames: hashes.length });
 });
 
 test('modo software funciona sem flags de GPU', async () => {

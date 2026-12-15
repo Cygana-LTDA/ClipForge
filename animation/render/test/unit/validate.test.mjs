@@ -21,7 +21,7 @@ function assertIssue(input, expectedPath, messagePart) {
   return issues;
 }
 
-for (const name of ['draft', 'delivery', 'frame', 'compat/delivery-v1']) {
+for (const name of ['draft', 'delivery', 'frame', 'overlay', 'compat/delivery-v1']) {
   test('fixture ' + name + '.json é válida', () => {
     assert.deepEqual(issuesOf(load(name)), []);
   });
@@ -29,7 +29,7 @@ for (const name of ['draft', 'delivery', 'frame', 'compat/delivery-v1']) {
 
 test('contrato ou versão diferente encerra com uma única issue', () => {
   const input = load('draft');
-  input.version = 3;
+  input.version = 4;
   input.capture = null;
   assert.deepEqual(issuesOf(input), [{ path: '$.version', message: issuesOf(input)[0].message }]);
   const other = load('draft');
@@ -73,8 +73,51 @@ test('jobId é null só no perfil frame', () => {
 
 test('perfil desconhecido', () => {
   const input = load('draft');
-  input.profile = 'overlay';
-  assertIssue(input, '$.profile', 'draft, delivery, frame');
+  input.profile = 'prores';
+  assertIssue(input, '$.profile', 'draft, delivery, frame, lint, overlay');
+});
+
+// Overlay (render-input v3, F5): a range of animation frames, RGBA PNG packed in a MOV, no encoder and no audio.
+test('overlay exige a v3 e o trecho', () => {
+  const v2 = load('overlay');
+  v2.version = 2;
+  assertIssue(v2, '$.version', 'v3');
+  const missing = load('overlay');
+  delete missing.overlay;
+  assertIssue(missing, '$.overlay', 'objeto');
+  const elsewhere = load('delivery');
+  elsewhere.overlay = { startFrame: 0, endFrame: 10 };
+  assertIssue(elsewhere, '$.overlay', 'só existe no perfil overlay');
+});
+
+test('overlay: trecho dentro da composição e plano do trecho', () => {
+  const reversed = load('overlay');
+  reversed.overlay = { startFrame: 120, endFrame: 30 };
+  assertIssue(reversed, '$.overlay.endFrame', 'maior que startFrame');
+  const past = load('overlay');
+  past.overlay.endFrame = past.composition.durationFrames + 1;
+  assertIssue(past, '$.overlay.endFrame', 'durationFrames');
+  const plan = load('overlay');
+  plan.plan.chunks[0].startFrame = 0;
+  assertIssue(plan, '$.plan.chunks[0].startFrame', 'esperado 30');
+});
+
+test('overlay: sem encoder, sem áudio e saída .mov', () => {
+  const input = load('overlay');
+  input.encoder = { preference: ['libx264'] };
+  input.audio = { mix: { path: 'C:/x/mix.wav', sha256: '0'.repeat(64), durationSeconds: 5 } };
+  input.output.partialPath = input.workDir + '/partial.mp4';
+  assertIssue(input, '$.encoder', 'null no perfil overlay');
+  assertIssue(input, '$.audio', 'null no perfil overlay');
+  assertIssue(input, '$.output.partialPath', '\\.mov');
+});
+
+test('overlay: captura PNG 1080x1920 na escala 1', () => {
+  const input = load('overlay');
+  input.capture.format = 'jpeg';
+  input.capture.quality = 92;
+  assertIssue(input, '$.capture.format', 'png');
+  assertIssue(input, '$.capture.quality', 'null');
 });
 
 test('composição precisa bater com a revisão e com 1080x1920 a 30 fps', () => {

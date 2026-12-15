@@ -15,6 +15,8 @@ export interface RenderEnvironment {
   fonts: Readonly<Record<string, string>>;
   /** Asset id -> URL and kind. */
   assets: Readonly<Record<string, BootAsset>>;
+  /** Overlay mode: the composition root paints no background (boot `background: 'transparent'`). */
+  transparent?: boolean;
 }
 
 const EnvironmentContext = createContext<RenderEnvironment | null>(null);
@@ -48,10 +50,15 @@ export function useFontFamily(token: 'display' | 'body' | (string & {})): string
   return `"${family.replace(/["\\]/g, '')}"`;
 }
 
-/** URL of an asset referenced by an asset prop. */
-export function useAssetUrl(assetId: string): string {
+/** The asset (kind, URL and, for a video, its extracted frames) referenced by an asset prop. */
+export function useAsset(assetId: string): BootAsset {
   const { assets } = useEnvironment();
   const asset = assets[assetId] ?? assets[assetId.toLowerCase()];
   if (!asset) throw new Error(`runtime.render_failed: asset ${assetId} ausente do boot`);
-  return asset.url;
+  return asset;
+}
+
+/** URL of an asset referenced by an asset prop. */
+export function useAssetUrl(assetId: string): string {
+  return useAsset(assetId).url;
 }

@@ -15,10 +15,12 @@ export interface ChipViewProps {
   opacity: number;
   dy: number;
   mark?: TextMark;
+  /** Letter spacing in em; the default is the v1 face (see ChipFace in chip.ts). */
+  tracking?: number;
 }
 
 /** Dot + uppercase spaced text in a pill, anchored at (x, y) by `align`. */
-export function ChipView({ text, x, y, align, size, dotColor, background, textColor, fontFamily, opacity, dy, mark }: ChipViewProps) {
+export function ChipView({ text, x, y, align, size, dotColor, background, textColor, fontFamily, opacity, dy, mark, tracking = 0.16 }: ChipViewProps) {
   const dot = Math.round(size * 0.42);
   return (
     <div
@@ -46,10 +48,10 @@ export function ChipView({ text, x, y, align, size, dotColor, background, textCo
           fontSize: size,
           fontWeight: 700,
           lineHeight: 1,
-          letterSpacing: '0.16em',
+          letterSpacing: `${tracking}em`,
           fontVariantNumeric: 'tabular-nums',
           // Tracking adds space after the last glyph too; pull it back so the pill stays symmetric.
-          marginRight: '-0.16em',
+          marginRight: `-${tracking}em`,
         }}
       >
         {chipText(text)}

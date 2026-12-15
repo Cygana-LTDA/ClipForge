@@ -14,7 +14,8 @@ export const leaderLineEntry = defineEntry({
   description: 'Rótulo curto em caixa alta espaçada ligado por uma linha-guia a um ponto da imagem.',
   category: 'label',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 24, maxLines: 1, label: 'Texto', description: 'Mostrado em caixa alta.' },
     anchorX: { type: 'integer', required: true, min: 0, max: 1080, label: 'Ponto rotulado (x)' },

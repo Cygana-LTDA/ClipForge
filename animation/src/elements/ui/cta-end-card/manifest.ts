@@ -1,0 +1,40 @@
+import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+
+/**
+ * `ui.cta-end-card` v1 (CTAEndCard): the closing call to action of the pt-BR
+ * curiosity references, "COMENTA X" with a hand pointing down (the 👇 of the
+ * references). The hand is our own SVG: an emoji would come from a system
+ * font, which differs per machine and is never loaded by the brand kit.
+ * The card pops in with the brand spring and the hand bobs; both are pure
+ * functions of the layer frame.
+ */
+export const ctaEndCardEntry = defineEntry({
+  id: 'ui.cta-end-card',
+  version: 1,
+  name: 'Card final de CTA',
+  description: 'Card de chamada final "COMENTA X" com a mãozinha apontando para baixo (SVG próprio) e entrada em mola.',
+  category: 'ui',
+  durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  props: {
+    word: { type: 'text', required: true, maxChars: 16, maxLines: 1, label: 'Palavra a comentar', description: 'A palavra que o público deve comentar (mostrada em caixa alta).' },
+    prefix: { type: 'text', required: false, default: 'Comenta', maxChars: 14, maxLines: 1, label: 'Verbo' },
+    x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Centro horizontal' },
+    y: { type: 'integer', required: false, default: 1150, min: 0, max: 1920, label: 'Centro vertical' },
+    size: { type: 'integer', required: false, default: 72, min: 40, max: 140, label: 'Tamanho da palavra' },
+    background: { type: 'color', required: false, default: '#FFD60A', label: 'Fundo do card' },
+    textColor: { type: 'color', required: false, default: '#000000', label: 'Cor do texto e da mão' },
+  },
+});
+
+export interface CtaEndCardProps {
+  word: string;
+  prefix: string;
+  x: number;
+  y: number;
+  size: number;
+  background: string;
+  textColor: string;
+}

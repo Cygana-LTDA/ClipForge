@@ -1,0 +1,264 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "area-br",
+      "label": "Brasil — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          8515770
+        ],
+        [
+          2020,
+          8515770
+        ],
+        [
+          2021,
+          8515770
+        ],
+        [
+          2022,
+          8510420
+        ],
+        [
+          2023,
+          8510420
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    },
+    {
+      "id": "area-pt",
+      "label": "Portugal — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          92230
+        ],
+        [
+          2020,
+          92230
+        ],
+        [
+          2021,
+          92230
+        ],
+        [
+          2022,
+          92230
+        ],
+        [
+          2023,
+          92230
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    },
+    {
+      "id": "area-de",
+      "label": "Alemanha — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          357580
+        ],
+        [
+          2020,
+          357590
+        ],
+        [
+          2021,
+          357590
+        ],
+        [
+          2022,
+          357600
+        ],
+        [
+          2023,
+          357680
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "3a950000-0000-4000-8000-000000000001",
+      "name": "A = B × N",
+      "kind": "template",
+      "template": {
+        "id": "maps.compare",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 240
+      },
+      "props": {
+        "comparisons": [
+          {
+            "a": "BR",
+            "b": "PT",
+            "aData": "area-br",
+            "bData": "area-pt",
+            "subtitle": "Brasil vs. Portugal",
+            "seed": "br-pt"
+          },
+          {
+            "a": "BR",
+            "b": "DE",
+            "aData": "area-br",
+            "bData": "area-de",
+            "icon": "shape",
+            "subtitle": "Brasil vs. Alemanha",
+            "seed": "br-de"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3a950000-0000-4000-8000-000000000002",
+      "name": "Escala real",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "3a95b000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "3a95b000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "data.scale-compare",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "items": [
+              {
+                "code": "PT",
+                "label": "Portugal"
+              },
+              {
+                "code": "BR",
+                "label": "Brasil",
+                "color": "#3DDC84"
+              },
+              {
+                "code": "RU",
+                "label": "Rússia",
+                "color": "#5AA9FF"
+              }
+            ],
+            "holdFrames": 15,
+            "pullFrames": 75
+          }
+        }
+      ]
+    },
+    {
+      "id": "3a950000-0000-4000-8000-000000000003",
+      "name": "Mapa e bandeira",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "3a95b000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "3a95b000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "map.reveal",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "highlights": [
+              {
+                "code": "BR"
+              },
+              {
+                "code": "PT"
+              },
+              {
+                "code": "RU",
+                "color": "#5AA9FF"
+              }
+            ],
+            "mode": "draw",
+            "top": 560,
+            "bottom": 1300
+          }
+        },
+        {
+          "id": "3a95b000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "map.flag-fill",
+            "version": 1
+          },
+          "startFrame": 45,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "code": "BR",
+            "revealFrames": 24
+          }
+        }
+      ]
+    }
+  ]
+}

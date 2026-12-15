@@ -12,7 +12,8 @@ import type { ManifestBrand } from '@clipforge/animation'
  */
 
 // Keys are relative to this file; the manifest `file` is relative to the repo root.
-const kitFonts = import.meta.glob('../../../skills/*/brands/*/fonts/*.{ttf,otf,woff,woff2}', {
+// The second pattern is the engine's own fonts (Caveat, JetBrains Mono: animation/fonts/<family>/).
+const kitFonts = import.meta.glob(['../../../skills/*/brands/*/fonts/*.{ttf,otf,woff,woff2}', '../../../animation/fonts/*/*.{ttf,otf,woff,woff2}'], {
   query: '?url',
   import: 'default',
 }) as Record<string, () => Promise<string>>
@@ -33,7 +34,7 @@ function loadFace(font: ManifestBrand['fonts'][number]): Promise<void> {
   if (existing) return existing
   const task = (async () => {
     const loader = kitFonts[repoPrefix + font.file]
-    if (!loader) throw new Error('runtime.font_load_failed: ' + font.file + ' não está entre as fontes dos kits que o Studio empacota (skills/*/brands/*/fonts).')
+    if (!loader) throw new Error('runtime.font_load_failed: ' + font.file + ' não está entre as fontes que o Studio empacota (skills/*/brands/*/fonts e animation/fonts).')
     const response = await fetch(await loader())
     if (!response.ok) throw new Error('runtime.font_load_failed: ' + font.file + ' respondeu ' + response.status + '.')
     const bytes = await response.arrayBuffer()

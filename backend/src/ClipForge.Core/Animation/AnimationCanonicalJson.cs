@@ -350,7 +350,8 @@ public static class AnimationCanonicalJson
     {
         w.BeginObject();
         w.Name("contract").String(AnimationRenderInput.ContractName);
-        w.Name("version").Int(AnimationRenderInput.CurrentVersion);
+        // v3 only for an overlay render: every other input keeps the v2 bytes (fixtures in animation/fixtures/render-input).
+        w.Name("version").Int(input.ContractVersion);
         w.Name("jobId").Guid(input.JobId);
         w.Name("projectId").Guid(input.ProjectId);
         w.Name("revisionId").Guid(input.RevisionId);
@@ -466,6 +467,14 @@ public static class AnimationCanonicalJson
             }
 
             w.EndArray();
+        }
+
+        if (input.Overlay is { } overlay)
+        {
+            w.Name("overlay").BeginObject()
+                .Name("startFrame").Int(overlay.StartFrame)
+                .Name("endFrame").Int(overlay.EndFrame)
+                .EndObject();
         }
 
         w.Name("encoder");

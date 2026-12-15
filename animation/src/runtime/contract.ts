@@ -20,15 +20,47 @@ export interface BootFont {
   style: 'normal' | 'italic';
 }
 
+/**
+ * A video asset pre-extracted into one image per frame (F5, `media.video`).
+ * The runtime never decodes video inside Chromium (docs/motor-animacao.md §3):
+ * the host extracts the frames with FFmpeg BEFORE the first seek and the
+ * element only shows the image of the current frame. Frame i is the source at
+ * i / fps seconds from the start of the video. Only the indexes the
+ * composition shows are extracted (the range rule of
+ * animation/render/lib/video-frames.mjs and ClipForge.Core AnimationVideoFrames).
+ */
+export interface BootVideoFrames {
+  /** URL template with one `%06d` token, replaced by the zero-padded ABSOLUTE frame index (0-based). */
+  urlPattern: string;
+  /**
+   * The video's exact frame count at `fps` when the extraction reached its end
+   * (loop wraps and hold use it); otherwise a lower bound no index the
+   * composition asks for reaches. Not the number of files.
+   */
+  count: number;
+  fps: number;
+}
+
 export interface BootAsset {
   kind: 'image' | 'video' | 'audio';
   url: string;
+  /**
+   * Only on `video` assets the composition shows, set by the host: the renderer extracts them itself; the Studio
+   * Player gets them from the API (POST /api/animation/projects/{id}/player-assets).
+   */
+  frames?: BootVideoFrames;
 }
 
 export interface ClipforgeBoot {
   composition: ResolvedComposition;
   fonts: BootFont[];
   assets: Record<string, BootAsset>;
+  /**
+   * Overlay mode only (render-input v3, profile `overlay`): the page and the
+   * composition root are left transparent instead of the brand's `bg`, so the
+   * captures keep alpha. Absent in every other boot.
+   */
+  background?: 'transparent';
 }
 
 export interface ClipforgeRuntime {

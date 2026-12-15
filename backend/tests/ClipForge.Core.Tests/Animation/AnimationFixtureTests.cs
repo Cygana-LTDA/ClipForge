@@ -83,6 +83,7 @@ public sealed class AnimationFixtureTests
     [InlineData("delivery.json", "word-timed-narration.json")]
     [InlineData("draft.json", "over-90s-warning.json")]
     [InlineData("frame.json", "all-prop-types.json")]
+    [InlineData("overlay.json", "all-prop-types.json")]
     public void Render_input_examples_carry_the_composition_the_validator_resolves(string renderInputFile, string documentFile)
     {
         using var renderInput = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("render-input", renderInputFile)));
@@ -106,11 +107,15 @@ public sealed class AnimationFixtureTests
     [Theory]
     [InlineData("delivery.json")]
     [InlineData("draft.json")]
+    [InlineData("overlay.json")]
     public void Render_plan_matches_the_examples(string renderInputFile)
     {
         using var renderInput = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("render-input", renderInputFile)));
         var root = renderInput.RootElement;
-        var plan = AnimationRenderPlan.ForVideo(root.GetProperty("composition").GetProperty("durationFrames").GetInt32());
+        // overlay (v3): the plan of the frame range; the other video profiles plan the whole document.
+        var plan = root.TryGetProperty("overlay", out var range)
+            ? AnimationRenderPlan.ForRange(range.GetProperty("startFrame").GetInt32(), range.GetProperty("endFrame").GetInt32())
+            : AnimationRenderPlan.ForVideo(root.GetProperty("composition").GetProperty("durationFrames").GetInt32());
 
         Assert.Equal(PlanFrom(root.GetProperty("plan")), plan, new PlanComparer());
         Assert.Equal(CaptureFrom(root.GetProperty("capture")), AnimationRenderCapture.ForProfile(root.GetProperty("profile").GetString()!));
@@ -234,7 +239,13 @@ public sealed class AnimationFixtureTests
                     audio.GetProperty("mix").GetProperty("durationSeconds").GetDouble())),
             new AnimationRenderOutput(
                 OptionalString(output, "partialPath"), OptionalString(output, "finalPath"), OptionalString(output, "framesDir"),
-                output.GetProperty("frameHashesPath").GetString()!));
+                output.GetProperty("frameHashesPath").GetString()!))
+        {
+            // v3 only: the overlay frame range (the writer then emits version 3).
+            Overlay = root.TryGetProperty("overlay", out var overlay)
+                ? new AnimationRenderOverlay(overlay.GetProperty("startFrame").GetInt32(), overlay.GetProperty("endFrame").GetInt32())
+                : null,
+        };
     }
 
     private static AnimationRenderCapture CaptureFrom(JsonElement capture)

@@ -12,7 +12,7 @@ type TimeBase = { numerator: number; denominator: number }
 type SourceStream = { index: number; kind: AvKind; timeBase: TimeBase; sampleRate: number | null }
 type SourceRange = { streamIndex: number; startPts: number; endPts: number }
 export type AvKind = 'video' | 'audio'
-export type TrackKind = AvKind | 'captions' | 'titles'
+export type TrackKind = AvKind | 'captions' | 'titles' | 'graphics'
 export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null; assetId?: string }
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
 type Fade = { inFrames: number; outFrames: number }
@@ -58,11 +58,25 @@ export type BrollAsset = {
 export type BrollPlacement = { id: string; startFrame: number; endFrame: number; asset: BrollAsset }
 export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; startFrame: number; endFrame: number; creditsConfirmed: true }
   | { op: 'delete-broll'; id: string }
+/** Graphics track of clipforge.sequence-document v5: animation overlays (RGBA MOV) composed above video and B-roll. */
+export const graphicsTrackId = 'graphics:overlay'
+export type GraphicsItem = {
+  id: string; animationProjectId: string; animationRevisionId: string; documentSha256: string
+  /** Animation frames [fromFrame, toFrame) shown 1:1 at sequence frames [startFrame, endFrame). */
+  fromFrame: number; toFrame: number; startFrame: number; endFrame: number
+  overlay: { renderJobId: string; sha256: string; bytes: number }
+  opacity?: number
+}
+export type GraphicsOperation = {
+  op: 'put-graphics'; id: string; animationProjectId: string; animationRevisionId: string
+  fromFrame: number; toFrame: number; startFrame: number; opacity?: number
+} | { op: 'delete-graphics'; id: string }
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { fileName: string; sha256: string; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[] }
   broll?: { baseVersion: number; items: BrollPlacement[] }
+  graphics?: { baseVersion: number; items: GraphicsItem[] }
 }
 export type SequenceRevision = { revision: RevisionInfo; document: SequenceDocument }
 export type ZoomPreset = 'in' | 'out' | 'punch-in' | 'progressive'
@@ -97,6 +111,7 @@ export type Operation =
   | { op: 'finish-text'; segmentId: string; settings: TextFinish | null }
   | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
   | BrollOperation
+  | GraphicsOperation
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
@@ -107,9 +122,11 @@ export type AssemblyResult = {
   captionPreviews?: CaptionPreview[]
 }
 
-export const trackLabels: Record<TrackKind, string> = { video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos' }
+export const trackLabels: Record<TrackKind, string> = {
+  video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos', graphics: 'Gráficos',
+}
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
-  id === brollTrackId ? 'B-roll' : document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]
+  id === brollTrackId ? 'B-roll' : id === graphicsTrackId ? 'Gráficos' : document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]
 
 export function readCaptionLayout(data: FormData, segmentId: string, cueId: string): CaptionLayout {
   const placement = data.get('layoutPlacement')

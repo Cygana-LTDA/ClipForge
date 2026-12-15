@@ -56,6 +56,31 @@ export type ValidateResponse = {
 
 export type SaveResponse = { project: AnimationProject; revision: AnimationRevision; created: boolean }
 
+/** An asset of the project store (F5); `url` is the content route (relative, use apiUrl). */
+export type AnimationAsset = {
+  assetId: string
+  projectId: string
+  kind: 'image' | 'video' | 'audio'
+  fileName: string
+  mediaType: string
+  bytes: number
+  sha256: string
+  createdAt: string
+  video: { width: number; height: number; durationSeconds: number | null } | null
+  url: string
+}
+
+export type ImportAssetResponse = { asset: AnimationAsset; created: boolean }
+
+/**
+ * POST …/player-assets: the Player's boot assets for a document (relative URLs; `frames.urlPattern` keeps one
+ * `%06d` token). Video frames are extracted by the API with the renderer's rule and arguments.
+ */
+export type PlayerAssetsResponse = {
+  assets: Record<string, { kind: 'image' | 'video' | 'audio'; url: string; frames: { urlPattern: string; count: number; fps: number } | null }>
+  extractedFrames: number
+}
+
 export type RenderProfile = 'draft' | 'delivery'
 
 export type RenderProbe = {
@@ -163,7 +188,9 @@ export const animationApi = {
   environment: (signal?: AbortSignal) => json<EnvironmentReport>('/environment', { signal }),
   /** The manifest as served (bytes and text), so the Studio can compare it with its own catalog. */
   manifestText: async (signal?: AbortSignal) => (await send('/manifest', { signal })).text(),
-  validate: (text: string, signal?: AbortSignal) => json<ValidateResponse>('/validate?includeComposition=true', documentBody(text, signal)),
+  /** With `projectId`, asset props are checked against that project's assets (as saving does). */
+  validate: (text: string, signal?: AbortSignal, projectId?: string) =>
+    json<ValidateResponse>('/validate?includeComposition=true' + (projectId ? '&projectId=' + projectId : ''), documentBody(text, signal)),
   projects: (signal?: AbortSignal) => json<AnimationProject[]>('/projects', { signal }),
   createProject: (name: string) => json<AnimationProject>('/projects', jsonBody('POST', { name })),
   project: (id: string, signal?: AbortSignal) => json<ProjectDetail>('/projects/' + id, { signal }),
@@ -184,6 +211,31 @@ export const animationApi = {
   /** Long poll: returns when the status changes, the job ends or the timeout passes. */
   waitRender: (job: string, signal?: AbortSignal) => json<RenderStatus>('/renders/' + job + '/wait?timeoutSeconds=20', { signal }),
   cancelRender: (job: string) => json<RenderStatus>('/renders/' + job + '/cancel', { method: 'POST' }),
+  assets: (project: string, signal?: AbortSignal) => json<AnimationAsset[]>('/projects/' + project + '/assets', { signal }),
+  /** Boot assets of the Player for a document of the project, saved or not (it is validated with the project's context). */
+  playerAssets: (project: string, text: string, signal?: AbortSignal) =>
+    json<PlayerAssetsResponse>('/projects/' + project + '/player-assets', documentBody(text, signal)),
+  /**
+   * Imports a file as a project asset: the body is the file, the kind comes from its extension. XMLHttpRequest
+   * (not fetch) only because it reports upload progress; same local API, same error body.
+   */
+  importAsset: (project: string, file: File, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
+    new Promise<ImportAssetResponse>((resolve, reject) => {
+      const request = new XMLHttpRequest()
+      request.open('POST', base + '/projects/' + project + '/assets?fileName=' + encodeURIComponent(file.name))
+      request.responseType = 'text'
+      request.upload.onprogress = event => { if (event.lengthComputable) onProgress?.(event.loaded / event.total) }
+      request.onload = () => {
+        let body: unknown = {}
+        try { body = JSON.parse(request.responseText) } catch { /* the status alone is reported */ }
+        if (request.status >= 200 && request.status < 300) resolve(body as ImportAssetResponse)
+        else reject(new AnimationApiError(request.status, body as { code?: string; error?: string }))
+      }
+      request.onerror = () => reject(new AnimationApiError(0, { code: 'network.unreachable', error: 'A API local não respondeu em ' + apiRoot + '.' }))
+      request.onabort = () => reject(new DOMException('Importação cancelada.', 'AbortError'))
+      signal?.addEventListener('abort', () => request.abort(), { once: true })
+      request.send(file)
+    }),
   /** Layout lint of a saved revision; the API caches it per revision and environment. */
   lint: (project: string, revision: string, signal?: AbortSignal) =>
     json<LintReport>('/projects/' + project + '/revisions/' + revision + '/lint', { method: 'POST', signal }),

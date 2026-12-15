@@ -1,0 +1,67 @@
+import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useFrame } from '../../../runtime/frame-context.tsx';
+import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
+import { interpolate } from '../../../time/interpolate.ts';
+import { drawProgress } from '../draw.ts';
+import { toPathData } from '../path.ts';
+import { StrokeLayer } from '../StrokeLayer.tsx';
+import { iconDrawing } from './icons.ts';
+import type { IconDrawProps } from './manifest.ts';
+
+/** The label shows up over the last 25% of the draw. */
+export const LABEL_FROM = 0.75;
+
+export function IconDrawView({
+  props,
+  color,
+  fontFamily,
+  progress,
+  mark,
+}: {
+  props: Omit<IconDrawProps, 'color' | 'drawFrames'>;
+  color: string;
+  fontFamily: string;
+  progress: number;
+  mark?: TextMark;
+}) {
+  const drawing = iconDrawing(props, progress);
+  const labelOpacity = interpolate(progress, [LABEL_FROM, 1], [0, 1]);
+  return (
+    <>
+      <StrokeLayer paths={[{ d: toPathData(drawing.strokes), color, width: props.strokeWidth }]} />
+      {props.label !== undefined && labelOpacity > 0 && (
+        <div
+          {...textMark(mark)}
+          style={{
+            position: 'absolute',
+            left: props.x + props.size / 2,
+            top: props.y + props.size + 10,
+            transform: 'translateX(-50%)',
+            color,
+            fontFamily,
+            fontSize: props.labelSize,
+            fontWeight: 600,
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            opacity: labelOpacity,
+          }}
+        >
+          {props.label}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** diagram.icon-draw v1. */
+export function IconDraw({ props }: { props: IconDrawProps }) {
+  return (
+    <IconDrawView
+      props={props}
+      color={useColor(props.color)}
+      fontFamily={useFontFamily(props.font)}
+      progress={drawProgress(useFrame(), props.drawFrames)}
+      mark={{ prop: '/label', maxLines: 1 }}
+    />
+  );
+}

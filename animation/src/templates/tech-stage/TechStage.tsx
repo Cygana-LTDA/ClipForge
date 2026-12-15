@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ContainerCaption } from '../../elements/text/caption/Caption.tsx';
-import { chipEntrance } from '../../elements/label/chip/chip.ts';
+import { CHIP_FACE_V1, CHIP_FACE_V2, chipEntrance, type ChipFace } from '../../elements/label/chip/chip.ts';
 import { ChipView } from '../../elements/label/chip/ChipView.tsx';
 import { leaderProgress } from '../../elements/label/leader-line/geometry.ts';
 import { LeaderLineView } from '../../elements/label/leader-line/LeaderLineView.tsx';
@@ -31,12 +31,13 @@ import {
 } from './layout.ts';
 import type { TechStageDevice, TechStageProps } from './manifest.ts';
 
-function DeviceStage({ devices, labelStyle, frame }: { devices: TechStageDevice[]; labelStyle: 'leader' | 'chip'; frame: number }) {
+function DeviceStage({ devices, labelStyle, frame, chipFace }: { devices: TechStageDevice[]; labelStyle: 'leader' | 'chip'; frame: number; chipFace: ChipFace }) {
   const fg = useColor('fg');
   const chipBackground = useColor('#1C1C1C');
   const accent = useColor('accent');
   const frameColor = useColor('#202020');
   const family = useFontFamily('display');
+  const chipFamily = useFontFamily(chipFace.font);
   const widths = deviceWidths(devices.map((d) => d.kind));
   const centers = deviceCenters(widths);
   return (
@@ -83,7 +84,8 @@ function DeviceStage({ devices, labelStyle, frame }: { devices: TechStageDevice[
               dotColor={accent}
               background={chipBackground}
               textColor={fg}
-              fontFamily={family}
+              fontFamily={chipFamily}
+              tracking={chipFace.tracking}
               opacity={entrance.opacity}
               dy={entrance.dy}
               mark={mark}
@@ -118,8 +120,7 @@ function ScreenColor({ value, children }: { value: string; children: (color: str
   return <>{children(useColor(value))}</>;
 }
 
-/** tech-stage.scene v1 ("Palco preto tech"). */
-export function TechStage({ props }: { props: TechStageProps }) {
+function Stage({ props, chipFace }: { props: TechStageProps; chipFace: ChipFace }) {
   const frame = useFrame();
   const background = useColor(props.background);
   const accent = useColor(props.accent);
@@ -129,7 +130,7 @@ export function TechStage({ props }: { props: TechStageProps }) {
   const display = useFontFamily('display');
   return (
     <div style={{ position: 'absolute', inset: 0, background }}>
-      {props.stage === 'devices' && props.devices && <DeviceStage devices={props.devices} labelStyle={props.labelStyle} frame={frame} />}
+      {props.stage === 'devices' && props.devices && <DeviceStage devices={props.devices} labelStyle={props.labelStyle} frame={frame} chipFace={chipFace} />}
       {props.stage === 'table' && props.table && (
         <SpecTableView {...props.table} top={TABLE_TOP} frame={frame} accent={accent} text={fg} muted={muted} rule="#2A2A2A" fontFamily={display} base="/table" />
       )}
@@ -142,4 +143,14 @@ export function TechStage({ props }: { props: TechStageProps }) {
       )}
     </div>
   );
+}
+
+/** tech-stage.scene v1 ("Palco preto tech", F4): chip labels in label.chip v1's face. Frames unchanged since F4. */
+export function TechStage({ props }: { props: TechStageProps }) {
+  return <Stage props={props} chipFace={CHIP_FACE_V1} />;
+}
+
+/** tech-stage.scene v2 (F5): the same scene with chip labels in JetBrains Mono (label.chip v2's face). */
+export function TechStageV2({ props }: { props: TechStageProps }) {
+  return <Stage props={props} chipFace={CHIP_FACE_V2} />;
 }

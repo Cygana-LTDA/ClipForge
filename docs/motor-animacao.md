@@ -28,7 +28,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 | F2 — Primeira peça: DataSound | em andamento — parte 2 pronta (áudio v2, Sonify, mix, lint de layout); faltam dados reais revisados e a aprovação da peça pelo usuário | Parte 1 (11/12/2026): elementos de dados, `text.pill`, `text.number-badge`, `label.source-footnote`, `texture.grain` e os templates `data-sound.metric`/`data-sound.sequence`, com demo de dados placeholder. Parte 2 (11/12/2026): documento v2 com `audio.music`/`audio.sonify`, mix na API (−14 LUFS), render-input v2, lint de layout com portão da entrega e lint no Studio |
 | F3 — Studio | concluída | 11/12/2026: página `/animation` com projetos, revisões, cenas, formulário gerado do manifesto, Player, paridade, validação e render; fluxo completo testado ao vivo; `npm run build` e `npm run lint` limpos |
 | F4 — Voz e legendas | em andamento — implementação concluída e validada; falta a aprovação do usuário da peça com narração real (`artifacts\animation-f4\tech-stage-ptbr.mp4`) | 11/12/2026: narração multimotor (Kokoro, Qwen3-TTS, VoxCPM2), transcrição automática da narração, pt-BR de ponta a ponta, legenda em 4 modos, elementos tech e template Palco preto tech; peça de demonstração com a narração pt-BR real (clone no VoxCPM2), mais uma versão com a legenda `punch` |
-| F5 — Biblioteca e modo overlay | não iniciada | depende de F2 e F4 |
+| F5 — Biblioteca e modo overlay | em revisão — implementação concluída e validada; as peças com B-roll e narração reais estão em `artifacts\animation-f5\pieces\` e esperam a aprovação do usuário | 14/12/2026: templates Lousa dev, Pill na palavra-chave, Curiosidade pt-BR, Mapas (`maps.compare`, `maps.timeline`) e as estruturas narrativas `story.*`; elementos de diagrama, mídia, mapa e UI; store de assets do projeto e quadros de vídeo no Player; modo overlay (sequência v5, render-input v3, MOV de PNG); chips em JetBrains Mono (`label.chip` v2, `tech-stage.scene` v2); validação de quadros da cena e aviso estático do lápis da Lousa. Exemplos com B-roll e números de demonstração; falta a peça de cada template com B-roll e narração reais aprovada pelo usuário |
 | F6 — Autoria com Claude | não iniciada | depende de F5 |
 | F7 — Extras | não iniciada | sob demanda |
 
@@ -179,9 +179,26 @@ o documento.
 ### 6.2. Pacote `animation/` (raiz do repositório)
 
 Pacote TypeScript + React com `package.json` próprio, versões exatas e lockfile.
-A única dependência de runtime padrão é React. O frontend importa os
-componentes por caminho ou alias do Vite; o renderer carrega o runtime
-empacotado.
+O frontend importa os componentes por caminho ou alias do Vite; o renderer
+carrega o runtime empacotado. Nada é acessado pela rede durante o render: tudo
+entra no bundle ou vem de arquivo local.
+
+Dependências de runtime (versões exatas em `animation/package.json`; licenças e
+avisos em `animation/THIRD_PARTY_NOTICES.md`):
+
+| Pacote | Versão | Licença | Uso |
+|---|---|---|---|
+| `react`, `react-dom` | 19.3.1 | MIT | Componentes e render dos quadros |
+| `d3-geo` | 3.1.2 | ISC | Projeções dos elementos de mapa (F5); traz `d3-array` 3.2.5 e `internmap` 2.0.3 (ISC) |
+| `topojson-client` | 3.1.0 | ISC | Decodifica o atlas e une territórios (`topojson.merge`) |
+| `world-atlas` | 2.0.2 | ISC (dados Natural Earth, domínio público) | Atlas 110m dos países |
+| `flag-icons` | 7.8.0 | MIT | Bandeiras SVG (só as de até 24 KB entram no bundle, gerado por `npm run build:map-data`) |
+
+Fontes locais da marca, fora do npm: Exo 2 do kit Pixel (`display`, `body`),
+**Caveat** 2.000 (`hand`, OFL, Lousa dev) e **JetBrains Mono** 2.304 (`mono`,
+OFL: terminal, código, bits e chips), em `animation/fonts/<família>/` com o
+`OFL.txt`; origem, versão e SHA-256 em
+`skills/clipforge-animation-engine/references/elements-diagram.md`.
 
 Módulos, com dependência só para baixo:
 
@@ -490,7 +507,7 @@ mínima bloqueia. Ajuste os números na F2 com prévias reais.
 |---|---|---|---|
 | Rascunho | 720×1280 (mesmo layout, escala 2/3), 30 fps constante | `h264_amf -quality quality -rc vbr_peak` com ~12–16 Mbps, ou `libx264 -preset veryfast -crf 23` | AAC 128 kbps, 48 kHz |
 | Entrega | 1080×1920, 30 fps constante | `h264_amf -usage transcoding -quality quality -rc vbr_peak` com GOP de 30 quadros e `-maxrate 16M` (bitrate final na F1; decisão da F0). Alternativa e caminho sem GPU AMD: `libx264 -preset slow -crf 18 -profile:v high -pix_fmt yuv420p -maxrate 16M -bufsize 32M -g 30 -keyint_min 30 -sc_threshold 0 -bf 2 -movflags +faststart`, com tags BT.709 | AAC-LC 48 kHz estéreo, 320–384 kbps |
-| Overlay (F5) | 1080×1920 com alpha | Sequência PNG ou ProRes 4444, só nos trechos com gráfico | sem áudio |
+| Overlay (F5) | 1080×1920 com alpha | MOV de PNG RGBA (`-c:v copy`, escolhido por medição contra ProRes 4444), só no trecho com gráfico | sem áudio |
 
 O ProRes 4444 ocupa cerca de 1 a 1,5 GB por 30 s (estimativa). WebM com alpha
 (VP9) é lento demais e fica descartado.
@@ -995,6 +1012,15 @@ Acrescente as decisões das fases aqui, com data.
 | 11/12/2026 | Palavra de duração zero do Whisper (início = fim) ocupa um quadro nos dois validadores (fim = max(teto, início + 1)); na legenda, blocos que entrariam no mesmo quadro se juntam mesmo passando do limite do modo, para nenhuma palavra sumir. Fixtures compartilhadas `narration-zero-length` | F4 fechamento |
 | 11/12/2026 | Lint de layout: a escala desenhada de um elemento ignora a diferença de até 0,5 px do arredondamento do `offsetHeight` (uma borda de 3 px medida como 2,99 px dava `lint.stroke.too_thin` falso no SelectionBox da legenda) | F4 fechamento |
 | 14/12/2026 | F5: o usuário autorizou baixar a fonte manuscrita **Caveat** (OFL) para a Lousa dev, a **JetBrains Mono** (OFL) para chips, rótulos e terminal, e, para Mapas, `d3-geo` e `topojson-client` (ISC), `world-atlas` (Natural Earth, domínio público) e as bandeiras SVG do `flag-icons` (MIT). Tudo fica local; nada é acessado durante o render | Usuário |
+| 14/12/2026 | F5: templates feitos sob demanda, um por vez, e a meta de qualidade é a das referências analisadas (§7 e §13); cada template só fecha com a peça aprovada pelo usuário | Usuário |
+| 14/12/2026 | Fontes da F5 instaladas: Caveat 2.000 (token `hand`) e JetBrains Mono 2.304 (token `mono`) como TTF variável em `animation/fonts/`, depois de `display` e `body` na marca Pixel; o Studio e o harness dourado carregam todas as fontes da marca | F5 Lousa dev |
+| 14/12/2026 | Mapas: pacotes `d3-geo` 3.1.2, `topojson-client` 3.1.0, `world-atlas` 2.0.2 (o pacote é ISC; os dados são Natural Earth, domínio público) e `flag-icons` 7.8.0, com versões exatas; atlas 110m (não o 50m), só bandeiras de até 24 KB (14 com brasão ficam fora, entre elas Espanha e México); países como uniões de países atuais, sem fronteiras históricas. Números dos exemplos com fonte (World Bank `AG.SRF.TOTL.K2`, página "EU countries") | F5 Mapas |
+| 14/12/2026 | Modo overlay: `clipforge.sequence-document` v5 (faixa `graphics:overlay` acima do B-roll, gravada só com item; retirar o último volta aos bytes da v1–v4) e `clipforge.animation-render-input` v3 (perfil `overlay`, trecho de quadros com fundo transparente; os outros perfis continuam v2). Formato **MOV de PNG** escolhido por medição (69 ms e 2,06 MB por 90 quadros, alpha exato) contra ProRes 4444 (1,8 s, 4,43 MB, alpha ±1). A cor do gráfico segue a do vídeo, como o B-roll | F5 overlay |
+| 14/12/2026 | Overlay **sem áudio** (revisão com narração, música ou Sonify é recusada): decisão conservadora; levar o áudio da animação à mixagem da sequência fica pendente de regra do usuário | F5 overlay (pendente do usuário) |
+| 14/12/2026 | Chips em **JetBrains Mono**: `label.chip` v2 e `tech-stage.scene` v2 (token `mono`, espaçamento 0,04 em); as v1 continuam no catálogo com os mesmos quadros; os templates novos da F5 já nascem com o chip mono | Usuário; F5 fechamento |
+| 14/12/2026 | Store de assets do projeto de animação na API (importação idempotente por SHA-256) e quadros de vídeo extraídos só no intervalo que a composição mostra, iguais no Player e no render, até 10 800 por render; sai o teto de 30 s | F5 fechamento |
+| 14/12/2026 | Erro de validação `template.frame_beyond_scene` nos dois validadores (quadro de entrada, revelação ou carimbo depois do fim da cena) e aviso estático `template.dev_board.pen_over_text` (lápis sobre texto), calculado pelo pacote `animation/` no Studio e no lint, fora dos validadores porque depende da geometria dos traços | Usuário; F5 fechamento |
+| 14/12/2026 | `constraints.alpha: true` em todo elemento que só desenha as próprias formas (`text.*`, `label.*`, `diagram.*`, `map.*`, `data.*`, `ui.*`); templates, `basic.*`, `texture.grain` e `media.*` continuam sem alpha | F5 fechamento |
 | 11/12/2026 | Contratos v1 fechados: `clipforge.animation-document`, `clipforge.animation-manifest` e `clipforge.animation-render-input`, com catálogo de erros comum ao C# e ao TS (`docs/index.html#motor-animacao`) | F1 |
 | 11/12/2026 | Limites do documento: até 120 cenas, 32 camadas por cena, 32 séries de 2 a 2000 pontos, 2 MiB; acima de 5400 quadros (180 s) é erro e acima de 2700 (90 s) é aviso | F1 |
 | 11/12/2026 | Texto mínimo de 24 px e traço mínimo de 3 px em 1080×1920 (bloqueiam); contraste e flash ficam para a F2 | F1 |
@@ -1015,13 +1041,17 @@ Acrescente as decisões das fases aqui, com data.
 
 ## 12. Pendências
 
-- **Voz pt-BR:** de quem é a voz clonada (com consentimento e licença) ou se
-  ela será desenhada por descrição. Decidir na F0.
-- **Dados:** o fluxo de origem dos dados do DataSound (por exemplo, pacote de
-  pesquisa com fontes) e como o usuário confere os números antes do render.
-  Decidir na F2.
-- **Métricas e pesquisa da biblioteca:** na F5, revisar com o usuário as métricas do DataSound (incluindo se a mortalidade infantil entra), ampliar a base de dados com fonte e definir termos de pesquisa melhores para achar mais referências e templates.
-- **Fonte manuscrita:** decidido em 14/12/2026: Caveat (OFL).
+- **Aprovação das peças:** F2 (DataSound com dados reais), F4
+  (`artifacts\animation-f4\`) e F5 (`artifacts\animation-f5\pieces\`, uma peça
+  por template com B-roll e narração reais) esperam a aprovação do usuário.
+- **Métricas do DataSound:** revisar com o usuário as métricas reais propostas
+  (incluindo se a mortalidade infantil entra) e o layout padrão (`reference` ×
+  `safe`). Novos templates são feitos sob demanda, conforme as histórias reais.
+- **Overlay com áudio:** hoje o perfil `overlay` recusa revisões com narração,
+  música ou Sonify; levar esse áudio à mixagem da sequência pede uma regra do
+  usuário (somar, ducking, quem manda no tempo).
+- **Anotações da Lousa:** decidir se `circle`/`underline`/`scribble` que
+  contornam texto de propósito ficam fora do aviso `pen_over_text`.
 - **Sonify:** confirmar ouvindo os vídeos de referência e a demo
   (`animation/examples/data-sound-demo-sonify.json`) se o tom acompanha o
   valor; o mapeamento atual é provisório. Decidir na F2.

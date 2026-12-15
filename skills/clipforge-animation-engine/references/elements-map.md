@@ -1,0 +1,155 @@
+# Elementos de mapa (`map.*`, `data.sprite-swarm`, `data.scale-compare`)
+
+Elementos P2 de dados da F5 (`docs/motor-animacao.md` §8.2: MapReveal,
+FlagFill, TerritoryMorph, SpriteSwarm e ScaleCompare). Código em
+`animation/src/elements/map/`. Os templates que os usam estão em
+[`template-maps.md`](template-maps.md).
+
+## Países: código ISO alpha-2
+
+Todo país é um código **ISO 3166-1 alpha-2** em maiúsculas (`"BR"`, `"PT"`,
+`"DE"`), o mesmo das bandeiras. A prop é um `text` de exatamente 2 letras: os
+dois validadores (TS e C#) só conferem o tamanho, porque o manifesto não tem
+tipo "país" e um `enum` vai até 64 valores. **O runtime recusa um código que
+não existe no atlas** (`runtime.render_failed: país "MT" ausente do atlas
+110m`) em vez de desenhar um mapa vazio. Confira o código antes de renderizar:
+a lista está em `animation/src/elements/map/geo/countries.ts` (174 países).
+
+- O atlas é o Natural Earth **1:110m** (`world-atlas` `countries-110m`).
+  Países muito pequenos não existem nessa escala: Malta, Singapura, Andorra,
+  Mônaco, Liechtenstein, Bahrein, ilhas do Caribe e do Pacífico menores. Se o
+  roteiro precisar deles, diga isso na nota de fonte ou escolha outro recorte.
+- Kosovo, Chipre do Norte e Somalilândia aparecem como terra, mas não têm
+  código ISO no atlas e não podem ser destacados.
+- O território de um país inclui as partes ultramarinas (a França inclui a
+  Guiana Francesa). O **enquadramento** usa só o maior polígono de cada país
+  (o "continente"); o resto é desenhado e cortado pela borda.
+
+## Projeção fixa
+
+Cada elemento tem `projection`, fixa durante todo o elemento (nunca muda por
+quadro; o que anima é cor, opacidade, recorte e câmera):
+
+| Valor | Uso |
+|---|---|
+| `equal-earth` | Mapa-múndi ou regional com área real (padrão de `map.reveal` e `map.territory-morph`). |
+| `natural-earth` | Visual de mapa-múndi das referências; não preserva área exatamente. |
+| `mercator` | Mapa familiar da web. **Infla os polos**: não use para comparar tamanhos. |
+| `azimuthal-equal-area` | Centrado no foco, área real. Padrão de silhuetas de um país (`map.flag-fill`, `data.sprite-swarm`, `maps.*`). |
+
+`focus` (lista de códigos) enquadra o mapa no continente desses países; vazio
+ou ausente = mundo inteiro. A caixa (`left`, `top`, `right`, `bottom`, em px
+de 1080 × 1920) tem padrão 60, 480, 1020, 1380 (palco de 25–72%). Nos mapas
+com terra de fundo (`map.reveal`, `map.territory-morph`, `maps.timeline`), a
+terra vai até as bordas laterais do quadro e some num degradê de 56 px no topo
+e na base da caixa; com `focus`, os países enquadrados ficam fora desse
+degradê.
+
+## Elementos
+
+### `map.reveal` v1 — mapa com regiões destacadas
+
+| Prop | Padrão | Uso |
+|---|---|---|
+| `highlights` | — (1–64) | `{ code, color }`; cor padrão `accent`. Entram em sequência. |
+| `mode` | `fill` | `fill` = a cor aparece; `draw` = o contorno é desenhado (`stroke-dashoffset`) e depois preenchido. |
+| `startFrame`, `revealFrames`, `stagger` | 6, 18, 8 | Início do primeiro, duração de cada entrada, intervalo entre destaques. |
+| `projection`, `focus`, caixa | `equal-earth`, mundo, palco | Veja acima. |
+| `landColor`, `borderColor`, `borderWidth` | `#2E2E2E`, `#000000`, 3 | Fronteiras com no mínimo 3 px (o lint bloqueia traços mais finos). As fronteiras ficam por cima dos destaques, então vizinhos da mesma cor continuam separados. |
+
+### `map.flag-fill` v1 — país preenchido com a bandeira
+
+`code` (obrigatório), `reveal` (`wipe` da esquerda para a direita, `fade` ou
+`none`), `startFrame`, `revealFrames` (20), `silhouetteColor` (silhueta antes
+da bandeira), `outlineColor` (`fg`) e `outlineWidth` (4; 0 = sem contorno,
+senão no mínimo 3). A bandeira cobre o retângulo do país (`slice`), então as
+faixas mantêm a proporção.
+
+### `map.territory-morph` v1 — território que muda
+
+`keyframes` (2–24, cada um `{ codes: [...] }`, a união de países atuais). Os
+keyframes dividem a duração da camada em partes iguais (deixe cada um com
+1,5–3 s). Na troca, os países que entram aparecem e os que saem somem durante
+`transitionFrames` (12), e o contorno do território inteiro (fronteiras
+internas fundidas, `topojson.merge`) faz cross-fade. **Não é um morph de
+forma**: fronteiras históricas que cortam países atuais não podem ser
+desenhadas (precisariam de um tipo de dado GeoJSON no contrato do documento).
+O validador conta os códigos como palavras e pode avisar
+`text.reading_speed` numa camada curta com muitos países; é só aviso.
+
+### `data.sprite-swarm` v1 — N cópias enchendo uma área
+
+| Prop | Padrão | Uso |
+|---|---|---|
+| `count` | — (1–2000) | Quantas cópias. |
+| `icon` | `flag` | `flag` (bandeira de `iconCode`), `shape` (silhueta de `iconCode`), `dot`, `square`. `flag` e `shape` exigem `iconCode` (o runtime recusa sem ele). |
+| `region` | — | País a encher, projetado como o `map.flag-fill` (mesma caixa e projeção = alinhados). Sem `region`, enche a caixa. |
+| `order` | `sweep` | `sweep` enche de baixo para cima; `random` em ordem por semente. |
+| `seed`, `jitter`, `iconScale` | `swarm`, 0,12, 0,82 | Semente das posições, desalinhamento (fração do espaçamento) e tamanho do ícone na célula. |
+| `startFrame`, `fillFrames` | 0, 60 | O enxame cresce de 0 a `count` com ease-out; cada cópia entra com um pop. |
+| `showRegion`, `regionColor`, `color` | `true`, `#2E2E2E`, `accent` | Território por baixo; cor de `shape`/`dot`/`square`. |
+
+Posições: grade hexagonal com o **maior espaçamento que ainda põe `count`
+centros dentro da região**, desalinhamento por `random(seed)` e descarte das
+células sobrando por semente. Mesmo documento, mesmas posições; o quadro
+mostra um prefixo da lista, então não depende dos quadros anteriores.
+
+`icon: "shape"` com `region` usa a **escala real**: as silhuetas têm a mesma
+escala do território (24 Alemanhas dentro do Brasil têm o tamanho real da
+Alemanha; `iconScale` é ignorado). Bandeiras, pontos e quadrados são símbolos
+do tamanho da célula.
+
+### `data.scale-compare` v1 — comparação de tamanho com câmera
+
+`items` (2–5 `{ code, label, color }`). Cada país é projetado na mesma escala
+(azimutal de área igual centrada nele), lado a lado do menor para o maior. A
+câmera começa no menor (`startFraction` da caixa, 0,55), espera
+`holdFrames` (20) e se afasta em `pullFrames` (60) até caber tudo, com zoom
+geométrico. Os rótulos (até 18 caracteres, caixa alta) aparecem só quando o
+país tem pelo menos 60 px na tela e está inteiro dentro da caixa. **Nenhum
+número aqui**: se o rótulo citar área, o número precisa vir de uma série com
+fonte (use o `maps.compare`).
+
+## Bandeiras
+
+Bandeiras do `flag-icons` 7.8.0 (MIT), 4:3, embutidas no bundle por
+`scripts/build-map-data.ts` (`src/elements/map/flags/flag-data.ts`, gerado e
+versionado). Só entram as bandeiras dos países do atlas com até 24 KB de SVG;
+**ficam de fora 14 bandeiras pesadas** (brasões): BO, BT, BZ, DO, EC, ES, FK,
+GT, HR, ME, MX, RS, SV, TM. Uma delas num documento falha com
+`runtime.render_failed: a bandeira de "ES" … ficou fora do bundle`. Para
+incluir uma, suba `FLAG_MAX_BYTES` ou crie uma lista de exceções no script,
+rode `npm run build:map-data` e informe o aumento do bundle.
+
+As bandeiras são desenhadas por `<symbol>`/`<use>` (uma definição, várias
+cópias). Traços finos dentro da arte de uma bandeira (detalhes de brasão) não
+são medidos pelo lint de layout, que ignora geometria dentro de `<symbol>`.
+
+## Determinismo
+
+- d3-geo e topojson-client são matemática pura (sem relógio, timers ou
+  aleatoriedade). O d3-array, dependência do d3-geo, deixa no bundle a
+  referência `shuffler(Math.random)` no topo do módulo; ela nunca é chamada
+  pelo código do motor.
+- Geometria memoizada só a partir das props (projeção, caixa, códigos).
+- `FullFrameSvg` acrescenta um `<rect>` invisível com `key` = quadro absoluto,
+  o que força o Chromium a rasterizar o quadro inteiro a cada quadro. Sem isso,
+  quando só parte do mapa mudava (uma cópia entrando, o contador), o raster
+  parcial antialiasava diferente as bordas estáticas cortadas pelo retângulo
+  sujo, e o mesmo quadro saía com hash diferente conforme a ordem dos seeks.
+  Todo desenho novo de mapa deve ficar dentro de `FullFrameSvg`.
+
+## Dados de terceiros
+
+| Pacote | Versão | Licença | Uso |
+|---|---|---|---|
+| `d3-geo` | 3.1.2 | ISC | Projeções e caminhos SVG |
+| `d3-array` (dependência) | 3.2.5 | ISC | Somas do d3-geo |
+| `internmap` (dependência) | 2.0.3 | ISC | Dependência do d3-array |
+| `topojson-client` | 3.1.0 | ISC | TopoJSON → GeoJSON, merge e mesh |
+| `commander` (dependência, só CLI) | 2.20.3 | MIT | Não entra no bundle |
+| `world-atlas` | 2.0.2 | ISC (pacote); dados Natural Earth em domínio público | `countries-110m.json` |
+| `flag-icons` | 7.8.0 | MIT | Bandeiras 4x3 |
+
+Avisos completos em `animation/THIRD_PARTY_NOTICES.md`. Nada é baixado
+durante o render: atlas e bandeiras estão dentro do `runtime.js`.

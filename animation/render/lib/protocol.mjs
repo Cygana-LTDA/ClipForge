@@ -9,7 +9,8 @@
 // protocol writes nothing more, even if a late callback tries to.
 
 export const EVENTS = Object.freeze(['started', 'phase', 'warning', 'result', 'error']);
-export const PHASES = Object.freeze(['capture', 'concat', 'mux']);
+// pack: the overlay profile packing its PNG captures into the MOV.
+export const PHASES = Object.freeze(['capture', 'concat', 'mux', 'pack']);
 
 export function progressLine(count) {
   if (!Number.isSafeInteger(count) || count < 0) throw new Error('Progresso inválido: ' + count);

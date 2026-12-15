@@ -192,7 +192,9 @@ function SequenceTimeline({ document, title, onInspectSource }: {
   const selectedStream = document.source.streams.find(stream => stream.index === selectedItem?.source?.streamIndex)
   const labels = new Map(document.segments.map(segment => [segment.id, segment.label]))
   const brollLabels = new Map(document.broll?.items.map(item => [item.id, item.asset.credit.title]))
-  const label = (item: TrackItem) => item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ?? ''
+  const graphicsLabels = new Map(document.graphics?.items.map(item => [item.id, `Animação ${item.fromFrame}–${item.toFrame}`]))
+  const label = (item: TrackItem) => item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ??
+    graphicsLabels.get(item.segmentId) ?? ''
 
   return <section className="sequence-timeline" aria-labelledby={titleId}>
     <header className="sequence-heading">

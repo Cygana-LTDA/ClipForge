@@ -128,14 +128,19 @@ public sealed partial class AnimationRendering
 
     /// <summary>
     /// SHA-256 (16 hex digits) of the lint rules that run outside the runtime bundle: <c>animation/src/lint/*.ts</c> and
-    /// the renderer's <c>lib/lint.mjs</c> and <c>lib/png.mjs</c>. Changing a threshold invalidates the cached results.
+    /// the renderer's <c>lib/lint.mjs</c> and <c>lib/png.mjs</c>, plus the static template checks the lint profile runs from
+    /// the sources (<c>animation/src/templates/static-checks.ts</c> and <c>dev-board/pen-check.ts</c>, F5; the step and
+    /// pencil geometry they reuse is in the runtime bundle, already in the key). Changing a threshold invalidates the
+    /// cached results.
     /// </summary>
     private string LintRulesKey()
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var folder = Path.Combine(tools.Root, "animation", "src", "lint");
         var files = (Directory.Exists(folder) ? Directory.GetFiles(folder, "*.ts") : [])
-            .Concat([Path.Combine(tools.RendererDirectory, "lib", "lint.mjs"), Path.Combine(tools.RendererDirectory, "lib", "png.mjs")])
+            .Concat([Path.Combine(tools.RendererDirectory, "lib", "lint.mjs"), Path.Combine(tools.RendererDirectory, "lib", "png.mjs"),
+                Path.Combine(tools.Root, "animation", "src", "templates", "static-checks.ts"),
+                Path.Combine(tools.Root, "animation", "src", "templates", "dev-board", "pen-check.ts")])
             .Where(File.Exists)
             .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal);
         foreach (var path in files)

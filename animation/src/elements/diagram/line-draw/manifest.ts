@@ -1,0 +1,49 @@
+import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import type { PropSchema } from '../../../manifest/types.ts';
+import type { LineStyle } from '../draw.ts';
+import { arrowField, drawFramesField, handField, lineStyleField, POINT_ITEM, seedField, strokeWidthField } from '../fields.ts';
+import type { ArrowMode } from '../line.ts';
+
+/** Fields of a drawn line, shared with the "Lousa dev" template (step kind `line`). */
+export const LINE_DRAW_FIELDS = {
+  points: { type: 'list', required: true, min: 2, max: 12, of: POINT_ITEM, label: 'Pontos', description: 'Polilinha: o traço passa pelos pontos na ordem.' },
+  color: { type: 'color', required: false, default: 'fg', label: 'Cor' },
+  strokeWidth: strokeWidthField(5),
+  style: lineStyleField,
+  arrow: arrowField,
+  hand: handField,
+  seed: seedField,
+  drawFrames: drawFramesField(24),
+} satisfies Record<string, PropSchema>;
+
+/**
+ * `diagram.line-draw` v1 (LineDraw, docs/motor-animacao.md 8.2): a polyline
+ * that draws itself from its first point to its last, solid, dashed or dotted,
+ * with an optional arrowhead that rides the tip. The progress is the geometry
+ * of the frame (see diagram/path.ts), so it works with dashes and any seek
+ * order. There is no equivalent element: `label.leader-line` is a straight
+ * label guide, `data.line-chart` is a chart.
+ */
+export const lineDrawEntry = defineEntry({
+  id: 'diagram.line-draw',
+  version: 1,
+  name: 'Traço que se desenha',
+  description: 'Linha ou polilinha que se desenha do primeiro ao último ponto, contínua, tracejada ou pontilhada, com ponta de seta opcional.',
+  category: 'diagram',
+  durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  props: LINE_DRAW_FIELDS,
+});
+
+export interface LineDrawProps {
+  points: { x: number; y: number }[];
+  color: string;
+  strokeWidth: number;
+  style: LineStyle;
+  arrow: ArrowMode;
+  hand: boolean;
+  seed: number;
+  drawFrames: number;
+}

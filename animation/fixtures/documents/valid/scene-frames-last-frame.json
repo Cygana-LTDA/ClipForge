@@ -1,0 +1,65 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Gancho",
+      "kind": "template",
+      "template": {
+        "id": "story.hook-reveal",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "hook": "Por que o céu é azul?",
+        "revealAt": 59
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Mito",
+      "kind": "template",
+      "template": {
+        "id": "story.myth-truth",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 46
+      },
+      "props": {
+        "claim": "Raio não cai duas vezes no mesmo lugar."
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Lousa",
+      "kind": "template",
+      "template": {
+        "id": "dev-board.scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "steps": [
+          {
+            "kind": "icon",
+            "from": 0
+          },
+          {
+            "kind": "text",
+            "from": 59
+          }
+        ]
+      }
+    }
+  ]
+}

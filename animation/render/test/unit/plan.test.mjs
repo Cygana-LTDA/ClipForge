@@ -57,3 +57,13 @@ test('plano coerente não tem issues; incoerências apontam o campo', () => {
 test('nome do arquivo de chunk', () => {
   assert.equal(chunkFileName(7), 'chunk-0007.mp4');
 });
+
+// Overlay (render-input v3): the same geometry shifted to the range [s, e).
+test('plano do overlay desloca os chunks para o trecho', () => {
+  assert.deepEqual(expectedPlan(120, { startFrame: 30 }), load('overlay').plan);
+  const plan = expectedPlan(1000, { startFrame: 100 });
+  assert.equal(plan.workers, 3);
+  assert.deepEqual(plan.chunks.map(chunk => [chunk.startFrame, chunk.endFrame, chunk.worker]), [[100, 400, 0], [400, 700, 1], [700, 1000, 2]]);
+  assert.deepEqual(videoPlanIssues(plan, 1000, '$.plan', 100), []);
+  assert.ok(videoPlanIssues(expectedPlan(1000), 1000, '$.plan', 100).length > 0);
+});

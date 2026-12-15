@@ -17,7 +17,9 @@ export const lineChartEntry = defineEntry({
     'Linha ou área desenhada da esquerda para a direita, tempo linear no x, ponto-cabeça brilhante, eixo Y fixo na série inteira (ou que reescala até o pico) e marcas de ano.',
   category: 'data',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     dataRef: { type: 'dataRef', required: true, label: 'Série' },
     color: { type: 'color', required: false, default: 'accent', label: 'Cor da linha' },

@@ -2,9 +2,9 @@ import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 
 /**
  * `label.chip` v1: colored dot + short uppercase, widely spaced text inside a
- * dark pill (the "status chip" of tech videos). The brand kit has no
- * monospaced font (fonts are never downloaded), so the chip uses the display
- * font with tabular figures and wide tracking.
+ * dark pill (the "status chip" of tech videos). When v1 was published the
+ * brand kit had no monospaced font, so it uses the display font with tabular
+ * figures and wide tracking; v2 (below) uses JetBrains Mono.
  */
 export const chipEntry = defineEntry({
   id: 'label.chip',
@@ -13,7 +13,8 @@ export const chipEntry = defineEntry({
   description: 'Ponto colorido e texto curto em caixa alta espaçada dentro de um pill escuro.',
   category: 'label',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 24, maxLines: 1, label: 'Texto', description: 'Mostrado em caixa alta.' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Âncora horizontal' },
@@ -25,6 +26,17 @@ export const chipEntry = defineEntry({
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor do texto' },
     enterFrames: { type: 'integer', required: false, default: 6, min: 0, max: 30, label: 'Quadros da entrada' },
   },
+});
+
+/**
+ * `label.chip` v2 (F5, approved by the user on 14/12/2026): same props, box and
+ * entrance as v1, text in the brand's `mono` token (JetBrains Mono) with
+ * lighter tracking. v1 stays in the catalog while revisions may use it.
+ */
+export const chipEntryV2 = defineEntry({
+  ...chipEntry,
+  version: 2,
+  description: 'Ponto colorido e texto curto em caixa alta, em JetBrains Mono, dentro de um pill escuro.',
 });
 
 export type ChipAlign = 'left' | 'center' | 'right';

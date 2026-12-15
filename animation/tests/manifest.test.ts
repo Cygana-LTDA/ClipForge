@@ -39,7 +39,22 @@ describe('manifest generation', () => {
     assert.equal(manifest.runtime.contractVersion, 1);
     assert.deepEqual(
       manifest.templates.map((t) => `${t.id}@${t.version}`),
-      ['basic.title-card@1', 'data-sound.metric@1', 'data-sound.sequence@1', 'tech-stage.scene@1'],
+      [
+        'basic.title-card@1',
+        'curiosity.scene@1',
+        'data-sound.metric@1',
+        'data-sound.sequence@1',
+        'dev-board.scene@1',
+        'keyword-pill.scene@1',
+        'maps.compare@1',
+        'maps.timeline@1',
+        'story.countdown@1',
+        'story.hook-reveal@1',
+        'story.myth-truth@1',
+        'story.rapid-facts@1',
+        'tech-stage.scene@1',
+        'tech-stage.scene@2',
+      ],
     );
   });
 

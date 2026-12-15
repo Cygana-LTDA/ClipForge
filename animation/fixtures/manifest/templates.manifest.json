@@ -1,0 +1,293 @@
+{
+  "contract": "clipforge.animation-manifest",
+  "version": 1,
+  "package": {
+    "name": "clipforge-animation",
+    "version": "0.1.0"
+  },
+  "runtime": {
+    "contractVersion": 1
+  },
+  "brands": [
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "colors": {
+        "bg": "#0A0A0A",
+        "fg": "#FFFFFF",
+        "accent": "#BE1622",
+        "muted": "#8A8A8A",
+        "accentHi": "#EB7B88",
+        "accentLight": "#F1A3AC",
+        "problem": "#0078D7",
+        "data.cyan": "#00E5FF"
+      },
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "story.hook-reveal",
+      "version": 1,
+      "name": "Gancho → Revelação (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 30,
+        "maxFrames": 1800
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "hook": {
+          "type": "text",
+          "required": true,
+          "maxChars": 48,
+          "maxLines": 3
+        },
+        "revealAt": {
+          "type": "integer",
+          "required": false,
+          "default": 60,
+          "min": 15,
+          "max": 900
+        }
+      }
+    },
+    {
+      "id": "story.myth-truth",
+      "version": 1,
+      "name": "Mito × Verdade (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 45,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "claim": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80,
+          "maxLines": 4
+        },
+        "stampAt": {
+          "type": "integer",
+          "required": false,
+          "default": 45,
+          "min": 10,
+          "max": 900
+        }
+      }
+    },
+    {
+      "id": "curiosity.scene",
+      "version": 1,
+      "name": "Curiosidade (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 30,
+        "maxFrames": 1800
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "titleBand": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "text": {
+              "type": "text",
+              "required": true,
+              "maxChars": 48,
+              "maxLines": 2
+            },
+            "at": {
+              "type": "integer",
+              "required": false,
+              "default": 0,
+              "min": 0,
+              "max": 5400
+            }
+          }
+        },
+        "labels": {
+          "type": "list",
+          "required": false,
+          "min": 0,
+          "max": 4,
+          "of": {
+            "type": "object",
+            "fields": {
+              "text": {
+                "type": "text",
+                "required": true,
+                "maxChars": 24,
+                "maxLines": 1
+              },
+              "at": {
+                "type": "integer",
+                "required": false,
+                "default": 0,
+                "min": 0,
+                "max": 5400
+              }
+            }
+          }
+        },
+        "arrows": {
+          "type": "list",
+          "required": false,
+          "min": 0,
+          "max": 4,
+          "of": {
+            "type": "object",
+            "fields": {
+              "at": {
+                "type": "integer",
+                "required": false,
+                "default": 0,
+                "min": 0,
+                "max": 5400
+              }
+            }
+          }
+        },
+        "speedBadge": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "at": {
+              "type": "integer",
+              "required": false,
+              "default": 0,
+              "min": 0,
+              "max": 5400
+            }
+          }
+        },
+        "cta": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "word": {
+              "type": "text",
+              "required": true,
+              "maxChars": 16,
+              "maxLines": 1
+            },
+            "at": {
+              "type": "integer",
+              "required": false,
+              "min": 0,
+              "max": 5400
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dev-board.scene",
+      "version": 1,
+      "name": "Lousa dev (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 30,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "steps": {
+          "type": "list",
+          "required": false,
+          "min": 1,
+          "max": 40,
+          "of": {
+            "type": "object",
+            "fields": {
+              "kind": {
+                "type": "enum",
+                "required": true,
+                "values": [
+                  "icon",
+                  "text"
+                ]
+              },
+              "from": {
+                "type": "integer",
+                "required": false,
+                "min": 0,
+                "max": 5400
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "elements": []
+}

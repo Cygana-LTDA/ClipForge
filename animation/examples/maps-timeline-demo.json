@@ -1,0 +1,316 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "3a960000-0000-4000-8000-000000000001",
+      "name": "Adesões à UE",
+      "kind": "template",
+      "template": {
+        "id": "maps.timeline",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 480
+      },
+      "props": {
+        "keyframes": [
+          {
+            "year": 1958,
+            "codes": [
+              "BE",
+              "DE",
+              "FR",
+              "IT",
+              "LU",
+              "NL"
+            ],
+            "label": "Tratado de Roma"
+          },
+          {
+            "year": 1973,
+            "codes": [
+              "BE",
+              "DE",
+              "DK",
+              "FR",
+              "IE",
+              "IT",
+              "LU",
+              "NL"
+            ]
+          },
+          {
+            "year": 1981,
+            "codes": [
+              "BE",
+              "DE",
+              "DK",
+              "FR",
+              "GR",
+              "IE",
+              "IT",
+              "LU",
+              "NL"
+            ]
+          },
+          {
+            "year": 1986,
+            "codes": [
+              "BE",
+              "DE",
+              "DK",
+              "ES",
+              "FR",
+              "GR",
+              "IE",
+              "IT",
+              "LU",
+              "NL",
+              "PT"
+            ]
+          },
+          {
+            "year": 1995,
+            "codes": [
+              "AT",
+              "BE",
+              "DE",
+              "DK",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "IE",
+              "IT",
+              "LU",
+              "NL",
+              "PT",
+              "SE"
+            ]
+          },
+          {
+            "year": 2004,
+            "codes": [
+              "AT",
+              "BE",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "NL",
+              "PL",
+              "PT",
+              "SE",
+              "SI",
+              "SK"
+            ],
+            "label": "Maior ampliação"
+          },
+          {
+            "year": 2007,
+            "codes": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK"
+            ]
+          },
+          {
+            "year": 2013,
+            "codes": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK"
+            ],
+            "label": "27 países hoje"
+          }
+        ],
+        "source": "Fonte: União Europeia, \"EU countries\" (european-union.europa.eu, acesso em 14/12/2026). Malta não aparece nesta escala.",
+        "labelColor": "accentHi"
+      }
+    },
+    {
+      "id": "3a960000-0000-4000-8000-000000000002",
+      "name": "Elemento territory-morph",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "3a96b000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "3a96b000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "map.territory-morph",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "keyframes": [
+              {
+                "codes": [
+                  "BE",
+                  "DE",
+                  "FR",
+                  "IT",
+                  "LU",
+                  "NL"
+                ]
+              },
+              {
+                "codes": [
+                  "BE",
+                  "DE",
+                  "DK",
+                  "ES",
+                  "FR",
+                  "GR",
+                  "IE",
+                  "IT",
+                  "LU",
+                  "NL",
+                  "PT"
+                ]
+              },
+              {
+                "codes": [
+                  "AT",
+                  "BE",
+                  "BG",
+                  "CY",
+                  "CZ",
+                  "DE",
+                  "DK",
+                  "EE",
+                  "ES",
+                  "FI",
+                  "FR",
+                  "GR",
+                  "HR",
+                  "HU",
+                  "IE",
+                  "IT",
+                  "LT",
+                  "LU",
+                  "LV",
+                  "NL",
+                  "PL",
+                  "PT",
+                  "RO",
+                  "SE",
+                  "SI",
+                  "SK"
+                ]
+              }
+            ],
+            "focus": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK"
+            ],
+            "projection": "azimuthal-equal-area",
+            "top": 420,
+            "bottom": 1400
+          }
+        }
+      ]
+    }
+  ]
+}

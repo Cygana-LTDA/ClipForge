@@ -16,7 +16,9 @@ export const numberTickerEntry = defineEntry({
   description: 'Número interpolado com easing e formatação determinística (K/M/B, km², decimais, en ou pt-BR).',
   category: 'data',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     from: { type: 'number', required: false, default: 0, min: -1e15, max: 1e15, label: 'De' },
     to: { type: 'number', required: true, min: -1e15, max: 1e15, label: 'Até' },

@@ -6,10 +6,14 @@
 // them, this stub is never shipped):
 //   stubNetworkProbe: URL fetched during ready (tests render.request_blocked)
 //   stubSeekThrowsAt: frame whose seek rejects (tests render.runtime_error)
+// boot.background === 'transparent' (overlay profile) leaves html and body
+// unpainted, like the real runtime: only the boxes and the texts draw pixels.
 (() => {
   'use strict';
   const boot = window.__clipforgeBoot;
   const props = boot?.composition?.scenes?.[0]?.props ?? {};
+  const transparent = boot?.background === 'transparent';
+  if (transparent) document.documentElement.style.background = 'transparent';
   let busy = false;
   let boxes = [];
   let label = null;
@@ -49,7 +53,7 @@
 
   function draw(frame) {
     const hue = (frame * 4) % 360;
-    document.body.style.background = 'hsl(' + hue + ', 45%, 18%)';
+    document.body.style.background = transparent ? 'transparent' : 'hsl(' + hue + ', 45%, 18%)';
     boxes.forEach((box, index) => {
       const x = (frame * 11 + index * 83) % 920;
       const y = 120 + index * 140 + Math.round(40 * Math.sin((frame + index * 7) / 9));

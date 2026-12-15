@@ -68,6 +68,7 @@ Resposta:
 | `lint.flash` | erro | WCAG 2.3.1 flash geral: variações de ≥ 0,1 de luminância (lado escuro < 0,8) cobrindo 25% de uma janela de 864 × 864 px | > 3 flashes em 1 s | Espace cortes entre cenas claras e escuras, reduza a diferença de brilho ou a área que pisca. |
 | `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
 | `lint.hook.empty_first_frame` | aviso | Quadro 0 sem texto visível e quase uniforme | — | Faça o título ou o valor aparecer já no quadro 0. |
+| `template.dev_board.pen_over_text` | aviso | Checagem estática (sem captura) da Lousa dev: o lápis (`pen: true`) toca a área de outro passo com texto já visível | qualquer quadro da cena | Afaste os passos, mude o quadro do traço ou desligue `pen` (veja [`template-dev-board.md`](template-dev-board.md)). |
 
 Fora do lint de layout (são regras estáticas da validação): velocidade de
 leitura (`text.reading_speed`) e duração acima de 90 s

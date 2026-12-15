@@ -1,0 +1,90 @@
+import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useFrame } from '../../../runtime/frame-context.tsx';
+import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
+import { drawSequence } from '../draw.ts';
+import { toPathData } from '../path.ts';
+import { StrokeLayer, type SvgPath } from '../StrokeLayer.tsx';
+import { boxPath, edgePath, nodeProgress, treeArea, treeLayout } from './layout.ts';
+import type { TreeContentProps, TreeProps } from './manifest.ts';
+
+export interface TreeViewProps {
+  props: TreeContentProps;
+  /** Top-left of the tree and its width, in px of the frame. */
+  x: number;
+  y: number;
+  width: number;
+  color: string;
+  nodeColor: string;
+  fontFamily: string;
+  frame: number;
+  /** Pointer of the props that hold the nodes ('' for the element, '/steps/3/tree' in the template). */
+  base: string;
+}
+
+/** The tree at a frame: connectors, boxes and labels. Throws on a node list the layout rejects (never repairs it). */
+export function TreeView({ props, x, y, width, color, nodeColor, fontFamily, frame, base }: TreeViewProps) {
+  const layout = treeLayout(props.nodes, treeArea(props, x, y, width));
+  if (!layout.ok) throw new Error(`runtime.render_failed: diagram.tree: ${layout.reason}`);
+  const timing = { stagger: props.stagger, edgeFrames: props.edgeFrames, nodeFrames: props.nodeFrames };
+  const paths: SvgPath[] = [];
+  const labels: { index: number; opacity: number }[] = [];
+  layout.nodes.forEach((node, i) => {
+    const progress = nodeProgress(frame, i, node.parent !== null, timing);
+    if (node.parent !== null) {
+      paths.push({ d: toPathData(drawSequence([edgePath(layout.nodes[node.parent], node)], progress.edge).strokes), color, width: props.strokeWidth });
+    }
+    paths.push({ d: toPathData(drawSequence([boxPath(node)], progress.box).strokes), color: nodeColor, width: props.strokeWidth });
+    labels.push({ index: i, opacity: progress.label });
+  });
+  return (
+    <>
+      <StrokeLayer paths={paths} />
+      {labels.map(({ index, opacity }) => {
+        if (opacity <= 0) return null;
+        const node = layout.nodes[index];
+        return (
+          <div
+            key={index}
+            {...textMark({ prop: joinPointer(base, 'nodes', index, 'label'), maxLines: 1 })}
+            style={{
+              position: 'absolute',
+              left: node.left,
+              top: node.top,
+              width: node.width,
+              height: node.height,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color,
+              fontFamily,
+              fontSize: props.size,
+              fontWeight: 600,
+              lineHeight: 1,
+              whiteSpace: 'nowrap',
+              opacity,
+            }}
+          >
+            {props.nodes[index].label}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** diagram.tree v1. */
+export function Tree({ props }: { props: TreeProps }) {
+  return (
+    <TreeView
+      props={props}
+      x={props.x}
+      y={props.y}
+      width={props.treeWidth}
+      color={useColor(props.color)}
+      nodeColor={useColor(props.nodeColor)}
+      fontFamily={useFontFamily(props.font)}
+      frame={useFrame()}
+      base=""
+    />
+  );
+}

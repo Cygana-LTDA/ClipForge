@@ -255,6 +255,7 @@ passa a ser verificável:
 | `scene.timing.starts_after_first_word` | As cenas anteriores terminam depois do início da primeira palavra desta. Encurte-as até o quadro de `expected`. |
 | `scene.narration.does_not_fit` | "Narração não cabe na cena": o fim desta cena cai no meio de uma palavra (mais de 3 quadros dela de cada lado do corte). `expected` traz a palavra e os quadros dela; `actual`, o quadro do corte. Termine a cena antes da palavra ou depois dela (ajuste `durationFrames`), inclua a palavra no intervalo (`wordEnd`) ou passe a cena para timing por palavras. |
 | `duration_rule.violation` | Duração fora da `durationRule` do template ou elemento. Veja `expected`. |
+| `template.frame_beyond_scene` | Uma prop de quadro contado do início da cena (`revealAt`, `stampAt`, os `at` da Curiosidade, o `from` dos passos da Lousa dev) cai no último quadro da cena ou depois, com o padrão aplicado: aquilo nunca apareceria. `expected.max` é o último quadro aceito. Diminua o valor ou alongue a cena. |
 | `template.not_found`, `element.not_found` | `id` fora do manifesto; `expected` lista os ids. |
 | `template.version_not_found`, `element.version_not_found` | O `id` existe, a versão não; `expected` lista as versões. |
 | `constraint.size_unsupported` | Template ou elemento sem 1080 × 1920. Escolha outro. |

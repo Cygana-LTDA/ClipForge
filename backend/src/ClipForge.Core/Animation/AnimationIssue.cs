@@ -131,6 +131,9 @@ public static class AnimationIssueCodes
     public const string SonifyFrequencyRangeInverted = "audio.sonify.frequency_range_inverted";
     public const string SonifyNoDataScenes = "audio.sonify.no_data_scenes";
 
+    /// <summary>An intra-scene frame prop (AnimationSceneFrames) at or after the end of its scene: the thing never appears.</summary>
+    public const string FrameBeyondScene = "template.frame_beyond_scene";
+
     public const string TextReadingSpeed = "text.reading_speed";
 
     public const string ManifestContractUnsupported = "manifest.contract_unsupported";

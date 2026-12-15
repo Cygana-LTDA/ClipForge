@@ -4,7 +4,10 @@
 //
 // v1 and v2 differ only in `audio`: v1 = { narration } (the narration WAV,
 // muxed as is), v2 = { mix } (the final mix the API built: narration, music and
-// Sonify at the loudness target). The API writes v2; v1 inputs still render.
+// Sonify at the loudness target). v3 adds the `overlay` profile and its
+// `overlay: { startFrame, endFrame }` range (F5 overlay mode: RGBA PNG captures
+// of a transparent page, packed in a MOV, no audio, no encoder). The API writes
+// v3 only for overlay renders and v2 for everything else; v1 inputs still render.
 //
 // Rules: closed objects (an unknown property is an error), `null` never means
 // "absent", nothing is repaired or defaulted. Every issue carries a JSON path
@@ -15,8 +18,9 @@ import { videoPlanIssues } from './plan.mjs';
 
 export const CONTRACT = 'clipforge.animation-render-input';
 export const VERSION = 2;
-export const VERSIONS = Object.freeze([1, 2]);
-export const PROFILES = Object.freeze(['draft', 'delivery', 'frame', 'lint']);
+export const OVERLAY_VERSION = 3;
+export const VERSIONS = Object.freeze([1, 2, 3]);
+export const PROFILES = Object.freeze(['draft', 'delivery', 'frame', 'lint', 'overlay']);
 export const MAX_REQUESTED_FRAMES = 32;
 // Profiles without video: no job, no plan, no encoder, no audio (frame PNGs and the layout lint).
 const STILL_PROFILES = Object.freeze(['frame', 'lint']);
@@ -31,6 +35,8 @@ export const PROFILE_CAPTURE = Object.freeze({
   frame: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
   // Layout pass of the lint; the motion pass runs at a fixed 0.25 scale (lib/lint.mjs).
   lint: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  // Alpha needs PNG (F0: PNG only with alpha); the page background is transparent.
+  overlay: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,7 +100,7 @@ function nonEmptyString(issues, value, at) {
 export function validateRenderInput(input) {
   const issues = new Issues();
   if (!closed(issues, input, '$', ['contract', 'version', 'jobId', 'projectId', 'revisionId', 'profile', 'composition', 'runtime', 'browser',
-    'ffmpeg', 'fonts', 'assets', 'allowedRoots', 'workDir', 'capture', 'plan', 'encoder', 'audio', 'output'], ['frames'])) {
+    'ffmpeg', 'fonts', 'assets', 'allowedRoots', 'workDir', 'capture', 'plan', 'encoder', 'audio', 'output'], ['frames', 'overlay'])) {
     return result(issues);
   }
   // A different contract or version ends validation with a single issue: the
@@ -109,6 +115,10 @@ export function validateRenderInput(input) {
     return result(issues);
   }
   const isFrame = STILL_PROFILES.includes(profile);
+  const isOverlay = profile === 'overlay';
+  if (isOverlay && input.version < OVERLAY_VERSION) {
+    issues.add('$.version', 'o perfil overlay existe só a partir da v' + OVERLAY_VERSION + '; recebido v' + describe(input.version));
+  }
 
   if (isFrame) exact(issues, input.jobId, '$.jobId', null, ' no perfil ' + profile);
   else uuid(issues, input.jobId, '$.jobId');
@@ -124,10 +134,11 @@ export function validateRenderInput(input) {
   const rootsValid = roots(issues, input.allowedRoots);
   const workDirValid = absolute(issues, input.workDir, '$.workDir');
   capture(issues, input.capture, profile);
-  plan(issues, input, durationFrames);
+  const range = overlay(issues, input, durationFrames);
+  plan(issues, input, durationFrames, range);
   frames(issues, input, durationFrames);
-  encoder(issues, input.encoder, isFrame);
-  audio(issues, input.audio, isFrame, input.version, durationFrames);
+  encoder(issues, input.encoder, isFrame || isOverlay, profile);
+  audio(issues, input.audio, isFrame || isOverlay, input.version, durationFrames, profile);
   output(issues, input.output, isFrame, workDirValid ? input.workDir : null, profile);
   if (rootsValid && workDirValid && input.allowedRoots.some(root => isInside(root, input.workDir) || isInside(input.workDir, root))) {
     // The page may read allowed roots; letting it read the folder where
@@ -274,7 +285,29 @@ function capture(issues, value, profile) {
   for (const key of Object.keys(want)) exact(issues, value[key], '$.capture.' + key, want[key], ' no perfil ' + profile);
 }
 
-function plan(issues, input, durationFrames) {
+// `overlay` exists only in the overlay profile: the animation frames
+// [startFrame, endFrame) the render captures. Returns the range or null.
+function overlay(issues, input, durationFrames) {
+  if (input.profile !== 'overlay') {
+    if ('overlay' in input) issues.add('$.overlay', 'só existe no perfil overlay');
+    return null;
+  }
+  const value = input.overlay;
+  if (!closed(issues, value, '$.overlay', ['startFrame', 'endFrame'])) return null;
+  const { startFrame, endFrame } = value;
+  let valid = true;
+  if (!Number.isInteger(startFrame) || startFrame < 0) {
+    issues.add('$.overlay.startFrame', 'precisa ser inteiro ≥ 0; recebido ' + describe(startFrame));
+    valid = false;
+  }
+  if (!Number.isInteger(endFrame) || (Number.isInteger(startFrame) && endFrame <= startFrame) || (durationFrames !== null && endFrame > durationFrames)) {
+    issues.add('$.overlay.endFrame', 'precisa ser inteiro maior que startFrame e no máximo durationFrames (' + durationFrames + '); recebido ' + describe(endFrame));
+    valid = false;
+  }
+  return valid ? { startFrame, endFrame } : null;
+}
+
+function plan(issues, input, durationFrames, range = null) {
   const value = input.plan;
   if (!closed(issues, value, '$.plan', ['workers', 'chunkFrames', 'chunks'])) return;
   if (STILL_PROFILES.includes(input.profile)) {
@@ -284,6 +317,11 @@ function plan(issues, input, durationFrames) {
     return;
   }
   if (durationFrames === null) return; // already reported on the composition
+  if (input.profile === 'overlay') {
+    if (range === null) return; // already reported on $.overlay
+    for (const issue of videoPlanIssues(value, range.endFrame, '$.plan', range.startFrame)) issues.add(issue.path, issue.message);
+    return;
+  }
   for (const issue of videoPlanIssues(value, durationFrames)) issues.add(issue.path, issue.message);
 }
 
@@ -309,9 +347,10 @@ function frames(issues, input, durationFrames) {
   });
 }
 
-function encoder(issues, value, isFrame) {
+function encoder(issues, value, isFrame, profile) {
   if (isFrame) {
-    exact(issues, value, '$.encoder', null, ' nos perfis frame e lint');
+    // overlay: the PNG captures are packed without re-encoding.
+    exact(issues, value, '$.encoder', null, ' no perfil ' + profile);
     return;
   }
   if (!closed(issues, value, '$.encoder', ['preference'])) return;
@@ -321,10 +360,11 @@ function encoder(issues, value, isFrame) {
   }
 }
 
-function audio(issues, value, isFrame, version, durationFrames) {
+function audio(issues, value, isFrame, version, durationFrames, profile) {
   if (value === null) return;
   if (isFrame) {
-    issues.add('$.audio', 'precisa ser null nos perfis frame e lint');
+    // An overlay is silent: the sequence keeps its own mix (docs/index.html#animacao-overlay).
+    issues.add('$.audio', 'precisa ser null no perfil ' + profile);
     return;
   }
   const key = version === 1 ? 'narration' : 'mix';
@@ -371,11 +411,13 @@ function output(issues, value, isFrame, workDir, profile) {
     }
     return;
   }
-  inWork('partialPath', '.mp4');
+  // The overlay is a MOV of PNG frames; the other video profiles write MP4.
+  const extension = profile === 'overlay' ? '.mov' : '.mp4';
+  inWork('partialPath', extension);
   inWork('frameHashesPath', '.json');
   // finalPath is the API's promotion target; the renderer only writes it with
   // the explicit --promote CLI option.
-  if (absolute(issues, value.finalPath, '$.output.finalPath', '.mp4') && isStrictAbsolute(value.partialPath) && samePath(value.finalPath, value.partialPath)) {
+  if (absolute(issues, value.finalPath, '$.output.finalPath', extension) && isStrictAbsolute(value.partialPath) && samePath(value.finalPath, value.partialPath)) {
     issues.add('$.output.finalPath', 'precisa ser diferente de partialPath');
   }
   if (isStrictAbsolute(value.partialPath) && isStrictAbsolute(value.frameHashesPath) && samePath(value.partialPath, value.frameHashesPath)) {

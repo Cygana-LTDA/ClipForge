@@ -49,7 +49,9 @@ export async function launchBrowser({ executablePath, args, userDataDir }) {
 // Opens a blank page ready for capture. With beginFrame the target is created
 // with enableBeginFrameControl, so nothing is drawn until the renderer issues
 // HeadlessExperimental.beginFrame (F0 item 2).
-export async function openPage(browser, { beginFrame, deviceScaleFactor }) {
+// `transparent` (overlay profile): the default page background becomes fully
+// transparent, so a capture keeps alpha wherever the composition paints nothing.
+export async function openPage(browser, { beginFrame, deviceScaleFactor, transparent = false }) {
   let page;
   if (beginFrame) {
     const browserSession = await browser.target().createCDPSession();
@@ -69,6 +71,7 @@ export async function openPage(browser, { beginFrame, deviceScaleFactor }) {
   // The layout is always 1080x1920 CSS pixels; the draft only changes the
   // device scale factor (720x1280 captures of the same composition).
   await session.send('Emulation.setDeviceMetricsOverride', { width: LAYOUT_WIDTH, height: LAYOUT_HEIGHT, deviceScaleFactor, mobile: false });
+  if (transparent) await session.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   return { page, session };
 }
 
@@ -143,8 +146,13 @@ export function bootScript(boot) {
 
 export function buildBoot(input) {
   const assets = {};
-  for (const asset of input.assets) assets[asset.assetId] = { kind: asset.kind, url: pathToFileURL(asset.path).href };
+  // `frames` (video assets only) is set by withVideoFrames (lib/video-frames.mjs) after validation; the runtime
+  // shows those pre-extracted images instead of decoding the video (BootVideoFrames in src/runtime/contract.ts).
+  for (const asset of input.assets) assets[asset.assetId] = { kind: asset.kind, url: pathToFileURL(asset.path).href, ...(asset.frames ? { frames: asset.frames } : {}) };
   return {
+    // Overlay only (absent otherwise, so the other profiles keep the same boot): the runtime clears the
+    // page and the root backgrounds instead of painting the brand's bg (docs/index.html#animacao-overlay).
+    ...(input.profile === 'overlay' ? { background: 'transparent' } : {}),
     composition: input.composition,
     fonts: input.fonts.map(font => ({
       token: font.token,

@@ -4,6 +4,22 @@ import { Easing } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import type { ChipAlign } from './manifest.ts';
 
+/**
+ * Typeface of a chip. v1 (published in F2/F4) uses the brand's `display` font
+ * with wide tracking because the kit had no monospaced font; v2 (F5, approved
+ * by the user on 14/12/2026) uses the brand's `mono` token (JetBrains Mono),
+ * which is already wide, so the tracking drops. v1 must keep drawing exactly
+ * as before: revisions that use it render the same frames.
+ */
+export interface ChipFace {
+  font: 'display' | 'mono';
+  /** Letter spacing in em. */
+  tracking: number;
+}
+
+export const CHIP_FACE_V1: ChipFace = { font: 'display', tracking: 0.16 };
+export const CHIP_FACE_V2: ChipFace = { font: 'mono', tracking: 0.04 };
+
 /** Chip text as drawn: trimmed, uppercase. */
 export function chipText(text: string): string {
   return text.trim().toUpperCase();

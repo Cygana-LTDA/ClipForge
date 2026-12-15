@@ -14,6 +14,7 @@ import SequenceZoomFields from './SequenceZoomFields'
 import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
 import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor'
+import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
 import type { StageReframe } from './SequenceReframeReport'
@@ -28,6 +29,7 @@ const labels: Record<Operation['op'], string> = {
   'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
   zoom: 'Aplicar preset de zoom',
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
+  'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
@@ -106,6 +108,8 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const undoStaged = operations.some(operation => operation.op === 'undo')
   const inserted = new Set(operations.flatMap(operation => operation.op === 'put-broll' ? [operation.id] : []))
   const proposedBroll = preview?.result.document.broll?.items.filter(item => inserted.has(item.id)) ?? []
+  const placed = new Set(operations.flatMap(operation => operation.op === 'put-graphics' ? [operation.id] : []))
+  const proposedGraphics = preview?.result.document.graphics?.items.filter(item => placed.has(item.id)) ?? []
 
   useEffect(() => {
     const controller = new AbortController()
@@ -178,6 +182,8 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
+      <SequenceGraphicsEditor items={draft.graphics?.items ?? []} duration={draft.durationFrames}
+        canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
       {!!operations.length && <>
         <ol className="sequence-draft" aria-label="Operações do lote">
@@ -185,6 +191,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
             {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
             {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
+            {operation.op === 'put-graphics' && ` · animação ${operation.fromFrame}–${operation.toFrame} no quadro ${operation.startFrame}`}
             {'word' in operation && ` · palavra ${operation.word.index}`}
             {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
             {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
@@ -218,6 +225,8 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
           })} />}
         {proposedBroll.length > 0 && <SequenceBrollPreview key={preview.body} path={path} body={preview.body}
           items={proposedBroll} duration={preview.result.document.durationFrames} />}
+        {proposedGraphics.length > 0 && <SequenceGraphicsPreview key={`graphics-${preview.body}`} path={path} body={preview.body}
+          items={proposedGraphics} duration={preview.result.document.durationFrames} />}
         {renderPlan(preview.result.document)}
       </>}
     </section>
@@ -263,7 +272,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
       <label>Operação de montagem<select value={op} onChange={event => {
         setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
       }}>
-        {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll').map(type =>
+        {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
+          type !== 'put-graphics' && type !== 'delete-graphics').map(type =>
           (type !== 'undo' || canUndo) && <option value={type} key={type}
             disabled={(withSegment(type) && !document.segments.length) || (isFinishing(type) && !finishing) || (type === 'zoom' && !zoom)}>
             {labels[type]}</option>)}

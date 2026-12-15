@@ -64,6 +64,17 @@ export const techStageEntry = defineEntry({
   },
 });
 
+/**
+ * `tech-stage.scene` v2 (F5, chips in JetBrains Mono approved by the user on
+ * 14/12/2026): identical props and duration rule; only the `chip` labels change
+ * typeface (label.chip v2). v1 keeps its frames for existing revisions.
+ */
+export const techStageEntryV2 = defineEntry({
+  ...techStageEntry,
+  version: 2,
+  description: 'Palco preto com legenda progressiva no topo, mockups de dispositivo rotulados (chips em JetBrains Mono) ou tabela de specs, nota de fonte e mascote.',
+});
+
 export interface TechStageCaption extends CaptionFieldProps {
   mode: 'progressive' | 'none';
 }

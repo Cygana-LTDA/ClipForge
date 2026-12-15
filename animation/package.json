@@ -18,14 +18,19 @@
     "build": "npm run typecheck && npm run build:runtime && npm run build:manifest",
     "lint:determinism": "node scripts/lint-determinism.ts",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "test:golden": "node tests/golden/run.ts"
+    "test:golden": "node tests/golden/run.ts",
+    "build:map-data": "node scripts/build-map-data.ts"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
+    "d3-geo": "3.1.2",
+    "flag-icons": "7.8.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

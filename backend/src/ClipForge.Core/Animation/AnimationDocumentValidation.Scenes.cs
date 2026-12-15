@@ -135,6 +135,16 @@ internal sealed partial class AnimationDocumentValidation
             var wordTimed = state.Timing!.IsWordTimed;
             CheckDurationRule(template.DurationRule, duration, wordTimed, state.Props,
                 wordTimed ? path + "/timing" : path + "/timing/durationFrames", path + "/timing", path, isLayer: false);
+            if (state.Props is { } resolved)
+            {
+                foreach (var (pointer, value) in AnimationSceneFrames.BeyondScene(template, resolved, duration))
+                {
+                    sink.Error(AnimationIssueCodes.FrameBeyondScene, path + "/props" + pointer,
+                        $"O quadro {value} fica depois do fim da cena ({duration} quadros, de 0 a {duration - 1}): isso nunca apareceria.",
+                        expected: new JsonObject { ["max"] = duration - 1 }, actual: JsonValue.Create(value),
+                        hint: "O quadro é contado do início da cena (com o padrão do manifesto quando a prop não foi escrita). Diminua o valor ou alongue a cena.");
+                }
+            }
         }
 
         foreach (var layer in state.Layers.Where(layer => layer.FramesValid && layer.EndFrame > duration))

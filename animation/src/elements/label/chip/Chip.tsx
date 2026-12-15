@@ -1,11 +1,10 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
-import { chipEntrance } from './chip.ts';
+import { CHIP_FACE_V1, CHIP_FACE_V2, chipEntrance, type ChipFace } from './chip.ts';
 import { ChipView } from './ChipView.tsx';
 import { chipEntry, type ChipProps } from './manifest.ts';
 
-/** label.chip v1. */
-export function Chip({ props }: { props: ChipProps }) {
+function ChipLayer({ props, face }: { props: ChipProps; face: ChipFace }) {
   const frame = useFrame();
   const entrance = chipEntrance(frame, props.enterFrames);
   return (
@@ -18,10 +17,21 @@ export function Chip({ props }: { props: ChipProps }) {
       dotColor={useColor(props.dotColor)}
       background={useColor(props.background)}
       textColor={useColor(props.textColor)}
-      fontFamily={useFontFamily('display')}
+      fontFamily={useFontFamily(face.font)}
+      tracking={face.tracking}
       opacity={entrance.opacity}
       dy={entrance.dy}
       mark={{ prop: '/text', maxLines: chipEntry.props.text.maxLines }}
     />
   );
+}
+
+/** label.chip v1: display font with wide tracking (unchanged since F2). */
+export function Chip({ props }: { props: ChipProps }) {
+  return <ChipLayer props={props} face={CHIP_FACE_V1} />;
+}
+
+/** label.chip v2: JetBrains Mono (brand `mono` token). */
+export function ChipV2({ props }: { props: ChipProps }) {
+  return <ChipLayer props={props} face={CHIP_FACE_V2} />;
 }

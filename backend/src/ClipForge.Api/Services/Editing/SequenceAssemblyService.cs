@@ -87,13 +87,16 @@ public sealed partial class SequenceService
         List<ZoomTrace>? zooms, CancellationToken ct)
     {
         var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, ct);
-        if (request.Operations.All(operation => operation is PutBroll or DeleteBroll))
+        var graphicsSources = await ReadGraphicsSourcesAsync(request.Operations, ct);
+        if (request.Operations.All(operation => operation is PutBroll or DeleteBroll or PutGraphics or DeleteGraphics))
         {
             // A visual-only batch leaves even v1 historical stream ranges and clocks untouched.
-            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items);
+            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items, basis.Graphics?.Items);
             var updated = SequenceAssembler.Apply(visual, request.Operations, false,
-                new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct, visualAssets: visualAssets);
-            return SequenceBroll.Project(basis, request.Name, updated.Broll);
+                new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct, visualAssets: visualAssets,
+                graphicsSources: graphicsSources);
+            return SequenceGraphics.Project(SequenceBroll.Project(SequenceGraphics.Strip(basis), request.Name, updated.Broll),
+                request.Name, updated.Graphics);
         }
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
@@ -158,7 +161,7 @@ public sealed partial class SequenceService
         var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => CutFraming(EditRevisionService.Parse(e.Value).Layout)) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
-            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets));
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources));
     }
 
     private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
@@ -189,6 +192,20 @@ public sealed partial class SequenceService
             }
         }
         return assets;
+    }
+
+    private async Task<Dictionary<int, SequenceGraphicsSource>> ReadGraphicsSourcesAsync(IReadOnlyList<AssemblyOperation> operations,
+        CancellationToken ct)
+    {
+        var sources = new Dictionary<int, SequenceGraphicsSource>();
+        for (var index = 0; index < operations.Count; index++)
+        {
+            if (operations[index] is not PutGraphics operation) continue;
+            if (graphicsAssets is null) throw new AssemblyOperationException(index, "O motor de animação não está disponível nesta API.");
+            try { sources.Add(index, await graphicsAssets.ResolveAsync(operation, ct)); }
+            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
+        }
+        return sources;
     }
 
     internal static VideoFinish CutFraming(EditLayout layout)
@@ -238,7 +255,8 @@ public sealed partial class SequenceService
 
     internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
         bool hasAudio) => (basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
-            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with { Broll = basis.Broll?.Items };
+            basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with
+        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items };
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)

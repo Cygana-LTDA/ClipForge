@@ -1,8 +1,8 @@
 ---
 name: clipforge-editorial-editing
-description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local, ajustar gancho, roteiro, ritmo, enquadramento, legendas ou áudio, inserir B-roll autorizado e preparar variantes locais por conta. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
+description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local, ajustar gancho, roteiro, ritmo, enquadramento, legendas ou áudio, inserir B-roll autorizado, sobrepor gráficos do motor de animação e preparar variantes locais por conta. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
 metadata:
-  version: "1.13.0"
+  version: "1.14.0"
 ---
 
 # Edição editorial no ClipForge
@@ -14,7 +14,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição que c
 | Pedido | Leia |
 |---|---|
 | Melhorar a abertura, escrever o roteiro ou tirar barriga | [Gancho e roteiro](references/gancho-e-roteiro.md) |
-| Ajustar zoom, legibilidade, rosto e tela ou inserir B-roll | [Enquadramento](references/enquadramento.md) |
+| Ajustar zoom, legibilidade, rosto e tela, inserir B-roll ou sobrepor gráficos do motor de animação | [Enquadramento](references/enquadramento.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
 | Calibrar a edição com um exemplo concreto ou retomar o piloto | [As três versões da picape](references/piloto-da-picape.md) |
 

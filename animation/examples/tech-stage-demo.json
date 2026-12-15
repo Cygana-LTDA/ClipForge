@@ -19,7 +19,7 @@
       "kind": "template",
       "template": {
         "id": "tech-stage.scene",
-        "version": 1
+        "version": 2
       },
       "timing": {
         "wordStart": 0,
@@ -52,7 +52,7 @@
       "kind": "template",
       "template": {
         "id": "tech-stage.scene",
-        "version": 1
+        "version": 2
       },
       "timing": {
         "wordStart": 5,
@@ -92,7 +92,7 @@
       "kind": "template",
       "template": {
         "id": "tech-stage.scene",
-        "version": 1
+        "version": 2
       },
       "timing": {
         "wordStart": 10,
@@ -155,7 +155,7 @@
       "kind": "template",
       "template": {
         "id": "tech-stage.scene",
-        "version": 1
+        "version": 2
       },
       "timing": {
         "wordStart": 17,
@@ -189,7 +189,7 @@
       "kind": "template",
       "template": {
         "id": "tech-stage.scene",
-        "version": 1
+        "version": 2
       },
       "timing": {
         "durationFrames": 20

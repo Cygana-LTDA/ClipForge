@@ -84,6 +84,27 @@ public static class AnimationProbe
         return problems;
     }
 
+    /// <summary>
+    /// The overlay MOV (render-input v3, profile <c>overlay</c>): one PNG stream with straight alpha (<c>rgba</c>), 1080 × 1920,
+    /// 30 fps constant, exactly <paramref name="frames"/> frames and no audio. PNG frames carry no colour tags: they are
+    /// sRGB and the sequence converts them with the BT.709 matrix when composing.
+    /// </summary>
+    public static IReadOnlyList<string> OverlayProblems(AnimationProbeResult probe, int frames)
+    {
+        var problems = new List<string>();
+        if (probe.VideoCodec != "png") problems.Add($"codec de vídeo {probe.VideoCodec ?? "ausente"}, esperado png");
+        if (probe.Width != 1080 || probe.Height != 1920) problems.Add($"tamanho {probe.Width}×{probe.Height}, esperado 1080×1920");
+        if (probe.PixelFormat != "rgba") problems.Add($"pix_fmt {probe.PixelFormat ?? "ausente"}, esperado rgba (alpha)");
+        if (probe.FrameRate != "30/1" || probe.AverageFrameRate != "30/1")
+            problems.Add($"taxa {probe.FrameRate ?? "?"} (média {probe.AverageFrameRate ?? "?"}), esperado 30/1 constante");
+        if (probe.Frames != frames) problems.Add($"{probe.Frames?.ToString(CultureInfo.InvariantCulture) ?? "?"} quadros, esperado {frames}");
+        var expected = frames / 30d;
+        if (Math.Abs(probe.DurationSeconds - expected) > DurationTolerance)
+            problems.Add($"duração {probe.DurationSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s, esperado {expected.ToString("0.###", CultureInfo.InvariantCulture)} s");
+        if (probe.AudioStreams != 0) problems.Add("faixa de áudio presente num overlay");
+        return problems;
+    }
+
     private static string? Text(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;

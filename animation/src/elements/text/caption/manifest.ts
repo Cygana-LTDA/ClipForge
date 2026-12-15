@@ -61,7 +61,9 @@ export const captionEntry = defineEntry({
   description: 'Legenda sincronizada às palavras da transcrição da narração: punch, progressive, pill ou minimal.',
   category: 'text',
   durationRule: { kind: 'fromWords' },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     mode: { type: 'enum', required: false, default: 'punch', values: [...CAPTION_MODES], label: 'Modo' },
     ...CAPTION_FIELDS,

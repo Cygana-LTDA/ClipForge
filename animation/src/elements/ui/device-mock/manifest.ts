@@ -16,7 +16,9 @@ export const deviceMockEntry = defineEntry({
   description: 'Moldura de celular ou notebook desenhada em CSS, com imagem do projeto ou tela de cor na área da tela.',
   category: 'ui',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
+  // over video in the overlay mode (F5, AnimationOverlay.Check).
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
     kind: { type: 'enum', required: false, default: 'phone', values: [...DEVICE_KINDS], label: 'Dispositivo' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Centro horizontal' },

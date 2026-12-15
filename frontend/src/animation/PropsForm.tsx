@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import { parseRichText } from '@clipforge/animation'
 import type { ItemSchema, PropSchema, ValidationIssue } from '@clipforge/animation'
+import { errorText, isAbort } from './animationApi'
+import type { AnimationAsset } from './animationApi'
 import { asArr, asObj, blankValue } from './documentModel'
 import type { BlankContext, Obj } from './documentModel'
 
@@ -16,6 +19,94 @@ import type { BlankContext, Obj } from './documentModel'
 export type FieldContext = BlankContext & {
   brandColors: Record<string, string>
   issuesAt: (pointer: string) => ValidationIssue[]
+  /** The project's asset store (F5); absent where no project is known (the asset field is then a plain UUID input). */
+  assets?: AssetFieldContext
+}
+
+export type AssetFieldContext = {
+  /** null while the list loads. */
+  list: AnimationAsset[] | null
+  error: string
+  /** Imports a file into the project's store; resolves to the asset (an existing one when the bytes are already there). */
+  importFile: (file: File, onProgress: (fraction: number) => void, signal: AbortSignal) => Promise<AnimationAsset>
+}
+
+/** Extensions the API accepts per kind (AnimationAssetStore); only a hint for the file picker, the API decides. */
+const ASSET_EXTENSIONS: Record<string, string[]> = {
+  image: ['.jpg', '.jpeg', '.png', '.webp'],
+  video: ['.mp4', '.mov', '.m4v', '.webm', '.mkv'],
+  audio: ['.wav', '.mp3', '.m4a', '.flac', '.ogg'],
+}
+
+function describeAsset(asset: AnimationAsset) {
+  const size = asset.bytes >= 1024 * 1024 ? (asset.bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(asset.bytes / 1024) + ' KB'
+  const video = asset.video ? ' · ' + asset.video.width + '×' + asset.video.height + (asset.video.durationSeconds !== null ? ' · ' + asset.video.durationSeconds.toFixed(1).replace('.', ',') + ' s' : '') : ''
+  return asset.fileName + ' (' + asset.kind + video + ' · ' + size + ')'
+}
+
+/**
+ * The asset prop: a select of the project's assets of the accepted kinds and a minimal import (file → POST, with
+ * progress and failure visible). The value stays the asset id; the validators check it against the same store.
+ */
+function AssetControl({ kinds, value, pointer, required, label, onChange, context, invalid }:
+  { kinds: string[]; value: unknown; pointer: string; required: boolean; label: string; onChange: (value: unknown) => void; context: FieldContext; invalid: boolean }) {
+  const store = context.assets
+  const [upload, setUpload] = useState<{ name: string; fraction: number } | null>(null)
+  const [uploadError, setUploadError] = useState('')
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => controller.current?.abort(), [])
+  const text = typeof value === 'string' ? value : ''
+  if (!store) {
+    return <div className="animation-text">
+      <input aria-label={label} data-pointer={pointer} aria-invalid={invalid} type="text" value={text} placeholder="UUID do asset"
+        onChange={event => onChange(event.target.value === '' && !required ? undefined : event.target.value)} />
+      <span className="animation-muted">Tipos aceitos: {kinds.join(', ')}.</span>
+    </div>
+  }
+  const options = (store.list ?? []).filter(asset => kinds.includes(asset.kind))
+  const known = options.some(asset => asset.assetId === text.toLowerCase())
+
+  async function importFile(file: File) {
+    controller.current?.abort()
+    const current = new AbortController()
+    controller.current = current
+    setUploadError('')
+    setUpload({ name: file.name, fraction: 0 })
+    try {
+      const asset = await store!.importFile(file, fraction => setUpload({ name: file.name, fraction }), current.signal)
+      if (!kinds.includes(asset.kind)) setUploadError('Importado como ' + asset.kind + ', mas este campo aceita ' + kinds.join(', ') + '.')
+      else onChange(asset.assetId)
+    } catch (err) {
+      if (!isAbort(err)) setUploadError(errorText(err))
+    } finally {
+      if (controller.current === current) { controller.current = null; setUpload(null) }
+    }
+  }
+
+  return <div className="animation-text">
+    <select aria-label={label} data-pointer={pointer} aria-invalid={invalid} value={known ? text.toLowerCase() : text}
+      onChange={event => onChange(event.target.value === '' && !required ? undefined : event.target.value)}>
+      <option value="">{store.list === null ? 'Carregando os assets…' : options.length ? '— escolha um asset —' : '(nenhum asset deste tipo: importe um arquivo)'}</option>
+      {text !== '' && !known && <option value={text}>{text} (não está no projeto)</option>}
+      {options.map(asset => <option key={asset.assetId} value={asset.assetId}>{describeAsset(asset)}</option>)}
+    </select>
+    <label className="animation-inline">
+      Importar arquivo
+      <input type="file" disabled={upload !== null} accept={kinds.flatMap(kind => ASSET_EXTENSIONS[kind] ?? []).join(',')}
+        onChange={event => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) void importFile(file)
+        }} />
+    </label>
+    {upload && <span role="status" className="animation-muted">
+      Enviando {upload.name}: {Math.round(upload.fraction * 100)}%
+      {' '}<button type="button" className="animation-link" onClick={() => controller.current?.abort()}>Cancelar</button>
+    </span>}
+    {uploadError && <span role="alert" className="animation-error">{uploadError}</span>}
+    {store.error && <span role="alert" className="animation-error">Assets do projeto: {store.error}</span>}
+    <span className="animation-muted">Tipos aceitos: {kinds.join(', ')}. O arquivo fica no store do projeto; o documento guarda só o id.</span>
+  </div>
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/
@@ -148,10 +239,8 @@ function ValueControl(props: ValueProps) {
     case 'color':
       return <ColorControl {...props} invalid={invalid} />
     case 'asset':
-      return <div className="animation-text">
-        <input {...common} type="text" value={typeof value === 'string' ? value : ''} placeholder="UUID do asset" onChange={event => clear(event.target.value)} />
-        <span className="animation-muted">Tipos aceitos: {schema.kinds.join(', ')}. A importação de assets ainda não tem rota na API.</span>
-      </div>
+      return <AssetControl kinds={schema.kinds} value={value} pointer={pointer} required={required} label={label} onChange={onChange}
+        context={context} invalid={invalid} />
     case 'dataRef':
       return <select {...common} value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value === '' ? undefined : event.target.value)}>
         <option value="">{context.dataIds.length ? '— escolha uma série —' : '(nenhuma série: crie na aba Dados)'}</option>

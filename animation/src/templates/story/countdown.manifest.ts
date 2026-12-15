@@ -1,0 +1,30 @@
+import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
+import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
+
+/**
+ * `story.countdown` v1 — Contagem regressiva / Top N (docs/motor-animacao.md
+ * §8.3): a big NumberBadge with the rank, the item's title and an optional
+ * detail. One scene per item, in the order they are told (5, 4, 3 …); the
+ * badge pops in on the scene's first frame.
+ */
+export const countdownEntry = defineEntry({
+  id: 'story.countdown',
+  version: 1,
+  name: 'Contagem regressiva (Top N)',
+  description: 'Um item do Top N: selo grande com a posição, título e detalhe opcional, sobre B-roll opcional. Uma cena por item.',
+  category: 'story',
+  durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
+  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  props: {
+    rank: { type: 'text', required: true, maxChars: 4, maxLines: 1, label: 'Posição', description: '"5", "#3" ou "1º".' },
+    title: { type: 'text', required: true, maxChars: 48, maxLines: 2, label: 'Título do item' },
+    detail: { type: 'text', required: false, maxChars: 80, maxLines: 3, label: 'Detalhe' },
+    ...STORY_COMMON_FIELDS,
+  },
+});
+
+export interface CountdownProps extends StoryCommonProps {
+  rank: string;
+  title: string;
+  detail?: string;
+}

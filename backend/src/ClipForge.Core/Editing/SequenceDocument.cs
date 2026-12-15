@@ -31,13 +31,17 @@ public sealed record SequenceItem(string Id, Guid SegmentId, long Start, long En
 public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnlyList<SequenceItem> Items);
 
 /// <summary>An immutable projection of ordered segments, with half-open intervals in each track's unit.</summary>
+/// <remarks>Null <see cref="Broll"/> and <see cref="Graphics"/> are not written, so v1–v4 documents keep their bytes.</remarks>
 public sealed record SequenceDocument(string Schema, int Version, Guid SequenceId, string Name,
     SequenceRate FrameRate, int AudioSampleRate, long DurationFrames, SequenceSource Source,
     IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAssembly? Assembly = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceBrollDocument? Broll = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceBrollDocument? Broll = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceGraphicsDocument? Graphics = null)
 {
-    [JsonIgnore] public int BaseVersion => Broll?.BaseVersion ?? Version;
+    // The projection whose clocks and rules the visual layers preserve (1–3): B-roll records it under v4 and graphics
+    // under v5; with both, graphics.baseVersion is 4 and broll.baseVersion holds the assembly version.
+    [JsonIgnore] public int BaseVersion => Broll?.BaseVersion ?? Graphics?.BaseVersion ?? Version;
 }
 
 public sealed record CaptionPosition([property: JsonRequired] double X, [property: JsonRequired] double Y);

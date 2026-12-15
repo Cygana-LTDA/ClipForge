@@ -10,7 +10,7 @@ namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
-    SequenceBrollAssets brollAssets)
+    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
@@ -156,13 +156,18 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var actualHash = await HashAsync(source, ct);
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
-        var visual = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
-            SequenceReviewRequest.TextLegibilityMode ? [] :
+        var pictureless = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
+            SequenceReviewRequest.TextLegibilityMode;
+        var visual = pictureless ? [] :
             (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
         await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
+        // Graphics overlays (v5) follow the same rule as B-roll: verified only when the mode composes the picture.
+        var graphics = pictureless ? [] :
+            (document.Graphics?.Items ?? []).Concat(reference?.Document.Graphics?.Items ?? []).ToArray();
+        await using var graphicsInputs = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, graphics, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts, visualInputs);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts, visualInputs, graphicsInputs);
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
         foreach (var entry in (document.Assembly?.Segments ?? []).Concat(reference?.Document.Assembly?.Segments ?? []))
@@ -209,7 +214,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
             reference?.Hash ?? perception?.Signature, Hash(detector is null ? tools : tools + "\n" + detector.Identity),
             hasText ? FontEnvironment(fonts.Digests()) : null, perception?.Artifact.Sha256,
-            visual.Length == 0 ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
+            visual.Length == 0 && graphics.Length == 0 ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
+                .Concat(graphics.Select(item => new SequenceVisualDependency($"graphics:{item.Overlay.RenderJobId:N}", item.Overlay.Sha256)))
                 .Distinct().OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray());
         await PublishAsync(inputs, async (signature, publish) =>
         {
@@ -261,6 +267,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             if (await HashAsync(source, ct) != actualHash)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
             await visualInputs.RecheckAsync(ct);
+            await graphicsInputs.RecheckAsync(ct);
             return (name, type);
         });
 

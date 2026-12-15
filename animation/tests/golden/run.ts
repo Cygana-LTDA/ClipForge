@@ -4,6 +4,14 @@
 //   data-sound     examples/data-sound-demo.json      (F2)
 //   tech-stage     examples/tech-stage-demo.json      (F4, "Palco preto tech")
 //   caption-modes  examples/caption-modes-demo.json   (F4, text.caption punch/pill/minimal/progressive)
+//   keyword-pill   examples/keyword-pill-demo.json    (F5, "Pill na palavra-chave"; image and video B-roll)
+//   curiosity      examples/curiosity-demo.json       (F5, "Curiosidade pt-BR")
+//   story          examples/narrative-demo.json       (F5, story.* scene structures)
+//   maps-compare   examples/maps-compare-demo.json    (F5, "Mapas" A = B × N, scale-compare, reveal, flag-fill)
+//   maps-timeline  examples/maps-timeline-demo.json   (F5, "Mapas" territory timeline, territory-morph)
+//   dev-board      examples/dev-board-demo.json       (F5, "Lousa dev": diagram, typewriter, terminal and menu elements)
+// The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
+// into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
 // The F4 examples are narrated by the shared test transcript of
 // animation/fixtures (context/default.context.json), so their captions follow
 // real word frames without the API.
@@ -40,6 +48,7 @@ import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
+import { buildExampleVideo, exampleAssetContext, exampleAssets, exampleImagePath } from '../helpers/example-assets.ts';
 import { packageRoot, repoRoot } from '../helpers/fixtures.ts';
 
 interface Suite {
@@ -53,6 +62,12 @@ const SUITES: Record<string, Suite> = {
   'data-sound': { frames: [0, 60, 119, 120, 180, 239, 300, 420, 719], hashes: 'data-sound.hashes.json', doc: 'data-sound-demo.json' },
   'tech-stage': { frames: [0, 12, 30, 44, 60, 80, 100, 130, 160, 191, 215, 240, 260], hashes: 'tech-stage.hashes.json', doc: 'tech-stage-demo.json' },
   'caption-modes': { frames: [0, 10, 30, 50, 66, 75, 110, 130, 165, 185, 200, 226, 240, 255], hashes: 'caption-modes.hashes.json', doc: 'caption-modes-demo.json' },
+  'keyword-pill': { frames: [0, 6, 20, 60, 75, 90, 100, 105, 130, 150, 191, 192, 215, 249, 250, 279], hashes: 'keyword-pill.hashes.json', doc: 'keyword-pill-demo.json' },
+  curiosity: { frames: [0, 14, 30, 60, 100, 101, 112, 140, 191, 192, 230, 249, 250, 262, 280, 309], hashes: 'curiosity.hashes.json', doc: 'curiosity-demo.json' },
+  story: { frames: [0, 30, 59, 66, 100, 149, 150, 170, 239, 240, 300, 329, 330, 360, 380, 449, 450, 500, 569, 570, 600, 689, 690, 720, 809], hashes: 'story.hashes.json', doc: 'narrative-demo.json' },
+  'maps-compare': { frames: [0, 8, 20, 50, 95, 119, 120, 140, 200, 239, 240, 260, 300, 359, 360, 380, 404, 405, 420, 449], hashes: 'maps-compare.hashes.json', doc: 'maps-compare-demo.json' },
+  'maps-timeline': { frames: [0, 30, 60, 66, 72, 119, 180, 300, 360, 420, 479, 480, 520, 560, 599], hashes: 'maps-timeline.hashes.json', doc: 'maps-timeline-demo.json' },
+  'dev-board': { frames: [0, 20, 40, 62, 90, 125, 160, 200, 240, 300, 330, 360, 430, 470, 520, 590, 640, 700, 780, 830, 860, 880, 900, 925, 940, 999], hashes: 'dev-board.hashes.json', doc: 'dev-board-demo.json' },
 };
 const LOCK = join(homedir(), '.cache', 'clipforge', 'animation-f0', 'heavy-measure.lock');
 // Who holds the shared GPU lock (agents set it to their own name).
@@ -134,9 +149,34 @@ function goldenContext(manifest: AnimationManifest) {
     manifest,
     transcripts: raw.transcriptFiles.map((f) => JSON.parse(readFileSync(join(dirname(contextFile), f), 'utf8'))),
     narrations: raw.narrations as never,
-    assets: [],
+    assets: exampleAssetContext(),
     fonts: pixel.fonts.map((f) => ({ file: f.file, sha256: f.sha256 })),
   };
+}
+
+/**
+ * Boot assets of the F5 examples: the committed placeholder images by file URL and, when the document uses it, the
+ * placeholder video as frames pre-extracted with the renderer's own module (never a <video> in the page).
+ */
+async function goldenAssets(work: string, documentText: string, composition: unknown) {
+  const assets: Record<string, { kind: string; url: string; frames?: { urlPattern: string; count: number; fps: number } }> = {};
+  for (const asset of exampleAssets()) {
+    if (!documentText.includes(asset.assetId)) continue;
+    if (asset.kind === 'image') {
+      assets[asset.assetId] = { kind: 'image', url: pathToFileURL(exampleImagePath(asset)).href };
+      continue;
+    }
+    const video = buildExampleVideo(join(work, 'video-src'));
+    if (!video) throw new Error('O exemplo usa o vídeo placeholder e o FFmpeg não gerou o arquivo (FFmpeg no PATH?).');
+    const { withVideoFrames } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'video-frames.mjs')).href);
+    const extracted = await withVideoFrames(
+      // The composition decides which frame ranges are extracted (the range rule of video-frames.mjs).
+      { profile: 'draft', composition, ffmpeg: { executablePath: 'ffmpeg' }, allowedRoots: [], assets: [{ assetId: asset.assetId, kind: 'video', path: video, sha256: '' }] },
+      { dir: join(work, 'video-frames') },
+    );
+    assets[asset.assetId] = { kind: 'video', url: pathToFileURL(video).href, frames: extracted.assets[0].frames };
+  }
+  return assets;
 }
 
 async function runSuite(name: string, suite: Suite): Promise<number> {
@@ -183,7 +223,12 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     logLevel: 'silent',
   });
   const work = mkdtempSync(join(tmpdir(), 'clipforge-golden-'));
-  const boot = { composition: result.composition, family: display.family, fontUrl: pathToFileURL(join(repoRoot, display.file)).href };
+  const boot = {
+    composition: result.composition,
+    assets: await goldenAssets(work, readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), result.composition),
+    // Every brand font (display, body, hand, mono...), so templates that use `useFontFamily('hand')` render.
+    fonts: pixel.fonts.map((f) => ({ token: f.token, family: f.family, url: pathToFileURL(join(repoRoot, f.file)).href, weight: `${f.weight.min} ${f.weight.max}`, style: f.style })),
+  };
   writeFileSync(join(work, 'page.js'), bundle.outputFiles[0].text);
   writeFileSync(
     join(work, 'index.html'),

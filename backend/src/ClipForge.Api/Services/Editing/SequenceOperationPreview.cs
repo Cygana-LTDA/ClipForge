@@ -27,6 +27,18 @@ public sealed partial class SequenceReviewService
             new("board", frames[0], frames[^1] + 1, frames, null, null, null), ct);
     }
 
+    /// <summary>
+    /// The frames around a graphics item (one before, the first, the last and one after, as the B-roll board — one row of
+    /// the four-column board), composed by the same FFmpeg graph as the export: this board is the browser preview of the overlay.
+    /// </summary>
+    internal Task<byte[]> RenderGraphicsPreviewAsync(SequenceDocument document, SequenceGraphicsItem item, CancellationToken ct)
+    {
+        var frames = new[] { item.StartFrame - 1, item.StartFrame, item.EndFrame - 1, item.EndFrame }
+            .Where(frame => frame >= 0 && frame < document.DurationFrames).Distinct().Order().ToArray();
+        return RenderOperationPreviewAsync(document, null,
+            new("board", frames[0], frames[^1] + 1, frames, null, null, null), ct);
+    }
+
     private async Task<byte[]> RenderOperationPreviewAsync(SequenceDocument document, SequenceDocument? reference,
         SequenceReviewSpec spec, CancellationToken ct)
     {
@@ -66,8 +78,10 @@ public sealed partial class SequenceReviewService
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
         await using var visual = await brollAssets.VerifyAsync((document.Broll?.Items ?? []).Concat(reference?.Broll?.Items ?? []), ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visual);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference, parsed, fonts, visual);
+        await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets,
+            (document.Graphics?.Items ?? []).Concat(reference?.Graphics?.Items ?? []), ct);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visual, graphics);
+        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference, parsed, fonts, visual, graphics);
         // The compiled proposal lives only in this request. The board uses the same
         // renderer as saved reviews, and only this request's temporary files are removed.
         var work = Directory.CreateTempSubdirectory("clipforge-operation-preview-").FullName;
@@ -78,6 +92,7 @@ public sealed partial class SequenceReviewService
             if (await HashAsync(source, ct) != document.Source.Sha256)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
             await visual.RecheckAsync(ct);
+            await graphics.RecheckAsync(ct);
             return await File.ReadAllBytesAsync(Path.Combine(work, name), ct);
         }
         finally

@@ -1,0 +1,94 @@
+/**
+ * Manifest fields and prop types shared by the media elements and by the
+ * templates that draw a B-roll (keyword-pill, curiosity, story.*). No JSX, so
+ * the manifest build imports it without a bundler.
+ *
+ * Assets are project assets referenced by id (`asset` props, validated in
+ * both validators against the project's assets and their kind); the renderer
+ * gets the file path and SHA-256 in `assets[]` of the render input.
+ */
+
+import type { PropSchema } from '../../manifest/types.ts';
+import { KEN_BURNS_EASINGS, type KenBurnsEasing } from './motion.ts';
+
+/** The box the picture is drawn in; the default is the whole 1080 × 1920 frame. */
+export const MEDIA_RECT_FIELDS = {
+  x: { type: 'integer', required: false, default: 0, min: 0, max: 1080, label: 'Esquerda (px)' },
+  y: { type: 'integer', required: false, default: 0, min: 0, max: 1920, label: 'Topo (px)' },
+  width: { type: 'integer', required: false, default: 1080, min: 8, max: 1080, label: 'Largura (px)' },
+  height: { type: 'integer', required: false, default: 1920, min: 8, max: 1920, label: 'Altura (px)' },
+} satisfies Record<string, PropSchema>;
+
+export interface MediaRectProps {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const FIT_VALUES = ['cover', 'contain'] as const;
+export type MediaFit = (typeof FIT_VALUES)[number];
+
+/** How the picture sits in its box and how much it is darkened (so text on top keeps its contrast). */
+export const MEDIA_LOOK_FIELDS = {
+  fit: { type: 'enum', required: false, default: 'cover', values: [...FIT_VALUES], label: 'Ajuste', description: 'cover enche a caixa cortando o excesso; contain mostra a imagem inteira sobre `background`.' },
+  focusX: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco horizontal (%)', description: 'Parte da imagem mantida quando o cover corta.' },
+  focusY: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco vertical (%)' },
+  dim: { type: 'integer', required: false, default: 0, min: 0, max: 90, label: 'Escurecer (%)', description: 'Camada preta por cima, para o texto manter o contraste.' },
+  background: { type: 'color', required: false, default: 'bg', label: 'Fundo (atrás de contain)' },
+} satisfies Record<string, PropSchema>;
+
+export interface MediaLookProps {
+  fit: MediaFit;
+  focusX: number;
+  focusY: number;
+  dim: number;
+  background: string;
+}
+
+/** Zoom and pan of a Ken Burns (percent of the box for the focus points). */
+export const KEN_BURNS_FIELDS = {
+  zoomFrom: { type: 'number', required: false, default: 1, min: 1, max: 3, label: 'Zoom inicial' },
+  zoomTo: { type: 'number', required: false, default: 1.18, min: 1, max: 3, label: 'Zoom final' },
+  fromX: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco inicial x (%)' },
+  fromY: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco inicial y (%)' },
+  toX: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco final x (%)' },
+  toY: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco final y (%)' },
+  easing: { type: 'enum', required: false, default: 'ease-in-out', values: [...KEN_BURNS_EASINGS], label: 'Curva' },
+} satisfies Record<string, PropSchema>;
+
+export interface KenBurnsFieldProps {
+  zoomFrom: number;
+  zoomTo: number;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  easing: KenBurnsEasing;
+}
+
+/**
+ * The `broll` object of the templates: a project image (Ken Burns by default)
+ * or video (pre-extracted frames) behind everything else. Videos play at real
+ * speed from `startSeconds`; images move with the Ken Burns fields.
+ */
+export const BROLL_FIELDS = {
+  asset: { type: 'asset', required: true, kinds: ['image', 'video'], label: 'Imagem ou vídeo (B-roll)' },
+  motion: { type: 'enum', required: false, default: 'ken-burns', values: ['ken-burns', 'static'], label: 'Movimento (imagem)' },
+  ...KEN_BURNS_FIELDS,
+  startSeconds: { type: 'number', required: false, default: 0, min: 0, max: 3600, label: 'Início no vídeo (s)' },
+  loop: { type: 'boolean', required: false, default: true, label: 'Repetir o vídeo' },
+  focusX: MEDIA_LOOK_FIELDS.focusX,
+  focusY: MEDIA_LOOK_FIELDS.focusY,
+  dim: { type: 'integer', required: false, default: 25, min: 0, max: 90, label: 'Escurecer (%)', description: 'Camada preta sobre o B-roll para o texto manter o contraste.' },
+} satisfies Record<string, PropSchema>;
+
+export interface BrollFieldProps extends KenBurnsFieldProps {
+  asset: string;
+  motion: 'ken-burns' | 'static';
+  startSeconds: number;
+  loop: boolean;
+  focusX: number;
+  focusY: number;
+  dim: number;
+}

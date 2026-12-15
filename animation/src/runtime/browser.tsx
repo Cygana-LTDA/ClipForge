@@ -34,7 +34,7 @@ export interface BrowserRuntimeOptions {
 export function environmentFromBoot(boot: ClipforgeBoot, colors: Readonly<Record<string, string>>): RenderEnvironment {
   const fonts: Record<string, string> = {};
   for (const font of boot.fonts) fonts[font.token] = font.family;
-  return { colors, fonts, assets: boot.assets };
+  return boot.background === 'transparent' ? { colors, fonts, assets: boot.assets, transparent: true } : { colors, fonts, assets: boot.assets };
 }
 
 export function installBrowserRuntime(win: Window, options: BrowserRuntimeOptions): ClipforgeRuntime {
@@ -48,6 +48,11 @@ export function installBrowserRuntime(win: Window, options: BrowserRuntimeOption
   const settledImages = new WeakSet<HTMLImageElement>();
 
   const colors = typeof boot === 'string' ? undefined : options.brandColors[boot.composition.brand];
+  // Overlay mode: the entry page paints html/body black; clear them so only the composition draws.
+  if (typeof boot !== 'string' && boot.background === 'transparent') {
+    doc.documentElement.style.background = 'transparent';
+    doc.body.style.background = 'transparent';
+  }
   const render = (composition: ResolvedComposition, environment: RenderEnvironment, frame: number) => {
     if (!root) root = createRoot(options.container);
     const target = root;

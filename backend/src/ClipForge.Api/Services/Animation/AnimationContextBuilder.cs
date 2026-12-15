@@ -99,18 +99,36 @@ public sealed record AnimationBuiltContext(
     AnimationManifestSnapshot Manifest,
     string DocumentSha256,
     AnimationNarrationAudio? NarrationAudio,
-    string? MusicFile = null);
+    string? MusicFile = null)
+{
+    /// <summary>
+    /// The project's assets with their files (F5 asset store), empty when the context was built without a project
+    /// (<c>/validate</c> without <c>projectId</c>) or without an asset store. An init property so the positional shape
+    /// stays unchanged for existing callers.
+    /// </summary>
+    public IReadOnlyList<AnimationAssetFile> ProjectAssets { get; init; } = [];
+
+    /// <summary>The project's assets folder (<c>allowedRoots</c> of a render input that uses an asset); null without a project.</summary>
+    public string? AssetsRoot { get; init; }
+}
 
 /// <summary>
 /// Assembles <see cref="AnimationValidationContext"/> for the Core: the current manifest, the brand font files on
-/// disk, the narration and transcript revisions the document references, the project assets (none in F1) and, when
+/// disk, the narration and transcript revisions the document references, the project's assets (asset store, when a
+/// project is known: every <c>asset</c> prop is checked against its ids and kinds) and, when
 /// the document names a music track, the tracks of the track catalog. The identity (revision id, SHA-256 of the
 /// received bytes, manifest SHA-256) is always passed explicitly.
 /// </summary>
-/// <remarks>Without a track source (tests, or an API without the vertical-ad services) the catalog is empty.</remarks>
-public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarrationSource narrations, IAnimationTrackSource? tracks = null)
+/// <remarks>Without a track source (tests, or an API without the vertical-ad services) the catalog is empty; without an asset
+/// store, or without a project, the context has no assets (an <c>asset</c> prop then reports <c>props.asset.not_found</c>).</remarks>
+public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarrationSource narrations, IAnimationTrackSource? tracks = null,
+    AnimationAssetStore? assets = null)
 {
-    public async Task<AnimationBuiltContext> BuildAsync(ReadOnlyMemory<byte> document, Guid? revisionId, CancellationToken ct)
+    public Task<AnimationBuiltContext> BuildAsync(ReadOnlyMemory<byte> document, Guid? revisionId, CancellationToken ct) =>
+        BuildAsync(document, revisionId, null, ct);
+
+    /// <param name="projectId">The project whose assets the document may reference; null validates without assets.</param>
+    public async Task<AnimationBuiltContext> BuildAsync(ReadOnlyMemory<byte> document, Guid? revisionId, Guid? projectId, CancellationToken ct)
     {
         var manifest = tools.GetManifest();
         var sha = Convert.ToHexStringLower(SHA256.HashData(document.Span));
@@ -135,9 +153,15 @@ public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarr
         if (references?.Track is not null && tracks is not null)
             catalog = await tracks.ListAsync(ct);
         var musicFile = catalog.FirstOrDefault(item => item.Track.Available && item.Track.TrackId == references?.Track)?.Path;
-        var context = new AnimationValidationContext(manifest.Manifest, transcripts, narrationRevisions, [], tools.FontFiles(manifest.Manifest),
+        IReadOnlyList<AnimationAssetFile> projectAssets = projectId is { } project && assets is not null ? await assets.FilesAsync(project, ct) : [];
+        var context = new AnimationValidationContext(manifest.Manifest, transcripts, narrationRevisions,
+            projectAssets.Select(file => new AnimationProjectAsset(file.Asset.AssetId, file.Asset.Kind)).ToArray(), tools.FontFiles(manifest.Manifest),
             revisionId, sha, manifest.Sha256, catalog.Select(item => item.Track).ToArray());
-        return new(context, manifest, sha, audio, musicFile);
+        return new(context, manifest, sha, audio, musicFile)
+        {
+            ProjectAssets = projectAssets,
+            AssetsRoot = projectId is { } owner && assets is not null ? assets.AssetsRoot(owner) : null,
+        };
     }
 
     /// <summary>

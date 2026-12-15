@@ -15,3 +15,4 @@ export { components } from './catalog/components.ts';
 export { elementEntries, templateEntries } from './catalog/entries.ts';
 export { sonifyLevels, sonifyScore, type SonifySegment } from './audio/sonify.ts';
 export { SONIFIED_TEMPLATES, isSonifiedTemplate } from './audio/sonify-templates.ts';
+export { templateStaticIssues, TEMPLATE_CHECK_CODES, PEN_OVER_TEXT } from './templates/static-checks.ts';

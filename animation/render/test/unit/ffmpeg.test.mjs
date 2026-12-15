@@ -123,3 +123,21 @@ test('probe sem vídeo ou JSON incompleto não quebra o parser', () => {
   assert.ok(probeMismatches(probe, { width: 720, height: 1280, frames: 30, hasAudio: false }).length >= 2);
   assert.throws(() => parseProbe('not json'));
 });
+
+// Overlay (render-input v3): PNG captures packed into a MOV by stream copy, never re-encoded.
+test('overlay: empacota os PNG por cópia e confere RGBA no probe', async () => {
+  const { packOverlayArgs, overlayFrameName, overlayProbeMismatches } = await import('../../lib/ffmpeg.mjs');
+  const args = packOverlayArgs({ framesDir: 'C:\\work\\chunks\\frames\\', output: 'C:\\work\\partial.mov' });
+  assert.equal(valueAfter(args, '-i'), 'C:\\work\\chunks\\frames/%06d.png');
+  assert.equal(valueAfter(args, '-c:v', ), 'png');
+  assert.equal(args.at(-1), 'C:\\work\\partial.mov');
+  assert.ok(args.join(' ').includes('-map 0:v:0 -c:v copy -an -f mov'));
+  assert.equal(overlayFrameName(7), '000007.png');
+  const good = { videoStreams: 1, audioStreams: 0, durationSeconds: 3, video: { codec: 'png', width: 1080, height: 1920, pixFmt: 'rgba', rFrameRate: 30, avgFrameRate: 30, frames: 90 } };
+  assert.deepEqual(overlayProbeMismatches(good, { frames: 90 }), []);
+  const flat = { ...good, audioStreams: 1, video: { ...good.video, pixFmt: 'rgb24', frames: 89 } };
+  const problems = overlayProbeMismatches(flat, { frames: 90 }).join(' | ');
+  assert.match(problems, /pix_fmt/);
+  assert.match(problems, /quadros/);
+  assert.match(problems, /áudio/);
+});

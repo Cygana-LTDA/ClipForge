@@ -96,6 +96,9 @@ export const LintCodes = {
   textOverflow: 'lint.text.overflow',
   staticSegment: 'lint.static_segment',
   hookEmptyFirstFrame: 'lint.hook.empty_first_frame',
+  // Static template check (src/templates/static-checks.ts), computed from the
+  // props before any capture and written to the same lint.json (warning).
+  devBoardPenOverText: 'template.dev_board.pen_over_text',
 } as const;
 
 export type LintCode = (typeof LintCodes)[keyof typeof LintCodes];

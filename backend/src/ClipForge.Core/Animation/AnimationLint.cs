@@ -26,6 +26,9 @@ public static partial class AnimationLint
     [
         "lint.safe_area.minimum", "lint.safe_area.conservative", "lint.text.too_small", "lint.stroke.too_thin", "lint.flash",
         "lint.contrast.low", "lint.contrast.near", "lint.text.overflow", "lint.static_segment", "lint.hook.empty_first_frame",
+        // Static template check (F5, animation/src/templates/static-checks.ts): computed by the renderer from the props,
+        // written to the same lint.json; a warning, so it never blocks the delivery.
+        "template.dev_board.pen_over_text",
     ];
 
     /// <summary>
@@ -111,7 +114,8 @@ public static partial class AnimationLint
     /// <summary>Errors block (minimum safe area, size, stroke, flash, low contrast, overflow); the rest only warn.</summary>
     public static string SeverityOf(string code) => code switch
     {
-        "lint.safe_area.conservative" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame" => AnimationIssue.WarningSeverity,
+        "lint.safe_area.conservative" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
+            or "template.dev_board.pen_over_text" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

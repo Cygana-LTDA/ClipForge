@@ -19,6 +19,9 @@ public static class AnimationEndpoints
             .AddSingleton<IAnimationNarrationSource, AnimationNarrationSource>()
             // audio.music tracks come from the vertical-ad track catalog store (registered by AddVerticalAds).
             .AddSingleton<IAnimationTrackSource, AnimationTrackCatalogSource>()
+            // Project assets (F5): the context builder, the renderer and the Player's frame cache read the same store.
+            .AddSingleton<AnimationAssetStore>()
+            .AddSingleton<AnimationVideoFrameCache>()
             .AddSingleton<AnimationContextBuilder>()
             .AddSingleton<AnimationStore>()
             .AddSingleton<IAnimationRendererProcess, AnimationRendererProcess>()
@@ -37,10 +40,11 @@ public static class AnimationEndpoints
             return Task.FromResult(Results.Bytes(manifest.Bytes, "application/json"));
         }));
 
-        routes.MapPost("/validate", (HttpRequest request, bool? includeComposition, AnimationStore store, CancellationToken ct) => Handle(async () =>
+        // projectId (optional): asset props are checked against that project's assets, as saving does.
+        routes.MapPost("/validate", (HttpRequest request, bool? includeComposition, Guid? projectId, AnimationStore store, CancellationToken ct) => Handle(async () =>
         {
             var document = await ReadDocumentAsync(request, ct);
-            var (result, built) = await store.ValidateAsync(document, ct);
+            var (result, built) = await store.ValidateAsync(document, projectId, ct);
             return Results.Ok(new
             {
                 result.Valid,
@@ -67,6 +71,8 @@ public static class AnimationEndpoints
             await store.RequireProjectAsync(project, ct);
             return Results.Ok(await store.RevisionsAsync(project, ct));
         }));
+
+        MapAssets(routes);
 
         // The body is the document itself: its bytes are stored as received and hashed as received.
         routes.MapPost("/projects/{project:guid}/revisions", (Guid project, HttpRequest request, string? expectedCurrentRevisionId,
@@ -116,7 +122,14 @@ public static class AnimationEndpoints
             AnimationRendering renderer, JobQueue queue, DownloadProgressStore progress, CancellationToken ct) => Handle(async () =>
         {
             var input = await ReadJsonAsync<RenderRequest>(request, ct);
-            var job = await renderer.CreateAsync(project, revision, input.Profile, ct);
+            // overlay (F5): a frame range rendered with alpha for a sequence; the other profiles take no range.
+            if ((input.Profile == AnimationRenderProfiles.Overlay) != (input.StartFrame is not null || input.EndFrame is not null))
+                throw new ArgumentException("startFrame e endFrame existem só no perfil overlay, e o overlay exige os dois.");
+            var job = input.Profile == AnimationRenderProfiles.Overlay
+                ? await renderer.CreateOverlayAsync(project, revision,
+                    input.StartFrame ?? throw new ArgumentException("Informe startFrame do overlay."),
+                    input.EndFrame ?? throw new ArgumentException("Informe endFrame do overlay."), ct)
+                : await renderer.CreateAsync(project, revision, input.Profile, ct);
             // The job row is committed by CreateAsync before it is dispatched.
             if (job.Status == JobStatus.Queued) queue.Enqueue(job.Id);
             var status = await renderer.GetStatusAsync(job.Id, ct) ?? throw new KeyNotFoundException("Job de render não encontrado.");
@@ -163,8 +176,10 @@ public static class AnimationEndpoints
         }));
         routes.MapGet("/renders/{job:guid}/video", async (Guid job, AnimationRendering renderer, CancellationToken ct) =>
             await renderer.GetOutputAsync(job, ct) is { } file
-                ? Results.File(file, "video/mp4", $"animacao-{job:N}.mp4", enableRangeProcessing: true)
-                : NotFound("O job não tem MP4 concluído."));
+                ? file.EndsWith(".mov", StringComparison.OrdinalIgnoreCase)
+                    ? Results.File(file, "video/quicktime", $"overlay-{job:N}.mov", enableRangeProcessing: true)
+                    : Results.File(file, "video/mp4", $"animacao-{job:N}.mp4", enableRangeProcessing: true)
+                : NotFound("O job não tem vídeo concluído."));
         routes.MapGet("/renders/{job:guid}/frame-hashes", async (Guid job, AnimationRendering renderer, CancellationToken ct) =>
             await renderer.GetFrameHashesAsync(job, ct) is { } file ? Results.File(file, "application/json") : NotFound("O job não tem frame-hashes.json."));
 
@@ -195,6 +210,78 @@ public static class AnimationEndpoints
             return Results.File(file, "image/png");
         }));
     }
+
+    /// <summary>
+    /// Project assets (F5): raw-body import, list, metadata, content and the Studio Player's video frames. Reference for
+    /// agents: <c>references/api.md</c> of the animation Skill; storage and atomicity: <see cref="AnimationAssetStore"/>.
+    /// </summary>
+    private static void MapAssets(RouteGroupBuilder routes)
+    {
+        // The body is the file itself; the kind comes from the extension of fileName (whitelist) and the content is checked.
+        routes.MapPost("/projects/{project:guid}/assets", (Guid project, string? fileName, HttpRequest request, AnimationStore store,
+            AnimationAssetStore assets, CancellationToken ct) => Handle(async () =>
+        {
+            await store.RequireProjectAsync(project, ct);
+            if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+                limit.MaxRequestBodySize = AnimationAssetStore.MaxAssetBytes;
+            var imported = await assets.ImportAsync(project, fileName, request.Body, request.ContentLength, ct);
+            var body = new { Asset = AssetBody(imported.Asset), imported.Created };
+            return imported.Created
+                ? Results.Created($"/api/animation/projects/{project}/assets/{imported.Asset.AssetId}", body)
+                : Results.Ok(body);
+        }));
+        routes.MapGet("/projects/{project:guid}/assets", (Guid project, AnimationStore store, AnimationAssetStore assets, CancellationToken ct) =>
+            Handle(async () =>
+            {
+                await store.RequireProjectAsync(project, ct);
+                return Results.Ok((await assets.ListAsync(project, ct)).Select(AssetBody));
+            }));
+        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}", (Guid project, Guid asset, AnimationAssetStore assets, CancellationToken ct) =>
+            Handle(async () => Results.Ok(AssetBody(await assets.RequireAsync(project, asset, ct)))));
+        // Assets are immutable: the content and its frames can be cached by the browser.
+        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/content", (Guid project, Guid asset, AnimationAssetStore assets,
+            HttpResponse response, CancellationToken ct) => Handle(async () =>
+        {
+            var found = await assets.RequireAsync(project, asset, ct);
+            response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            return Results.File(assets.ContentPath(found), found.MediaType, enableRangeProcessing: true);
+        }));
+        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/frames/{name}", (Guid project, Guid asset, string name,
+            AnimationAssetStore assets, AnimationVideoFrameCache frames, HttpResponse response, CancellationToken ct) => Handle(async () =>
+        {
+            await assets.RequireAsync(project, asset, ct);
+            if (frames.FramePath(project, asset, name) is not { } file)
+                return NotFound("Quadro não extraído: peça os assets do Player (POST …/player-assets) com o documento antes.");
+            response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            return Results.File(file, "image/jpeg");
+        }));
+        // The Player's boot assets for a document of the project (saved or not): validated with the project's context;
+        // the video frames it shows are extracted on demand into the asset's cache, with the renderer's rule and arguments.
+        routes.MapPost("/projects/{project:guid}/player-assets", (Guid project, HttpRequest request, AnimationStore store,
+            AnimationVideoFrameCache frames, CancellationToken ct) => Handle(async () =>
+        {
+            var document = await ReadDocumentAsync(request, ct);
+            var (result, built) = await store.ValidateAsync(document, project, ct);
+            if (!result.Valid || result.Composition is null)
+                throw new AnimationValidationFailedException("O documento não passou na validação; corrija antes de pedir os assets do Player.", result.Issues);
+            var (assets, extracted) = await frames.PlayerAssetsAsync(project, result.Composition, built.ProjectAssets, ct);
+            return Results.Ok(new { Assets = assets, ExtractedFrames = extracted });
+        }));
+    }
+
+    private static object AssetBody(AnimationAsset asset) => new
+    {
+        asset.AssetId, asset.ProjectId, asset.Kind, asset.FileName, asset.MediaType, asset.Bytes, asset.Sha256, asset.CreatedAt, asset.Video,
+        Url = $"/api/animation/projects/{asset.ProjectId}/assets/{asset.AssetId}/content",
+    };
+
+    /// <summary>API code of a range-rule failure (<see cref="AnimationVideoFramesException.Code"/>).</summary>
+    internal static string VideoFramesCode(string code) => code switch
+    {
+        AnimationVideoFramesException.FramesLimit => "animation.video_frames_limit",
+        AnimationVideoFramesException.StartAfterEnd => "animation.video_start_after_end",
+        _ => "animation.video_frames_failed",
+    };
 
     private static object Summary(AnimationComposition composition) => new
     {
@@ -242,6 +329,7 @@ public static class AnimationEndpoints
             status.ProjectId,
             status.RevisionId,
             status.Profile,
+            status.Overlay,
             Output = status.Output is { } output ? new
             {
                 Video = $"/api/animation/renders/{id}/video",
@@ -259,6 +347,8 @@ public static class AnimationEndpoints
     private static string Next(AnimationRenderStatus status) => status.Job.Status switch
     {
         JobStatus.Queued or JobStatus.Running => $"Aguarde com GET /api/animation/renders/{status.Job.Id}/wait.",
+        JobStatus.Completed when status.Overlay is not null =>
+            "Overlay pronto: insira-o numa sequência com a operação put-graphics (mesma revisão e mesmo trecho).",
         JobStatus.Completed => "Baixe o MP4 em output.video. Aprovar ou publicar continua sendo decisão humana.",
         JobStatus.Cancelled => "Cancelado; os parciais foram apagados. Peça o render de novo quando quiser.",
         _ => status.Failure?.Code switch
@@ -269,6 +359,8 @@ public static class AnimationEndpoints
                 "Problema na máquina: confira GET /api/animation/environment e rode scripts/setup-animation.ps1.",
             "render.runtime_not_ready" or "render.runtime_error" or "render.seek_timeout" or "render.request_blocked" =>
                 "O template falhou no navegador: peça um PNG do quadro indicado em failure para isolar a cena.",
+            "render.video_frames_limit" or "render.video_start_after_end" or "animation.video_frames_limit" or "animation.video_start_after_end" =>
+                "Ajuste os vídeos do documento (startSeconds dentro do vídeo; menos quadros de vídeo ao mesmo tempo) e salve uma revisão nova.",
             _ => "Veja failure.code e failure.message; repita o pedido para criar um job novo.",
         },
     };
@@ -335,10 +427,26 @@ public static class AnimationEndpoints
                 report.Errors, report.Warnings, issues = report.Issues,
             }, statusCode: StatusCodes.Status422UnprocessableEntity);
         }
+        catch (AnimationOverlayRefusedException error)
+        {
+            return Results.Json(new { code = "animation.overlay_invalid", error = error.Message, issues = error.Issues },
+                statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
         catch (AnimationValidationFailedException error)
         {
             return Results.Json(new { code = "animation.document_invalid", error = error.Message, issues = error.Issues },
                 statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+        catch (AnimationAssetRefusedException error)
+        {
+            return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.Status);
+        }
+        catch (AnimationVideoFramesException error)
+        {
+            // Limit and start-after-end are properties of the document (422); missing frames after a clean FFmpeg exit are not.
+            return Results.Json(new { code = VideoFramesCode(error.Code), error = error.Message, assetId = error.AssetId },
+                statusCode: error.Code == AnimationVideoFramesException.FramesMissing
+                    ? StatusCodes.Status500InternalServerError : StatusCodes.Status422UnprocessableEntity);
         }
         catch (AnimationEnvironmentException error)
         {
@@ -376,5 +484,6 @@ public static class AnimationEndpoints
 
     private sealed class DocumentTooLargeException : Exception;
     private sealed record CreateProject([property: System.Text.Json.Serialization.JsonRequired] string Name);
-    private sealed record RenderRequest([property: System.Text.Json.Serialization.JsonRequired] string Profile);
+    private sealed record RenderRequest([property: System.Text.Json.Serialization.JsonRequired] string Profile,
+        int? StartFrame = null, int? EndFrame = null);
 }
