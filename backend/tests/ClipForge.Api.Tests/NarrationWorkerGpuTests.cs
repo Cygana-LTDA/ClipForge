@@ -224,8 +224,106 @@ public sealed class NarrationWorkerGpuTests : IDisposable
         Assert.Null(parser.Result);
     }
 
+    [Fact]
+    public async Task Without_clone_keys_the_reference_comes_from_the_repository_voices_folder()
+    {
+        // F6 (15/12/2026): no persistent environment variables; the reference lives in the gitignored voices/pt-BR/.
+        var worker = Worker(Settings());
+        Assert.Equal(Path.Combine(root.FullName, "voices", "pt-BR", "clone-reference.24k.wav"), worker.CloneConventionWav);
+        Assert.Equal(Path.Combine(root.FullName, "voices", "pt-BR", "clone-reference.txt"), worker.CloneConventionText);
+        var missing = (await worker.GetCatalogAsync(Ct))[0].UnavailableVoices![NarrationEngines.VoxCpmCloneUser];
+        // The reason names where it looked, and the configuration keys that override it.
+        Assert.Contains(worker.CloneConventionWav, missing);
+        Assert.Contains(worker.CloneConventionText, missing);
+        Assert.Contains("CloneReferenceWav", missing);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(worker.CloneConventionWav)!);
+        File.WriteAllBytes(worker.CloneConventionWav, [1, 2, 3]);
+        var noText = (await worker.GetCatalogAsync(Ct))[0].UnavailableVoices![NarrationEngines.VoxCpmCloneUser];
+        Assert.Contains("ausente", noText);
+        File.WriteAllText(worker.CloneConventionText, " \r\n");
+        Assert.Contains("vazio", (await worker.GetCatalogAsync(Ct))[0].UnavailableVoices![NarrationEngines.VoxCpmCloneUser]);
+
+        // UTF-8 with BOM and a trailing newline (as Notepad writes it): trimmed, so it is the same voice as "Olá.".
+        File.WriteAllText(worker.CloneConventionText, "  Olá.\r\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        var convention = await worker.GetCatalogAsync(Ct);
+        Assert.Equal([NarrationEngines.VoxCpmCloneUser], convention[0].Voices);
+        Assert.Null(convention[0].UnavailableVoices);
+        Assert.Equal("Olá.", worker.GpuOptions().CloneReferenceText);
+        var copy = Path.Combine(root.FullName, "copy.wav");
+        File.WriteAllBytes(copy, [1, 2, 3]);
+        var configured = await Worker(Settings(new()
+        {
+            ["Narration:Gpu:CloneReferenceWav"] = copy, ["Narration:Gpu:CloneReferenceText"] = "Olá.",
+        })).GetCatalogAsync(Ct);
+        Assert.Equal(configured[0].VoicesSha256, convention[0].VoicesSha256);
+    }
+
+    [Fact]
+    public async Task Configured_clone_keys_always_win_over_the_voices_folder()
+    {
+        var worker = Worker(Settings());
+        Directory.CreateDirectory(Path.GetDirectoryName(worker.CloneConventionWav)!);
+        File.WriteAllBytes(worker.CloneConventionWav, [1, 2, 3]);
+        File.WriteAllText(worker.CloneConventionText, "Olá.");
+        var conventionHash = (await worker.GetCatalogAsync(Ct))[0].VoicesSha256;
+
+        var other = Path.Combine(root.FullName, "other.wav");
+        File.WriteAllBytes(other, [7, 7]);
+        var configured = Worker(Settings(new() { ["Narration:Gpu:CloneReferenceWav"] = other, ["Narration:Gpu:CloneReferenceText"] = "Oi." }));
+        Assert.Equal((other, "Oi.", false), (configured.GpuOptions().CloneReferenceWav, configured.GpuOptions().CloneReferenceText,
+            configured.GpuOptions().CloneFromConvention));
+        Assert.NotEqual(conventionHash, (await configured.GetCatalogAsync(Ct))[0].VoicesSha256);
+
+        // Half a configuration is never completed from the convention: the voice is unavailable and says why.
+        var half = Worker(Settings(new() { ["Narration:Gpu:CloneReferenceWav"] = other }));
+        var reason = (await half.GetCatalogAsync(Ct))[0].UnavailableVoices![NarrationEngines.VoxCpmCloneUser];
+        Assert.Contains("incompleta", reason);
+        Assert.Contains(other, reason);
+        Assert.Null(half.GpuOptions().CloneReferenceText);
+    }
+
+    [Fact]
+    public void Without_PythonExecutable_the_repository_venv_wins_then_the_per_user_venv()
+    {
+        var profile = Path.Combine(root.FullName, "profile");
+        var settings = Settings(new() { ["Narration:PythonExecutable"] = null });
+        var worker = Worker(settings);
+        Assert.Equal(Path.Combine(profile, ".cache", "clipforge", "narration", "venv-narration", "Scripts", "python.exe"), worker.UserPython);
+        // Nothing exists: the repository default is reported (and the catalog stays empty).
+        Assert.Equal(worker.RepositoryPython, worker.GpuOptions().Python);
+        Directory.CreateDirectory(Path.GetDirectoryName(worker.UserPython)!);
+        File.WriteAllText(worker.UserPython, "");
+        Assert.Equal(worker.UserPython, worker.GpuOptions().Python);
+        Directory.CreateDirectory(Path.GetDirectoryName(worker.RepositoryPython)!);
+        File.WriteAllText(worker.RepositoryPython, "");
+        Assert.Equal(worker.RepositoryPython, worker.GpuOptions().Python);
+        // Configuration always wins (Narration:PythonExecutable, and Narration:Gpu:PythonExecutable for the GPU engines).
+        Assert.Equal(python, Worker(Settings()).GpuOptions().Python);
+        var gpu = Path.Combine(root.FullName, "gpu", "python.exe");
+        Assert.Equal(gpu, Worker(Settings(new() { ["Narration:Gpu:PythonExecutable"] = gpu })).GpuOptions().Python);
+    }
+
+    [Fact]
+    public async Task The_per_user_venv_serves_the_gpu_catalog_without_configuration()
+    {
+        var worker = Worker(Settings(new() { ["Narration:PythonExecutable"] = null }));
+        Assert.Empty(await worker.GetCatalogAsync(Ct));
+        // The per-user venv with the engine packages (the layout GpuPackageInstalled probes).
+        var venv = Path.GetDirectoryName(Path.GetDirectoryName(worker.UserPython)!)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(worker.UserPython)!);
+        File.WriteAllText(worker.UserPython, "");
+        foreach (var package in new[] { "voxcpm", "qwen_tts" })
+        {
+            Directory.CreateDirectory(Path.Combine(venv, "Lib", "site-packages", package));
+            File.WriteAllText(Path.Combine(venv, "Lib", "site-packages", package, "__init__.py"), "");
+        }
+        Assert.Equal(5, (await worker.GetCatalogAsync(Ct)).Count);
+    }
+
     private NarrationWorker Worker(IConfiguration configuration, IExternalProcessRunner? runner = null) =>
-        new(paths, runner ?? new FakeRunner(), configuration, specs);
+        // The user profile is a temp folder: tests never read the real per-user venv.
+        new(paths, runner ?? new FakeRunner(), configuration, specs, Path.Combine(root.FullName, "profile"));
 
     private IConfiguration Settings(Dictionary<string, string?>? extra = null)
     {

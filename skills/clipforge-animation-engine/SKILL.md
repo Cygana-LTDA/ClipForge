@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation), sem interface. Use para escrever um clipforge.animation-document, conferir o manifesto de templates e elementos, salvar revisões imutáveis, checar quadros em PNG ou numa folha de contato e gerar o MP4 de rascunho (720 × 1280) ou de entrega (1080 × 1920). Não use para carrosséis do /motion, anúncios verticais com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # Motor de animação do ClipForge (F1)
@@ -17,10 +17,23 @@ Referências desta Skill:
 
 - [`references/api.md`](references/api.md): rotas, corpos, respostas e erros
   da API, com exemplos em PowerShell.
+- [`references/api.md`](references/api.md#intercâmbio-com-gptclaude-pacote-e-importação):
+  pacote de intercâmbio para GPT/Claude (`clipforge.animation-package` →
+  `clipforge.animation-import`) e o guia de marca e movimento do kit
+  (`GET /brands/{marca}/guide`).
 - [`references/document-contract.md`](references/document-contract.md): como
   escrever o documento e corrigir cada código de validação.
 - [`references/package-and-templates.md`](references/package-and-templates.md):
   o pacote `animation/`, os templates e elementos e como criar novos.
+- [`references/new-template.md`](references/new-template.md): criar um
+  template ou elemento novo no repositório (scaffold `npm run new`, manifesto,
+  determinismo, lint, versões, quadros dourados, revisão no Git e checklist de
+  qualidade). Leia quando o manifesto não tem o template ou elemento que a
+  história precisa; é mudança de código, não de documento.
+- A autoria de ponta a ponta (narrativa aprovada pelo usuário, narração,
+  documento, lint, prévia, ajuste por cena, render) está na Skill
+  [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md);
+  esta Skill é a mecânica do motor.
 - [`references/renderer-cli.md`](references/renderer-cli.md): o renderer
   direto pela CLI, códigos de saída e diagnóstico de GPU e navegador.
 - [`references/elements-data.md`](references/elements-data.md): elementos de
@@ -62,6 +75,16 @@ Referências desta Skill:
   de diagrama (traço, ícone, seta curva, árvore, fluxograma, tabela, bits,
   anotação à mão, lápis), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
   as fontes locais Caveat e JetBrains Mono (origem, versão, SHA-256, licença).
+- [`references/template-flow-handoff.md`](references/template-flow-handoff.md):
+  template "Empurra-empurra" (`flow.handoff` v1), um palco persistente com sete
+  fases (bounce, fault, trace, mismatch, fix, merge, close) para mostrar quem
+  empurra o problema para quem, com os ícones register, router e printer.
+- [`references/elements-character.md`](references/elements-character.md):
+  personagens 2.5D (elemento `character.person` com rig, 15 ações, expressões
+  e boca nas palavras da transcrição; template `cast.counter`, o balcão em
+  perspectiva com câmera 3D, planos com paralaxe e foco). O roteiro desse
+  formato está na Skill `clipforge-animation-composer`
+  (`references/character-script.md`).
 - [`references/overlay.md`](references/overlay.md): modo overlay, um trecho
   renderizado com alpha e sem áudio que a sequência de edição compõe sobre o
   vídeo (`put-graphics`), com os códigos `overlay.*` e `sequence.graphics.*`.
@@ -81,6 +104,28 @@ as decisões, em `docs/motor-animacao.md`.
   palavras de uma revisão de transcrição.
 - Renderizar, aprovar ou baixar não autoriza publicar. A publicação é decisão
   humana, fora do aplicativo.
+- A autoria de ponta a ponta (narrativa aprovada pelo usuário, narração,
+  documento, lint, prévia, ajuste por cena, render) está na Skill
+  `clipforge-animation-composer`; esta Skill é a mecânica do motor.
+- Antes de animar, leia o guia do kit: `Invoke-RestMethod "$api/brands/pixel/guide"`
+  (tom, faça/não faça, ritmo, quando usar cada token de cor, fonte e movimento e
+  cada template). Cores e fontes só pelos tokens da marca.
+- Um autor fora do ClipForge (outra conversa, GPT) recebe o pacote
+  (`POST $api/projects/{id}/package`) e devolve um `clipforge.animation-import`
+  com o `basis` copiado sem alterar; confira com `…/imports/preview` e grave com
+  `…/imports/apply`. Pacote velho dá 409: exporte outro.
+- Marcas do manifesto: `pixel` e `lotus` (Lotus Squad). O `lotus` reaproveita os
+  valores de token do Pixel e tem guia próprio
+  (`animation/src/brand/lotus.guide.ts`, `GET $api/brands/lotus/guide`): fonte
+  Exo 2, vermelho sobre preto só em título grande, pílula de problema `gray600`,
+  pílula de solução `accent`, nunca pílula laranja/âmbar com texto escuro e
+  sobretítulo pequeno em `fg` (não em rosa) sobre o brilho vermelho. Peça
+  `brand` ao pedir o pacote com mais de uma marca.
+- O scaffold de template (`npm run new`) lê as margens conservadoras do lint
+  (`CONSERVATIVE_MARGINS`); não copie números de área segura à mão.
+- Use sempre a versão mais nova de um template no manifesto (as antigas ficam
+  só para revisões salvas renderizarem igual): por exemplo `data-sound.*` v2,
+  cujo layout padrão `safe` passa no lint de entrega.
 
 ## 1. Preparar e conferir a máquina
 
@@ -115,7 +160,11 @@ $manifest.brands | Select-Object id, @{n='cores';e={$_.colors.PSObject.Propertie
 O manifesto lista marcas (cores e fontes), templates (cena inteira) e
 elementos (camadas), cada um com `durationRule`, `constraints` e o schema de
 cada prop (`type`, `required`, `default`, limites). Use só o que está nele: um
-template ou prop fora do manifesto é erro. Na F1 há `basic.title-card` v1 e os
+template ou prop fora do manifesto é erro. Se a história precisa de algo que
+não existe, o motor cresce sob demanda: primeiro tente reaproveitar um
+template ou uma cena de camadas; só depois crie a entrada nova, pelo guia
+[`references/new-template.md`](references/new-template.md) (um agente com
+acesso ao repositório; quem só usa a API não cria templates). Na F1 há `basic.title-card` v1 e os
 elementos `basic.solid` e `basic.text`.
 
 ## 3. Escrever o documento

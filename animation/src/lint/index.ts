@@ -3,7 +3,7 @@
 export * from './types.ts';
 export * from './math.ts';
 export * from './motion.ts';
-export { LayoutLint, placePath, propsPath, sortIssues, textContrast, textPath } from './analyze.ts';
+export { LayoutLint, isEntranceOvershoot, placePath, propsPath, sortIssues, textContrast, textPath } from './analyze.ts';
 export { measurePage, setTextHidden } from './measure.ts';
 export type { PageMeasurement } from './measure.ts';
 export { installLintHooks, LINT_HOOKS_VERSION } from './install.ts';

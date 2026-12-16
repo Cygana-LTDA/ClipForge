@@ -46,18 +46,39 @@ nunca baixa modelos.
 
 ### Configuração da narração nesta máquina
 
-Caminhos da máquina e a referência da voz do usuário não entram no repositório
-(`appsettings.Development.json` é versionado, e o `scripts/start.ps1` sobe a
-API sem perfil de desenvolvimento, então user-secrets não seriam lidos). Defina
-variáveis de ambiente do usuário, que a API lê com `__` no lugar de `:`, e
-reinicie a API. Salve o script como UTF-8 com BOM: o PowerShell 5.1 lê arquivos
-sem BOM como ANSI e corromperia os acentos da transcrição da referência, o que
-muda a identidade da voz clonada.
+Sem variáveis de ambiente: a API acha a narração por convenção. Os arquivos
+ficam divididos assim:
+
+- **Voz do usuário (pequena, pessoal):** na pasta `voices/` da raiz do
+  repositório, que o Git ignora (só `voices/README.md` é versionado). A voz
+  nunca é commitada nem enviada ao GitHub.
+
+  ```
+  voices\pt-BR\clone-reference.24k.wav   WAV 24 kHz da referência
+  voices\pt-BR\clone-reference.txt       transcrição exata, UTF-8
+  ```
+
+  Espaços e quebras de linha nas pontas da transcrição são ignorados; qualquer
+  outra mudança no texto ou no WAV é outra voz (crie outro perfil).
+- **Venv e pesos (pesados, ~20 GB):** em `%USERPROFILE%\.cache\clipforge\`,
+  fora do repositório, porque o repositório está dentro do OneDrive e eles não
+  podem sincronizar. Sem `Narration:PythonExecutable`, a API usa o
+  `.venv-narration` do repositório quando ele existe, senão
+  `%USERPROFILE%\.cache\clipforge\narration\venv-narration\Scripts\python.exe`.
+  Os pesos de GPU vêm de `Narration:Gpu:ModelsRoot`
+  (`%USERPROFILE%/.cache/clipforge/voice-bench/models` no `appsettings.json`).
+
+Configuração, quando existe, sempre vence a convenção. Para apontar outro
+lugar, defina variáveis de ambiente do usuário (a API lê `__` no lugar de `:`)
+e reinicie a API; a referência da voz só sai da convenção quando as duas
+chaves `CloneReference*` estão definidas. Salve um script assim como UTF-8 com
+BOM: o PowerShell 5.1 lê arquivos sem BOM como ANSI e corromperia os acentos da
+transcrição, o que muda a identidade da voz clonada.
 
 ```powershell
-$venv = "$env:USERPROFILE\.cache\clipforge\narration\venv-narration\Scripts\python.exe"
-[Environment]::SetEnvironmentVariable('Narration__PythonExecutable', $venv, 'User')
-[Environment]::SetEnvironmentVariable('Narration__Gpu__CloneReferenceWav', 'C:\CAMINHO\FORA\DO\REPO\referencia.24k.wav', 'User')
+# Opcional: só para sair das convenções acima.
+[Environment]::SetEnvironmentVariable('Narration__PythonExecutable', 'C:\CAMINHO\venv\Scripts\python.exe', 'User')
+[Environment]::SetEnvironmentVariable('Narration__Gpu__CloneReferenceWav', 'C:\CAMINHO\referencia.24k.wav', 'User')
 [Environment]::SetEnvironmentVariable('Narration__Gpu__CloneReferenceText', 'Transcrição exata da referência.', 'User')
 # Só se o Kokoro não estiver em models/kokoro:
 [Environment]::SetEnvironmentVariable('Narration__ModelPath', 'C:\CAMINHO\kokoro-v1.0.onnx', 'User')
@@ -65,7 +86,7 @@ $venv = "$env:USERPROFILE\.cache\clipforge\narration\venv-narration\Scripts\pyth
 ```
 
 Sem a referência, `GET /api/narration-models` lista a voz clonada em
-`unavailableVoices` com o motivo, e o perfil pt-BR padrão responde
+`unavailableVoices` com o motivo (que diz onde a API procurou), e o perfil pt-BR padrão responde
 `narration_voice_unavailable`. A primeira consulta ao catálogo confere o hash
 de cerca de 18 GB de pesos; o resultado fica em
 `data/production/narration/weight-hashes.json` e só é refeito quando caminho,

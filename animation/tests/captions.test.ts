@@ -23,6 +23,7 @@ import {
   wordsInWindow,
 } from '../src/elements/text/caption/chunks.ts';
 import { CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize } from '../src/elements/text/caption/layout.ts';
+import { CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y } from '../src/lint/math.ts';
 import { SELECTION_HANDLE, selectionGeometry, selectionReveal } from '../src/elements/text/selection-box/geometry.ts';
 import { chipEntrance, chipText, chipTranslateX } from '../src/elements/label/chip/chip.ts';
 import { leaderProgress, leaderSide, leaderTextPlacement } from '../src/elements/label/leader-line/geometry.ts';
@@ -174,10 +175,10 @@ describe('caption: chunking', () => {
     assert.equal(punchFontSize('X'.repeat(60), 124), 56);
   });
 
-  test('default bottom captions stay above y 1300 (caption conservative area)', () => {
+  test('default bottom captions stay inside the caption conservative area (y 1460)', () => {
     for (const mode of ['punch', 'pill', 'minimal'] as const) {
       const s = CAPTION_MODE_STYLE[mode];
-      assert.ok(s.y + (s.size * 1.25) / 2 <= 1300, mode);
+      assert.ok(s.y + (s.size * 1.25) / 2 <= CAPTION_LIMIT_Y, mode);
     }
   });
 });
@@ -281,8 +282,8 @@ describe('tech-stage layout', () => {
     }
   });
 
-  test('device labels end above the conservative bottom margin (y 1240)', () => {
-    assert.ok(LABEL_LINE_BOTTOM + 14 + LABEL_SIZE * 1.2 <= 1240);
+  test('device labels end above the conservative bottom margin (y 1380)', () => {
+    assert.ok(LABEL_LINE_BOTTOM + 14 + LABEL_SIZE * 1.2 <= CONSERVATIVE_LIMIT_Y);
   });
 });
 

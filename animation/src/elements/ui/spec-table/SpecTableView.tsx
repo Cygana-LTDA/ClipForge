@@ -73,7 +73,7 @@ export function SpecTableView({ columns, rows, highlight, winner, highlightAt, t
       {columns.map((name, j) => (
         <div
           key={`h${j}`}
-          {...textMark({ prop: joinPointer(base, 'columns', j), maxLines: 1 })}
+          {...textMark({ prop: joinPointer(base, 'columns', j), maxLines: 1, role: 'secondary' })}
           style={{
             ...cell,
             left: layout.columns[j].left,
@@ -99,7 +99,7 @@ export function SpecTableView({ columns, rows, highlight, winner, highlightAt, t
         return (
           <div key={`r${i}`} style={motion}>
             <div
-              {...textMark({ prop: joinPointer(base, 'rows', i, 'label'), maxLines: 1 })}
+              {...textMark({ prop: joinPointer(base, 'rows', i, 'label'), maxLines: 1, role: 'secondary' })}
               style={{ ...cell, left: layout.left + 8, top: rowTop, width: layout.labelWidth - 16, height: ROW_HEIGHT, color: muted, fontSize: 28, fontWeight: 600 }}
             >
               {row.label}
@@ -107,7 +107,7 @@ export function SpecTableView({ columns, rows, highlight, winner, highlightAt, t
             {columns.map((_, j) => (
               <div
                 key={j}
-                {...textMark({ prop: joinPointer(base, 'rows', i, 'values', j), maxLines: 1 })}
+                {...textMark({ prop: joinPointer(base, 'rows', i, 'values', j), maxLines: 1, role: 'secondary' })}
                 style={{ ...cell, left: layout.columns[j].left, top: rowTop, width: layout.columns[j].width, height: ROW_HEIGHT, justifyContent: 'center', color: text, fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
               >
                 {cellValue(row.values, j)}

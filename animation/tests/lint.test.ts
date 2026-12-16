@@ -6,10 +6,12 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { importTsx } from './helpers/bundle.ts';
 import {
+  CAPTION_CONSERVATIVE_MARGINS,
   CONSERVATIVE_MARGINS,
   CONTRAST_NORMAL,
   CONTRAST_WARNING_BAND,
   MINIMUM_MARGINS,
+  SMALL_TEXT_WARNING_PX,
   contrastMinimum,
   contrastRatio,
   groupLines,
@@ -20,7 +22,8 @@ import {
   relativeLuminance,
   worstOverrun,
 } from '../src/lint/math.ts';
-import { LayoutLint, sortIssues, textPath } from '../src/lint/analyze.ts';
+import { ENTRANCE_WINDOW_FRAMES, LayoutLint, isEntranceOvershoot, sortIssues, textPath } from '../src/lint/analyze.ts';
+import { stampState } from '../src/templates/story/timing.ts';
 import {
   FlashDetector,
   MotionLint,
@@ -118,7 +121,12 @@ describe('safe areas and lines', () => {
     const overrun = marginOverrun(box(40, 100, 960, 1652), MINIMUM_MARGINS);
     assert.deepEqual(overrun, { top: 20, bottom: 72, left: 8, right: 10 });
     assert.equal(worstOverrun(overrun), 72);
-    assert.equal(worstOverrun(marginOverrun(box(70, 290, 880, 1240), CONSERVATIVE_MARGINS)), 0);
+    // Organic zones of 15/12/2026: critical text from y 200 to 1380, captions down to 1460, x 70–880.
+    assert.deepEqual(CONSERVATIVE_MARGINS, { top: 200, bottom: 540, left: 70, right: 200 });
+    assert.deepEqual(CAPTION_CONSERVATIVE_MARGINS, { top: 200, bottom: 460, left: 70, right: 200 });
+    assert.deepEqual(MINIMUM_MARGINS, { top: 120, bottom: 340, left: 48, right: 130 });
+    assert.equal(worstOverrun(marginOverrun(box(70, 200, 880, 1380), CONSERVATIVE_MARGINS)), 0);
+    assert.equal(worstOverrun(marginOverrun(box(70, 200, 880, 1390), CONSERVATIVE_MARGINS)), 10);
   });
 
   test('client rects become rendered lines', () => {
@@ -142,11 +150,11 @@ describe('safe areas and lines', () => {
 });
 
 describe('layout analyzer', () => {
-  test('text below y 1580 is a minimum error at the place pointer; between 1240 and 1580 a conservative warning', () => {
+  test('text below y 1580 is a minimum error at the place pointer; between 1380 and 1580 a conservative warning', () => {
     const issues = lint([
       frame(0, [
         text({ prop: '/metrics/0/dataRef', place: '/layout', lines: [box(400, 1600, 680, 1660)] }),
-        text({ prop: '/xFormat', place: '/layout', ordinal: 0, lines: [box(480, 1300, 600, 1340)] }),
+        text({ prop: '/xFormat', place: '/layout', ordinal: 0, lines: [box(480, 1400, 600, 1440)] }),
         text({ prop: '/pillText', lines: [box(200, 150, 880, 230)] }),
       ]),
     ]);
@@ -160,10 +168,18 @@ describe('layout analyzer', () => {
     assert.match(minimum.actual!, /base 260/);
   });
 
-  test('captions go down to y 1300, secondary text has no conservative warning, decorative text no contrast', () => {
+  test('critical text above y 1380 passes; the old ad zone (y 1240, top 290) no longer warns', () => {
+    assert.deepEqual(lint([frame(0, [text({ lines: [box(100, 205, 880, 260)] }), text({ prop: '/b', lines: [box(100, 1300, 880, 1378)] })])]), []);
+    assert.deepEqual(codes(lint([frame(0, [text({ lines: [box(100, 190, 880, 260)] })])])), ['warning lint.safe_area.conservative /scenes/0/props/title']);
+  });
+
+  test('captions go down to y 1460, secondary text has no conservative warning, decorative text no contrast', () => {
+    assert.deepEqual(codes(lint([frame(5, [text({ prop: '/caption', role: 'caption', lines: [box(100, 1400, 880, 1480)] })])])), [
+      'warning lint.safe_area.conservative /scenes/0/props/caption',
+    ]);
     const issues = lint([
       frame(5, [
-        text({ prop: '/caption', role: 'caption', lines: [box(100, 1200, 880, 1290)] }),
+        text({ prop: '/caption', role: 'caption', lines: [box(100, 1370, 880, 1458)] }),
         text({ prop: '/axis', role: 'secondary', lines: [box(100, 1400, 300, 1440)] }),
         text({ prop: '/ghost', role: 'decorative', color: [20, 20, 20, 1], lines: [box(100, 600, 900, 800)] }),
       ]),
@@ -198,6 +214,20 @@ describe('layout analyzer', () => {
     assert.deepEqual(codes(small), ['error lint.text.too_small /scenes/0/layers/2/props/text']);
   });
 
+  test('critical text and captions below 32 px are a warning; 24 px stays the error; secondary text is exempt', () => {
+    assert.equal(SMALL_TEXT_WARNING_PX, 32);
+    const at = (fontSize: number, role: MeasuredText['role']) => codes(lint([frame(0, [text({ role, fontSize, lines: [box(300, 900, 800, 930)] })])]));
+    assert.deepEqual(at(30, 'critical'), ['warning lint.text.small /scenes/0/props/title']);
+    assert.deepEqual(at(31.5, 'caption'), ['warning lint.text.small /scenes/0/props/title']);
+    assert.deepEqual(at(32, 'critical'), []);
+    assert.deepEqual(at(26, 'secondary'), []);
+    assert.deepEqual(at(26, 'decorative'), []);
+    // Below 24 px only the error is reported, never both.
+    assert.deepEqual(at(22, 'critical'), ['error lint.text.too_small /scenes/0/props/title']);
+    // The largest size the text reaches decides, as for the error: a 20 → 40 px scale-in passes.
+    assert.deepEqual(codes(lint([frame(0, [text({ fontSize: 20, lines: [box(300, 900, 800, 930)] })]), frame(10, [text({ fontSize: 40, lines: [box(300, 900, 800, 930)] })])])), []);
+  });
+
   test('rendered lines over maxLines and text cut by its box are overflow errors', () => {
     const lines = lint([frame(0, [text({ maxLines: 2, lines: [box(300, 700, 800, 740), box(300, 750, 800, 790), box(300, 800, 700, 840)] })])]);
     assert.deepEqual(codes(lines), ['error lint.text.overflow /scenes/0/props/title']);
@@ -211,15 +241,16 @@ describe('layout analyzer', () => {
 
   test('contrast is measured against the rendered background: error below the minimum, warning within +0.5', () => {
     const black = solid(1080, 1920, '#000000');
-    const gray = lint([frame(0, [text({ prop: '/xFormat', fontSize: 26, fontWeight: 600, color: [...hex('#5C5C5C'), 1], lines: [box(400, 900, 600, 930)] })])], black);
+    const gray = lint([frame(0, [text({ prop: '/xFormat', role: 'secondary', fontSize: 26, fontWeight: 600, color: [...hex('#5C5C5C'), 1], lines: [box(400, 900, 600, 930)] })])], black);
     assert.deepEqual(codes(gray), ['error lint.contrast.low /scenes/0/props/xFormat']);
     assert.match(gray[0].actual!, /^3\.\d+:1/);
     // #6E6E6E on black is ~4.0:1 → below 4.5 (normal) but above 3 + 0.5 (large).
     const large = lint([frame(0, [text({ fontSize: 92, color: [...hex('#6E6E6E'), 1], lines: [box(300, 900, 800, 990)] })])], black);
     assert.deepEqual(large, []);
     // #8A8A8A ≈ 6.1:1 passes; #7A7A7A ≈ 4.9:1 is near 4.5.
-    assert.deepEqual(lint([frame(0, [text({ fontSize: 24, fontWeight: 500, color: [...hex('#8A8A8A'), 1], lines: [box(300, 900, 800, 930)] })])], black), []);
-    const near = lint([frame(0, [text({ fontSize: 24, fontWeight: 500, color: [...hex('#7A7A7A'), 1], lines: [box(300, 900, 800, 930)] })])], black);
+    // Secondary role: these 24 px texts test contrast, not the small-text warning of critical text.
+    assert.deepEqual(lint([frame(0, [text({ role: 'secondary', fontSize: 24, fontWeight: 500, color: [...hex('#8A8A8A'), 1], lines: [box(300, 900, 800, 930)] })])], black), []);
+    const near = lint([frame(0, [text({ role: 'secondary', fontSize: 24, fontWeight: 500, color: [...hex('#7A7A7A'), 1], lines: [box(300, 900, 800, 930)] })])], black);
     assert.deepEqual(codes(near), ['warning lint.contrast.near /scenes/0/props/title']);
   });
 
@@ -232,7 +263,7 @@ describe('layout analyzer', () => {
     const measured = solid(1080, 1920, '#0C0C0C');
     const label = CHART_INK.tickLabelFuture;
     assert.ok(contrastRatio(lum(label), lum('#0C0C0C')) >= CONTRAST_NORMAL + CONTRAST_WARNING_BAND);
-    assert.deepEqual(lint([frame(0, [text({ prop: '/xFormat', fontSize: 26, fontWeight: 600, color: [...hex(label), 1], lines: [box(400, 900, 600, 930)] })])], measured), []);
+    assert.deepEqual(lint([frame(0, [text({ prop: '/xFormat', role: 'secondary', fontSize: 26, fontWeight: 600, color: [...hex(label), 1], lines: [box(400, 900, 600, 930)] })])], measured), []);
     // Still visibly dimmer than the labels the line already passed.
     assert.ok(lum(label) < lum(CHART_INK.tickPassed) / 2);
   });
@@ -397,6 +428,58 @@ describe('static segments and the first frame', () => {
     // Half black, half white in one block → 0.5 in linear light (not 0.21 as averaging sRGB values would give).
     const mixed = blockLuminance(image, 20);
     assert.ok(Math.abs(mixed.values[0] - 0.5) < 1e-6);
+  });
+});
+
+describe('layout lint: transient scale-in (F6)', () => {
+  // The story.myth-truth stamp as the composer Skill hit it (15/12/2026): it slams in at 2.4× and settles at 1× in
+  // 6 frames, and the API samples every 10th frame. A sample 1 frame after stampAt (1.8×) saw the oversized stamp past the
+  // minimum safe area and blocked the delivery although the settled stamp is well inside it.
+  const STAMP_AT = 34;
+  const CENTER = { x: 540, y: 1100 };
+  const SETTLED = { halfWidth: 330, halfHeight: 85, fontSize: 132 * 1.27 }; // the -5° tilt inflates the drawn box and size
+  function stampSample(frameNumber: number, settled = SETTLED): FrameMeasurement {
+    const { opacity, scale } = stampState(frameNumber, STAMP_AT);
+    const w = settled.halfWidth * scale;
+    const h = settled.halfHeight * scale;
+    return frame(frameNumber, [
+      text({ prop: '/verdict', place: '/stampAt', text: 'VERDADE', opacity, fontSize: settled.fontSize * scale, lines: [box(CENTER.x - w, CENTER.y - h, CENTER.x + w, CENTER.y + h)] }),
+    ]);
+  }
+
+  test('the oversized first sample of the stamp is not a safe-area error (composer regression)', () => {
+    const frames = [STAMP_AT + 1, STAMP_AT + 11, STAMP_AT + 21, 90, 120];
+    // Precondition: the entrance sample really is outside the minimum area.
+    const entrance = stampSample(STAMP_AT + 1).texts[0];
+    assert.ok(entrance.lines[0].left < MINIMUM_MARGINS.left, String(entrance.lines[0].left));
+    assert.deepEqual(lint(frames.map((f) => stampSample(f))), []);
+  });
+
+  test('settled content is never exempt', () => {
+    // The same stamp settled past the right minimum margin is still an error, at a settled frame.
+    const wide = { ...SETTLED, halfWidth: 430 };
+    const issues = lint([STAMP_AT + 1, STAMP_AT + 11, STAMP_AT + 21].map((f) => stampSample(f, wide)));
+    assert.deepEqual(codes(issues), ['error lint.safe_area.minimum /scenes/0/props/stampAt']);
+    assert.equal(issues[0].frame, STAMP_AT + 11);
+    // A text that HOLDS an oversized size and only shrinks later (an exit) is judged at the hold.
+    const hold = (f: number, half: number, size: number) => frame(f, [text({ fontSize: size, lines: [box(540 - half, 900, 540 + half, 1000)] })]);
+    const exit = lint([hold(0, 300, 100), hold(30, 520, 160), hold(40, 520, 160), hold(50, 200, 60)]);
+    assert.deepEqual(codes(exit), ['error lint.safe_area.minimum /scenes/0/props/title']);
+    // Oversized for longer than the entrance window: the samples after the window count.
+    const slow = lint([hold(0, 520, 160), hold(ENTRANCE_WINDOW_FRAMES + 3, 520, 160), hold(ENTRANCE_WINDOW_FRAMES + 13, 300, 100)]);
+    assert.deepEqual(codes(slow), ['error lint.safe_area.minimum /scenes/0/props/title']);
+    // A text that grows into place is judged at every sample (only shrinking entrances are exempt).
+    const grow = lint([hold(0, 300, 100), hold(10, 520, 160)]);
+    assert.deepEqual(codes(grow), ['error lint.safe_area.minimum /scenes/0/props/title']);
+  });
+
+  test('entrance overshoot: near the first sample and followed soon by a clearly smaller one', () => {
+    const at = (frameNumber: number, fontSize: number) => ({ frame: frameNumber, fontSize });
+    assert.equal(isEntranceOvershoot([at(36, 300), at(46, 168)], 0), true);
+    assert.equal(isEntranceOvershoot([at(36, 300), at(46, 168)], 1), false);
+    assert.equal(isEntranceOvershoot([at(36, 170), at(46, 168)], 0), false); // within 2%: not a scale-in
+    assert.equal(isEntranceOvershoot([at(36, 300), at(70, 168)], 0), false); // settles too late
+    assert.equal(isEntranceOvershoot([at(0, 100), at(36, 300), at(46, 168)], 1), false); // not an entrance
   });
 });
 

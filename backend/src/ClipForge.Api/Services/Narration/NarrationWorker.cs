@@ -22,22 +22,53 @@ public sealed partial class NarrationWorker : INarrationWorker
     private readonly IExternalProcessRunner runner;
     private readonly IConfiguration configuration;
     private readonly IReadOnlyList<GpuModelSpec> gpuModels;
+    private readonly string userProfile;
     private CatalogEntry? cached;
 
     public NarrationWorker(AppPaths paths, IExternalProcessRunner runner, IConfiguration configuration)
         : this(paths, runner, configuration, GpuModelSpec.Pinned) { }
 
-    /// <summary>Tests substitute the pinned GPU weights with small files of known hash.</summary>
+    /// <summary>
+    /// Tests substitute the pinned GPU weights with small files of known hash, and the user profile folder with a temp
+    /// folder, so they never read the real per-user narration venv.
+    /// </summary>
     internal NarrationWorker(AppPaths paths, IExternalProcessRunner runner, IConfiguration configuration,
-        IReadOnlyList<GpuModelSpec> gpuModels)
+        IReadOnlyList<GpuModelSpec> gpuModels, string? userProfile = null)
     {
         this.paths = paths;
         this.runner = runner;
         this.configuration = configuration;
         this.gpuModels = gpuModels;
+        this.userProfile = userProfile ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     }
 
-    private string Python => Resolve("PythonExecutable", ".venv-narration/Scripts/python.exe");
+    /// <summary>Repository default of the narration venv (scripts/setup-narration.ps1).</summary>
+    internal string RepositoryPython => Path.GetFullPath(".venv-narration/Scripts/python.exe", paths.RepositoryRoot);
+
+    /// <summary>
+    /// Per-user convention of the narration venv (F6, 15/12/2026): <c>%USERPROFILE%\.cache\clipforge\narration\venv-narration</c>.
+    /// The venv and the GPU weights (~20 GB) live there and not in the repository because the repository sits inside
+    /// OneDrive, which would sync them; only the small voice reference lives in the repository (<see cref="CloneConventionWav"/>).
+    /// </summary>
+    internal string UserPython => Path.Combine(userProfile, ".cache", "clipforge", "narration", "venv-narration", "Scripts", "python.exe");
+
+    /// <summary>
+    /// The narration Python, without persistent environment variables: <c>Narration:PythonExecutable</c> when configured
+    /// (configuration always wins), else the repository <c>.venv-narration</c> when it exists, else the per-user venv
+    /// (<see cref="UserPython"/>) when it exists. When none exists the repository path is returned and the catalog is
+    /// empty, as before.
+    /// </summary>
+    private string Python
+    {
+        get
+        {
+            if (configuration["Narration:PythonExecutable"] is { } configured && !string.IsNullOrWhiteSpace(configured))
+                return Path.GetFullPath(configured.Trim(), paths.RepositoryRoot);
+            var repository = RepositoryPython;
+            return !File.Exists(repository) && File.Exists(UserPython) ? UserPython : repository;
+        }
+    }
+
     private string Script => Resolve("WorkerScript", "worker/narration/narrate.py");
     private string Model => Resolve("ModelPath", "models/kokoro/kokoro-v1.0.onnx");
     private string Voices => Resolve("VoicesPath", "models/kokoro/voices-v1.0.bin");

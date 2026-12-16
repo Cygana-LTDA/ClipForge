@@ -1,0 +1,260 @@
+// The scaffold (scripts/new-template.ts): id validation, refusal to overwrite, the marker edits and the shape of what it
+// generates. Everything runs on a temporary copy of the files it edits; nothing is ever written to the repository.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { generateManifestText } from '../scripts/build-manifest.ts';
+import { applyPlan, describePlan, insertAboveMarker, insertManifestTestId, planScaffold, ScaffoldError, validateId } from '../scripts/new-template.ts';
+import type { AnimationManifest, CatalogEntry } from '../src/manifest/types.ts';
+import { validateManifest } from '../src/manifest/validate-manifest.ts';
+import { packageRoot } from './helpers/fixtures.ts';
+
+/** Files the scaffold reads or edits, copied from the real package so a drifting marker fails here. */
+const SHARED = ['src/catalog/entries.ts', 'src/catalog/components.ts', 'src/catalog/define.ts', 'src/manifest/types.ts', 'tests/golden/run.ts', 'tests/manifest.test.ts'];
+
+function listManifests(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...listManifests(full));
+    else if (name.endsWith('manifest.ts')) out.push(full);
+  }
+  return out;
+}
+
+function tree(root: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else out.push(full.slice(root.length + 1).replaceAll('\\', '/'));
+    }
+  };
+  walk(root);
+  return out.sort();
+}
+
+let scratch: string;
+let counter = 0;
+before(() => {
+  scratch = mkdtempSync(join(tmpdir(), 'clipforge-scaffold-test-'));
+});
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+/** A fresh copy of the editable part of the package: manifests (for the id scan) plus the shared files. */
+function freshRoot(): string {
+  const root = join(scratch, `root-${counter++}`);
+  for (const dir of ['src/templates', 'src/elements']) {
+    for (const file of listManifests(join(packageRoot, dir))) {
+      const target = join(root, file.slice(packageRoot.length + 1));
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(file, target);
+    }
+  }
+  for (const file of SHARED) {
+    const target = join(root, file);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(packageRoot, file), target);
+  }
+  return root;
+}
+
+describe('scaffold placeholders', () => {
+  // Deliberately red right after `npm run new` until the author writes the real description and comments: a catalog
+  // entry described as "[scaffold]" would otherwise reach the Studio form and the Git history.
+  test('no scaffold placeholder survives in the package', () => {
+    const marker = '[scaffold]';
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(ts|tsx|json)$/.test(name) && !full.endsWith('new-template.test.ts') && readFileSync(full, 'utf8').includes(marker)) hits.push(full.slice(packageRoot.length + 1));
+      }
+    };
+    for (const dir of ['src/templates', 'src/elements', 'tests', 'examples']) walk(join(packageRoot, dir));
+    assert.deepEqual(hits, [], 'troque o texto "[scaffold]" pelo conteúdo real (references/new-template.md, seção 2)');
+  });
+});
+
+describe('id validation', () => {
+  test('accepts group.name in lowercase with hyphens', () => {
+    for (const id of ['weather.scene', 'label.pulse-tag', 'a1.b2']) assert.doesNotThrow(() => validateId(id));
+  });
+
+  test('rejects anything else', () => {
+    for (const id of ['', 'weather', 'Weather.scene', 'weather.Scene', 'weather.scene.extra', 'weather..scene', '1weather.scene', 'weather.3d', 'weather.-scene', 'weather.scene-', 'we ather.scene', 'weather_x.scene', '../x.scene']) {
+      assert.throws(() => validateId(id), ScaffoldError, id);
+    }
+  });
+});
+
+describe('marker edits', () => {
+  test('inserts above the marker with its indentation, keeping the line endings', () => {
+    const lf = 'a\n  // scaffold:x (note)\nb\n';
+    assert.equal(insertAboveMarker(lf, 'x', ['one', 'two']), 'a\n  one\n  two\n  // scaffold:x (note)\nb\n');
+    const crlf = 'a\r\n// scaffold:x\r\nb\r\n';
+    assert.equal(insertAboveMarker(crlf, 'x', ['one']), 'a\r\none\r\n// scaffold:x\r\nb\r\n');
+    assert.equal(insertAboveMarker('no marker here', 'x', ['one']), null);
+  });
+
+  test('keeps the manifest test list in the manifest order', () => {
+    const text = ["const a = manifest.templates.map((t) => `${t.id}@${t.version}`),", '      [', "        'a.one@1',", "        'z.last@1',", "        'z.last@2',", '      ],'].join('\n');
+    const next = insertManifestTestId(text, 'm.middle@1')!;
+    assert.deepEqual(next.match(/'([^']+)'/g), ["'a.one@1'", "'m.middle@1'", "'z.last@1'", "'z.last@2'"]);
+    assert.equal(insertManifestTestId('nothing', 'm.middle@1'), null);
+  });
+
+  test('the real shared files still carry every marker the scaffold needs', () => {
+    const need: Record<string, string[]> = {
+      'src/catalog/entries.ts': ['scaffold:imports', 'scaffold:templates', 'scaffold:elements'],
+      'src/catalog/components.ts': ['scaffold:imports', 'scaffold:templates', 'scaffold:elements'],
+      'tests/golden/run.ts': ['scaffold:suites', 'scaffold:suite-docs'],
+    };
+    for (const [file, markers] of Object.entries(need)) {
+      const text = readFileSync(join(packageRoot, file), 'utf8');
+      for (const marker of markers) assert.ok(text.includes(`// ${marker}`), `${file} perdeu ${marker}`);
+    }
+  });
+});
+
+describe('planning refuses what it must not touch', () => {
+  test('an id that already exists, as template or as element', () => {
+    const root = freshRoot();
+    assert.throws(() => planScaffold('template', 'keyword-pill.scene', root), /já existe no catálogo/);
+    assert.throws(() => planScaffold('element', 'text.pill', root), /já existe no catálogo/);
+    assert.throws(() => planScaffold('element', 'keyword-pill.scene', root), /já existe no catálogo/);
+  });
+
+  test('an existing file, without writing anything', () => {
+    const root = freshRoot();
+    const test = join(root, 'tests/weather-scene.test.ts');
+    writeFileSync(test, '// mine\n');
+    const before = tree(root);
+    assert.throws(() => planScaffold('template', 'weather.scene', root), /não sobrescrevo/);
+    assert.deepEqual(tree(root), before);
+    assert.equal(readFileSync(test, 'utf8'), '// mine\n');
+  });
+
+  test('planning alone writes nothing', () => {
+    const root = freshRoot();
+    const before = tree(root);
+    const plan = planScaffold('template', 'weather.scene', root);
+    assert.ok(plan.files.length === 5 && plan.edits.length === 4);
+    assert.deepEqual(tree(root), before);
+    assert.ok(describePlan(plan).every((line) => /^(cria|edita|MANUAL) /.test(line)));
+  });
+
+  test('a second run for the same id is refused', () => {
+    const root = freshRoot();
+    applyPlan(planScaffold('template', 'weather.scene', root), root);
+    assert.throws(() => planScaffold('template', 'weather.scene', root), /já existe no catálogo/);
+  });
+
+  test('a short component name already taken gets the group prefix, a hopeless clash is refused', () => {
+    const root = freshRoot();
+    // `story.countdown` exists, so `weather.countdown` cannot be named Countdown.
+    assert.equal(planScaffold('template', 'weather.countdown', root).names.component, 'WeatherCountdown');
+    // Both candidates taken: pretend the long one exists too.
+    const components = join(root, 'src/catalog/components.ts');
+    writeFileSync(components, readFileSync(components, 'utf8') + "\nimport { WeatherCountdown } from './x.ts';\n");
+    assert.throws(() => planScaffold('template', 'weather.countdown', root), /já existem/);
+  });
+
+  test('a missing marker becomes a manual instruction, not a crash or a guess', () => {
+    const root = freshRoot();
+    const entries = join(root, 'src/catalog/entries.ts');
+    writeFileSync(entries, readFileSync(entries, 'utf8').replaceAll('// scaffold:templates', '// removed'));
+    const plan = planScaffold('template', 'weather.scene', root);
+    assert.equal(plan.manual.length, 1);
+    assert.match(plan.manual[0], /entries\.ts/);
+    assert.ok(!plan.edits.some((edit) => edit.path.endsWith('entries.ts')));
+  });
+});
+
+describe('applying a template', () => {
+  let root: string;
+  before(() => {
+    root = freshRoot();
+    applyPlan(planScaffold('template', 'weather.scene', root), root);
+  });
+
+  test('writes the files and registers the entry above each marker', () => {
+    for (const file of ['src/templates/weather/scene/manifest.ts', 'src/templates/weather/scene/Weather.tsx', 'src/templates/weather/scene/logic.ts', 'tests/weather-scene.test.ts', 'examples/weather-scene-demo.json']) {
+      assert.ok(existsSync(join(root, file)), file);
+    }
+    const entries = readFileSync(join(root, 'src/catalog/entries.ts'), 'utf8');
+    assert.match(entries, /import \{ weatherEntry \} from '\.\.\/templates\/weather\/scene\/manifest\.ts';\r?\n\/\/ scaffold:imports/);
+    assert.match(entries, /weatherEntry,\r?\n\s+\/\/ scaffold:templates/);
+    const components = readFileSync(join(root, 'src/catalog/components.ts'), 'utf8');
+    assert.match(components, /import \{ Weather \} from '\.\.\/templates\/weather\/scene\/Weather\.tsx';/);
+    assert.match(components, /\[weatherEntry, Weather\],\r?\n\s+\/\/ scaffold:templates/);
+    const run = readFileSync(join(root, 'tests/golden/run.ts'), 'utf8');
+    assert.match(run, /'weather-scene': \{ frames: \[0, 6, 12, 30, 60, 89\], hashes: 'weather-scene\.hashes\.json', doc: 'weather-scene-demo\.json' \},\r?\n\s+\/\/ scaffold:suites/);
+    assert.match(run, /\/\/   weather-scene +examples\/weather-scene-demo\.json\r?\n\/\/ scaffold:suite-docs/);
+    assert.ok(!existsSync(join(root, 'tests/golden/weather-scene.hashes.json')), 'hashes are recorded on the GPU machine, never invented');
+  });
+
+  test('keeps the expected template list of the manifest test sorted', () => {
+    const text = readFileSync(join(root, 'tests/manifest.test.ts'), 'utf8');
+    const ids = [...text.matchAll(/^\s+'([a-z0-9.-]+@\d+)',$/gm)].map((m) => m[1]);
+    assert.ok(ids.includes('weather.scene@1'));
+    assert.deepEqual(ids, [...ids].sort((a, b) => (a.split('@')[0] === b.split('@')[0] ? Number(a.split('@')[1]) - Number(b.split('@')[1]) : a < b ? -1 : 1)));
+  });
+
+  test('the generated entry passes the manifest validator and the example is a valid document shape', async () => {
+    const entry = (await import(`file:///${join(root, 'src/templates/weather/scene/manifest.ts').replaceAll('\\', '/')}`)).weatherEntry as CatalogEntry;
+    const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
+    manifest.templates.push(JSON.parse(JSON.stringify(entry)));
+    assert.deepEqual(validateManifest(manifest).issues, []);
+    const example = JSON.parse(readFileSync(join(root, 'examples/weather-scene-demo.json'), 'utf8'));
+    assert.equal(example.scenes[0].template.id, 'weather.scene');
+    assert.match(example.scenes[0].id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  test('every generated .ts file parses (a syntax slip in a template string would only show up in the next author\'s run)', () => {
+    for (const file of ['src/templates/weather/scene/manifest.ts', 'src/templates/weather/scene/logic.ts', 'tests/weather-scene.test.ts']) {
+      assert.doesNotThrow(() => stripTypeScriptTypes(readFileSync(join(root, file), 'utf8')), file);
+    }
+  });
+
+  test('the generated component is marked for the lint and uses no forbidden time source', () => {
+    const component = readFileSync(join(root, 'src/templates/weather/scene/Weather.tsx'), 'utf8');
+    assert.match(component, /textMark\(\{ prop: '\/title'/);
+    assert.match(component, /useFrame\(\)/);
+    // The safe area comes from the lint (it changed on 15/12/2026), never from numbers copied into the scaffold.
+    assert.match(component, /import \{ CONSERVATIVE_MARGINS \} from '\.\.\/\.\.\/\.\.\/lint\/math\.ts';/);
+    assert.doesNotMatch(component, /top: 290/);
+    for (const file of ['Weather.tsx', 'logic.ts']) {
+      assert.doesNotMatch(readFileSync(join(root, 'src/templates/weather/scene', file), 'utf8'), /Date\.now|Math\.random|setTimeout|requestAnimationFrame|transition:/);
+    }
+  });
+});
+
+describe('applying an element', () => {
+  test('every generated .ts file parses', () => {
+    const root = freshRoot();
+    applyPlan(planScaffold('element', 'label.pulse-tag', root), root);
+    for (const file of ['src/elements/label/pulse-tag/manifest.ts', 'src/elements/label/pulse-tag/logic.ts', 'tests/label-pulse-tag.test.ts']) {
+      assert.doesNotThrow(() => stripTypeScriptTypes(readFileSync(join(root, file), 'utf8')), file);
+    }
+  });
+
+  test('registers under the elements markers and leaves the template list alone', () => {
+    const root = freshRoot();
+    const manifestTestBefore = readFileSync(join(root, 'tests/manifest.test.ts'), 'utf8');
+    const plan = planScaffold('element', 'label.pulse-tag', root);
+    assert.equal(plan.edits.length, 3);
+    applyPlan(plan, root);
+    assert.equal(readFileSync(join(root, 'tests/manifest.test.ts'), 'utf8'), manifestTestBefore);
+    assert.match(readFileSync(join(root, 'src/catalog/entries.ts'), 'utf8'), /pulseTagEntry,\r?\n\s+\/\/ scaffold:elements/);
+    assert.match(readFileSync(join(root, 'src/catalog/components.ts'), 'utf8'), /\[pulseTagEntry, PulseTag\],\r?\n\s+\/\/ scaffold:elements/);
+    const example = JSON.parse(readFileSync(join(root, 'examples/label-pulse-tag-demo.json'), 'utf8'));
+    assert.equal(example.scenes[0].kind, 'layers');
+    assert.deepEqual(example.scenes[0].layers.map((layer: { element: { id: string } }) => layer.element.id), ['basic.solid', 'label.pulse-tag']);
+  });
+});

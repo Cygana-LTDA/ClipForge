@@ -54,7 +54,7 @@ function demoAsScenes(): any {
     id: `d5000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
     name: `Métrica ${i + 1}`,
     kind: 'template',
-    template: { id: 'data-sound.metric', version: 1 },
+    template: { id: 'data-sound.metric', version: doc.scenes[0].template.version },
     timing: { durationFrames: 120 },
     props: { ...metric, ...shared, page: i + 1, pageCount: metrics.length },
     transition: { kind: 'cut' },
@@ -68,7 +68,7 @@ const visual = (html: string) => html.replace(/data-cf-(?:local-)?frame="\d+"/g,
 describe('F2 manifest entries', () => {
   test('templates and elements are published with their ids', () => {
     const ids = (list: { id: string; version: number }[]) => list.map((e) => `${e.id}@${e.version}`);
-    for (const id of ['data-sound.metric@1', 'data-sound.sequence@1']) assert.ok(ids(manifest.templates).includes(id), id);
+    for (const id of ['data-sound.metric@1', 'data-sound.sequence@1', 'data-sound.metric@2', 'data-sound.sequence@2']) assert.ok(ids(manifest.templates).includes(id), id);
     for (const id of [
       'data.line-chart@1',
       'data.number-ticker@1',
@@ -235,6 +235,40 @@ describe('DataSound frames (static render)', () => {
     const composition = resolveDemo();
     assert.match(mod.renderFrame(composition, 300), /<path d="M[^"]+Z" fill="url\(#/, 'cars: filled area');
     assert.doesNotMatch(mod.renderFrame(composition, 60), /Z" fill="url\(#/, 'population: no area');
+  });
+
+  test('v2 defaults to the safe layout; v1 keeps reference as default and its frames (15/12/2026)', () => {
+    for (const id of ['data-sound.metric', 'data-sound.sequence']) {
+      const layout = (version: number) => manifest.templates.find((t) => t.id === id && t.version === version)!.props.layout;
+      assert.equal(layout(1).default, 'reference', `${id}@1`);
+      assert.equal(layout(2).default, 'safe', `${id}@2`);
+      assert.deepEqual(layout(2).values, ['reference', 'safe'], `${id}@2`);
+      // Everything else is the same template.
+      const others = (version: number) => {
+        const entry = manifest.templates.find((t) => t.id === id && t.version === version)!;
+        const { layout: _layout, ...props } = entry.props;
+        return { props, durationRule: entry.durationRule, constraints: entry.constraints };
+      };
+      assert.deepEqual(others(2), others(1), id);
+    }
+    assert.equal(demo().scenes[0].template.version, 2, 'the example uses v2');
+    const at = (version: number, layout?: string) => {
+      const doc = demo();
+      doc.scenes[0].template.version = version;
+      if (layout) doc.scenes[0].props.layout = layout;
+      else delete doc.scenes[0].props.layout;
+      return validate(doc).composition!;
+    };
+    // v2 only re-keys the ghost icon per frame (a raster-cache fix, invisible in the markup).
+    const drawing = (html: string) => visual(html).replace(/data-cf-scene="[^"]*"/g, '');
+    for (const frame of [0, 60, 300, 719]) {
+      // v1 without layout draws the reference zones (value at y 1692), v2 without layout the safe ones.
+      assert.equal(drawing(mod.renderFrame(at(1), frame)), drawing(mod.renderFrame(at(1, 'reference'), frame)), `v1 frame ${frame}`);
+      assert.equal(drawing(mod.renderFrame(at(2), frame)), drawing(mod.renderFrame(at(1, 'safe'), frame)), `v2 frame ${frame}`);
+      assert.equal(drawing(mod.renderFrame(at(2, 'reference'), frame)), drawing(mod.renderFrame(at(1), frame)), `v2 reference frame ${frame}`);
+    }
+    assert.match(mod.renderFrame(at(1), 60), /top:1692px/);
+    assert.match(mod.renderFrame(at(2), 60), /top:1410px[^"]*">1.9B</);
   });
 
   test('layout "safe" moves the value and the source above y 1580', () => {

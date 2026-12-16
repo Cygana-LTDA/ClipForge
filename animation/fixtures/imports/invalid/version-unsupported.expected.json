@@ -1,0 +1,14 @@
+{
+  "import": "version-unsupported.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Só existe a v1 da importação.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.version_unsupported",
+      "path": "/version"
+    }
+  ]
+}

@@ -3,13 +3,14 @@
  *
  * Positions (docs/motor-animacao.md §8.1 and §6.10):
  * - progressive sits at the top (~19%): its block center is 370, so two lines
- *   of 64 px still start below the conservative top margin (290).
- * - punch, pill and minimal: the references put them at 69–78% of the height,
- *   which is below y 1300, where the caption role of the layout lint starts
- *   to warn (lint.safe_area.conservative). The defaults keep the block above
- *   1300 (centers 1220–1250, ~64–65%); `y` moves a caption to the reference
- *   height at the cost of that warning. Never past 1580 (minimum margin,
- *   blocking).
+ *   of 64 px still start below the conservative top margin (200; 290 before
+ *   15/12/2026).
+ * - punch, pill and minimal: the references put them at 69–78% of the height
+ *   (y 1325–1500). The caption role of the layout lint warns below y 1460
+ *   (lint.safe_area.conservative; y 1300 before 15/12/2026). The defaults keep
+ *   the block above 1300 (centers 1220–1250, ~64–65%), unchanged so saved
+ *   revisions keep their frames; `y` moves a caption to the reference height,
+ *   warning-free down to 1460. Never past 1580 (minimum margin, blocking).
  * - The block is centered horizontally between 200 px insets, the
  *   conservative right margin (platform buttons), mirrored on the left.
  */

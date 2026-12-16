@@ -1,0 +1,24 @@
+{
+  "import": "envelope-fields.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Envelope fechado: campo extra, basis incompleto e document que não é objeto, todos de uma vez.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/notes"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/basis/manifestSha256"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/document"
+    }
+  ]
+}

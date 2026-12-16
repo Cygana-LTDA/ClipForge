@@ -5,7 +5,8 @@
  *
  * A missing flag throws `runtime.render_failed`, never draws a blank: either
  * the country is not in the 110m atlas table, or its flag is one of the
- * heavy ones left out of the bundle (EXCLUDED_FLAGS, coats of arms > 24 KB).
+ * heavy ones left out of the bundle (EXCLUDED_FLAGS, coats of arms > 24 KB;
+ * Spain and Mexico are bundled anyway, HEAVY_FLAG_ALLOW in the build script).
  */
 
 import { EXCLUDED_FLAGS, FLAG_MARKUP } from './flag-data.ts';

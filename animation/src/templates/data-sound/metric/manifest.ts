@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, type MetricProps, type SharedProps } from '../props.ts';
+import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, type MetricProps, type SharedProps } from '../props.ts';
 
 /**
  * `data-sound.metric` v1: ONE DataSound metric per scene (docs/motor-animacao.md
@@ -23,6 +23,20 @@ export const dataSoundMetricEntry = defineEntry({
     pageCount: { type: 'integer', required: false, min: 1, max: 12, label: 'Total de métricas' },
     ...SHARED_FIELDS,
   },
+});
+
+/**
+ * `data-sound.metric` v2 (15/12/2026): identical props, duration rule and
+ * drawing; the default `layout` is `safe` (SHARED_FIELDS_V2) and the ghost
+ * icon is re-rastered on every frame (MetricViewProps.repaintIcon, a
+ * determinism fix with no visible change). v1 keeps `reference` as default
+ * and its exact frames.
+ */
+export const dataSoundMetricEntryV2 = defineEntry({
+  ...dataSoundMetricEntry,
+  version: 2,
+  description: 'Uma métrica do DataSound: linha desenhada no tempo, eixo Y que reescala, contadores de ano e valor, ícone fantasma e fonte; layout seguro por padrão.',
+  props: { ...dataSoundMetricEntry.props, ...SHARED_FIELDS_V2 },
 });
 
 export interface DataSoundMetricProps extends MetricProps, SharedProps {

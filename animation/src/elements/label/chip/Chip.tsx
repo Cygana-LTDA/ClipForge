@@ -21,7 +21,7 @@ function ChipLayer({ props, face }: { props: ChipProps; face: ChipFace }) {
       tracking={face.tracking}
       opacity={entrance.opacity}
       dy={entrance.dy}
-      mark={{ prop: '/text', maxLines: chipEntry.props.text.maxLines }}
+      mark={{ prop: '/text', maxLines: chipEntry.props.text.maxLines, role: 'secondary' }}
     />
   );
 }

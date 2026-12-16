@@ -48,7 +48,7 @@ export function FlowchartView({ props, x, y, width, color, nodeColor, labelColor
         return (
           <div
             key={`n${i}`}
-            {...textMark({ prop: joinPointer(base, 'nodes', i, 'label'), maxLines: 1 })}
+            {...textMark({ prop: joinPointer(base, 'nodes', i, 'label'), maxLines: 1, role: 'secondary' })}
             style={{
               position: 'absolute',
               left: node.cx - node.width / 2,
@@ -78,7 +78,7 @@ export function FlowchartView({ props, x, y, width, color, nodeColor, labelColor
         return (
           <div
             key={`e${k}`}
-            {...textMark({ prop: joinPointer(base, 'edges', k, 'label'), maxLines: 1 })}
+            {...textMark({ prop: joinPointer(base, 'edges', k, 'label'), maxLines: 1, role: 'secondary' })}
             style={{
               position: 'absolute',
               left: edge.labelAt.x,

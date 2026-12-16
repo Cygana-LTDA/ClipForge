@@ -18,7 +18,7 @@ fontes locais ficam com o próprio arquivo de licença ao lado (por exemplo,
 | internmap | 2.0.3 | ISC | dependência do d3-array |
 | topojson-client | 3.1.0 | ISC | feature, merge, mesh |
 | world-atlas | 2.0.2 | ISC; dados do Natural Earth em domínio público | `countries-110m.json` |
-| flag-icons | 7.8.0 | MIT | SVGs 4x3 de 160 países (gerados em `src/elements/map/flags/flag-data.ts`) |
+| flag-icons | 7.8.0 | MIT | SVGs 4x3 de 162 países (gerados em `src/elements/map/flags/flag-data.ts`) |
 
 `commander` (MIT, dependência do topojson-client) só serve à linha de comando
 do pacote e não entra no bundle.

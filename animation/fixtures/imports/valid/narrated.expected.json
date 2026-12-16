@@ -1,0 +1,8 @@
+{
+  "import": "narrated.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Pacote com narração: documento v2 cronometrado pelos índices de palavras da transcrição do pacote, série com fonte usada por dataRef. Vira revisão nova.",
+  "valid": true,
+  "issues": []
+}

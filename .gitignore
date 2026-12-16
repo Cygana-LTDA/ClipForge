@@ -37,3 +37,6 @@ data/*
 /Clips/
 /videos/
 /pacotes/
+# Voice references of the user (clone reference WAV and transcript): live here, never committed.
+/voices/*
+!/voices/README.md

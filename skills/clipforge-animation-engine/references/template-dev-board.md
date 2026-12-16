@@ -11,14 +11,15 @@ JetBrains Mono incluídas).
 
 | Zona | Posição | O que fica |
 |---|---|---|
-| Rótulo | centro em y 269 (14%) | texto laranja pequeno em Caveat, papel `secondary` no lint (está acima da margem conservadora de topo, 290, como na referência) |
+| Rótulo | centro em y 269 (14%) | texto laranja pequeno em Caveat, papel `secondary` no lint (fica fora do aviso de área conservadora; a margem de topo é 200 desde 15/12/2026) |
 | Título | centro em y 384 (20%; faixa de 17 a 23%) | Caveat, digitado palavra por palavra, com sublinhado tracejado laranja |
 | Canvas | y 480 a 1536 (25–80%), x 70 a 950 | os passos; 880 × 1056 px |
 | Legenda | altura padrão do modo (~64%) | opcional, sobre o canvas |
 
 Fundo `bg`. Margens: o canvas respeita a margem mínima direita (130 px) e a
-esquerda (48); texto abaixo de y 1240 recebe o aviso da área conservadora (não
-é erro). Texto abaixo de 24 px o lint bloqueia: os padrões são 34–44.
+esquerda (48); texto crítico abaixo de y 1380 recebe o aviso da área
+conservadora (não é erro). Texto abaixo de 24 px o lint bloqueia, e texto
+crítico abaixo de 32 px avisa (`lint.text.small`): os padrões são 34–44.
 
 ## Props
 
@@ -126,9 +127,13 @@ quando o lápis toca a área de **outro** passo com texto (`text`, `terminal`,
 traço leva o lápis; a mensagem diz o passo de texto e o quadro da cena. Ela sai
 no Studio (junto da validação) e no lint (`POST …/lint`, mesmo `lint.json`),
 nunca bloqueia, e a área de um texto digitado é estimada pelo número de
-caracteres. Uma anotação (`circle`, `underline`, `scribble`) que contorna um
-texto de propósito também avisa: o exemplo `dev-board-demo.json` tem dois
-avisos assim (círculo na tabela e nos bits) e o lint renderizado dá 0 erros.
+caracteres. Anotações (`circle`, `underline`, `scribble`, de
+`diagram.hand-annotation`) **não** avisam: elas existem para marcar um texto,
+então o lápis sobre ele é o objetivo (decisão do usuário de 15/12/2026). O aviso
+fica para o lápis escrevendo ou desenhando outro passo (`line`, `arrow`, `icon`,
+`table`, `tree`…) por cima de um texto. O exemplo `dev-board-demo.json` (círculos
+na tabela e nos bits) dá 0 avisos `pen_over_text`. O contraste continua medido
+no lint renderizado: confira se a anotação não derruba o contraste do texto.
 
 ## Passo a passo
 
@@ -146,8 +151,8 @@ avisos assim (círculo na tabela e nos bits) e o lint renderizado dá 0 erros.
 
 Os avisos que costumam aparecer e estão certos: `lint.static_segment` quando
 nenhum passo se mexe por mais de 3 s numa tomada longa (encurte os `until` ou
-acrescente um passo), e `lint.safe_area.conservative` para texto abaixo de
-y 1240.
+acrescente um passo), e `lint.safe_area.conservative` para texto crítico
+abaixo de y 1380.
 
 ## Exemplo e quadros dourados
 

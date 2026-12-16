@@ -21,8 +21,10 @@ overlay com o FFmpeg. Especificação normativa:
   `basic.*`, `texture.grain`, `media.*` e todos os templates (pintam fundo).
 - **Sem áudio.** Revisão com `audio.narration`, `audio.music` ou
   `audio.sonify` é recusada (`overlay.audio_not_allowed`). O som continua o da
-  sequência. Se o pedido precisar do áudio da animação, explique a lacuna: é
-  uma decisão de produto ainda aberta.
+  sequência. **Regra decidida** pelo usuário em 15/12/2026: manter a recusa.
+  O som de uma peça que vira overlay (narração, música, efeitos) é feito na
+  própria sequência; não tente contornar a recusa nem mover o áudio da
+  animação para a mixagem.
 - **30 fps nos dois lados.** O quadro `k` do trecho é o quadro `fromFrame + k`
   da animação e aparece no quadro `startFrame + k` da sequência. Nada é
   reamostrado. Para alinhar com uma fala da sequência, ache o quadro da palavra

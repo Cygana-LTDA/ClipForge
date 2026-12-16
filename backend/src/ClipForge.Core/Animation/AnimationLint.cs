@@ -29,6 +29,8 @@ public static partial class AnimationLint
         // Static template check (F5, animation/src/templates/static-checks.ts): computed by the renderer from the props,
         // written to the same lint.json; a warning, so it never blocks the delivery.
         "template.dev_board.pen_over_text",
+        // F6 (15/12/2026): critical text or caption drawn at 24–32 px; a warning (below 24 px is lint.text.too_small).
+        "lint.text.small",
     ];
 
     /// <summary>
@@ -115,7 +117,7 @@ public static partial class AnimationLint
     public static string SeverityOf(string code) => code switch
     {
         "lint.safe_area.conservative" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
-            or "template.dev_board.pen_over_text" => AnimationIssue.WarningSeverity,
+            or "template.dev_board.pen_over_text" or "lint.text.small" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

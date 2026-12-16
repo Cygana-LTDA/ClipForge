@@ -1,0 +1,8 @@
+{
+  "import": "silent-v1-first-revision.import.json",
+  "expectation": "../expectation-empty.json",
+  "context": "../../context/default.context.json",
+  "note": "Primeira revisão de um projeto vazio (expectedCurrentRevisionId null), pacote sem narração, documento v1 (aceito como no POST /revisions).",
+  "valid": true,
+  "issues": []
+}

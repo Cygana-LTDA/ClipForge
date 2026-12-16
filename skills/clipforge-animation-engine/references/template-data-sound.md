@@ -10,8 +10,13 @@ documento: `document-contract.md` e `docs/index.html#animacao-documento`.
 
 | Template | Quando usar | Duração |
 |---|---|---|
-| `data-sound.sequence` v1 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
-| `data-sound.metric` v1 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
+| `data-sound.sequence` v2 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
+| `data-sound.metric` v2 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
+
+**Versões.** Use a **v2** (15/12/2026): igual à v1 em props, duração e desenho,
+só o `layout` padrão é `safe`. A v1 continua no catálogo com `reference` como
+padrão, para as revisões salvas renderizarem como antes; uma v1 com
+`"layout": "safe"` desenha os mesmos quadros que a v2 sem `layout`.
 
 Os dois usam o mesmo componente de métrica: uma métrica com as mesmas props e
 o mesmo quadro local sai idêntica nos dois (teste "the sequence and one scene
@@ -41,7 +46,7 @@ primeiro quadro).
 
 ## Zonas (`layout`)
 
-| Zona | `reference` (padrão, §8.4) | `safe` |
+| Zona | `reference` (§8.4; padrão da v1) | `safe` (padrão da v2) |
 |---|---|---|
 | Pílula branca, texto preto, 65% da largura | y 192 (10%) | 192 |
 | Título da métrica, caixa alta na cor | 346 (18%) | 330 |
@@ -52,12 +57,11 @@ primeiro quadro).
 | Valor, branco bold | 1692 (88%) | 1410 |
 | Fonte, letra miúda (até 2 linhas) | topo 1762 (92–95%) | topo 1494 |
 
-**Conflito em aberto:** em `reference`, ano, valor e fonte ficam abaixo de
+**Decidido em 15/12/2026:** em `reference`, ano, valor e fonte ficam abaixo de
 y 1580, dentro da margem mínima de base (340 px) que o lint de área segura
-bloqueia (§6.10). O §6.10 manda ajustar os números na F2 com prévias reais. Até
-a decisão do usuário, `reference` é o padrão e `safe` mantém todo texto acima
-de 1580 (gráfico mais baixo). Prefira `reference` para prévias de aprovação;
-troque para `safe` se o lint bloquear o export.
+bloqueia (§6.10): a entrega fica bloqueada. Por isso a v2 usa `safe` por padrão
+(todo texto acima de 1580, gráfico mais baixo). `reference` continua como opção
+para prévias que imitam a referência, sabendo que não passa no lint de entrega.
 
 ## Passo a passo
 
@@ -113,7 +117,7 @@ reais e não podem ir para publicação). Resumo do formato:
   ],
   "scenes": [
     { "id": "d5000000-0000-4000-8000-000000000001", "name": "DataSound", "kind": "template",
-      "template": { "id": "data-sound.sequence", "version": 1 },
+      "template": { "id": "data-sound.sequence", "version": 2 },
       "timing": { "durationFrames": 720 },
       "props": {
         "pillText": "If History Had Sound", "lang": "en",
@@ -130,7 +134,7 @@ reais e não podem ir para publicação). Resumo do formato:
 A mesma métrica como cena própria:
 
 ```json
-{ "kind": "template", "template": { "id": "data-sound.metric", "version": 1 },
+{ "kind": "template", "template": { "id": "data-sound.metric", "version": 2 },
   "timing": { "wordStart": 0, "wordEnd": 11 },
   "props": { "dataRef": "population", "color": "data.cyan", "icon": "people", "page": 1, "pageCount": 6 } }
 ```
@@ -141,11 +145,12 @@ A mesma métrica como cena própria:
 - Pixels: `npm run test:golden` renderiza quadros do demo no
   chrome-headless-shell (modo software), confere que o mesmo quadro sai igual
   em ordens de seek diferentes e compara com
-  `tests/golden/data-sound.hashes.json` quando o ambiente é o mesmo.
+  `tests/golden/data-sound.hashes.json` quando o ambiente é o mesmo. A suíte
+  `data-sound-v1` renderiza o mesmo demo na v1 (layout `reference`) contra
+  `data-sound-v1.hashes.json`, os hashes da F2: prova que a v1 não mudou.
   `node tests/golden/run.ts --suite data-sound --out <pasta> --frames 0,60,119`
   grava PNGs para olhar (`--out`, `--frames`, `--doc` e `--update` exigem
-  `--suite`; sem ela o comando confere todas as suítes: `data-sound`,
-  `tech-stage` e `caption-modes`). Sem navegador instalado, o teste é pulado.
+  `--suite`; sem ela o comando confere todas as suítes). Sem navegador instalado, o teste é pulado.
   O harness pega o lock de render pesado
   (`%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`, dono em
   `CLIPFORGE_LOCK_OWNER`) só enquanto o navegador está aberto.

@@ -1,0 +1,19 @@
+{
+  "import": "document-invalid.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Erros do documento com o caminho prefixado por /document: série sem fonte e timestamp escrito pelo autor (startSeconds não existe no contrato). A série inválida não recebe o aviso data.unused (checagem dependente suprimida).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/document/data/0/source"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/document/scenes/0/timing/startSeconds"
+    }
+  ]
+}

@@ -167,7 +167,7 @@
       "kind": "template",
       "template": {
         "id": "data-sound.sequence",
-        "version": 1
+        "version": 2
       },
       "timing": {
         "durationFrames": 720

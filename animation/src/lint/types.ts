@@ -89,6 +89,8 @@ export const LintCodes = {
   safeAreaMinimum: 'lint.safe_area.minimum',
   safeAreaConservative: 'lint.safe_area.conservative',
   textTooSmall: 'lint.text.too_small',
+  // Warning (15/12/2026): critical text or caption at 24–32 px (see SMALL_TEXT_WARNING_PX).
+  textSmall: 'lint.text.small',
   strokeTooThin: 'lint.stroke.too_thin',
   flash: 'lint.flash',
   contrastLow: 'lint.contrast.low',

@@ -1,0 +1,14 @@
+{
+  "import": "bare-document.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Documento cru no lugar do envelope: um erro só, nada mais é lido.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.contract_unsupported",
+      "path": "/contract"
+    }
+  ]
+}

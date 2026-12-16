@@ -15,8 +15,8 @@ public sealed record AnimationSonifySegment(int StartFrame, int EndFrame, string
 /// DataSound line. Pure: composition in, 48 kHz mono PCM out; no I/O (the API writes the WAV).
 /// </summary>
 /// <remarks>
-/// <para><b>Score.</b> For each metric of a <c>data-sound.metric</c> v1 scene, or each metric slot of a
-/// <c>data-sound.sequence</c> v1 scene, the level of frame k is <c>(value(head) − domain.min) /
+/// <para><b>Score.</b> For each metric of a <c>data-sound.metric</c> v1/v2 scene, or each metric slot of a
+/// <c>data-sound.sequence</c> v1/v2 scene, the level of frame k is <c>(value(head) − domain.min) /
 /// (domain.max − domain.min)</c>, with the head, draw progress, hold frames, step look-ahead and Y domain
 /// of <c>animation/src/elements/data/line-chart/math.ts</c>. Scale <c>series</c> (default) uses the domain
 /// of the metric's last frame, which is the domain of the chart's <c>yScale: "fixed"</c> (the template
@@ -51,9 +51,13 @@ public static class AnimationSonify
     private const double BandLimitHz = 16000;
     private const double PeakAmplitude = 0.5;
 
-    /// <summary>The templates whose scenes are sonified; any other scene is silence.</summary>
+    /// <summary>
+    /// The templates whose scenes are sonified; any other scene is silence. Twin of SONIFIED_TEMPLATES in
+    /// <c>animation/src/audio/sonify-templates.ts</c>. The v2 templates (15/12/2026) only change the default layout,
+    /// so their line, and therefore their score, is the same as v1.
+    /// </summary>
     public static readonly IReadOnlyList<AnimationEntryReference> SonifiedTemplates =
-        [new("data-sound.metric", 1), new("data-sound.sequence", 1)];
+        [new("data-sound.metric", 1), new("data-sound.sequence", 1), new("data-sound.metric", 2), new("data-sound.sequence", 2)];
 
     public static bool IsSonifiedTemplate(AnimationEntryReference reference) => SonifiedTemplates.Contains(reference);
 

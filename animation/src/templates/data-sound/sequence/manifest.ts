@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, type MetricProps, type SharedProps } from '../props.ts';
+import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, type MetricProps, type SharedProps } from '../props.ts';
 
 /**
  * `data-sound.sequence` v1: the whole DataSound structure in one scene
@@ -28,6 +28,14 @@ export const dataSoundSequenceEntry = defineEntry({
     },
     ...SHARED_FIELDS,
   },
+});
+
+/** `data-sound.sequence` v2 (15/12/2026): same as v1 with `layout` defaulting to `safe` (see dataSoundMetricEntryV2). */
+export const dataSoundSequenceEntryV2 = defineEntry({
+  ...dataSoundSequenceEntry,
+  version: 2,
+  description: 'Vídeo DataSound inteiro numa cena: N métricas com corte seco entre elas, paginação automática; duração por métrica; layout seguro por padrão.',
+  props: { ...dataSoundSequenceEntry.props, ...SHARED_FIELDS_V2 },
 });
 
 export interface DataSoundSequenceProps extends SharedProps {

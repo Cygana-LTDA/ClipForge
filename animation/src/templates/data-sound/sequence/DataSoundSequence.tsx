@@ -3,12 +3,8 @@ import { MetricView } from '../MetricView.tsx';
 import type { DataSoundSequenceProps } from './manifest.ts';
 import { metricSlots, slotAt } from './slots.ts';
 
-/**
- * data-sound.sequence v1. Only the active metric is mounted, keyed by its
- * index: crossing a slot boundary remounts it from scratch, which is the
- * hard cut of the format (nothing of the previous metric survives).
- */
-export function DataSoundSequence({ props }: { props: DataSoundSequenceProps }) {
+// Calls a hook, so it is named like one; returns the frame of the given version.
+function useMetricFrame(props: DataSoundSequenceProps, repaintIcon: boolean) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   const slots = metricSlots(props.metrics.length, durationInFrames);
   const slot = slotAt(slots, frame);
@@ -22,6 +18,21 @@ export function DataSoundSequence({ props }: { props: DataSoundSequenceProps }) 
       durationInFrames={slot.durationInFrames}
       absoluteFrame={absoluteFrame}
       propBase={`/metrics/${slot.index}`}
+      repaintIcon={repaintIcon}
     />
   );
+}
+
+/**
+ * data-sound.sequence v1. Only the active metric is mounted, keyed by its
+ * index: crossing a slot boundary remounts it from scratch, which is the
+ * hard cut of the format (nothing of the previous metric survives).
+ */
+export function DataSoundSequence({ props }: { props: DataSoundSequenceProps }) {
+  return useMetricFrame(props, false);
+}
+
+/** data-sound.sequence v2 (15/12/2026): default layout `safe` and the ghost icon re-rastered every frame (see DataSoundMetricV2). */
+export function DataSoundSequenceV2({ props }: { props: DataSoundSequenceProps }) {
+  return useMetricFrame(props, true);
 }

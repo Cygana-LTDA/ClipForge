@@ -57,7 +57,7 @@ export function BitBoxesView({ props, x, y, width, color, highlightColors, fontF
         return (
           <div
             key={i}
-            {...textMark({ prop: joinPointer(base, 'bits'), maxLines: 1 })}
+            {...textMark({ prop: joinPointer(base, 'bits'), maxLines: 1, role: 'secondary' })}
             style={{
               position: 'absolute',
               left: box.left,

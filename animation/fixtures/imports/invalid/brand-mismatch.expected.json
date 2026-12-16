@@ -1,0 +1,19 @@
+{
+  "import": "brand-mismatch.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Marca diferente da do pacote; o erro do validador do documento vem junto, com o caminho prefixado.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.brand_mismatch",
+      "path": "/document/brand"
+    },
+    {
+      "severity": "error",
+      "code": "brand.font_missing",
+      "path": "/document/brand"
+    }
+  ]
+}

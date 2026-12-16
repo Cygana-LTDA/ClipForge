@@ -18,6 +18,9 @@ Rode tudo dentro de `animation/`.
 | `npm run build:manifest` | Gera `dist/animation.manifest.json` e falha se uma fonte de marca faltar, tiver outro SHA-256 ou se o manifesto não validar. |
 | `npm test` | `node --test "tests/**/*.test.ts"`: primitivas, fixtures, manifesto, lint, runtime e render estático. |
 | `npm run lint:determinism` | Lint de determinismo sobre `src/`; sai com 1 e lista `arquivo:linha:coluna  regra  mensagem`. |
+| `npm run new -- template\|element <grupo>.<nome>` | Scaffold de um template ou elemento novo: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista). Guia em [`new-template.md`](new-template.md). |
+| `npm run lint:example -- examples/<arquivo>.json` | Lint de layout do exemplo pelo renderer real (perfil `lint`, GPU e lock pesado; `--software` dispensa os dois; `--out <pasta>` guarda `lint.json`). Sai com 1 se houver erro. |
+| `npm run test:golden -- --suite <nome>` | Quadros dourados: determinismo em dois sentidos de seek e hashes gravados (`--update` grava, `--out <pasta>` guarda PNGs). Veja [`template-data-sound.md`](template-data-sound.md). |
 
 `dist/` é saída de build e fica fora do Git (`animation/.gitignore`). O build é
 determinístico: o mesmo commit gera os mesmos bytes e, portanto, o mesmo
@@ -40,12 +43,12 @@ Dependências só para baixo, como em `docs/motor-animacao.md` §6.2.
 | `src/validate/` | Leitor JSON estrito, validador do documento e das props | `composition/`, `manifest/types` |
 | `src/manifest/` | Tipos, montagem (`buildManifest`) e validador do manifesto | `validate/` |
 | `src/runtime/` | `useFrame`, contexto de cena, `<Composition>`, seek, adaptadores, boot | `time/`, `composition/` |
-| `src/elements/` | Elementos (`basic.*`, `data.*`, `text.*`, `label.*`, `texture.*`, `ui.*`; os de dados estão em `elements-data.md`, a legenda e os elementos tech em `captions.md` e `template-tech-stage.md`) | `runtime/`, `time/`, `brand/` |
-| `src/templates/` | Templates (`basic.title-card`, `data-sound.metric`, `data-sound.sequence`, `tech-stage.scene`; veja `template-data-sound.md` e `template-tech-stage.md`) | `runtime/`, `time/`, `brand/` |
+| `src/elements/` | Elementos, um por pasta `<grupo>/<nome>/` (`basic`, `data`, `diagram`, `label`, `map`, `media`, `text`, `texture`, `ui`; veja as referências `elements-*.md`, `captions.md` e `template-tech-stage.md`) | `runtime/`, `time/`, `brand/` |
+| `src/templates/` | Templates, um por pasta `<família>/<nome>/` (lista no manifesto e nas referências `template-*.md` e `narrative-structures.md`) | `runtime/`, `time/`, `brand/` |
 | `src/catalog/` | `entries.ts` (manifestos, sem JSX) e `components.ts` (registro de componentes) | templates e elementos |
 | `src/entry/runtime.tsx` | Entrada do bundle do renderer | tudo acima |
-| `scripts/` | `build-runtime.ts`, `build-manifest.ts`, `lint-determinism.ts`, `lib/determinism.ts` | — |
-| `tests/` | Testes `node:test`; `helpers/` lê as fixtures e empacota `.tsx` com esbuild | — |
+| `scripts/` | `build-runtime.ts`, `build-manifest.ts`, `lint-determinism.ts`, `new-template.ts` (scaffold), `lint-example.ts`, `lib/` | — |
+| `tests/` | Testes `node:test`; `helpers/` lê as fixtures e empacota `.tsx` com esbuild; `golden/` tem o harness de quadros dourados | — |
 | `fixtures/` | Fixtures compartilhadas com o validador em C#. **Nunca edite para passar um teste.** | — |
 | `render/` | Renderer Node (documentado em `renderer-cli.md`) | só o bundle |
 
@@ -174,44 +177,26 @@ fora de um `<Composition>` (por exemplo, num teste isolado).
 
 ## Como adicionar um template ou elemento
 
-1. **Pasta:** `src/templates/<grupo>/<nome>/` ou `src/elements/<grupo>/<nome>/`.
-2. **Manifesto (`manifest.ts`, sem JSX):** declare com `defineEntry({ id, version,
-   name, description, category, durationRule, constraints, props })` e exporte a
-   interface das props já com defaults aplicados. Regras:
-   - `id` segue `^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$`; o par
-     `id` + `version` é único.
-   - `constraints.sizes` inclui `{ width: 1080, height: 1920 }`.
-   - Cada prop tem `type`, `required` e as restrições do tipo (`text { maxChars,
-     maxLines, minChars? }`, `richText` com `maxKeywords?`, `number`/`integer
-     { min, max }`, `boolean`, `enum { values }`, `color`, `asset { kinds }`,
-     `dataRef`, `list { of, min, max }`, `object { fields }`).
-   - Prop obrigatória não tem `default`; default de cor só hex ou token base
-     (`bg`, `fg`, `accent`, `muted`); `asset` e `dataRef` não têm default;
-     `list.of` não tem `required` nem `default`.
-   - `durationRule`: `fixed { frames }`, `range { minFrames, maxFrames }`,
-     `perItem { itemsProp, minFramesPerItem, maxFramesPerItem }` (com `itemsProp`
-     apontando uma prop `list` de primeiro nível) ou `fromWords`.
-3. **Componente (`.tsx`):** `function X({ props }: { props: XProps })`. Todo valor
-   animado é função de `useFrame()` com as primitivas de `time/`. Sem estado de
-   animação em `useState`/`useRef`/efeitos, sem medição de texto antes de
-   `ready`, sem rede, sem fonte que não seja da marca. Texto visível no quadro 0
-   quando for gancho. Respeite a área segura (`docs/motor-animacao.md` §6.10).
-4. **Registro:** acrescente a entrada em `src/catalog/entries.ts` e o par
-   `[entry, Componente]` em `src/catalog/components.ts`. O teste
-   `component registry` falha se as listas divergirem.
-5. **Versão:** uma versão publicada é imutável. Mudar props, regra de duração ou
-   o visual de um quadro existente exige `version + 1` (as duas versões ficam no
-   catálogo enquanto houver revisões que usam a antiga).
-6. **Testes:** em `tests/render-static.test.ts`, renderize quadros-chave com
-   `renderFrame(composition, n)` (react-dom/server) e confira o que é estrutural
-   (cena ativa, camadas, textos, pureza: mesma saída em qualquer ordem de
-   quadros). Teste de quadro dourado em pixel usa o renderer, via
-   `window.__clipforge.seek(n)` e hash da captura.
-7. **Manifesto:** `npm run build:manifest` e confira o diff de
-   `dist/animation.manifest.json`. Se a entrada também existir no manifesto de
-   fixtures (`basic.*`), o teste exige que as duas sejam idênticas; mudar a
-   fixture é mudar a especificação (C# e TS juntos).
-8. **Validação final:** `npm run build`, `npm test` e `npm run lint:determinism`.
+O passo a passo completo (quando criar ou reaproveitar, scaffold, manifesto,
+regras de determinismo, lint, versões, quadros dourados, revisão no Git e
+checklist de qualidade) está em [`new-template.md`](new-template.md). Resumo:
+
+1. `npm run new -- template <família>.<nome>` (ou `element <grupo>.<nome>`)
+   cria o manifesto, o componente, a lógica pura, o teste, o exemplo e a suíte
+   golden, e registra a entrada em `src/catalog/entries.ts`,
+   `src/catalog/components.ts`, `tests/golden/run.ts` e (template)
+   `tests/manifest.test.ts`. O teste `component registry` falha se as duas
+   listas do catálogo divergirem.
+2. Reescreva o esqueleto para a história real e rode `npm run build`,
+   `npm test` e `npm run lint:determinism`.
+3. `npm run lint:example -- examples/<slug>-demo.json` (0 erros) e
+   `npm run test:golden -- --suite <slug> --update`.
+4. Uma versão publicada é imutável: mudar props, regra de duração ou o visual
+   de um quadro existente exige `version + 1`, com as duas no catálogo.
+
+Se a entrada também existir no manifesto de fixtures (`basic.*`), o teste exige
+que as duas sejam idênticas; mudar a fixture é mudar a especificação (C# e TS
+juntos).
 
 Para uma marca nova: `src/brand/<id>.ts` com cores (`bg`, `fg`, `accent`, `muted`
 obrigatórios), fontes `display` e `body` com arquivo local do kit, licença livre

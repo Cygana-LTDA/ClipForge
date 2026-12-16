@@ -30,8 +30,8 @@ devolve os valores por ano. Use a mesma fonte e o mesmo ano para A e B.
 
 As referências põem a equação a ~8% (y 154), mas aí as caixas dos glifos de
 88 px cruzam a margem mínima de 120 px (erro de lint). Em y 186 ela fica
-acima da margem conservadora de 290 e o lint só **avisa**
-(`lint.safe_area.conservative`), de propósito.
+acima da margem conservadora de topo (200 desde 15/12/2026; era 290) e o lint
+só **avisa** (`lint.safe_area.conservative`), de propósito.
 
 **Timing:** `perItem` sobre `comparisons`, 90–150 quadros (3–5 s) por
 comparação; a duração da cena é dividida igualmente. Em cada comparação: a

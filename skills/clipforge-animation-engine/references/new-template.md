@@ -1,0 +1,297 @@
+# Criar um template ou elemento novo
+
+Guia para o Claude Code adicionar uma entrada ao catálogo do motor
+(`animation/`): manifesto, componente, testes, exemplo, lint, quadros dourados
+e revisão no Git. Templates e elementos são **código do repositório, revisado
+no Git**; nenhum documento, pacote ou arquivo externo carrega código para o
+runtime (`docs/motor-animacao.md` §3).
+
+Comandos e estrutura do pacote: [`package-and-templates.md`](package-and-templates.md).
+Regras de determinismo e lint: este guia e [`lint.md`](lint.md).
+Tom, ritmo e uso de cada token de cor, fonte e movimento do kit: o guia de marca
+(`animation/src/brand/<kit>.guide.ts`, publicado em
+`GET /api/animation/brands/{marca}/guide`). Leia-o antes de desenhar; um template
+novo entra na lista "quando usar" do guia do kit.
+
+## 1. Criar ou reaproveitar
+
+O catálogo cresce **sob demanda**: um template nasce quando uma história real
+precisa dele, não por estoque. Qualidade antes de volume.
+
+| Situação | O que fazer |
+|---|---|
+| A cena cabe num template existente mudando props (texto, cores, tempos, B-roll) | Reaproveite. Escreva só o documento. |
+| Falta uma peça dentro de um template existente (um selo, uma seta, um contador) | Crie um **elemento** (`npm run new -- element`) e use-o em cena de camadas, ou acrescente-o ao template numa **versão nova**. |
+| A estrutura da cena é nova (outro arranjo de zonas, outro ritmo, outra regra de duração) | Crie um **template**. |
+| O pedido muda o visual de um template já usado em revisões | Não edite: crie `version: 2` (seção 8). |
+| Só uma peça pontual, sem repetição prevista | Prefira cena de camadas com elementos existentes. |
+
+Antes de criar, leia o catálogo (`GET /api/animation/manifest` ou
+`animation/src/catalog/entries.ts`) e as referências `template-*.md` /
+`elements-*.md` mais parecidas: copiar um padrão que já passou no lint e no
+golden é mais seguro que inventar. Se o template depende de fonte, pacote npm,
+dado externo ou ativo novo, **pare e peça ao usuário** (nada é baixado ou
+instalado sem aprovação; fontes só locais, livres, com SHA-256).
+
+## 2. Passo a passo
+
+Tudo dentro de `animation/`.
+
+```powershell
+npm run new -- template weather.scene        # template: <família>.<nome>
+npm run new -- element  label.pulse-tag      # elemento: <grupo>.<nome>
+npm run new -- template weather.scene --dry-run   # só lista o que faria
+```
+
+O id é `<grupo>.<nome>`, minúsculas, letras/números/hífen, cada parte começando
+por letra. O scaffold **recusa** id que já existe (qualquer versão, template ou
+elemento), arquivo que já existe e nome de componente repetido; planeja tudo
+antes e não grava nada se algo falhar. Ponto de inserção que não achar vira
+instrução manual na saída (linha `MANUAL`), nunca um palpite.
+
+O que ele cria (`<slug>` = `<grupo>-<nome>`):
+
+| Arquivo | Para quê |
+|---|---|
+| `src/templates/<grupo>/<nome>/manifest.ts` (ou `src/elements/…`) | `defineEntry` com props, regra de duração e `constraints`, mais a interface das props. Sem JSX. |
+| `…/<Componente>.tsx` | O componente: cores e fontes da marca, `useFrame()`, `textMark`. |
+| `…/logic.ts` | Funções puras (tamanho da fonte, progresso, posições). É o que se testa sem navegador. |
+| `tests/<slug>.test.ts` | Catálogo, lógica pura, exemplo contra o manifesto real, marca do lint e pureza do render estático (mesma saída em qualquer ordem de quadros). |
+| `examples/<slug>-demo.json` | Documento de exemplo (90 quadros, `pixel`). Elemento: cena de camadas com `basic.solid` + a camada. |
+
+E registra, inserindo uma linha acima das marcas `// scaffold:*`:
+`src/catalog/entries.ts`, `src/catalog/components.ts`, a suíte em
+`tests/golden/run.ts` (sem hashes ainda) e, para template, a lista de ids de
+`tests/manifest.test.ts`. **Não apague nem mova as marcas `scaffold:*`.**
+
+Depois do scaffold:
+
+1. **Reescreva** o gerado para a história real. Tudo que é provisório está
+   marcado `[scaffold]` (descrição do manifesto e comentários); o teste
+   `no scaffold placeholder survives` falha enquanto sobrar algum, de propósito.
+   O texto do exemplo também é provisório (troque-o pelo conteúdo real, com
+   fonte). O esqueleto é só um ponto de partida (título + barra + subtítulo, ou
+   uma pílula); o desenho de verdade vem da referência visual da história.
+2. `npm run build` (typecheck, runtime, manifesto) → `npm test` →
+   `npm run lint:determinism`.
+3. `npm run lint:example -- examples/<slug>-demo.json` (seção 6): 0 erros.
+4. `npm run test:golden -- --suite <slug> --update` (seção 9).
+5. Confira os quadros (seção 10), escreva `references/template-<slug>.md` (ou
+   `elements-<slug>.md`), ligue-o no `SKILL.md` e registre em `CHANGELOG.md`.
+
+## 3. Manifesto
+
+Campos de `defineEntry`: `id`, `version`, `name` e `description` (pt-BR, aparecem
+no Studio), `category`, `durationRule`, `constraints`, `props`. O manifesto
+descreve o código; o validador (C# e TypeScript) confere os documentos só por
+ele. Uma prop que o componente lê e o manifesto não declara não chega ao
+componente.
+
+Convenções de props, as mesmas dos templates existentes:
+
+- Tipos: `text { maxChars, maxLines, minChars? }`, `richText` (com `[[palavra]]`
+  e `maxKeywords`), `number`/`integer { min, max }`, `boolean`, `enum { values }`,
+  `color`, `asset { kinds }`, `dataRef`, `list { of, min, max }`,
+  `object { fields }`. Todo texto tem `maxChars` e `maxLines` realistas: o lint
+  compara as linhas desenhadas com `maxLines`.
+- Prop obrigatória não tem `default`. Cor com default só em token base (`bg`,
+  `fg`, `accent`, `muted`) ou hex; use token da marca, nunca hex solto no
+  componente. `asset` e `dataRef` não têm default; `list.of` não tem `required`
+  nem `default`. Valor de posição/tempo em inteiros com `min`/`max`.
+- `label` e `description` em pt-BR em tudo que o usuário ajusta: o Studio monta
+  o formulário a partir deles.
+- Reaproveite os campos compartilhados: `BROLL_FIELD`, `BACKGROUND_FIELD`,
+  `captionField(...)` (`templates/shared/fields.ts`) e `CAPTION_FIELDS`.
+- Prop de **quadro dentro da cena** (entrada, revelação, carimbo): contada do
+  início da cena, `integer` com `min`/`max`. Registre-a em `SCENE_FRAME_PROPS`
+  (`src/validate/scene-frames.ts`) **e** no espelho em C#
+  (`AnimationSceneFrames.Props`), com fixture em `animation/fixtures/documents/`;
+  sem isso, valor além da cena some em silêncio em vez de dar
+  `template.frame_beyond_scene`. É mudança de contrato: rode também `dotnet test`.
+
+`durationRule`:
+
+| Regra | Quando |
+|---|---|
+| `range { minFrames, maxFrames }` | Padrão: a duração vem do documento (`durationFrames` ou palavras). |
+| `fromWords` | Só faz sentido com narração (a cena dura o trecho das palavras). |
+| `perItem { itemsProp, minFramesPerItem, maxFramesPerItem }` | Cada item de uma `list` ocupa um bloco (Top N, fatos em sequência). |
+| `fixed { frames }` | Duração que o template impõe. |
+
+Cena de template narrada usa `timing: { wordStart, wordEnd }` (índices da
+transcrição, a autoridade temporal; veja [`document-contract.md`](document-contract.md));
+sem narração, `durationFrames`. Gancho nos 3 primeiros segundos: texto ou
+elemento principal **visível no quadro 0** (o lint `lint.hook.empty_first_frame`
+avisa); as entradas animam o que já está legível.
+
+## 4. Componente: regras que não mudam
+
+- Todo valor animado é **função pura** de `useFrame()` (quadro relativo à
+  cena ou camada) com as primitivas de `src/time/`. Sem `useState`/`useRef`/
+  efeito para animação, sem relógio, sem `Math.random` (use `random(seed)`), sem
+  timer, sem rede, sem `transition:` CSS. `npm run lint:determinism` bloqueia.
+- Cores só por `useColor(token)` e fontes só por `useFontFamily('display' |
+  'body' | 'hand' | 'mono')`; movimento padrão em `pixel.motion`. Sem fonte
+  fora da marca, sem web font. Qual token usar para quê está no guia do kit
+  (`animation/src/brand/<kit>.guide.ts`): siga-o em vez de escolher cor pelo
+  gosto.
+- Cálculo que depende do comprimento do texto (tamanho da fonte, largura) sai
+  **das props** (`logic.ts`), nunca de medição no DOM antes do `ready`.
+- O vídeo de fundo nunca é `<video>`: entra pelos elementos `media.*` (quadros
+  extraídos pelo FFmpeg).
+- Respeite as áreas de [`lint.md`](lint.md): texto crítico dentro da área
+  conservadora (topo 200, base y ≤ 1380, esquerda 70, direita x ≤ 880); a
+  legenda pode descer até y 1460; nada fora da área mínima (topo 120, base
+  y ≤ 1580, esquerda 48, direita x ≤ 950). Texto ≥ 24 px (erro) e ≥ 32 px no
+  texto crítico e na legenda (aviso `lint.text.small`); traço ≥ 3 px.
+
+### Armadilhas conhecidas (todas vieram do golden com render duplo)
+
+O mesmo quadro precisa sair com o mesmo hash tocando em ordem crescente ou
+decrescente. O Chromium sem GPU faz o raster parcial (só a região suja) e o
+antialiasing muda com o quadro desenhado antes. O que já quebrou:
+
+| Sintoma | Causa | Solução usada |
+|---|---|---|
+| Hash de um quadro muda com a ordem dos seeks em SVG (mapas, traços) | Raster só da região suja corta o antialiasing dos traços estáticos | Termine todo SVG de quadro inteiro com o retângulo invisível chaveado pelo quadro absoluto: `StrokeLayer`/`FullFrameGuard` (`elements/diagram/StrokeLayer.tsx`), `FullFrameSvg` nos mapas. Quadros que só mudam HTML: ponha um `FullFrameGuard`. |
+| Diferença de ±2 níveis na sombra de texto sobre B-roll em movimento | `text-shadow` translúcido sobre fundo que mexe | Camada própria para a legenda (`willChange: 'transform'`, `TemplateCaptionView`); nada de `text-shadow` borrado sobre B-roll. |
+| Hash instável ao escurecer ou revelar texto | `opacity` de grupo ou cor `rgba` em texto ao lado de outra sombra translúcida | Escureça por cor **opaca** (`shade()` do keyword-pill) em vez de alfa; anime posição/escala, não opacidade de texto. |
+| SVG transformado rasteriza diferente | `transform` em SVG | Calcule a geometria já transformada (trigonometria) e desenhe os pontos. |
+| Progresso de traço dependente do quadro anterior | `stroke-dashoffset`/transição CSS | Trunque a polilinha por comprimento, função pura do quadro (`diagram/draw.ts`). |
+
+Se o golden acusar `FALHA determinismo` no seu template, o culpado quase sempre
+é um destes: isole o quadro com `--out`/`--frames`, desligue elementos até o hash
+estabilizar e aplique a solução da tabela. **Nunca** regrave hashes para
+esconder a falha de determinismo (ela aparece antes da comparação).
+
+## 5. Texto marcado e lint
+
+Marque **todo** texto com `textMark({ prop, place?, role?, maxLines? })`
+(`runtime/text-marks.ts`) no elemento que o envolve direto: sem marca, o lint
+aponta só as props da cena e o agente adivinha o campo. `prop` é o ponteiro da
+prop do texto, `place` o da prop que o posiciona (issues de área segura),
+`role` o papel (`critical` padrão, `caption`, `secondary` para apoio como
+fonte e eixo, `decorative` para textura ou texto escurecido de propósito).
+
+Se o template tem um erro de composição que só o conhecimento dele vê (ex.: o
+lápis passando sobre texto), a checagem estática vai em
+`src/templates/static-checks.ts` (aviso, sem captura) e o **código novo entra
+nos dois lados** (`LintCodes` em TS e `AnimationLint.Codes`/`SeverityOf` em C#,
+com teste de paridade). É contrato: só crie se o aviso for mesmo necessário.
+
+## 6. Exemplo e lint de layout
+
+O exemplo é o documento que prova o template: dado **real e com fonte** quando
+há número ou afirmação (série em `data[]` com `source`), e B-roll de
+`examples/assets` só como placeholder declarado. Com narração, copie o bloco
+`audio.narration` de um exemplo narrado (o contexto de testes tem a transcrição
+`fixtures/context/default.context.json`) e use `wordStart`/`wordEnd`.
+
+```powershell
+npm run lint:example -- examples/<slug>-demo.json            # GPU (pega o lock pesado)
+npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem lock
+npm run lint:example -- examples/<slug>-demo.json --out C:\temp\lint
+```
+
+Monta a mesma entrada que a API monta para `POST …/lint` (perfil `lint` do
+renderer: área segura, estouro, contraste, flash, trecho parado, gancho e as
+checagens estáticas), roda `render/cli.mjs` e imprime as issues. Saída 0 =
+sem erros; 1 = há erro (a entrega seria bloqueada); 2 = problema de ambiente
+(runtime sem `npm run build`, navegador, FFmpeg). A meta é **0 erros**.
+Avisos de área conservadora são aceitáveis quando a posição vem da referência
+(legenda a ~72%), e devem ser conscientes; contraste `near` e trecho parado
+merecem ajuste. Corrija pelo `path` da issue, que aponta a prop.
+
+## 7. Overlay (alpha)
+
+`constraints.alpha: true` só se o componente desenha **apenas as próprias
+formas**, sem fundo de quadro inteiro, para poder ficar sobre um vídeo no modo
+overlay ([`overlay.md`](overlay.md)). Elementos que só desenham caixa, texto ou
+traço usam `true`; templates, `basic.*`, `texture.*` e `media.*` usam `false`.
+Ampliar (`false` → `true`) só aceita mais documentos, e foi feito na F5 sem
+versão nova nos elementos que só desenham as próprias formas; reduzir
+(`true` → `false`) recusaria revisões já salvas e exige versão nova.
+
+## 8. Versões
+
+Uma versão publicada é **imutável**. Mudou props, regra de duração, `alpha` ou
+qualquer pixel de um quadro de um documento existente? Crie `version: N + 1`:
+um segundo `defineEntry` no mesmo `manifest.ts` (`xEntryV2`), o componente novo
+(`XV2`) registrado ao lado, e as duas ficam no catálogo enquanto houver
+revisões que usam a antiga (exemplos: `label.chip` v1/v2, `tech-stage.scene`
+v1/v2). Acrescente a versão à lista de `tests/manifest.test.ts`, e
+`SCENE_FRAME_PROPS` por versão (`'id@2'`). Teste que os quadros da v1 não
+mudaram (a suíte golden da v1 continua passando com os hashes antigos).
+
+Na dúvida entre corrigir no lugar e criar versão nova, crie a versão nova.
+
+## 9. Quadros dourados (golden)
+
+A suíte guarda o SHA-256 de quadros-chave do exemplo (`tests/golden/<slug>.hashes.json`)
+e, sempre, confere o **determinismo**: cada quadro é desenhado duas vezes em
+ordens de seek opostas e os dois hashes precisam ser iguais.
+
+```powershell
+npm run test:golden -- --suite <slug> --update     # grava (primeira vez, ou depois de mudança aprovada)
+npm run test:golden -- --suite <slug>              # confere
+npm run test:golden -- --suite <slug> --out C:\temp\quadros   # também grava os PNGs
+npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros, só para ver
+```
+
+- Escolha os quadros em `SUITES` (`tests/golden/run.ts`): o primeiro (gancho),
+  as entradas, o meio e o último de cada cena, e os instantes em que algo
+  muda (carimbo, revelação). O scaffold põe uma lista genérica; ajuste-a ao
+  exemplo real.
+- Os hashes valem para o ambiente em que foram gravados (versão do
+  navegador, modo, plataforma); em outro ambiente só o determinismo é conferido.
+- **Grave** ao criar a suíte e quando o visual muda **de propósito**
+  (versão nova do template, ou ajuste de um template ainda não usado).
+  **Nunca** regrave para fazer um teste passar: uma falha de golden em template
+  publicado é regressão até prova em contrário. Olhe o PNG antes e depois (`--out`)
+  e escreva no commit/relatório o que mudou e por quê.
+- O arquivo de hashes guarda **um** ambiente: grave só na máquina de
+  referência (`docs/motor-animacao.md` §5), para não trocar o ambiente
+  gravado por outro e perder a comparação.
+- Rodar a GPU/navegador serializa no lock de render pesado; o golden e o
+  `lint:example` pegam o lock sozinhos.
+
+## 10. Revisão no Git
+
+1. `git status` antes de editar: arquivos já modificados são do usuário. Só
+   toque no que é da tarefa.
+2. Depois do trabalho, revise o `git diff` completo: o scaffold edita linhas
+   em 3–4 arquivos compartilhados; confira que só acrescentou as linhas da
+   entrada nova.
+3. Veja o resultado, não só os testes: `--out` do golden gera PNGs; pela API,
+   `GET …/revisions/{rev}/frames/{n}` e `…/contact-sheet?samples=6`
+   ([`api.md`](api.md)); no Studio, o Player. Olhe no **tamanho de celular**.
+4. Nenhum `[scaffold]`, `TODO` genérico ou hash de suíte inventado fica (o teste `no scaffold placeholder survives` confere o primeiro).
+5. Rode a validação do `AGENTS.md` para `animation/`: `npm run build`,
+   `npm test`, `npm run lint:determinism`, o golden da suíte e, se o
+   renderer ou o runtime mudaram, `npm test` em `animation/render` (e o
+   `test:integration` com GPU).
+6. **Só faça commit se o usuário pedir.** Quando pedir, um commit por mudança
+   (o template e seus testes, exemplo, golden, referência e changelog juntos),
+   sem arquivos de outras tarefas.
+
+## 11. Checklist de qualidade (sem "cara de IA")
+
+- [ ] A história pediu este template, e há uma referência visual ou um uso real
+      em vez de um enfeite genérico.
+- [ ] Gancho legível nos **3 primeiros segundos**, texto no quadro 0.
+- [ ] Legível no tamanho de celular (texto ≥ 24 px, crítico e legenda ≥ 32 px;
+      título bem maior), com
+      contraste real no fundo real (B-roll incluído).
+- [ ] Áreas seguras respeitadas; avisos de área conservadora só por escolha
+      consciente da referência.
+- [ ] Texto na tela dentro de 5–10 palavras por segundo
+      (`text.reading_speed` avisa acima de 10).
+- [ ] Número e afirmação com **dado real e fonte** (`data[]` com `source`);
+      sem estatística inventada, sem logos ou marcas de terceiros sem direito.
+- [ ] Movimento com propósito: entrada curta (6–12 quadros), nada pulsando sem
+      motivo, sem trecho parado acima de 3 s, sem flash.
+- [ ] Cores e fontes só da marca; sem emoji como ícone (use SVG próprio).
+- [ ] Sem texto genérico de exemplo no que for entregue; o exemplo do
+      repositório é placeholder declarado.
+- [ ] Lint 0 erros; golden com determinismo nos dois sentidos; `npm test`
+      verde; documentação (referência, `SKILL.md`, `CHANGELOG.md`) atualizada.

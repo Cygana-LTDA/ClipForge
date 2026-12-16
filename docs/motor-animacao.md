@@ -29,7 +29,7 @@ locais e 54 vídeos virais analisados quadro a quadro.
 | F3 — Studio | concluída | 11/12/2026: página `/animation` com projetos, revisões, cenas, formulário gerado do manifesto, Player, paridade, validação e render; fluxo completo testado ao vivo; `npm run build` e `npm run lint` limpos |
 | F4 — Voz e legendas | em andamento — implementação concluída e validada; falta a aprovação do usuário da peça com narração real (`artifacts\animation-f4\tech-stage-ptbr.mp4`) | 11/12/2026: narração multimotor (Kokoro, Qwen3-TTS, VoxCPM2), transcrição automática da narração, pt-BR de ponta a ponta, legenda em 4 modos, elementos tech e template Palco preto tech; peça de demonstração com a narração pt-BR real (clone no VoxCPM2), mais uma versão com a legenda `punch` |
 | F5 — Biblioteca e modo overlay | em revisão — implementação concluída e validada; as peças com B-roll e narração reais estão em `artifacts\animation-f5\pieces\` e esperam a aprovação do usuário | 14/12/2026: templates Lousa dev, Pill na palavra-chave, Curiosidade pt-BR, Mapas (`maps.compare`, `maps.timeline`) e as estruturas narrativas `story.*`; elementos de diagrama, mídia, mapa e UI; store de assets do projeto e quadros de vídeo no Player; modo overlay (sequência v5, render-input v3, MOV de PNG); chips em JetBrains Mono (`label.chip` v2, `tech-stage.scene` v2); validação de quadros da cena e aviso estático do lápis da Lousa. Exemplos com B-roll e números de demonstração; falta a peça de cada template com B-roll e narração reais aprovada pelo usuário |
-| F6 — Autoria com Claude | não iniciada | depende de F5 |
+| F6 — Autoria com Claude | concluída | 15/12/2026: Skill `clipforge-animation-composer` (narrativa aprovada → narração → documento → lint → prévia por cena → ajuste por cena nomeada → render), intercâmbio versionado `clipforge.animation-package`/`clipforge.animation-import` v1, guia de marca por kit (`pixel`, `lotus`), comando `npm run new` e guia `new-template.md`, templates `flow.handoff` e `cast.counter` com personagens 2.5D (`character.person`), vozes em `voices/` (ignorada pelo Git) e área segura orgânica no lint. Aceite: a peça Lotus Squad «Empurra-empurra» (`artifacts\animation-f6\lotus-01\`), feita pela Skill sem edição manual do documento e aprovada pelo usuário |
 | F7 — Extras | não iniciada | sob demanda |
 
 ## 1. Objetivo e escopo
@@ -484,8 +484,9 @@ avisam.
 | Regra | Nível | Detalhe |
 |---|---|---|
 | Texto fora da área mínima | bloqueia | Margens mínimas: topo 120, base 340, esquerda 48, direita 130 px em 1080×1920 |
-| Texto crítico fora da área conservadora | aviso | Topo 290, base 680, esquerda 70, direita 200 px; legendas podem descer até y≈1300 |
-| Texto abaixo do tamanho mínimo | bloqueia | Valor definido na F1; traços finos com menos de 3–4 px em 1080 também |
+| Texto crítico fora da área conservadora | aviso | Topo 200, base 540 (y ≤ 1380), esquerda 70, direita 200 px; legendas podem descer até y 1460 (base 460). Uma entrada que encolhe (texto que entra maior e assenta, como o carimbo do `story.myth-truth`) não é julgada nas amostras logo após aparecer |
+| Texto abaixo do tamanho mínimo | bloqueia | 24 px; traços com menos de 3 px também |
+| Texto crítico ou legenda pequenos | aviso | De 24 a menos de 32 px (`lint.text.small`); texto secundário fica de fora |
 | Flash (WCAG 2.3.1) | bloqueia | Mais de 3 flashes por segundo |
 | Contraste de texto | bloqueia abaixo do mínimo, avisa perto dele | Medido no quadro renderizado |
 | Estouro de texto | bloqueia | Texto cortado ou além de `maxLines` |
@@ -495,8 +496,10 @@ avisam.
 | Gancho | aviso | Nenhum texto ou elemento principal no primeiro quadro |
 | Duração | aviso | Acima de 90 s (limite do Facebook Reels) |
 
-As margens conservadoras vêm das specs de anúncio (Meta e Google), que nenhuma
-rede publica para conteúdo orgânico. As margens mínimas são uma proposta
+Até a F6, as margens conservadoras vinham das specs de anúncio (Meta e Google).
+Em 15/12/2026 passaram para a zona orgânica medida por terceiros no Reels,
+TikTok e Shorts (pesquisa da F6), com +230 px de altura útil; nenhuma
+rede publica pixels para conteúdo orgânico. As margens mínimas são uma proposta
 derivada dos menores valores relatados por terceiros (TikTok e YouTube). Vídeos virais analisados põem valores e
 legendas em 85–88% da altura, abaixo da margem conservadora; por isso só a área
 mínima bloqueia. Ajuste os números na F2 com prévias reais.
@@ -1038,23 +1041,39 @@ Acrescente as decisões das fases aqui, com data.
 | 11/12/2026 | Limites do lint de layout: contraste 4,5:1 (texto normal) e 3:1 (grande), aviso até +0,5; tolerância de 1 px nas áreas seguras (caixas sub-pixel); flash acima de 3 por segundo é erro; trecho sem variação por mais de 3 s é aviso | F2 lint |
 | 11/12/2026 | Erros de lint bloqueiam o render de entrega (422 `animation.lint_blocking`); o rascunho nunca espera o lint e avisos nunca bloqueiam | F2 lint |
 | 11/12/2026 | DataSound: rótulos de ano ainda não alcançados pela linha passam de `#5C5C5C` (2,93:1, `lint.contrast.low`) para `#858585` (~5,3:1 sobre o fundo medido); o traço do tique continua `#5C5C5C` | F2 fechamento |
+| 15/12/2026 | Intercâmbio GPT/Claude: `clipforge.animation-package` v1 (exportação determinística com briefing, marca e guia, catálogo, limites, palavras da transcrição por índice e documento atual) e `clipforge.animation-import` v1 (só documento e dados com fonte, validado como `POST /revisions` antes de gravar). Idempotência pelo SHA-256 do arquivo com recibo em disco; 409 só para revisão atual ou manifesto que mudaram, 422 para o resto; sem parser TS | F6 intercâmbio |
+| 15/12/2026 | Guia de marca e movimento por kit (`clipforge.animation-brand-guide` v1, `animation/src/brand/<kit>.guide.ts`): cita só nomes de tokens e templates, os valores vêm do kit; fica fora do manifesto (o `manifestSha256` não muda) | F6 intercâmbio |
+| 15/12/2026 | Kit `lotus` próprio, com guia de tom institucional, reaproveitando os valores dos tokens da Pixel sem duplicá-los | Usuário |
+| 15/12/2026 | Templates sob demanda pelo `npm run new` e pelo guia `new-template.md`; primeiro caso real: `flow.handoff` v1 | F6; usuário |
+| 15/12/2026 | Área segura do lint: a mínima (bloqueia) não muda; a conservadora (aviso) passa da zona de anúncio para a orgânica (texto crítico y ≤ 1380, legenda y ≤ 1460); aviso novo `lint.text.small` (24 a menos de 32 px em texto crítico e legenda); rótulos de apoio de terminal, fluxograma, bits, tabela e chips marcados como secundários. Entrada que encolhe não gera falso erro | Usuário; pesquisa F6 |
+| 15/12/2026 | Overlay **sem áudio** confirmado como regra: o som da peça sobreposta é feito na sequência | Usuário |
+| 15/12/2026 | Lousa: anotações `circle`, `underline` e `scribble` ficam fora do aviso `pen_over_text` | Usuário |
+| 15/12/2026 | DataSound: `data-sound.metric`/`data-sound.sequence` v2 com layout padrão `safe`; a v1 mantém `reference` e os mesmos quadros | Usuário |
+| 15/12/2026 | Mapas: bandeiras de Espanha e México entram (+~168 KB); as outras 12 pesadas seguem sob demanda. `maps.timeline` mantém a contagem dos anos na transição | Usuário |
+| 15/12/2026 | Render sem GPU continua falhando (`render.gpu_unexpected`), sem cair para CPU; texto mínimo 24 px e traço 3 px mantidos | Usuário |
+| 15/12/2026 | Personagens em 2.5D (`character.person` v1 e `cast.counter` v1: rig vetorial, luz de recorte e sombra, cenário projetado por câmera com paralaxe e foco), sem WebGL nem pacote novo; o protótipo das cenas 01–05 da Lotus 01 foi aprovado como base e não será estendido às 11 cenas. Formato de roteiro para personagens na Skill de autoria (`references/character-script.md`). Rota 3D real (three.js) avaliada: fica para a F7 como prova de um plano | Usuário |
+| 15/12/2026 | Voz pt-BR: nova referência do clone gravada pelo usuário (15,3 s, texto lido); vozes ficam no repositório em `voices/<idioma>/` (ignorada pelo Git, nunca commitada), achadas pela API sem variável de ambiente; venv e pesos da narração seguem em `%USERPROFILE%\.cache\clipforge` por causa do OneDrive; a configuração sempre vence a convenção | Usuário |
 
 ## 12. Pendências
 
 - **Aprovação das peças:** F2 (DataSound com dados reais), F4
-  (`artifacts\animation-f4\`) e F5 (`artifacts\animation-f5\pieces\`, uma peça
-  por template com B-roll e narração reais) esperam a aprovação do usuário.
+  (`artifacts\animation-f4\`) e F5 (`artifacts\animation-f5\pieces\`) esperam
+  a aprovação do usuário.
 - **Métricas do DataSound:** revisar com o usuário as métricas reais propostas
-  (incluindo se a mortalidade infantil entra) e o layout padrão (`reference` ×
-  `safe`). Novos templates são feitos sob demanda, conforme as histórias reais.
-- **Overlay com áudio:** hoje o perfil `overlay` recusa revisões com narração,
-  música ou Sonify; levar esse áudio à mixagem da sequência pede uma regra do
-  usuário (somar, ducking, quem manda no tempo).
-- **Anotações da Lousa:** decidir se `circle`/`underline`/`scribble` que
-  contornam texto de propósito ficam fora do aviso `pen_over_text`.
-- **Sonify:** confirmar ouvindo os vídeos de referência e a demo
+  (incluindo se a mortalidade infantil entra).
+- **Sonify:** confirmar ouvindo a demo
   (`animation/examples/data-sound-demo-sonify.json`) se o tom acompanha o
-  valor; o mapeamento atual é provisório. Decidir na F2.
+  valor; o mapeamento atual é provisório.
+- **Imagem nova no seek:** a suíte dourada `flow-handoff` falhou uma vez em 4
+  rodadas nos quadros 800 e 834 (logotipo, um asset de imagem) e passou nas
+  outras; é o caso conhecido de imagem que entra durante a navegação entre
+  quadros (fallback de 50 ms do `beginFrame`, F1). Investigar antes de confiar
+  em hash de quadro com imagem recém-mostrada.
+- **3D real:** prova de um plano em WebGL na F7 antes de decidir (pacote,
+  contrato e arte de personagens); os personagens 2.5D já são a base.
+- **Área segura do carrossel motion:** revisar depois as zonas do módulo de
+  carrossel (fora do motor), alinhando com a zona orgânica onde o formato é
+  9:16.
 
 ## 13. Referências
 

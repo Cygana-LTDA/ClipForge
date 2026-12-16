@@ -29,6 +29,9 @@ Todo erro tem o mesmo corpo:
 | 503 | `environment.*` | Falta algo na máquina; `hint` diz o comando. |
 | 500 | `render.*` | O renderer falhou num pedido de quadro; `failure` traz o detalhe. |
 | 500 | `animation.storage_corrupted` | Um documento gravado não bate mais com o SHA-256 registrado. |
+| 409 | `animation.import_stale` | Importação feita sobre um pacote velho: a revisão atual ou o manifesto mudou depois da exportação (`import.revision_stale`, `import.manifest_changed` em `issues`). Exporte um pacote novo. |
+| 422 | `animation.import_invalid` | A importação não passou: envelope, `basis` ou documento (`issues`, com o caminho do documento prefixado por `/document`). Nada foi gravado. |
+| 422 | `animation.package_*` | O pacote não pode ser montado: `package_brand_not_found`, `package_narration_not_found`, `package_transcript_missing` (áudio ainda não transcrito), `package_transcript_mismatch`, `package_transcript_not_found`, `package_transcript_incompatible`. |
 
 Cada item de `issues` tem `severity` (`error` ou `warning`), `code`, `path`
 (JSON Pointer no documento como foi escrito), `message` e, quando ajudam,
@@ -48,6 +51,7 @@ Cada item de `issues` tem `severity` (`error` ou `warning`), `code`, `path`
 | `environment.ffmpeg_missing` | FFmpeg ou ffprobe fora do PATH. | Instale o FFmpeg ou configure `Animation:Ffmpeg`/`Animation:Ffprobe`. |
 | `environment.gpu_unavailable`, `environment.gpu_mode_invalid` | Sem adaptador DXGI utilizável no modo `gpu`. | `Animation:GpuMode = software` ou confira `node animation/render/tools/gpu-adapter.mjs`. |
 | `environment.font_missing` | Fonte de marca ausente ou alterada (só no relatório). | Restaure o arquivo pelo Git. |
+| `environment.brand_guides_missing`, `environment.brand_guides_invalid` | `animation/dist/animation.brand-guides.json` não existe ou cita token, valor, fonte ou template que o manifesto atual não tem (`issues`). | `npm run build` em `animation/`. |
 
 Configuração opcional (`appsettings`, seção `Animation`): `Node`, `Ffmpeg`,
 `Ffprobe`, `BrowserCacheDirectory`, `GpuMode` (`auto`, `gpu`, `software`;
@@ -63,6 +67,12 @@ força `libx264`).
   `ok`, `code`, `message`, `hint` e `detail`.
 - `GET /manifest` → o `animation.manifest.json` byte a byte, com `ETag` igual
   ao SHA-256. É o catálogo de marcas, templates, elementos e schemas de props.
+- `GET /brands/{marca}/guide` → o guia de marca e movimento do kit
+  (`clipforge.animation-brand-guide` v1), com `ETag` igual ao SHA-256 do arquivo:
+  `summary`, `tone`, `do`, `dont`, `pacing`, `colors[]` e `fonts[]` (token, valor
+  ou família, quando usar), `motion[]` (`enterFrames`, `enterCurve`, `spring`),
+  `templates[]` (quais servem ao kit) e `sources`. Leia antes de animar. Os
+  valores vêm do código da marca; o guia nunca discorda do manifesto (senão 503).
 
 ### Validar sem gravar
 
@@ -137,6 +147,60 @@ Uma revisão tem `id`, `number`, `documentSha256`, `documentBytes`,
 `manifestSha256` (do manifesto que a admitiu), `durationFrames`, `sceneCount`,
 `warnings` (as issues de aviso da gravação) e `createdAt`. As revisões nunca
 mudam; trocar a atual só move o ponteiro.
+
+### Intercâmbio com GPT/Claude (pacote e importação)
+
+Para quem escreve o documento fora do ClipForge (outra conversa do Claude, GPT):
+a API exporta um pacote com tudo o que o autor precisa e importa a resposta. A
+especificação está em `docs/index.html#animacao-intercambio`.
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `POST /projects/{id}/package` | `{ "language": "pt-BR" \| "en", "brief"?, "narrationRevisionId"?, "transcriptRevisionId"?, "brand"? }` | O arquivo `clipforge.animation-package` v1 (`application/json`); não grava nada e é determinístico. |
+| `POST /projects/{id}/imports/preview` | o arquivo `clipforge.animation-import` cru | 200 sempre: `{ valid, stale, alreadyApplied, importSha256, documentSha256, manifestSha256, currentRevisionId, nextRevisionNumber, issues, summary }`. |
+| `POST /projects/{id}/imports/apply` | o mesmo arquivo | 201 `{ project, revision, created: true, replayed: false, summary, links }`; 200 com `created: false` e `replayed: true` quando o arquivo já foi aplicado; 409 `animation.import_stale`; 422 `animation.import_invalid`. |
+
+O pacote traz `basis` (projeto, revisão atual esperada, `manifestSha256`, marca
+e narração), `expectedImport`, `instructions` no idioma pedido, `brief`,
+`format` e `limits`, `brand` (cores, fontes e `guide`), `catalog` (templates e
+elementos do manifesto como gerados), `assets`, `tracks`, `narration` (com
+`words[]`: `index`, `text` e os segundos só como contexto) e `currentRevision`
+(o documento atual, para ajustes por cena nomeada).
+
+A resposta do autor é:
+
+```json
+{
+  "contract": "clipforge.animation-import",
+  "version": 1,
+  "basis": { "…": "copiado do pacote sem alterar" },
+  "document": { "contract": "clipforge.animation-document", "version": 2, "…": "…" }
+}
+```
+
+- `document` é o documento de sempre (v2; v1 aceito). As séries de dados com
+  fonte ficam em `document.data[]`. A revisão guarda o texto desse membro
+  exatamente como foi escrito.
+- Com narração no pacote, `document.audio.narration` precisa ser exatamente
+  `basis.narration`; sem narração, o documento não declara uma
+  (`import.narration_mismatch`). A marca é a de `basis.brand`
+  (`import.brand_mismatch`).
+- `import.project_mismatch` (outro projeto) dá 422; `import.revision_stale` e
+  `import.manifest_changed` dão 409: exporte um pacote novo.
+- A validação do documento é a mesma do `POST …/revisions`, com o contexto do
+  projeto; os erros voltam com o caminho prefixado por `/document`.
+- Idempotente pelo SHA-256 do arquivo: repetir o mesmo arquivo devolve a mesma
+  revisão (`replayed: true`), mesmo com o ponteiro já movido.
+
+```powershell
+$pkgReq = '{"language":"pt-BR","brief":"Comparar a área do Brasil com a de Portugal"}'
+Invoke-WebRequest -UseBasicParsing "$api/projects/$id/package" -Method Post -ContentType "application/json; charset=utf-8" `
+  -Body ([Text.Encoding]::UTF8.GetBytes($pkgReq)) -OutFile pacote.json
+# … o autor devolve resposta.json …
+$file = [IO.File]::ReadAllBytes("resposta.json")
+Invoke-RestMethod "$api/projects/$id/imports/preview" -Method Post -ContentType "application/json; charset=utf-8" -Body $file
+Invoke-RestMethod "$api/projects/$id/imports/apply" -Method Post -ContentType "application/json; charset=utf-8" -Body $file
+```
 
 ### Quadros
 
@@ -219,6 +283,8 @@ Tudo em `data/animation/`:
 
 - `projects/{id}/project.json`, `revisions/{rev}/document.json` (bytes
   recebidos) e `revision.json`;
+- `projects/{id}/imports/{sha256}.json`: recibo de cada importação aplicada
+  (SHA-256 do arquivo → revisão), que torna a repetição idempotente;
 - `projects/{id}/renders/{rev}-{perfil}.json`: ponteiro do job da revisão;
 - `projects/{id}/previews/{rev}/{chave}/frame-{n}.png` e
   `contact-sheet-{samples}.png`;

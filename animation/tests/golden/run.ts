@@ -1,7 +1,8 @@
 // Golden frames of the example documents (opt-in: `npm run test:golden`).
 //
 // Suites (`--suite <name>`, default: all of them in turn):
-//   data-sound     examples/data-sound-demo.json      (F2)
+//   data-sound     examples/data-sound-demo.json      (F2; data-sound.sequence v2 since F6, default layout safe)
+//   data-sound-v1  the same document as data-sound.sequence v1 (default layout reference): the F2 hashes, unchanged
 //   tech-stage     examples/tech-stage-demo.json      (F4, "Palco preto tech")
 //   caption-modes  examples/caption-modes-demo.json   (F4, text.caption punch/pill/minimal/progressive)
 //   keyword-pill   examples/keyword-pill-demo.json    (F5, "Pill na palavra-chave"; image and video B-roll)
@@ -10,6 +11,10 @@
 //   maps-compare   examples/maps-compare-demo.json    (F5, "Mapas" A = B × N, scale-compare, reveal, flag-fill)
 //   maps-timeline  examples/maps-timeline-demo.json   (F5, "Mapas" territory timeline, territory-morph)
 //   dev-board      examples/dev-board-demo.json       (F5, "Lousa dev": diagram, typewriter, terminal and menu elements)
+//   flow-handoff   examples/flow-handoff-demo.json   (F6, «Empurra-empurra»: one stage, seven phases, lotus kit)
+//   character-person examples/character-person-demo.json (F6, character rig: four people, actions, walk-in)
+//   cast-counter   examples/cast-counter-demo.json   (F6, «Empurra-empurra» with characters: 3D shop, camera shots)
+// scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
 // The F4 examples are narrated by the shared test transcript of
@@ -55,11 +60,17 @@ interface Suite {
   frames: number[];
   hashes: string;
   doc: string;
+  /**
+   * Renders the document with every template scene moved to this version (F6): a version kept for saved
+   * revisions stays covered by its old hashes without a second copy of the example.
+   */
+  templateVersion?: number;
 }
 
 // Frames: hook (0), entrances, keyword moments and the first/last frame of each scene.
 const SUITES: Record<string, Suite> = {
   'data-sound': { frames: [0, 60, 119, 120, 180, 239, 300, 420, 719], hashes: 'data-sound.hashes.json', doc: 'data-sound-demo.json' },
+  'data-sound-v1': { frames: [0, 60, 119, 120, 180, 239, 300, 420, 719], hashes: 'data-sound-v1.hashes.json', doc: 'data-sound-demo.json', templateVersion: 1 },
   'tech-stage': { frames: [0, 12, 30, 44, 60, 80, 100, 130, 160, 191, 215, 240, 260], hashes: 'tech-stage.hashes.json', doc: 'tech-stage-demo.json' },
   'caption-modes': { frames: [0, 10, 30, 50, 66, 75, 110, 130, 165, 185, 200, 226, 240, 255], hashes: 'caption-modes.hashes.json', doc: 'caption-modes-demo.json' },
   'keyword-pill': { frames: [0, 6, 20, 60, 75, 90, 100, 105, 130, 150, 191, 192, 215, 249, 250, 279], hashes: 'keyword-pill.hashes.json', doc: 'keyword-pill-demo.json' },
@@ -68,6 +79,10 @@ const SUITES: Record<string, Suite> = {
   'maps-compare': { frames: [0, 8, 20, 50, 95, 119, 120, 140, 200, 239, 240, 260, 300, 359, 360, 380, 404, 405, 420, 449], hashes: 'maps-compare.hashes.json', doc: 'maps-compare-demo.json' },
   'maps-timeline': { frames: [0, 30, 60, 66, 72, 119, 180, 300, 360, 420, 479, 480, 520, 560, 599], hashes: 'maps-timeline.hashes.json', doc: 'maps-timeline-demo.json' },
   'dev-board': { frames: [0, 20, 40, 62, 90, 125, 160, 200, 240, 300, 330, 360, 430, 470, 520, 590, 640, 700, 780, 830, 860, 880, 900, 925, 940, 999], hashes: 'dev-board.hashes.json', doc: 'dev-board-demo.json' },
+  'flow-handoff': { frames: [0, 40, 74, 75, 110, 194, 195, 240, 284, 285, 320, 374, 375, 420, 474, 475, 530, 574, 575, 620, 664, 665, 720, 774, 775, 800, 834], hashes: 'flow-handoff.hashes.json', doc: 'flow-handoff-demo.json' },
+  'character-person': { frames: [0, 10, 30, 36, 45, 60, 70, 89], hashes: 'character-person.hashes.json', doc: 'character-person-demo.json' },
+  'cast-counter': { frames: [0, 30, 60, 85, 86, 100, 122, 123, 140, 165, 166, 200, 248, 249, 250, 290, 330], hashes: 'cast-counter.hashes.json', doc: 'cast-counter-demo.json' },
+  // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 const LOCK = join(homedir(), '.cache', 'clipforge', 'animation-f0', 'heavy-measure.lock');
 // Who holds the shared GPU lock (agents set it to their own name).
@@ -179,6 +194,13 @@ async function goldenAssets(work: string, documentText: string, composition: unk
   return assets;
 }
 
+function suiteDocument(text: string, suite: Suite): string {
+  if (suite.templateVersion === undefined) return text;
+  const doc = JSON.parse(text) as { scenes: { kind: string; template?: { version: number } }[] };
+  for (const scene of doc.scenes) if (scene.kind === 'template' && scene.template) scene.template.version = suite.templateVersion;
+  return JSON.stringify(doc);
+}
+
 async function runSuite(name: string, suite: Suite): Promise<number> {
   const HASHES_FILE = join(packageRoot, 'tests', 'golden', suite.hashes);
   const DEFAULT_DOC = join(packageRoot, 'examples', suite.doc);
@@ -201,7 +223,8 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
   const pixel = manifest.brands.find((b) => b.id === 'pixel')!;
   const docPath = option('--doc');
-  const result = validateDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), goldenContext(manifest));
+  const docText = suiteDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), suite);
+  const result = validateDocument(docText, goldenContext(manifest));
   if (!result.composition) throw new Error(`demo inválido: ${JSON.stringify(result.issues)}`);
   const display = pixel.fonts.find((f) => f.token === 'display')!;
 
@@ -225,7 +248,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const work = mkdtempSync(join(tmpdir(), 'clipforge-golden-'));
   const boot = {
     composition: result.composition,
-    assets: await goldenAssets(work, readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), result.composition),
+    assets: await goldenAssets(work, docText, result.composition),
     // Every brand font (display, body, hand, mono...), so templates that use `useFontFamily('hand')` render.
     fonts: pixel.fonts.map((f) => ({ token: f.token, family: f.family, url: pathToFileURL(join(repoRoot, f.file)).href, weight: `${f.weight.min} ${f.weight.max}`, style: f.style })),
   };

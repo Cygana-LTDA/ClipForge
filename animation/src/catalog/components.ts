@@ -2,6 +2,7 @@
  * Component registry: maps `${id}@${version}` to the React component compiled
  * into the bundle. The runtime never loads code named by a document; it only
  * looks names up here. Keep in sync with catalog/entries.ts (a test checks).
+ * `npm run new` edits the `scaffold:*` marker lines: keep them where they are.
  */
 import type { CatalogComponent, ComponentRegistry } from '../runtime/composition.tsx';
 import { Solid } from '../elements/basic/solid/Solid.tsx';
@@ -26,10 +27,10 @@ import { Grain } from '../elements/texture/grain/Grain.tsx';
 import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { TitleCard } from '../templates/basic/title-card/TitleCard.tsx';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
-import { DataSoundMetric } from '../templates/data-sound/metric/DataSoundMetric.tsx';
-import { dataSoundMetricEntry } from '../templates/data-sound/metric/manifest.ts';
-import { DataSoundSequence } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
-import { dataSoundSequenceEntry } from '../templates/data-sound/sequence/manifest.ts';
+import { DataSoundMetric, DataSoundMetricV2 } from '../templates/data-sound/metric/DataSoundMetric.tsx';
+import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
+import { DataSoundSequence, DataSoundSequenceV2 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
+import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
 import { captionEntry } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
@@ -116,6 +117,13 @@ import { menuCursorEntry } from '../elements/ui/menu-cursor/manifest.ts';
 import { MenuCursor } from '../elements/ui/menu-cursor/MenuCursor.tsx';
 import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
 import { Terminal } from '../elements/ui/terminal/Terminal.tsx';
+import { handoffEntry } from '../templates/flow/handoff/manifest.ts';
+import { Handoff } from '../templates/flow/handoff/Handoff.tsx';
+import { personEntry } from '../elements/character/person/manifest.ts';
+import { Person } from '../elements/character/person/Person.tsx';
+import { counterEntry } from '../templates/cast/counter/manifest.ts';
+import { Counter } from '../templates/cast/counter/Counter.tsx';
+// scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
   const out: Record<string, CatalogComponent> = {};
@@ -128,6 +136,8 @@ export const components: ComponentRegistry = {
     [titleCardEntry, TitleCard],
     [dataSoundMetricEntry, DataSoundMetric],
     [dataSoundSequenceEntry, DataSoundSequence],
+    [dataSoundMetricEntryV2, DataSoundMetricV2],
+    [dataSoundSequenceEntryV2, DataSoundSequenceV2],
     [techStageEntry, TechStage],
     [techStageEntryV2, TechStageV2],
     [keywordPillEntry, KeywordPill],
@@ -141,6 +151,9 @@ export const components: ComponentRegistry = {
     [mapsTimelineEntry, MapsTimeline],
     // F5 dev board (Lousa dev).
     [devBoardEntry, DevBoard],
+    [handoffEntry, Handoff],
+    [counterEntry, Counter],
+    // scaffold:templates
   ]),
   elements: register([
     [solidEntry, Solid],
@@ -189,5 +202,7 @@ export const components: ComponentRegistry = {
     [typewriterEntry, Typewriter],
     [terminalEntry, Terminal],
     [menuCursorEntry, MenuCursor],
+    [personEntry, Person],
+    // scaffold:elements
   ]),
 };

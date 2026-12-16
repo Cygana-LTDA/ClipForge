@@ -31,10 +31,12 @@ narração (`docs/motor-animacao.md` §8.1). Ele aparece como elemento
 `phrase` e `window` ficam para depois (§8.1).
 
 **Posição.** As referências virais põem `punch`, `pill` e `minimal` em 69–78%
-da altura (y 1325–1500). O lint avisa legenda abaixo de y 1300
-(`lint.safe_area.conservative`, papel `caption`), então os padrões ficam em
-64–65%, sem aviso. Use `y` para ir à altura das referências: é só aviso,
-nunca passe de 1560 (a margem mínima de 1580 bloqueia). O bloco fica entre
+da altura (y 1325–1500). O lint avisa legenda abaixo de y 1460
+(`lint.safe_area.conservative`, papel `caption`; era y 1300 até 15/12/2026).
+Os padrões continuam em 64–65% (y 1220–1250, sem aviso; mudar o padrão mudaria
+os quadros de revisões salvas). Use `y` para ir à altura das referências: sem
+aviso enquanto o bloco termina até y 1460, só aviso abaixo disso, e nunca passe
+de 1560 (a margem mínima de 1580 bloqueia). O bloco fica entre
 recuos de 200 px dos dois lados (margem conservadora direita espelhada).
 
 ## Props (`text.caption` e o objeto `caption` dos templates)

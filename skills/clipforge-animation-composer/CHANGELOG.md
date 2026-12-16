@@ -1,0 +1,29 @@
+# Changelog
+
+## 0.2.0 (2026-12-15)
+
+- `references/character-script.md`: the script format for stories acted by characters (`character.person`, `cast.counter`): fixed cast, set and props, shot and focus per scene, actions anchored to narration words, narrator vs character lines and speech balloons, one physical action per beat, continuity between cuts, on-screen text, and the per-scene table. Based on the character prototype the user approved on 15/12/2026.
+- `examples/build_document_lotus01.py`: the versioned "document from code" example of the F6 Lotus Squad piece (`flow.handoff`); it finds `scripts/composer.py` from the Skill or from a copy inside the repository, and regenerates the approved document byte for byte from that piece's work folder.
+- Helper commands added during the F6 Lotus Squad piece (`scripts/composer.py`, tests in `tests/`):
+  - `narrate` now sends the narrative `brand` to `/package` (without it the API answered 400 as soon as the manifest had more than one brand) and takes `--resume <productionId>` to continue a production already created instead of generating another narration.
+  - New `asset <file> [--name N]`: imports the file as a project asset and stores its `assetId` in the state under a name.
+  - New `tracks`: lists the usable tracks of the music catalog.
+- `references/document.md`: new section "Documento a partir de código" (the `build_document.py` pattern: word indexes by text, scenes as a table, adjustment of one scene, props only for the phase shown); two pitfalls updated to the F6 lint (the stamp entrance overshoot no longer needs `stampAt` moved; the conservative zone is y 1380 for critical text and y 1460 for captions, not the ad margin).
+
+## 0.1.0 (2026-12-15)
+
+- First version (`docs/motor-animacao.md` §10 F6, "Autoria com Claude").
+  - Flow: narrative with a hook of up to 3 s and named scenes, user approval gate,
+    narration and Whisper transcript, `clipforge.animation-document` v2, layout lint
+    (0 errors), per-scene middle-frame previews and contact sheet, adjustment by
+    named scene, delivery render with an independent check of the MP4.
+  - `references/`: narrative method (brand-agnostic, from the script method of the
+    F5 pieces), narration chain and word-index selection, document authoring and
+    known pitfalls, GPT/Claude exchange path (`clipforge.animation-package` /
+    `clipforge.animation-import`), quality bar and safety rules.
+  - `scripts/composer.py` (stdlib only): `table`, `narrate`, `words`, `align`,
+    `save` (with the `--only-scene` guard), `diff`, `scenes`, `lint`, `preview`,
+    `render`; tests in `tests/` run against an in-process fake of the API.
+  - Proven end to end on a sourced pt-BR piece (4 scenes, 16 s) with existing
+    templates: narration by the default voice, lint 0 errors, one named-scene
+    adjustment round, delivery MP4.

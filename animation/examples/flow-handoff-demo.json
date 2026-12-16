@@ -1,0 +1,863 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "f6f10000-0000-4000-8000-000000000001",
+      "name": "Gancho — caixa parado",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 75
+      },
+      "props": {
+        "phase": "bounce",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "Caixa parou",
+        "hops": [
+          {
+            "to": "party1"
+          }
+        ],
+        "clock": {
+          "from": "17:31",
+          "to": "17:40"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000002",
+      "name": "Escalada — empurra-empurra",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 120
+      },
+      "props": {
+        "phase": "bounce",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto",
+          "at": "party1"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "Caixa parou",
+        "hops": [
+          {
+            "to": "party2",
+            "say": "É o sistema."
+          },
+          {
+            "to": "party3",
+            "say": "É o computador."
+          },
+          {
+            "to": "party1",
+            "say": "Formata que resolve."
+          },
+          {
+            "to": "party2"
+          }
+        ],
+        "reopened": {
+          "from": 0,
+          "to": 3
+        },
+        "queue": {
+          "from": 0,
+          "to": 3
+        },
+        "clock": {
+          "from": "17:40",
+          "to": "18:05"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000003",
+      "name": "Escalada — fila",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "phase": "bounce",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto",
+          "at": "party2"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "Caixa parou",
+        "settle": true,
+        "reopened": {
+          "from": 3,
+          "to": 3
+        },
+        "queue": {
+          "from": 3,
+          "to": 7
+        },
+        "clock": {
+          "from": "18:05",
+          "to": "18:55"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000004",
+      "name": "Virada — no meio",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "phase": "fault",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "No meio do caminho",
+        "reopened": {
+          "from": 3,
+          "to": 3
+        },
+        "queue": {
+          "from": 7,
+          "to": 7
+        },
+        "clock": {
+          "from": "18:55",
+          "to": "18:57"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000005",
+      "name": "Ação — segue o fio",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 100
+      },
+      "props": {
+        "phase": "trace",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "No meio do caminho",
+        "reopened": {
+          "from": 3,
+          "to": 3
+        },
+        "queue": {
+          "from": 7,
+          "to": 7
+        },
+        "clock": {
+          "from": "18:57",
+          "to": "18:59"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000006",
+      "name": "Ação — endereço antigo",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 100
+      },
+      "props": {
+        "phase": "mismatch",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "No meio do caminho",
+        "reopened": {
+          "from": 3,
+          "to": 3
+        },
+        "queue": {
+          "from": 7,
+          "to": 7
+        },
+        "clock": {
+          "from": "18:59",
+          "to": "19:01"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000007",
+      "name": "Solução — caixa volta",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "phase": "fix",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "Resolvido",
+        "reopened": {
+          "from": 3,
+          "to": 3
+        },
+        "queue": {
+          "from": 7,
+          "to": 7
+        },
+        "clock": {
+          "from": "19:01",
+          "to": "19:01"
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000008",
+      "name": "Marca — um time",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 110
+      },
+      "props": {
+        "phase": "merge",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "caption": {
+          "mode": "none"
+        },
+        "overline": "Um time só",
+        "clock": {
+          "from": "19:01",
+          "to": "19:01"
+        },
+        "reopened": {
+          "from": 3,
+          "to": 3
+        }
+      }
+    },
+    {
+      "id": "f6f10000-0000-4000-8000-000000000009",
+      "name": "Fecho — logotipo",
+      "kind": "template",
+      "template": {
+        "id": "flow.handoff",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "phase": "close",
+        "patient": {
+          "label": "Caixa",
+          "icon": "register",
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "icon": "globe"
+          },
+          {
+            "label": "Sistema",
+            "icon": "code"
+          },
+          {
+            "label": "Técnico",
+            "icon": "laptop"
+          }
+        ],
+        "ticket": {
+          "text": "Chamado aberto"
+        },
+        "fault": {
+          "party": "party1"
+        },
+        "trace": {
+          "newLabel": "192.168.1.23",
+          "oldLabel": "192.168.0.50",
+          "blamed": "party2"
+        },
+        "fix": {
+          "stamp": "Resolvido"
+        },
+        "merge": {
+          "members": [
+            {
+              "label": "Suporte",
+              "sub": "Pixel",
+              "icon": "user"
+            },
+            {
+              "label": "Rede",
+              "sub": "AtomX",
+              "icon": "router"
+            },
+            {
+              "label": "Software",
+              "sub": "Cygana",
+              "icon": "code"
+            },
+            {
+              "label": "Reparo",
+              "sub": "Shiva Labs",
+              "icon": "cpu"
+            }
+          ]
+        },
+        "close": {
+          "logo": "f5a00000-0000-4000-8000-000000000002",
+          "word": "Lotus",
+          "sub": "Squad",
+          "url": "lotussquad.com"
+        },
+        "caption": {
+          "mode": "none"
+        }
+      }
+    }
+  ]
+}

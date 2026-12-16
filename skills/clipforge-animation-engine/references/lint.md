@@ -58,9 +58,10 @@ Resposta:
 
 | Código | Nível | O que mede | Limite | Como corrigir |
 |---|---|---|---|---|
-| `lint.safe_area.minimum` | erro | Caixas de linha do texto (ascendente a descendente da fonte) em todo quadro amostrado em que o texto aparece | topo 120, base 340 (y ≤ 1580), esquerda 48, direita 130 (x ≤ 950); tolerância de 1 px (arredondamento sub-pixel) | Mude a prop do `path` (no DataSound, `layout: "safe"`); mova `x`/`y` de um `basic.text`; encurte o texto se ele cresce para a borda. |
-| `lint.safe_area.conservative` | aviso | O mesmo para texto `critical` e `caption` | topo 290, base 680 (y ≤ 1240; legenda até y 1300), esquerda 70, direita 200 | Opcional. Suba o texto se ele for o principal; rótulos de apoio podem ser marcados como `secondary` no elemento. |
+| `lint.safe_area.minimum` | erro | Caixas de linha do texto (ascendente a descendente da fonte) em todo quadro amostrado em que o texto aparece | topo 120, base 340 (y ≤ 1580), esquerda 48, direita 130 (x ≤ 950); tolerância de 1 px (arredondamento sub-pixel). Exceção: a entrada que encolhe (veja abaixo) | Mude a prop do `path` (no DataSound, `layout: "safe"`, o padrão da v2); mova `x`/`y` de um `basic.text`; encurte o texto se ele cresce para a borda. |
+| `lint.safe_area.conservative` | aviso | O mesmo para texto `critical` e `caption`; zona orgânica de Reels/TikTok/Shorts (15/12/2026; antes, a de anúncio: topo 290, y ≤ 1240, legenda y ≤ 1300) | topo 200, base 540 (y ≤ 1380; legenda: base 460, y ≤ 1460), esquerda 70, direita 200 (x ≤ 880) | Opcional. Suba o texto se ele for o principal; rótulos de apoio podem ser marcados como `secondary` no elemento. |
 | `lint.text.too_small` | erro | `font-size` × escala das transformações, no maior tamanho que o texto atinge | < 24 px | Aumente `size`; encurte o texto (templates diminuem a fonte de textos longos). |
+| `lint.text.small` | aviso | O mesmo tamanho, só para texto `critical` e `caption` | 24 a < 32 px (≈ 11,6 pt no celular) | Opcional. Aumente o tamanho; rótulo de apoio pode ser `secondary` (24–30 px é legítimo em eixo, chip e fonte). |
 | `lint.stroke.too_thin` | erro | Traço SVG, borda CSS ou contorno de texto, no quadro mais largo | < 3 px | Engrosse o traço no elemento (o valor medido já inclui a escala; uma diferença de até 0,5 px entre a altura desenhada e o `offsetHeight`, que é arredondado, não conta como escala). |
 | `lint.text.overflow` | erro | Linha cortada pela caixa do elemento, ou mais linhas desenhadas (depois da quebra automática) que o `maxLines` da prop | > 1 px cortado; linhas > `maxLines` | Encurte o texto do `path`. A validação conta `\n`; o lint conta as linhas que a largura da caixa produziu. |
 | `lint.contrast.low` | erro | Contraste WCAG do texto sobre o fundo real atrás dele (capturado sem os glifos), percentil 10 dos pixels | < 4,5:1 (normal); < 3:1 (grande: ≥ 66 px, ou ≥ 52 px com peso ≥ 700) | Mude a cor do texto ou do fundo (`color`, `background`, tokens da marca); afaste o texto de áreas claras/escuras do fundo. |
@@ -68,7 +69,16 @@ Resposta:
 | `lint.flash` | erro | WCAG 2.3.1 flash geral: variações de ≥ 0,1 de luminância (lado escuro < 0,8) cobrindo 25% de uma janela de 864 × 864 px | > 3 flashes em 1 s | Espace cortes entre cenas claras e escuras, reduza a diferença de brilho ou a área que pisca. |
 | `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
 | `lint.hook.empty_first_frame` | aviso | Quadro 0 sem texto visível e quase uniforme | — | Faça o título ou o valor aparecer já no quadro 0. |
-| `template.dev_board.pen_over_text` | aviso | Checagem estática (sem captura) da Lousa dev: o lápis (`pen: true`) toca a área de outro passo com texto já visível | qualquer quadro da cena | Afaste os passos, mude o quadro do traço ou desligue `pen` (veja [`template-dev-board.md`](template-dev-board.md)). |
+| `template.dev_board.pen_over_text` | aviso | Checagem estática (sem captura) da Lousa dev: o lápis (`pen: true`) escrevendo ou desenhando toca a área de outro passo com texto já visível; anotações `circle`, `underline` e `scribble` não contam (marcam o texto de propósito) | qualquer quadro da cena | Afaste os passos, mude o quadro do traço ou desligue `pen` (veja [`template-dev-board.md`](template-dev-board.md)). |
+
+**Entrada que encolhe.** A área segura vale em toda amostra em que o texto
+aparece, com uma exceção (F6, 15/12/2026): uma amostra até 12 quadros depois da
+primeira em que o texto aparece, seguida em até 15 quadros por uma amostra do
+mesmo texto desenhada mais de 2% menor, é uma entrada que encolhe (o carimbo do
+`story.myth-truth` entra a 2,4× e assenta em 6 quadros) e não conta; a amostra
+assentada conta. Texto que fica grande mais tempo, cresce, sai ou só se move é
+medido em toda amostra. Não é mais preciso mexer em `stampAt` para escapar do
+lint.
 
 Fora do lint de layout (são regras estáticas da validação): velocidade de
 leitura (`text.reading_speed`) e duração acima de 90 s
@@ -92,7 +102,7 @@ Cada elemento marca a caixa do texto com `textMark()`
 
 - `critical`: conteúdo que precisa ser lido (título, valor, pílula). Texto
   sem marca é tratado assim.
-- `caption`: legendas; a margem conservadora de baixo vai até y 1300.
+- `caption`: legendas; a margem conservadora de baixo vai até y 1460.
 - `secondary`: rótulos de apoio (eixo, escala, fonte); sem aviso de área
   conservadora.
 - `decorative`: texto como textura; sem contraste nem área conservadora.
@@ -102,11 +112,11 @@ issues apontam só as props da cena, e o agente precisa adivinhar o campo.
 
 ## DataSound
 
-No layout `reference` (padrão do template), ano, valor e fonte ficam abaixo de
-y 1580 e geram `lint.safe_area.minimum` em `/scenes/i/props/layout`: a
-entrega fica bloqueada. O layout `safe` traz tudo para dentro da área mínima e
-deixa avisos de área conservadora (valor, pílula). A escolha entre os dois é do
-usuário, com prévias; o lint só relata.
+No layout `reference` (padrão da v1 dos templates), ano, valor e fonte ficam
+abaixo de y 1580 e geram `lint.safe_area.minimum` em `/scenes/i/props/layout`:
+a entrega fica bloqueada. O layout `safe` (padrão da v2, decisão do usuário de
+15/12/2026) traz tudo para dentro da área mínima; o que sobrar de aviso de área
+conservadora é posição real a conferir na prévia.
 
 Os rótulos de ano ainda não alcançados pela linha
 (`/scenes/i/props/xFormat`) usam `CHART_INK.tickLabelFuture` = `#858585`

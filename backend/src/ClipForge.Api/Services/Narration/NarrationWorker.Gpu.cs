@@ -63,12 +63,14 @@ internal sealed record GpuModelSpec(
 /// Configuration section <c>Narration:Gpu</c>, shared by every GPU engine, with <c>Narration:Gpu:Qwen</c> and
 /// <c>Narration:Gpu:VoxCpm</c> for engine settings. The clone reference and the design description are the same for
 /// both engines: one user voice, one designed narrator. Paths accept environment variables such as %USERPROFILE%.
+/// <paramref name="CloneFromConvention"/> is true when neither clone key is configured and the reference comes from the
+/// repository convention (<c>voices/pt-BR/</c>); <paramref name="CloneProblem"/> then says what is missing there.
 /// </summary>
 internal sealed record GpuNarrationOptions(
     string? ModelsRoot, string Python, string DeviceName, string HipVisibleDevices, int GenerationTimeoutSeconds,
     int LoadTimeoutSeconds, string AllocConf, string? DesignedVoiceDescription, string? CloneReferenceWav,
     string? CloneReferenceText, decimal RoomToneDbfs, string? BreathSample, string QwenAttention, int QwenMaxNewTokens,
-    decimal VoxCpmCfgValue, int VoxCpmInferenceTimesteps)
+    decimal VoxCpmCfgValue, int VoxCpmInferenceTimesteps, bool CloneFromConvention = false, string? CloneProblem = null)
 {
     /// <summary>Settings that change the audio of one engine; they are part of its voice identity hash.</summary>
     public object Settings(string engine) => engine == "qwen"
@@ -85,6 +87,41 @@ public sealed partial class NarrationWorker
     internal string WeightHashCachePath =>
         paths.SafeUnderRoot(Path.Combine(paths.Root, "production", "narration", "weight-hashes.json"));
 
+    /// <summary>
+    /// Repository convention of the user's clone reference (F6, user decision of 15/12/2026): a 24 kHz WAV and its exact
+    /// transcript (UTF-8) in <c>voices/pt-BR/</c> at the repository root. The folder is gitignored (<c>voices/*</c>,
+    /// only its README is tracked): the user's voice is never committed or pushed. Used only when neither
+    /// <c>Narration:Gpu:CloneReferenceWav</c> nor <c>Narration:Gpu:CloneReferenceText</c> is configured.
+    /// </summary>
+    internal string CloneConventionWav => Path.Combine(paths.RepositoryRoot, "voices", "pt-BR", "clone-reference.24k.wav");
+
+    internal string CloneConventionText => Path.Combine(paths.RepositoryRoot, "voices", "pt-BR", "clone-reference.txt");
+
+    /// <summary>
+    /// The convention reference: the WAV path and the transcript with surrounding whitespace (and a BOM) removed, or the
+    /// reason it cannot be used, naming both paths. The transcript is part of the voice identity hash, so a stray newline
+    /// must not create another voice.
+    /// </summary>
+    private (string? Wav, string? Text, string? Problem) CloneConvention()
+    {
+        var wav = CloneConventionWav;
+        var transcript = CloneConventionText;
+        string? text = null;
+        if (File.Exists(transcript))
+        {
+            text = File.ReadAllText(transcript, System.Text.Encoding.UTF8).Trim();
+            if (text.Length == 0)
+                text = null;
+        }
+        if (File.Exists(wav) && text is not null)
+            return (wav, text, null);
+        return (null, null,
+            $"A voz clonada não tem referência. Procurado na convenção do repositório (pasta voices/, ignorada pelo Git): "
+            + $"{wav} ({(File.Exists(wav) ? "encontrado" : "ausente")}) e {transcript} "
+            + $"({(File.Exists(transcript) ? text is null ? "vazio" : "encontrado" : "ausente")}, transcrição exata em UTF-8). "
+            + "Ou configure Narration:Gpu:CloneReferenceWav e Narration:Gpu:CloneReferenceText.");
+    }
+
     internal GpuNarrationOptions GpuOptions()
     {
         var section = configuration.GetSection("Narration:Gpu");
@@ -92,18 +129,25 @@ public sealed partial class NarrationWorker
             ? Path.GetFullPath(Environment.ExpandEnvironmentVariables(value.Trim()), paths.RepositoryRoot)
             : null;
         string? Text(string key) => section[key] is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+        // Configuration always wins: the convention applies only when NEITHER clone key is set, so a configured WAV is
+        // never paired with the convention's transcript (or the reverse).
+        var (cloneWav, cloneText) = (FullPath("CloneReferenceWav"), Text("CloneReferenceText"));
+        var fromConvention = cloneWav is null && cloneText is null;
+        string? cloneProblem = null;
+        if (fromConvention)
+            (cloneWav, cloneText, cloneProblem) = CloneConvention();
         return new(
             FullPath("ModelsRoot"), FullPath("PythonExecutable") ?? Python, Text("DeviceName") ?? "RX 9060 XT",
             Text("HipVisibleDevices") ?? "0",
             Math.Clamp(section.GetValue("GenerationTimeoutSeconds", 120), 5, 1800),
             Math.Clamp(section.GetValue("LoadTimeoutSeconds", 600), 5, 3600),
             section["AllocConf"] ?? "expandable_segments:True",
-            Text("DesignedVoiceDescription"), FullPath("CloneReferenceWav"), Text("CloneReferenceText"),
+            Text("DesignedVoiceDescription"), cloneWav, cloneText,
             Math.Clamp(section.GetValue("RoomToneDbfs", -62m), -90m, -40m), FullPath("BreathSample"),
             Text("Qwen:Attention") is "eager" ? "eager" : "sdpa",
             Math.Clamp(section.GetValue("Qwen:MaxNewTokens", 2048), 64, 8192),
             Math.Clamp(section.GetValue("VoxCpm:CfgValue", 2.0m), 0.5m, 10m),
-            Math.Clamp(section.GetValue("VoxCpm:InferenceTimesteps", 10), 1, 100));
+            Math.Clamp(section.GetValue("VoxCpm:InferenceTimesteps", 10), 1, 100), fromConvention, cloneProblem);
     }
 
     /// <summary>
@@ -171,8 +215,11 @@ public sealed partial class NarrationWorker
                 if (options.CloneReferenceWav is not { } wav || options.CloneReferenceText is not { } text || !File.Exists(wav))
                 {
                     return (JsonHash(new { engine = spec.Engine, mode = spec.Mode, settings, reference = (string?)null }),
-                        "A voz clonada precisa de Narration:Gpu:CloneReferenceWav (WAV de referência existente, fora do repositório) "
-                        + "e de Narration:Gpu:CloneReferenceText (transcrição exata da referência).");
+                        options.CloneProblem
+                        ?? "A voz clonada configurada está incompleta: Narration:Gpu:CloneReferenceWav precisa apontar um WAV existente "
+                        + $"({options.CloneReferenceWav ?? "não configurado"}) e Narration:Gpu:CloneReferenceText ter a transcrição exata "
+                        + $"({(options.CloneReferenceText is null ? "não configurada" : "configurada")}). Sem as duas chaves, a API usa "
+                        + "voices/pt-BR/clone-reference.24k.wav e voices/pt-BR/clone-reference.txt na raiz do repositório.");
                 }
                 return (JsonHash(new { engine = spec.Engine, mode = spec.Mode, settings, referenceSha256 = await HashAsync(wav, ct),
                     referenceText = text }), null);

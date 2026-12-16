@@ -71,6 +71,22 @@ export const SHARED_FIELDS = {
   },
 } satisfies Record<string, PropSchema>;
 
+/**
+ * Shared props of the v2 templates (user decision of 15/12/2026): the default
+ * layout is `safe` (every text above y 1580, the blocking safe area), with
+ * `reference` (the 8.4 measurements of the viral references, value and source
+ * under the platform UI) still available. Only the default changes; v1 keeps
+ * `reference` as default so saved revisions render exactly as before.
+ */
+export const SHARED_FIELDS_V2 = {
+  ...SHARED_FIELDS,
+  layout: {
+    ...SHARED_FIELDS.layout,
+    default: 'safe',
+    description: 'safe (padrão) = todo texto acima de y 1580; reference = medidas do 8.4 (valor e fonte abaixo da margem mínima, bloqueia a entrega).',
+  },
+} satisfies Record<string, PropSchema>;
+
 export interface MetricProps {
   dataRef: string;
   title?: string;

@@ -123,6 +123,23 @@ public sealed class AnimationLintTests
             """), composition));
     }
 
+    [Fact]
+    public void The_small_text_check_is_a_warning_that_never_blocks()
+    {
+        // F6: critical text or caption at 24–32 px (TS LintCodes.textSmall); 24 px stays the blocking lint.text.too_small.
+        var composition = Composition();
+        var result = AnimationLint.ParseResult(Result(composition, """
+            {"severity":"warning","code":"lint.text.small","path":"/scenes/0/props/caption","message":"Texto pequeno","frame":12,"expected":">= 32 px","actual":"28 px"}
+            """), composition);
+        Assert.Equal((0, 1), (result.Errors, result.Warnings));
+        Assert.Equal("warning", AnimationLint.SeverityOf("lint.text.small"));
+        Assert.Equal("error", AnimationLint.SeverityOf("lint.text.too_small"));
+        Assert.False(AnimationLint.BlocksProfile("delivery", result.Issues));
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult(Result(composition, """
+            {"severity":"error","code":"lint.text.small","path":"/scenes/0","message":"m","frame":0}
+            """), composition));
+    }
+
     [Theory]
     [InlineData("""{"severity":"error","code":"lint.unknown","path":"/scenes/0","message":"m","frame":0}""")]
     [InlineData("""{"severity":"warning","code":"lint.flash","path":"/scenes/0","message":"m","frame":0}""")]

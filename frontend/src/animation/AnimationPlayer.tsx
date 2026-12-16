@@ -1,6 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Composition, components, createWaapiAdapter, findActiveScene } from '@clipforge/animation'
+import { CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, Composition, MINIMUM_MARGINS, components, createWaapiAdapter, findActiveScene } from '@clipforge/animation'
 import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animation'
 
 /**
@@ -16,10 +16,10 @@ import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animatio
 export const STAGE_WIDTH = 1080
 export const STAGE_HEIGHT = 1920
 
-// Safe areas of docs/motor-animacao.md §6.10, in 1080 × 1920 units.
-const MINIMUM = { top: 120, bottom: 340, left: 48, right: 130 }
-const CONSERVATIVE = { top: 290, bottom: 680, left: 70, right: 200 }
-const CAPTION_LIMIT_Y = 1300
+// Safe areas of docs/motor-animacao.md §6.10, in 1080 × 1920 units, imported from the lint
+// (animation/src/lint/math.ts) so the guides always show the zones the lint judges.
+const MINIMUM = MINIMUM_MARGINS
+const CONSERVATIVE = CONSERVATIVE_MARGINS
 
 export type Guides = { minimum: boolean; conservative: boolean }
 
@@ -61,7 +61,7 @@ function SafeAreaGuides({ guides }: { guides: Guides }) {
       <rect {...conservative} fill="none" stroke="#ffc94d" strokeWidth="4" strokeDasharray="22 14" />
       <text x={conservative.x + 10} y={conservative.y - 14} fill="#ffd77a" fontSize="34">área conservadora (aviso)</text>
       <line x1={CONSERVATIVE.left} x2={STAGE_WIDTH - CONSERVATIVE.right} y1={CAPTION_LIMIT_Y} y2={CAPTION_LIMIT_Y} stroke="#ffc94d" strokeWidth="3" strokeDasharray="6 10" />
-      <text x={conservative.x + 10} y={CAPTION_LIMIT_Y + 40} fill="#ffd77a" fontSize="30">legendas até y≈1300</text>
+      <text x={conservative.x + 10} y={CAPTION_LIMIT_Y + 40} fill="#ffd77a" fontSize="30">legendas até y≈{CAPTION_LIMIT_Y}</text>
     </g>}
   </svg>
 }

@@ -24,6 +24,8 @@ public static class AnimationEndpoints
             .AddSingleton<AnimationVideoFrameCache>()
             .AddSingleton<AnimationContextBuilder>()
             .AddSingleton<AnimationStore>()
+            // GPT/Claude exchange (F6): clipforge.animation-package export and clipforge.animation-import.
+            .AddSingleton<AnimationExchange>()
             .AddSingleton<IAnimationRendererProcess, AnimationRendererProcess>()
             .AddSingleton<AnimationRendering>();
 
@@ -38,6 +40,15 @@ public static class AnimationEndpoints
             var manifest = tools.GetManifest();
             response.Headers.ETag = $"\"{manifest.Sha256}\"";
             return Task.FromResult(Results.Bytes(manifest.Bytes, "application/json"));
+        }));
+
+        // Brand and motion guide of a kit (clipforge.animation-brand-guide v1), checked against the current manifest.
+        routes.MapGet("/brands/{brand}/guide", (string brand, AnimationTools tools, HttpResponse response) => Handle(() =>
+        {
+            var guides = tools.GetBrandGuides();
+            if (!guides.Guides.TryGetValue(brand, out var guide)) return Task.FromResult(NotFound($"A marca \"{brand}\" não tem guia."));
+            response.Headers.ETag = $"\"{guides.Sha256}\"";
+            return Task.FromResult(Results.Json(guide));
         }));
 
         // projectId (optional): asset props are checked against that project's assets, as saving does.
@@ -73,6 +84,7 @@ public static class AnimationEndpoints
         }));
 
         MapAssets(routes);
+        MapExchange(routes);
 
         // The body is the document itself: its bytes are stored as received and hashed as received.
         routes.MapPost("/projects/{project:guid}/revisions", (Guid project, HttpRequest request, string? expectedCurrentRevisionId,
@@ -269,6 +281,45 @@ public static class AnimationEndpoints
         }));
     }
 
+    /// <summary>
+    /// GPT/Claude exchange (F6, <c>docs/index.html#animacao-intercambio</c>): export the package, preview and apply an
+    /// import. The import body is the file as written by the author; its SHA-256 makes the apply idempotent.
+    /// </summary>
+    private static void MapExchange(RouteGroupBuilder routes)
+    {
+        routes.MapPost("/projects/{project:guid}/package", (Guid project, HttpRequest request, AnimationExchange exchange, CancellationToken ct) =>
+            Handle(async () =>
+            {
+                var input = await ReadJsonAsync<AnimationPackageRequest>(request, ct);
+                var bytes = await exchange.ExportPackageAsync(project, input, ct);
+                return Results.File(bytes, "application/json", $"animation-package-{project:N}.json");
+            }));
+        routes.MapPost("/projects/{project:guid}/imports/preview", (Guid project, HttpRequest request, AnimationExchange exchange,
+            CancellationToken ct) => Handle(async () =>
+        {
+            var preview = await exchange.PreviewAsync(project, await ReadDocumentAsync(request, ct), ct);
+            return Results.Ok(new
+            {
+                preview.Valid, preview.Stale, preview.AlreadyApplied, preview.ImportSha256, preview.DocumentSha256, preview.ManifestSha256,
+                preview.CurrentRevisionId, preview.NextRevisionNumber, preview.Issues,
+                Summary = preview.Composition is { } composition ? Summary(composition) : null,
+            });
+        }));
+        routes.MapPost("/projects/{project:guid}/imports/apply", (Guid project, HttpRequest request, AnimationExchange exchange,
+            CancellationToken ct) => Handle(async () =>
+        {
+            var saved = await exchange.ApplyAsync(project, await ReadDocumentAsync(request, ct), ct);
+            var body = new
+            {
+                saved.Project, saved.Revision, saved.Created, saved.Replayed,
+                Summary = saved.Composition is { } composition ? Summary(composition) : null, Links = Links(project, saved.Revision.Id),
+            };
+            return saved.Created
+                ? Results.Created($"/api/animation/projects/{project}/revisions/{saved.Revision.Id}", body)
+                : Results.Ok(body);
+        }));
+    }
+
     private static object AssetBody(AnimationAsset asset) => new
     {
         asset.AssetId, asset.ProjectId, asset.Kind, asset.FileName, asset.MediaType, asset.Bytes, asset.Sha256, asset.CreatedAt, asset.Video,
@@ -431,6 +482,21 @@ public static class AnimationEndpoints
         {
             return Results.Json(new { code = "animation.overlay_invalid", error = error.Message, issues = error.Issues },
                 statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+        catch (AnimationImportRefusedException error)
+        {
+            return error.Stale
+                ? Results.Json(new
+                {
+                    code = "animation.import_stale", error = error.Message,
+                    hint = "Exporte um pacote novo (POST …/package) e refaça o documento a partir dele.", issues = error.Issues,
+                }, statusCode: StatusCodes.Status409Conflict)
+                : Results.Json(new { code = "animation.import_invalid", error = error.Message, issues = error.Issues },
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+        catch (AnimationPackageRefusedException error)
+        {
+            return Results.Json(new { code = error.Code, error = error.Message }, statusCode: StatusCodes.Status422UnprocessableEntity);
         }
         catch (AnimationValidationFailedException error)
         {

@@ -60,6 +60,12 @@ public sealed class AnimationEnvironmentException(string code, string message, s
 /// <summary>The manifest as read from disk: the bytes are served to agents unchanged and the hash identifies them.</summary>
 public sealed record AnimationManifestSnapshot(AnimationManifest Manifest, byte[] Bytes, string Sha256);
 
+/// <summary>
+/// The brand guides (<c>clipforge.animation-brand-guide</c> v1) as built by <c>npm run build:manifest</c>, checked against
+/// <see cref="ManifestSha256"/>; <see cref="Guides"/> is keyed by brand id.
+/// </summary>
+public sealed record AnimationBrandGuidesSnapshot(IReadOnlyDictionary<string, JsonObject> Guides, string Sha256, string ManifestSha256);
+
 /// <summary>Built runtime bundle: <see cref="BundleSha256"/> is the SHA-256 of <c>runtime.js</c>, as pinned in <c>build-info.json</c>.</summary>
 public sealed record AnimationRuntimeBundle(string Directory, string Entry, string BundleSha256);
 
@@ -99,6 +105,7 @@ public sealed partial class AnimationTools
     private readonly Lock hashLock = new();
     private readonly Dictionary<string, (long Length, DateTime WriteTime, string Sha256)> hashes = new(StringComparer.OrdinalIgnoreCase);
     private (long Length, DateTime WriteTime, AnimationManifestSnapshot Snapshot)? manifest;
+    private (long Length, DateTime WriteTime, AnimationBrandGuidesSnapshot Snapshot)? guides;
 
     public AnimationTools(string root, AnimationToolsOptions options, IExternalProcessRunner processes)
     {
@@ -116,6 +123,8 @@ public sealed partial class AnimationTools
     public string RendererCli => Path.Combine(RendererDirectory, "cli.mjs");
     public string RuntimeDirectory => Path.Combine(Root, "animation", "dist", "runtime");
     public string ManifestPath => Path.Combine(Root, "animation", "dist", "animation.manifest.json");
+    /// <summary>Per-kit brand and motion guides, written next to the manifest by the same build.</summary>
+    public string BrandGuidesPath => Path.Combine(Root, "animation", "dist", "animation.brand-guides.json");
     private string GpuAdapterTool => Path.Combine(RendererDirectory, "tools", "gpu-adapter.mjs");
 
     /// <summary>The current manifest; parsed again only when the file changed on disk.</summary>
@@ -136,6 +145,33 @@ public sealed partial class AnimationTools
                     "O manifesto gerado pelo pacote animation/ não passou na validação do Core.", BuildHint, result.Issues);
             var snapshot = new AnimationManifestSnapshot(result.Manifest, bytes, result.Manifest.Sha256);
             manifest = (file.Length, file.LastWriteTimeUtc, snapshot);
+            return snapshot;
+        }
+    }
+
+    /// <summary>
+    /// The brand guides, checked by the Core against the current manifest (every token, value, font family and template
+    /// they cite must still be in it). Parsed again when the file or the manifest changes; a guide that does not match is
+    /// an environment problem (the build is stale), never served as is.
+    /// </summary>
+    public AnimationBrandGuidesSnapshot GetBrandGuides()
+    {
+        var current = GetManifest();
+        FileInfo file = new(BrandGuidesPath);
+        if (!file.Exists)
+            throw new AnimationEnvironmentException("environment.brand_guides_missing",
+                "Os guias de marca (animation/dist/animation.brand-guides.json) não existem.", BuildHint);
+        lock (manifestLock)
+        {
+            if (guides is { } cached && cached.Length == file.Length && cached.WriteTime == file.LastWriteTimeUtc &&
+                cached.Snapshot.ManifestSha256 == current.Sha256)
+                return cached.Snapshot;
+            var result = AnimationBrandGuideParser.Parse(File.ReadAllBytes(file.FullName), current.Manifest);
+            if (!result.Valid)
+                throw new AnimationEnvironmentException("environment.brand_guides_invalid",
+                    "Os guias de marca não batem com o manifesto atual (token, valor, fonte ou template).", BuildHint, result.Issues);
+            var snapshot = new AnimationBrandGuidesSnapshot(result.Guides, result.Sha256, current.Sha256);
+            guides = (file.Length, file.LastWriteTimeUtc, snapshot);
             return snapshot;
         }
     }

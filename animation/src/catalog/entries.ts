@@ -4,7 +4,9 @@
  *
  * Adding a template or element: declare its entry in a `manifest.ts` next to
  * the component, list it here AND register the component in
- * `catalog/components.ts`. A test fails if the two lists diverge.
+ * `catalog/components.ts`. A test fails if the two lists diverge. `npm run new`
+ * does all of it and edits the `scaffold:*` marker lines below: keep them (and
+ * the same markers in components.ts and tests/golden/run.ts) where they are.
  */
 import type { CatalogEntry } from '../manifest/types.ts';
 import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
@@ -25,8 +27,8 @@ import { numberBadgeEntry } from '../elements/text/number-badge/manifest.ts';
 import { pillEntry } from '../elements/text/pill/manifest.ts';
 import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
-import { dataSoundMetricEntry } from '../templates/data-sound/metric/manifest.ts';
-import { dataSoundSequenceEntry } from '../templates/data-sound/sequence/manifest.ts';
+import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
+import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
 import { captionEntry } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
@@ -63,7 +65,32 @@ import { treeEntry } from '../elements/diagram/tree/manifest.ts';
 import { typewriterEntry } from '../elements/text/typewriter/manifest.ts';
 import { menuCursorEntry } from '../elements/ui/menu-cursor/manifest.ts';
 import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
-export const templateEntries: readonly CatalogEntry[] = [titleCardEntry, dataSoundMetricEntry, dataSoundSequenceEntry, techStageEntry, techStageEntryV2, keywordPillEntry, curiosityEntry, hookRevealEntry, countdownEntry, mythTruthEntry, rapidFactsEntry, mapsCompareEntry, mapsTimelineEntry, devBoardEntry];
+import { handoffEntry } from '../templates/flow/handoff/manifest.ts';
+import { personEntry } from '../elements/character/person/manifest.ts';
+import { counterEntry } from '../templates/cast/counter/manifest.ts';
+// scaffold:imports
+
+export const templateEntries: readonly CatalogEntry[] = [
+  titleCardEntry,
+  dataSoundMetricEntry,
+  dataSoundSequenceEntry,
+  dataSoundMetricEntryV2,
+  dataSoundSequenceEntryV2,
+  techStageEntry,
+  techStageEntryV2,
+  keywordPillEntry,
+  curiosityEntry,
+  hookRevealEntry,
+  countdownEntry,
+  mythTruthEntry,
+  rapidFactsEntry,
+  mapsCompareEntry,
+  mapsTimelineEntry,
+  devBoardEntry,
+  handoffEntry,
+  counterEntry,
+  // scaffold:templates
+];
 
 export const elementEntries: readonly CatalogEntry[] = [
   solidEntry,
@@ -112,4 +139,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   typewriterEntry,
   terminalEntry,
   menuCursorEntry,
+  personEntry,
+  // scaffold:elements
 ];

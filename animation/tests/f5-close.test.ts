@@ -9,7 +9,7 @@ import { elementEntries, templateEntries } from '../src/catalog/entries.ts';
 import { CHIP_FACE_V1, CHIP_FACE_V2 } from '../src/elements/label/chip/chip.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
 import { PEN_OVER_TEXT, templateStaticIssues } from '../src/templates/static-checks.ts';
-import { textArea } from '../src/templates/dev-board/pen-check.ts';
+import { ANNOTATION_STEP_KINDS, textArea } from '../src/templates/dev-board/pen-check.ts';
 import { validateDocument } from '../src/validate/document.ts';
 import { FRAME_BEYOND_SCENE, SCENE_FRAME_PROPS } from '../src/validate/scene-frames.ts';
 import { importTsx } from './helpers/bundle.ts';
@@ -138,15 +138,24 @@ describe('dev board: pencil over text (static check)', () => {
     assert.ok(two.bottom - two.top > one.bottom - one.top);
   });
 
-  test('the dev-board example only warns where the pencil circles text on purpose', () => {
-    const issues = templateStaticIssues(validateExample(manifest, 'dev-board-demo.json').composition!);
-    assert.ok(issues.length > 0);
-    const scene = validateExample(manifest, 'dev-board-demo.json').composition!.scenes[0];
-    for (const issue of issues) {
-      const index = Number(issue.path.split('/').pop());
-      const step = (scene.kind === 'template' ? (scene.props as any).steps : [])[index];
-      assert.ok(['circle', 'underline', 'scribble'].includes(step.kind), issue.message);
+  test('annotations that mark a text on purpose (circle, underline, scribble) never warn (15/12/2026)', () => {
+    const annotation = (kind: string) => ({ kind, from: 40, x: 0, y: 0, width: 600, height: 80 });
+    for (const kind of ANNOTATION_STEP_KINDS) {
+      assert.deepEqual(templateStaticIssues(compose([templateScene(1, 'dev-board.scene', 1, 120, { pen: true, steps: [text, annotation(kind)] })])), [], kind);
     }
+    // The pencil writing or drawing over the text still warns, also next to an annotation.
+    const mixed = templateStaticIssues(compose([templateScene(1, 'dev-board.scene', 1, 120, { pen: true, steps: [text, annotation('circle'), line(40)] })]));
+    assert.deepEqual(mixed.map((issue) => issue.path), ['/scenes/0/props/steps/2']);
+  });
+
+  test('the dev-board example lints without pen_over_text (its pencil only circles text)', () => {
+    const composition = validateExample(manifest, 'dev-board-demo.json').composition!;
+    assert.deepEqual(templateStaticIssues(composition), []);
+    // Precondition: the example really draws annotations with the pencil on.
+    const scene = composition.scenes[0];
+    const props = (scene.kind === 'template' ? scene.props : {}) as { pen?: boolean; steps?: { kind: string }[] };
+    assert.equal(props.pen, true);
+    assert.ok(props.steps!.some((step) => (ANNOTATION_STEP_KINDS as readonly string[]).includes(step.kind)));
   });
 });
 

@@ -1,0 +1,24 @@
+{
+  "import": "narration-other-transcript.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "O documento aponta outra narração e transcrição (válidas no contexto) que as do pacote: os índices seriam de outro áudio.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.narration_mismatch",
+      "path": "/document/audio/narration/narrationRevisionId"
+    },
+    {
+      "severity": "error",
+      "code": "import.narration_mismatch",
+      "path": "/document/audio/narration/transcriptRevisionId"
+    },
+    {
+      "severity": "error",
+      "code": "import.narration_mismatch",
+      "path": "/document/audio/narration/transcriptContentHash"
+    }
+  ]
+}

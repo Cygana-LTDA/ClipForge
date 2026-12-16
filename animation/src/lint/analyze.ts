@@ -11,17 +11,23 @@
  * few frames. Size uses the largest size the text reaches; contrast only looks
  * at samples where the text is near its own full size and opacity. The safe
  * area and overflow are checked at every sample where the text is visible:
- * a text under the platform UI for part of its life is still under it.
+ * a text under the platform UI for part of its life is still under it, with
+ * ONE exception, the transient scale-in (isEntranceOvershoot below): a text
+ * that slams in larger than it settles (the story.myth-truth stamp enters at
+ * 2.4×) is judged by its settled samples, not by the oversized first one.
  */
 
 import {
   CAPTION_CONSERVATIVE_MARGINS,
+  CAPTION_LIMIT_Y,
+  CONSERVATIVE_LIMIT_Y,
   CONSERVATIVE_MARGINS,
   CONTRAST_WARNING_BAND,
   FRAME_RECT,
   MIN_STROKE_PX,
   MIN_TEXT_PX,
   MINIMUM_MARGINS,
+  SMALL_TEXT_WARNING_PX,
   clipOverrun,
   contrastMinimum,
   intersect,
@@ -50,6 +56,24 @@ export const CLIP_TOLERANCE = 1;
 // Safe areas also tolerate 1 px: line boxes are advance boxes at subpixel positions (a centered tick label at x 47.76),
 // wider than the ink, so a sub-pixel overrun is a rounding artifact, not text under the platform UI.
 export const SAFE_AREA_TOLERANCE = 1;
+/**
+ * Transient scale-in (F6, false positive found by the composer Skill on
+ * 15/12/2026): the story.myth-truth stamp enters at 2.4× and settles at 1×
+ * within 6 frames; the API samples every 10th frame, so a sample right after
+ * `stampAt` saw the oversized stamp past the minimum safe area although the
+ * stamp never rests there. A sample is an entrance overshoot, skipped by the
+ * two safe-area rules only, when ALL of these hold:
+ * - it is within ENTRANCE_WINDOW_FRAMES of the text's first visible sample
+ *   (an entrance, never a hold or an exit);
+ * - a later sample at most ENTRANCE_SETTLE_FRAMES after it draws the text at
+ *   a size SCALE_TOLERANCE smaller (the text shrinks to its settled size);
+ * and that later, settled sample is still checked. Settled content is never
+ * exempt: a text that holds an oversized size for longer than the window, or
+ * grows, or moves without scaling, is judged at every sample as before.
+ */
+export const ENTRANCE_WINDOW_FRAMES = 12;
+export const ENTRANCE_SETTLE_FRAMES = 15;
+export const SCALE_TOLERANCE = 0.02;
 
 interface TextSample {
   frame: number;
@@ -65,12 +89,24 @@ interface Worst {
   detail: string;
 }
 
+/** Safe-area result of one sample, kept until issues() because the entrance rule needs the later samples. */
+interface Placement {
+  frame: number;
+  fontSize: number;
+  /** Overrun of the minimum area (0 when inside, within the tolerance). */
+  minimum: number;
+  /** Overrun of the conservative area, only for critical/caption text inside the minimum area. */
+  conservative: number;
+  detail: string;
+}
+
 interface TextRecord {
   path: string;
   placePath: string;
   label: string;
   role: MeasuredText['role'];
   samples: TextSample[];
+  placements: Placement[];
   minimum: Worst | null;
   conservative: Worst | null;
   clipped: Worst | null;
@@ -177,6 +213,7 @@ export class LayoutLint {
         label: quote(text.text),
         role: text.role,
         samples: [],
+        placements: [],
         minimum: null,
         conservative: null,
         clipped: null,
@@ -188,13 +225,20 @@ export class LayoutLint {
     }
 
     // Safe areas: the visible part of the text (an ancestor clip hides the rest; that is an overflow).
+    // Judged in issues(), after the entrance rule has seen the later samples.
     const minimum = worstOverrun(marginOverrun(visible, MINIMUM_MARGINS));
-    if (minimum > SAFE_AREA_TOLERANCE) record.minimum = keep(record.minimum, minimum, frame, describeMargins(marginsOf(visible)));
-    else if (text.role === 'critical' || text.role === 'caption') {
+    let conservative = 0;
+    if (minimum <= SAFE_AREA_TOLERANCE && (text.role === 'critical' || text.role === 'caption')) {
       const margins = text.role === 'caption' ? CAPTION_CONSERVATIVE_MARGINS : CONSERVATIVE_MARGINS;
-      const conservative = worstOverrun(marginOverrun(visible, margins));
-      if (conservative > SAFE_AREA_TOLERANCE) record.conservative = keep(record.conservative, conservative, frame, describeMargins(marginsOf(visible)));
+      conservative = worstOverrun(marginOverrun(visible, margins));
     }
+    record.placements.push({
+      frame,
+      fontSize: text.fontSize,
+      minimum: minimum > SAFE_AREA_TOLERANCE ? minimum : 0,
+      conservative: conservative > SAFE_AREA_TOLERANCE ? conservative : 0,
+      detail: describeMargins(marginsOf(visible)),
+    });
 
     // Overflow: lines cut by an ancestor (inside the frame; the frame edge is the safe area's job) and wrapped lines over maxLines.
     if (text.clip) {
@@ -225,6 +269,7 @@ export class LayoutLint {
   }
 
   issues(): LintIssue[] {
+    for (const record of this.texts.values()) settleSafeAreas(record);
     const issues: LintIssue[] = [];
     const seen = new Set<string>();
     const push = (issue: LintIssue) => {
@@ -249,7 +294,7 @@ export class LayoutLint {
         message: `Texto ${record.label} fora da área segura mínima: passa ${round2(worst.value)} px da margem.`,
         expected: describeMargins(MINIMUM_MARGINS) + ' ou mais',
         actual: worst.detail,
-        hint: `Altere ${record.placePath} para trazer o texto para dentro da área mínima; abaixo de y 1580 ou à direita de x 950 ele fica sob a interface das redes.`,
+        hint: `Altere ${record.placePath} para trazer o texto para dentro da área mínima; abaixo de y ${FRAME_RECT.bottom - MINIMUM_MARGINS.bottom} ou à direita de x ${FRAME_RECT.right - MINIMUM_MARGINS.right} ele fica sob a interface das redes.`,
       });
     }
     for (const record of byWorst((r) => r.conservative)) {
@@ -263,7 +308,7 @@ export class LayoutLint {
         message: `Texto ${record.label} fora da área segura conservadora: passa ${round2(worst.value)} px da margem.`,
         expected: describeMargins(margins) + ' ou mais',
         actual: worst.detail,
-        hint: 'Aviso: a área conservadora vem das specs de anúncio. Texto de apoio pode ser marcado com o papel secondary no elemento; legendas descem até y 1300.',
+        hint: `Aviso: a área conservadora é a zona orgânica de Reels, TikTok e Shorts (texto crítico até y ${CONSERVATIVE_LIMIT_Y}; legendas até y ${CAPTION_LIMIT_Y}). Texto de apoio pode ser marcado com o papel secondary no elemento.`,
       });
     }
     for (const record of byWorst((r) => r.clipped)) {
@@ -305,6 +350,17 @@ export class LayoutLint {
           expected: `≥ ${MIN_TEXT_PX} px`,
           actual: `${round2(largest.fontSize)} px`,
           hint: 'Aumente o tamanho na prop do elemento ou encurte o texto, que o template reduz quando é longo.',
+        });
+      } else if (largest.fontSize < SMALL_TEXT_WARNING_PX && (record.role === 'critical' || record.role === 'caption')) {
+        push({
+          severity: 'warning',
+          code: LintCodes.textSmall,
+          path: record.path,
+          frame: largest.frame,
+          message: `Texto ${record.label} (${record.role === 'caption' ? 'legenda' : 'crítico'}) desenhado com ${round2(largest.fontSize)} px; abaixo de ${SMALL_TEXT_WARNING_PX} px fica difícil de ler no celular.`,
+          expected: `≥ ${SMALL_TEXT_WARNING_PX} px para texto crítico e legenda (bloqueia abaixo de ${MIN_TEXT_PX} px)`,
+          actual: `${round2(largest.fontSize)} px`,
+          hint: 'Aviso: aumente o tamanho na prop do elemento, ou marque o texto de apoio com o papel secondary no elemento.',
         });
       }
       if (record.stroke && record.stroke.value < MIN_STROKE_PX) {
@@ -373,6 +429,32 @@ export class LayoutLint {
     }
     return found.sort((a, b) => a.margin - b.margin).map((item) => item.issue);
   }
+}
+
+/**
+ * True when placement `index` is an entrance overshoot (see ENTRANCE_WINDOW_FRAMES):
+ * near the first visible sample and followed, soon after, by a sample of the
+ * same text drawn clearly smaller. `placements` are in frame order.
+ */
+export function isEntranceOvershoot(placements: readonly { frame: number; fontSize: number }[], index: number): boolean {
+  const sample = placements[index];
+  if (sample.frame - placements[0].frame > ENTRANCE_WINDOW_FRAMES) return false;
+  return placements.some(
+    (later, j) => j > index && later.frame - sample.frame <= ENTRANCE_SETTLE_FRAMES && later.fontSize * (1 + SCALE_TOLERANCE) < sample.fontSize,
+  );
+}
+
+/** Worst minimum and conservative overrun of a text over its non-entrance samples. */
+function settleSafeAreas(record: TextRecord): void {
+  const placements = [...record.placements].sort((a, b) => a.frame - b.frame);
+  record.minimum = null;
+  record.conservative = null;
+  placements.forEach((placement, index) => {
+    if (placement.minimum === 0 && placement.conservative === 0) return;
+    if (isEntranceOvershoot(placements, index)) return;
+    if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail);
+    else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail);
+  });
 }
 
 /** Stable order: errors first, then code, path and frame. */

@@ -13,6 +13,12 @@
  * count estimated from the characters; a terminal, a menu, a table and bit
  * boxes use their exact layout boxes. Trees and flowcharts are not text steps
  * here (their labels sit inside their own strokes, where the pencil draws them).
+ *
+ * Annotations are exempt (user decision of 15/12/2026): a `circle`,
+ * `underline` or `scribble` step (diagram.hand-annotation) exists to mark a
+ * text, so its pencil over that text is the point, not a mistake. The warning
+ * stays for the pencil WRITING or DRAWING anything else (line, arrow, icon,
+ * table, tree…) over a visible text.
  */
 
 import type { ResolvedWord } from '../../composition/types.ts';
@@ -29,6 +35,9 @@ export const PEN_OVER_TEXT = 'template.dev_board.pen_over_text';
 
 /** Kinds whose area shows text the pencil can cover. */
 export const TEXT_STEP_KINDS = ['text', 'terminal', 'menu', 'table', 'bits'] as const;
+
+/** Pencil steps that mark a text on purpose (diagram.hand-annotation kinds): never a pen_over_text warning. */
+export const ANNOTATION_STEP_KINDS = ['circle', 'underline', 'scribble'] as const;
 
 export interface Box {
   left: number;
@@ -118,6 +127,7 @@ export interface PenOverText {
 /**
  * Every (pencil step, text step) pair where the pencil, while visible, touches
  * the text area of ANOTHER visible step, with the first scene frame of each.
+ * Annotation steps (ANNOTATION_STEP_KINDS) are skipped as the pencil step.
  * Nothing when the pencil is off or the steps do not plan (the render reports
  * those as runtime.render_failed).
  */
@@ -131,7 +141,7 @@ export function penOverText(props: { pen: boolean; steps?: DevBoardStep[] }, wor
   const found = new Map<string, PenOverText>();
   for (let frame = 0; frame < durationFrames; frame++) {
     const pen = penAt(steps, plan.plans, frame);
-    if (!pen) continue;
+    if (!pen || (ANNOTATION_STEP_KINDS as readonly string[]).includes(steps[pen.step].kind)) continue;
     const samples = pencilSamples(pen.tip);
     areas.forEach((area, i) => {
       if (area === null || i === pen.step || !visible(plan.plans[i], frame)) return;

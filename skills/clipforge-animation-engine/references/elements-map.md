@@ -114,12 +114,15 @@ fonte (use o `maps.compare`).
 
 Bandeiras do `flag-icons` 7.8.0 (MIT), 4:3, embutidas no bundle por
 `scripts/build-map-data.ts` (`src/elements/map/flags/flag-data.ts`, gerado e
-versionado). Só entram as bandeiras dos países do atlas com até 24 KB de SVG;
-**ficam de fora 14 bandeiras pesadas** (brasões): BO, BT, BZ, DO, EC, ES, FK,
-GT, HR, ME, MX, RS, SV, TM. Uma delas num documento falha com
-`runtime.render_failed: a bandeira de "ES" … ficou fora do bundle`. Para
-incluir uma, suba `FLAG_MAX_BYTES` ou crie uma lista de exceções no script,
-rode `npm run build:map-data` e informe o aumento do bundle.
+versionado). Entram as bandeiras dos países do atlas com até 24 KB de SVG e,
+por decisão do usuário de 15/12/2026, **Espanha (ES, ~79 KB) e México (MX,
+~84 KB)**, listadas em `HEAVY_FLAG_ALLOW` no script (+~168 KB no runtime, que
+passou a ~1,09 MB). **Ficam de fora 12 bandeiras pesadas** (brasões): BO, BT,
+BZ, DO, EC, FK, GT, HR, ME, RS, SV, TM. Uma delas num documento falha com
+`runtime.render_failed: a bandeira de "BO" … ficou fora do bundle`. Para incluir
+outra (sob demanda, quando uma história real pedir), acrescente o código em
+`HEAVY_FLAG_ALLOW`, rode `npm run build:map-data` e informe o aumento do
+bundle.
 
 As bandeiras são desenhadas por `<symbol>`/`<use>` (uma definição, várias
 cópias). Traços finos dentro da arte de uma bandeira (detalhes de brasão) não

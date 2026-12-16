@@ -1,13 +1,18 @@
-// Generates dist/animation.manifest.json from the declarations in src/.
+// Generates dist/animation.manifest.json and dist/animation.brand-guides.json
+// (the per-kit brand and motion guide, `clipforge.animation-brand-guide` v1)
+// from the declarations in src/.
 //
 // Usage: npm run build:manifest
 // Fails (exit 1) when a brand font file is missing or its SHA-256 differs from
-// the one declared in code, or when the generated manifest does not pass the
-// manifest validator. Output is byte-for-byte deterministic.
+// the one declared in code, when the generated manifest does not pass the
+// manifest validator, or when a brand guide references a token or template that
+// does not exist (src/brand/guide.ts). Output is byte-for-byte deterministic.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildBrandGuides, serializeBrandGuides } from '../src/brand/guide.ts';
+import { brandGuideSources } from '../src/brand/guides.ts';
 import { brands } from '../src/brand/index.ts';
 import { elementEntries, templateEntries } from '../src/catalog/entries.ts';
 import { buildManifest, serializeManifest } from '../src/manifest/build.ts';
@@ -53,13 +58,25 @@ export function generateManifestText(): string {
   return text;
 }
 
+/**
+ * The brand guides, with every token value resolved from the brand code. Kept
+ * out of the manifest contract on purpose: the guide is prose for authors, and
+ * the manifest bytes (and every revision's manifestSha256) stay unchanged.
+ */
+export function generateBrandGuidesText(): string {
+  return serializeBrandGuides(buildBrandGuides(brands, brandGuideSources, templateEntries));
+}
+
 function main(): void {
   const text = generateManifestText();
+  const guides = generateBrandGuidesText();
   const out = join(packageRoot, 'dist', 'animation.manifest.json');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, text);
+  writeFileSync(join(packageRoot, 'dist', 'animation.brand-guides.json'), guides);
   const sha = createHash('sha256').update(text).digest('hex');
   console.log(`dist/animation.manifest.json  sha256 ${sha}`);
+  console.log(`dist/animation.brand-guides.json  sha256 ${createHash('sha256').update(guides).digest('hex')}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

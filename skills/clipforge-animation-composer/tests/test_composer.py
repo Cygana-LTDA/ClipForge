@@ -1,0 +1,407 @@
+"""Tests for scripts/composer.py. The HTTP side runs against an in-process fake of the animation API,
+so nothing here needs the real API, a GPU or the network."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+import composer
+
+
+# ---------------------------------------------------------------- narrative and pace
+
+def narrative(*scenes, **extra):
+    base = {"title": "T", "language": "pt-BR", "scenes": list(scenes)}
+    base.update(extra)
+    return base
+
+
+def scene(name, narration, **extra):
+    return {"name": name, "beat": "b", "narration": narration, "visual": "v", **extra}
+
+
+def write(tmp_path, name, data):
+    path = tmp_path / name
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def test_load_narrative_rejects_repeated_scene_names(tmp_path):
+    path = write(tmp_path, "n.json", narrative(scene("A", "Oi."), scene("A", "Tchau.")))
+    with pytest.raises(composer.ComposerError, match="repetido"):
+        composer.load_narrative(path)
+
+
+def test_load_narrative_reports_every_problem_at_once(tmp_path):
+    path = write(tmp_path, "n.json", {"title": "", "language": "fr", "scenes": [{"name": "A"}]})
+    with pytest.raises(composer.ComposerError) as err:
+        composer.load_narrative(path)
+    text = str(err.value)
+    assert "title" in text and "language" in text and "scenes[0].narration" in text
+
+
+def test_pace_counts_words_and_flags_digits_long_hook_and_missing_sentence_end(tmp_path):
+    long_hook = "Um dois três quatro cinco seis sete oito nove dez."
+    data = narrative(scene("Gancho", long_hook), scene("Dados", "Foram 12 casos de teste sem ponto final"))
+    rows, warnings = composer.pace_rows(data, 2.7)
+    assert [r["words"] for r in rows] == [10, 8]
+    joined = "\n".join(warnings)
+    assert "gancho" in joined and "dígitos" in joined and "fim de frase" in joined
+
+
+def test_pace_warns_about_equal_sentence_lengths_and_short_total():
+    s = "Uma frase com cinco palavras."
+    data = narrative(scene("A", f"{s} {s}"), scene("B", f"{s} {s}"))
+    _, warnings = composer.pace_rows(data)
+    assert any("mesmo tamanho" in w for w in warnings)
+    assert any("abaixo de 15 s" in w for w in warnings)
+
+
+def test_pace_scene_over_six_seconds_needs_a_visual_event():
+    text = " ".join(["palavra"] * 20) + "."
+    _, warnings = composer.pace_rows(narrative(scene("Longa", text)), 2.7)
+    assert any("acima de 6 s" in w for w in warnings)
+
+
+def test_table_prints_markdown_with_totals(tmp_path, capsys):
+    path = write(tmp_path, "n.json", narrative(scene("Gancho", "Você nunca viu o Sol de agora.")))
+    assert composer.main(["table", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "| 1 | Gancho |" in out and "Total: 7 palavras" in out
+
+
+# ------------------------------------------------------------------ frames and words
+
+def test_frame_rules_match_the_contract_examples():
+    # docs: a word ending at 3.35 s closes at frame 101; 5.00 s is exactly frame 150; 8.31 s is frame 250.
+    assert composer.frame_ceil(3.35) == 101
+    assert composer.frame_ceil(5.0) == 150
+    assert composer.frame_ceil(8.31) == 250
+    assert composer.frame_floor(3.35) == 100
+
+
+def test_zero_length_word_takes_one_frame():
+    assert composer.word_end_frame(1.0, 1.0) == 31
+    assert composer.word_end_frame(2.51, 2.51) == 76
+
+
+def words_of(texts, step=0.4):
+    return [{"index": i, "text": t, "start": i * step, "end": (i + 1) * step} for i, t in enumerate(texts)]
+
+
+def test_align_maps_scenes_even_when_whisper_respells_words():
+    data = narrative(scene("A", "Você nunca viu o Sol. Ele chega com oito minutos de atraso."),
+                     scene("B", "Parece ao vivo, mas não é."))
+    heard = ["Você", "nunca", "viu", "o", "sol.", "Ele", "chega", "com", "8", "minutos", "de", "atraso.",
+             "Parece", "ao", "vivo,", "mas", "não", "é."]
+    result = composer.align_scenes(data, words_of(heard))
+    assert (result[0]["wordStart"], result[0]["wordEnd"]) == (0, 11)
+    assert (result[1]["wordStart"], result[1]["wordEnd"]) == (12, 17)
+    assert result[0]["note"] == "" and result[1]["note"] == ""
+
+
+def test_align_flags_a_scene_end_that_is_not_a_sentence_end():
+    data = narrative(scene("A", "Um dois três quatro."), scene("B", "Cinco seis."))
+    heard = ["Um", "dois", "três", "quatro", "cinco", "seis."]  # Whisper dropped the period
+    result = composer.align_scenes(data, words_of(heard))
+    assert "fim de frase" in result[0]["note"]
+
+
+def test_align_reports_scene_without_any_match():
+    data = narrative(scene("A", "Um dois."), scene("B", "Xyzzy plugh."))
+    result = composer.align_scenes(data, words_of(["Um", "dois."]))
+    assert result[1]["wordStart"] is None
+
+
+# ------------------------------------------------------------ production documents
+
+def test_script_document_maps_scenes_to_sections_and_claims():
+    data = narrative(
+        scene("S1", "Um. Dois.", claims=["c"]), scene("S2", "Três."), scene("S3", "Quatro."), scene("S4", "Cinco."),
+        sources=[{"id": "s", "title": "T", "url": "https://x.test", "accessedAt": "2026-12-15"}],
+        claims=[{"id": "c", "text": "fato", "evidence": [{"source": "s", "excerpt": "x"}]}],
+        glossary=[{"term": "Sol", "pronunciation": "sou"}])
+    research, claim_ids = composer.build_research_document(data)
+    doc = composer.build_script_document(data, claim_ids)
+    assert [s["kind"] for s in doc["sections"]] == ["hook", "development", "payoff", "conclusion"]
+    first = doc["sections"][0]["paragraphs"]
+    assert [p["text"] for p in first] == ["Um.", "Dois."]
+    assert all(p["kind"] == "factual" and p["claimIds"] == [claim_ids["c"]] for p in first)
+    assert doc["sections"][1]["paragraphs"][0]["kind"] == "editorial"
+    assert research["claims"][0]["classification"] == "verified"
+    assert research["claims"][0]["evidence"][0]["sourceId"] == research["sources"][0]["id"]
+    assert doc["glossary"] == [{"term": "Sol", "pronunciation": "sou"}]
+
+
+def test_narrate_refuses_without_scratch_approve(tmp_path, capsys):
+    path = write(tmp_path, "n.json", narrative(scene("A", "Oi.")))
+    assert composer.main(["narrate", str(path), "--out", str(tmp_path / "o")]) == 2
+    assert "--scratch-approve" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------- scene change guard
+
+def doc(*named, **root):
+    return {"contract": "clipforge.animation-document", "scenes": [{"name": n, "props": p} for n, p in named], **root}
+
+
+def test_changed_scenes_reports_only_what_differs():
+    old = doc(("A", 1), ("B", 2))
+    assert composer.changed_scenes(old, doc(("A", 1), ("B", 3))) == (["B"], [])
+    assert composer.changed_scenes(old, doc(("A", 1), ("B", 2), audio={"x": 1})) == ([], ["audio"])
+    assert composer.changed_scenes(old, doc(("B", 2), ("A", 1)))[0] == ["(ordem das cenas)"]
+
+
+def test_diff_command_lists_changed_scenes(tmp_path, capsys):
+    a = write(tmp_path, "a.json", doc(("A", 1), ("B", 2)))
+    b = write(tmp_path, "b.json", doc(("A", 1), ("B", 3), audio={"x": 1}))
+    assert composer.main(["diff", str(a), str(b)]) == 0
+    out = capsys.readouterr().out
+    assert "cenas diferentes: B" in out and "raiz diferentes: audio" in out
+
+
+def test_check_probe_flags_each_mismatch():
+    good = {"width": 1080, "height": 1920, "videoCodec": "h264", "frameRate": "30/1", "frames": 90,
+            "audioStreams": 1, "audioCodec": "aac", "audioSampleRate": 48000}
+    assert composer.check_probe(good, "delivery", 90, True) == []
+    bad = dict(good, width=720, frames=89, audioStreams=0)
+    problems = composer.check_probe(bad, "delivery", 90, True)
+    assert len(problems) == 3
+    assert composer.check_probe(dict(good, width=720, height=1280), "draft", 90, False) == []
+
+
+# ------------------------------------------------------------------- fake API server
+
+PNG = b"\x89PNG\r\n\x1a\nfake"
+
+
+class FakeApi:
+    """Records requests and answers from a dict keyed by (method, path-without-query)."""
+
+    def __init__(self):
+        self.routes = {}
+        self.calls = []
+        self.server = None
+
+    def start(self):
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _serve(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length) if length else b""
+                outer.calls.append((self.command, self.path, body))
+                key = (self.command, self.path.split("?")[0])
+                handler = outer.routes.get(key)
+                if handler is None:
+                    status, payload = 404, {"code": "animation.not_found", "error": "nada"}
+                else:
+                    status, payload = handler(self.path, body)
+                data = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "image/png" if isinstance(payload, bytes) else "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            do_GET = do_POST = _serve
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def fake():
+    api = FakeApi()
+    api.base = api.start()
+    yield api
+    api.stop()
+
+
+PROJECT = "11111111-1111-4111-8111-111111111111"
+REV = "22222222-2222-4222-8222-222222222222"
+BASE = f"/api/animation/projects/{PROJECT}"
+SUMMARY = {"durationFrames": 120, "durationSeconds": 4, "fps": 30, "narration": True,
+           "scenes": [{"index": 0, "name": "Gancho — o Sol", "template": {"id": "story.hook-reveal", "version": 1},
+                       "startFrame": 0, "endFrame": 60, "middleFrame": 29},
+                      {"index": 1, "name": "Fecho", "template": {"id": "story.hook-reveal", "version": 1},
+                       "startFrame": 60, "endFrame": 120, "middleFrame": 89}]}
+
+
+def state_file(tmp_path, fake, revision=REV):
+    path = tmp_path / "composer-state.json"
+    path.write_text(json.dumps({"api": fake.base, "projectId": PROJECT, "revisionId": revision}), encoding="utf-8")
+    return str(path)
+
+
+def test_save_validates_then_saves_and_records_the_revision(tmp_path, fake, capsys):
+    document = tmp_path / "d.json"
+    document.write_bytes(json.dumps(doc(("A", 1)), ensure_ascii=False).encode("utf-8"))
+    fake.routes[("GET", BASE)] = lambda p, b: (200, {"project": {"currentRevisionId": None}})
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("POST", f"{BASE}/revisions")] = lambda p, b: (201, {"created": True, "revision": {"id": REV, "number": 1}, "summary": SUMMARY})
+    state = tmp_path / "composer-state.json"
+    assert composer.main(["save", str(document), "--project", PROJECT, "--api", fake.base, "--state", str(state)]) == 0
+    saved = [c for c in fake.calls if c[0] == "POST" and c[1].startswith(f"{BASE}/revisions")][0]
+    assert saved[1].endswith("expectedCurrentRevisionId=none")
+    assert saved[2] == document.read_bytes()  # the bytes go out exactly as written
+    assert json.loads(state.read_text())["revisionId"] == REV
+    assert "revisão 1" in capsys.readouterr().out
+
+
+def test_save_stops_on_invalid_document_and_writes_nothing(tmp_path, fake, capsys):
+    document = tmp_path / "d.json"
+    document.write_text("{}", encoding="utf-8")
+    fake.routes[("GET", BASE)] = lambda p, b: (200, {"project": {"currentRevisionId": REV}})
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": False, "issues": [
+        {"severity": "error", "code": "props.required", "path": "/scenes/0/props/hook", "message": "falta"}]})
+    state = state_file(tmp_path, fake)
+    assert composer.main(["save", str(document), "--state", state]) == 1
+    assert not any(c[1].startswith(f"{BASE}/revisions?") for c in fake.calls if c[0] == "POST")
+    assert "props.required" in capsys.readouterr().out
+
+
+def test_save_only_scene_refuses_changes_outside_the_named_scene(tmp_path, fake, capsys):
+    old = doc(("A", 1), ("B", 2))
+    fake.routes[("GET", BASE)] = lambda p, b: (200, {"project": {"currentRevisionId": REV}})
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, old)
+    document = tmp_path / "d.json"
+    document.write_text(json.dumps(doc(("A", 9), ("B", 3))), encoding="utf-8")
+    state = state_file(tmp_path, fake)
+    assert composer.main(["save", str(document), "--state", state, "--only-scene", "A"]) == 2
+    assert "B" in capsys.readouterr().err
+    assert not any(c[1].endswith("/validate") for c in fake.calls)
+
+
+def test_preview_downloads_the_middle_frame_of_the_named_scene_only(tmp_path, fake, capsys):
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/frames/89")] = lambda p, b: (200, PNG)
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/contact-sheet")] = lambda p, b: (200, PNG)
+    out = tmp_path / "prev"
+    state = state_file(tmp_path, fake)
+    assert composer.main(["preview", "--state", state, "--out", str(out), "--scene", "Fecho", "--sheet"]) == 0
+    names = sorted(p.name for p in out.iterdir())
+    assert names == ["02-fecho-f89.png", f"contact-sheet-r{REV[:8]}.png"]
+    assert (out / "02-fecho-f89.png").read_bytes() == PNG
+
+
+def test_preview_rejects_unknown_scene_name(tmp_path, fake, capsys):
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    state = state_file(tmp_path, fake)
+    assert composer.main(["preview", "--state", state, "--out", str(tmp_path / "p"), "--scene", "Nope"]) == 2
+    assert "Nope" in capsys.readouterr().err
+
+
+def test_lint_exit_code_follows_errors(tmp_path, fake, capsys):
+    state = state_file(tmp_path, fake)
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/lint")] = lambda p, b: (200, {
+        "blocking": False, "errors": 0, "warnings": 1, "layoutFrames": 5, "motionFrames": 9,
+        "issues": [{"severity": "warning", "code": "lint.safe_area.conservative", "frame": 29, "path": "x", "message": "m"}]})
+    assert composer.main(["lint", "--state", state]) == 0
+    assert "lint.safe_area.conservative quadro 29" in capsys.readouterr().out
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/lint")] = lambda p, b: (200, {
+        "blocking": True, "errors": 1, "warnings": 0, "issues": [{"severity": "error", "code": "lint.contrast.low", "frame": 3}]})
+    assert composer.main(["lint", "--state", state]) == 1
+
+
+def test_render_refused_by_lint_gate_returns_1_and_does_not_poll(tmp_path, fake, capsys):
+    state = state_file(tmp_path, fake)
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/renders")] = lambda p, b: (422, {
+        "code": "animation.lint_blocking", "error": "lint com erros", "issues": [{"severity": "error", "code": "lint.contrast.low"}]})
+    assert composer.main(["render", "--state", state, "--out", str(tmp_path / "x.mp4")]) == 1
+    assert "lint.contrast.low" in capsys.readouterr().err
+    assert not (tmp_path / "x.mp4").exists()
+
+
+def test_render_waits_downloads_and_checks_the_probe(tmp_path, fake, capsys, monkeypatch):
+    monkeypatch.setattr(composer.shutil, "which", lambda name: None)  # no ffprobe/ffmpeg in the test
+    state = state_file(tmp_path, fake)
+    job = "33333333-3333-4333-8333-333333333333"
+    probe = {"width": 1080, "height": 1920, "videoCodec": "h264", "frameRate": "30/1", "frames": 120, "durationSeconds": 4.0,
+             "audioStreams": 1, "audioCodec": "aac", "audioSampleRate": 48000}
+    waits = iter(["running", "completed"])
+
+    def wait(path, body):
+        status = next(waits)
+        payload = {"job": {"id": job, "status": status, "stage": "capture", "progress": 50}}
+        if status == "completed":
+            payload["output"] = {"probe": probe, "encoder": "h264_amf", "audio": {"loudnessLufs": -14}}
+        return 200, payload
+
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/renders")] = lambda p, b: (202, {"job": {"id": job, "status": "queued"}})
+    fake.routes[("GET", f"/api/animation/renders/{job}/wait")] = wait
+    fake.routes[("GET", f"/api/animation/renders/{job}/video")] = lambda p, b: (200, b"mp4-bytes")
+    out = tmp_path / "out" / "x.mp4"
+    assert composer.main(["render", "--state", state, "--out", str(out)]) == 0
+    assert out.read_bytes() == b"mp4-bytes"
+    assert json.loads((out.parent / "x.mp4.status.json").read_text(encoding="utf-8"))["job"]["status"] == "completed"
+    text = capsys.readouterr().out
+    assert "1080x1920" in text and "120 quadros" in text
+
+
+def test_render_reports_probe_problems_with_exit_1(tmp_path, fake, capsys, monkeypatch):
+    monkeypatch.setattr(composer.shutil, "which", lambda name: None)
+    state = state_file(tmp_path, fake)
+    job = "33333333-3333-4333-8333-333333333333"
+    probe = {"width": 1080, "height": 1920, "videoCodec": "h264", "frameRate": "30/1", "frames": 100, "durationSeconds": 3.3}
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/renders")] = lambda p, b: (200, {
+        "job": {"id": job, "status": "completed"}, "output": {"probe": probe}})
+    fake.routes[("GET", f"/api/animation/renders/{job}/video")] = lambda p, b: (200, b"x")
+    assert composer.main(["render", "--state", state, "--out", str(tmp_path / "x.mp4")]) == 1
+    err = capsys.readouterr().err
+    assert "100 quadros (esperado 120)" in err and "áudio" in err
+
+
+def test_api_unreachable_gives_an_actionable_message(tmp_path, capsys):
+    state = tmp_path / "composer-state.json"
+    state.write_text(json.dumps({"api": "http://127.0.0.1:9", "projectId": PROJECT, "revisionId": REV}), encoding="utf-8")
+    assert composer.main(["scenes", "--state", str(state)]) == 2
+    assert "inacessível" in capsys.readouterr().err
+
+
+def test_asset_imports_the_bytes_and_keeps_the_id_in_the_state(tmp_path, fake, capsys):
+    logo = tmp_path / "lotus-symbol.png"
+    logo.write_bytes(PNG)
+    asset = {"assetId": "33333333-3333-4333-8333-333333333333", "kind": "image", "bytes": len(PNG)}
+    fake.routes[("POST", f"{BASE}/assets")] = lambda p, b: (201, {"asset": asset, "created": True})
+    state = state_file(tmp_path, fake)
+    assert composer.main(["asset", str(logo), "--state", state, "--name", "logo"]) == 0
+    call = [c for c in fake.calls if c[0] == "POST"][0]
+    assert call[1].endswith("fileName=lotus-symbol.png") and call[2] == PNG
+    assert json.loads(Path(state).read_text())["assets"] == {"logo": asset["assetId"]}
+    assert "importado" in capsys.readouterr().out
+
+
+def test_asset_refuses_a_file_the_engine_does_not_take(tmp_path, fake, capsys):
+    other = tmp_path / "notes.txt"
+    other.write_text("x", encoding="utf-8")
+    assert composer.main(["asset", str(other), "--state", state_file(tmp_path, fake)]) == 2
+    assert "não é asset" in capsys.readouterr().err
+    assert fake.calls == []
+
+
+def test_tracks_marks_the_ones_that_can_be_mixed(fake, capsys):
+    fake.routes[("GET", "/api/vertical-ads/tracks")] = lambda p, b: (200, {"path": "Clips/_trilhas/catalogo.json", "tracks": [
+        {"id": "boa", "title": "Boa", "duration": 30, "fileExists": True, "licenseNoteExists": True, "applicable": True},
+        {"id": "sem-nota", "fileExists": True, "licenseNoteExists": False, "applicable": False}]})
+    assert composer.main(["tracks", "--api", fake.base]) == 0
+    out = capsys.readouterr().out
+    assert "1 de 2 faixas usáveis" in out and "ok boa" in out and "-- sem-nota" in out and "sem nota de licença" in out

@@ -83,9 +83,18 @@ export interface MetricViewProps {
    * '/metrics/k' in data-sound.sequence. Only for the lint marks; no pixel depends on it.
    */
   propBase: string;
+  /**
+   * Keys the ghost icon by the absolute frame, so Chromium re-rasters it on
+   * every frame (data-sound.* v2 only, 15/12/2026). In the `safe` layout the
+   * static icon (an SVG with CSS opacity) was rasterized from the previous
+   * frame's cache: frame 120 of the demo differed by seek order (42 px, up to
+   * 4 levels, the golden double render). Re-keying makes both seek orders draw
+   * the fresh raster. v1 passes false so its saved revisions keep their frames.
+   */
+  repaintIcon?: boolean;
 }
 
-export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame, propBase }: MetricViewProps) {
+export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame, propBase, repaintIcon = false }: MetricViewProps) {
   const series = useDataSeries(metric.dataRef);
   const color = useColor(metric.color);
   const display = useFontFamily('display');
@@ -107,6 +116,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
     <div style={{ position: 'absolute', inset: 0, background: BACKGROUND, overflow: 'hidden' }}>
       {metric.icon !== 'none' && (
         <GhostIconView
+          key={repaintIcon ? absoluteFrame : undefined}
           icon={metric.icon}
           x={540}
           y={chartCenterY}

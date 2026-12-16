@@ -17,6 +17,19 @@ public sealed record AnimationRevision(Guid Id, Guid ProjectId, int Number, stri
 
 public sealed record AnimationProjectDetail(AnimationProject Project, IReadOnlyList<AnimationRevision> Revisions);
 
+/// <summary>
+/// Receipt of an applied <c>clipforge.animation-import</c>: the SHA-256 of the import file as received and the revision it
+/// produced (or found). Stored under <c>projects/{id}/imports/</c>; it makes a repeated import return the same revision.
+/// </summary>
+public sealed record AnimationImportReceipt(string ImportSha256, Guid ProjectId, Guid RevisionId, string DocumentSha256, DateTimeOffset CreatedAt);
+
+/// <summary>
+/// Outcome of <see cref="AnimationStore.SaveImportAsync"/>. <see cref="Replayed"/>: the same file was applied before.
+/// <see cref="Composition"/> is null only on a replay (the revision was validated when it was created).
+/// </summary>
+public sealed record AnimationImportSaveResult(AnimationProject Project, AnimationRevision Revision, bool Created, bool Replayed,
+    AnimationComposition? Composition);
+
 public sealed record AnimationSaveResult(AnimationProject Project, AnimationRevision Revision, bool Created, AnimationComposition Composition);
 
 /// <summary>A stored revision validated again against the current manifest, ready to render.</summary>
@@ -42,7 +55,8 @@ public sealed class AnimationConflictException(string message, Guid? expected, G
 /// <remarks>
 /// Layout: <c>projects/{id}/project.json</c> (name and the current pointer),
 /// <c>projects/{id}/revisions/{revision}/document.json</c> (bytes as received, never rewritten) and
-/// <c>revision.json</c>; <c>projects/{id}/assets/</c> belongs to <see cref="AnimationAssetStore"/>. A revision is written
+/// <c>revision.json</c>; <c>projects/{id}/imports/{sha256}.json</c> are the receipts of applied imports (F6);
+/// <c>projects/{id}/assets/</c> belongs to <see cref="AnimationAssetStore"/>. A revision is written
 /// completely before the pointer moves, so a reader never sees a pointer to a partial revision; a crash in between leaves only an unreferenced, complete revision. Saving never repairs a
 /// document: an invalid one is refused with the Core issues and nothing is written.
 /// </remarks>
@@ -61,6 +75,7 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
     private string RevisionPath(Guid id, Guid revision) => Path.Combine(ProjectPath(id), "revisions", revision.ToString("N"));
     private string DocumentFile(Guid id, Guid revision) => Path.Combine(RevisionPath(id, revision), "document.json");
     private string RevisionFile(Guid id, Guid revision) => Path.Combine(RevisionPath(id, revision), "revision.json");
+    private string ImportReceiptFile(Guid id, string importSha256) => Path.Combine(ProjectPath(id), "imports", importSha256 + ".json");
 
     internal string RenderPath(Guid jobId) => Path.Combine(_root, "renders", jobId.ToString("N"));
     internal string RenderPointer(Guid id, Guid revision, string profile) =>
@@ -175,18 +190,83 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
                     return new(project, current, false, result.Composition.WithRevisionId(current.Id));
             }
 
-            var warnings = result.Issues.Where(issue => !issue.IsError).ToArray();
-            var revision = new AnimationRevision(revisionId, id, project.RevisionCount + 1, built.DocumentSha256, document.Length,
-                built.Manifest.Sha256, result.Composition.DurationFrames, result.Composition.Scenes.Count, warnings, DateTimeOffset.UtcNow);
-            await WriteBytesOnceAsync(DocumentFile(id, revisionId), document, ct);
-            await WriteAsync(RevisionFile(id, revisionId), revision, ct);
-            // The pointer is published last, so readers always see a complete immutable revision.
-            var next = project with { CurrentRevisionId = revisionId, RevisionCount = revision.Number, UpdatedAt = revision.CreatedAt };
-            await WriteAsync(ProjectFile(id), next, ct);
-            return new(next, revision, true, result.Composition);
+            var revision = await WriteRevisionLockedAsync(project, revisionId, document, built, result, ct);
+            return new(revision.Project, revision.Revision, true, result.Composition);
         }
         finally { _writes.Release(); }
     }
+
+    /// <summary>
+    /// Writes a validated document as the next revision and moves the pointer. Caller holds <see cref="_writes"/>.
+    /// Order: document bytes, revision metadata, then the pointer, so readers only ever see complete revisions.
+    /// </summary>
+    private async Task<(AnimationProject Project, AnimationRevision Revision)> WriteRevisionLockedAsync(AnimationProject project, Guid revisionId,
+        byte[] document, AnimationBuiltContext built, AnimationValidationResult result, CancellationToken ct)
+    {
+        var id = project.Id;
+        var warnings = result.Issues.Where(issue => !issue.IsError).ToArray();
+        var revision = new AnimationRevision(revisionId, id, project.RevisionCount + 1, built.DocumentSha256, document.Length,
+            built.Manifest.Sha256, result.Composition!.DurationFrames, result.Composition.Scenes.Count, warnings, DateTimeOffset.UtcNow);
+        await WriteBytesOnceAsync(DocumentFile(id, revisionId), document, ct);
+        await WriteAsync(RevisionFile(id, revisionId), revision, ct);
+        // The pointer is published last, so readers always see a complete immutable revision.
+        var next = project with { CurrentRevisionId = revisionId, RevisionCount = revision.Number, UpdatedAt = revision.CreatedAt };
+        await WriteAsync(ProjectFile(id), next, ct);
+        return (next, revision);
+    }
+
+    /// <summary>The receipt of an applied <c>clipforge.animation-import</c>, or null when that file was never applied here.</summary>
+    public async Task<AnimationImportReceipt?> FindImportAsync(Guid id, string importSha256, CancellationToken ct)
+    {
+        if (!AnimationFormats.IsSha256(importSha256)) return null;
+        return await ReadAsync<AnimationImportReceipt>(ImportReceiptFile(id, importSha256), ct) is { ProjectId: var owner } receipt && owner == id
+            ? receipt : null;
+    }
+
+    /// <summary>
+    /// Saves the document of a validated import (<c>clipforge.animation-import</c>) as a new revision, idempotently.
+    /// The caller validated <paramref name="document"/> with <paramref name="built"/> (built for <paramref name="revisionId"/>
+    /// and this project) and checked the basis; this method re-checks what can race, under the write lock.
+    /// </summary>
+    /// <remarks>
+    /// Idempotency is by content, like assets and <c>POST /revisions</c>: a receipt keyed by the SHA-256 of the import
+    /// file (<c>imports/{sha}.json</c>) is written after the pointer moves. A repeated file returns the receipt's revision
+    /// (<c>Replayed</c>); a crash between the pointer and the receipt leaves the same bytes as the current revision, which
+    /// is returned without a new revision and gets its receipt then. A moved pointer is a conflict, never a merge.
+    /// </remarks>
+    public async Task<AnimationImportSaveResult> SaveImportAsync(Guid id, string importSha256, Guid? expectedCurrent, Guid revisionId,
+        byte[] document, AnimationBuiltContext built, AnimationValidationResult result, CancellationToken ct)
+    {
+        if (!result.Valid || result.Composition is null)
+            throw new AnimationValidationFailedException("O documento não passou na validação; nada foi gravado.", result.Issues);
+        await _writes.WaitAsync(ct);
+        try
+        {
+            var project = await RequireProjectAsync(id, ct);
+            if (await FindImportAsync(id, importSha256, ct) is { } receipt)
+                return new(project, await RequireRevisionAsync(id, receipt.RevisionId, ct), Created: false, Replayed: true, null);
+            if (project.CurrentRevisionId is { } currentId)
+            {
+                var current = await RequireRevisionAsync(id, currentId, ct);
+                if (current.DocumentSha256 == built.DocumentSha256 && current.ManifestSha256 == built.Manifest.Sha256)
+                {
+                    await WriteReceiptAsync(id, importSha256, current, ct);
+                    return new(project, current, Created: false, Replayed: false, result.Composition.WithRevisionId(current.Id));
+                }
+            }
+            if (project.CurrentRevisionId != expectedCurrent)
+                throw new AnimationConflictException("A revisão atual do projeto mudou depois da exportação do pacote. Exporte um pacote novo.",
+                    expectedCurrent, project.CurrentRevisionId);
+            var (next, revision) = await WriteRevisionLockedAsync(project, revisionId, document, built, result, ct);
+            await WriteReceiptAsync(id, importSha256, revision, ct);
+            return new(next, revision, Created: true, Replayed: false, result.Composition);
+        }
+        finally { _writes.Release(); }
+    }
+
+    private Task WriteReceiptAsync(Guid id, string importSha256, AnimationRevision revision, CancellationToken ct) =>
+        WriteAsync(ImportReceiptFile(id, importSha256),
+            new AnimationImportReceipt(importSha256, id, revision.Id, revision.DocumentSha256, DateTimeOffset.UtcNow), ct);
 
     /// <summary>Moves the current pointer to an existing revision; the revisions themselves never change.</summary>
     public async Task<AnimationProject> SetCurrentAsync(Guid id, Guid revisionId, bool expectCurrent, Guid? expectedCurrent, CancellationToken ct)

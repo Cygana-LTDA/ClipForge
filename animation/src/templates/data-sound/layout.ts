@@ -7,9 +7,11 @@
  *
  * KNOWN CONFLICT: in `reference`, year, value and source sit below y = 1580,
  * i.e. inside the 340 px minimum bottom margin of the safe-area lint (6.10,
- * "bloqueia"). 6.10 itself says to adjust the numbers in F2 with real
- * previews; until the user decides, `reference` stays the default and `safe`
- * keeps every text above 1580 by compressing the chart to ~24–66%.
+ * "bloqueia"). `safe` keeps every text above 1580 by compressing the chart to
+ * ~24–66%. User decision of 15/12/2026: `safe` is the default from the v2
+ * templates on (props.ts SHARED_FIELDS_V2); v1 keeps `reference` as default so
+ * saved revisions render unchanged. These zones themselves must not change:
+ * both versions draw them.
  */
 
 export type DataSoundLayoutName = 'reference' | 'safe';

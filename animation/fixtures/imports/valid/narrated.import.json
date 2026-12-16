@@ -1,0 +1,122 @@
+{
+  "contract": "clipforge.animation-import",
+  "version": 1,
+  "basis": {
+    "projectId": "f1000000-0000-4000-8000-000000000001",
+    "expectedCurrentRevisionId": "f2000000-0000-4000-8000-000000000001",
+    "manifestSha256": "70ca4ddcaee621214e0163975fcf2bdaddacacd9312b36bbdf7a26734f4995df",
+    "brand": "pixel",
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "document": {
+    "contract": "clipforge.animation-document",
+    "version": 2,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "brand": "pixel",
+    "audio": {
+      "narration": {
+        "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+        "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+        "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+      }
+    },
+    "data": [
+      {
+        "id": "ocean-heat",
+        "label": "Calor do oceano (0–2000 m)",
+        "unit": "ZJ",
+        "curve": "linear",
+        "points": [
+          [
+            1960,
+            -40.5
+          ],
+          [
+            1990,
+            -10.2
+          ],
+          [
+            2020,
+            230.0
+          ]
+        ],
+        "source": {
+          "publisher": "NOAA National Centers for Environmental Information",
+          "title": "Global Ocean Heat Content",
+          "url": "https://www.ncei.noaa.gov/access/global-ocean-heat-content/",
+          "accessedAt": "2026-12-10"
+        }
+      }
+    ],
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "name": "Gancho",
+        "kind": "template",
+        "template": {
+          "id": "basic.title-card",
+          "version": 1
+        },
+        "timing": {
+          "wordStart": 0,
+          "wordEnd": 4
+        },
+        "props": {
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "name": "Dado do oceano",
+        "kind": "template",
+        "template": {
+          "id": "test.all-props",
+          "version": 1
+        },
+        "timing": {
+          "wordStart": 5,
+          "wordEnd": 18
+        },
+        "props": {
+          "heading": "Calor do oceano",
+          "body": "O mar guarda [[90%]] do calor",
+          "opacity": 0.8,
+          "count": 5,
+          "loop": true,
+          "align": "left",
+          "accent": "data.cyan",
+          "image": "e1000000-0000-4000-8000-000000000001",
+          "series": "ocean-heat",
+          "tags": [
+            "clima",
+            "oceano"
+          ],
+          "badge": {
+            "label": "Top"
+          }
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "name": "Fecho",
+        "kind": "template",
+        "template": {
+          "id": "basic.title-card",
+          "version": 1
+        },
+        "timing": {
+          "durationFrames": 20
+        },
+        "props": {
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ]
+  }
+}

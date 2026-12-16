@@ -16,3 +16,5 @@ export { elementEntries, templateEntries } from './catalog/entries.ts';
 export { sonifyLevels, sonifyScore, type SonifySegment } from './audio/sonify.ts';
 export { SONIFIED_TEMPLATES, isSonifiedTemplate } from './audio/sonify-templates.ts';
 export { templateStaticIssues, TEMPLATE_CHECK_CODES, PEN_OVER_TEXT } from './templates/static-checks.ts';
+// Safe areas of the layout lint, for the Studio guides (one source: the Player must draw what the lint judges).
+export { CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, MINIMUM_MARGINS } from './lint/math.ts';

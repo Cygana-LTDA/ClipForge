@@ -1,0 +1,124 @@
+{
+  "contract": "clipforge.animation-brand-guide",
+  "version": 1,
+  "brands": [
+    {
+      "brand": "pixel",
+      "name": "Pixel",
+      "summary": "Guia de teste com as cores do manifesto de teste.",
+      "tone": [
+        "Direto e factual."
+      ],
+      "do": [
+        "Texto no quadro 0."
+      ],
+      "dont": [
+        "Sem dado inventado."
+      ],
+      "pacing": [
+        "Cenas de 3 a 5 s."
+      ],
+      "colors": [
+        {
+          "token": "bg",
+          "value": "#0A0A0A",
+          "use": "uso de teste"
+        },
+        {
+          "token": "fg",
+          "value": "#FFFFFF",
+          "use": "uso de teste"
+        },
+        {
+          "token": "accent",
+          "value": "#BE1622",
+          "use": "uso de teste"
+        },
+        {
+          "token": "muted",
+          "value": "#8A8A8A",
+          "use": "uso de teste"
+        },
+        {
+          "token": "accentHi",
+          "value": "#EB7B88",
+          "use": "uso de teste"
+        },
+        {
+          "token": "accentLight",
+          "value": "#F1A3AC",
+          "use": "uso de teste"
+        },
+        {
+          "token": "problem",
+          "value": "#0078D7",
+          "use": "uso de teste"
+        },
+        {
+          "token": "data.cyan",
+          "value": "#00E5FF",
+          "use": "uso de teste"
+        }
+      ],
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "use": "títulos"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "use": "texto"
+        }
+      ],
+      "motion": [
+        {
+          "token": "enterFrames",
+          "value": 12,
+          "use": "entradas"
+        },
+        {
+          "token": "enterCurve",
+          "value": [
+            0.16,
+            1,
+            0.3,
+            1
+          ],
+          "use": "curva"
+        },
+        {
+          "token": "spring",
+          "value": {
+            "mass": 1,
+            "stiffness": 180,
+            "damping": 18
+          },
+          "use": "pop"
+        }
+      ],
+      "templates": [
+        {
+          "id": "basic.title-card",
+          "versions": [
+            1
+          ],
+          "name": "Cartão de título",
+          "use": "título simples"
+        }
+      ],
+      "sources": [
+        "animation/src/brand/pixel.ts"
+      ]
+    }
+  ]
+}

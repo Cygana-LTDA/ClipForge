@@ -1,0 +1,14 @@
+{
+  "import": "narration-unexpected.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "O pacote não tinha narração e o documento declara uma.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.narration_mismatch",
+      "path": "/document/audio/narration"
+    }
+  ]
+}

@@ -35,9 +35,9 @@ Timing: `{ wordStart, wordEnd }` ou `durationFrames` (30–1800).
 
 ## Dicas e armadilhas
 
-- A legenda em 1380 passa da margem conservadora: o lint dá **aviso**
-  `lint.safe_area.conservative`, nunca erro (é a posição das referências). Suba
-  `caption.y` para 1290 se quiser zerar o aviso.
+- A legenda em 1380 (centro) fica dentro da margem conservadora de legenda
+  (y ≤ 1460 desde 15/12/2026; antes avisava). Se o bloco crescer e passar de
+  y 1460, o lint dá **aviso** `lint.safe_area.conservative`, nunca erro.
 - Texto branco sobre B-roll claro dá `lint.contrast.low` (erro). Suba `broll.dim`
   (o exemplo de vídeo usa 55) em vez de trocar a cor.
 - Vídeo: veja "Assets" em [`elements-media.md`](elements-media.md).

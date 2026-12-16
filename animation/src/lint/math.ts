@@ -18,16 +18,39 @@ export interface Margins {
   right: number;
 }
 
-/** Below it the text is under the platform UI on some network: blocks. */
+/**
+ * Blocking area (error): below it the text is under the platform UI on some
+ * network. Unchanged on 15/12/2026: it already sits at the floor of the
+ * organic estimates (top 108–180, bottom 320–422, right 120–150) and a
+ * blocking rule only moves with a measurement on a real phone.
+ */
 export const MINIMUM_MARGINS: Margins = { top: 120, bottom: 340, left: 48, right: 130 };
-/** Ad specs (Meta, Google): critical text outside it is only a warning. */
-export const CONSERVATIVE_MARGINS: Margins = { top: 290, bottom: 680, left: 70, right: 200 };
-/** Captions may go down to y ≈ 1300 before the conservative warning (6.10). */
-export const CAPTION_CONSERVATIVE_MARGINS: Margins = { ...CONSERVATIVE_MARGINS, bottom: FRAME_HEIGHT - 1300 };
+/**
+ * Conservative area (warning) for `critical` text, organic Reels/TikTok/Shorts
+ * (user decision of 15/12/2026, docs/motor-animacao.md §6.10): top 200 and
+ * bottom 540 (y ≤ 1380). The previous values (top 290, bottom 680, y ≤ 1240)
+ * were the Meta/Shorts AD zone, which flagged almost every organic piece.
+ * Sides unchanged: left 70, right 200 (x ≤ 880, the measured Reels button
+ * column). Changing these numbers only changes lint verdicts, never pixels;
+ * the API's lint cache hashes this folder, so old results are recomputed.
+ */
+export const CONSERVATIVE_MARGINS: Margins = { top: 200, bottom: 540, left: 70, right: 200 };
+/** Captions may go down to y 1460 (bottom 460) before the conservative warning: above the collapsed description (Reels ~422, Shorts ~380). */
+export const CAPTION_CONSERVATIVE_MARGINS: Margins = { ...CONSERVATIVE_MARGINS, bottom: 460 };
+/** Lowest y a critical text may reach without the conservative warning (1380), and a caption (1460); for messages and the Studio guides. */
+export const CONSERVATIVE_LIMIT_Y = FRAME_HEIGHT - CONSERVATIVE_MARGINS.bottom;
+export const CAPTION_LIMIT_Y = FRAME_HEIGHT - CAPTION_CONSERVATIVE_MARGINS.bottom;
 
 /** F1 decision: text below 24 px and strokes below 3 px in 1080 × 1920 block. */
 export const MIN_TEXT_PX = 24;
 export const MIN_STROKE_PX = 3;
+/**
+ * Warning (15/12/2026): `critical` text and captions below 32 px (~11.6 pt on
+ * a 6.1" phone, Apple's 11 pt minimum). Secondary and decorative text are
+ * exempt: legitimate axis labels and chips sit at 24–30 px. 24 px stays the
+ * blocking floor for every role.
+ */
+export const SMALL_TEXT_WARNING_PX = 32;
 
 /**
  * WCAG 1.4.3 minimums (4.5:1 normal, 3:1 large) with a warning band of +0.5.

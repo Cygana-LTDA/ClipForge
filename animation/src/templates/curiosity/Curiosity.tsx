@@ -35,7 +35,7 @@ function LabelView({ label, index }: { label: CuriosityLabel; index: number }) {
   const family = useFontFamily('display');
   // Chips follow label.chip v2 (JetBrains Mono, F5 decision of 14/12/2026); leader labels keep the display font.
   const chipFamily = useFontFamily(CHIP_FACE_V2.font);
-  const mark = { prop: joinPointer('/labels', index, 'text'), place: joinPointer('/labels', index, 'x'), maxLines: 1 };
+  const mark = { prop: joinPointer('/labels', index, 'text'), place: joinPointer('/labels', index, 'x'), maxLines: 1, role: 'secondary' as const };
   return (
     <At at={label.at}>
       {(local) => {

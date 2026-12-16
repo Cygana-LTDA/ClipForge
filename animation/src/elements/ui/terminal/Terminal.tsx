@@ -69,7 +69,7 @@ export function TerminalView({ props, x, y, width, frame, textColor, promptColor
           return (
             <div key={k} style={{ height: rowHeight, display: 'flex', alignItems: 'center' }}>
               {line.kind === 'command' && <span style={{ color: promptColor, marginRight: '0.6em' }}>{props.prompt}</span>}
-              <span {...textMark({ prop: joinPointer(base, 'lines', k, 'text'), maxLines: 1 })} style={{ color }}>
+              <span {...textMark({ prop: joinPointer(base, 'lines', k, 'text'), maxLines: 1, role: 'secondary' })} style={{ color }}>
                 {typed}
               </span>
               {showCursor && k === active && (

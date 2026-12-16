@@ -36,6 +36,7 @@ internal sealed class AnimationSandbox : IDisposable
         WriteRuntime("console.log('runtime');");
         Write("fonts/test.ttf", "font bytes");
         WriteManifest();
+        WriteBrandGuides();
         var browser = Path.Combine(Folder, "browser", "chrome-headless-shell", $"win64-{AnimationTools.BrowserVersion}", "chrome-headless-shell-win64",
             "chrome-headless-shell.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(browser)!);
@@ -109,6 +110,28 @@ internal sealed class AnimationSandbox : IDisposable
             "durationRule": { "kind": "range", "minFrames": 1, "maxFrames": 5400 },
             "constraints": { "sizes": [{ "width": 1080, "height": 1920 }], "alpha": false, "requiresGpu": false },
             "props": { "color": { "type": "color", "required": true } }
+          }]
+        }
+        """);
+
+    /// <summary>
+    /// The brand guide of the sandbox manifest (<c>clipforge.animation-brand-guide</c> v1), as <c>npm run build:manifest</c>
+    /// writes it: every color token of the brand has a usage line and every value matches the manifest.
+    /// </summary>
+    public void WriteBrandGuides() => Write("animation/dist/animation.brand-guides.json", """
+        {
+          "contract": "clipforge.animation-brand-guide", "version": 1,
+          "brands": [{
+            "brand": "pixel", "name": "Pixel", "summary": "Guia do sandbox.",
+            "tone": ["Direto."], "do": ["Texto no quadro 0."], "dont": ["Sem dado inventado."], "pacing": ["Cenas de 3 a 5 s."],
+            "colors": [
+              { "token": "bg", "value": "#0A0A0A", "use": "fundo" }, { "token": "fg", "value": "#FFFFFF", "use": "texto" },
+              { "token": "accent", "value": "#BE1622", "use": "formas" }, { "token": "muted", "value": "#AAAAAA", "use": "fonte" }
+            ],
+            "fonts": [{ "token": "display", "family": "Test", "weight": { "min": 100, "max": 900 }, "use": "títulos" }],
+            "motion": [{ "token": "enterFrames", "value": 12, "use": "entradas" }],
+            "templates": [{ "id": "basic.title-card", "versions": [1], "name": "Cartão de título", "use": "título" }],
+            "sources": ["animation/src/brand/pixel.ts"]
           }]
         }
         """);

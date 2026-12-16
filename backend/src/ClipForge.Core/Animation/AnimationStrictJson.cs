@@ -40,7 +40,11 @@ internal static class AnimationStrictJson
         }
     }
 
-    public static JsonDocument? Parse(ReadOnlyMemory<byte> utf8, AnimationIssueSink sink)
+    /// <param name="maxBytes">
+    /// Size limit after the BOM. Documents and manifests use <see cref="MaxBytes"/>; the import envelope
+    /// (<c>clipforge.animation-import</c>) allows a little more so a 2 MiB document still fits inside it.
+    /// </param>
+    public static JsonDocument? Parse(ReadOnlyMemory<byte> utf8, AnimationIssueSink sink, int maxBytes = MaxBytes)
     {
         var span = utf8.Span;
         if (span.Length >= 3 && span[0] == 0xEF && span[1] == 0xBB && span[2] == 0xBF)
@@ -48,12 +52,12 @@ internal static class AnimationStrictJson
             utf8 = utf8[3..];
         }
 
-        if (utf8.Length > MaxBytes)
+        if (utf8.Length > maxBytes)
         {
             // The catalog has no dedicated size code; json.* is the family that ends validation.
             sink.Error(AnimationIssueCodes.JsonInvalid, "",
-                $"O texto tem {utf8.Length.ToString(CultureInfo.InvariantCulture)} bytes e passa do limite de 2 MiB ({MaxBytes.ToString(CultureInfo.InvariantCulture)} bytes).",
-                expected: JsonValue.Create(MaxBytes), actual: JsonValue.Create(utf8.Length),
+                $"O texto tem {utf8.Length.ToString(CultureInfo.InvariantCulture)} bytes e passa do limite de {maxBytes.ToString(CultureInfo.InvariantCulture)} bytes.",
+                expected: JsonValue.Create(maxBytes), actual: JsonValue.Create(utf8.Length),
                 hint: "Reduza o documento: séries de dados longas costumam ser a causa; até 2000 pontos por série.");
             return null;
         }

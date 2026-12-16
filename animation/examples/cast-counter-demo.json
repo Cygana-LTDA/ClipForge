@@ -1,0 +1,322 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "c6a70000-0000-4000-8000-000000000001",
+      "name": "Gancho — caixa parado",
+      "kind": "template",
+      "template": {
+        "id": "cast.counter",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 86
+      },
+      "props": {
+        "overline": "Caixa parou",
+        "owner": {
+          "look": "owner",
+          "actions": [
+            {
+              "action": "phone",
+              "expression": "worried"
+            }
+          ]
+        },
+        "device": {
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "look": "isp"
+          },
+          {
+            "label": "Sistema",
+            "look": "dev"
+          },
+          {
+            "label": "Técnico",
+            "look": "tech"
+          }
+        ],
+        "enterAtWord": 4,
+        "chaos": {},
+        "queue": {
+          "from": 1,
+          "to": 1
+        },
+        "clock": {
+          "from": "17:32",
+          "to": "17:40"
+        },
+        "camera": {
+          "from": "counter",
+          "to": "wide"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        }
+      }
+    },
+    {
+      "id": "c6a70000-0000-4000-8000-000000000002",
+      "name": "Escalada — internet",
+      "kind": "template",
+      "template": {
+        "id": "cast.counter",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 37
+      },
+      "props": {
+        "overline": "Caixa parou",
+        "owner": {
+          "look": "owner",
+          "actions": [
+            {
+              "action": "phone",
+              "expression": "annoyed"
+            }
+          ]
+        },
+        "device": {
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "look": "isp"
+          },
+          {
+            "label": "Sistema",
+            "look": "dev"
+          },
+          {
+            "label": "Técnico",
+            "look": "tech"
+          }
+        ],
+        "blame": [
+          {
+            "from": "party1",
+            "to": "party2",
+            "say": "É o sistema.",
+            "gesture": "point"
+          }
+        ],
+        "queue": {
+          "from": 1,
+          "to": 1
+        },
+        "clock": {
+          "from": "17:40",
+          "to": "17:52"
+        },
+        "camera": {
+          "from": "wide",
+          "to": "party1"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        }
+      }
+    },
+    {
+      "id": "c6a70000-0000-4000-8000-000000000003",
+      "name": "Escalada — sistema",
+      "kind": "template",
+      "template": {
+        "id": "cast.counter",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 43
+      },
+      "props": {
+        "overline": "Caixa parou",
+        "owner": {
+          "look": "owner",
+          "actions": [
+            {
+              "action": "phone",
+              "expression": "annoyed"
+            }
+          ]
+        },
+        "device": {
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "look": "isp"
+          },
+          {
+            "label": "Sistema",
+            "look": "dev"
+          },
+          {
+            "label": "Técnico",
+            "look": "tech"
+          }
+        ],
+        "blame": [
+          {
+            "from": "party2",
+            "to": "party3",
+            "say": "É o computador.",
+            "gesture": "point"
+          }
+        ],
+        "queue": {
+          "from": 1,
+          "to": 2
+        },
+        "clock": {
+          "from": "17:52",
+          "to": "18:05"
+        },
+        "camera": {
+          "from": "party1",
+          "to": "party2"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        }
+      }
+    },
+    {
+      "id": "c6a70000-0000-4000-8000-000000000004",
+      "name": "Escalada — formata",
+      "kind": "template",
+      "template": {
+        "id": "cast.counter",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 83
+      },
+      "props": {
+        "overline": "Caixa parou",
+        "owner": {
+          "look": "owner",
+          "actions": [
+            {
+              "action": "facepalm",
+              "expression": "tired"
+            }
+          ]
+        },
+        "device": {
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "look": "isp"
+          },
+          {
+            "label": "Sistema",
+            "look": "dev"
+          },
+          {
+            "label": "Técnico",
+            "look": "tech"
+          }
+        ],
+        "blame": [
+          {
+            "from": "party3",
+            "to": "owner",
+            "say": "Formata que resolve.",
+            "gesture": "thumbs-up"
+          }
+        ],
+        "queue": {
+          "from": 2,
+          "to": 3
+        },
+        "clock": {
+          "from": "18:05",
+          "to": "18:18"
+        },
+        "camera": {
+          "from": "party2",
+          "to": "party3"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        }
+      }
+    },
+    {
+      "id": "c6a70000-0000-4000-8000-000000000005",
+      "name": "Escalada — fila",
+      "kind": "template",
+      "template": {
+        "id": "cast.counter",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 82
+      },
+      "props": {
+        "overline": "Caixa parou",
+        "owner": {
+          "look": "owner",
+          "actions": [
+            {
+              "action": "hands-hips",
+              "expression": "tired"
+            }
+          ]
+        },
+        "device": {
+          "status": "Parou"
+        },
+        "parties": [
+          {
+            "label": "Internet",
+            "look": "isp"
+          },
+          {
+            "label": "Sistema",
+            "look": "dev"
+          },
+          {
+            "label": "Técnico",
+            "look": "tech"
+          }
+        ],
+        "chaos": {},
+        "queue": {
+          "from": 3,
+          "to": 7
+        },
+        "clock": {
+          "from": "18:18",
+          "to": "18:55"
+        },
+        "camera": {
+          "from": "party3",
+          "to": "queue"
+        },
+        "tag": "Situação ilustrativa",
+        "caption": {
+          "mode": "none"
+        }
+      }
+    }
+  ]
+}

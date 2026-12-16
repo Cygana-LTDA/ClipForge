@@ -1,0 +1,24 @@
+{
+  "import": "basis-stale.import.json",
+  "expectation": "../expectation.json",
+  "context": "../../context/default.context.json",
+  "note": "Pacote de outro projeto, revisão atual e manifesto que mudaram: o documento é válido, mas nada é gravado (409 por revision_stale/manifest_changed).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.project_mismatch",
+      "path": "/basis/projectId"
+    },
+    {
+      "severity": "error",
+      "code": "import.revision_stale",
+      "path": "/basis/expectedCurrentRevisionId"
+    },
+    {
+      "severity": "error",
+      "code": "import.manifest_changed",
+      "path": "/basis/manifestSha256"
+    }
+  ]
+}

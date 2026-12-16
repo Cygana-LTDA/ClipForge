@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   COUNTRIES_FILE,
+  FLAG_MAX_BYTES,
   FLAGS_FILE,
+  HEAVY_FLAG_ALLOW,
   generateCountriesModule,
   generateFlagsModule,
   readAtlas,
@@ -68,7 +70,14 @@ describe('map data generated from the pinned packages', () => {
   test('bundled flags: every drawable country has a flag or is listed as excluded', () => {
     for (const code of COUNTRY_CODES) assert.ok(FLAG_MARKUP[code] !== undefined || EXCLUDED_FLAGS[code] !== undefined, code);
     assert.ok(hasFlag('br') && hasFlag('PT'));
-    assert.throws(() => flagMarkup('ES'), /runtime\.render_failed: .*fora do bundle/);
+    // Heavy flags stay out on demand (Bolivia, Serbia…); Spain and Mexico are in since 15/12/2026.
+    assert.throws(() => flagMarkup('BO'), /runtime\.render_failed: .*fora do bundle/);
+    assert.throws(() => flagMarkup('RS'), /runtime\.render_failed: .*fora do bundle/);
+    assert.deepEqual([...HEAVY_FLAG_ALLOW], ['ES', 'MX']);
+    for (const code of HEAVY_FLAG_ALLOW) {
+      assert.ok(hasFlag(code) && EXCLUDED_FLAGS[code] === undefined, code);
+      assert.ok(flagMarkup(code).length > FLAG_MAX_BYTES, `${code} is one of the heavy flags`);
+    }
     assert.throws(() => flagMarkup('ZZ'), /runtime\.render_failed/);
   });
 

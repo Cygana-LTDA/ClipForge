@@ -70,7 +70,7 @@ function DeviceStage({ devices, labelStyle, frame, chipFace }: { devices: TechSt
         if (device.label === undefined) return null;
         const local = frame - i * DEVICE_STAGGER - LABEL_DELAY;
         if (local < 0) return null;
-        const mark = { prop: joinPointer('/devices', i, 'label'), place: '/labelStyle', maxLines: 1 };
+        const mark = { prop: joinPointer('/devices', i, 'label'), place: '/labelStyle', maxLines: 1, role: 'secondary' as const };
         if (labelStyle === 'chip') {
           const entrance = chipEntrance(local, 6);
           return (
