@@ -1,6 +1,7 @@
 # Módulo Cenário 3D do ClipForge: contexto e plano de implementação
 
-**Proposta de 16/12/2026. Ainda depende da aprovação do usuário.** Nenhuma parte
+**Plano de 16/12/2026, com as definições fechadas com o usuário no mesmo dia.**
+O que ainda está aberto fica na seção [3](#3-escolhas-pendentes). Nenhuma parte
 do módulo existe no código.
 
 O módulo monta, por código, salas 3D realistas no Blender, e a pessoa filmada
@@ -19,8 +20,8 @@ volume.
    `AGENTS.md`.
 4. Se uma decisão nova contrariar este documento, ela precisa da confirmação
    do usuário antes de ser implementada.
-5. As escolhas da seção [3](#3-escolhas-pendentes) seguem abertas. Não as trate
-   como decididas.
+5. As escolhas que ainda estão na seção [3](#3-escolhas-pendentes) seguem
+   abertas. Não as trate como decididas.
 
 ### Estado das fases
 
@@ -28,8 +29,10 @@ volume.
 |---|---|---|
 | F0: Medições | não iniciada | Blender na RX 9060 XT, tempo por quadro, memória |
 | F1: Fundação | não iniciada | contrato, validador, construtor mínimo, biblioteca |
+| F1.5: Agendador por recursos | não iniciada | vagas de CPU e GPU por máquina, medição, prioridade por tempo restante, scripts e API na mesma fila; números pendentes (escolha 3) |
 | F2: Piloto em camada | não iniciada | uma sala, pessoa recortada por cima, aprovação do usuário |
 | F3: Câmera e várias salas | não iniciada | deslize lateral, pilastra, eventos de luz, cache por sala |
+| F3.5: Troca de vez entre pedaços | não iniciada | o render longo cede a vaga entre takes para quem acaba antes |
 | F4: Pessoa dentro da cena | não iniciada | cartão no Blender, sombra, oclusão, alfa da pessoa |
 | F5: Integração e Skill | não iniciada | fonte `scene3d` no edit do anúncio e Skill de autoria |
 | F6: Extras | não iniciada | sob demanda |
@@ -107,24 +110,53 @@ Todas foram confirmadas pelo usuário em 16/12/2026.
 | Custo | Zero: Blender (livre) e assets de licença livre | Pedido do usuário |
 | Separação | Módulo próprio, como o motor de animação | Tecnologia e propósito diferentes |
 | Supervisão | O usuário aprova cada peça. Aprovar não autoriza publicar | Regra do projeto |
+| Nome | «Cenário 3D», pasta `scene3d/`, contratos `clipforge.scene3d-*` | Proposta aceita |
+| Renderizador | Os dois motores do Blender, cada um num nível: EEVEE no rascunho e nas prévias de aparência, Cycles na GPU no quadro final de prova, no trecho final e na entrega. A F0 confirma na máquina | Seções [7.6](#76-render) e [7.9](#79-prévias-e-aprovação) |
+| Quadro | 1080×1920 a 30 fps, igual ao anúncio vertical. Nada acima de 30 fps | O 4:3 do guia não serve para Reels, TikTok e Shorts |
+| Primeiro piloto | Pixel, «o escritório onde tudo quebra», com uma sala (o rack) e uma fala gravada do Leon | Proposta aceita |
+| Máquinas | Todo render e toda prévia rodam só no desktop principal. Os notebooks ficam com autoria e validação | Os notebooks são fracos demais para render |
+| Prévias | Escada de prévias com dois portões: o agente se confere e corrige antes, e o usuário vê todos os níveis | Cortar o tempo de cada volta de ajuste (seção [7.9](#79-prévias-e-aprovação)) |
+| Fila e memória de vídeo | O Blender entra na fila de render que já existe, com o render longo em pedaços por take, e com salvaguardas contra falta de memória de vídeo | Seção [7.10](#710-fila-de-render-e-memória-de-vídeo) |
+| Agendador por recursos | Entra neste plano como fase própria. O desenho da seção [7.11](#711-agendador-por-recursos) ainda é proposta (escolha 3 da seção [3](#3-escolhas-pendentes)) | Pedido do usuário: usar mais da máquina quando ela aguenta, sem estourar |
 
 ## 3. Escolhas pendentes
 
-Propostas deste documento que ainda precisam da resposta do usuário:
+Propostas que ainda precisam da resposta do usuário:
 
-1. **Nome do módulo.** Proposta: «Cenário 3D», pasta `scene3d/`, contratos
-   `clipforge.scene3d-*`.
-2. **Modo de composição padrão** (seção [7.5](#75-os-dois-modos-de-composição)).
-   Proposta: começar em camada (F2) e passar para o cartão (F4) depois que o
-   piloto for aprovado.
-3. **Renderizador da entrega.** Proposta: EEVEE no rascunho e, na entrega, o
-   que a F0 medir como melhor custo-benefício, EEVEE ou Cycles.
-4. **Quadro.** Proposta: 1080×1920 a 30 fps, igual ao anúncio vertical. O 4:3 do
-   guia não serve para Reels, TikTok e Shorts.
-5. **Licenças aceitas.** Proposta: só CC0 (Poly Haven, ambientCG). CC-BY entra
+1. **Modo de composição padrão** (seção [7.5](#75-os-dois-modos-de-composição)).
+   Proposta revisada depois da pesquisa de 16/12/2026:
+   - a camada continua como padrão;
+   - a F2 ganha um teste descartável de cartão com a câmera parada, lado a lado
+     com a camada, com o mesmo recorte e a mesma sala;
+   - o modo é escolhido por take, pelo campo `cast[].mode`, que o documento de
+     cena já tem;
+   - se o cartão parado não ficar melhor que a camada, a F4 pode ser adiada ou
+     cortada.
+2. **Licenças aceitas.** Proposta: só CC0 (Poly Haven, ambientCG). CC-BY entra
    só com o crédito registrado no catálogo, e NC ou «uso editorial» nunca.
-6. **Primeiro piloto.** Proposta: Pixel, «o escritório onde tudo quebra», com
-   uma sala (o rack) e uma fala gravada do Leon.
+   Perguntas guardadas para depois:
+   - O crédito exigido pelo CC BY pode ir na descrição do post?
+   - O eletrônico (rack, switch, roteador, monitor, celular, notebook) sai
+     modelado por código? Não há versão CC0 realista dele.
+   - CC BY-SA entra?
+   - O que é o «console» da Shiva Labs, e o que entra pela AtomX?
+
+   A vitrine de candidatos (CC0, CC BY, exemplos que a regra corta e pagos só
+   como referência de preço) está em `artifacts/scene3d/referencias-assets/index.html`,
+   fora do Git. O próximo passo combinado é um agente desenhar, como referência,
+   versões parecidas por código.
+3. **Agendador por recursos** (seção [7.11](#711-agendador-por-recursos)).
+   Propostas que precisam de resposta:
+   - limite de uso de 85% para CPU, RAM e VRAM;
+   - 2 vagas de CPU no desktop até a medição dizer mais, e 1 no PC do
+     trabalho e nos notebooks;
+   - a API entra no agendador desde a F1.5, e não só os scripts;
+   - sem o arquivo da máquina, tudo roda um por vez. A API perde os dois
+     renders juntos de hoje, a menos que o arquivo da máquina libere 2 vagas;
+   - na disputa, vale o menor tempo restante estimado, e não a porcentagem
+     concluída, com as prévias sempre antes;
+   - prioridade «abaixo do normal» do Windows para os renders longos;
+   - posição das fases: F1.5 entre a F1 e a F2, e F3.5 logo depois da F3.
 
 ## 4. O que não fazer
 
@@ -177,20 +209,30 @@ Propostas deste documento que ainda precisam da resposta do usuário:
 
 | Máquina | Uso |
 |---|---|
-| Desktop principal (Ryzen 5 7600X, RX 9060 XT 8 GB, 16 GB, Windows 11 Pro) | Render de entrega |
-| Notebooks (LOTUS-BOOK07, LOTUS-BOOK03, DESKTOP-PGVNBOH; GPU integrada) | Autoria, validação e rascunho em baixa resolução |
+| Desktop principal (Ryzen 5 7600X, RX 9060 XT 8 GB, 16 GB, Windows 11 Pro) | Todo render: prévias, rascunho e entrega |
+| Notebooks (LOTUS-BOOK07, LOTUS-BOOK03, DESKTOP-PGVNBOH; GPU integrada) | Autoria e validação em Python puro. Nenhum render nem prévia (decisão de 16/12/2026) |
 
 - **Blender:** a LTS vigente (5.2 em 16/12/2026), em versão portátil, fixada e
   conferida por SHA-256. Fica em `%USERPROFILE%\.cache\clipforge\blender\<versão>\`,
   fora do repositório, que mora no OneDrive. Instalado por
   `scripts/setup-scene3d.ps1`, a criar.
 - **GPU:** a AMD lista a RX 9060 XT (RDNA 4, gfx1200) como compatível com o HIP
-  no Windows. Ainda não está confirmado que o Blender fixado traz o kernel HIP
-  de gfx1200. A F0 verifica isso. Sem o kernel, o Cycles roda na CPU e o
-  EEVEE continua na GPU.
+  no Windows. A documentação do Blender confirma o suporte da série RX 90x0 no
+  Cycles desde a 4.4, e o manual lista a «Radeon RX 9000 Series». O filtro de
+  ruído (OIDN) roda na GPU em placas RX 7000 ou mais novas no Windows. Falta
+  confirmar na prática, na F0, que a placa aparece como dispositivo HIP e
+  renderiza. Sem isso, o Cycles roda na CPU e o EEVEE continua na GPU.
+- **EEVEE sem tela:** o manual diz que o EEVEE não funciona em «Windows sem
+  tela». O desktop tem monitor, mas a F0 confirma o `blender -b` chamado pelos
+  scripts.
+- **Versão:** fixar a 5.2 LTS. A 5.3 (nov/2026) trocou o backend gráfico
+  padrão no Windows para Vulkan, e a 5.2 já mudou a luz de tela do EEVEE em
+  relação à 5.1.
 - **GPU integrada:** o desktop também tem a GPU do Ryzen, e o Blender precisa
   ser direcionado para a RX, como já acontece com o Chromium e o PyTorch.
 - **Memória:** 16 GB de RAM limitam texturas e salas por cena. A F0 mede o pico.
+- **Quanto usar de cada máquina:** fica num arquivo local dela, fora do
+  repositório (seção [7.11](#711-agendador-por-recursos)).
 
 ## 7. Arquitetura
 
@@ -321,8 +363,26 @@ garante isso.
 | Legenda × rosto | Funciona como hoje, pelo alfa da camada (`capface.py`). | Precisa de um passe de alfa da pessoa vindo do Blender. O anúncio vertical teria de aceitar esse alfa externo, o que muda o contrato (F4). |
 | Reuso | Quase total: camadas, cache do recorte, `layout_test.py`. | Novo no construtor e no anúncio. |
 
-A proposta é começar em camada, que já existe quase inteira, e deixar o cartão
-para quando o piloto estiver aprovado.
+O que a pesquisa de 16/12/2026 acrescentou:
+
+- **Sombra real na camada.** No Cycles, a pessoa pode entrar na cena como um
+  plano invisível para a câmera que só projeta sombra (visibilidade de raio:
+  câmera desligada, sombra ligada). O render da sala sai com a sombra no chão,
+  e a pessoa continua colada por cima. No EEVEE isso não foi confirmado.
+- **Shadow catcher não é necessário.** Ele serve para pôr um objeto 3D sobre
+  uma filmagem real. Aqui o chão já é 3D e recebe a sombra direto.
+- **O cartão é «2.5D».** Ferramentas como o Nuke e o SynthEyes tratam o plano
+  com alfa assim: se a câmera girar demais, a pessoa parece chapada. Nenhuma
+  fonte dá o ângulo-limite em número, e a F4 mede.
+- **Cartão no EEVEE tem armadilhas** de transparência e de sombra (modos
+  Dithered e Blended, Alpha Clip serrilhando o cabelo e bugs relatados de
+  sombra de sequência de imagens). No Cycles elas são menores.
+- **Modo por take.** Gancho, escalada e CTA ficam em camada, com a câmera
+  parada ou num zoom lento. O cartão só faz sentido nos takes com deslize de
+  câmera ou com algo passando na frente da pessoa, em geral o início da ação e
+  a conclusão.
+
+A proposta revisada está na escolha 1 da seção [3](#3-escolhas-pendentes).
 
 ### 7.6. Render
 
@@ -330,8 +390,20 @@ para quando o piloto estiver aprovado.
   máscara por objeto ficam disponíveis para o lint e para depuração.
 - **Sequência de quadros → FFmpeg:** `h264_amf` na GPU AMD, com `libx264` como
   alternativa, igual ao motor de animação.
-- **Rascunho:** 540×960 com amostras baixas, possível nos notebooks.
-  **Entrega:** 1080×1920, sempre renderizada de novo (seção [4](#4-o-que-não-fazer)).
+- **Motor por nível, não por cena.** O motor é uma escolha do perfil de render
+  (o input do construtor), nunca um campo do documento de cena. Assim a
+  prévia e a entrega leem o mesmo documento. Trocar de motor é uma linha no
+  `bpy`. O trabalho está em manter um bloco de ajustes para cada motor
+  (amostras, denoise e dispositivo HIP no Cycles; memória de sombra e ray
+  tracing de tela no EEVEE), em calibrar a luz do EEVEE para ficar parecida com
+  a do Cycles e em testar os presets de luz nos dois.
+- **Rascunho:** 540×960 no EEVEE, no desktop. **Entrega:** 1080×1920 no
+  Cycles, sempre renderizada de novo (seção [4](#4-o-que-não-fazer)). O EEVEE só
+  vira motor de entrega se a F0 mostrar que o Cycles não cabe no tempo ou na
+  memória.
+- **Cintilação:** o denoise do Cycles é espacial e pode cintilar entre quadros.
+  Semente fixa (não animada), passes de albedo e normal e amostras suficientes.
+  A F0 e o nível N5 das prévias conferem isso em movimento.
 - **Cache por sala:** a chave é o hash do trecho do documento, dos assets, da
   versão do Blender e da do construtor. Mudar uma sala refaz só ela, como o
   `--blocks` do anúncio.
@@ -366,6 +438,406 @@ Avisos, para o usuário julgar:
 - a velocidade da câmera prejudica a leitura do texto;
 - a luz da sala diverge da luz anotada na ficha de gravação.
 
+### 7.9. Prévias e aprovação
+
+Antes do render completo, cada take passa por uma escada de prévias, da mais
+barata à mais cara. O nível é um perfil do input do construtor
+(`profile`, mais `frames` ou `range`), não um campo do documento de cena, como
+os perfis `draft`, `delivery` e `lint` do motor de animação. Todos os quadros
+de uma prévia saem numa única sessão do Blender, porque abrir o programa e
+compilar os shaders pode custar mais que o render das prévias baratas.
+
+| Nível | O que é | Para julgar |
+|---|---|---|
+| N0 Lint geométrico | Validador e projeção da câmera em todos os quadros, sem render | Tempos, referências, pessoa dentro do quadro e da área segura, ângulo do cartão, cobertura da pilastra |
+| N1 Esboço | Workbench ou clay em 540×960, com o recorte real da pessoa e as guias | Composição, câmera, escala, lugar da pessoa |
+| N2 Animatic | Workbench a 30 fps com o áudio do trecho | Ritmo, velocidade do deslize, evento de luz na palavra certa |
+| N3 Aparência | EEVEE em 540×960, quadros-chave | Luz geral, cor, materiais, legenda × rosto, contraste da legenda |
+| N4 Quadro de prova | 1 a 3 quadros por take em 1080×1920, no motor e nas amostras da entrega | Material, sombra, borda do recorte a 100%, ruído |
+| N5 Trecho final | 1 a 2 s críticos em qualidade de entrega, com áudio (`build.py --range`) | Cintilação do denoise, tremor da borda do recorte, paralaxe |
+| N6 Rascunho completo | A peça inteira em 540×960, montada no anúncio | A peça em movimento, com legenda e trilha |
+| N7 Entrega | 1080×1920, render novo do mesmo documento | Tudo |
+
+**Dois portões:**
+
+1. **O agente se confere primeiro.** Em cada nível ele roda as checagens
+   automáticas, abre cada imagem e corrige o que conseguir. Ele repete até
+   ficar satisfeito. Depois de 3 voltas sem resolver, mostra ao usuário mesmo
+   assim, dizendo o que ainda falha. Aviso que o agente decidiu manter nunca é
+   escondido.
+2. **O usuário vê todos os níveis.** O N0 chega como uma lista de checagens.
+
+**Apresentação:**
+
+- **Uma prancha por take.** O anúncio tem de 30 a 50 s e 4 ou 5 takes: gancho,
+  escalada do conflito, início da ação, conclusão (resolvida por um dos braços)
+  e CTA. Cada quadro tem rótulo com take, número, tempo e motivo, e as guias
+  desenhadas. O gancho ganha mais quadros, porque os primeiros segundos seguram
+  quem assiste.
+- **Mais uma prancha da peça inteira**, com 1 ou 2 quadros por take, para
+  julgar a sequência.
+- **Vídeos curtos em MP4.** GIF não serve para julgar luz, por causa da
+  paleta.
+- **A partir da 2ª rodada, antes e depois** com os mesmos quadros lado a lado.
+
+**Escolha dos quadros.** Uma função determinística, testada com fixtures,
+escolhe os quadros e escreve o motivo de cada um na prancha:
+
+- início, meio e fim de cada take e os quadros antes do corte;
+- os eventos de luz (`events[].at`), antes, durante e depois;
+- os extremos e o pico de velocidade do deslize;
+- a pilastra entrando, cobrindo e saindo;
+- no cartão, o quadro de maior oclusão e o de maior ângulo;
+- o quadro de gesto, de maior largura do alfa da pessoa (pitfall 25), e o da
+  cabeça mais alta;
+- as palavras-chave e as trocas de grupo da legenda.
+
+Quadros a menos de cerca de 0,5 s um do outro se juntam.
+
+**Checagens que o agente roda sozinho:**
+
+- schema, referências e licença (seção [7.8](#78-validação-e-lint));
+- pessoa dentro da área segura e legenda fora da cabeça e do pescoço, em
+  **todos** os quadros, pela projeção (N0) e depois pelo alfa;
+- contraste da legenda, exposição e histograma, quadro preto, regra de flash e
+  trecho parado (portadas do lint do motor de animação);
+- borda do recorte medida no `pha.mp4` em resolução cheia, mesmo quando a
+  prévia é baixa;
+- hash de quadro por perfil (determinismo).
+
+Ficam com o agente olhando a imagem: se a pessoa «senta» na sala, cara de
+maquete, sombra plausível e marca de terceiros nas telas.
+
+**Reaproveitado do anúncio vertical:** `preview.py`, `layout_test.py`,
+`build.py --range`, `build.py --plan`, `color_preview.py`, `capcontrast.py`,
+`safearea.py`, `qc.py`, `cover_frames.py`, `sheet.py` e o padrão de cache do
+`build_cache.py`. No 3D, a detecção de rosto por cor de pele não serve, porque
+madeira e luz âmbar já passaram por pele. Use sempre o alfa da pessoa.
+
+**Aprovação:**
+
+- por take, nos níveis de prévia, e da peça inteira no N6, antes da entrega;
+- registrada num arquivo local pequeno, com formato versionado
+  (`clipforge.scene3d-approval` v1): a frase do usuário, a data, o nível, o
+  take e o hash resolvido do take;
+- se o hash do take muda, a aprovação dele cai sozinha. A entrega recusa rodar
+  se algum take diferir do aprovado;
+- aprovar não autoriza publicar.
+
+**Comentário vira revisão.** O usuário cita «take 3, quadro 4». O agente edita
+só aquele take, grava uma revisão nova do documento e mostra a diferença. Se o
+comentário mexe na fala ou no corte, a mudança vai para o `edit.json`, que é a
+autoridade de tempo.
+
+**Cache.** A chave por take e quadro combina:
+
+- o hash do take resolvido, porque o tamanho de uma sala desloca as seguintes
+  no deslize;
+- os campos globais que ele usa;
+- os SHA-256 dos assets;
+- as versões do Blender e do construtor;
+- o perfil e o número do quadro.
+
+No modo camada, mudar a legenda ou a pessoa não refaz o render da sala.
+
+### 7.10. Fila de render e memória de vídeo
+
+Hoje o desktop tem dois «porteiros» que não sabem um do outro:
+
+- **a fila dos scripts do anúncio vertical** (`render_lock.py`), com uma vaga,
+  trabalho curto passando na frente e um build longo devolvendo a vaga entre
+  etapas;
+- **o porteiro da API** (`HeavyWorkGate`, até 2 vagas). O render de animação
+  ocupa as duas.
+
+Um build do anúncio e um render da API podem rodar juntos no mesmo PC.
+
+**Como o Blender entra:**
+
+- na fila do `render_lock.py`;
+- a prévia conta como trabalho curto e passa na frente;
+- o render longo é dividido em um pedaço por take, para que uma prévia caiba
+  entre dois pedaços. Isso evita esperas como a da Cygana de 07/12, em que
+  quatro prévias esperaram cerca de 33 min atrás de um build.
+
+**Salvaguardas de memória de vídeo.** O manual do EEVEE avisa que, sem memória,
+o driver pode travar ou derrubar o programa, e que não dá para prever quando.
+
+1. **Um trabalho de GPU por vez.** Hoje só dentro de cada porteiro. A partir
+   da F1.5, na máquina inteira (seção [7.11](#711-agendador-por-recursos)).
+2. **Orçamento na validação.** A F0 mede quanto uma sala gasta, e o validador
+   recusa cena acima do limite (texturas e geometria).
+3. **Recursos do Blender.** O cache de texturas do Cycles na 5.2 e a saída para
+   a RAM quando a GPU enche. Ela é mais lenta, mas não trava. O EEVEE não tem
+   essa saída.
+4. **Pedaços salvos no disco com hash.** Se o Blender cair, perde-se só o
+   pedaço em andamento e o render retoma de onde parou. O processo tem
+   tempo-limite. Se ele estourar, o erro aparece, sem baixar a qualidade em
+   silêncio.
+
+A partir da F1.5, essa fila vira o agendador da seção
+[7.11](#711-agendador-por-recursos), que conta CPU, RAM e GPU da máquina
+inteira, incluindo os jobs da API.
+
+### 7.11. Agendador por recursos
+
+Pedido do usuário em 16/12/2026: escolher, por máquina, quanto do
+processamento usar; subir o paralelismo enquanto couber, sem estourar o
+computador; e, na disputa, segurar o trabalho mais longe de terminar. O PC do
+trabalho só aguenta um trabalho por vez, e o desktop talvez aguente mais. O
+desenho abaixo é proposta. Os números e a abrangência estão na escolha 3 da
+seção [3](#3-escolhas-pendentes).
+
+**Como é hoje.** São quatro porteiros: os dois da seção
+[7.10](#710-fila-de-render-e-memória-de-vídeo) e mais dois. Nenhum sabe dos
+outros:
+
+| Porteiro | Onde | Vagas | Quem usa |
+|---|---|---|---|
+| Fila de render | `render_lock.py`, em `%LOCALAPPDATA%\ClipForge\vertical-ad\render-lock\` | 1 por usuário do Windows | `build.py` por etapa (`BuildTurns`), `color_preview.py` |
+| Fila do Whisper | `whisper_lock.py`, no padrão em `artifacts/vertical-ad/_whisper-lock` **de cada clone** | 1 | `ingest.py`, `speakers.py`, `takes.py`, `review.py`, etapa `words` |
+| `HeavyWorkGate` | `JobResourcePolicy.cs`, na memória da API | `JobQueue:HeavyWorkSlots`, preso entre 1 e 2 | jobs da API, com reserva de fala; o render de animação ocupa todas |
+| Trava de medição | `%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock` | 1 | benchmarks e testes com GPU; a API não olha |
+
+O que isso causa:
+
+- **Ninguém conta a GPU da máquina.** Dentro da API, o render de animação
+  (Chromium na RX) e a narração Qwen3-TTS e VoxCPM2 (ROCm,
+  `HIP_VISIBLE_DEVICES=0`) já não rodam juntos, porque o render ocupa todas as
+  vagas. Mas nada impede que um deles caia na placa de 8 GB junto com o
+  Blender chamado por script.
+- **O Whisper do script** (`medium` int8 na CPU) roda ao lado de um build e de
+  um job da API.
+- **A fila do Whisper vale por clone**, não pela máquina, a menos que todos os
+  clones usem o mesmo `--lock-dir` ou `CLIPFORGE_WHISPER_LOCK_DIR`.
+- **As vagas são contagem fixa.** Ninguém olha o uso real, e o PC do trabalho
+  e o desktop recebem o mesmo limite.
+
+**Desenho proposto.** Um agendador por máquina, usado pelos scripts e pela
+API, com o mesmo protocolo de arquivo das filas de hoje.
+
+- **Lugar:** `%LOCALAPPDATA%\ClipForge\scheduler\` (fila, travas, configuração
+  e histórico). Fica fora do repositório, que mora no OneDrive e é igual em
+  todas as máquinas.
+- **Arquivo, não serviço.** Os scripts rodam sem a API, como a Skill roda sem
+  o banco. Um serviço único precisaria estar sempre de pé. E a trava do
+  sistema operacional já resolve a queda: o Windows solta a trava quando o
+  processo morre.
+- **Vagas são travas do sistema operacional:** `cpu-0.lock` até
+  `cpu-<n-1>.lock` e `gpu.lock`. A exclusividade vem só delas, como hoje vem
+  do `active.lock`.
+- **Todas ou nenhuma.** O trabalho tenta pegar, sem esperar, todas as vagas
+  que declarou. Se faltar uma, solta as que pegou e volta para a fila. Ninguém
+  segura uma vaga esperando outra, então não há impasse.
+- **A medição é um portão a mais.** Ela decide se cabe, mas nunca garante a
+  exclusividade.
+- **Scripts:** o código comum sai do `whisper_lock.py` para um módulo neutro
+  (nome decidido na fase). `render_lock.py`, `whisper_lock.py` e `BuildTurns`
+  viram fachadas com a mesma interface, para que `build.py`,
+  `color_preview.py` e `ingest.py` não mudem.
+- **API:** o `HeavyWorkGate` mantém as regras internas (reserva de fala, peso
+  do render de animação) e, antes de liberar, pede a vaga da máquina por uma
+  implementação C# do mesmo protocolo. O job em espera escreve o próprio
+  ticket na fila da máquina, para os scripts o verem. O limite fixo de 1 a 2
+  (`Math.Clamp`) passa a vir da configuração da máquina.
+- **Trava de medição:** enquanto o `heavy-measure.lock` existir e não estiver
+  velho, nenhum trabalho novo começa. As medições pedem a máquina inteira.
+
+**Regras (o que deve continuar verdadeiro):**
+
+1. Sem configuração, a máquina roda um trabalho pesado por vez (1 vaga de CPU
+   e 1 de GPU), o regime que o usuário já usa por causa do PC do trabalho. É a
+   única mudança de comportamento: hoje a API pode rodar dois renders juntos,
+   e um build do script pode rodar ao lado de um job da API. A ordem continua
+   a de hoje, e os testes de fila existentes passam sem mudança.
+2. Uma vaga de GPU em qualquer máquina. Não é configurável: dois trabalhos na
+   placa dividem a GPU, raramente acabam antes e disputam os 8 GB.
+3. A exclusividade vem só das travas do sistema. A ordem vem só dos arquivos
+   compartilhados, que todo processo lê igual (a regra do `order_key` hoje).
+4. Processo que morre solta as vagas sozinho. Ticket abandonado sai como hoje.
+5. Nunca pausar um processo para dar vez: pausar não libera VRAM nem RAM. A
+   troca só acontece entre pedaços.
+6. Trabalho sem necessidade medida conta como máquina inteira (todas as
+   vagas), que é o comportamento seguro.
+7. O número de threads de cada processo é fixo por perfil e entra na chave de
+   cache. Nunca muda com a carga do momento: no `libx264`, outro `-threads`
+   pode mudar os bytes do arquivo.
+8. Cancelamento, tempo-limite e limpeza de parcial continuam como hoje.
+9. Quem espera diz por quê, por exemplo: «VRAM: 6,9 de 8 GB em uso, faltam
+   1,2 GB».
+
+**Configuração por máquina.** Um arquivo local com formato versionado (nome do
+contrato a fechar na fase):
+
+```json
+{
+  "schema": "clipforge.machine-profile",
+  "version": 1,
+  "cpuSlots": 2,
+  "limits": {"cpuPercent": 85, "ramPercent": 85, "vramPercent": 85},
+  "gpuNameHint": "RX 9060 XT",
+  "longJobPriority": "belowNormal"
+}
+```
+
+- Fica em `%LOCALAPPDATA%\ClipForge\scheduler\machine.json`. Sem o arquivo,
+  vale o padrão seguro da regra 1, com limites de 85%. Arquivo inválido é
+  erro claro, nunca conserto silencioso.
+- `cpuSlots` vai de 1 até um teto (por exemplo, metade das threads lógicas: 6
+  no desktop). Proposta: 1 no PC do trabalho e nos notebooks, 2 no desktop
+  até a medição dizer mais.
+- `gpuNameHint` aponta a RX, como `Animation:GpuNameHint` e
+  `Narration:Gpu:DeviceName`. A VRAM medida é a dela, não a da GPU integrada.
+- As chaves `JobQueue:*` do `appsettings` continuam valendo para os
+  consumidores internos da API. O total da máquina vem deste arquivo.
+- O `--status` mostra a configuração lida, as vagas e o uso medido.
+
+**Medição (Windows com placa AMD).** O agendador lê antes de liberar cada
+trabalho, sem abrir um PowerShell por leitura (o `gpu-sampler.ps1` dos
+benchmarks leva cerca de 1 s por amostra).
+
+| Recurso | Como medir | Observação |
+|---|---|---|
+| CPU | `GetSystemTimes` (kernel32), diferença entre duas leituras | Sem nome de contador traduzido |
+| RAM | `GlobalMemoryStatusEx`: memória física livre e commit | O contador `\Memory` vem traduzido no Windows pt-BR |
+| VRAM total | DXGI `GetDesc1`, campo `DedicatedVideoMemory` da RX | Já lido por `animation/render/tools/dxgi-adapters.ps1` |
+| VRAM em uso | Contador PDH `\GPU Adapter Memory(*)\Dedicated Usage`, aberto com `PdhAddEnglishCounterW` e filtrado pelo LUID da RX | Soma todos os processos, navegador e jogos inclusive. O LUID muda a cada boot e é lido na hora. O `gpu-sampler.ps1` já usa esse contador |
+| VRAM do próprio processo | DXGI `IDXGIAdapter3::QueryVideoMemoryInfo` | Dá o orçamento e o uso **do processo que pergunta**, não da máquina. Serve para o trabalho de GPU se conferir, não para o agendador |
+
+- Em Python por `ctypes` (o `whisper_lock.py` já chama o kernel32 assim) e em
+  C# por P/Invoke. Nenhuma dependência nova.
+- Vale o maior valor das últimas leituras (por exemplo, 3 em 6 s), para não
+  aproveitar um vale de um instante.
+
+**Admissão.** Um trabalho começa quando:
+
+- pegou todas as vagas que declarou;
+- para CPU, RAM e VRAM, `max(medido, reservado) + declarado` fica abaixo do
+  limite. `reservado` é a soma do que os trabalhos em curso declararam. Assim
+  um trabalho que acabou de abrir e ainda não chegou ao pico conta pelo pico;
+- a trava de medição está livre.
+
+Se não cabe, espera e diz o motivo. Nada baixa de qualidade para caber.
+
+**O que cada trabalho declara.** Uma tabela versionada no repositório, por
+tipo de trabalho e perfil: vagas de CPU e threads, pico de RAM, pico de VRAM,
+se usa a GPU e o tempo estimado (por quadro ou por segundo de mídia).
+
+| Trabalho | Vagas de CPU | GPU | De onde vem o número |
+|---|---|---|---|
+| Blender: Workbench e EEVEE (prévias, rascunho) | 1 | sim | F0 deste módulo |
+| Blender: Cycles na GPU (prova, trecho final, entrega) | 1 | sim | F0 deste módulo |
+| Render de animação (5 Chromium + FFmpeg) | todas | sim | F0 do motor (`render-results.md`) |
+| Narração Qwen3-TTS e VoxCPM2 | 1 | sim | `voice-results.md` (`peakVramReservedMiB`) |
+| Narração Kokoro | 1 | não | medição na fase |
+| Whisper (`medium` no script, `small` na API) | 1 | não | medição na fase |
+| Build do anúncio e renders FFmpeg da API | 1 | não | `times.json` e medição na fase |
+
+- O encode `h264_amf` usa um bloco separado da placa. Se ele precisa da vaga
+  de GPU, a medição decide.
+- O tempo estimado melhora com um histórico local, como o `times.json` do
+  build. O pico de memória só muda por revisão no Git.
+
+**Prioridade.** Ordem de quem espera:
+
+1. Prévias pedidas pelo usuário (N0 a N5, `build.py --range`,
+   `color_preview.py`): o grupo `short` de hoje.
+2. Menor tempo restante estimado.
+3. Empate: quem chegou antes (a antiguidade de hoje).
+
+- **Tempo restante, não porcentagem.** Um trabalho de 1 min em 10% acaba
+  antes de um de 2 h em 90%.
+- **Como se estima:** antes de começar, o tempo total; entre pedaços, os
+  pedaços que faltam vezes o tempo medido por pedaço. A estimativa fica num
+  arquivo ao lado do ticket, porque o nome do ticket precisa continuar
+  legível pelas cópias antigas.
+- **Proteção contra espera infinita:** continua a regra do `MAX_SHORT_BYPASS`
+  (3), estendida. Um trabalho passado para trás 3 vezes seguidas vai por
+  ordem de chegada até rodar.
+
+**Troca de vez só entre pedaços.**
+
+- O render longo do Blender sai em um pedaço por take (seção
+  [7.10](#710-fila-de-render-e-memória-de-vídeo)), cada um salvo com hash.
+- No fim de cada pedaço, o trabalho solta as vagas e guarda o lugar na fila,
+  como o assento do `BuildTurns`. Se alguém que acaba antes couber, ele roda.
+  Se não, o render longo segue sem esperar.
+- O processo do Blender termina no fim do pedaço. Só um processo encerrado
+  libera a VRAM. O custo de abrir o Blender e compilar shaders de novo vem da
+  F0. Se ele for alto, um pedaço junta mais de um take.
+- Um pedaço nunca é interrompido para dar vez.
+- O mesmo render longo cede no máximo 3 vezes seguidas.
+
+**Limites por processo.**
+
+| Processo | Limite | Onde |
+|---|---|---|
+| Blender | `--threads N` | Input do construtor, por perfil |
+| FFmpeg | `-threads N` e `-filter_threads` | Build do anúncio e render do cenário. A API já usa `-threads 1` e `2` em partes |
+| Whisper | `cpu_threads` do faster-whisper | `Worker:CpuThreads` (10 hoje) na API; `adlib.py` no script, hoje no padrão da biblioteca |
+| Chromium do motor | número de workers (5 hoje) | `animation/render/lib/plan.mjs` |
+| PyTorch da narração | `torch.set_num_threads` | Worker de narração |
+| Windows | Prioridade «abaixo do normal» nos renders longos; prévias no normal | `BELOW_NORMAL_PRIORITY_CLASS` no `subprocess`; `Process.PriorityClass` no C# |
+
+- As threads saem da vaga (threads lógicas ÷ vagas de CPU) e ficam fixas por
+  perfil (regra 7). Trocar `cpuSlots` invalida o cache dos renders cuja saída
+  depende das threads.
+- A prioridade de processo do Windows só vale para a CPU. Não há controle
+  equivalente para a GPU.
+
+**Compatibilidade com clones e worktrees antigos.**
+
+- O nome do ticket continua no formato de hoje
+  (`<enqueued_ns>-<pid>-<priority>-<seniority_ns>-<seq>.ticket`), que as cópias
+  antigas leem. Dado novo vai num arquivo ao lado.
+- Uma cópia antiga só olha `render-lock\queue` e o `active.lock`. Para ela
+  esperar, cada trabalho do agendador mantém um ticket vivo nessa fila
+  enquanto roda. A cópia antiga vê o ticket à frente e espera, como hoje.
+- No outro sentido, um ticket antigo vivo, ou o `active.lock` preso sem
+  `running.json` (hoje mostrado como «versão anterior do script»), conta como
+  trabalho de máquina inteira. Nenhum trabalho novo começa enquanto um ticket
+  antigo mais velho espera.
+- A fila do Whisper mantém a pasta e a regra de uma transcrição por vez. O
+  Whisper também pede a vaga de CPU do agendador, sempre nessa ordem (Whisper
+  primeiro, máquina depois), para não haver impasse.
+- O teste usa a cópia congelada que já existe
+  (`tests/fixtures/legacy_queue/legacy_whisper_lock.py`, de antes das
+  prioridades) e uma nova cópia congelada da versão atual.
+
+**Testes, quando for implementado:**
+
+- **Python, sem processo real:** conta de admissão (medido, reservado,
+  declarado e limite), ordem por tempo restante com a proteção de 3, vagas
+  todas-ou-nenhuma e validação do `machine.json`.
+- **Python, com processos reais:** como no `test_render_queue.py`, numa pasta
+  de travas privada. Dois trabalhos de GPU nunca juntos, processo morto
+  soltando as vagas, fila mista com as duas cópias congeladas, trava de
+  medição respeitada e impasse ausente com Whisper e máquina aninhados.
+- **C#:** o mesmo protocolo contra fixtures compartilhadas com o Python
+  (estado da fila → ordem e admissão esperadas), como o `animation/fixtures/`.
+  Um teste entre processos com um detentor Python e um C# confere que o
+  `msvcrt.locking` e o `FileStream.Lock` enxergam a mesma trava. Os testes do
+  `HeavyWorkGate` (`AnimationHeavyWorkGateTests`, `HeavyWorkGateTests`) seguem
+  sem asserção afrouxada.
+- **Medição:** leitor com valores injetados nos testes de unidade. Na máquina
+  real, só com uma variável de ambiente, como o `CLIPFORGE_ANIMATION_E2E=1`.
+- **Determinismo:** mesmos hashes de quadro com o trabalho sozinho e ao lado
+  de outro.
+
+**Documentação, quando for implementado:**
+
+- `docs/index.html`: a seção de jobs (fila por tipo, orçamento de render, peso
+  do `animation_render`), a tabela de configuração (linha `JobQueue` e o
+  arquivo da máquina) e a lista de contratos, se o `machine.json` virar
+  contrato.
+- `AGENTS.md`: a lista de contratos, no mesmo caso.
+- `README.md`: o item `JobQueue` da seção «Configuração», a frase «o render
+  ocupa as duas vagas de trabalho pesado», como criar o `machine.json` e como
+  ver o `--status`.
+- `skills/clipforge-vertical-ad/SKILL.md`: os itens «uma transcrição Whisper
+  por vez» e «um render por vez por usuário do sistema».
+- `docs/motor-animacao.md` §6.7: o render que ocupa «as duas vagas».
+
 ## 8. Catálogo inicial
 
 Um começo modesto, que cresce conforme as pautas pedirem:
@@ -386,6 +858,20 @@ Um começo modesto, que cresce conforme as pautas pedirem:
   textura um MP4 do motor de animação ou do modelo de demo, sempre com dados
   fictícios. É a ponte natural entre os dois módulos.
 
+O levantamento de 16/12/2026 está na vitrine em
+`artifacts/scene3d/referencias-assets/index.html`. O que ele mostrou:
+
+- **CC0 cobre bem o ambiente:** móveis, ferramentas, luminárias, câmera de
+  CFTV, texturas e HDRIs, quase tudo do Poly Haven e do ambientCG.
+- **Não há eletrônico moderno em CC0.** Rack, switch, roteador, impressora,
+  celular, monitor, notebook novo e balcão de loja só existem em CC BY, com
+  qualidade irregular.
+- **Nenhuma sala de servidor pronta serve.** Melhor montar por código.
+- **O título engana.** Um modelo se chama «[CC0]», mas o campo de licença diz
+  CC BY. O catálogo grava a licença do campo oficial, nunca a do título.
+- **Marca de terceiros aparece até em CC BY** (TP-Link, Dell, Lenovo, Apple,
+  Ubiquiti), e esses modelos ficam fora.
+
 ## 9. Riscos conhecidos
 
 - **Pessoa que não «senta» na sala:** luz, perspectiva ou cor diferentes
@@ -398,19 +884,66 @@ Um começo modesto, que cresce conforme as pautas pedirem:
   A F0 responde a isso antes de qualquer outra fase.
 - **Cara de maquete:** sala vazia e limpa demais parece CGI. Os kits precisam
   de sujeira, uso e objetos fora do lugar desde a F1.
+- **Prévia barata que engana:**
+  - o EEVEE muda a luz indireta, a sombra suave e o reflexo em relação ao
+    Cycles. Por isso o quadro de prova (N4) no motor da entrega é obrigatório
+    antes de aprovar a luz;
+  - a baixa resolução esconde o serrilhado do recorte e do cabelo. A borda é
+    medida no `pha.mp4` em resolução cheia;
+  - a cintilação só aparece em movimento. Para isso existe o trecho final (N5).
+- **Quadros-chave perdem o que acontece entre eles.** Na Pixel de 07/12, a
+  prancha mostrou +9 px e o render inteiro +86 px. Por isso as checagens
+  geométricas rodam em todos os quadros.
+- **Falta de memória de vídeo no EEVEE:** pode derrubar o driver sem aviso. As
+  defesas estão na seção [7.10](#710-fila-de-render-e-memória-de-vídeo).
+- **Paralelismo que não rende** (seção [7.11](#711-agendador-por-recursos)):
+  dois trabalhos juntos podem demorar mais do que um depois do outro, por
+  disputa de memória, cache ou calor do processador. O aceite 8 da F1.5 mede
+  isso, e sem ganho o desktop fica com 1 vaga.
+- **Medição que engana:**
+  - um trabalho que acabou de abrir ainda não chegou ao pico. A admissão soma
+    o que os trabalhos em curso declararam;
+  - a VRAM em uso inclui navegador, jogos e o próprio Windows, e oscila;
+  - o contador pode apontar a GPU integrada. O LUID da RX é lido a cada
+    boot.
+- **Duas implementações do protocolo** (Python e C#) podem divergir. As
+  fixtures compartilhadas e o teste entre processos são a defesa.
+- **Cópias antigas dos scripts** em clones e worktrees não conhecem as vagas
+  novas. A ponte de tickets da seção 7.11 faz elas esperarem, e um ticket
+  antigo vivo derruba o agendador para uma vaga.
+- **Impasse entre filas aninhadas** (Whisper, assento do build e agendador). A
+  defesa é a ordem fixa de aquisição e as vagas todas-ou-nenhuma.
+- **Hash que muda com as threads:** o `libx264` pode gerar outros bytes com
+  outro `-threads`. Por isso o número de threads é fixo por perfil e entra na
+  chave de cache.
+- **Render longo que nunca termina** por ceder a vez a prévias sem fim. A
+  defesa é o limite de 3 cessões seguidas.
 
 ## 10. Fases
 
 ### F0: Medições
 
-- Instalar o Blender LTS portátil no desktop principal e num notebook.
-- Confirmar o dispositivo HIP da RX 9060 XT nas preferências e direcionar o
-  render para ela, não para a GPU integrada.
-- Medir, numa sala de teste com assets CC0, o tempo por quadro e o pico de
-  memória em 540×960 e em 1080×1920. Comparar o EEVEE com o Cycles na GPU e o
-  Cycles na CPU.
+- Instalar o Blender 5.2 LTS portátil no desktop principal.
+- Confirmar que a RX 9060 XT aparece como dispositivo HIP no Cycles e
+  renderiza sem cair para a CPU, e desmarcar a GPU integrada.
+- Numa sala de teste com assets CC0, medir em 540×960 e em 1080×1920:
+  - o tempo por quadro e o pico de memória de vídeo e de RAM do EEVEE, do
+    Cycles na GPU (com HIP-RT ligado e desligado) e do Cycles na CPU;
+  - quantas amostras o Cycles precisa para ficar sem ruído visível;
+  - o custo fixo de abrir o Blender e compilar os shaders, e o custo de cada
+    nível de prévia (seção [7.9](#79-prévias-e-aprovação)).
+- Confirmar que o filtro de ruído roda na GPU e conferir a cintilação em 2 s
+  de vídeo (60 quadros a 30 fps), com semente fixa.
+- Conferir que o mesmo quadro sai idêntico em duas execuções seguidas e depois
+  de reiniciar a máquina.
+- Comparar lado a lado a pessoa recortada com sombra: no EEVEE e no Cycles, na
+  camada com o plano que só projeta sombra e no cartão parado.
+- Confirmar o `blender -b` chamado pelos scripts, com o backend gráfico fixado.
+- Calibrar o EEVEE contra o Cycles nos mesmos quadros e medir o orçamento de
+  memória de vídeo de uma sala típica, para o validador.
 - **Resultado:** `skills/clipforge-scene3d/references/benchmarks.md` (ou o
-  lugar que a F1 definir), com a recomendação de renderizador para a escolha 3.
+  lugar que a F1 definir), confirmando ou corrigindo a decisão de renderizador
+  da seção [2](#2-decisões-tomadas).
 
 ### F1: Fundação
 
@@ -422,28 +955,114 @@ Um começo modesto, que cresce conforme as pautas pedirem:
 - Catálogo com cerca de cinco assets CC0, fixados por hash, e o comando de
   download explícito.
 - Determinismo: o mesmo documento renderizado duas vezes dá os mesmos hashes
-  de quadro.
+  de quadro, por perfil.
+- Os dois motores no construtor, escolhidos pelo perfil (seção [7.6](#76-render)).
+- Perfis de prévia no input do construtor (`profile`, mais `frames` ou
+  `range`), o lint geométrico (N0), a função de escolha de quadros e o cache
+  por quadro (seção [7.9](#79-prévias-e-aprovação)).
+- Entrada na fila do `render_lock.py`, com prévia como trabalho curto, e o
+  orçamento de memória de vídeo no validador (seção
+  [7.10](#710-fila-de-render-e-memória-de-vídeo)).
+
+### F1.5: Agendador por recursos
+
+«F1.5» e «F3.5» são nomes, não renumeração: as referências a F0–F6 continuam
+valendo. Desenho na seção [7.11](#711-agendador-por-recursos).
+
+**Posição:** depende da F0, que mede o pico de memória que o Blender vai
+declarar, e da F1, cuja entrada na fila o agendador estende. Vem antes da F2 porque o
+piloto é onde as prévias se repetem ao lado de builds e de renders da API.
+Não toca o construtor, então pode correr em paralelo à F2, numa sessão
+própria.
+
+- Módulo comum de fila em Python, com vagas de CPU e de GPU e travas
+  todas-ou-nenhuma. `render_lock.py`, `whisper_lock.py` e `BuildTurns` viram
+  fachadas com a mesma interface.
+- `machine.json` com validador, e o padrão seguro sem o arquivo.
+- Medição de CPU, RAM e VRAM (kernel32, PDH e DXGI) e admissão com reserva.
+- Tabela do que cada trabalho declara, com os números da F0 e dos
+  benchmarks. Trabalho sem número conta como máquina inteira.
+- Prioridade: prévia, depois menor tempo restante, depois antiguidade, com a
+  proteção de 3.
+- Limites por processo (threads e prioridade do Windows), fixos por perfil.
+- API: o `HeavyWorkGate` pedindo a vaga da máquina em C#, o ticket da API
+  visível no `--status` e o fim do limite fixo de 1 a 2, se a escolha 3 da
+  seção [3](#3-escolhas-pendentes) confirmar a API desde o início.
+- Respeito ao `heavy-measure.lock` e compatibilidade com cópias antigas.
+- `--status` com vagas, uso medido e motivo de cada espera.
+- Testes e documentação listados na seção 7.11.
+- **Aceite:**
+  1. Sem `machine.json`, `test_render_queue.py`, `test_queue_log.py`,
+     `test_measure_lock.py` e os testes do `HeavyWorkGate` passam sem mudar
+     nenhuma asserção.
+  2. No desktop, com 2 vagas de CPU, um build do anúncio e uma prévia EEVEE
+     rodam juntos.
+  3. Um Blender chamado por script e um render de animação da API nunca usam
+     a GPU ao mesmo tempo. O log do agendador, com início e fim de cada
+     trabalho, comprova.
+  4. Um trabalho de teste que declara mais RAM do que cabe espera e diz o
+     motivo.
+  5. Na fila mista com as cópias congeladas, nunca rodam mais trabalhos do que
+     o permitido.
+  6. Matar um processo com vagas libera as vagas no ciclo seguinte de
+     leitura.
+  7. O mesmo render dá os mesmos hashes de quadro sozinho e ao lado de outro
+     trabalho.
+  8. No desktop, dois trabalhos juntos terminam antes do que um depois do
+     outro. Se não terminarem, `cpuSlots` fica em 1 e isso vai para o
+     [Registro de decisões](#11-registro-de-decisões).
 
 ### F2: Piloto em camada
 
 - Ficha de gravação gerada a partir do documento.
-- Piloto (escolha 6): uma sala, uma fala gravada, composição pelas camadas do
-  anúncio vertical.
+- Piloto: Pixel, «o escritório onde tudo quebra», uma sala (o rack), uma fala
+  gravada do Leon, composição pelas camadas do anúncio vertical.
+- Prancha por take e da peça, reaproveitando `preview.py` e `layout_test.py`;
+  arquivo de aprovação `clipforge.scene3d-approval` v1; checagens de
+  exposição, quadro preto, contraste e legenda × rosto.
+- Se a escolha 1 da seção [3](#3-escolhas-pendentes) for aceita: o teste
+  descartável de cartão parado, lado a lado com a camada.
 - **Aceite:** o usuário aprova a peça.
 
 ### F3: Câmera e várias salas
 
 - Deslize lateral, pilastra que esconde o corte e várias salas numa tomada.
 - Eventos presos à palavra (luz que pisca, corte para preto).
-- Cache por sala.
+- Cache por take resolvido e render longo em pedaços por take.
+- Quadros de evento e de pilastra na prancha, animatic com áudio (N2), regra
+  de flash e salvar só o take alterado.
+
+### F3.5: Troca de vez entre pedaços
+
+**Posição:** logo depois da F3, que cria o render longo em pedaços por take.
+Sem pedaços, não há onde ceder a vez (seção
+[7.11](#711-agendador-por-recursos)).
+
+- No fim de cada pedaço, o render longo solta as vagas e guarda o lugar. Se
+  houver na fila um trabalho que cabe e acaba antes, ele roda primeiro.
+- O processo do Blender termina no fim do pedaço, para liberar a VRAM. Se o
+  custo de reabrir medido na F0 for alto, um pedaço junta mais de um take.
+- Tempo restante calculado pelos pedaços que faltam vezes o tempo medido por
+  pedaço, gravado ao lado do ticket.
+- No máximo 3 cessões seguidas do mesmo render.
+- A ordem por tempo restante passa a valer também para as etapas do build do
+  anúncio, que já soltam a vaga entre elas.
+- **Aceite:**
+  1. Com uma entrega Cycles longa rodando, uma prévia N3 pedida começa no fim
+     do pedaço em curso, sem esperar a entrega inteira.
+  2. A entrega retoma e dá os mesmos hashes de quadro de uma entrega sem
+     interrupção.
+  3. O render longo cede no máximo 3 vezes seguidas e termina.
 
 ### F4: Pessoa dentro da cena
 
 - Modo cartão: sequência PNG com alfa num plano, sombra projetada, oclusão
   pela pilastra.
 - Passe de alfa da pessoa e o anúncio vertical aceitando esse alfa na
-  conferência legenda × rosto (mudança de contrato no anúncio).
+  conferência legenda × rosto (mudança de contrato no anúncio). O gancho é o
+  `capface.MATTE_PROVIDER`.
 - Medir o ângulo-limite do cartão para o lint.
+- Quadros de oclusão e de ângulo na prancha e métricas da borda do recorte.
 
 ### F5: Integração e Skill
 
@@ -470,6 +1089,16 @@ Sob demanda:
 | 16/12/2026 | Só ferramentas e assets sem custo | Usuário |
 | 16/12/2026 | Módulo separado, como o motor de animação | Usuário |
 | 16/12/2026 | Plano deste documento proposto; escolhas da seção 3 abertas | Proposta |
+| 16/12/2026 | Nome «Cenário 3D» e pasta `scene3d/` | Usuário |
+| 16/12/2026 | EEVEE e Cycles juntos, cada um num nível; entrega no Cycles na GPU, a confirmar na F0; Blender 5.2 LTS fixado | Usuário, depois da pesquisa de renderizadores |
+| 16/12/2026 | Quadro 1080×1920 a 30 fps, nada acima de 30 fps | Usuário |
+| 16/12/2026 | Primeiro piloto: Pixel, sala do rack, fala do Leon | Usuário |
+| 16/12/2026 | Render e prévias só no desktop; notebooks fora | Usuário |
+| 16/12/2026 | Escada de prévias N0–N7 com dois portões; o usuário vê todos os níveis; prancha por take e da peça; MP4; aprovação por take e da peça num arquivo local versionado; autocorreção com teto de 3 voltas | Usuário |
+| 16/12/2026 | Blender na fila do `render_lock.py`, render em pedaços por take, salvaguardas de memória de vídeo | Usuário |
+| 16/12/2026 | Vitrine de assets guardada; perguntas de licença ficam para depois | Usuário |
+| 16/12/2026 | Agendador por recursos da máquina entra neste plano como fase própria: configurar por máquina quanto usar, medir e subir o paralelismo enquanto couber, e na disputa priorizar o que acaba antes | Usuário (pedido) |
+| 16/12/2026 | Desenho da seção 7.11 e fases F1.5 e F3.5 propostos; números e abrangência na escolha 3 | Proposta |
 
 O motor de animação deixa «geração de vídeo por IA» e «personagens 3D
 realistas» fora do escopo dele (`docs/motor-animacao.md`, seção 1). Em
@@ -487,6 +1116,15 @@ IA não está proibida no ClipForge, desde que tudo passe pela supervisão dele.
   (item 25).
 - Padrão de módulo, determinismo e encode na AMD: `docs/motor-animacao.md`.
 - Arquitetura e contratos: `docs/index.html`.
+- Filas e vagas de hoje (seção 7.11): `skills/clipforge-vertical-ad/scripts/whisper_lock.py`
+  (regras da fila e compatibilidade de nomes), `render_lock.py`, os testes
+  `test_render_queue.py` e `test_queue_log.py`,
+  `backend/src/ClipForge.Api/Services/JobResourcePolicy.cs` e `JobQueue.cs`,
+  `skills/clipforge-animation-benchmarks/scripts/voice/measure_lock.py` e
+  `animation/scripts/lib/heavy-lock.ts` (trava de medição).
+- Medição de GPU já usada nos benchmarks:
+  `skills/clipforge-animation-benchmarks/scripts/render/gpu-sampler.ps1` e
+  `animation/render/tools/dxgi-adapters.ps1`.
 
 ### Fontes externas
 
@@ -496,6 +1134,20 @@ IA não está proibida no ClipForge, desde que tudo passe pela supervisão dele.
 - Assets CC0: polyhaven.com/license e ambientcg.com.
 - HIP no Windows, lista de GPUs (RX 9060 XT, gfx1200):
   rocm.docs.amd.com/projects/install-on-windows/en/latest/reference/system-requirements.html.
+- Blender, lidos em 16/12/2026:
+  - notas de versão 4.4 (Cycles, RDNA4): developer.blender.org/docs/release_notes/4.4/cycles/;
+  - notas 5.2 LTS: developer.blender.org/docs/release_notes/5.2/cycles/ e .../5.2/eevee/;
+  - manual, GPU no Cycles: docs.blender.org/manual/en/latest/render/cycles/gpu_rendering.html;
+  - manual, limitações do EEVEE: docs.blender.org/manual/en/latest/render/eevee/limitations/limitations.html;
+  - manual, visibilidade e shadow catcher: docs.blender.org/manual/en/latest/render/cycles/object_settings/object_data.html;
+  - manual, materiais do EEVEE (sombra transparente): docs.blender.org/manual/en/latest/render/eevee/material_settings.html.
+- Windows, para a medição do agendador (documentação da Microsoft em
+  learn.microsoft.com, não relida nesta sessão; conferir na F1.5):
+  `GetSystemTimes`, `GlobalMemoryStatusEx`, `PdhAddEnglishCounterW`,
+  `IDXGIAdapter3::QueryVideoMemoryInfo` e `SetPriorityClass`.
+- Motores avaliados e descartados: LuxCoreRender (ativo, compatível com a 5.2
+  LTS, mas é add-on de terceiro), Radeon ProRender (parou no Blender 4.0),
+  appleseed, Mitsuba 3 e Unreal.
 - Alternativa por IA avaliada e descartada em 16/12/2026: Wan VACE
   (github.com/ali-vilab/VACE) e o fluxo «Blender to ComfyUI AI Renderer 2.0»
   (civitai.com/models/2507175).
