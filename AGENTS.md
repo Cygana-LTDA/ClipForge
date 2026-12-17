@@ -20,6 +20,11 @@ behavior, or production workflows.
 - `animation`: animation engine package (TypeScript validator, frame runtime,
   templates, manifest build), its Node renderer in `animation/render`, and the
   fixtures shared with the C# validator in `animation/fixtures`.
+- `scene3d`: Cenário 3D module (3D rooms built by code in Blender, with the filmed
+  person cut out): pure-Python validators of the `clipforge.scene3d-*` contracts,
+  the asset catalog (`scene3d/library/library.json`), the N0 geometric lint, the
+  `bpy` builder (`scene3d/builder`, runs inside Blender), the render command
+  (`python -m scene3d.render`), the F0 measurements (`scene3d/bench`) and fixtures.
 - `worker`: Python transcription worker and tests.
 - `skills`: versioned ClipForge workflows and supporting scripts.
 - `radar`: Content Radar research instructions, mode configuration, and package model.
@@ -94,6 +99,18 @@ Current contracts and versions:
 - `clipforge.track-catalog` v1;
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;
+- `clipforge.scene3d-document` v1 (Cenário 3D scene document: data, never code;
+  no render engine, which belongs to the profile; rooms bound to the takes of the
+  `clipforge.vertical-ad-edit`; fixtures in `scene3d/fixtures/`);
+- `clipforge.scene3d-render-input` v1 (input of the `bpy` builder: profile N1-N7
+  with engine, samples and `--threads` fixed, Blender 5.2.6 and the builder version
+  pinned, resolved takes and rooms, catalog and assets with role and SHA-256);
+- `clipforge.scene3d-render-result` v1 (manifest written by the render command next
+  to the PNGs or the MP4: profile, versions, take hashes, pixel hash of each frame,
+  one chunk per take with cache key and hash);
+- `clipforge.scene3d-library` v1 (`scene3d/library/library.json`: asset catalog with
+  license, source, author, URL and SHA-256, scale and size of each model, `tile` of
+  each material, slots and a budget in 2k equivalents and triangles; CC0 only for now);
 - `clipforge.motion-document` v2, with v1 read, save and silent render compatibility;
   optional frame size, layer anchor, text font/weight/align and the `pill` kind
   in both versions, omitted when absent so older revisions render unchanged;
@@ -221,6 +238,18 @@ providers.
   (English: the `Worker` model and language; pt-BR: the multilingual
   `Narration:Transcription:PortugueseModel` with `pt`); that immutable transcript,
   not the script text, is the temporal authority for animation scenes and captions.
+- Cenário 3D: assets and Blender stay outside the repository, in
+  `%USERPROFILE%\.cache\clipforge\` (`scene3d-assets\`, `blender\5.2.6\`), and are
+  downloaded only by the explicit command `python -m scene3d.library fetch
+  --download`, with the SHA-256 checked; validation, builder input and render never
+  download. An asset without an accepted license in the catalog never enters a scene.
+  Blender runs only on the desktop, with `--gpu-backend vulkan --gpu-device <RX>
+  --gpu-device-no-fallback` and `HIP_VISIBLE_DEVICES=0`, and goes through the machine
+  scheduler (`render_lock.py`) with its own job kinds: `blender-preview` for N1, N2,
+  N3 and N6, `blender-cycles` for N4, N5 and N7 (the `kind=` parameter of
+  `render_turn` and `BuildTurns`). Whoever changes what the builder draws must bump
+  `BUILDER_VERSION` in `scene3d/validate/registry.py`: it is part of the frame and
+  chunk cache keys.
 - Preserve cancellation, retry, and partial-file cleanup behavior.
 
 ## Validation
@@ -240,6 +269,7 @@ Pop-Location
 
 & .venv/Scripts/python.exe -m pytest worker/tests
 & .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
+& .venv/Scripts/python.exe -m pytest scene3d
 ```
 
 For changes under `animation/` or to the animation contracts, also run:
@@ -258,6 +288,14 @@ Pop-Location
 `npm run test:integration` in `animation/render` and the API test enabled by
 `CLIPFORGE_ANIMATION_E2E=1` render with a real browser and GPU; run them when
 the renderer, the runtime or the render job changes.
+
+The real Cenário 3D render uses Blender and the desktop GPU; run it when the builder,
+the profiles or the render command change:
+
+```powershell
+$env:CLIPFORGE_SCENE3D_E2E = "1"
+& .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+```
 
 Add or update tests for behavior changes and regressions. Do not weaken an
 existing assertion merely to make a change pass.

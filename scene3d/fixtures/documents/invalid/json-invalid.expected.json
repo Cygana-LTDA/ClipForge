@@ -1,0 +1,12 @@
+{
+ "document": "json-invalid.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "json.invalid",
+   ""
+  ]
+ ]
+}

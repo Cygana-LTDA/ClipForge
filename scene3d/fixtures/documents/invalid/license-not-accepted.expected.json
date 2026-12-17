@@ -1,0 +1,12 @@
+{
+ "document": "license-not-accepted.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "asset.license_not_accepted",
+   "/rooms/0/props/2/asset"
+  ]
+ ]
+}

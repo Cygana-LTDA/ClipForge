@@ -1,0 +1,225 @@
+"""N0 geometric lint (docs/modulo-cenario-3d.md, 7.8 and 7.9): the camera projection of EVERY frame,
+without rendering. Pixel 07/12 showed why every frame: the key-frame sheet saw +9 px, the full
+render +86 px.
+
+For each person (`cast[]`) of each room, a standing figure of the cast height (or the typical
+height) on its floor mark is projected and checked against:
+
+- the frame: the head inside the 1080x1920 frame, the person in front of the lens;
+- the safe zones of the ad's destinations (the same rectangles as the ad, read from
+  skills/clipforge-vertical-ad/scripts/zones.py so there is one source of truth);
+- the caption of the take: the caption band (edit.json `captions.style` / `takes[].caption`, or the
+  template's y 1180 and 64 px) must keep MARGIN px from the head and the neck. The caption never
+  sits over the head, the face or the neck (7.8).
+
+These are warnings for the user to judge (7.8), never errors and never fixed in silence. The
+figure is a planning model, not the recorded person: the alpha of the real cut-out replaces it in
+the later levels (capface.py with the layer's matte).
+"""
+from __future__ import annotations
+
+import importlib.util
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from scene3d.validate import registry as R
+from scene3d.validate.document import ResolvedScene
+
+from .projection import NEAR_M, camera_at
+
+# Body proportions of the planning figure, as fractions of its height (feet at 0).
+CHIN = 0.87              # the head is about 13% of the height
+SHOULDER = 0.82          # bottom of the neck
+HEAD_WIDTH = 0.095
+NECK_WIDTH = 0.07
+# Distance kept between caption and head/neck, as capface.MARGIN of the vertical ad (a test keeps
+# the two equal).
+MARGIN = 12
+# The caption is centred and its width depends on the words; the lint assumes the widest
+# caption the safe area allows, which is the conservative choice for the head check.
+CAPTION_X = (120, 960)
+CAPTION_LINE = 1.3       # line box height / font size (pill and outline included)
+
+_ZONES = None
+
+
+def zones_module():
+    """The vertical ad's zones.py, loaded by path (the Skill's scripts are not a package)."""
+    global _ZONES
+    if _ZONES is None:
+        path = Path(__file__).resolve().parents[2] / "skills" / "clipforge-vertical-ad" / "scripts" / "zones.py"
+        if not path.is_file():
+            raise FileNotFoundError(f"zones.py do anúncio vertical não encontrado em {path}")
+        spec = importlib.util.spec_from_file_location("scene3d_va_zones", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _ZONES = mod
+    return _ZONES
+
+
+@dataclass
+class PersonBoxes:
+    head: tuple[float, float, float, float] | None      # x0, y0, x1, y1 in output pixels
+    neck: tuple[float, float, float, float] | None
+    behind: bool
+
+
+def _box(points, cam, w, h):
+    proj = [cam.project(p, w, h) for p in points]
+    if any(d <= NEAR_M for _, _, d in proj):
+        return None, True
+    us = [u for u, _, _ in proj]
+    vs = [v for _, v, _ in proj]
+    return (min(us), min(vs), max(us), max(vs)), False
+
+
+def person_boxes(mark, height: float, cam, w: int, h: int) -> PersonBoxes:
+    x, y, z = mark
+    hw, nw = HEAD_WIDTH * height / 2, NECK_WIDTH * height / 2
+    top, chin, shoulder = y + height, y + CHIN * height, y + SHOULDER * height
+    head, b1 = _box([(x - hw, top, z), (x + hw, top, z), (x - hw, chin, z), (x + hw, chin, z)], cam, w, h)
+    neck, b2 = _box([(x - nw, chin, z), (x + nw, chin, z), (x - nw, shoulder, z), (x + nw, shoulder, z)], cam, w, h)
+    return PersonBoxes(head, neck, b1 or b2)
+
+
+def _union(a, b):
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+
+
+def _gap(a, b) -> float:
+    """Distance between two boxes; negative = overlap depth."""
+    dx = max(b[0] - a[2], a[0] - b[2])
+    dy = max(b[1] - a[3], a[1] - b[3])
+    return max(dx, dy)
+
+
+@dataclass
+class Finding:
+    code: str
+    room: str
+    take: str | None
+    slot: str
+    first: int                 # scene frame
+    last: int
+    px: int = 0
+    detail: str = ""
+    where: str = ""            # "<destination>/<zone>" for person.head_unsafe
+
+
+@dataclass
+class LintReport:
+    fps: int
+    total_frames: int
+    scene_start_frame: int
+    checks: list[tuple[str, str, str]] = field(default_factory=list)   # (name, "ok"|"aviso", detail)
+    findings: list[Finding] = field(default_factory=list)
+
+    def lines(self) -> list[str]:
+        out = [f"N0 lint geométrico: {self.total_frames} quadros ({self.total_frames / self.fps:.2f} s), "
+               "todos projetados"]
+        for name, status, detail in self.checks:
+            out.append(f"[{status}] {name}" + (f": {detail}" if detail else ""))
+        return out
+
+
+MESSAGES = {
+    "person.behind_camera": "a pessoa fica atrás da câmera",
+    "person.out_of_frame": "a cabeça da pessoa fica fora do quadro",
+    "person.head_cut": "o quadro corta a cabeça da pessoa",
+    "person.head_unsafe": "cabeça ou pescoço na área coberta",
+    "caption.over_head": "a legenda encosta na cabeça ou no pescoço",
+}
+
+
+def _runs(per_frame: dict[tuple, list[tuple[int, int, str]]]) -> list[tuple[tuple, int, int, int, str]]:
+    """{key: [(frame, px, detail), ...]} -> runs of consecutive frames (key, first, last, max px, detail)."""
+    out = []
+    for key, hits in per_frame.items():
+        hits.sort()
+        start = prev = hits[0][0]
+        best, detail = hits[0][1], hits[0][2]
+        for f, px, d in hits[1:]:
+            if f != prev + 1:
+                out.append((key, start, prev, best, detail))
+                start, best, detail = f, px, d
+            elif px > best:
+                best, detail = px, d
+            prev = f
+        out.append((key, start, prev, best, detail))
+    return out
+
+
+def lint_scene(scene: ResolvedScene) -> LintReport:
+    zones = zones_module()
+    w, h = R.FRAME["width"], R.FRAME["height"]
+    dests = zones.destinations_of(scene.edit.destinations)
+    unsafe = zones.unsafe_rects(dests)
+    report = LintReport(scene.fps, scene.total_frames, scene.scene_start_frame)
+    report.checks.append(("validação", "ok", "schema, referências, licença CC0, tempo e memória de vídeo"))
+    camera = scene.data["camera"]
+    for room in scene.rooms:
+        cast = room.data.get("cast", [])
+        if not cast:
+            report.checks.append((f"sala {room.id}", "ok", "sem pessoa: nada a projetar"))
+            continue
+        take = scene.edit.take(room.take) if room.take else None
+        cap = None
+        if take is not None and not take.caption_hidden and take.has_words:
+            half = take.caption_size * CAPTION_LINE / 2
+            cap = (CAPTION_X[0], take.caption_y - half, CAPTION_X[1], take.caption_y + half)
+        for person in cast:
+            slot = person["slot"]
+            height = float(person.get("height", R.TYPICAL_PERSON_HEIGHT_M))
+            hits: dict[tuple, list] = {}
+            for i in range(room.frames):
+                cam = camera_at(camera, i, room.frames)
+                b = person_boxes(person["mark"], height, cam, w, h)
+                f = room.start_frame + i
+                if b.behind:
+                    hits.setdefault(("person.behind_camera",), []).append((f, 0, ""))
+                    continue
+                head = b.head
+                inside_x = min(head[2], w) - max(head[0], 0)
+                inside_y = min(head[3], h) - max(head[1], 0)
+                if inside_x <= 0 or inside_y <= 0:
+                    hits.setdefault(("person.out_of_frame",), []).append((f, 0, ""))
+                    continue
+                if head[0] < 0 or head[1] < 0 or head[2] > w or head[3] > h:
+                    cut = int(math.ceil(max(-head[0], -head[1], head[2] - w, head[3] - h)))
+                    hits.setdefault(("person.head_cut",), []).append((f, cut, f"{cut} px fora"))
+                hn = _union(head, b.neck)
+                for dest, zone, rect in unsafe:
+                    pen = zones.penetration(hn, rect)
+                    if pen > zones.TOLERANCE:
+                        hits.setdefault(("person.head_unsafe", dest, zone), []).append(
+                            (f, pen, f"{zones.DESTINATIONS[dest]['label']} {zone}: {pen} px"))
+                if cap is not None:
+                    g = _gap(cap, hn)
+                    if g < MARGIN:
+                        over = int(math.ceil(MARGIN - g))
+                        hits.setdefault(("caption.over_head",), []).append(
+                            (f, over, f"legenda y {take.caption_y:.0f}, cabeça e pescoço y {hn[1]:.0f}-{hn[3]:.0f}"))
+            runs = _runs(hits) if hits else []
+            for key, first, last, px, detail in runs:
+                where = f"{key[1]}/{key[2]}" if len(key) == 3 else ""
+                report.findings.append(Finding(key[0], room.id, room.take, slot, first, last, px, detail, where))
+            codes = {k[0] for k in hits}
+            label = f"sala {room.id}, {slot}"
+            report.checks.append((f"{label}: pessoa no quadro", "aviso" if codes & {
+                "person.behind_camera", "person.out_of_frame", "person.head_cut"} else "ok", ""))
+            report.checks.append((f"{label}: área segura", "aviso" if "person.head_unsafe" in codes else "ok",
+                                  ", ".join(dests)))
+            if cap is None:
+                report.checks.append((f"{label}: legenda × cabeça e pescoço", "ok", "take sem legenda"))
+            else:
+                report.checks.append((f"{label}: legenda × cabeça e pescoço",
+                                      "aviso" if "caption.over_head" in codes else "ok", ""))
+    for fd in report.findings:
+        t0 = (scene.scene_start_frame + fd.first) / scene.fps
+        t1 = (scene.scene_start_frame + fd.last + 1) / scene.fps
+        report.checks.append((f"aviso {fd.code}", "aviso",
+                              f"sala {fd.room}, {fd.slot}, quadros {fd.first}-{fd.last} da cena "
+                              f"({t0:.2f}-{t1:.2f} s do anúncio): {MESSAGES[fd.code]}"
+                              + (f" ({fd.detail})" if fd.detail else "")))
+    return report

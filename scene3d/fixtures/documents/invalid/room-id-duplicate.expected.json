@@ -1,0 +1,12 @@
+{
+ "document": "room-id-duplicate.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "id.duplicate",
+   "/rooms/1/id"
+  ]
+ ]
+}

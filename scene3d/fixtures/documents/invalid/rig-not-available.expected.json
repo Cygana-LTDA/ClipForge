@@ -1,0 +1,12 @@
+{
+ "document": "rig-not-available.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "camera.rig_not_available",
+   "/camera/rig"
+  ]
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "document": "event-blackout-with-target.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "field.unknown",
+   "/rooms/0/events/0/target"
+  ]
+ ]
+}

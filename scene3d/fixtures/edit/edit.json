@@ -1,0 +1,27 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "Fixture do Cenário 3D (dados fictícios)",
+  "brand": "pixel",
+  "language": "pt",
+  "fps": 30,
+  "sources": {
+    "CAM": {"file": "brutos/camera-ficticia.mov"},
+    "SALA": {"file": "render/sala-ficticia.mp4", "tonemap": "off", "kind": "screen"}
+  },
+  "destinations": ["reels", "meta-ads", "tiktok", "shorts"],
+  "intro": {"seconds": 0.5, "videoLead": 0.0},
+  "takes": [
+    {"id": "R1", "source": "CAM", "start": 1.0, "end": 4.2, "zoom": 1.0,
+     "text": "O servidor *caiu|de novo hoje cedo",
+     "picture": {"source": "SALA", "start": 0.0},
+     "layers": [{"source": "CAM", "matte": "auto"}]},
+    {"id": "B1", "source": "CAM", "start": 5.0, "end": 6.5, "zoom": 1.0, "text": "", "audio": "mute"},
+    {"id": "R2", "source": "CAM", "start": 7.0, "end": 11.0, "zoom": 1.0,
+     "text": "A Pixel resolve|antes do *café esfriar", "caption": {"y": 1300}}
+  ],
+  "endCard": {"seconds": 2.0},
+  "captions": {"maxWords": 3},
+  "overlay": {"timeline": "timeline.js"},
+  "output": "artifacts/scene3d/_fixture/fixture.mp4"
+}

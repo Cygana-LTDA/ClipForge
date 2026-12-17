@@ -1,0 +1,12 @@
+{
+ "document": "event-action-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.action_unknown",
+   "/rooms/0/events/0/do"
+  ]
+ ]
+}

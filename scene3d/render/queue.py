@@ -1,0 +1,90 @@
+"""The render queue of the machine, through the PUBLIC interface of the vertical ad's
+`skills/clipforge-vertical-ad/scripts/render_lock.py` (docs/modulo-cenario-3d.md, 7.10).
+
+Only `render_turn(description, priority, kind=)`, `BuildTurns(description, priority,
+render_turns=n, kind=)` with begin()/end()/close(), `SHORT` and `LONG` are used: F1.5 rewrites the
+queue behind that interface (scheduler.py), so nothing here reaches inside it.
+
+`kind` is the row of the scheduler's job-resources.json (KINDS below): Workbench and EEVEE run as
+`blender-preview`, Cycles as `blender-cycles`, so the scheduler reserves the GPU for them (the
+default `vertical-ad-render` of render_lock is a CPU-only job and would let a second GPU job in).
+
+- A preview (registry.PROFILES `queue: short`: N1-N5) is one short job: it goes before waiting
+  long jobs, never preempting the running one.
+- A long render (N6, N7) takes one turn per take (a chunk), like a build takes one per stage, and
+  keeps its seat in between, so a preview can run between two takes and the long render keeps its
+  place among the long jobs.
+
+The queue folders follow render_lock: $CLIPFORGE_RENDER_LOCK_DIR and, since F1.5,
+$CLIPFORGE_SCHEDULER_DIR; tests point both at private folders.
+"""
+from __future__ import annotations
+
+import sys
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "clipforge-vertical-ad" / "scripts"
+
+# Scheduler kind per render engine (registry.PROFILES `engine`): N1, N2, N3 and N6 are previews and
+# drafts on the GPU, N4, N5 and N7 the Cycles proof, segment and delivery. Both rows exist in
+# skills/clipforge-vertical-ad/scripts/job-resources.json; a new engine needs a row here.
+KINDS = {"workbench": "blender-preview", "eevee": "blender-preview", "cycles": "blender-cycles"}
+
+
+def kind_for(profile: dict) -> str:
+    return KINDS[profile["engine"]]
+
+
+def render_lock():
+    """The render_lock module of the Skill (its scripts import each other as top-level modules)."""
+    if str(SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS))
+    import render_lock as rl
+    return rl
+
+
+@contextmanager
+def short_turn(description: str, kind: str, enabled: bool = True):
+    if not enabled:
+        yield None
+        return
+    rl = render_lock()
+    with rl.render_turn(description, rl.SHORT, kind=kind) as turn:
+        yield turn
+
+
+class LongTurns:
+    """One turn per chunk of a long render, keeping the seat between chunks."""
+
+    def __init__(self, description: str, chunks: int, kind: str, enabled: bool = True):
+        self.enabled = enabled and chunks > 0
+        if self.enabled:
+            rl = render_lock()
+            self.turns = rl.BuildTurns(description, rl.LONG, render_turns=chunks, kind=kind)
+        self.waits: list[float] = []
+
+    def chunk(self, stage: str):
+        if not self.enabled:
+            return nullcontext()
+        return _Stage(self, stage)
+
+    def close(self) -> None:
+        if self.enabled:
+            self.turns.end()
+            self.turns.close()
+
+
+class _Stage:
+    def __init__(self, owner: LongTurns, stage: str):
+        self.owner = owner
+        self.stage = stage
+
+    def __enter__(self):
+        self.owner.turns.begin(self.stage, render=True)
+        return self
+
+    def __exit__(self, *exc):
+        self.owner.turns.end(exc)
+        self.owner.waits.append(self.owner.turns.stages[-1]["queueS"])
+        return False

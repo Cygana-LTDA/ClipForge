@@ -1,0 +1,12 @@
+{
+ "document": "prop-slot-without-parent.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "prop.slot_without_parent",
+   "/rooms/0/props/0/slot"
+  ]
+ ]
+}

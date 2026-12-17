@@ -1,0 +1,12 @@
+{
+ "document": "look-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.look_unknown",
+   "/look/preset"
+  ]
+ ]
+}

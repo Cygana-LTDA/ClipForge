@@ -1,0 +1,11 @@
+{
+ "input": "profile-frames-unsorted.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.invalid",
+   "/profile/frames"
+  ]
+ ]
+}

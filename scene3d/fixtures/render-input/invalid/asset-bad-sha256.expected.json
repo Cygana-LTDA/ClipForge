@@ -1,0 +1,11 @@
+{
+ "input": "asset-bad-sha256.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.invalid",
+   "/assets/0/files/0/sha256"
+  ]
+ ]
+}

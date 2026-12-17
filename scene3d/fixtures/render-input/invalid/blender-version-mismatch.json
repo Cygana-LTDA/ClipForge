@@ -1,0 +1,198 @@
+{
+ "schema": "clipforge.scene3d-render-input",
+ "version": 1,
+ "document": {
+  "path": "C:/clipforge-fixture/cena/scene.json",
+  "sha256": "1995b66a082af62a9b5cbf486e155c1b6cc822b8ae08e3ac2296cad1e31f780e"
+ },
+ "edit": {
+  "path": "C:/clipforge-fixture/anuncio/edit.json",
+  "sha256": "f5e4db6395992b507229e3671597dc83c090492f974695b73374ba4c9aa89f22"
+ },
+ "library": {
+  "path": "C:/clipforge-fixture/scene3d/library/library.json",
+  "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+ },
+ "profile": {
+  "id": "N3",
+  "engine": "eevee",
+  "samples": 64,
+  "threads": 6,
+  "width": 540,
+  "height": 960,
+  "frames": [
+   0,
+   39,
+   95
+  ]
+ },
+ "seed": 7,
+ "blender": {
+  "version": "5.3.0"
+ },
+ "builder": {
+  "version": "0.1.0"
+ },
+ "fps": 30,
+ "totalFrames": 96,
+ "sceneStartFrame": 15,
+ "takes": [
+  {
+   "id": "R1",
+   "startFrame": 0,
+   "frames": 96
+  }
+ ],
+ "rooms": [
+  {
+   "id": "rack",
+   "take": "R1",
+   "startFrame": 0,
+   "frames": 96,
+   "takeHash": "f2f2b2bc13bb98ce24752925ce8835ee3d79d2d5e8e66cbb979f2de6f421e80d",
+   "events": [
+    {
+     "do": "flicker",
+     "target": "teto-fluorescente",
+     "frame": 39,
+     "frames": 18
+    }
+   ]
+  }
+ ],
+ "assets": [
+  {
+   "id": "test_hdri",
+   "kind": "hdri",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_hdri/test_hdri.exr",
+     "role": "environment",
+     "sha256": "dc199ac2ba6058e95d2b3fdb33db0b0d64d48666f040bb6e7f2363148929ef22",
+     "bytes": 1000
+    }
+   ]
+  },
+  {
+   "id": "test_floor",
+   "kind": "material",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_floor/test_floor.blend",
+     "role": "blend",
+     "sha256": "a9ff884405d2f63444e81e28ef415914b3a8f63bbbce624bcc55951d55fd7c62",
+     "bytes": 1000
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_floor/test_floor_diff.jpg",
+     "role": "texture",
+     "sha256": "7e6af64dbd9fff5ba1af2ad7a110e84506928978d70695772ee10a674413aba9",
+     "bytes": 1001
+    }
+   ]
+  },
+  {
+   "id": "test_wall",
+   "kind": "material",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_wall/test_wall.blend",
+     "role": "blend",
+     "sha256": "8c0b1a2c50deecae748fb2b13aa7004a0868ffcb4fcdf83d31c15095c3ce9802",
+     "bytes": 1000
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_wall/test_wall_diff.jpg",
+     "role": "texture",
+     "sha256": "eaf3b3ab112e861403ae4598991a5c1dc10cbf6aecd5eb76fe23b7272f74ca84",
+     "bytes": 1001
+    }
+   ]
+  },
+  {
+   "id": "test_rack",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_rack/test_rack.gltf",
+     "role": "gltf",
+     "sha256": "007b435a17acc41152541ee924be9003af09da7a4976827c84386901d163f600",
+     "bytes": 1000
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_rack/test_rack.bin",
+     "role": "geometry",
+     "sha256": "ba12d89aa6fa1f7f0f1a0580570c2e27f088e52fc93429f5f21792aa16e7a68c",
+     "bytes": 1001
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_rack/test_rack_diff.jpg",
+     "role": "texture",
+     "sha256": "408206baa75ba6b421e21bf00fecf5db3b6a1036fde4840393b4fe937e378202",
+     "bytes": 1002
+    }
+   ]
+  },
+  {
+   "id": "test_switch",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_switch/test_switch.gltf",
+     "role": "gltf",
+     "sha256": "0b0ce4381aa0019473150683a2e3ed49ac8d66e62250d5f7c5a9093a0d9b8a7e",
+     "bytes": 1000
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_switch/test_switch.bin",
+     "role": "geometry",
+     "sha256": "ea403c81ca08fc1eced10f6d74d41697df4d5c8c8e441b4cee0cbacee87c3e21",
+     "bytes": 1001
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_switch/test_switch_diff.jpg",
+     "role": "texture",
+     "sha256": "55b8f13f430c3e73d3557c11d9e9ccabc9247ba70f6cee3ebb3113593ad48d00",
+     "bytes": 1002
+    }
+   ]
+  },
+  {
+   "id": "test_desk",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_desk/test_desk.gltf",
+     "role": "gltf",
+     "sha256": "226955e72ad1b5140423dc553c4f81fd172b1697fb0cf860c8c8347f44e1c8ed",
+     "bytes": 1000
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_desk/test_desk.bin",
+     "role": "geometry",
+     "sha256": "b9ed9734d3153a8ac6fa24b97c722e68f68c33b1c402094d3f3a7feb49b87fb6",
+     "bytes": 1001
+    },
+    {
+     "path": "C:/clipforge-fixture/scene3d-assets/test/test_desk/test_desk_diff.jpg",
+     "role": "texture",
+     "sha256": "257ddf09fb6938d4f16bd112182b7997a83aad5b0c68c716f1e6ff8273e5f767",
+     "bytes": 1002
+    }
+   ]
+  }
+ ],
+ "output": {
+  "dir": "C:/clipforge-fixture/render/out"
+ },
+ "words": {
+  "path": "C:/clipforge-fixture/anuncio/work/words.json",
+  "sha256": "d6a90e8d4dd7b94b0efb181277fea5750faac40d8f7d3f8d98063ece4d408ded"
+ }
+}

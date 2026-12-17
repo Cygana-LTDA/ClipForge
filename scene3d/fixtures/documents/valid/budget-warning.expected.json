@@ -1,0 +1,49 @@
+{
+ "document": "budget-warning.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [
+  [
+   "warning",
+   "budget.vram_near_limit",
+   "/rooms/0"
+  ]
+ ],
+ "resolved": {
+  "totalFrames": 96,
+  "coveredTakes": [
+   "R1"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "rack",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96,
+    "assets": [
+     "test_hdri",
+     "test_floor",
+     "test_wall",
+     "test_rack",
+     "test_switch",
+     "test_desk",
+     "test_big"
+    ],
+    "budget": {
+     "texture2k": 58.25,
+     "triangles": 218000
+    },
+    "events": [
+     {
+      "do": "flicker",
+      "target": "teto-fluorescente",
+      "frame": 39,
+      "frames": 18
+     }
+    ]
+   }
+  ]
+ },
+ "lint": []
+}

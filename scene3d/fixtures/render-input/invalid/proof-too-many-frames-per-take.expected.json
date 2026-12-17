@@ -1,0 +1,11 @@
+{
+ "input": "proof-too-many-frames-per-take.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.out_of_range",
+   "/profile/frames"
+  ]
+ ]
+}

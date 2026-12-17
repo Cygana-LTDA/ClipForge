@@ -1,0 +1,36 @@
+{
+ "document": "tolerance-one-frame.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [],
+ "resolved": {
+  "totalFrames": 262,
+  "coveredTakes": [
+   "R1",
+   "B1",
+   "R2"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "rack",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96
+   },
+   {
+    "id": "corredor",
+    "take": null,
+    "startFrame": 96,
+    "frames": 46
+   },
+   {
+    "id": "escritorio",
+    "take": "R2",
+    "startFrame": 142,
+    "frames": 120
+   }
+  ]
+ },
+ "lint": []
+}

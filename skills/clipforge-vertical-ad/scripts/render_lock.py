@@ -15,6 +15,11 @@ The render queue folder (`queue_path`, $CLIPFORGE_RENDER_LOCK_DIR or
 %LOCALAPPDATA%\\ClipForge\\vertical-ad\\render-lock) is kept as the bridge for older copies of this
 script in other clones and worktrees: every machine job keeps a live ticket there, so they wait as
 before (scheduler.py, step 2).
+
+`kind` (optional, default `vertical-ad-render`): the job-resources.json row the turn asks the
+scheduler for. The Cenário 3D render (scene3d/render/queue.py) passes `blender-preview` or
+`blender-cycles` so its Blender jobs reserve the GPU; every older caller keeps the default and
+behaves as before. A kind missing from the table counts as the whole machine (scheduler.py).
 """
 from __future__ import annotations
 
@@ -25,7 +30,7 @@ from pathlib import Path
 import scheduler
 from jobqueue import LONG, SHORT, enqueue, fifo_turn, release, status  # noqa: F401  (re-exported, interface before F1.5)
 
-KIND = "vertical-ad-render"
+KIND = "vertical-ad-render"        # default kind of a turn; callers may pass another (module docstring)
 
 
 def queue_path() -> Path:
@@ -34,8 +39,9 @@ def queue_path() -> Path:
 
 
 def render_turn(description: str, priority: str = LONG, seniority_ns: int | None = None, poll: float = 2.0,
-                replaces: "scheduler.Seat | None" = None, stage: str | None = None, estimate_s: float | None = None):
-    return scheduler.machine_turn(KIND, description, priority=priority, seniority_ns=seniority_ns, poll=poll,
+                replaces: "scheduler.Seat | None" = None, stage: str | None = None, estimate_s: float | None = None,
+                kind: str = KIND):
+    return scheduler.machine_turn(kind, description, priority=priority, seniority_ns=seniority_ns, poll=poll,
                                   label="render_lock", replaces=replaces, stage=stage, estimate_s=estimate_s)
 
 
@@ -58,11 +64,13 @@ class BuildTurns:
 
     begin()/end() instead of one `with` per stage keeps run_build's stage dispatch unindented;
     used as a context manager, the object closes a turn or seat left open by an exception.
-    With description=None nothing is locked (direct run_build calls in tests)."""
+    With description=None nothing is locked (direct run_build calls in tests). `kind` is the
+    scheduler kind of every turn and seat of the build (module docstring)."""
 
     def __init__(self, description: str | None = None, priority: str = LONG, poll: float = 2.0,
-                 render_turns: int = 0):
+                 render_turns: int = 0, kind: str = KIND):
         self.description = description
+        self.kind = kind
         self.priority = priority
         self.poll = poll
         self.render_turns = render_turns
@@ -75,7 +83,7 @@ class BuildTurns:
         self._started = 0.0
 
     def _remaining_s(self) -> float | None:
-        per_stage = scheduler.history_estimate(scheduler.scheduler_dir(), KIND)
+        per_stage = scheduler.history_estimate(scheduler.scheduler_dir(), self.kind)
         left = max(1, self.render_turns - self._taken)
         return per_stage * left if per_stage is not None else None
 
@@ -86,7 +94,7 @@ class BuildTurns:
         if render and self.description is not None:
             seat, self._seat = self._seat, None   # machine_turn releases it once its ticket exists
             cm = render_turn(f"{self.description}: {stage}", self.priority, self.seniority_ns, self.poll,
-                             replaces=seat, stage=stage, estimate_s=self._remaining_s())
+                             replaces=seat, stage=stage, estimate_s=self._remaining_s(), kind=self.kind)
             turn = cm.__enter__()
             self._cm = cm
             self._taken += 1
@@ -107,7 +115,7 @@ class BuildTurns:
             return
         if exc_info[0] is None and self._taken < self.render_turns:
             # take the seat before the turn's ticket goes, so the build never leaves the queue
-            self._seat = scheduler.enqueue_seat(KIND, f"{self.description}: entre etapas", self.priority,
+            self._seat = scheduler.enqueue_seat(self.kind, f"{self.description}: entre etapas", self.priority,
                                                 self.seniority_ns, self._remaining_s())
         cm.__exit__(*exc_info)
 

@@ -1,0 +1,12 @@
+{
+ "document": "asset-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.asset_unknown",
+   "/rooms/0/props/2/asset"
+  ]
+ ]
+}

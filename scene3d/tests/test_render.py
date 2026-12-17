@@ -1,0 +1,312 @@
+"""The render command (scene3d.render) with a fake builder: frames and per-take chunks, the cache,
+ffprobe before promotion, cleanup of partial files, timeout, the queue and the comparison."""
+import copy
+import hashlib
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from scene3d.library.catalog import load_library
+from scene3d.render import encode, images, pipeline, queue
+from scene3d.render.__main__ import compare_manifests
+from scene3d.render.blender import Blender
+from scene3d.validate import registry as R
+
+from .conftest import FIXTURES, load_json
+
+FAKE = Path(__file__).with_name("fake_builder.py")
+PILOT = FIXTURES / "documents" / "valid" / "pilot-layer.json"
+THREE = FIXTURES / "documents" / "valid" / "three-rooms.json"
+EDIT = FIXTURES / "edit" / "edit.json"
+WORDS = FIXTURES / "edit" / "words.json"
+
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+                                  reason="FFmpeg e ffprobe no PATH")
+
+
+@pytest.fixture()
+def assets(tmp_path, context):
+    """The test catalog with real (fake-content) files on disk, so the input re-hash passes."""
+    raw = load_json(context["library_path"])
+    root = tmp_path / "assets"
+    for a in raw["assets"]:
+        for f in a["files"]:
+            data = f"bytes de {f['path']}".encode()
+            p = root / f["path"]
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+            f["sha256"] = hashlib.sha256(data).hexdigest()
+            f["bytes"] = len(data)
+    lib_path = tmp_path / "library.json"
+    lib_path.write_text(json.dumps(raw), encoding="utf-8")
+    return {"root": root, "library": load_library(lib_path)}
+
+
+def _fake(monkeypatch, mode="ok", count=None):
+    monkeypatch.setenv("FAKE_BUILDER_MODE", mode)
+    if count:
+        monkeypatch.setenv("FAKE_BUILDER_COUNT", str(count))
+    return Blender(prefix=[sys.executable, str(FAKE)], gpu="fake")
+
+
+def _req(assets, tmp_path, profile, **kw):
+    kw.setdefault("document", PILOT)
+    return pipeline.Request(profile=profile, out_dir=tmp_path / "out", words=WORDS, library=assets["library"],
+                            assets_root=assets["root"], log=lambda *_: None, **kw)
+
+
+def _sessions(count: Path) -> int:
+    return len(count.read_text(encoding="utf-8").splitlines()) if count.exists() else 0
+
+
+@needs_ffmpeg
+def test_frames_profile_png_hash_and_cache(tmp_path, assets, monkeypatch):
+    count = tmp_path / "count.txt"
+    blender = _fake(monkeypatch, count=count)
+    m = pipeline.render(_req(assets, tmp_path, "sketch", frames=[0, 39]), blender)
+    assert m["schema"] == "clipforge.scene3d-render-result" and m["profile"]["id"] == "N1"
+    assert [f["frame"] for f in m["frames"]] == [0, 39]
+    for f in m["frames"]:
+        assert Path(f["file"]).is_file() and not f["cached"]
+        assert f["pixelSha256"] == images.pixel_hash(Path(f["file"]))
+    assert (tmp_path / "out" / "pilot-layer-N1.json").is_file()
+    assert not (tmp_path / "out" / ".partial").exists(), "parciais apagados"
+    # second run: every frame from the cache, Blender not started
+    m2 = pipeline.render(_req(assets, tmp_path, "N1", frames=[0, 39, 40]), blender)
+    assert [f["cached"] for f in m2["frames"]] == [True, True, False]
+    assert _sessions(count) == 2
+    assert json.loads(count.read_text(encoding="utf-8").splitlines()[1])["frames"] == [40]
+    # a cache file that no longer matches its SHA-256 is rendered again, never trusted
+    key = m2["frames"][0]["key"]
+    (Path(pipeline.cache_root()) / "frames" / f"{key}.png").write_bytes(b"estragado")
+    m3 = pipeline.render(_req(assets, tmp_path, "N1", frames=[0]), blender)
+    assert m3["frames"][0]["cached"] is False and _sessions(count) == 3
+
+
+@needs_ffmpeg
+def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypatch, context):
+    """Three rooms (the card of the fixture switched to layer): one Blender session and one MP4
+    per take, joined by stream copy; a failure keeps the finished chunks, a rerun resumes."""
+    doc = copy.deepcopy(load_json(THREE))
+    for room in doc["rooms"]:
+        for person in room.get("cast", []):
+            person["mode"] = "layer"
+    p = tmp_path / "three.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    count = tmp_path / "count.txt"
+    _fake(monkeypatch, mode="fail-after:50", count=count)
+    with pytest.raises(pipeline.RenderError) as e:
+        pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"),
+                        Blender(prefix=[sys.executable, str(FAKE)]))
+    assert e.value.code == "builder.failed"
+    assert not (tmp_path / "out" / ".partial").exists()
+    assert not (tmp_path / "out" / "three-N2.mp4").exists()
+    chunks = sorted((Path(pipeline.cache_root()) / "chunks").glob("*.mp4"))
+    assert len(chunks) == 0 and not list((Path(pipeline.cache_root()) / "chunks").glob("*.partial*"))
+    monkeypatch.setenv("FAKE_BUILDER_MODE", "ok")
+    m = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"),
+                        Blender(prefix=[sys.executable, str(FAKE)]))
+    total = load_json(FIXTURES / "documents" / "valid" / "three-rooms.expected.json")["resolved"]["totalFrames"]
+    assert m["frames"] == total and len(m["chunks"]) == 3
+    assert [c["range"] for c in m["chunks"]] == [[0, 96], [96, 141], [141, 261]]
+    info = encode.probe(Path(m["mp4"]))
+    assert encode.probe_mismatches(info, 540, 960, total) == []
+    assert m["sha256"] == images.file_hash(Path(m["mp4"]))
+    # rerun: all chunks from the cache, no Blender
+    before = _sessions(count)
+    m2 = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"),
+                         Blender(prefix=[sys.executable, str(FAKE)]))
+    assert _sessions(count) == before and all(c["cached"] for c in m2["chunks"])
+    assert [c["sha256"] for c in m2["chunks"]] == [c["sha256"] for c in m["chunks"]]
+
+
+@needs_ffmpeg
+def test_failed_chunk_keeps_the_finished_ones(tmp_path, assets, monkeypatch):
+    doc = copy.deepcopy(load_json(THREE))
+    for room in doc["rooms"]:
+        for person in room.get("cast", []):
+            person["mode"] = "layer"
+    p = tmp_path / "three.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    blender = Blender(prefix=[sys.executable, str(FAKE)])
+    monkeypatch.setenv("FAKE_BUILDER_MODE", "ok")
+    pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", range_=[0, 96]), blender)
+    count = tmp_path / "count.txt"
+    monkeypatch.setenv("FAKE_BUILDER_COUNT", str(count))
+    m = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"), blender)
+    assert [c["cached"] for c in m["chunks"]] == [True, False, False]
+    assert _sessions(count) == 2
+
+
+def test_timeout_kills_the_builder(tmp_path, assets, monkeypatch):
+    blender = _fake(monkeypatch, mode="hang")
+    with pytest.raises(pipeline.RenderError) as e:
+        pipeline.render(_req(assets, tmp_path, "N1", frames=[0], timeout=2.0), blender)
+    assert e.value.code == "render.timeout"
+    assert not (tmp_path / "out" / ".partial").exists()
+
+
+def test_builder_output_is_checked(tmp_path, assets, monkeypatch):
+    blender = _fake(monkeypatch, mode="wrong-frames")
+    with pytest.raises(pipeline.RenderError) as e:
+        pipeline.render(_req(assets, tmp_path, "N1", frames=[0, 39]), blender)
+    assert e.value.code == "builder.frames_mismatch"
+
+
+def test_card_mode_is_refused_before_the_queue(tmp_path, assets, monkeypatch):
+    blender = _fake(monkeypatch)
+    with pytest.raises(pipeline.RenderError) as e:
+        pipeline.render(_req(assets, tmp_path, "N1", document=THREE, frames=[0]), blender)
+    assert e.value.code == "cast.mode_not_available"
+
+
+class _FakeLock:
+    SHORT, LONG = "short", "long"
+
+    def __init__(self):
+        self.calls = []
+
+    def render_turn(self, description, priority, kind):
+        from contextlib import contextmanager
+        calls = self.calls
+
+        @contextmanager
+        def cm():
+            calls.append(("turn", priority, description, kind))
+            yield None
+        return cm()
+
+    def BuildTurns(self, description, priority, render_turns, kind):
+        calls = self.calls
+
+        class T:
+            stages = []
+
+            def begin(self, stage, render):
+                calls.append(("begin", priority, stage, render_turns, kind))
+
+            def end(self, exc=(None, None, None)):
+                if calls and calls[-1][0] == "begin":
+                    T.stages.append({"queueS": 0.0})
+                    calls.append(("end",))
+
+            def close(self):
+                calls.append(("close",))
+        return T()
+
+
+@needs_ffmpeg
+def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
+    lock = _FakeLock()
+    monkeypatch.setattr(queue, "render_lock", lambda: lock)
+    doc = copy.deepcopy(load_json(THREE))
+    for room in doc["rooms"]:
+        for person in room.get("cast", []):
+            person["mode"] = "layer"
+    p = tmp_path / "three.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    blender = _fake(monkeypatch)
+    pipeline.render(_req(assets, tmp_path, "N1", frames=[0]), blender)
+    assert lock.calls == [("turn", "short", "scene3d N1 pilot-layer", "blender-preview")]
+    lock.calls.clear()
+    pipeline.render(_req(assets, tmp_path, "N6", document=p, edit=EDIT, encoder="libx264"), blender)
+    begins = [c for c in lock.calls if c[0] == "begin"]
+    # the room without speech has no take: its chunk is named by the room
+    assert [b[2] for b in begins] == ["take R1", "take corredor", "take R2"]
+    assert all(b[1] == "long" and b[3] == 3 and b[4] == "blender-preview" for b in begins)   # N6: EEVEE
+    assert lock.calls[-1] == ("close",)
+    # cached work never waits in the queue
+    lock.calls.clear()
+    pipeline.render(_req(assets, tmp_path, "N6", document=p, edit=EDIT, encoder="libx264"), blender)
+    assert [c for c in lock.calls if c[0] in ("begin", "turn")] == []
+
+
+def test_real_render_lock_interface_in_private_folders(tmp_path, assets, monkeypatch):
+    """The public interface of render_lock.py, as it is today, admits a preview and a long render
+    (private queue folders from conftest)."""
+    rl = queue.render_lock()
+    assert {"render_turn", "BuildTurns", "SHORT", "LONG"} <= set(dir(rl))
+    with queue.short_turn("scene3d teste curto", "blender-preview") as turn:
+        assert turn.kind == "blender-preview"
+    turns = queue.LongTurns("scene3d teste longo", 2, "blender-cycles")
+    for stage in ("take A", "take B"):
+        with turns.chunk(stage):
+            pass
+    turns.close()
+    assert len(turns.waits) == 2
+    import scheduler
+    rows = [json.loads(line) for line in (scheduler.scheduler_dir() / "history.jsonl").read_text(
+        encoding="utf-8").splitlines() if line.strip()]
+    assert [r["kind"] for r in rows if r["event"] == "end"] == ["blender-preview", "blender-cycles", "blender-cycles"]
+
+
+def test_scheduler_kind_per_profile():
+    """Workbench/EEVEE (N1, N2, N3, N6) as blender-preview, Cycles (N4, N5, N7) as blender-cycles;
+    both rows exist in the scheduler's job-resources.json and reserve the GPU."""
+    got = {pid: queue.kind_for(spec) for pid, spec in R.PROFILES.items() if spec["engine"]}
+    assert got == {"N1": "blender-preview", "N2": "blender-preview", "N3": "blender-preview",
+                   "N6": "blender-preview", "N4": "blender-cycles", "N5": "blender-cycles", "N7": "blender-cycles"}
+    queue.render_lock()
+    import scheduler
+    table = scheduler.load_table()
+    assert all(table[k]["gpu"] for k in set(got.values()))
+
+
+def test_encode_arguments_follow_the_animation_engine():
+    args = encode.sequence_args(Path("C:/f"), 96, 45, "delivery", "h264_amf", 6, Path("C:/o.mp4"))
+    s = " ".join(args)
+    assert "-start_number 96" in s and "-frames:v 45" in s and "-threads 6" in s
+    assert "-c:v h264_amf -usage transcoding -quality quality -rc vbr_peak -b:v 14M -maxrate 16M -bufsize 32M" in s
+    assert encode.COLOR_FILTER in args and "-an" in args
+    assert encode.codec_args("draft", "libx264")[:2] == ["-c:v", "libx264"]
+    with pytest.raises(ValueError):
+        encode.concat_list(["a b.mp4"])
+
+
+def test_probe_mismatches():
+    good = {"videoStreams": 1, "audioStreams": 0, "codec": "h264", "width": 540, "height": 960, "pixFmt": "yuv420p",
+            "rFrameRate": 30.0, "avgFrameRate": 30.0, "frames": 96, "colorSpace": "bt709", "colorPrimaries": "bt709",
+            "colorTransfer": "bt709", "colorRange": "tv", "duration": 3.2}
+    assert encode.probe_mismatches(good, 540, 960, 96) == []
+    bad = {**good, "frames": 95, "audioStreams": 1, "colorRange": "pc"}
+    assert len(encode.probe_mismatches(bad, 540, 960, 96)) == 3
+
+
+def test_timeouts_follow_f0_numbers():
+    assert pipeline.timeout_for("cycles", 240) == pytest.approx((R.SESSION_SECONDS + 240 * 6.2) * R.TIMEOUT_FACTOR)
+    assert pipeline.timeout_for("workbench", 6) < 120
+
+
+def test_chunk_key():
+    prof = {"id": "N7", "engine": "cycles", "samples": 64, "threads": 6, "width": 1080, "height": 1920}
+    k = pipeline.chunk_key("a" * 64, prof, 0, 96, "h264_amf", "delivery")
+    assert k == pipeline.chunk_key("a" * 64, {**prof, "range": [0, 5]}, 0, 96, "h264_amf", "delivery")
+    assert k != pipeline.chunk_key("a" * 64, prof, 0, 96, "libx264", "delivery")
+    assert k != pipeline.chunk_key("a" * 64, {**prof, "threads": 12}, 0, 96, "h264_amf", "delivery")
+
+
+@needs_ffmpeg
+def test_compare_exact_and_tolerance(tmp_path):
+    sys.path.insert(0, str(FAKE.parent))
+    from fake_builder import png
+    a, b, c, d = (tmp_path / f"{n}.png" for n in "abcd")
+    png(a, 64, 32, (100, 100, 100))
+    png(b, 64, 32, (100, 100, 100))
+    png(c, 64, 32, (101, 100, 100))     # every pixel 1 level off: share 100% > 8%
+    png(d, 64, 32, (140, 100, 100))
+    assert images.compare(a, b, "exact")["ok"]
+    assert not images.compare(a, c, "exact")["ok"]
+    res = images.compare(a, c, "tolerance")
+    assert res["maxLevel"] == 1 and res["pixelShare"] == 1.0 and not res["ok"]
+    assert images.compare(a, b, "tolerance")["ok"]
+    assert not images.compare(a, d, "tolerance")["ok"]
+    # the CLI compare reads two manifests of the same frames profile
+    ma = {"profile": {"id": "N3"}, "frames": [{"frame": 0, "file": str(a)}]}
+    mb = {"profile": {"id": "N3"}, "frames": [{"frame": 0, "file": str(b)}]}
+    pa, pb = tmp_path / "a.json", tmp_path / "b.json"
+    pa.write_text(json.dumps(ma), encoding="utf-8")
+    pb.write_text(json.dumps(mb), encoding="utf-8")
+    assert compare_manifests(pa, pb)["ok"]

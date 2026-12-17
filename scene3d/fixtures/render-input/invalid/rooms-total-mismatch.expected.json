@@ -1,0 +1,16 @@
+{
+ "input": "rooms-total-mismatch.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "timing.total_mismatch",
+   "/totalFrames"
+  ],
+  [
+   "error",
+   "timing.total_mismatch",
+   "/takes"
+  ]
+ ]
+}

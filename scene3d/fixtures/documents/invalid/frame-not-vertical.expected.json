@@ -1,0 +1,12 @@
+{
+ "document": "frame-not-vertical.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.invalid",
+   "/frame/width"
+  ]
+ ]
+}

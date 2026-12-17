@@ -1,0 +1,12 @@
+{
+ "document": "rig-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.rig_unknown",
+   "/camera/rig"
+  ]
+ ]
+}

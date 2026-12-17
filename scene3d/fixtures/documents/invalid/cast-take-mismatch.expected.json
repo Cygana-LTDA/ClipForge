@@ -1,0 +1,12 @@
+{
+ "document": "cast-take-mismatch.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "cast.take_mismatch",
+   "/rooms/2/cast/0/take"
+  ]
+ ]
+}

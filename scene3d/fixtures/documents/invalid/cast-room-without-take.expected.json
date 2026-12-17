@@ -1,0 +1,12 @@
+{
+ "document": "cast-room-without-take.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "cast.room_without_take",
+   "/rooms/1/cast/0/take"
+  ]
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "document": "event-take-mismatch.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "event.take_mismatch",
+   "/rooms/0/events/0/at/take"
+  ]
+ ]
+}

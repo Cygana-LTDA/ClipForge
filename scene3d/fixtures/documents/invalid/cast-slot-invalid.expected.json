@@ -1,0 +1,12 @@
+{
+ "document": "cast-slot-invalid.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "id.invalid",
+   "/rooms/0/cast/0/slot"
+  ]
+ ]
+}

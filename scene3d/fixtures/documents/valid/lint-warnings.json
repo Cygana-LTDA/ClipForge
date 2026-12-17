@@ -1,0 +1,77 @@
+{
+ "schema": "clipforge.scene3d-document",
+ "version": 1,
+ "brand": "pixel",
+ "title": "Fixture do lint N0 (avisos esperados)",
+ "frame": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "timing": {
+  "edit": "../../edit/edit.json",
+  "takes": [
+   "R1"
+  ]
+ },
+ "look": {
+  "preset": "sala-servidor-fria",
+  "seed": 7
+ },
+ "camera": {
+  "rig": "static",
+  "height": 1.0,
+  "focal": 26,
+  "distance": 0.5
+ },
+ "rooms": [
+  {
+   "id": "palco",
+   "kit": "sala-servidor",
+   "size": [
+    6.0,
+    4.0,
+    3.0
+   ],
+   "take": "R1",
+   "lights": [
+    {
+     "preset": "teto-fluorescente"
+    }
+   ],
+   "cast": [
+    {
+     "slot": "alto",
+     "take": "R1",
+     "mode": "layer",
+     "mark": [
+      0.0,
+      0.0,
+      -0.6
+     ]
+    },
+    {
+     "slot": "fora",
+     "take": "R1",
+     "mode": "layer",
+     "mark": [
+      1.4,
+      0.0,
+      -0.3
+     ]
+    },
+    {
+     "slot": "baixo",
+     "take": "R1",
+     "mode": "layer",
+     "mark": [
+      -0.3,
+      0.0,
+      -0.6
+     ],
+     "height": 1.0
+    }
+   ]
+  }
+ ]
+}

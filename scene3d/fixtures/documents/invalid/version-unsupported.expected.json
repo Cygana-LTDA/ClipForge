@@ -1,0 +1,12 @@
+{
+ "document": "version-unsupported.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "version.unsupported",
+   "/version"
+  ]
+ ]
+}

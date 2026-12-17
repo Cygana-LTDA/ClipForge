@@ -1,0 +1,11 @@
+{
+ "input": "schema-mismatch.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "schema.mismatch",
+   "/schema"
+  ]
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "document": "timing-room-misaligned.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "timing.room_misaligned",
+   "/rooms/0"
+  ],
+  [
+   "error",
+   "timing.room_misaligned",
+   "/rooms/2"
+  ]
+ ]
+}

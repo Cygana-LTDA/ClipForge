@@ -1,0 +1,12 @@
+{
+ "document": "timing-takes-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.take_unknown",
+   "/timing/takes/1"
+  ]
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "input": "output-relative.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.invalid",
+   "/output/dir"
+  ]
+ ]
+}

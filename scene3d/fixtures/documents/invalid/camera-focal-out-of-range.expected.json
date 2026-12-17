@@ -1,0 +1,12 @@
+{
+ "document": "camera-focal-out-of-range.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.out_of_range",
+   "/camera/focal"
+  ]
+ ]
+}

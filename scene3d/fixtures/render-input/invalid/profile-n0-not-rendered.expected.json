@@ -1,0 +1,11 @@
+{
+ "input": "profile-n0-not-rendered.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "profile.not_rendered",
+   "/profile/id"
+  ]
+ ]
+}

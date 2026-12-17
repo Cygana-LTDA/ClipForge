@@ -1,0 +1,63 @@
+# Cenário 3D (`scene3d/`)
+
+Salas 3D montadas por código no Blender, com a pessoa filmada de verdade por cima
+(modo camada) ou dentro da cena (modo cartão). O plano completo está em
+`docs/modulo-cenario-3d.md`; os contratos, em `docs/index.html`.
+
+Tudo fora de `builder/` e de `bench/` (F0) é Python puro e roda sem o Blender,
+também nos notebooks. O render (`render/` chamando o `builder/`) só roda no desktop
+com a RX 9060 XT.
+
+| Pasta | O que tem |
+|---|---|
+| `validate/` | Contratos `clipforge.scene3d-document` v1 e `clipforge.scene3d-render-input` v1, leitura do `edit.json` do anúncio, hash do take e chave de cache. `registry.py` lista kits, rigs, presets, ações, perfis N0–N7 e as versões fixadas. |
+| `library/` | `library.json` (`clipforge.scene3d-library` v1): assets CC0 com licença, origem, autor, URL e SHA-256 de cada arquivo, a escala e o tamanho de cada modelo, o `tile` de cada material, os encaixes e o orçamento de memória de vídeo (equivalentes 2k e triângulos). |
+| `builder/` | Construtor `bpy` (roda dentro do Blender): kits `sala-servidor` e `escritorio-pequeno` com sujeira e sinais de uso, props do catálogo, presets de luz e eventos, looks, câmera parada e os três motores (Workbench, EEVEE, Cycles HIP). |
+| `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo. |
+| `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal) e lint geométrico N0 em todos os quadros. |
+| `preview/` | Escolha determinística dos quadros das pranchas, com o motivo de cada quadro. |
+| `fixtures/` | Documentos e inputs válidos e inválidos (um por regra), `edit.json` e `words.json` fictícios, catálogo de teste e casos das pranchas. Veja `fixtures/README.md`. |
+| `tests/` | pytest. O render real fica atrás de `CLIPFORGE_SCENE3D_E2E=1`. |
+
+## Comandos (da raiz do repositório)
+
+```powershell
+# assets: só confere presença e SHA-256; --download baixa o que falta (download explícito)
+& .venv/Scripts/python.exe -m scene3d.library fetch
+& .venv/Scripts/python.exe -m scene3d.library fetch --download
+
+# documento de cena e N0 (lista de checagens e quadros das pranchas)
+& .venv/Scripts/python.exe -m scene3d.validate document cena/scene.json
+& .venv/Scripts/python.exe -m scene3d.lint cena/scene.json --words <work>/words.json
+
+# input do construtor para um perfil (nunca baixa nada; recusa asset ausente ou divergente)
+& .venv/Scripts/python.exe -m scene3d.validate plan cena/scene.json --profile N3 --frames 0,45 `
+    --out-dir <pasta> --words <work>/words.json --write cena/input-N3.json
+
+# render (desktop): prévia em PNG ou MP4 por take, com hash
+& .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --words <work>/words.json `
+    --profile N3 --frames 0,40 --out <pasta>
+& .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N7 --out <pasta>
+& .venv/Scripts/python.exe -m scene3d.render compare <a>.json <b>.json   # determinismo
+
+& .venv/Scripts/python.exe -m pytest scene3d
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+```
+
+O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):
+prévias (N1–N5) como trabalho curto e o rascunho completo e a entrega (N6, N7) com uma
+vez por take. O cache de quadros e de pedaços fica em
+`%USERPROFILE%\.cache\clipforge\scene3d-cache\` (ou `CLIPFORGE_SCENE3D_CACHE`); a chave
+inclui o hash do take, o perfil e as versões do Blender e do construtor. Quem muda o que o
+construtor desenha sobe o `BUILDER_VERSION` em `validate/registry.py`, ou o cache devolve
+quadros antigos.
+
+Os assets ficam em `%USERPROFILE%\.cache\clipforge\scene3d-assets\` (ou
+`CLIPFORGE_SCENE3D_ASSETS`), fora do repositório. Só entra asset com licença
+aceita: por decisão do usuário, só CC0 por enquanto (`library/catalog.py`).
+
+Os números vêm da F0 (`skills/clipforge-scene3d/references/benchmarks.md`): amostras,
+threads e motores dos perfis, o orçamento por sala (64 equivalentes 2k e 4 M de
+triângulos para erro, 48 e 3 M para aviso) e a tolerância de determinismo (até 2
+níveis, até 8% dos pixels, PSNR ≥ 60 dB), estes dois decididos pelo usuário em
+16/12/2026 (`validate/registry.py`).

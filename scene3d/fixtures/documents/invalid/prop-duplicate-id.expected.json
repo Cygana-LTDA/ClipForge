@@ -1,0 +1,12 @@
+{
+ "document": "prop-duplicate-id.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "id.duplicate",
+   "/rooms/0/props/3/asset"
+  ]
+ ]
+}

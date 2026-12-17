@@ -1,0 +1,30 @@
+# Fixtures dos contratos do Cenário 3D
+
+Dados fictícios: nenhum bruto, transcrição ou recorte real do usuário. Não altere
+uma fixture para um teste passar: mude a especificação, depois as fixtures e o
+validador juntos.
+
+| Caminho | Conteúdo |
+|---|---|
+| `context.json` | Contexto dos documentos: `edit`, `words` e `library`, relativos a este arquivo. Formato do harness, não contrato. |
+| `edit/edit.json` | `clipforge.vertical-ad-edit` v2 mínimo, que o `adlib.load_edit` aceita: R1 com fala (96 quadros, 7 palavras, imagem de uma fonte `screen` e a pessoa em camada), B1 sem fala (`audio: mute`, 45 quadros) e R2 com fala (120 quadros, legenda em y 1300). Abertura de 0,5 s (15 quadros). |
+| `edit/words.json` | `words.json` do build do anúncio para o `edit.json` acima (tempos da saída), para os eventos presos à palavra. |
+| `library/library.json` | Catálogo de teste (`clipforge.scene3d-library` v1). Arquivos e hashes fictícios. Tem um asset CC BY (`test_monitor_ccby`), um rack com 19 encaixes, um asset acima do limite de memória de vídeo (`test_heavy`) e um perto dele (`test_big`, para o aviso). |
+| `e2e/sala-servidor.json` | Cena do render real (`CLIPFORGE_SCENE3D_E2E=1`): kit `sala-servidor` com os 6 assets CC0 reais do catálogo do repositório, uma luz de teto que pisca na palavra 3 de R1 e a pessoa em camada. Usa o `edit.json` e o `words.json` deste diretório. |
+| `documents/valid/` | Documentos válidos. O `*.expected.json` traz a resolução esperada (`resolved`) e os avisos do lint N0 (`lint`: código, sala, pessoa, primeiro e último quadro, zona). |
+| `documents/invalid/` | Um documento por regra. O `*.expected.json` traz os erros esperados. `json-invalid`, `json-duplicate-key` e `number-not-finite` dependem do texto bruto. |
+| `render-input/valid/` | Inputs do construtor (com o `library` e o papel de cada arquivo) (`clipforge.scene3d-render-input` v1) gerados dos documentos válidos, com caminhos absolutos fictícios: N3 (quadros), N4 (quadros de prova) e N7 (intervalo). |
+| `render-input/invalid/` | Um input por regra, com `*.expected.json`. |
+| `boards/cases.json` | Casos da escolha de quadros das pranchas: entrada, quadros por prancha com os motivos e a prancha da peça. |
+
+## Como o harness roda um documento
+
+1. Leia o `*.expected.json`; `document` é relativo a ele e `context` aponta para
+   `context.json`.
+2. Leia o documento como **texto UTF-8** e valide com o `edit.json`, o
+   `words.json` e o catálogo do contexto.
+3. Compare `issues` como **conjunto** de trios `(severity, code, path)`. A ordem e
+   a mensagem não entram, mas a mensagem precisa existir. Erro a mais é falha.
+4. `valid` é igual a «nenhuma issue com `severity: "error"`».
+5. Nos válidos, compare `resolved` (quadros, salas, assets, memória de vídeo
+   estimada e eventos em quadros) e os achados do lint N0.

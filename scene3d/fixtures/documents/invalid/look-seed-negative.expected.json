@@ -1,0 +1,12 @@
+{
+ "document": "look-seed-negative.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.out_of_range",
+   "/look/seed"
+  ]
+ ]
+}

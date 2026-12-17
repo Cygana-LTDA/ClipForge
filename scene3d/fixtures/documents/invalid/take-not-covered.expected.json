@@ -1,0 +1,12 @@
+{
+ "document": "take-not-covered.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "room.take_not_covered",
+   "/rooms/0/take"
+  ]
+ ]
+}

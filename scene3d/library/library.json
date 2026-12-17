@@ -1,0 +1,438 @@
+{
+  "schema": "clipforge.scene3d-library",
+  "version": 1,
+  "assets": [
+    {
+      "id": "metal_office_desk",
+      "kind": "model",
+      "title": "Metal Office Desk",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/metal_office_desk"
+      },
+      "authors": [
+        "Ulan Cabanilla"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/metal_office_desk/2k/metal_office_desk_2k.gltf",
+          "role": "gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/metal_office_desk/metal_office_desk_2k.gltf",
+          "bytes": 13510,
+          "sha256": "4323f2e6cae9abb82146449b45445ee9446068c5a9b2ca23e018503b3b0af035"
+        },
+        {
+          "path": "polyhaven/metal_office_desk/2k/metal_office_desk.bin",
+          "role": "geometry",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/metal_office_desk/metal_office_desk.bin",
+          "bytes": 229700,
+          "sha256": "65b558f41a75ad4822e31cc2a97eb34ed359199279a6bfbd650deb27cef78767"
+        },
+        {
+          "path": "polyhaven/metal_office_desk/2k/textures/metal_office_desk_arm_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/metal_office_desk/metal_office_desk_arm_2k.jpg",
+          "bytes": 2724325,
+          "sha256": "23c94b99aec8c9b105ff4d843ac41f229b0effb97abe921f0f8b506ccfd76952"
+        },
+        {
+          "path": "polyhaven/metal_office_desk/2k/textures/metal_office_desk_diff_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/metal_office_desk/metal_office_desk_diff_2k.jpg",
+          "bytes": 1787420,
+          "sha256": "3f5854edc8a7979ed4576b914c184bda64d7e6ee9969357738703be49118da30"
+        },
+        {
+          "path": "polyhaven/metal_office_desk/2k/textures/metal_office_desk_nor_gl_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/metal_office_desk/metal_office_desk_nor_gl_2k.jpg",
+          "bytes": 490814,
+          "sha256": "25392e7682c43ca07abbbbe717388b9e6d40bbca663836916204f99ac0378d34"
+        }
+      ],
+      "scale": 1.0,
+      "size": [
+        2.0,
+        0.947,
+        0.788
+      ],
+      "budget": {
+        "texture2k": 3.0,
+        "triangles": 6898
+      },
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 2k; conferido pelo SHA-256."
+    },
+    {
+      "id": "steel_frame_shelves_01",
+      "kind": "model",
+      "title": "Steel Frame Shelves 01",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/steel_frame_shelves_01"
+      },
+      "authors": [
+        "James Ray Cock"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/steel_frame_shelves_01/2k/steel_frame_shelves_01_2k.gltf",
+          "role": "gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/steel_frame_shelves_01/steel_frame_shelves_01_2k.gltf",
+          "bytes": 2766,
+          "sha256": "42c992b86966deace163e701fb45df82743d42716eefbedb533e550bcc879b6b"
+        },
+        {
+          "path": "polyhaven/steel_frame_shelves_01/2k/steel_frame_shelves_01.bin",
+          "role": "geometry",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/steel_frame_shelves_01/steel_frame_shelves_01.bin",
+          "bytes": 142312,
+          "sha256": "306d7e72d12a5d3047b8a189f8d0add51075eaf7f51f935286fda4e1c16dd066"
+        },
+        {
+          "path": "polyhaven/steel_frame_shelves_01/2k/textures/steel_frame_shelves_01_arm_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/steel_frame_shelves_01/steel_frame_shelves_01_arm_2k.jpg",
+          "bytes": 2393901,
+          "sha256": "6aeca77df7c022bec768212cba95011ce4fc67555c5e039e22542db171492a4f"
+        },
+        {
+          "path": "polyhaven/steel_frame_shelves_01/2k/textures/steel_frame_shelves_01_diff_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/steel_frame_shelves_01/steel_frame_shelves_01_diff_2k.jpg",
+          "bytes": 1679686,
+          "sha256": "f13b689662757c99dce62503fa98baa54d5c8aec1597fce1ab7c5b8d5a77f721"
+        },
+        {
+          "path": "polyhaven/steel_frame_shelves_01/2k/textures/steel_frame_shelves_01_nor_gl_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/steel_frame_shelves_01/steel_frame_shelves_01_nor_gl_2k.jpg",
+          "bytes": 1350248,
+          "sha256": "bb5db1bdc40938b7f949d773ffdf4c7d2d8319b285ab291173676114ddb91c7b"
+        }
+      ],
+      "scale": 0.1,
+      "size": [
+        1.097,
+        0.502,
+        2.141
+      ],
+      "slots": {
+        "count": 5,
+        "first": [
+          0.0,
+          0.113,
+          0.0
+        ],
+        "step": [
+          0.0,
+          0.5065,
+          0.0
+        ]
+      },
+      "budget": {
+        "texture2k": 3.0,
+        "triangles": 4348
+      },
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 2k; conferido pelo SHA-256. O glTF vem 10 vezes maior (11 x 21,4 x 5 unidades para uma estante de ~2,1 m, F0): escala 0,1. Os 5 encaixes são as tábuas (topo a 0,113 m e passo de 0,5065 m), medidos nos vértices do glTF já na escala."
+    },
+    {
+      "id": "power_box_01",
+      "kind": "model",
+      "title": "Power Box 01",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/power_box_01"
+      },
+      "authors": [
+        "Rico Cilliers",
+        "Yann Kervran"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/power_box_01/2k/power_box_01_2k.gltf",
+          "role": "gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/power_box_01/power_box_01_2k.gltf",
+          "bytes": 4417,
+          "sha256": "c440e5e7f51cb148a5eb8d00f4d973f806817434a675168110cd2bb9cb0a7060"
+        },
+        {
+          "path": "polyhaven/power_box_01/2k/power_box_01.bin",
+          "role": "geometry",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/power_box_01/power_box_01.bin",
+          "bytes": 782096,
+          "sha256": "b46efdf668ec2d4e04ff51604b5f1486caf20df632f442aab62601718058db05"
+        },
+        {
+          "path": "polyhaven/power_box_01/2k/textures/power_box_01_arm_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/power_box_01/power_box_01_arm_2k.jpg",
+          "bytes": 3011906,
+          "sha256": "792a1e04f9ab4740cbde8a70c1b720f4e411afc42d1359b24ab6602ef52d1c33"
+        },
+        {
+          "path": "polyhaven/power_box_01/2k/textures/power_box_01_diff_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/power_box_01/power_box_01_diff_2k.jpg",
+          "bytes": 1883678,
+          "sha256": "045f04100a6a95bf6d43ea0989545b52008c84dd1d1d238ad0d7fa89789f8d0b"
+        },
+        {
+          "path": "polyhaven/power_box_01/2k/textures/power_box_01_nor_gl_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/power_box_01/power_box_01_nor_gl_2k.jpg",
+          "bytes": 2733825,
+          "sha256": "fff3e5b9037375226c10e7625b2d7735029cdae4d926ddc90567e02de61420e0"
+        }
+      ],
+      "scale": 1.0,
+      "size": [
+        0.463,
+        0.402,
+        0.503
+      ],
+      "budget": {
+        "texture2k": 3.0,
+        "triangles": 21272
+      },
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 2k; conferido pelo SHA-256."
+    },
+    {
+      "id": "mounted_fluorescent_lights",
+      "kind": "model",
+      "title": "Mounted Fluorescent Lights",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/mounted_fluorescent_lights"
+      },
+      "authors": [
+        "Ulan Cabanilla"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/mounted_fluorescent_lights/2k/mounted_fluorescent_lights_2k.gltf",
+          "role": "gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/mounted_fluorescent_lights/mounted_fluorescent_lights_2k.gltf",
+          "bytes": 21071,
+          "sha256": "4b103d87a23069802d033cdbafd16356715bdb42494c23f608f2f19d01dcb3ca"
+        },
+        {
+          "path": "polyhaven/mounted_fluorescent_lights/2k/mounted_fluorescent_lights.bin",
+          "role": "geometry",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/mounted_fluorescent_lights/mounted_fluorescent_lights.bin",
+          "bytes": 551720,
+          "sha256": "587851c1b4e09e4cf3438f3d8bb084d4591f6be3a7bb1b4324b84af97b3c5f03"
+        },
+        {
+          "path": "polyhaven/mounted_fluorescent_lights/2k/textures/mounted_fluorescent_lights_arm_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/mounted_fluorescent_lights/mounted_fluorescent_lights_arm_2k.jpg",
+          "bytes": 2442201,
+          "sha256": "521e6afd5297234f4a23ea9c61506745c9b7c74f06510857636e863dd2ed7d32"
+        },
+        {
+          "path": "polyhaven/mounted_fluorescent_lights/2k/textures/mounted_fluorescent_lights_diff_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/mounted_fluorescent_lights/mounted_fluorescent_lights_diff_2k.jpg",
+          "bytes": 1176268,
+          "sha256": "b519a5b02cf7b220dff62b50862e98f5cfa15483158ca09845a75f73f828cfcd"
+        },
+        {
+          "path": "polyhaven/mounted_fluorescent_lights/2k/textures/mounted_fluorescent_lights_emission_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/mounted_fluorescent_lights/mounted_fluorescent_lights_emission_2k.jpg",
+          "bytes": 204959,
+          "sha256": "8f19530ed341bd219f87d4561b5575bb78cc879eac5390b7b95d86605862ebb4"
+        },
+        {
+          "path": "polyhaven/mounted_fluorescent_lights/2k/textures/mounted_fluorescent_lights_nor_gl_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/mounted_fluorescent_lights/mounted_fluorescent_lights_nor_gl_2k.jpg",
+          "bytes": 772169,
+          "sha256": "e64a97826f538b4136bcf37851b85e75d6864c3e3f1cc195bb2b93e200def731"
+        }
+      ],
+      "scale": 1.0,
+      "size": [
+        0.912,
+        0.645,
+        0.035
+      ],
+      "budget": {
+        "texture2k": 4.0,
+        "triangles": 17820
+      },
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 2k; conferido pelo SHA-256. O glTF traz sete luminárias diferentes lado a lado (nós a a g), e o prop entra com o conjunto inteiro; a luz do teto vem do preset de luz, não deste modelo."
+    },
+    {
+      "id": "concrete_floor_worn_001",
+      "kind": "material",
+      "title": "Concrete Floor Worn 001",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/concrete_floor_worn_001"
+      },
+      "authors": [
+        "Dimitrios Savva",
+        "Rico Cilliers"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/concrete_floor_worn_001/2k/concrete_floor_worn_001_2k.blend",
+          "role": "blend",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/blend/2k/concrete_floor_worn_001/concrete_floor_worn_001_2k.blend",
+          "bytes": 280414,
+          "sha256": "6bb501844edfc58b922b5198aed93202f478ef15b98e7092de786463eb56c34d"
+        },
+        {
+          "path": "polyhaven/concrete_floor_worn_001/2k/textures/concrete_floor_worn_001_diff_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_diff_2k.jpg",
+          "bytes": 482906,
+          "sha256": "e29b45cdcd6d02fae3c087c456196ffa750779a9b62e7071aa3831dc322a0cc4"
+        },
+        {
+          "path": "polyhaven/concrete_floor_worn_001/2k/textures/concrete_floor_worn_001_disp_2k.png",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_floor_worn_001/concrete_floor_worn_001_disp_2k.png",
+          "bytes": 9906565,
+          "sha256": "31d3d4c9d339b5773a6872813e1cbdf793d21e6e4ad72aeb45c05a45a915ce4c"
+        },
+        {
+          "path": "polyhaven/concrete_floor_worn_001/2k/textures/concrete_floor_worn_001_nor_gl_2k.exr",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_2k.exr",
+          "bytes": 8085716,
+          "sha256": "12401cad0edd647e387952b12f439e84890843f15eadf13f470ca63083a34ae3"
+        },
+        {
+          "path": "polyhaven/concrete_floor_worn_001/2k/textures/concrete_floor_worn_001_rough_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_rough_2k.jpg",
+          "bytes": 735249,
+          "sha256": "b904992f0d75da2c41edf832bbb838622cca076f48f7913065a152c3b640690e"
+        }
+      ],
+      "tile": 2.0,
+      "budget": {
+        "texture2k": 10.0,
+        "triangles": 0
+      },
+      "notes": "O 'tile' de 2 m por repetição é o da sala de teste da F0, conferido no olho; a Poly Haven não grava o tamanho no .blend."
+    },
+    {
+      "id": "painted_plaster_wall",
+      "kind": "material",
+      "title": "Painted Plaster Wall",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/painted_plaster_wall"
+      },
+      "authors": [
+        "Amal Kumar"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/painted_plaster_wall/2k/painted_plaster_wall_2k.blend",
+          "role": "blend",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/blend/2k/painted_plaster_wall/painted_plaster_wall_2k.blend",
+          "bytes": 216331,
+          "sha256": "42907fac149e665b12948e57fc4eef2d09781c9174a0a8dc995cacdb1025e95e"
+        },
+        {
+          "path": "polyhaven/painted_plaster_wall/2k/textures/painted_plaster_wall_diff_2k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_diff_2k.jpg",
+          "bytes": 3132937,
+          "sha256": "6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be"
+        },
+        {
+          "path": "polyhaven/painted_plaster_wall/2k/textures/painted_plaster_wall_disp_2k.png",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/painted_plaster_wall/painted_plaster_wall_disp_2k.png",
+          "bytes": 6821414,
+          "sha256": "d06ef5198c90a6d2bd0cbecb2b15bdbcb572d43c06c5ca2f7ca792dff120ffbb"
+        },
+        {
+          "path": "polyhaven/painted_plaster_wall/2k/textures/painted_plaster_wall_nor_gl_2k.exr",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/painted_plaster_wall/painted_plaster_wall_nor_gl_2k.exr",
+          "bytes": 8553701,
+          "sha256": "d87603e82bd6ef9f2e92f239fc990323844f482b6f2afcc7a9b86cb5f17571b6"
+        },
+        {
+          "path": "polyhaven/painted_plaster_wall/2k/textures/painted_plaster_wall_rough_2k.exr",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/painted_plaster_wall/painted_plaster_wall_rough_2k.exr",
+          "bytes": 1414932,
+          "sha256": "f66eaeec6ed05f5df54db93095fbf33c6098de16e972027c65a47cd84fc1ed76"
+        }
+      ],
+      "tile": 2.0,
+      "budget": {
+        "texture2k": 13.0,
+        "triangles": 0
+      },
+      "notes": "A API do Poly Haven marca esta textura como «outdoor»; conferir se serve de parede interna. O 'tile' de 2 m por repetição é o da sala de teste da F0, conferido no olho; a Poly Haven não grava o tamanho no .blend."
+    },
+    {
+      "id": "storeroom",
+      "kind": "hdri",
+      "title": "Storeroom",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/storeroom"
+      },
+      "authors": [
+        "Greg Zaal"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "polyhaven/storeroom/2k/storeroom_2k.exr",
+          "role": "environment",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/2k/storeroom_2k.exr",
+          "bytes": 6103699,
+          "sha256": "5ddf6da727d31d249e4483a0faa90f203d616706659ee996e12e5f47b5082f29"
+        }
+      ],
+      "budget": {
+        "texture2k": 2.0,
+        "triangles": 0
+      }
+    }
+  ]
+}

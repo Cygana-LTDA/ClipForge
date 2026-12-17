@@ -1,0 +1,12 @@
+{
+ "document": "position-out-of-bounds.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "room.position_out_of_bounds",
+   "/rooms/0/cast/0/mark"
+  ]
+ ]
+}

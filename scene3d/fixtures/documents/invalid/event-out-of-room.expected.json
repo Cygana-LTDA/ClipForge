@@ -1,0 +1,12 @@
+{
+ "document": "event-out-of-room.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "event.out_of_room",
+   "/rooms/0/events/0/at"
+  ]
+ ]
+}

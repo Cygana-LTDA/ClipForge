@@ -1,0 +1,11 @@
+{
+ "input": "rooms-not-contiguous.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "timing.not_contiguous",
+   "/rooms/1/startFrame"
+  ]
+ ]
+}

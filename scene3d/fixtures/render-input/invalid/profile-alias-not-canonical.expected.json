@@ -1,0 +1,11 @@
+{
+ "input": "profile-alias-not-canonical.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "profile.unknown",
+   "/profile/id"
+  ]
+ ]
+}

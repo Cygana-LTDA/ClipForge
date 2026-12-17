@@ -1,0 +1,299 @@
+"""Asset catalog of the Cenário 3D: `scene3d/library/library.json` (`clipforge.scene3d-library` v1).
+
+The catalog is in Git; the files live outside the repository (it is in OneDrive), under
+%USERPROFILE%\\.cache\\clipforge\\scene3d-assets (or CLIPFORGE_SCENE3D_ASSETS), and are fetched
+only by the explicit command `python -m scene3d.library fetch --download`, never by validation,
+build or render (docs/modulo-cenario-3d.md, section 4).
+
+Size: glTF has no unit discipline in practice (steel_frame_shelves_01 is authored ten times too
+large, benchmarks.md, "Sala de teste"), so every model records the `scale` the builder applies and
+the `size` [width, depth, height] in metres it must have after it. The catalog refuses a size no
+room prop can have (MODEL_SIZE_RANGE_M) and the builder refuses a model whose imported size
+differs from the recorded one (scene3d/builder/assets.py), so a wrong unit fails loudly instead of
+filling the room. A material records `tile`, the metres one texture repeat covers.
+
+Budget: `texture2k` (2k equivalents) and `triangles` of the asset, the units of the per-room video
+memory budget measured in F0 (imagesize.py; validate/registry.py ROOM_BUDGET).
+
+Licences: the catalog records the licence of the asset's official licence field, never the one
+in its title (section 8). Which licences a scene may USE is a decision of the user, kept in
+ACCEPTED_LICENSES below; the catalog may list other assets, but the scene validator refuses them.
+"""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
+
+from scene3d.validate.issues import Issues, StrictJsonError, loads_strict, pointer, read_text
+
+LIBRARY_SCHEMA = "clipforge.scene3d-library"
+LIBRARY_VERSION = 1
+LIBRARY_PATH = Path(__file__).resolve().parent / "library.json"
+ASSETS_ENV = "CLIPFORGE_SCENE3D_ASSETS"
+
+# Decision of the user (16/12/2026, choice 2 of section 3): only CC0 for now. CC BY would enter
+# only with the credit recorded in the catalog, and NC or "editorial use" never. Widening this
+# set is the user's call, not an agent's.
+ACCEPTED_LICENSES = frozenset({"CC0-1.0"})
+
+ASSET_KINDS = ("model", "material", "hdri")
+FILE_ROLES = ("gltf", "geometry", "texture", "blend", "environment")
+# Hosts the catalog may point downloads at. A new host is a reviewed change of this list.
+DOWNLOAD_HOSTS = ("dl.polyhaven.org", "ambientcg.com")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+ASSET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+_ASSET_FIELDS = {"id", "kind", "title", "license", "source", "authors", "resolution", "files",
+                 "budget", "scale", "size", "tile", "slots", "notes"}
+_ASSET_REQUIRED = {"id", "kind", "title", "license", "source", "authors", "files", "budget"}
+_FILE_FIELDS = {"path", "role", "url", "bytes", "sha256"}
+_LICENSE_FIELDS = {"id", "url"}
+_SOURCE_FIELDS = {"name", "page"}
+_BUDGET_FIELDS = {"texture2k", "triangles"}
+_SLOTS_FIELDS = {"count", "first", "step"}
+# What a room prop can measure, in metres per side after `scale`: the smallest thing worth a
+# catalog entry and the tallest room of registry.KITS. A value outside is a unit error.
+MODEL_SIZE_RANGE_M = (0.01, 3.6)
+MODEL_SCALE_RANGE = (0.001, 1000.0)
+MATERIAL_TILE_RANGE_M = (0.1, 10.0)
+# Fields that only make sense for one kind of asset.
+_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots"}), "material": ({"tile"}, set()), "hdri": (set(), set())}
+
+
+def default_assets_root() -> Path:
+    override = os.environ.get(ASSETS_ENV)
+    if override:
+        return Path(override)
+    return Path.home() / ".cache" / "clipforge" / "scene3d-assets"
+
+
+@dataclass(frozen=True)
+class AssetFile:
+    path: str          # relative to the assets root, forward slashes
+    role: str
+    url: str
+    bytes: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class Asset:
+    id: str
+    kind: str
+    title: str
+    license_id: str
+    license_url: str
+    authors: tuple[str, ...]
+    files: tuple[AssetFile, ...]
+    texture_2k: float
+    triangles: int
+    scale: float | None = None                 # model: applied to the glTF at import
+    size: tuple[float, float, float] | None = None   # model: [width, depth, height] in metres after scale
+    tile: float | None = None                  # material: metres covered by one texture repeat
+    slots: int | None = None                   # model with slots (rack units, shelves): how many
+    slot_first: tuple[float, float, float] | None = None   # local offset of slot 1 (document axes, m)
+    slot_step: tuple[float, float, float] | None = None    # offset from one slot to the next
+
+    @property
+    def license_accepted(self) -> bool:
+        return self.license_id in ACCEPTED_LICENSES
+
+    @property
+    def budget(self) -> dict:
+        return {"texture2k": self.texture_2k, "triangles": self.triangles}
+
+    @property
+    def sha256s(self) -> list[str]:
+        """Hashes of the asset's files in catalog order (they enter the cache keys)."""
+        return [f.sha256 for f in self.files]
+
+
+@dataclass
+class Library:
+    assets: dict[str, Asset] = field(default_factory=dict)
+    path: Path | None = None
+
+    def get(self, asset_id: str) -> Asset | None:
+        return self.assets.get(asset_id)
+
+
+class LibraryError(ValueError):
+    def __init__(self, issues: list):
+        self.issues = issues
+        super().__init__("catálogo inválido:\n" + "\n".join("  " + i.line() for i in issues))
+
+
+def _is_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _vec3(v) -> bool:
+    return isinstance(v, list) and len(v) == 3 and all(_is_num(x) for x in v)
+
+
+def _check_fields(obj, allowed, required, path, iss: Issues) -> bool:
+    if not isinstance(obj, dict):
+        iss.error("type.invalid", path, "precisa ser objeto")
+        return False
+    for k in obj:
+        if k not in allowed:
+            iss.error("field.unknown", pointer(*_split(path), k), f"campo desconhecido {k!r}")
+    for k in sorted(required):
+        if k not in obj:
+            iss.error("field.required", pointer(*_split(path), k), f"campo obrigatório {k!r}")
+    return True
+
+
+def _split(path: str) -> list[str]:
+    return [p for p in path.split("/") if p] if path else []
+
+
+def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
+    if not _check_fields(f, _FILE_FIELDS, _FILE_FIELDS, path, iss):
+        return None
+    ok = True
+    rel = f.get("path")
+    if not isinstance(rel, str) or not rel or "\\" in rel or rel.startswith("/") or ":" in rel \
+            or ".." in PurePosixPath(rel).parts:
+        iss.error("value.invalid", path + "/path", "caminho relativo à raiz dos assets, com '/', sem '..'")
+        ok = False
+    if f.get("role") not in FILE_ROLES:
+        iss.error("value.invalid", path + "/role", f"papel precisa ser um de {', '.join(FILE_ROLES)}")
+        ok = False
+    url = f.get("url")
+    parsed = urlparse(url) if isinstance(url, str) else None
+    if not parsed or parsed.scheme != "https" or parsed.hostname not in DOWNLOAD_HOSTS:
+        iss.error("value.invalid", path + "/url", f"URL https de um destes hosts: {', '.join(DOWNLOAD_HOSTS)}")
+        ok = False
+    if not _is_int(f.get("bytes")) or f.get("bytes") <= 0:
+        iss.error("value.invalid", path + "/bytes", "tamanho em bytes, inteiro positivo")
+        ok = False
+    if not isinstance(f.get("sha256"), str) or not SHA256.match(f.get("sha256")):
+        iss.error("value.invalid", path + "/sha256", "SHA-256 em 64 dígitos hexadecimais minúsculos")
+        ok = False
+    return AssetFile(rel, f["role"], url, f["bytes"], f["sha256"]) if ok else None
+
+
+def parse_library(data, path: Path | None = None) -> Library:
+    iss = Issues()
+    if not _check_fields(data, {"schema", "version", "assets"}, {"schema", "version", "assets"}, "", iss):
+        raise LibraryError(iss.items)
+    if data.get("schema") != LIBRARY_SCHEMA:
+        iss.error("schema.mismatch", "/schema", f"precisa ser {LIBRARY_SCHEMA!r}")
+    if data.get("version") != LIBRARY_VERSION or isinstance(data.get("version"), bool):
+        iss.error("version.unsupported", "/version", f"versão suportada: {LIBRARY_VERSION}")
+    lib = Library(path=path)
+    assets = data.get("assets")
+    if not isinstance(assets, list):
+        iss.error("type.invalid", "/assets", "precisa ser lista")
+        raise LibraryError(iss.items)
+    seen_paths = set()
+    for i, a in enumerate(assets):
+        p = pointer("assets", i)
+        if not _check_fields(a, _ASSET_FIELDS, _ASSET_REQUIRED, p, iss):
+            continue
+        aid = a.get("id")
+        if not isinstance(aid, str) or not ASSET_ID.match(aid):
+            iss.error("id.invalid", p + "/id", "id de asset inválido")
+            continue
+        if aid in lib.assets:
+            iss.error("id.duplicate", p + "/id", f"id repetido {aid!r}")
+            continue
+        if a.get("kind") not in ASSET_KINDS:
+            iss.error("value.invalid", p + "/kind", f"tipo precisa ser um de {', '.join(ASSET_KINDS)}")
+        if not isinstance(a.get("title"), str) or not a.get("title"):
+            iss.error("type.invalid", p + "/title", "título é texto não vazio")
+        lic = a.get("license")
+        if _check_fields(lic, _LICENSE_FIELDS, _LICENSE_FIELDS, p + "/license", iss):
+            if not isinstance(lic.get("id"), str) or not lic.get("id"):
+                iss.error("type.invalid", p + "/license/id", "identificador SPDX da licença")
+            if not isinstance(lic.get("url"), str) or not lic["url"].startswith("https://"):
+                iss.error("value.invalid", p + "/license/url", "URL https da licença")
+        src = a.get("source")
+        if _check_fields(src, _SOURCE_FIELDS, _SOURCE_FIELDS, p + "/source", iss):
+            if not isinstance(src.get("name"), str) or not isinstance(src.get("page"), str) \
+                    or not src["page"].startswith("https://"):
+                iss.error("value.invalid", p + "/source", "name e page (URL https) da origem")
+        authors = a.get("authors")
+        if not isinstance(authors, list) or not authors or not all(isinstance(x, str) and x for x in authors):
+            iss.error("type.invalid", p + "/authors", "lista não vazia de nomes")
+            authors = []
+        if "resolution" in a and not isinstance(a["resolution"], str):
+            iss.error("type.invalid", p + "/resolution", "texto, por exemplo '2k'")
+        if "notes" in a and not isinstance(a["notes"], str):
+            iss.error("type.invalid", p + "/notes", "texto")
+        kind = a.get("kind")
+        required, optional = _KIND_FIELDS.get(kind, (set(), set()))
+        for k in ("scale", "size", "tile", "slots"):
+            if k in a and k not in required | optional:
+                iss.error("field.unknown", p + "/" + k, f"{k!r} não vale para um asset {kind!r}")
+            elif k in required and k not in a:
+                iss.error("field.required", p + "/" + k, f"um asset {kind!r} precisa de {k!r}")
+        scale, size, tile = a.get("scale"), a.get("size"), a.get("tile")
+        if "scale" in a and (not _is_num(scale) or not MODEL_SCALE_RANGE[0] <= scale <= MODEL_SCALE_RANGE[1]):
+            iss.error("value.invalid", p + "/scale", f"escala de {MODEL_SCALE_RANGE[0]} a {MODEL_SCALE_RANGE[1]}")
+        if "size" in a:
+            if not _vec3(size) or any(x <= 0 for x in size):
+                iss.error("value.invalid", p + "/size", "[largura, profundidade, altura] em metros")
+            elif any(not MODEL_SIZE_RANGE_M[0] <= x <= MODEL_SIZE_RANGE_M[1] for x in size):
+                iss.error("asset.size_implausible", p + "/size",
+                          f"{size} m depois da escala: cada lado de um objeto de sala fica entre "
+                          f"{MODEL_SIZE_RANGE_M[0]} e {MODEL_SIZE_RANGE_M[1]} m; confira a unidade do modelo e o 'scale'")
+        if "tile" in a and (not _is_num(tile) or not MATERIAL_TILE_RANGE_M[0] <= tile <= MATERIAL_TILE_RANGE_M[1]):
+            iss.error("value.invalid", p + "/tile", f"metros por repetição, de {MATERIAL_TILE_RANGE_M[0]} a {MATERIAL_TILE_RANGE_M[1]}")
+        slots = a.get("slots")
+        if "slots" in a and _check_fields(slots, _SLOTS_FIELDS, _SLOTS_FIELDS, p + "/slots", iss):
+            if not _is_int(slots.get("count")) or slots["count"] < 1:
+                iss.error("value.invalid", p + "/slots/count", "número de encaixes, inteiro positivo")
+            for k in ("first", "step"):
+                if k in slots and not _vec3(slots[k]):
+                    iss.error("value.invalid", p + f"/slots/{k}", "[x, y, z] em metros, nos eixos do documento")
+        budget = a.get("budget")
+        if _check_fields(budget, _BUDGET_FIELDS, _BUDGET_FIELDS, p + "/budget", iss):
+            if "texture2k" in budget and (not _is_num(budget["texture2k"]) or budget["texture2k"] < 0):
+                iss.error("value.invalid", p + "/budget/texture2k", "equivalentes 2k, número não negativo")
+            if "triangles" in budget and (not _is_int(budget["triangles"]) or budget["triangles"] < 0):
+                iss.error("value.invalid", p + "/budget/triangles", "triângulos, inteiro não negativo")
+        files_raw = a.get("files")
+        files = []
+        if not isinstance(files_raw, list) or not files_raw:
+            iss.error("type.invalid", p + "/files", "lista não vazia de arquivos")
+        else:
+            for j, f in enumerate(files_raw):
+                af = _check_file(f, p + f"/files/{j}", iss)
+                if af:
+                    if af.path in seen_paths:
+                        iss.error("id.duplicate", p + f"/files/{j}/path", f"arquivo repetido {af.path}")
+                    seen_paths.add(af.path)
+                    files.append(af)
+        if iss.errors:
+            continue
+        lib.assets[aid] = Asset(id=aid, kind=a["kind"], title=a["title"], license_id=lic["id"],
+                                license_url=lic["url"], authors=tuple(authors), files=tuple(files),
+                                texture_2k=float(budget["texture2k"]), triangles=budget["triangles"],
+                                scale=float(scale) if "scale" in a else None,
+                                size=tuple(float(x) for x in size) if "size" in a else None,
+                                tile=float(tile) if "tile" in a else None,
+                                slots=slots["count"] if "slots" in a else None,
+                                slot_first=tuple(float(x) for x in slots["first"]) if "slots" in a else None,
+                                slot_step=tuple(float(x) for x in slots["step"]) if "slots" in a else None)
+    if iss.errors:
+        raise LibraryError(iss.errors)
+    return lib
+
+
+def load_library(path: Path | None = None) -> Library:
+    path = Path(path) if path else LIBRARY_PATH
+    try:
+        data = loads_strict(read_text(path))
+    except StrictJsonError as e:
+        from scene3d.validate.issues import Issue, ERROR
+        raise LibraryError([Issue(ERROR, e.code, "", str(e))]) from None
+    return parse_library(data, path)

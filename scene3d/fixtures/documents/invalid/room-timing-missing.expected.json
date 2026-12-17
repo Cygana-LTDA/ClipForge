@@ -1,0 +1,12 @@
+{
+ "document": "room-timing-missing.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "room.timing_missing",
+   "/rooms/0"
+  ]
+ ]
+}

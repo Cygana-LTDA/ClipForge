@@ -1,0 +1,11 @@
+{
+ "input": "segment-range-too-long.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.out_of_range",
+   "/profile/range"
+  ]
+ ]
+}

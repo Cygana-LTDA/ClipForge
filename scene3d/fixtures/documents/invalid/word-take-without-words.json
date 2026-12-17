@@ -1,0 +1,49 @@
+{
+ "schema": "clipforge.scene3d-document",
+ "version": 1,
+ "brand": "pixel",
+ "title": "Piloto: o escritório onde tudo quebra (fixture)",
+ "frame": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "timing": {
+  "edit": "../../edit/edit.json",
+  "takes": [
+   "B1"
+  ]
+ },
+ "look": {
+  "preset": "sala-servidor-fria",
+  "seed": 7,
+  "environment": "test_hdri"
+ },
+ "camera": {
+  "rig": "static",
+  "height": 1.35,
+  "focal": 26,
+  "distance": 2.4
+ },
+ "rooms": [
+  {
+   "id": "corredor",
+   "kit": "escritorio-pequeno",
+   "size": [
+    2.6,
+    4.0,
+    2.6
+   ],
+   "take": "B1",
+   "events": [
+    {
+     "at": {
+      "take": "B1",
+      "word": 0
+     },
+     "do": "blackout"
+    }
+   ]
+  }
+ ]
+}

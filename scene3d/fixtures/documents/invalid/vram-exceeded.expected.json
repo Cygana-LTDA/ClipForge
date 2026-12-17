@@ -1,0 +1,12 @@
+{
+ "document": "vram-exceeded.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "budget.vram_exceeded",
+   "/rooms/0"
+  ]
+ ]
+}

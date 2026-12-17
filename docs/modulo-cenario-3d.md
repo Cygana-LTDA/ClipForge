@@ -28,7 +28,7 @@ volume.
 | Fase | Situação | Observação |
 |---|---|---|
 | F0: Medições | concluída | RX no HIP confirmada; EEVEE nas prévias e Cycles GPU com 64 amostras na entrega; números em `skills/clipforge-scene3d/references/benchmarks.md`; determinismo com tolerância, Vulkan e orçamento de VRAM aprovados |
-| F1: Fundação | em andamento | contrato, validador, construtor mínimo, biblioteca |
+| F1: Fundação | concluída | contratos `clipforge.scene3d-*`, validador, catálogo CC0 com escala, lint N0, prancha, cache, construtor `bpy` com Workbench, EEVEE e Cycles, render por perfil e fila da máquina |
 | F1.5: Agendador por recursos | concluída | scripts e API na mesma fila por máquina; aceites 1, 4, 5 e 6 verificados; 2, 3, 7 e 8 esperam render real (`CLIPFORGE_SCHEDULER_E2E=1`); `machine.json` criado pelo usuário no terminal |
 | F2: Piloto em camada | não iniciada | uma sala, pessoa recortada por cima, aprovação do usuário |
 | F3: Câmera e várias salas | não iniciada | deslize lateral, pilastra, eventos de luz, cache por sala |
@@ -340,7 +340,9 @@ scene3d/
 - **Campo desconhecido, asset fora do catálogo, kit inexistente ou trecho que
   não existe no `edit.json`** são erro de validação.
 
-O formato final é fechado na F1, com as fixtures.
+O formato final foi fechado na F1: valem `scene3d/validate/` e as fixtures em
+`scene3d/fixtures/`, que acrescentam ao rascunho `timing.takes`, `surfaces`,
+`look.environment`, ids de props e luzes e o rig `static`.
 
 ### 7.4. Ficha de gravação
 
@@ -1111,6 +1113,8 @@ Sob demanda:
 | 16/12/2026 | F0, F1 (parte em Python puro) e F1.5 em paralelo, com subagentes, por pedido do usuário. A parte da F1 que roda o Blender espera os números da F0 | Usuário |
 | 16/12/2026 | F0: decisão de renderizador confirmada na RX 9060 XT (HIP e HIP-RT ok, OIDN na GPU). EEVEE nas prévias e no rascunho; Cycles na GPU com 64 amostras e OIDN na entrega (~6,1 s por quadro em 1080×1920) | Medição (F0) |
 | 16/12/2026 | Propostas da F0, aprovadas pelo usuário no mesmo dia: (a) determinismo com tolerância (até 2 níveis, até 6% dos pixels, PSNR ≥ 60 dB), porque EEVEE, Cycles GPU e OIDN na GPU não repetem bit a bit; (b) backend Vulkan com a RX fixada por `--gpu-device` e `HIP_VISIBLE_DEVICES=0`, no lugar do OpenGL padrão da 5.2; (c) orçamento por sala de 64 equivalentes 2k e 4 M de triângulos (avisos em 48 e 3 M); (d) Cycles na entrega, com ~25 min por take de 8 s | Usuário (propostas da F0) |
+| 16/12/2026 | F1: na sala real, o Cycles com OIDN na GPU muda ~6,35% dos pixels em 1 nível entre execuções iguais. A tolerância de determinismo passa a ser de até 8% dos pixels, mantidos os 2 níveis e o PSNR ≥ 60 dB | Usuário |
+| 16/12/2026 | F1: contratos `clipforge.scene3d-document`, `-render-input`, `-render-result` e `-library` v1 fechados com fixtures em `scene3d/fixtures/`. Coordenadas com Y para cima no documento, pessoa padrão de 1,75 m no lint, `timing.takes` opcional, escala e tamanho de cada modelo no catálogo. O Blender entra no agendador como `blender-preview` ou `blender-cycles` | Implementação (F1) |
 | 16/12/2026 | F1.5: admissão de um trabalho sozinho no agendador. Ele só espera se os outros programas já passaram do limite; com outros trabalhos do agendador rodando, vale `max(medido, reservado) + declarado < limite`. Sem isso, a narração VoxCPM2 (9.452 MiB declarados) nunca rodaria | Usuário (proposta da F1.5) |
 | 16/12/2026 | F1.5: contratos `clipforge.machine-profile`, `clipforge.job-resources` e `clipforge.scheduler-ticket` v1; módulo comum `jobqueue.py` e agendador `scheduler.py` na Skill do anúncio vertical, com o protocolo em C# na API; as linhas do Blender declaram os números da F0 no limite do orçamento por sala | Implementação (F1.5) |
 

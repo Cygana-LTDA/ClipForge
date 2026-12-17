@@ -1,0 +1,12 @@
+{
+ "document": "timing-takes-not-contiguous.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "timing.takes_not_contiguous",
+   "/timing/takes"
+  ]
+ ]
+}

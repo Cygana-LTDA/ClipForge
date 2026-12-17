@@ -1,0 +1,12 @@
+{
+ "document": "schema-mismatch.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "schema.mismatch",
+   "/schema"
+  ]
+ ]
+}

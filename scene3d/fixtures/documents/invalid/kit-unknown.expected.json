@@ -1,0 +1,12 @@
+{
+ "document": "kit-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.kit_unknown",
+   "/rooms/0/kit"
+  ]
+ ]
+}

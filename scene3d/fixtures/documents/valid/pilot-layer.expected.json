@@ -1,0 +1,42 @@
+{
+ "document": "pilot-layer.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [],
+ "resolved": {
+  "totalFrames": 96,
+  "coveredTakes": [
+   "R1"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "rack",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96,
+    "assets": [
+     "test_hdri",
+     "test_floor",
+     "test_wall",
+     "test_rack",
+     "test_switch",
+     "test_desk"
+    ],
+    "budget": {
+     "texture2k": 8.25,
+     "triangles": 118000
+    },
+    "events": [
+     {
+      "do": "flicker",
+      "target": "teto-fluorescente",
+      "frame": 39,
+      "frames": 18
+     }
+    ]
+   }
+  ]
+ },
+ "lint": []
+}

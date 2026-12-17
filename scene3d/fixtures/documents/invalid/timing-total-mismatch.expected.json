@@ -1,0 +1,12 @@
+{
+ "document": "timing-total-mismatch.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "timing.total_mismatch",
+   "/rooms"
+  ]
+ ]
+}

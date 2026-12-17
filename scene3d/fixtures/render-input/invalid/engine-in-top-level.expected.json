@@ -1,0 +1,11 @@
+{
+ "input": "engine-in-top-level.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "field.unknown",
+   "/engine"
+  ]
+ ]
+}

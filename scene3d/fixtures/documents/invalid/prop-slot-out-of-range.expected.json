@@ -1,0 +1,12 @@
+{
+ "document": "prop-slot-out-of-range.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.out_of_range",
+   "/rooms/0/props/1/slot"
+  ]
+ ]
+}

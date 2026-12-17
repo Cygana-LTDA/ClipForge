@@ -1,0 +1,123 @@
+"""Resolution of a validated scene: event frames, take hashes and cache keys.
+
+Take hash (docs/modulo-cenario-3d.md, 7.6 and 7.9): what decides the pixels of one room, hashed
+with issues.canonical_json. It covers
+
+- the room as written, without what does not change its pixels: the room id, its `take`/`duration`
+  (replaced by the resolved frame count) and, in layer mode, the person's footage (a cast entry in
+  `layer` keeps only `mode`, `mark` and `height`: the person is composed later by the ad, so
+  changing the caption or the recorded take does not re-render the room, section 7.9);
+- the events resolved to frames of the room (a word anchor moves when the edit or its words move);
+- the layout offset of the room in the camera move (0 with the static camera; with the lateral
+  dolly of F3 the size of a room shifts the following ones, so the offset must enter the hash);
+- the global fields the room uses: brand, frame, look and camera;
+- the SHA-256 of every file of every asset the room shows.
+
+Frame cache key: take hash + render profile (engine, samples, threads, resolution) + pinned
+Blender and builder versions + the frame index INSIDE the take. Using the index inside the take
+keeps a take's cache valid when an earlier take changes length under the static camera.
+"""
+from __future__ import annotations
+
+import hashlib
+
+from . import registry as R
+from .document import ResolvedRoom, ResolvedScene
+from .issues import canonical_json
+
+TAKE_HASH_SCHEMA = "scene3d-take-hash/1"
+FRAME_KEY_SCHEMA = "scene3d-frame-key/1"
+
+
+class ResolveError(ValueError):
+    pass
+
+
+def event_frames(scene: ResolvedScene, room: ResolvedRoom, words: dict | None) -> list[dict]:
+    """Events of a room in frames from the room start: [{"index", "do", "target", "frame",
+    "frames"}], ordered as written. `frames` is None for an event that lasts until the room ends
+    or the next event of the same light. A word anchor needs `words` (edit.load_words): without
+    it the frame is unknown and resolving refuses instead of guessing."""
+    fps = scene.fps
+    out = []
+    for ev in room.events:
+        if ev.word is not None:
+            take, wi = ev.word
+            if words is None or take not in words:
+                raise ResolveError(f"sala {room.id!r}, evento {ev.index}: ancorado na palavra {wi} do take "
+                                   f"{take}; passe o words.json do build do anúncio")
+            seconds = words[take][wi]
+        else:
+            seconds = ev.seconds
+        frame = int(round(seconds * fps))
+        if not 0 <= frame < room.frames:
+            raise ResolveError(f"sala {room.id!r}, evento {ev.index}: cai no quadro {frame}, fora da sala "
+                               f"(0 a {room.frames - 1})")
+        n = None if ev.duration is None else max(1, int(round(ev.duration * fps)))
+        if n is not None and frame + n > room.frames:
+            raise ResolveError(f"sala {room.id!r}, evento {ev.index}: termina depois do fim da sala")
+        out.append({"index": ev.index, "do": ev.do, "target": ev.target, "frame": frame, "frames": n})
+    return out
+
+
+def layout_offset(scene: ResolvedScene, room: ResolvedRoom) -> float:
+    """Where the room sits in the camera move. The static camera frames each room on its own."""
+    rig = scene.data["camera"]["rig"]
+    if rig == "static":
+        return 0.0
+    # The lateral dolly (F3) lays the rooms side by side: the offset will be the sum of the
+    # widths before this room, and it must stay part of the take hash.
+    raise ResolveError(f"o rig {rig!r} ainda não tem layout (F3)")
+
+
+def _room_for_hash(room: dict) -> dict:
+    out = {k: v for k, v in room.items() if k not in ("id", "take", "duration", "events")}
+    if "cast" in out:
+        cast = []
+        for person in out["cast"]:
+            if person.get("mode") == "layer":
+                cast.append({k: person[k] for k in ("mode", "mark", "height") if k in person})
+            else:
+                cast.append(person)
+        out["cast"] = cast
+    return out
+
+
+def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | None) -> dict:
+    d = scene.data
+    return {
+        "schema": TAKE_HASH_SCHEMA,
+        "room": _room_for_hash(room.data),
+        "frames": room.frames,
+        "events": [{k: e[k] for k in ("do", "target", "frame", "frames")} for e in event_frames(scene, room, words)],
+        "layoutOffset": layout_offset(scene, room),
+        "globals": {"brand": d["brand"], "frame": d["frame"], "look": d["look"], "camera": d["camera"]},
+        "assets": {a: scene.library.get(a).sha256s for a in sorted(room.assets)},
+    }
+
+
+def take_hash(scene: ResolvedScene, room: ResolvedRoom, words: dict | None = None) -> str:
+    return hashlib.sha256(canonical_json(take_hash_material(scene, room, words))).hexdigest()
+
+
+def profile_for_key(profile: dict) -> dict:
+    """The profile fields that change pixels or bytes (the frame selection is not one of them)."""
+    return {k: profile[k] for k in ("id", "engine", "samples", "threads", "width", "height")}
+
+
+def frame_cache_key(take_hash_hex: str, profile: dict, frame_in_take: int,
+                    blender_version: str = R.BLENDER_VERSION, builder_version: str = R.BUILDER_VERSION) -> str:
+    if not (isinstance(frame_in_take, int) and not isinstance(frame_in_take, bool) and frame_in_take >= 0):
+        raise ValueError("frame_in_take precisa ser inteiro >= 0")
+    material = {"schema": FRAME_KEY_SCHEMA, "take": take_hash_hex, "profile": profile_for_key(profile),
+                "blender": blender_version, "builder": builder_version, "frame": frame_in_take}
+    return hashlib.sha256(canonical_json(material)).hexdigest()
+
+
+def room_at(scene: ResolvedScene, frame: int) -> tuple[ResolvedRoom, int]:
+    """(room, frame inside it) of a scene frame."""
+    for r in scene.rooms:
+        if r.start_frame <= frame < r.end_frame:
+            return r, frame - r.start_frame
+    raise ResolveError(f"quadro {frame} fora da cena (0 a {scene.total_frames - 1})")
+

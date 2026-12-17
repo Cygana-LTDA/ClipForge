@@ -1,0 +1,12 @@
+{
+ "document": "brand-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.brand_unknown",
+   "/brand"
+  ]
+ ]
+}

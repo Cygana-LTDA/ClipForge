@@ -1,0 +1,11 @@
+{
+ "input": "blender-version-mismatch.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "blender.version_mismatch",
+   "/blender/version"
+  ]
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "document": "asset-kind-mismatch.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "asset.kind_mismatch",
+   "/rooms/0/surfaces/floor"
+  ]
+ ]
+}

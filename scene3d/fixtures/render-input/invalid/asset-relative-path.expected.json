@@ -1,0 +1,11 @@
+{
+ "input": "asset-relative-path.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.invalid",
+   "/assets/0/files/0/path"
+  ]
+ ]
+}

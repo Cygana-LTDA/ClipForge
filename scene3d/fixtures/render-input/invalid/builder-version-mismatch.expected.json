@@ -1,0 +1,11 @@
+{
+ "input": "builder-version-mismatch.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "builder.version_mismatch",
+   "/builder/version"
+  ]
+ ]
+}

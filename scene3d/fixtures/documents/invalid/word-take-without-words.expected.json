@@ -1,0 +1,12 @@
+{
+ "document": "word-take-without-words.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.take_without_words",
+   "/rooms/0/events/0/at/take"
+  ]
+ ]
+}

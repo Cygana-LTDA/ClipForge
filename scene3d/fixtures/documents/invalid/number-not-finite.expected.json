@@ -1,0 +1,12 @@
+{
+ "document": "number-not-finite.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "number.not_finite",
+   ""
+  ]
+ ]
+}

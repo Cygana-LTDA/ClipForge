@@ -1,0 +1,12 @@
+{
+ "document": "unknown-field-room.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "field.unknown",
+   "/rooms/0/script"
+  ]
+ ]
+}

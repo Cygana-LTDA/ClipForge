@@ -1,0 +1,12 @@
+{
+ "document": "unknown-field-camera.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "field.unknown",
+   "/camera/engine"
+  ]
+ ]
+}

@@ -1,0 +1,319 @@
+{
+ "cases": [
+  {
+   "name": "single-take-hook",
+   "note": "O gancho (R1) ganha um quadro por segundo; eventos antes, durante e depois; quadros a menos de 0,5 s se juntam.",
+   "input": {
+    "fps": 30,
+    "hookTake": "R1",
+    "outputOffset": 15,
+    "rooms": [
+     {
+      "id": "rack",
+      "take": "R1",
+      "startFrame": 0,
+      "frames": 96,
+      "events": [
+       {
+        "frame": 39,
+        "frames": 18,
+        "do": "flicker",
+        "target": "teto-fluorescente"
+       }
+      ]
+     }
+    ]
+   },
+   "board": [
+    [
+     "R1",
+     1,
+     0,
+     [
+      "início do take"
+     ]
+    ],
+    [
+     "R1",
+     2,
+     21,
+     [
+      "luz piscando (teto-fluorescente): antes",
+      "gancho: 1.0 s do take (junto: quadro 30)"
+     ]
+    ],
+    [
+     "R1",
+     3,
+     48,
+     [
+      "luz piscando (teto-fluorescente): durante",
+      "meio do take",
+      "gancho: 2.0 s do take (junto: quadro 60)"
+     ]
+    ],
+    [
+     "R1",
+     4,
+     74,
+     [
+      "luz piscando (teto-fluorescente): depois"
+     ]
+    ],
+    [
+     "R1",
+     5,
+     95,
+     [
+      "último quadro da cena",
+      "gancho: 3.0 s do take (junto: quadro 90)"
+     ]
+    ]
+   ],
+   "piece": [
+    [
+     "rack",
+     48,
+     [
+      "luz piscando (teto-fluorescente): durante",
+      "meio do take"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "three-rooms-no-hook",
+   "note": "Sem gancho na cena; a sala sem fala tem prancha própria; quadros de takes diferentes nunca se juntam.",
+   "input": {
+    "fps": 30,
+    "hookTake": null,
+    "outputOffset": 15,
+    "rooms": [
+     {
+      "id": "rack",
+      "take": "R1",
+      "startFrame": 0,
+      "frames": 96,
+      "events": [
+       {
+        "frame": 30,
+        "frames": 18,
+        "do": "flicker",
+        "target": "teto-fluorescente"
+       }
+      ]
+     },
+     {
+      "id": "corredor",
+      "take": null,
+      "startFrame": 96,
+      "frames": 45,
+      "events": [
+       {
+        "frame": 30,
+        "frames": 15,
+        "do": "blackout",
+        "target": null
+       }
+      ]
+     },
+     {
+      "id": "escritorio",
+      "take": "R2",
+      "startFrame": 141,
+      "frames": 120,
+      "events": [
+       {
+        "frame": 72,
+        "frames": null,
+        "do": "off",
+        "target": "monitor"
+       }
+      ]
+     }
+    ]
+   },
+   "board": [
+    [
+     "R1",
+     1,
+     0,
+     [
+      "início do take",
+      "luz piscando (teto-fluorescente): antes (junto: quadro 12)"
+     ]
+    ],
+    [
+     "R1",
+     2,
+     39,
+     [
+      "luz piscando (teto-fluorescente): durante",
+      "meio do take (junto: quadro 48)"
+     ]
+    ],
+    [
+     "R1",
+     3,
+     65,
+     [
+      "luz piscando (teto-fluorescente): depois"
+     ]
+    ],
+    [
+     "R1",
+     4,
+     95,
+     [
+      "fim do take (quadro antes do corte)"
+     ]
+    ],
+    [
+     "corredor",
+     1,
+     96,
+     [
+      "início do take",
+      "corte para preto: antes (junto: quadro 12)"
+     ]
+    ],
+    [
+     "corredor",
+     2,
+     118,
+     [
+      "meio do take"
+     ]
+    ],
+    [
+     "corredor",
+     3,
+     133,
+     [
+      "corte para preto: durante",
+      "fim do take (quadro antes do corte) (junto: quadro 44)"
+     ]
+    ],
+    [
+     "R2",
+     1,
+     141,
+     [
+      "início do take"
+     ]
+    ],
+    [
+     "R2",
+     2,
+     195,
+     [
+      "luz apagando (monitor): antes",
+      "meio do take (junto: quadro 60)"
+     ]
+    ],
+    [
+     "R2",
+     3,
+     213,
+     [
+      "luz apagando (monitor): durante"
+     ]
+    ],
+    [
+     "R2",
+     4,
+     231,
+     [
+      "luz apagando (monitor): depois"
+     ]
+    ],
+    [
+     "R2",
+     5,
+     260,
+     [
+      "último quadro da cena"
+     ]
+    ]
+   ],
+   "piece": [
+    [
+     "rack",
+     39,
+     [
+      "luz piscando (teto-fluorescente): durante",
+      "meio do take (junto: quadro 48)"
+     ]
+    ],
+    [
+     "corredor",
+     118,
+     [
+      "meio do take"
+     ]
+    ],
+    [
+     "corredor",
+     133,
+     [
+      "corte para preto: durante"
+     ]
+    ],
+    [
+     "escritorio",
+     213,
+     [
+      "luz apagando (monitor): durante",
+      "meio do take (junto: quadro 60)"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "merge-threshold-edge",
+   "note": "15 quadros (0,5 s) de distância não juntam; 14 juntam, e fica o de maior prioridade.",
+   "input": {
+    "fps": 30,
+    "hookTake": null,
+    "outputOffset": 0,
+    "rooms": [
+     {
+      "id": "curto",
+      "take": "R9",
+      "startFrame": 0,
+      "frames": 30,
+      "events": []
+     }
+    ]
+   },
+   "board": [
+    [
+     "R9",
+     1,
+     0,
+     [
+      "início do take"
+     ]
+    ],
+    [
+     "R9",
+     2,
+     29,
+     [
+      "último quadro da cena",
+      "meio do take (junto: quadro 15)"
+     ]
+    ]
+   ],
+   "piece": [
+    [
+     "curto",
+     15,
+     [
+      "meio do take"
+     ]
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "document": "json-duplicate-key.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "json.duplicate_key",
+   ""
+  ]
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "input": "profile-samples-mismatch.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "profile.mismatch",
+   "/profile/samples"
+  ]
+ ]
+}

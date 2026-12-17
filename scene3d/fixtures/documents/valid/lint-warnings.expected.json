@@ -1,0 +1,76 @@
+{
+ "document": "lint-warnings.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [],
+ "resolved": {
+  "totalFrames": 96,
+  "coveredTakes": [
+   "R1"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "palco",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96,
+    "assets": [],
+    "budget": {
+     "texture2k": 0,
+     "triangles": 60000
+    }
+   }
+  ]
+ },
+ "lint": [
+  [
+   "person.head_unsafe",
+   "palco",
+   "alto",
+   0,
+   95,
+   "reels/top"
+  ],
+  [
+   "person.head_unsafe",
+   "palco",
+   "alto",
+   0,
+   95,
+   "meta-ads/top"
+  ],
+  [
+   "person.head_unsafe",
+   "palco",
+   "alto",
+   0,
+   95,
+   "tiktok/top"
+  ],
+  [
+   "person.head_unsafe",
+   "palco",
+   "alto",
+   0,
+   95,
+   "shorts/top"
+  ],
+  [
+   "person.out_of_frame",
+   "palco",
+   "fora",
+   0,
+   95,
+   ""
+  ],
+  [
+   "caption.over_head",
+   "palco",
+   "baixo",
+   0,
+   95,
+   ""
+  ]
+ ]
+}

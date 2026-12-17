@@ -299,3 +299,51 @@ def test_status_shows_priority_state_and_age(tmp_path, capsys):
     assert "curtas primeiro" in out
     assert any("rodando" in ln and "longa" in ln and "ws: base" in ln for ln in lines)
     assert any("na fila" in ln and "legado" in ln and "old script job" in ln for ln in lines)
+
+
+def _sidecars(directory: Path) -> list[dict]:
+    import json
+    return [json.loads(p.read_text(encoding="utf-8")) for p in (directory / "queue").glob("*.job.json")]
+
+
+def _history_kinds() -> list[tuple]:
+    import json
+    import scheduler
+    path = scheduler.scheduler_dir() / "history.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [(r["event"], r["kind"], r.get("stage")) for r in rows]
+
+
+def test_render_turn_kind_defaults_to_vertical_ad_and_is_passed_on():
+    """`kind` reaches the scheduler (ticket sidecar and history); the default stays
+    vertical-ad-render, so every caller from before the parameter is unchanged."""
+    import scheduler
+    machine = scheduler.scheduler_dir()
+    with render_lock.render_turn("antigo", poll=0.01) as turn:
+        assert turn.kind == "vertical-ad-render"
+        assert [i["kind"] for i in _sidecars(machine)] == ["vertical-ad-render"]
+    with render_lock.render_turn("cena 3d", render_lock.SHORT, poll=0.01, kind="blender-preview") as turn:
+        assert turn.kind == "blender-preview"
+        (info,) = _sidecars(machine)
+        assert info["kind"] == "blender-preview"
+        # the row of job-resources.json, not the vertical ad's: the Blender jobs reserve the GPU
+        assert info["need"] == scheduler.resolve_need("blender-preview", scheduler.load_profile(machine)).to_json()
+    assert [k for e, k, _ in _history_kinds() if e == "end"] == ["vertical-ad-render", "blender-preview"]
+
+
+def test_build_turns_kind_reaches_every_turn_and_seat():
+    import scheduler
+    machine = scheduler.scheduler_dir()
+    with render_lock.BuildTurns("cena", poll=0.01, render_turns=2, kind="blender-cycles") as turns:
+        turns.begin("take R1", render=True)
+        assert [i["kind"] for i in _sidecars(machine)] == ["blender-cycles"]
+        turns.end()
+        (seat,) = _sidecars(machine)                                    # the seat between takes
+        assert seat["kind"] == "blender-cycles" and seat["state"] == "seat"
+        turns.begin("take R2", render=True)
+        turns.end()
+    assert [(e, k) for e, k, _ in _history_kinds()] == [("start", "blender-cycles"), ("end", "blender-cycles")] * 2
+    with render_lock.BuildTurns("ws", poll=0.01, render_turns=1) as turns:
+        turns.begin("base", render=True)
+        assert [i["kind"] for i in _sidecars(machine)] == ["vertical-ad-render"]
+        turns.end()

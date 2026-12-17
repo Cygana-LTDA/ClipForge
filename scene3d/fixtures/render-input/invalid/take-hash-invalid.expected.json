@@ -1,0 +1,11 @@
+{
+ "input": "take-hash-invalid.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "value.invalid",
+   "/rooms/0/takeHash"
+  ]
+ ]
+}

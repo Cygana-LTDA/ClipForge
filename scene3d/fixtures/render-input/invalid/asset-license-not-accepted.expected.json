@@ -1,0 +1,11 @@
+{
+ "input": "asset-license-not-accepted.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "asset.license_not_accepted",
+   "/assets/0/license"
+  ]
+ ]
+}

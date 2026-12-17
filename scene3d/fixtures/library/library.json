@@ -1,0 +1,425 @@
+{
+ "schema": "clipforge.scene3d-library",
+ "version": 1,
+ "assets": [
+  {
+   "id": "test_desk",
+   "kind": "model",
+   "title": "Mesa (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_desk"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_desk/test_desk.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_desk/test_desk.gltf",
+     "bytes": 1000,
+     "sha256": "226955e72ad1b5140423dc553c4f81fd172b1697fb0cf860c8c8347f44e1c8ed"
+    },
+    {
+     "path": "test/test_desk/test_desk.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_desk/test_desk.bin",
+     "bytes": 1001,
+     "sha256": "b9ed9734d3153a8ac6fa24b97c722e68f68c33b1c402094d3f3a7feb49b87fb6"
+    },
+    {
+     "path": "test/test_desk/test_desk_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_desk/test_desk_diff.jpg",
+     "bytes": 1002,
+     "sha256": "257ddf09fb6938d4f16bd112182b7997a83aad5b0c68c716f1e6ff8273e5f767"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    1.4,
+    0.7,
+    0.75
+   ],
+   "budget": {
+    "texture2k": 1.0,
+    "triangles": 20000
+   }
+  },
+  {
+   "id": "test_rack",
+   "kind": "model",
+   "title": "Rack 19U (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_rack"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_rack/test_rack.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_rack/test_rack.gltf",
+     "bytes": 1000,
+     "sha256": "007b435a17acc41152541ee924be9003af09da7a4976827c84386901d163f600"
+    },
+    {
+     "path": "test/test_rack/test_rack.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_rack/test_rack.bin",
+     "bytes": 1001,
+     "sha256": "ba12d89aa6fa1f7f0f1a0580570c2e27f088e52fc93429f5f21792aa16e7a68c"
+    },
+    {
+     "path": "test/test_rack/test_rack_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_rack/test_rack_diff.jpg",
+     "bytes": 1002,
+     "sha256": "408206baa75ba6b421e21bf00fecf5db3b6a1036fde4840393b4fe937e378202"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    0.6,
+    1.0,
+    2.0
+   ],
+   "slots": {
+    "count": 19,
+    "first": [
+     0.0,
+     0.1,
+     0.0
+    ],
+    "step": [
+     0.0,
+     0.0445,
+     0.0
+    ]
+   },
+   "budget": {
+    "texture2k": 1.0,
+    "triangles": 30000
+   }
+  },
+  {
+   "id": "test_switch",
+   "kind": "model",
+   "title": "Switch (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_switch"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_switch/test_switch.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_switch/test_switch.gltf",
+     "bytes": 1000,
+     "sha256": "0b0ce4381aa0019473150683a2e3ed49ac8d66e62250d5f7c5a9093a0d9b8a7e"
+    },
+    {
+     "path": "test/test_switch/test_switch.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_switch/test_switch.bin",
+     "bytes": 1001,
+     "sha256": "ea403c81ca08fc1eced10f6d74d41697df4d5c8c8e441b4cee0cbacee87c3e21"
+    },
+    {
+     "path": "test/test_switch/test_switch_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_switch/test_switch_diff.jpg",
+     "bytes": 1002,
+     "sha256": "55b8f13f430c3e73d3557c11d9e9ccabc9247ba70f6cee3ebb3113593ad48d00"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    0.44,
+    0.3,
+    0.044
+   ],
+   "budget": {
+    "texture2k": 0.25,
+    "triangles": 8000
+   }
+  },
+  {
+   "id": "test_monitor_ccby",
+   "kind": "model",
+   "title": "Monitor CC BY (fixture)",
+   "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_monitor_ccby"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_monitor_ccby/test_monitor_ccby.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccby/test_monitor_ccby.gltf",
+     "bytes": 1000,
+     "sha256": "867f87cebc779170a6fb8bfddd1012974872a4ce65f54e37c44db1e185a237de"
+    },
+    {
+     "path": "test/test_monitor_ccby/test_monitor_ccby.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccby/test_monitor_ccby.bin",
+     "bytes": 1001,
+     "sha256": "17ab37bf710bdf9a705f4af278adcc44ded4dc9145ee1cfcf8e5820f942313aa"
+    },
+    {
+     "path": "test/test_monitor_ccby/test_monitor_ccby_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccby/test_monitor_ccby_diff.jpg",
+     "bytes": 1002,
+     "sha256": "3b2e4adc7f777dfe6d547f2c00f10f0d63c3b029f30271cc08de66a08b2877e1"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    0.6,
+    0.2,
+    0.45
+   ],
+   "budget": {
+    "texture2k": 0.25,
+    "triangles": 8000
+   }
+  },
+  {
+   "id": "test_heavy",
+   "kind": "model",
+   "title": "Asset pesado (fixture do orçamento)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_heavy"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_heavy/test_heavy.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_heavy/test_heavy.gltf",
+     "bytes": 1000,
+     "sha256": "968a2a097418d0cd40f9e00c2b5b232bb003038562956808e95620de03cd98d2"
+    },
+    {
+     "path": "test/test_heavy/test_heavy.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_heavy/test_heavy.bin",
+     "bytes": 1001,
+     "sha256": "3cdb64c68da389bab4eecd1891016622fbfd02724adedb0b8d338b8611b0fd61"
+    },
+    {
+     "path": "test/test_heavy/test_heavy_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_heavy/test_heavy_diff.jpg",
+     "bytes": 1002,
+     "sha256": "4a1659d0245299a9ee69af975a1b33c1cbc8978209222eb92b1830501d079647"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "budget": {
+    "texture2k": 80.0,
+    "triangles": 5000000
+   }
+  },
+  {
+   "id": "test_floor",
+   "kind": "material",
+   "title": "Piso (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_floor"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_floor/test_floor.blend",
+     "role": "blend",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_floor/test_floor.blend",
+     "bytes": 1000,
+     "sha256": "a9ff884405d2f63444e81e28ef415914b3a8f63bbbce624bcc55951d55fd7c62"
+    },
+    {
+     "path": "test/test_floor/test_floor_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_floor/test_floor_diff.jpg",
+     "bytes": 1001,
+     "sha256": "7e6af64dbd9fff5ba1af2ad7a110e84506928978d70695772ee10a674413aba9"
+    }
+   ],
+   "tile": 2.0,
+   "budget": {
+    "texture2k": 2.0,
+    "triangles": 0
+   }
+  },
+  {
+   "id": "test_wall",
+   "kind": "material",
+   "title": "Parede (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_wall"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_wall/test_wall.blend",
+     "role": "blend",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_wall/test_wall.blend",
+     "bytes": 1000,
+     "sha256": "8c0b1a2c50deecae748fb2b13aa7004a0868ffcb4fcdf83d31c15095c3ce9802"
+    },
+    {
+     "path": "test/test_wall/test_wall_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_wall/test_wall_diff.jpg",
+     "bytes": 1001,
+     "sha256": "eaf3b3ab112e861403ae4598991a5c1dc10cbf6aecd5eb76fe23b7272f74ca84"
+    }
+   ],
+   "tile": 2.0,
+   "budget": {
+    "texture2k": 2.0,
+    "triangles": 0
+   }
+  },
+  {
+   "id": "test_hdri",
+   "kind": "hdri",
+   "title": "HDRI (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_hdri"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_hdri/test_hdri.exr",
+     "role": "environment",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_hdri/test_hdri.exr",
+     "bytes": 1000,
+     "sha256": "dc199ac2ba6058e95d2b3fdb33db0b0d64d48666f040bb6e7f2363148929ef22"
+    }
+   ],
+   "budget": {
+    "texture2k": 2.0,
+    "triangles": 0
+   }
+  },
+  {
+   "id": "test_big",
+   "kind": "model",
+   "title": "Test Big",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_big"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_big/test_big.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_big/test_big.gltf",
+     "bytes": 1000,
+     "sha256": "968a2a097418d0cd40f9e00c2b5b232bb003038562956808e95620de03cd98d3"
+    },
+    {
+     "path": "test/test_big/test_big.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_big/test_big.bin",
+     "bytes": 1001,
+     "sha256": "3cdb64c68da389bab4eecd1891016622fbfd02724adedb0b8d338b8611b0fd60"
+    },
+    {
+     "path": "test/test_big/test_big_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_big/test_big_diff.jpg",
+     "bytes": 1002,
+     "sha256": "4a1659d0245299a9ee69af975a1b33c1cbc8978209222eb92b1830501d079646"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "budget": {
+    "texture2k": 50.0,
+    "triangles": 100000
+   }
+  }
+ ]
+}

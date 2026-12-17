@@ -1,0 +1,11 @@
+{
+ "input": "event-past-room.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "event.out_of_room",
+   "/rooms/0/events/0/frames"
+  ]
+ ]
+}

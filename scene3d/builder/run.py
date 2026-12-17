@@ -1,0 +1,294 @@
+"""One builder session inside Blender: validate, build each room, render its frames, report.
+
+Protocol with scene3d/render (the caller treats all of it as untrusted process output):
+- stdout lines `SCENE3D {json}`: {"event": "frame", "frame", "room", "seconds", "file"} per frame;
+- `<output.dir>/result.json`, written atomically at the end: ok, error code and message, the
+  frames, per-room facts (engine settings, measured triangles and 2k equivalents, imported
+  sizes), the GPU platform and the timing marks;
+- exit code 0 (ok), 2 (refused input), 3 (failure while building or rendering).
+
+Order of the checks (docs/modulo-cenario-3d.md, sections 4 and 5): the input is validated with
+the files re-hashed (document, edit, words, catalog and every asset file) before anything is
+loaded; the document is validated again against that edit and catalog, and each room's take hash
+recomputed must equal the input's, so the pixels always belong to the hashes the cache and the
+approvals trust.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import bpy
+
+from scene3d.library.catalog import load_library
+from scene3d.validate import registry as R
+from scene3d.validate.document import validate_file
+from scene3d.validate.edit import load_edit, load_words
+from scene3d.validate.issues import StrictJsonError, loads_strict, read_text
+from scene3d.validate.render_input import validate_render_input
+from scene3d.validate.resolve import take_hash
+
+from . import assets, camera, engines, impl, kits, lights, looks, plan
+
+GPU_NAME_ENV = "CLIPFORGE_SCENE3D_GPU_NAME"
+DEFAULT_GPU_NAME = "RX 9060 XT"
+# How far the shell goes past the open fourth wall behind the camera (kits.py, "Shell").
+APRON_BEHIND_CAMERA_M = 1.0
+
+
+class Refused(Exception):
+    def __init__(self, code: str, message: str):
+        self.code = code
+        super().__init__(message)
+
+
+def emit(event: dict) -> None:
+    print("SCENE3D " + json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def _write_json_atomic(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def load_input(path: Path) -> dict:
+    try:
+        data = loads_strict(read_text(path))
+    except (OSError, StrictJsonError) as e:
+        raise Refused("input.unreadable", f"input ilegível: {e}") from None
+    errors = [i for i in validate_render_input(data, check_files=True) if i.severity == "error"]
+    if errors:
+        raise Refused("input.invalid", "input inválido:\n" + "\n".join("  " + i.line() for i in errors))
+    if not bpy.app.version_string.startswith(R.BLENDER_VERSION + " ") and bpy.app.version_string != R.BLENDER_VERSION:
+        raise Refused("blender.version_mismatch", f"este Blender é {bpy.app.version_string}; o input pede {R.BLENDER_VERSION}")
+    return data
+
+
+def resolve_scene(data: dict):
+    library = load_library(Path(data["library"]["path"]))
+    edit = load_edit(Path(data["edit"]["path"]))
+    res = validate_file(Path(data["document"]["path"]), edit=edit, library=library)
+    if not res.valid:
+        raise Refused("document.invalid", "documento inválido:\n" + "\n".join(
+            "  " + i.line() for i in res.issues if i.severity == "error"))
+    words = load_words(Path(data["words"]["path"]), edit) if "words" in data else None
+    scene = res.resolved
+    by_id = {r["id"]: r for r in data["rooms"]}
+    for room in scene.rooms:
+        if by_id.get(room.id, {}).get("takeHash") != take_hash(scene, room, words):
+            raise Refused("input.take_hash_mismatch", f"o hash do take da sala {room.id!r} não bate com o documento "
+                                                      "e os assets: refaça o input")
+    rig = scene.data["camera"]["rig"]
+    if rig not in camera.RIGS:
+        raise Refused("camera.rig_not_available", f"o construtor não tem o rig {rig!r} ({impl.DEFERRED.get(('rig', rig))})")
+    for room in scene.rooms:
+        for person in room.data.get("cast", []):
+            if person["mode"] not in impl.CAST_MODES:
+                raise Refused("cast.mode_not_available",
+                              f"sala {room.id!r}: o modo {person['mode']!r} ainda não existe no construtor "
+                              f"({impl.DEFERRED.get(('cast', person['mode']))})")
+    return scene, library
+
+
+def _shelves(room, library) -> list:
+    """Props whose asset has slots, with the slots the document already fills (kits fill the rest)."""
+    out = []
+    props = room.data.get("props", [])
+    for p in props:
+        a = library.get(p["asset"])
+        if "parent" in p or not a.slots:
+            continue
+        pid = p.get("id", p["asset"])
+        occupied = {q["slot"] for q in props if q.get("parent") == pid and "slot" in q}
+        out.append({"at": [float(v) for v in p["at"]], "rotation": float(p.get("rotation", 0.0)),
+                    "scale": float(p.get("scale", 1.0)), "size": list(a.size), "first": list(a.slot_first),
+                    "step": list(a.slot_step), "count": a.slots, "occupied": occupied})
+    return out
+
+
+def _footprints(room, library) -> list:
+    out = []
+    for p in room.data.get("props", []):
+        if "parent" in p:
+            continue
+        a = library.get(p["asset"])
+        out.append(plan.footprint(p["at"], a.size, float(p.get("rotation", 0.0)), float(p.get("scale", 1.0))))
+    for person in room.data.get("cast", []):
+        x, _, z = person["mark"]
+        out.append((x - 0.45, z - 0.45, x + 0.45, z + 0.45))
+    return out
+
+
+def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: str) -> tuple[dict, dict]:
+    """Empty scene -> the room ready to render; returns (facts, {light id: Light})."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene_bl = bpy.context.scene
+    profile = data["profile"]
+    doc = scene.data
+    facts: dict = {"room": room.id}
+    facts["engine"] = engines.ENGINES[profile["engine"]](scene_bl, profile, data["seed"], gpu_name)
+    collection = scene_bl.collection
+    rd = room.data
+    w, d, h = rd["size"]
+    cam = doc["camera"]
+    apron = max(0.5, float(cam["distance"]) + APRON_BEHIND_CAMERA_M)
+    seed = int(doc["look"]["seed"])
+    ctx = kits.Room(rd["kit"], (w, d, h), collection, seed, room.id, apron, _footprints(room, library),
+                    _shelves(room, library))
+
+    # surfaces: catalog materials (copied per surface inside kits.shell)
+    loaded_mats: dict = {}
+    surfaces = {}
+    for s, aid in rd.get("surfaces", {}).items():
+        if aid not in loaded_mats:
+            loaded_mats[aid] = assets.append_material(library.get(aid), asset_entries[aid])
+        surfaces[s] = (loaded_mats[aid], library.get(aid).tile)
+    facts["kit"] = kits.KITS[rd["kit"]](ctx, surfaces)
+    for m in loaded_mats.values():
+        bpy.data.materials.remove(m)       # only the per-surface copies render
+
+    # props: catalog models, children placed from their parent (plan.child_transform)
+    models = assets.Models(collection)
+    placed: dict = {}
+    facts["props"] = []
+    for j, p in enumerate(rd.get("props", [])):
+        a = library.get(p["asset"])
+        pid = p.get("id", p["asset"])
+        rot = float(p.get("rotation", 0.0))
+        scale = float(p.get("scale", 1.0))
+        if "parent" in p:
+            par_at, par_rot, par_scale = placed[p["parent"]]
+            parent_asset = library.get(next(q["asset"] for q in rd["props"] if q.get("id", q["asset"]) == p["parent"]))
+            slot = (plan.slot_offset(parent_asset.slot_first, parent_asset.slot_step, int(p["slot"]))
+                    if "slot" in p else (0.0, 0.0, 0.0))
+            at, rot = plan.child_transform(par_at, par_rot, par_scale, p.get("at", (0.0, 0.0, 0.0)), slot, rot)
+        else:
+            at = tuple(float(v) for v in p["at"])
+        root = models.place(a, asset_entries[a.id], f"prop-{j}-{pid}")
+        root.location = plan.to_blender(at)
+        root.rotation_euler = (0.0, 0.0, math.radians(rot))
+        root.scale = (a.scale * scale,) * 3
+        placed[pid] = (at, rot, scale)
+        facts["props"].append({"id": pid, "asset": a.id, "at": list(at), "rotation": rot})
+    facts["importedSizes"] = {aid: [round(v, 4) for v in m[1]] for aid, m in models.loaded.items()}
+
+    # look and lights
+    env = doc["look"].get("environment")
+    hdri = assets.load_hdri(library.get(env), asset_entries[env]) if env else None
+    facts["look"] = looks.apply(scene_bl, doc["look"]["preset"], hdri)
+    rig = {}
+    for light in rd.get("lights", []):
+        lid = light.get("id", light["preset"])
+        k = looks.kelvin(doc["look"]["preset"], light["preset"])
+        rig[lid] = lights.PRESETS[light["preset"]](ctx, lid, light.get("at"), k)
+        rig[lid].scale(looks.power(doc["look"]["preset"], light["preset"]))
+    camera.RIGS[cam["rig"]](scene_bl, cam, profile["width"], profile["height"])
+    for person in rd.get("cast", []):
+        impl.CAST_MODES[person["mode"]](ctx, person)
+    facts.update(ctx.facts)
+    bpy.context.view_layer.update()
+    facts["triangles"] = _triangles(scene_bl)
+    facts["texture2k"] = _texture_2k()
+    return facts, rig
+
+
+def _triangles(scene_bl) -> int:
+    """Triangles the renderer will see (evaluated meshes: curves with bevel, bevelled boxes)."""
+    total = 0
+    dg = bpy.context.evaluated_depsgraph_get()
+    for obj in scene_bl.objects:
+        if obj.type not in ("MESH", "CURVE"):
+            continue
+        ev = obj.evaluated_get(dg)
+        mesh = ev.to_mesh()
+        if mesh is not None:
+            mesh.calc_loop_triangles()
+            total += len(mesh.loop_triangles)
+            ev.to_mesh_clear()
+    return total
+
+
+def _texture_2k() -> float:
+    total = 0.0
+    for img in bpy.data.images:
+        if img.users and img.source == "FILE" and img.size[0]:
+            total += img.size[0] * img.size[1] / 2048 ** 2 * (4 if img.is_float else 1)
+    return round(total, 4)
+
+
+def render_frames(data: dict, item: dict, rig: dict, room_in: dict, out: Path, frames_done: list) -> None:
+    scene_bl = bpy.context.scene
+    levels, black = plan.light_levels(room_in["events"], list(rig), room_in["frames"], data["seed"], room_in["id"])
+    for scene_frame, k in item["frames"]:
+        path = out / plan.frame_name(scene_frame)
+        t0 = time.perf_counter()
+        scene_bl.frame_set(k)
+        if k in black:
+            # blackout: an exact black frame through the same PNG settings, never a render
+            img = bpy.data.images.new("blackout", data["profile"]["width"], data["profile"]["height"])
+            img.generated_color = (0.0, 0.0, 0.0, 1.0)
+            img.save_render(str(path), scene=scene_bl)
+            bpy.data.images.remove(img)
+        else:
+            for lid, light in rig.items():
+                light.set_level(levels[lid][k])
+            scene_bl.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True)
+        seconds = time.perf_counter() - t0
+        frames_done.append({"frame": scene_frame, "room": room_in["id"], "frameInRoom": k,
+                            "seconds": round(seconds, 4), "file": path.name, "blackout": k in black})
+        emit({"event": "frame", "frame": scene_frame, "room": room_in["id"], "seconds": round(seconds, 4),
+              "file": path.name})
+
+
+def main(input_path: str) -> int:
+    t_start = time.time()
+    result: dict = {"ok": False, "blender": bpy.app.version_string, "builder": R.BUILDER_VERSION,
+                    "tStart": t_start, "frames": [], "rooms": []}
+    out = None
+    code = 3
+    try:
+        data = load_input(Path(input_path))
+        out = Path(data["output"]["dir"])
+        out.mkdir(parents=True, exist_ok=True)
+        result["profile"] = data["profile"]["id"]
+        scene, library = resolve_scene(data)
+        asset_entries = {a["id"]: a for a in data["assets"]}
+        gpu_name = os.environ.get(GPU_NAME_ENV) or DEFAULT_GPU_NAME
+        result["tValidated"] = time.time()
+        rooms_in = {r["id"]: r for r in data["rooms"]}
+        for item in plan.work_frames(data):
+            room = next(r for r in scene.rooms if r.id == item["room"])
+            t0 = time.time()
+            facts, rig = build_room(data, scene, library, room, asset_entries, gpu_name)
+            facts["buildSeconds"] = round(time.time() - t0, 3)
+            emit({"event": "room", "room": room.id, "buildSeconds": facts["buildSeconds"]})
+            render_frames(data, item, rig, rooms_in[room.id], out, result["frames"])
+            result["rooms"].append(facts)
+        result["gpu"] = engines.gpu_platform()
+        result["ok"] = True
+        code = 0
+    except Refused as e:
+        result.update(error={"code": e.code, "message": str(e)})
+        code = 2
+    except Exception as e:      # noqa: BLE001 - every failure must reach result.json
+        result.update(error={"code": "builder.failed", "message": f"{type(e).__name__}: {e}",
+                             "trace": traceback.format_exc()})
+        code = 3
+    result["tEnd"] = time.time()
+    if not result["ok"]:
+        print(result["error"]["message"], file=sys.stderr, flush=True)
+    target = out if out is not None else Path(input_path).parent
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        _write_json_atomic(target / "result.json", result)
+    except OSError as e:
+        print(f"result.json não gravado: {e}", file=sys.stderr, flush=True)
+        code = code or 3
+    return code

@@ -1,0 +1,12 @@
+{
+ "document": "take-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.take_unknown",
+   "/rooms/0/take"
+  ]
+ ]
+}

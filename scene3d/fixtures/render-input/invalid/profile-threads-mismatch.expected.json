@@ -1,0 +1,11 @@
+{
+ "input": "profile-threads-mismatch.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "profile.mismatch",
+   "/profile/threads"
+  ]
+ ]
+}

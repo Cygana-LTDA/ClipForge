@@ -1,0 +1,12 @@
+{
+ "document": "word-out-of-range.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.word_out_of_range",
+   "/rooms/0/events/0/at/word"
+  ]
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "input": "profile-frames-on-range-profile.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "field.unknown",
+   "/profile/frames"
+  ],
+  [
+   "error",
+   "field.required",
+   "/profile/range"
+  ]
+ ]
+}

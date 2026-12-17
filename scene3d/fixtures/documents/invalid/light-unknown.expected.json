@@ -1,0 +1,12 @@
+{
+ "document": "light-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.light_unknown",
+   "/rooms/0/lights/0/preset"
+  ]
+ ]
+}
