@@ -110,10 +110,11 @@ def ceiling_tube(ctx, light_id: str, at, kelvin: float):
         rod = M.metal(f"{light_id}-rod", roughness=0.35)
         for dx in (-0.45, 0.45):
             _cylinder(col, f"{light_id}-rod", (x + dx, y, at[1] + 0.06 + drop / 2), 0.004, drop, rod, 6)
-    obj = _light(col, light_id, "AREA", 220.0, color, (at[0], at[1] - 0.012, at[2]))
+    watts = plan.PRESET_WATTS["teto-fluorescente"]
+    obj = _light(col, light_id, "AREA", watts, color, (at[0], at[1] - 0.012, at[2]))
     obj.data.shape = "RECTANGLE"
     obj.data.size, obj.data.size_y = 1.16, 0.12
-    return Light(light_id, [obj], [220.0], [(em, 9.0)])
+    return Light(light_id, [obj], [watts], [(em, 9.0)])
 
 
 def pendant_bulb(ctx, light_id: str, at, kelvin: float):
@@ -147,9 +148,10 @@ def pendant_bulb(ctx, light_id: str, at, kelvin: float):
     col.objects.link(bulb)
     bulb.location = (x, y, z - 0.03)
     _no_shadow(bulb)
-    obj = _light(col, light_id, "POINT", 80.0, color, (at[0], at[1] - 0.03, at[2]))
+    watts = plan.PRESET_WATTS["luz-pratica-teto"]
+    obj = _light(col, light_id, "POINT", watts, color, (at[0], at[1] - 0.03, at[2]))
     obj.data.shadow_soft_size = 0.035
-    return Light(light_id, [obj], [80.0], [(em, 25.0)])
+    return Light(light_id, [obj], [watts], [(em, 25.0)])
 
 
 def screen_glow(ctx, light_id: str, at, kelvin: float):
@@ -159,10 +161,11 @@ def screen_glow(ctx, light_id: str, at, kelvin: float):
     color = plan.kelvin_rgb(kelvin)
     # Blender area lights shine along their local -Z; -90 deg about X turns that to Blender -Y,
     # which is the document's +z (towards the camera).
-    obj = _light(ctx.collection, light_id, "AREA", 18.0, color, at, (math.radians(-90.0), 0.0, 0.0))
+    watts = plan.PRESET_WATTS["luz-de-tela"]
+    obj = _light(ctx.collection, light_id, "AREA", watts, color, at, (math.radians(-90.0), 0.0, 0.0))
     obj.data.shape = "RECTANGLE"
     obj.data.size, obj.data.size_y = 0.55, 0.32
-    return Light(light_id, [obj], [18.0], [])
+    return Light(light_id, [obj], [watts], [])
 
 
 def window_day(ctx, light_id: str, at, kelvin: float):
@@ -176,10 +179,11 @@ def window_day(ctx, light_id: str, at, kelvin: float):
     # local -Z of the area light towards: +x (left wall), -x (right wall), +z doc = Blender -Y (back wall)
     rot = {"left": (0.0, math.radians(-90.0), 0.0), "right": (0.0, math.radians(90.0), 0.0),
            "back": (math.radians(-90.0), 0.0, 0.0)}[wall]
-    obj = _light(ctx.collection, light_id, "AREA", 400.0, color, at, rot)
+    watts = plan.PRESET_WATTS["janela-dia"]
+    obj = _light(ctx.collection, light_id, "AREA", watts, color, at, rot)
     obj.data.shape = "RECTANGLE"
     obj.data.size, obj.data.size_y = 1.4, 1.2
-    return Light(light_id, [obj], [400.0], [])
+    return Light(light_id, [obj], [watts], [])
 
 
 # registry.LIGHT_PRESETS -> builder (test_builder keeps the keys equal)

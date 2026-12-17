@@ -13,15 +13,26 @@ Candidates closer than MERGE_S (about 0.5 s, measured from the first frame of a 
 frame: the one of highest priority (the earliest on a tie), and the board lists every reason.
 Frames of different takes never join: a cut separates them.
 
-Not yet here (later phases add candidate generators to _candidates): the extremes and the peak of
-the dolly speed and the pillar (F3), the frames of most occlusion and widest angle of the card and
-the gesture frame of widest person alpha (F4), the caption keywords and group changes (they need
-the ad's captions.js).
+With the lateral dolly (F3, the optional "dolly" of a room):
+  0  the pillar covering the cut, in the room before the cut and in the room after it
+  1  the dolly's extremes: the first frame of the move and its last frame
+  2  the pillar entering the frame (room before the cut) and leaving it (room after)
+  2  the peak of the camera speed of the whole move; 3 its slowest frame. Only when the speed
+     varies by more than 5% (the "smooth" move, or rooms crossed at different speeds); in a room
+     crossed at a constant speed the frame is the room's middle
+
+Not yet here (later phases add candidate generators to _candidates): the frames of most occlusion
+and widest angle of the card and the gesture frame of widest person alpha (F4), the caption
+keywords and group changes (they need the ad's captions.js).
 
 Input rooms are plain dicts so the fixtures are self-contained:
   {"id", "take" (or null), "startFrame" (scene frame), "frames",
-   "events": [{"frame" (from the room start), "frames" (or null), "do", "target" (or null)}]}
-board_rooms() builds them from a resolved scene.
+   "events": [{"frame" (from the room start), "frames" (or null), "do", "target" (or null)}],
+   "dolly" (only with the lateral dolly): {"start": bool, "end": bool (the move starts or ends in
+     this room), "pillarEnd": {"enter", "cover"} or null (the pillar of the cut after the room),
+     "pillarStart": {"cover", "exit"} or null (the cut before it), "peak": [frame, m/s],
+     "slowest": [frame, m/s] or null}}
+board_rooms() builds them from a resolved scene; a static scene has no "dolly", as in F1.
 """
 from __future__ import annotations
 
@@ -61,6 +72,36 @@ def _candidates(room: dict, fps: int, is_hook: bool, is_last: bool) -> list[tupl
         step = int(round(HOOK_STEP_S * fps))
         extra = [f for f in range(step, last, step)][:HOOK_MAX_EXTRA]
         out += [(f, 4, f"gancho: {f / fps:.1f} s do take") for f in extra]
+    out += _dolly_candidates(room.get("dolly"), last, fps)
+    return out
+
+
+def _dolly_candidates(d: dict | None, last: int, fps: int) -> list[tuple[int, int, str]]:
+    """Candidates of the lateral dolly (F3): pillar entering, covering and leaving, the move's
+    extremes and its speed peak (module docstring)."""
+    if not d:
+        return []
+    out = []
+    if d.get("start"):
+        out.append((0, 1, "início do deslize"))
+    if d.get("end"):
+        out.append((last, 1, "fim do deslize"))
+    end = d.get("pillarEnd")
+    if end:
+        if end.get("enter") is not None:
+            out.append((end["enter"], 2, "pilastra entrando"))
+        out.append((end["cover"], 0, "pilastra cobrindo o corte"))
+    start = d.get("pillarStart")
+    if start:
+        out.append((start["cover"], 0, "pilastra cobrindo o corte"))
+        if start.get("exit") is not None:
+            out.append((start["exit"], 2, "pilastra saindo"))
+    if d.get("peak"):
+        k, v = d["peak"]
+        out.append((k, 2, f"pico de velocidade do deslize ({v:.2f} m/s)"))
+    if d.get("slowest"):
+        k, v = d["slowest"]
+        out.append((k, 3, f"deslize mais lento ({v:.2f} m/s)"))
     return out
 
 
@@ -72,9 +113,20 @@ def _merge(cands: list[tuple[int, int, str]], merge_frames: int) -> list[tuple[i
             groups[-1].append(c)
         else:
             groups.append([c])
-    out = []
+    # A group is cut by its first candidate, but it shows its best-priority one: two neighbouring
+    # groups can end up showing frames closer than merge_frames (an event inside the hook's grid,
+    # F3). Such groups join, until every shown frame keeps the distance.
+    def rep_of(g):
+        return min(g, key=lambda c: (c[1], c[0]))
+    joined: list[list[tuple[int, int, str]]] = []
     for g in groups:
-        rep = min(g, key=lambda c: (c[1], c[0]))
+        joined.append(list(g))
+        while len(joined) > 1 and rep_of(joined[-1])[0] - rep_of(joined[-2])[0] < merge_frames:
+            last = joined.pop()
+            joined[-1].extend(last)
+    out = []
+    for g in joined:
+        rep = rep_of(g)
         reasons = [rep[2]]
         for c in sorted(g, key=lambda c: (c[1], c[0], c[2])):
             if c is rep or c[2] in reasons:
@@ -127,9 +179,56 @@ def select_piece_frames(rooms: list[dict], fps: int, output_offset: int = 0) -> 
 def board_rooms(scene, words: dict | None = None) -> list[dict]:
     """Board input from a resolved scene (scene3d.validate.document.ResolvedScene)."""
     from scene3d.validate.resolve import event_frames
-    return [{"id": r.id, "take": r.take, "startFrame": r.start_frame, "frames": r.frames,
-             "events": [{k: e[k] for k in ("frame", "frames", "do", "target")} for e in event_frames(scene, r, words)]}
-            for r in scene.rooms]
+    out = [{"id": r.id, "take": r.take, "startFrame": r.start_frame, "frames": r.frames,
+            "events": [{k: e[k] for k in ("frame", "frames", "do", "target")} for e in event_frames(scene, r, words)]}
+           for r in scene.rooms]
+    for room, d in zip(out, dolly_board(scene)):
+        room["dolly"] = d
+    return out
+
+
+# The speed varies enough to show its extremes on the board (the "smooth" move) above this ratio.
+SPEED_SPREAD = 1.05
+
+
+def dolly_board(scene) -> list[dict]:
+    """The "dolly" of each room for the boards (module docstring); [] without the dolly. The
+    covering frame is the middle of the covered run on that side of the cut."""
+    from scene3d.lint import dolly
+    paths = dolly.scene_paths(scene)
+    if not paths:
+        return []
+    camera = scene.data["camera"]
+    ordered = [paths[r.id] for r in scene.rooms]
+    cuts = dolly.cuts(camera, ordered)
+    fps = scene.fps
+    speeds = [[round(p.speed(k) * fps, 6) for k in range(p.frames)] for p in ordered]
+    flat = [v for row in speeds for v in row]
+    varies = max(flat) > SPEED_SPREAD * min(flat)
+
+    def pick(best: float) -> tuple[int, int]:
+        # the first room that reaches the scene's extreme; inside a constant room, its middle
+        i = next(j for j, row in enumerate(speeds) if best in row)
+        row = speeds[i]
+        ks = [k for k, v in enumerate(row) if v == best]
+        return i, (ks[len(ks) // 2] if len(ks) == len(row) else ks[0])
+    peak_at = pick(max(flat)) if varies else None
+    slow_at = pick(min(flat)) if varies else None
+    out = []
+    for i, p in enumerate(ordered):
+        row = speeds[i]
+        before = cuts[i - 1] if i > 0 else None
+        after = cuts[i] if i < len(cuts) else None
+        out.append({
+            "start": i == 0, "end": i == len(ordered) - 1,
+            "pillarEnd": ({"enter": after.enter, "cover": p.frames - 1 - (after.cover_before - 1) // 2}
+                          if after is not None and after.cover_before else None),
+            "pillarStart": ({"cover": (before.cover_after - 1) // 2, "exit": before.exit}
+                            if before is not None and before.cover_after else None),
+            "peak": [peak_at[1], round(row[peak_at[1]], 3)] if peak_at and peak_at[0] == i else None,
+            "slowest": [slow_at[1], round(row[slow_at[1]], 3)] if slow_at and slow_at[0] == i else None,
+        })
+    return out
 
 
 def hook_take_of(scene) -> str | None:

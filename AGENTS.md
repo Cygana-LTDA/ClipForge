@@ -101,13 +101,15 @@ Current contracts and versions:
 - `clipforge.radar-idea-bank` v1;
 - `clipforge.scene3d-document` v1 (Cenário 3D scene document: data, never code;
   no render engine, which belongs to the profile; rooms bound to the takes of the
-  `clipforge.vertical-ad-edit`; fixtures in `scene3d/fixtures/`);
+  `clipforge.vertical-ad-edit`; fixtures in `scene3d/fixtures/`; the `dolly-lateral`
+  rig with the pillar since F3, optional `inset` and `pillarWidth`);
 - `clipforge.scene3d-render-input` v1 (input of the `bpy` builder: profile N1-N7
   with engine, samples and `--threads` fixed, Blender 5.2.6 and the builder version
   pinned, resolved takes and rooms, catalog and assets with role and SHA-256);
 - `clipforge.scene3d-render-result` v1 (manifest written by the render command next
   to the PNGs or the MP4: profile, versions, take hashes, pixel hash of each frame,
-  one chunk per take with cache key and hash);
+  one chunk per take with cache key and hash; optional `blenderSessions`, `flash` and,
+  for the N2 animatic, `audio` since F3);
 - `clipforge.scene3d-library` v1 (`scene3d/library/library.json`: asset catalog with
   license, source, author, URL and SHA-256, scale and size of each model, `tile` of
   each material, slots and a budget in 2k equivalents and triangles; CC0 only for now);
@@ -248,8 +250,20 @@ providers.
   scheduler (`render_lock.py`) with its own job kinds: `blender-preview` for N1, N2,
   N3 and N6, `blender-cycles` for N4, N5 and N7 (the `kind=` parameter of
   `render_turn` and `BuildTurns`). Whoever changes what the builder draws must bump
-  `BUILDER_VERSION` in `scene3d/validate/registry.py`: it is part of the frame and
-  chunk cache keys.
+  `BUILDER_VERSION` in `scene3d/validate/registry.py` (0.2.0 since F3): it is part of
+  the frame and chunk cache keys. The lateral dolly hides every cut behind the pillar
+  (`PILLAR_MIN_COVER_FRAMES`, `PILLAR_MIN_SIDE_FRAMES` and `PILLAR_MARGIN_PX` in the
+  same file, measured on the RX 9060 XT); each take renders in its own Blender session
+  and the per-take cache is honest only because of that rule, so do not relax it
+  without measuring again. The cache stays one MP4 chunk per take; one Blender session
+  may render several consecutive missing takes (`scene3d/render/sessions.py`, costs
+  measured in F0), and the long queue turn happens once per session.
+  The N2 animatic mixes the takes' sound from the `edit.json` sources (FFmpeg,
+  checked by ffprobe before promotion; a missing source is an error, never a
+  silent animatic unless `--no-audio`). Every range render runs the animation
+  engine's flash rule (`scene3d/lint/flash.py` keeps the same constants as
+  `animation/src/lint/motion.ts`; a test compares them); the result goes to the
+  manifest as a warning and never blocks the render.
 - Preserve cancellation, retry, and partial-file cleanup behavior.
 
 ## Validation
@@ -295,6 +309,7 @@ the profiles or the render command change:
 ```powershell
 $env:CLIPFORGE_SCENE3D_E2E = "1"
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+& .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 ```
 
 Add or update tests for behavior changes and regressions. Do not weaken an

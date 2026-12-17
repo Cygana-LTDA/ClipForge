@@ -287,6 +287,15 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
             c.number(camera, "tilt", "/camera", *R.CAMERA_TILT_RANGE_DEG)
             c.enum(camera, "speed", "/camera", R.CAMERA_SPEEDS)
             c.enum(camera, "hiddenCut", "/camera", R.HIDDEN_CUTS)
+            if rig == "dolly-lateral":
+                # F3: the dolly camera stands outside the rooms, in front of their open fourth
+                # walls, so the partition can come forward and end in the pillar (scene3d.lint.dolly)
+                d = camera.get("distance")
+                if _is_num(d) and R.CAMERA_DISTANCE_RANGE_M[0] <= d < R.DOLLY["minDistance"]:
+                    iss.error("value.out_of_range", "/camera/distance",
+                              f"no deslize lateral a câmera fica fora das salas: distance >= {R.DOLLY['minDistance']} m")
+                c.number(camera, "inset", "/camera", *R.DOLLY["insetRange"])
+                c.number(camera, "pillarWidth", "/camera", *R.DOLLY["pillarWidthRange"])
     elif "camera" in data:
         iss.error("type.invalid", "/camera", "precisa ser objeto")
 
@@ -334,7 +343,52 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
     scene = ResolvedScene(data=data, fps=edit.fps, total_frames=t, covered_takes=list(covered),
                           scene_start_frame=covered_takes[0].start_frame, rooms=resolved_rooms,
                           edit=edit, library=library)
+    if data["camera"]["rig"] == "dolly-lateral" and not _check_dolly(iss, scene):
+        return DocumentResult(iss.items, None)
     return DocumentResult(iss.items, scene)
+
+
+def _check_dolly(iss: Issues, scene: ResolvedScene) -> bool:
+    """Hard rules of the lateral dolly (F3, section 7.8), on the projection of every frame:
+
+    - more than one room needs the pillar: without it, the frames near a cut would show the
+      neighbour room, which neither the render (one room per Blender session) nor the take hash
+      covers (scene3d.lint.dolly);
+    - the camera path of a room must move left to right (a room narrower than twice the inset
+      has no path);
+    - the pillar covers every cut for at least registry.PILLAR_MIN_COVER_FRAMES frames in a row,
+      with registry.PILLAR_MIN_SIDE_FRAMES on each side of it (numbers and reason in the registry).
+    Never repaired: the message says what to change (pillarWidth, the room width or the take)."""
+    from scene3d.lint import dolly        # lazy: scene3d.lint imports this module
+    camera = scene.data["camera"]
+    paths = dolly.layout(camera, [(r.id, r.data["size"], r.frames) for r in scene.rooms])
+    if len(paths) > 1 and camera.get("hiddenCut") != "pillar":
+        iss.error("camera.hidden_cut_required", "/camera/hiddenCut",
+                  "várias salas no deslize precisam da pilastra (hiddenCut: pillar): sem ela os quadros "
+                  "perto do corte mostrariam a sala vizinha, que o render do take não monta")
+        return False
+    ok = True
+    for pth, r in zip(paths, scene.rooms):
+        if pth.x1 <= pth.x0:
+            iss.error("camera.path_invalid", pointer("rooms", r.index, "size"),
+                      f"a sala {r.id!r} tem {pth.size[0]:g} m de largura: com inset de "
+                      f"{dolly.params(camera)['inset']:g} m o deslize não anda (diminua camera.inset)")
+            ok = False
+    if not ok:
+        return False
+    for cut in dolly.cuts(camera, paths):
+        if (cut.cover >= R.PILLAR_MIN_COVER_FRAMES and cut.cover_before >= R.PILLAR_MIN_SIDE_FRAMES
+                and cut.cover_after >= R.PILLAR_MIN_SIDE_FRAMES):
+            continue
+        fps = scene.fps
+        iss.error("camera.pillar_short", pointer("rooms", cut.index + 1),
+                  f"a pilastra entre {cut.left!r} e {cut.right!r} cobre {cut.cover_before} quadro(s) antes do "
+                  f"corte e {cut.cover_after} depois; a regra pede {R.PILLAR_MIN_COVER_FRAMES} seguidos, "
+                  f"{R.PILLAR_MIN_SIDE_FRAMES} de cada lado (câmera a {cut.speed_before * fps:.2f} e "
+                  f"{cut.speed_after * fps:.2f} m/s). Alargue camera.pillarWidth, estreite as salas ou "
+                  "alongue os takes")
+        ok = False
+    return ok
 
 
 def _asset_ref(c: _Checker, library: Library, aid, path: str, kind: str | tuple) -> str | None:

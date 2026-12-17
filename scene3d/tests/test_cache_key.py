@@ -99,7 +99,7 @@ def test_frame_key():
     assert k != frame_cache_key(th, {**PROFILE, "threads": 12}, 10)        # threads change the bytes
     assert k != frame_cache_key(th, {**PROFILE, "samples": 32}, 10)
     assert k != frame_cache_key(th, PROFILE, 10, blender_version="5.2.7")
-    assert k != frame_cache_key(th, PROFILE, 10, builder_version="0.2.0")
+    assert k != frame_cache_key(th, PROFILE, 10, builder_version="9.9.9")
     # the frame selection is not part of the key: N3 frames [0, 10] and [10] share frame 10
     assert k == frame_cache_key(th, {**PROFILE, "frames": [0, 10]}, 10)
     with pytest.raises(ValueError):

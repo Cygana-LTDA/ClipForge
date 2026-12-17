@@ -107,13 +107,14 @@ def test_n4_tolerance_determinism(tmp_path):
 
 
 def test_n2_animatic_mp4(tmp_path):
-    m = _render(tmp_path, "n2", "N2")
+    # silent: the fixture edit's camera files do not exist (F3's E2E has the N2 with the takes' sound)
+    m = _render(tmp_path, "n2", "N2", audio=False)
     info = encode.probe(Path(m["mp4"]))
     assert encode.probe_mismatches(info, 540, 960, 96) == []
     assert len(m["chunks"]) == 1 and len(m["chunks"][0]["frames"]) == 96
     print(f"   N2 MP4 {m['mp4']} sha256 {m['sha256']} encoder {m['encoder']}")
     # the same range again (no cache): the Workbench frames repeat bit for bit
-    m2 = _render(tmp_path, "n2-b", "N2")
+    m2 = _render(tmp_path, "n2-b", "N2", audio=False)
     assert [f["pixelSha256"] for f in m2["chunks"][0]["frames"]] == [f["pixelSha256"] for f in m["chunks"][0]["frames"]]
     print(json.dumps({"encoder": m["encoder"], "mp4Sha256": [m["sha256"], m2["sha256"]]}))
     assert R.PROFILES["N2"]["determinism"] == "exact"

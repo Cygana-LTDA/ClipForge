@@ -19,7 +19,9 @@ from __future__ import annotations
 BLENDER_VERSION = "5.2.6"
 # Version of the builder (scene3d/builder, second half of F1). It enters every cache key: bump it
 # whenever the builder can produce other pixels for the same input, or old cache entries lie.
-BUILDER_VERSION = "0.1.0"
+# 0.2.0 (F3): the WCAG-safe flicker pattern (builder/plan.flicker_pattern) and the Workbench
+# exposure that shows the light events in N1/N2 change the pixels of rooms with light events.
+BUILDER_VERSION = "0.2.0"
 
 # ---------------------------------------------------------------- frame
 
@@ -52,17 +54,68 @@ SURFACES = ("floor", "walls", "ceiling")
 
 # Fields each rig accepts (besides "rig"); "required" ones must be present. `available` False
 # means the rig is part of the plan but its builder and lint do not exist yet: the validator
-# refuses it with camera.rig_not_available instead of letting a render start (F3 adds the
-# lateral dolly with the pillar; the lint already projects per frame through camera_at()).
+# refuses it with camera.rig_not_available instead of letting a render start. Every rig of the
+# plan is available since F3 (the lateral dolly); the mechanism stays for the next rigs (slow
+# push-in, short orbit, section 8).
 RIGS = {
     "static": {"available": True, "required": ("height", "focal", "distance"),
                "optional": ("x", "tilt")},
-    "dolly-lateral": {"available": False, "phase": "F3",
+    # F3. `inset` and `pillarWidth` are optional with the defaults of DOLLY, so a document written
+    # before them keeps its meaning. `x` is not a dolly field: the path decides x per frame.
+    "dolly-lateral": {"available": True, "phase": "F3",
                       "required": ("height", "focal", "distance", "speed", "hiddenCut"),
-                      "optional": ("x", "tilt")},
+                      "optional": ("tilt", "inset", "pillarWidth")},
 }
-CAMERA_SPEEDS = ("constant",)
+# "constant": the camera crosses each room at a constant speed (the speed may differ from room to
+# room; the jump happens while the pillar covers the frame). "smooth": the same, but the move
+# eases in on the first room and out on the last one (one room alone: ease in and out).
+CAMERA_SPEEDS = ("constant", "smooth")
 HIDDEN_CUTS = ("pillar", "none")
+
+# Lateral dolly (F3, docs/modulo-cenario-3d.md sections 1, 7.3 and 7.8). The rooms stand side by
+# side along x, in scene order, each in its own frame; between two rooms the partition wall comes
+# forward to `clearance` metres in front of the camera track and ends in the pillar, a flat dark
+# face `pillarWidth` wide that passes in front of the lens and hides the change of room (and of
+# take: each take renders in its own Blender session, scene3d.lint.dolly explains why the pillar
+# keeps a take's pixels free of its neighbours). The camera runs from pillar to pillar; on the
+# first and last room it starts and stops `inset` metres inside the outer side walls.
+# - pillarWidth default 0.6 m, range 0.3 to 1.5 m (the author widens it when a fast take fails
+#   the pillar rule below);
+# - clearance 0.35 m: close enough to fill the 26 mm frame with a 0.6 m face (the face covers the
+#   frame while the camera is within width/2 - clearance x tan(half field of view) of its centre),
+#   far enough from the 0.02 m near clip;
+# - minDistance: the dolly camera stands outside the rooms (distance >= 0.6 m), so the partition
+#   has room to come forward before the pillar face;
+# - pillarHeight 4.0 m: above the tallest kit (3.6 m), whatever the neighbour's height, so a room
+#   never depends on its neighbour's size (scene3d.lint.dolly);
+# - inset 0.5 m default, 0 to 2 m;
+# - pillarColor: linear RGB of the pillar's emission. Lighting-independent on purpose: a lit face
+#   would take the light of each room and jump at the cut, which is exactly what it hides.
+DOLLY = {"pillarWidth": 0.6, "pillarWidthRange": (0.3, 1.5), "clearance": 0.35, "minDistance": 0.6,
+         "pillarHeight": 4.0, "inset": 0.5, "insetRange": (0.0, 2.0), "pillarColor": (0.030, 0.020, 0.013)}
+# Hard rule of the pillar (section 7.8): the frames fully covered by the pillar around each cut,
+# counted from the projection of every frame (N0) with PILLAR_MARGIN_PX of margin on every edge of
+# the 1080x1920 frame. A cut needs at least PILLAR_MIN_COVER_FRAMES covered frames in a row that
+# contain it, with at least PILLAR_MIN_SIDE_FRAMES on each side.
+# Measured on 16/12/2026 on the RX 9060 XT (scene3d/tests/test_e2e_dolly.py, scene
+# fixtures/e2e/deslize-tres-salas.json): Cycles at 1080x1920 (N5) and EEVEE at 540x960 (N6 MP4)
+# render the pillar where the N0 projection puts it (covered share within 0.2% of the frame in
+# Cycles; the edge within 1 px of 540 in EEVEE); every frame the rule calls covered is pillar from edge to
+# edge; the last frame before the cut and the first after it differ by at most 4-6 levels (the
+# H.264 of two chunks). So one covered frame on each side already hides the cut in the render.
+# The rule asks two per side, four in all, because the cut of the finished ad may land one frame
+# off the scene's (the validator accepts a one-frame difference between the rooms and the edit,
+# section 7.3): with two per side, the frame on either side of the actual cut is still pillar.
+# Margin: 8 px of the 1080 px frame (4 px at 540), four times the measured edge error, against
+# anti-aliasing and the denoiser at the pillar's edge.
+PILLAR_MIN_COVER_FRAMES = 4
+PILLAR_MIN_SIDE_FRAMES = 2
+PILLAR_MARGIN_PX = 8
+# Lint warning (7.8: "a velocidade da câmera prejudica a leitura do texto"): image speed of the
+# back wall, the background behind the caption band, in px per frame of the 1080 px wide frame.
+# 12 px/frame crosses the frame width in 3 s. A planning number for the user to judge, not a
+# measurement.
+DOLLY_SPEED_WARN_PX = 12.0
 FOCAL_RANGE_MM = (12.0, 200.0)       # 35 mm-equivalent (diagonal), see scene3d.lint.projection
 CAMERA_HEIGHT_RANGE_M = (0.2, 3.5)
 CAMERA_DISTANCE_RANGE_M = (-8.0, 12.0)   # z of the camera; negative = inside the room
@@ -178,6 +231,19 @@ ENGINES = ("workbench", "eevee", "cycles")
 SECONDS_PER_FRAME = {"workbench": 0.05, "eevee": 0.7, "cycles": 6.2}
 SESSION_SECONDS = 15.0
 TIMEOUT_FACTOR = 6.0
+# Long renders in pieces (F3, section 7.11 "Troca de vez só entre pedaços"). The cache stays one
+# MP4 chunk per take (changing a room re-renders only its take and the takes it shifts), but one
+# Blender session may render several consecutive takes when opening Blender again would cost too
+# much next to the work: a session keeps taking the next take while its estimated render time is
+# below SESSION_MIN_WORK_FACTOR x the fixed cost of a session. Both numbers per engine are F0's,
+# measured with a warm cache (benchmarks.md, section 6 and "Números para o agendador": fixed cost
+# 2.1 s Workbench, 2.5 s EEVEE, 3.5 s Cycles; regime 0.041, 0.30 and 6.1 s per frame at the
+# profiles' resolutions). With a factor of 10 the fixed cost stays under ~10% of a session: Cycles
+# and EEVEE takes of a few seconds go one per session, the cheap Workbench animatic joins up to
+# ~17 s of takes. F3.5 hands the queue over between sessions.
+SESSION_OPEN_SECONDS = {"workbench": 2.1, "eevee": 2.5, "cycles": 3.5}
+REGIME_SECONDS_PER_FRAME = {"workbench": 0.041, "eevee": 0.30, "cycles": 6.12}
+SESSION_MIN_WORK_FACTOR = 10.0
 
 # How two renders of the same input are compared (render/images.py, `compare`). Decided by the user
 # on 16/12/2026: EEVEE, Cycles on the GPU and OIDN on the GPU do not repeat bit for bit, so those

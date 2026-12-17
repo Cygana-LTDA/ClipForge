@@ -11,11 +11,12 @@ validador juntos.
 | `edit/words.json` | `words.json` do build do anúncio para o `edit.json` acima (tempos da saída), para os eventos presos à palavra. |
 | `library/library.json` | Catálogo de teste (`clipforge.scene3d-library` v1). Arquivos e hashes fictícios. Tem um asset CC BY (`test_monitor_ccby`), um rack com 19 encaixes, um asset acima do limite de memória de vídeo (`test_heavy`) e um perto dele (`test_big`, para o aviso). |
 | `e2e/sala-servidor.json` | Cena do render real (`CLIPFORGE_SCENE3D_E2E=1`): kit `sala-servidor` com os 6 assets CC0 reais do catálogo do repositório, uma luz de teto que pisca na palavra 3 de R1 e a pessoa em camada. Usa o `edit.json` e o `words.json` deste diretório. |
+| `e2e/deslize-tres-salas.json` | Cena do render real da F3: três salas com os assets CC0 reais em deslize lateral suave, pilastra em cada corte, luz piscando na palavra 3 de R1 e a luz de teto do escritório apagando na palavra 2 de R2 e acendendo na 5. O teste copia o `edit.json` e troca o arquivo da câmera por um tom do FFmpeg para o áudio do N2. |
 | `documents/valid/` | Documentos válidos. O `*.expected.json` traz a resolução esperada (`resolved`) e os avisos do lint N0 (`lint`: código, sala, pessoa, primeiro e último quadro, zona). |
 | `documents/invalid/` | Um documento por regra. O `*.expected.json` traz os erros esperados. `json-invalid`, `json-duplicate-key` e `number-not-finite` dependem do texto bruto. |
 | `render-input/valid/` | Inputs do construtor (com o `library` e o papel de cada arquivo) (`clipforge.scene3d-render-input` v1) gerados dos documentos válidos, com caminhos absolutos fictícios: N3 (quadros), N4 (quadros de prova) e N7 (intervalo). |
 | `render-input/invalid/` | Um input por regra, com `*.expected.json`. |
-| `boards/cases.json` | Casos da escolha de quadros das pranchas: entrada, quadros por prancha com os motivos e a prancha da peça. |
+| `boards/cases.json` | Casos da escolha de quadros das pranchas: entrada, quadros por prancha com os motivos e a prancha da peça. O caso `dolly-three-rooms` (F3) sai de `documents/valid/dolly-three-rooms.json` e traz a pilastra e a velocidade do deslize. |
 
 ## Como o harness roda um documento
 

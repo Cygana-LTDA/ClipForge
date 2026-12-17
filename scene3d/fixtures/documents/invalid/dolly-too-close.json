@@ -9,10 +9,7 @@
   "fps": 30
  },
  "timing": {
-  "edit": "../../edit/edit.json",
-  "takes": [
-   "R1"
-  ]
+  "edit": "../../edit/edit.json"
  },
  "look": {
   "preset": "sala-servidor-fria",
@@ -23,7 +20,7 @@
   "rig": "dolly-lateral",
   "height": 1.35,
   "focal": 26,
-  "distance": 2.4,
+  "distance": 0.5,
   "speed": "constant",
   "hiddenCut": "pillar"
  },
@@ -78,10 +75,7 @@
    ],
    "events": [
     {
-     "at": {
-      "take": "R1",
-      "word": 3
-     },
+     "at": 1.0,
      "do": "flicker",
      "target": "teto-fluorescente"
     }
@@ -96,6 +90,93 @@
       0.0,
       -0.6
      ]
+    }
+   ]
+  },
+  {
+   "id": "corredor",
+   "kit": "escritorio-pequeno",
+   "size": [
+    2.6,
+    4.0,
+    2.6
+   ],
+   "duration": 1.5,
+   "surfaces": {
+    "floor": "test_floor"
+   },
+   "lights": [
+    {
+     "preset": "luz-pratica-teto"
+    }
+   ],
+   "events": [
+    {
+     "at": 1.0,
+     "do": "blackout",
+     "duration": 0.5
+    }
+   ]
+  },
+  {
+   "id": "escritorio",
+   "kit": "escritorio-pequeno",
+   "size": [
+    4.0,
+    3.5,
+    2.7
+   ],
+   "take": "R2",
+   "surfaces": {
+    "floor": "test_floor",
+    "walls": "test_wall",
+    "ceiling": "test_wall"
+   },
+   "props": [
+    {
+     "asset": "test_desk",
+     "at": [
+      0.4,
+      0.0,
+      -1.6
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "preset": "teto-fluorescente"
+    },
+    {
+     "id": "monitor",
+     "preset": "luz-de-tela",
+     "at": [
+      0.4,
+      1.0,
+      -1.7
+     ]
+    }
+   ],
+   "events": [
+    {
+     "at": {
+      "take": "R2",
+      "word": 6
+     },
+     "do": "off",
+     "target": "monitor"
+    }
+   ],
+   "cast": [
+    {
+     "slot": "sabrina",
+     "take": "R2",
+     "mode": "card",
+     "mark": [
+      0.3,
+      0.0,
+      -1.0
+     ],
+     "height": 1.62
     }
    ]
   }

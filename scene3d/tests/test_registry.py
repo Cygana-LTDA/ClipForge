@@ -69,7 +69,7 @@ def test_vram_forecast_matches_f0():
 
 
 def test_rigs_and_actions():
-    assert R.RIGS["static"]["available"] and not R.RIGS["dolly-lateral"]["available"]
+    assert R.RIGS["static"]["available"] and R.RIGS["dolly-lateral"]["available"]      # F3
     assert set(R.CAST_MODES) == {"layer", "card"}
     assert not R.EVENT_ACTIONS["blackout"]["target"]
 

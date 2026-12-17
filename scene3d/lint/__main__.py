@@ -40,10 +40,13 @@ def main(argv=None) -> int:
             print(i.line())
         return 1
     scene = res.resolved
-    report = lint_scene(scene)
-    board = piece = None
+    board = piece = words = None
     try:
         words = load_words(a.words, scene.edit) if a.words else None
+    except EditError as e:
+        print(f"words.json: {e}", file=sys.stderr)
+    report = lint_scene(scene, words)
+    try:
         rooms = board_rooms(scene, words)
         board = select_board_frames(rooms, scene.fps, hook_take_of(scene), scene.scene_start_frame)
         piece = select_piece_frames(rooms, scene.fps, scene.scene_start_frame)

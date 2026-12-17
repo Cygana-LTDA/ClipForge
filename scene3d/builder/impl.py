@@ -28,9 +28,8 @@ ENGINES = engines.ENGINES
 CAST_MODES = {"layer": cast_layer}
 
 # Registry entries the validator knows but the builder does not build yet, with the phase. The
-# validator already refuses the dolly (camera.rig_not_available); the card mode passes the
+# lateral dolly left this table in F3 (camera.dolly_lateral, pillar.py); the card mode passes the
 # validator (the lint plans it) and run.py refuses it before building anything.
 DEFERRED = {
-    ("rig", "dolly-lateral"): "F3: deslize lateral com pilastra",
     ("cast", "card"): "F2 (teste descartável de cartão parado) e F4 (pessoa dentro da cena)",
 }

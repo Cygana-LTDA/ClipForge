@@ -26,6 +26,7 @@ from pathlib import Path
 import bpy
 
 from scene3d.library.catalog import load_library
+from scene3d.lint import dolly
 from scene3d.validate import registry as R
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import load_edit, load_words
@@ -33,7 +34,7 @@ from scene3d.validate.issues import StrictJsonError, loads_strict, read_text
 from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import take_hash
 
-from . import assets, camera, engines, impl, kits, lights, looks, plan
+from . import assets, camera, engines, impl, kits, lights, looks, pillar, plan
 
 GPU_NAME_ENV = "CLIPFORGE_SCENE3D_GPU_NAME"
 DEFAULT_GPU_NAME = "RX 9060 XT"
@@ -141,6 +142,11 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     seed = int(doc["look"]["seed"])
     ctx = kits.Room(rd["kit"], (w, d, h), collection, seed, room.id, apron, _footprints(room, library),
                     _shelves(room, library))
+    # F3: on the lateral dolly the side walls facing a neighbour stop at the pillar face, so the
+    # camera can slide past the room's edge (builder/pillar.py, scene3d.lint.dolly)
+    path = dolly.scene_paths(scene).get(room.id)
+    if path is not None:
+        ctx.apron_sides = pillar.apron_sides(cam, path, apron)
 
     # surfaces: catalog materials (copied per surface inside kits.shell)
     loaded_mats: dict = {}
@@ -188,7 +194,10 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
         k = looks.kelvin(doc["look"]["preset"], light["preset"])
         rig[lid] = lights.PRESETS[light["preset"]](ctx, lid, light.get("at"), k)
         rig[lid].scale(looks.power(doc["look"]["preset"], light["preset"]))
-    camera.RIGS[cam["rig"]](scene_bl, cam, profile["width"], profile["height"])
+    camera.RIGS[cam["rig"]](scene_bl, cam, profile["width"], profile["height"], path=path)
+    if path is not None:
+        facts["pillars"] = pillar.build(ctx, cam, path)
+        facts["dolly"] = path.material()
     for person in rd.get("cast", []):
         impl.CAST_MODES[person["mode"]](ctx, person)
     facts.update(ctx.facts)
@@ -222,13 +231,42 @@ def _texture_2k() -> float:
     return round(total, 4)
 
 
-def render_frames(data: dict, item: dict, rig: dict, room_in: dict, out: Path, frames_done: list) -> None:
+def frame_setup(data: dict, scene, room, rig: dict):
+    """What changes per frame besides the light levels (F3), as a callable(k) run before frame k
+    renders: the dolly camera's position (the same path the N0 lint projects) and, in Workbench,
+    the view exposure that stands in for the lamps (plan.workbench_exposure: Workbench ignores the
+    scene's lights, and the N2 animatic is where the user judges the light event on its word)."""
+    scene_bl = bpy.context.scene
+    cam = scene.data["camera"]
+    path = dolly.scene_paths(scene).get(room.id)
+    room_in = next(r for r in data["rooms"] if r["id"] == room.id)
+    look = scene.data["look"]["preset"]
+    factor = None
+    if data["profile"]["engine"] == "workbench":
+        levels, _ = plan.light_levels(room_in["events"], list(rig), room_in["frames"], data["seed"], room_in["id"])
+        weights = {lt.get("id", lt["preset"]): plan.PRESET_WATTS[lt["preset"]] * looks.power(look, lt["preset"])
+                   for lt in room.data.get("lights", [])}
+        base = looks.LOOKS[look]["exposure"]
+        factor = lambda k: plan.workbench_exposure(base, plan.light_factor(levels, weights, k))  # noqa: E731
+
+    def before(k: int) -> None:
+        if path is not None:
+            camera.place(scene_bl.camera, cam, path, k)
+        if factor is not None:
+            scene_bl.view_settings.exposure = factor(k)
+    return before
+
+
+def render_frames(data: dict, item: dict, rig: dict, room_in: dict, out: Path, frames_done: list,
+                  before=None) -> None:
     scene_bl = bpy.context.scene
     levels, black = plan.light_levels(room_in["events"], list(rig), room_in["frames"], data["seed"], room_in["id"])
     for scene_frame, k in item["frames"]:
         path = out / plan.frame_name(scene_frame)
         t0 = time.perf_counter()
         scene_bl.frame_set(k)
+        if before is not None:
+            before(k)
         if k in black:
             # blackout: an exact black frame through the same PNG settings, never a render
             img = bpy.data.images.new("blackout", data["profile"]["width"], data["profile"]["height"])
@@ -269,7 +307,8 @@ def main(input_path: str) -> int:
             facts, rig = build_room(data, scene, library, room, asset_entries, gpu_name)
             facts["buildSeconds"] = round(time.time() - t0, 3)
             emit({"event": "room", "room": room.id, "buildSeconds": facts["buildSeconds"]})
-            render_frames(data, item, rig, rooms_in[room.id], out, result["frames"])
+            render_frames(data, item, rig, rooms_in[room.id], out, result["frames"],
+                          before=frame_setup(data, scene, room, rig))
             result["rooms"].append(facts)
         result["gpu"] = engines.gpu_platform()
         result["ok"] = True

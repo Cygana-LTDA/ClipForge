@@ -115,18 +115,30 @@ def seeded(*parts) -> random.Random:
     return random.Random(int.from_bytes(digest[:8], "big"))
 
 
-# Levels of a failing fluorescent tube: mostly short drops, a few half-lit frames. The first
-# frame of a flicker is always a drop so the event lands on its word, and the tube recovers to
-# the light's state after it.
+# Levels of a failing fluorescent tube: short drops (1 to 3 frames, nearly off or half lit) with
+# the tube back on between them. The first frame of a flicker is always a deep drop so the event
+# lands on its word, and the tube recovers to the light's state after it.
+#
+# Since F3 the drops start at least FLICKER_MIN_SPACING frames apart. The F1 pattern drew a level
+# per frame at random, which in a room lit by one tube is a dozen flashes per second: the flash rule
+# ported from the animation engine (scene3d.lint.flash, WCAG 2.3.1: at most 3 flashes in any
+# second) failed every flicker. A drop is one flash (down, then up); 11 frames apart, any 30 frames
+# hold at most 3 drops, so one flicker alone never breaks the rule at 30 fps. Two events close
+# together still can, and the lint and the render's flash check say so.
 FLICKER_LEVELS = (0.04, 0.35, 1.0)
-FLICKER_WEIGHTS = (0.45, 0.2, 0.35)
+FLICKER_MIN_SPACING = 11
+FLICKER_DROP_FRAMES = (1, 3)
 
 
 def flicker_pattern(frames: int, *key) -> list[float]:
     rng = seeded("flicker", *key)
-    out = [FLICKER_LEVELS[0]]
-    for _ in range(frames - 1):
-        out.append(rng.choices(FLICKER_LEVELS, FLICKER_WEIGHTS)[0])
+    out = [FLICKER_LEVELS[2]] * frames
+    f = 0
+    while f < frames:
+        level = FLICKER_LEVELS[0] if f == 0 or rng.random() < 0.6 else FLICKER_LEVELS[1]
+        for j in range(f, min(frames, f + rng.randint(*FLICKER_DROP_FRAMES))):
+            out[j] = level
+        f += FLICKER_MIN_SPACING + rng.randint(0, 4)
     return out
 
 
@@ -172,6 +184,35 @@ def light_levels(events: list[dict], light_ids: list[str], room_frames: int, see
             raise ValueError(f"evento {do!r} aponta para a luz {target!r}, que a sala não tem")
         LIGHT_ACTIONS[do](levels[target], f, end, (seed, room_id, i))
     return levels, black
+
+
+# Base power of each light preset in watts (lights.py builds them with these numbers; F0's two
+# 220 W tubes for the ceiling fitting). Also the weight of each light in light_factor().
+PRESET_WATTS = {"teto-fluorescente": 220.0, "luz-pratica-teto": 80.0, "luz-de-tela": 18.0, "janela-dia": 400.0}
+# Share of a room's brightness that does not come from its lights (the look's world through the
+# open fourth wall, bounces). A planning figure for the Workbench animatic and the N0 flash
+# forecast, not a measurement: it keeps a room with every light off from reading as pure black.
+AMBIENT_SHARE = 0.1
+
+
+def light_factor(levels: dict[str, list[float]], weights: dict[str, float], k: int) -> float:
+    """How bright frame k of a room is next to the room with every light at 1: AMBIENT_SHARE plus
+    the rest split by the lights' weights (watts x the look's power). 1.0 for a room without
+    lights, whose events can only be blackouts."""
+    total = sum(weights.values())
+    if total <= 0:
+        return 1.0
+    lit = sum(weights[lid] * levels[lid][k] for lid in weights) / total
+    return AMBIENT_SHARE + (1.0 - AMBIENT_SHARE) * lit
+
+
+def workbench_exposure(base_exposure: float, factor: float) -> float:
+    """Exposure of a Workbench frame (N1, N2) that shows the light events. Workbench draws with
+    its studio light and ignores the scene's lamps, so without this the animatic (N2, made to
+    judge "the light event on the right word", section 7.9) would show nothing. The view
+    exposure follows the room's light_factor, down to -6 stops; EEVEE and Cycles light the room
+    with the real lamps instead."""
+    return base_exposure + math.log2(max(factor, 1.0 / 64.0))
 
 
 # ---------------------------------------------------------------- wear and use

@@ -1,0 +1,12 @@
+{
+ "document": "dolly-hidden-cut-required.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "camera.hidden_cut_required",
+   "/camera/hiddenCut"
+  ]
+ ]
+}

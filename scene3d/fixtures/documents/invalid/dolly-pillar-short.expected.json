@@ -1,0 +1,17 @@
+{
+ "document": "dolly-pillar-short.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "camera.pillar_short",
+   "/rooms/1"
+  ],
+  [
+   "error",
+   "camera.pillar_short",
+   "/rooms/2"
+  ]
+ ]
+}

@@ -12,9 +12,9 @@ com a RX 9060 XT.
 |---|---|
 | `validate/` | Contratos `clipforge.scene3d-document` v1 e `clipforge.scene3d-render-input` v1, leitura do `edit.json` do anúncio, hash do take e chave de cache. `registry.py` lista kits, rigs, presets, ações, perfis N0–N7 e as versões fixadas. |
 | `library/` | `library.json` (`clipforge.scene3d-library` v1): assets CC0 com licença, origem, autor, URL e SHA-256 de cada arquivo, a escala e o tamanho de cada modelo, o `tile` de cada material, os encaixes e o orçamento de memória de vídeo (equivalentes 2k e triângulos). |
-| `builder/` | Construtor `bpy` (roda dentro do Blender): kits `sala-servidor` e `escritorio-pequeno` com sujeira e sinais de uso, props do catálogo, presets de luz e eventos, looks, câmera parada e os três motores (Workbench, EEVEE, Cycles HIP). |
-| `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo. |
-| `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal) e lint geométrico N0 em todos os quadros. |
+| `builder/` | Construtor `bpy` (roda dentro do Blender): kits `sala-servidor` e `escritorio-pequeno` com sujeira e sinais de uso, props do catálogo, presets de luz e eventos, looks, câmera parada e deslize lateral com pilastra entre as salas (F3) e os três motores (Workbench, EEVEE, Cycles HIP). |
+| `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo; o N2 leva o áudio dos takes e toda saída em MP4 passa pela regra de flash. |
+| `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal), caminho do deslize e cobertura da pilastra (`dolly.py`), regra de flash portada do motor de animação (`flash.py`) e lint geométrico N0 em todos os quadros. |
 | `preview/` | Escolha determinística dos quadros das pranchas, com o motivo de cada quadro. |
 | `fixtures/` | Documentos e inputs válidos e inválidos (um por regra), `edit.json` e `words.json` fictícios, catálogo de teste e casos das pranchas. Veja `fixtures/README.md`. |
 | `tests/` | pytest. O render real fica atrás de `CLIPFORGE_SCENE3D_E2E=1`. |
@@ -38,15 +38,22 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --words <work>/words.json `
     --profile N3 --frames 0,40 --out <pasta>
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N7 --out <pasta>
+# só os takes que mudaram (seguidos na cena); o resto vem do cache ao montar a peça inteira
+& .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N6 --takes R2 --out <pasta>
+# animatic N2 sem som (quando os brutos do anúncio não estão nesta máquina)
+& .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N2 --no-audio --out <pasta>
 & .venv/Scripts/python.exe -m scene3d.render compare <a>.json <b>.json   # determinismo
 
 & .venv/Scripts/python.exe -m pytest scene3d
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 ```
 
 O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):
 prévias (N1–N5) como trabalho curto e o rascunho completo e a entrega (N6, N7) com uma
-vez por take. O cache de quadros e de pedaços fica em
+vez por sessão do Blender. O cache guarda um pedaço por take; uma sessão junta takes seguidos
+só quando abrir o Blender de novo custaria caro perto do trabalho (custo da F0,
+`render/sessions.py`). O cache de quadros e de pedaços fica em
 `%USERPROFILE%\.cache\clipforge\scene3d-cache\` (ou `CLIPFORGE_SCENE3D_CACHE`); a chave
 inclui o hash do take, o perfil e as versões do Blender e do construtor. Quem muda o que o
 construtor desenha sobe o `BUILDER_VERSION` em `validate/registry.py`, ou o cache devolve

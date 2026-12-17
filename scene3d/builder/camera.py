@@ -8,7 +8,13 @@ a frame the render does not show.
 
 Position: document (x, height, distance) -> Blender (x, -distance, height). The camera looks
 along Blender +Y (the document's -z), tilted up by `tilt` degrees, no roll and no pan in v1.
-The lateral dolly (F3) is not here: the validator refuses it with camera.rig_not_available and
+
+Lateral dolly (F3): the same camera, moved to the path's x before every frame (place(), called by
+run.frame_setup). The path is scene3d.lint.dolly.RoomPath, in the room's own coordinates: each
+take's session builds only its room at the origin, so the camera slides past it instead of the
+rooms moving (the materials' procedural wear reads world positions, and a room must render the
+same pixels wherever it sits in the layout; its offset still enters the take hash). No keyframes
+and no motion blur: each frame is a still at its own position, exactly the one the lint projects.
 run.py refuses any rig missing from RIGS.
 """
 from __future__ import annotations
@@ -25,7 +31,7 @@ except ImportError:          # imported by the pure-Python tests (implementation
     bpy = None
 
 
-def static(scene, camera: dict, width: int, height: int):
+def static(scene, camera: dict, width: int, height: int, path=None):
     spec = blender_camera(float(camera["focal"]), width, height)
     data = bpy.data.cameras.new("camera")
     data.lens = spec["lens"]
@@ -41,5 +47,18 @@ def static(scene, camera: dict, width: int, height: int):
     return obj
 
 
+def place(obj, camera: dict, path, k: int) -> None:
+    """Puts the dolly camera on frame k of the room's path (room coordinates)."""
+    obj.location = plan.to_blender((path.x(k), float(camera["height"]), float(camera["distance"])))
+
+
+def dolly_lateral(scene, camera: dict, width: int, height: int, path=None):
+    if path is None:
+        raise ValueError("o deslize lateral precisa do caminho da sala (scene3d.lint.dolly.scene_paths)")
+    obj = static(scene, {**camera, "x": path.x(0)}, width, height)
+    place(obj, camera, path, 0)
+    return obj
+
+
 # registry.RIGS (available ones) -> builder
-RIGS = {"static": static}
+RIGS = {"static": static, "dolly-lateral": dolly_lateral}

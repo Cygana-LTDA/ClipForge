@@ -88,8 +88,11 @@ def test_frames_profile_png_hash_and_cache(tmp_path, assets, monkeypatch):
 
 @needs_ffmpeg
 def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypatch, context):
-    """Three rooms (the card of the fixture switched to layer): one Blender session and one MP4
-    per take, joined by stream copy; a failure keeps the finished chunks, a rerun resumes."""
+    """Three rooms (the card of the fixture switched to layer): one MP4 per take, joined by stream
+    copy; a failure keeps the finished chunks, a rerun resumes. The N2 here is silent (audio=False:
+    the fixture edit's camera files do not exist; test_n2_mixes_the_takes_audio has the sound). In
+    Workbench the three takes are cheap enough to share one Blender session (render/sessions.py),
+    so the failure after 50 frames leaves no finished chunk."""
     doc = copy.deepcopy(load_json(THREE))
     for room in doc["rooms"]:
         for person in room.get("cast", []):
@@ -99,7 +102,7 @@ def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypat
     count = tmp_path / "count.txt"
     _fake(monkeypatch, mode="fail-after:50", count=count)
     with pytest.raises(pipeline.RenderError) as e:
-        pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"),
+        pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", audio=False),
                         Blender(prefix=[sys.executable, str(FAKE)]))
     assert e.value.code == "builder.failed"
     assert not (tmp_path / "out" / ".partial").exists()
@@ -107,7 +110,7 @@ def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypat
     chunks = sorted((Path(pipeline.cache_root()) / "chunks").glob("*.mp4"))
     assert len(chunks) == 0 and not list((Path(pipeline.cache_root()) / "chunks").glob("*.partial*"))
     monkeypatch.setenv("FAKE_BUILDER_MODE", "ok")
-    m = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"),
+    m = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", audio=False),
                         Blender(prefix=[sys.executable, str(FAKE)]))
     total = load_json(FIXTURES / "documents" / "valid" / "three-rooms.expected.json")["resolved"]["totalFrames"]
     assert m["frames"] == total and len(m["chunks"]) == 3
@@ -117,7 +120,7 @@ def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypat
     assert m["sha256"] == images.file_hash(Path(m["mp4"]))
     # rerun: all chunks from the cache, no Blender
     before = _sessions(count)
-    m2 = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"),
+    m2 = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", audio=False),
                          Blender(prefix=[sys.executable, str(FAKE)]))
     assert _sessions(count) == before and all(c["cached"] for c in m2["chunks"])
     assert [c["sha256"] for c in m2["chunks"]] == [c["sha256"] for c in m["chunks"]]
@@ -133,12 +136,13 @@ def test_failed_chunk_keeps_the_finished_ones(tmp_path, assets, monkeypatch):
     p.write_text(json.dumps(doc), encoding="utf-8")
     blender = Blender(prefix=[sys.executable, str(FAKE)])
     monkeypatch.setenv("FAKE_BUILDER_MODE", "ok")
-    pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", range_=[0, 96]), blender)
+    pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", audio=False, range_=[0, 96]), blender)
     count = tmp_path / "count.txt"
     monkeypatch.setenv("FAKE_BUILDER_COUNT", str(count))
-    m = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264"), blender)
+    m = pipeline.render(_req(assets, tmp_path, "N2", document=p, edit=EDIT, encoder="libx264", audio=False), blender)
     assert [c["cached"] for c in m["chunks"]] == [True, False, False]
-    assert _sessions(count) == 2
+    # the two missing takes are consecutive and cheap in Workbench: one Blender session
+    assert _sessions(count) == 1 and m["blenderSessions"] == [["corredor", "R2"]]
 
 
 def test_timeout_kills_the_builder(tmp_path, assets, monkeypatch):
@@ -214,9 +218,11 @@ def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
     lock.calls.clear()
     pipeline.render(_req(assets, tmp_path, "N6", document=p, edit=EDIT, encoder="libx264"), blender)
     begins = [c for c in lock.calls if c[0] == "begin"]
-    # the room without speech has no take: its chunk is named by the room
-    assert [b[2] for b in begins] == ["take R1", "take corredor", "take R2"]
-    assert all(b[1] == "long" and b[3] == 3 and b[4] == "blender-preview" for b in begins)   # N6: EEVEE
+    # one long turn per Blender session (render/sessions.py): in EEVEE the 96 frames of R1 are
+    # worth a session of their own, the 45 of the corridor share one with R2; the room without
+    # speech has no take, so it is named by the room
+    assert [b[2] for b in begins] == ["take R1", "takes corredor, R2"]
+    assert all(b[1] == "long" and b[3] == 2 and b[4] == "blender-preview" for b in begins)   # N6: EEVEE
     assert lock.calls[-1] == ("close",)
     # cached work never waits in the queue
     lock.calls.clear()

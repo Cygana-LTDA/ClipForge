@@ -39,10 +39,17 @@ def test_projection_basics():
     assert up.project((0.0, 1.35, -0.6), 1080, 1920)[1] > 960         # tilting up lowers the subject
 
 
-def test_only_static_rig_projects_in_this_phase():
+def test_static_and_dolly_rigs_project():
     assert camera_at({"rig": "static", "height": 1.2, "focal": 26, "distance": 2.0}, 5, 10).position == (0.0, 1.2, 2.0)
+    dolly_cam = {"rig": "dolly-lateral", "height": 1.2, "focal": 26, "distance": 2.0}
+    # the dolly needs the room's path (scene3d.lint.dolly): never a silent static camera
+    with pytest.raises(ValueError):
+        camera_at(dolly_cam, 0, 10)
+    from scene3d.lint import dolly
+    path = dolly.layout(dolly_cam, [("a", (4.0, 3.0, 2.7), 10)])[0]
+    assert camera_at(dolly_cam, 3, 10, path=path).position == (path.x(3), 1.2, 2.0)
     with pytest.raises(NotImplementedError):
-        camera_at({"rig": "dolly-lateral", "height": 1.2, "focal": 26, "distance": 2.0}, 0, 10)
+        camera_at({**dolly_cam, "rig": "crane"}, 0, 10)
 
 
 @pytest.mark.parametrize("exp_path", VALID, ids=lambda p: p.name.replace(".expected.json", ""))
@@ -50,7 +57,7 @@ def test_lint_fixtures(exp_path, context):
     exp = load_json(exp_path)
     doc = load_json(exp_path.parent / exp["document"])
     res = validate_document(doc, edit=context["edit"], library=context["library"])
-    rep = lint_scene(res.resolved)
+    rep = lint_scene(res.resolved, context["words"])
     got = sorted([f.code, f.room, f.slot, f.first, f.last, f.where] for f in rep.findings)
     assert got == sorted(exp["lint"])
     statuses = {s for _, s, _ in rep.checks}
@@ -64,9 +71,9 @@ def test_lint_runs_every_frame(context, monkeypatch):
     seen = []
     real = geometry.camera_at
 
-    def spy(cam, i, n):
+    def spy(cam, i, n, path=None):
         seen.append(i)
-        return real(cam, i, n)
+        return real(cam, i, n, path=path)
     monkeypatch.setattr(geometry, "camera_at", spy)
     lint_scene(res.resolved)
     # two rooms have one person each: 96 + 120 frames, all of them

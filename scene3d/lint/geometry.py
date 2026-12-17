@@ -12,6 +12,11 @@ height) on its floor mark is projected and checked against:
   template's y 1180 and 64 px) must keep MARGIN px from the head and the neck. The caption never
   sits over the head, the face or the neck (7.8).
 
+Since F3 also, for the whole scene: the lateral dolly (the camera of every frame on its room's
+path, scene3d.lint.dolly; the pillar cover of each cut, already enforced by the validator; the
+image speed of the back wall behind the caption; a layer person, who gets no parallax) and the
+flash rule forecast from the light events (scene3d.lint.flash, the animation engine's rule).
+
 These are warnings for the user to judge (7.8), never errors and never fixed in silence. The
 figure is a planning model, not the recorded person: the alpha of the real cut-out replaces it in
 the later levels (capface.py with the layer's matte).
@@ -23,10 +28,17 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from scene3d.builder import looks, plan
 from scene3d.validate import registry as R
 from scene3d.validate.document import ResolvedScene
 
+from . import dolly, flash
 from .projection import NEAR_M, camera_at
+
+# Flash forecast (N0): relative luminance of a room with every light on. A planning figure, about a
+# lit office in the F1 renders; the real frames are measured after the render.
+PREDICT_LIT_LUMINANCE = 0.25
+LOOK_POWER = {name: spec["power"] for name, spec in looks.LOOKS.items()}
 
 # Body proportions of the planning figure, as fractions of its height (feet at 0).
 CHIN = 0.87              # the head is about 13% of the height
@@ -129,6 +141,10 @@ MESSAGES = {
     "person.head_cut": "o quadro corta a cabeça da pessoa",
     "person.head_unsafe": "cabeça ou pescoço na área coberta",
     "caption.over_head": "a legenda encosta na cabeça ou no pescoço",
+    "camera.speed_high": "o deslize anda rápido atrás da legenda e pode atrapalhar a leitura",
+    "cast.layer_on_dolly": ("a pessoa em camada não tem paralaxe no deslize e fica na frente da pilastra "
+                            "(o cartão, que passa atrás dela, é da F4)"),
+    "flash.too_many": "mais de 3 flashes em 1 s pelos eventos de luz (WCAG 2.3.1)",
 }
 
 
@@ -150,7 +166,9 @@ def _runs(per_frame: dict[tuple, list[tuple[int, int, str]]]) -> list[tuple[tupl
     return out
 
 
-def lint_scene(scene: ResolvedScene) -> LintReport:
+def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
+    """`words` (edit.load_words) resolves the events anchored to a word for the flash forecast;
+    without it those rooms are listed as not forecast."""
     zones = zones_module()
     w, h = R.FRAME["width"], R.FRAME["height"]
     dests = zones.destinations_of(scene.edit.destinations)
@@ -158,6 +176,10 @@ def lint_scene(scene: ResolvedScene) -> LintReport:
     report = LintReport(scene.fps, scene.total_frames, scene.scene_start_frame)
     report.checks.append(("validação", "ok", "schema, referências, licença CC0, tempo e memória de vídeo"))
     camera = scene.data["camera"]
+    paths = dolly.scene_paths(scene)
+    if paths:
+        _lint_dolly(scene, paths, report)
+    _lint_flash(scene, words, report)
     for room in scene.rooms:
         cast = room.data.get("cast", [])
         if not cast:
@@ -173,7 +195,7 @@ def lint_scene(scene: ResolvedScene) -> LintReport:
             height = float(person.get("height", R.TYPICAL_PERSON_HEIGHT_M))
             hits: dict[tuple, list] = {}
             for i in range(room.frames):
-                cam = camera_at(camera, i, room.frames)
+                cam = camera_at(camera, i, room.frames, path=paths.get(room.id))
                 b = person_boxes(person["mark"], height, cam, w, h)
                 f = room.start_frame + i
                 if b.behind:
@@ -218,8 +240,85 @@ def lint_scene(scene: ResolvedScene) -> LintReport:
     for fd in report.findings:
         t0 = (scene.scene_start_frame + fd.first) / scene.fps
         t1 = (scene.scene_start_frame + fd.last + 1) / scene.fps
+        who = f"sala {fd.room}, {fd.slot}" if fd.slot else f"sala {fd.room}"
         report.checks.append((f"aviso {fd.code}", "aviso",
-                              f"sala {fd.room}, {fd.slot}, quadros {fd.first}-{fd.last} da cena "
+                              f"{who}, quadros {fd.first}-{fd.last} da cena "
                               f"({t0:.2f}-{t1:.2f} s do anúncio): {MESSAGES[fd.code]}"
                               + (f" ({fd.detail})" if fd.detail else "")))
     return report
+
+
+def _lint_dolly(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
+    """Lateral dolly (F3): the pillar cover of each cut (already a hard rule of the validator, so
+    here it is the N0 checklist line with the numbers), the image speed of the back wall behind the
+    caption (warning, 7.8) and a person in layer mode, who neither gets parallax nor passes behind
+    the pillar (warning: 7.5 keeps the dolly for the card, F4)."""
+    camera = scene.data["camera"]
+    ordered = [paths[r.id] for r in scene.rooms]
+    for cut in dolly.cuts(camera, ordered):
+        report.checks.append((f"pilastra {cut.left} → {cut.right}", "ok",
+                              f"cobre {cut.cover_before} + {cut.cover_after} quadros em volta do corte "
+                              f"(mínimo {R.PILLAR_MIN_COVER_FRAMES}, {R.PILLAR_MIN_SIDE_FRAMES} de cada lado)"))
+    for room in scene.rooms:
+        pth = paths[room.id]
+        depth = float(camera["distance"]) + float(room.data["size"][1])
+        hits = []
+        for k in range(room.frames):
+            px = dolly.image_speed_px(camera, pth, k, depth)
+            if px > R.DOLLY_SPEED_WARN_PX:
+                # milli-pixels so _runs keeps the detail of the true peak of each run
+                hits.append((room.start_frame + k, int(px * 1000), f"até {px:.1f} px/quadro na parede do fundo"))
+        for key, first, last, mpx, detail in _runs({("camera.speed_high",): hits} if hits else {}):
+            report.findings.append(Finding(key[0], room.id, room.take, "", first, last,
+                                           int(math.ceil(mpx / 1000)), detail))
+        peak = max(dolly.image_speed_px(camera, pth, k, depth) for k in range(room.frames))
+        report.checks.append((f"sala {room.id}: velocidade do deslize", "aviso" if hits else "ok",
+                              f"até {peak:.1f} px/quadro na parede do fundo (aviso acima de "
+                              f"{R.DOLLY_SPEED_WARN_PX:g})"))
+        for person in room.data.get("cast", []):
+            if person.get("mode") == "layer":
+                report.findings.append(Finding("cast.layer_on_dolly", room.id, room.take, person["slot"],
+                                               room.start_frame, room.end_frame - 1))
+
+
+def predicted_luminance(scene: ResolvedScene, room, words: dict | None) -> list[float] | None:
+    """Forecast of the relative luminance of every frame of a room, from its light events: a room
+    with every light on is PREDICT_LIT_LUMINANCE, its lights dim it by builder.plan.light_factor and a
+    blackout frame is 0. A planning figure for the N0 flash forecast (the render measures the real
+    frames, scene3d/render/flashcheck.py). None when an event needs words that were not given."""
+    from scene3d.validate.resolve import ResolveError, event_frames
+    try:
+        events = event_frames(scene, room, words)
+    except ResolveError:
+        return None
+    lights = room.data.get("lights", [])
+    look = scene.data["look"]["preset"]
+    ids = [lt.get("id", lt["preset"]) for lt in lights]
+    levels, black = plan.light_levels(events, ids, room.frames, int(scene.data["look"]["seed"]), room.id)
+    weights = {lt.get("id", lt["preset"]): plan.PRESET_WATTS[lt["preset"]] * LOOK_POWER[look][lt["preset"]]
+               for lt in lights}
+    return [0.0 if k in black else PREDICT_LIT_LUMINANCE * plan.light_factor(levels, weights, k)
+            for k in range(room.frames)]
+
+
+def _lint_flash(scene: ResolvedScene, words: dict | None, report: LintReport) -> None:
+    """Flash forecast (WCAG 2.3.1, scene3d.lint.flash) on the predicted luminance of every frame.
+    A pillar is not forecast: it is a single dark pass per cut, one flash."""
+    detector = flash.FlashDetector(scene.fps)
+    missing = []
+    for room in scene.rooms:
+        series = predicted_luminance(scene, room, words)
+        if series is None:
+            missing.append(room.id)
+            series = [PREDICT_LIT_LUMINANCE] * room.frames
+        for k, value in enumerate(series):
+            detector.add(room.start_frame + k, [value])
+    worst = detector.too_many()
+    if worst is not None:
+        room = next(r for r in scene.rooms if r.start_frame <= worst.frame < r.end_frame)
+        last = min(scene.total_frames - 1, worst.frame + scene.fps - 1)
+        report.findings.append(Finding("flash.too_many", room.id, room.take, "", worst.frame, last,
+                                       int(worst.flashes), f"{worst.flashes:g} flashes em 1 s"))
+    detail = ("" if not missing else f"sem o words.json, salas {', '.join(missing)} ficaram sem previsão")
+    report.checks.append(("regra de flash (previsão pelos eventos de luz)", "aviso" if worst or missing else "ok",
+                          detail or f"no máximo {flash.MAX_FLASHES_PER_SECOND} flashes por segundo"))

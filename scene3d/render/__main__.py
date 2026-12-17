@@ -1,5 +1,5 @@
-"""python -m scene3d.render --document SCENE.json --profile N3 [--frames 0,40 | --range 0:96]
-                           [--edit EDIT.json] [--words WORDS.json] [--out DIR]
+"""python -m scene3d.render --document SCENE.json --profile N3 [--frames 0,40 | --range 0:96 | --takes R2]
+                           [--edit EDIT.json] [--words WORDS.json] [--out DIR] [--no-audio]
                            [--no-queue] [--no-cache] [--timeout S] [--encoder auto|h264_amf|libx264]
 python -m scene3d.render compare A.json B.json
 
@@ -8,7 +8,9 @@ segment, draft, delivery) and prints the result manifest's path:
 
 - N1, N3, N4: the chosen frames as PNG in <out>/<scene>-<profile>/, with the SHA-256 of each file
   and of its decoded pixels;
-- N2, N5, N6, N7: an MP4 (<out>/<scene>-<profile>[-first-end].mp4), rendered one chunk per take.
+- N2, N5, N6, N7: an MP4 (<out>/<scene>-<profile>[-first-end].mp4), rendered one chunk per take
+  (cached by take hash; --takes renders only those takes, consecutive in the scene). The N2 gets
+  the takes' sound from the edit.json (--no-audio for a silent animatic).
 
 The document is validated, the builder input written (<out>/<scene>-<profile>.input.json), the
 job waits in the machine's render queue (preview = short job; N6/N7 = one turn per take) unless
@@ -81,6 +83,9 @@ def main(argv=None) -> int:
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--frames", type=lambda t: _ints(t, ","))
     g.add_argument("--range", dest="range_", type=lambda t: _ints(t, ":"))
+    # F3: only these takes (consecutive; N2, N5, N6, N7) and the N2 animatic without sound
+    g.add_argument("--takes", type=lambda t: [x.strip() for x in t.split(",") if x.strip()])
+    ap.add_argument("--no-audio", action="store_true")
     ap.add_argument("--edit", type=Path)
     ap.add_argument("--words", type=Path)
     ap.add_argument("--out", type=Path)
@@ -94,7 +99,7 @@ def main(argv=None) -> int:
     req = Request(document=args.document, profile=args.profile, out_dir=args.out, frames=args.frames,
                   range_=args.range_, words=args.words, edit=args.edit, assets_root=args.assets_root,
                   queue=not args.no_queue, cache=not args.no_cache, timeout=args.timeout, encoder=args.encoder,
-                  log=lambda msg: print(msg, flush=True))
+                  log=lambda msg: print(msg, flush=True), takes=args.takes, audio=not args.no_audio)
     try:
         manifest = render(req)
     except KeyboardInterrupt:

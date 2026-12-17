@@ -1,0 +1,107 @@
+{
+ "document": "dolly-three-rooms.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [],
+ "resolved": {
+  "totalFrames": 261,
+  "coveredTakes": [
+   "R1",
+   "B1",
+   "R2"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "rack",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96,
+    "assets": [
+     "test_hdri",
+     "test_floor",
+     "test_wall",
+     "test_rack",
+     "test_switch",
+     "test_desk"
+    ],
+    "budget": {
+     "texture2k": 8.25,
+     "triangles": 118000
+    },
+    "events": [
+     {
+      "do": "flicker",
+      "target": "teto-fluorescente",
+      "frame": 30,
+      "frames": 18
+     }
+    ]
+   },
+   {
+    "id": "corredor",
+    "take": null,
+    "startFrame": 96,
+    "frames": 45,
+    "assets": [
+     "test_hdri",
+     "test_floor"
+    ],
+    "budget": {
+     "texture2k": 4.0,
+     "triangles": 60000
+    },
+    "events": [
+     {
+      "do": "blackout",
+      "target": null,
+      "frame": 30,
+      "frames": 15
+     }
+    ]
+   },
+   {
+    "id": "escritorio",
+    "take": "R2",
+    "startFrame": 141,
+    "frames": 120,
+    "assets": [
+     "test_hdri",
+     "test_floor",
+     "test_wall",
+     "test_desk"
+    ],
+    "budget": {
+     "texture2k": 7.0,
+     "triangles": 80000
+    },
+    "events": [
+     {
+      "do": "off",
+      "target": "monitor",
+      "frame": 72,
+      "frames": null
+     }
+    ]
+   }
+  ]
+ },
+ "lint": [
+  [
+   "camera.speed_high",
+   "corredor",
+   "",
+   96,
+   140,
+   ""
+  ],
+  [
+   "camera.speed_high",
+   "rack",
+   "",
+   72,
+   95,
+   ""
+  ]
+ ]
+}

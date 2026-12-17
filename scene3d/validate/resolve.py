@@ -61,13 +61,28 @@ def event_frames(scene: ResolvedScene, room: ResolvedRoom, words: dict | None) -
 
 
 def layout_offset(scene: ResolvedScene, room: ResolvedRoom) -> float:
-    """Where the room sits in the camera move. The static camera frames each room on its own."""
+    """Where the room sits in the camera move. The static camera frames each room on its own (0);
+    the lateral dolly (F3) lays the rooms side by side, so the offset is the scene x of the room's
+    centre: the widths (and pillars) of every room before it (scene3d.lint.dolly.layout)."""
     rig = scene.data["camera"]["rig"]
     if rig == "static":
         return 0.0
-    # The lateral dolly (F3) lays the rooms side by side: the offset will be the sum of the
-    # widths before this room, and it must stay part of the take hash.
-    raise ResolveError(f"o rig {rig!r} ainda não tem layout (F3)")
+    if rig == "dolly-lateral":
+        from scene3d.lint.dolly import scene_paths     # lazy: scene3d.lint imports this package
+        return round(scene_paths(scene)[room.id].offset, 6)
+    raise ResolveError(f"o rig {rig!r} não tem layout")
+
+
+def _dolly_material(scene: ResolvedScene, room: ResolvedRoom) -> dict | None:
+    """The room's piece of the camera move (F3): where the path starts and ends, its easing, which
+    sides have a pillar, and the registry numbers of the pillar (a change there re-renders every
+    dolly take). None for the static camera, whose hash keeps the F1 material."""
+    if scene.data["camera"]["rig"] != "dolly-lateral":
+        return None
+    from scene3d.lint.dolly import params, scene_paths
+    p = params(scene.data["camera"])
+    return {**scene_paths(scene)[room.id].material(),
+            "pillar": {k: p[k] for k in ("clearance", "pillarHeight", "pillarColor")}}
 
 
 def _room_for_hash(room: dict) -> dict:
@@ -85,7 +100,7 @@ def _room_for_hash(room: dict) -> dict:
 
 def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | None) -> dict:
     d = scene.data
-    return {
+    material = {
         "schema": TAKE_HASH_SCHEMA,
         "room": _room_for_hash(room.data),
         "frames": room.frames,
@@ -94,6 +109,10 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
         "globals": {"brand": d["brand"], "frame": d["frame"], "look": d["look"], "camera": d["camera"]},
         "assets": {a: scene.library.get(a).sha256s for a in sorted(room.assets)},
     }
+    dolly = _dolly_material(scene, room)
+    if dolly is not None:
+        material["dolly"] = dolly
+    return material
 
 
 def take_hash(scene: ResolvedScene, room: ResolvedRoom, words: dict | None = None) -> str:

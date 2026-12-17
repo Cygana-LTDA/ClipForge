@@ -156,9 +156,10 @@ def probe(path: Path) -> dict:
             "colorRange": v.get("color_range"), "duration": number(fmt.get("duration"))}
 
 
-def probe_mismatches(p: dict, width: int, height: int, frames: int) -> list[str]:
+def probe_mismatches(p: dict, width: int, height: int, frames: int, audio: bool = False) -> list[str]:
     """What an MP4 of this render must be: one H.264 yuv420p stream of the profile's size at a
-    constant 30 fps with exactly `frames` frames, BT.709 limited-range tags, no audio."""
+    constant 30 fps with exactly `frames` frames, BT.709 limited-range tags, and no audio, or
+    exactly one audio stream for the N2 animatic (`audio`, F3: render/audio.py)."""
     problems = []
 
     def expect(label, got, want):
@@ -180,7 +181,7 @@ def probe_mismatches(p: dict, width: int, height: int, frames: int) -> list[str]
     expect("color_range", p["colorRange"], "tv")
     if p["duration"] is None or abs(p["duration"] - frames / FPS) > 0.05:
         problems.append(f"duração: esperado {frames / FPS:.3f} s ± 0,05, obtido {p['duration']!r}")
-    expect("streams de áudio", p["audioStreams"], 0)
+    expect("streams de áudio", p["audioStreams"], 1 if audio else 0)
     return problems
 
 

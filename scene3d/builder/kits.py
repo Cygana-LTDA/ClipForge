@@ -6,6 +6,8 @@ the distance to the walls from the world position. The document's fourth wall (z
 the floor, the ceiling and the side walls go on past it by `apron` metres, to behind the camera,
 so a camera standing outside the room's depth never sees the void at the frame edges. The back of
 that apron stays open: the look's HDRI enters the room from behind the camera, like the F0 room.
+On the lateral dolly (F3) a side wall facing a neighbour room stops at the pillar face instead
+(Room.apron_sides, builder/pillar.py).
 
 Surfaces. A `surfaces` asset of the document (a catalog material) replaces the kit's own material
 on that surface; each surface gets its own copy of the material (the images are shared, so a copy
@@ -63,6 +65,10 @@ class Room:
         self.apron = apron
         self.footprints = footprints
         self.shelves = shelves or []
+        # (left, right) extent of the side walls past the open fourth wall; None = `apron` on both.
+        # The lateral dolly (F3) stops a side wall at the pillar face where a neighbour room stands
+        # (builder/pillar.py), so the camera can slide past the room's edge.
+        self.apron_sides: tuple[float, float] | None = None
         self.facts: dict = {}
 
 
@@ -174,6 +180,7 @@ def shell(ctx: Room, surfaces: dict) -> dict:
     (catalog material or None, tile metres or None)."""
     w, d, h = ctx.size
     hw, a = w / 2, ctx.apron
+    al, ar = ctx.apron_sides or (a, a)
     mats = {s: _surface_material(ctx, s, *surfaces.get(s, (None, None))) for s in ("floor", "walls", "ceiling")}
 
     def uv(tile, fu, fv):
@@ -186,8 +193,8 @@ def shell(ctx: Room, surfaces: dict) -> dict:
     _quad(ctx, "ceiling", [(-hw, -a, h), (-hw, d, h), (hw, d, h), (hw, -a, h)], uv(ct, lambda c: c[0], lambda c: c[1]), cm)
     wm, wt = mats["walls"]
     _quad(ctx, "wall-back", [(-hw, d, 0), (hw, d, 0), (hw, d, h), (-hw, d, h)], uv(wt, lambda c: c[0], lambda c: c[2]), wm)
-    _quad(ctx, "wall-left", [(-hw, -a, 0), (-hw, d, 0), (-hw, d, h), (-hw, -a, h)], uv(wt, lambda c: c[1], lambda c: c[2]), wm)
-    _quad(ctx, "wall-right", [(hw, d, 0), (hw, -a, 0), (hw, -a, h), (hw, d, h)], uv(wt, lambda c: -c[1], lambda c: c[2]), wm)
+    _quad(ctx, "wall-left", [(-hw, -al, 0), (-hw, d, 0), (-hw, d, h), (-hw, -al, h)], uv(wt, lambda c: c[1], lambda c: c[2]), wm)
+    _quad(ctx, "wall-right", [(hw, d, 0), (hw, -ar, 0), (hw, -ar, h), (hw, d, h)], uv(wt, lambda c: -c[1], lambda c: c[2]), wm)
     for m, t in mats.values():
         if t is not None:
             _set_mapping_scale(m, 1.0)
@@ -195,8 +202,8 @@ def shell(ctx: Room, surfaces: dict) -> dict:
     base = M.plain(f"{ctx.room_id}-baseboard", PALETTES[ctx.kit]["baseboard"], 0.55)
     bh, bt = 0.08, 0.012
     box(ctx, "baseboard-back", (0, d - bt / 2, bh / 2), (w, bt, bh), base)
-    box(ctx, "baseboard-left", (-hw + bt / 2, (d - a) / 2, bh / 2), (bt, d + a, bh), base)
-    box(ctx, "baseboard-right", (hw - bt / 2, (d - a) / 2, bh / 2), (bt, d + a, bh), base)
+    box(ctx, "baseboard-left", (-hw + bt / 2, (d - al) / 2, bh / 2), (bt, d + al, bh), base)
+    box(ctx, "baseboard-right", (hw - bt / 2, (d - ar) / 2, bh / 2), (bt, d + ar, bh), base)
     return {s: (m.name, t) for s, (m, t) in mats.items()}
 
 

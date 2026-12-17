@@ -1,0 +1,200 @@
+{
+ "schema": "clipforge.scene3d-document",
+ "version": 1,
+ "brand": "pixel",
+ "title": "E2E da F3: três salas em deslize lateral com pilastra",
+ "frame": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "timing": {
+  "edit": "../edit/edit.json"
+ },
+ "look": {
+  "preset": "sala-servidor-fria",
+  "seed": 7,
+  "environment": "storeroom"
+ },
+ "camera": {
+  "rig": "dolly-lateral",
+  "height": 1.35,
+  "focal": 26,
+  "distance": 1.6,
+  "speed": "smooth",
+  "hiddenCut": "pillar",
+  "pillarWidth": 0.6
+ },
+ "rooms": [
+  {
+   "id": "rack",
+   "kit": "sala-servidor",
+   "size": [
+    3.6,
+    3.4,
+    2.8
+   ],
+   "take": "R1",
+   "surfaces": {
+    "floor": "concrete_floor_worn_001",
+    "walls": "painted_plaster_wall"
+   },
+   "props": [
+    {
+     "id": "estante",
+     "asset": "steel_frame_shelves_01",
+     "at": [
+      -1.2,
+      0.0,
+      -2.92
+     ]
+    },
+    {
+     "id": "mesa",
+     "asset": "metal_office_desk",
+     "at": [
+      0.62,
+      0.0,
+      -2.88
+     ]
+    },
+    {
+     "id": "quadro",
+     "asset": "power_box_01",
+     "at": [
+      0.35,
+      1.25,
+      -3.2
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "preset": "teto-fluorescente",
+     "at": [
+      0.0,
+      2.74,
+      -1.7
+     ]
+    }
+   ],
+   "events": [
+    {
+     "at": {
+      "take": "R1",
+      "word": 3
+     },
+     "do": "flicker",
+     "target": "teto-fluorescente"
+    }
+   ]
+  },
+  {
+   "id": "corredor",
+   "kit": "sala-servidor",
+   "size": [
+    2.6,
+    3.0,
+    2.6
+   ],
+   "duration": 1.5,
+   "surfaces": {
+    "floor": "concrete_floor_worn_001",
+    "walls": "painted_plaster_wall"
+   },
+   "props": [
+    {
+     "id": "estante",
+     "asset": "steel_frame_shelves_01",
+     "at": [
+      -0.5,
+      0.0,
+      -2.6
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "preset": "luz-pratica-teto",
+     "at": [
+      0.0,
+      2.5,
+      -1.4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "escritorio",
+   "kit": "escritorio-pequeno",
+   "size": [
+    4.0,
+    3.5,
+    2.7
+   ],
+   "take": "R2",
+   "surfaces": {
+    "floor": "concrete_floor_worn_001",
+    "walls": "painted_plaster_wall",
+    "ceiling": "painted_plaster_wall"
+   },
+   "props": [
+    {
+     "id": "mesa",
+     "asset": "metal_office_desk",
+     "at": [
+      0.4,
+      0.0,
+      -2.9
+     ]
+    },
+    {
+     "id": "quadro",
+     "asset": "power_box_01",
+     "at": [
+      -1.0,
+      1.3,
+      -3.45
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "preset": "teto-fluorescente",
+     "at": [
+      0.0,
+      2.65,
+      -1.8
+     ]
+    },
+    {
+     "id": "monitor",
+     "preset": "luz-de-tela",
+     "at": [
+      0.4,
+      1.0,
+      -2.7
+     ]
+    }
+   ],
+   "events": [
+    {
+     "at": {
+      "take": "R2",
+      "word": 2
+     },
+     "do": "off",
+     "target": "teto-fluorescente"
+    },
+    {
+     "at": {
+      "take": "R2",
+      "word": 5
+     },
+     "do": "on",
+     "target": "teto-fluorescente"
+    }
+   ]
+  }
+ ]
+}

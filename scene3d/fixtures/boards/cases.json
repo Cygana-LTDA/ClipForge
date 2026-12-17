@@ -314,6 +314,251 @@
      ]
     ]
    ]
+  },
+  {
+   "name": "dolly-three-rooms",
+   "note": "documents/valid/dolly-three-rooms.json (F3): pilastra entrando, cobrindo e saindo, extremos e pico do deslize",
+   "input": {
+    "fps": 30,
+    "hookTake": "R1",
+    "outputOffset": 15,
+    "rooms": [
+     {
+      "id": "rack",
+      "take": "R1",
+      "startFrame": 0,
+      "frames": 96,
+      "events": [
+       {
+        "frame": 30,
+        "frames": 18,
+        "do": "flicker",
+        "target": "teto-fluorescente"
+       }
+      ],
+      "dolly": {
+       "start": true,
+       "end": false,
+       "pillarEnd": {
+        "enter": 87,
+        "cover": 94
+       },
+       "pillarStart": null,
+       "peak": null,
+       "slowest": null
+      }
+     },
+     {
+      "id": "corredor",
+      "take": null,
+      "startFrame": 96,
+      "frames": 45,
+      "events": [
+       {
+        "frame": 30,
+        "frames": 15,
+        "do": "blackout",
+        "target": null
+       }
+      ],
+      "dolly": {
+       "start": false,
+       "end": false,
+       "pillarEnd": {
+        "enter": 39,
+        "cover": 44
+       },
+       "pillarStart": {
+        "cover": 0,
+        "exit": 5
+       },
+       "peak": [
+        22,
+        2.133
+       ],
+       "slowest": null
+      }
+     },
+     {
+      "id": "escritorio",
+      "take": "R2",
+      "startFrame": 141,
+      "frames": 120,
+      "events": [
+       {
+        "frame": 72,
+        "frames": null,
+        "do": "off",
+        "target": "monitor"
+       }
+      ],
+      "dolly": {
+       "start": false,
+       "end": true,
+       "pillarEnd": null,
+       "pillarStart": {
+        "cover": 1,
+        "exit": 8
+       },
+       "peak": null,
+       "slowest": [
+        119,
+        0.01
+       ]
+      }
+     }
+    ]
+   },
+   "board": [
+    [
+     "R1",
+     1,
+     0,
+     [
+      "início do deslize",
+      "início do take",
+      "luz piscando (teto-fluorescente): antes (junto: quadro 12)"
+     ]
+    ],
+    [
+     "R1",
+     2,
+     39,
+     [
+      "luz piscando (teto-fluorescente): durante",
+      "meio do take (junto: quadro 48)",
+      "gancho: 1.0 s do take (junto: quadro 30)",
+      "gancho: 2.0 s do take (junto: quadro 60)"
+     ]
+    ],
+    [
+     "R1",
+     3,
+     65,
+     [
+      "luz piscando (teto-fluorescente): depois"
+     ]
+    ],
+    [
+     "R1",
+     4,
+     94,
+     [
+      "pilastra cobrindo o corte",
+      "fim do take (quadro antes do corte) (junto: quadro 95)",
+      "pilastra entrando (junto: quadro 87)",
+      "gancho: 3.0 s do take (junto: quadro 90)"
+     ]
+    ],
+    [
+     "corredor",
+     1,
+     96,
+     [
+      "pilastra cobrindo o corte",
+      "início do take",
+      "pilastra saindo (junto: quadro 5)",
+      "corte para preto: antes (junto: quadro 12)"
+     ]
+    ],
+    [
+     "corredor",
+     2,
+     118,
+     [
+      "pico de velocidade do deslize (2.13 m/s)",
+      "meio do take"
+     ]
+    ],
+    [
+     "corredor",
+     3,
+     133,
+     [
+      "corte para preto: durante",
+      "pilastra cobrindo o corte (junto: quadro 44)",
+      "fim do take (quadro antes do corte) (junto: quadro 44)",
+      "pilastra entrando (junto: quadro 39)"
+     ]
+    ],
+    [
+     "R2",
+     1,
+     142,
+     [
+      "pilastra cobrindo o corte",
+      "início do take (junto: quadro 0)",
+      "pilastra saindo (junto: quadro 8)"
+     ]
+    ],
+    [
+     "R2",
+     2,
+     195,
+     [
+      "luz apagando (monitor): antes",
+      "meio do take (junto: quadro 60)"
+     ]
+    ],
+    [
+     "R2",
+     3,
+     213,
+     [
+      "luz apagando (monitor): durante"
+     ]
+    ],
+    [
+     "R2",
+     4,
+     231,
+     [
+      "luz apagando (monitor): depois"
+     ]
+    ],
+    [
+     "R2",
+     5,
+     260,
+     [
+      "fim do deslize",
+      "último quadro da cena",
+      "deslize mais lento (0.01 m/s)"
+     ]
+    ]
+   ],
+   "piece": [
+    [
+     "rack",
+     39,
+     [
+      "luz piscando (teto-fluorescente): durante",
+      "meio do take (junto: quadro 48)"
+     ]
+    ],
+    [
+     "corredor",
+     118,
+     [
+      "meio do take"
+     ]
+    ],
+    [
+     "corredor",
+     133,
+     [
+      "corte para preto: durante"
+     ]
+    ],
+    [
+     "escritorio",
+     213,
+     [
+      "luz apagando (monitor): durante",
+      "meio do take (junto: quadro 60)"
+     ]
+    ]
+   ]
   }
  ]
 }
