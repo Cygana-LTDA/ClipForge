@@ -27,9 +27,9 @@ volume.
 
 | Fase | Situação | Observação |
 |---|---|---|
-| F0: Medições | não iniciada | Blender na RX 9060 XT, tempo por quadro, memória |
-| F1: Fundação | não iniciada | contrato, validador, construtor mínimo, biblioteca |
-| F1.5: Agendador por recursos | não iniciada | vagas de CPU e GPU por máquina, medição, prioridade por tempo restante, scripts e API na mesma fila; números pendentes (escolha 3) |
+| F0: Medições | concluída | RX no HIP confirmada; EEVEE nas prévias e Cycles GPU com 64 amostras na entrega; números em `skills/clipforge-scene3d/references/benchmarks.md`; determinismo, Vulkan e orçamento de VRAM à espera do usuário |
+| F1: Fundação | em andamento | contrato, validador, construtor mínimo, biblioteca |
+| F1.5: Agendador por recursos | em andamento | vagas de CPU e GPU por máquina, medição, prioridade por tempo restante, scripts e API na mesma fila; números decididos (escolha 3) |
 | F2: Piloto em camada | não iniciada | uma sala, pessoa recortada por cima, aprovação do usuário |
 | F3: Câmera e várias salas | não iniciada | deslize lateral, pilastra, eventos de luz, cache por sala |
 | F3.5: Troca de vez entre pedaços | não iniciada | o render longo cede a vaga entre takes para quem acaba antes |
@@ -121,7 +121,11 @@ Todas foram confirmadas pelo usuário em 16/12/2026.
 
 ## 3. Escolhas pendentes
 
-Propostas que ainda precisam da resposta do usuário:
+Em 16/12/2026 o usuário respondeu às escolhas 1 e 3, deu uma resposta
+provisória para a 2 (só CC0 por enquanto) e apontou o «PC do trabalho»
+(LOTUS-BOOK07). O registro está na seção [11](#11-registro-de-decisões). O texto
+abaixo fica como a proposta aceita. Na escolha 2, as perguntas guardadas
+continuam abertas.
 
 1. **Modo de composição padrão** (seção [7.5](#75-os-dois-modos-de-composição)).
    Proposta revisada depois da pesquisa de 16/12/2026:
@@ -1099,6 +1103,14 @@ Sob demanda:
 | 16/12/2026 | Vitrine de assets guardada; perguntas de licença ficam para depois | Usuário |
 | 16/12/2026 | Agendador por recursos da máquina entra neste plano como fase própria: configurar por máquina quanto usar, medir e subir o paralelismo enquanto couber, e na disputa priorizar o que acaba antes | Usuário (pedido) |
 | 16/12/2026 | Desenho da seção 7.11 e fases F1.5 e F3.5 propostos; números e abrangência na escolha 3 | Proposta |
+| 16/12/2026 | Escolha 1: camada como padrão e teste de cartão parado na F2, lado a lado; modo por take em `cast[].mode` | Usuário |
+| 16/12/2026 | Escolha 3: valem os números propostos (85% de CPU, RAM e VRAM; 2 vagas de CPU no desktop, 1 no PC do trabalho e nos notebooks; API no agendador desde a F1.5; um por vez sem `machine.json`; menor tempo restante com prévias antes; «abaixo do normal» nos renders longos; F1.5 entre F1 e F2, F3.5 depois da F3) | Usuário |
+| 16/12/2026 | Escolha 2, por enquanto: só CC0 no catálogo. As perguntas sobre CC BY, eletrônico por código e CC BY-SA continuam guardadas | Usuário |
+| 16/12/2026 | «PC do trabalho» = LOTUS-BOOK07, a máquina principal de trabalho do dia a dia no `lotus-brain/docs/maquinas.md`. Fica com 1 vaga, como os notebooks | Usuário (aponta o `lotus-brain`) |
+| 16/12/2026 | Blender 5.2.6 LTS fixado (`blender-5.2.6-windows-x64.zip`, SHA-256 `005457c5228eb777adadc3587a8d8eef864cac730b92001f6cffd1918c1f033e`) e 7 assets CC0 do Poly Haven para a sala de teste, baixados pelo Chrome do usuário com o OK dele e conferidos por hash | Usuário |
+| 16/12/2026 | F0, F1 (parte em Python puro) e F1.5 em paralelo, com subagentes, por pedido do usuário. A parte da F1 que roda o Blender espera os números da F0 | Usuário |
+| 16/12/2026 | F0: decisão de renderizador confirmada na RX 9060 XT (HIP e HIP-RT ok, OIDN na GPU). EEVEE nas prévias e no rascunho; Cycles na GPU com 64 amostras e OIDN na entrega (~6,1 s por quadro em 1080×1920) | Medição (F0) |
+| 16/12/2026 | Propostas da F0, à espera do usuário: (a) determinismo com tolerância (até 2 níveis, até 6% dos pixels, PSNR ≥ 60 dB), porque EEVEE, Cycles GPU e OIDN na GPU não repetem bit a bit; (b) backend Vulkan com a RX fixada por `--gpu-device` e `HIP_VISIBLE_DEVICES=0`, no lugar do OpenGL padrão da 5.2; (c) orçamento por sala de 64 equivalentes 2k e 4 M de triângulos (avisos em 48 e 3 M); (d) prazo de ~25 min por take de 8 s na entrega Cycles | Proposta (F0) |
 
 O motor de animação deixa «geração de vídeo por IA» e «personagens 3D
 realistas» fora do escopo dele (`docs/motor-animacao.md`, seção 1). Em
