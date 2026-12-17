@@ -48,6 +48,7 @@ public sealed class AnimationRendererProcess(ILogger<AnimationRendererProcess> l
         using var process = new Process { StartInfo = start };
         logger.LogInformation("Executando o renderer de animação ({ArgumentCount} argumentos)", arguments.Count);
         if (!process.Start()) throw new InvalidOperationException($"Não foi possível iniciar {executable}.");
+        Scheduling.JobProcessPriority.Apply(process);
         var output = Task.WhenAll(PumpAsync(process.StandardOutput, stdout), PumpAsync(process.StandardError, stderr));
         using var deadline = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);

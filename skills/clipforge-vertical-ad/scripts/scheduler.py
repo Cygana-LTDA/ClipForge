@@ -1,0 +1,1196 @@
+"""Machine scheduler: CPU and GPU slots of this computer shared by every ClipForge script and by the API.
+
+usage (from the repository root):
+  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --status
+  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-profile [machine.json]
+  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-history [--gpu-only]
+  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --measure -- COMMAND [ARGS...]
+
+Design: docs/modulo-cenario-3d.md §7.11 (F1.5). This docstring is the protocol; the C# client of the
+API (backend/src/ClipForge.Api/Services/Scheduling) implements the same files and must stay in step.
+
+Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipForge\\scheduler):
+- `machine.json`: contract `clipforge.machine-profile` v1 (parse_profile). Missing = the safe default
+  of rule 1: 1 CPU slot, 1 GPU slot, limits of 85 %. Invalid = a clear error, never repaired.
+- `queue/<name>.ticket`: the ticket, same name and lock as jobqueue.py
+  (`<enqueued_ns:020d>-<pid>-<short|long>-<seniority_ns:020d>-<seq>.ticket`, lock byte at LOCK_OFFSET,
+  body = description). Live = locked by its owner; stale ones are removed with their sidecar.
+- `queue/<stem>.job.json`: the sidecar, contract `clipforge.scheduler-ticket` v1: kind, stage,
+  description, need (resolved declaration), estimateS (remaining seconds or null), state
+  (`waiting`, `running` or `seat`), slots held, pid, source (`python` or `api`), waitReason. It is
+  written before the ticket, so a live ticket without a readable sidecar is a job being created and
+  counts as a waiting whole-machine job. The ticket name must stay readable by older copies, so
+  every new datum goes here (§7.11 «Compatibilidade»).
+- `cpu-<i>.lock` (i < cpuSlots) and `gpu.lock`: the slots, OS byte-range locks on LOCK_OFFSET. They
+  are the only source of exclusivity (rule 3); the OS drops them when the holder dies (rule 4).
+- `bypass/<stem>.mark`: starvation guard (below). `history.jsonl` (+ `history.lock`): one line per
+  start and end, for the estimates, `--check-history` and `--status`.
+
+How a job gets its turn (`machine_turn`), checked again at every poll:
+1. Heavy measurement: while `heavy-measure.lock` exists and is not stale (3 h, the measure_lock.py
+   rule), nothing new starts, unless its holder is this process or an ancestor (the measurement
+   itself runs jobs).
+2. Older copies of the scripts (bridge, «Ponte com cópias antigas»): every machine job keeps, from
+   enqueue to exit, a live ticket with the same name in the render queue R
+   ($CLIPFORGE_RENDER_LOCK_DIR, else %LOCALAPPDATA%\\ClipForge\\vertical-ad\\render-lock) plus a marker
+   `R/queue/<stem>.machine`, so an older render_lock waits for it as before. A live ticket of R
+   without marker belongs to an older copy and blocks this job when it is ahead in that copy's own
+   order (old name format: older by name; current format: jobqueue.order_key with R's bypass state).
+   While running, a machine job also holds a SHARED lock on the byte of `R/active.lock`: an older copy
+   takes that byte exclusively, so it cannot start while any machine job runs, and a machine job
+   cannot start while an older copy holds it (jobqueue.try_lock_shared).
+3. Order: strict among waiters. No waiting (or seat) ticket of M may be ahead of this one by
+   `machine_key`; running tickets are ignored, the slots handle them. A job behind never passes a
+   job waiting ahead, even when it would fit, so a big job is not starved by small ones.
+4. Slots, all or nothing: try the declared CPU slots (any free `cpu-<i>`) and `gpu.lock` without
+   waiting; if one is missing, release the ones taken and wait. Nobody holds a slot while waiting for
+   another one, so there is no impasse.
+5. Admission (`admission`): with other jobs of the scheduler running, for CPU, RAM and VRAM
+   `max(measured, reserved) + declared < limit`, where reserved is what the running jobs declared, so
+   a job that has just started counts by its peak. With nothing of the scheduler running, the job
+   starts unless the machine is already over the limit from outside (`measured < limit`): waiting
+   could not free anything of ours, and a job whose own peak is above the limit (VoxCPM2 declares
+   9.452 MiB of VRAM on an 8 GB card) would otherwise never run. Nothing lowers its quality to fit.
+6. Started: sidecar `running` with the slots, a history line, the starvation-guard bookkeeping and, for
+   a long render (`render` rows, priority long), the Windows priority «abaixo do normal» for this
+   process and the children it starts (CreateProcess gives a child of a BELOW_NORMAL parent its class).
+Whoever waits says why (rule 9): the reason goes to the waiting message and to the sidecar
+(`waitReason`), which `--status` shows.
+
+Order (`machine_key`): (group, remaining, seniority, name). Group 0 = previews (`short`), 1 = the rest;
+remaining = estimateS, unknown last; ties by seniority (first entry in the queue) and name. When a
+job starts while an older ticket waits (it passed someone), it leaves a mark in `bypass/`; a job
+that starts with no older ticket waiting clears them. At MAX_SHORT_BYPASS marks (3, env
+CLIPFORGE_QUEUE_MAX_SHORT_BYPASS) the order is FIFO by seniority until that happens: a job is passed
+at most 3 times in a row («proteção de 3»).
+
+Declarations (`resolve_need`): job-resources.json, contract `clipforge.job-resources` v1, versioned in
+Git. A row without its RAM or VRAM peak, or a kind not in the table, counts as the whole machine:
+every CPU slot plus the GPU (rule 6). `cpuSlots: "all"` takes every CPU slot. CPU percent defaults
+to the share of the slots (100 x slots / cpuSlots). Rule 2: one GPU slot, not configurable.
+
+Threads (rule 7): `job_threads` gives the fixed thread count of a profile (the row's `threads`, else
+logical threads / cpuSlots). It never follows the load of the moment.
+
+Re-entry: a job running inside another one's turn (a command wrapped by whisper_lock.py, or a nested
+turn in the same thread) uses the parent's slots instead of waiting for them, when they cover its
+need ($CLIPFORGE_SCHEDULER_HELD=<parent ticket>, set by whisper_lock.py for its command). Otherwise
+it asks only for what is missing.
+
+Measurement: machine_usage.UsageMonitor, unless $CLIPFORGE_SCHEDULER_USAGE is `off` (no measurement:
+the tests) or `file:<path>` (a JSON reading, injected by the tests into every process).
+"""
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import math
+import os
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
+
+import jobqueue as jq
+from jobqueue import LONG, PRIORITY_PT, SHORT, _say, _try_lock, _unlock
+from machine_usage import Usage, UsageMonitor
+
+PROFILE_SCHEMA, PROFILE_VERSION = "clipforge.machine-profile", 1
+TABLE_SCHEMA, TABLE_VERSION = "clipforge.job-resources", 1
+TICKET_SCHEMA, TICKET_VERSION = "clipforge.scheduler-ticket", 1
+DEFAULT_LIMIT = 85
+SCHEDULER_ENV = "CLIPFORGE_SCHEDULER_DIR"
+RENDER_LOCK_ENV = "CLIPFORGE_RENDER_LOCK_DIR"
+USAGE_ENV = "CLIPFORGE_SCHEDULER_USAGE"
+HELD_ENV = "CLIPFORGE_SCHEDULER_HELD"
+MEASURE_LOCK_ENV = "CLIPFORGE_HEAVY_MEASURE_LOCK"
+MEASURE_LOCK_STALE_S = 3 * 60 * 60
+TABLE_PATH = Path(__file__).with_name("job-resources.json")
+HISTORY_KEEP = 20                       # durations used for an estimate
+PRIORITY_CLASSES = ("belowNormal", "normal")
+_seq = itertools.count()
+_local = threading.local()
+
+
+# --------------------------------------------------------------------------- paths
+
+def _local_state() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache")
+
+
+def scheduler_dir(override: Path | str | None = None) -> Path:
+    return Path(override or os.environ.get(SCHEDULER_ENV) or _local_state() / "ClipForge" / "scheduler")
+
+
+def render_lock_dir(override: Path | str | None = None) -> Path:
+    """The folder of the render queue that older copies of render_lock.py read (same rule as
+    render_lock.queue_path)."""
+    return Path(override or os.environ.get(RENDER_LOCK_ENV) or _local_state() / "ClipForge" / "vertical-ad" / "render-lock")
+
+
+def measure_lock_path() -> Path:
+    return Path(os.environ.get(MEASURE_LOCK_ENV) or Path.home() / ".cache" / "clipforge" / "animation-f0" / "heavy-measure.lock")
+
+
+# --------------------------------------------------------------------------- machine profile
+
+class ProfileError(ValueError):
+    """machine.json exists but breaks the contract: the scheduler refuses to guess."""
+
+
+@dataclass(frozen=True)
+class MachineProfile:
+    cpu_slots: int = 1
+    cpu_limit: float = DEFAULT_LIMIT
+    ram_limit: float = DEFAULT_LIMIT
+    vram_limit: float = DEFAULT_LIMIT
+    gpu_name_hint: str | None = None
+    long_job_priority: str = "belowNormal"
+    source: str | None = None            # the machine.json read, None = the safe default
+
+    def describe(self) -> str:
+        origin = f"machine.json ({self.source})" if self.source else "padrão seguro (sem machine.json)"
+        gpu = f', GPU "{self.gpu_name_hint}"' if self.gpu_name_hint else ""
+        return (f"{origin}: {self.cpu_slots} vaga(s) de CPU, 1 de GPU; limites CPU {self.cpu_limit:g}%, "
+                f"RAM {self.ram_limit:g}%, VRAM {self.vram_limit:g}%{gpu}; renders longos "
+                f"{'abaixo do normal' if self.long_job_priority == 'belowNormal' else 'na prioridade normal'}")
+
+
+def cpu_slot_ceiling(logical: int | None = None) -> int:
+    """Highest cpuSlots accepted: half of the logical threads (6 on the Ryzen 5 7600X), at least 1."""
+    return max(1, (logical if logical is not None else (os.cpu_count() or 2)) // 2)
+
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def parse_profile(data, logical: int | None = None, source: str | None = None) -> MachineProfile:
+    """Validate a `clipforge.machine-profile` v1 document. Unknown fields are errors (a typo must not
+    silently fall back to the default)."""
+    if not isinstance(data, dict):
+        raise ProfileError("machine.json: o documento deve ser um objeto JSON")
+    if data.get("schema") != PROFILE_SCHEMA:
+        raise ProfileError(f"machine.json: schema deve ser {PROFILE_SCHEMA!r}")
+    if data.get("version") != PROFILE_VERSION or isinstance(data.get("version"), bool):
+        raise ProfileError(f"machine.json: versão {data.get('version')!r} não suportada (esperado {PROFILE_VERSION})")
+    unknown = set(data) - {"schema", "version", "cpuSlots", "limits", "gpuNameHint", "longJobPriority"}
+    if unknown:
+        raise ProfileError(f"machine.json: campo desconhecido {sorted(unknown)[0]!r}")
+    ceiling = cpu_slot_ceiling(logical)
+    slots = data.get("cpuSlots")
+    if not isinstance(slots, int) or isinstance(slots, bool) or not 1 <= slots <= ceiling:
+        raise ProfileError(f"machine.json: cpuSlots deve ser um inteiro de 1 a {ceiling} (metade das threads lógicas)")
+    limits = data.get("limits", {})
+    if not isinstance(limits, dict):
+        raise ProfileError("machine.json: limits deve ser um objeto")
+    bad = set(limits) - {"cpuPercent", "ramPercent", "vramPercent"}
+    if bad:
+        raise ProfileError(f"machine.json: limite desconhecido {sorted(bad)[0]!r}")
+    values = {}
+    for key in ("cpuPercent", "ramPercent", "vramPercent"):
+        v = limits.get(key, DEFAULT_LIMIT)
+        if not _is_number(v) or not 10 <= v <= 100:
+            raise ProfileError(f"machine.json: limits.{key} deve ser um número de 10 a 100")
+        values[key] = float(v)
+    hint = data.get("gpuNameHint")
+    if hint is not None and (not isinstance(hint, str) or not hint.strip() or len(hint) > 128):
+        raise ProfileError("machine.json: gpuNameHint deve ser um texto de 1 a 128 caracteres")
+    prio = data.get("longJobPriority", "belowNormal")
+    if prio not in PRIORITY_CLASSES:
+        raise ProfileError(f"machine.json: longJobPriority deve ser um de {list(PRIORITY_CLASSES)}")
+    return MachineProfile(slots, values["cpuPercent"], values["ramPercent"], values["vramPercent"],
+                          hint.strip() if hint else None, prio, source)
+
+
+def load_profile(directory: Path | None = None, logical: int | None = None) -> MachineProfile:
+    path = scheduler_dir(directory) / "machine.json"
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return MachineProfile()
+    except OSError as e:
+        raise ProfileError(f"machine.json: não consegui ler {path}: {e}") from e
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        raise ProfileError(f"machine.json: JSON inválido em {path}: {e}") from e
+    return parse_profile(data, logical, str(path))
+
+
+# --------------------------------------------------------------------------- declarations
+
+class TableError(ValueError):
+    pass
+
+
+_ROW_KEYS = {"description", "cpuSlots", "gpu", "ramMiB", "vramMiB", "cpuPercent", "threads", "render", "estimate",
+             "source", "todo"}
+
+
+def parse_table(data) -> dict:
+    """Validate a `clipforge.job-resources` v1 table; returns {kind: row}."""
+    if not isinstance(data, dict) or data.get("schema") != TABLE_SCHEMA or data.get("version") != TABLE_VERSION:
+        raise TableError(f"tabela de recursos: esperado {TABLE_SCHEMA} v{TABLE_VERSION}")
+    jobs = data.get("jobs")
+    if not isinstance(jobs, dict) or not jobs:
+        raise TableError("tabela de recursos: jobs deve ser um objeto não vazio")
+    for kind, row in jobs.items():
+        where = f"tabela de recursos: {kind}"
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", kind) or not isinstance(row, dict):
+            raise TableError(f"{where}: nome ou linha inválida")
+        if set(row) - _ROW_KEYS:
+            raise TableError(f"{where}: campo desconhecido {sorted(set(row) - _ROW_KEYS)[0]!r}")
+        slots = row.get("cpuSlots")
+        if not (slots == "all" or (isinstance(slots, int) and not isinstance(slots, bool) and slots >= 1)):
+            raise TableError(f"{where}: cpuSlots deve ser um inteiro >= 1 ou \"all\"")
+        if not isinstance(row.get("gpu"), bool) or not isinstance(row.get("render", False), bool):
+            raise TableError(f"{where}: gpu e render devem ser booleanos")
+        for key in ("ramMiB", "vramMiB"):
+            v = row.get(key)
+            if v is not None and (not _is_number(v) or v < 0):
+                raise TableError(f"{where}: {key} deve ser um número >= 0 ou null")
+        cpu = row.get("cpuPercent")
+        if cpu is not None and (not _is_number(cpu) or not 0 <= cpu <= 100):
+            raise TableError(f"{where}: cpuPercent deve ser de 0 a 100 ou null")
+        threads = row.get("threads")
+        if threads is not None and (not isinstance(threads, int) or isinstance(threads, bool) or threads < 1):
+            raise TableError(f"{where}: threads deve ser um inteiro >= 1 ou null")
+        est = row.get("estimate")
+        if est is not None:
+            if not isinstance(est, dict) or not est or set(est) - {"seconds", "secondsPerFrame", "secondsPerMediaSecond"} \
+                    or not all(_is_number(v) and v >= 0 for v in est.values()):
+                raise TableError(f"{where}: estimate inválido")
+    return jobs
+
+
+_table_cache: dict | None = None
+
+
+def load_table(path: Path | None = None) -> dict:
+    global _table_cache
+    if path is None and _table_cache is not None:
+        return _table_cache
+    try:
+        table = parse_table(json.loads(Path(path or TABLE_PATH).read_text(encoding="utf-8")))
+    except (OSError, ValueError) as e:
+        raise TableError(f"tabela de recursos ilegível: {e}") from e
+    if path is None:
+        _table_cache = table
+    return table
+
+
+@dataclass(frozen=True)
+class Need:
+    """What a job declares, resolved against the machine profile."""
+    cpu_slots: int
+    gpu: bool
+    ram_mib: float
+    vram_mib: float
+    cpu_percent: float
+    whole: bool = False                  # no measured peak: every slot (rule 6)
+    render: bool = False
+
+    def to_json(self) -> dict:
+        return {"cpuSlots": self.cpu_slots, "gpu": self.gpu, "ramMiB": self.ram_mib, "vramMiB": self.vram_mib,
+                "cpuPercent": self.cpu_percent, "wholeMachine": self.whole, "render": self.render}
+
+    @staticmethod
+    def from_json(data, profile: MachineProfile) -> "Need":
+        """A sidecar's need; anything unreadable counts as the whole machine (the safe reading)."""
+        try:
+            return Need(int(data["cpuSlots"]), bool(data["gpu"]), float(data["ramMiB"]), float(data["vramMiB"]),
+                        float(data["cpuPercent"]), bool(data.get("wholeMachine", False)), bool(data.get("render", False)))
+        except (KeyError, TypeError, ValueError):
+            return whole_machine(profile)
+
+
+def whole_machine(profile: MachineProfile, render: bool = False) -> Need:
+    return Need(profile.cpu_slots, True, 0.0, 0.0, 100.0, True, render)
+
+
+def resolve_need(kind: str, profile: MachineProfile, table: dict | None = None) -> Need:
+    row = (table if table is not None else load_table()).get(kind)
+    if row is None:
+        return whole_machine(profile)
+    render = bool(row.get("render", False))
+    if row.get("ramMiB") is None or row.get("vramMiB") is None:
+        return whole_machine(profile, render)
+    slots = profile.cpu_slots if row["cpuSlots"] == "all" else min(int(row["cpuSlots"]), profile.cpu_slots)
+    cpu = row.get("cpuPercent")
+    cpu = float(cpu) if cpu is not None else 100.0 * slots / profile.cpu_slots
+    return Need(slots, bool(row["gpu"]), float(row["ramMiB"]), float(row["vramMiB"]), cpu,
+                slots == profile.cpu_slots and row["cpuSlots"] == "all", render)
+
+
+def job_threads(kind: str, profile: MachineProfile | None = None, logical: int | None = None,
+                table: dict | None = None) -> int:
+    """Fixed thread count of a profile (rule 7): the row's `threads`, else logical threads / cpuSlots.
+    Depends only on the table and machine.json, never on the load; a render whose bytes depend on it
+    must put it in its cache key."""
+    profile = profile or load_profile()
+    row = (table if table is not None else load_table()).get(kind) or {}
+    if row.get("threads"):
+        return int(row["threads"])
+    return max(1, (logical if logical is not None else (os.cpu_count() or 1)) // profile.cpu_slots)
+
+
+def estimate_seconds(kind: str, work: dict | None = None, table: dict | None = None) -> float | None:
+    """The table's estimate for `work` ({"frames": n} or {"mediaSeconds": s}), or None."""
+    est = ((table if table is not None else load_table()).get(kind) or {}).get("estimate") or {}
+    work = work or {}
+    if "secondsPerFrame" in est and "frames" in work:
+        return est["secondsPerFrame"] * work["frames"]
+    if "secondsPerMediaSecond" in est and "mediaSeconds" in work:
+        return est["secondsPerMediaSecond"] * work["mediaSeconds"]
+    return est.get("seconds")
+
+
+# --------------------------------------------------------------------------- admission
+
+def _gb(mib: float) -> str:
+    return f"{mib / 1024:.1f}".replace(".", ",") + " GB"
+
+
+def admission(need: Need, running: list[Need], usage: Usage, profile: MachineProfile) -> tuple[bool, list[str]]:
+    """Rule 5 of the module docstring. Returns (fits, reasons in pt-BR). A resource with no data
+    (no measurement and nothing reserved) is not checked."""
+    alone = not running
+    reasons = []
+    checks = [
+        ("CPU", 100.0, usage.cpu_percent, sum(r.cpu_percent for r in running), need.cpu_percent, profile.cpu_limit, True),
+        ("RAM", usage.ram_total_mib, usage.ram_used_mib, sum(r.ram_mib for r in running), need.ram_mib,
+         profile.ram_limit, True),
+        # VRAM only concerns jobs that touch the card: a CPU job never waits for the browser's VRAM.
+        ("VRAM", usage.vram_total_mib, usage.vram_used_mib, sum(r.vram_mib for r in running), need.vram_mib,
+         profile.vram_limit, need.gpu or need.vram_mib > 0),
+    ]
+    for name, total, measured, reserved, declared, pct, applies in checks:
+        if not applies or total is None or total <= 0:
+            continue
+        limit = pct / 100.0 * total
+        if alone:
+            if measured is None or measured < limit:
+                continue
+            base = measured
+            if name == "CPU":
+                reasons.append(f"CPU: {measured:.0f}% em uso por outros programas, acima do limite de {pct:g}%")
+            else:
+                reasons.append(f"{name}: {_gb(measured)} de {_gb(total)} em uso por outros programas, acima do "
+                               f"limite de {pct:g}% ({_gb(limit)})")
+            continue
+        base = max(measured or 0.0, reserved)
+        if base + declared < limit:
+            continue
+        missing = base + declared - limit
+        if name == "CPU":
+            reasons.append(f"CPU: {base:.0f}% em uso, faltam {missing:.0f} pontos (limite {pct:g}%, "
+                           f"este trabalho declara {declared:.0f}%)")
+        else:
+            reasons.append(f"{name}: {_gb(base)} de {_gb(total)} em uso, faltam {_gb(missing)} "
+                           f"(limite {pct:g}%, este trabalho declara {_gb(declared)})")
+    return not reasons, reasons
+
+
+# --------------------------------------------------------------------------- tickets of the machine queue
+
+@dataclass(frozen=True)
+class Job:
+    ticket: jq.Ticket
+    info: dict | None
+
+    @property
+    def name(self) -> str:
+        return self.ticket.name
+
+    @property
+    def state(self) -> str:
+        s = (self.info or {}).get("state")
+        return s if s in ("waiting", "running", "seat") else "waiting"
+
+    @property
+    def preview(self) -> bool:
+        return self.ticket.priority == SHORT
+
+    @property
+    def estimate_s(self) -> float | None:
+        v = (self.info or {}).get("estimateS")
+        return float(v) if _is_number(v) and v >= 0 else None
+
+    def need(self, profile: MachineProfile) -> Need:
+        return Need.from_json((self.info or {}).get("need"), profile)
+
+    def describe(self, limit: int = 80) -> str:
+        text = " ".join(str((self.info or {}).get("description") or jq._description(self.ticket, limit)).split())
+        return text[:limit] + ("…" if len(text) > limit else "")
+
+
+def machine_key(job: Job, fifo: bool) -> tuple:
+    """Order of the machine queue (module docstring). A function of the shared files only."""
+    if fifo:
+        return (1, 0.0, job.ticket.seniority_ns, job.name)
+    est = job.estimate_s
+    return (0 if job.preview else 1, est if est is not None else math.inf, job.ticket.seniority_ns, job.name)
+
+
+def ahead_waiting(me: Job, jobs: list[Job], fifo: bool) -> list[Job]:
+    mine = machine_key(me, fifo)
+    return sorted((j for j in jobs if j.name != me.name and j.state != "running" and machine_key(j, fifo) < mine),
+                  key=lambda j: machine_key(j, fifo))
+
+
+def _sidecar(queue: Path, name: str) -> Path:
+    return queue / (Path(name).stem + ".job.json")
+
+
+def read_info(queue: Path, name: str) -> dict | None:
+    try:
+        data = json.loads(_sidecar(queue, name).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) and data.get("schema") == TICKET_SCHEMA else None
+    except (OSError, ValueError):
+        return None
+
+
+def _write_json_atomic(path: Path, data: dict) -> None:
+    """Atomic replace; Windows refuses to replace a file a reader holds open for a moment."""
+    tmp = None
+    try:
+        fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".", suffix=".tmp")
+        tmp = Path(name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        for _ in range(50):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                time.sleep(0.01)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
+def live_jobs(queue: Path, label: str = "agendador") -> list[Job]:
+    """Live tickets of the machine queue with their sidecars; stale tickets and orphan sidecars go."""
+    if not queue.exists():
+        return []
+    jobs = [Job(t, read_info(queue, t.name)) for t in jq.live_tickets(queue, label)]
+    names = {Path(j.name).stem for j in jobs}
+    now = time.time_ns()
+    for side in queue.glob("*.job.json"):
+        stem = side.name[: -len(".job.json")]
+        if stem not in names and not (queue / (stem + ".ticket")).exists() \
+                and (now - jq._ticket_ns(stem)) / 1e9 > jq.STALE_GRACE_S:
+            side.unlink(missing_ok=True)
+    return jobs
+
+
+def old_copy_blockers(render_queue: Path, my_name: str, label: str = "agendador") -> list[jq.Ticket]:
+    """Live tickets of older copies of render_lock that are ahead of this job's bridge ticket in
+    their own order (module docstring, step 2). Orphan markers are removed on the way."""
+    if not render_queue.exists():
+        return []
+    live = jq.live_tickets(render_queue, label)
+    names = {t.path.stem for t in live}
+    now = time.time_ns()
+    markers = set()
+    for m in render_queue.glob("*.machine"):
+        if m.stem in names:
+            markers.add(m.stem)
+        elif (now - jq._ticket_ns(m.stem)) / 1e9 > jq.STALE_GRACE_S:
+            m.unlink(missing_ok=True)
+    me = jq.parse_ticket(render_queue / my_name)
+    first = jq.shorts_first(render_queue)
+    out = []
+    for t in live:
+        if t.name == my_name or t.path.stem in markers:
+            continue
+        ahead = t.name < my_name if t.legacy else jq.order_key(t, first) < jq.order_key(me, first)
+        if ahead:
+            out.append(t)
+    return out
+
+
+def measure_lock_holder() -> dict | None:
+    """The heavy-measure.lock holder that blocks new jobs, or None (absent, stale, or held by this
+    process or an ancestor). An unreadable lock still blocks, as in measure_lock.py."""
+    path = measure_lock_path()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return {"owner": "desconhecido"}
+    try:
+        holder = json.loads(text)
+        if not isinstance(holder, dict):
+            raise ValueError
+    except ValueError:
+        return {"owner": "desconhecido"}
+    stamp = holder.get("startedAt") or holder.get("timestamp")
+    try:
+        started = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+        if time.time() - started > MEASURE_LOCK_STALE_S:
+            return None                       # stale: reported by measure_lock.py, never deleted here
+    except ValueError:
+        pass
+    pid = holder.get("pid")
+    if isinstance(pid, int) and (pid == os.getpid() or pid in jq.ancestors(os.getpid(), jq._parent_pids())):
+        return None
+    return holder
+
+
+# --------------------------------------------------------------------------- slots
+
+class Slots:
+    """Slot lock handles held by one job (released together)."""
+
+    def __init__(self):
+        self.handles: list[tuple[str, object]] = []
+
+    @property
+    def names(self) -> list[str]:
+        return [n for n, _ in self.handles]
+
+    def release(self) -> None:
+        handles, self.handles = self.handles, []
+        for _, fh in handles:
+            try:
+                _unlock(fh)
+            except OSError:
+                pass
+            finally:
+                fh.close()
+
+
+def try_slots(directory: Path, need: Need, profile: MachineProfile) -> tuple[Slots | None, str]:
+    """All or nothing (rule 4). Returns (slots, "") or (None, why)."""
+    got = Slots()
+    for i in range(profile.cpu_slots):
+        if len(got.handles) == need.cpu_slots:
+            break
+        fh = open(directory / f"cpu-{i}.lock", "a+b")
+        if _try_lock(fh):
+            got.handles.append((f"cpu-{i}", fh))
+        else:
+            fh.close()
+    if len(got.handles) < need.cpu_slots:
+        free = len(got.handles)
+        got.release()
+        return None, (f"vagas de CPU: precisa de {need.cpu_slots}, {free} livre(s) de {profile.cpu_slots}")
+    if need.gpu:
+        fh = open(directory / "gpu.lock", "a+b")
+        if not _try_lock(fh):
+            fh.close()
+            got.release()
+            return None, "GPU ocupada por outro trabalho (uma vaga de GPU por máquina)"
+        got.handles.append(("gpu", fh))
+    return got, ""
+
+
+def probe_slots(directory: Path, profile: MachineProfile) -> dict[str, bool]:
+    """{slot: busy} for --status (a free slot is locked and released at once)."""
+    out = {}
+    for name in [f"cpu-{i}" for i in range(profile.cpu_slots)] + ["gpu"]:
+        path = directory / f"{name}.lock"
+        if not path.exists():
+            out[name] = False
+            continue
+        with open(path, "a+b") as fh:
+            free = _try_lock(fh)
+            if free:
+                _unlock(fh)
+        out[name] = not free
+    return out
+
+
+# --------------------------------------------------------------------------- usage, history, priority
+
+def usage_reader(profile: MachineProfile):
+    """Callable returning a Usage, chosen by $CLIPFORGE_SCHEDULER_USAGE (module docstring)."""
+    mode = os.environ.get(USAGE_ENV, "").strip()
+    if mode.lower() == "off":
+        return lambda: Usage()
+    if mode.lower().startswith("file:"):
+        path = Path(mode[5:])
+
+        def read_file():
+            try:
+                return Usage.from_json(json.loads(path.read_text(encoding="utf-8")))
+            except (OSError, ValueError, AttributeError):
+                return Usage()
+        return read_file
+    return UsageMonitor(profile.gpu_name_hint).read
+
+
+def _history_append(directory: Path, record: dict) -> None:
+    """One JSON line under an exclusive lock (several processes append); history is for estimates
+    and display only, so a failure never costs a turn."""
+    try:
+        with open(directory / "history.lock", "a+b") as lk:
+            deadline = time.monotonic() + 1.0
+            while not _try_lock(lk):
+                if time.monotonic() > deadline:
+                    return
+                time.sleep(0.01)
+            try:
+                with open(directory / "history.jsonl", "a", encoding="utf-8") as f:
+                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            finally:
+                _unlock(lk)
+    except OSError:
+        pass
+
+
+def read_history(directory: Path | None = None, tail_bytes: int = 512 * 1024) -> list[dict]:
+    path = scheduler_dir(directory) / "history.jsonl"
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - tail_bytes))
+            data = f.read().decode("utf-8", "replace")
+    except OSError:
+        return []
+    out = []
+    for line in data.splitlines()[1 if size > tail_bytes else 0:]:
+        try:
+            rec = json.loads(line)
+            if isinstance(rec, dict):
+                out.append(rec)
+        except ValueError:
+            continue
+    return out
+
+
+def history_estimate(directory: Path, kind: str, stage: str | None = None) -> float | None:
+    """Median run time of the last HISTORY_KEEP runs of this kind (and stage, when given)."""
+    runs = [r["durationS"] for r in read_history(directory)
+            if r.get("event") == "end" and r.get("kind") == kind and (stage is None or r.get("stage") == stage)
+            and _is_number(r.get("durationS"))]
+    return float(statistics.median(runs[-HISTORY_KEEP:])) if runs else None
+
+
+def overlaps(history: list[dict], gpu_only: bool = False) -> list[tuple[dict, dict]]:
+    """Pairs of runs that overlapped in time (aceite 3: never two GPU jobs; aceite 2: a build and a
+    preview together). Runs are matched by ticket from their start and end lines."""
+    starts, runs = {}, []
+    for r in history:
+        if r.get("event") == "start":
+            starts[r.get("ticket")] = r
+        elif r.get("event") == "end" and r.get("ticket") in starts:
+            s = starts.pop(r["ticket"])
+            runs.append({**s, "endNs": r.get("t")})
+    if gpu_only:
+        runs = [r for r in runs if "gpu" in (r.get("slots") or [])]
+    out = []
+    for a, b in itertools.combinations(sorted(runs, key=lambda r: r.get("t") or 0), 2):
+        if (a.get("t") or 0) < (b.get("endNs") or 0) and (b.get("t") or 0) < (a.get("endNs") or 0):
+            out.append((a, b))
+    return out
+
+
+def _set_priority_below_normal() -> int | None:
+    """Lower this process to BELOW_NORMAL_PRIORITY_CLASS (0x4000); returns the class to restore.
+    The children it starts inherit it (CreateProcess, Microsoft Learn). Windows only."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = ctypes.c_void_p
+    k32.GetPriorityClass.argtypes = [ctypes.c_void_p]
+    k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    me = k32.GetCurrentProcess()
+    before = k32.GetPriorityClass(me)
+    if not before or before == 0x4000 or before == 0x40:        # already below normal or idle
+        return None
+    return before if k32.SetPriorityClass(me, 0x4000) else None
+
+
+def _restore_priority(before: int | None) -> None:
+    if before is None or os.name != "nt":
+        return
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = ctypes.c_void_p
+    k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    k32.SetPriorityClass(k32.GetCurrentProcess(), before)
+
+
+def virtualized_copy(directory: Path) -> Path | None:
+    """When this process runs inside an MSIX package (the Claude desktop app), a folder it creates
+    under %LOCALAPPDATA% goes to the package's private copy and the user's terminal never sees it
+    (checked on 16/12/2026; files created inside a folder that already exists are not redirected).
+    Returns that private copy when it exists, for --status to warn."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    length = wintypes.UINT(0)
+    if k32.GetCurrentPackageFamilyName(ctypes.byref(length), None) == 15700:     # APPMODEL_ERROR_NO_PACKAGE
+        return None
+    buf = ctypes.create_unicode_buffer(length.value or 256)
+    if k32.GetCurrentPackageFamilyName(ctypes.byref(length), buf) != 0:
+        return None
+    try:
+        rel = Path(directory).resolve().relative_to(_local_state().resolve())
+    except ValueError:
+        return None
+    copy = _local_state() / "Packages" / buf.value / "LocalCache" / "Local" / rel
+    return copy if copy.exists() else None
+
+
+# --------------------------------------------------------------------------- the turn
+
+@dataclass
+class MachineTurn(jq.Turn):
+    """What machine_turn yields: jobqueue.Turn plus the slots and the declaration."""
+    kind: str = ""
+    slots: list = field(default_factory=list)
+    need: Need | None = None
+
+
+@dataclass
+class Seat:
+    """A place kept in the machine queue between two turns (render_lock.BuildTurns)."""
+    name: str
+    ticket_fh: object
+    bridge_fh: object
+    directory: Path
+    render_dir: Path
+
+
+def _held_stack() -> list:
+    if not hasattr(_local, "stack"):
+        _local.stack = []
+    return _local.stack
+
+
+def _held_from_env(queue: Path) -> MachineTurn | None:
+    name = os.environ.get(HELD_ENV, "").strip()
+    if not name or not jq._TICKET_RE.match(name):
+        return None
+    path = queue / name
+    if not path.is_file() or jq._is_stale(path, time.time_ns()):
+        return None
+    info = read_info(queue, name) or {}
+    if info.get("state") != "running":
+        return None
+    t = jq.parse_ticket(path)
+    return MachineTurn(name, t.priority, t.seniority_ns, held=True, kind=str(info.get("kind", "")),
+                       slots=list(info.get("slots") or []))
+
+
+def _remainder(need: Need, held: MachineTurn) -> Need | None:
+    """What the job still needs beyond the parent's slots, or None when they cover it."""
+    cpu_held = sum(1 for s in held.slots if s.startswith("cpu-"))
+    gpu_held = "gpu" in held.slots
+    cpu = max(0, need.cpu_slots - cpu_held)
+    gpu = need.gpu and not gpu_held
+    if cpu == 0 and not gpu:
+        return None
+    return replace(need, cpu_slots=cpu, gpu=gpu)
+
+
+def _new_name(priority: str, seniority_ns: int | None) -> tuple[str, int]:
+    now = time.time_ns()
+    sen = now if seniority_ns is None else min(seniority_ns, now)
+    return f"{now:020d}-{os.getpid()}-{priority}-{sen:020d}-{next(_seq)}.ticket", sen
+
+
+def _create_locked(path: Path, body: str):
+    fh = open(path, "x+", encoding="utf-8")
+    fh.write(body)
+    fh.flush()
+    if not _try_lock(fh):
+        fh.close()
+        path.unlink(missing_ok=True)
+        raise SystemExit(f"[agendador] não consegui travar o próprio ticket {path.name}")
+    return fh
+
+
+def _enqueue(directory: Path, render_dir: Path, info: dict, priority: str, seniority_ns: int | None):
+    """Sidecar, machine ticket, bridge marker and bridge ticket, in this order (module docstring)."""
+    queue, rqueue = directory / "queue", render_dir / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    rqueue.mkdir(parents=True, exist_ok=True)
+    while True:
+        name, sen = _new_name(priority, seniority_ns)
+        if (queue / name).exists() or (rqueue / name).exists():
+            continue
+        _write_json_atomic(_sidecar(queue, name), {**info, "seniorityNs": sen})
+        try:
+            ticket = _create_locked(queue / name, info.get("description", ""))
+        except FileExistsError:
+            continue
+        try:
+            (rqueue / (Path(name).stem + ".machine")).write_text(str(directory), encoding="utf-8")
+            bridge = _create_locked(rqueue / name, info.get("description", ""))
+        except BaseException:
+            _drop(queue, rqueue, name, ticket, None)
+            raise
+        return name, ticket, bridge
+
+
+def _drop(queue: Path, rqueue: Path, name: str, ticket, bridge) -> None:
+    """Remove a job's files: bridge ticket before its marker (a marker-less live bridge would look
+    like an older copy for a moment), machine ticket before its sidecar."""
+    for fh, path in ((bridge, rqueue / name), (ticket, queue / name)):
+        if fh is not None:
+            try:
+                _unlock(fh)
+            except OSError:
+                pass
+            fh.close()
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        if path.parent == rqueue:
+            (rqueue / (Path(name).stem + ".machine")).unlink(missing_ok=True)
+    _sidecar(queue, name).unlink(missing_ok=True)
+
+
+def _info(kind: str, stage: str | None, description: str, need: Need, estimate_s: float | None,
+          state: str = "waiting") -> dict:
+    return {"schema": TICKET_SCHEMA, "version": TICKET_VERSION, "kind": kind, "stage": stage,
+            "description": description[:300], "need": need.to_json(),
+            "estimateS": estimate_s, "state": state, "slots": [], "pid": os.getpid(), "source": "python",
+            "waitReason": None, "startedNs": None, "updatedNs": time.time_ns()}
+
+
+def enqueue_seat(kind: str, description: str, priority: str, seniority_ns: int | None,
+                 estimate_s: float | None = None, directory: Path | None = None,
+                 render_dir: Path | None = None) -> Seat:
+    """A live ticket this process does not wait on (jobqueue «seat»): younger long jobs keep waiting
+    behind it, previews pass it. The next machine_turn(replaces=seat) takes it over."""
+    d, r = scheduler_dir(directory), render_lock_dir(render_dir)
+    profile = load_profile(d)
+    need = resolve_need(kind, profile)
+    name, ticket, bridge = _enqueue(d, r, _info(kind, None, description, need, estimate_s, "seat"), priority,
+                                    seniority_ns)
+    return Seat(name, ticket, bridge, d, r)
+
+
+def release_seat(seat: Seat | None) -> None:
+    if seat is not None:
+        _drop(seat.directory / "queue", seat.render_dir / "queue", seat.name, seat.ticket_fh, seat.bridge_fh)
+
+
+def _note_acquired(directory: Path, me: Job, jobs: list[Job]) -> None:
+    """Starvation guard («proteção de 3»). Only a job that just took its slots writes, right after
+    taking them; a lost mark only shortens the guard by one."""
+    try:
+        d = directory / "bypass"
+        passed = any(j.name != me.name and j.state != "running" and j.ticket.seniority_ns < me.ticket.seniority_ns
+                     for j in jobs)
+        if passed:
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"{Path(me.name).stem}.mark").touch()
+        elif d.exists():
+            for p in d.glob("*.mark"):
+                p.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+@contextmanager
+def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns: int | None = None,
+                 poll: float = 2.0, label: str = "agendador", replaces: Seat | None = None, stage: str | None = None,
+                 estimate_s: float | None = None, nested: bool = False, report_every: float = jq.REPORT_EVERY_S,
+                 directory: Path | None = None, render_dir: Path | None = None, need: Need | None = None):
+    """Wait for the machine slots of `kind` (module docstring) and hold them for the block.
+
+    `priority` SHORT marks a preview (group 0). `seniority_ns` re-enters with an earlier place;
+    `replaces` is a Seat released once this ticket is in the queue. `nested=True` is the machine part
+    of another queue's turn (whisper_lock.fifo_turn): its messages say «vagas da máquina» and it is
+    silent when it does not wait. Yields a MachineTurn; `run_s` is set when the block exits."""
+    if priority not in PRIORITY_PT:
+        raise ValueError(f"unknown queue priority {priority!r}")
+    d, r = scheduler_dir(directory), render_lock_dir(render_dir)
+    queue, rqueue = d / "queue", r / "queue"
+    if not d.exists() and os.name == "nt":
+        d.mkdir(parents=True, exist_ok=True)
+        if virtualized_copy(d) is not None:
+            _say(f"[{label}] aviso: {d} foi criada dentro do pacote do app e o terminal não a vê; crie-a pelo "
+                 "terminal (README, «Agendador da máquina»)")
+    profile = load_profile(d)
+    need = need or resolve_need(kind, profile)
+
+    stack = _held_stack()
+    held = stack[-1] if stack else _held_from_env(queue)
+    if held is not None:
+        rest = _remainder(need, held)
+        if rest is None:
+            if replaces is not None:
+                release_seat(replaces)
+            turn = MachineTurn(held.ticket, held.priority, held.seniority_ns, held=True, kind=kind,
+                               slots=list(held.slots), need=need)
+            ran = time.monotonic()
+            try:
+                yield turn
+            finally:
+                turn.run_s = time.monotonic() - ran
+            return
+        need = rest
+
+    if estimate_s is None:
+        estimate_s = history_estimate(d, kind, stage)
+    try:
+        name, ticket_fh, bridge_fh = _enqueue(d, r, _info(kind, stage, description, need, estimate_s), priority,
+                                              seniority_ns)
+    finally:
+        release_seat(replaces)
+    me_t = jq.parse_ticket(queue / name)
+    turn = MachineTurn(name, priority, me_t.seniority_ns, kind=kind, need=need)
+    read_usage = usage_reader(profile)
+    slots: Slots | None = None
+    shared = None
+    prio_before = None
+    acquired = False
+    ran = 0.0
+    info = read_info(queue, name) or _info(kind, stage, description, need, estimate_s)
+    try:
+        started = time.monotonic()
+        last_view, last_print, last_reason = None, -1e9, None
+        while True:
+            jobs = live_jobs(queue, label)
+            me = next((j for j in jobs if j.name == name), Job(me_t, info))
+            fifo = not jq.shorts_first(queue)
+            reason, ahead = None, []
+            holder = measure_lock_holder()
+            old = [] if holder else old_copy_blockers(rqueue, name, label)
+            if holder:
+                reason = (f"medição pesada em curso ({holder.get('owner', '?')}, desde "
+                          f"{holder.get('startedAt') or holder.get('timestamp') or '?'}): nenhum trabalho novo começa")
+            elif old:
+                reason = f"cópia antiga do script na fila à frente: {jq._description(old[0], 80)} (pid {old[0].pid})"
+            else:
+                ahead = ahead_waiting(me, jobs, fifo)
+                if ahead:
+                    reason = f"na fila atrás de {len(ahead)} trabalho(s)"
+                else:
+                    shared = open(r / "active.lock", "a+b")
+                    if not jq.try_lock_shared(shared):
+                        shared.close()
+                        shared = None
+                        reason = "vaga de render ocupada por um processo sem registro (versão anterior do script)"
+                    else:
+                        slots, why = try_slots(d, need, profile)
+                        if slots is None:
+                            reason = why
+                        else:
+                            running = [j.need(profile) for j in jobs if j.state == "running" and j.name != name]
+                            fits, reasons = admission(need, running, read_usage(), profile)
+                            if fits:
+                                acquired = True
+                                break
+                            reason = "; ".join(reasons)
+                    if not acquired:
+                        if slots is not None:
+                            slots.release()
+                            slots = None
+                        if shared is not None:
+                            jq.unlock_shared(shared)
+                            shared.close()
+                            shared = None
+            waited = time.monotonic() - started
+            if reason != last_reason:
+                info = {**info, "waitReason": reason, "updatedNs": time.time_ns()}
+                _write_json_atomic(_sidecar(queue, name), info)
+            view = (tuple(j.name for j in ahead), reason)
+            if view != last_view or waited - last_print >= report_every:
+                running_jobs = [j for j in jobs if j.state == "running" and j.name != name]
+                who = "; ".join(f"{j.describe()} ({'rodando' if j.state == 'running' else 'na fila'})"
+                                for j in [*running_jobs, *ahead]) or "ninguém da fila"
+                if nested:
+                    _say(f"[{label}] vagas da máquina: esperando há {waited:.0f} s ({reason}). À frente: {who}")
+                elif ahead:
+                    _say(f"[{label}] na fila: posição {len(ahead) + 1} de {len(jobs)} "
+                         f"({PRIORITY_PT[priority]}, esperando há {waited:.0f} s). À frente: {who}")
+                else:
+                    _say(f"[{label}] esperando há {waited:.0f} s ({PRIORITY_PT[priority]}): {reason}. "
+                         f"Rodando: {who}")
+                last_view, last_print = view, waited
+            last_reason = reason
+            time.sleep(poll)
+
+        turn.wait_s = time.monotonic() - started
+        turn.slots = slots.names
+        info = {**info, "state": "running", "slots": slots.names, "waitReason": None, "startedNs": time.time_ns(),
+                "updatedNs": time.time_ns()}
+        _write_json_atomic(_sidecar(queue, name), info)
+        _note_acquired(d, Job(me_t, info), jobs)
+        _history_append(d, {"event": "start", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
+                            "source": "python", "slots": slots.names, "t": time.time_ns(),
+                            "waitS": round(turn.wait_s, 3), "description": description[:120]})
+        if priority == LONG and need.render and profile.long_job_priority == "belowNormal":
+            prio_before = _set_priority_below_normal()
+        if not nested:
+            _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {description[:80]}")
+        elif turn.wait_s >= 1:
+            _say(f"[{label}] vagas da máquina obtidas após {turn.wait_s:.0f} s ({', '.join(slots.names)})")
+        stack.append(turn)
+        ran = time.monotonic()
+        try:
+            yield turn
+        finally:
+            stack.pop()
+            turn.run_s = time.monotonic() - ran
+            _history_append(d, {"event": "end", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
+                                "source": "python", "slots": turn.slots, "t": time.time_ns(),
+                                "durationS": round(turn.run_s, 3)})
+            if not nested:
+                _say(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução")
+    finally:
+        _restore_priority(prio_before)
+        if slots is not None:
+            slots.release()
+        if shared is not None:
+            try:
+                jq.unlock_shared(shared)
+            except OSError:
+                pass
+            shared.close()
+        _drop(queue, rqueue, name, ticket_fh, bridge_fh)
+
+
+# --------------------------------------------------------------------------- status
+
+def status(directory: Path | None = None, render_dir: Path | None = None, out=None, sample: bool = True) -> int:
+    out = out or sys.stdout
+    d, r = scheduler_dir(directory), render_lock_dir(render_dir)
+
+    def say(msg):
+        _say(msg, out)
+    say(f"agendador da máquina: {d}")
+    copy = virtualized_copy(d)
+    if copy is not None:
+        say(f"aviso: existe uma cópia desta pasta dentro do pacote do app ({copy}); o terminal não a vê")
+    try:
+        profile = load_profile(d)
+    except ProfileError as e:
+        say(f"configuração inválida: {e}")
+        return 2
+    say(f"configuração: {profile.describe()}")
+    slots = probe_slots(d, profile) if d.exists() else {}
+    jobs = live_jobs(d / "queue")
+    holders = {s: j for j in jobs if j.state == "running" for s in (j.info or {}).get("slots") or []}
+    parts = []
+    for slot, busy in slots.items():
+        who = holders.get(slot)
+        parts.append(f"{slot} {'ocupada' if busy else 'livre'}" + (f" ({who.describe(50)})" if who and busy else ""))
+    say("vagas: " + ("; ".join(parts) if parts else "nenhuma em uso (pasta ainda não criada)"))
+    if sample:
+        u = usage_reader(profile)()
+        bits = [f"CPU {u.cpu_percent:.0f}%" if u.cpu_percent is not None else "CPU sem medição"]
+        bits.append(f"RAM {_gb(u.ram_used_mib)} de {_gb(u.ram_total_mib)}" if u.ram_used_mib is not None else "RAM sem medição")
+        bits.append(f"VRAM {_gb(u.vram_used_mib)} de {_gb(u.vram_total_mib)} ({u.gpu_name})"
+                    if u.vram_used_mib is not None and u.vram_total_mib else "VRAM sem medição")
+        say("uso medido: " + " · ".join(bits))
+    holder = measure_lock_holder()
+    say("trava de medição: " + (f"ocupada por {holder.get('owner', '?')} desde "
+                                f"{holder.get('startedAt') or holder.get('timestamp') or '?'}" if holder else "livre"))
+    fifo = not jq.shorts_first(d / "queue")
+    marks, cap = jq.bypass_count(d / "queue"), jq.max_short_bypass()
+    say(f"ordem: {'chegada (proteção de 3 ativa)' if fifo else 'prévias, depois menor tempo restante, depois chegada'}; "
+        f"passadas em sequência: {marks} de {cap}")
+    if not jobs:
+        say("fila vazia")
+    now = time.time_ns()
+    ordered = sorted(jobs, key=lambda j: (j.state != "running", machine_key(j, fifo)))
+    for i, j in enumerate(ordered):
+        info = j.info or {}
+        state = {"running": "rodando", "seat": "assento", "waiting": "na fila"}[j.state]
+        est = f", restam ~{j.estimate_s:.0f} s" if j.estimate_s is not None else ""
+        since = (now - int(info.get("startedNs") or j.ticket.enqueued_ns)) / 1e9
+        src = "API" if info.get("source") == "api" else "script"
+        say(f"{i + 1}. {state:8s} {PRIORITY_PT[j.ticket.priority]:5s} {info.get('kind', '?')} ({src}, pid {j.ticket.pid}) "
+            f"há {since:.0f} s{est}: {j.describe(100)}"
+            + (f" [{', '.join(info.get('slots') or [])}]" if j.state == "running" else "")
+            + (f" — espera: {info['waitReason']}" if info.get("waitReason") and j.state != "running" else ""))
+    rq = r / "queue"
+    old = [t for t in (jq.live_tickets(rq) if rq.exists() else []) if not (rq / (t.path.stem + ".machine")).exists()]
+    if old:
+        say(f"cópias antigas na fila de render ({rq}):")
+        for t in old:
+            say(f"   {jq._priority_label(t)} pid {t.pid}: {jq._description(t, 100)}")
+    return 0
+
+
+# --------------------------------------------------------------------------- measure
+
+def measure(cmd: list[str], every: float = 0.5, out=None) -> int:
+    """Run `cmd` and print the peaks a table row needs (RAM of the process tree, machine CPU, VRAM of
+    the RX above the level before the start). Nothing is queued: run it on a quiet machine."""
+    out = out or sys.stdout
+    profile = load_profile()
+    mon = UsageMonitor(profile.gpu_name_hint)
+    base = mon.sample()
+    started = time.monotonic()
+    proc = subprocess.Popen(cmd)
+    ram = cpu_sum = 0.0
+    cpu_peak = vram_peak = 0.0
+    n = 0
+    from machine_usage import process_tree_peak_mib
+    while proc.poll() is None:
+        time.sleep(every)
+        u = mon.sample()
+        tree = process_tree_peak_mib(proc.pid)
+        ram = max(ram, tree or 0.0)
+        if u.cpu_percent is not None:
+            cpu_peak, cpu_sum, n = max(cpu_peak, u.cpu_percent), cpu_sum + u.cpu_percent, n + 1
+        if u.vram_used_mib is not None and base.vram_used_mib is not None:
+            vram_peak = max(vram_peak, u.vram_used_mib - base.vram_used_mib)
+    row = {"ramMiB": round(ram), "vramMiB": round(vram_peak), "cpuPercent": round(cpu_sum / n) if n else None,
+           "cpuPeakPercent": round(cpu_peak), "seconds": round(time.monotonic() - started, 1), "exitCode": proc.returncode}
+    _say(json.dumps(row, ensure_ascii=False), out)
+    return proc.returncode
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--status", action="store_true", help="slots, measured use, queue and the reason of each wait")
+    ap.add_argument("--check-profile", nargs="?", const="", metavar="MACHINE_JSON", help="validate machine.json")
+    ap.add_argument("--check-history", action="store_true", help="list runs that overlapped in history.jsonl")
+    ap.add_argument("--gpu-only", action="store_true", help="with --check-history: only runs holding the GPU")
+    ap.add_argument("--measure", action="store_true", help="run the command after -- and print its peaks")
+    ap.add_argument("command", nargs=argparse.REMAINDER)
+    args = ap.parse_args(argv)
+    if args.check_profile is not None:
+        try:
+            if args.check_profile:
+                profile = parse_profile(json.loads(Path(args.check_profile).read_text(encoding="utf-8-sig")),
+                                        source=args.check_profile)
+            else:
+                profile = load_profile()
+        except (ProfileError, OSError, ValueError) as e:
+            print(f"inválido: {e}")
+            return 2
+        print(profile.describe())
+        return 0
+    if args.check_history:
+        pairs = overlaps(read_history(), args.gpu_only)
+        for a, b in pairs:
+            print(f"juntos: {a.get('kind')} ({a.get('description', '')}) e {b.get('kind')} ({b.get('description', '')})")
+        print(f"{len(pairs)} par(es) de trabalhos{' de GPU' if args.gpu_only else ''} rodaram ao mesmo tempo")
+        return 1 if args.gpu_only and pairs else 0
+    if args.measure:
+        cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
+        if not cmd:
+            ap.error("informe o comando depois de --")
+        return measure(cmd)
+    return status()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

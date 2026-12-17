@@ -1,0 +1,158 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using ClipForge.Api.Services.Scheduling;
+
+namespace ClipForge.Api.Tests;
+
+/// <summary>
+/// Points every machine-scheduler path of this test process at a fresh temp folder before any test runs, so no test
+/// (a scheduler built from the environment included) touches the user's real %LOCALAPPDATA%\ClipForge\scheduler or
+/// waits for a real heavy-measure.lock of a GPU measurement in progress. The heavy-measure path never exists.
+/// </summary>
+internal static class SchedulerTestEnvironment
+{
+    public static string Root { get; private set; } = "";
+
+#pragma warning disable CA2255 // a module initializer is the only hook that runs before every test class of the assembly
+    [ModuleInitializer]
+#pragma warning restore CA2255
+    internal static void Isolate()
+    {
+        Root = Path.Combine(Path.GetTempPath(), "clipforge-scheduler-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Root);
+        Environment.SetEnvironmentVariable(MachineSchedulerOptions.SchedulerDirectoryEnvironment, Path.Combine(Root, "scheduler"));
+        Environment.SetEnvironmentVariable(MachineSchedulerOptions.RenderLockDirectoryEnvironment, Path.Combine(Root, "render-lock"));
+        Environment.SetEnvironmentVariable(MachineSchedulerOptions.MeasureLockEnvironment, Path.Combine(Root, "no-measure", "heavy-measure.lock"));
+        Environment.SetEnvironmentVariable(MachineUsageReaders.Environment, "off");
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { Directory.Delete(Root, true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        };
+    }
+}
+
+/// <summary>A scheduler folder, a render-lock folder and a measure-lock path of its own, set explicitly (never from the
+/// environment), with a short poll.</summary>
+internal sealed class SchedulerSandbox : IDisposable
+{
+    public const string TestTable = """
+        {"schema": "clipforge.job-resources", "version": 1, "jobs": {
+          "one": {"cpuSlots": 1, "gpu": false, "ramMiB": 100, "vramMiB": 0},
+          "all": {"cpuSlots": "all", "gpu": true, "ramMiB": 100, "vramMiB": 100, "render": true},
+          "big-ram": {"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 30},
+          "unmeasured": {"cpuSlots": 1, "gpu": false, "ramMiB": null, "vramMiB": 0, "render": true}
+        }}
+        """;
+
+    private readonly List<MachineScheduler> _created = [];
+
+    public SchedulerSandbox()
+    {
+        Root = Directory.CreateTempSubdirectory("clipforge-scheduler-").FullName;
+        SchedulerDirectory = Path.Combine(Root, "scheduler");
+        RenderLockDirectory = Path.Combine(Root, "render-lock");
+        MeasureLockPath = Path.Combine(Root, "measure", "heavy-measure.lock");
+    }
+
+    public string Root { get; }
+    public string SchedulerDirectory { get; }
+    public string RenderLockDirectory { get; }
+    public string MeasureLockPath { get; }
+    public string Queue => Path.Combine(SchedulerDirectory, "queue");
+    public string RenderQueue => Path.Combine(RenderLockDirectory, "queue");
+
+    public static JobResourceTable ParseTable(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return JobResourceTable.Parse(document.RootElement);
+    }
+
+    public static JobResourceTable RealTable() =>
+        JobResourceTable.Load(Path.Combine(SchedulerRepository.Root(), "skills", "clipforge-vertical-ad", "scripts", "job-resources.json"));
+
+    public MachineScheduler Create(MachineProfile? profile = null, JobResourceTable? table = null, IMachineUsageReader? usage = null)
+    {
+        var scheduler = new MachineScheduler(new MachineSchedulerOptions
+        {
+            SchedulerDirectory = SchedulerDirectory,
+            RenderLockDirectory = RenderLockDirectory,
+            MeasureLockPath = MeasureLockPath,
+            PollInterval = TimeSpan.FromMilliseconds(50),
+            Profile = profile ?? MachineProfile.SafeDefault,
+            Table = table ?? ParseTable(TestTable),
+            Usage = usage ?? new FixedUsageReader(Usage.None),
+        });
+        _created.Add(scheduler);
+        return scheduler;
+    }
+
+    public string[] Tickets() => Files(Queue, "*.ticket");
+    public string[] Sidecars() => Files(Queue, "*.job.json");
+    public string[] BridgeTickets() => Files(RenderQueue, "*.ticket");
+    public string[] Markers() => Files(RenderQueue, "*.machine");
+
+    private static string[] Files(string folder, string pattern) =>
+        Directory.Exists(folder) ? Directory.GetFiles(folder, pattern).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).ToArray() : [];
+
+    /// <summary>The sidecars of the queue, parsed.</summary>
+    public List<JsonElement> ReadSidecars()
+    {
+        var list = new List<JsonElement>();
+        foreach (var name in Sidecars())
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(Queue, name)));
+                list.Add(document.RootElement.Clone());
+            }
+            catch (Exception error) when (error is IOException or JsonException) { }
+        }
+        return list;
+    }
+
+    /// <summary>The waiting reason a sidecar of <paramref name="kind"/> published, or null.</summary>
+    public string? WaitReason(string kind, string? descriptionContains = null) => ReadSidecars()
+        .Where(side => side.GetProperty("kind").GetString() == kind && side.GetProperty("state").GetString() == "waiting"
+            && (descriptionContains is null || side.GetProperty("description").GetString()!.Contains(descriptionContains)))
+        .Select(side => side.GetProperty("waitReason").ValueKind == JsonValueKind.String ? side.GetProperty("waitReason").GetString() : null)
+        .FirstOrDefault(reason => reason is not null);
+
+    public static async Task<T> WaitForAsync<T>(Func<T?> probe, string what, double seconds = 20) where T : class
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (true)
+        {
+            if (probe() is { } value) return value;
+            if (DateTime.UtcNow > deadline) throw new TimeoutException($"esperando {what}");
+            await Task.Delay(25);
+        }
+    }
+
+    public static async Task WaitUntilAsync(Func<bool> condition, string what, double seconds = 20)
+    {
+        await WaitForAsync(() => condition() ? "ok" : null, what, seconds);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(Root, true); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+}
+
+internal static class SchedulerRepository
+{
+    public static string Root()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) return directory.FullName;
+        throw new DirectoryNotFoundException("raiz do repositório (ClipForge.slnx) não encontrada");
+    }
+
+    public static string Fixtures => Path.Combine(Root(), "skills", "clipforge-vertical-ad", "tests", "fixtures", "scheduler");
+
+    public static string Scripts => Path.Combine(Root(), "skills", "clipforge-vertical-ad", "scripts");
+
+    public static string Python => Path.Combine(Root(), ".venv", "Scripts", "python.exe");
+}

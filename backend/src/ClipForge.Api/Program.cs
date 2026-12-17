@@ -14,6 +14,7 @@ using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Scheduling;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
@@ -90,6 +91,16 @@ builder.Services.AddVerticalAds(builder.Configuration);
 builder.Services.AddMotion();
 builder.Services.AddAnimation();
 builder.Services.AddSingleton(TimeProvider.System);
+// Machine scheduler (docs/modulo-cenario-3d.md §7.11): the API's heavy jobs take the CPU and GPU slots of this computer
+// through the same files as the ClipForge scripts. An invalid machine.json or job-resources.json throws here, when the
+// JobQueue is created at startup, so the API never runs with a guessed machine profile.
+builder.Services.AddSingleton(sp =>
+{
+    var logger = sp.GetRequiredService<ILogger<MachineScheduler>>();
+    var scheduler = MachineScheduler.FromEnvironment(logger);
+    logger.LogInformation("Agendador da máquina em {Directory}: {Profile}", scheduler.Directory, scheduler.Profile.Describe());
+    return scheduler;
+});
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<JobQueue>());
 builder.Services.AddProblemDetails();

@@ -1,0 +1,49 @@
+{
+  "comment": "machine.json validation (contract clipforge.machine-profile v1) and the resolution of declarations (contract clipforge.job-resources v1), shared by the Python tests and the C# client. `logical` = logical threads of the machine (cpuSlots ceiling = logical / 2).",
+  "logical": 12,
+  "profiles": [
+    {"name": "desktop with two slots", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2, "limits": {"cpuPercent": 85, "ramPercent": 85, "vramPercent": 85}, "gpuNameHint": "RX 9060 XT", "longJobPriority": "belowNormal"},
+     "valid": true, "expect": {"cpuSlots": 2, "cpuPercent": 85, "ramPercent": 85, "vramPercent": 85, "gpuNameHint": "RX 9060 XT", "longJobPriority": "belowNormal"}},
+    {"name": "minimal document takes the default limits", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1},
+     "valid": true, "expect": {"cpuSlots": 1, "cpuPercent": 85, "ramPercent": 85, "vramPercent": 85, "gpuNameHint": null, "longJobPriority": "belowNormal"}},
+    {"name": "the ceiling is half of the logical threads", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 6},
+     "valid": true, "expect": {"cpuSlots": 6, "cpuPercent": 85, "ramPercent": 85, "vramPercent": 85, "gpuNameHint": null, "longJobPriority": "belowNormal"}},
+    {"name": "normal priority and a partial limits object", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1, "limits": {"vramPercent": 70}, "longJobPriority": "normal"},
+     "valid": true, "expect": {"cpuSlots": 1, "cpuPercent": 85, "ramPercent": 85, "vramPercent": 70, "gpuNameHint": null, "longJobPriority": "normal"}},
+    {"name": "above the ceiling", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 7}, "valid": false, "errorContains": "cpuSlots"},
+    {"name": "missing cpuSlots", "document": {"schema": "clipforge.machine-profile", "version": 1}, "valid": false, "errorContains": "cpuSlots"},
+    {"name": "cpuSlots as text", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": "2"}, "valid": false, "errorContains": "cpuSlots"},
+    {"name": "cpuSlots as a boolean", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": true}, "valid": false, "errorContains": "cpuSlots"},
+    {"name": "zero slots", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 0}, "valid": false, "errorContains": "cpuSlots"},
+    {"name": "unknown field (a typo must not fall back to the default)", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlot": 2}, "valid": false, "errorContains": "cpuSlot"},
+    {"name": "unknown limit", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1, "limits": {"gpuPercent": 80}}, "valid": false, "errorContains": "gpuPercent"},
+    {"name": "limit too low", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1, "limits": {"ramPercent": 5}}, "valid": false, "errorContains": "ramPercent"},
+    {"name": "limit above 100", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1, "limits": {"cpuPercent": 120}}, "valid": false, "errorContains": "cpuPercent"},
+    {"name": "wrong schema", "document": {"schema": "clipforge.machine", "version": 1, "cpuSlots": 1}, "valid": false, "errorContains": "schema"},
+    {"name": "future version", "document": {"schema": "clipforge.machine-profile", "version": 2, "cpuSlots": 1}, "valid": false, "errorContains": "vers"},
+    {"name": "empty GPU hint", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1, "gpuNameHint": " "}, "valid": false, "errorContains": "gpuNameHint"},
+    {"name": "unknown priority", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 1, "longJobPriority": "idle"}, "valid": false, "errorContains": "longJobPriority"},
+    {"name": "not an object", "document": [1, 2], "valid": false, "errorContains": "objeto"}
+  ],
+  "table": {
+    "schema": "clipforge.job-resources",
+    "version": 1,
+    "jobs": {
+      "measured-cpu": {"description": "", "cpuSlots": 1, "gpu": false, "ramMiB": 1333, "vramMiB": 0, "cpuPercent": null, "threads": null, "render": false, "estimate": null, "source": ""},
+      "measured-gpu": {"description": "", "cpuSlots": 1, "gpu": true, "ramMiB": 9700, "vramMiB": 9452, "cpuPercent": 21, "threads": null, "render": false, "estimate": null, "source": ""},
+      "all-cpu": {"description": "", "cpuSlots": "all", "gpu": true, "ramMiB": 2620, "vramMiB": 3482, "cpuPercent": 73, "threads": 5, "render": true, "estimate": null, "source": ""},
+      "unmeasured": {"description": "", "cpuSlots": 1, "gpu": false, "ramMiB": null, "vramMiB": 0, "cpuPercent": null, "threads": null, "render": true, "estimate": null, "source": "", "todo": "medir"},
+      "two-slots": {"description": "", "cpuSlots": 2, "gpu": false, "ramMiB": 100, "vramMiB": 0, "cpuPercent": null, "threads": null, "render": false, "estimate": {"secondsPerFrame": 0.5}, "source": ""}
+    }
+  },
+  "needs": [
+    {"kind": "measured-cpu", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1333, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false}},
+    {"kind": "measured-cpu", "cpuSlots": 1, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1333, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": false, "render": false}},
+    {"kind": "measured-gpu", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": true, "ramMiB": 9700, "vramMiB": 9452, "cpuPercent": 21, "wholeMachine": false, "render": false}},
+    {"kind": "all-cpu", "cpuSlots": 3, "expect": {"cpuSlots": 3, "gpu": true, "ramMiB": 2620, "vramMiB": 3482, "cpuPercent": 73, "wholeMachine": true, "render": true}},
+    {"kind": "unmeasured", "cpuSlots": 2, "expect": {"cpuSlots": 2, "gpu": true, "ramMiB": 0, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": true, "render": true}},
+    {"kind": "not-in-the-table", "cpuSlots": 2, "expect": {"cpuSlots": 2, "gpu": true, "ramMiB": 0, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": true, "render": false}},
+    {"kind": "two-slots", "cpuSlots": 1, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 100, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": false, "render": false}},
+    {"kind": "two-slots", "cpuSlots": 4, "expect": {"cpuSlots": 2, "gpu": false, "ramMiB": 100, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false}}
+  ]
+}

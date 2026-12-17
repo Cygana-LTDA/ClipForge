@@ -188,7 +188,8 @@ do `bundleSha256` da entrada (`render.bundle_mismatch`). Confira a máquina com
 Saídas em `data/animation/`: revisões em `projects/{id}/revisions/`, PNGs de
 quadro e folhas de contato em `projects/{id}/previews/`, e cada render em
 `renders/{jobId}/animation.mp4` com `result.json` e `frame-hashes.json`. O
-render ocupa as duas vagas de trabalho pesado da fila. Seção opcional
+render ocupa todas as vagas de trabalho pesado da API e a vaga de GPU da
+máquina (veja «Agendador da máquina»). Seção opcional
 `Animation` do `appsettings`: `Ffmpeg`, `Ffprobe`, `GpuMode`
 (`auto`, `gpu` ou `software`), `GpuNameHint` e `PreferHardwareEncoder`.
 
@@ -221,11 +222,58 @@ A configuração principal fica em
 - `Storage`: raiz dos dados e limites de armazenamento;
 - `Youtube`: yt-dlp, runtime JavaScript e fila de importação de mídia;
 - `Worker`: Python, modelo Whisper, idioma, threads, lote e hotwords.
-- `JobQueue`: um download, uma transcrição e até dois renders; o orçamento
-  pesado permite dois renders ou uma transcrição junto de um render.
+- `JobQueue`: um download, uma transcrição e até dois renders. O orçamento
+  pesado (`HeavyWorkSlots`, 2) fica limitado às vagas de CPU do
+  `machine.json`. Sem o arquivo, a API roda um trabalho pesado por vez.
 
 O perfil padrão usa `small.en`, inglês, 10 threads e lote 8. Não altere o
 modelo sem uma regressão comparável de qualidade e sincronismo.
+
+### Agendador da máquina
+
+Os scripts das Skills e a API dividem as vagas de CPU e de GPU do computador
+por um agendador em `%LOCALAPPDATA%\ClipForge\scheduler\`, fora do
+repositório (desenho em `docs/modulo-cenario-3d.md` §7.11). Há uma vaga de GPU
+por máquina. O número de vagas de CPU e os limites de uso vêm de um
+`machine.json` próprio de cada máquina. Sem o arquivo, roda um trabalho pesado
+por vez, com limites de 85%.
+
+Crie o arquivo **num terminal do Windows**, fora do app do Claude. Um processo
+do app que cria uma pasta nova em `%LOCALAPPDATA%` a grava numa cópia
+virtualizada, que o terminal não vê. Exemplo do desktop, com 2 vagas (use
+`cpuSlots` 1 no PC do trabalho e nos notebooks):
+
+```powershell
+$dir = Join-Path $env:LOCALAPPDATA 'ClipForge\scheduler'
+New-Item -ItemType Directory -Force $dir | Out-Null
+@'
+{
+  "schema": "clipforge.machine-profile",
+  "version": 1,
+  "cpuSlots": 2,
+  "limits": {"cpuPercent": 85, "ramPercent": 85, "vramPercent": 85},
+  "gpuNameHint": "RX 9060 XT",
+  "longJobPriority": "belowNormal"
+}
+'@ | Set-Content -Encoding utf8 (Join-Path $dir 'machine.json')
+& .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-profile
+```
+
+- `cpuSlots` vai de 1 até metade das threads lógicas.
+- Um arquivo inválido é erro, nunca conserto: a API não sobe e os scripts
+  param com a mensagem.
+- A API lê o arquivo na partida, então reinicie-a depois de mudar o arquivo.
+- `render_lock.py --status` (ou `scheduler.py --status`) mostra:
+  - a configuração lida e as vagas ocupadas;
+  - o uso medido de CPU, RAM e VRAM da RX;
+  - a trava de medição;
+  - a fila, com os tickets da API marcados `API` e o motivo de cada espera;
+  - as cópias antigas dos scripts na fila de render.
+- O que cada trabalho declara está em
+  `skills/clipforge-vertical-ad/scripts/job-resources.json`. Um trabalho sem
+  pico medido ocupa a máquina inteira.
+- Para medir um trabalho e preencher a linha dele, rode
+  `scheduler.py --measure -- <comando>` com a máquina parada.
 
 ## Validação
 

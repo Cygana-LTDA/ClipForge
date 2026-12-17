@@ -83,6 +83,7 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
         var stdout = new StringBuilder(); var stderr = new StringBuilder();
         logger.LogInformation("Executando {Executable} ({ArgumentCount} argumentos)", executable, psi.ArgumentList.Count);
         if (!process.Start()) throw new InvalidOperationException($"Não foi possível iniciar {executable}.");
+        Scheduling.JobProcessPriority.Apply(process);
         var stdoutTask = ReadLinesAsync(process.StandardOutput, stdout, onStandardOutput);
         var stderrTask = ReadLinesAsync(process.StandardError, stderr, onStandardError);
         var outputTask = Task.WhenAll(stdoutTask, stderrTask);

@@ -10,6 +10,7 @@ using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -21,7 +22,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<JobQueue> logger,
     NarrationService? narration = null, TimelineService? narrativeTimeline = null,
     VerticalAdMusicService? verticalAdMusic = null, MotionRendering? motion = null,
-    SequenceReviewService? sequenceReview = null, AnimationRendering? animation = null) : BackgroundService
+    SequenceReviewService? sequenceReview = null, AnimationRendering? animation = null,
+    MachineScheduler? machineScheduler = null) : BackgroundService
 {
     private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
@@ -36,8 +38,13 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     private readonly Channel<Guid> _animationRenders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<Guid, byte> _scheduled = new();
-    private readonly JobQueueOptions _options = JobQueueOptions.From(configuration);
-    private readonly HeavyWorkGate _heavyWork = new(JobQueueOptions.From(configuration).HeavyWorkSlots);
+    // Jobs waiting for their heavy-work (and machine) slots, so a cancel of the queued job can end the wait.
+    private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _waiting = new();
+    private readonly JobQueueOptions _options = JobQueueOptions.From(configuration, machineScheduler?.Profile);
+    // With the machine scheduler (registered by Program.cs) every heavy job also takes its machine slots, shared with
+    // the ClipForge scripts (docs/modulo-cenario-3d.md §7.11); the internal slot count is capped by machine.json.
+    private readonly HeavyWorkGate _heavyWork = new(JobQueueOptions.From(configuration, machineScheduler?.Profile).HeavyWorkSlots,
+        machineScheduler);
 
     public bool Enqueue(Guid id)
     {
@@ -99,6 +106,12 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         // A worker may already hold the job (slot taken, token registered) without having claimed it. Its claim will
         // find no Queued row; the signal also stops anything it does before trying.
         if (_running.TryGetValue(id, out var worker)) worker.Cancel();
+        // A worker still waiting for its heavy-work and machine slots gives up the wait (ProcessAsync).
+        if (_waiting.TryGetValue(id, out var waiter))
+        {
+            try { waiter.Cancel(); }
+            catch (ObjectDisposedException) { } // the wait ended between the lookup and the signal
+        }
         return job;
     }
 
@@ -207,7 +220,33 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             _scheduled.TryRemove(id, out _);
             return;
         }
-        using var resource = await _heavyWork.AcquireAsync(initialJob.Kind, stoppingToken);
+        // A queued job cancelled while it waits for its slot stops waiting at once. Before the machine scheduler the
+        // wait only delayed other API jobs and ended in a failed claim; now the waiting job also holds a ticket in the
+        // machine queue, and the strict order makes the scripts behind it wait too (docs/modulo-cenario-3d.md §7.11).
+        // The job row is already Cancelled by TryCancelQueuedAsync, so leaving here is the whole outcome.
+        IDisposable resource;
+        using (var waiting = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
+        {
+            _waiting[id] = waiting;
+            try
+            {
+                resource = await _heavyWork.AcquireAsync(initialJob.Kind, waiting.Token,
+                    $"API ClipForge: {initialJob.Kind} (job {id})");
+            }
+            catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+            {
+                _scheduled.TryRemove(id, out _);
+                return;
+            }
+            finally
+            {
+                _waiting.TryRemove(id, out _);
+            }
+        }
+        using var lease = resource;
+        // A long render on a profile with longJobPriority belowNormal: every process this job starts (FFmpeg, the
+        // animation renderer, music.py) runs «abaixo do normal». The AsyncLocal flag stays inside this job's flow.
+        JobProcessPriority.BelowNormal = resource is HeavyWorkLease { LowerProcessPriority: true };
         using var cancellation = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancellation.Token);
         // The token is registered BEFORE the claim: a cancel that loses the Queued race (the job is already Running)

@@ -19,6 +19,14 @@ def _isolated_machine_state(tmp_path_factory, monkeypatch):
     monkeypatch.setenv(media_cache.ENV, str(tmp_path_factory.mktemp("va-cache")))
     monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path_factory.mktemp("render-lock")))
     monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path_factory.mktemp("whisper-lock")))
+    # The machine scheduler (scheduler.py): a private folder without machine.json (the safe default of
+    # one job at a time), no real measurement (a test must not wait because this machine is busy) and
+    # no heavy-measure.lock (an F0 measurement running on this machine must not hold the tests).
+    sched = tmp_path_factory.mktemp("scheduler")
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_DIR", str(sched))
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", "off")
+    monkeypatch.setenv("CLIPFORGE_HEAVY_MEASURE_LOCK", str(sched / "no-heavy-measure.lock"))
+    monkeypatch.delenv("CLIPFORGE_SCHEDULER_HELD", raising=False)
     monkeypatch.delenv("CLIPFORGE_QUEUE_LOG", raising=False)     # queue messages on stderr, as the tests expect
     monkeypatch.delenv("CLIPFORGE_WHISPER_LOCK_HELD", raising=False)   # pytest run inside whisper_lock.py
     monkeypatch.setattr(media_cache, "_override", None)

@@ -84,6 +84,13 @@ Current contracts and versions:
 - `clipforge.vertical-ad-stems` v1;
 - `clipforge.site-scroll` v1 (`renderer/site.cjs` of the `clipforge-vertical-ad` Skill);
 - `clipforge.vertical-ad-sync` v1 (`sync.py` of the `clipforge-vertical-ad` Skill);
+- `clipforge.machine-profile` v1 (`machine.json` of the machine scheduler, in
+  `%LOCALAPPDATA%\ClipForge\scheduler\`, outside the repository; missing = one heavy job
+  at a time), `clipforge.job-resources` v1 (`job-resources.json` of the
+  `clipforge-vertical-ad` Skill, what each kind of job declares) and
+  `clipforge.scheduler-ticket` v1 (the `<ticket>.job.json` sidecar of the scheduler
+  queue). `scheduler.py` and the API (`Services/Scheduling`) implement the same file
+  protocol and share the fixtures in `skills/clipforge-vertical-ad/tests/fixtures/scheduler/`;
 - `clipforge.track-catalog` v1;
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;

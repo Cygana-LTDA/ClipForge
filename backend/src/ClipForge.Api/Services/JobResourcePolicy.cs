@@ -1,4 +1,5 @@
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Scheduling;
 
 namespace ClipForge.Api.Services;
 
@@ -9,12 +10,19 @@ public sealed record JobQueueOptions
     public int RenderWorkers { get; init; } = 2;
     public int HeavyWorkSlots { get; init; } = 2;
 
-    public static JobQueueOptions From(IConfiguration configuration) => new()
+    /// <summary>
+    /// Reads the <c>JobQueue:*</c> keys. <see cref="HeavyWorkSlots"/> is capped by the machine profile's CPU slots
+    /// (docs/modulo-cenario-3d.md §7.11): the total of the machine comes from <c>machine.json</c>, the keys still split it
+    /// between the API's internal consumers. Without a profile (or without the machine scheduler) the cap is the safe
+    /// default of rule 1, one slot, decided by the user on 16/12/2026: the API no longer runs two renders at once on a
+    /// machine nobody configured for it.
+    /// </summary>
+    public static JobQueueOptions From(IConfiguration configuration, MachineProfile? machine = null) => new()
     {
         DownloadWorkers = Math.Clamp(configuration.GetValue("JobQueue:DownloadWorkers", 1), 1, 1),
         TranscriptionWorkers = Math.Clamp(configuration.GetValue("JobQueue:TranscriptionWorkers", 1), 1, 1),
         RenderWorkers = Math.Clamp(configuration.GetValue("JobQueue:RenderWorkers", 2), 1, 2),
-        HeavyWorkSlots = Math.Clamp(configuration.GetValue("JobQueue:HeavyWorkSlots", 2), 1, 2)
+        HeavyWorkSlots = Math.Clamp(configuration.GetValue("JobQueue:HeavyWorkSlots", 2), 1, (machine ?? MachineProfile.SafeDefault).CpuSlots)
     };
 }
 
@@ -30,18 +38,77 @@ public sealed record JobQueueOptions
 /// the first slot an animation releases. A waiting animation render is not overtaken by single-slot renders (they
 /// would otherwise keep one slot busy forever and starve it); the slot freed meanwhile stays empty until the other
 /// render finishes. Every other kind keeps its previous weight of one slot.
+/// <para>With a <see cref="MachineScheduler"/> (docs/modulo-cenario-3d.md §7.11, F1.5) the internal grant is followed by
+/// the machine slots of the job, shared with the ClipForge scripts through the scheduler files, so a script's Whisper,
+/// build or Blender render and an API job never overload the machine together. Without one the gate behaves exactly as
+/// before (the tests of the internal rules construct it that way).</para>
 /// </remarks>
 public sealed class HeavyWorkGate
 {
     private readonly object _sync = new();
     private readonly int _slots;
+    private readonly MachineScheduler? _machine;
     private readonly LinkedList<Waiter> _waiters = [];
     private int _activeRenders;
     private int _activeTranscriptions;
 
-    public HeavyWorkGate(int slots) => _slots = Math.Clamp(slots, 1, 2);
+    /// <param name="slots">Internal slots. The old 1–2 clamp now comes from the machine profile through
+    /// <see cref="JobQueueOptions.From"/>; here it is only kept at least 1.</param>
+    /// <param name="machine">The machine scheduler, or null for the in-memory gate alone.</param>
+    public HeavyWorkGate(int slots, MachineScheduler? machine = null)
+    {
+        _slots = Math.Max(1, slots);
+        _machine = machine;
+    }
 
-    public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct)
+    /// <summary>
+    /// Waits for the internal slot of <paramref name="kind"/> and, with a machine scheduler, for its machine slots.
+    /// The returned lease is a <see cref="HeavyWorkLease"/> when the machine was asked.
+    /// </summary>
+    public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null)
+    {
+        var internalLease = AcquireInternal(kind, ct);
+        if (_machine is null || MachineKind(kind) is not { } machineKind) return internalLease;
+        return AcquireMachineAsync(internalLease, machineKind, description ?? $"API ClipForge: job {kind}", ct);
+    }
+
+    /// <summary>
+    /// The row of <c>job-resources.json</c> for an API job kind (before the internal normalization), or null for kinds
+    /// that take no slot. Narration asks for <c>narration-gpu</c> even when the engine is Kokoro on the CPU: the gate does
+    /// not know the engine, so it over-reserves the GPU for Kokoro (a known, conservative cost: a Kokoro narration waits
+    /// for a GPU job it would not disturb).
+    /// </summary>
+    internal static string? MachineKind(string kind) => kind switch
+    {
+        JobKinds.Transcribe or JobKinds.NarrationTranscribe => "whisper-api",
+        JobKinds.Narrate => "narration-gpu",
+        JobKinds.Render or JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
+            => "api-ffmpeg-render",
+        JobKinds.AnimationRender => "animation-render",
+        _ => null,
+    };
+
+    private async Task<IDisposable> AcquireMachineAsync(Task<IDisposable> internalLease, string machineKind, string description,
+        CancellationToken ct)
+    {
+        // Internal slot first, machine slots second, never the reverse: a job holding a machine ticket while it waits
+        // for an internal slot could be ahead of the very job that holds that internal slot (strict order of the
+        // machine queue) and deadlock against it, the speech reservation included. Waiting for the machine while
+        // holding an internal slot is safe: nobody in the machine queue waits for the API's internal gate.
+        var inner = await internalLease;
+        try
+        {
+            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description), ct);
+            return new HeavyWorkLease(inner, machine);
+        }
+        catch
+        {
+            inner.Dispose();    // a cancelled or failed machine wait must not keep the internal slot
+            throw;
+        }
+    }
+
+    private Task<IDisposable> AcquireInternal(string kind, CancellationToken ct)
     {
         // Narration (Kokoro on the CPU or a GPU TTS process) and the Whisper pass over its WAV share the speech
         // reservation, so they never run beside each other or beside a media transcription.
@@ -170,5 +237,34 @@ public sealed class HeavyWorkGate
     {
         public static readonly NoopLease Instance = new();
         public void Dispose() { }
+    }
+}
+
+/// <summary>
+/// An internal <see cref="HeavyWorkGate"/> slot plus the machine slots of the same job. Dispose (idempotent) releases the
+/// machine first, then the internal slot: the reverse of acquisition, so an internal waiter woken by the release never
+/// finds the machine still held by the job that just ended.
+/// </summary>
+public sealed class HeavyWorkLease : IDisposable
+{
+    private IDisposable? _internal;
+    private MachineLease? _machine;
+
+    internal HeavyWorkLease(IDisposable internalLease, MachineLease machine)
+    {
+        _internal = internalLease;
+        _machine = machine;
+        Machine = machine;
+    }
+
+    public MachineLease Machine { get; }
+
+    /// <summary>The job's processes should run «abaixo do normal» (see <see cref="MachineLease.LowerProcessPriority"/>).</summary>
+    public bool LowerProcessPriority => Machine.LowerProcessPriority;
+
+    public void Dispose()
+    {
+        try { Interlocked.Exchange(ref _machine, null)?.Dispose(); }
+        finally { Interlocked.Exchange(ref _internal, null)?.Dispose(); }
     }
 }

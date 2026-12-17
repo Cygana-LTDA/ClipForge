@@ -1,0 +1,278 @@
+"""Machine scheduler with real processes (F1.5, docs/modulo-cenario-3d.md §7.11): two GPU jobs never
+together, a CPU job beside a GPU job when the profile has two slots, a dead holder frees its slots
+(aceite 6), a declaration that does not fit waits and says why (aceite 4), the mixed queue with the
+frozen copies of the old scripts (aceite 5), the heavy-measure lock, and Whisper + machine nested
+without impasse.
+
+Every job runs in its own process on private folders (machine folder, render-lock folder, Whisper
+folder); nothing touches the user's real queues. As in test_render_queue.py, holders keep their
+turn until the test opens a gate file, because a Python process takes ~1.5 s to start here."""
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+import scheduler
+
+SCRIPTS = Path(scheduler.__file__).resolve().parent
+LEGACY = Path(__file__).resolve().parent / "fixtures" / "legacy_queue"
+
+# A job: logs "<tag> start/end <time>" while it holds its turn (until the gate, if any).
+# mode machine: scheduler.machine_turn with an explicit need; legacy / prio: the frozen copies of
+# whisper_lock.py (before priorities / before the scheduler) on the render-lock queue.
+JOB = r"""
+import json, sys, time
+from pathlib import Path
+scripts, legacy, log, tag, mode, prio, need, secs = sys.argv[1:9]
+gate = Path(sys.argv[9]) if len(sys.argv) > 9 else None
+sys.path.insert(0, scripts)
+if mode == "machine":
+    import scheduler
+    turn = scheduler.machine_turn("teste", tag, priority=prio, poll=0.05, label="t",
+                                  need=scheduler.Need(**json.loads(need)))
+else:
+    sys.path.insert(0, legacy)
+    import os
+    queue = Path(os.environ["CLIPFORGE_RENDER_LOCK_DIR"]) / "queue"
+    if mode == "legacy":
+        import legacy_whisper_lock as w
+        turn = w.fifo_turn(queue, tag, poll=0.05, label="t")
+    else:
+        import prio_whisper_lock as w
+        turn = w.fifo_turn(queue, tag, poll=0.05, label="t", priority=prio)
+with turn:
+    open(log, "a").write(f"{tag} start {time.time()}\n")
+    while gate is not None and not gate.exists():
+        time.sleep(0.02)
+    time.sleep(float(secs))
+    open(log, "a").write(f"{tag} end {time.time()}\n")
+"""
+
+CPU = {"cpu_slots": 1, "gpu": False, "ram_mib": 500.0, "vram_mib": 0.0, "cpu_percent": 20.0, "whole": False,
+       "render": True}
+GPU = {**CPU, "gpu": True, "vram_mib": 1000.0}
+
+
+@pytest.fixture
+def dirs(tmp_path, monkeypatch):
+    d = {"machine": tmp_path / "machine", "render": tmp_path / "render", "log": tmp_path / "log.txt",
+         "gate": tmp_path / "gate"}
+    d["machine"].mkdir()
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_DIR", str(d["machine"]))
+    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(d["render"]))
+    return d
+
+
+def _profile(d, slots):
+    (d["machine"] / "machine.json").write_text(json.dumps(
+        {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": slots}), encoding="utf-8")
+
+
+def _job(d, tag, mode="machine", prio="long", need=CPU, secs=0.1, gate=False):
+    args = [sys.executable, "-c", JOB, str(SCRIPTS), str(LEGACY), str(d["log"]), tag, mode, prio, json.dumps(need),
+            str(secs)] + ([str(d["gate"])] if gate else [])
+    return subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+
+def _events(d):
+    if not d["log"].exists():
+        return []
+    return [(tag, what, float(t)) for tag, what, t in (line.split() for line in d["log"].read_text().splitlines())]
+
+
+def _wait(pred, timeout=30, what="condition"):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if pred():
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"{what} never happened")
+
+
+def _started(d, tag):
+    return any(t == tag and w == "start" for t, w, _ in _events(d))
+
+
+def _ended(d, tag):
+    return any(t == tag and w == "end" for t, w, _ in _events(d))
+
+
+def _render_tickets(d, n):
+    _wait(lambda: len(list((d["render"] / "queue").glob("*.ticket"))) >= n, what=f"{n} tickets in the render queue")
+
+
+def _finish(procs, timeout=60):
+    errs = {}
+    for tag, p in procs.items():
+        out, err = p.communicate(timeout=timeout)
+        assert p.returncode == 0, err.decode("utf-8", errors="replace")
+        errs[tag] = err.decode("utf-8", errors="replace")
+    return errs
+
+
+def _assert_no_overlap(events):
+    running = None
+    for tag, what, _ in events:
+        if what == "start":
+            assert running is None, f"{tag} started while {running} was running"
+            running = tag
+        else:
+            assert running == tag
+            running = None
+
+
+def _span(events, tag):
+    return (next(t for g, w, t in events if g == tag and w == "start"),
+            next(t for g, w, t in events if g == tag and w == "end"))
+
+
+def test_two_gpu_jobs_never_together_while_a_cpu_job_uses_the_second_slot(dirs):
+    _profile(dirs, 2)
+    procs = {"G1": _job(dirs, "G1", need=GPU, gate=True)}
+    _wait(lambda: _started(dirs, "G1"), what="G1 start")
+    procs["C"] = _job(dirs, "C", need=CPU)
+    _wait(lambda: _ended(dirs, "C"), what="C ran beside G1")          # second CPU slot, no GPU
+    procs["G2"] = _job(dirs, "G2", need=GPU)
+    _render_tickets(dirs, 2)
+    time.sleep(1.0)
+    assert not _started(dirs, "G2")                                    # one GPU slot per machine (rule 2)
+    dirs["gate"].touch()
+    errs = _finish(procs)
+    ev = _events(dirs)
+    g1, g2, c = _span(ev, "G1"), _span(ev, "G2"), _span(ev, "C")
+    assert g2[0] >= g1[1] and c[0] < g1[1]
+    assert "GPU ocupada" in errs["G2"]
+    hist = scheduler.read_history(dirs["machine"])
+    assert scheduler.overlaps(hist, gpu_only=True) == [] and len(scheduler.overlaps(hist)) == 1
+    assert not list((dirs["machine"] / "queue").iterdir()) and not list((dirs["render"] / "queue").iterdir())
+
+
+def test_without_machine_json_one_job_at_a_time(dirs):
+    procs = {"A": _job(dirs, "A", need=CPU, gate=True)}
+    _wait(lambda: _started(dirs, "A"), what="A start")
+    procs["B"] = _job(dirs, "B", need=CPU)
+    _render_tickets(dirs, 2)
+    time.sleep(0.8)
+    assert not _started(dirs, "B")
+    dirs["gate"].touch()
+    _finish(procs)
+    _assert_no_overlap(_events(dirs))
+
+
+def test_a_killed_holder_frees_its_slots_at_the_next_poll(dirs):
+    holder = _job(dirs, "H", need=GPU, gate=True)                     # never released by the gate
+    _wait(lambda: _started(dirs, "H"), what="H start")
+    waiter = _job(dirs, "W", need=GPU)
+    _render_tickets(dirs, 2)
+    time.sleep(0.5)
+    assert not _started(dirs, "W")
+    killed = time.time()
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(holder.pid)], capture_output=True)
+    else:
+        holder.kill()
+    holder.communicate(timeout=30)
+    _finish({"W": waiter})
+    assert _span(_events(dirs), "W")[0] - killed < 5                  # the OS dropped the dead holder's locks
+    # its ticket is removed (with its sidecar and its bridge) by the next reader once past the creation grace
+    time.sleep(scheduler.jq.STALE_GRACE_S)
+    queue = dirs["machine"] / "queue"
+    assert scheduler.live_jobs(queue) == [] and not list(queue.iterdir())
+    assert scheduler.old_copy_blockers(dirs["render"] / "queue", f"{time.time_ns():020d}-1-long-{1:020d}-0.ticket") == []
+    assert not list((dirs["render"] / "queue").glob("*.ticket"))
+
+
+def test_a_job_that_declares_more_ram_than_fits_waits_and_says_why(dirs, monkeypatch, capsys):
+    _profile(dirs, 2)
+    usage = dirs["machine"] / "usage.json"
+    usage.write_text(json.dumps({"cpuPercent": 10, "ramUsedMiB": 6000, "ramTotalMiB": 16384,
+                                 "vramUsedMiB": 500, "vramTotalMiB": 8192}), encoding="utf-8")
+    monkeypatch.setenv(scheduler.USAGE_ENV, f"file:{usage}")
+    big = {**CPU, "ram_mib": 8000.0}
+    procs = {"A": _job(dirs, "A", need=big, gate=True)}
+    _wait(lambda: _started(dirs, "A"), what="A start")
+    procs["B"] = _job(dirs, "B", need=big)
+    queue = dirs["machine"] / "queue"
+
+    def b_reason():
+        for side in queue.glob("*.job.json"):
+            info = json.loads(side.read_text(encoding="utf-8"))
+            if info.get("description") == "B" and info.get("waitReason"):
+                return info["waitReason"]
+        return None
+    _wait(lambda: b_reason() is not None, what="B wait reason")
+    assert b_reason().startswith("RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB")
+    assert not _started(dirs, "B")                                      # a free CPU slot is not enough
+    scheduler.status(dirs["machine"], dirs["render"], sample=True)
+    out = capsys.readouterr().out
+    assert "cpu-0 ocupada" in out and "espera: RAM:" in out and "uso medido: CPU 10%" in out
+    dirs["gate"].touch()
+    errs = _finish(procs)
+    assert "esperando há" in errs["B"] and "RAM:" in errs["B"]
+    a, b = _span(_events(dirs), "A"), _span(_events(dirs), "B")
+    assert b[0] >= a[1]
+
+
+def test_mixed_queue_with_both_frozen_copies_keeps_order_and_exclusivity(dirs):
+    _profile(dirs, 2)
+    procs = {"O": _job(dirs, "O", mode="legacy", gate=True)}          # older script (before priorities)
+    _wait(lambda: _started(dirs, "O"), what="O start")
+    for i, (tag, mode, prio) in enumerate([("P", "prio", "long"), ("N1", "machine", "long"),
+                                           ("N2", "machine", "short"), ("O2", "legacy", "long")]):
+        procs[tag] = _job(dirs, tag, mode=mode, prio=prio)
+        _render_tickets(dirs, i + 2)
+    time.sleep(0.8)
+    assert [t for t, w, _ in _events(dirs) if w == "start"] == ["O"]  # nobody beside an old copy
+    dirs["gate"].touch()
+    errs = _finish(procs)
+    ev = _events(dirs)
+    # N2 (a preview) passes the waiting old copy P, which also lets it pass in its own order; N1 waits
+    # for P, which is ahead of it in P's order; the oldest script O2 waits for every older name.
+    assert [t for t, w, _ in ev if w == "start"] == ["O", "N2", "P", "N1", "O2"]
+    _assert_no_overlap(ev)
+    assert "cópia antiga do script" in errs["N1"]
+
+
+def test_the_heavy_measure_lock_holds_new_jobs(dirs, monkeypatch):
+    lock = dirs["machine"].parent / "heavy-measure.lock"
+    lock.write_text(json.dumps({"owner": "scene3d-f0", "pid": 999999,
+                                "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}))
+    monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
+    p = _job(dirs, "A", need=CPU)
+    _render_tickets(dirs, 1)
+    time.sleep(1.0)
+    assert not _started(dirs, "A")
+    lock.unlink()
+    errs = _finish({"A": p})
+    assert "medição pesada em curso (scene3d-f0" in errs["A"]
+
+
+# A command run by whisper_lock.py that takes a render turn, as build.py does inside the wrapper.
+CHILD = (
+    "import sys; sys.path.insert(0, sys.argv[1]); import render_lock\n"
+    "with render_lock.render_turn('filho', poll=0.05) as t:\n"
+    "    print('held', t.held, flush=True)\n"
+)
+
+
+def test_whisper_and_machine_nested_never_deadlock(dirs, tmp_path):
+    whisper = tmp_path / "whisper"
+    procs = {}
+    for tag in ("W1", "W2"):
+        procs[tag] = subprocess.Popen(
+            [sys.executable, str(SCRIPTS / "whisper_lock.py"), "--lock-dir", str(whisper), "--poll", "0.05", "--",
+             sys.executable, "-c", CHILD, str(SCRIPTS)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    procs["R"] = _job(dirs, "R", need=CPU)
+    outs = {}
+    for tag, p in procs.items():
+        out, err = p.communicate(timeout=90)
+        assert p.returncode == 0, err.decode("utf-8", errors="replace")
+        outs[tag] = out.decode("utf-8", errors="replace")
+    # the wrapper hands its machine slot to the command: the child's render turn runs inside it
+    assert outs["W1"].strip() == "held True" and outs["W2"].strip() == "held True"

@@ -1,0 +1,232 @@
+"""Machine scheduler (scheduler.py, F1.5, docs/modulo-cenario-3d.md §7.11): machine.json, the table of
+declarations, admission, order, the starvation guard, measurement injection and the heavy-measure
+lock, without processes. The order and admission cases come from tests/fixtures/scheduler/, shared
+with the C# client of the API (ClipForge.Api.Tests.MachineSchedulerFixtureTests)."""
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+import jobqueue
+import machine_usage
+import scheduler
+from machine_usage import Usage
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scheduler"
+
+
+def _load(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def _profile(doc, logical=12):
+    return scheduler.MachineProfile() if doc is None else scheduler.parse_profile(doc, logical)
+
+
+def _need(d):
+    return scheduler.Need(d["cpuSlots"], d["gpu"], d["ramMiB"], d["vramMiB"], d["cpuPercent"], d["wholeMachine"],
+                          d["render"])
+
+
+# --------------------------------------------------------------------------- machine.json
+
+@pytest.mark.parametrize("case", _load("profiles.json")["profiles"], ids=lambda c: c["name"])
+def test_machine_profile_fixture(case):
+    logical = _load("profiles.json")["logical"]
+    if case["valid"]:
+        p = scheduler.parse_profile(case["document"], logical)
+        e = case["expect"]
+        assert (p.cpu_slots, p.cpu_limit, p.ram_limit, p.vram_limit, p.gpu_name_hint, p.long_job_priority) == \
+               (e["cpuSlots"], e["cpuPercent"], e["ramPercent"], e["vramPercent"], e["gpuNameHint"], e["longJobPriority"])
+    else:
+        with pytest.raises(scheduler.ProfileError, match=case["errorContains"]):
+            scheduler.parse_profile(case["document"], logical)
+
+
+def test_without_machine_json_the_safe_default_runs_one_job_at_a_time(tmp_path):
+    p = scheduler.load_profile(tmp_path)
+    assert (p.cpu_slots, p.cpu_limit, p.ram_limit, p.vram_limit, p.source) == (1, 85, 85, 85, None)
+    assert "padrão seguro" in p.describe()
+
+
+def test_an_invalid_machine_json_is_an_error_never_a_default(tmp_path):
+    (tmp_path / "machine.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(scheduler.ProfileError, match="JSON inválido"):
+        scheduler.load_profile(tmp_path)
+    (tmp_path / "machine.json").write_text('{"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 99}',
+                                           encoding="utf-8")
+    with pytest.raises(scheduler.ProfileError, match="cpuSlots"):
+        scheduler.load_profile(tmp_path, logical=12)
+
+
+def test_a_machine_json_written_by_powershell_with_a_bom_is_read(tmp_path):
+    (tmp_path / "machine.json").write_bytes(b"\xef\xbb\xbf" + json.dumps(
+        {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2}).encode())
+    assert scheduler.load_profile(tmp_path, logical=12).cpu_slots == 2
+
+
+# --------------------------------------------------------------------------- declarations
+
+def test_needs_fixture():
+    data = _load("profiles.json")
+    table = scheduler.parse_table(data["table"])
+    for case in data["needs"]:
+        profile = scheduler.MachineProfile(cpu_slots=case["cpuSlots"])
+        got = scheduler.resolve_need(case["kind"], profile, table).to_json()
+        assert got == case["expect"], case
+
+
+def test_the_versioned_table_is_valid_and_unmeasured_rows_take_the_whole_machine():
+    table = scheduler.load_table()
+    two = scheduler.MachineProfile(cpu_slots=2)
+    for kind in ("vertical-ad-render", "whisper-script", "api-ffmpeg-render"):
+        assert table[kind].get("todo"), kind          # why it has no number and when that ends
+        need = scheduler.resolve_need(kind, two, table)
+        assert need.whole and need.cpu_slots == 2 and need.gpu, kind
+    # The Blender rows carry the F0 numbers (benchmarks.md) at the approved per-room budget.
+    for kind, vram in (("blender-preview", 4915), ("blender-cycles", 4400)):
+        assert not table[kind].get("todo"), kind
+        need = scheduler.resolve_need(kind, two, table)
+        assert (need.cpu_slots, need.gpu, need.vram_mib, need.whole) == (1, True, vram, False), kind
+    anim = scheduler.resolve_need("animation-render", two, table)
+    assert anim.cpu_slots == 2 and anim.gpu and anim.vram_mib == 3482
+    voice = scheduler.resolve_need("narration-gpu", two, table)
+    assert (voice.cpu_slots, voice.gpu, voice.vram_mib) == (1, True, 9452) and not voice.whole
+
+
+@pytest.mark.parametrize("bad", [
+    {"cpuSlots": 0, "gpu": False, "ramMiB": 1, "vramMiB": 0},
+    {"cpuSlots": 1, "gpu": "no", "ramMiB": 1, "vramMiB": 0},
+    {"cpuSlots": 1, "gpu": False, "ramMiB": -1, "vramMiB": 0},
+    {"cpuSlots": 1, "gpu": False, "ramMiB": 1, "vramMiB": 0, "extra": 1},
+    {"cpuSlots": 1, "gpu": False, "ramMiB": 1, "vramMiB": 0, "estimate": {"minutes": 2}},
+])
+def test_table_rows_are_validated(bad):
+    with pytest.raises(scheduler.TableError):
+        scheduler.parse_table({"schema": "clipforge.job-resources", "version": 1, "jobs": {"x": bad}})
+
+
+def test_threads_are_fixed_by_profile_never_by_load():
+    table = scheduler.parse_table(_load("profiles.json")["table"])
+    assert scheduler.job_threads("all-cpu", scheduler.MachineProfile(cpu_slots=2), 12, table) == 5
+    assert scheduler.job_threads("measured-cpu", scheduler.MachineProfile(cpu_slots=2), 12, table) == 6
+    assert scheduler.job_threads("measured-cpu", scheduler.MachineProfile(cpu_slots=1), 12, table) == 12
+    assert scheduler.estimate_seconds("two-slots", {"frames": 60}, table) == 30
+    assert scheduler.estimate_seconds("measured-cpu", {"frames": 60}, table) is None
+
+
+# --------------------------------------------------------------------------- admission and order
+
+@pytest.mark.parametrize("case", _load("admission.json")["cases"], ids=lambda c: c["name"])
+def test_admission_fixture(case):
+    profile = _profile(case["profile"], _load("admission.json")["logical"])
+    fits, reasons = scheduler.admission(_need(case["need"]), [_need(r) for r in case["running"]],
+                                        Usage.from_json(case["usage"]), profile)
+    assert fits == case["expect"]["fits"], reasons
+    assert len(reasons) == len(case["expect"]["reasonsContain"])
+    for got, want in zip(reasons, case["expect"]["reasonsContain"]):
+        assert want in got, got
+
+
+def _job(entry):
+    info = {"schema": scheduler.TICKET_SCHEMA, "version": 1, "state": entry["state"], "estimateS": entry["estimateS"]}
+    return scheduler.Job(jobqueue.parse_ticket(Path(entry["name"])), info)
+
+
+@pytest.mark.parametrize("case", _load("order.json")["cases"], ids=lambda c: c["name"])
+def test_order_fixture(case):
+    jobs = [_job(t) for t in case["tickets"]]
+    waiting = [j for j in jobs if j.state != "running"]
+    assert [j.name for j in sorted(waiting, key=lambda j: scheduler.machine_key(j, case["fifo"]))] == case["expectOrder"]
+    me = next(j for j in jobs if j.name == case["me"])
+    assert [j.name for j in scheduler.ahead_waiting(me, jobs, case["fifo"])] == case["expectAhead"]
+
+
+def test_a_ticket_without_a_readable_sidecar_counts_as_a_waiting_whole_machine_job():
+    job = scheduler.Job(jobqueue.parse_ticket(Path(f"{1:020d}-1-long-{1:020d}-0.ticket")), None)
+    profile = scheduler.MachineProfile(cpu_slots=3)
+    assert job.state == "waiting" and job.estimate_s is None
+    need = job.need(profile)
+    assert need.whole and need.cpu_slots == 3 and need.gpu
+
+
+def test_the_starvation_guard_marks_a_pass_and_clears_when_nobody_older_waits(tmp_path):
+    def job(sen, state="waiting"):
+        return scheduler.Job(jobqueue.parse_ticket(Path(f"{sen:020d}-1-long-{sen:020d}-0.ticket")), {"state": state})
+    older, me, younger = job(1), job(5), job(9)
+    scheduler._note_acquired(tmp_path, me, [older, me, younger])
+    assert jobqueue.bypass_count(tmp_path / "queue") == 1
+    scheduler._note_acquired(tmp_path, me, [job(1, "running"), me, younger])    # a running job is not passed
+    assert jobqueue.bypass_count(tmp_path / "queue") == 0
+
+
+# --------------------------------------------------------------------------- measurement and the heavy lock
+
+def test_usage_injection_from_a_file_and_off(tmp_path, monkeypatch):
+    path = tmp_path / "usage.json"
+    path.write_text(json.dumps({"cpuPercent": 12, "ramUsedMiB": 100, "ramTotalMiB": 1000}), encoding="utf-8")
+    monkeypatch.setenv(scheduler.USAGE_ENV, f"file:{path}")
+    u = scheduler.usage_reader(scheduler.MachineProfile())()
+    assert (u.cpu_percent, u.ram_used_mib, u.ram_total_mib, u.vram_used_mib) == (12, 100, 1000, None)
+    monkeypatch.setenv(scheduler.USAGE_ENV, "off")
+    assert scheduler.usage_reader(scheduler.MachineProfile())() == Usage()
+
+
+def test_cpu_busy_and_adapter_choice():
+    assert machine_usage.cpu_busy((100, 1000, 500), (150, 1100, 600)) == pytest.approx(75.0)   # (200 - 50) / 200
+    assert machine_usage.cpu_busy((0, 0, 0), (0, 0, 0)) is None
+    rx = machine_usage.Adapter("AMD Radeon RX 9060 XT", 0x1002, 8048, 0, 0xC20B1F, 0)
+    igpu = machine_usage.Adapter("AMD Radeon(TM) Graphics", 0x1002, 486, 0, 0xB7B2F4, 0)
+    soft = machine_usage.Adapter("Microsoft Basic Render Driver", 0x1414, 0, 0, 0x16B52, 2)
+    assert machine_usage.pick_adapter([igpu, rx, soft], None) is rx
+    assert machine_usage.pick_adapter([igpu, rx, soft], "radeon(tm)") is igpu
+    assert machine_usage.pick_adapter([soft], None) is None
+    assert rx.luid_token == "luid_0x00000000_0x00c20b1f"
+
+
+@pytest.mark.skipif(os.environ.get("CLIPFORGE_SCHEDULER_REAL_USAGE") != "1",
+                    reason="leitura real de CPU, RAM e VRAM só com CLIPFORGE_SCHEDULER_REAL_USAGE=1")
+def test_real_usage_reading_on_this_machine():
+    u = machine_usage.UsageMonitor(os.environ.get("CLIPFORGE_SCHEDULER_GPU_HINT")).read()
+    assert u.cpu_percent is not None and 0 <= u.cpu_percent <= 100
+    assert u.ram_total_mib and 0 < u.ram_used_mib < u.ram_total_mib
+    if os.name == "nt":
+        assert u.vram_total_mib and u.vram_used_mib is not None and 0 <= u.vram_used_mib <= u.vram_total_mib * 1.5
+
+
+def _iso(epoch):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(epoch))
+
+
+def test_heavy_measure_lock_blocks_unless_stale_or_ours(tmp_path, monkeypatch):
+    lock = tmp_path / "heavy-measure.lock"
+    monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
+    assert scheduler.measure_lock_holder() is None
+    lock.write_text(json.dumps({"owner": "scene3d-f0", "pid": 999999, "startedAt": _iso(time.time() - 60)}))
+    assert scheduler.measure_lock_holder()["owner"] == "scene3d-f0"
+    lock.write_text(json.dumps({"owner": "x", "pid": 999999, "startedAt": _iso(time.time() - 4 * 3600)}))
+    assert scheduler.measure_lock_holder() is None                     # stale: never deleted, no longer blocks
+    assert lock.exists()
+    lock.write_text(json.dumps({"owner": "me", "pid": os.getpid(), "startedAt": _iso(time.time())}))
+    assert scheduler.measure_lock_holder() is None                     # the measurement itself runs jobs
+    lock.write_text("{half")
+    assert scheduler.measure_lock_holder() == {"owner": "desconhecido"}
+
+
+def test_overlaps_in_the_history():
+    def run(ticket, kind, start, end, slots):
+        return [{"event": "start", "ticket": ticket, "kind": kind, "t": start, "slots": slots},
+                {"event": "end", "ticket": ticket, "kind": kind, "t": end}]
+    history = (run("a", "vertical-ad-render", 0, 10, ["cpu-0"]) + run("b", "blender-preview", 5, 8, ["cpu-1", "gpu"])
+               + run("c", "animation-render", 20, 30, ["cpu-0", "cpu-1", "gpu"]) + run("d", "blender-cycles", 31, 40, ["cpu-0", "gpu"]))
+    assert [(a["ticket"], b["ticket"]) for a, b in scheduler.overlaps(history)] == [("a", "b")]
+    assert scheduler.overlaps(history, gpu_only=True) == []
+
+
+def test_status_without_jobs(tmp_path, capsys):
+    assert scheduler.status(tmp_path, tmp_path / "render", sample=True) == 0
+    out = capsys.readouterr().out
+    assert "padrão seguro" in out and "fila vazia" in out and "trava de medição: livre" in out
+    assert "uso medido: CPU sem medição" in out

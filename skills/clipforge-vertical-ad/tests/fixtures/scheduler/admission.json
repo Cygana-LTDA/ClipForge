@@ -1,0 +1,86 @@
+{
+  "comment": "Admission (scheduler.admission), shared by the Python tests and the C# client. `profile` is a machine.json document or null (the safe default); `need` and `running` are resolved declarations; `usage` is a reading (null = not measured). `reasonsContain`: one substring per expected reason, in order CPU, RAM, VRAM.",
+  "logical": 12,
+  "cases": [
+    {
+      "name": "alone on a quiet machine",
+      "profile": null,
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 2000, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": false, "render": true},
+      "running": [],
+      "usage": {"cpuPercent": 20, "ramUsedMiB": 6000, "ramTotalMiB": 16384, "vramUsedMiB": 1000, "vramTotalMiB": 8000},
+      "expect": {"fits": true, "reasonsContain": []}
+    },
+    {
+      "name": "alone, but other programs already use more RAM than the limit",
+      "profile": null,
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 2000, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": false, "render": true},
+      "running": [],
+      "usage": {"cpuPercent": 20, "ramUsedMiB": 14000, "ramTotalMiB": 16384, "vramUsedMiB": 1000, "vramTotalMiB": 8000},
+      "expect": {"fits": false, "reasonsContain": ["RAM: 13,7 GB de 16,0 GB em uso por outros programas"]}
+    },
+    {
+      "name": "alone, a job whose own peak is above the limit still runs (VoxCPM2 on an 8 GB card)",
+      "profile": null,
+      "need": {"cpuSlots": 1, "gpu": true, "ramMiB": 9700, "vramMiB": 9452, "cpuPercent": 21, "wholeMachine": false, "render": false},
+      "running": [],
+      "usage": {"cpuPercent": 10, "ramUsedMiB": 9000, "ramTotalMiB": 15462, "vramUsedMiB": 1100, "vramTotalMiB": 8144},
+      "expect": {"fits": true, "reasonsContain": []}
+    },
+    {
+      "name": "beside a running job, declared RAM above what is left waits and says why",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2},
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 30, "wholeMachine": false, "render": false},
+      "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 30, "wholeMachine": false, "render": false}],
+      "usage": {"cpuPercent": 30, "ramUsedMiB": 6000, "ramTotalMiB": 16384, "vramUsedMiB": 1000, "vramTotalMiB": 8000},
+      "expect": {"fits": false, "reasonsContain": ["RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB (limite 85%, este trabalho declara 7,8 GB)"]}
+    },
+    {
+      "name": "reserved counts while a job that just started has not reached its peak",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2},
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 1000, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false},
+      "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 1000, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false}],
+      "usage": {"cpuPercent": 5, "ramUsedMiB": 4000, "ramTotalMiB": 16384, "vramUsedMiB": 500, "vramTotalMiB": 8000},
+      "expect": {"fits": false, "reasonsContain": ["CPU: 50% em uso, faltam 15 pontos (limite 85%, este trabalho declara 50%)"]}
+    },
+    {
+      "name": "a GPU preview beside a CPU build fits when the declarations allow it",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2},
+      "need": {"cpuSlots": 1, "gpu": true, "ramMiB": 1500, "vramMiB": 2500, "cpuPercent": 20, "wholeMachine": false, "render": true},
+      "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 2000, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": true}],
+      "usage": {"cpuPercent": 45, "ramUsedMiB": 7000, "ramTotalMiB": 16384, "vramUsedMiB": 900, "vramTotalMiB": 8000},
+      "expect": {"fits": true, "reasonsContain": []}
+    },
+    {
+      "name": "VRAM in use by the browser blocks a GPU job, never a CPU job",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2},
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 10, "wholeMachine": false, "render": false},
+      "running": [{"cpuSlots": 1, "gpu": true, "ramMiB": 500, "vramMiB": 6500, "cpuPercent": 10, "wholeMachine": false, "render": false}],
+      "usage": {"cpuPercent": 20, "ramUsedMiB": 4000, "ramTotalMiB": 16384, "vramUsedMiB": 7500, "vramTotalMiB": 8000},
+      "expect": {"fits": true, "reasonsContain": []}
+    },
+    {
+      "name": "VRAM: the example of rule 9",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2},
+      "need": {"cpuSlots": 1, "gpu": true, "ramMiB": 500, "vramMiB": 1100, "cpuPercent": 10, "wholeMachine": false, "render": false},
+      "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 10, "wholeMachine": false, "render": false}],
+      "usage": {"cpuPercent": 20, "ramUsedMiB": 4000, "ramTotalMiB": 16384, "vramUsedMiB": 7066, "vramTotalMiB": 8192},
+      "expect": {"fits": false, "reasonsContain": ["VRAM: 6,9 GB de 8,0 GB em uso, faltam 1,2 GB (limite 85%, este trabalho declara 1,1 GB)"]}
+    },
+    {
+      "name": "no measurement and nothing known about the totals: only the slots decide",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2},
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false},
+      "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 30, "wholeMachine": false, "render": false}],
+      "usage": {"cpuPercent": null, "ramUsedMiB": null, "ramTotalMiB": null, "vramUsedMiB": null, "vramTotalMiB": null},
+      "expect": {"fits": true, "reasonsContain": []}
+    },
+    {
+      "name": "a stricter limit in machine.json",
+      "profile": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2, "limits": {"cpuPercent": 60}},
+      "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 25, "wholeMachine": false, "render": false},
+      "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 40, "wholeMachine": false, "render": false}],
+      "usage": {"cpuPercent": 38, "ramUsedMiB": 4000, "ramTotalMiB": 16384, "vramUsedMiB": 500, "vramTotalMiB": 8000},
+      "expect": {"fits": false, "reasonsContain": ["CPU: 40% em uso, faltam 5 pontos (limite 60%, este trabalho declara 25%)"]}
+    }
+  ]
+}

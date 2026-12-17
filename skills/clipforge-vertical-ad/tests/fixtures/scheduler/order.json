@@ -1,0 +1,83 @@
+{
+  "comment": "Machine queue order (scheduler.machine_key), shared by the Python tests and the C# client. Each case: tickets of the machine queue (name, state, estimateS) and, for `me`, the waiting tickets ahead of it. `expectOrder` lists the non-running tickets in key order.",
+  "cases": [
+    {
+      "name": "previews first, then the shortest remaining time, unknown last, then seniority",
+      "fifo": false,
+      "tickets": [
+        {"name": "00000000000000000010-100-long-00000000000000000001-0.ticket", "state": "waiting", "estimateS": null},
+        {"name": "00000000000000000020-101-long-00000000000000000002-0.ticket", "state": "waiting", "estimateS": 60},
+        {"name": "00000000000000000030-102-short-00000000000000000003-0.ticket", "state": "waiting", "estimateS": 600},
+        {"name": "00000000000000000040-103-long-00000000000000000004-0.ticket", "state": "waiting", "estimateS": 30},
+        {"name": "00000000000000000005-104-long-00000000000000000000-0.ticket", "state": "running", "estimateS": 5}
+      ],
+      "expectOrder": [
+        "00000000000000000030-102-short-00000000000000000003-0.ticket",
+        "00000000000000000040-103-long-00000000000000000004-0.ticket",
+        "00000000000000000020-101-long-00000000000000000002-0.ticket",
+        "00000000000000000010-100-long-00000000000000000001-0.ticket"
+      ],
+      "me": "00000000000000000010-100-long-00000000000000000001-0.ticket",
+      "expectAhead": [
+        "00000000000000000030-102-short-00000000000000000003-0.ticket",
+        "00000000000000000040-103-long-00000000000000000004-0.ticket",
+        "00000000000000000020-101-long-00000000000000000002-0.ticket"
+      ]
+    },
+    {
+      "name": "the starvation guard is on: arrival order (seniority) for everyone",
+      "fifo": true,
+      "tickets": [
+        {"name": "00000000000000000010-100-long-00000000000000000001-0.ticket", "state": "waiting", "estimateS": null},
+        {"name": "00000000000000000020-101-long-00000000000000000002-0.ticket", "state": "waiting", "estimateS": 60},
+        {"name": "00000000000000000030-102-short-00000000000000000003-0.ticket", "state": "waiting", "estimateS": 600},
+        {"name": "00000000000000000040-103-long-00000000000000000004-0.ticket", "state": "waiting", "estimateS": 30}
+      ],
+      "expectOrder": [
+        "00000000000000000010-100-long-00000000000000000001-0.ticket",
+        "00000000000000000020-101-long-00000000000000000002-0.ticket",
+        "00000000000000000030-102-short-00000000000000000003-0.ticket",
+        "00000000000000000040-103-long-00000000000000000004-0.ticket"
+      ],
+      "me": "00000000000000000010-100-long-00000000000000000001-0.ticket",
+      "expectAhead": []
+    },
+    {
+      "name": "a seat keeps its place against younger long jobs, a preview passes it",
+      "fifo": false,
+      "tickets": [
+        {"name": "00000000000000000050-200-long-00000000000000000001-3.ticket", "state": "seat", "estimateS": null},
+        {"name": "00000000000000000060-201-long-00000000000000000060-0.ticket", "state": "waiting", "estimateS": null},
+        {"name": "00000000000000000070-202-short-00000000000000000070-0.ticket", "state": "waiting", "estimateS": null}
+      ],
+      "expectOrder": [
+        "00000000000000000070-202-short-00000000000000000070-0.ticket",
+        "00000000000000000050-200-long-00000000000000000001-3.ticket",
+        "00000000000000000060-201-long-00000000000000000060-0.ticket"
+      ],
+      "me": "00000000000000000060-201-long-00000000000000000060-0.ticket",
+      "expectAhead": [
+        "00000000000000000070-202-short-00000000000000000070-0.ticket",
+        "00000000000000000050-200-long-00000000000000000001-3.ticket"
+      ]
+    },
+    {
+      "name": "seniority never newer than the enqueue time; ties broken by name",
+      "fifo": false,
+      "tickets": [
+        {"name": "00000000000000000090-300-long-00000000000000000999-0.ticket", "state": "waiting", "estimateS": 10},
+        {"name": "00000000000000000080-301-long-00000000000000000080-0.ticket", "state": "waiting", "estimateS": 10},
+        {"name": "00000000000000000080-302-long-00000000000000000080-0.ticket", "state": "waiting", "estimateS": 10}
+      ],
+      "expectOrder": [
+        "00000000000000000080-301-long-00000000000000000080-0.ticket",
+        "00000000000000000080-302-long-00000000000000000080-0.ticket",
+        "00000000000000000090-300-long-00000000000000000999-0.ticket"
+      ],
+      "me": "00000000000000000080-302-long-00000000000000000080-0.ticket",
+      "expectAhead": [
+        "00000000000000000080-301-long-00000000000000000080-0.ticket"
+      ]
+    }
+  ]
+}

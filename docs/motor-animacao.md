@@ -423,10 +423,15 @@ Pasta `backend/src/ClipForge.Api/Services/Animation/`, seguindo o padrão de
     rodando ou concluído com a saída presente.
   - Arquivos de pedido e ponteiro gravados antes de salvar o job.
 - **Recursos:**
-  - O render do motor satura a CPU e precisa ocupar **as duas vagas** do
-    `HeavyWorkGate` (`backend/src/ClipForge.Api/Services/JobResourcePolicy.cs`).
-  - Hoje o gate mapeia tipos para `Render` com uma vaga cada, então isso exige
-    uma mudança explícita e testada no gate.
+  - O render do motor satura a CPU e ocupa **todas as vagas** do
+    `HeavyWorkGate` (`backend/src/ClipForge.Api/Services/JobResourcePolicy.cs`),
+    que desde a F1.5 do Cenário 3D são as vagas de CPU do `machine.json`. Sem o
+    arquivo, é 1 vaga.
+  - Ele também pede ao agendador da máquina todas as vagas de CPU e a vaga de
+    GPU (linha `animation-render` de
+    `skills/clipforge-vertical-ad/scripts/job-resources.json`). Assim, nunca
+    divide a RX com um Blender ou uma narração chamados por script
+    (`docs/modulo-cenario-3d.md` §7.11).
   - A transcrição em espera continua com a reserva garantida.
 - **Saída:**
   - Probe do MP4 antes de promover: codec, tamanho, fps, duração, presença de

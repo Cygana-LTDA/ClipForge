@@ -1,0 +1,794 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace ClipForge.Api.Services.Scheduling;
+
+/// <summary>What a job asks of the machine. API jobs are <c>long</c>; <see cref="Need"/> overrides the table.</summary>
+public sealed record MachineRequest(
+    string Kind,
+    string Description,
+    string Priority = TicketQueue.Long,
+    double? EstimateS = null,
+    MachineNeed? Need = null,
+    string? Stage = null);
+
+/// <summary>Folders and collaborators of a <see cref="MachineScheduler"/>. Null collaborators are loaded like the
+/// Python side does (machine.json of the folder, the versioned table, the reader chosen by the environment).</summary>
+public sealed record MachineSchedulerOptions
+{
+    public const string SchedulerDirectoryEnvironment = "CLIPFORGE_SCHEDULER_DIR";
+    public const string RenderLockDirectoryEnvironment = "CLIPFORGE_RENDER_LOCK_DIR";
+    public const string MeasureLockEnvironment = "CLIPFORGE_HEAVY_MEASURE_LOCK";
+
+    public required string SchedulerDirectory { get; init; }
+    public required string RenderLockDirectory { get; init; }
+    public required string MeasureLockPath { get; init; }
+    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
+    public MachineProfile? Profile { get; init; }
+    public JobResourceTable? Table { get; init; }
+    public IMachineUsageReader? Usage { get; init; }
+    public int? LogicalProcessors { get; init; }
+
+    /// <summary>The same folders as <c>scheduler.scheduler_dir</c>, <c>render_lock_dir</c> and
+    /// <c>measure_lock_path</c>: the environment variable when set and not empty, else the per-user default.</summary>
+    public static MachineSchedulerOptions FromEnvironment()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var local = Nonempty(Environment.GetEnvironmentVariable("LOCALAPPDATA")) ?? Path.Combine(home, ".cache");
+        return new MachineSchedulerOptions
+        {
+            SchedulerDirectory = Nonempty(Environment.GetEnvironmentVariable(SchedulerDirectoryEnvironment))
+                ?? Path.Combine(local, "ClipForge", "scheduler"),
+            RenderLockDirectory = Nonempty(Environment.GetEnvironmentVariable(RenderLockDirectoryEnvironment))
+                ?? Path.Combine(local, "ClipForge", "vertical-ad", "render-lock"),
+            MeasureLockPath = Nonempty(Environment.GetEnvironmentVariable(MeasureLockEnvironment))
+                ?? Path.Combine(home, ".cache", "clipforge", "animation-f0", "heavy-measure.lock"),
+        };
+    }
+
+    private static string? Nonempty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+}
+
+/// <summary>
+/// C# client of the machine scheduler (docs/modulo-cenario-3d.md §7.11, F1.5): the CPU and GPU slots of this computer
+/// shared by every ClipForge script and by the API, through files in <c>%LOCALAPPDATA%\ClipForge\scheduler</c>.
+/// </summary>
+/// <remarks>
+/// <para>The protocol is the module docstring of <c>skills/clipforge-vertical-ad/scripts/scheduler.py</c>; this class
+/// implements the same files and must stay in step with it (the shared fixtures and the cross-process tests check
+/// it). A job's turn, re-checked at every poll, in this order: the heavy-measure lock; older copies of render_lock
+/// ahead in the render queue R (bridge); waiting tickets ahead in the machine queue (strict order); a SHARED lock on
+/// <c>R/active.lock</c>; all-or-nothing slot locks; admission by declared and measured use. Exclusivity comes only
+/// from the OS locks (rule 3); the OS drops them when the holder dies (rule 4); nobody holds a slot while waiting for
+/// another one, so there is no impasse.</para>
+/// <para>Deviations from the Python side, all on purpose: the machine profile is read once at construction (the API's
+/// internal slot count is derived from it at startup, so a changed machine.json needs a restart); there is no
+/// re-entry ($CLIPFORGE_SCHEDULER_HELD) because no API process runs inside another job's turn; the API process never
+/// lowers its own priority (see <see cref="JobProcessPriority"/>); "an ancestor holds the measurement lock" is checked
+/// on the process tree as Python does.</para>
+/// </remarks>
+public sealed class MachineScheduler
+{
+    public const string Source = "api";
+    private static long _sequence = -1;
+    private static readonly TimeSpan MeasureLockStale = TimeSpan.FromHours(3);
+    private const int HistoryKeep = 20;
+    private const int HistoryTailBytes = 512 * 1024;
+    private readonly ILogger? _logger;
+    private readonly string _queue;
+    private readonly string _renderQueue;
+
+    public MachineScheduler(MachineSchedulerOptions options, ILogger<MachineScheduler>? logger = null)
+    {
+        _logger = logger;
+        Directory = options.SchedulerDirectory;
+        RenderLockDirectory = options.RenderLockDirectory;
+        MeasureLockPath = options.MeasureLockPath;
+        PollInterval = options.PollInterval > TimeSpan.Zero ? options.PollInterval : TimeSpan.FromSeconds(2);
+        _queue = Path.Combine(Directory, "queue");
+        _renderQueue = Path.Combine(RenderLockDirectory, "queue");
+        Profile = options.Profile ?? MachineProfile.Load(Directory, options.LogicalProcessors);
+        Table = options.Table ?? JobResourceTable.Load(JobResourceTable.DefaultPath());
+        Usage = options.Usage ?? MachineUsageReaders.FromEnvironment(Profile);
+    }
+
+    /// <summary>The scheduler of this machine as the scripts see it (environment variables or the per-user folders).
+    /// An invalid machine.json or table throws here, which stops the API at startup with a clear message.</summary>
+    public static MachineScheduler FromEnvironment(ILogger<MachineScheduler>? logger = null) =>
+        new(MachineSchedulerOptions.FromEnvironment(), logger);
+
+    public string Directory { get; }
+    public string RenderLockDirectory { get; }
+    public string MeasureLockPath { get; }
+    public TimeSpan PollInterval { get; }
+    public MachineProfile Profile { get; }
+    public JobResourceTable Table { get; }
+    public IMachineUsageReader Usage { get; }
+
+    public MachineNeed ResolveNeed(string kind) => Table.ResolveNeed(kind, Profile);
+
+    /// <summary>
+    /// Waits for the machine slots of <paramref name="request"/> and returns them as a lease (scheduler.machine_turn).
+    /// The ticket, its sidecar, the bridge marker and the bridge ticket exist from the call until the lease is
+    /// disposed; cancellation while waiting removes them and throws <see cref="OperationCanceledException"/>.
+    /// </summary>
+    public async Task<MachineLease> AcquireAsync(MachineRequest request, CancellationToken ct)
+    {
+        if (request.Priority is not (TicketQueue.Short or TicketQueue.Long))
+            throw new ArgumentException($"prioridade de fila desconhecida '{request.Priority}'", nameof(request));
+        ct.ThrowIfCancellationRequested();
+        var need = request.Need ?? ResolveNeed(request.Kind);
+        System.IO.Directory.CreateDirectory(_queue);
+        System.IO.Directory.CreateDirectory(_renderQueue);
+        var description = SchedulerFormat.Truncate(request.Description, 300);
+        var info = new TicketSidecar
+        {
+            Kind = request.Kind,
+            Stage = request.Stage,
+            Description = description,
+            Need = need,
+            EstimateS = request.EstimateS ?? HistoryEstimate(request.Kind, request.Stage),
+            UpdatedNs = SchedulerFormat.NowNs(),
+        };
+        var (name, ticket, bridge, seniority) = Enqueue(info, request.Priority);
+        info = info with { SeniorityNs = seniority };
+        var me = TicketQueue.Parse(Path.Combine(_queue, name));
+        SlotSet? slots = null;
+        FileStream? shared = null;
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            string? lastReason = null;
+            List<MachineJob> jobs;
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                jobs = LiveJobs();
+                var mine = jobs.FirstOrDefault(job => job.Name == name) ?? new MachineJob(me, info.ToInfo());
+                var fifo = !TicketQueue.ShortsFirst(_queue);
+                string? reason;
+                var holder = ReadMeasureLockHolder();
+                var old = holder is null ? OldCopyBlockers(name) : new List<QueueTicket>();
+                if (holder is not null)
+                    reason = $"medição pesada em curso ({holder.Owner}, desde {holder.Since}): nenhum trabalho novo começa";
+                else if (old.Count > 0)
+                    reason = $"cópia antiga do script na fila à frente: {TicketQueue.Description(old[0], 80)} (pid {old[0].Pid})";
+                else if (AheadWaiting(mine, jobs, fifo) is { Count: > 0 } ahead)
+                    reason = $"na fila atrás de {ahead.Count} trabalho(s)";
+                else
+                {
+                    shared = FileLocks.OpenForLock(Path.Combine(RenderLockDirectory, "active.lock"));
+                    if (!FileLocks.TryLockShared(shared))
+                    {
+                        shared.Dispose();
+                        shared = null;
+                        reason = "vaga de render ocupada por um processo sem registro (versão anterior do script)";
+                    }
+                    else
+                    {
+                        (slots, reason) = TrySlots(need);
+                        if (slots is not null)
+                        {
+                            var running = jobs.Where(job => job.State == MachineJob.Running && job.Name != name)
+                                .Select(job => job.Need(Profile)).ToList();
+                            var (fits, reasons) = Admission(need, running, Usage.Read(), Profile);
+                            if (fits) break;
+                            reason = string.Join("; ", reasons);
+                        }
+                    }
+                    slots?.Release();
+                    slots = null;
+                    if (shared is not null)
+                    {
+                        FileLocks.Unlock(shared);
+                        shared.Dispose();
+                        shared = null;
+                    }
+                }
+                if (reason != lastReason)
+                {
+                    // Rule 9: whoever waits says why, in the sidecar (shown by scheduler.py --status) and in the log.
+                    info = info with { WaitReason = reason, UpdatedNs = SchedulerFormat.NowNs() };
+                    SchedulerFormat.WriteJsonAtomic(SidecarPath(name), info);
+                    _logger?.LogInformation("{Description}: aguardando a vaga da máquina: {Reason}", description, reason);
+                }
+                lastReason = reason;
+                await Task.Delay(PollInterval, ct);
+            }
+
+            var waited = Stopwatch.GetElapsedTime(started).TotalSeconds;
+            var startedNs = SchedulerFormat.NowNs();
+            info = info with { State = MachineJob.Running, Slots = slots.Names, WaitReason = null, StartedNs = startedNs, UpdatedNs = startedNs };
+            SchedulerFormat.WriteJsonAtomic(SidecarPath(name), info);
+            NoteAcquired(new MachineJob(me, info.ToInfo()), jobs);
+            HistoryAppend(new Dictionary<string, object?>
+            {
+                ["event"] = "start", ["ticket"] = name, ["kind"] = request.Kind, ["stage"] = request.Stage,
+                ["pid"] = Environment.ProcessId, ["source"] = Source, ["slots"] = slots.Names, ["t"] = SchedulerFormat.NowNs(),
+                ["waitS"] = Math.Round(waited, 3), ["description"] = SchedulerFormat.Truncate(description, 120),
+            });
+            _logger?.LogInformation("{Description}: vez da máquina obtida após {Seconds:0} s ({Slots})", description, waited,
+                string.Join(", ", slots.Names));
+            var lower = request.Priority == TicketQueue.Long && need.Render && Profile.LowersLongJobs;
+            var lease = new MachineLease(this, name, request.Kind, request.Stage, need, slots, shared!, ticket, bridge, waited, lower);
+            slots = null;
+            shared = null;
+            return lease;
+        }
+        catch
+        {
+            slots?.Release();
+            if (shared is not null)
+            {
+                FileLocks.Unlock(shared);
+                shared.Dispose();
+            }
+            Drop(name, ticket, bridge);
+            throw;
+        }
+    }
+
+    internal void Release(MachineLease lease, SlotSet slots, FileStream shared, FileStream ticket, FileStream bridge, double runSeconds)
+    {
+        try
+        {
+            HistoryAppend(new Dictionary<string, object?>
+            {
+                ["event"] = "end", ["ticket"] = lease.Ticket, ["kind"] = lease.Kind, ["stage"] = lease.Stage,
+                ["pid"] = Environment.ProcessId, ["source"] = Source, ["slots"] = lease.Slots, ["t"] = SchedulerFormat.NowNs(),
+                ["durationS"] = Math.Round(runSeconds, 3),
+            });
+        }
+        finally
+        {
+            slots.Release();
+            FileLocks.Unlock(shared);
+            shared.Dispose();
+            Drop(lease.Ticket, ticket, bridge);
+            _logger?.LogInformation("Vaga da máquina liberada após {Seconds:0} s ({Kind})", runSeconds, lease.Kind);
+        }
+    }
+
+    // ------------------------------------------------------------------ pure functions (shared fixtures)
+
+    /// <summary>
+    /// Rule 5 (<c>scheduler.admission</c>). With other jobs of the scheduler running, for CPU, RAM and VRAM
+    /// <c>max(measured, reserved) + declared &lt; limit</c>, where reserved is what the running jobs declared (a job that
+    /// has just started counts by its peak). Alone, the job starts unless the machine is already over the limit from
+    /// outside: waiting could not free anything of ours, and a job whose own peak is above the limit (VoxCPM2 on an
+    /// 8 GB card) would otherwise never run. A resource with no data is not checked; VRAM only concerns jobs that touch
+    /// the card. Returns the reasons in pt-BR, formatted exactly as Python does.
+    /// </summary>
+    public static (bool Fits, IReadOnlyList<string> Reasons) Admission(MachineNeed need, IReadOnlyList<MachineNeed> running,
+        Usage usage, MachineProfile profile)
+    {
+        var alone = running.Count == 0;
+        var reasons = new List<string>();
+        var checks = new (string Name, double? Total, double? Measured, double Reserved, double Declared, double Percent, bool Applies)[]
+        {
+            ("CPU", 100.0, usage.CpuPercent, Sum(running, r => r.CpuPercent), need.CpuPercent, profile.CpuLimit, true),
+            ("RAM", usage.RamTotalMiB, usage.RamUsedMiB, Sum(running, r => r.RamMiB), need.RamMiB, profile.RamLimit, true),
+            ("VRAM", usage.VramTotalMiB, usage.VramUsedMiB, Sum(running, r => r.VramMiB), need.VramMiB, profile.VramLimit,
+                need.Gpu || need.VramMiB > 0),
+        };
+        foreach (var (name, total, measured, reserved, declared, percent, applies) in checks)
+        {
+            if (!applies || total is not { } whole || whole <= 0) continue;
+            var limit = percent / 100.0 * whole;
+            var pct = SchedulerFormat.General(percent);
+            if (alone)
+            {
+                if (measured is not { } used || used < limit) continue;
+                reasons.Add(name == "CPU"
+                    ? $"CPU: {SchedulerFormat.Fixed(used, 0)}% em uso por outros programas, acima do limite de {pct}%"
+                    : $"{name}: {Gb(used)} de {Gb(whole)} em uso por outros programas, acima do limite de {pct}% ({Gb(limit)})");
+                continue;
+            }
+            var baseline = Math.Max(measured ?? 0.0, reserved);
+            if (baseline + declared < limit) continue;
+            var missing = baseline + declared - limit;
+            reasons.Add(name == "CPU"
+                ? $"CPU: {SchedulerFormat.Fixed(baseline, 0)}% em uso, faltam {SchedulerFormat.Fixed(missing, 0)} pontos (limite {pct}%, " +
+                  $"este trabalho declara {SchedulerFormat.Fixed(declared, 0)}%)"
+                : $"{name}: {Gb(baseline)} de {Gb(whole)} em uso, faltam {Gb(missing)} (limite {pct}%, este trabalho declara {Gb(declared)})");
+        }
+        return (reasons.Count == 0, reasons);
+    }
+
+    private static double Sum(IReadOnlyList<MachineNeed> running, Func<MachineNeed, double> pick)
+    {
+        var total = 0.0;                    // left to right, like Python's sum()
+        foreach (var need in running) total += pick(need);
+        return total;
+    }
+
+    /// <summary>MiB as GB with one decimal and a comma (<c>scheduler._gb</c>).</summary>
+    public static string Gb(double mib) => SchedulerFormat.Fixed(mib / 1024, 1).Replace('.', ',') + " GB";
+
+    /// <summary><c>scheduler.machine_key</c>; with the starvation guard on (<paramref name="fifo"/>) everyone is ordered by
+    /// seniority.</summary>
+    public static MachineOrderKey MachineKey(MachineJob job, bool fifo) => fifo
+        ? new MachineOrderKey(1, 0.0, job.Ticket.SeniorityNs, job.Name)
+        : new MachineOrderKey(job.Preview ? 0 : 1, job.EstimateS ?? double.PositiveInfinity, job.Ticket.SeniorityNs, job.Name);
+
+    /// <summary>Waiting (or seat) tickets ahead of <paramref name="me"/>, in key order. Running tickets are ignored: the
+    /// slots handle them. A job behind never passes a job waiting ahead, even when it would fit.</summary>
+    public static IReadOnlyList<MachineJob> AheadWaiting(MachineJob me, IEnumerable<MachineJob> jobs, bool fifo)
+    {
+        var mine = MachineKey(me, fifo);
+        return jobs.Where(job => job.Name != me.Name && job.State != MachineJob.Running && MachineKey(job, fifo) < mine)
+            .OrderBy(job => MachineKey(job, fifo)).ToList();
+    }
+
+    // ------------------------------------------------------------------ files of the queue
+
+    private string SidecarPath(string name) => Path.Combine(_queue, TicketStem(name) + ".job.json");
+
+    private static string TicketStem(string name) => name.EndsWith(".ticket", StringComparison.Ordinal) ? name[..^".ticket".Length] : name;
+
+    private (string Name, long Seniority) NewName(string priority)
+    {
+        var now = SchedulerFormat.NowNs();
+        var sequence = Interlocked.Increment(ref _sequence);
+        return ($"{now:D20}-{Environment.ProcessId}-{priority}-{now:D20}-{sequence}.ticket", now);
+    }
+
+    /// <summary>Sidecar, machine ticket, bridge marker and bridge ticket, in this order (<c>scheduler._enqueue</c>): a
+    /// live ticket without a readable sidecar would count as a whole-machine job, and a live bridge ticket without its
+    /// marker would look like an older copy of the scripts.</summary>
+    private (string Name, FileStream Ticket, FileStream Bridge, long Seniority) Enqueue(TicketSidecar info, string priority)
+    {
+        while (true)
+        {
+            var (name, seniority) = NewName(priority);
+            var ticketPath = Path.Combine(_queue, name);
+            var bridgePath = Path.Combine(_renderQueue, name);
+            if (File.Exists(ticketPath) || File.Exists(bridgePath)) continue;
+            SchedulerFormat.WriteJsonAtomic(SidecarPath(name), info with { SeniorityNs = seniority });
+            FileStream ticket;
+            try
+            {
+                ticket = CreateLocked(ticketPath, info.Description);
+            }
+            catch (IOException) when (File.Exists(ticketPath))
+            {
+                continue;
+            }
+            try
+            {
+                File.WriteAllText(Path.Combine(_renderQueue, TicketStem(name) + ".machine"), Directory, SchedulerFormat.Utf8);
+                var bridge = CreateLocked(bridgePath, info.Description);
+                return (name, ticket, bridge, seniority);
+            }
+            catch
+            {
+                Drop(name, ticket, null);
+                throw;
+            }
+        }
+    }
+
+    private static FileStream CreateLocked(string path, string body)
+    {
+        var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        try
+        {
+            var bytes = SchedulerFormat.Utf8.GetBytes(body);
+            file.Write(bytes);
+            file.Flush();
+            if (FileLocks.TryLockExclusive(file)) return file;
+        }
+        catch
+        {
+            file.Dispose();
+            SchedulerFormat.TryDelete(path);
+            throw;
+        }
+        file.Dispose();
+        SchedulerFormat.TryDelete(path);
+        throw new IOException($"agendador: não consegui travar o próprio ticket {Path.GetFileName(path)}");
+    }
+
+    /// <summary>Removes a job's files (<c>scheduler._drop</c>): bridge ticket before its marker (a marker-less live bridge
+    /// would look like an older copy for a moment), machine ticket before its sidecar. Python opens tickets without
+    /// FILE_SHARE_DELETE while it checks them, so deletes retry briefly; whatever is left is an unlocked ticket that the
+    /// stale rule removes later.</summary>
+    private void Drop(string name, FileStream? ticket, FileStream? bridge)
+    {
+        foreach (var (file, path) in new[] { (bridge, Path.Combine(_renderQueue, name)), (ticket, Path.Combine(_queue, name)) })
+        {
+            if (file is not null)
+            {
+                FileLocks.Unlock(file);
+                file.Dispose();
+            }
+            SchedulerFormat.TryDelete(path, attempts: 50);
+            if (Path.GetDirectoryName(path) == _renderQueue)
+                SchedulerFormat.TryDelete(Path.Combine(_renderQueue, TicketStem(name) + ".machine"), attempts: 50);
+        }
+        SchedulerFormat.TryDelete(SidecarPath(name), attempts: 50);
+    }
+
+    /// <summary>Live tickets of the machine queue with their sidecars; stale tickets and orphan sidecars (older than the
+    /// creation grace) go (<c>scheduler.live_jobs</c>).</summary>
+    internal List<MachineJob> LiveJobs()
+    {
+        if (!System.IO.Directory.Exists(_queue)) return [];
+        var jobs = TicketQueue.LiveTickets(_queue, Say).Select(ticket => new MachineJob(ticket, SidecarInfo.Read(SidecarPath(ticket.Name)))).ToList();
+        var names = jobs.Select(job => job.Ticket.Stem).ToHashSet(StringComparer.Ordinal);
+        var now = SchedulerFormat.NowNs();
+        foreach (var side in Files(_queue, ".job.json"))
+        {
+            var stem = Path.GetFileName(side)[..^".job.json".Length];
+            if (!names.Contains(stem) && !File.Exists(Path.Combine(_queue, stem + ".ticket"))
+                && (now - TicketQueue.TicketNs(stem)) / 1e9 > TicketQueue.StaleGrace.TotalSeconds)
+                SchedulerFormat.TryDelete(side);
+        }
+        return jobs;
+    }
+
+    /// <summary>Live tickets of older copies of render_lock that are ahead of this job's bridge ticket in their own order
+    /// (step 2 of the protocol). A live ticket of R without a <c>.machine</c> marker belongs to an older copy; orphan
+    /// markers are removed on the way.</summary>
+    internal List<QueueTicket> OldCopyBlockers(string myName)
+    {
+        if (!System.IO.Directory.Exists(_renderQueue)) return [];
+        var live = TicketQueue.LiveTickets(_renderQueue, Say);
+        var names = live.Select(ticket => ticket.Stem).ToHashSet(StringComparer.Ordinal);
+        var now = SchedulerFormat.NowNs();
+        var markers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var marker in Files(_renderQueue, ".machine"))
+        {
+            var stem = Path.GetFileName(marker)[..^".machine".Length];
+            if (names.Contains(stem)) markers.Add(stem);
+            else if ((now - TicketQueue.TicketNs(stem)) / 1e9 > TicketQueue.StaleGrace.TotalSeconds) SchedulerFormat.TryDelete(marker);
+        }
+        var me = TicketQueue.Parse(Path.Combine(_renderQueue, myName));
+        var first = TicketQueue.ShortsFirst(_renderQueue);
+        return live.Where(ticket => ticket.Name != myName && !markers.Contains(ticket.Stem)
+                && (ticket.Legacy
+                    ? string.CompareOrdinal(ticket.Name, myName) < 0
+                    : TicketQueue.OrderKey(ticket, first) < TicketQueue.OrderKey(me, first)))
+            .ToList();
+    }
+
+    private static IEnumerable<string> Files(string folder, string suffix)
+    {
+        try
+        {
+            return System.IO.Directory.EnumerateFiles(folder, "*" + suffix).Where(path => path.EndsWith(suffix, StringComparison.Ordinal)).ToList();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    private void Say(string message) => _logger?.LogInformation("Agendador da máquina: {Message}", message);
+
+    /// <summary>The heavy-measure.lock holder that blocks new jobs, or null: absent, stale (3 h by <c>startedAt</c> or
+    /// <c>timestamp</c>, the measure_lock.py rule; never deleted here), or held by this process or an ancestor (the
+    /// measurement itself runs jobs). An unreadable lock still blocks.</summary>
+    public MeasureLockHolder? ReadMeasureLockHolder()
+    {
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(MeasureLockPath);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return Scheduling.MeasureLockHolder.Unknown; }
+        Dictionary<string, JsonElement> holder;
+        try
+        {
+            // Python reads it with read_text("utf-8") and json.loads: a BOM or invalid UTF-8 is unreadable there too.
+            var text = new UTF8Encoding(false, true).GetString(bytes);
+            using var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return Scheduling.MeasureLockHolder.Unknown;
+            holder = SchedulerFormat.Members(document.RootElement.Clone());
+        }
+        catch (Exception error) when (error is JsonException or DecoderFallbackException or ArgumentException)
+        {
+            return Scheduling.MeasureLockHolder.Unknown;
+        }
+        string? Text(string key) => holder.TryGetValue(key, out var value) && !SchedulerFormat.IsNull(value)
+            ? value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText()
+            : null;
+        var stamp = Nonempty(Text("startedAt")) ?? Nonempty(Text("timestamp"));
+        if (stamp is not null && DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var since)
+            && DateTimeOffset.UtcNow - since > MeasureLockStale)
+            return null;
+        if (holder.TryGetValue("pid", out var pidElement) && SchedulerFormat.IsInteger(pidElement, out var pid)
+            && (pid == Environment.ProcessId || ProcessAncestry.Of(Environment.ProcessId).Contains((int)Math.Clamp(pid, 0, int.MaxValue))))
+            return null;
+        return new MeasureLockHolder(Text("owner") ?? "?", stamp ?? "?");
+    }
+
+    private static string? Nonempty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    /// <summary>All or nothing (rule 4): any free <c>cpu-&lt;i&gt;</c> for the declared CPU slots plus <c>gpu.lock</c>,
+    /// without waiting; when one is missing the ones taken are released.</summary>
+    internal (SlotSet? Slots, string Reason) TrySlots(MachineNeed need)
+    {
+        var got = new SlotSet();
+        for (var index = 0; index < Profile.CpuSlots; index++)
+        {
+            if (got.Count == need.CpuSlots) break;
+            var file = FileLocks.OpenForLock(Path.Combine(Directory, $"cpu-{index}.lock"));
+            if (FileLocks.TryLockExclusive(file)) got.Add($"cpu-{index}", file);
+            else file.Dispose();
+        }
+        if (got.Count < need.CpuSlots)
+        {
+            var free = got.Count;
+            got.Release();
+            return (null, $"vagas de CPU: precisa de {need.CpuSlots}, {free} livre(s) de {Profile.CpuSlots}");
+        }
+        if (need.Gpu)
+        {
+            var file = FileLocks.OpenForLock(Path.Combine(Directory, "gpu.lock"));
+            if (!FileLocks.TryLockExclusive(file))
+            {
+                file.Dispose();
+                got.Release();
+                return (null, "GPU ocupada por outro trabalho (uma vaga de GPU por máquina)");
+            }
+            got.Add("gpu", file);
+        }
+        return (got, "");
+    }
+
+    /// <summary>Starvation guard («proteção de 3», <c>scheduler._note_acquired</c>). Only a job that just took its slots
+    /// writes, right after taking them; a lost mark only shortens the guard by one, so failures are ignored.</summary>
+    private void NoteAcquired(MachineJob me, IReadOnlyList<MachineJob> jobs)
+    {
+        try
+        {
+            var folder = Path.Combine(Directory, "bypass");
+            var passed = jobs.Any(job => job.Name != me.Name && job.State != MachineJob.Running
+                && job.Ticket.SeniorityNs < me.Ticket.SeniorityNs);
+            if (passed)
+            {
+                System.IO.Directory.CreateDirectory(folder);
+                using var mark = new FileStream(Path.Combine(folder, me.Ticket.Stem + ".mark"), FileMode.OpenOrCreate,
+                    FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            }
+            else if (System.IO.Directory.Exists(folder))
+            {
+                foreach (var mark in Files(folder, ".mark")) SchedulerFormat.TryDelete(mark);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>One JSON line in <c>history.jsonl</c> under an exclusive lock of <c>history.lock</c> (several processes
+    /// append). History is for estimates and display only: after 1 s without the lock, or on any I/O error, the line
+    /// is dropped and the job keeps its turn.</summary>
+    private void HistoryAppend(Dictionary<string, object?> record)
+    {
+        try
+        {
+            using var lockFile = FileLocks.OpenForLock(Path.Combine(Directory, "history.lock"));
+            var deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
+            while (!FileLocks.TryLockExclusive(lockFile))
+            {
+                if (Stopwatch.GetTimestamp() > deadline) return;
+                Thread.Sleep(10);
+            }
+            try
+            {
+                File.AppendAllText(Path.Combine(Directory, "history.jsonl"),
+                    JsonSerializer.Serialize(record, SchedulerFormat.Json) + "\n", SchedulerFormat.Utf8);
+            }
+            finally { FileLocks.Unlock(lockFile); }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Median run time of the last 20 runs of this kind (and stage, when given), from the tail of the history
+    /// (<c>scheduler.history_estimate</c>); null without history.</summary>
+    internal double? HistoryEstimate(string kind, string? stage)
+    {
+        string text;
+        long size;
+        try
+        {
+            using var file = new FileStream(Path.Combine(Directory, "history.jsonl"), FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            size = file.Length;
+            file.Seek(Math.Max(0, size - HistoryTailBytes), SeekOrigin.Begin);
+            using var reader = new StreamReader(file, new UTF8Encoding(false, false));
+            text = reader.ReadToEnd();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        var runs = new List<double>();
+        foreach (var line in text.Split('\n').Skip(size > HistoryTailBytes ? 1 : 0))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(line.TrimEnd('\r'));
+                if (document.RootElement.ValueKind != JsonValueKind.Object) continue;
+                var record = SchedulerFormat.Members(document.RootElement);
+                string? Text(string key) => record.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                if (Text("event") == "end" && Text("kind") == kind && (stage is null || Text("stage") == stage)
+                    && record.TryGetValue("durationS", out var duration) && SchedulerFormat.IsNumber(duration, out var seconds))
+                    runs.Add(seconds);
+            }
+            catch (JsonException) { }
+        }
+        if (runs.Count == 0) return null;
+        var recent = runs.TakeLast(HistoryKeep).Order().ToList();
+        var middle = recent.Count / 2;
+        return recent.Count % 2 == 1 ? recent[middle] : (recent[middle - 1] + recent[middle]) / 2;
+    }
+}
+
+/// <summary>Who holds the heavy-measure lock, for the waiting reason.</summary>
+public sealed record MeasureLockHolder(string Owner, string Since)
+{
+    public static MeasureLockHolder Unknown { get; } = new("desconhecido", "?");
+}
+
+/// <summary>Slot lock handles held by one job, released together.</summary>
+internal sealed class SlotSet
+{
+    private readonly List<(string Name, FileStream File)> _handles = [];
+
+    public int Count => _handles.Count;
+
+    public IReadOnlyList<string> Names => _handles.Select(handle => handle.Name).ToList();
+
+    public void Add(string name, FileStream file) => _handles.Add((name, file));
+
+    public void Release()
+    {
+        foreach (var (_, file) in _handles)
+        {
+            FileLocks.Unlock(file);
+            file.Dispose();
+        }
+        _handles.Clear();
+    }
+}
+
+/// <summary>
+/// The machine slots of one job. Dispose (idempotent) writes the history <c>end</c> line, releases the slots and the
+/// shared lock of <c>R/active.lock</c>, then removes the ticket files in the Python order.
+/// </summary>
+public sealed class MachineLease : IDisposable
+{
+    private readonly MachineScheduler _owner;
+    private readonly SlotSet _slots;
+    private readonly FileStream _shared;
+    private readonly FileStream _ticket;
+    private readonly FileStream _bridge;
+    private readonly long _started = Stopwatch.GetTimestamp();
+    private int _disposed;
+
+    internal MachineLease(MachineScheduler owner, string ticket, string kind, string? stage, MachineNeed need, SlotSet slots,
+        FileStream shared, FileStream ticketFile, FileStream bridgeFile, double waitSeconds, bool lowerProcessPriority)
+    {
+        _owner = owner;
+        Ticket = ticket;
+        Kind = kind;
+        Stage = stage;
+        Need = need;
+        _slots = slots;
+        Slots = slots.Names;
+        _shared = shared;
+        _ticket = ticketFile;
+        _bridge = bridgeFile;
+        WaitSeconds = waitSeconds;
+        LowerProcessPriority = lowerProcessPriority;
+    }
+
+    public string Ticket { get; }
+    public string Kind { get; }
+    public string? Stage { get; }
+    public MachineNeed Need { get; }
+    public IReadOnlyList<string> Slots { get; }
+    public double WaitSeconds { get; }
+
+    /// <summary>A long job of a <c>render</c> row on a profile with <c>longJobPriority: belowNormal</c>: the processes it
+    /// starts run «abaixo do normal».</summary>
+    public bool LowerProcessPriority { get; }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
+        _owner.Release(this, _slots, _shared, _ticket, _bridge, Stopwatch.GetElapsedTime(_started).TotalSeconds);
+    }
+}
+
+/// <summary>The sidecar this process writes (<c>scheduler._info</c> plus <c>seniorityNs</c>), field names and order as
+/// in Python.</summary>
+internal sealed record TicketSidecar
+{
+    [JsonPropertyName("schema")] public string Schema { get; init; } = SidecarInfo.Schema;
+    [JsonPropertyName("version")] public int Version { get; init; } = SidecarInfo.Version;
+    [JsonPropertyName("kind")] public required string Kind { get; init; }
+    [JsonPropertyName("stage")] public string? Stage { get; init; }
+    [JsonPropertyName("description")] public required string Description { get; init; }
+    [JsonPropertyName("need")] public required MachineNeed Need { get; init; }
+    [JsonPropertyName("estimateS")] public double? EstimateS { get; init; }
+    [JsonPropertyName("state")] public string State { get; init; } = MachineJob.Waiting;
+    [JsonPropertyName("slots")] public IReadOnlyList<string> Slots { get; init; } = [];
+    [JsonPropertyName("pid")] public int Pid { get; init; } = Environment.ProcessId;
+    [JsonPropertyName("source")] public string Source { get; init; } = MachineScheduler.Source;
+    [JsonPropertyName("waitReason")] public string? WaitReason { get; init; }
+    [JsonPropertyName("startedNs")] public long? StartedNs { get; init; }
+    [JsonPropertyName("updatedNs")] public long UpdatedNs { get; init; }
+    [JsonPropertyName("seniorityNs")] public long SeniorityNs { get; init; }
+
+    public SidecarInfo ToInfo()
+    {
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(this, SchedulerFormat.Json));
+        return SidecarInfo.FromJson(document.RootElement)!;
+    }
+}
+
+/// <summary>Parent chain of a process (Toolhelp snapshot), for "the measurement lock is held by an ancestor": a venv
+/// python.exe on Windows is a launcher with the real interpreter as its child, so the holder may be several levels up.
+/// Display-grade data: any failure returns an empty chain (the lock then blocks, the safe side).</summary>
+internal static class ProcessAncestry
+{
+    public static IReadOnlyList<int> Of(int pid, int limit = 64)
+    {
+        var parents = ParentPids();
+        var chain = new List<int>();
+        var seen = new HashSet<int> { pid };
+        while (chain.Count < limit && parents.TryGetValue(pid, out var parent) && parent > 0 && seen.Add(parent))
+        {
+            chain.Add(parent);
+            pid = parent;
+        }
+        return chain;
+    }
+
+    private static Dictionary<int, int> ParentPids()
+    {
+        var parents = new Dictionary<int, int>();
+        if (!OperatingSystem.IsWindows()) return parents;
+        var snapshot = CreateToolhelp32Snapshot(0x2, 0);           // TH32CS_SNAPPROCESS
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1)) return parents;
+        try
+        {
+            var entry = new ProcessEntry32 { Size = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            for (var ok = Process32FirstW(snapshot, ref entry); ok; ok = Process32NextW(snapshot, ref entry))
+                parents[(int)entry.ProcessId] = (int)entry.ParentProcessId;
+        }
+        finally { CloseHandle(snapshot); }
+        return parents;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry32
+    {
+        public uint Size;
+        public uint Usage;
+        public uint ProcessId;
+        public IntPtr DefaultHeapId;
+        public uint ModuleId;
+        public uint Threads;
+        public uint ParentProcessId;
+        public int PriorityClassBase;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string ExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
+}

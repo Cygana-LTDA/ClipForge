@@ -1,0 +1,124 @@
+{
+  "schema": "clipforge.job-resources",
+  "version": 1,
+  "jobs": {
+    "vertical-ad-render": {
+      "description": "Etapas de render do build do anúncio vertical (base, frames, compose), prévias --range e color_preview.py",
+      "cpuSlots": 1,
+      "gpu": false,
+      "ramMiB": null,
+      "vramMiB": null,
+      "cpuPercent": null,
+      "threads": null,
+      "render": true,
+      "estimate": null,
+      "source": "times.json do build e medição pendente (pico de RAM e de VRAM; o h264_amf pode precisar da vaga de GPU)",
+      "todo": "Sem pico medido: conta como máquina inteira (regra 6). Remover quando a medição do build (scheduler.py --measure) preencher ramMiB e vramMiB."
+    },
+    "whisper-script": {
+      "description": "Whisper medium int8 na CPU dos scripts (ingest.py, speakers.py, takes.py, review.py, build --stages words)",
+      "cpuSlots": 1,
+      "gpu": false,
+      "ramMiB": null,
+      "vramMiB": 0,
+      "cpuPercent": null,
+      "threads": null,
+      "render": false,
+      "estimate": null,
+      "source": "medição pendente (pico de RAM do faster-whisper medium int8)",
+      "todo": "Sem pico de RAM medido: conta como máquina inteira (regra 6). Remover quando scheduler.py --measure preencher ramMiB."
+    },
+    "whisper-api": {
+      "description": "Whisper da API (Worker:WhisperModel small, Worker:CpuThreads 10) e a transcrição da narração",
+      "cpuSlots": 1,
+      "gpu": false,
+      "ramMiB": null,
+      "vramMiB": 0,
+      "cpuPercent": null,
+      "threads": 10,
+      "render": false,
+      "estimate": null,
+      "source": "appsettings Worker:CpuThreads; pico de RAM pendente",
+      "todo": "Sem pico de RAM medido: conta como máquina inteira (regra 6). Remover quando a medição preencher ramMiB."
+    },
+    "api-ffmpeg-render": {
+      "description": "Renders FFmpeg da API: corte, render narrativo, motion, remix do anúncio vertical e revisão de sequência",
+      "cpuSlots": 1,
+      "gpu": false,
+      "ramMiB": null,
+      "vramMiB": null,
+      "cpuPercent": null,
+      "threads": null,
+      "render": true,
+      "estimate": null,
+      "source": "medição pendente (a API usa -threads 1 e 2 em partes; o motion abre um navegador)",
+      "todo": "Sem pico medido: conta como máquina inteira (regra 6). Remover quando a medição preencher ramMiB e vramMiB."
+    },
+    "animation-render": {
+      "description": "Render do motor de animação: 5 workers headless-shell na RX e FFmpeg",
+      "cpuSlots": "all",
+      "gpu": true,
+      "ramMiB": 2620,
+      "vramMiB": 3482,
+      "cpuPercent": 73,
+      "threads": 5,
+      "render": true,
+      "estimate": null,
+      "source": "skills/clipforge-animation-benchmarks/references/render-results.md: 5 workers no heavy, CPU 67-73 %, VRAM da RX 3,4 GB, headless-shell 2,1 GB + FFmpeg 457 MB de working set (o Node do renderer não foi medido)"
+    },
+    "narration-gpu": {
+      "description": "Narração na GPU (Qwen3-TTS ou VoxCPM2, ROCm); vale o maior dos dois motores",
+      "cpuSlots": 1,
+      "gpu": true,
+      "ramMiB": 9700,
+      "vramMiB": 9452,
+      "cpuPercent": 21,
+      "threads": null,
+      "render": false,
+      "estimate": null,
+      "source": "skills/clipforge-animation-benchmarks/references/voice-results.md: VoxCPM2 9.452 MiB de VRAM reservada (acima dos 8.144 da placa, o alocador cresce na memória compartilhada) e 9.700 MiB de RAM; Qwen clone 11.134/4.394; CPU da máquina 20-21 %"
+    },
+    "narration-kokoro": {
+      "description": "Narração Kokoro (ONNX na CPU)",
+      "cpuSlots": 1,
+      "gpu": false,
+      "ramMiB": 1333,
+      "vramMiB": 0,
+      "cpuPercent": null,
+      "threads": null,
+      "render": false,
+      "estimate": null,
+      "source": "skills/clipforge-animation-benchmarks/references/voice-results.md: pico de RAM 1.333 MiB; CPU não amostrada (conta pela vaga)"
+    },
+    "blender-preview": {
+      "description": "Blender Workbench e EEVEE na GPU: prévias N0-N3 e rascunho do Cenário 3D",
+      "cpuSlots": 1,
+      "gpu": true,
+      "ramMiB": 3480,
+      "vramMiB": 4915,
+      "cpuPercent": 10,
+      "threads": null,
+      "render": true,
+      "estimate": {
+        "seconds": 3,
+        "secondsPerFrame": 0.69
+      },
+      "source": "skills/clipforge-scene3d/references/benchmarks.md (F0, 16/12/2026): pico no limite do orçamento por sala aprovado (64 equivalentes 2k e 4 M de triângulos), não o da sala de teste; o Blender usa ~1,2 núcleo de 12 threads no render; EEVEE 1080 a 0,69 s/quadro (540: 0,30; Workbench: 0,041) mais ~2,5 s fixos por sessão; sala de teste: 1,6 GiB de RAM e 2,3 GiB de VRAM"
+    },
+    "blender-cycles": {
+      "description": "Blender Cycles na GPU (HIP): quadro de prova, trecho final e entrega do Cenário 3D",
+      "cpuSlots": 1,
+      "gpu": true,
+      "ramMiB": 3480,
+      "vramMiB": 4400,
+      "cpuPercent": 10,
+      "threads": null,
+      "render": true,
+      "estimate": {
+        "seconds": 4,
+        "secondsPerFrame": 6.1
+      },
+      "source": "skills/clipforge-scene3d/references/benchmarks.md (F0, 16/12/2026): pico no limite do orçamento por sala aprovado (64 equivalentes 2k e 4 M de triângulos), não o da sala de teste; o Blender usa ~1,2 núcleo de 12 threads no render; Cycles HIP 1080 com 64 amostras e OIDN a 6,1 s/quadro mais ~3,5 s fixos; sala de teste: 1,6 GiB de RAM e 3,2 GiB de VRAM, com HIP_VISIBLE_DEVICES=0"
+    }
+  }
+}

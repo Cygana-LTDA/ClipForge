@@ -1,36 +1,42 @@
-"""Show the shared, single-slot render queue for the current desktop user.
+"""Show the machine's render queue: CPU and GPU slots shared by the scripts and the API.
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/render_lock.py [--status]
 
-One render (build.py base/frames/compose, a --range preview, color_preview.py) runs at a time per
-desktop user. The queue code and its rules live in whisper_lock.py. Short jobs (`--range`,
-color_preview.py) go before waiting long ones, never preempting the running job and at most
-MAX_SHORT_BYPASS in a row past a waiting long job. A full build takes the slot per heavy stage
-(BuildTurns), so a short preview can run between two stages of a long build.
+F1.5 (docs/modulo-cenario-3d.md §7.11): this file is a facade with its old interface. A render turn
+(build.py base/frames/compose, a --range preview, color_preview.py) is a turn of the machine
+scheduler (scheduler.py, kind `vertical-ad-render`): without machine.json one heavy job runs at a
+time on the machine, scripts and API together (rule 1); with it, as many as the slots and the
+measured use allow. Short jobs (`--range`, color_preview.py) go before waiting long ones, never
+preempting the running job and at most MAX_SHORT_BYPASS in a row past a waiting job. A full build
+takes the slot per heavy stage (BuildTurns), so a short preview can run between two stages of a
+long build.
+
+The render queue folder (`queue_path`, $CLIPFORGE_RENDER_LOCK_DIR or
+%LOCALAPPDATA%\\ClipForge\\vertical-ad\\render-lock) is kept as the bridge for older copies of this
+script in other clones and worktrees: every machine job keeps a live ticket there, so they wait as
+before (scheduler.py, step 2).
 """
 from __future__ import annotations
 
 import argparse
-import os
 import time
 from pathlib import Path
 
-from whisper_lock import LONG, SHORT, enqueue, fifo_turn, release, status  # noqa: F401  (SHORT re-exported)
+import scheduler
+from jobqueue import LONG, SHORT, enqueue, fifo_turn, release, status  # noqa: F401  (re-exported, interface before F1.5)
+
+KIND = "vertical-ad-render"
 
 
 def queue_path() -> Path:
-    override = os.environ.get("CLIPFORGE_RENDER_LOCK_DIR")
-    if override:
-        return Path(override) / "queue"
     # A user's clones and worktrees must contend for the same slot, including outside the repo.
-    local_state = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache")
-    return local_state / "ClipForge" / "vertical-ad" / "render-lock" / "queue"
+    return scheduler.render_lock_dir() / "queue"
 
 
 def render_turn(description: str, priority: str = LONG, seniority_ns: int | None = None, poll: float = 2.0,
-                replaces: tuple | None = None):
-    return fifo_turn(queue_path(), description, poll=poll, label="render_lock",
-                     priority=priority, seniority_ns=seniority_ns, replaces=replaces)
+                replaces: "scheduler.Seat | None" = None, stage: str | None = None, estimate_s: float | None = None):
+    return scheduler.machine_turn(KIND, description, priority=priority, seniority_ns=seniority_ns, poll=poll,
+                                  label="render_lock", replaces=replaces, stage=stage, estimate_s=estimate_s)
 
 
 class BuildTurns:
@@ -45,8 +51,10 @@ class BuildTurns:
     the first turn's seniority, so among long jobs the build keeps its place in the queue.
 
     Between two render stages (`render_turns` tells how many the build will take) the build keeps
-    a seat in the queue (whisper_lock: a live ticket it does not wait on): younger long builds
-    still wait for it, as when it kept the slot, but short jobs pass it and run in the gap.
+    a seat in the machine queue (scheduler.enqueue_seat: a live ticket it does not wait on):
+    younger long builds still wait for it, as when it kept the slot, but short jobs pass it and
+    run in the gap. Each turn declares the build's remaining time (render stages left x the median
+    stage time of the local history), the order key of the scheduler.
 
     begin()/end() instead of one `with` per stage keeps run_build's stage dispatch unindented;
     used as a context manager, the object closes a turn or seat left open by an exception.
@@ -61,19 +69,24 @@ class BuildTurns:
         self.seniority_ns: int | None = None
         self.stages: list[dict] = []          # {"stage", "queueS", "runS", "render"} in run order
         self._cm = None
-        self._seat = None                     # (name, fh) from whisper_lock.enqueue
+        self._seat = None                     # scheduler.Seat between two render stages
         self._taken = 0
         self._current: dict | None = None
         self._started = 0.0
+
+    def _remaining_s(self) -> float | None:
+        per_stage = scheduler.history_estimate(scheduler.scheduler_dir(), KIND)
+        left = max(1, self.render_turns - self._taken)
+        return per_stage * left if per_stage is not None else None
 
     def begin(self, stage: str, render: bool) -> None:
         """Start timing `stage`; a render stage first waits for (and then holds) the slot."""
         self.end()
         self._current = {"stage": stage, "queueS": 0.0, "runS": 0.0, "render": render}
         if render and self.description is not None:
-            seat, self._seat = self._seat, None   # fifo_turn releases it once its ticket exists
+            seat, self._seat = self._seat, None   # machine_turn releases it once its ticket exists
             cm = render_turn(f"{self.description}: {stage}", self.priority, self.seniority_ns, self.poll,
-                             replaces=seat)
+                             replaces=seat, stage=stage, estimate_s=self._remaining_s())
             turn = cm.__enter__()
             self._cm = cm
             self._taken += 1
@@ -94,14 +107,13 @@ class BuildTurns:
             return
         if exc_info[0] is None and self._taken < self.render_turns:
             # take the seat before the turn's ticket goes, so the build never leaves the queue
-            self._seat = enqueue(queue_path(), f"{self.description}: entre etapas", "render_lock",
-                                 self.priority, self.seniority_ns)
+            self._seat = scheduler.enqueue_seat(KIND, f"{self.description}: entre etapas", self.priority,
+                                                self.seniority_ns, self._remaining_s())
         cm.__exit__(*exc_info)
 
     def close(self) -> None:
         seat, self._seat = self._seat, None
-        if seat is not None:
-            release(queue_path(), *seat)
+        scheduler.release_seat(seat)
 
     def __enter__(self):
         return self
@@ -124,9 +136,9 @@ class BuildTurns:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--status", action="store_true", help="list the queue and exit (the default)")
+    ap.add_argument("--status", action="store_true", help="slots, measured use, queue and waits (the default)")
     ap.parse_args(argv)
-    return status(queue_path(), "render_lock")
+    return scheduler.status()
 
 
 if __name__ == "__main__":
