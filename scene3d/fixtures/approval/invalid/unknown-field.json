@@ -1,0 +1,39 @@
+{
+ "schema": "clipforge.scene3d-approval",
+ "version": 1,
+ "document": "scene.json",
+ "authorizesPublication": false,
+ "approvals": [
+  {
+   "scope": "take",
+   "room": "rack",
+   "take": "R1",
+   "level": "N4",
+   "takeHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "editTake": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "phrase": "Pode seguir com o R1 assim (frase fictícia)",
+   "at": "2026-12-16T18:03:00-03:00",
+   "by": "Leon"
+  },
+  {
+   "scope": "piece",
+   "level": "N6",
+   "takes": [
+    {
+     "room": "rack",
+     "take": "R1",
+     "takeHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "editTake": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+     "room": "corredor",
+     "take": null,
+     "takeHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "editTake": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ],
+   "phrase": "Aprovado, pode renderizar a entrega (frase fictícia)",
+   "at": "2026-12-16T18:30:00-03:00"
+  }
+ ]
+}

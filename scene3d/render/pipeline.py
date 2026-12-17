@@ -80,6 +80,10 @@ class Request:
     timeout: float | None = None
     encoder: str = "auto"
     log: object = field(default=print, repr=False)
+    # F2: --matte TAKE=folder (scene3d.person.footage.env_overrides) and the approval file of the
+    # delivery gate (default <document>.approval.json, scene3d/approval)
+    matte: dict | None = None
+    approval: Path | None = None
     # F3: `takes` limits a range profile to these takes (consecutive in the scene), so after a
     # comment on one take only that take renders and is saved again (the others come from the
     # cache when the whole piece is assembled); `audio` False renders the N2 animatic without the
@@ -133,6 +137,38 @@ def refuse_deferred(scene_data: dict) -> None:
                 raise RenderError("cast.mode_not_available",
                                   f"sala {room.get('id')!r}: o modo {person.get('mode')!r} ainda não renderiza "
                                   f"({DEFERRED.get(('cast', person.get('mode')), 'sem fase')})")
+
+
+def people_resolver(req: Request, log):
+    """The render input's people[] (F2): for each cast entry, its recording from the ad's edit
+    (scene3d/person/footage.py) and the PNG sequence the builder loads (person/sequence.py). A
+    layer without a recording renders the room without the shadow, and says so; a card without one,
+    or a card with a moving camera, is refused here, before the queue."""
+    def resolve(scene) -> list:
+        from scene3d.builder.impl import cast_refusal
+        from scene3d.library.fetch import sha256_file
+        from scene3d.person import footage, sequence
+        rig = scene.data["camera"]["rig"]
+        entries = []
+        for cf in footage.cast_footage(scene, req.matte):
+            for note in cf.notes:
+                log(f"aviso pessoa {cf.slot} ({cf.take}): {note}")
+            refusal = cast_refusal(cf.mode, rig, cf.footage is not None)
+            if refusal:
+                raise RenderError(refusal[0], f"sala {cf.room!r}, {cf.slot}: {refusal[1]}"
+                                  + (f" ({cf.reason})" if cf.reason else ""))
+            if cf.footage is None:
+                log(f"pessoa {cf.slot} ({cf.take}): sem recorte, a sala sai sem a sombra dela ({cf.reason})")
+                continue
+            if rig != "static":
+                log(f"pessoa {cf.slot} ({cf.take}): a sombra da camada só existe com a câmera parada")
+                continue
+            m = footage.material(cf, scene.data["camera"])
+            manifest = sequence.prepare(m, cf.footage, cf.mode, log=log)
+            entries.append({"room": cf.room, "slot": cf.slot, "mode": cf.mode, "material": m,
+                            "sequence": {"path": str(manifest.resolve()), "sha256": sha256_file(manifest)}})
+        return entries
+    return resolve
 
 
 def _cached(entry_png: Path, entry_json: Path) -> dict | None:
@@ -218,7 +254,7 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     data = build_render_input(doc, req.profile, output_dir=out / ".partial", frames=req.frames, range_=req.range_,
                               words_path=req.words, assets_root=req.assets_root, library=req.library,
-                              check_files=True, edit_path=req.edit)
+                              check_files=True, edit_path=req.edit, people=people_resolver(req, log))
     refuse_deferred(loads_strict(read_text(doc)))
     pid = data["profile"]["id"]
     if req.takes:
@@ -229,6 +265,12 @@ def render(req: Request, blender: Blender | None = None) -> dict:
         issues = [i for i in validate_render_input(data) if i.severity == "error"]
         if issues:
             raise ValidationFailed("input do construtor", issues)
+    if pid == "N7":
+        # the delivery runs only on the takes the user approved (docs/modulo-cenario-3d.md, 7.9)
+        from scene3d.approval.gate import delivery_refusal
+        refusal = delivery_refusal(doc, data, req.approval)
+        if refusal:
+            raise RenderError(*refusal)
     spec = R.PROFILES[pid]
     stem = f"{doc.stem}-{pid}"
     if spec["select"] == "range" and data["profile"]["range"] != [0, data["totalFrames"]]:

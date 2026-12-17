@@ -44,9 +44,22 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N2 --no-audio --out <pasta>
 & .venv/Scripts/python.exe -m scene3d.render compare <a>.json <b>.json   # determinismo
 
+# F2: ficha de gravação, pranchas com checagens, teste de cartão e aprovação
+& .venv/Scripts/python.exe -m scene3d.sheet cena/scene.json --provisorio
+& .venv/Scripts/python.exe -m scene3d.boards --document cena/scene.json --profile N3 --out <pasta> `
+    --words <work>/words.json [--matte R1=<pasta do recorte>] [--before <pasta>/boards-N1.json] [--video]
+& .venv/Scripts/python.exe -m scene3d.boards card --document cena/scene.json --profile N3 --out <pasta>
+& .venv/Scripts/python.exe -m scene3d.approval status --document cena/scene.json --words <work>/words.json
+# só com a frase literal do usuário, quando ele aprovou de verdade (aprovar não autoriza publicar)
+& .venv/Scripts/python.exe -m scene3d.approval record --document cena/scene.json --piece --level N6 `
+    --words <work>/words.json --phrase "<frase do usuário>"
+# piloto inteiro fora do Git (pessoa sintética; --audio/--transcript para uma voz real)
+& .venv/Scripts/python.exe -m scene3d.person.pilot --out <pasta>
+
 & .venv/Scripts/python.exe -m pytest scene3d
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 ```
 
 O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):

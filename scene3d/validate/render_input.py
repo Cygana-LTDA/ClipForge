@@ -39,8 +39,15 @@ VERSION = 1
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 _TOP = {"schema", "version", "document", "edit", "words", "library", "profile", "seed", "blender", "builder",
-        "fps", "totalFrames", "sceneStartFrame", "takes", "rooms", "assets", "output"}
-_TOP_REQUIRED = _TOP - {"words"}
+        "fps", "totalFrames", "sceneStartFrame", "takes", "rooms", "assets", "output", "people"}
+# `people` (F2, optional and additive: an input without it reads as in F1): the filmed person of a
+# cast entry that has a recording, {"room", "slot", "mode", "material", "sequence"}. `material` is
+# what of the recording decides pixels (scene3d/person/footage.material) and enters the room's
+# take hash; `sequence` is the `clipforge.scene3d-person` manifest of the PNGs the builder loads.
+_TOP_REQUIRED = _TOP - {"words", "people"}
+_PERSON = {"room", "slot", "mode", "material", "sequence"}
+_PERSON_MATERIAL = {"slot", "mode", "fgr", "pha", "base", "pad", "lead", "frames", "size", "shown", "x", "y",
+                    "alpha", "plane"}
 _FILE = {"path", "sha256"}
 _PROFILE_BASE = {"id", "engine", "samples", "threads", "width", "height"}
 _TAKE = {"id", "startFrame", "frames"}
@@ -84,9 +91,11 @@ def profile_block(profile_name: str, frames: list | None = None, range_: list | 
 def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames: list | None = None,
                        range_: list | None = None, words_path: Path | None = None,
                        assets_root: Path | None = None, library: Library | None = None,
-                       check_files: bool = True, edit_path: Path | None = None) -> dict:
+                       check_files: bool = True, edit_path: Path | None = None, people=None) -> dict:
     """`edit_path` replaces the document's `timing.edit` (the render command's --edit); without it
-    the edit comes from the document. `library` defaults to the repository catalog."""
+    the edit comes from the document. `library` defaults to the repository catalog. `people`, when
+    given, is a callable(resolved scene) -> the input's `people[]` entries (the render command
+    resolves the recordings and prepares their PNG sequences, scene3d/render/pipeline.py)."""
     doc_path = Path(doc_path).resolve()
     if library is None:
         library = load_library()
@@ -113,11 +122,12 @@ def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames
         except EditError as e:
             raise ValueError(str(e)) from None
     root = Path(assets_root) if assets_root else default_assets_root()
+    people_entries = list(people(scene)) if people is not None else []
     rooms, used = [], []
     for r in scene.rooms:
         try:
             evs = event_frames(scene, r, words)
-            th = take_hash(scene, r, words)
+            th = take_hash(scene, r, words, [p["material"] for p in people_entries if p["room"] == r.id])
         except ResolveError as e:
             raise ValueError(str(e)) from None
         rooms.append({"id": r.id, "take": r.take, "startFrame": r.start_frame, "frames": r.frames,
@@ -157,6 +167,8 @@ def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames
     if words_path is not None:
         wp = Path(words_path).resolve()
         data["words"] = {"path": str(wp), "sha256": sha256_file(wp)}
+    if people_entries:
+        data["people"] = people_entries
     issues = validate_render_input(data, check_files=check_files)
     if any(i.severity == "error" for i in issues):
         raise ValidationFailed("input do construtor", issues)
@@ -370,4 +382,38 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
             if not _is_int(f.get("bytes")) or f["bytes"] <= 0:
                 iss.error("value.invalid", fp + "/bytes", "inteiro positivo")
             file_ref({"path": f.get("path"), "sha256": f.get("sha256")}, fp)
+
+    # people (F2): one entry per cast slot of a room, with the room's take hash covering it
+    if "people" in data:
+        people = data["people"]
+        if not isinstance(people, list) or not people:
+            iss.error("type.invalid", "/people", "lista não vazia (sem pessoa gravada, omita o campo)")
+            people = []
+        seen = set()
+        for i, p in enumerate(people):
+            pp = pointer("people", i)
+            if not fields(p, _PERSON, _PERSON, pp):
+                continue
+            if p.get("room") not in room_frames:
+                iss.error("ref.room_unknown", pp + "/room", f"{p.get('room')!r} não é uma sala de rooms[]")
+            if (p.get("room"), p.get("slot")) in seen:
+                iss.error("id.duplicate", pp + "/slot", "a mesma pessoa duas vezes na sala")
+            seen.add((p.get("room"), p.get("slot")))
+            if p.get("mode") not in R.CAST_MODES:
+                iss.error("value.invalid", pp + "/mode", f"modo: {', '.join(R.CAST_MODES)}")
+            m = p.get("material")
+            if fields(m, _PERSON_MATERIAL, _PERSON_MATERIAL, pp + "/material"):
+                if m.get("slot") != p.get("slot") or m.get("mode") != p.get("mode"):
+                    iss.error("value.invalid", pp + "/material", "slot e mode do material diferem da pessoa")
+                for k in ("fgr", "pha"):
+                    if not isinstance(m.get(k), str) or not SHA256.match(m[k]):
+                        iss.error("value.invalid", pp + f"/material/{k}", "SHA-256 em hexadecimal minúsculo")
+                plane = m.get("plane")
+                if not (isinstance(plane, list) and len(plane) == 4 and all(
+                        isinstance(c, list) and len(c) == 3 and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                                   for v in c) for c in plane)):
+                    iss.error("type.invalid", pp + "/material/plane", "quatro cantos [x, y, z]")
+                if not _is_int(m.get("frames")) or (p.get("room") in room_frames and m["frames"] != room_frames[p["room"]][1]):
+                    iss.error("value.invalid", pp + "/material/frames", "os quadros do take da sala")
+            file_ref(p.get("sequence"), pp + "/sequence")
     return iss.items

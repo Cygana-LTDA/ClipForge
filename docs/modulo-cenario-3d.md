@@ -30,7 +30,7 @@ volume.
 | F0: Medições | concluída | RX no HIP confirmada; EEVEE nas prévias e Cycles GPU com 64 amostras na entrega; números em `skills/clipforge-scene3d/references/benchmarks.md`; determinismo com tolerância, Vulkan e orçamento de VRAM aprovados |
 | F1: Fundação | concluída | contratos `clipforge.scene3d-*`, validador, catálogo CC0 com escala, lint N0, prancha, cache, construtor `bpy` com Workbench, EEVEE e Cycles, render por perfil e fila da máquina |
 | F1.5: Agendador por recursos | concluída | scripts e API na mesma fila por máquina; aceites 1, 4, 5 e 6 verificados; 2, 3, 7 e 8 esperam render real (`CLIPFORGE_SCHEDULER_E2E=1`); `machine.json` criado pelo usuário no terminal |
-| F2: Piloto em camada | não iniciada | uma sala, pessoa recortada por cima, aprovação do usuário |
+| F2: Piloto em camada | em andamento | ficha de gravação, aprovação `clipforge.scene3d-approval` v1, pranchas, checagens, sombra na camada e cartão parado prontos; piloto com a voz clonada e uma pessoa sintética; o aceite (o usuário aprova a peça) está à espera |
 | F3: Câmera e várias salas | concluída | deslize lateral, pilastra (4 quadros cobertos, 2 de cada lado, margem de 8 px), várias salas, eventos presos à palavra, sessões e pedaços por take, N2 com áudio, regra de flash |
 | F3.5: Troca de vez entre pedaços | não iniciada | o render longo cede a vaga entre takes para quem acaba antes |
 | F4: Pessoa dentro da cena | não iniciada | cartão no Blender, sombra, oclusão, alfa da pessoa |
@@ -544,7 +544,9 @@ autoridade de tempo.
 - as versões do Blender e do construtor;
 - o perfil e o número do quadro.
 
-No modo camada, mudar a legenda ou a pessoa não refaz o render da sala.
+No modo camada, mudar a legenda ou a pessoa não refaz o render da sala. Proposta da F2, à espera do usuário:
+quando a sala leva a sombra da pessoa recortada, trocar a gravação refaz a sala
+(seção [11](#11-registro-de-decisões)).
 
 ### 7.10. Fila de render e memória de vídeo
 
@@ -1115,6 +1117,9 @@ Sob demanda:
 | 16/12/2026 | Propostas da F0, aprovadas pelo usuário no mesmo dia: (a) determinismo com tolerância (até 2 níveis, até 6% dos pixels, PSNR ≥ 60 dB), porque EEVEE, Cycles GPU e OIDN na GPU não repetem bit a bit; (b) backend Vulkan com a RX fixada por `--gpu-device` e `HIP_VISIBLE_DEVICES=0`, no lugar do OpenGL padrão da 5.2; (c) orçamento por sala de 64 equivalentes 2k e 4 M de triângulos (avisos em 48 e 3 M); (d) Cycles na entrega, com ~25 min por take de 8 s | Usuário (propostas da F0) |
 | 16/12/2026 | F3: a pilastra cobre o corte por pelo menos 4 quadros (2 de cada lado, margem de 8 px). Medido no Cycles e no EEVEE: 1 quadro de cada lado já esconde o corte; 2 cobrem a tolerância de 1 quadro entre o corte do anúncio e o da cena | Medição (F3) |
 | 16/12/2026 | F3: o piscar respeita a regra de flash do motor de animação (no máximo 3 por segundo); o Workbench acompanha os eventos de luz pela exposição; `BUILDER_VERSION` 0.2.0. Uma sessão do Blender junta takes seguidos enquanto o trabalho for menor que 10 vezes o custo de abrir (escolha do agente; a F3.5 pode rever) | Implementação (F3) |
+| 16/12/2026 | Piloto da F2: a fala sai do clone da voz do usuário (`voxcpm2:clone-user`), não de uma gravação de áudio. O texto é provisório, escrito pelo orquestrador, para o usuário revisar. A imagem da pessoa continua dependendo de vídeo filmado; por enquanto ela é sintética | Usuário |
+| 16/12/2026 | Proposta da F2, à espera do usuário: com pessoa recortada na sala (modo camada com sombra), trocar a gravação refaz o render da sala, porque a sombra vem do alfa da pessoa. Contraria a frase da seção 7.9; sem pessoa gravada, o hash é o da F1 | Proposta (F2) |
+| 16/12/2026 | Teste de cartão parado da F2 (pessoa sintética): o cartão não ficou claramente melhor que a camada (a roupa escurece e satura). Pela escolha 1, isso pesa a favor de adiar ou cortar a F4; decisão do usuário | Medição (F2) |
 | 16/12/2026 | F1: na sala real, o Cycles com OIDN na GPU muda ~6,35% dos pixels em 1 nível entre execuções iguais. A tolerância de determinismo passa a ser de até 8% dos pixels, mantidos os 2 níveis e o PSNR ≥ 60 dB | Usuário |
 | 16/12/2026 | F1: contratos `clipforge.scene3d-document`, `-render-input`, `-render-result` e `-library` v1 fechados com fixtures em `scene3d/fixtures/`. Coordenadas com Y para cima no documento, pessoa padrão de 1,75 m no lint, `timing.takes` opcional, escala e tamanho de cada modelo no catálogo. O Blender entra no agendador como `blender-preview` ou `blender-cycles` | Implementação (F1) |
 | 16/12/2026 | F1.5: admissão de um trabalho sozinho no agendador. Ele só espera se os outros programas já passaram do limite; com outros trabalhos do agendador rodando, vale `max(medido, reservado) + declarado < limite`. Sem isso, a narração VoxCPM2 (9.452 MiB declarados) nunca rodaria | Usuário (proposta da F1.5) |

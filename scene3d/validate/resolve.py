@@ -98,7 +98,13 @@ def _room_for_hash(room: dict) -> dict:
     return out
 
 
-def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | None) -> dict:
+def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | None,
+                       people: list | None = None) -> dict:
+    """`people`: the room's person materials (scene3d/person/footage.material: matte SHA-256, frame
+    mapping, alpha levels, layer rectangle and plane). Since F2 the layer mode casts the person's
+    shadow from her alpha and the card shows her, so the recording decides pixels of the room and
+    must enter the hash. Only when present: a room without a recording (or without a person) keeps
+    the F1 hash, and its cache entries stay valid."""
     d = scene.data
     material = {
         "schema": TAKE_HASH_SCHEMA,
@@ -109,14 +115,17 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
         "globals": {"brand": d["brand"], "frame": d["frame"], "look": d["look"], "camera": d["camera"]},
         "assets": {a: scene.library.get(a).sha256s for a in sorted(room.assets)},
     }
+    if people:
+        material["people"] = sorted(people, key=lambda p: p["slot"])
     dolly = _dolly_material(scene, room)
     if dolly is not None:
         material["dolly"] = dolly
     return material
 
 
-def take_hash(scene: ResolvedScene, room: ResolvedRoom, words: dict | None = None) -> str:
-    return hashlib.sha256(canonical_json(take_hash_material(scene, room, words))).hexdigest()
+def take_hash(scene: ResolvedScene, room: ResolvedRoom, words: dict | None = None,
+              people: list | None = None) -> str:
+    return hashlib.sha256(canonical_json(take_hash_material(scene, room, words, people))).hexdigest()
 
 
 def profile_for_key(profile: dict) -> dict:

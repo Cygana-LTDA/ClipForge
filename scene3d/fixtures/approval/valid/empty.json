@@ -1,0 +1,7 @@
+{
+ "schema": "clipforge.scene3d-approval",
+ "version": 1,
+ "document": "scene.json",
+ "authorizesPublication": false,
+ "approvals": []
+}

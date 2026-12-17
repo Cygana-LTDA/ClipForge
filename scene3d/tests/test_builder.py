@@ -23,8 +23,10 @@ def test_every_registry_entry_is_built_or_deferred():
     deferred = {(kind, name) for kind, name in impl.DEFERRED}
     assert deferred == {("rig", r) for r in R.RIGS if r not in available} | \
         {("cast", m) for m in R.CAST_MODES if m not in impl.CAST_MODES}
-    # what is deferred today, and why: the dolly is built since F3, the card mode comes in F2/F4
-    assert deferred == {("cast", "card")}
+    # what is deferred today, and why: the dolly is F3; the card mode is built since F2, with the
+    # static camera only (impl.cast_refusal, test_card_needs_the_static_camera)
+    assert ("cast", "card") not in deferred
+    assert deferred <= {("rig", "dolly-lateral")}
     assert set(impl.CAST_MODES) | {m for k, m in deferred if k == "cast"} == set(R.CAST_MODES)
     for look in impl.LOOKS.values():
         assert set(look["kelvin"]) == set(look["power"]) == set(R.LIGHT_PRESETS)

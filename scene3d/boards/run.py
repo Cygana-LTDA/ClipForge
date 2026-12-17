@@ -1,0 +1,276 @@
+"""One round of boards for one preview level (see scene3d/boards/__init__.py)."""
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import numpy as np
+
+from scene3d.checks import caption as cap_check
+from scene3d.checks import image as img_check
+from scene3d.checks import matte as matte_check
+from scene3d.checks import motion as motion_check
+from scene3d.person import adlink, composite, media
+from scene3d.person.footage import cast_footage
+from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
+from scene3d.render import pipeline
+from scene3d.render.tools import ffmpeg_path
+from scene3d.validate import registry as R
+from scene3d.validate.document import validate_file
+from scene3d.validate.edit import load_edit, load_words
+from scene3d.validate.issues import ValidationFailed
+
+from . import draw
+
+BOARDS_SCHEMA = "clipforge.scene3d-boards"
+# N4 renders at most 3 frames per take (registry): the board keeps the most telling ones.
+PRIORITY = ("durante", "início", "fim do take", "último quadro", "antes", "depois", "meio", "gancho")
+
+
+def _rank(reason: str) -> int:
+    for i, word in enumerate(PRIORITY):
+        if word in reason:
+            return i
+    return len(PRIORITY)
+
+
+def limit_per_take(frames: list[dict], n: int) -> list[dict]:
+    out = []
+    for take in dict.fromkeys(f["board"] for f in frames):
+        mine = [f for f in frames if f["board"] == take]
+        keep = sorted(mine, key=lambda f: (_rank(f["reason"]), f["frame"]))[:n]
+        out += sorted(keep, key=lambda f: f["frame"])
+    return out
+
+
+def _fit(text: str, n: int) -> str:
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def light_event_active(events: list[dict], k: int) -> bool:
+    """True while a flicker or blackout lasts, or while a light is off (until its "on")."""
+    off = False
+    for e in sorted(events, key=lambda e: e["frame"]):
+        if e["frame"] > k:
+            break
+        if e["do"] in ("flicker", "blackout") and k < e["frame"] + (e["frames"] or 1):
+            return True
+        if e["do"] == "off":
+            off = True
+        elif e["do"] == "on":
+            off = False
+    return off
+
+
+def _scene(document: Path, edit: Path | None):
+    ed = load_edit(Path(edit).resolve()) if edit else None
+    res = validate_file(Path(document), edit=ed)
+    if not res.valid:
+        raise ValidationFailed("documento de cena", res.issues)
+    return res.resolved
+
+
+def _unsafe(scene) -> list:
+    zones = adlink.zones()
+    return [rect for _, _, rect in zones.unsafe_rects(zones.destinations_of(scene.edit.destinations))]
+
+
+def make_boards(document: Path, profile: str, out: Path, *, words: Path | None = None, edit: Path | None = None,
+                matte: dict | None = None, before: Path | None = None, video: bool = False, cache: bool = True,
+                queue: bool = True, blender=None, log=print) -> dict:
+    t0 = time.monotonic()
+    document, out = Path(document).resolve(), Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    scene = _scene(document, edit)
+    pid = R.canonical_profile(profile)
+    if pid is None or R.PROFILES[pid]["engine"] is None:
+        raise ValueError(f"perfil {profile!r}: as pranchas usam N1 a N6 (N0 é o lint; N7 é a entrega)")
+    spec = R.PROFILES[pid]
+    w = load_words(Path(words), scene.edit) if words else None
+    rooms = board_rooms(scene, w)
+    board = select_board_frames(rooms, scene.fps, hook_take_of(scene), scene.scene_start_frame)
+    piece = select_piece_frames(rooms, scene.fps, scene.scene_start_frame)
+    if spec.get("perTake"):
+        board = limit_per_take(board, spec["maxFrames"])
+        kept = {f["frame"] for f in board}
+        piece = [p for p in piece if p["frame"] in kept] or [next(f for f in board if f["board"] == b)
+                                                            for b in dict.fromkeys(f["board"] for f in board)]
+    wanted = sorted({f["frame"] for f in board} | {f["frame"] for f in piece})
+    req = pipeline.Request(document=document, profile=pid, out_dir=out / "render", words=words, edit=edit,
+                           queue=queue, cache=cache, log=log, matte=matte,
+                           frames=wanted if spec["select"] == "frames" else None)
+    manifest = pipeline.render(req, blender)
+    # the rendered frames, at the profile's size
+    if spec["select"] == "frames":
+        frames = {f["frame"]: media.read_image(Path(f["file"])) for f in manifest["frames"]}
+    else:
+        frames = media.decode_indices(Path(manifest["mp4"]), [f - manifest["profile"]["range"][0] for f in wanted])
+        frames = {f + manifest["profile"]["range"][0]: v for f, v in frames.items()}
+    W = spec["width"]
+    people = {cf.room: cf for cf in cast_footage(scene, matte) if cf.mode == "layer"}
+    unsafe = _unsafe(scene)
+    by_room = {r.id: r for r in scene.rooms}
+    report: dict = {"schema": BOARDS_SCHEMA, "version": 1, "document": str(document), "profile": pid,
+                    "render": str(out / "render"), "mp4": manifest.get("mp4"), "boards": {}, "piece": None,
+                    "takes": {}, "frames": []}
+    tiles_dir = out / "tiles" / pid
+    tiles_dir.mkdir(parents=True, exist_ok=True)
+    take_checks: dict = {}
+    for room in scene.rooms:
+        take = scene.edit.take(room.take) if room.take else None
+        band = cap_check.caption_band(take)
+        cf = people.get(room.id)
+        entry = {"room": room.id, "take": room.take, "band": band, "person": None}
+        if cf is not None and cf.footage is not None:
+            f = cf.footage
+            alphas = composite.output_alpha(f, list(range(room.frames)), (360, 640))
+            entry["person"] = {"fgr": str(f.fgr), "pha": str(f.pha), "origin": f.origin}
+            entry["captionFace"] = cap_check.caption_face(alphas, band, 360 / 1080) if band else None
+            entry["heads"] = {k: cap_check.head_neck_box(a, 360 / 1080) for k, a in alphas.items()}
+            entry["matteEdge"] = matte_check.edge_report(f)
+        elif cf is not None:
+            entry["personMissing"] = cf.reason
+        take_checks[room.id] = entry
+    composed: dict = {}
+    for fr in sorted(frames):
+        room = next(r for r in scene.rooms if r.start_frame <= fr < r.end_frame)
+        k = fr - room.start_frame
+        base = frames[fr]
+        cf = people.get(room.id)
+        img = base
+        if cf is not None and cf.footage is not None:
+            img = composite.composite(base, cf.footage, k)
+        composed[fr] = img
+        media.write_png(tiles_dir / f"f{fr:06d}.png", img)
+    # per-frame checks and the labelled tiles
+    labelled: dict = {}
+    for item in board + [p for p in piece if p["frame"] not in {b["frame"] for b in board}]:
+        fr = item["frame"]
+        room = by_room[item["room"]]
+        tc = take_checks[room.id]
+        k = fr - room.start_frame
+        exp = img_check.exposure(frames[fr])
+        # a light event of the document darkens the room on purpose: no exposure flag then
+        planned = light_event_active(next(r for r in rooms if r["id"] == room.id)["events"], k)
+        flags = [] if planned else list(exp["flags"])
+        head = tc.get("heads", {}).get(k)
+        hit = next((h for h in (tc.get("captionFace") or {}).get("hits", []) if h["frame"] == k), None)
+        if hit:
+            flags.append(f"legenda × cabeça/pescoço: {hit['px']} px")
+        tile = draw.guides(draw.resize(composed[fr], draw.TILE_W, draw.TILE_H), unsafe=unsafe, band=tc["band"],
+                           head=head)
+        name = f"{item['board']} #{item['number']}" if item.get("number") else item["board"]
+        lines = [f"{name} · quadro {fr} · {item['time']:.2f} s".replace(".", ",", 1),
+                 _fit(item["reason"], 50)]
+        if flags:
+            lines.append(_fit("! " + "; ".join(flags), 50))
+        labelled[fr] = (tile, lines)
+        report["frames"].append({"frame": fr, "room": room.id, "take": room.take, "frameInTake": k,
+                                 "board": item["board"], "number": item.get("number"), "time": item["time"],
+                                 "reason": item["reason"], "exposure": exp, "flags": flags,
+                                 "tile": str(tiles_dir / f"f{fr:06d}.png")})
+    note = "composição aproximada (sem a cor do anúncio)" if people else "sala sem pessoa"
+    for take in dict.fromkeys(b["board"] for b in board):
+        items = [labelled[b["frame"]] for b in board if b["board"] == take]
+        path = draw.board(items, out / "boards" / f"{take}-{pid}.png",
+                          f"{take} · {pid} {spec['label']} · {note}")
+        report["boards"][take] = str(path)
+    report["piece"] = str(draw.board([labelled[p["frame"]] for p in piece], out / "boards" / f"peca-{pid}.png",
+                                     f"peça inteira · {pid} {spec['label']} · {note}", cols=6))
+    # take-level findings
+    for rid, tc in take_checks.items():
+        cf_ = tc.get("captionFace")
+        frames_k = [f for f in report["frames"] if f["room"] == rid]
+        cont = None
+        if tc["band"] is not None and frames_k:
+            cont = cap_check.contrast([draw.resize(composed[f["frame"]], 1080 // 3, 1920 // 3) for f in frames_k],
+                                      tc["band"])
+        report["takes"][rid] = {
+            "take": tc["take"], "person": tc["person"], "personMissing": tc.get("personMissing"),
+            "captionBand": tc["band"], "captionContrast": cont,
+            "captionFace": {"frames": cf_["frames"], "runs": cf_["runs"]} if cf_ else None,
+            "matteEdge": tc.get("matteEdge")}
+    # video levels: flashes and static stretches over the whole MP4, and the MP4 with the guides
+    if spec["select"] == "range":
+        mp4 = Path(manifest["mp4"])
+        n = manifest["frames"]
+        grids = [motion_check.grid(fr) for fr in media.decode_range(mp4, 0, n, (270, 480))]
+        report["motion"] = {"flash": motion_check.flashes(grids, scene.fps),
+                            "static": motion_check.static_runs(grids, scene.fps, manifest["profile"]["range"][0])}
+        if video:
+            report["video"] = str(guides_video(scene, manifest, people, unsafe, out / "boards" / f"guias-{pid}.mp4"))
+    if before:
+        report["beforeAfter"] = before_after(Path(before), report, out / "boards" / "antes-depois")
+    report["seconds"] = round(time.monotonic() - t0, 1)
+    (out / f"boards-{pid}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n",
+                                            encoding="utf-8")
+    return report
+
+
+def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) -> Path:
+    """The level's MP4 with the person composed (layer mode) and the guides burned in, for viewing."""
+    W, H = manifest["profile"]["width"], manifest["profile"]["height"]
+    overlay = np.zeros((H, W, 4), np.uint8)
+    s = W / 1080.0
+    for box in unsafe:
+        x0, y0, x1, y1 = (int(round(v * s)) for v in box)
+        overlay[max(0, y0):y1, max(0, x0):x1] = (*draw.UNSAFE, 40)
+    tmp = dest.with_suffix(".guides.png")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    media.write_png(tmp, overlay)
+    inputs = ["-i", manifest["mp4"]]
+    graph = []
+    last = "[0:v]"
+    first = manifest["profile"]["range"][0]
+    i = 1
+    for room in scene.rooms:
+        cf = people.get(room.id)
+        if cf is None or cf.footage is None:
+            continue
+        f = cf.footage
+        x, y, w, h = composite.scaled_rect(f, W)
+        a, b = max(first, room.start_frame), min(first + manifest["frames"], room.end_frame)
+        if a >= b:
+            continue
+        k0 = a - room.start_frame
+        start = f.index(k0)
+        hold = max(0, (f.pad - f.lead) - k0)
+        lv = f"lut=c0='clip((val-{f.alpha[0]})*255/{f.alpha[1] - f.alpha[0]},0,255)'," if f.alpha else ""
+        inputs += ["-i", str(f.fgr), "-i", str(f.pha)]
+        trim = f"trim=start_frame={start}:end_frame={start + (b - a) - hold},setpts=PTS-STARTPTS"
+        pad = f",tpad=start={hold}:start_mode=clone" if hold else ""
+        delay = f",setpts=PTS+{(a - first)}/{scene.fps}/TB"
+        graph.append(f"[{i}:v]{trim}{pad},scale={w}:{h},format=rgb24[c{i}];[{i + 1}:v]{trim}{pad},format=gray,{lv}"
+                     f"scale={w}:{h}[a{i}];[c{i}][a{i}]alphamerge{delay}[p{i}]")
+        graph.append(f"{last}[p{i}]overlay=x={x}:y={y}:eof_action=pass[v{i}]")
+        last = f"[v{i}]"
+        i += 2
+    inputs += ["-i", str(tmp)]
+    graph.append(f"{last}[{i}:v]overlay=0:0,format=yuv420p[out]")
+    run = subprocess.run([ffmpeg_path(), "-hide_banner", "-nostdin", "-v", "error", "-y", *inputs, "-filter_complex",
+                          ";".join(graph), "-map", "[out]", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                          str(dest)], capture_output=True, timeout=1800)
+    tmp.unlink(missing_ok=True)
+    if run.returncode != 0:
+        raise RuntimeError(f"vídeo com guias: {run.stderr.decode('utf-8', 'replace')[-400:]}")
+    return dest
+
+
+def before_after(previous: Path, report: dict, folder: Path) -> list:
+    """Side by side of the frames present in both rounds (same frame numbers)."""
+    prev = json.loads(previous.read_text(encoding="utf-8"))
+    old = {f["frame"]: f for f in prev.get("frames", [])}
+    out = []
+    for f in report["frames"]:
+        o = old.get(f["frame"])
+        if not o or not Path(o["tile"]).is_file():
+            continue
+        a = draw.resize(media.read_image(Path(o["tile"])), draw.TILE_W, draw.TILE_H)
+        b = draw.resize(media.read_image(Path(f["tile"])), draw.TILE_W, draw.TILE_H)
+        p = draw.side_by_side(a, b, (f"antes ({prev.get('profile')}) quadro {f['frame']}",
+                                     f"depois ({report['profile']}) quadro {f['frame']}"),
+                              folder / f"{f['board']}-f{f['frame']:06d}.png")
+        out.append(str(p))
+    return out

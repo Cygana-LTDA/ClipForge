@@ -24,7 +24,10 @@ behavior, or production workflows.
   person cut out): pure-Python validators of the `clipforge.scene3d-*` contracts,
   the asset catalog (`scene3d/library/library.json`), the N0 geometric lint, the
   `bpy` builder (`scene3d/builder`, runs inside Blender), the render command
-  (`python -m scene3d.render`), the F0 measurements (`scene3d/bench`) and fixtures.
+  (`python -m scene3d.render`), the F0 measurements (`scene3d/bench`), the recording
+  sheet (`scene3d/sheet`), the filmed person (`scene3d/person`), the preview boards and
+  their automatic checks (`scene3d/boards`, `scene3d/checks`), the approval file
+  (`scene3d/approval`), the versioned pilot (`scene3d/pilots`) and fixtures.
 - `worker`: Python transcription worker and tests.
 - `skills`: versioned ClipForge workflows and supporting scripts.
 - `radar`: Content Radar research instructions, mode configuration, and package model.
@@ -105,11 +108,25 @@ Current contracts and versions:
   rig with the pillar since F3, optional `inset` and `pillarWidth`);
 - `clipforge.scene3d-render-input` v1 (input of the `bpy` builder: profile N1-N7
   with engine, samples and `--threads` fixed, Blender 5.2.6 and the builder version
-  pinned, resolved takes and rooms, catalog and assets with role and SHA-256);
+  pinned, resolved takes and rooms, catalog and assets with role and SHA-256; optional
+  and additive `people` since F2: the recorded person of each cast entry, whose
+  material enters the room's take hash only when it exists);
 - `clipforge.scene3d-render-result` v1 (manifest written by the render command next
   to the PNGs or the MP4: profile, versions, take hashes, pixel hash of each frame,
   one chunk per take with cache key and hash; optional `blenderSessions`, `flash` and,
   for the N2 animatic, `audio` since F3);
+- `clipforge.scene3d-approval` v1 (`scene3d/approval/`: local file
+  `<scene>.approval.json`, outside Git, append-only; each approval stores the user's
+  literal phrase, the date with offset, the level, the room and take, the room's
+  `takeHash` and the `editTake` (SHA-256 of the take in the `edit.json`); a change of
+  either hash drops it. N7 runs only with a piece approval (`piece`, N6) matching every
+  room. `authorizesPublication` is always false; fixtures in
+  `scene3d/fixtures/approval/`);
+- `clipforge.scene3d-person` v1 (internal to the render cache: manifest of the RGBA PNG
+  sequence of a recorded person, with the SHA-256 of every frame, checked by the
+  builder before loading);
+- `clipforge.scene3d-boards` v1 (report of one round of `python -m scene3d.boards`;
+  written only, `--before` reads it without validating);
 - `clipforge.scene3d-library` v1 (`scene3d/library/library.json`: asset catalog with
   license, source, author, URL and SHA-256, scale and size of each model, `tile` of
   each material, slots and a budget in 2k equivalents and triangles; CC0 only for now);
@@ -264,6 +281,28 @@ providers.
   engine's flash rule (`scene3d/lint/flash.py` keeps the same constants as
   `animation/src/lint/motion.ts`; a test compares them); the result goes to the
   manifest as a warning and never blocks the render.
+  The filmed person is never modelled: she is the vertical ad's RVM cut-out
+  (`matte.py`), bound to the cast entries through the ad's own `build.layer_plans`
+  (`scene3d/person/footage.py`), never through a copy of its rules; the render command
+  never runs the RVM (an `"auto"` layer without a cached matte means no recording).
+  `vertical-ad-edit` does not change. The layer mode renders the room without her but
+  with her shadow (a plane invisible to the camera that only casts shadow, cut by her
+  alpha, projected exactly onto the ad's layer rectangle; static camera only). The
+  card mode is the disposable F2 test: static camera and recording only
+  (`cast.card_needs_static_camera`, `cast.card_without_footage`, refused before the
+  queue); the moving-camera card is F4, pending the user's decision on the board.
+  The recording decides pixels of the room, so its material (matte SHA-256, frame
+  mapping, layer rectangle, plane) enters the take hash; without a recording the hash
+  stays the F1 one and the F1 cache stays valid, which is why F2 did not bump
+  `BUILDER_VERSION`. The builder hashes every PNG of her sequence against its manifest.
+  The automatic checks find the head and neck in her alpha, never by skin colour (wood
+  and amber light pass for skin in 3D), and measure the matte edge on `pha.mp4` at full
+  resolution. Record an approval (`python -m scene3d.approval record`) only from the
+  user's literal phrase: never invent, summarise or simulate one. Approving never
+  authorizes publication, and the approval file, recordings, mattes and pilot
+  workspaces stay outside Git. The pilot's narration draft comes from the user's voice
+  clone through the production narration pipeline, with provisional text; keep that
+  text out of the documentation.
 - Preserve cancellation, retry, and partial-file cleanup behavior.
 
 ## Validation
@@ -310,6 +349,7 @@ the profiles or the render command change:
 $env:CLIPFORGE_SCENE3D_E2E = "1"
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
+& .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 ```
 
 Add or update tests for behavior changes and regressions. Do not weaken an

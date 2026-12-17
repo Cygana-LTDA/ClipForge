@@ -1,0 +1,9 @@
+{
+ "issues": [
+  [
+   "error",
+   "approval.publication",
+   "/authorizesPublication"
+  ]
+ ]
+}

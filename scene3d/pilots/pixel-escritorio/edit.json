@@ -1,0 +1,63 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "Piloto Cenário 3D Pixel (dados fictícios; fala provisória, não aprovada)",
+  "brand": "pixel",
+  "language": "pt",
+  "fps": 30,
+  "sources": {
+    "CAM": {
+      "file": "brutos/leon-r1.mov"
+    },
+    "SALA": {
+      "file": "render/sala-rack-N6.mp4",
+      "tonemap": "off",
+      "kind": "screen"
+    }
+  },
+  "destinations": [
+    "reels",
+    "meta-ads",
+    "tiktok",
+    "shorts"
+  ],
+  "intro": {
+    "seconds": 0.5,
+    "videoLead": 0.0
+  },
+  "takes": [
+    {
+      "id": "R1",
+      "source": "CAM",
+      "start": 1.0,
+      "end": 12.0,
+      "zoom": 1.0,
+      "text": "Segunda-feira, nove da manhã.|Alguém *esbarra no rack…|e o escritório inteiro *para.|Na *Pixel, a rede fica organizada,|etiquetada e monitorada,|pra que isso não aconteça com você.",
+      "frame": {
+        "scale": 1.0,
+        "cropX": 0,
+        "cropY": 0
+      },
+      "picture": {
+        "source": "SALA",
+        "start": 0.0
+      },
+      "layers": [
+        {
+          "source": "CAM",
+          "matte": "auto"
+        }
+      ]
+    }
+  ],
+  "endCard": {
+    "seconds": 2.0
+  },
+  "captions": {
+    "maxWords": 3
+  },
+  "overlay": {
+    "timeline": "timeline.js"
+  },
+  "output": "artifacts/scene3d/pixel-escritorio/piloto.mp4"
+}

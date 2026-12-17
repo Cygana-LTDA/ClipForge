@@ -40,3 +40,5 @@ data/*
 # Voice references of the user (clone reference WAV and transcript): live here, never committed.
 /voices/*
 !/voices/README.md
+# Cenário 3D: aprovações do usuário (clipforge.scene3d-approval) são arquivos locais, nunca versionados
+*.approval.json

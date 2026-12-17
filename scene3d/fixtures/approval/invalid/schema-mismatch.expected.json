@@ -1,0 +1,9 @@
+{
+ "issues": [
+  [
+   "error",
+   "schema.mismatch",
+   "/schema"
+  ]
+ ]
+}

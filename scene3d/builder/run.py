@@ -82,7 +82,9 @@ def resolve_scene(data: dict):
     scene = res.resolved
     by_id = {r["id"]: r for r in data["rooms"]}
     for room in scene.rooms:
-        if by_id.get(room.id, {}).get("takeHash") != take_hash(scene, room, words):
+        # F2: the room's recorded people (input people[]) are part of its take hash
+        people = [p["material"] for p in data.get("people", []) if p["room"] == room.id]
+        if by_id.get(room.id, {}).get("takeHash") != take_hash(scene, room, words, people):
             raise Refused("input.take_hash_mismatch", f"o hash do take da sala {room.id!r} não bate com o documento "
                                                       "e os assets: refaça o input")
     rig = scene.data["camera"]["rig"]
@@ -94,6 +96,10 @@ def resolve_scene(data: dict):
                 raise Refused("cast.mode_not_available",
                               f"sala {room.id!r}: o modo {person['mode']!r} ainda não existe no construtor "
                               f"({impl.DEFERRED.get(('cast', person['mode']))})")
+            refusal = impl.cast_refusal(person["mode"], rig, any(
+                p["room"] == room.id and p["slot"] == person["slot"] for p in data.get("people", [])))
+            if refusal:
+                raise Refused(*refusal)
     return scene, library
 
 
@@ -147,6 +153,8 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     path = dolly.scene_paths(scene).get(room.id)
     if path is not None:
         ctx.apron_sides = pillar.apron_sides(cam, path, apron)
+    # F2: the recorded people of this room (builder/person.py reads them by cast slot)
+    ctx.people = {p["slot"]: p for p in data.get("people", []) if p["room"] == room.id}
 
     # surfaces: catalog materials (copied per surface inside kits.shell)
     loaded_mats: dict = {}

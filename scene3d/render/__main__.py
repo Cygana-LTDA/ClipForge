@@ -94,12 +94,23 @@ def main(argv=None) -> int:
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--timeout", type=float)
     ap.add_argument("--encoder", choices=("auto", "h264_amf", "libx264"), default="auto")
+    # F2: the person's matte when the edit's "auto" has none in the ad's cache, and the approval
+    # file the delivery (N7) checks (default <document>.approval.json)
+    ap.add_argument("--matte", action="append", metavar="TAKE=PASTA")
+    ap.add_argument("--approval", type=Path)
     args = ap.parse_args(argv)
+    from scene3d.person.footage import env_overrides
     from .pipeline import RenderError, Request, render
+    try:
+        matte = env_overrides(args.matte)
+    except ValueError as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 2
     req = Request(document=args.document, profile=args.profile, out_dir=args.out, frames=args.frames,
                   range_=args.range_, words=args.words, edit=args.edit, assets_root=args.assets_root,
                   queue=not args.no_queue, cache=not args.no_cache, timeout=args.timeout, encoder=args.encoder,
-                  log=lambda msg: print(msg, flush=True), takes=args.takes, audio=not args.no_audio)
+                  log=lambda msg: print(msg, flush=True), matte=matte, approval=args.approval,
+                  takes=args.takes, audio=not args.no_audio)
     try:
         manifest = render(req)
     except KeyboardInterrupt:

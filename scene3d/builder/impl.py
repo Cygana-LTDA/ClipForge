@@ -7,15 +7,7 @@ in DEFERRED with the phase that brings it (and keeps DEFERRED to exactly those).
 """
 from __future__ import annotations
 
-from . import camera, engines, kits, lights, looks, plan
-
-
-def cast_layer(ctx, person: dict) -> None:
-    """Layer mode (docs/modulo-cenario-3d.md, 7.5): the room renders WITHOUT the person, who is
-    composed later by the vertical ad as a matted layer. Nothing enters the room. The contact
-    shadow (a shadow-only card cut from the matte, F0 section 7) needs the RVM matte and comes
-    with the pilot (F2)."""
-    ctx.facts.setdefault("cast", []).append({"slot": person["slot"], "mode": "layer"})
+from . import camera, engines, kits, lights, looks, person, plan
 
 
 KITS = kits.KITS
@@ -25,11 +17,31 @@ LOOKS = looks.LOOKS
 LIGHT_PRESETS = lights.PRESETS
 EVENT_ACTIONS = (*plan.LIGHT_ACTIONS, *plan.FRAME_ACTIONS)
 ENGINES = engines.ENGINES
-CAST_MODES = {"layer": cast_layer}
+# Layer mode (docs/modulo-cenario-3d.md, 7.5): the room renders without the person, who is composed
+# later by the vertical ad as a matted layer; since F2 the room carries her shadow (a shadow-only
+# plane cut from her alpha) when the recording exists. Card mode: the person on a visible plane in
+# the room, only with the static camera (the disposable F2 test, choice 1 of section 3).
+CAST_MODES = {"layer": person.layer, "card": person.card}
+# Rigs each mode accepts today. The card with a moving camera is F4 (angle limit, occlusion by
+# the pillar); the render command and run.py refuse it before building anything.
+CAST_MODE_RIGS = {"layer": None, "card": person.CARD_RIGS}
 
-# Registry entries the validator knows but the builder does not build yet, with the phase. The
-# lateral dolly left this table in F3 (camera.dolly_lateral, pillar.py); the card mode passes the
-# validator (the lint plans it) and run.py refuses it before building anything.
-DEFERRED = {
-    ("cast", "card"): "F2 (teste descartável de cartão parado) e F4 (pessoa dentro da cena)",
-}
+# Registry entries the validator knows but the builder does not build yet, with the phase. Empty
+# since F3 built the lateral dolly (camera.dolly_lateral, pillar.py); a future rig or mode that the
+# validator accepts before the builder has it goes here.
+DEFERRED: dict = {}
+
+
+def cast_refusal(mode: str, rig: str, has_footage: bool) -> tuple[str, str] | None:
+    """(code, message) when a cast entry cannot be built with this rig or without its recording;
+    None when it can. Shared by run.py and the render command (scene3d/render/pipeline.py)."""
+    rigs = CAST_MODE_RIGS.get(mode)
+    if rigs is not None and rig not in rigs:
+        return ("cast.card_needs_static_camera",
+                f"o modo {mode!r} só existe com a câmera parada ({', '.join(rigs)}); com o rig {rig!r} ele "
+                "entra na F4 (pessoa dentro da cena)")
+    if mode == "card" and not has_footage:
+        return ("cast.card_without_footage",
+                "o cartão mostra a gravação recortada: falta o recorte do take (takes[].layers[].matte "
+                "pronto, ou --matte TAKE=pasta)")
+    return None

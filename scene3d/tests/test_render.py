@@ -161,10 +161,12 @@ def test_builder_output_is_checked(tmp_path, assets, monkeypatch):
 
 
 def test_card_mode_is_refused_before_the_queue(tmp_path, assets, monkeypatch):
+    # since F2 the card renders with the static camera, but only with the take's recording: the
+    # fixture edit has none, so the render stops before the queue (and before Blender)
     blender = _fake(monkeypatch)
     with pytest.raises(pipeline.RenderError) as e:
         pipeline.render(_req(assets, tmp_path, "N1", document=THREE, frames=[0]), blender)
-    assert e.value.code == "cast.mode_not_available"
+    assert e.value.code == "cast.card_without_footage"
 
 
 class _FakeLock:

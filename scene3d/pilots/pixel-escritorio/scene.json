@@ -1,0 +1,121 @@
+{
+ "schema": "clipforge.scene3d-document",
+ "version": 1,
+ "brand": "pixel",
+ "title": "Piloto Pixel: o escritório onde tudo quebra (F2, pessoa em camada)",
+ "frame": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "timing": {
+  "edit": "edit.json",
+  "takes": [
+   "R1"
+  ]
+ },
+ "look": {
+  "preset": "sala-servidor-fria",
+  "seed": 7,
+  "environment": "storeroom"
+ },
+ "camera": {
+  "rig": "static",
+  "height": 1.35,
+  "focal": 26,
+  "distance": 1.1
+ },
+ "rooms": [
+  {
+   "id": "rack",
+   "kit": "sala-servidor",
+   "size": [
+    3.6,
+    3.4,
+    2.8
+   ],
+   "take": "R1",
+   "surfaces": {
+    "floor": "concrete_floor_worn_001",
+    "walls": "painted_plaster_wall"
+   },
+   "props": [
+    {
+     "id": "estante",
+     "asset": "steel_frame_shelves_01",
+     "at": [
+      -1.2,
+      0.0,
+      -2.92
+     ]
+    },
+    {
+     "id": "mesa",
+     "asset": "metal_office_desk",
+     "at": [
+      0.62,
+      0.0,
+      -2.88
+     ]
+    },
+    {
+     "id": "quadro",
+     "asset": "power_box_01",
+     "at": [
+      0.35,
+      1.25,
+      -3.2
+     ]
+    }
+   ],
+   "lights": [
+    {
+     "preset": "teto-fluorescente",
+     "at": [
+      0.0,
+      2.74,
+      -1.7
+     ]
+    }
+   ],
+   "events": [
+    {
+     "at": {
+      "take": "R1",
+      "word": 5
+     },
+     "do": "flicker",
+     "target": "teto-fluorescente"
+    },
+    {
+     "at": {
+      "take": "R1",
+      "word": 12
+     },
+     "do": "off",
+     "target": "teto-fluorescente"
+    },
+    {
+     "at": {
+      "take": "R1",
+      "word": 14
+     },
+     "do": "on",
+     "target": "teto-fluorescente"
+    }
+   ],
+   "cast": [
+    {
+     "slot": "leon",
+     "take": "R1",
+     "mode": "layer",
+     "mark": [
+      0.1,
+      0.0,
+      -1.5
+     ]
+    }
+   ]
+  }
+ ]
+}
