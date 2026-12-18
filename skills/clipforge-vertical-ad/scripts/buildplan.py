@@ -31,7 +31,8 @@ from build_cache import file_stamp, write_json
 
 PLAN_FILE = "plan.json"
 PLAN_VERSION = 1
-ACTION = {"run": "roda", "reuse": "reaproveita", "redo": "refaz", "depends": "depende"}
+ACTION = {"run": "roda", "reuse": "reaproveita", "redo": "refaz", "depends": "depende",
+          "check": "confere no build"}   # check: a scene3d room, whose per-take cache only its render knows
 STATUS = {"shared": "cache compartilhado", "legacy": "cache antigo da pasta", "planned": "feito antes neste build",
           "whisper": "Whisper", "encode": "codificar", "extract": "extrair", "none": "sem fala",
           "reuse": "reaproveitado", "depends": "depende"}
@@ -333,6 +334,16 @@ class Plan:
             overlay_dir = work / "overlay"
         else:
             overlay_dep = "overlay (pasta ausente)"
+        # sources.<id>.kind "scene3d": build.ensure_scene3d asks the Cenário 3D render before base; only
+        # that render knows its per-take cache, so an existing room video is a «check», a missing one a
+        # render base depends on
+        scenes = build.scene3d_status(ed) if "base" in st else []
+        if scenes:
+            todo = [x for x in scenes if x["status"] == "render"]
+            out["scene3d"] = {"action": "redo" if todo else "check", "scenes": scenes,
+                              "why": "; ".join(f"{x['source']}: {x['why']}" for x in scenes)}
+            if todo and not site_dep:
+                site_dep = f"scene3d ({', '.join(x['source'] for x in todo)} a renderizar)"
         timing = build.load_timing(ed, timing_dir) if timing_dir is not None else None
         base = segments = frames = None
         if "base" in st and site_dep:

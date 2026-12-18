@@ -57,7 +57,7 @@ Os demais campos são iguais aos da v1. Exemplo real: `artifacts/vertical-ad/_re
 
 | Campo (v2) | Significado |
 |---|---|
-| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?, "kind"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. `kind` diz o que a fonte mostra: `camera` (o padrão), `screen` (captura de tela, site ou placa feita a partir deles) ou `site` (uma página que o build grava rolando, sem `file`; veja [Fonte site](#fonte-site-sourceskind-site)). O `review.py` mede a cor dos trechos de `screen` e de `site`, mas os deixa fora da mediana e dos alertas de pretos, brancos, saturação e branco (no resumo, a linha sai como «tela»); vale também para o trecho cuja `picture` vem de uma fonte de tela. `screen` não muda o render. Sem `kind`, a fonte é câmera, mesmo com `tonemap: "off"`: o review só sugere declarar `screen` quando uma fonte sem `kind`, com `tonemap: "off"`, estoura pretos ou brancos. `null` ou valor desconhecido é erro. |
+| `sources` | Obrigatório. `{"<id>": {"file", "tonemap"?, "kind"?}}`. Ids seguem `^[A-Za-z0-9_-]{1,32}$` e não podem se repetir. `file` é relativo ao `edit.json`. `tonemap` (`auto`/`on`/`off`) é opcional; o padrão é o `tonemap` do topo. `kind` diz o que a fonte mostra: `camera` (o padrão), `screen` (captura de tela, site ou placa feita a partir deles) `site` (uma página que o build grava rolando, sem `file`; veja [Fonte site](#fonte-site-sourceskind-site)) ou `scene3d` (uma sala do Cenário 3D que o build renderiza, sem `file`; veja [Fonte scene3d](#fonte-scene3d-sourceskind-scene3d)). O `review.py` mede a cor dos trechos de `screen`, `site` e `scene3d`, mas os deixa fora da mediana e dos alertas de pretos, brancos, saturação e branco (no resumo, a linha sai como «tela»); vale também para o trecho cuja `picture` vem de uma fonte de tela. `screen` não muda o render. Sem `kind`, a fonte é câmera, mesmo com `tonemap: "off"`: o review só sugere declarar `screen` quando uma fonte sem `kind`, com `tonemap: "off"`, estoura pretos ou brancos. `null` ou valor desconhecido é erro. |
 | `takes[].source` | Obrigatório. Id de uma fonte de `sources`. `start`/`end` são segundos **desse** bruto (sem deslocamento de concatenação). |
 | `takes[].frame` | Opcional. Sobrepõe campo a campo o `frame` global só neste trecho (`scale`, `cropX`, `cropY`, `face`). O zoom do trecho usa o `face` efetivo dele. |
 
@@ -321,6 +321,31 @@ Trecho sem página lança erro com a linha de `overlay.data` que falta. Mudou a 
 | `alpha` | Só com `matte`. `[lo, hi]`: níveis da máscara, alfa até `lo` some e a partir de `hi` fica opaco. Tira o encosto da cadeira semitransparente e o halo (120, 235 no react). |
 
 Valores desconhecidos, `null`, fora da faixa, `warmup` sem `"auto"`, `alpha` sem `matte` e camada com `picture.speed` (rampa) são erro no carregamento e no app. Com `picture.freeze`, a imagem do trecho congela e a camada continua andando. O `redact` vale para o quadro composto, então cobre também a camada. O primeiro trecho leva a camada no pré-roll do `intro.videoLead`; antes do início do arquivo, o primeiro quadro da camada fica parado. Mudar uma camada recodifica só a placa daquele trecho (e, com `--blocks`, só o bloco dele); o recorte automático é chaveado pelo conteúdo do bruto, pelo intervalo, pelo aquecimento e pelo modelo, então mover ou escalar a camada não recorta de novo. O recorte custa ~0,5 s por quadro na CPU: confira o layout com o `layout_test.py` antes do build inteiro. A conferência de legenda × rosto (`capface.py`, na prévia e no review) usa o alfa das camadas com `matte` como silhueta da pessoa, já com escala, posição e punch-in: a pele fica restrita a ela e o topo da cabeça vem do recorte. Lê só a pasta indicada ou o recorte que o build já deixou no cache; sem recorte pronto, segue pela pele, como antes, e nunca roda o RVM.
+
+## Fonte scene3d (`sources.<id>.kind: "scene3d"`)
+
+Uma sala do Cenário 3D (`scene3d/`, Skill [`clipforge-scene3d`](../../clipforge-scene3d/SKILL.md)) entra como fonte. O build chama `python -m scene3d.render` com o intervalo dos trechos que mostram a sala, antes da etapa `base` (e antes do render do `--range`), e usa o MP4 que sai dele:
+
+```json
+"sources": {
+  "CAM": {"file": "brutos/leon-r1.mov"},
+  "SALA": {"kind": "scene3d", "document": "cena/scene.json", "profile": "N6"}
+},
+"takes": [{"id": "R1", "source": "CAM", "start": 1.0, "end": 12.7, "text": "...",
+           "frame": {"scale": 1.0, "cropX": 0, "cropY": 0},
+           "picture": {"source": "SALA", "start": 0.0},
+           "layers": [{"source": "CAM", "matte": "auto"}]}]
+```
+
+- **Campos.** Só `kind`, `document` e `profile`. `document` é o caminho de um `clipforge.scene3d-document` (`.json`) relativo ao `edit.json`. `profile` é um dos perfis de intervalo que dão a sala inteira em vídeo: `N2` (animatic), `N6` (rascunho em 540×960, que a normalização da fonte leva a 1080 de largura) ou `N7` (entrega em 1080×1920, que só roda com a aprovação da peça pelo usuário, `scene3d/approval`). Campo desconhecido, `file`, `tonemap`, outro perfil (o N5 é um trecho de até 60 quadros) e `null` são erros, no Core e na Skill. O vídeo é SDR BT.709, com `tonemap` `off`.
+- **Uso.** A sala não tem som nem fala: o trecho fica na fonte de quem fala e mostra a sala por `takes[].picture` (erro `scene3d_take_source` no Core). A pessoa entra como `takes[].layers` com `matte`, como na F2. Um trecho que a cena cobre (`timing.takes` do documento) mostra o próprio lugar na cena, em tempo real: `picture.start` é o início dele na cena (o primeiro trecho coberto começa em 0), com no máximo 1 quadro de diferença, e `freeze` e `speed` ali são recusados, porque os eventos da sala seguem as palavras do trecho. Um trecho fora da cena (um gancho, por exemplo) pode mostrar qualquer parte dela. `python -m scene3d.author attach` escreve a fonte, o `picture` e o `frame` cheio (`scale` 1, sem corte).
+- **Tempo.** A cena é sempre medida por **este** edit (`--edit`) e pelo `words.json` da versão principal, que vêm da transcrição: a autoridade de tempo. O build valida o documento contra o edit (o validador puro do Cenário 3D) e para com os códigos dele se não bater. O vídeo da fonte começa no quadro 0 da cena e vai até o último quadro que os trechos mostram.
+- **Cache.** O Cenário 3D guarda um pedaço por take (hash do take, perfil e versões): pedir o render de novo a cada build é barato quando nada mudou, e mudar uma sala refaz só o take dela. O vídeo da fonte fica em `<cache de mídia>/scene3d/<hash>.mp4`, nomeado pelo documento, pelo edit e pelo perfil, e só é trocado quando o SHA-256 do render muda (assim a placa e o recibo da `base` ficam iguais). Ao lado ficam `<hash>.render.json` (o manifesto do render) e a pasta do render.
+- **Recorte e sombra.** Um `matte: "auto"` de um trecho coberto é recortado antes do render da sala, porque a sala projeta a sombra da pessoa a partir desse alfa: sem isso, o primeiro build sairia sem a sombra e o segundo com ela.
+- **Fila.** O render da sala entra na fila da máquina com os tipos do Blender (`blender-preview` no N2 e no N6, `blender-cycles` no N7). O build pede a sala uma vez por execução, antes da primeira etapa de render, quando ainda não segura vaga nem assento da fila: assim a vez do Blender nunca espera atrás do próprio build. Os ganchos usam o mesmo vídeo.
+- **Saída do processo.** Não é confiável: o manifesto precisa nomear o perfil e o intervalo pedidos, o SHA-256 precisa bater com o arquivo e o ffprobe precisa contar os quadros. Código 2 do render é entrada inválida, 1 é falha de render e 130 é cancelamento (os parciais já foram apagados).
+- **Plano.** `build.py --plan` mostra a sala como «confere no build» quando o vídeo existe (só o render do Cenário 3D sabe se o cache dele ainda vale) e faz a `base` depender dela quando falta.
+- **Revisão.** Os trechos que mostram a sala ficam fora da mediana de cor, como tela: a luz da sala é uma escolha de visual, e a exposição dela é conferida pelas checagens do próprio Cenário 3D.
 
 ## Âncoras de tempo
 

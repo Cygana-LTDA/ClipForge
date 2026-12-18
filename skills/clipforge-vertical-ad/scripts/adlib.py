@@ -270,8 +270,12 @@ TONEMAPS = ("auto", "on", "off")
 # screen takes out of the colour median and of the clipping/saturation/white warnings (a dark
 # site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen. "site" is a
 # page the build records scrolling with renderer/site.cjs (validate_site_source): a screen too.
-SOURCE_KINDS = ("camera", "screen", "site")
-SCREEN_KINDS = ("screen", "site")
+# "scene3d" (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7) is a room the build renders with
+# `python -m scene3d.render` (validate_scene3d_source, build.ensure_scene3d). It counts as a screen
+# like the F2 pilot's hand-declared room video: a dark server room is a look, not a badly exposed
+# shot, and its exposure is checked by the Cenário 3D's own checks (scene3d/checks/image.py).
+SOURCE_KINDS = ("camera", "screen", "site", "scene3d")
+SCREEN_KINDS = ("screen", "site", "scene3d")
 DEFAULT_SOURCE_KIND = "camera"
 # Defaults of the base plate when `frame` omits a field. They predate v2 (build.py v1 used
 # fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
@@ -287,12 +291,16 @@ class Source:
     file: str
     path: Path
     tonemap: str
-    # "camera" | "screen" | "site" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too).
+    # "camera" | "screen" | "site" | "scene3d" (SOURCE_KINDS); kind_declared is False when the edit omits it (v1 too).
     # A "site" is a page build.py records scrolling with renderer/site.cjs (validate_site_source):
     # `site` holds its spec, `path` the cached video (site_video_path) and `file` the url.
     kind: str = DEFAULT_SOURCE_KIND
     kind_declared: bool = False
     site: dict | None = None
+    # A "scene3d" source (validate_scene3d_source): {"document": resolved Path of the
+    # clipforge.scene3d-document, "profile": "N2" | "N6" | "N7"}; `file` is the document as written and
+    # `path` the room video the build renders into the media cache (scene3d_video_path).
+    scene3d: dict | None = None
 
 
 TAKE_AUDIO = ("voice", "ambient", "mute")
@@ -775,7 +783,48 @@ def site_video_path(spec: dict) -> Path:
     return media_cache.root() / "site" / f"{key}.mp4"
 
 
-def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
+# sources.<id>.kind "scene3d" (SOURCE_KINDS; F5 of the Cenário 3D, references/edit-json.md «Fonte scene3d»).
+# Only the range profiles of the preview ladder that give the whole room as a video: N2 animatic, N6 draft
+# and N7 delivery (the N7 render refuses to run without the user's piece approval, scene3d/approval). N5 is
+# a 1-2 s segment of at most 60 frames and cannot cover a take; the frame profiles (N1, N3, N4) are PNGs.
+SCENE3D_KEYS = ("kind", "document", "profile")
+SCENE3D_PROFILES = ("N2", "N6", "N7")
+
+
+def validate_scene3d_source(sid: str, s: dict, ed_dir: Path) -> dict:
+    """sources.<id> with "kind": "scene3d": the scene document (a .json path relative to edit.json) and
+    the render profile. The document itself is validated by scene3d when the build renders it (the
+    vertical ad never imports scene3d at load time); here only the shape. Returns
+    {"document": resolved Path, "profile"}."""
+    where = f"edit.json sources.{sid}"
+    unknown = sorted(set(s) - set(SCENE3D_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)} for a scene3d source "
+                         f"(allowed: {', '.join(SCENE3D_KEYS)}; the video is rendered by the build, there is no `file`)")
+    doc = s.get("document")
+    if not isinstance(doc, str) or not doc.strip():
+        raise ValueError(f"{where}.document must be the path of the scene document (.json) relative to edit.json")
+    if "://" in doc or not doc.strip().lower().endswith(".json"):
+        raise ValueError(f"{where}.document must be a path to a .json file (the clipforge.scene3d-document)")
+    prof = s.get("profile")
+    if prof not in SCENE3D_PROFILES:
+        raise ValueError(f"{where}.profile must be one of {', '.join(SCENE3D_PROFILES)}, got {prof!r}")
+    q = Path(doc.strip())
+    return {"document": (q if q.is_absolute() else ed_dir / q).resolve(), "profile": prof}
+
+
+def scene3d_video_path(document: Path, edit: Path, profile: str) -> Path:
+    """Where the build keeps the room video of a scene3d source: the shared media cache, named by the
+    document, the edit that times it and the profile. The pixels are decided by the Cenário 3D's own
+    per-take cache (scene3d/render), which the build asks on every run; this file is only its latest
+    result, replaced when the render's SHA-256 changes (build.ensure_scene3d)."""
+    import media_cache
+    key = hashlib.sha256(json.dumps({"document": str(Path(document).resolve()), "edit": str(Path(edit).resolve()),
+                                     "profile": profile}, sort_keys=True).encode("utf-8")).hexdigest()[:20]
+    return media_cache.root() / "scene3d" / f"{key}.mp4"
+
+
+def _load_sources(d: dict, ed_dir: Path, dups: dict, edit_path: Path | None = None) -> dict:
     """v2 `sources`: {"<id>": {"file": "...", "tonemap": "auto|on|off"?, "kind": "camera|screen"?}}.
     Validated, never repaired.
     File existence is not checked here (the app lists missing files; the build stages fail on use)."""
@@ -799,6 +848,12 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict) -> dict:
         if kind == "site":
             spec = validate_site_source(sid, s, ed_dir)
             out[sid] = Source(sid, spec["url"], site_video_path(spec), "off", kind="site", kind_declared=True, site=spec)
+            continue
+        if kind == "scene3d":
+            sc = validate_scene3d_source(sid, s, ed_dir)
+            video = scene3d_video_path(sc["document"], edit_path or ed_dir / "edit.json", sc["profile"])
+            # the render is SDR BT.709 (scene3d/render/encode.py): never tonemapped
+            out[sid] = Source(sid, s["document"].strip(), video, "off", kind="scene3d", kind_declared=True, scene3d=sc)
             continue
         unknown = sorted(set(s) - {"file", "tonemap", "kind"})
         if unknown:
@@ -1216,7 +1271,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
                                              d.get("tonemap", "auto"))
         global_frame = d.get("frame") or {}
     else:
-        sources = _load_sources(d, path.parent, dups)
+        sources = _load_sources(d, path.parent, dups, path)
         global_frame = validate_frame(d.get("frame", {}), "edit.json frame")
     fps = int(d.get("fps", 30))
     intro = float(d["intro"]["seconds"])
@@ -1256,6 +1311,10 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             if sources[sid].kind == "site":
                 raise ValueError(f"take {k.id}: source {sid!r} is a site (no sound, no words); keep the take on the "
                                  f"presenter's source and show the site with \"picture\": {{\"source\": \"{sid}\", \"start\": ...}}")
+            if sources[sid].kind == "scene3d":
+                raise ValueError(f"take {k.id}: source {sid!r} is a scene3d room (no sound, no words); keep the take "
+                                 f"on the presenter's source and show the room with \"picture\": {{\"source\": \"{sid}\", "
+                                 f"\"start\": <seconds of the room in the scene>}}")
             k.source = sid
             if "frame" in t:
                 k.frame_override = validate_frame(t["frame"], f"take {k.id} frame")

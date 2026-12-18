@@ -27,7 +27,8 @@ behavior, or production workflows.
   (`python -m scene3d.render`), the F0 measurements (`scene3d/bench`), the recording
   sheet (`scene3d/sheet`), the filmed person (`scene3d/person`), the preview boards and
   their automatic checks (`scene3d/boards`, `scene3d/checks`), the approval file
-  (`scene3d/approval`), the versioned pilot (`scene3d/pilots`) and fixtures.
+  (`scene3d/approval`), the authoring commands of the Skill `clipforge-scene3d`
+  (`python -m scene3d.author`, F5), the versioned pilot (`scene3d/pilots`) and fixtures.
 - `worker`: Python transcription worker and tests.
 - `skills`: versioned ClipForge workflows and supporting scripts.
 - `radar`: Content Radar research instructions, mode configuration, and package model.
@@ -84,7 +85,9 @@ Current contracts and versions:
 - `clipforge.timeline-document` v1;
 - `clipforge.publication-package` v1;
 - `clipforge.vertical-ad-edit` v2, with v1 read compatibility (local file of
-  the `clipforge-vertical-ad` Skill);
+  the `clipforge-vertical-ad` Skill); `sources.<id>.kind` `scene3d` (a Cenário 3D room
+  the build renders with `python -m scene3d.render`, `document` + `profile` N2/N6/N7) is
+  additive inside v2 since F5, like `site`;
 - `clipforge.vertical-ad-ingest` v1 (`ingest.py` of the `clipforge-vertical-ad` Skill);
 - `clipforge.speaker-map` v1, with legacy v0 (no `schema`) read compatibility;
 - `clipforge.listening-queue` v1;
@@ -155,6 +158,7 @@ Current contracts and versions:
   with its `lint.json` result (layout lint, validated by the Core's
   `AnimationLint.ParseResult`);
 - editorial editing Skill v1.14.0;
+- Cenário 3D authoring Skill `clipforge-scene3d` v1.0.0 (F5);
 - editorial rubric v1.0.0.
 
 Do not change a contract without updating all affected parsers, validation,
@@ -309,6 +313,14 @@ providers.
   workspaces stay outside Git. The pilot's narration draft comes from the user's voice
   clone through the production narration pipeline, with provisional text; keep that
   text out of the documentation.
+  The vertical ad's `scene3d` source (F5) renders through the same command: `build.py`
+  asks it once per run, before its first render turn (a turn or a queue seat held by the
+  build would make Blender's turn wait behind the build itself), times the scene by the
+  edit that shows it and its `words.json`, makes the `"auto"` mattes of the covered takes
+  first (the room's shadow comes from them) and checks the manifest, SHA-256 and frame
+  count before using the video. The scene document is written only through
+  `python -m scene3d.author` (validated before every write, previous content kept in
+  `revisoes/`); the user never edits it by hand.
 - Preserve cancellation, retry, and partial-file cleanup behavior.
 
 ## Validation
@@ -357,6 +369,7 @@ $env:CLIPFORGE_SCENE3D_E2E = "1"
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
+& .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
 ```
 
 Add or update tests for behavior changes and regressions. Do not weaken an

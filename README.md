@@ -214,6 +214,35 @@ Os validadores C# e TypeScript usam as mesmas fixtures de
 ponta a ponta da API, que renderiza de verdade, só roda com
 `CLIPFORGE_ANIMATION_E2E=1`.
 
+## Cenário 3D
+
+Salas 3D montadas por código no Blender 5.2.6, com a pessoa filmada recortada
+por cima, para o anúncio vertical. O plano está em `docs/modulo-cenario-3d.md`,
+os contratos em `docs/index.html` e os comandos em `scene3d/README.md`. Render e
+prévias só rodam no desktop com a RX 9060 XT; o Blender e os assets CC0 ficam
+em `%USERPROFILE%\.cache\clipforge\` e só são baixados por comando explícito.
+
+A Skill `skills/clipforge-scene3d/SKILL.md` conduz a peça do roteiro aprovado
+ao anúncio. O documento de cena é escrito só pelos comandos de autoria, que
+validam antes de gravar e guardam as revisões em `revisoes/`:
+
+```powershell
+& .venv/Scripts/python.exe -m scene3d.author new --edit edit.json --out cena/scene.json `
+    --brand pixel --look sala-servidor-fria --room rack:sala-servidor:R1 --cast R1=leon
+& .venv/Scripts/python.exe -m scene3d.author event --document cena/scene.json --room rack `
+    --do flicker --target teto-fluorescente --word esbarra
+& .venv/Scripts/python.exe -m scene3d.boards --document cena/scene.json --words <work>/words.json `
+    --profile N1 --out pranchas
+& .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
+& .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
+```
+
+O `attach` declara a sala como fonte `scene3d` do `edit.json`; o build do
+anúncio renderiza a sala pela fila da máquina e reaproveita o cache por take do
+Cenário 3D. A entrega (perfil `N7`) só roda com a aprovação da peça pelo
+usuário, registrada com a frase literal dele (`python -m scene3d.approval
+record`). Aprovar não autoriza publicar.
+
 ## Configuração
 
 A configuração principal fica em
@@ -296,6 +325,7 @@ Pop-Location
 
 & .venv/Scripts/python.exe -m pytest worker/tests
 & .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
+& .venv/Scripts/python.exe -m pytest scene3d
 ```
 
 Os testes do núcleo cobrem leitura de snapshots, índices globais, contrato de

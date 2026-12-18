@@ -16,6 +16,7 @@ com a RX 9060 XT.
 | `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo; o N2 leva o áudio dos takes e toda saída em MP4 passa pela regra de flash. |
 | `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal), caminho do deslize e cobertura da pilastra (`dolly.py`), regra de flash portada do motor de animação (`flash.py`) e lint geométrico N0 em todos os quadros. |
 | `preview/` | Escolha determinística dos quadros das pranchas, com o motivo de cada quadro. |
+| `author/` | Comandos de autoria da Skill `clipforge-scene3d` (F5): `new`, `event`, `set`, `diff`, `revisions` e `attach`, com validação antes de gravar, revisões em `revisoes/` e salas iniciais dos kits (`starters.py`). |
 | `fixtures/` | Documentos e inputs válidos e inválidos (um por regra), `edit.json` e `words.json` fictícios, catálogo de teste e casos das pranchas. Veja `fixtures/README.md`. |
 | `tests/` | pytest. O render real fica atrás de `CLIPFORGE_SCENE3D_E2E=1`. |
 
@@ -56,11 +57,21 @@ com a RX 9060 XT.
 # piloto inteiro fora do Git (pessoa sintética; --audio/--transcript para uma voz real)
 & .venv/Scripts/python.exe -m scene3d.person.pilot --out <pasta>
 
+# F5: o documento pela Skill (nunca à mão) e a sala no anúncio pela fonte scene3d
+& .venv/Scripts/python.exe -m scene3d.author new --edit edit.json --out cena/scene.json --brand pixel `
+    --look sala-servidor-fria --room rack:sala-servidor:R1 --cast R1=leon
+& .venv/Scripts/python.exe -m scene3d.author event --document cena/scene.json --room rack --do flicker `
+    --target teto-fluorescente --word esbarra
+& .venv/Scripts/python.exe -m scene3d.author set --document cena/scene.json --room rack --path props/mesa/at --value "[0.7, 0, -2.88]"
+& .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
+& .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
+
 & .venv/Scripts/python.exe -m pytest scene3d
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
 ```
 
 O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):

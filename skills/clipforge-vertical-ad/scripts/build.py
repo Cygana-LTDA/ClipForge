@@ -72,6 +72,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -716,6 +717,211 @@ def site_status(ed: adlib.Edit) -> list[dict]:
             item["why"] = "arquivo local da página mudou"
         else:
             item["status"], item["why"] = "reuse", "spec, duração e arquivos conferem"
+    return out
+
+
+# ------------------------------------------------------------------ scene3d sources
+
+# sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7; references/edit-json.md
+# «Fonte scene3d»): a room the build renders with `python -m scene3d.render` before the stages that read
+# the picture (base and the --range render). The source video starts at frame 0 of the scene (the start of
+# its first covered take) and runs to the last frame a take shows, so picture.start keeps its meaning of
+# "seconds of the source". The Cenário 3D renders and caches one chunk per take (take hash + profile +
+# versions): asking it again on every build is cheap when nothing changed, and a changed room re-renders
+# only its own take. The scene is always timed by THIS edit (--edit) and its words.json: the edit's word
+# indexes are the temporal authority (docs/modulo-cenario-3d.md, section 5).
+SCENE3D_RESULT_SCHEMA = "clipforge.scene3d-render-result"
+
+
+def scene3d_uses(ed: adlib.Edit, sid: str) -> bool:
+    return any(k.video_source == sid or any(ly["source"] == sid for ly in k.layers or []) for k in ed.takes)
+
+
+def _scene3d_lib():
+    """The Cenário 3D's pure-Python validator (repository root `scene3d/`), imported only when an edit
+    has a scene3d source: edits without one never load it."""
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from scene3d.validate.document import validate_file
+    from scene3d.validate.edit import load_edit as load_scene_edit
+    return validate_file, load_scene_edit
+
+
+def resolve_scene3d(ed: adlib.Edit, sid: str):
+    """The scene of source `sid` validated against THIS edit (the time authority). Raises ValueError with
+    the validator's issues; returns scene3d's ResolvedScene."""
+    validate_file, load_scene_edit = _scene3d_lib()
+    s = ed.sources[sid]
+    doc = s.scene3d["document"]
+    if not doc.is_file():
+        raise FileNotFoundError(f"sources.{sid}.document: {doc} not found")
+    res = validate_file(doc, edit=load_scene_edit(ed.path))
+    if not res.valid:
+        lines = "; ".join(i.line() for i in res.issues if i.severity == "error")
+        raise ValueError(f"sources.{sid}: o documento de cena {doc} é inválido contra este edit: {lines}")
+    return res.resolved
+
+
+def scene3d_frames(ed: adlib.Edit, sid: str, scene) -> int:
+    """End frame (exclusive) of the scene the takes show, checked against the scene. A take the scene
+    covers (timing.takes) must show its own place in the scene, in real time: its words drive the room's
+    events, so picture.start is the take's start in the scene (scene3d.author attach writes it) and a
+    freeze or a speed ramp there is refused. Other takes may show any part of the scene."""
+    fps = ed.fps
+    starts = {k.id: k.start_frame - scene.scene_start_frame for k in scene.edit.takes if k.id in scene.covered_takes}
+    end = 0
+    for i, k in enumerate(ed.takes):
+        if k.video_source == sid:
+            first = int(round(k.video_start * fps))
+            if k.id in starts:
+                if k.video_freeze or k.video_ramp:
+                    raise ValueError(f"take {k.id}: picture.freeze/speed on scene3d source {sid}: the take is in the "
+                                     "scene, whose room follows its words in real time")
+                if abs(first - starts[k.id]) > 1:
+                    raise ValueError(f"take {k.id}: picture.start {k.video_start:.3f} s, but take {k.id} starts at "
+                                     f"{starts[k.id] / fps:.3f} s of scene {sid} (frame {starts[k.id]}); "
+                                     "write the take's place in the scene (scene3d.author attach)")
+            if i == 0 and k.video_start < ed.lead - 1e-9:
+                raise ValueError(f"take {k.id}: the intro videoLead ({ed.lead} s) would start before frame 0 of scene {sid}")
+            if k.video_freeze:
+                e = first + 1
+            elif k.video_ramp:
+                e = int(math.ceil(k.video_ramp["end"] * fps - 1e-6))
+            else:
+                e = first + k.frames
+            end = max(end, e)
+        for ly in k.layers or []:
+            if ly["source"] == sid:
+                end = max(end, int(round(ly["start"] * fps)) + k.frames)
+    if end > scene.total_frames:
+        raise ValueError(f"sources.{sid}: the takes show the scene up to frame {end}, but it has {scene.total_frames} "
+                         f"({scene.total_frames / fps:.2f} s)")
+    return end
+
+
+def scene3d_render_dir(s: adlib.Source) -> Path:
+    return s.path.with_name(s.path.stem)
+
+
+def scene3d_command(ed: adlib.Edit, sid: str, end: int, words: Path | None) -> list[str]:
+    s = ed.sources[sid]
+    cmd = [sys.executable, "-m", "scene3d.render", "--document", str(s.scene3d["document"]),
+           "--profile", s.scene3d["profile"], "--range", f"0:{end}", "--edit", str(ed.path),
+           "--out", str(scene3d_render_dir(s))]
+    if words is not None:
+        cmd += ["--words", str(words)]
+    return cmd
+
+
+def _scene3d_auto_mattes(ed: adlib.Edit, sid: str, scene) -> None:
+    """An "auto" layer matte (matte.py, the shared cache base uses) of a take the scene covers is made
+    before the room renders: the room casts the person's shadow from that alpha (scene3d/person), so
+    without it the first build would render the room without the shadow and the next one with it."""
+    lead = int(round(ed.lead * ed.fps))
+    for i, k in enumerate(ed.takes):
+        if k.video_source != sid or k.id not in scene.covered_takes or not k.layers:
+            continue
+        lf = lead if i == 0 else 0
+        for plan in layer_plans(ed, k, k.frames + lf, lf):
+            if plan.matte == "auto":
+                adlib.log(f"take {k.id}: recorte automático antes do render da sala {sid}")
+                plan.resolve()
+
+
+def _run_scene3d(cmd: list[str], env: dict) -> None:
+    """Runs the Cenário 3D render, logging its lines (a room can take minutes). Its exit codes: 0 ok,
+    1 render failed, 2 invalid input, 130 cancelled (its partial files are already removed).
+
+    The child writes UTF-8 (PYTHONIOENCODING), and each line is re-encoded to this process's own stdout
+    encoding with replacement before logging: when the build's stdout is a pipe on Windows it is cp1252,
+    and one character it cannot encode (an arrow, a U+FFFD) would otherwise abort the build mid-render."""
+    env = {**env, "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.Popen(cmd, cwd=str(REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace")
+    out_enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+    tail: list[str] = []
+    try:
+        for line in proc.stdout:
+            line = line.rstrip().encode(out_enc, errors="replace").decode(out_enc, errors="replace")
+            tail = (tail + [line])[-20:]
+            adlib.log(f"  scene3d: {line}")
+        code = proc.wait()
+    except KeyboardInterrupt:
+        proc.terminate()
+        proc.wait()
+        raise
+    if code != 0:
+        raise RuntimeError(f"scene3d render failed ({code}): " + " | ".join(tail[-6:]))
+
+
+def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
+    """Renders every scene3d source the takes show (scene3d.render, through the machine's render queue
+    and the Cenário 3D cache) and leaves its video at the source's path (adlib.scene3d_video_path).
+
+    Called once per build, with the MAIN edit and its words.json, before the first render stage: the
+    build holds no render turn or queue seat then, so the render's own turns cannot wait behind this
+    build (a seat held between two render stages would block a younger long job: BuildTurns). Hooks
+    reuse the same video. The render's output is untrusted process output: its manifest must name this
+    profile and range, its SHA-256 must match the file and ffprobe must count the frames."""
+    done = []
+    for sid, s in ed.sources.items():
+        if s.kind != "scene3d" or not scene3d_uses(ed, sid):
+            continue
+        scene = resolve_scene3d(ed, sid)
+        end = scene3d_frames(ed, sid, scene)
+        _scene3d_auto_mattes(ed, sid, scene)
+        cmd = scene3d_command(ed, sid, end, words if words is not None and words.is_file() else None)
+        adlib.log(f"source {sid}: cena {s.scene3d['document'].name}, perfil {s.scene3d['profile']}, quadros 0-{end}")
+        env = {**os.environ, media_cache.ENV: str(media_cache.root())}
+        _run_scene3d(cmd, env)
+        stem = f"{s.scene3d['document'].stem}-{s.scene3d['profile']}" + ("" if end == scene.total_frames else f"-0-{end}")
+        mp4 = scene3d_render_dir(s) / f"{stem}.mp4"
+        try:
+            manifest = json.loads(mp4.with_suffix(".json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise RuntimeError(f"sources.{sid}: scene3d manifest unreadable next to {mp4}: {e}") from None
+        prof = manifest.get("profile") or {}
+        if (manifest.get("schema") != SCENE3D_RESULT_SCHEMA or prof.get("id") != s.scene3d["profile"]
+                or prof.get("range") != [0, end] or Path(str(manifest.get("mp4"))).resolve() != mp4.resolve()):
+            raise RuntimeError(f"sources.{sid}: the scene3d manifest {mp4.with_suffix('.json')} does not describe "
+                               f"profile {s.scene3d['profile']} frames 0-{end}")
+        digest = hashlib.sha256(mp4.read_bytes()).hexdigest()
+        if digest != manifest.get("sha256"):
+            raise RuntimeError(f"sources.{sid}: {mp4} does not match the SHA-256 of its manifest")
+        frames = count_frames(mp4)
+        if frames != end:
+            raise RuntimeError(f"sources.{sid}: {mp4} has {frames} frames, expected {end}")
+        current = hashlib.sha256(s.path.read_bytes()).hexdigest() if s.path.is_file() else None
+        if current != digest:
+            # replaced only when the pixels changed, so an unchanged room keeps the base receipt's stamp
+            s.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = media_cache.temp_for(s.path)
+            try:
+                shutil.copyfile(mp4, tmp)
+                os.replace(tmp, s.path)
+            finally:
+                tmp.unlink(missing_ok=True)
+        write_json(s.path.with_suffix(".render.json"), {**manifest, "source": sid, "edit": str(ed.path)})
+        rendered = [c.get("take") or c.get("room") for c in manifest.get("chunks", []) if not c.get("cached")]
+        adlib.log(f"source {sid}: sala -> {s.path} ({'refeitos: ' + ', '.join(rendered) if rendered else 'tudo do cache'}"
+                  f"{'' if current != digest else ', vídeo igual ao anterior'})")
+        done.append({"source": sid, "frames": end, "sha256": digest, "rendered": rendered})
+    return done
+
+
+def scene3d_status(ed: adlib.Edit) -> list[dict]:
+    """build.py --plan: what the build would do for each scene3d source, without rendering. Only the
+    Cenário 3D's render knows whether its per-take cache still holds every chunk, so a source whose
+    video exists is reported as «check» (the render is asked again and reuses its cache)."""
+    out = []
+    for sid, s in ed.sources.items():
+        if s.kind != "scene3d" or not scene3d_uses(ed, sid):
+            continue
+        if not s.path.is_file():
+            out.append({"source": sid, "status": "render", "file": str(s.path), "why": "sala ainda não renderizada"})
+        else:
+            out.append({"source": sid, "status": "check", "file": str(s.path),
+                        "why": "o render do Cenário 3D confere o cache por take (só refaz o take que mudou)"})
     return out
 
 
@@ -2656,6 +2862,16 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
     # historical signatures (tests replace stage_base with a 3-argument stand-in).
     block_mode = {"blocks": True} if getattr(args, "blocks", False) else {}
     compose_cache = {"cache": cache} if block_mode else {}
+    # sources.<id>.kind "scene3d": rendered once per run, with the main edit and its words.json, right
+    # before the first stage that reads the picture (ensure_scene3d says why it must precede every
+    # render turn of the build); hooks show the same room video.
+    scenes = {"done": not any(s.kind == "scene3d" for s in main_ed.sources.values())}
+
+    def scenes_ready() -> None:
+        if not scenes["done"]:
+            scenes["done"] = True
+            ensure_scene3d(main_ed, root / "words.json")
+
     for v in versions:
         ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
         work = root if v == "main" else root / "hooks" / v
@@ -2677,6 +2893,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                  "audio": lambda: audio_with_reuse(ed, work, cache)}[st]()
                 turns.end()
             if RENDER_STAGES.intersection(stages):
+                scenes_ready()
                 adlib.log(f"--- range {preview_range}{label}")
                 turns.begin(f"range {preview_range}{label}", render=True)
                 started = time.perf_counter()
@@ -2685,6 +2902,8 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 adlib.log(f"range{label}: {time.perf_counter() - started:.2f} s")
             continue
         for st in stages:
+            if st == "base":
+                scenes_ready()
             adlib.log(f"--- {st}{label}")
             turns.begin(f"{st}{label}", render=st in RENDER_STAGES)
             receipt_before = file_stamp(work / ".build-cache" / f"{st}.json")

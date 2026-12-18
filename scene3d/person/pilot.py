@@ -3,7 +3,7 @@
 boards, the N6 draft and the ad assembled over it (docs/modulo-cenario-3d.md, 7.9 and 9).
 
     python -m scene3d.person.pilot --out PASTA [--audio VOZ.wav --transcript transcript.json]
-                                   [--levels N1,N3,N4] [--no-n6] [--no-ad]
+                                   [--levels N1,N3,N4] [--no-n6] [--no-ad] [--prepare-only]
 
 - The picture of the person is always the synthetic one (scene3d/person/synthetic.py) until a real
   recording made with the sheet exists.
@@ -14,6 +14,9 @@ boards, the N6 draft and the ad assembled over it (docs/modulo-cenario-3d.md, 7.
   (events anchored to words, words.json, N2/N6) and of the ad come from that transcript (the time
   authority; never from the script text), and the ad's own words cache is filled with it, so the
   ad does not transcribe again with another model.
+
+--prepare-only writes the workspace and stops (the Skill clipforge-scene3d then writes its own scene
+document with scene3d.author and climbs the ladder itself).
 
 Everything is written under PASTA (the workspace edit.json, scene.json, words.json, the recording,
 the renders and the ad); the versioned pilot keeps its fictitious edit. The audio is only read.
@@ -145,11 +148,15 @@ def main(argv=None) -> int:
     ap.add_argument("--levels", default="N1,N3,N4")
     ap.add_argument("--no-n6", action="store_true")
     ap.add_argument("--no-ad", action="store_true")
+    ap.add_argument("--prepare-only", action="store_true")
     a = ap.parse_args(argv)
     if bool(a.audio) != bool(a.transcript):
         print("erro: --audio e --transcript andam juntos (a transcrição é a autoridade de tempo da voz)", file=sys.stderr)
         return 2
     info = prepare(a.out, audio=a.audio, transcript=a.transcript)
+    if a.prepare_only:
+        print(json.dumps(info, ensure_ascii=False, indent=1))
+        return 0
     res = ladder(info, a.out, [x for x in a.levels.split(",") if x], n6=not a.no_n6, ad=not a.no_ad)
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0

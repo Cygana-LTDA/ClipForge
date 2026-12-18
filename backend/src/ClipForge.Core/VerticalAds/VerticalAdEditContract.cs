@@ -22,8 +22,17 @@ public sealed record VerticalAdFrameOverride(double? Scale, int? CropX, int? Cro
 /// <summary>One decoded source. A v1 edit exposes its single <c>source</c> as the id <see cref="VerticalAdEditContract.MainSourceId"/>.
 /// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source). A site
 /// (<c>"kind": "site"</c>, 2026-12-10) is a page build.py records scrolling with <c>renderer/site.cjs</c>: <see cref="File"/>
-/// is its url as written and <see cref="Site"/> holds the recording spec; the video lives in the Skill's media cache.</summary>
-public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null, VerticalAdSiteSource? Site = null);
+/// is its url as written and <see cref="Site"/> holds the recording spec; the video lives in the Skill's media cache.
+/// A Cenário 3D room (<c>"kind": "scene3d"</c>, F5 of docs/modulo-cenario-3d.md) is rendered by build.py with
+/// <c>python -m scene3d.render</c>: <see cref="File"/> is the scene document as written and <see cref="Scene3d"/> holds
+/// the document and the render profile; the video lives in the Skill's media cache too.</summary>
+public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null, VerticalAdSiteSource? Site = null,
+    VerticalAdScene3dSource? Scene3d = null);
+
+/// <summary><c>sources.&lt;id&gt;</c> with <c>"kind": "scene3d"</c> (adlib.validate_scene3d_source): the
+/// <c>clipforge.scene3d-document</c> (a .json path relative to the edit) and the render profile (N2, N6 or N7). The scene
+/// itself is validated by the Cenário 3D when the Skill renders it; this contract checks only the shape.</summary>
+public sealed record VerticalAdScene3dSource(string Document, string Profile);
 
 /// <summary><c>sources.&lt;id&gt;</c> with <c>"kind": "site"</c> (adlib.validate_site_source).</summary>
 public sealed record VerticalAdSiteSource(string Url, string Viewport, IReadOnlyList<VerticalAdSiteKey> Scroll,
@@ -216,8 +225,11 @@ public static class VerticalAdEditContract
     private static readonly int[] Versions = [1, 2];
     private static readonly string[] Tonemaps = ["auto", "on", "off"];
     /// <summary><c>sources.&lt;id&gt;.kind</c> (adlib.SOURCE_KINDS); <see cref="ScreenSourceKinds"/> mirrors adlib.SCREEN_KINDS.</summary>
-    public static readonly string[] SourceKinds = ["camera", "screen", "site"];
-    public static readonly string[] ScreenSourceKinds = ["screen", "site"];
+    public static readonly string[] SourceKinds = ["camera", "screen", "site", "scene3d"];
+    public static readonly string[] ScreenSourceKinds = ["screen", "site", "scene3d"];
+    /// <summary><c>sources.&lt;id&gt;.profile</c> of a scene3d source (adlib.SCENE3D_PROFILES): the range profiles that
+    /// give a whole room as video; N5 is a segment of at most 60 frames.</summary>
+    public static readonly string[] Scene3dProfiles = ["N2", "N6", "N7"];
     public const string DefaultSourceKind = "camera";
     private static readonly string[] Grades = ["lotus-dark", "neutral"];
     public static readonly string[] Variants = ["ad", "organic"];
@@ -259,6 +271,7 @@ public static class VerticalAdEditContract
     private static readonly string[] SiteSourceKeys = ["kind", "url", "viewport", "scroll", "targets", "still"];
     private static readonly string[] SiteKeyKeys = ["t", "y", "text", "offset"];
     private static readonly string[] SiteTargetKeys = ["name", "selector", "text"];
+    private static readonly string[] Scene3dSourceKeys = ["kind", "document", "profile"];
     public const int SiteMaxKeys = 50;
     public const int SiteMaxTargets = 50;
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
@@ -359,6 +372,7 @@ public static class VerticalAdEditContract
         var sources = ReadSources(reader, root, version);
         var sourceIds = sources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
         var siteIds = sources.Where(source => source.Kind == "site").Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var scene3dIds = sources.Where(source => source.Kind == "scene3d").Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
 
         double intro = 0, lead = 0;
         if (reader.RequiredObject(root, "intro", "$.intro") is { } introElement)
@@ -368,7 +382,7 @@ public static class VerticalAdEditContract
         }
         var (endCard, endCardMode) = ReadEndCard(reader, root, variant);
 
-        var takes = ReadTakes(reader, root, version, frame, sourceIds, siteIds);
+        var takes = ReadTakes(reader, root, version, frame, sourceIds, siteIds, scene3dIds);
         var takesById = takes.GroupBy(take => take.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         var captionsFitSafe = false;
@@ -448,7 +462,7 @@ public static class VerticalAdEditContract
         var output = reader.RequiredString(root, "output", "$.output", 1000);
         if (output is not null && !output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_output", "$.output", "output deve apontar para um arquivo .mp4.");
-        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output, siteIds);
+        var hooks = ReadHooks(reader, root, version, frame, sourceIds, takes, cover, output, siteIds, scene3dIds);
 
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
@@ -574,7 +588,7 @@ public static class VerticalAdEditContract
     /// </summary>
     private static IReadOnlyList<VerticalAdHook> ReadHooks(ContractReader reader, JsonElement root, int version, VerticalAdFrame frame,
         IReadOnlySet<string> sourceIds, IReadOnlyList<VerticalAdTake> mainTakes, VerticalAdCover? mainCover, string? output,
-        IReadOnlySet<string>? siteIds = null)
+        IReadOnlySet<string>? siteIds = null, IReadOnlySet<string>? scene3dIds = null)
     {
         var hooks = new List<VerticalAdHook>();
         if (reader.OptionalArray(root, "hooks", "$.hooks") is not { } items) return hooks;
@@ -616,7 +630,7 @@ public static class VerticalAdEditContract
                 var holder = $"{{{fpsField}\"takes\": {hookTakes.GetRawText()}}}";
                 using var document = JsonDocument.Parse(holder);
                 var inner = new ContractReader();
-                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds, siteIds);
+                takes = ReadTakes(inner, document.RootElement, version, frame, sourceIds, siteIds, scene3dIds);
                 foreach (var error in inner.Errors)
                     reader.Error(error.Code, path + error.Path[1..], error.Message);
                 var expected = mainTakes.Take(takes.Count).Select(take => take.Id).ToArray();
@@ -792,6 +806,22 @@ public static class VerticalAdEditContract
         return reader.Errors.Count == errors && url is not null ? new(url, viewport, keys, targets, still) : null;
     }
 
+    // adlib.validate_scene3d_source: the document path and the profile, nothing else (the build computes the range and
+    // the scene3d render validates the document). Returns null on any error.
+    private static VerticalAdScene3dSource? ReadScene3dSource(ContractReader reader, JsonElement source, string path)
+    {
+        var errors = reader.Errors.Count;
+        RejectUnknownProperties(reader, source, path, Scene3dSourceKeys);
+        var document = reader.RequiredString(source, "document", path + ".document", 1000);
+        if (document is not null && (document.Contains("://", StringComparison.Ordinal)
+                                     || !document.Trim().EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+            reader.Error("invalid_scene3d_document", path + ".document", "Use o caminho de um documento de cena .json relativo ao edit.json.");
+        var profile = reader.RequiredString(source, "profile", path + ".profile", 8);
+        if (profile is not null && !Scene3dProfiles.Contains(profile))
+            reader.Error("invalid_value", path + ".profile", $"Use um destes valores: {string.Join(", ", Scene3dProfiles)}.");
+        return reader.Errors.Count == errors && document is not null && profile is not null ? new(document.Trim(), profile) : null;
+    }
+
     private static bool IsSiteUrl(string url)
     {
         if (Regex.IsMatch(url, "^(https?|file)://", RegexOptions.IgnoreCase)) return true;
@@ -838,6 +868,12 @@ public static class VerticalAdEditContract
                     kind = null;
                 }
             }
+            if (kind == "scene3d")
+            {
+                if (ReadScene3dSource(reader, property.Value, path) is { } scene)
+                    sources.Add(new(property.Name, scene.Document, "off", "scene3d", null, scene));
+                continue;
+            }
             if (kind == "site")
             {
                 if (ReadSiteSource(reader, property.Value, path) is { } site)
@@ -867,9 +903,10 @@ public static class VerticalAdEditContract
     }
 
     private static List<VerticalAdTake> ReadTakes(ContractReader reader, JsonElement root, int version, VerticalAdFrame globalFrame,
-        IReadOnlySet<string> sourceIds, IReadOnlySet<string>? siteIds = null)
+        IReadOnlySet<string> sourceIds, IReadOnlySet<string>? siteIds = null, IReadOnlySet<string>? scene3dIds = null)
     {
         siteIds ??= new HashSet<string>();
+        scene3dIds ??= new HashSet<string>();
         var takes = new List<VerticalAdTake>();
         if (reader.RequiredArray(root, "takes", "$.takes") is not { } items) return takes;
         if (items.GetArrayLength() == 0)
@@ -959,6 +996,9 @@ public static class VerticalAdEditContract
                 else if (declared is not null && siteIds.Contains(declared))
                     reader.Error("site_take_source", path + ".source",
                         $"A fonte \"{declared}\" é um site (sem som nem fala); mostre o site com takes[].picture e mantenha o trecho na fonte de quem fala.");
+                else if (declared is not null && scene3dIds.Contains(declared))
+                    reader.Error("scene3d_take_source", path + ".source",
+                        $"A fonte \"{declared}\" é uma sala do Cenário 3D (sem som nem fala); mostre a sala com takes[].picture e mantenha o trecho na fonte de quem fala.");
                 source = declared ?? source;
                 if (item.TryGetProperty("frame", out var frameElement))
                 {

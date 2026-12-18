@@ -48,6 +48,8 @@ public sealed class VerticalAdQueryService(VerticalAdWorkspaceStore store, Verti
         var sources = edit.Sources.Select(source =>
         {
             // A site source (kind "site") has a url, not a file: the Skill records it into its media cache at build time.
+            // A scene3d source's File is its scene document, so the check below says whether the document exists; the
+            // room video is rendered by build.py into the Skill's media cache (adlib.scene3d_video_path).
             var check = VerticalAdEdit.KindOf(source) == "site"
                 ? new VerticalAdSourceCheck(false, false, "Site: o build grava a rolagem no cache de mídia; não há arquivo para conferir.")
                 : store.CheckSource(loaded, source.File);
