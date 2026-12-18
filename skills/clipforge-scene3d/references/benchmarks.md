@@ -253,11 +253,25 @@ PNG estão desligados).
   no máximo 6% de pixels diferentes e PSNR de pelo menos 60 dB. A chave de
   cache e a aprovação continuam no hash do documento e dos assets, e não no
   dos pixels. Isso muda o plano, e precisa da confirmação do usuário.
-- **Depois de reiniciar a máquina:** não foi medido. A linha de base está em
-  `scene3d-f0/determinism-20261216-212545.json`. Para conferir depois do
-  boot:
-  `bench.py determinism --samples 64 --compare %USERPROFILE%\.cache\clipforge\scene3d-f0\determinism-20261216-212545.json`.
-  A comparação esperada também é com tolerância, e não por hash.
+- **Depois de reiniciar a máquina** (medido em 17/12/2026, depois do boot das
+  17:53): a mesma suíte comparada com a linha de base
+  `scene3d-f0/determinism-20261216-212545.json`, quadros 1 e 30 de cada perfil, com
+  a tolerância decidida pelo usuário (2 níveis, 8% dos pixels, PSNR ≥ 60 dB, função
+  `scene3d.render.images.compare`). Todos passam:
+
+  | Perfil | Hash idêntico? | Maior diferença | Pixels diferentes | PSNR |
+  |---|---|---|---|---|
+  | Workbench 540 | **sim** | 0 | 0 | ∞ |
+  | EEVEE 540 | não | 1 nível | 0,41–0,44% | 76,4–76,7 dB |
+  | EEVEE 1080 | não | 1–2 níveis | 0,11–0,16% | 80,8–82,3 dB |
+  | Cycles GPU + OIDN, com HIP-RT, 1080 | não | 1 nível | 5,46–5,51% | 65,4 dB |
+  | Cycles GPU + OIDN, sem HIP-RT, 540 | não | 1 nível | 5,31–5,44% | 65,4–65,5 dB |
+  | Cycles CPU + OIDN, 540 | não | 1 nível | 0,002–0,006% | 95,4–100 dB |
+
+  O reinício não muda nada além da variação já vista entre duas execuções seguidas.
+  O `sameAsBaseline` do `bench.py` compara só o hash exato, por isso marca `false`
+  em tudo que não é Workbench. Vale a comparação com tolerância. Houve carga externa
+  de 13–56% durante a medição: só os tempos foram afetados, e os quadros não.
 
 ## 6. Custo de abrir o Blender e custo das prévias
 
