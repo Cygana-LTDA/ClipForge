@@ -1,0 +1,46 @@
+{
+ "document": "procedural-rack.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [],
+ "resolved": {
+  "totalFrames": 96,
+  "coveredTakes": [
+   "R1"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "rack",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96,
+    "assets": [
+     "test_hdri",
+     "test_floor",
+     "test_wall",
+     "test_desk"
+    ],
+    "budget": {
+     "texture2k": 7.0,
+     "triangles": 105790
+    },
+    "events": [
+     {
+      "do": "flicker",
+      "target": "teto-fluorescente",
+      "frame": 39,
+      "frames": 18
+     },
+     {
+      "do": "off",
+      "target": "rack",
+      "frame": 39,
+      "frames": null
+     }
+    ]
+   }
+  ]
+ },
+ "lint": []
+}

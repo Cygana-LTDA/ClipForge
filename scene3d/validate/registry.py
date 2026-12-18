@@ -21,7 +21,8 @@ BLENDER_VERSION = "5.2.6"
 # whenever the builder can produce other pixels for the same input, or old cache entries lie.
 # 0.2.0 (F3): the WCAG-safe flicker pattern (builder/plan.flicker_pattern) and the Workbench
 # exposure that shows the light events in N1/N2 change the pixels of rooms with light events.
-BUILDER_VERSION = "0.2.0"
+# 0.3.0: procedural props (equipment modelled by code, PROCEDURAL_PROPS) and their LEDs.
+BUILDER_VERSION = "0.3.0"
 
 # ---------------------------------------------------------------- frame
 
@@ -49,6 +50,56 @@ KITS = {
 
 # Room surfaces that take a material asset.
 SURFACES = ("floor", "walls", "ceiling")
+
+# ---------------------------------------------------------------- procedural props
+
+# Equipment modelled by code (scene3d/builder/equipment.py), named by a prop's `procedural` field
+# instead of a catalog `asset`: there is no modern electronics in CC0 and the CC BY models carry
+# third-party brands (docs/modulo-cenario-3d.md, sections 4 and 8). No brand, no logo; labels and
+# screens carry fictitious data only. They use shader materials only (no texture memory).
+#
+# - size: [width (x), depth (z), height (y)] in metres, the box whose bottom centre is the prop's
+#   `at` (like a catalog model); the footprint the kit's clutter avoids;
+# - triangles: upper bound of the prop's own geometry, counted per instance in the room budget.
+#   test_equipment.py builds every kind (many seeds, the fullest rack for the cabling) and checks
+#   the real count stays under it and within ~15% of it (honest, not padded); the E2E checks the
+#   counts Blender measures;
+# - mount: "floor" stands on its own; "rack" fits a rack slot (`parent` a rack, `slot` its lowest
+#   U, `units` tall) or stands alone; "rack-cabling" needs a rack `parent` and no slot;
+# - slots (racks): rack units, U1 at the bottom; a rack-mount child's ears sit on the front rails;
+# - leds: the prop has LEDs, so an event may target its id (off / on / flicker, which also act on
+#   the LEDs of the units mounted in it).
+PROCEDURAL_PROPS = {
+    "rack-19": {"size": [0.6, 0.8, 2.0], "triangles": 1_900, "mount": "floor", "slots": 42, "leds": True,
+                "label": "rack 19\" de 42U, porta perfurada fechada"},
+    "rack-19-aberto": {"size": [0.6, 0.8, 2.0], "triangles": 1_900, "mount": "floor", "slots": 42, "leds": True,
+                       "label": "rack 19\" de 42U, porta aberta"},
+    "servidor-1u": {"size": [0.4826, 0.70, 0.04445], "triangles": 110, "mount": "rack", "units": 1, "leds": True,
+                    "label": "servidor 1U, 4 baias"},
+    "servidor-2u": {"size": [0.4826, 0.72, 0.0889], "triangles": 230, "mount": "rack", "units": 2, "leds": True,
+                    "label": "servidor 2U, 8 baias"},
+    "patch-panel-24": {"size": [0.4826, 0.12, 0.04445], "triangles": 800, "mount": "rack", "units": 1, "leds": False,
+                       "label": "patch panel de 24 portas numeradas"},
+    "switch-24": {"size": [0.4826, 0.30, 0.04445], "triangles": 150, "mount": "rack", "units": 1, "leds": True,
+                  "label": "switch de 24 portas"},
+    "switch-48": {"size": [0.4826, 0.30, 0.04445], "triangles": 250, "mount": "rack", "units": 1, "leds": True,
+                  "label": "switch de 48 portas"},
+    "organizador-cabos": {"size": [0.4826, 0.09, 0.04445], "triangles": 140, "mount": "rack", "units": 1,
+                          "leds": False, "label": "organizador de cabos 1U"},
+    "nobreak-2u": {"size": [0.4826, 0.55, 0.0889], "triangles": 110, "mount": "rack", "units": 2, "leds": True,
+                   "label": "nobreak de rack 2U"},
+    "nobreak-torre": {"size": [0.19, 0.42, 0.33], "triangles": 180, "mount": "floor", "leds": True,
+                      "label": "nobreak torre"},
+    "cabos-rack": {"size": [0.6, 0.8, 2.0], "triangles": 19_000, "mount": "rack-cabling", "leds": False,
+                   "label": "patch cords do rack (bagunçados, alguns soltos, etiquetas à mão)"},
+    "cabos-chao": {"size": [1.8, 0.4, 0.05], "triangles": 3_500, "mount": "floor", "leds": False,
+                   "label": "feixe de cabos soltos no chão"},
+    "carrinho-monitor": {"size": [0.6, 0.45, 1.25], "triangles": 1_300, "mount": "floor", "leds": True,
+                         "label": "carrinho com monitor (terminal fictício) e teclado"},
+    "caixa-aberta": {"size": [0.45, 0.35, 0.3], "triangles": 950, "mount": "floor", "leds": False,
+                     "label": "caixa de papelão aberta"},
+}
+PROCEDURAL_MOUNTS = ("floor", "rack", "rack-cabling")
 
 # ---------------------------------------------------------------- camera rigs
 

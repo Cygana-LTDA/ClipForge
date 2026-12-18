@@ -54,14 +54,19 @@ def test_every_starter_is_a_valid_room(tmp_path):
 def test_new_and_three_events_rebuild_the_pilot_scene(pilot_ws):
     """The Skill's commands reproduce the F2 pilot's hand-written room: the starter IS that room."""
     out = _new_pilot(pilot_ws)
-    for word, do in (("esbarra", "flicker"), ("para", "off"), ("Pixel", "on")):
+    # the pilot's order: the ceiling light and the rack's LEDs flicker; on «para» and «Pixel» both
+    # ceiling lights and the LEDs go off and come back
+    steps = [("esbarra", "flicker", "teto-fluorescente"), ("esbarra", "flicker", "rack")]
+    for word, do in (("para", "off"), ("Pixel", "on")):
+        steps += [(word, do, target) for target in ("teto-fluorescente", "teto-rack", "rack")]
+    for word, do, target in steps:
         assert cli.main(["event", "--document", str(out), "--room", "rack", "--do", do,
-                         "--target", "teto-fluorescente", "--word", word]) == 0
+                         "--target", target, "--word", word]) == 0
     got, want = _load(out), _load(PILOT / "scene.json")
     assert got["timing"]["edit"] == "../edit.json"
     got["timing"]["edit"], got["title"] = want["timing"]["edit"], want["title"]
     assert got == want
-    assert [p.name for p in revisions.revisions(out)] == ["scene.r001.json", "scene.r002.json", "scene.r003.json"]
+    assert [p.name for p in revisions.revisions(out)] == [f"scene.r{n:03d}.json" for n in range(1, len(steps) + 1)]
 
 
 def test_words_are_found_by_their_text_never_guessed():
@@ -91,8 +96,8 @@ def test_an_event_needs_a_word_of_the_take_or_seconds_in_a_silent_room(pilot_ws)
 def test_set_changes_one_room_and_refuses_what_would_break_history(pilot_ws):
     out = _new_pilot(pilot_ws)
     data = _load(out)
-    moved = author.set_field(data, "props/mesa/at", [0.7, 0.0, -2.88], room="rack")
-    assert moved["rooms"][0]["props"][1]["at"] == [0.7, 0.0, -2.88] and data["rooms"][0]["props"][1]["at"] != [0.7, 0.0, -2.88]
+    moved = author.set_field(data, "props/quadro/at", [-0.5, 1.25, -3.3], room="rack")
+    assert moved["rooms"][0]["props"][1]["at"] == [-0.5, 1.25, -3.3] and data["rooms"][0]["props"][1]["at"] != [-0.5, 1.25, -3.3]
     assert author.set_field(data, "/cast/leon/mark", [0.2, 0.0, -1.5], room="rack")["rooms"][0]["cast"][0]["mark"] == [0.2, 0.0, -1.5]
     assert "props" not in author.set_field(data, "/props", None, room="rack", remove=True)["rooms"][0]
     assert author.set_field(data, "/camera/focal", 30)["camera"]["focal"] == 30

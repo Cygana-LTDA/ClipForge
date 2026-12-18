@@ -1,0 +1,12 @@
+{
+ "document": "procedural-unknown.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.procedural_unknown",
+   "/rooms/0/props/6/procedural"
+  ]
+ ]
+}

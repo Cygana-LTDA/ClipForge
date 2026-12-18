@@ -1,0 +1,12 @@
+{
+ "document": "procedural-slot-overflow.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "prop.slot_overflow",
+   "/rooms/0/props/2/slot"
+  ]
+ ]
+}

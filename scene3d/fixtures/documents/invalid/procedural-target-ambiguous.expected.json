@@ -1,0 +1,17 @@
+{
+ "document": "procedural-target-ambiguous.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.target_ambiguous",
+   "/rooms/0/events/0/target"
+  ],
+  [
+   "error",
+   "ref.target_ambiguous",
+   "/rooms/0/events/1/target"
+  ]
+ ]
+}

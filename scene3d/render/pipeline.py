@@ -343,9 +343,19 @@ def _render_frames(req, data, stem, out, run_dir, cache, blender, log) -> dict:
 def _session_facts(result: dict | None) -> dict | None:
     if not result:
         return None
-    return {"gpu": result.get("gpu"), "rooms": [{k: r.get(k) for k in ("room", "engine", "triangles", "texture2k",
-                                                                        "buildSeconds", "importedSizes")}
-                                                for r in result.get("rooms", []) if isinstance(r, dict)]}
+    rooms = []
+    for r in result.get("rooms", []):
+        if not isinstance(r, dict):
+            continue
+        facts = {k: r.get(k) for k in ("room", "engine", "triangles", "texture2k", "buildSeconds", "importedSizes")}
+        # procedural props: the triangles Blender measured next to the registry bound (additive,
+        # only when the room has them, so a manifest of a room without them is unchanged)
+        procedural = [{k: p.get(k) for k in ("id", "procedural", "triangles", "trianglesBudget", "leds")}
+                      for p in r.get("props") or [] if isinstance(p, dict) and "procedural" in p]
+        if procedural:
+            facts["procedural"] = procedural
+        rooms.append(facts)
+    return {"gpu": result.get("gpu"), "rooms": rooms}
 
 
 def _render_range(req, data, stem, out, run_dir, cache, blender, log) -> dict:

@@ -64,9 +64,9 @@ def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
         "--out", str(out / "cena" / "pranchas"), env=env)
     n1 = json.loads((out / "cena" / "pranchas" / "boards-N1.json").read_text(encoding="utf-8"))
     assert Path(n1["boards"]["R1"]).is_file() and n1["takes"]["rack"]["person"] is not None
-    r = _py("-m", "scene3d.author", "set", "--document", str(scene), "--room", "rack", "--path", "props/mesa/at",
-            "--value", "[0.66, 0.0, -2.88]")
-    assert "~ /rooms/rack/props/mesa/at" in r.stdout
+    r = _py("-m", "scene3d.author", "set", "--document", str(scene), "--room", "rack", "--path", "props/carrinho/at",
+            "--value", "[-0.95, 0.0, -2.25]")
+    assert "~ /rooms/rack/props/carrinho/at" in r.stdout
     assert (scene.parent / "revisoes" / "scene.r004.json").is_file()
 
     # edit.json: the room as a scene3d source, then the ad's build renders it (N6)

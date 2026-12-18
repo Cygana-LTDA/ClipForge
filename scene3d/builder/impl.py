@@ -7,7 +7,7 @@ in DEFERRED with the phase that brings it (and keeps DEFERRED to exactly those).
 """
 from __future__ import annotations
 
-from . import camera, engines, kits, lights, looks, person, plan
+from . import camera, engines, equipment, kits, lights, looks, person, plan
 
 
 KITS = kits.KITS
@@ -16,6 +16,8 @@ RIGS = camera.RIGS
 LOOKS = looks.LOOKS
 LIGHT_PRESETS = lights.PRESETS
 EVENT_ACTIONS = (*plan.LIGHT_ACTIONS, *plan.FRAME_ACTIONS)
+# registry.PROCEDURAL_PROPS -> equipment generator (pure Python; builder/procedural.py makes the object)
+PROCEDURAL_PROPS = equipment.GENERATORS
 ENGINES = engines.ENGINES
 # Layer mode (docs/modulo-cenario-3d.md, 7.5): the room renders without the person, who is composed
 # later by the vertical ad as a matted layer; since F2 the room carries her shadow (a shadow-only

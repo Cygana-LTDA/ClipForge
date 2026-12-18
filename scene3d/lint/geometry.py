@@ -294,6 +294,9 @@ def predicted_luminance(scene: ResolvedScene, room, words: dict | None) -> list[
     lights = room.data.get("lights", [])
     look = scene.data["look"]["preset"]
     ids = [lt.get("id", lt["preset"]) for lt in lights]
+    # events may also switch the LEDs of procedural equipment; they light nothing (weight 0)
+    ids += [q.get("id", q["procedural"]) for q in room.data.get("props", [])
+            if "procedural" in q and R.PROCEDURAL_PROPS[q["procedural"]]["leds"]]
     levels, black = plan.light_levels(events, ids, room.frames, int(scene.data["look"]["seed"]), room.id)
     weights = {lt.get("id", lt["preset"]): plan.PRESET_WATTS[lt["preset"]] * LOOK_POWER[look][lt["preset"]]
                for lt in lights}

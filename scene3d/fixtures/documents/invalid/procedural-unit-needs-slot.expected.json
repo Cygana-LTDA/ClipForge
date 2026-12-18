@@ -1,0 +1,12 @@
+{
+ "document": "procedural-unit-needs-slot.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "field.required",
+   "/rooms/0/props/3/slot"
+  ]
+ ]
+}

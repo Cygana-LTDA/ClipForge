@@ -1,0 +1,12 @@
+{
+ "document": "procedural-and-asset.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "prop.asset_or_procedural",
+   "/rooms/0/props/6"
+  ]
+ ]
+}

@@ -47,7 +47,8 @@ quando o `attach` muda.
   `set` e `event`.
 
 **Salas iniciais** (`scene3d/author/starters.py`, revisadas no Git): a
-`sala-servidor` é a sala do rack do piloto da F2 e a `escritorio-pequeno` é o
+`sala-servidor` é a sala do rack do piloto (o rack aberto e os equipamentos
+desenhados por código, os «props procedurais») e a `escritorio-pequeno` é o
 escritório do teste do deslize da F3, ambas já calibradas na RX. Elas só poupam
 digitação: cada valor é um campo comum do documento e passa pelo validador.
 Kit, visual, preset de luz e ação de evento novos são mudança de código
@@ -71,7 +72,7 @@ palavra, e o tempo vem do `words.json` do build do anúncio (a transcrição). A
 ## `set`: comentário vira revisão
 
 ```powershell
-& $py -m scene3d.author set --document cena/scene.json --room rack --path props/mesa/at --value "[0.7, 0.0, -2.88]"
+& $py -m scene3d.author set --document cena/scene.json --room rack --path props/carrinho/at --value "[-0.9, 0.0, -2.25]"
 & $py -m scene3d.author set --document cena/scene.json --room rack --path lights/0/at --value "[0.0, 2.6, -1.9]"
 & $py -m scene3d.author set --document cena/scene.json --global --path camera/focal --value 28
 ```

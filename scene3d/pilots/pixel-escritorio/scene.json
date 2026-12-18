@@ -2,7 +2,7 @@
  "schema": "clipforge.scene3d-document",
  "version": 1,
  "brand": "pixel",
- "title": "Piloto Pixel: o escritório onde tudo quebra (F2, pessoa em camada)",
+ "title": "Piloto Pixel: o escritório onde tudo quebra (sala de servidor com equipamentos por código, pessoa em camada)",
  "frame": {
   "width": 1080,
   "height": 1920,
@@ -44,28 +44,194 @@
      "id": "estante",
      "asset": "steel_frame_shelves_01",
      "at": [
-      -1.2,
+      -1.25,
       0.0,
-      -2.92
-     ]
-    },
-    {
-     "id": "mesa",
-     "asset": "metal_office_desk",
-     "at": [
-      0.62,
-      0.0,
-      -2.88
+      -2.95
      ]
     },
     {
      "id": "quadro",
      "asset": "power_box_01",
      "at": [
-      0.35,
+      -0.55,
       1.25,
-      -3.2
+      -3.3
      ]
+    },
+    {
+     "id": "rack",
+     "procedural": "rack-19-aberto",
+     "at": [
+      0.75,
+      0.0,
+      -2.5
+     ],
+     "rotation": 10
+    },
+    {
+     "id": "nb1",
+     "procedural": "nobreak-2u",
+     "parent": "rack",
+     "slot": 1
+    },
+    {
+     "id": "srv1",
+     "procedural": "servidor-2u",
+     "parent": "rack",
+     "slot": 3
+    },
+    {
+     "id": "srv2",
+     "procedural": "servidor-2u",
+     "parent": "rack",
+     "slot": 5
+    },
+    {
+     "id": "srv3",
+     "procedural": "servidor-1u",
+     "parent": "rack",
+     "slot": 8
+    },
+    {
+     "id": "srv4",
+     "procedural": "servidor-1u",
+     "parent": "rack",
+     "slot": 9
+    },
+    {
+     "id": "srv5",
+     "procedural": "servidor-1u",
+     "parent": "rack",
+     "slot": 10
+    },
+    {
+     "id": "srv6",
+     "procedural": "servidor-2u",
+     "parent": "rack",
+     "slot": 12
+    },
+    {
+     "id": "org1",
+     "procedural": "organizador-cabos",
+     "parent": "rack",
+     "slot": 22
+    },
+    {
+     "id": "pp1",
+     "procedural": "patch-panel-24",
+     "parent": "rack",
+     "slot": 23
+    },
+    {
+     "id": "sw1",
+     "procedural": "switch-48",
+     "parent": "rack",
+     "slot": 24
+    },
+    {
+     "id": "org2",
+     "procedural": "organizador-cabos",
+     "parent": "rack",
+     "slot": 25
+    },
+    {
+     "id": "pp2",
+     "procedural": "patch-panel-24",
+     "parent": "rack",
+     "slot": 26
+    },
+    {
+     "id": "sw2",
+     "procedural": "switch-48",
+     "parent": "rack",
+     "slot": 27
+    },
+    {
+     "id": "pp3",
+     "procedural": "patch-panel-24",
+     "parent": "rack",
+     "slot": 28
+    },
+    {
+     "id": "sw3",
+     "procedural": "switch-24",
+     "parent": "rack",
+     "slot": 29
+    },
+    {
+     "id": "srv7",
+     "procedural": "servidor-2u",
+     "parent": "rack",
+     "slot": 31
+    },
+    {
+     "id": "srv8",
+     "procedural": "servidor-1u",
+     "parent": "rack",
+     "slot": 34
+    },
+    {
+     "id": "pp4",
+     "procedural": "patch-panel-24",
+     "parent": "rack",
+     "slot": 36
+    },
+    {
+     "id": "sw4",
+     "procedural": "switch-24",
+     "parent": "rack",
+     "slot": 37
+    },
+    {
+     "id": "srv9",
+     "procedural": "servidor-1u",
+     "parent": "rack",
+     "slot": 39
+    },
+    {
+     "id": "cabos",
+     "procedural": "cabos-rack",
+     "parent": "rack"
+    },
+    {
+     "id": "cabos-chao",
+     "procedural": "cabos-chao",
+     "at": [
+      0.25,
+      0.0,
+      -1.95
+     ],
+     "rotation": -12
+    },
+    {
+     "id": "carrinho",
+     "procedural": "carrinho-monitor",
+     "at": [
+      -1.0,
+      0.0,
+      -2.25
+     ],
+     "rotation": 25
+    },
+    {
+     "id": "caixa",
+     "procedural": "caixa-aberta",
+     "at": [
+      -0.95,
+      0.0,
+      -1.45
+     ],
+     "rotation": 18
+    },
+    {
+     "id": "nobreak-chao",
+     "procedural": "nobreak-torre",
+     "at": [
+      0.22,
+      0.0,
+      -2.7
+     ],
+     "rotation": -20
     }
    ],
    "lights": [
@@ -75,6 +241,15 @@
       0.0,
       2.74,
       -1.7
+     ]
+    },
+    {
+     "id": "teto-rack",
+     "preset": "teto-fluorescente",
+     "at": [
+      0.7,
+      2.74,
+      -2.9
      ]
     }
    ],
@@ -90,6 +265,14 @@
     {
      "at": {
       "take": "R1",
+      "word": 5
+     },
+     "do": "flicker",
+     "target": "rack"
+    },
+    {
+     "at": {
+      "take": "R1",
       "word": 12
      },
      "do": "off",
@@ -98,10 +281,42 @@
     {
      "at": {
       "take": "R1",
+      "word": 12
+     },
+     "do": "off",
+     "target": "teto-rack"
+    },
+    {
+     "at": {
+      "take": "R1",
+      "word": 12
+     },
+     "do": "off",
+     "target": "rack"
+    },
+    {
+     "at": {
+      "take": "R1",
       "word": 14
      },
      "do": "on",
      "target": "teto-fluorescente"
+    },
+    {
+     "at": {
+      "take": "R1",
+      "word": 14
+     },
+     "do": "on",
+     "target": "teto-rack"
+    },
+    {
+     "at": {
+      "take": "R1",
+      "word": 14
+     },
+     "do": "on",
+     "target": "rack"
     }
    ],
    "cast": [
@@ -110,9 +325,9 @@
      "take": "R1",
      "mode": "layer",
      "mark": [
-      0.1,
+      -0.2,
       0.0,
-      -1.5
+      -1.45
      ]
     }
    ]

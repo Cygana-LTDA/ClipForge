@@ -34,7 +34,7 @@ from scene3d.validate.issues import StrictJsonError, loads_strict, read_text
 from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import take_hash
 
-from . import assets, camera, engines, impl, kits, lights, looks, pillar, plan
+from . import assets, camera, engines, equipment, impl, kits, lights, looks, pillar, plan, procedural
 
 GPU_NAME_ENV = "CLIPFORGE_SCENE3D_GPU_NAME"
 DEFAULT_GPU_NAME = "RX 9060 XT"
@@ -108,6 +108,8 @@ def _shelves(room, library) -> list:
     out = []
     props = room.data.get("props", [])
     for p in props:
+        if "procedural" in p:          # racks take equipment, not the kit's boxes and binders
+            continue
         a = library.get(p["asset"])
         if "parent" in p or not a.slots:
             continue
@@ -124,8 +126,8 @@ def _footprints(room, library) -> list:
     for p in room.data.get("props", []):
         if "parent" in p:
             continue
-        a = library.get(p["asset"])
-        out.append(plan.footprint(p["at"], a.size, float(p.get("rotation", 0.0)), float(p.get("scale", 1.0))))
+        size = R.PROCEDURAL_PROPS[p["procedural"]]["size"] if "procedural" in p else library.get(p["asset"]).size
+        out.append(plan.footprint(p["at"], size, float(p.get("rotation", 0.0)), float(p.get("scale", 1.0))))
     for person in room.data.get("cast", []):
         x, _, z = person["mark"]
         out.append((x - 0.45, z - 0.45, x + 0.45, z + 0.45))
@@ -167,36 +169,68 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     for m in loaded_mats.values():
         bpy.data.materials.remove(m)       # only the per-surface copies render
 
-    # props: catalog models, children placed from their parent (plan.child_transform)
+    # props: catalog models and procedural equipment, children placed from their parent
+    # (plan.child_transform; a rack slot puts the unit's ears on the rack's rails)
     models = assets.Models(collection)
     placed: dict = {}
     facts["props"] = []
+    room_in = next(r for r in data["rooms"] if r["id"] == room.id)
+    _, black = plan.light_levels([e for e in room_in["events"] if e["do"] in plan.FRAME_ACTIONS], [],
+                                 room_in["frames"], data["seed"], room.id)
+    bank = procedural.LedBank(room.id, room_in["frames"], data["seed"], black)
+    eq_mats = procedural.Materials(room.id, seed)
+    by_id = {_prop_id(q): q for q in rd.get("props", [])}
+    targets = {e.get("target") for e in rd.get("events", [])}
     for j, p in enumerate(rd.get("props", [])):
-        a = library.get(p["asset"])
-        pid = p.get("id", p["asset"])
+        pid = _prop_id(p)
         rot = float(p.get("rotation", 0.0))
         scale = float(p.get("scale", 1.0))
         if "parent" in p:
             par_at, par_rot, par_scale = placed[p["parent"]]
-            parent_asset = library.get(next(q["asset"] for q in rd["props"] if q.get("id", q["asset"]) == p["parent"]))
-            slot = (plan.slot_offset(parent_asset.slot_first, parent_asset.slot_step, int(p["slot"]))
-                    if "slot" in p else (0.0, 0.0, 0.0))
+            parent = by_id[p["parent"]]
+            if "slot" not in p:
+                slot = (0.0, 0.0, 0.0)
+            elif "procedural" in parent:
+                slot = equipment.rack_slot_offset(R.PROCEDURAL_PROPS[p["procedural"]]["size"], int(p["slot"]))
+            else:
+                parent_asset = library.get(parent["asset"])
+                slot = plan.slot_offset(parent_asset.slot_first, parent_asset.slot_step, int(p["slot"]))
             at, rot = plan.child_transform(par_at, par_rot, par_scale, p.get("at", (0.0, 0.0, 0.0)), slot, rot)
         else:
             at = tuple(float(v) for v in p["at"])
-        root = models.place(a, asset_entries[a.id], f"prop-{j}-{pid}")
+        if "procedural" in p:
+            kind = p["procedural"]
+            mesh = equipment.generate(kind, equipment.prop_key(seed, room.id, pid), _equipment_context(p, by_id, seed, room.id))
+            chain = tuple(q for q in _ancestry(pid, by_id) if q in targets)
+            root = procedural.build(ctx, f"prop-{j}-{pid}", mesh, eq_mats, bank, chain)
+            root.scale = (scale,) * 3
+            root.data.calc_loop_triangles()
+            # what Blender will render, next to the registry bound the validator counted (the E2E
+            # compares them; the pure-Python count is test_equipment's)
+            facts["props"].append({"id": pid, "procedural": kind, "at": list(at), "rotation": rot,
+                                   "triangles": len(root.data.loop_triangles),
+                                   "trianglesBudget": R.PROCEDURAL_PROPS[kind]["triangles"],
+                                   "leds": len(mesh.led_colors)})
+        else:
+            a = library.get(p["asset"])
+            root = models.place(a, asset_entries[a.id], f"prop-{j}-{pid}")
+            root.scale = (a.scale * scale,) * 3
+            facts["props"].append({"id": pid, "asset": a.id, "at": list(at), "rotation": rot})
         root.location = plan.to_blender(at)
         root.rotation_euler = (0.0, 0.0, math.radians(rot))
-        root.scale = (a.scale * scale,) * 3
         placed[pid] = (at, rot, scale)
-        facts["props"].append({"id": pid, "asset": a.id, "at": list(at), "rotation": rot})
     facts["importedSizes"] = {aid: [round(v, 4) for v in m[1]] for aid, m in models.loaded.items()}
 
     # look and lights
     env = doc["look"].get("environment")
     hdri = assets.load_hdri(library.get(env), asset_entries[env]) if env else None
     facts["look"] = looks.apply(scene_bl, doc["look"]["preset"], hdri)
-    rig = {}
+    rig = Rig()
+    rig.leds = bank
+    # an event on a procedural prop with LEDs reaches them through the light rig (LedGroup)
+    for pid, q in by_id.items():
+        if "procedural" in q and R.PROCEDURAL_PROPS[q["procedural"]]["leds"] and pid in targets:
+            rig[pid] = procedural.LedGroup(bank, pid)
     for light in rd.get("lights", []):
         lid = light.get("id", light["preset"])
         k = looks.kelvin(doc["look"]["preset"], light["preset"])
@@ -213,6 +247,34 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     facts["triangles"] = _triangles(scene_bl)
     facts["texture2k"] = _texture_2k()
     return facts, rig
+
+
+class Rig(dict):
+    """{light or LED-prop id: object with set_level(level)} plus the room's LED bank (`leds`)."""
+    leds = None
+
+
+def _prop_id(p: dict) -> str:
+    return p.get("id", p.get("asset", p.get("procedural")))
+
+
+def _ancestry(pid: str, by_id: dict) -> list[str]:
+    """[root, ..., pid] along the parents."""
+    out = [pid]
+    while "parent" in by_id[out[-1]]:
+        out.append(by_id[out[-1]]["parent"])
+    return list(reversed(out))
+
+
+def _equipment_context(p: dict, by_id: dict, seed: int, room_id: str) -> dict:
+    """What a procedural prop reads from the document besides its own key: the rack cabling gets the
+    units mounted in its rack (kind, slot, key) and whether the rack's door is open."""
+    if p["procedural"] != "cabos-rack":
+        return {}
+    rack_id = p["parent"]
+    children = [(q["procedural"], int(q["slot"]), equipment.prop_key(seed, room_id, qid))
+                for qid, q in by_id.items() if q.get("parent") == rack_id and "procedural" in q and "slot" in q]
+    return {"children": children, "doorOpen": by_id[rack_id]["procedural"] == "rack-19-aberto"}
 
 
 def _triangles(scene_bl) -> int:
@@ -257,7 +319,11 @@ def frame_setup(data: dict, scene, room, rig: dict):
         base = looks.LOOKS[look]["exposure"]
         factor = lambda k: plan.workbench_exposure(base, plan.light_factor(levels, weights, k))  # noqa: E731
 
+    leds = getattr(rig, "leds", None)
+
     def before(k: int) -> None:
+        if leds is not None:
+            leds.set_frame(k)
         if path is not None:
             camera.place(scene_bl.camera, cam, path, k)
         if factor is not None:

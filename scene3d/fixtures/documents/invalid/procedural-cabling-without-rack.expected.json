@@ -1,0 +1,12 @@
+{
+ "document": "procedural-cabling-without-rack.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "prop.mount_mismatch",
+   "/rooms/0/props/5/parent"
+  ]
+ ]
+}

@@ -1133,6 +1133,7 @@ Sob demanda:
 | 17/12/2026 | F5: a fonte `sources.<id>.kind: "scene3d"` (`document` + `profile` N2, N6 ou N7) é aditiva dentro do `clipforge.vertical-ad-edit` v2, como a `site` de 10/12: edits sem ela não mudam, uma cópia antiga da Skill recusa o valor com erro claro, e uma v3 reescreveria todos os edits sem mudar o sentido de nenhum campo | Implementação (F5) |
 | 17/12/2026 | F5: o vídeo da fonte começa no quadro 0 da cena; um take coberto pela cena mostra o próprio lugar nela (até 1 quadro), em tempo real; o build pede a sala uma vez por execução, antes da primeira etapa de render (sem vaga nem assento da fila), e recorta antes os `matte: "auto"` dos takes cobertos | Implementação (F5) |
 | 17/12/2026 | F5: o documento é escrito só por `python -m scene3d.author` (validado antes de gravar, revisões em `revisoes/`, eventos presos à palavra pelo texto); as salas iniciais dos kits são a sala do rack do piloto e o escritório do teste da F3 | Implementação (F5) |
+| 18/12/2026 | Eletrônico moderno desenhado por código («props procedurais»: rack 19", servidores, patch panel, switch, organizador, nobreak, patch cords, cabos no chão, carrinho com monitor e caixa aberta), sem marca e com dados fictícios, com orçamento de triângulos conferido e LEDs que respeitam a regra de flash; o piloto da Pixel passa a ter o rack como herói; `BUILDER_VERSION` 0.3.0 | Implementação (pedido do orquestrador) |
 
 O motor de animação deixa «geração de vídeo por IA» e «personagens 3D
 realistas» fora do escopo dele (`docs/motor-animacao.md`, seção 1). Em

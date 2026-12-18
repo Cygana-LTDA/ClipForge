@@ -1,0 +1,12 @@
+{
+ "document": "procedural-target-no-leds.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "ref.target_unknown",
+   "/rooms/0/events/1/target"
+  ]
+ ]
+}

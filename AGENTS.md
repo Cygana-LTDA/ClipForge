@@ -110,7 +110,8 @@ Current contracts and versions:
 - `clipforge.scene3d-document` v1 (Cenário 3D scene document: data, never code;
   no render engine, which belongs to the profile; rooms bound to the takes of the
   `clipforge.vertical-ad-edit`; fixtures in `scene3d/fixtures/`; the `dolly-lateral`
-  rig with the pillar since F3, optional `inset` and `pillarWidth`);
+  rig with the pillar since F3, optional `inset` and `pillarWidth`; optional
+  `props[].procedural`, equipment modelled by code and named in `PROCEDURAL_PROPS`);
 - `clipforge.scene3d-render-input` v1 (input of the `bpy` builder: profile N1-N7
   with engine, samples and `--threads` fixed, Blender 5.2.6 and the builder version
   pinned, resolved takes and rooms, catalog and assets with role and SHA-256; optional
@@ -119,7 +120,8 @@ Current contracts and versions:
 - `clipforge.scene3d-render-result` v1 (manifest written by the render command next
   to the PNGs or the MP4: profile, versions, take hashes, pixel hash of each frame,
   one chunk per take with cache key and hash; optional `blenderSessions`, `flash` and,
-  for the N2 animatic, `audio` since F3);
+  for the N2 animatic, `audio` since F3; optional per-room `procedural` facts since the
+  procedural props);
 - `clipforge.scene3d-approval` v1 (`scene3d/approval/`: local file
   `<scene>.approval.json`, outside Git, append-only; each approval stores the user's
   literal phrase, the date with offset, the level, the room and take, the room's
@@ -268,6 +270,11 @@ providers.
   downloaded only by the explicit command `python -m scene3d.library fetch
   --download`, with the SHA-256 checked; validation, builder input and render never
   download. An asset without an accepted license in the catalog never enters a scene.
+  Modern electronics (rack, servers, switch, cords, crash cart) are procedural props drawn
+  by code (`scene3d/builder/equipment.py`, pure Python, no brand, fictitious labels and
+  screens only); their triangle bound in `PROCEDURAL_PROPS` must stay honest
+  (`test_equipment.py` checks it) and their blinking LEDs keep holds of at least 6
+  frames, so they never break the flash rule.
   Blender runs only on the desktop, with `--gpu-backend vulkan --gpu-device <RX>
   --gpu-device-no-fallback` and `HIP_VISIBLE_DEVICES=0`, and goes through the machine
   scheduler (`render_lock.py`) with its own job kinds: `blender-preview` for N1, N2,
@@ -277,7 +284,7 @@ providers.
   the run, a preview or a shorter job runs at the boundary, a session is never
   interrupted and the render gives way at most 3 times in a row. Whoever changes what
   the builder draws must bump `BUILDER_VERSION` in `scene3d/validate/registry.py`
-  (0.2.0 since F3): it is part of the frame and chunk cache keys. The lateral dolly
+  (0.3.0 since the procedural props): it is part of the frame and chunk cache keys. The lateral dolly
   hides every cut behind the pillar
   (`PILLAR_MIN_COVER_FRAMES`, `PILLAR_MIN_SIDE_FRAMES` and `PILLAR_MARGIN_PX` in the
   same file, measured on the RX 9060 XT); each take renders in its own Blender session

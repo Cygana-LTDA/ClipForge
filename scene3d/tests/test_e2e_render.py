@@ -1,16 +1,17 @@
 """Real render with Blender 5.2.6 on the desktop's RX 9060 XT: CLIPFORGE_SCENE3D_E2E=1.
 
 Renders the F1 scene (fixtures/e2e/sala-servidor.json: the server-room kit with the 6 real CC0
-assets, one ceiling tube flickering on word 3 of R1) through `scene3d.render`, with private queue
-folders and a private cache (conftest):
+assets, a closed rack with units and cords modelled by code (procedural props), one ceiling tube
+flickering on word 3 of R1) through `scene3d.render`, with private queue folders and a private
+cache (conftest):
 
 - N1 (Workbench) twice: the same pixel hash (exact profile);
 - N3 (EEVEE) twice: within registry.FRAME_TOLERANCE;
 - N4 (Cycles HIP, OIDN on the GPU) one 1080x1920 frame, only the RX enabled; rendered twice and
   compared with registry.FRAME_TOLERANCE (see test_n4_tolerance_determinism);
 - N2 (Workbench range): one MP4 for the take, through ffprobe;
-- the builder's measured triangles and textures stay within the validator's room budget, and every
-  imported model has its catalog size.
+- the builder's measured triangles and textures stay within the validator's room budget, every
+  procedural prop within its registry bound, and every imported model has its catalog size.
 
 Times and hashes are printed (pytest -s) for the F1 report.
 """
@@ -54,6 +55,11 @@ def _check_session(m):
           f"equivalentes 2k {facts['texture2k']} (catálogo {room.budget['texture2k']})")
     assert facts["triangles"] <= room.budget["triangles"]
     assert facts["texture2k"] <= room.budget["texture2k"] + 1e-6
+    procedural = facts.get("procedural", [])
+    assert procedural, "a cena do E2E tem equipamentos por código"
+    for p in procedural:
+        print(f"   {p['id']} ({p['procedural']}): {p['triangles']} triângulos no Blender, orçamento {p['trianglesBudget']}")
+        assert 0 < p["triangles"] <= R.PROCEDURAL_PROPS[p["procedural"]]["triangles"], p
     for aid, size in facts["importedSizes"].items():
         want = lib.get(aid).size
         assert all(abs(a - b) <= max(0.02 * b, 0.005) for a, b in zip(size, want)), aid

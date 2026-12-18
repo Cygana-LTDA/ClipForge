@@ -37,7 +37,7 @@ _TOP = {"schema", "version", "brand", "title", "frame", "timing", "look", "camer
 _TOP_REQUIRED = {"schema", "version", "brand", "frame", "timing", "look", "camera", "rooms"}
 _ROOM = {"id", "kit", "size", "take", "duration", "surfaces", "props", "lights", "events", "cast"}
 _ROOM_REQUIRED = {"id", "kit", "size"}
-_PROP = {"id", "asset", "at", "rotation", "scale", "parent", "slot"}
+_PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot"}
 _LIGHT = {"id", "preset", "at"}
 _EVENT = {"at", "do", "target", "duration"}
 _CAST = {"slot", "take", "mode", "mark", "height"}
@@ -474,55 +474,97 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
                 if a and a not in assets:
                     assets.append(a)
 
-    # props
-    prop_ids: dict = {}
+    # props: a catalog model (`asset`) or equipment modelled by code (`procedural`, registry
+    # PROCEDURAL_PROPS), exactly one of them
+    prop_ids: dict = {}                  # id -> ("asset", asset id) or ("procedural", kind)
     prop_assets: list[str] = []          # one entry per instance: triangles count per instance
+    procedural: list[str] = []           # one entry per procedural instance, likewise
+    rack_units: dict = {}                # rack id -> {U: child id} (units already taken)
+    led_props: set = set()               # procedural props an event may target (registry `leds`)
     props = room.get("props", [])
     if "props" in room and (not isinstance(props, list) or len(props) > R.MAX_PROPS):
         iss.error("type.invalid", p + "/props", f"lista de até {R.MAX_PROPS} objetos")
         props = []
     for j, prop in enumerate(props):
         pp = p + f"/props/{j}"
-        if not c.fields(prop, _PROP, {"asset"}, pp):
+        if not c.fields(prop, _PROP, set(), pp):
             continue
+        if ("asset" in prop) == ("procedural" in prop):
+            iss.error("prop.asset_or_procedural", pp, "o objeto precisa de 'asset' (catálogo) ou 'procedural' "
+                                                      "(equipamento por código), um dos dois")
         a = _asset_ref(c, library, prop.get("asset"), pp + "/asset", "model") if "asset" in prop else None
         if a:
             prop_assets.append(a)
         if a and a not in assets:
             assets.append(a)
-        pid = prop.get("id", prop.get("asset"))
+        kind = c.enum(prop, "procedural", pp, tuple(R.PROCEDURAL_PROPS), code="ref.procedural_unknown")
+        if kind:
+            procedural.append(kind)
+        pid = prop.get("id", prop.get("asset", prop.get("procedural")))
         if "id" in prop and (not isinstance(pid, str) or not ASSET_RE.match(pid)):
             iss.error("id.invalid", pp + "/id", "id de objeto inválido")
         elif isinstance(pid, str) and pid in prop_ids:
-            iss.error("id.duplicate", pp + ("/id" if "id" in prop else "/asset"),
+            iss.error("id.duplicate", pp + ("/id" if "id" in prop else "/asset" if "asset" in prop else "/procedural"),
                       f"objeto repetido {pid!r} na sala; dê um id a cada cópia")
         at = c.vec3(prop, "at", pp)
         c.number(prop, "rotation", pp, -360.0, 360.0)
         c.number(prop, "scale", pp, 0.1, 10.0)
         # `parent` hangs the prop on an earlier prop of the room: `at` is then an offset from the
-        # parent's origin (default [0, 0, 0]) and `slot` picks one of the parent asset's slots
-        # (rack units, shelves) declared in the catalog. Without parent, `at` is required and the
-        # prop must stand inside the room.
+        # parent's origin (default [0, 0, 0]) and `slot` picks one of the parent's slots (shelves
+        # of a catalog asset, rack units of a procedural rack). Without parent, `at` is required
+        # and the prop must stand inside the room.
         parent = prop.get("parent")
         if "parent" in prop and (not isinstance(parent, str) or parent not in prop_ids):
             iss.error("ref.parent_unknown", pp + "/parent", f"{parent!r} não é um objeto declarado antes nesta sala")
             parent = None
+        pref = prop_ids.get(parent) if parent is not None else None
+        parent_spec = R.PROCEDURAL_PROPS.get(pref[1]) if pref and pref[0] == "procedural" else None
+        spec = R.PROCEDURAL_PROPS.get(kind) if kind else None
+        parent_is_rack = bool(parent_spec and parent_spec.get("slots"))
+        if spec is not None and spec["mount"] == "rack-cabling" and not (pref and parent_is_rack):
+            iss.error("prop.mount_mismatch", pp + "/parent", f"{kind!r} vai dentro de um rack: parent precisa ser um rack")
+        if parent_is_rack and not (spec is not None and spec["mount"] in ("rack", "rack-cabling")):
+            iss.error("prop.mount_mismatch", pp + "/parent",
+                      f"só equipamento de rack entra no rack {parent!r} "
+                      f"({'um modelo do catálogo' if 'asset' in prop else repr(kind)} não é)")
         if "slot" in prop:
             if "parent" not in prop:
                 iss.error("prop.slot_without_parent", pp + "/slot", "slot só existe dentro de um parent")
-            elif parent is not None:
-                passet = library.get(prop_ids[parent])
-                slots = passet.slots if passet else None
-                if not slots:
+            elif pref is not None:
+                if pref[0] == "asset":
+                    passet = library.get(pref[1])
+                    slots = passet.slots if passet else None
+                else:
+                    slots = parent_spec.get("slots") if parent_spec else None
+                if spec is not None and spec["mount"] == "rack-cabling":
+                    iss.error("prop.mount_mismatch", pp + "/slot", f"{kind!r} acompanha o rack inteiro e não tem slot")
+                elif not slots:
                     iss.error("prop.parent_has_no_slots", pp + "/slot", f"o asset de {parent!r} não declara encaixes no catálogo")
                 else:
-                    c.number(prop, "slot", pp, 1, slots, integer=True)
+                    slot = c.number(prop, "slot", pp, 1, slots, integer=True)
+                    if slot is not None and parent_is_rack and spec is not None and spec["mount"] == "rack":
+                        units = range(slot, slot + spec["units"])
+                        taken = rack_units.setdefault(parent, {})
+                        if units[-1] > slots:
+                            iss.error("prop.slot_overflow", pp + "/slot",
+                                      f"{kind!r} ocupa {spec['units']}U a partir da U{slot}; o rack vai até a U{slots}")
+                        elif any(u in taken for u in units):
+                            other = next(taken[u] for u in units if u in taken)
+                            iss.error("prop.slot_overlap", pp + "/slot", f"a U{slot} do rack {parent!r} já é de {other!r}")
+                        else:
+                            taken.update({u: pid for u in units})
+        elif parent_is_rack and spec is not None and spec["mount"] == "rack":
+            iss.error("field.required", pp + "/slot", f"equipamento no rack {parent!r} precisa de slot (a U de baixo)")
         if "parent" not in prop and "at" not in prop:
             iss.error("field.required", pp + "/at", "objeto sem parent precisa de 'at'")
         if at and "parent" not in prop and size and not _inside_room(at, size):
             iss.error("room.position_out_of_bounds", pp + "/at", f"{at} fica fora da sala {size}")
         if isinstance(pid, str) and isinstance(prop.get("asset"), str):
-            prop_ids.setdefault(pid, prop["asset"])
+            prop_ids.setdefault(pid, ("asset", prop["asset"]))
+        elif isinstance(pid, str) and kind:
+            prop_ids.setdefault(pid, ("procedural", kind))
+            if spec["leds"]:
+                led_props.add(pid)
 
     # lights
     light_ids: set = set()
@@ -565,8 +607,15 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
                 iss.error("field.required", ep + "/target", f"{do!r} precisa de target (id de uma luz da sala)")
             elif not needs and "target" in ev:
                 iss.error("field.unknown", ep + "/target", f"{do!r} vale para o quadro inteiro e não tem target")
-            elif needs and (not isinstance(target, str) or target not in light_ids):
-                iss.error("ref.target_unknown", ep + "/target", f"{target!r} não é uma luz desta sala ({', '.join(sorted(light_ids)) or 'nenhuma'})")
+            elif needs and isinstance(target, str) and target in light_ids and target in led_props:
+                iss.error("ref.target_ambiguous", ep + "/target",
+                          f"{target!r} é uma luz e um equipamento com LEDs; dê ids diferentes")
+            elif needs and (not isinstance(target, str) or (target not in light_ids and target not in led_props)):
+                # a target is a light of the room or a procedural prop with LEDs (its LEDs and
+                # those of the units mounted in it)
+                names = sorted(light_ids | led_props)
+                iss.error("ref.target_unknown", ep + "/target",
+                          f"{target!r} não é uma luz nem um equipamento com LEDs desta sala ({', '.join(names) or 'nenhum'})")
         dur = c.number(ev, "duration", ep, 0.04, 60.0)
         if dur is None and do and "duration" not in ev:
             dur = R.EVENT_ACTIONS[do]["duration"]
@@ -631,18 +680,21 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
 
     if len(iss.errors) > n_before or frames is None:
         return None
-    budget = room_budget(library, kit, assets, prop_assets)
+    budget = room_budget(library, kit, assets, prop_assets, procedural)
     if not _check_budget(iss, p, rid, budget):
         return None
     return ResolvedRoom(index=i, id=rid, take=take, start_frame=0, frames=frames, events=events,
                         assets=assets, budget=budget, data=room)
 
 
-def room_budget(library: Library, kit: str, assets: list[str], prop_assets: list[str]) -> dict:
+def room_budget(library: Library, kit: str, assets: list[str], prop_assets: list[str],
+                procedural: list[str] = ()) -> dict:
     """Video-memory budget of a room in F0's units: textures of the DISTINCT assets (an instance
-    shares its images) and triangles of EVERY prop instance plus the kit's own geometry."""
+    shares its images) and triangles of EVERY prop instance (catalog and procedural) plus the kit's
+    own geometry. Procedural props are shader-only: no texture memory."""
     tex = sum(library.get(a).texture_2k for a in assets)
-    tri = sum(library.get(a).triangles for a in prop_assets) + R.KITS[kit]["triangles"]
+    tri = (sum(library.get(a).triangles for a in prop_assets) + sum(R.PROCEDURAL_PROPS[k]["triangles"] for k in procedural)
+           + R.KITS[kit]["triangles"])
     return {"texture2k": round(tex, 4), "triangles": tri}
 
 
