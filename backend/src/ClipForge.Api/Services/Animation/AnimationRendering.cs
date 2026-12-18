@@ -560,8 +560,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
 
     /// <summary>
     /// The project assets the composition references, verified against their import record, ordered by id; and the video
-    /// frame bound for the frames <paramref name="profile"/> shows (the overlay range, the frames of a frame request,
-    /// otherwise the whole composition), the same windows the renderer uses (<c>profileWindows</c> in video-frames.mjs).
+    /// frame bound for the frames <paramref name="profile"/> extracts (the overlay range or the frames of a frame request,
+    /// plus the frame the runtime mounts in <c>ready</c>; otherwise the whole composition): the same windows the renderer
+    /// uses (<see cref="AnimationVideoFrames.ProfileWindows"/>, twin of <c>profileWindows</c> in video-frames.mjs).
     /// </summary>
     internal IReadOnlyList<AnimationRenderAsset> RenderAssets(AnimationValidatedRevision revision, AnimationComposition composition,
         string profile, IReadOnlyList<int>? frames, AnimationRenderOverlay? overlay)
@@ -569,11 +570,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         var files = revision.Context.ProjectAssets;
         if (files.Count == 0) return [];
         var byId = files.ToDictionary(file => file.Asset.AssetId.ToString(), StringComparer.Ordinal);
-        IReadOnlyList<(int Start, int End)>? windows = overlay is not null ? [(overlay.StartFrame, overlay.EndFrame)]
-            : profile == AnimationRenderProfiles.Frame && frames is not null ? frames.Select(frame => (frame, frame + 1)).ToArray()
-            : null;
         AnimationVideoFrames.CheckLimit(AnimationVideoFrames.Usages(composition,
-            byId.ToDictionary(pair => pair.Key, pair => pair.Value.Asset.Kind), windows));
+            byId.ToDictionary(pair => pair.Key, pair => pair.Value.Asset.Kind), AnimationVideoFrames.ProfileWindows(profile, frames, overlay)));
         return AnimationAssetReferences.Find(composition, byId.Keys).Select(id =>
         {
             var file = byId[id];

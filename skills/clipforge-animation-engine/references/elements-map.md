@@ -74,8 +74,9 @@ keyframes dividem a duração da camada em partes iguais (deixe cada um com
 internas fundidas, `topojson.merge`) faz cross-fade. **Não é um morph de
 forma**: fronteiras históricas que cortam países atuais não podem ser
 desenhadas (precisariam de um tipo de dado GeoJSON no contrato do documento).
-O validador conta os códigos como palavras e pode avisar
-`text.reading_speed` numa camada curta com muitos países; é só aviso.
+O validador conta cada código uma vez (os repetidos entre keyframes, `focus` e
+a cena anterior não contam de novo); muitos países distintos numa camada curta
+ainda podem avisar `text.reading_speed`; é só aviso.
 
 ### `data.sprite-swarm` v1 — N cópias enchendo uma área
 

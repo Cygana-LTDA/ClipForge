@@ -1,0 +1,152 @@
+{
+  "document": "reading-speed-persistent-text.json",
+  "context": "../../context/default.context.json",
+  "note": "Texto idêntico ao da cena anterior não conta de novo, e um valor repetido nas mesmas props conta uma vez (decisão de 17/12/2026). Pela regra antiga avisariam também /scenes/1/props (10 palavras em 15 quadros), /scenes/2/layers/1/props (3 em 6) e /scenes/4/props (5 em 10). Continuam avisando: texto novo (/scenes/2/layers/2), valor que difere do anterior conta inteiro, mesmo repetindo palavras dele (/scenes/3) e texto de duas cenas antes conta de novo (/scenes/5).",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "text.reading_speed",
+      "path": "/scenes/2/layers/2/props"
+    },
+    {
+      "severity": "warning",
+      "code": "text.reading_speed",
+      "path": "/scenes/3/props"
+    },
+    {
+      "severity": "warning",
+      "code": "text.reading_speed",
+      "path": "/scenes/5/props"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 145,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "props": {
+          "accent": "accent",
+          "align": "center",
+          "badge": {
+            "label": "Parou",
+            "value": 0
+          },
+          "body": "O [[caixa]] parou de vez",
+          "count": 3,
+          "heading": "Caixa Internet Sistema",
+          "loop": false,
+          "opacity": 1,
+          "tags": [
+            "Caixa",
+            "Internet",
+            "Sistema",
+            "Técnico"
+          ]
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 60,
+        "endFrame": 75,
+        "props": {
+          "accent": "accent",
+          "align": "center",
+          "badge": {
+            "label": "Parou",
+            "value": 0
+          },
+          "body": "Fila cresce",
+          "count": 3,
+          "heading": "Caixa Internet Sistema",
+          "loop": false,
+          "opacity": 1,
+          "tags": [
+            "Caixa",
+            "Internet",
+            "Sistema",
+            "Técnico"
+          ]
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 75,
+        "endFrame": 105,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "color": "bg"
+            }
+          },
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "props": {
+              "align": "center",
+              "color": "fg",
+              "size": 72,
+              "text": "Caixa Internet Sistema",
+              "x": 540,
+              "y": 960
+            }
+          },
+          {
+            "id": "b0000000-0000-4000-8000-000000000003",
+            "props": {
+              "align": "center",
+              "color": "fg",
+              "size": 72,
+              "text": "Um dois três quatro cinco seis sete oito nove dez onze doze",
+              "x": 540,
+              "y": 1200
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000004",
+        "startFrame": 105,
+        "endFrame": 120,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Caixa Internet Sistema e o Técnico"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000005",
+        "startFrame": 120,
+        "endFrame": 130,
+        "props": {
+          "accent": "accent",
+          "align": "center",
+          "count": 3,
+          "heading": "Mapa",
+          "loop": false,
+          "opacity": 1,
+          "tags": [
+            "BR",
+            "PT",
+            "BR",
+            "PT"
+          ]
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000006",
+        "startFrame": 130,
+        "endFrame": 145,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Um dois três quatro cinco seis sete oito nove dez onze doze"
+        }
+      }
+    ]
+  }
+}

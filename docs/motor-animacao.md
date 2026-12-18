@@ -23,11 +23,11 @@ locais e 54 vídeos virais analisados quadro a quadro.
 
 | Fase | Situação | Observação |
 |---|---|---|
-| F0 — Medições de render e voz | medições concluídas | Render e voz medidos (`skills/clipforge-animation-benchmarks/references/`); falta a audição cega com ≥3 ouvintes e a escolha da voz pelo usuário |
+| F0 — Medições de render e voz | concluída | Render e voz medidos (`skills/clipforge-animation-benchmarks/references/`). Voz escolhida pelo usuário: pt-BR com o clone VoxCPM2 da referência v3, aprovada em 15/12/2026; inglês com o Kokoro `am_michael`, após o teste cego |
 | F1 — Fundação | concluída | 11/12/2026: contratos v1, Core, pacote `animation/`, renderer, API e Skill `clipforge-animation-engine`; validação completa do `AGENTS.md` e E2E com render real passando |
 | F2 — Primeira peça: DataSound | em andamento — parte 2 pronta (áudio v2, Sonify, mix, lint de layout); faltam dados reais revisados e a aprovação da peça pelo usuário | Parte 1 (11/12/2026): elementos de dados, `text.pill`, `text.number-badge`, `label.source-footnote`, `texture.grain` e os templates `data-sound.metric`/`data-sound.sequence`, com demo de dados placeholder. Parte 2 (11/12/2026): documento v2 com `audio.music`/`audio.sonify`, mix na API (−14 LUFS), render-input v2, lint de layout com portão da entrega e lint no Studio |
 | F3 — Studio | concluída | 11/12/2026: página `/animation` com projetos, revisões, cenas, formulário gerado do manifesto, Player, paridade, validação e render; fluxo completo testado ao vivo; `npm run build` e `npm run lint` limpos |
-| F4 — Voz e legendas | em andamento — implementação concluída e validada; falta a aprovação do usuário da peça com narração real (`artifacts\animation-f4\tech-stage-ptbr.mp4`) | 11/12/2026: narração multimotor (Kokoro, Qwen3-TTS, VoxCPM2), transcrição automática da narração, pt-BR de ponta a ponta, legenda em 4 modos, elementos tech e template Palco preto tech; peça de demonstração com a narração pt-BR real (clone no VoxCPM2), mais uma versão com a legenda `punch` |
+| F4 — Voz e legendas | em andamento — implementação concluída e validada; falta a aprovação do usuário das peças refeitas com a voz v3 (`artifacts\animation-f4-v3\`, no worktree; as primeiras estão em `artifacts\animation-f4\`) | 11/12/2026: narração multimotor (Kokoro, Qwen3-TTS, VoxCPM2), transcrição automática da narração, pt-BR de ponta a ponta, legenda em 4 modos, elementos tech e template Palco preto tech; peça de demonstração com a narração pt-BR real (clone no VoxCPM2), mais uma versão com a legenda `punch` |
 | F5 — Biblioteca e modo overlay | em revisão — implementação concluída e validada; as peças com B-roll e narração reais estão em `artifacts\animation-f5\pieces\` e esperam a aprovação do usuário | 14/12/2026: templates Lousa dev, Pill na palavra-chave, Curiosidade pt-BR, Mapas (`maps.compare`, `maps.timeline`) e as estruturas narrativas `story.*`; elementos de diagrama, mídia, mapa e UI; store de assets do projeto e quadros de vídeo no Player; modo overlay (sequência v5, render-input v3, MOV de PNG); chips em JetBrains Mono (`label.chip` v2, `tech-stage.scene` v2); validação de quadros da cena e aviso estático do lápis da Lousa. Exemplos com B-roll e números de demonstração; falta a peça de cada template com B-roll e narração reais aprovada pelo usuário |
 | F6 — Autoria com Claude | concluída | 15/12/2026: Skill `clipforge-animation-composer` (narrativa aprovada → narração → documento → lint → prévia por cena → ajuste por cena nomeada → render), intercâmbio versionado `clipforge.animation-package`/`clipforge.animation-import` v1, guia de marca por kit (`pixel`, `lotus`), comando `npm run new` e guia `new-template.md`, templates `flow.handoff` e `cast.counter` com personagens 2.5D (`character.person`), vozes em `voices/` (ignorada pelo Git) e área segura orgânica no lint. Aceite: a peça Lotus Squad «Empurra-empurra» (`artifacts\animation-f6\lotus-01\`), feita pela Skill sem edição manual do documento e aprovada pelo usuário |
 | F7 — Extras | não iniciada | sob demanda |
@@ -1058,6 +1058,11 @@ Acrescente as decisões das fases aqui, com data.
 | 15/12/2026 | Render sem GPU continua falhando (`render.gpu_unexpected`), sem cair para CPU; texto mínimo 24 px e traço 3 px mantidos | Usuário |
 | 15/12/2026 | Personagens em 2.5D (`character.person` v1 e `cast.counter` v1: rig vetorial, luz de recorte e sombra, cenário projetado por câmera com paralaxe e foco), sem WebGL nem pacote novo; o protótipo das cenas 01–05 da Lotus 01 foi aprovado como base e não será estendido às 11 cenas. Formato de roteiro para personagens na Skill de autoria (`references/character-script.md`). Rota 3D real (three.js) avaliada: fica para a F7 como prova de um plano | Usuário |
 | 15/12/2026 | Voz pt-BR: nova referência do clone gravada pelo usuário (15,3 s, texto lido); vozes ficam no repositório em `voices/<idioma>/` (ignorada pelo Git, nunca commitada), achadas pela API sem variável de ambiente; venv e pesos da narração seguem em `%USERPROFILE%\.cache\clipforge` por causa do OneDrive; a configuração sempre vence a convenção | Usuário |
+| 17/12/2026 | `text.reading_speed` conta só texto novo: valor idêntico ao da cena anterior não conta, e repetido nas mesmas props conta uma vez. Regra automática nos dois validadores, em vez de marca por prop no manifesto (sem mudança de contrato, vale para revisões salvas e templates futuros); os exemplos passam de 5 avisos para 1 | Usuário |
+| 17/12/2026 | Peças de aceite da F4 refeitas com a voz v3 (clone VoxCPM2 da referência aprovada em 15/12/2026), em `artifacts\animation-f4-v3\`; aguardam a aprovação do usuário. A voz nova fala ~20% mais rápido, e o `tech-stage` tem 3 avisos `lint.text.small` em amostras de entrada de cena, ainda sem decisão | Usuário; P1 |
+| 18/12/2026 | Quadros dourados: a página do harness decodifica as imagens antes do primeiro seek, como o `ready` do runtime; um JPEG desenhado abaixo de ½ dependia da corrida entre o raster e o `decode()` da página viva (`flow-handoff` 800 e 834, até 4 níveis no logotipo). Hashes 800 e 834 regravados com o pixel do renderer; verificação nova de ordem de decodificação em toda suíte | P1 |
+| 18/12/2026 | Studio: abas Intercâmbio (exportar pacote; importar com prévia e confirmação explícita) e Guia da marca, sem mudança de contrato nem de API; o servidor de desenvolvimento passa a liberar `animation/fonts` (o Player não carregava Caveat e JetBrains Mono no `vite dev` desde a F5) | P1 |
+| 18/12/2026 | Quadros de vídeo: os perfis `frame` e `overlay` extraem também o quadro 0, que o `ready` monta (antes, um pedido sem o 0 falhava com `runtime.asset_load_failed` quando o quadro 0 mostrava vídeo). A correção ficou na regra de janelas, TS e Core, com fixtures compartilhadas, e não no runtime: contrato e bundle iguais | P1 |
 
 ## 12. Pendências
 
@@ -1069,11 +1074,8 @@ Acrescente as decisões das fases aqui, com data.
 - **Sonify:** confirmar ouvindo a demo
   (`animation/examples/data-sound-demo-sonify.json`) se o tom acompanha o
   valor; o mapeamento atual é provisório.
-- **Imagem nova no seek:** a suíte dourada `flow-handoff` falhou uma vez em 4
-  rodadas nos quadros 800 e 834 (logotipo, um asset de imagem) e passou nas
-  outras; é o caso conhecido de imagem que entra durante a navegação entre
-  quadros (fallback de 50 ms do `beginFrame`, F1). Investigar antes de confiar
-  em hash de quadro com imagem recém-mostrada.
+- **Imagem nova no seek:** resolvido em 18/12/2026 (§11). Os quadros 800 e 834
+  do `flow-handoff` oscilavam por causa da página de teste, não do renderer.
 - **3D real:** prova de um plano em WebGL na F7 antes de decidir (pacote,
   contrato e arte de personagens); os personagens 2.5D já são a base.
 - **Área segura do carrossel motion:** revisar depois as zonas do módulo de

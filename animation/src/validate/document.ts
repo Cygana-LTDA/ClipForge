@@ -57,7 +57,7 @@ import {
   sameUuid,
   type ValidationIssue,
 } from './issues.ts';
-import { countVisibleWords, resolveProps, validateProps, type PropContext } from './props.ts';
+import { countNewWords, resolveProps, validateProps, visibleTexts, type PropContext } from './props.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -1102,18 +1102,31 @@ class DocumentValidator {
         expected: SONIFIED_TEMPLATES.map((t) => `${t.id}@${t.version}`),
       });
     }
+    // Text of the previous scene (all its props, or all its layers) is already on screen at the cut: identical
+    // values do not count again (countNewWords). Same order and rule as the C# validator.
+    let previousTexts = new Set<string>();
     scenes.forEach((outcome, i) => {
       const scene = outcome.body;
-      if (!scene || outcome.duration === null) return;
-      if (scene.kind === 'template') {
-        const entry = this.findEntry(this.templates, scene.template);
-        if (entry) this.readingSpeed(countVisibleWords(scene.props, entry.props), outcome.duration, `/scenes/${i}/props`);
-      } else {
-        scene.layers.forEach((layer, j) => {
-          const entry = this.findEntry(this.elements, layer.element);
-          if (entry) this.readingSpeed(countVisibleWords(layer.props, entry.props), layer.endFrame - layer.startFrame, `/scenes/${i}/layers/${j}/props`);
-        });
+      const sceneTexts = new Set<string>();
+      if (scene && outcome.duration !== null) {
+        if (scene.kind === 'template') {
+          const entry = this.findEntry(this.templates, scene.template);
+          if (entry) {
+            const texts = visibleTexts(scene.props, entry.props);
+            texts.forEach((text) => sceneTexts.add(text));
+            this.readingSpeed(countNewWords(texts, previousTexts), outcome.duration, `/scenes/${i}/props`);
+          }
+        } else {
+          scene.layers.forEach((layer, j) => {
+            const entry = this.findEntry(this.elements, layer.element);
+            if (!entry) return;
+            const texts = visibleTexts(layer.props, entry.props);
+            texts.forEach((text) => sceneTexts.add(text));
+            this.readingSpeed(countNewWords(texts, previousTexts), layer.endFrame - layer.startFrame, `/scenes/${i}/layers/${j}/props`);
+          });
+        }
       }
+      previousTexts = sceneTexts;
     });
   }
 

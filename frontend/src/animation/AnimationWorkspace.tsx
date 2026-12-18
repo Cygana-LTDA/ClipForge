@@ -4,13 +4,16 @@ import {
 } from '@clipforge/animation'
 import type { AnimationManifest, RenderEnvironment, ResolvedComposition, ValidationContext, ValidationIssue } from '@clipforge/animation'
 import AnimationPlayer, { ScaledStage } from './AnimationPlayer'
+import BrandGuidePanel from './BrandGuidePanel'
 import type { Guides } from './AnimationPlayer'
 import { AnimationApiError, animationApi, errorText, isAbort } from './animationApi'
 import type { EnvironmentReport, ProjectDetail } from './animationApi'
+import type { ApplyResult } from './animationExchange'
 import { loadBrandFonts } from './brandFonts'
 import type { FontTokens } from './brandFonts'
 import Checkpoints from './Checkpoints'
 import DataEditor from './DataEditor'
+import ExchangePanel from './ExchangePanel'
 import {
   asArr, asObj, dataIds, entryKey, findEntry, layersScene, locatePointer, newId, parseDocument, pointerSegments, serializeDocument,
   starterDocument, templateScene, timingLabel, uniqueSceneName,
@@ -26,7 +29,7 @@ import ValidationPanel from './ValidationPanel'
 import type { ServerCheck } from './ValidationPanel'
 
 type Catalog = { manifest: AnimationManifest; matches: boolean; missing: string[] }
-type Tab = 'scene' | 'data' | 'document' | 'json'
+type Tab = 'scene' | 'data' | 'document' | 'json' | 'exchange' | 'guide'
 type Loaded = { revisionId: string | null; text: string }
 
 /**
@@ -52,7 +55,7 @@ function readCatalog(text: string): Catalog {
   return { manifest, matches: local === text, missing }
 }
 
-const tabLabels: Record<Tab, string> = { scene: 'Cena', data: 'Dados', document: 'Documento', json: 'JSON' }
+const tabLabels: Record<Tab, string> = { scene: 'Cena', data: 'Dados', document: 'Documento', json: 'JSON', exchange: 'Intercâmbio', guide: 'Guia da marca' }
 
 export default function AnimationWorkspace({ projectId }: { projectId: string }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -261,6 +264,17 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       setLoadError(errorText(err))
     } finally {
       setOpening('')
+    }
+  }
+
+  // After an import created (or replayed) a revision: refresh the list and, unless the editor holds unsaved edits,
+  // open it. Failures here are shown as a load error: the import itself already succeeded.
+  async function importApplied(result: ApplyResult) {
+    try {
+      await reloadDetail()
+      if (!dirty) await openRevision(result.revisionId)
+    } catch (err) {
+      setLoadError(errorText(err))
     }
   }
 
@@ -496,7 +510,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         </div>
         <div className="animation-tab-body" role="tabpanel" aria-label={tabLabels[tab]}>
           {!loaded && <p role="status" className="animation-muted">{opening ? 'Abrindo a revisão…' : 'Carregando o documento…'}</p>}
-          {loaded && tab !== 'json' && !doc && <p className="animation-error">O texto não é JSON válido ({parsed.ok ? '' : parsed.error}). Corrija na aba JSON.</p>}
+          {loaded && tab !== 'json' && tab !== 'exchange' && tab !== 'guide' && !doc && <p className="animation-error">O texto não é JSON válido ({parsed.ok ? '' : parsed.error}). Corrija na aba JSON.</p>}
           {loaded && tab === 'scene' && doc && catalog && (scenes.length
             ? <SceneEditor key={selected} doc={doc} index={selected} manifest={catalog.manifest} context={fieldContext} onEdit={edit} />
             : <p className="animation-muted">Sem cenas. Adicione uma na lista de cenas.</p>)}
@@ -519,6 +533,11 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
                 : <pre className="animation-code">{JSON.stringify(doc.audio, null, 2)}</pre>}
             </div>
           </div>}
+          {tab === 'exchange' && <ExchangePanel projectId={projectId} project={detail?.project ?? null}
+            currentRevision={revisions.find(item => item.id === detail?.project.currentRevisionId) ?? null}
+            brands={catalog?.manifest.brands.map(item => ({ id: item.id, name: item.name })) ?? []}
+            editorDocument={doc} dirty={dirty} onApplied={importApplied} onOpenRevision={id => void openRevision(id)} />}
+          {tab === 'guide' && <BrandGuidePanel brands={catalog?.manifest.brands ?? []} initialBrand={typeof doc?.brand === 'string' ? doc.brand : undefined} />}
           {loaded && tab === 'json' && <div className="animation-json">
             <div className="animation-row">
               <button type="button" disabled={!parsed.ok} onClick={() => { if (parsed.ok) setText(serializeDocument(parsed.doc)) }}>Formatar</button>

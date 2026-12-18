@@ -313,7 +313,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `audio.narration.transcript_incompatible` | Transcrição sem palavras com tempo. |
 | `audio.narration.words_after_end` | Alguma palavra termina depois do fim; `expected` é o total mínimo de quadros. |
 | `audio.narration.trailing_cut` (aviso) | Só o silêncio final do áudio passa do fim e será cortado. |
-| `text.reading_speed` (aviso) | Mais de 10 palavras por segundo nos `text` e `richText` (com defaults, separados por espaço) de uma cena de template (`…/props`) ou de uma camada (`…/layers/j/props`). |
+| `text.reading_speed` (aviso) | Mais de 10 palavras por segundo de texto **novo** nos `text` e `richText` (com defaults, separados por espaço) de uma cena de template (`…/props`) ou de uma camada (`…/layers/j/props`). Um valor idêntico a um da cena anterior (suas props ou qualquer camada dela) não conta de novo, e um valor repetido nas mesmas props conta uma vez; compara o valor inteiro, sem distinguir nada (maiúsculas e espaços importam), e só a cena imediatamente anterior desconta. |
 
 As checagens da narração param na primeira falha, nesta ordem: `not_found`,
 `transcript_missing`, `transcript_mismatch`, `transcript_not_found`,

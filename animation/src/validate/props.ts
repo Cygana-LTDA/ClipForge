@@ -352,18 +352,22 @@ export function resolveProps(props: Record<string, unknown>, schemas: Record<str
   return sortKeys(out);
 }
 
-function countWordsIn(text: string): number {
+/** Words are runs of non-white-space separated by Unicode white space (C#: `AnimationPropValidator.CountWords`). */
+export function countWords(text: string): number {
   return text.split(/\s+/u).filter((word) => word.length > 0).length;
 }
 
-/** Visible words of every text and richText value (defaults included), recursively. */
-export function countVisibleWords(props: Record<string, unknown>, schemas: Record<string, PropSchema>): number {
-  let total = 0;
+/**
+ * Visible text of every text and richText value (defaults included), recursively, in schema order. A richText
+ * value contributes its visible text (markers removed); one that does not parse contributes its raw string.
+ */
+export function visibleTexts(props: Record<string, unknown>, schemas: Record<string, PropSchema>): string[] {
+  const texts: string[] = [];
   const visit = (value: unknown, schema: ItemSchema): void => {
-    if (schema.type === 'text' && typeof value === 'string') total += countWordsIn(value);
+    if (schema.type === 'text' && typeof value === 'string') texts.push(value);
     else if (schema.type === 'richText' && typeof value === 'string') {
       const parsed = parseRichText(value);
-      total += countWordsIn(parsed.ok ? parsed.visible : value);
+      texts.push(parsed.ok ? parsed.visible : value);
     } else if (schema.type === 'list' && Array.isArray(value)) value.forEach((item) => visit(item, schema.of));
     else if (schema.type === 'object' && value !== null && typeof value === 'object') {
       for (const [name, field] of Object.entries(schema.fields)) {
@@ -372,5 +376,26 @@ export function countVisibleWords(props: Record<string, unknown>, schemas: Recor
     }
   };
   for (const [name, schema] of Object.entries(schemas)) visit(props[name], schema);
+  return texts;
+}
+
+/**
+ * Words the viewer reads for the first time, for `text.reading_speed` (user decision of 17/12/2026). A text
+ * value identical (same string) to one already on screen in the previous scene does not count, and a value
+ * repeated inside the same props counts once. That keeps a persistent stage from warning: the node labels of
+ * `flow.handoff` and the suppliers of `cast.counter` travel unchanged from scene to scene, and the country codes
+ * of a map repeat across keyframes, focus and scenes; none of that is new reading. Whole values are compared,
+ * not words, so a title that changes one word counts in full. Only the warning changes: validity, the
+ * composition and the pixels do not. MIRRORS `AnimationPropValidator.CountNewWords` (C#); the shared fixture
+ * `reading-speed-persistent-text` keeps both in step.
+ */
+export function countNewWords(texts: readonly string[], alreadyOnScreen: ReadonlySet<string>): number {
+  const seen = new Set(alreadyOnScreen);
+  let total = 0;
+  for (const text of texts) {
+    if (seen.has(text)) continue;
+    seen.add(text);
+    total += countWords(text);
+  }
   return total;
 }

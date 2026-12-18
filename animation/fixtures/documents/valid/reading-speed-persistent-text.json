@@ -1,0 +1,161 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Palco: primeira vez",
+      "kind": "template",
+      "template": {
+        "id": "test.all-props",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "heading": "Caixa Internet Sistema",
+        "body": "O [[caixa]] parou de vez",
+        "tags": [
+          "Caixa",
+          "Internet",
+          "Sistema",
+          "Técnico"
+        ],
+        "badge": {
+          "label": "Parou"
+        }
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Mesmo palco, corte curto",
+      "kind": "template",
+      "template": {
+        "id": "test.all-props",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 15
+      },
+      "props": {
+        "heading": "Caixa Internet Sistema",
+        "body": "Fila cresce",
+        "tags": [
+          "Caixa",
+          "Internet",
+          "Sistema",
+          "Técnico"
+        ],
+        "badge": {
+          "label": "Parou"
+        }
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Camadas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 6,
+          "z": 1,
+          "props": {
+            "text": "Caixa Internet Sistema"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Um dois três quatro cinco seis sete oito nove dez onze doze",
+            "y": 1200
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "name": "Valor que muda conta inteiro",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 15
+      },
+      "props": {
+        "title": "Caixa Internet Sistema e o Técnico"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "name": "Repetido na mesma cena",
+      "kind": "template",
+      "template": {
+        "id": "test.all-props",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 10
+      },
+      "props": {
+        "heading": "Mapa",
+        "tags": [
+          "BR",
+          "PT",
+          "BR",
+          "PT"
+        ]
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "name": "Só a cena anterior desconta",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 15
+      },
+      "props": {
+        "title": "Um dois três quatro cinco seis sete oito nove dez onze doze"
+      }
+    }
+  ]
+}

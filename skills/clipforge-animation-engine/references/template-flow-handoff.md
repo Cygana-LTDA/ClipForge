@@ -77,5 +77,5 @@ a câmera é geometria calculada (sem `transform` no palco).
 | Corte com fila "pulando" | Fila centrada pelo total; agora cada pessoa tem lugar fixo (a fila cresce para a direita). |
 | Sobretítulo rosa "sumindo" no topo | Rosa sobre o brilho vermelho do fundo mede 5,5:1 e ainda assim lê mal (mesmo matiz). Texto pequeno em `fg`. |
 | Fila sob a legenda no close-up | A fila não segue o zoom (só a posição lateral) e fica abaixo de y 1222. |
-| `text.reading_speed` em cenas curtas | O validador conta todo texto das props, mostrado ou não. Passe só as props de história da fase (e das anteriores); `merge`/`close` só a partir da fase delas. |
+| `text.reading_speed` em cenas curtas | O validador conta todo texto das props, mostrado ou não, mas só a primeira vez: rótulos que seguem iguais de uma cena para a outra não contam de novo. Ainda assim, passe só as props de história da fase (e das anteriores); `merge`/`close` só a partir da fase delas, senão a primeira cena paga por elas. |
 | Balão que some no corte | O balão vive até a próxima saída ou 36 quadros depois da chegada; termine a cena com calma ou aceite o balão novo no corte. |

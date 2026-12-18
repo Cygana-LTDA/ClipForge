@@ -95,7 +95,7 @@ que já existe e escreve `document.json`. Foi o que a peça Lotus Squad 01 fez
   `durationFrames` (fim do áudio + cartão final − fim da cena anterior), com as
   regras de quadro de `composer.py` (`word_end_frame`, `FPS`).
 - **Props só do que aparece**: o `text.reading_speed` conta todo texto das
-  props, mostrado ou não; num template de palco persistente passe a cada cena
+  props, mostrado ou não (o que repete igual da cena anterior não conta de novo); num template de palco persistente passe a cada cena
   só as props da fase (e das anteriores, para a continuidade no corte).
 - UUIDs de cena fixos e derivados do índice, para a revisão seguinte manter
   os mesmos ids.

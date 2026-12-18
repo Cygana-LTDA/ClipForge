@@ -24,6 +24,8 @@
 //     while no range of the composition reveals N is an error (startSeconds after the end of the video); with a
 //     cache that already knows N, a range at or past N without any range crossing N is the same error.
 //   - At most MAX_EXTRACTED_FRAMES frames are planned per render: 2 × the 5 400-frame document limit.
+//   - Windows (profileWindows): a profile that draws part of the composition (overlay, frame) counts only the usages
+//     visible in its frames plus frame 0, which the runtime mounts and settles in `ready` before any seek.
 //
 // Everything is written inside `dir` (the caller passes workDir/.renderer/video-frames, which the API deletes with
 // workDir and Cleanup deletes on failure). FFmpeg output is untrusted: only the exit code, a bounded stderr tail
@@ -331,14 +333,28 @@ export function countFramesFrom(fileNames, start, length) {
 }
 
 /**
+ * The frame the runtime mounts and settles in `ready`, before any seek (src/runtime/lifecycle.ts, step 3). Settling
+ * decodes every <img> that frame shows, video frames included, so its video frames must exist even when the profile
+ * never captures it.
+ */
+export const MOUNT_FRAME = 0;
+
+/**
  * The absolute frame windows of a profile that draws only part of the composition: the overlay range (v3) and the
- * frames of a `frame` request. null (the whole composition) for draft, delivery and lint (its motion pass seeks every
- * frame).
+ * frames of a `frame` request, always with the mount frame [0, 1) added and merged (sorted, overlapping or touching
+ * windows joined). Without it a request that skips frame 0 (frames 10,40,70; an overlay from frame 100) failed in
+ * `ready` with runtime.asset_load_failed on f-<index of frame 0>.jpg whenever frame 0 shows a video. Solved here and
+ * not in the runtime so the runtime contract (mount at 0) and the bundle stay as they are; the cost is at most one
+ * extracted frame per video shown at frame 0. null (the whole composition, frame 0 included) for draft, delivery and
+ * lint (its motion pass seeks every frame).
+ * Twin of AnimationVideoFrames.ProfileWindows (ClipForge.Core), shared fixtures with a `request` in
+ * animation/fixtures/video-frames/cases.json: change both.
  */
 export function profileWindows(input) {
-  if (input.profile === 'overlay' && input.overlay) return [[input.overlay.startFrame, input.overlay.endFrame]];
-  if (input.profile === 'frame' && Array.isArray(input.frames)) return input.frames.map(frame => [frame, frame + 1]);
-  return null;
+  let windows = null;
+  if (input.profile === 'overlay' && input.overlay) windows = [[input.overlay.startFrame, input.overlay.endFrame]];
+  else if (input.profile === 'frame' && Array.isArray(input.frames)) windows = input.frames.map(frame => [frame, frame + 1]);
+  return windows === null ? null : mergeIntervals([[MOUNT_FRAME, MOUNT_FRAME + 1], ...windows]);
 }
 
 const RENDER_CODES = { frames_limit: 'render.video_frames_limit', start_after_end: 'render.video_start_after_end', frames_missing: 'render.asset_missing' };

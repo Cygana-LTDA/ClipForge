@@ -50,8 +50,11 @@ const sortUsages = list => [...list].sort((a, b) => usageKey(a).localeCompare(us
 for (const fixture of FIXTURES.cases) {
   test('regra compartilhada: ' + fixture.name, async () => {
     const kinds = new Map(fixture.assets.map(asset => [asset.assetId.toLowerCase(), asset.kind]));
-    const usages = videoUsages(fixture.composition, kinds, fixture.windows ?? null);
     const expected = fixture.expected;
+    // A `request` case runs the profile-window rule too (the mount frame [0, 1) is added; P1 frame-0 regression).
+    const windows = fixture.request ? profileWindows(fixture.request) : fixture.windows ?? null;
+    if (fixture.request) assert.deepEqual(windows, expected.windows);
+    const usages = videoUsages(fixture.composition, kinds, windows);
     assert.deepEqual(sortUsages(usages), sortUsages(expected.usages));
     const ranges = primaryRanges(usages);
     assert.deepEqual(Object.fromEntries(ranges), expected.primaryRanges);
@@ -124,9 +127,12 @@ test('countFramesFrom conta só a sequência contígua a partir do início pedid
   assert.equal(countFramesFrom(['f-000040.jpg', 'f-000041.jpg', 'f-000042.jpg'], 40, 2), 2, 'nunca passa do comprimento pedido');
 });
 
-test('janelas por perfil: overlay usa o trecho, frame os quadros pedidos, os outros a composição inteira', () => {
-  assert.deepEqual(profileWindows({ profile: 'overlay', overlay: { startFrame: 30, endFrame: 120 } }), [[30, 120]]);
+test('janelas por perfil: overlay usa o trecho, frame os quadros pedidos (os dois com o quadro 0 do ready), os outros a composição inteira', () => {
+  assert.deepEqual(profileWindows({ profile: 'overlay', overlay: { startFrame: 30, endFrame: 120 } }), [[0, 1], [30, 120]]);
+  assert.deepEqual(profileWindows({ profile: 'overlay', overlay: { startFrame: 0, endFrame: 120 } }), [[0, 120]]);
   assert.deepEqual(profileWindows({ profile: 'frame', frames: [0, 15] }), [[0, 1], [15, 16]]);
+  assert.deepEqual(profileWindows({ profile: 'frame', frames: [10, 40, 70] }), [[0, 1], [10, 11], [40, 41], [70, 71]]);
+  assert.deepEqual(profileWindows({ profile: 'frame', frames: [2, 1] }), [[0, 3]], 'ordenadas e unidas');
   for (const profile of ['draft', 'delivery', 'lint']) assert.equal(profileWindows({ profile, frames: [1] }), null);
 });
 
@@ -136,8 +142,10 @@ test('sem vídeos (ou sem vídeo na composição), a entrada volta como estava',
   assert.equal(await withVideoFrames(noVideo, { dir: 'C:\\w\\video-frames', run: never }), noVideo);
   const unused = input({ composition: { scenes: [{ kind: 'layers', startFrame: 0, durationFrames: 10, layers: [] }] } });
   assert.equal(await withVideoFrames(unused, { dir: 'C:\\w\\video-frames', run: never }), unused);
-  // Um pedido de quadro que não mostra o vídeo também não extrai nada.
-  const elsewhere = input({ profile: 'frame', frames: [50], composition: videoComposition({ frames: 4 }) });
+  // Um pedido de quadro que não mostra o vídeo (nem no quadro 0, que o ready monta) também não extrai nada.
+  const later = { scenes: [{ kind: 'layers', startFrame: 0, durationFrames: 60, layers: [
+    { element: { id: 'media.video', version: 1 }, startFrame: 30, endFrame: 40, props: { asset: ID_VIDEO, startSeconds: 0, loop: true } }] }] };
+  const elsewhere = input({ profile: 'frame', frames: [50], composition: later });
   assert.equal(await withVideoFrames(elsewhere, { dir: 'C:\\w\\video-frames', run: never }), elsewhere);
 });
 
@@ -194,13 +202,30 @@ test('fase 2: vídeo curto em loop extrai as voltas que faltam, e count é o tot
   }
 });
 
-test('overlay: só o trecho do overlay é extraído', async () => {
+test('overlay: só o trecho do overlay é extraído, mais o quadro 0 que o ready monta', async () => {
   const work = await mkdtemp(path.join(tmpdir(), 'cf-vf-'));
   try {
     const calls = [];
     const original = input({ profile: 'overlay', overlay: { startFrame: 100, endFrame: 130 }, composition: videoComposition({ frames: 300 }) });
     await withVideoFrames(original, { dir: path.join(work, 'vf'), run: fakeFfmpeg(1000, calls) });
-    assert.deepEqual(calls.map(([, args]) => [valueAfter(args, '-start_number'), valueAfter(args, '-frames:v')]), [['100', '30']]);
+    assert.deepEqual(calls.map(([, args]) => [valueAfter(args, '-start_number'), valueAfter(args, '-frames:v')]), [['0', '1'], ['100', '30']]);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test('frame sem o quadro 0: o quadro de vídeo do 0 (montado no ready) também é extraído', async () => {
+  // Regressão P1: pedir 10,40,70 de um vídeo mostrado desde o quadro 0 falhava no ready com
+  // runtime.asset_load_failed em f-000000.jpg, porque só os quadros pedidos eram extraídos.
+  const work = await mkdtemp(path.join(tmpdir(), 'cf-vf-'));
+  try {
+    const calls = [];
+    const original = input({ profile: 'frame', frames: [10, 40, 70], composition: videoComposition({ frames: 90 }) });
+    const result = await withVideoFrames(original, { dir: path.join(work, 'vf'), run: fakeFfmpeg(1000, calls) });
+    assert.deepEqual(calls.map(([, args]) => [valueAfter(args, '-start_number'), valueAfter(args, '-frames:v')]),
+      [['0', '1'], ['10', '1'], ['40', '1'], ['70', '1']]);
+    assert.deepEqual((await readdir(path.join(work, 'vf', 'video-0'))).sort(), ['f-000000.jpg', 'f-000010.jpg', 'f-000040.jpg', 'f-000070.jpg']);
+    assert.equal(result.assets[1].frames.count, 71);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

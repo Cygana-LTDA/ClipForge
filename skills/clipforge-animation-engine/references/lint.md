@@ -81,7 +81,8 @@ medido em toda amostra. Não é mais preciso mexer em `stampAt` para escapar do
 lint.
 
 Fora do lint de layout (são regras estáticas da validação): velocidade de
-leitura (`text.reading_speed`) e duração acima de 90 s
+leitura (`text.reading_speed`, que só conta texto novo: o que já estava, idêntico,
+na cena anterior não conta de novo) e duração acima de 90 s
 (`document.duration_over_reels`) e narração que não cabe na cena
 (`scene.narration.does_not_fit`, erro; veja
 [`document-contract.md`](document-contract.md)). O código

@@ -21,11 +21,13 @@ Código: `frontend/src/animation/`. Rota registrada em
 | Aba Documento | Marca, formato fixo e o bloco `audio` (somente leitura). |
 | Aba JSON | O documento cru. É o texto enviado à API, byte a byte. "Formatar" reescreve com indentação de 2 espaços. |
 | Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. |
-| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 290, base 680, esquerda 70, direita 200; aviso), com a linha de legenda em y≈1300. |
+| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). |
 | Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
 | Validação e lint | Validador TypeScript do pacote a cada edição; "Validar na API" roda o validador em C#; a recusa 422 ao salvar aparece igual. Clicar numa issue foca o campo do `path`. |
 | Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. Se a entrega voltar 422 `animation.lint_blocking`, o cartão lista as issues do lint (código, path, mensagem, dica, quadro). |
 | Lint de layout | "Rodar lint" chama `POST …/revisions/{rev}/lint` ([`lint.md`](lint.md)) na revisão aberta: estado de carregamento (~1 min), falha, contagem de erros e avisos, se bloqueia a entrega, e as issues com o quadro da pior ocorrência. Clicar numa issue foca o campo do `path`. |
+| Intercâmbio | Exporta o pacote da revisão atual (`POST …/package`: idioma, briefing, marca, narração opcional) como `clipforge-animation-package_<projeto>_rev<N>_<idioma>.json`. Importa a resposta em dois passos: o arquivo é validado por `…/imports/preview` (veredito, revisão base, o que muda, issues com caminho) e só é gravado por `…/imports/apply` depois de uma confirmação explícita; 409 pede um pacote novo, 422 lista as issues e reimportar o mesmo arquivo mostra "já aplicado", sem duplicar. A narração do pacote é informada por UUID (o Studio não lista narrações). |
+| Guia da marca | Painel de leitura de `GET /brands/{marca}/guide`: tom, faça/não faça, ritmo, cores com amostra, fontes na própria fonte do kit, movimento e templates "quando usar". Não edita nada. |
 | Pontos de aprovação | Roteiro, voz, primeiro corte e final, como marcadores **locais** (localStorage deste navegador). |
 
 ## Regras que o Studio respeita
@@ -56,6 +58,12 @@ Código: `frontend/src/animation/`. Rota registrada em
   Reenviar os mesmos bytes devolve a mesma revisão.
 - **Render só de revisão salva.** Com alterações não salvas, o Studio avisa que
   o render e o PNG de paridade são da revisão gravada.
+- **Importação sem conserto.** O Studio envia à API os bytes do arquivo de
+  importação exatamente como lidos (a idempotência é pelo SHA-256 do arquivo);
+  nunca reformata nem conserta. A importação só grava depois da prévia e da
+  confirmação. Se houver edições não salvas, a revisão nova é criada mas não
+  abre sozinha no editor. O pacote exportado é sempre o da revisão atual
+  gravada: edições não salvas e revisões antigas ficam de fora.
 - **Aprovar não é publicar.** Os pontos de aprovação não bloqueiam render e não
   autorizam publicação.
 

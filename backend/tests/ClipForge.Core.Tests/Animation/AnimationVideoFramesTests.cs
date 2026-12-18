@@ -26,8 +26,17 @@ public sealed class AnimationVideoFramesTests
     {
         var fixture = Fixtures["cases"]!.AsArray().Single(item => item!["name"]!.GetValue<string>() == name)!.AsObject();
         var kinds = fixture["assets"]!.AsArray().ToDictionary(item => item!["assetId"]!.GetValue<string>(), item => item!["kind"]!.GetValue<string>());
-        var windows = fixture["windows"]?.AsArray().Select(item => (item![0]!.GetValue<int>(), item[1]!.GetValue<int>())).ToArray();
         var expected = fixture["expected"]!.AsObject();
+        IReadOnlyList<(int, int)>? windows = Windows(fixture["windows"]);
+        // A `request` case runs the profile-window rule too (the mount frame [0, 1) is added; P1 frame-0 regression).
+        if (fixture["request"] is JsonObject request)
+        {
+            var overlay = request["overlay"] is JsonObject range
+                ? new AnimationRenderOverlay(range["startFrame"]!.GetValue<int>(), range["endFrame"]!.GetValue<int>()) : null;
+            windows = AnimationVideoFrames.ProfileWindows(request["profile"]!.GetValue<string>(),
+                request["frames"]?.AsArray().Select(item => item!.GetValue<int>()).ToArray(), overlay);
+            Assert.Equal(Windows(expected["windows"]), windows);
+        }
 
         var usages = AnimationVideoFrames.Usages(Composition(fixture["composition"]!.AsObject()), kinds, windows);
         Assert.Equal(Sorted(expected["usages"]!.AsArray().Select(item => new AnimationVideoUsage(item!["assetId"]!.GetValue<string>(),
@@ -68,6 +77,9 @@ public sealed class AnimationVideoFramesTests
             Assert.Equal(list!.AsArray().Select(item => (item![0]!.GetValue<int>(), item[1]!.GetValue<int>())), calls.GetValueOrDefault(assetId) ?? []);
         Assert.DoesNotContain(calls.Keys, id => !expectedCalls.ContainsKey(id));
     }
+
+    private static (int, int)[]? Windows(JsonNode? node) =>
+        node?.AsArray().Select(item => (item![0]!.GetValue<int>(), item[1]!.GetValue<int>())).ToArray();
 
     [Fact]
     public void The_limit_is_twice_the_document_maximum_and_matches_the_fixtures()

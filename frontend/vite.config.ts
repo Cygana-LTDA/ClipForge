@@ -11,6 +11,10 @@ const animationSource = fileURLToPath(new URL('../animation/src', import.meta.ur
 // Brand fonts are loaded from the brand kits (the same files the manifest
 // lists and the renderer loads), never from a web font service.
 const brandKits = fileURLToPath(new URL('../skills/clipforge-vertical-ad/brands', import.meta.url))
+// The engine's own local fonts (Caveat, JetBrains Mono, F5) live in animation/fonts,
+// outside animation/src; without this entry the dev server refuses them and the
+// Player fails to load its fonts (the production build is not affected).
+const animationFonts = fileURLToPath(new URL('../animation/fonts', import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -20,6 +24,6 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   server: {
-    fs: { allow: [searchForWorkspaceRoot(process.cwd()), animationSource, brandKits] },
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), animationSource, animationFonts, brandKits] },
   },
 })

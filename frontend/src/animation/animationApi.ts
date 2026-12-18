@@ -184,6 +184,10 @@ const jsonBody = (method: string, payload: unknown, signal?: AbortSignal): Reque
 const documentBody = (text: string, signal?: AbortSignal): RequestInit =>
   ({ method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: new TextEncoder().encode(text), signal })
 
+// The import routes hash the file as sent (idempotency is by its SHA-256): the bytes read from disk go out untouched.
+const fileBody = (bytes: ArrayBuffer, signal?: AbortSignal): RequestInit =>
+  ({ method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: bytes, signal })
+
 export const animationApi = {
   environment: (signal?: AbortSignal) => json<EnvironmentReport>('/environment', { signal }),
   /** The manifest as served (bytes and text), so the Studio can compare it with its own catalog. */
@@ -236,6 +240,17 @@ export const animationApi = {
       signal?.addEventListener('abort', () => request.abort(), { once: true })
       request.send(file)
     }),
+  /** GPT/Claude exchange (docs/index.html#animacao-intercambio). The package is built from the project's CURRENT revision. */
+  exportPackage: async (project: string, request: unknown, signal?: AbortSignal) =>
+    (await send('/projects/' + project + '/package', jsonBody('POST', request, signal))).blob(),
+  /** Validates an import file without writing; always 200 (the body says valid, stale or already applied). */
+  previewImport: (project: string, file: ArrayBuffer, signal?: AbortSignal) =>
+    json<unknown>('/projects/' + project + '/imports/preview', fileBody(file, signal)),
+  /** Applies the same bytes: 201 new revision, 200 replay of an already applied file, 409 stale, 422 invalid. */
+  applyImport: (project: string, file: ArrayBuffer, signal?: AbortSignal) =>
+    json<unknown>('/projects/' + project + '/imports/apply', fileBody(file, signal)),
+  /** Brand and motion guide of a kit (`clipforge.animation-brand-guide` v1, one brand). */
+  brandGuide: (brand: string, signal?: AbortSignal) => json<unknown>('/brands/' + encodeURIComponent(brand) + '/guide', { signal }),
   /** Layout lint of a saved revision; the API caches it per revision and environment. */
   lint: (project: string, revision: string, signal?: AbortSignal) =>
     json<LintReport>('/projects/' + project + '/revisions/' + revision + '/lint', { method: 'POST', signal }),

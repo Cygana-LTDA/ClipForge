@@ -248,6 +248,20 @@ public sealed class AnimationValidatorTests
     }
 
     [Fact]
+    public void Reading_speed_counts_only_text_not_already_on_screen()
+    {
+        // Decision of 17/12/2026: a value of the previous scene, or one repeated in the same props, is not new
+        // reading. Whole values, ordinal comparison (the shared fixture reading-speed-persistent-text covers the
+        // document path; this pins the helper the TS countNewWords mirrors).
+        var previous = new HashSet<string>(StringComparer.Ordinal) { "Caixa", "Internet" };
+        Assert.Equal(2, AnimationPropValidator.CountNewWords(["Caixa", "Internet", "Fila cresce"], previous));
+        Assert.Equal(2, AnimationPropValidator.CountNewWords(["BR", "PT", "BR", "PT", "BR"], new HashSet<string>()));
+        Assert.Equal(6, AnimationPropValidator.CountNewWords(["Caixa Internet Sistema e o Técnico"],
+            new HashSet<string> { "Caixa Internet Sistema" }));
+        Assert.Equal(2, AnimationPropValidator.CountNewWords(["caixa", "Caixa "], previous));
+    }
+
+    [Fact]
     public void Warnings_are_not_computed_when_there_is_an_error()
     {
         // Same as the reading-speed fixture plus an unknown root property.

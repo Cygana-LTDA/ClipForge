@@ -252,6 +252,15 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
 - O arquivo de hashes guarda **um** ambiente: grave só na máquina de
   referência (`docs/motor-animacao.md` §5), para não trocar o ambiente
   gravado por outro e perder a comparação.
+- `FALHA decodificação` quer dizer que o quadro depende de a imagem ter sido
+  decodificada antes de ser desenhada pela primeira vez (típico de JPEG
+  desenhado abaixo de ½ do tamanho natural: o Chromium reduz a partir da
+  decodificação inteira ou decodifica direto reduzido, e os pixels diferem em
+  alguns níveis). A suíte recaptura cada quadro em dois contextos novos do
+  navegador (raster antes do `decode()` e `decode()` antes do raster); os dois
+  têm de bater com o passe normal. Corrija o caminho da página ou do runtime;
+  nunca regrave para esconder. A página de teste decodifica as imagens antes do
+  primeiro seek, como o `ready` do runtime.
 - Rodar a GPU/navegador serializa no lock de render pesado; o golden e o
   `lint:example` pegam o lock sozinhos.
 

@@ -26,7 +26,12 @@
 // mirrors the runtime (tests/golden/page-entry.tsx), and:
 //   1. checks determinism: every frame is rendered twice, in opposite seek
 //      orders, and both captures must have the same SHA-256;
-//   2. compares the hashes with tests/golden/data-sound.hashes.json when that
+//   2. checks the decode order: every frame again in two fresh browser
+//      contexts, once with its new images drawn by live frames before
+//      decode() and once with them decoded before anything draws them; both
+//      must match step 1 (a JPEG drawn below half its size used to depend on
+//      that race, flow-handoff 800/834, 15/12/2026; page-entry.tsx);
+//   3. compares the hashes with tests/golden/data-sound.hashes.json when that
 //      file was recorded in the same environment (browser version, mode,
 //      platform). Pixels legitimately differ across GPUs/drivers, so another
 //      environment only gets the determinism check.
@@ -84,6 +89,8 @@ const SUITES: Record<string, Suite> = {
   'cast-counter': { frames: [0, 30, 60, 85, 86, 100, 122, 123, 140, 165, 166, 200, 248, 249, 250, 290, 330], hashes: 'cast-counter.hashes.json', doc: 'cast-counter-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
+/** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
+const DECODE_ORDERS = ['raster-first', 'decode-first'] as const;
 const LOCK = join(homedir(), '.cache', 'clipforge', 'animation-f0', 'heavy-measure.lock');
 // Who holds the shared GPU lock (agents set it to their own name).
 const LOCK_OWNER = process.env.CLIPFORGE_LOCK_OWNER ?? 'golden';
@@ -261,6 +268,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
 
   const environment = { browser: browser.version, mode: 'software', platform: platform() };
   const hashes: Record<number, string[]> = {};
+  const decodeOrderHashes: Record<number, Record<string, string>> = {};
   await acquireLock();
   let instance: any;
   try {
@@ -271,14 +279,22 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       args: chromiumArgs({ gpuMode: 'software', beginFrame: false }),
       defaultViewport: { width: 1080, height: 1920, deviceScaleFactor: 1 },
     });
-    const page = await instance.newPage();
-    await page.goto(pathToFileURL(join(work, 'index.html')).href);
-    await page.evaluate(() => (window as any).__review.ready);
+    const openReviewPage = async (context: any) => {
+      const reviewPage = await context.newPage();
+      await reviewPage.goto(pathToFileURL(join(work, 'index.html')).href);
+      await reviewPage.evaluate(() => (window as any).__review.ready);
+      return reviewPage;
+    };
+    const page = await openReviewPage(instance);
+    const shoot = async (target: any, frame: number, order: string) => {
+      await target.evaluate((f: number, o: string) => (window as any).__review.seek(f, o), frame, order);
+      const png: Uint8Array = await target.screenshot({ type: 'png' });
+      return { png, hash: createHash('sha256').update(png).digest('hex') };
+    };
     const capture = async (frame: number) => {
-      await page.evaluate((f: number) => (window as any).__review.seek(f), frame);
-      const png: Uint8Array = await page.screenshot({ type: 'png' });
+      const { png, hash } = await shoot(page, frame, 'normal');
       hashes[frame] ??= [];
-      hashes[frame].push(createHash('sha256').update(png).digest('hex'));
+      hashes[frame].push(hash);
       return png;
     };
     for (const frame of frames) {
@@ -293,6 +309,22 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       // Diagnostic: keep the reverse-order capture of a frame that changed, to diff it.
       if (outDir && hashes[frame][0] !== hashes[frame][1]) writeFileSync(join(outDir, `frame-${frame}.reverse.png`), png);
     }
+    // Decode order check: each side of the live page's raster/decode race, each in a fresh browser context (no image
+    // decoded by the passes above, whose cached decodes would hide the difference). See DecodeOrder in page-entry.tsx.
+    for (const order of DECODE_ORDERS) {
+      const context = await instance.createBrowserContext();
+      try {
+        const orderPage = await openReviewPage(context);
+        for (const frame of frames) {
+          const { png, hash } = await shoot(orderPage, frame, order);
+          decodeOrderHashes[frame] ??= {};
+          decodeOrderHashes[frame][order] = hash;
+          if (outDir && hash !== hashes[frame][0]) writeFileSync(join(outDir, `frame-${frame}.${order}.png`), png);
+        }
+      } finally {
+        await context.close().catch(() => {});
+      }
+    }
   } finally {
     await instance?.close().catch(() => {});
     releaseLock();
@@ -305,6 +337,13 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     if (a !== b) {
       failures++;
       console.log(`FALHA determinismo: quadro ${frame} mudou com a ordem dos seeks (${a.slice(0, 12)} ≠ ${b.slice(0, 12)})`);
+    }
+    for (const order of DECODE_ORDERS) {
+      const other = decodeOrderHashes[frame]?.[order];
+      if (other !== a) {
+        failures++;
+        console.log(`FALHA decodificação: quadro ${frame} muda com a ordem raster/decode() das imagens (${order}: ${String(other).slice(0, 12)} ≠ ${a.slice(0, 12)})`);
+      }
     }
   }
   const current = Object.fromEntries(frames.map((f) => [f, hashes[f][0]]));

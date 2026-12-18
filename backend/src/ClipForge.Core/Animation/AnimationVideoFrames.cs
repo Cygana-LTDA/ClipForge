@@ -53,6 +53,8 @@ public sealed class AnimationVideoFramesException(string code, string message, s
 /// while no range of the composition reveals N is <see cref="AnimationVideoFramesException.StartAfterEnd"/>; with a cache
 /// that already knows N, a range at or past N without any range crossing N is the same error (the renderer, which
 /// starts empty, would find nothing there).</para>
+/// <para>Windows (<see cref="ProfileWindows"/>): a profile that draws part of the composition (overlay, frame) counts only
+/// the usages visible in its frames plus frame 0, which the runtime mounts and settles in <c>ready</c> before any seek.</para>
 /// <para>Pure: the extraction is a callback (FFmpeg in the API, a simulation in the tests); nothing here touches the
 /// disk or a process.</para>
 /// </remarks>
@@ -65,6 +67,34 @@ public static class AnimationVideoFrames
     /// <summary>The largest index the six-digit frame file name (<c>f-%06d.jpg</c>) can hold.</summary>
     public const int MaxIndex = 999_999;
 
+    /// <summary>
+    /// The frame the runtime mounts and settles in <c>ready</c> before any seek (<c>animation/src/runtime/lifecycle.ts</c>,
+    /// step 3). Settling decodes every image that frame shows, video frames included.
+    /// </summary>
+    public const int MountFrame = 0;
+
+    /// <summary>
+    /// The absolute frame windows of a render profile, for <see cref="Usages"/>: the overlay range, or the frames of a
+    /// <c>frame</c> request, always with the mount frame [0, 1) added and merged (sorted, overlapping or touching windows
+    /// joined); null (the whole composition) for draft, delivery and lint. Twin of <c>profileWindows</c> in
+    /// <c>animation/render/lib/video-frames.mjs</c>, tested by the shared fixtures with a <c>request</c>.
+    /// </summary>
+    /// <remarks>
+    /// Without the mount frame, a request that skips frame 0 (frames 10, 40, 70; an overlay from frame 100) failed in the
+    /// runtime's <c>ready</c> with <c>runtime.asset_load_failed</c> on the video frame of frame 0. It is added here rather
+    /// than changing the runtime so the runtime contract (mount at 0) and its bundle stay as they are; the cost is at most
+    /// one extracted frame per video shown at frame 0.
+    /// </remarks>
+    public static IReadOnlyList<(int Start, int End)>? ProfileWindows(string profile, IReadOnlyList<int>? frames,
+        AnimationRenderOverlay? overlay)
+    {
+        IEnumerable<(int Start, int End)>? windows =
+            profile == AnimationRenderProfiles.Overlay && overlay is not null ? [(overlay.StartFrame, overlay.EndFrame)]
+            : profile == AnimationRenderProfiles.Frame && frames is not null ? frames.Select(frame => (frame, frame + 1))
+            : null;
+        return windows is null ? null : Merge(windows.Prepend((MountFrame, MountFrame + 1)));
+    }
+
     /// <summary>round(startSeconds · 30), half away from zero (= JavaScript Math.round for values ≥ 0).</summary>
     public static int StartIndex(double startSeconds) =>
         (int)Math.Round(startSeconds * Fps, MidpointRounding.AwayFromZero);
@@ -72,7 +102,7 @@ public static class AnimationVideoFrames
     /// <summary>
     /// The video usages of a resolved composition. <paramref name="kinds"/> maps asset ids (any case) to their kind;
     /// <paramref name="windows"/>, when given, are absolute frame ranges [start, end) and only the visible part of each
-    /// usage counts (an overlay range). Asset ids come back lowercase, in document order.
+    /// usage counts (<see cref="ProfileWindows"/>). Asset ids come back lowercase, in document order.
     /// </summary>
     public static IReadOnlyList<AnimationVideoUsage> Usages(AnimationComposition composition, IReadOnlyDictionary<string, string> kinds,
         IReadOnlyList<(int Start, int End)>? windows = null)

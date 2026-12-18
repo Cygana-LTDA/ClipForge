@@ -258,36 +258,74 @@ internal static class AnimationPropValidator
         return problem is null;
     }
 
-    /// <summary>Visible words of every text and richText value, for <c>text.reading_speed</c>.</summary>
-    public static int CountVisibleWords(JsonObject resolved, IReadOnlyDictionary<string, AnimationPropSchema> schema)
+    /// <summary>
+    /// Visible text of every text and richText value of resolved props (defaults included), recursively, for
+    /// <c>text.reading_speed</c>. A richText value contributes its visible text; one that does not parse, its raw string.
+    /// </summary>
+    public static List<string> VisibleTexts(JsonObject resolved, IReadOnlyDictionary<string, AnimationPropSchema> schema)
     {
-        var total = 0;
+        var texts = new List<string>();
+        CollectVisibleTexts(resolved, schema, texts);
+        return texts;
+    }
+
+    private static void CollectVisibleTexts(JsonObject resolved, IReadOnlyDictionary<string, AnimationPropSchema> schema, List<string> texts)
+    {
         foreach (var (name, prop) in schema)
         {
             if (resolved.TryGetPropertyValue(name, out var node))
             {
-                total += CountVisibleWords(node, prop);
+                CollectVisibleTexts(node, prop, texts);
             }
         }
-
-        return total;
     }
 
-    private static int CountVisibleWords(JsonNode? node, AnimationPropSchema prop)
+    private static void CollectVisibleTexts(JsonNode? node, AnimationPropSchema prop, List<string> texts)
     {
         switch (prop.Type)
         {
             case AnimationPropSchema.Text when node is JsonValue value && value.TryGetValue<string>(out var text):
-                return CountWords(text);
+                texts.Add(text);
+                break;
             case AnimationPropSchema.RichText when node is JsonValue value && value.TryGetValue<string>(out var rich):
-                return CountWords(TryParseRichText(rich, out var visible, out _, out _) ? visible : rich);
+                texts.Add(TryParseRichText(rich, out var visible, out _, out _) ? visible : rich);
+                break;
             case AnimationPropSchema.List when node is JsonArray items:
-                return items.Sum(item => CountVisibleWords(item, prop.Of!));
+                foreach (var item in items)
+                {
+                    CollectVisibleTexts(item, prop.Of!, texts);
+                }
+
+                break;
             case AnimationPropSchema.Object when node is JsonObject fields:
-                return CountVisibleWords(fields, prop.Fields!);
-            default:
-                return 0;
+                CollectVisibleTexts(fields, prop.Fields!, texts);
+                break;
         }
+    }
+
+    /// <summary>
+    /// Words the viewer reads for the first time, for <c>text.reading_speed</c> (user decision of 17/12/2026). A text
+    /// value identical (ordinal string equality) to one already on screen in the previous scene does not count, and a
+    /// value repeated inside the same props counts once. A persistent stage therefore does not warn: the node labels of
+    /// <c>flow.handoff</c> and the suppliers of <c>cast.counter</c> travel unchanged between scenes, and map country
+    /// codes repeat across keyframes, focus and scenes. Whole values are compared, not words, so a title that changes one
+    /// word counts in full. Only the warning changes; validity, the composition and the pixels do not. MIRRORS
+    /// <c>countNewWords</c> in animation/src/validate/props.ts; the shared fixture
+    /// <c>reading-speed-persistent-text</c> keeps both in step.
+    /// </summary>
+    public static int CountNewWords(IEnumerable<string> texts, IReadOnlySet<string> alreadyOnScreen)
+    {
+        var seen = new HashSet<string>(alreadyOnScreen, StringComparer.Ordinal);
+        var total = 0;
+        foreach (var text in texts)
+        {
+            if (seen.Add(text))
+            {
+                total += CountWords(text);
+            }
+        }
+
+        return total;
     }
 
     /// <summary>Words are runs of non-whitespace separated by Unicode white space.</summary>

@@ -137,21 +137,31 @@ internal sealed partial class AnimationDocumentValidation
             }
         }
 
+        // Text of the previous scene (all its props, or all its layers) is already on screen at the cut: identical
+        // values do not count again (AnimationPropValidator.CountNewWords). Same order and rule as the TS validator.
+        var previousTexts = new HashSet<string>(StringComparer.Ordinal);
         foreach (var scene in scenes)
         {
+            var sceneTexts = new HashSet<string>(StringComparer.Ordinal);
             if (scene.Template is { } template && scene.Props is { } props)
             {
-                CheckReadingSpeed(AnimationPropValidator.CountVisibleWords(props, template.Props), scene.DurationFrames!.Value, scene.Path + "/props");
+                var texts = AnimationPropValidator.VisibleTexts(props, template.Props);
+                sceneTexts.UnionWith(texts);
+                CheckReadingSpeed(AnimationPropValidator.CountNewWords(texts, previousTexts), scene.DurationFrames!.Value, scene.Path + "/props");
             }
 
             foreach (var layer in scene.Layers)
             {
                 if (layer.Element is { } element && layer.Props is { } layerProps)
                 {
-                    CheckReadingSpeed(AnimationPropValidator.CountVisibleWords(layerProps, element.Props),
+                    var texts = AnimationPropValidator.VisibleTexts(layerProps, element.Props);
+                    sceneTexts.UnionWith(texts);
+                    CheckReadingSpeed(AnimationPropValidator.CountNewWords(texts, previousTexts),
                         layer.EndFrame!.Value - layer.StartFrame!.Value, layer.Path + "/props");
                 }
             }
+
+            previousTexts = sceneTexts;
         }
     }
 
