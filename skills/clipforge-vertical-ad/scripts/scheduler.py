@@ -17,14 +17,17 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
   body = description). Live = locked by its owner; stale ones are removed with their sidecar.
 - `queue/<stem>.job.json`: the sidecar, contract `clipforge.scheduler-ticket` v1: kind, stage,
   description, need (resolved declaration), estimateS (remaining seconds or null), state
-  (`waiting`, `running` or `seat`), slots held, pid, source (`python` or `api`), waitReason. It is
-  written before the ticket, so a live ticket without a readable sidecar is a job being created and
-  counts as a waiting whole-machine job. The ticket name must stay readable by older copies, so
-  every new datum goes here (§7.11 «Compatibilidade»).
+  (`waiting`, `running` or `seat`), slots held, pid, source (`python` or `api`), waitReason and, for a
+  job in pieces (F3.5, render_lock.BuildTurns), the optional `pieces` {done, left, cessions}: display
+  only, never part of the order (the C# client ignores it). It is written before the ticket, so a
+  live ticket without a readable sidecar is a job being created and counts as a waiting
+  whole-machine job. The ticket name must stay readable by older copies, so every new datum goes
+  here (§7.11 «Compatibilidade»).
 - `cpu-<i>.lock` (i < cpuSlots) and `gpu.lock`: the slots, OS byte-range locks on LOCK_OFFSET. They
   are the only source of exclusivity (rule 3); the OS drops them when the holder dies (rule 4).
 - `bypass/<stem>.mark`: starvation guard (below). `history.jsonl` (+ `history.lock`): one line per
-  start and end, for the estimates, `--check-history` and `--status`.
+  start and end, for the estimates, `--check-history` and `--status`, plus a `hold` line when a job in
+  pieces keeps its slots across a boundary (F3.5, below). Readers skip events they do not know.
 
 How a job gets its turn (`machine_turn`), checked again at every poll:
 1. Heavy measurement: while `heavy-measure.lock` exists and is not stale (3 h, the measure_lock.py
@@ -63,6 +66,19 @@ job starts while an older ticket waits (it passed someone), it leaves a mark in 
 that starts with no older ticket waiting clears them. At MAX_SHORT_BYPASS marks (3, env
 CLIPFORGE_QUEUE_MAX_SHORT_BYPASS) the order is FIFO by seniority until that happens: a job is passed
 at most 3 times in a row («proteção de 3»).
+
+Hand-over between pieces (F3.5, docs/modulo-cenario-3d.md §7.11 «Troca de vez só entre pedaços»):
+a long job in pieces (render_lock.BuildTurns: the vertical ad's build stages, the Cenário 3D's
+Blender sessions) takes one turn per piece. At the end of a piece it writes a seat with its remaining
+time (pieces left x the time measured per piece in this run) and releases the slots; a job that
+waits ahead of the seat by `machine_key` (a preview, or a job that ends sooner) starts in the gap,
+and the next piece's turn waits for it. With nobody ahead the next piece starts at its first look,
+without polling. A piece is never interrupted and no process is paused (rule 5): the hand-over only
+happens at the boundary. A boundary where someone else went first is a hand-over («cessão»): the
+MachineTurn says `passed` when its first look did not start it, and `started_since` finds another
+job's start line written since the boundary. Three hand-overs in a row (the same cap) and BuildTurns
+keeps the slots for the next piece (`hold` line in the history), so a long job gives way at most 3
+times in a row and always ends.
 
 Declarations (`resolve_need`): job-resources.json, contract `clipforge.job-resources` v1, versioned in
 Git. A row without its RAM or VRAM peak, or a kind not in the table, counts as the whole machine:
@@ -478,6 +494,26 @@ def _write_json_atomic(path: Path, data: dict) -> None:
             tmp.unlink(missing_ok=True)
 
 
+def _try_delete(path: Path, attempts: int = 1) -> bool:
+    """Delete a queue file without ever raising (SchedulerFormat.TryDelete in the C# client).
+
+    Windows refuses to delete a file another process has open, and every waiter reads the sidecars and
+    tickets on each poll (Python opens without FILE_SHARE_DELETE). Since F3.5 a long job releases a seat
+    at every piece boundary, so this race became frequent: an unguarded unlink crashed the long job in
+    the middle of its render. Retry briefly; whatever is left is removed later by the stale rule (an
+    unlocked ticket) or as an orphan sidecar/marker (live_jobs, old_copy_blockers)."""
+    for attempt in range(attempts):
+        try:
+            path.unlink(missing_ok=True)
+            return True
+        except PermissionError:
+            if attempt + 1 < attempts:
+                time.sleep(0.02)
+        except OSError:
+            return False
+    return False
+
+
 def live_jobs(queue: Path, label: str = "agendador") -> list[Job]:
     """Live tickets of the machine queue with their sidecars; stale tickets and orphan sidecars go."""
     if not queue.exists():
@@ -489,7 +525,7 @@ def live_jobs(queue: Path, label: str = "agendador") -> list[Job]:
         stem = side.name[: -len(".job.json")]
         if stem not in names and not (queue / (stem + ".ticket")).exists() \
                 and (now - jq._ticket_ns(stem)) / 1e9 > jq.STALE_GRACE_S:
-            side.unlink(missing_ok=True)
+            _try_delete(side)
     return jobs
 
 
@@ -506,7 +542,7 @@ def old_copy_blockers(render_queue: Path, my_name: str, label: str = "agendador"
         if m.stem in names:
             markers.add(m.stem)
         elif (now - jq._ticket_ns(m.stem)) / 1e9 > jq.STALE_GRACE_S:
-            m.unlink(missing_ok=True)
+            _try_delete(m)
     me = jq.parse_ticket(render_queue / my_name)
     first = jq.shorts_first(render_queue)
     out = []
@@ -650,6 +686,12 @@ def _history_append(directory: Path, record: dict) -> None:
         pass
 
 
+def note_history(record: dict, directory: Path | None = None) -> None:
+    """Append one line to history.jsonl of the machine folder (display and proof only, like every
+    history line; render_lock.BuildTurns writes its `hold` lines through it)."""
+    _history_append(scheduler_dir(directory), {"t": time.time_ns(), "pid": os.getpid(), "source": "python", **record})
+
+
 def read_history(directory: Path | None = None, tail_bytes: int = 512 * 1024) -> list[dict]:
     path = scheduler_dir(directory) / "history.jsonl"
     try:
@@ -669,6 +711,16 @@ def read_history(directory: Path | None = None, tail_bytes: int = 512 * 1024) ->
         except ValueError:
             continue
     return out
+
+
+def started_since(since_ns: int, mine: str | None = None, directory: Path | None = None) -> list[dict]:
+    """`start` lines of OTHER tickets written at or after `since_ns` (time.time_ns, the clock of every
+    history line, Python and C#). render_lock.BuildTurns asks this right after its next piece starts:
+    any job that started since the boundary went before it, even one that ran entirely while the long
+    job was still releasing its seat, which MachineTurn.passed cannot see."""
+    return [r for r in read_history(directory)
+            if r.get("event") == "start" and r.get("ticket") != mine and isinstance(r.get("t"), int)
+            and r["t"] >= since_ns]
 
 
 def history_estimate(directory: Path, kind: str, stage: str | None = None) -> float | None:
@@ -757,6 +809,11 @@ class MachineTurn(jq.Turn):
     kind: str = ""
     slots: list = field(default_factory=list)
     need: Need | None = None
+    # F3.5: True when the turn did not start at its first look at the queue (a job ahead, a slot held
+    # by someone else, a measurement, an older copy, or a machine already over its limits).
+    # render_lock.BuildTurns counts these at piece boundaries as hand-overs («cessões») for its cap of
+    # 3 in a row; counting a wait for the machine too only makes the cap come sooner.
+    passed: bool = False
 
 
 @dataclass
@@ -843,7 +900,9 @@ def _enqueue(directory: Path, render_dir: Path, info: dict, priority: str, senio
 
 def _drop(queue: Path, rqueue: Path, name: str, ticket, bridge) -> None:
     """Remove a job's files: bridge ticket before its marker (a marker-less live bridge would look
-    like an older copy for a moment), machine ticket before its sidecar."""
+    like an older copy for a moment), machine ticket before its sidecar. Deletes retry briefly and
+    never raise (_try_delete), as Drop in the C# client: this runs in the finally of every turn and
+    at every seat release, where an exception would abort the job's own work."""
     for fh, path in ((bridge, rqueue / name), (ticket, queue / name)):
         if fh is not None:
             try:
@@ -851,32 +910,34 @@ def _drop(queue: Path, rqueue: Path, name: str, ticket, bridge) -> None:
             except OSError:
                 pass
             fh.close()
-        try:
-            path.unlink()
-        except OSError:
-            pass
+        _try_delete(path, attempts=50)
         if path.parent == rqueue:
-            (rqueue / (Path(name).stem + ".machine")).unlink(missing_ok=True)
-    _sidecar(queue, name).unlink(missing_ok=True)
+            _try_delete(rqueue / (Path(name).stem + ".machine"), attempts=50)
+    _try_delete(_sidecar(queue, name), attempts=50)
 
 
 def _info(kind: str, stage: str | None, description: str, need: Need, estimate_s: float | None,
-          state: str = "waiting") -> dict:
-    return {"schema": TICKET_SCHEMA, "version": TICKET_VERSION, "kind": kind, "stage": stage,
+          state: str = "waiting", pieces: dict | None = None) -> dict:
+    info = {"schema": TICKET_SCHEMA, "version": TICKET_VERSION, "kind": kind, "stage": stage,
             "description": description[:300], "need": need.to_json(),
             "estimateS": estimate_s, "state": state, "slots": [], "pid": os.getpid(), "source": "python",
             "waitReason": None, "startedNs": None, "updatedNs": time.time_ns()}
+    if pieces is not None:
+        # optional and additive (F3.5): only jobs in pieces write it, older readers never see it
+        info["pieces"] = pieces
+    return info
 
 
 def enqueue_seat(kind: str, description: str, priority: str, seniority_ns: int | None,
                  estimate_s: float | None = None, directory: Path | None = None,
-                 render_dir: Path | None = None) -> Seat:
+                 render_dir: Path | None = None, pieces: dict | None = None) -> Seat:
     """A live ticket this process does not wait on (jobqueue «seat»): younger long jobs keep waiting
-    behind it, previews pass it. The next machine_turn(replaces=seat) takes it over."""
+    behind it, previews pass it. The next machine_turn(replaces=seat) takes it over. `estimate_s` is
+    the job's remaining time, its place among the long jobs (F3.5: a job that ends sooner passes it)."""
     d, r = scheduler_dir(directory), render_lock_dir(render_dir)
     profile = load_profile(d)
     need = resolve_need(kind, profile)
-    name, ticket, bridge = _enqueue(d, r, _info(kind, None, description, need, estimate_s, "seat"), priority,
+    name, ticket, bridge = _enqueue(d, r, _info(kind, None, description, need, estimate_s, "seat", pieces), priority,
                                     seniority_ns)
     return Seat(name, ticket, bridge, d, r)
 
@@ -907,13 +968,16 @@ def _note_acquired(directory: Path, me: Job, jobs: list[Job]) -> None:
 def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns: int | None = None,
                  poll: float = 2.0, label: str = "agendador", replaces: Seat | None = None, stage: str | None = None,
                  estimate_s: float | None = None, nested: bool = False, report_every: float = jq.REPORT_EVERY_S,
-                 directory: Path | None = None, render_dir: Path | None = None, need: Need | None = None):
+                 directory: Path | None = None, render_dir: Path | None = None, need: Need | None = None,
+                 pieces: dict | None = None):
     """Wait for the machine slots of `kind` (module docstring) and hold them for the block.
 
     `priority` SHORT marks a preview (group 0). `seniority_ns` re-enters with an earlier place;
     `replaces` is a Seat released once this ticket is in the queue. `nested=True` is the machine part
     of another queue's turn (whisper_lock.fifo_turn): its messages say «vagas da máquina» and it is
-    silent when it does not wait. Yields a MachineTurn; `run_s` is set when the block exits."""
+    silent when it does not wait. `pieces` goes to the sidecar and the history (F3.5, display only).
+    Yields a MachineTurn; `run_s` is set when the block exits and `passed` tells whether the first look
+    at the queue started it."""
     if priority not in PRIORITY_PT:
         raise ValueError(f"unknown queue priority {priority!r}")
     d, r = scheduler_dir(directory), render_lock_dir(render_dir)
@@ -946,8 +1010,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     if estimate_s is None:
         estimate_s = history_estimate(d, kind, stage)
     try:
-        name, ticket_fh, bridge_fh = _enqueue(d, r, _info(kind, stage, description, need, estimate_s), priority,
-                                              seniority_ns)
+        name, ticket_fh, bridge_fh = _enqueue(d, r, _info(kind, stage, description, need, estimate_s,
+                                                          pieces=pieces), priority, seniority_ns)
     finally:
         release_seat(replaces)
     me_t = jq.parse_ticket(queue / name)
@@ -958,11 +1022,13 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     prio_before = None
     acquired = False
     ran = 0.0
-    info = read_info(queue, name) or _info(kind, stage, description, need, estimate_s)
+    info = read_info(queue, name) or _info(kind, stage, description, need, estimate_s, pieces=pieces)
     try:
         started = time.monotonic()
         last_view, last_print, last_reason = None, -1e9, None
+        looks = 0
         while True:
+            looks += 1
             jobs = live_jobs(queue, label)
             me = next((j for j in jobs if j.name == name), Job(me_t, info))
             fifo = not jq.shorts_first(queue)
@@ -1025,14 +1091,19 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             time.sleep(poll)
 
         turn.wait_s = time.monotonic() - started
+        turn.passed = looks > 1
         turn.slots = slots.names
         info = {**info, "state": "running", "slots": slots.names, "waitReason": None, "startedNs": time.time_ns(),
                 "updatedNs": time.time_ns()}
         _write_json_atomic(_sidecar(queue, name), info)
         _note_acquired(d, Job(me_t, info), jobs)
-        _history_append(d, {"event": "start", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
-                            "source": "python", "slots": slots.names, "t": time.time_ns(),
-                            "waitS": round(turn.wait_s, 3), "description": description[:120]})
+        start = {"event": "start", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
+                 "source": "python", "slots": slots.names, "t": time.time_ns(), "waitS": round(turn.wait_s, 3),
+                 "description": description[:120], "priority": priority, "seniorityNs": me_t.seniority_ns,
+                 "estimateS": estimate_s, "passed": turn.passed}
+        if pieces is not None:
+            start["pieces"] = pieces
+        _history_append(d, start)
         if priority == LONG and need.render and profile.long_job_priority == "belowNormal":
             prio_before = _set_priority_below_normal()
         if not nested:
@@ -1112,6 +1183,10 @@ def status(directory: Path | None = None, render_dir: Path | None = None, out=No
         info = j.info or {}
         state = {"running": "rodando", "seat": "assento", "waiting": "na fila"}[j.state]
         est = f", restam ~{j.estimate_s:.0f} s" if j.estimate_s is not None else ""
+        pcs = info.get("pieces") if isinstance(info.get("pieces"), dict) else None
+        if pcs:
+            est += (f", {pcs.get('done', 0)} de {(pcs.get('done') or 0) + (pcs.get('left') or 0)} pedaço(s) prontos, "
+                    f"cedeu a vez {pcs.get('cessions', 0)} vez(es) seguidas")
         since = (now - int(info.get("startedNs") or j.ticket.enqueued_ns)) / 1e9
         src = "API" if info.get("source") == "api" else "script"
         say(f"{i + 1}. {state:8s} {PRIORITY_PT[j.ticket.priority]:5s} {info.get('kind', '?')} ({src}, pid {j.ticket.pid}) "

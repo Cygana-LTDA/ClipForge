@@ -2,8 +2,8 @@
 `skills/clipforge-vertical-ad/scripts/render_lock.py` (docs/modulo-cenario-3d.md, 7.10).
 
 Only `render_turn(description, priority, kind=)`, `BuildTurns(description, priority,
-render_turns=n, kind=)` with begin()/end()/close(), `SHORT` and `LONG` are used: F1.5 rewrites the
-queue behind that interface (scheduler.py), so nothing here reaches inside it.
+render_turns=n, kind=, weights=, estimate_s=)` with begin()/end()/close(), `SHORT` and `LONG` are
+used: F1.5 rewrites the queue behind that interface (scheduler.py), so nothing here reaches inside it.
 
 `kind` is the row of the scheduler's job-resources.json (KINDS below): Workbench and EEVEE run as
 `blender-preview`, Cycles as `blender-cycles`, so the scheduler reserves the GPU for them (the
@@ -11,9 +11,14 @@ default `vertical-ad-render` of render_lock is a CPU-only job and would let a se
 
 - A preview (registry.PROFILES `queue: short`: N1-N5) is one short job: it goes before waiting
   long jobs, never preempting the running one.
-- A long render (N6, N7) takes one turn per take (a chunk), like a build takes one per stage, and
-  keeps its seat in between, so a preview can run between two takes and the long render keeps its
-  place among the long jobs.
+- A long render (N6, N7) takes one turn per Blender session (one or more takes, render/sessions.py),
+  like a build takes one per stage, and keeps its seat in between, so a preview can run between two
+  sessions and the long render keeps its place among the long jobs.
+- F3.5 (docs/modulo-cenario-3d.md §7.11): the Blender process ends with its session, so the VRAM is
+  free when the seat is taken; the seat carries the remaining time (frames left x the seconds per
+  frame measured in this run, the F0 forecast before the first session), so a waiting job that ends
+  sooner also goes first, and BuildTurns gives way at most 3 times in a row. A session is never
+  interrupted.
 
 The queue folders follow render_lock: $CLIPFORGE_RENDER_LOCK_DIR and, since F1.5,
 $CLIPFORGE_SCHEDULER_DIR; tests point both at private folders.
@@ -55,14 +60,24 @@ def short_turn(description: str, kind: str, enabled: bool = True):
 
 
 class LongTurns:
-    """One turn per chunk of a long render, keeping the seat between chunks."""
+    """One turn per Blender session of a long render, keeping the seat between sessions. `frames`
+    (one count per session) weighs the remaining-time estimate and `estimate_s` is the F0 forecast
+    of all the sessions (render/sessions.py)."""
 
-    def __init__(self, description: str, chunks: int, kind: str, enabled: bool = True):
+    def __init__(self, description: str, chunks: int, kind: str, enabled: bool = True,
+                 frames: list[int] | None = None, estimate_s: float | None = None):
         self.enabled = enabled and chunks > 0
         if self.enabled:
             rl = render_lock()
-            self.turns = rl.BuildTurns(description, rl.LONG, render_turns=chunks, kind=kind)
+            self.turns = rl.BuildTurns(description, rl.LONG, render_turns=chunks, kind=kind,
+                                       weights=[float(n) for n in frames] if frames is not None else None,
+                                       estimate_s=estimate_s)
         self.waits: list[float] = []
+
+    @property
+    def handovers(self) -> list[dict]:
+        """What happened at each boundary between sessions (BuildTurns.handovers)."""
+        return list(getattr(self.turns, "handovers", [])) if self.enabled else []
 
     def chunk(self, stage: str):
         if not self.enabled:

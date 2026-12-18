@@ -375,7 +375,10 @@ def _render_range(req, data, stem, out, run_dir, cache, blender, log) -> dict:
     desc = f"scene3d {prof['id']} {Path(data['document']['path']).stem}"
     sessions = []
     long = spec["queue"] == "long"
-    turns = queue.LongTurns(desc, len(groups), queue.kind_for(prof), enabled=req.queue and long)
+    # F3.5: the seat between sessions carries the remaining time, weighed by each session's frames
+    frames = [g[-1]["range"][1] - g[0]["range"][0] for g in groups]
+    turns = queue.LongTurns(desc, len(groups), queue.kind_for(prof), enabled=req.queue and long, frames=frames,
+                            estimate_s=sessions_mod.session_estimate_seconds(prof["engine"], frames))
     short = queue.short_turn(desc, queue.kind_for(prof), req.queue and not long and bool(todo))
     try:
         with short:

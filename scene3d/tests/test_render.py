@@ -174,6 +174,7 @@ class _FakeLock:
 
     def __init__(self):
         self.calls = []
+        self.long_kwargs = []                 # weights and estimate of each BuildTurns (F3.5)
 
     def render_turn(self, description, priority, kind):
         from contextlib import contextmanager
@@ -185,8 +186,9 @@ class _FakeLock:
             yield None
         return cm()
 
-    def BuildTurns(self, description, priority, render_turns, kind):
+    def BuildTurns(self, description, priority, render_turns, kind, weights=None, estimate_s=None):
         calls = self.calls
+        self.long_kwargs.append({"weights": weights, "estimate_s": estimate_s})
 
         class T:
             stages = []
@@ -226,6 +228,11 @@ def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
     assert [b[2] for b in begins] == ["take R1", "takes corredor, R2"]
     assert all(b[1] == "long" and b[3] == 2 and b[4] == "blender-preview" for b in begins)   # N6: EEVEE
     assert lock.calls[-1] == ("close",)
+    # F3.5: the remaining time is weighed by the frames of each session, and the forecast before the
+    # first session is F0's (0.30 s per EEVEE frame + 2.5 s to open Blender, per session)
+    (kw,) = lock.long_kwargs
+    assert kw["weights"] == [96.0, 165.0]
+    assert kw["estimate_s"] == pytest.approx(261 * 0.30 + 2 * 2.5)
     # cached work never waits in the queue
     lock.calls.clear()
     pipeline.render(_req(assets, tmp_path, "N6", document=p, edit=EDIT, encoder="libx264"), blender)

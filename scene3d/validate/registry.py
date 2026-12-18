@@ -240,7 +240,11 @@ TIMEOUT_FACTOR = 6.0
 # 2.1 s Workbench, 2.5 s EEVEE, 3.5 s Cycles; regime 0.041, 0.30 and 6.1 s per frame at the
 # profiles' resolutions). With a factor of 10 the fixed cost stays under ~10% of a session: Cycles
 # and EEVEE takes of a few seconds go one per session, the cheap Workbench animatic joins up to
-# ~17 s of takes. F3.5 hands the queue over between sessions.
+# ~17 s of takes. F3.5 hands the queue over between sessions and kept the factor after reviewing it
+# against these numbers: Cycles (N7) never joins, so the delivery gives way after every take; in
+# EEVEE (N6) a join only happens below 25 s of work (2.8 s of take) and adds at most one take to a
+# preview's wait, while a lower factor would raise the fixed cost of short takes past 10% to save
+# a few seconds. Workbench (N2) is a preview (one short turn), so its factor never meets the queue.
 SESSION_OPEN_SECONDS = {"workbench": 2.1, "eevee": 2.5, "cycles": 3.5}
 REGIME_SECONDS_PER_FRAME = {"workbench": 0.041, "eevee": 0.30, "cycles": 6.12}
 SESSION_MIN_WORK_FACTOR = 10.0

@@ -10,8 +10,15 @@ Two different units, on purpose:
   and missing from the cache. group_sessions() decides with F0's cost of opening Blender
   (registry.SESSION_OPEN_SECONDS, REGIME_SECONDS_PER_FRAME, SESSION_MIN_WORK_FACTOR): a session
   takes the next chunk while its estimated render time is below the factor x the fixed cost. The
-  long queue turn (and, from F3.5, the hand-over to a shorter job) happens between sessions; a
-  session is never interrupted.
+  long queue turn and the hand-over to a shorter job (F3.5) happen between sessions; a session is
+  never interrupted, and its Blender process has ended (VRAM free) before anyone else starts.
+
+The factor, reviewed in F3.5 with F0's numbers (registry.SESSION_MIN_WORK_FACTOR): a join saves one
+fixed cost and can make a preview that arrives meanwhile wait for one more take. Cycles never joins
+(one second of take is 30 x 6.12 s = 184 s, far above 10 x 3.5 s), so N7 hands over after every
+take; in EEVEE (N6) a session takes the next take only while its work is under 25 s (83 frames, 2.8 s
+of take), so it lasts at most that plus one take, and the fixed cost stays under ~10% of it. A
+lower factor would save a preview a few seconds and raise the fixed cost of short takes past 10%.
 """
 from __future__ import annotations
 
@@ -20,6 +27,13 @@ from scene3d.validate import registry as R
 
 def estimate_seconds(engine: str, frames: int) -> float:
     return frames * R.REGIME_SECONDS_PER_FRAME[engine]
+
+
+def session_estimate_seconds(engine: str, frames: list[int]) -> float:
+    """F0 forecast of a long render's sessions (`frames`: frames of each session): regime seconds
+    per frame plus the fixed cost of opening Blender, per session. The queue's estimate before the
+    first session ends (F3.5); after it, the time measured in this run replaces it."""
+    return sum(estimate_seconds(engine, n) + R.SESSION_OPEN_SECONDS[engine] for n in frames)
 
 
 def group_sessions(chunks: list[dict], engine: str) -> list[list[dict]]:

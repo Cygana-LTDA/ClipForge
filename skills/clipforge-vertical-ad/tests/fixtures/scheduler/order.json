@@ -62,6 +62,28 @@
       ]
     },
     {
+      "name": "F3.5: at a piece boundary the long job's next ticket keeps its seniority and carries its measured remaining time; a preview and a job that ends sooner go first, one that ends later waits",
+      "fifo": false,
+      "tickets": [
+        {"name": "00000000000000000110-400-long-00000000000000000001-5.ticket", "state": "waiting", "estimateS": 1500},
+        {"name": "00000000000000000100-401-long-00000000000000000100-0.ticket", "state": "waiting", "estimateS": 300},
+        {"name": "00000000000000000105-402-long-00000000000000000105-0.ticket", "state": "waiting", "estimateS": 7200},
+        {"name": "00000000000000000108-403-short-00000000000000000108-0.ticket", "state": "waiting", "estimateS": null},
+        {"name": "00000000000000000095-404-short-00000000000000000095-0.ticket", "state": "running", "estimateS": 5}
+      ],
+      "expectOrder": [
+        "00000000000000000108-403-short-00000000000000000108-0.ticket",
+        "00000000000000000100-401-long-00000000000000000100-0.ticket",
+        "00000000000000000110-400-long-00000000000000000001-5.ticket",
+        "00000000000000000105-402-long-00000000000000000105-0.ticket"
+      ],
+      "me": "00000000000000000110-400-long-00000000000000000001-5.ticket",
+      "expectAhead": [
+        "00000000000000000108-403-short-00000000000000000108-0.ticket",
+        "00000000000000000100-401-long-00000000000000000100-0.ticket"
+      ]
+    },
+    {
       "name": "seniority never newer than the enqueue time; ties broken by name",
       "fifo": false,
       "tickets": [

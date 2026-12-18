@@ -272,6 +272,14 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 - O que cada trabalho declara está em
   `skills/clipforge-vertical-ad/scripts/job-resources.json`. Um trabalho sem
   pico medido ocupa a máquina inteira.
+- Troca de vez entre pedaços: um trabalho longo em pedaços (as etapas do build
+  do anúncio, as sessões do Blender do Cenário 3D) solta as vagas no fim de
+  cada pedaço e guarda o lugar com o tempo que falta, medido no próprio
+  trabalho. Uma prévia, ou um trabalho que acaba antes, roda nesse intervalo;
+  se ninguém espera, o trabalho longo segue sem esperar. Ele dá a vez no
+  máximo 3 vezes seguidas e nunca é interrompido no meio de um pedaço. O
+  `history.jsonl` da pasta do agendador registra o início e o fim de cada vez
+  e uma linha `hold` quando o limite de 3 é atingido.
 - Para medir um trabalho e preencher a linha dele, rode
   `scheduler.py --measure -- <comando>` com a máquina parada.
 

@@ -97,8 +97,10 @@ Current contracts and versions:
   at a time), `clipforge.job-resources` v1 (`job-resources.json` of the
   `clipforge-vertical-ad` Skill, what each kind of job declares) and
   `clipforge.scheduler-ticket` v1 (the `<ticket>.job.json` sidecar of the scheduler
-  queue). `scheduler.py` and the API (`Services/Scheduling`) implement the same file
-  protocol and share the fixtures in `skills/clipforge-vertical-ad/tests/fixtures/scheduler/`;
+  queue; optional, display-only `pieces` since F3.5, and a `hold` line in its
+  `history.jsonl`, both ignored by readers that do not know them). `scheduler.py`
+  and the API (`Services/Scheduling`) implement the same file protocol and share
+  the fixtures in `skills/clipforge-vertical-ad/tests/fixtures/scheduler/`;
 - `clipforge.track-catalog` v1;
 - `clipforge.radar-research` v1;
 - `clipforge.radar-idea-bank` v1;
@@ -266,9 +268,13 @@ providers.
   --gpu-device-no-fallback` and `HIP_VISIBLE_DEVICES=0`, and goes through the machine
   scheduler (`render_lock.py`) with its own job kinds: `blender-preview` for N1, N2,
   N3 and N6, `blender-cycles` for N4, N5 and N7 (the `kind=` parameter of
-  `render_turn` and `BuildTurns`). Whoever changes what the builder draws must bump
-  `BUILDER_VERSION` in `scene3d/validate/registry.py` (0.2.0 since F3): it is part of
-  the frame and chunk cache keys. The lateral dolly hides every cut behind the pillar
+  `render_turn` and `BuildTurns`). A long render (N6, N7) hands the slots over between
+  Blender sessions (F3.5, `BuildTurns`): its seat carries the remaining time measured in
+  the run, a preview or a shorter job runs at the boundary, a session is never
+  interrupted and the render gives way at most 3 times in a row. Whoever changes what
+  the builder draws must bump `BUILDER_VERSION` in `scene3d/validate/registry.py`
+  (0.2.0 since F3): it is part of the frame and chunk cache keys. The lateral dolly
+  hides every cut behind the pillar
   (`PILLAR_MIN_COVER_FRAMES`, `PILLAR_MIN_SIDE_FRAMES` and `PILLAR_MARGIN_PX` in the
   same file, measured on the RX 9060 XT); each take renders in its own Blender session
   and the per-take cache is honest only because of that rule, so do not relax it
@@ -350,6 +356,7 @@ $env:CLIPFORGE_SCENE3D_E2E = "1"
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
+& .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
 ```
 
 Add or update tests for behavior changes and regressions. Do not weaken an

@@ -60,13 +60,17 @@ com a RX 9060 XT.
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
 ```
 
 O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):
 prévias (N1–N5) como trabalho curto e o rascunho completo e a entrega (N6, N7) com uma
 vez por sessão do Blender. O cache guarda um pedaço por take; uma sessão junta takes seguidos
 só quando abrir o Blender de novo custaria caro perto do trabalho (custo da F0,
-`render/sessions.py`). O cache de quadros e de pedaços fica em
+`render/sessions.py`). Entre duas sessões o render longo solta as vagas e guarda o lugar com
+o tempo que falta, medido no próprio render (F3.5): uma prévia pedida durante uma sessão
+começa no fim dela, e o render retoma do pedaço seguinte. Ele dá a vez no máximo 3 vezes
+seguidas, e uma sessão nunca é interrompida. O cache de quadros e de pedaços fica em
 `%USERPROFILE%\.cache\clipforge\scene3d-cache\` (ou `CLIPFORGE_SCENE3D_CACHE`); a chave
 inclui o hash do take, o perfil e as versões do Blender e do construtor. Quem muda o que o
 construtor desenha sobe o `BUILDER_VERSION` em `validate/registry.py`, ou o cache devolve
