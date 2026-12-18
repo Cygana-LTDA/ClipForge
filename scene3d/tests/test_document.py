@@ -126,3 +126,25 @@ def test_word_event_needs_words_to_resolve(context):
     res = validate_document(doc, edit=context["edit"], library=context["library"])
     with pytest.raises(ResolveError):
         event_frames(res.resolved, res.resolved.rooms[0], None)
+
+
+def test_a_planned_rig_without_builder_is_refused(context, monkeypatch):
+    """camera.rig_not_available (F3 pending item): every rig of the plan is available since F3, so no
+    fixture can name an unavailable one. The rule stays (the next rigs, section 8, enter the registry
+    before their builder, and the builder refuses them with the same code), proven here with a rig
+    registered as the plan would register it."""
+    from scene3d.validate import registry as R
+    monkeypatch.setitem(R.RIGS, "push-in-lento", {"available": False, "phase": "F6",
+                                                  "required": ("height", "focal", "distance"),
+                                                  "optional": ("x", "tilt")})
+    doc = load_json(FIXTURES / "documents" / "valid" / "pilot-layer.json")
+    assert doc["camera"]["rig"] == "static"
+    doc["camera"]["rig"] = "push-in-lento"
+    res = validate_document(doc, edit=context["edit"], library=context["library"])
+    assert {i.trio() for i in res.issues} == {("error", "camera.rig_not_available", "/camera/rig")}
+    msg = next(i.message for i in res.issues)
+    assert "F6" in msg and "static, dolly-lateral" in msg and res.resolved is None
+    # an unregistered name is another error: the registry, not this rule, decides what exists
+    doc["camera"]["rig"] = "orbita"
+    res = validate_document(doc, edit=context["edit"], library=context["library"])
+    assert ("error", "ref.rig_unknown", "/camera/rig") in {i.trio() for i in res.issues}

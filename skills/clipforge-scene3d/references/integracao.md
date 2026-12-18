@@ -22,7 +22,7 @@
 & $py skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
 ```
 
-Antes da etapa `base`, o build:
+Antes da primeira etapa de render da execução (`base`, `frames` ou `compose`), o build:
 
 1. valida a cena contra **este** edit e confere que cada take coberto mostra o
    próprio lugar na cena (em tempo real: sem `freeze` nem rampa);
@@ -36,7 +36,10 @@ Antes da etapa `base`, o build:
 
 `build.py --plan` mostra a sala como «confere no build». O `--range` do build
 também renderiza a sala antes da prévia. Um gancho (`hooks[]`) usa o mesmo
-vídeo da versão principal.
+vídeo da versão principal, que vai até o último quadro que qualquer versão
+mostra. Um gancho que mostra a sala num take coberto precisa cortar os mesmos
+segundos do bruto que a versão principal (a sala segue as palavras dela); senão
+o build para com erro.
 
 Perfis da fonte: `N2` (animatic, para o ritmo com legenda e trilha), `N6`
 (rascunho da peça; é o que o usuário aprova) e `N7` (entrega). A sala do N6 sai

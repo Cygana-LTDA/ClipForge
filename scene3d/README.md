@@ -72,6 +72,7 @@ $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/t
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_cancel.py -s
 ```
 
 O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):
@@ -86,6 +87,12 @@ seguidas, e uma sessão nunca é interrompida. O cache de quadros e de pedaços 
 inclui o hash do take, o perfil e as versões do Blender e do construtor. Quem muda o que o
 construtor desenha sobe o `BUILDER_VERSION` em `validate/registry.py`, ou o cache devolve
 quadros antigos.
+
+Cancelar (Ctrl+C, Ctrl+Break ou o `CTRL_BREAK_EVENT` de quem iniciou o render num grupo de
+processos próprio) mata o Blender, apaga a pasta `.partial`, solta a vez da fila e sai com 130;
+os pedaços prontos ficam no cache e a próxima execução refaz só os que faltam
+(`tests/test_e2e_cancel.py`). O build do anúncio espera até 30 s essa limpeza antes de
+encerrar o render à força.
 
 Os assets ficam em `%USERPROFILE%\.cache\clipforge\scene3d-assets\` (ou
 `CLIPFORGE_SCENE3D_ASSETS`), fora do repositório. Só entra asset com licença

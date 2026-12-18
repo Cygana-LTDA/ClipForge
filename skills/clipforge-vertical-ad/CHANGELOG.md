@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- **1.7.1 — números medidos do agendador (2026-12-18, pendência da F1.5 do Cenário 3D).**
+- **1.7.1 — números medidos e fonte `scene3d` mais segura (2026-12-18, pendências da F1.5 e da F5 do Cenário 3D).**
   - `scripts/job-resources.json`: `vertical-ad-render`, `whisper-api` e `api-ffmpeg-render` ganham os picos medidos com `scheduler.py --measure` no desktop, com a máquina parada e a trava de medição presa, em mídia sintética. Cada um pede uma vaga de CPU e nenhuma de GPU (o build usa `libx264`; a VRAM do Chrome entra na admissão). `whisper-script` continua como máquina inteira: o modelo `medium` não está no cache do desktop.
+  - `build.py`: a sala `scene3d` é pedida antes da primeira etapa de render da execução, também sem `base` (`--stages frames,compose`), sempre fora de vaga e assento da fila. O vídeo da sala vai até o último quadro que a versão principal ou qualquer gancho mostra (`scene3d_versions`), e um gancho que mostra a sala num trecho coberto com outros segundos do bruto é recusado (`scene3d_hook_check`). Com Ctrl+C, o build espera até 30 s o render da sala limpar os parciais e soltar a vez antes de encerrá-lo (`SCENE3D_CANCEL_GRACE_S`). `--plan` mostra a sala em qualquer execução com etapa de render. Testes em `tests/test_scene3d_source.py`.
 
 - **1.7.0 — fonte `scene3d` (2026-12-17, F5 do Cenário 3D, `docs/modulo-cenario-3d.md` 7.7).** Aditivo dentro do contrato `clipforge.vertical-ad-edit` v2, como `site`: edits sem o campo são lidos e renderizados como antes.
   - `sources.<id>.kind: "scene3d"` com `document` (o `clipforge.scene3d-document`, relativo ao `edit.json`) e `profile` (`N2`, `N6` ou `N7`), sem `file` nem `tonemap` (`adlib.validate_scene3d_source`). A sala só entra por `takes[].picture` ou `takes[].layers`; como `takes[].source` é erro. Conta como tela na revisão de cor (`SCREEN_KINDS`). Espelhado no `VerticalAdEditContract` do Core (`VerticalAdScene3dSource`, `scene3d_take_source`, `invalid_scene3d_document`).

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.1 (2026-12-18)
+
+- `references/integracao.md`: o build do anúncio pede a sala antes da primeira etapa
+  de render da execução (também sem `base`), o vídeo da sala vai até o último quadro
+  que qualquer gancho mostra, e um gancho que mostra a sala num take coberto precisa
+  cortar os mesmos segundos do bruto que a versão principal (Skill
+  `clipforge-vertical-ad` 1.7.1).
+- `scene3d.person.pilot --prepare-only` não grava mais a cópia do `scene.json` do
+  piloto, que ninguém usava: o documento da peça é o `cena/scene.json` da Skill.
+- Cancelar o render (Ctrl+C, Ctrl+Break, ou o `CTRL_BREAK_EVENT` de quem o iniciou
+  num grupo de processos próprio) mata o Blender, apaga os parciais e solta a vez da
+  fila; os pedaços prontos ficam no cache (`scene3d/tests/test_e2e_cancel.py`).
+
 ## 1.0.0 (2026-12-17)
 
 - Primeira versão (`docs/modulo-cenario-3d.md` §10 F5, «Integração e Skill»).

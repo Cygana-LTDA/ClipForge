@@ -377,6 +377,7 @@ $env:CLIPFORGE_SCENE3D_E2E = "1"
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
 & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
+& .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_cancel.py -s
 ```
 
 Add or update tests for behavior changes and regressions. Do not weaken an

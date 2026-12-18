@@ -278,8 +278,14 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
             spec = R.RIGS[rig]
             c.fields(camera, {"rig", *spec["required"], *spec["optional"]}, set(spec["required"]), "/camera")
             if not spec["available"]:
+                # A rig of the plan whose builder and lint do not exist yet (registry.RIGS): refused here,
+                # before any input or queue turn, with the same code the builder uses (builder/run.py).
+                # Every rig is available since F3; the check stays for the next rigs (section 8) and is
+                # covered by a unit test with a registered rig, since no fixture can name one today.
+                ready = ", ".join(r for r, sp in R.RIGS.items() if sp["available"])
                 iss.error("camera.rig_not_available", "/camera/rig",
-                          f"o rig {rig!r} entra na {spec['phase']}; nesta fase só a câmera parada (static)")
+                          f"o rig {rig!r} entra na {spec.get('phase', 'próxima fase')} e ainda não tem construtor "
+                          f"nem lint; use um de: {ready}")
             c.number(camera, "height", "/camera", *R.CAMERA_HEIGHT_RANGE_M)
             c.number(camera, "focal", "/camera", *R.FOCAL_RANGE_MM)
             c.number(camera, "distance", "/camera", *R.CAMERA_DISTANCE_RANGE_M)

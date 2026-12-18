@@ -723,14 +723,17 @@ def site_status(ed: adlib.Edit) -> list[dict]:
 # ------------------------------------------------------------------ scene3d sources
 
 # sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7; references/edit-json.md
-# «Fonte scene3d»): a room the build renders with `python -m scene3d.render` before the stages that read
-# the picture (base and the --range render). The source video starts at frame 0 of the scene (the start of
-# its first covered take) and runs to the last frame a take shows, so picture.start keeps its meaning of
-# "seconds of the source". The Cenário 3D renders and caches one chunk per take (take hash + profile +
-# versions): asking it again on every build is cheap when nothing changed, and a changed room re-renders
-# only its own take. The scene is always timed by THIS edit (--edit) and its words.json: the edit's word
-# indexes are the temporal authority (docs/modulo-cenario-3d.md, section 5).
+# «Fonte scene3d»): a room the build renders with `python -m scene3d.render` before the first render stage
+# of a run (base, frames, compose or the --range render; base is the one that reads the picture). The
+# room video serves the main edit and every hook (scene3d_versions). The source video starts at frame 0
+# of the scene (the start of its first covered take) and runs to the last frame a take of any version
+# shows, so picture.start keeps its meaning of "seconds of the source". The Cenário 3D renders and caches
+# one chunk per take (take hash + profile + versions): asking it again on every build is cheap when
+# nothing changed, and a changed room re-renders only its own take. The scene is always timed by the MAIN
+# edit (--edit) and its words.json: the edit's word indexes are the temporal authority
+# (docs/modulo-cenario-3d.md, section 5); a hook never re-times it (scene3d_hook_check).
 SCENE3D_RESULT_SCHEMA = "clipforge.scene3d-render-result"
+SCENE3D_CANCEL_GRACE_S = 30.0       # _run_scene3d: time the render gets to clean up after a Ctrl+C
 
 
 def scene3d_uses(ed: adlib.Edit, sid: str) -> bool:
@@ -799,6 +802,34 @@ def scene3d_frames(ed: adlib.Edit, sid: str, scene) -> int:
     return end
 
 
+def scene3d_versions(ed: adlib.Edit) -> list[adlib.Edit]:
+    """The main edit and every hook it declares (adlib.hook_data), whichever --hook selects: the room
+    video is one file per document, edit and profile (adlib.scene3d_video_path) shared by all versions,
+    so it must reach the last frame ANY version shows, and its length must not depend on the selection
+    (a `--hook dor` build would otherwise cut the video a later main build needs)."""
+    return [ed, *(adlib.load_edit(ed.path, hook=h) for h in ed.hook_ids)]
+
+
+def scene3d_hook_check(main: adlib.Edit, hook: adlib.Edit, sid: str, scene) -> None:
+    """A hook replaces opening takes keeping their ids (adlib.validate_hooks). The room is timed by the
+    MAIN edit and its words.json (the time authority, docs/modulo-cenario-3d.md section 5): a take the
+    scene covers follows the words of the main edit's take of that id. A hook whose take of that id
+    shows the room but cuts other raw seconds (another source, start or end) would show the room's
+    events at the main take's words, not at the words heard in the hook: refused, never re-timed."""
+    by_id = {k.id: k for k in main.takes}
+    for k in hook.takes:
+        if k.id not in scene.covered_takes or k.id not in by_id:
+            continue
+        if not (k.video_source == sid or any(ly["source"] == sid for ly in k.layers or [])):
+            continue
+        m = by_id[k.id]
+        if (k.source, round(k.start, 3), round(k.end, 3)) != (m.source, round(m.start, 3), round(m.end, 3)):
+            raise ValueError(f"hook {hook.hook['id']}: take {k.id} shows scene {sid}, whose room follows the words of the "
+                             f"main edit's take {k.id} ({m.source} {m.start:.3f}-{m.end:.3f} s), but the hook cuts "
+                             f"{k.source} {k.start:.3f}-{k.end:.3f} s; show another source in this hook's take or give the "
+                             "hook a take the scene does not cover")
+
+
 def scene3d_render_dir(s: adlib.Source) -> Path:
     return s.path.with_name(s.path.stem)
 
@@ -847,8 +878,15 @@ def _run_scene3d(cmd: list[str], env: dict) -> None:
             adlib.log(f"  scene3d: {line}")
         code = proc.wait()
     except KeyboardInterrupt:
-        proc.terminate()
-        proc.wait()
+        # A console Ctrl+C reaches the render too (same console): it kills its Blender, removes its partial
+        # files and gives its queue turn back, then exits 130 (scene3d/render/__main__.py). Terminating it at
+        # once (TerminateProcess) would cut that cleanup and leave Blender rendering on the GPU outside the
+        # queue, so the build waits for it; only a render still alive after the grace period is terminated.
+        try:
+            proc.wait(timeout=SCENE3D_CANCEL_GRACE_S)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            proc.wait()
         raise
     if code != 0:
         raise RuntimeError(f"scene3d render failed ({code}): " + " | ".join(tail[-6:]))
@@ -861,15 +899,23 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
     Called once per build, with the MAIN edit and its words.json, before the first render stage: the
     build holds no render turn or queue seat then, so the render's own turns cannot wait behind this
     build (a seat held between two render stages would block a younger long job: BuildTurns). Hooks
-    reuse the same video. The render's output is untrusted process output: its manifest must name this
-    profile and range, its SHA-256 must match the file and ffprobe must count the frames."""
+    reuse the same video, which reaches the last frame any version shows (scene3d_versions; every hook
+    is checked like the main edit, plus scene3d_hook_check). The render's output is untrusted process
+    output: its manifest must name this profile and range, its SHA-256 must match the file and ffprobe
+    must count the frames."""
     done = []
+    versions = scene3d_versions(ed)
     for sid, s in ed.sources.items():
-        if s.kind != "scene3d" or not scene3d_uses(ed, sid):
+        if s.kind != "scene3d" or not any(scene3d_uses(v, sid) for v in versions):
             continue
         scene = resolve_scene3d(ed, sid)
-        end = scene3d_frames(ed, sid, scene)
-        _scene3d_auto_mattes(ed, sid, scene)
+        end = 0
+        for v in versions:
+            if v is not ed:
+                scene3d_hook_check(ed, v, sid, scene)
+            if scene3d_uses(v, sid):
+                end = max(end, scene3d_frames(v, sid, scene))
+                _scene3d_auto_mattes(v, sid, scene)
         cmd = scene3d_command(ed, sid, end, words if words is not None and words.is_file() else None)
         adlib.log(f"source {sid}: cena {s.scene3d['document'].name}, perfil {s.scene3d['profile']}, quadros 0-{end}")
         env = {**os.environ, media_cache.ENV: str(media_cache.root())}
@@ -2863,8 +2909,12 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
     block_mode = {"blocks": True} if getattr(args, "blocks", False) else {}
     compose_cache = {"cache": cache} if block_mode else {}
     # sources.<id>.kind "scene3d": rendered once per run, with the main edit and its words.json, right
-    # before the first stage that reads the picture (ensure_scene3d says why it must precede every
-    # render turn of the build); hooks show the same room video.
+    # before the FIRST RENDER STAGE of the run, whichever it is (base, frames or compose, in the order
+    # --stages gives), never only before base: after the first render turn the build keeps a queue seat
+    # between stages (BuildTurns), and a room asked from behind that seat would wait for the build itself
+    # (ensure_scene3d). A run without base (--stages frames,compose) still leaves the room video at the
+    # source's path, the file the tools after a build read (color_preview.py, layout_test.py, capface.py);
+    # a run without a render stage (words, overlay) never asks for it. Hooks show the same room video.
     scenes = {"done": not any(s.kind == "scene3d" for s in main_ed.sources.values())}
 
     def scenes_ready() -> None:
@@ -2902,7 +2952,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 adlib.log(f"range{label}: {time.perf_counter() - started:.2f} s")
             continue
         for st in stages:
-            if st == "base":
+            if st in RENDER_STAGES:
                 scenes_ready()
             adlib.log(f"--- {st}{label}")
             turns.begin(f"{st}{label}", render=st in RENDER_STAGES)

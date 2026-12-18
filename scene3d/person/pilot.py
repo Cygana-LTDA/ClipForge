@@ -16,7 +16,9 @@ boards, the N6 draft and the ad assembled over it (docs/modulo-cenario-3d.md, 7.
   ad does not transcribe again with another model.
 
 --prepare-only writes the workspace and stops (the Skill clipforge-scene3d then writes its own scene
-document with scene3d.author and climbs the ladder itself).
+document with scene3d.author and climbs the ladder itself). It writes no copy of the pilot's scene.json:
+the Skill's document lives in <PASTA>/cena/scene.json, and a second scene.json next to the edit, never
+rendered, only invited editing the wrong one (F5 pending item).
 
 Everything is written under PASTA (the workspace edit.json, scene.json, words.json, the recording,
 the renders and the ad); the versioned pilot keeps its fictitious edit. The audio is only read.
@@ -50,8 +52,11 @@ def _transcript_words(path: Path) -> list[tuple[str, float, float]]:
 
 
 def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = None, pilot: Path = PILOT,
-            log=print) -> dict:
-    """Writes the workspace; returns {"scene", "edit", "words", "recording", "takeSeconds", "vaCache"}."""
+            with_scene: bool = True, log=print) -> dict:
+    """Writes the workspace; returns {"scene", "edit", "words", "recording", "takeSeconds", "vaCache"}.
+
+    `with_scene` False (--prepare-only, the Skill's E2E) leaves out the workspace copy of the pilot's
+    scene document ("scene" is None): only ladder() renders that copy."""
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     va_cache = out / "va-cache"
@@ -78,7 +83,8 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
     shutil.copyfile(pilot / "timeline.js", out / "timeline.js")
     scene["timing"]["edit"] = "edit.json"
     scene["title"] = scene["title"] + " [espaço de trabalho]"
-    (out / "scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if with_scene:
+        (out / "scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     # words: Whisper words relative to the take audio, aligned to the take text's tokens like the
     # ad does (adlib.align_text), so words.json has one entry per token of the text
     adlib = adlink.adlib()
@@ -93,7 +99,8 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
     al = adlib.align_text(ww, adlib.parse_marked_text(k.text))
     words = {TAKE: [[w["text"], round(k.out + w["start"], 4), round(k.out + w["end"], 4)] for w in al]}
     (out / "words.json").write_text(json.dumps(words, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    info = {"scene": str(out / "scene.json"), "edit": str(out / "edit.json"), "words": str(out / "words.json"),
+    info = {"scene": str(out / "scene.json") if with_scene else None, "edit": str(out / "edit.json"),
+            "words": str(out / "words.json"),
             "recording": rec["raw"], "takeSeconds": seconds, "vaCache": str(va_cache),
             "voice": "narração (rascunho)" if audio else "sintética", "heard": " ".join(w[0] for w in heard) if heard else None}
     (out / "pilot.json").write_text(json.dumps(info, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -153,7 +160,7 @@ def main(argv=None) -> int:
     if bool(a.audio) != bool(a.transcript):
         print("erro: --audio e --transcript andam juntos (a transcrição é a autoridade de tempo da voz)", file=sys.stderr)
         return 2
-    info = prepare(a.out, audio=a.audio, transcript=a.transcript)
+    info = prepare(a.out, audio=a.audio, transcript=a.transcript, with_scene=not a.prepare_only)
     if a.prepare_only:
         print(json.dumps(info, ensure_ascii=False, indent=1))
         return 0

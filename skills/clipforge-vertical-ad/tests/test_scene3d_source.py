@@ -220,6 +220,32 @@ def test_render_lines_the_build_stdout_cannot_encode_do_not_stop_the_build(monke
     assert "scene3d: sala R1 ? pronto ? Cenário" in out.buffer.getvalue().decode("cp1252")
 
 
+def test_a_cancelled_build_lets_the_render_clean_up_before_stopping_it(tmp_path, monkeypatch):
+    """Ctrl+C in the console reaches the build and the render alike: the build waits for the render's own
+    cleanup (Blender killed, partial folder removed, queue turn given back, exit 130) instead of terminating
+    it at once, which would leave Blender rendering outside the queue. Only a render that outlives the grace
+    period is terminated."""
+    import sys
+    marker = tmp_path / "limpo.txt"
+    child = ("import sys, time; print('quadro 1', flush=True); time.sleep(1.0); "
+             f"open(r'{marker}', 'w').write('ok'); sys.exit(130)")
+
+    def interrupted(msg):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(adlib, "log", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        build._run_scene3d([sys.executable, "-c", child], dict(__import__("os").environ))
+    assert marker.read_text() == "ok"
+    # a render that does not stop within the grace period is terminated, never waited for forever
+    monkeypatch.setattr(build, "SCENE3D_CANCEL_GRACE_S", 0.5)
+    marker.unlink()
+    slow = child.replace("time.sleep(1.0)", "time.sleep(30)")
+    with pytest.raises(KeyboardInterrupt):
+        build._run_scene3d([sys.executable, "-c", slow], dict(__import__("os").environ))
+    assert not marker.exists()
+
+
 def test_plan_says_a_room_is_still_to_render(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path))
     assert build.scene3d_status(ed) == [{"source": "SALA", "status": "render", "file": str(ed.sources["SALA"].path),
@@ -243,6 +269,100 @@ def test_run_build_renders_the_scene_after_words_and_before_the_first_render_sta
     order.clear()
     build.run_build(ed, tmp_path / "work", ["main"], ["words", "overlay"], args)     # nothing reads the room
     assert order == ["stage_words", "stage_overlay"]
+
+
+class _Turns:
+    """Stand-in of render_lock.BuildTurns that records when each turn begins."""
+
+    def __init__(self, events):
+        self.events = events
+
+    def begin(self, desc, render=False):
+        self.events.append(("begin", desc, render))
+
+    def end(self, exc=None):
+        self.events.append(("end",))
+
+
+def test_the_room_is_asked_before_the_first_render_stage_even_without_base(tmp_path, monkeypatch):
+    """--stages without base (frames, compose): the room is still asked, once, before the build takes its
+    first render turn. Asked later it would wait behind the build's own seat between stages (BuildTurns),
+    and skipped it would leave the source's room video missing or stale for the tools after the build."""
+    ed = adlib.load_edit(_edit(tmp_path))
+    events = []
+
+    def scene(e, words):
+        assert not any(ev[0] == "begin" and ev[2] for ev in events), "a sala foi pedida com uma vez de render tomada"
+        events.append("scene3d")
+
+    monkeypatch.setattr(build, "ensure_scene3d", scene)
+    for name in ("stage_words", "stage_overlay", "stage_base", "stage_frames", "stage_compose"):
+        monkeypatch.setattr(build, name, lambda *a, _n=name, **k: events.append(_n))
+    monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: events.append("audio"))
+    args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
+                           no_whisper=False, blocks=False)
+    build.run_build(ed, tmp_path / "work", ["main"], ["frames", "compose"], args, _Turns(events))
+    assert [e for e in events if e != ("end",)] == ["scene3d", ("begin", "frames", True), "stage_frames",
+                                                     ("begin", "compose", True), "stage_compose"]
+    # the order --stages gives: compose before base still asks the room before compose
+    events.clear()
+    build.run_build(ed, tmp_path / "work", ["main"], ["audio", "compose", "base"], args, _Turns(events))
+    assert [e for e in events if e != ("end",)] == [("begin", "audio", False), "audio", "scene3d",
+                                                     ("begin", "compose", True), "stage_compose",
+                                                     ("begin", "base", True), "stage_base"]
+
+
+HOOK_TAKES = [{"id": "R1", "source": "CAM", "start": 1.0, "end": 3.0, "text": "olha a sala",
+               "picture": {"source": "SALA", "start": 0.0}},
+              {"id": "R2", "source": "CAM", "start": 3.0, "end": 4.0, "text": "viu"},
+              {"id": "R3", "source": "CAM", "start": 4.0, "end": 5.0, "text": "fim"}]
+
+
+@needs_ffmpeg
+def test_the_room_reaches_the_last_frame_any_hook_shows(tmp_path, monkeypatch):
+    """F5 pending item: hooks (adlib.hook_data) that show the scene beyond the main edit's part. The room
+    video is one file for every version, so it is rendered up to the last frame any hook shows, whichever
+    --hook the build selects."""
+    hooks = [{"id": "sala", "title": [["Olha", "*isso"]],
+              "takes": [HOOK_TAKES[0], {"id": "R2", "source": "CAM", "start": 3.0, "end": 4.0, "text": "viu",
+                                        "picture": {"source": "SALA", "start": 1.5}}]}]
+    ed = adlib.load_edit(_edit(tmp_path, takes=HOOK_TAKES, hooks=hooks))
+    assert build.scene3d_frames(ed, "SALA", _scene(total=75)) == 60                # the main edit alone
+    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=75))
+    run, calls = _fake_render()
+    monkeypatch.setattr(build, "_run_scene3d", run)
+    done = build.ensure_scene3d(ed, None)
+    assert [d["frames"] for d in done] == [75] and calls[0][calls[0].index("--range") + 1] == "0:75"
+    assert calls[0][calls[0].index("--edit") + 1] == str(ed.path)                 # timed by the main edit
+    hook = adlib.load_edit(ed.path, hook="sala")
+    assert hook.sources["SALA"].path == ed.sources["SALA"].path                    # one video for every version
+    assert build.count_frames(ed.sources["SALA"].path) == 75
+    # a room only a hook shows is still rendered
+    only_hook = [dict(HOOK_TAKES[0], picture=None), *HOOK_TAKES[1:]]
+    only_hook[0].pop("picture")
+    ed2 = adlib.load_edit(_edit(tmp_path, takes=only_hook, hooks=hooks))
+    assert not build.scene3d_uses(ed2, "SALA")
+    assert [d["frames"] for d in build.ensure_scene3d(ed2, None)] == [75]
+    # a hook that shows the scene past its end is refused like the main edit
+    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=60))
+    with pytest.raises(ValueError, match="up to frame 75, but it has 60"):
+        build.ensure_scene3d(ed, None)
+
+
+def test_a_hook_cannot_re_time_a_take_the_room_follows(tmp_path, monkeypatch):
+    """A covered take follows the MAIN edit's words: a hook that shows the room in that take but cuts other
+    raw seconds is refused; one that cuts other seconds without showing the room is accepted."""
+    retimed = [{"id": "sala", "title": [["Olha"]],
+                "takes": [dict(HOOK_TAKES[0], start=1.2, end=3.2)]}]
+    ed = adlib.load_edit(_edit(tmp_path, takes=HOOK_TAKES, hooks=retimed))
+    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=60))
+    monkeypatch.setattr(build, "_run_scene3d", lambda cmd, env: pytest.fail("render pedido para um gancho inválido"))
+    with pytest.raises(ValueError, match="hook sala: take R1 shows scene SALA, whose room follows the words"):
+        build.ensure_scene3d(ed, None)
+    camera = [{"id": "cam", "title": [["Olha"]],
+               "takes": [{"id": "R1", "source": "CAM", "start": 1.2, "end": 3.2, "text": "olha a sala"}]}]
+    ed = adlib.load_edit(_edit(tmp_path, takes=HOOK_TAKES, hooks=camera))
+    build.scene3d_hook_check(ed, adlib.load_edit(ed.path, hook="cam"), "SALA", _scene(total=60))
 
 
 def test_colour_review_treats_scene_takes_as_screens(tmp_path, monkeypatch):

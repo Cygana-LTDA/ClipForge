@@ -66,6 +66,26 @@ def compare_manifests(a: Path, b: Path) -> dict:
     return {"profile": pid, "mode": mode, "frames": rows, "ok": all(r["ok"] for r in rows)}
 
 
+def cancel_on_signals() -> None:
+    """Every way to cancel the render takes the same cleanup path (exit 130). Ctrl+C raises
+    KeyboardInterrupt by itself; SIGBREAK (Ctrl+Break, or the CTRL_BREAK_EVENT a parent sends to a
+    render it started in its own process group: a parent cannot send Ctrl+C to another group) and
+    SIGTERM would end Python at once, skipping the `finally` blocks: Blender left running on the GPU
+    outside the queue, the .partial folder left behind and the queue turn dropped only when the dead
+    process is noticed. They raise the same KeyboardInterrupt, so pipeline.render kills Blender
+    (blender.py), removes the partial folder and gives the queue turn back, while the chunks already
+    promoted stay in the cache (docs/modulo-cenario-3d.md 7.10, safeguard 4). A hard kill
+    (TerminateProcess) still cannot run any of it."""
+    import signal
+
+    def cancel(signum, _frame):
+        raise KeyboardInterrupt(f"sinal {signum}")
+
+    for name in ("SIGBREAK", "SIGTERM"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), cancel)
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["compare"]:
@@ -135,4 +155,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    # only as a command: main() called in-process (tests, the boards) keeps its caller's handlers
+    cancel_on_signals()
     sys.exit(main())

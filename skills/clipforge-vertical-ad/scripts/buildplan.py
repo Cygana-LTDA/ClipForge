@@ -334,10 +334,10 @@ class Plan:
             overlay_dir = work / "overlay"
         else:
             overlay_dep = "overlay (pasta ausente)"
-        # sources.<id>.kind "scene3d": build.ensure_scene3d asks the Cenário 3D render before base; only
-        # that render knows its per-take cache, so an existing room video is a «check», a missing one a
-        # render base depends on
-        scenes = build.scene3d_status(ed) if "base" in st else []
+        # sources.<id>.kind "scene3d": build.ensure_scene3d asks the Cenário 3D render before the first
+        # render stage of the run (base, frames or compose); only that render knows its per-take cache, so
+        # an existing room video is a «check», a missing one a render base depends on
+        scenes = build.scene3d_status(ed) if build.RENDER_STAGES.intersection(st) else []
         if scenes:
             todo = [x for x in scenes if x["status"] == "render"]
             out["scene3d"] = {"action": "redo" if todo else "check", "scenes": scenes,

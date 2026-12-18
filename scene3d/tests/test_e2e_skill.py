@@ -7,8 +7,9 @@ document by hand.
     build.py of the ad, which renders the room through the `scene3d` source -> a second build reuses the
     Cenário 3D cache (no take re-rendered).
 
-Output in %USERPROFILE%\\.cache\\clipforge\\scene3d-f5\\e2e (outside Git), kept for the visual gate. The
-queue and the cache are the machine's real ones (conftest gives private ones to the other tests)."""
+Output in %USERPROFILE%\\.cache\\clipforge\\scene3d-f5\\e2e (outside Git; CLIPFORGE_SCENE3D_F5_OUT replaces
+it), kept for the visual gate. The queue and the cache are the machine's real ones (conftest gives private
+ones to the other tests)."""
 import json
 import os
 import shutil
@@ -41,10 +42,15 @@ def _py(*args, env=None) -> subprocess.CompletedProcess:
 
 def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
     from scene3d.person import pilot
-    out = Path(os.environ["USERPROFILE"]) / ".cache" / "clipforge" / "scene3d-f5" / "e2e"
+    # CLIPFORGE_SCENE3D_F5_OUT: another folder, so two agents never run this test over the same outputs
+    out = Path(os.environ.get("CLIPFORGE_SCENE3D_F5_OUT")
+               or Path(os.environ["USERPROFILE"]) / ".cache" / "clipforge" / "scene3d-f5" / "e2e")
     for stale in ("cena", "anuncio"):
         shutil.rmtree(out / stale, ignore_errors=True)        # this test's own outputs only
-    info = pilot.prepare(out)
+    (out / "scene.json").unlink(missing_ok=True)              # the copy older runs of prepare() wrote here
+    info = pilot.prepare(out, with_scene=False)
+    # the Skill writes its own document (cena/scene.json): no unused copy of the pilot's scene next to the edit
+    assert info["scene"] is None and not (out / "scene.json").exists()
     env = {**os.environ, "CLIPFORGE_VA_CACHE_DIR": info["vaCache"]}
     monkeypatch.setenv("CLIPFORGE_VA_CACHE_DIR", info["vaCache"])
     edit, words, scene = out / "edit.json", out / "words.json", out / "cena" / "scene.json"

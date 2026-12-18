@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz uma peça do Cenário 3D do ClipForge (salas 3D realistas montadas por código no Blender, com a pessoa filmada recortada por cima) do roteiro aprovado ao anúncio vertical montado - documento clipforge.scene3d-document escrito pelos comandos scene3d.author, validação e lint N0, ficha de gravação, escada de prévias N1-N7 com os dois portões, ajuste por sala como revisão, aprovação com a frase literal do usuário e a sala no edit.json do anúncio pela fonte scene3d. Use quando o usuário pede uma peça com cenário 3D, quer ajustar uma sala ("take 2, quadro 3") ou quer ver as prévias de uma cena. Não use para editar o anúncio em si (Skill clipforge-vertical-ad), para animações em HTML do motor de animação, para baixar assets ou para publicar.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
