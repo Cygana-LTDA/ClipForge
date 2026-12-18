@@ -148,11 +148,19 @@ public sealed class MachineSchedulerFixtureTests
     {
         var table = SchedulerSandbox.RealTable();
         var two = MachineProfile.SafeDefault with { CpuSlots = 2 };
-        foreach (var kind in new[] { "vertical-ad-render", "whisper-script", "api-ffmpeg-render", "whisper-api" })
+        foreach (var kind in new[] { "whisper-script" })
         {
             var need = table.ResolveNeed(kind, two);
             Assert.True(need.WholeMachine && need.CpuSlots == 2 && need.Gpu, kind);
         }
+        // Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026): one
+        // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
+        Assert.True(table.ResolveNeed("vertical-ad-render", two) is
+            { CpuSlots: 1, Gpu: false, RamMiB: 1530, VramMiB: 614, CpuPercent: 85, WholeMachine: false, Render: true });
+        Assert.True(table.ResolveNeed("whisper-api", two) is
+            { CpuSlots: 1, Gpu: false, RamMiB: 1050, VramMiB: 0, CpuPercent: 84, WholeMachine: false, Render: false });
+        Assert.True(table.ResolveNeed("api-ffmpeg-render", two) is
+            { CpuSlots: 1, Gpu: false, RamMiB: 1830, VramMiB: 200, CpuPercent: 32, WholeMachine: false, Render: true });
         // The Blender rows carry the F0 numbers (benchmarks.md) at the approved per-room budget.
         Assert.True(table.ResolveNeed("blender-preview", two) is { CpuSlots: 1, Gpu: true, VramMiB: 4915, WholeMachine: false, Render: true });
         Assert.True(table.ResolveNeed("blender-cycles", two) is { CpuSlots: 1, Gpu: true, VramMiB: 4400, WholeMachine: false, Render: true });

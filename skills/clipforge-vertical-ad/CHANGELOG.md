@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **1.7.1 — números medidos do agendador (2026-12-18, pendência da F1.5 do Cenário 3D).**
+  - `scripts/job-resources.json`: `vertical-ad-render`, `whisper-api` e `api-ffmpeg-render` ganham os picos medidos com `scheduler.py --measure` no desktop, com a máquina parada e a trava de medição presa, em mídia sintética. Cada um pede uma vaga de CPU e nenhuma de GPU (o build usa `libx264`; a VRAM do Chrome entra na admissão). `whisper-script` continua como máquina inteira: o modelo `medium` não está no cache do desktop.
+
 - **1.7.0 — fonte `scene3d` (2026-12-17, F5 do Cenário 3D, `docs/modulo-cenario-3d.md` 7.7).** Aditivo dentro do contrato `clipforge.vertical-ad-edit` v2, como `site`: edits sem o campo são lidos e renderizados como antes.
   - `sources.<id>.kind: "scene3d"` com `document` (o `clipforge.scene3d-document`, relativo ao `edit.json`) e `profile` (`N2`, `N6` ou `N7`), sem `file` nem `tonemap` (`adlib.validate_scene3d_source`). A sala só entra por `takes[].picture` ou `takes[].layers`; como `takes[].source` é erro. Conta como tela na revisão de cor (`SCREEN_KINDS`). Espelhado no `VerticalAdEditContract` do Core (`VerticalAdScene3dSource`, `scene3d_take_source`, `invalid_scene3d_document`).
   - `build.py`: `ensure_scene3d` valida a cena contra este edit (o validador puro do Cenário 3D), confere que cada trecho coberto mostra o próprio lugar na cena, recorta antes os `matte: "auto"` desses trechos (a sala projeta a sombra a partir do alfa), chama `python -m scene3d.render --range 0:<fim> --edit <edit> --words <work>/words.json`, confere manifesto, SHA-256 e quadros e deixa o vídeo em `<cache de mídia>/scene3d/<hash>.mp4`, trocado só quando o SHA-256 muda. Roda uma vez por build, antes da primeira etapa de render, para a vez do Blender nunca esperar atrás do assento do próprio build. `--plan` ganha a etapa `scene3d` («confere no build»). Testes em `tests/test_scene3d_source.py`.

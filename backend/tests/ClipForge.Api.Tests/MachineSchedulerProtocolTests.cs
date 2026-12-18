@@ -2,7 +2,9 @@ using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Scheduling;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
@@ -328,5 +330,66 @@ public sealed class MachineSchedulerHeavyWorkGateTests
         });
         Assert.True(inside);
         Assert.False(JobProcessPriority.BelowNormal);
+    }
+}
+
+/// <summary>
+/// A job of the API that the user cancels while it waits for its machine slots (JobQueue._waiting): its ticket leaves
+/// the machine queue at once, not when the slot would have come. Before that fix the waiting ticket kept the scripts
+/// behind it waiting (strict order of the machine queue, docs/modulo-cenario-3d.md §7.11) until the holder finished.
+/// </summary>
+public sealed class MachineSchedulerJobQueueTests
+{
+    [Fact]
+    public async Task Cancelling_a_job_that_waits_for_the_machine_removes_its_ticket_at_once()
+    {
+        using var animation = new AnimationSandbox();
+        using var machine = new SchedulerSandbox();
+        // Another process (a script's Blender preview) holds the GPU; the API's animation render needs the whole machine.
+        using var script = await machine.Create(table: SchedulerSandbox.RealTable())
+            .AcquireAsync(new MachineRequest("blender-preview", "prévia de um script"), default);
+        var holder = Path.GetFileName(Assert.Single(machine.Tickets()));
+        var (project, revision) = await animation.SavedAsync(30);
+        var queue = Queue(animation, machine.Create(table: SchedulerSandbox.RealTable()));
+        await queue.StartAsync(default);
+        try
+        {
+            var job = await animation.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
+            Assert.True(queue.Enqueue(job.Id));
+            var reason = await SchedulerSandbox.WaitForAsync(() => machine.WaitReason("animation-render"), "a espera da máquina");
+            Assert.False(string.IsNullOrWhiteSpace(reason));
+            Assert.Equal(2, machine.Tickets().Length);
+            Assert.Equal(2, machine.BridgeTickets().Length);
+
+            var cancelled = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Equal(JobStatus.Cancelled, (await queue.CancelAsync(job.Id, default))!.Status);
+            // «Na hora»: the wait ends on the cancel token, within a few poll intervals (50 ms in the sandbox), while
+            // the holder still holds the machine; nothing waits for the slot.
+            await SchedulerSandbox.WaitUntilAsync(() => machine.Tickets().Length == 1, "o ticket do job cancelado sair", 5);
+            Assert.True(cancelled.Elapsed < TimeSpan.FromSeconds(5), $"o ticket saiu em {cancelled.Elapsed}");
+            Assert.Equal([holder], machine.Tickets().Select(Path.GetFileName).ToArray());
+            Assert.Single(machine.Sidecars());
+            Assert.Single(machine.BridgeTickets());
+            Assert.Single(machine.Markers());
+            Assert.Equal("running", Assert.Single(machine.ReadSidecars()).GetProperty("state").GetString());
+            Assert.Equal(0, animation.Processes.RendererCalls);
+            await using var db = animation.Factory.CreateDbContext();
+            var row = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == job.Id);
+            Assert.Equal(JobStatus.Cancelled, row.Status);
+            Assert.Null(row.StartedAt);
+        }
+        finally { await queue.StopAsync(default); }
+    }
+
+    private static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        var media = new MediaService(sandbox.Processes);
+        return new JobQueue(sandbox.Factory, sandbox.Paths, media, new TranscriptService(sandbox.Processes, sandbox.Paths, configuration),
+            new TranscriptRevisionService(sandbox.Factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
+            new YoutubeDownloadService(sandbox.Processes, sandbox.Paths, configuration), new DownloadedVideoStorage(sandbox.Paths, configuration),
+            new TranscriptionAudioCache(media, sandbox.Paths, NullLogger<TranscriptionAudioCache>.Instance),
+            new RenderValidationService(media), sandbox.Progress, configuration, NullLogger<JobQueue>.Instance, animation: sandbox.Renderer,
+            machineScheduler: scheduler);
     }
 }

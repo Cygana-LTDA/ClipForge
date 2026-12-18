@@ -6,14 +6,13 @@
       "description": "Etapas de render do build do anúncio vertical (base, frames, compose), prévias --range e color_preview.py",
       "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": null,
-      "vramMiB": null,
-      "cpuPercent": null,
+      "ramMiB": 1530,
+      "vramMiB": 614,
+      "cpuPercent": 85,
       "threads": null,
       "render": true,
       "estimate": null,
-      "source": "times.json do build e medição pendente (pico de RAM e de VRAM; o h264_amf pode precisar da vaga de GPU)",
-      "todo": "Sem pico medido: conta como máquina inteira (regra 6). Remover quando a medição do build (scheduler.py --measure) preencher ramMiB e vramMiB."
+      "source": "scheduler.py --measure no desktop (18/12/2026), máquina parada e trava de medição presa, uma etapa por medição, num anúncio sintético (marca pixel, 4 takes de um bruto 2160x3840 de padrão de teste, 975 quadros, --no-whisper): base 1.242 MiB de RAM e 81% de CPU da máquina em média (pico 100%), 53 s; frames (2 workers do Chrome) 1.426 a 1.530 MiB, 614 MiB de VRAM do Chrome e 8% de CPU (pico 75%), 670 s, com o motor 3D da RX em no máximo 7%; compose 1.248 MiB e 85% (pico 100%), 20 s. Vale o pior de cada recurso. Sem vaga de GPU: o build codifica com libx264 (nunca h264_amf) e o Chrome mal usa a placa; a VRAM declarada entra na admissão"
     },
     "whisper-script": {
       "description": "Whisper medium int8 na CPU dos scripts (ingest.py, speakers.py, takes.py, review.py, build --stages words)",
@@ -25,34 +24,32 @@
       "threads": null,
       "render": false,
       "estimate": null,
-      "source": "medição pendente (pico de RAM do faster-whisper medium int8)",
-      "todo": "Sem pico de RAM medido: conta como máquina inteira (regra 6). Remover quando scheduler.py --measure preencher ramMiB."
+      "source": "medição pendente (pico de RAM do faster-whisper medium int8): em 18/12/2026 o modelo medium não estava no cache do Hugging Face do desktop (só o small e o small.en), e baixar pesos exige o OK do usuário",
+      "todo": "Sem pico de RAM medido: conta como máquina inteira (regra 6). Remover quando scheduler.py --measure -- <ingest.py ou build.py --stages words> preencher ramMiB e cpuPercent, numa máquina que já tem o medium no cache."
     },
     "whisper-api": {
       "description": "Whisper da API (Worker:WhisperModel small, Worker:CpuThreads 10) e a transcrição da narração",
       "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": null,
+      "ramMiB": 1050,
       "vramMiB": 0,
-      "cpuPercent": null,
+      "cpuPercent": 84,
       "threads": 10,
       "render": false,
       "estimate": null,
-      "source": "appsettings Worker:CpuThreads; pico de RAM pendente",
-      "todo": "Sem pico de RAM medido: conta como máquina inteira (regra 6). Remover quando a medição preencher ramMiB."
+      "source": "scheduler.py --measure no desktop (Ryzen 12 threads, 18/12/2026), máquina parada e trava de medição presa: worker/transcription/transcribe.py como a API o chama (int8 na CPU, --cpu-threads 10, --batch-size 8) sobre fala sintética do SAPI em WAV de 16 kHz; small.en com 113 s de áudio: 935 MiB de RAM e 80% de CPU da máquina em média (pico 96%), 10 s; small multilíngue (pt, a transcrição da narração) com 127 s: 1.049 MiB e 84% (pico 95%), 12 s; VRAM sem uso. Vale o maior dos dois"
     },
     "api-ffmpeg-render": {
       "description": "Renders FFmpeg da API: corte, render narrativo, motion, remix do anúncio vertical e revisão de sequência",
       "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": null,
-      "vramMiB": null,
-      "cpuPercent": null,
+      "ramMiB": 1830,
+      "vramMiB": 200,
+      "cpuPercent": 32,
       "threads": null,
       "render": true,
       "estimate": null,
-      "source": "medição pendente (a API usa -threads 1 e 2 em partes; o motion abre um navegador)",
-      "todo": "Sem pico medido: conta como máquina inteira (regra 6). Remover quando a medição preencher ramMiB e vramMiB."
+      "source": "scheduler.py --measure no desktop (18/12/2026), máquina parada e trava de medição presa, mídia sintética: o render de corte (MediaService.RenderVerticalAsync: 60 s de 1920x1080 a 30 fps com fundo desfocado, legenda e libx264 medium a 60 fps, sem -threads): 1.831 MiB de RAM, 26% de CPU da máquina em média (pico 84%, o boxblur limita), 71 s; o render de motion (renderer/motion.cjs, 450 quadros 1080x1920 com Chrome): 1.099 MiB, 198 MiB de VRAM do Chrome, 32% de CPU (pico 55%). Vale o maior de cada um. Não medidos: render narrativo, revisão de sequência e remix, que usam -threads 1 e 2"
     },
     "animation-render": {
       "description": "Render do motor de animação: 5 workers headless-shell na RX e FFmpeg",

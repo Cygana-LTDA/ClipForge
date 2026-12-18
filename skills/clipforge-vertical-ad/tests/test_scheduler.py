@@ -81,10 +81,18 @@ def test_needs_fixture():
 def test_the_versioned_table_is_valid_and_unmeasured_rows_take_the_whole_machine():
     table = scheduler.load_table()
     two = scheduler.MachineProfile(cpu_slots=2)
-    for kind in ("vertical-ad-render", "whisper-script", "api-ffmpeg-render"):
+    for kind in ("whisper-script",):
         assert table[kind].get("todo"), kind          # why it has no number and when that ends
         need = scheduler.resolve_need(kind, two, table)
         assert need.whole and need.cpu_slots == 2 and need.gpu, kind
+    # Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026):
+    # one CPU slot each, no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
+    for kind, ram, vram, cpu, render in (("vertical-ad-render", 1530, 614, 85, True), ("whisper-api", 1050, 0, 84, False),
+                                         ("api-ffmpeg-render", 1830, 200, 32, True)):
+        assert not table[kind].get("todo"), kind
+        need = scheduler.resolve_need(kind, two, table)
+        assert need.to_json() == {"cpuSlots": 1, "gpu": False, "ramMiB": ram, "vramMiB": vram, "cpuPercent": cpu,
+                                  "wholeMachine": False, "render": render}, kind
     # The Blender rows carry the F0 numbers (benchmarks.md) at the approved per-room budget.
     for kind, vram in (("blender-preview", 4915), ("blender-cycles", 4400)):
         assert not table[kind].get("todo"), kind
