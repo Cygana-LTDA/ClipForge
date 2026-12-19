@@ -1,15 +1,17 @@
 ---
 name: clipforge-scene3d
-description: Conduz uma peça do Cenário 3D do ClipForge (salas 3D realistas montadas por código no Blender, com a pessoa filmada recortada por cima) do roteiro aprovado ao anúncio vertical montado - documento clipforge.scene3d-document escrito pelos comandos scene3d.author, validação e lint N0, ficha de gravação, escada de prévias N1-N7 com os dois portões, ajuste por sala como revisão, aprovação com a frase literal do usuário e a sala no edit.json do anúncio pela fonte scene3d. Use quando o usuário pede uma peça com cenário 3D, quer ajustar uma sala ("take 2, quadro 3") ou quer ver as prévias de uma cena. Não use para editar o anúncio em si (Skill clipforge-vertical-ad), para animações em HTML do motor de animação, para baixar assets ou para publicar.
+description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
 # Peça do Cenário 3D
 
-Esta Skill é o **fluxo de autoria**. O escopo, as regras e os contratos do módulo
-estão em `docs/index.html` (seção «Cenário 3D»); as pendências, em
+Esta Skill é o **fluxo de autoria**. O escopo e as regras do módulo estão em
+`docs/index.html#cenario-3d-regras`; o documento, em `#cenario-3d-documento`; o render,
+em `#cenario-3d-render`; a pessoa, em `#cenario-3d-pessoa`; a escada, em
+`#cenario-3d-escada` (leia só a seção da âncora). As pendências estão em
 `docs/pendencias.md`; os comandos, em `scene3d/README.md`. O anúncio vertical termina o vídeo
 (legenda, trilha, capa, volume) pela Skill
 [`clipforge-vertical-ad`](../clipforge-vertical-ad/SKILL.md).
@@ -26,6 +28,8 @@ Referências desta Skill:
   e como trocar o cenário ou a voz depois sem refazer a peça.
 - [`references/benchmarks.md`](references/benchmarks.md): os números da F0
   (tempo por nível, memória de vídeo, determinismo).
+- [Para quem muda o módulo](#para-quem-muda-o-módulo), no fim deste arquivo: as
+  regras do código do construtor, do render e das checagens, e os testes E2E.
 
 ## Regras que não mudam
 
@@ -164,3 +168,48 @@ alguma sala diferir da aprovada. A entrega de 40 s leva cerca de 2 h na RX.
 Diga o que foi feito, os caminhos dos MP4 e das pranchas, as revisões do
 documento, os avisos mantidos, a frase de aprovação do usuário (quando houver)
 e as pendências. Aprovação registrada não é autorização para publicar.
+
+## Para quem muda o módulo
+
+Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
+
+- **Cache honesto.** Quem muda o que o construtor desenha sobe `BUILDER_VERSION` em
+  `scene3d/validate/registry.py` (0.2.0 desde a F3): ele entra nas chaves de cache de
+  quadro e de pedaço. A gravação recortada entra no hash do take só quando existe; sem ela
+  o hash é o da F1 (por isso a F2 não subiu a versão). `docs/index.html#cenario-3d-render-input`.
+- **Pilastra.** O deslize lateral esconde todo corte atrás da pilastra
+  (`PILLAR_MIN_COVER_FRAMES`, `PILLAR_MIN_SIDE_FRAMES` e `PILLAR_MARGIN_PX` no mesmo
+  `registry.py`, medidos na RX 9060 XT). Cada take renderiza na própria sessão do Blender
+  e o cache por take só é honesto por causa dessa regra: não a afrouxe sem medir de novo
+  (`docs/index.html#cenario-3d-pilastra`).
+- **Sessões e cache.** O cache continua um pedaço MP4 por take; uma sessão do Blender pode
+  renderizar vários takes seguidos que faltam (`scene3d/render/sessions.py`, custos da F0),
+  e a vez longa da fila é pedida uma vez por sessão. Render longo (N6, N7) troca a vez
+  entre sessões (F3.5, `BuildTurns`): nunca interrompe uma sessão e cede no máximo 3 vezes
+  seguidas (`docs/index.html#fila-recursos`).
+- **Blender só no desktop**, pela fila (`render_lock.py`, `kind=` `blender-preview` para
+  N1, N2, N3 e N6 e `blender-cycles` para N4, N5 e N7), com `--gpu-backend vulkan
+  --gpu-device <RX> --gpu-device-no-fallback` e `HIP_VISIBLE_DEVICES=0`.
+- **Flash.** `scene3d/lint/flash.py` mantém as constantes de `animation/src/lint/motion.ts`
+  (um teste compara). O resultado vai para o manifesto como aviso e nunca bloqueia o render.
+  O N2 mistura o som dos takes a partir das fontes do `edit.json` (FFmpeg, conferido pelo
+  ffprobe); fonte ausente é erro, nunca animatic mudo sem `--no-audio`.
+- **Pessoa.** Nunca é modelada: é o recorte RVM do anúncio (`matte.py`), ligado ao elenco
+  pelo `build.layer_plans` do próprio anúncio (`scene3d/person/footage.py`), nunca por uma
+  cópia das regras dele. O comando de render nunca roda o RVM: camada `"auto"` sem recorte
+  em cache é «sem gravação». O `clipforge.vertical-ad-edit` não muda
+  (`docs/index.html#cenario-3d-pessoa`).
+- **Checagens.** Acham cabeça e pescoço no alfa da pessoa, nunca pela cor da pele (madeira
+  e luz âmbar passam por pele no 3D), e medem a borda do recorte no `pha.mp4` em resolução
+  cheia (`docs/index.html#cenario-3d-pranchas`).
+- **Testes E2E** (Blender e a GPU do desktop), quando o construtor, os perfis ou o comando
+  de render mudam:
+
+  ```powershell
+  $env:CLIPFORGE_SCENE3D_E2E = "1"
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
+  ```

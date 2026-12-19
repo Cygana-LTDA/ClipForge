@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.2.1 (2026-12-18, reestruturação das Skills).** «Regras que não mudam» no `SKILL.md`: pesos fixados e conferidos, sem download em job, a referência de voz só em `voices/pt-BR/` e a transcrição como autoridade temporal. Essas regras saíram do `AGENTS.md`. `actor.skillVersion=1.2.1`.
+
 - **1.2.0 (2026-12-11, F4 "Tempo").** Transcrição automática e pt-BR de ponta a ponta.
   - `references/narration-api.md`: job `narration_transcribe`, `revision.transcript`, `GET /transcript`, `POST /transcription`, modelo Whisper por idioma, `supportsSeed`/`supportsStyle` no catálogo, o fim da limitação do roteiro só em inglês (roteiro e briefing v2 aceitam `pt-BR`) e a configuração da máquina por variáveis de ambiente.
   - `SKILL.md`: aguarda a transcrição, guarda o `transcriptRevisionId` e relata ID, modelo, palavras e WER; `actor.skillVersion=1.2.0`.

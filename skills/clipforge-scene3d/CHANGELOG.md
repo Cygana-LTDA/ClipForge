@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 (2026-12-18)
+
+- Reestruturação das Skills para reduzir o contexto: `description` mais curta (de 749
+  para ~330 caracteres); o `docs/index.html` passa a ser citado pelas âncoras
+  (`#cenario-3d-regras`, `#cenario-3d-documento`, ...), nunca inteiro.
+- Nova seção «Para quem muda o módulo», com as regras do código que saíram do
+  `AGENTS.md` (`BUILDER_VERSION`, `PILLAR_*`, sessões, flash, pessoa, checagens, flags do
+  Blender) e os testes E2E.
+
 ## 1.0.1 (2026-12-18)
 
 - `references/integracao.md`: o build do anúncio pede a sala antes da primeira etapa
