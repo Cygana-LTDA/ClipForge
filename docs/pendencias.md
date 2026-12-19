@@ -148,7 +148,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    - **3 (GPU nunca dividida): ok.** `scheduler.py --check-history --gpu-only` dá 0 pares,
      com Blender e `animation-render` no histórico.
    - **7 (mesmos hashes): ok, com ressalva.** Os 12 hashes de pixels do N1 (Workbench) e
-     os 405 hashes de quadro do MP4 do build são idênticos em todas as 8 execuções. O N3
+     os 405 hashes de quadro do MP4 do build são idênticos em todas as execuções. O N3
      (EEVEE) não repete o pixel nem sozinho contra sozinho (por isso o perfil é
      «tolerance»), então o teste exato só vale no N1. Com a tabela atual os dois jobs
      nunca rodaram lado a lado; a única sobreposição real (3,4 s, na rodada de teste com
