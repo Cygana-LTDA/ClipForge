@@ -141,7 +141,9 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    `sala-servidor` e o piloto versionado. O N7 não foi pedido: rodar só se o usuário pedir,
    e o arquivo de aprovação do módulo só com a frase dele para essa peça.
 3. **Texto do piloto.** Continua provisório.
-4. **Aceites 2 e 8 da F1.5 (3 e 7 medidos).** Rodados em 19/12 no desktop (`cpuSlots`
+4. **Aceites 2 e 8 da F1.5 (3 e 7 medidos).** Decisão do usuário em 19/12: «Manter 2 e corrigir» (`cpuSlots`
+   continua 2; corrigir as declarações do item 17 de «Sem depender do usuário» e repetir os
+   aceites 2 e 8). Rodados em 19/12 no desktop (`cpuSlots`
    2) com o piloto sintético: build do anúncio (~310 s, 405 quadros de interface) e
    prévia N3+N1 da mesma sala (~24 s), só com a fila quieta (carga externa anotada e
    descartada quando houve). Resultado:
