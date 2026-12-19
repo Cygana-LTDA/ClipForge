@@ -212,13 +212,11 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    de ruído da razão com/sem o shadow proxy no Cycles HIP com OIDN e mostrar o resultado; a
    decisão de adotar fica com o usuário. Detalhe em `docs/melhorias-cenario-3d.md` (Fase H) e
    em `pesquisa-clean-plate.md` nas notas da sessão.
-15. **Balcões pela prancha (19/12).** Ver as pranchas N3 de frente e de fundo dos 12 balcões
-   (`balcoes-prancha-frente.png` e `balcoes-prancha-fundo.png` nas notas da sessão de 19/12) e
-   decidir: quais entram nas salas-base; se a escala escolhida pelo tampo serve (sobretudo a
-   recepção em L de 7,9 m e a recepção curva de 5,35 m); se a palavra «SERVICE» na frente do
-   `serivce_counter` pode aparecer; se o caixa de supermercado, com tampo de 0,91 m, serve para
-   a pessoa atrás. Nenhum balcão foi aprovado.
-
+15. **Balcões: o que falta decidir.** Em 19/12 o usuário viu as pranchas dos 12 balcões e
+   respondeu: quais ficam, «Todos.»; sobre a escala tirada pelo tampo, «Qualquer coisa a gente
+   adapta depois.»; sobre o caixa `cash_counter_checkout` (tampo a 0,91 m) com a pessoa atrás,
+   «Dps vemos esse». Continua aberto: se a palavra «SERVICE» na frente do `serivce_counter`
+   pode aparecer no vídeo.
 ## Voz clonada
 
 Guia para o usuário gravar mais amostras da própria voz e lista das correções de áudio
