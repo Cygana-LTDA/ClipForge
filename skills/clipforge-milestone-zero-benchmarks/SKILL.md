@@ -1,13 +1,13 @@
 ---
 name: clipforge-milestone-zero-benchmarks
-description: Run or resume ClipForge Marco 0 proof-of-concept benchmarks for local TTS, isolated memory use, disposable multiscene rendering, and read-only external-source validation. Use for the production-roadmap baseline; do not change production code, public contracts, the worker environment, protected user media, or publish/download stock assets without explicit authorization.
+description: Run or resume ClipForge Marco 0 proof-of-concept benchmarks for local TTS, isolated memory use, disposable multiscene rendering, and read-only external-source validation. Use for the Marco 0 baseline of the narrative production mode; do not change production code, public contracts, the worker environment, protected user media, or publish/download stock assets without explicit authorization.
 metadata:
   version: "0.2.0"
 ---
 
 # ClipForge Marco 0 benchmarks
 
-Investigate the roadmap baseline in disposable environments and report measured facts separately from documentation claims. Read `AGENTS.md`, `docs/index.html`, the complete Marco 0 section of `docs/production-roadmap.md`, and [references/validation-scenarios.md](references/validation-scenarios.md) before applying a run. Recheck the dated provider constraints in [references/provider-policies.md](references/provider-policies.md) before any external apply action.
+Investigate the Marco 0 baseline in disposable environments and report measured facts separately from documentation claims. Read `AGENTS.md`, `docs/index.html`, [references/baseline.md](references/baseline.md) (objectives, corpus, metrics, accepted results and exit gate), and [references/validation-scenarios.md](references/validation-scenarios.md) before applying a run. Recheck the dated provider constraints in [references/provider-policies.md](references/provider-policies.md) before any external apply action.
 
 ## Scope and authority
 
@@ -53,4 +53,4 @@ The benchmark scripts are deterministic helpers, not production workers:
 - Reject incompatible model/corpus versions explicitly. Do not silently convert, repair, or relabel them.
 - Stop on user cancellation, thermal/memory pressure, missing authorization, account charges not already approved, or a non-transient provider error. Report partial results and a resume point.
 
-This Skill does not authorize production adoption. Passing Marco 0 only supplies evidence for later roadmap decisions.
+This Skill does not authorize production adoption. Passing Marco 0 only supplies evidence for later decisions about the narrative production mode.

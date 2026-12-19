@@ -7,7 +7,7 @@ metadata:
 
 # ClipForge Marco 0B design spike
 
-Use this Skill for the disposable long-form prototype and its gate. Read the Marco 0B section of `docs/production-roadmap.md`, [wireframes and tasks](references/wireframes.md), and the [engine comparison](references/engine-comparison.md).
+Use this Skill for the disposable long-form prototype and its gate. Read the [gate, criteria and accepted results](references/gate-and-results.md), the [wireframes and tasks](references/wireframes.md), and the [engine comparison](references/engine-comparison.md). The editor architecture that came out of the spike is in `docs/index.html` (section `producao-editor`).
 
 The prototype uses three synthetic assets and a generated sequence. It serves loopback only, uses no production API or SQLite, and stores reversible draft choices only in memory. Route parameters and track structures are fixture details. Run against a clean browser context. Do not use real projects or alter the runtime editor as part of this spike.
 

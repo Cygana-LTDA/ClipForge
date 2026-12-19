@@ -7,7 +7,7 @@ metadata:
 
 # Gerenciar produções narrativas no ClipForge
 
-Leia `AGENTS.md`, o Marco 1 em `docs/production-roadmap.md` e a [referência do fluxo](references/production-api.md). Antes de operar, resolva qual instância local e qual projeto o usuário indicou. Use o ID da produção para retomar, pois títulos podem se repetir. Um projeto começa com um briefing pendente e pode existir sem mídia.
+Leia `AGENTS.md`, o [escopo e os critérios de aceite do Marco 1](references/scope-and-gate.md) e a [referência do fluxo](references/production-api.md). A arquitetura do modo narrativo está em `docs/index.html` (seção `producao-narrativa`). Antes de operar, resolva qual instância local e qual projeto o usuário indicou. Use o ID da produção para retomar, pois títulos podem se repetir. Um projeto começa com um briefing pendente e pode existir sem mídia.
 
 ## Modos e autoridade
 

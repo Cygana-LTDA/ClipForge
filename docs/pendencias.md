@@ -170,6 +170,93 @@ voices/pt-BR/respiracoes/<nn>.wav
    Windows. Só com GPU de fora, o que tira a voz da máquina. Fica para depois, se o usuário
    quiser.
 
+## Produção
+
+Produção narrativa (arquitetura em `docs/index.html`, seção `producao-narrativa`) e
+anúncios verticais. O fluxo narrativo funciona de ponta a ponta em sandbox; falta uso real.
+
+### Produção narrativa
+
+1. **MVP numa produção real.** As decisões humanas de vídeo e de checklist foram feitas
+   sobre fixtures sintéticas. Pronto quando uma produção real exportar o ZIP com a aprovação
+   do usuário registrada (a revisão humana de fatos, direitos e idioma é dele).
+2. **Paridade de áudio, efeitos e composição em vídeos longos.** O spike do editor mediu só
+   virtualização, navegação e seek, com proxies sintéticos. Validar no fluxo definitivo.
+3. **Consultas autenticadas.** vidIQ, Pexels e Pixabay só foram validados com fixtures e sem
+   credenciais (opcionais). O download de stock continua sujeito à autorização por asset.
+4. **Tempo de um editor humano.** O piloto vertical (Marco 0C) não registrou tempo ativo nem
+   intervenções de uma pessoa sobre um corte real.
+5. **Publicação e analytics (futuro, depende do item 1).** OAuth do Google fora do
+   repositório; upload privado ou não listado por padrão; edição de metadados e agendamento
+   com aprovação exata e leitura de volta após cada alteração; coleta idempotente de views,
+   impressões, CTR, watch time e retenção; comparação por tema, duração, voz, estrutura,
+   template e thumbnail. Nenhuma ação externa sem aprovação; tokens revogáveis e fora dos
+   logs; métrica ausente nunca é estimada; recomendação separa correlação de causalidade.
+   Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
+6. **Otimização e geração visual local (futuro).** Imagem local com provedor substituível,
+   derivação automática de Shorts, testes de título e thumbnail, pré-carregamento de modelos
+   e limpeza de cache com política recuperável. Só começa com ganho comprovado de qualidade
+   ou produtividade, não porque a tecnologia cabe na VRAM.
+
+Decisões em aberto: duração e nicho do primeiro canal piloto; catálogo e licença da música
+de fundo; política de retenção dos assets baixados e dos caches de modelo; limite mensal de
+créditos do vidIQ; política de disclosure de conteúdo sintético e de voz gerada; formato de
+intercâmbio caso um dia se precise interoperar com outro editor; retenção de `agentRunId`,
+versão da Skill e trilha de auditoria.
+
+### Anúncios verticais
+
+Lista herdada das melhorias de 01/12/2026 (commit `ac29913`). Parte dos itens técnicos foi
+tratada depois (por exemplo, o detector de rosto opcional de 10/12): reconfira cada um no
+código antes de agir.
+
+**Decisões do usuário**
+
+1. **Arquivo do teste de trilha.** `Clips\Lote 30-11\Shiva Labs - Notebook na cama\003 - O
+   notebook esquenta só na cama (teste trilha).mp4`, criado pelo bug de cancelamento (já
+   corrigido) com a faixa Party Pop, que não foi a escolhida. Manter ou apagar.
+2. **Escuta humana da fila `review/listen.json` antes de publicar.** Pixel 002 R4 («foi
+   até» × «Até», possível «foi» fora de quadro); AtomX D («bio» ouvido como «Vue»); bordas de
+   corte com voz baixa perto (AtomX H início, Cygana R4 fim e R5 início, Pixel R2 fim e R4
+   início, Shiva 001 R4 fim); Shiva 001, legendas «continua/continuar» e «pra/para a»; Shiva
+   teste 002, «usa assim?». Pronto quando cada item estiver marcado na fila.
+3. **Capa do Pixel em 1,6 s** cai numa animação de entrada. Escolher outro instante e
+   regenerar a capa.
+4. **Pixel.** A oferta «revisão gratuita até 19/12» e a autorização de imagem continuam
+   bloqueando a publicação até o usuário confirmar as duas.
+
+**App e Skill**
+
+5. **Refazer o teste como usuário** nos cenários: cancelamento real via HTTP
+   (`POST /api/jobs/{id}/cancel`, em job na fila e em execução), tiras de olhar como imagem,
+   âncora padrão da trilha, fontes «não verificadas» (UNC), «Trocar legenda» e conflito de
+   `Idempotency-Key` com corpo diferente.
+6. **Cenas.** Faltam cenas específicas (notebook, entrada de ar ou ventilação); o termômetro
+   só sobe; nos cortes a cena que sai se sobrepõe à que entra.
+7. **`review.py`.** A checagem de ditado perto do corte usa só a energia do bruto e ignora o
+   `speakers.json`; a revisão automática da Shiva na regressão não chegou a rodar.
+8. **Build.** Mudar só a caixa ou a pontuação de uma legenda refaz a etapa `words`
+   (retranscreve tudo, ~5 min). Cachear a transcrição por take.
+9. **`takes.py`.** A primeira palavra sai colada ao início do intervalo (erro de borda do
+   Whisper), o que gera falsos alertas.
+10. **`speakers.py`.** Limites de frase do Whisper erram (ditado em 91,00 s; a energia diz
+    91,45 s); conversa de bastidor perto do limiar vira apresentador; lento (~12 min para 99
+    s de bruto com a máquina carregada). Refinar os limites pela energia, dar caso de teste ao
+    limiar e medir o tempo de novo.
+11. **`face.py`.** Detecção heurística (falha com câmera em movimento, várias pessoas ou
+    rosto fora do centro); `gaze` é sempre `unknown`. Documentar na Skill ou aprovar um
+    detector local.
+12. **`preview.py`.** Os quadros padrão não pegam o fim de cada cena e `--sample` pequeno
+    corta inícios de take.
+13. **Determinismo.** O Chrome não é 100% função pura de t (ruído ±1, até ~45 dB na tela
+    final conforme a sessão), e a mixagem do FFmpeg varia nos últimos ~0,15 s. Fixar o fim das
+    entradas em `total`; pronto quando dois renders seguidos tiverem áudio idêntico e vídeo
+    dentro da tolerância documentada.
+14. **IRISAC 003.** Quadros 481–486 da tela final diferem do exemplo aprovado (provável
+    recentralização do `#eBtn`). Confirmar visualmente e ajustar o exemplo ou o código.
+15. **Bruto 4K60 real** (Cygana `IMG_0034`, ausente de `_brutos`) não foi testado; só o
+    sintético.
+
 ## Fora de escopo, já conhecido
 
 - `skills/clipforge-vertical-ad/tests/test_site_tools.py::test_scroll_writes_the_video_and_the_scroll_json`

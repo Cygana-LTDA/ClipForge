@@ -7,7 +7,7 @@ metadata:
 
 # Piloto vertical do ClipForge
 
-Use esta Skill para reproduzir o Marco 0C do [roadmap](../../docs/production-roadmap.md). O host usa `127.0.0.1` e trabalha com fixtures próprias geradas localmente em `artifacts/milestone-0c/`. Use somente essa sandbox. Projetos reais, integração com fornecedores de stock e publicação pertencem a outros fluxos.
+Use esta Skill para reproduzir o Marco 0C. As ferramentas prototipadas, o resultado aceito e o gate de saída estão em [references/pilot-gate.md](references/pilot-gate.md). O host usa `127.0.0.1` e trabalha com fixtures próprias geradas localmente em `artifacts/milestone-0c/`. Use somente essa sandbox. Projetos reais, integração com fornecedores de stock e publicação pertencem a outros fluxos.
 
 ## Executar ou retomar no Windows
 

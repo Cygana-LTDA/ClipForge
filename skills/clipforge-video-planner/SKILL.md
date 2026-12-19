@@ -7,7 +7,7 @@ metadata:
 
 # Planejar vídeos no ClipForge
 
-Leia o Marco 2B em `docs/production-roadmap.md` e a [referência da API e do navegador](references/video-planning.md). Fixe a instância local e o ID da pauta antes de escrever. Se a busca retornar mais de um resultado plausível, apresente título, tema, série, estado e link para resolver a identidade. Uma pauta pode começar por título e tema, sem vínculo com oportunidade. Em **Planejamento → Sugestões de pauta**, use uma oportunidade ou uma ideia do Radar para preencher o formulário. Confira a origem e confirme **Criar pauta** para gravar.
+Leia o [escopo e os critérios de aceite do Planejamento](references/scope-and-gate.md) e a [referência da API e do navegador](references/video-planning.md). Fixe a instância local e o ID da pauta antes de escrever. Se a busca retornar mais de um resultado plausível, apresente título, tema, série, estado e link para resolver a identidade. Uma pauta pode começar por título e tema, sem vínculo com oportunidade. Em **Planejamento → Sugestões de pauta**, use uma oportunidade ou uma ideia do Radar para preencher o formulário. Confira a origem e confirme **Criar pauta** para gravar.
 
 ## Planejar e aplicar
 
@@ -20,7 +20,7 @@ Leia o Marco 2B em `docs/production-roadmap.md` e a [referência da API e do nav
 ## Decisões humanas
 
 - Para a decisão sobre tema e o encaminhamento, mostre o ID, o link `/production/planning/{id}`, o tema, a revisão atual, os bloqueios e a ação esperada. Pare antes dos comandos humanos e leia o estado de novo depois do retorno da pessoa. Preserve os metadados de agente em toda escrita de agente.
-- Trate o roteiro de trabalho como rascunho. A aprovação editorial em inglês, a aprovação factual e os fluxos de TTS pertencem à produção a partir do Marco 3. Use o roteiro, notas e materiais nas revisões que a pessoa autorizou.
+- Trate o roteiro de trabalho como rascunho. A aprovação editorial em inglês, a aprovação factual e os fluxos de TTS pertencem à produção vinculada (pesquisa e roteiro). Use o roteiro, notas e materiais nas revisões que a pessoa autorizou.
 - Registre referências de arquivos locais por caminho e conserve a proveniência informada. Destaque materiais com origem ausente ou sem licença e autorização registradas. Exportar um contexto ao disco local e compartilhar esse arquivo com um serviço externo são ações distintas.
 
 Encerre com ID e link da pauta, revisão atual, operações vistas na auditoria, estado do tema, pendências e próxima ação permitida. Se houver vínculo, inclua o ID da produção e a revisão encaminhada. Uma execução parcial precisa guardar o comando e a chave quando a confirmação estiver pendente.
