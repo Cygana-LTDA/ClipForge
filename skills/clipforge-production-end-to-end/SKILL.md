@@ -1,8 +1,8 @@
 ---
 name: clipforge-production-end-to-end
-description: Orquestra uma produção narrativa local do ClipForge a partir do briefing ou de uma pauta existente e retoma pelo primeiro gate pendente. Use para fluxos que atravessam pesquisa, roteiro, narração, curadoria, timeline e pacote editorial manual.
+description: Produção narrativa (vídeo narrado) de ponta a ponta no ClipForge, a partir do briefing ou de uma pauta, retomando pelo primeiro gate pendente. Use para fluxos que atravessam pesquisa, roteiro, narração, curadoria, timeline e pacote editorial; os cortes de vídeo são da clipforge-end-to-end.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Orquestrar a produção narrativa

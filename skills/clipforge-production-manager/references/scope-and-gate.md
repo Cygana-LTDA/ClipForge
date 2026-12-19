@@ -1,6 +1,6 @@
 # Escopo da fundação (Marco 1), critérios de aceite e cenários já validados
 
-O que esta Skill cobre e o que precisa continuar verdadeiro quando o domínio de produção narrativa muda. A arquitetura geral (entidades, gates, superfície para agentes) está em `docs/index.html`, seção `producao-narrativa`.
+O que esta Skill cobre e o que precisa continuar verdadeiro quando o domínio de produção narrativa muda. A arquitetura geral (entidades, gates, superfície para agentes) está em `docs/index.html#producao-narrativa`.
 
 ## O que a fundação entrega
 

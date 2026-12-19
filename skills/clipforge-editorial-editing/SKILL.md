@@ -1,8 +1,8 @@
 ---
 name: clipforge-editorial-editing
-description: Planeja, monta e revisa vídeos curtos no fluxo ClipForge. Use para editar sequências na interface ou na API local, ajustar gancho, roteiro, ritmo, enquadramento, legendas ou áudio, inserir B-roll autorizado, sobrepor gráficos do motor de animação e preparar variantes locais por conta. Para gerar candidatos importáveis de um pacote de análise, use clipforge-editorial-selection. Para renderizar intervalos já definidos sem decisões editoriais, use clipforge-clip-producer.
+description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.14.0"
+  version: "1.14.1"
 ---
 
 # Edição editorial no ClipForge

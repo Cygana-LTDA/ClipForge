@@ -1,6 +1,6 @@
 # Escopo do Planejamento (Marco 2B), operação por agentes e critérios de aceite
 
-O que o Planejamento de vídeos oferece, como um agente deve operá-lo e o que precisa continuar verdadeiro quando essa área muda. A API e o passo a passo do navegador estão em [video-planning.md](video-planning.md); a arquitetura do modo narrativo está em `docs/index.html`, seção `producao-narrativa`.
+O que o Planejamento de vídeos oferece, como um agente deve operá-lo e o que precisa continuar verdadeiro quando essa área muda. A API e o passo a passo do navegador estão em [video-planning.md](video-planning.md); a arquitetura do modo narrativo está em `docs/index.html#producao-narrativa`.
 
 ## O que a tela e a ficha oferecem
 

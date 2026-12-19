@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.2.1 (2026-12-18, reestruturação das Skills).** Só Markdown: `description` mais curta (589 → ~320 caracteres) e os links para «Formato do `narrative.json`» com a âncora certa (`#3-formato-do-narrativejson`).
+
 ## 0.2.0 (2026-12-15)
 
 - `references/character-script.md`: the script format for stories acted by characters (`character.person`, `cast.counter`): fixed cast, set and props, shot and focus per scene, actions anchored to narration words, narrator vs character lines and speech balloons, one physical action per beat, continuity between cuts, on-screen text, and the per-scene table. Based on the character prototype the user approved on 15/12/2026.

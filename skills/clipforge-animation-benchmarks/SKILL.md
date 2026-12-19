@@ -1,13 +1,13 @@
 ---
 name: clipforge-animation-benchmarks
-description: Run or rerun the F0 benchmarks of the ClipForge animation engine (docs/index.html#animacao-renderer) on the render desktop: chrome-headless-shell GPU selection, beginFrame vs captureScreenshot, PNG/JPEG frame formats, the worker curve, GPU vs software raster, libx264 vs h264_amf and a long AMF stability run; the voice half lives in references/voice-workflow.md. Use to confirm or refresh the render decisions of the engine; do not use it to render real pieces, change product code, Windows graphics settings, BIOS or drivers.
+description: Mede no desktop de render as escolhas do motor de animação (GPU do Chrome, captura, formato de quadro, workers, codificador AMF) e da voz. Use só para refazer as medições depois de trocar driver, Chrome, máquina ou modelo; não renderiza peças nem muda código de produto.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Benchmarks do motor de animação (F0)
 
-Measures, on the render desktop, the choices the animation engine depends on, and records the numbers in [references/render-results.md](references/render-results.md). Read `AGENTS.md` and `docs/index.html` (`#animacao-principios`, `#animacao-renderer`, `#animacao-render-input` and `#animacao-voz`) before applying a run. The latest results and recommendations are in the results file; rerun only to refresh them (new Chrome build, new driver, new machine).
+Measures, on the render desktop, the choices the animation engine depends on, and records the numbers in [references/render-results.md](references/render-results.md). Before applying a run, read only these sections: `docs/index.html#animacao-principios`, `docs/index.html#animacao-renderer`, `docs/index.html#animacao-render-input` and `docs/index.html#animacao-voz`. The latest results and recommendations are in the results file; rerun only to refresh them (new Chrome build, new driver, new machine).
 
 ## Scope and authority
 

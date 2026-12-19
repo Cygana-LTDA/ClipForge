@@ -1,6 +1,8 @@
 ---
 name: clipforge-clip-producer
-description: Create and automatically render ClipForge cuts through the local API from reviewed candidates or user-specified timestamps, including batches, animated caption presets, word highlights, motion graphics, and custom caption styling. Use when the user asks to create, approve, render, export, or restyle ClipForge clips; do not choose editorial moments without supplied candidates or intervals, import candidate JSON, alter the source transcript, or delete project data.
+description: Creates and renders ClipForge cuts through the local API from reviewed candidates or given timestamps, with batches and caption styles. Use to create, approve, render, export or restyle clips; not to choose editorial moments, import candidate JSON, alter transcripts or delete project data.
+metadata:
+  version: "1.0.0"
 ---
 
 # ClipForge clip producer

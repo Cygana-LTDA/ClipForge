@@ -1,8 +1,8 @@
 ---
 name: clipforge-animation-composer
-description: Conduz uma animação vertical narrada do motor do ClipForge de ponta a ponta, do tema ao MP4 (roteiro e narrativa em cenas nomeadas, aprovação do usuário, narração e transcrição, documento clipforge.animation-document, lint, prévia em PNG, ajuste por cena nomeada e render). Use quando o usuário pede "faça uma animação sobre X" para qualquer kit de marca, ou quer ajustar uma cena de uma animação pelo nome. Não use para carrosséis do /motion, anúncios verticais com vídeo gravado, edição de cortes, nem para escrever um template novo (isso é references/new-template.md da Skill do motor).
+description: Conduz uma animação narrada do motor do ClipForge do tema ao MP4: narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Compor uma animação narrada no ClipForge
@@ -90,7 +90,7 @@ o guia de um kit não existir, pare e avise; não improvise a marca.
 ## 1. Narrativa
 
 Escreva `narrative.json` (formato no
-[`narrative-method.md`](references/narrative-method.md#formato-do-narrativejson))
+[`narrative-method.md`](references/narrative-method.md#3-formato-do-narrativejson))
 e gere a tabela de aprovação:
 
 ```powershell

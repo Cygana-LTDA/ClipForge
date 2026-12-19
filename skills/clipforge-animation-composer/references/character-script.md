@@ -89,7 +89,7 @@ anterior; sem isso a fila de 7 pessoas da cena 5 some na 6.
 
 ## 9. Tabela por cena
 
-Acrescente estas colunas à tabela do [método](narrative-method.md#formato-do-narrativejson):
+Acrescente estas colunas à tabela do [método](narrative-method.md#3-formato-do-narrativejson):
 
 | Cena | Batida | Narração / fala | Quem fala | Plano | Personagens e ações (palavra-âncora) | Expressões | Balão | Texto na tela | Estado que continua |
 |---|---|---|---|---|---|---|---|---|---|

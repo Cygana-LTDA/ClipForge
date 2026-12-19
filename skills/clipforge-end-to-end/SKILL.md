@@ -1,8 +1,8 @@
 ---
 name: clipforge-end-to-end
-description: Run the complete local ClipForge workflow from an authorized existing project or source through transcription, two-pass editorial selection, candidate import, automatic rendering, and final MP4 validation. Use when the user asks to process a full video, VOD, or live end to end; do not use for selection-only, import-only, render-only, publication, or unrelated media editing.
+description: Fluxo de cortes (clipes) de ponta a ponta no ClipForge: de um projeto ou fonte autorizada à transcrição, seleção editorial em duas passadas, importação, render e conferência dos MP4. Use para processar um vídeo, VOD ou live inteiro; não para só selecionar, só importar, só renderizar ou publicar.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # ClipForge end to end

@@ -2,7 +2,7 @@
 name: clipforge-video-planner
 description: Localiza, cria, organiza e retoma pautas de vídeo no Planejamento do ClipForge. Use para editar roteiros de trabalho, notas, materiais e checklist, exportar contexto ou acompanhar o encaminhamento de uma pauta à produção.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Planejar vídeos no ClipForge
@@ -13,7 +13,7 @@ Leia o [escopo e os critérios de aceite do Planejamento](references/scope-and-g
 
 1. Consulte o detalhe. Registre `currentRevisionId`, pendências, vínculo e capacidades. Para retomar uma produção encaminhada, consulte `GET /api/production-projects/{id}/video-plan` e use a revisão presa ao vínculo. A pauta atual pode ter evoluído desde o encaminhamento.
 2. Em `dry-run`, exporte o contexto ou monte o documento proposto a partir da revisão lida. Use `?dryRun=true` para criar/revisar ou `/package/preview` para validar um pacote. Relate campos alterados, referências que precisam de conferência, conflitos e gate humano. O token da prévia serve para aplicar apenas aquele conteúdo àquela revisão.
-3. Em `apply`, prepare a alteração autorizada mantendo os demais campos e IDs de materiais e pendências. Antes do envio, guarde no registro da execução a instância, rota, corpo, revisão esperada, chave e ID do pedido. Use `actor.requestId` igual à `Idempotency-Key` e inclua `actor.agentRunId`, `actor.skill=clipforge-video-planner` e `actor.skillVersion=1.0.0`.
+3. Em `apply`, prepare a alteração autorizada mantendo os demais campos e IDs de materiais e pendências. Antes do envio, guarde no registro da execução a instância, rota, corpo, revisão esperada, chave e ID do pedido. Use `actor.requestId` igual à `Idempotency-Key` e inclua `actor.agentRunId`, `actor.skill=clipforge-video-planner` e `actor.skillVersion=1.0.1`.
 4. Após o POST, releia o detalhe pelo ID. Confira no `audit` a ação e o `requestId`, e verifique o conteúdo da revisão que o evento referencia. Uma leitura pode mostrar uma revisão atual posterior. Nesse caso, relate ambas. Se perder a resposta, consulte a auditoria e, se necessário, reenvie o mesmo corpo e a mesma chave. Quando a criação não revelar ID, repita a intenção original com a mesma chave.
 5. Em conflito de revisão, conserve o documento proposto. Compare a revisão de base com a atual e distribua as mudanças por campo. Prepare novo comando somente após resolver a divergência e use nova chave. Em conflito de chave, reveja o registro do pedido antes de reenviar. Se um token de prévia expirar antes da escrita confirmada, faça nova prévia do documento atual e confira seus efeitos.
 
