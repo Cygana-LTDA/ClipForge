@@ -12,6 +12,12 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 
 ### Sem depender do usuário
 
+A solução de quase todos estes itens está pesquisada e planejada em fases no
+`docs/melhorias-cenario-3d.md` (pesquisa de 19/12 em `pesquisa-pendencias-cenario-3d.md` nas
+notas): itens 1 e 5 nas fases O e P; 3, 4 e 6 na M; 7 na I; 8 na J; 10 na K; 11, 14 e 16 na N;
+12 na L. Os itens 2 e 17 (agendador) estão em andamento; 9 é a Fase G; 13 e 15 são trabalho
+manual, sem pesquisa.
+
 1. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
    recepção, copa, depósito, sala de estar ou home office, loja, corredor) e a Skill
    `clipforge-scene3d` levando o roteiro a salas, objetos e eventos.

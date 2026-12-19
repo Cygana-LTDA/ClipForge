@@ -585,7 +585,8 @@ Trilha 8 (construtor): N + P + parte de O, junto de C, E, F, G e H (um bump só)
    (`scene3d/rooms/*.room.json`), ou fora dele.
 3. Quais variantes cada braço precisa. O ponto de partida são as salas propostas para
    Shiva Labs, AtomX, Pixel e Cygana.
-4. Balcões: procedural (C), catálogo (vitrine de balcões) ou os dois. E se um procedural novo
+4. Balcões: os 12 da vitrine já estão no catálogo (o usuário ficou com todos em 19/12). Falta
+   dizer se o procedural (C) ainda vale, para a medida exata e o tampo com a pessoa atrás. E se um procedural novo
    sobe o `BUILDER_VERSION` ou vale a exceção «tipo que nenhum documento antigo usa».
 5. Se os avisos de D ficam só como aviso, ou qual caso vira erro (por exemplo, prop
    atravessando parede visível no quadro).
@@ -597,19 +598,17 @@ Trilha 8 (construtor): N + P + parte de O, junto de C, E, F, G e H (um bump só)
 8. Luz na pessoa (G): o formato no documento (`cast[].relight` ou outro), aditivo na v1 ou v2.
 9. Sombra (H): manter a sombra dentro da sala, separá-la num passe ou desenhar uma sombra de
    contato sob os pés.
-10. Recorte (I): se o ResNet50 (0,30 s por quadro) substitui o MobileNetV3 (0,20 s). A fase só
-    precisa do hash do modelo escolhido na tabela.
-11. Sombra de contato (K): aceitar que a pessoa ganhe uma mancha 2D sob os pés, somada à sombra do
-    plano (mudança visível em todo vídeo com a pessoa em camada), e se ela vale também para os
-    vídeos já aprovados ou só para os novos. A decisão de H (item 9) não bloqueia esta.
-12. Texto legível (L): depois de ver a prancha de calibração, qual é o limite de «legível» (o OCR
+10. Sombra de contato (K): a sombra sob os pés já está decidida (18/12, para qualquer gravação,
+    sem ajuste manual); falta só dizer se ela vale também para os vídeos já aprovados, que
+    mudariam, ou só para os novos (recomendado).
+11. Texto legível (L): depois de ver a prancha de calibração, qual é o limite de «legível» (o OCR
     lê; uma pessoa lê no celular). Muda quais salas recebem aviso ou erro.
-13. Legenda (M): a regra que junta a palavra solta ao grupo vizinho vale só para vídeos novos
+12. Legenda (M): a regra que junta a palavra solta ao grupo vizinho vale só para vídeos novos
     (recomendado) ou também para os aprovados, que mudariam.
-14. Catálogo (N): autorizar o download do `cabinet_base_four_drawers` em 1k (de 21 para ~5
+13. Catálogo (N): autorizar o download do `cabinet_base_four_drawers` em 1k (de 21 para ~5
     equivalentes 2k), com nome, origem e tamanho na hora do pedido. E, se um dia precisar variar
     uma peça por vídeo, se a escolha da peça entra no documento (aditivo na v1).
-15. Kits e rigs (O e P): quais kits da lista entram primeiro (um por pauta) e quais rigs de câmera
+14. Kits e rigs (O e P): quais kits da lista entram primeiro (um por pauta) e quais rigs de câmera
     valem agora (aproximação lenta, órbita curta), sabendo que sem pilastra a troca de sala neles
     é corte seco. E se uma tela dentro da cena pode mostrar o demo do produto (sempre com dados
     fictícios).
