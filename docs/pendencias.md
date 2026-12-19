@@ -112,8 +112,14 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 
 1. **F4.** Rever a prancha cartão × camada e decidir se o cartão com câmera em
    movimento entra; no teste da F2 o cartão não foi melhor que a camada.
-2. **Aceite da peça do piloto (N6).** Depois da sala com os assets novos e da voz
-   melhorada. A entrega N7 só roda com essa aprovação, que nunca é simulada.
+2. **Aceite da peça do piloto (N6).** Peça pronta em 19/12, com os assets novos e a voz
+   corrigida sem mudar o código da narração (seed por parágrafo regenerando, pausas entre
+   parágrafos, glossário «rack → réqui», respiração inicial −12 dB): a respiração repetida
+   caiu de correlação 0,97 para 0,01. Arquivos em
+   `%USERPROFILE%\.cache\clipforge\scene3d-piloto-n6\entrega\` (relatório
+   `piloto-n6-relatorio.md` nas notas). Falta o usuário assistir, ouvir as vozes e aprovar
+   ou não com as palavras dele; a entrega N7 só roda com essa aprovação, que nunca é simulada.
+   Decidir também se a sala nova (duto, concreto pintado) vira a sala inicial `sala-servidor`.
 3. **Texto do piloto.** Continua provisório.
 4. **Aceites 2, 3, 7 e 8 da F1.5.** Dependem de um render real acompanhado pelo
    usuário.
@@ -134,6 +140,11 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    pessoa recortada na sala (modo camada com sombra), trocar a gravação refaz o render da
    sala, porque a sombra vem do alfa dela. Sem recorte, mudar a pessoa ou a legenda não
    refaz a sala.
+   Medido em 19/12 (N3, logs em `scene3d-piloto-n6\item7\`): trocar a legenda ou o texto
+   do take reaproveita a sala; trocar a gravação refaz a sala (só os takes com a pessoa
+   recortada); sem recorte, trocar a pessoa não refaz nada. Refazer a sala de uma peça de 40 s
+   custa ~15–24 min no N6 e ~2–3,5 h no N7 (estimativa). Alternativa futura: a sombra num passe
+   separado (item da S3).
 8. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
    vem do clone da voz. Falta filmar o usuário pela ficha de gravação
    (`python -m scene3d.sheet`) e recortar com o RVM (MobileNetV3, o modelo escolhido).
