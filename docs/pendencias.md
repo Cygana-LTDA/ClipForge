@@ -57,6 +57,18 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    cada checkout; o render não diz que existe recorte feito com outro modelo; e falta um
    comando de prévia do recorte sobre fundo e de checagem da borda de uma pasta avulsa.
    Medido no desktop: MobileNetV3 0,20 s por quadro, ResNet50 0,30 s.
+9. **Gravação real na sala: ferramentas** (teste da fase 2 em 18/12, relatório nas notas
+   da sessão). `scene3d.person.pilot` só aceita o boneco sintético (falta `--recording
+   VIDEO`); não há comando que encaixe a camada na marca do chão (hoje é conta à mão com
+   `placement.py`; proposta `scene3d.person fit`); a camada só se edita à mão no
+   `edit.json`, sem revisão (proposta `author layer`); não há modo «take sem fala» para as
+   palavras; cada evento de luz é um comando e uma revisão; o `build.py` quebra com take
+   mudo (`loudnorm measured_I -inf`, sem dizer que o take não tem som); as pranchas não
+   geram o N6 limpo; o `--matte` não troca a gravação, só o recorte; a checagem legenda ×
+   cabeça dá alarme falso com barba e braço levantado (`HEAD_MAX_SHARE` é relativo ao
+   quadro); a checagem de borda ignora o `feather` da camada; o `--help` do `author` não
+   descreve as opções.
+
 ### Decisões e material do usuário
 
 1. **Modelo do recorte.** Os pesos do RVM já estão em `%USERPROFILE%\.cache\clipforge\rvm\`
@@ -86,6 +98,13 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 9. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
    vem do clone da voz. Falta filmar o usuário pela ficha de gravação
    (`python -m scene3d.sheet`) e recortar com o RVM (item 1).
+
+10. **Pessoa e luz da sala.** No apagão a pessoa recortada continua acesa enquanto a sala
+   fica preta. Decidir se a camada acompanha a luz da sala (escurece com os eventos).
+11. **Sombra de contato.** A sombra sai fraca e começa abaixo das solas; a pessoa parece
+   flutuar, e a camada tem uma profundidade só (o pé mais longe da câmera flutua). Decidir
+   entre desenhar a sombra sob os pés a partir do recorte ou exigir na ficha de gravação
+   os dois pés na linha da marca.
 
 ## Voz clonada
 
