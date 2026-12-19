@@ -122,19 +122,20 @@ manual, sem pesquisa.
       pelo MD5 da API;
     - `cabinet_base_four_drawers` pesa 21 equivalentes 2k (21 texturas de 2k, a maioria de
       cor lisa): baixar a versão 1k reduziria para ~5.
-17. **Declarações da tabela que impedem o paralelismo (aceites 2 e 8 da F1.5).**
-    O `vertical-ad-render` declara o pior estágio do build (85% de CPU) para todas as
-    etapas, mas só o `base` e o `compose` usam isso; os 270 s do `frames` ficam a 8%. E o
-    `blender-preview` declara o pico do orçamento por sala (3.480 MiB de RAM, 4.915 MiB de
-    VRAM), não o da sala real (1,6 GiB e 2,3 GiB no piloto). Numa máquina de 15 GB com ~9 GB
-    já em uso por outros programas, o limite de 85% de RAM nunca deixa uma prévia entrar ao
-    lado do build, mesmo com `cpuSlots` 2. Caminhos: declaração por etapa do build (a
-    admissão já lê o uso medido); declarar a prévia pelos equivalentes 2k e triângulos da
-    sala em vez do teto; ou aceitar que, neste desktop, só o `blender-preview` pequeno cabe
-    ao lado de um trabalho de CPU. Depois, repetir os aceites 2 e 8 com a prévia chegando
-    com o build já nos quadros (`aceites.py stagger`, no relatório) e exigir um ganho mínimo
-    no teste do aceite 8 (hoje ele passa com 0,4 s de diferença, dentro do ruído) e ao
-    menos um par sobreposto na rodada do aceite 2.
+17. **Aceites 2 e 8 da F1.5: a RAM dos outros programas ainda impede o paralelismo.**
+    As declarações foram corrigidas em 19/12 (decisão do usuário «Manter 2 e corrigir»): o
+    build declara por etapa (`stages` do `clipforge.job-resources` v2; `frames` a 15% de
+    CPU) e a prévia declara a RAM e a VRAM da sala (`registry.SCHEDULER_MODEL`; a do piloto
+    no EEVEE pede 2,0 GB e 2,9 GB, não 3,4 GB e 4,8 GB). Com isso a CPU e a VRAM deixaram de
+    bloquear, mas em 4 rodadas `stagger` (prévia chegando com o build já no `frames`, fila
+    quieta, nenhum trabalho externo) a prévia esperou o `frames` inteiro só pela RAM: o
+    desktop tinha 10 a 11 GB em uso por outros programas, o `frames` usa ~1,6 GB, e faltaram
+    de 0,1 a 1,0 GB para o limite de 85% (12,85 GB). 0 pares sobrepostos, sem ganho. Para
+    repetir: `scheduler.py --status --json` antes, `CLIPFORGE_JOB_LABEL` em cada carga e a
+    janela da rodada nos testes (`CLIPFORGE_SCHEDULER_E2E_SINCE_NS` e `_UNTIL_NS`). Sobra
+    também: o `cpuPercent` do `blender-preview` (10%) é só o render; a sessão inteira deu 23
+    a 41% de média da máquina nas medições de 19/12 (com ~5% de fundo), e o Cycles ainda
+    declara o teto da linha (sem medição por sala).
 
 ### Decisões e material do usuário
 
@@ -147,37 +148,23 @@ manual, sem pesquisa.
    `sala-servidor` e o piloto versionado. O N7 não foi pedido: rodar só se o usuário pedir,
    e o arquivo de aprovação do módulo só com a frase dele para essa peça.
 3. **Texto do piloto.** Continua provisório.
-4. **Aceites 2 e 8 da F1.5 (3 e 7 medidos).** Decisão do usuário em 19/12: «Manter 2 e corrigir» (`cpuSlots`
-   continua 2; corrigir as declarações do item 17 de «Sem depender do usuário» e repetir os
-   aceites 2 e 8). Rodados em 19/12 no desktop (`cpuSlots`
-   2) com o piloto sintético: build do anúncio (~310 s, 405 quadros de interface) e
-   prévia N3+N1 da mesma sala (~24 s), só com a fila quieta (carga externa anotada e
-   descartada quando houve). Resultado:
-   - **3 (GPU nunca dividida): ok.** `scheduler.py --check-history --gpu-only` dá 0 pares,
-     com Blender e `animation-render` no histórico.
-   - **7 (mesmos hashes): ok, com ressalva.** Os 12 hashes de pixels do N1 (Workbench) e
-     os 405 hashes de quadro do MP4 do build são idênticos em todas as execuções. O N3
-     (EEVEE) não repete o pixel nem sozinho contra sozinho (por isso o perfil é
-     «tolerance»), então o teste exato só vale no N1. Com a tabela atual os dois jobs
-     nunca rodaram lado a lado; a única sobreposição real (3,4 s, na rodada de teste com
-     a tabela alterada) deu os mesmos hashes.
-   - **2 e 8: não atendidos.** O build e a prévia **não rodam juntos** com a tabela atual:
-     0 pares em 2 rodadas completas, e a prévia espera com `CPU: 85% em uso, faltam 10
-     pontos`. Os tempos juntos (311 e 340 s, fila quieta) contra em sequência (~340 s)
-     ficam dentro da variação entre execuções (build sozinho 308 a 320 s), sem ganho
-     atribuível ao paralelismo. Em teste com o `cpuPercent` do build rebaixado para 10
-     (tabela alterada só no clone de teste e já revertida), a prévia continuou
-     esperando, agora por `RAM: 11,7 GB de 15,1 GB em uso, faltam 2,3 GB (declara 3,4
-     GB)` e pela VRAM: o `blender-preview` declara o pico do orçamento por sala (3.480
-     MiB de RAM e 4.915 MiB de VRAM), a sala do piloto usa 1,6 GiB e 2,3 GiB, e o
-     desktop já tem ~9 GB de RAM e ~1,8 GB de VRAM em uso por outros programas. Nessa
-     rodada o histórico real passou a ter 2 pares sobrepostos (N1 com `frames`, N3 com
-     `compose`), que vêm da tabela alterada: o teste do aceite 2 passa por causa deles,
-     não pela configuração real.
-   - **Decisão do usuário:** pela regra do agendador, sem ganho o `cpuSlots` fica 1 no
-     `machine.json` do desktop (não alterei o arquivo, que segue em 2). A causa não é a
-     CPU, e sim as declarações da tabela (ver o item 16 de «Sem depender do usuário»):
-     escolher entre voltar a 1 já, ou manter 2 até o item 16 e repetir os aceites.
+4. **Aceites 2 e 8 da F1.5 (3 e 7 ok).** Decisão do usuário em 19/12: «Manter 2 e corrigir»
+   (`cpuSlots` continua 2 e as declarações foram corrigidas, item 17 de «Sem depender do
+   usuário»). Repetidos em 19/12 no desktop com o piloto sintético e a fila quieta: build
+   sozinho 277,6 s, prévia N3+N1 sozinha 24,2 s (em sequência ≈ 301,8 s); 4 rodadas com a
+   prévia chegando no `frames` do build: 317,4, 318,0, 261,0 e 278,5 s, 0 pares
+   sobrepostos (o `frames` sozinho variou de 216 a 280 s entre rodadas).
+   - **3: ok.** Nenhum par de trabalhos de GPU no histórico.
+   - **7: ok.** Os 12 hashes do N1 e os 405 do MP4 do build são idênticos em todas as
+     rodadas; o N3 (EEVEE) compara pelo `render compare`, com tolerância.
+   - **2 e 8: não atendidos, agora só pela RAM.** A prévia esperou com `RAM: 11,0 a 12,0 GB
+     de 15,1 GB em uso, faltam 0,1 a 1,0 GB (limite 85%, este trabalho declara 2,0 GB)`; a
+     CPU e a VRAM já cabiam. Com os testes novos (par dentro da janela da rodada, ganho
+     mínimo de 5%), os dois falham, como devem.
+   - **Para o usuário decidir:** fechar programas durante os renders (no teste, o Claude
+     usava 2,4 GB, o Brave 2,0, o ChatGPT 1,3, o Discord 0,6 e o Steam 0,4) e repetir os
+     aceites; ou aceitar que, nesta máquina, a prévia só roda entre as etapas do build. Pela
+     regra do agendador, sem ganho o `cpuSlots` voltaria a 1; o `machine.json` segue em 2.
 5. **Assets com marca ou texto.** Os 7 modelos com marca de terceiros entram só longe da
    câmera (o validador recusa a marca acima de 6 px). Rever numa prancha se o limite basta ou
    se algum deles merece textura nova sem a marca.
