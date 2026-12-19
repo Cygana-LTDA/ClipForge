@@ -266,6 +266,10 @@ manual, sem pesquisa.
 
 ## Voz clonada
 
+Plano de 19/12 em `docs/melhorias-voz-clonada.md` (pesquisa `pesquisa-pendencias-voz.md`
+nas notas): revisão do roteiro de gravação na fase VA, gravação VB, cortes VC, medição VD,
+escolha VE, perfil por estilo VF; as correções A1–A7 nas fases VG a VJ, depois da base.
+
 Guia para o usuário gravar mais amostras da própria voz e lista das correções de áudio
 que ainda esperam a decisão dele. A voz pt-BR da narração é o clone `voxcpm2:clone-user`
 (VoxCPM2 na GPU), feito hoje a partir de **uma única referência** em `voices/pt-BR/`
@@ -392,6 +396,9 @@ anúncios verticais. O fluxo narrativo funciona de ponta a ponta em sandbox; fal
 
 ### Produção narrativa
 
+Plano de 19/12 em `docs/melhorias-producao.md` (pesquisa `pesquisa-pendencias-producao.md`):
+item 2 na fase C, 3 na A, 4 na B; 5 e 6 ficam de fora (futuros).
+
 1. **MVP numa produção real.** As decisões humanas de vídeo e de checklist foram feitas
    sobre fixtures sintéticas. Pronto quando uma produção real exportar o ZIP com a aprovação
    do usuário registrada (a revisão humana de fatos, direitos e idioma é dele).
@@ -420,6 +427,9 @@ intercâmbio caso um dia se precise interoperar com outro editor; retenção de 
 versão da Skill e trilha de auditoria.
 
 ### Anúncios verticais
+
+Plano de 19/12 em `docs/melhorias-producao.md`: item 6 na fase G; 7, 9 e 10 na E; 11 na F;
+12 na H; 13 na D; 15 na I. Itens 5, 8 e 14 têm só uma linha no plano.
 
 Lista herdada das melhorias de 01/12/2026 (commit `ac29913`). Parte dos itens técnicos foi
 tratada depois (por exemplo, o detector de rosto opcional de 10/12): reconfira cada um no
@@ -495,6 +505,11 @@ seção `motor-animacao`; uso nas Skills `skills/clipforge-animation-engine` e
 
 ### Sem depender do usuário
 
+Plano de 19/12 em `docs/melhorias-motor-animacao.md` (pesquisa
+`pesquisa-pendencias-motor-animacao.md`): catálogo nas fases A a F, legendas na G, templates de
+segunda prioridade na H, `LottieLayer` na I, transição entre cenas na J, `Globe` na K,
+`SeamlessLoop` na L, tipografia 3D na M. Nada entra sem uma peça real que peça.
+
 1. **Catálogo sob demanda.** O que o desenho previa e ainda não existe no manifesto (conferir o
    manifesto antes de começar): `BarReveal` e `BarChartRace`, `ProgressRing`, `StatCard`,
    `CounterWithMetric`, `MirroredRankBars`, `TimelineScroll`, `KineticWordStack`,
@@ -510,6 +525,10 @@ seção `motor-animacao`; uso nas Skills `skills/clipforge-animation-engine` e
    justificar.
 
 ## Skills e contexto dos agentes
+
+Plano de 19/12 em `docs/melhorias-skills-contexto.md` (pesquisa `pesquisa-pendencias-skills.md`):
+`--help` nas fases A e B, comentários que citam seções na C, tetos de contexto na D, versão ×
+CHANGELOG na E, atritos dos relatórios de dificuldades na F.
 
 O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o confere
 (`pytest scripts/tests`). Sobrou o que não é Markdown:
