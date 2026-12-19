@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 (2026-12-18)
+
+- Só Markdown: sumário («Conteúdo:») no topo de `references/motion-api.md` e `references/scripts.md`, que passam de 100 linhas.
+
 ## 1.4.0 (2026-12-14)
 
 Padrão do carrossel da AtomX «Ninguém acha o cabo?», aprovado pelo Leon em 14/12/2026. Ele pediu que os próximos já saiam assim.

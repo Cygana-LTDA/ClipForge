@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **0.1.1 (2026-12-18, reestruturação das Skills).** Só Markdown: `description` mais curta (527 → ~270 caracteres) e sem citar arquivos; o `SKILL.md` deixa de mandar reler o `AGENTS.md` (já carregado) e lista as seções do `docs/index.html` pela âncora completa.
+  - Sumário («Conteúdo:») no topo das references com mais de 100 linhas.
 
 - **Voice panel (2026-12-11).** `scripts/voice/panel_template.html` opens straight on the clips with a prefilled listener name (last one used, or "Ouvinte 1"); the button becomes "Trocar ouvinte". Every `localStorage` access is guarded, so the panel still lists and plays the clips where storage is blocked (scores stay in memory until exported). `references/voice-workflow.md` tells each listener to set their own name first.
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.2 (2026-12-18)
+  - Sumário («Conteúdo:») no topo das references com mais de 100 linhas.
 
 - Reestruturação das Skills para reduzir o contexto: `description` mais curta (de 749
   para ~330 caracteres); o `docs/index.html` passa a ser citado pelas âncoras
