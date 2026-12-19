@@ -7,7 +7,7 @@
 ```
 
 - Escreve `sources.SALA = {"kind": "scene3d", "document": "cena/scene.json", "profile": "N6"}`
-  (contrato `clipforge.vertical-ad-edit` v2, [edit-json.md](../../clipforge-vertical-ad/references/edit-json.md#fonte-scene3d-sourceskind-scene3d)).
+  (contrato `clipforge.vertical-ad-edit` v2, [edit-json.md](../../clipforge-vertical-ad/references/edit-json-fontes.md#fonte-scene3d-sourcesidkind-scene3d)).
   Uma fonte de mesmo id que era outra coisa (o MP4 declarado à mão na F2, como
   `"kind": "screen"`) é substituída, e a saída diz isso.
 - Cada take que a cena cobre ganha `picture: {"source": "SALA", "start": <início

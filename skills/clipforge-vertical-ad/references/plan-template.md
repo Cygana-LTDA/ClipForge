@@ -17,7 +17,7 @@ Apresente no chat, antes de qualquer render:
 | fim | — (tela final) | — | Logo, frase de valor, botão clicado, link na bio | CTA | Glitch, clique, final da trilha | Marca |
 
 6. **O que fica de fora e por quê:** o resultado da conferência de conteúdo arriscado do passo 1 do [SKILL.md](../SKILL.md) (telas de terceiros, pirataria ou contorno de proteção, marcas em destaque, dados de clientes, palavrões). Para cada ocorrência, dê o tempo no bruto, o que é e a decisão:
-   - **esconder** com `takes[].redact` (desfoque ou tarja na região, com caixas que acompanham o movimento; [edit-json.md](edit-json.md#tarja-e-desfoque-redact)), quando o problema é só parte do quadro e o trecho vale a pena;
+   - **esconder** com `takes[].redact` (desfoque ou tarja na região, com caixas que acompanham o movimento; [edit-json.md](edit-json-extras.md#tarja-e-desfoque-redact)), quando o problema é só parte do quadro e o trecho vale a pena;
    - **cortar**, quando está na fala, ocupa o quadro todo ou levaria junto o sentido do trecho;
    - **manter**, com o motivo (por exemplo, uma miniatura ilegível no canto).
 

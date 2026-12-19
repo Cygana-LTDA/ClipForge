@@ -71,7 +71,7 @@ function scene(t) {
 
 ## Site em tela cheia: `Scenes.page` e `Scenes.avoid`
 
-Num react de site, o overlay acompanha a página que rola na placa pelo `scroll.json` do `renderer/site.cjs`, entregue com `overlay.data` ([edit-json.md](edit-json.md#overlay-preso-à-página-overlaydata-scenespage-e-pageat)). `pageAt(take, x, y)` e `Scenes.page.box(take, alvo)` dão a posição na saída de um ponto ou de um alvo da página no quadro atual, e `Scenes.page.text(take)` dá as caixas do texto do site na tela.
+Num react de site, o overlay acompanha a página que rola na placa pelo `scroll.json` do `renderer/site.cjs`, entregue com `overlay.data` ([edit-json.md](edit-json-fontes.md#overlay-preso-à-página-overlaydata-scenespage-e-pageat)). `pageAt(take, x, y)` e `Scenes.page.box(take, alvo)` dão a posição na saída de um ponto ou de um alvo da página no quadro atual, e `Scenes.page.text(take)` dá as caixas do texto do site na tela.
 
 `Scenes.avoid(el, take, opts)` resolve o selo que não pode cobrir texto do site (`SITE FICTÍCIO`, Cygana 08/12). Devolve `{o, dx, dy, hit}`:
 
