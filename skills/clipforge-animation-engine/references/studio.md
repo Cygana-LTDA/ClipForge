@@ -1,5 +1,12 @@
 # Studio `/animation`
 
+Conteúdo:
+
+- [O que o Studio oferece](#o-que-o-studio-oferece)
+- [Regras que o Studio respeita](#regras-que-o-studio-respeita)
+- [Humano e agente juntos](#humano-e-agente-juntos)
+- [Limites atuais](#limites-atuais)
+
 O Studio é a interface do motor de animação no frontend
 (`http://127.0.0.1:5173/animation`). Ele usa só a API local
 (`/api/animation`, veja [`api.md`](api.md)) e os componentes do pacote

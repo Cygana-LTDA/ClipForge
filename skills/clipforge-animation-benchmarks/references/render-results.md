@@ -1,5 +1,18 @@
 # F0 — Resultados das medições de render
 
+Conteúdo:
+
+- [Máquina e versões](#máquina-e-versões)
+- [1. GPU usada pelo headless-shell](#1-gpu-usada-pelo-headless-shell)
+- [2. Método de captura: beginFrame contra captureScreenshot](#2-método-de-captura-beginframe-contra-capturescreenshot)
+- [3. Formato do quadro: JPEG q80/q92 contra PNG](#3-formato-do-quadro-jpeg-q80q92-contra-png)
+- [4. Curva de workers (GPU)](#4-curva-de-workers-gpu)
+- [5. GPU contra software](#5-gpu-contra-software)
+- [6. Encoders: libx264 contra h264_amf](#6-encoders-libx264-contra-h264_amf)
+- [7. Estabilidade do AMF (10 minutos)](#7-estabilidade-do-amf-10-minutos)
+- [Recomendações](#recomendações)
+- [Limitações](#limitações)
+
 Medido em 10–11/12/2026 no desktop de render, com a Skill
 `clipforge-animation-benchmarks` 0.1.0 (`scripts/render/bench.mjs`). Os números
 abaixo são **medidos**, salvo onde está escrito "estimativa". As evidências

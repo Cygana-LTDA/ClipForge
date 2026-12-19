@@ -1,5 +1,15 @@
 # Legendas: `text.caption` e as legendas dos templates
 
+Conteúdo:
+
+- [De onde vem o tempo](#de-onde-vem-o-tempo)
+- [Modos](#modos)
+- [Props (`text.caption` e o objeto `caption` dos templates)](#props-textcaption-e-o-objeto-caption-dos-templates)
+- [Agrupamento (regras puras, testadas)](#agrupamento-regras-puras-testadas)
+- [Lint e determinismo](#lint-e-determinismo)
+- ["Narração não cabe na cena"](#narração-não-cabe-na-cena)
+- [Exemplo](#exemplo)
+
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
 narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
 (`text.caption` v1, numa cena `layers`) e embutido nos templates (o

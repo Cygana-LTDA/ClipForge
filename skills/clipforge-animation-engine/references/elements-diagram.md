@@ -1,5 +1,23 @@
 # Elementos de diagrama, máquina de escrever, terminal e menu (F5, "Lousa dev")
 
+Conteúdo:
+
+- [Fontes locais: Caveat e JetBrains Mono](#fontes-locais-caveat-e-jetbrains-mono)
+- [Como o traço é desenhado (vale para todos os `diagram.*`)](#como-o-traço-é-desenhado-vale-para-todos-os-diagram)
+- [`diagram.line-draw` v1](#diagramline-draw-v1)
+- [`diagram.icon-draw` v1](#diagramicon-draw-v1)
+- [`diagram.curved-arrow` v1](#diagramcurved-arrow-v1)
+- [`diagram.tree` v1](#diagramtree-v1)
+- [`diagram.flowchart` v1](#diagramflowchart-v1)
+- [`diagram.table-draw` v1](#diagramtable-draw-v1)
+- [`diagram.bit-boxes` v1](#diagrambit-boxes-v1)
+- [`diagram.hand-annotation` v1](#diagramhand-annotation-v1)
+- [`diagram.pen-cursor` v1](#diagrampen-cursor-v1)
+- [`text.typewriter` v1](#texttypewriter-v1)
+- [`ui.terminal` v1](#uiterminal-v1)
+- [`ui.menu-cursor` v1](#uimenu-cursor-v1)
+- [Testes e quadros dourados](#testes-e-quadros-dourados)
+
 Os elementos que montam o template [`dev-board.scene`](template-dev-board.md)
 (`docs/index.html#animacao-catalogo`, template 3). Todos valem também como
 camadas de uma cena `layers` (cada um é `range` de 1 a 5400 quadros) e ficam

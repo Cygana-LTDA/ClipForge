@@ -1,5 +1,12 @@
 # Áudio: música, Sonify, mix e loudness
 
+Conteúdo:
+
+- [O que entra no áudio final](#o-que-entra-no-áudio-final)
+- [Música](#música)
+- [Sonify](#sonify)
+- [Conferir](#conferir)
+
 Como pôr som num `clipforge.animation-document` v2 e o que a API faz com ele.
 A especificação normativa está em `docs/index.html#animacao-audio` e
 `#animacao-documento`. O documento v1 continua válido: ele só aceita

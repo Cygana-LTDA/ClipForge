@@ -1,5 +1,13 @@
 # A sala no anúncio vertical
 
+Conteúdo:
+
+- [`attach`: a cena vira fonte do `edit.json`](#attach-a-cena-vira-fonte-do-editjson)
+- [O build](#o-build)
+- [Entrega N7](#entrega-n7)
+- [Narração sem gravação](#narração-sem-gravação)
+- [Trocar o cenário ou a voz depois](#trocar-o-cenário-ou-a-voz-depois)
+
 ## `attach`: a cena vira fonte do `edit.json`
 
 ```powershell

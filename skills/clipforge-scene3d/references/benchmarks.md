@@ -1,5 +1,23 @@
 # F0 do Cenário 3D: resultados das medições
 
+Conteúdo:
+
+- [Máquina e versões](#máquina-e-versões)
+- [Sala de teste](#sala-de-teste)
+- [1. Dispositivos e GPU certa](#1-dispositivos-e-gpu-certa)
+- [2. Tempo por quadro e memória](#2-tempo-por-quadro-e-memória)
+- [3. Amostras sem ruído visível](#3-amostras-sem-ruído-visível)
+- [4. Cintilação (2 s, 60 quadros, semente fixa)](#4-cintilação-2-s-60-quadros-semente-fixa)
+- [5. Determinismo](#5-determinismo)
+- [6. Custo de abrir o Blender e custo das prévias](#6-custo-de-abrir-o-blender-e-custo-das-prévias)
+- [7. Pessoa recortada com sombra](#7-pessoa-recortada-com-sombra)
+- [8. `blender -b` chamado por scripts](#8-blender--b-chamado-por-scripts)
+- [9. Calibração EEVEE × Cycles](#9-calibração-eevee--cycles)
+- [10. Orçamento de memória de vídeo](#10-orçamento-de-memória-de-vídeo)
+- [Números para o agendador (F1.5) e o validador (F1)](#números-para-o-agendador-f15-e-o-validador-f1)
+- [Recomendação: decisão de renderizador](#recomendação-decisão-de-renderizador)
+- [Limitações](#limitações)
+
 Medido em 16/12/2026 no desktop principal, com os scripts de `scene3d/bench/`
 (`bench.py` e `blender/job.py`). Os números são **medidos**, salvo onde está
 escrito «estimativa». Os brutos (quadros, MP4, logs, JSON por execução e o

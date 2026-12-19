@@ -1,5 +1,11 @@
 # Narração e transcrição: da narrativa aprovada aos índices de palavras
 
+Conteúdo:
+
+- [Cadeia de produção](#cadeia-de-produção)
+- [Ler a transcrição](#ler-a-transcrição)
+- [Escolher `wordStart` e `wordEnd` por cena](#escolher-wordstart-e-wordend-por-cena)
+
 A animação não tem tempo próprio: o tempo de cada cena vem das palavras da
 **transcrição imutável** da narração publicada (Whisper do pipeline). O roteiro
 escrito não é autoridade temporal. Esta referência liga a narrativa aprovada ao

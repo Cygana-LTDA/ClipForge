@@ -1,5 +1,14 @@
 # Template "Palco preto tech" (`tech-stage.scene` v1 e v2) e os elementos tech
 
+Conteúdo:
+
+- [O quadro](#o-quadro)
+- [Timing](#timing)
+- [Props](#props)
+- [Passo a passo](#passo-a-passo)
+- [Exemplo sem a API](#exemplo-sem-a-api)
+- [Elementos avulsos](#elementos-avulsos)
+
 `tech-stage.scene` v2 (F5) é a v1 com os rótulos `chip` em JetBrains Mono
 (`label.chip` v2); props e regra de duração iguais. Use a v2 em documentos
 novos; a v1 continua para as revisões que já a usam, com os mesmos quadros.

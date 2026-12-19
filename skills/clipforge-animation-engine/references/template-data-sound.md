@@ -1,5 +1,15 @@
 # Template DataSound ("If X Had Sound")
 
+Conteúdo:
+
+- [Dois templates, o mesmo desenho](#dois-templates-o-mesmo-desenho)
+- [O que cada métrica faz](#o-que-cada-métrica-faz)
+- [Zonas (`layout`)](#zonas-layout)
+- [Passo a passo](#passo-a-passo)
+- [Exemplo](#exemplo)
+- [Conferir quadros](#conferir-quadros)
+- [Sonify (opcional, documento v2)](#sonify-opcional-documento-v2)
+
 Como um agente monta um documento DataSound. Formato medido nos vídeos de
 referência (`docs/index.html#animacao-catalogo`): 24–25 s, 5 a 7 métricas de
 ~3,3–4 s cada (de 2 a 6 s), sem intro, corte seco entre métricas, fundo

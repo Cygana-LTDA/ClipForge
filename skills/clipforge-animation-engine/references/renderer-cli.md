@@ -1,5 +1,16 @@
 # Renderer do motor de animação — uso direto pela CLI
 
+Conteúdo:
+
+- [Preparar a máquina](#preparar-a-máquina)
+- [Rodar](#rodar)
+- [Entrada em resumo](#entrada-em-resumo)
+- [Perfis](#perfis)
+- [Conferir quadros (perfil `frame`)](#conferir-quadros-perfil-frame)
+- [Stdout](#stdout)
+- [Códigos de saída e o que fazer](#códigos-de-saída-e-o-que-fazer)
+- [GPU e navegador: o que a F0 mediu](#gpu-e-navegador-o-que-a-f0-mediu)
+
 O renderer (`animation/render/`) transforma uma entrada
 `clipforge.animation-render-input` v2 (ou v1) em MP4 (perfis `draft` e `delivery`) ou
 em PNGs de quadros avulsos (perfil `frame`). A API chama o mesmo programa no

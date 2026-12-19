@@ -1,5 +1,13 @@
 # Documento de cena pelos comandos `scene3d.author`
 
+Conteúdo:
+
+- [Comandos](#comandos)
+- [`new`: o primeiro documento](#new-o-primeiro-documento)
+- [`event`: luz na palavra certa](#event-luz-na-palavra-certa)
+- [`set`: comentário vira revisão](#set-comentário-vira-revisão)
+- [Limites](#limites)
+
 O documento (`clipforge.scene3d-document` v1) é dado, nunca código. O contrato
 completo está em `docs/index.html#cenario-3d-documento`, e as fixtures em `scene3d/fixtures/documents/` mostram uma regra por
 arquivo. Aqui fica o jeito de escrever sem editar JSON à mão.

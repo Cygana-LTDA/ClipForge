@@ -1,5 +1,14 @@
 # Pacote `animation/`: primitivas, runtime, templates e comandos
 
+Conteúdo:
+
+- [Comandos](#comandos)
+- [Estrutura](#estrutura)
+- [Primitivas de tempo (`src/time/`)](#primitivas-de-tempo-srctime)
+- [Runtime (`src/runtime/`)](#runtime-srcruntime)
+- [Como adicionar um template ou elemento](#como-adicionar-um-template-ou-elemento)
+- [Lint de determinismo](#lint-de-determinismo)
+
 Referência do pacote TypeScript + React do motor de animação. A especificação
 normativa dos contratos está em `docs/index.html#motor-animacao` (leia a subseção da âncora);
 as decisões e as regras de determinismo, em `docs/index.html#animacao-principios`

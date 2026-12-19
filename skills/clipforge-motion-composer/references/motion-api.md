@@ -1,5 +1,12 @@
 # API local de carrossel em vídeo
 
+Conteúdo:
+
+- [Documento mínimo](#documento-mínimo)
+- [Documento v2 com cenas e trilha](#documento-v2-com-cenas-e-trilha)
+- [Quadro, âncora e texto](#quadro-âncora-e-texto)
+- [Cards do carrossel](#cards-do-carrossel)
+
 A base padrão é `http://127.0.0.1:5187/api`. Os caminhos abaixo são relativos a essa base. Quando houver instâncias de teste e de trabalho abertas, confira a porta antes de editar ou criar projetos.
 
 | Operação | Requisição |

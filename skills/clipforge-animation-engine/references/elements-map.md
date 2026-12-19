@@ -1,5 +1,14 @@
 # Elementos de mapa (`map.*`, `data.sprite-swarm`, `data.scale-compare`)
 
+Conteúdo:
+
+- [Países: código ISO alpha-2](#países-código-iso-alpha-2)
+- [Projeção fixa](#projeção-fixa)
+- [Elementos](#elementos)
+- [Bandeiras](#bandeiras)
+- [Determinismo](#determinismo)
+- [Dados de terceiros](#dados-de-terceiros)
+
 Elementos P2 de dados da F5 (`docs/index.html#animacao-catalogo`: MapReveal,
 FlagFill, TerritoryMorph, SpriteSwarm e ScaleCompare). Código em
 `animation/src/elements/map/`. Os templates que os usam estão em

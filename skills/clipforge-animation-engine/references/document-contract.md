@@ -1,5 +1,16 @@
 # Contrato do documento de animação
 
+Conteúdo:
+
+- [Princípios](#princípios)
+- [Documento mínimo](#documento-mínimo)
+- [Campos](#campos)
+- [Tempo: quadros ou palavras](#tempo-quadros-ou-palavras)
+- [Props](#props)
+- [Séries de dados](#séries-de-dados)
+- [Como ler o resultado](#como-ler-o-resultado)
+- [Códigos e como corrigir](#códigos-e-como-corrigir)
+
 Como escrever um `clipforge.animation-document` v2 (ou v1) que passe na validação e como
 corrigir cada erro. A especificação normativa está em `docs/index.html#animacao-documento` e
 `docs/index.html#animacao-validacao`. O validador

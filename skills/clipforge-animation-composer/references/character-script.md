@@ -1,5 +1,18 @@
 # Roteiro para animação com personagens
 
+Conteúdo:
+
+- [1. Elenco fixo, no topo do roteiro](#1-elenco-fixo-no-topo-do-roteiro)
+- [2. Cenário e objetos que importam](#2-cenário-e-objetos-que-importam)
+- [3. Por cena: plano e foco](#3-por-cena-plano-e-foco)
+- [4. Ações amarradas a palavras da narração](#4-ações-amarradas-a-palavras-da-narração)
+- [5. Quem fala e o que vai no balão](#5-quem-fala-e-o-que-vai-no-balão)
+- [6. Uma ação física por batida](#6-uma-ação-física-por-batida)
+- [7. Continuidade entre cortes](#7-continuidade-entre-cortes)
+- [8. Texto na tela separado da fala](#8-texto-na-tela-separado-da-fala)
+- [9. Tabela por cena](#9-tabela-por-cena)
+- [10. Para outros formatos com personagens](#10-para-outros-formatos-com-personagens)
+
 Use este formato quando a história é **encenada por personagens** (o estilo
 2.5D de `character.person` e `cast.counter`, ver
 [`elements-character.md`](../../clipforge-animation-engine/references/elements-character.md)),

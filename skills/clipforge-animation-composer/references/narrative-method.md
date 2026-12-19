@@ -1,5 +1,15 @@
 # Método de narrativa para animação
 
+Conteúdo:
+
+- [1. A estrutura traduzida para animação](#1-a-estrutura-traduzida-para-animação)
+- [2. Evidências que sustentam o método](#2-evidências-que-sustentam-o-método)
+- [3. Formato do `narrative.json`](#3-formato-do-narrativejson)
+- [4. Ritmo da voz](#4-ritmo-da-voz)
+- [5. Escrever a narração (TTS e Whisper)](#5-escrever-a-narração-tts-e-whisper)
+- [6. Checklist por cena (reprove a cena se alguma resposta for “não”)](#6-checklist-por-cena-reprove-a-cena-se-alguma-resposta-for-não)
+- [7. Contra o “AI slop”](#7-contra-o-ai-slop)
+
 Vídeo vertical 1080 × 1920 a 30 fps, narrado, cujo tempo vem da transcrição da
 narração. O método vale para qualquer kit de marca: o que muda de um kit para o
 outro (cores, fontes, tom, quais templates servem) vem do guia

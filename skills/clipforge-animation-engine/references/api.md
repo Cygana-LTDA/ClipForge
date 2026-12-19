@@ -1,5 +1,11 @@
 # API local do motor de animação
 
+Conteúdo:
+
+- [Formato de erro](#formato-de-erro)
+- [Rotas](#rotas)
+- [Onde ficam os arquivos](#onde-ficam-os-arquivos)
+
 Base: `http://127.0.0.1:5187/api/animation`. Implementação em
 `backend/src/ClipForge.Api/Services/Animation/`; resumo das rotas em
 `docs/index.html#api` ("Motor de animação").

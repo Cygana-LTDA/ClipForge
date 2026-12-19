@@ -1,5 +1,19 @@
 # Elementos de dados, texto, rótulo e textura (F2)
 
+Conteúdo:
+
+- [Dados vêm de `data[]`](#dados-vêm-de-data)
+- [`data.line-chart`](#dataline-chart)
+- [`data.number-ticker`](#datanumber-ticker)
+- [`data.pagination-dots`](#datapagination-dots)
+- [`data.ghost-icon`](#dataghost-icon)
+- [`text.pill`](#textpill)
+- [`text.number-badge`](#textnumber-badge)
+- [`label.source-footnote`](#labelsource-footnote)
+- [`texture.grain`](#texturegrain)
+- [Corte seco (`Cut`)](#corte-seco-cut)
+- [Paleta de dados da marca `pixel`](#paleta-de-dados-da-marca-pixel)
+
 Referência dos elementos P1 que entraram na F2 para o DataSound. Todos estão
 no manifesto (`npm run build:manifest`) com versão 1 e aceitam só 1080 × 1920.
 As props abaixo já mostram o default; prop sem default e não obrigatória fica

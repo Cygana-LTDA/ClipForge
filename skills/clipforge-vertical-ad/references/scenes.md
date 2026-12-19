@@ -1,5 +1,17 @@
 # Biblioteca de cenas (`template/scenes/`)
 
+Conteúdo:
+
+- [Como funciona](#como-funciona)
+- [`root` e camadas](#root-e-camadas)
+- [Opções e marcos comuns](#opções-e-marcos-comuns)
+- [Tempo do bruto: `srcTime(t)`](#tempo-do-bruto-srctimet)
+- [Site em tela cheia: `Scenes.page` e `Scenes.avoid`](#site-em-tela-cheia-scenespage-e-scenesavoid)
+- [Catálogo](#catálogo)
+- [Exemplo](#exemplo)
+- [Onde pôr na tela](#onde-pôr-na-tela)
+- [Tela final](#tela-final)
+
 Cenas de interface reutilizáveis, extraídas dos vídeos do lote 30/11 (AtomX, Cygana, Pixel e Shiva Labs), para o `timeline.js` não precisar escrever DOM à mão. O exemplo completo está em `examples/scenes-demo/`, que refaz a Cygana 001 com a biblioteca.
 
 ## Como funciona

@@ -1,5 +1,17 @@
 # Voice benchmark results (F0)
 
+Conteúdo:
+
+- [Machine and runtime](#machine-and-runtime)
+- [Inputs](#inputs)
+- [Versions and downloads](#versions-and-downloads)
+- [What ran](#what-ran)
+- [Objective metrics](#objective-metrics)
+- [Criterion check (objective part)](#criterion-check-objective-part)
+- [Preliminary objective ranking (before listening)](#preliminary-objective-ranking-before-listening)
+- [Clone caveat](#clone-caveat)
+- [Listening material](#listening-material)
+
 Status: objective measurements complete (11/12/2026); human listening scores
 pending.
 

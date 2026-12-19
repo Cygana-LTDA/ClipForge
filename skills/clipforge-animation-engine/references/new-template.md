@@ -1,5 +1,19 @@
 # Criar um template ou elemento novo
 
+Conteúdo:
+
+- [1. Criar ou reaproveitar](#1-criar-ou-reaproveitar)
+- [2. Passo a passo](#2-passo-a-passo)
+- [3. Manifesto](#3-manifesto)
+- [4. Componente: regras que não mudam](#4-componente-regras-que-não-mudam)
+- [5. Texto marcado e lint](#5-texto-marcado-e-lint)
+- [6. Exemplo e lint de layout](#6-exemplo-e-lint-de-layout)
+- [7. Overlay (alpha)](#7-overlay-alpha)
+- [8. Versões](#8-versões)
+- [9. Quadros dourados (golden)](#9-quadros-dourados-golden)
+- [10. Revisão no Git](#10-revisão-no-git)
+- [11. Checklist de qualidade (sem "cara de IA")](#11-checklist-de-qualidade-sem-cara-de-ia)
+
 Guia para o Claude Code adicionar uma entrada ao catálogo do motor
 (`animation/`): manifesto, componente, testes, exemplo, lint, quadros dourados
 e revisão no Git. Templates e elementos são **código do repositório, revisado

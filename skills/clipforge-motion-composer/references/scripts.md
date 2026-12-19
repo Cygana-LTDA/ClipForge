@@ -1,5 +1,14 @@
 # Scripts dos carrosséis em motion
 
+Conteúdo:
+
+- [Fluxo](#fluxo)
+- [Cards ilustrados, manual e trilha do banco (padrão de 14/12/2026)](#cards-ilustrados-manual-e-trilha-do-banco-padrão-de-14122026)
+- [Pasta de entrega](#pasta-de-entrega)
+- [Tempos e trilha](#tempos-e-trilha)
+- [API do módulo](#api-do-módulo)
+- [Componentes de marca](#componentes-de-marca)
+
 Os carrosséis em motion da Lotus (9:16 com trilha e feed 4:5 mudo) são montados por um script Python curto que importa o módulo comum `scripts/motion_base.py`. O script do carrossel guarda só os textos e as decisões da peça: `CARDS`, `FMT` e `build()`. O resto fica no módulo: chamadas à API, camadas, componentes de marca, tempos, quadros de conferência, render, pasta de entrega e conferência final.
 
 Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e `ffprobe` no PATH. A API do motion fica em `CLIPFORGE_MOTION_API`, por padrão `http://127.0.0.1:5187/api`. Para subir só o backend, use `dotnet run --artifacts-path %TEMP%\ClipForge-run-artifacts --no-launch-profile` em `backend\src\ClipForge.Api`. A porta vem de `Urls` no `appsettings.json`. Para usar outra porta, defina `Urls=http://127.0.0.1:<porta>` no ambiente.

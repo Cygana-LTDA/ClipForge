@@ -1,5 +1,14 @@
 # Lint de layout
 
+Conteúdo:
+
+- [Como rodar](#como-rodar)
+- [Como ler uma issue](#como-ler-uma-issue)
+- [Códigos](#códigos)
+- [Papéis de texto e marcas](#papéis-de-texto-e-marcas)
+- [DataSound](#datasound)
+- [Como o lint funciona](#como-o-lint-funciona)
+
 O lint mede a revisão **renderizada**: onde cada texto caiu, de que tamanho,
 sobre que fundo, se foi cortado, e como os quadros mudam no tempo. Ele
 complementa a validação do documento (que não vê pixels) e decide se o render
