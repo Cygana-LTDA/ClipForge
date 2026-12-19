@@ -1,5 +1,5 @@
 {
-  "comment": "machine.json validation (contract clipforge.machine-profile v1) and the resolution of declarations (contract clipforge.job-resources v1), shared by the Python tests and the C# client. `logical` = logical threads of the machine (cpuSlots ceiling = logical / 2).",
+  "comment": "machine.json validation (contract clipforge.machine-profile v1) and the resolution of declarations (contract clipforge.job-resources: `table` is a v1 table, still read; `stagedTable` a v2 one with per-stage `stages`, resolved by `stagedNeeds` with the turn's stage label, whose first word is the key), shared by the Python tests and the C# client. `logical` = logical threads of the machine (cpuSlots ceiling = logical / 2).",
   "logical": 12,
   "profiles": [
     {"name": "desktop with two slots", "document": {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2, "limits": {"cpuPercent": 85, "ramPercent": 85, "vramPercent": 85}, "gpuNameHint": "RX 9060 XT", "longJobPriority": "belowNormal"},
@@ -45,5 +45,16 @@
     {"kind": "not-in-the-table", "cpuSlots": 2, "expect": {"cpuSlots": 2, "gpu": true, "ramMiB": 0, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": true, "render": false}},
     {"kind": "two-slots", "cpuSlots": 1, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 100, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": false, "render": false}},
     {"kind": "two-slots", "cpuSlots": 4, "expect": {"cpuSlots": 2, "gpu": false, "ramMiB": 100, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false}}
+  ],
+  "stagedTable": {"schema": "clipforge.job-resources", "version": 2, "jobs": {"staged": {"description": "", "cpuSlots": 1, "gpu": false, "ramMiB": 1643, "vramMiB": 614, "cpuPercent": 85, "threads": null, "render": true, "estimate": null, "source": "", "stages": {"frames": {"cpuPercent": 15, "source": "só a CPU muda"}, "base": {"cpuPercent": 81, "ramMiB": 1242, "vramMiB": 85}}}, "unmeasured-staged": {"description": "", "cpuSlots": 1, "gpu": false, "ramMiB": null, "vramMiB": 0, "cpuPercent": null, "threads": null, "render": true, "estimate": null, "source": "", "stages": {"frames": {"ramMiB": 500}}}}},
+  "stagedNeeds": [
+    {"kind": "staged", "stage": null, "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1643, "vramMiB": 614, "cpuPercent": 85, "wholeMachine": false, "render": true}},
+    {"kind": "staged", "stage": "frames", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1643, "vramMiB": 614, "cpuPercent": 15, "wholeMachine": false, "render": true}},
+    {"kind": "staged", "stage": "frames [hook h2]", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1643, "vramMiB": 614, "cpuPercent": 15, "wholeMachine": false, "render": true}},
+    {"kind": "staged", "stage": "base", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1242, "vramMiB": 85, "cpuPercent": 81, "wholeMachine": false, "render": true}},
+    {"kind": "staged", "stage": "range 0-90", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1643, "vramMiB": 614, "cpuPercent": 85, "wholeMachine": false, "render": true}},
+    {"kind": "staged", "stage": "  ", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 1643, "vramMiB": 614, "cpuPercent": 85, "wholeMachine": false, "render": true}},
+    {"kind": "unmeasured-staged", "stage": "base", "cpuSlots": 2, "expect": {"cpuSlots": 2, "gpu": true, "ramMiB": 0, "vramMiB": 0, "cpuPercent": 100, "wholeMachine": true, "render": true}},
+    {"kind": "unmeasured-staged", "stage": "frames", "cpuSlots": 2, "expect": {"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": true}}
   ]
 }

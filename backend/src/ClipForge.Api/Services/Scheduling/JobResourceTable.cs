@@ -44,7 +44,11 @@ public sealed record MachineNeed(
     }
 }
 
-/// <summary>One row of the table (validated).</summary>
+/// <summary>One entry of a row's <c>stages</c> (v2): the measured values that replace the row's while that stage
+/// runs; null keeps the row's value.</summary>
+public sealed record JobStageDeclaration(double? CpuPercent, double? RamMiB, double? VramMiB);
+
+/// <summary>One row of the table (validated). <see cref="Stages"/> is empty for a v1 table or a row without them.</summary>
 public sealed record JobResourceRow(
     string Kind,
     bool AllCpuSlots,
@@ -54,19 +58,26 @@ public sealed record JobResourceRow(
     double? VramMiB,
     double? CpuPercent,
     int? Threads,
-    bool Render);
+    bool Render)
+{
+    public IReadOnlyDictionary<string, JobStageDeclaration> Stages { get; init; } =
+        new Dictionary<string, JobStageDeclaration>(StringComparer.Ordinal);
+}
 
 /// <summary>
-/// The declarations of every job kind, contract <c>clipforge.job-resources</c> v1
+/// The declarations of every job kind, contract <c>clipforge.job-resources</c> v2, v1 still read
 /// (<c>skills/clipforge-vertical-ad/scripts/job-resources.json</c>, versioned in Git and copied next to the API as
-/// <c>scheduling/job-resources.json</c>). Mirrors <c>scheduler.parse_table</c> and <c>resolve_need</c>.
+/// <c>scheduling/job-resources.json</c>). Mirrors <c>scheduler.parse_table</c> and <c>resolve_need</c>. v2 adds the
+/// optional per-stage <c>stages</c> of a row (the vertical ad's build: base and compose fill the CPU, frames does not);
+/// a v1 table with <c>stages</c> is refused like any other unknown field.
 /// </summary>
 public sealed partial class JobResourceTable
 {
     public const string Schema = "clipforge.job-resources";
-    public const int Version = 1;
+    public const int Version = 2;
     private static readonly HashSet<string> RowKeys =
         ["description", "cpuSlots", "gpu", "ramMiB", "vramMiB", "cpuPercent", "threads", "render", "estimate", "source", "todo"];
+    private static readonly HashSet<string> StageKeys = ["cpuPercent", "ramMiB", "vramMiB", "source"];
     private static readonly HashSet<string> EstimateKeys = ["seconds", "secondsPerFrame", "secondsPerMediaSecond"];
 
     private readonly Dictionary<string, JobResourceRow> _rows;
@@ -93,8 +104,8 @@ public sealed partial class JobResourceTable
         var members = SchedulerFormat.Members(data);
         if (!members.TryGetValue("schema", out var schema) || schema.ValueKind != JsonValueKind.String || schema.GetString() != Schema
             || !members.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
-            || !version.TryGetDouble(out var number) || number != Version)
-            throw new JobResourceTableException($"tabela de recursos: esperado {Schema} v{Version}");
+            || !version.TryGetDouble(out var number) || number is not (1 or Version))
+            throw new JobResourceTableException($"tabela de recursos: esperado {Schema} v1 ou v{Version}");
         if (!members.TryGetValue("jobs", out var jobs) || jobs.ValueKind != JsonValueKind.Object || !jobs.EnumerateObject().Any())
             throw new JobResourceTableException("tabela de recursos: jobs deve ser um objeto não vazio");
 
@@ -105,7 +116,8 @@ public sealed partial class JobResourceTable
             if (!KindPattern().IsMatch(kind) || row.ValueKind != JsonValueKind.Object)
                 throw new JobResourceTableException($"{where}: nome ou linha inválida");
             var fields = SchedulerFormat.Members(row);
-            var unknown = fields.Keys.Where(key => !RowKeys.Contains(key)).OrderBy(key => key, StringComparer.Ordinal).FirstOrDefault();
+            var unknown = fields.Keys.Where(key => !RowKeys.Contains(key) && !(key == "stages" && number >= 2))
+                .OrderBy(key => key, StringComparer.Ordinal).FirstOrDefault();
             if (unknown is not null) throw new JobResourceTableException($"{where}: campo desconhecido '{unknown}'");
 
             fields.TryGetValue("cpuSlots", out var slotsElement);
@@ -154,10 +166,54 @@ public sealed partial class JobResourceTable
                 if (!valid) throw new JobResourceTableException($"{where}: estimate inválido");
             }
 
+            var stages = fields.TryGetValue("stages", out var stagesElement)
+                ? ParseStages(stagesElement, where)
+                : new Dictionary<string, JobStageDeclaration>(StringComparer.Ordinal);
             rows[kind] = new JobResourceRow(kind, all, all ? 0 : (int)Math.Min(slots, int.MaxValue), gpu.ValueKind == JsonValueKind.True,
-                ram, vram, cpu, threads, renderPresent && renderElement.ValueKind == JsonValueKind.True);
+                ram, vram, cpu, threads, renderPresent && renderElement.ValueKind == JsonValueKind.True) { Stages = stages };
         }
         return new JobResourceTable(rows, source);
+    }
+
+    /// <summary><c>scheduler._check_stages</c>: {stage: {cpuPercent?, ramMiB?, vramMiB?, source?}}, at least one number
+    /// each.</summary>
+    private static Dictionary<string, JobStageDeclaration> ParseStages(JsonElement stages, string where)
+    {
+        if (stages.ValueKind != JsonValueKind.Object || !stages.EnumerateObject().Any())
+            throw new JobResourceTableException($"{where}: stages deve ser um objeto não vazio");
+        var result = new Dictionary<string, JobStageDeclaration>(StringComparer.Ordinal);
+        foreach (var (name, declaration) in SchedulerFormat.Members(stages))
+        {
+            var at = $"{where}: stages.{name}";
+            if (!KindPattern().IsMatch(name) || declaration.ValueKind != JsonValueKind.Object)
+                throw new JobResourceTableException($"{at}: nome ou declaração inválida");
+            var fields = SchedulerFormat.Members(declaration);
+            var unknown = fields.Keys.Where(key => !StageKeys.Contains(key)).OrderBy(key => key, StringComparer.Ordinal).FirstOrDefault();
+            if (unknown is not null) throw new JobResourceTableException($"{at}: campo desconhecido '{unknown}'");
+            if (!fields.Keys.Any(key => key is "cpuPercent" or "ramMiB" or "vramMiB"))
+                throw new JobResourceTableException($"{at}: declare cpuPercent, ramMiB ou vramMiB");
+            double? Value(string key, double max, string message)
+            {
+                if (!fields.TryGetValue(key, out var element)) return null;
+                if (!SchedulerFormat.IsNumber(element, out var value) || value < 0 || value > max)
+                    throw new JobResourceTableException($"{at}: {message}");
+                return value;
+            }
+            var ram = Value("ramMiB", double.MaxValue, "ramMiB deve ser um número >= 0");
+            var vram = Value("vramMiB", double.MaxValue, "vramMiB deve ser um número >= 0");
+            var cpu = Value("cpuPercent", 100, "cpuPercent deve ser de 0 a 100");
+            if (fields.TryGetValue("source", out var source) && source.ValueKind != JsonValueKind.String)
+                throw new JobResourceTableException($"{at}: source deve ser um texto");
+            result[name] = new JobStageDeclaration(cpu, ram, vram);
+        }
+        return result;
+    }
+
+    /// <summary><c>scheduler.stage_key</c>: the first word of a turn's stage label ("frames [hook h2]" is "frames").</summary>
+    public static string? StageKey(string? stage)
+    {
+        var words = stage?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return words is { Length: > 0 } ? words[0] : null;
     }
 
     public static JobResourceTable Load(string path)
@@ -189,14 +245,18 @@ public sealed partial class JobResourceTable
     }
 
     /// <summary>
-    /// <c>scheduler.resolve_need</c>, literally: a kind not in the table, or a row without its RAM or VRAM peak, takes
-    /// the whole machine (every CPU slot plus the GPU, rule 6); <c>"all"</c> takes every CPU slot and is whole-machine
-    /// only through that literal rule; the CPU percent defaults to the share of the slots.
+    /// <c>scheduler.resolve_need</c>, literally: the row's <c>stages</c> entry for <paramref name="stage"/> (by
+    /// <see cref="StageKey"/>) replaces the values it carries; then a kind not in the table, or a row without its RAM or
+    /// VRAM peak, takes the whole machine (every CPU slot plus the GPU, rule 6); <c>"all"</c> takes every CPU slot and
+    /// is whole-machine only through that literal rule; the CPU percent defaults to the share of the slots.
     /// </summary>
-    public MachineNeed ResolveNeed(string kind, MachineProfile profile)
+    public MachineNeed ResolveNeed(string kind, MachineProfile profile, string? stage = null)
     {
         var row = Row(kind);
         if (row is null) return MachineNeed.WholeMachineOf(profile);
+        if (StageKey(stage) is { } key && row.Stages.TryGetValue(key, out var over))
+            row = row with { CpuPercent = over.CpuPercent ?? row.CpuPercent, RamMiB = over.RamMiB ?? row.RamMiB,
+                             VramMiB = over.VramMiB ?? row.VramMiB };
         if (row.RamMiB is null || row.VramMiB is null) return MachineNeed.WholeMachineOf(profile, row.Render);
         var slots = row.AllCpuSlots ? profile.CpuSlots : Math.Min(row.CpuSlots, profile.CpuSlots);
         var cpu = row.CpuPercent ?? 100.0 * slots / profile.CpuSlots;

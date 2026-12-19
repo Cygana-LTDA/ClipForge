@@ -61,6 +61,21 @@ public sealed class MachineSchedulerFixtureTests
     }
 
     [Fact]
+    public void Staged_declarations_resolve_like_the_python_side()
+    {
+        using var fixture = Load("profiles.json");
+        var table = JobResourceTable.Parse(fixture.RootElement.GetProperty("stagedTable"));
+        foreach (var item in fixture.RootElement.GetProperty("stagedNeeds").EnumerateArray())
+        {
+            var profile = MachineProfile.SafeDefault with { CpuSlots = item.GetProperty("cpuSlots").GetInt32() };
+            var stage = item.GetProperty("stage");
+            var got = table.ResolveNeed(item.GetProperty("kind").GetString()!, profile,
+                stage.ValueKind == JsonValueKind.Null ? null : stage.GetString());
+            Assert.Equal(Need(item.GetProperty("expect")), got);
+        }
+    }
+
+    [Fact]
     public void Admission_gives_the_same_answer_and_reasons_as_the_python_side()
     {
         using var fixture = Load("admission.json");
@@ -163,7 +178,11 @@ public sealed class MachineSchedulerFixtureTests
         // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
         // whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
         Assert.True(table.ResolveNeed("vertical-ad-render", two) is
-            { CpuSlots: 1, Gpu: false, RamMiB: 1530, VramMiB: 614, CpuPercent: 85, WholeMachine: false, Render: true });
+            { CpuSlots: 1, Gpu: false, RamMiB: 1643, VramMiB: 614, CpuPercent: 85, WholeMachine: false, Render: true });
+        // Each turn of the build declares its stage (v2 `stages`, measured 18 and 19/12/2026): frames does not fill the CPU.
+        Assert.True(table.ResolveNeed("vertical-ad-render", two, "frames") is { CpuPercent: 15, RamMiB: 1643, VramMiB: 614 });
+        Assert.True(table.ResolveNeed("vertical-ad-render", two, "base") is { CpuPercent: 81, RamMiB: 1242, VramMiB: 85 });
+        Assert.True(table.ResolveNeed("vertical-ad-render", two, "compose") is { CpuPercent: 85, RamMiB: 1254, VramMiB: 78 });
         Assert.True(table.ResolveNeed("whisper-api", two) is
             { CpuSlots: 1, Gpu: false, RamMiB: 1050, VramMiB: 0, CpuPercent: 84, WholeMachine: false, Render: false });
         Assert.True(table.ResolveNeed("whisper-script", two) is
@@ -196,6 +215,38 @@ public sealed class MachineSchedulerFixtureTests
     {
         Assert.Throws<JobResourceTableException>(() =>
             SchedulerSandbox.ParseTable($$$"""{"schema": "clipforge.job-resources", "version": 1, "jobs": {"x": {{{row}}}}}"""));
+    }
+
+    [Theory]
+    [InlineData("""{}""")]
+    [InlineData("""[]""")]
+    [InlineData("""{"Frames": {"cpuPercent": 5}}""")]
+    [InlineData("""{"frames": {}}""")]
+    [InlineData("""{"frames": {"source": "só texto"}}""")]
+    [InlineData("""{"frames": {"cpuPercent": 101}}""")]
+    [InlineData("""{"frames": {"ramMiB": -1}}""")]
+    [InlineData("""{"frames": {"vramMiB": null}}""")]
+    [InlineData("""{"frames": {"cpuPercent": 5, "gpu": true}}""")]
+    [InlineData("""{"frames": {"cpuPercent": 5, "source": 3}}""")]
+    [InlineData("""{"frames": 5}""")]
+    public void Stage_entries_are_validated(string stages)
+    {
+        Assert.Throws<JobResourceTableException>(() => SchedulerSandbox.ParseTable(
+            """{"schema": "clipforge.job-resources", "version": 2, "jobs": {"x": {"cpuSlots": 1, "gpu": false, "ramMiB": 1, "vramMiB": 0, "stages": """
+            + stages + "}}}"));
+    }
+
+    [Fact]
+    public void A_v1_table_is_still_read_and_refuses_stages()
+    {
+        const string row = """{"cpuSlots": 1, "gpu": false, "ramMiB": 1, "vramMiB": 0, "stages": {"frames": {"cpuPercent": 5}}}""";
+        static string Table(string version) =>
+            """{"schema": "clipforge.job-resources", "version": """ + version + """, "jobs": {"x": """ + row + "}}";
+        var error = Assert.Throws<JobResourceTableException>(() => SchedulerSandbox.ParseTable(Table("1")));
+        Assert.Contains("stages", error.Message);
+        Assert.NotNull(SchedulerSandbox.ParseTable(Table("2")).Row("x"));
+        foreach (var version in new[] { "3", "0", "true", "\"2\"" })
+            Assert.Throws<JobResourceTableException>(() => SchedulerSandbox.ParseTable(Table(version)));
     }
 
     [Fact]

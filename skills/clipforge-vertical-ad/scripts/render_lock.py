@@ -26,6 +26,12 @@ before (scheduler.py, step 2).
 scheduler for. The Cenário 3D render (scene3d/render/queue.py) passes `blender-preview` or
 `blender-cycles` so its Blender jobs reserve the GPU; every older caller keeps the default and
 behaves as before. A kind missing from the table counts as the whole machine (scheduler.py).
+
+`declare` (optional, {"ramMiB", "vramMiB"}): the job's own peaks, replacing the row's ceiling
+(scheduler.resolve_need). The Cenário 3D gives them from the room's budget, so a small room's
+preview fits beside a build while a big room still asks for (about) the whole ceiling. The build's
+stages need nothing here: each turn passes its stage, and the row's `stages` (job-resources.json v2)
+give the measured declaration of base, frames and compose.
 """
 from __future__ import annotations
 
@@ -46,10 +52,10 @@ def queue_path() -> Path:
 
 def render_turn(description: str, priority: str = LONG, seniority_ns: int | None = None, poll: float = 2.0,
                 replaces: "scheduler.Seat | None" = None, stage: str | None = None, estimate_s: float | None = None,
-                kind: str = KIND, pieces: dict | None = None):
+                kind: str = KIND, pieces: dict | None = None, declare: dict | None = None):
     return scheduler.machine_turn(kind, description, priority=priority, seniority_ns=seniority_ns, poll=poll,
                                   label="render_lock", replaces=replaces, stage=stage, estimate_s=estimate_s,
-                                  pieces=pieces)
+                                  pieces=pieces, declare=declare)
 
 
 def remaining_estimate(measured_s: list[float], weights: list[float], done: int, estimate_s: float | None = None,
@@ -117,7 +123,7 @@ class BuildTurns:
 
     def __init__(self, description: str | None = None, priority: str = LONG, poll: float = 2.0,
                  render_turns: int = 0, kind: str = KIND, weights: list[float] | None = None,
-                 estimate_s: float | None = None):
+                 estimate_s: float | None = None, declare: dict | None = None):
         if weights is not None and (len(weights) != render_turns or any(w < 0 for w in weights)):
             raise ValueError("weights: one non-negative weight per render turn")
         self.description = description
@@ -127,6 +133,7 @@ class BuildTurns:
         self.render_turns = render_turns
         self.weights = list(weights) if weights is not None else None
         self.estimate_s = estimate_s
+        self.declare = scheduler.check_declare(declare)    # every turn and seat of the job (module docstring)
         self.seniority_ns: int | None = None
         self.stages: list[dict] = []          # {"stage", "queueS", "runS", "render"} in run order
         self.cessions = 0                     # hand-overs in a row at the boundaries (F3.5)
@@ -166,7 +173,7 @@ class BuildTurns:
             boundary = self._taken > 0
             cm = render_turn(f"{self.description}: {stage}", self.priority, self.seniority_ns, self.poll,
                              replaces=seat, stage=stage, estimate_s=self._remaining_s(), kind=self.kind,
-                             pieces=self._pieces())
+                             pieces=self._pieces(), declare=self.declare)
             turn = cm.__enter__()
             self._cm, self._turn = cm, turn
             if boundary:
@@ -210,7 +217,8 @@ class BuildTurns:
             # take the seat before the turn's ticket goes, so the build never leaves the queue
             self._boundary_ns = time.time_ns()
             self._seat = scheduler.enqueue_seat(self.kind, f"{self.description}: entre etapas", self.priority,
-                                                self.seniority_ns, self._remaining_s(), pieces=self._pieces())
+                                                self.seniority_ns, self._remaining_s(), pieces=self._pieces(),
+                                                declare=self.declare)
         cm.__exit__(*exc_info)
 
     def close(self) -> None:

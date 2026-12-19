@@ -1,18 +1,23 @@
 {
   "schema": "clipforge.job-resources",
-  "version": 1,
+  "version": 2,
   "jobs": {
     "vertical-ad-render": {
       "description": "Etapas de render do build do anúncio vertical (base, frames, compose), prévias --range e color_preview.py",
       "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": 1530,
+      "ramMiB": 1643,
       "vramMiB": 614,
       "cpuPercent": 85,
       "threads": null,
       "render": true,
       "estimate": null,
-      "source": "scheduler.py --measure no desktop (18/12/2026), máquina parada e trava de medição presa, uma etapa por medição, num anúncio sintético (marca pixel, 4 takes de um bruto 2160x3840 de padrão de teste, 975 quadros, --no-whisper): base 1.242 MiB de RAM e 81% de CPU da máquina em média (pico 100%), 53 s; frames (2 workers do Chrome) 1.426 a 1.530 MiB, 614 MiB de VRAM do Chrome e 8% de CPU (pico 75%), 670 s, com o motor 3D da RX em no máximo 7%; compose 1.248 MiB e 85% (pico 100%), 20 s. Vale o pior de cada recurso. Sem vaga de GPU: o build codifica com libx264 (nunca h264_amf) e o Chrome mal usa a placa; a VRAM declarada entra na admissão"
+      "stages": {
+        "base": {"cpuPercent": 81, "ramMiB": 1242, "vramMiB": 85, "source": "pior das duas medições: 18/12 (1.242 MiB, 81%, 53 s) e 19/12 no piloto (970 MiB, 58%, pico 98%, 85 MiB de VRAM, 7 s)"},
+        "frames": {"cpuPercent": 15, "ramMiB": 1643, "vramMiB": 614, "source": "pior das duas medições: 18/12 (1.426 a 1.530 MiB, 614 MiB de VRAM do Chrome, 8%, pico 75%, 670 s) e 19/12 no piloto (1.643 MiB, 97 MiB de VRAM, 15% com ~7% de fundo da máquina, pico 82%, 197 s)"},
+        "compose": {"cpuPercent": 85, "ramMiB": 1254, "vramMiB": 78, "source": "pior das duas medições: 18/12 (1.248 MiB, 85%, pico 100%, 20 s) e 19/12 no piloto (1.254 MiB, 77%, pico 100%, 78 MiB de VRAM, 13 s)"}
+      },
+      "source": "scheduler.py --measure no desktop, máquina parada e trava de medição presa, uma etapa por medição: 18/12/2026 num anúncio sintético (marca pixel, 4 takes de um bruto 2160x3840 de padrão de teste, 975 quadros, --no-whisper) e 19/12/2026 no piloto sintético pixel-escritorio (8 s, 405 quadros de interface, --no-whisper); os números de cada etapa estão em stages. Cada turno do build pede a declaração da sua etapa (base e compose enchem a CPU, frames não); a linha vale o pior de cada recurso e é a declaração de quem não diz a etapa: color_preview.py, as prévias --range (base, frames e compose num turno só) e o assento entre etapas. Sem vaga de GPU: o build codifica com libx264 (nunca h264_amf) e o Chrome mal usa a placa (motor 3D da RX em no máximo 7%); a VRAM declarada entra na admissão"
     },
     "whisper-script": {
       "description": "Whisper medium int8 na CPU dos scripts (ingest.py, speakers.py, takes.py, review.py, build --stages words)",
@@ -99,7 +104,7 @@
         "seconds": 3,
         "secondsPerFrame": 0.69
       },
-      "source": "skills/clipforge-scene3d/references/benchmarks.md (F0, 16/12/2026): pico no limite do orçamento por sala aprovado (64 equivalentes 2k e 4 M de triângulos), não o da sala de teste; o Blender usa ~1,2 núcleo de 12 threads no render; EEVEE 1080 a 0,69 s/quadro (540: 0,30; Workbench: 0,041) mais ~2,5 s fixos por sessão; sala de teste: 1,6 GiB de RAM e 2,3 GiB de VRAM"
+      "source": "skills/clipforge-scene3d/references/benchmarks.md (F0, 16/12/2026): pico no limite do orçamento por sala aprovado (64 equivalentes 2k e 4 M de triângulos), não o da sala de teste; o Blender usa ~1,2 núcleo de 12 threads no render; EEVEE 1080 a 0,69 s/quadro (540: 0,30; Workbench: 0,041) mais ~2,5 s fixos por sessão; sala de teste: 1,6 GiB de RAM e 2,3 GiB de VRAM. É o teto: desde 19/12/2026 o scene3d.render declara a RAM e a VRAM da sala que renderiza (scene3d/validate/registry.py, SCHEDULER_MODEL, medido em três salas), e esta linha vale só sem orçamento conhecido"
     },
     "blender-cycles": {
       "description": "Blender Cycles na GPU (HIP): quadro de prova, trecho final e entrega do Cenário 3D",

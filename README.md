@@ -300,8 +300,9 @@ New-Item -ItemType Directory -Force $dir | Out-Null
   - a fila, com os tickets da API marcados `API` e o motivo de cada espera;
   - as cópias antigas dos scripts na fila de render.
 - O que cada trabalho declara está em
-  `skills/clipforge-vertical-ad/scripts/job-resources.json`. Um trabalho sem
-  pico medido ocupa a máquina inteira.
+  `skills/clipforge-vertical-ad/scripts/job-resources.json` (por etapa no build
+  do anúncio; o Blender das prévias declara pela sala). Um trabalho sem pico
+  medido ocupa a máquina inteira. `--status --json` dá o estado em JSON.
 - Troca de vez entre pedaços: um trabalho longo em pedaços (as etapas do build
   do anúncio, as sessões do Blender do Cenário 3D) solta as vagas no fim de
   cada pedaço e guarda o lugar com o tempo que falta, medido no próprio

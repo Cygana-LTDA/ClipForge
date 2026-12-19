@@ -109,7 +109,7 @@ public sealed class MachineScheduler
     public JobResourceTable Table { get; }
     public IMachineUsageReader Usage { get; }
 
-    public MachineNeed ResolveNeed(string kind) => Table.ResolveNeed(kind, Profile);
+    public MachineNeed ResolveNeed(string kind, string? stage = null) => Table.ResolveNeed(kind, Profile, stage);
 
     /// <summary>
     /// Waits for the machine slots of <paramref name="request"/> and returns them as a lease (scheduler.machine_turn).
@@ -121,7 +121,7 @@ public sealed class MachineScheduler
         if (request.Priority is not (TicketQueue.Short or TicketQueue.Long))
             throw new ArgumentException($"prioridade de fila desconhecida '{request.Priority}'", nameof(request));
         ct.ThrowIfCancellationRequested();
-        var need = request.Need ?? ResolveNeed(request.Kind);
+        var need = request.Need ?? ResolveNeed(request.Kind, request.Stage);
         System.IO.Directory.CreateDirectory(_queue);
         System.IO.Directory.CreateDirectory(_renderQueue);
         var description = SchedulerFormat.Truncate(request.Description, 300);
@@ -210,6 +210,9 @@ public sealed class MachineScheduler
                 ["event"] = "start", ["ticket"] = name, ["kind"] = request.Kind, ["stage"] = request.Stage,
                 ["pid"] = Environment.ProcessId, ["source"] = Source, ["slots"] = slots.Names, ["t"] = SchedulerFormat.NowNs(),
                 ["waitS"] = Math.Round(waited, 3), ["description"] = SchedulerFormat.Truncate(description, 120),
+                // as scheduler.machine_turn: the last reason it waited for (null when it started at its first look),
+                // read by the acceptance checks
+                ["waitReason"] = lastReason,
             });
             _logger?.LogInformation("{Description}: vez da máquina obtida após {Seconds:0} s ({Slots})", description, waited,
                 string.Join(", ", slots.Names));

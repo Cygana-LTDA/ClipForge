@@ -78,6 +78,54 @@ def test_needs_fixture():
         assert got == case["expect"], case
 
 
+def test_staged_needs_fixture():
+    """v2 `stages` (shared with the C# client): the turn's stage label, first word, picks the entry."""
+    data = _load("profiles.json")
+    table = scheduler.parse_table(data["stagedTable"])
+    for case in data["stagedNeeds"]:
+        profile = scheduler.MachineProfile(cpu_slots=case["cpuSlots"])
+        got = scheduler.resolve_need(case["kind"], profile, table, stage=case["stage"]).to_json()
+        assert got == case["expect"], case
+
+
+def test_a_v1_table_is_still_read_and_refuses_stages():
+    v1 = _load("profiles.json")["table"]
+    assert v1["version"] == 1 and scheduler.parse_table(v1)
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 1, "vramMiB": 0, "stages": {"frames": {"cpuPercent": 5}}}
+    with pytest.raises(scheduler.TableError, match="stages"):
+        scheduler.parse_table({"schema": "clipforge.job-resources", "version": 1, "jobs": {"x": row}})
+    assert scheduler.parse_table({"schema": "clipforge.job-resources", "version": 2, "jobs": {"x": row}})
+    for version in (3, 0, True, "2"):
+        with pytest.raises(scheduler.TableError):
+            scheduler.parse_table({"schema": "clipforge.job-resources", "version": version, "jobs": {"x": row}})
+
+
+@pytest.mark.parametrize("stages", [
+    {}, [], {"Frames": {"cpuPercent": 5}}, {"frames": {}}, {"frames": {"source": "só texto"}},
+    {"frames": {"cpuPercent": 101}}, {"frames": {"ramMiB": -1}}, {"frames": {"vramMiB": None}},
+    {"frames": {"cpuPercent": 5, "gpu": True}}, {"frames": {"cpuPercent": 5, "source": 3}}, {"frames": 5},
+])
+def test_stage_entries_are_validated(stages):
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 1, "vramMiB": 0, "stages": stages}
+    with pytest.raises(scheduler.TableError):
+        scheduler.parse_table({"schema": "clipforge.job-resources", "version": 2, "jobs": {"x": row}})
+
+
+def test_a_job_declares_its_own_peaks_over_the_row():
+    """`declare` (the Cenário 3D's room budget) replaces only RAM and VRAM; the slots, the GPU and the CPU stay
+    the row's, and rule 6 still applies to a row without its peaks. Invalid values are refused, not repaired."""
+    table = scheduler.parse_table(_load("profiles.json")["table"])
+    two = scheduler.MachineProfile(cpu_slots=2)
+    got = scheduler.resolve_need("measured-gpu", two, table, declare={"ramMiB": 900, "vramMiB": 1500})
+    assert got.to_json() == {"cpuSlots": 1, "gpu": True, "ramMiB": 900, "vramMiB": 1500, "cpuPercent": 21,
+                             "wholeMachine": False, "render": False}
+    assert scheduler.resolve_need("measured-gpu", two, table, declare={"vramMiB": 1500}).ram_mib == 9700
+    assert scheduler.resolve_need("not-in-the-table", two, table, declare={"ramMiB": 1, "vramMiB": 1}).whole
+    for bad in ({}, {"ramMiB": -1}, {"ramMiB": float("nan")}, {"cpuPercent": 5}, {"ramMiB": True}, [1]):
+        with pytest.raises(ValueError):
+            scheduler.resolve_need("measured-gpu", two, table, declare=bad)
+
+
 def test_the_versioned_table_is_valid_and_every_row_has_a_measured_peak():
     table = scheduler.load_table()
     two = scheduler.MachineProfile(cpu_slots=2)
@@ -88,7 +136,7 @@ def test_the_versioned_table_is_valid_and_every_row_has_a_measured_peak():
     # Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026):
     # one CPU slot each, no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
     # whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
-    for kind, ram, vram, cpu, render in (("vertical-ad-render", 1530, 614, 85, True), ("whisper-api", 1050, 0, 84, False),
+    for kind, ram, vram, cpu, render in (("vertical-ad-render", 1643, 614, 85, True), ("whisper-api", 1050, 0, 84, False),
                                          ("whisper-script", 1586, 0, 44, False), ("api-ffmpeg-render", 1830, 200, 32, True)):
         need = scheduler.resolve_need(kind, two, table)
         assert need.to_json() == {"cpuSlots": 1, "gpu": False, "ramMiB": ram, "vramMiB": vram, "cpuPercent": cpu,
@@ -98,6 +146,15 @@ def test_the_versioned_table_is_valid_and_every_row_has_a_measured_peak():
         assert not table[kind].get("todo"), kind
         need = scheduler.resolve_need(kind, two, table)
         assert (need.cpu_slots, need.gpu, need.vram_mib, need.whole) == (1, True, vram, False), kind
+    # The build's turns declare their stage (measured 18 and 19/12/2026): base and compose fill the CPU, frames
+    # does not, so a preview fits beside the build's frames.
+    stage = {s: scheduler.resolve_need("vertical-ad-render", two, table, stage=s) for s in ("base", "frames", "compose")}
+    assert (stage["base"].cpu_percent, stage["base"].ram_mib) == (81, 1242)
+    assert (stage["frames"].cpu_percent, stage["frames"].ram_mib, stage["frames"].vram_mib) == (15, 1643, 614)
+    assert (stage["compose"].cpu_percent, stage["compose"].ram_mib) == (85, 1254)
+    row = table["vertical-ad-render"]
+    assert row["ramMiB"] == max(s["ramMiB"] for s in row["stages"].values())       # the row is the worst stage
+    assert row["cpuPercent"] == max(s["cpuPercent"] for s in row["stages"].values())
     anim = scheduler.resolve_need("animation-render", two, table)
     assert anim.cpu_slots == 2 and anim.gpu and anim.vram_mib == 3482
     voice = scheduler.resolve_need("narration-gpu", two, table)

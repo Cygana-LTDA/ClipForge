@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.7.5 — declaração por etapa e fila mais legível (2026-12-19, decisão do usuário «Manter 2 e corrigir»: `cpuSlots` 2 no desktop e declarações corrigidas).**
+  - `scripts/job-resources.json` passa ao contrato `clipforge.job-resources` v2: a linha `vertical-ad-render` ganha `stages` com o medido em cada etapa (`base` 81% de CPU, `frames` 15%, `compose` 85%), e cada turno do build pede a declaração da sua etapa (`scheduler.resolve_need`, gêmeo em C#). A linha sobe para 1.643 MiB de RAM, o `frames` medido no piloto em 19/12. A v1 continua lida.
+  - `scheduler.py`: `declare` (RAM e VRAM do próprio trabalho, usado pelo Blender do Cenário 3D pela sala), `--status --json` só em ASCII, `CLIPFORGE_JOB_LABEL` para dizer de quem é cada trabalho, e o `history.jsonl` grava o motivo da espera (`waitReason`, `waitReasons`) e a declaração (`need`) de cada início (`references/fila-da-maquina.md`).
+  - `build.py`, `preview.py` e `safearea.py` numa worktree sem `node_modules` usam o da checkout principal pelo `NODE_PATH`, só com o `package-lock.json` idêntico (`references/pre-requisitos.md`).
+
 - **1.7.4 — kits nas cores dos manuais 2027 (2026-12-21, pedido do usuário: corrigir tudo que desvia do manual da marca).**
   - `brands/*/brand.json`: `accentDeep` passa a `#AC151F` (Vermelho Faceta do manual da Lotus) nos quatro braços, no lugar de três vermelhos derivados diferentes (`#A0131D`, `#A2131D`, `#A5131D`); `accentLight` passa a `#EB7B88` (Rosa Destaque) no lugar de `#F1A3AC`/`#F09CA6`. A cor `problem` vira o Rosa Destaque com `problemInk` `#0A0A0A` também na Pixel (era o azul `#0078D7`), na Cygana (verde `#1FAF54`) e no IRISAC (`#F07A8D`; o verde do manual dele, `#4FD18B`, é só funcional).
   - Template: texto e ícone sobre a cor `problem` usam `problemInk` também em `.scn-tone-solid`, `.scn-ex-toast` e `#badgeOk` (o branco ficava em 2,7:1 sobre o rosa).

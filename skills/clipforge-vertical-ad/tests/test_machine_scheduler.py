@@ -72,11 +72,14 @@ def _profile(d, slots):
         {"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": slots}), encoding="utf-8")
 
 
-def _job(d, tag, mode="machine", prio="long", need=CPU, secs=0.1, gate=False):
+def _job(d, tag, mode="machine", prio="long", need=CPU, secs=0.1, gate=False, label=None):
     args = [sys.executable, "-c", JOB, str(SCRIPTS), str(LEGACY), str(d["log"]), tag, mode, prio, json.dumps(need),
             str(secs)] + ([str(d["gate"])] if gate else [])
-    return subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    env.pop(scheduler.LABEL_ENV, None)
+    if label is not None:
+        env[scheduler.LABEL_ENV] = label
+    return subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
 
 
 def _events(d):
@@ -196,7 +199,7 @@ def test_a_job_that_declares_more_ram_than_fits_waits_and_says_why(dirs, monkeyp
     big = {**CPU, "ram_mib": 8000.0}
     procs = {"A": _job(dirs, "A", need=big, gate=True)}
     _wait(lambda: _started(dirs, "A"), what="A start")
-    procs["B"] = _job(dirs, "B", need=big)
+    procs["B"] = _job(dirs, "B", need=big, label="aceite 2, rodada 1\n")
     queue = dirs["machine"] / "queue"
 
     def b_reason():
@@ -211,11 +214,30 @@ def test_a_job_that_declares_more_ram_than_fits_waits_and_says_why(dirs, monkeyp
     scheduler.status(dirs["machine"], dirs["render"], sample=True)
     out = capsys.readouterr().out
     assert "cpu-0 ocupada" in out and "espera: RAM:" in out and "uso medido: CPU 10%" in out
+    assert "script, aceite 2, rodada 1, pid" in out                     # the owner's label, one line
+    # the same as JSON, ASCII only (a cp1252 pipe reads it whole)
+    data = scheduler.status_data(dirs["machine"], dirs["render"], sample=True)
+    text = json.dumps(data, ensure_ascii=True)
+    assert text.isascii() and json.loads(text) == data
+    waiting = [j for j in data["jobs"] if j["description"] == "B"]
+    assert waiting[0]["state"] == "waiting" and waiting[0]["waitReason"].startswith("RAM: 7,8 GB")
+    assert waiting[0]["label"] == "aceite 2, rodada 1" and waiting[0]["need"]["ramMiB"] == 8000
+    assert [j["state"] for j in data["jobs"] if j["description"] == "A"] == ["running"]
+    assert data["usage"]["cpuPercent"] == 10 and data["slots"]["cpu-0"] is True
     dirs["gate"].touch()
     errs = _finish(procs)
     assert "esperando há" in errs["B"] and "RAM:" in errs["B"]
     a, b = _span(_events(dirs), "A"), _span(_events(dirs), "B")
     assert b[0] >= a[1]
+    # the history keeps why B waited (for the acceptance checks), its declaration and its owner
+    hist = scheduler.read_history(dirs["machine"])
+    start_a, start_b = ([r for r in hist if r["event"] == "start" and r["description"] == t][0] for t in "AB")
+    assert start_a["waitReason"] is None and start_a["waitReasons"] == [] and "label" not in start_a
+    assert start_b["waitReason"].startswith("RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB")
+    assert any(r.startswith("RAM:") for r in start_b["waitReasons"]) and start_b["need"]["ramMiB"] == 8000
+    assert start_b["label"] == "aceite 2, rodada 1"
+    assert [r.get("label") for r in hist if r["event"] == "end" and r.get("ticket") == start_b["ticket"]] \
+        == ["aceite 2, rodada 1"]
 
 
 def test_mixed_queue_with_both_frozen_copies_keeps_order_and_exclusivity(dirs):
