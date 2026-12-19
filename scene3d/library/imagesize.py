@@ -8,6 +8,9 @@ measured on the RX 9060 XT (skills/clipforge-scene3d/references/benchmarks.md, s
     and a float one as four times that.
     triangles of a model = gltfinfo.gltf_info()["triangles"].
 
+A GLB (Sketchfab) keeps its textures inside the file: they count like the texture files of a
+`.gltf`, read from the GLB's binary chunk (gltfinfo.embedded_images).
+
 The per-room limits and the VRAM forecast built on these two numbers are in
 validate/registry.py (ROOM_BUDGET, VRAM_MODEL).
 """
@@ -86,31 +89,53 @@ def _exr(data: bytes) -> tuple[int, int, int]:
     return window[0], window[1], bpp
 
 
+_READERS = {".png": _png, ".jpg": _jpeg, ".jpeg": _jpeg, ".exr": _exr}
+# glTF names an embedded image by its mimeType (spec: image/jpeg or image/png)
+_MIME_SUFFIX = {"image/png": ".png", "image/jpeg": ".jpg"}
+
+
+def image_info_bytes(data: bytes, suffix: str) -> tuple[int, int, int]:
+    """(width, height, GPU bytes per pixel) from the first bytes of an image of type `suffix`."""
+    reader = _READERS.get(suffix.lower())
+    if reader is None:
+        raise ImageHeaderError(f"formato de imagem não suportado: {suffix}")
+    return reader(data)
+
+
 def image_info(path: Path, head_bytes: int = 1 << 18) -> tuple[int, int, int]:
     """(width, height, GPU bytes per pixel) from the file header."""
     with open(path, "rb") as f:
         data = f.read(head_bytes)
-    suffix = path.suffix.lower()
-    if suffix == ".png":
-        return _png(data)
-    if suffix in (".jpg", ".jpeg"):
-        return _jpeg(data)
-    if suffix == ".exr":
-        return _exr(data)
-    raise ImageHeaderError(f"formato de imagem não suportado: {suffix}")
+    return image_info_bytes(data, path.suffix)
+
+
+def _to_2k(w: int, h: int, bpp: int) -> float:
+    return w * h / TEXTURE_2K_PIXELS * (4 if bpp >= FLOAT_BPP else 1)
 
 
 def texture_2k(path: Path) -> float:
     """2k equivalents of one image (module docstring)."""
-    w, h, bpp = image_info(path)
-    return w * h / TEXTURE_2K_PIXELS * (4 if bpp >= FLOAT_BPP else 1)
+    return _to_2k(*image_info(path))
 
 
-def estimate(files: list[tuple[str, Path]], nodes=None) -> dict:
+def embedded_texture_2k(gltf_path: Path) -> float:
+    """2k equivalents of the images inside a GLB (0 for a `.gltf`)."""
+    from .gltfinfo import embedded_images
+    total = 0.0
+    for mime, data in embedded_images(gltf_path):
+        suffix = _MIME_SUFFIX.get(mime)
+        if suffix is None:
+            raise ImageHeaderError(f"{gltf_path}: imagem embutida de tipo não suportado: {mime or 'sem mimeType'}")
+        total += _to_2k(*image_info_bytes(data, suffix))
+    return total
+
+
+def estimate(files: list[tuple[str, Path]], nodes=None, exclude=None) -> dict:
     """{"texture2k", "triangles"} for [(role, local path)] of one asset. texture2k is rounded to 4
-    decimals so the catalog stores the same number this function computes. `nodes`: the catalog's
-    kept root nodes of a model (triangles of those only). Every texture counts, also one only a
-    dropped node uses: the glTF import loads it anyway, so the budget stays on the safe side."""
+    decimals so the catalog stores the same number this function computes. `nodes` and `exclude`:
+    the catalog's kept root nodes and dropped nodes of a model (triangles of the kept part only).
+    Every texture counts, also one only a dropped node uses: the glTF import loads it anyway, so
+    the budget stays on the safe side."""
     from .gltfinfo import gltf_info
     tex = 0.0
     tri = 0
@@ -118,5 +143,6 @@ def estimate(files: list[tuple[str, Path]], nodes=None) -> dict:
         if role in ("texture", "environment"):
             tex += texture_2k(path)
         elif role == "gltf":
-            tri += gltf_info(path, nodes)["triangles"]
+            tri += gltf_info(path, nodes, exclude)["triangles"]
+            tex += embedded_texture_2k(path)
     return {"texture2k": round(tex, 4), "triangles": tri}

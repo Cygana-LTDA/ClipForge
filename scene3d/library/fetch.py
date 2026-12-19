@@ -16,6 +16,12 @@ Safety rules of the download:
 - a file extracted from a zip (catalog `archive`, ambientCG) downloads the zip once per run under
   the same bounds (its size and SHA-256 are in the catalog), reads only the named member, checks
   the member's own size and SHA-256 and deletes the zip at the end.
+
+Manual files (catalog `manual`, Sketchfab; docs/index.html#cenario-3d-catalogo): the source gives
+the file only to a logged-in account, through a link that expires, so the command never downloads
+it, with or without --download. The user downloads it on the model page and puts it at its path;
+fetch then checks it like any other file (size and SHA-256, never overwritten). A missing one is
+reported as `manual`, with what to download and where to put it (`manual_hint`).
 """
 from __future__ import annotations
 
@@ -47,7 +53,7 @@ class FileStatus:
     asset: str
     file: AssetFile
     path: Path
-    status: str              # ok | missing | mismatch | downloaded | failed
+    status: str              # ok | missing | mismatch | downloaded | failed | manual
     detail: str = ""
 
 
@@ -62,6 +68,16 @@ def check_file(asset: Asset, f: AssetFile, root: Path) -> FileStatus:
     if digest != f.sha256:
         return FileStatus(asset.id, f, path, "mismatch", f"SHA-256 {digest} != {f.sha256} do catálogo")
     return FileStatus(asset.id, f, path, "ok")
+
+
+def manual_hint(asset: Asset, f: AssetFile, path: Path) -> str:
+    """How to put a manual file in place: the page, the format and resolution to pick there, the
+    zip member when the download is a zip, and the exact target path."""
+    fmt = "o .zip" if f.archive else ("glTF binário (.glb)" if path.suffix.lower() == ".glb" else f"o {path.suffix}")
+    res = f", texturas em {asset.resolution}" if asset.resolution else ""
+    what = (f"; do zip ({f.archive.bytes} bytes), extraia só {f.archive.member}" if f.archive else "")
+    return (f"baixe à mão, com o login da conta, em {f.url} ({fmt}{res}){what} e ponha em {path} "
+            f"({f.bytes} bytes); o fetch confere o SHA-256 e nunca baixa este arquivo")
 
 
 def _stream(url: str, part: Path, size: int, sha256: str, opener: Callable) -> None:
@@ -119,7 +135,8 @@ def _download(f: AssetFile, path: Path, url: str, opener: Callable, zips: dict) 
             _stream(url, part, f.bytes, f.sha256, opener)
         else:
             if url not in zips:
-                zpart = path.with_name(f.archive.member + ".zip.part")
+                # the member may carry folders (catalog.py): only its name names the temporary zip
+                zpart = path.with_name(f.archive.member.rsplit("/", 1)[-1] + ".zip.part")
                 try:
                     _stream(url, zpart, f.archive.bytes, f.archive.sha256, opener)
                 except BaseException:
@@ -151,7 +168,10 @@ def fetch(library: Library, root: Path, *, download: bool = False, only: set | N
                 continue
             for f in asset.files:
                 st = check_file(asset, f, root)
-                if st.status == "missing" and download:
+                if st.status == "missing" and f.manual:
+                    # never downloaded, --download or not: the page needs the user's login
+                    st = FileStatus(asset.id, f, st.path, "manual", manual_hint(asset, f, st.path))
+                elif st.status == "missing" and download:
                     url = url_for(f) if url_for else f.url
                     what = f" (de {f.archive.member} no zip)" if f.archive else ""
                     log(f"baixando {asset.id}: {f.path} ({f.bytes} bytes) de {url}{what}")

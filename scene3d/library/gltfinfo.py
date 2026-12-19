@@ -1,11 +1,18 @@
 """Triangles and authored size of a glTF 2.0 model, from its JSON only (no `.bin` read, no numpy).
 
+Both glTF containers are read: the `.gltf` text file and the binary `.glb` (Sketchfab serves its
+models only as GLB). A GLB carries the same JSON in its first chunk and the buffer, textures
+included, in the second (`read_gltf`, `embedded_images`); its images live in `bufferView`s, never
+in a file next to it, so a GLB pulls nothing else from the disk.
+
 The catalog stores, per model, the triangles (video-memory budget) and the size the model has in
 the room after its `scale` (docs/index.html#cenario-3d-memoria; benchmarks.md, "Sala de teste"). Both
 come from here so they can be checked against the local files instead of trusted:
 
 - triangles: indexed primitives in TRIANGLES mode count indices / 3 (non-indexed: vertices / 3),
-  once per node that instances the mesh;
+  once per node that instances the mesh. POINTS and LINES primitives (SketchUp exports carry the
+  model's edges as LINES) draw nothing in a render and count no triangle, but their box counts:
+  Blender imports them as loose vertices and edges of the same mesh, inside its bounding box;
 - authored extent: the POSITION accessors' `min`/`max` (required by the glTF spec) transformed by
   each node's world matrix. The 8 corners of every primitive box are transformed, which gives the
   exact box for translation and scale and a slightly larger one under rotation, as Blender's own
@@ -18,13 +25,84 @@ from __future__ import annotations
 
 import json
 import math
+import struct
 from pathlib import Path
 
 TRIANGLES = 4
+# POINTS, LINES, LINE_LOOP, LINE_STRIP: no surface, only the box (module docstring)
+NO_SURFACE_MODES = (0, 1, 2, 3)
+GLB_MAGIC = b"glTF"
+GLB_JSON = 0x4E4F534A
+GLB_BIN = 0x004E4942
 
 
 class GltfError(ValueError):
     pass
+
+
+def _glb_chunks(data: bytes, path) -> tuple[bytes, bytes | None]:
+    """(JSON chunk, BIN chunk or None) of a GLB 2.0 (glTF 2.0 spec, section 4.4); every length is
+    checked against the file, so a truncated or hostile file is an error, not a wrong slice."""
+    if len(data) < 20:
+        raise GltfError(f"{path}: GLB curto demais")
+    _, version, length = struct.unpack_from("<4sII", data, 0)
+    if version != 2 or length != len(data):
+        raise GltfError(f"{path}: GLB fora da versão 2 ou com tamanho {length} != {len(data)} do arquivo")
+    chunks = []
+    i = 12
+    while i < len(data):
+        if i + 8 > len(data):
+            raise GltfError(f"{path}: GLB com bloco truncado")
+        size, kind = struct.unpack_from("<II", data, i)
+        if i + 8 + size > len(data):
+            raise GltfError(f"{path}: GLB com bloco maior que o arquivo")
+        chunks.append((kind, data[i + 8:i + 8 + size]))
+        i += 8 + size
+    if not chunks or chunks[0][0] != GLB_JSON:
+        raise GltfError(f"{path}: GLB sem o bloco JSON no início")
+    binary = chunks[1][1] if len(chunks) > 1 and chunks[1][0] == GLB_BIN else None
+    return chunks[0][1], binary
+
+
+def read_gltf(path: Path) -> tuple[dict, bytes | None]:
+    """(glTF JSON, GLB binary chunk or None) of a `.gltf` or `.glb` file."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as e:
+        raise GltfError(f"{path}: glTF ilegível ({e})") from None
+    binary = None
+    if data[:4] == GLB_MAGIC:
+        data, binary = _glb_chunks(data, path)
+    try:
+        g = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as e:
+        raise GltfError(f"{path}: glTF ilegível ({e})") from None
+    if not isinstance(g, dict):
+        raise GltfError(f"{path}: glTF ilegível (JSON não é objeto)")
+    return g, binary
+
+
+def embedded_images(path: Path) -> list[tuple[str, bytes]]:
+    """[(mimeType, bytes)] of the images a GLB stores in its binary chunk (empty for a `.gltf`,
+    whose images are files of their own in the catalog)."""
+    g, binary = read_gltf(path)
+    out = []
+    views = g.get("bufferViews", [])
+    for image in g.get("images", []):
+        if "bufferView" not in image:
+            continue
+        if binary is None:
+            raise GltfError(f"{path}: imagem em bufferView sem o bloco binário do GLB")
+        try:
+            view = views[image["bufferView"]]
+            start = view.get("byteOffset", 0)
+            end = start + view["byteLength"]
+        except (IndexError, KeyError, TypeError):
+            raise GltfError(f"{path}: bufferView de imagem inválido") from None
+        if view.get("buffer", 0) != 0 or end > len(binary):
+            raise GltfError(f"{path}: imagem fora do bloco binário do GLB")
+        out.append((image.get("mimeType", ""), binary[start:end]))
+    return out
 
 
 def _matmul(a: list[float], b: list[float]) -> list[float]:
@@ -58,15 +136,14 @@ def _apply(m: list[float], p) -> tuple[float, float, float]:
             m[2] * x + m[6] * y + m[10] * z + m[14])
 
 
-def gltf_info(path: Path, keep=None) -> dict:
+def gltf_info(path: Path, keep=None, exclude=None) -> dict:
     """{"triangles": int, "extent": [x, y, z], "min": [...], "max": [...]} of the default scene.
 
     `keep` (the catalog's `nodes`): only these root nodes of the default scene and their children
-    count, the part of the glTF the builder keeps; a name the scene lacks is an error."""
-    try:
-        g = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise GltfError(f"{path}: glTF ilegível ({e})") from None
+    count, the part of the glTF the builder keeps; a name the scene lacks is an error.
+    `exclude` (the catalog's `exclude`): these nodes, anywhere in the scene, and their children do
+    not count; each name must name exactly one node, or the builder could drop another part."""
+    g, _ = read_gltf(path)
     nodes = g.get("nodes", [])
     meshes = g.get("meshes", [])
     accessors = g.get("accessors", [])
@@ -78,6 +155,13 @@ def gltf_info(path: Path, keep=None) -> dict:
         if missing:
             raise GltfError(f"{path}: nós raiz ausentes na cena: {', '.join(missing)}")
         roots = [names[n] for n in keep]
+    dropped = set()
+    if exclude:
+        found = [n.get("name") for n in nodes]
+        bad = [n for n in exclude if found.count(n) != 1]
+        if bad:
+            raise GltfError(f"{path}: nós a tirar ausentes ou com nome repetido: {', '.join(bad)}")
+        dropped = {found.index(n) for n in exclude}
     lo = [math.inf] * 3
     hi = [-math.inf] * 3
     triangles = 0
@@ -89,17 +173,21 @@ def gltf_info(path: Path, keep=None) -> dict:
         seen += 1
         if seen > 100_000:
             raise GltfError(f"{path}: hierarquia de nós cíclica ou grande demais")
+        if index in dropped:
+            continue
         node = nodes[index]
         world = _matmul(parent, _trs(node))
         if "mesh" in node:
             for prim in meshes[node["mesh"]].get("primitives", []):
-                if prim.get("mode", TRIANGLES) != TRIANGLES:
-                    raise GltfError(f"{path}: primitiva fora do modo TRIANGLES")
+                mode = prim.get("mode", TRIANGLES)
+                if mode != TRIANGLES and mode not in NO_SURFACE_MODES:
+                    raise GltfError(f"{path}: primitiva no modo {mode} (só TRIANGLES, pontos e linhas)")
                 pos = accessors[prim["attributes"]["POSITION"]]
                 if "min" not in pos or "max" not in pos:
                     raise GltfError(f"{path}: accessor POSITION sem min/max")
-                count = accessors[prim["indices"]]["count"] if "indices" in prim else pos["count"]
-                triangles += count // 3
+                if mode == TRIANGLES:
+                    count = accessors[prim["indices"]]["count"] if "indices" in prim else pos["count"]
+                    triangles += count // 3
                 a, b = pos["min"], pos["max"]
                 for cx in (a[0], b[0]):
                     for cy in (a[1], b[1]):

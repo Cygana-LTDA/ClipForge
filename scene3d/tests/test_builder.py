@@ -147,6 +147,29 @@ def test_kept_node_names():
     assert assets._root_name("rollershutter_door.graffiti", wanted) is None
 
 
+def test_glb_references_need_no_other_file(tmp_path):
+    """A GLB carries its buffer and images inside the hashed file (no `uri`): it passes with only
+    itself allowed; a GLB naming an external or data: URI is refused like a .gltf."""
+    import json
+    import struct
+    from scene3d.builder import assets
+
+    def glb(g: dict) -> bytes:
+        js = json.dumps(g).encode()
+        js += b" " * (-len(js) % 4)
+        body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", 4, 0x004E4942) + b"\0" * 4
+        return struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body
+
+    path = tmp_path / "balcao.glb"
+    path.write_bytes(glb({"asset": {"version": "2.0"}, "buffers": [{"byteLength": 4}],
+                          "images": [{"mimeType": "image/png", "bufferView": 0}]}))
+    assets.check_gltf_references(str(path), {assets._norm(path)})
+    for bad in ({"uri": "../../segredo.png"}, {"uri": "data:image/png;base64,AAAA"}):
+        path.write_bytes(glb({"asset": {"version": "2.0"}, "buffers": [{"byteLength": 4}], "images": [bad]}))
+        with pytest.raises(assets.AssetError):
+            assets.check_gltf_references(str(path), {assets._norm(path)})
+
+
 def test_pbr_map_wiring_covers_the_catalog_maps():
     """Every map the catalog accepts for a material without .blend has its colour space and input."""
     from scene3d.builder import assets

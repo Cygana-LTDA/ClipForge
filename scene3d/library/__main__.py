@@ -6,6 +6,8 @@ fetch     confere presença, tamanho e SHA-256 de cada arquivo do catálogo na p
           (%USERPROFILE%\\.cache\\clipforge\\scene3d-assets ou CLIPFORGE_SCENE3D_ASSETS).
           Com --download, baixa só o que falta, confere o SHA-256 e recusa se divergir.
           Arquivo presente com hash diferente nunca é sobrescrito: apague-o à mão.
+          Arquivo «manual» (Sketchfab, que exige login) nunca é baixado: o comando diz em
+          que página baixá-lo e onde pô-lo, e depois confere o SHA-256 dele.
 estimate  calcula, pelos arquivos locais, o `budget` (equivalentes 2k e triângulos) e, nos
           modelos, o tamanho depois do `scale` do catálogo, para conferir ou preencher o catálogo.
 credits   valida o documento de cena e mostra os créditos dos assets CC BY que ele usa, prontos
@@ -27,7 +29,8 @@ from .fetch import fetch
 from .gltfinfo import catalog_size, gltf_info
 from .imagesize import estimate
 
-LABEL = {"ok": "ok", "missing": "AUSENTE", "mismatch": "DIVERGE", "downloaded": "baixado", "failed": "FALHOU"}
+LABEL = {"ok": "ok", "missing": "AUSENTE", "mismatch": "DIVERGE", "downloaded": "baixado", "failed": "FALHOU",
+         "manual": "À MÃO"}
 
 
 def main(argv=None) -> int:
@@ -63,12 +66,12 @@ def main(argv=None) -> int:
         for aid in a.asset or list(lib.assets):
             asset = lib.assets[aid]
             files = [(f.role, root / Path(*f.path.split("/"))) for f in asset.files]
-            got = estimate(files, asset.nodes)
+            got = estimate(files, asset.nodes, asset.exclude)
             same = got == asset.budget
             line = f"{aid}: {json.dumps(got)}{'' if same else '  (difere do catálogo)'}"
             if asset.kind == "model":
                 gltf = next(p for role, p in files if role == "gltf")
-                size = [round(x, 3) for x in catalog_size(gltf_info(gltf, asset.nodes)["extent"], asset.scale)]
+                size = [round(x, 3) for x in catalog_size(gltf_info(gltf, asset.nodes, asset.exclude)["extent"], asset.scale)]
                 line += f"  tamanho {size} m com escala {asset.scale}" + ("" if list(asset.size) == size else "  (difere do catálogo)")
             print(line)
         return 0
@@ -79,8 +82,10 @@ def main(argv=None) -> int:
             bad += 1
         print(f"{LABEL[st.status]:8} {st.asset}: {st.file.path}" + (f"  ({st.detail})" if st.detail else ""))
     print(f"{len(res)} arquivo(s) em {root}; {bad} com problema")
-    if bad and not a.download:
+    if any(st.status == "missing" for st in res) and not a.download:
         print("Para baixar o que falta: python -m scene3d.library fetch --download")
+    if any(st.status == "manual" for st in res):
+        print("Os arquivos «À MÃO» não são baixados pelo comando: siga a instrução de cada um e rode o fetch de novo.")
     return 1 if bad else 0
 
 

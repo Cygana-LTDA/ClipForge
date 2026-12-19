@@ -107,3 +107,20 @@ def test_fixture_catalog_keeps_one_asset_per_licence_case(context):
     assert sa.license_id == "CC-BY-SA-4.0" and not sa.license_accepted and not sa.needs_credit
     raw = json.loads((FIXTURES / "library" / "library.json").read_text(encoding="utf-8"))
     assert "attribution" not in next(a for a in raw["assets"] if a["id"] == "test_monitor_ccbysa")
+
+
+def test_the_counters_of_the_repository_catalog_credit_their_authors():
+    """The 12 counters of 19/12/2026: the 11 from Sketchfab give one CC BY line each, with the
+    author's page and the model page; the Poly Haven one (CC0) gives none."""
+    from scene3d.library.catalog import load_library
+    from .test_library import COUNTERS, COUNTERS_CC_BY
+    lib = load_library()
+    ids = sorted(COUNTERS)
+    entries = credit_entries(lib, ids)
+    assert [e["asset"] for e in entries] == [i for i in ids if i in COUNTERS_CC_BY]
+    text = credits_text(entries)
+    assert len(text.splitlines()) == 1 + len(COUNTERS_CC_BY)
+    for e in entries:
+        assert e["license"] == "CC-BY-4.0" and e["author"] == COUNTERS_CC_BY[e["asset"]]
+        assert f"de {e['author']} ({e['authorPage']}), {e['source']}, licença CC BY 4.0" in text
+    assert "Painted Wooden Cabinet" not in text

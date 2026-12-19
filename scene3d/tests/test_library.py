@@ -26,7 +26,17 @@ AMBIENTCG = {"carpet016", "metal027", "officeceiling001", "paintedplaster017"}
 # Models with a printed third-party brand (the validator refuses it legible) and with other text.
 BRANDS = {"cashregister_01", "vintage_microwave", "fire_alarm", "electric_stove", "plastic_container",
           "wall_clock", "korean_fire_extinguisher_01"}
-OTHER_TEXT = {"cardboard_box_01", "stationery_supplies", "wetfloorsign_01"}
+OTHER_TEXT = {"cardboard_box_01", "stationery_supplies", "wetfloorsign_01", "serivce_counter"}
+# The 12 counters the user chose on 19/12/2026: 11 CC BY 4.0 from Sketchfab (put in place by hand,
+# docs/pendencias.md item 16) and one CC0 from Poly Haven. Author's Sketchfab user in parentheses.
+COUNTERS_CC_BY = {
+    "reception_desk_01": "Koho Woo", "modern_reception_desk_marble_wood_metal_tri": "CG Lads",
+    "small_modern_reception_counter": "DZigner", "renal_reception_counter_001": "ebenvanrensburg",
+    "serivce_counter": "Abideen", "counter_desk_with_cabinets_low_poly": "Boycher", "bar_counter_mrbreads": "Adam",
+    "pub_counter": "chris_models", "island_counter": "SillyPyxL", "cabinet_base_four_drawers": "Oliver Apin",
+    "cash_counter_checkout": "Umar",
+}
+COUNTERS = set(COUNTERS_CC_BY) | {"painted_wooden_cabinet"}
 
 
 def test_accepted_licenses_follow_the_user():
@@ -38,12 +48,24 @@ def test_accepted_licenses_follow_the_user():
 
 def test_repository_catalog():
     lib = load_library()
-    assert F0 <= set(lib.assets) and len(lib.assets) == len(F0) + 68
+    assert F0 | COUNTERS <= set(lib.assets) and len(lib.assets) == len(F0) + 68 + len(COUNTERS)
     for aid, asset in lib.assets.items():
+        if aid in COUNTERS_CC_BY:
+            # CC BY 4.0 with the credit; the GLB comes by hand from the model page (never fetched)
+            assert asset.license_id == "CC-BY-4.0" and asset.license_accepted and asset.needs_credit
+            assert asset.credit_author == COUNTERS_CC_BY[aid] == asset.authors[0]
+            assert asset.credit_author_page.startswith("https://sketchfab.com/")
+            assert asset.source_page.startswith("https://sketchfab.com/3d-models/")
+            assert len(asset.files) == 1 and asset.files[0].manual and asset.files[0].url == asset.source_page
+            assert asset.files[0].path.startswith(f"sketchfab/{aid}/") and asset.files[0].path.endswith(".glb")
+            # the counter's top (tampo) between 0.9 and 1.1 m after the scale (the user's brief)
+            assert asset.kind == "model" and 0.9 <= round(asset.size[2], 2) <= 1.1 or aid == "cash_counter_checkout"
+            continue
         if aid in AUTHORS:
             assert asset.authors == AUTHORS[aid]
             assert all(f.path.startswith(f"polyhaven/{aid}/2k/") for f in asset.files)
         assert asset.license_id == "CC0-1.0" and asset.license_accepted
+        assert not any(f.manual for f in asset.files)
         if aid in AMBIENTCG:
             assert asset.license_url == "https://docs.ambientcg.com/license/"
             assert asset.authors == ("Lennart Demes",)
@@ -106,6 +128,23 @@ def _raw():
     # an archive member is a bare file name: the extraction never writes outside the folder
     (lambda d: _asset(d, "carpet016")["files"][0]["archive"].update(member="../x.jpg"), "value.invalid",
      "/files/0/archive/member"),
+    (lambda d: _asset(d, "carpet016")["files"][0]["archive"].update(member="a/../../x.jpg"), "value.invalid",
+     "/files/0/archive/member"),
+    (lambda d: _asset(d, "carpet016")["files"][0]["archive"].update(member="C:x.jpg"), "value.invalid",
+     "/files/0/archive/member"),
+    # a manual file points at a model page of MANUAL_HOSTS; a download host is not one, nor the other way round
+    (lambda d: _asset(d, "reception_desk_01")["files"][0].update(url="https://dl.polyhaven.org/x.glb"),
+     "value.invalid", "/files/0/url"),
+    (lambda d: _asset(d, "reception_desk_01")["files"][0].pop("manual"), "value.invalid", "/files/0/url"),
+    (lambda d: _asset(d, "reception_desk_01")["files"][0].update(manual=False), "value.invalid", "/files/0/manual"),
+    (lambda d: d["assets"][0]["files"][0].update(manual=True), "value.invalid", "/assets/0/files/0/url"),
+    # exclude: a model field, non-empty names without repetition
+    (lambda d: _asset(d, "pub_counter").update(exclude=[]), "value.invalid", "/exclude"),
+    (lambda d: _asset(d, "pub_counter").update(exclude=["a", "a"]), "value.invalid", "/exclude"),
+    (lambda d: _asset(d, "carpet016").update(exclude=["a"]), "field.unknown", "/exclude"),
+    # a counter may be 6 m wide (the widest room is 8 m), never taller than the tallest room
+    (lambda d: _asset(d, "serivce_counter").update(size=[8.5, 0.775, 1.099]), "asset.size_implausible", "/size"),
+    (lambda d: _asset(d, "serivce_counter").update(size=[6.0, 0.775, 3.7]), "asset.size_implausible", "/size"),
     (lambda d: _asset(d, "carpet016")["files"][0]["archive"].pop("sha256"), "field.required",
      "/files/0/archive/sha256"),
 ])
@@ -182,6 +221,50 @@ def test_gltf_nodes_subset(tmp_path):
         gltf_info(path, ["outra"])
 
 
+def _glb(g: dict, binary: bytes) -> bytes:
+    import struct
+    js = json.dumps(g).encode()
+    js += b" " * (-len(js) % 4)
+    binary += b"\0" * (-len(binary) % 4)
+    body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binary), 0x004E4942) + binary
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body
+
+
+# a 3 x 2 PNG header is all imagesize reads
+_PNG = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + (1024).to_bytes(4, "big") + (512).to_bytes(4, "big") + b"\x08\x06\0\0\0" + b"\0" * 16
+
+
+def test_glb_triangles_size_and_embedded_textures(tmp_path):
+    """Sketchfab GLB: the JSON chunk gives triangles and size like a .gltf; the images inside the
+    binary chunk count in the budget; LINES (SketchUp edges) count in the box only; `exclude`
+    drops a node and its children."""
+    from scene3d.library.gltfinfo import GltfError
+    g = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+         "nodes": [{"name": "Sketchfab_model", "children": [1, 2, 3], "scale": [0.01, 0.01, 0.01]},
+                   {"name": "balcao", "mesh": 0}, {"name": "banqueta", "mesh": 0, "translation": [0, 0, 300]},
+                   {"name": "arestas", "mesh": 1}],
+         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]},
+                    {"primitives": [{"attributes": {"POSITION": 2}, "mode": 1}]}],
+         "accessors": [{"count": 3, "min": [0, 0, 0], "max": [200, 110, 60]}, {"count": 12},
+                       {"count": 2, "min": [-10, 0, 0], "max": [200, 110, 60]}],
+         "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(_PNG)}],
+         "buffers": [{"byteLength": len(_PNG)}],
+         "images": [{"mimeType": "image/png", "bufferView": 0}]}
+    path = tmp_path / "balcao.glb"
+    path.write_bytes(_glb(g, _PNG))
+    whole = gltf_info(path)
+    assert whole["triangles"] == 8
+    assert [round(x, 6) for x in whole["extent"]] == [2.1, 1.1, 3.6]
+    kept = gltf_info(path, exclude=["banqueta"])
+    assert kept["triangles"] == 4 and [round(x, 6) for x in kept["extent"]] == [2.1, 1.1, 0.6]
+    assert estimate([("gltf", path)], exclude=["banqueta"]) == {"texture2k": 0.125, "triangles": 4}
+    with pytest.raises(GltfError):
+        gltf_info(path, exclude=["outro"])
+    path.write_bytes(_glb(g, _PNG)[:-8])             # truncated: an error, never a wrong slice
+    with pytest.raises(GltfError):
+        gltf_info(path)
+
+
 def test_assets_root_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CLIPFORGE_SCENE3D_ASSETS", str(tmp_path))
     assert default_assets_root() == tmp_path
@@ -207,7 +290,7 @@ def test_local_files_match_catalog():
 def test_budget_matches_local_headers():
     root, lib = _local_root()
     for a in lib.assets.values():
-        got = estimate([(f.role, root / f.path) for f in a.files], a.nodes)
+        got = estimate([(f.role, root / f.path) for f in a.files], a.nodes, a.exclude)
         assert got == a.budget, a.id
 
 
@@ -219,7 +302,7 @@ def test_sizes_match_local_gltf():
         if a.kind != "model":
             continue
         gltf = next(f for f in a.files if f.role == "gltf")
-        size = catalog_size(gltf_info(root / gltf.path, a.nodes)["extent"], a.scale)
+        size = catalog_size(gltf_info(root / gltf.path, a.nodes, a.exclude)["extent"], a.scale)
         assert [round(x, 3) for x in size] == list(a.size), a.id
     assert lib.get("steel_frame_shelves_01").scale == 0.1
     assert sum(a.texture_2k for aid, a in lib.assets.items() if aid in F0) == 38.0
@@ -232,5 +315,6 @@ def test_take_hash_reads_nodes_and_maps_only_where_they_exist():
     lib = load_library()
     assert _asset_draw(lib.get("metal_office_desk")) == {} == _asset_draw(lib.get("concrete_floor_worn_001"))
     assert _asset_draw(lib.get("rollershutter_door")) == {"nodes": ["rollershutter_door"]}
+    assert _asset_draw(lib.get("pub_counter")) == {"exclude": list(lib.get("pub_counter").exclude)}
     carpet = _asset_draw(lib.get("carpet016"))
     assert set(carpet["maps"]) == {"color", "normal", "roughness"} and carpet["tile"] == 1.7

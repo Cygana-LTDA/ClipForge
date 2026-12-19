@@ -104,7 +104,13 @@ Se o comentário mexe na fala, no corte ou na duração, a mudança vai para o
   no catálogo, que vai na descrição do post. CC BY-SA (ainda em aberto), «uso
   editorial», NC e ND estão fora. O título de um modelo pode mentir («[CC0]» com
   licença CC BY): vale o campo oficial, que o catálogo grava. Asset novo pede
-  download explícito com o OK do usuário.
+  download explícito com o OK do usuário. Os do Sketchfab (os balcões, por exemplo)
+  o usuário baixa à mão com o login dele: `python -m scene3d.library fetch` diz a
+  página, o formato e onde pôr cada arquivo, e confere o SHA-256 depois.
+- **Balcões.** 12 no catálogo desde 19/12/2026, com o tampo, a profundidade e o lado
+  fechado na `notes` de cada um; vários têm a frente fechada para −z no glTF e
+  pedem `rotation` 180 (ou 90) para a frente ficar para a câmera. Leia a `notes`
+  antes de pôr a pessoa atrás de um.
 - **Crédito do CC BY.** `python -m scene3d.library credits cena/scene.json --out
   creditos.txt` mostra o texto pronto para a descrição do post (título, autor,
   link, licença). O render grava `<saída>.creditos.txt` e o build do anúncio grava

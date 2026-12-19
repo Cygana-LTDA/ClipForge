@@ -35,7 +35,18 @@ warns about other text (docs/index.html#cenario-3d-catalogo).
 Parts (`nodes`, models only): some glTFs carry several variants or kit pieces side by side (the
 rollershutter door with and without graffiti, a modular duct of 18 pieces 7.7 m long). `nodes`
 names the root nodes of the default scene the prop keeps; size and triangles are those of the
-kept nodes, and the builder deletes the others after the import.
+kept nodes, and the builder deletes the others after the import. `exclude` (since 19/12/2026,
+additive in v1) is the other way round, for an export that nests everything under one root
+(Sketchfab's `Sketchfab_model`): it names nodes anywhere in the default scene that the prop drops
+with their children (the bar stools in front of a pub counter, pots on a desk). Names must be
+unique in the glTF, so the builder and gltfinfo drop the same part.
+
+Manual files (`manual`, since 19/12/2026, additive in v1): Sketchfab serves a download only to a
+logged-in account and through a temporary link, so its files cannot be fetched by the command. A
+manual file records as `url` the model's page (a host of MANUAL_HOSTS, never a download host);
+the user downloads it there by hand and puts it at its `path`, and `fetch` checks its size and
+SHA-256 like any other file but never downloads it (fetch.py). A manual file that came inside a
+zip records the zip in `archive` too, so the instructions can say what to extract.
 
 Licences: the catalog records the licence of the asset's official licence field, never the one
 in its title (section 8). Which licences a scene may USE is a decision of the user, kept in
@@ -57,6 +68,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
+from scene3d.validate import registry as R
 from scene3d.validate.issues import Issues, StrictJsonError, loads_strict, pointer, read_text
 
 LIBRARY_SCHEMA = "clipforge.scene3d-library"
@@ -79,14 +91,18 @@ ASSET_KINDS = ("model", "material", "hdri")
 FILE_ROLES = ("gltf", "geometry", "texture", "blend", "environment")
 # Hosts the catalog may point downloads at. A new host is a reviewed change of this list.
 DOWNLOAD_HOSTS = ("dl.polyhaven.org", "ambientcg.com")
+# Hosts whose files the user downloads by hand (login, temporary links): a manual file's `url` is
+# the model page there, and fetch never downloads it. Also a reviewed list.
+MANUAL_HOSTS = ("sketchfab.com",)
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 ASSET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 _ASSET_FIELDS = {"id", "kind", "title", "license", "source", "authors", "resolution", "files",
-                 "budget", "scale", "size", "tile", "slots", "notes", "nodes", "text", "attribution"}
+                 "budget", "scale", "size", "tile", "slots", "notes", "nodes", "exclude", "text",
+                 "attribution"}
 _ASSET_REQUIRED = {"id", "kind", "title", "license", "source", "authors", "files", "budget"}
 _FILE_FIELDS = {"path", "role", "url", "bytes", "sha256"}
-_FILE_OPTIONAL = {"map", "archive"}
+_FILE_OPTIONAL = {"map", "archive", "manual"}
 _ARCHIVE_FIELDS = {"member", "bytes", "sha256"}
 _TEXT_FIELDS = {"brand", "glyph", "note"}
 _ATTRIBUTION_REQUIRED = {"title", "author"}
@@ -99,13 +115,16 @@ _LICENSE_FIELDS = {"id", "url"}
 _SOURCE_FIELDS = {"name", "page"}
 _BUDGET_FIELDS = {"texture2k", "triangles"}
 _SLOTS_FIELDS = {"count", "first", "step"}
-# What a room prop can measure, in metres per side after `scale`: the smallest thing worth a
-# catalog entry and the tallest room of registry.KITS. A value outside is a unit error.
-MODEL_SIZE_RANGE_M = (0.01, 3.6)
+# What a room prop can measure, in metres per side after `scale`: from the smallest thing worth a
+# catalog entry up to the largest room of registry.KITS on that axis (width, depth, height). A
+# value outside is a unit error. Until 19/12/2026 every side stopped at the tallest room (3.6 m),
+# which refused real service counters 4-6 m long (no room is that tall, but several are that wide).
+MODEL_SIZE_MIN_M = 0.01
+MODEL_SIZE_MAX_M = tuple(max(k["size"]["max"][i] for k in R.KITS.values()) for i in range(3))
 MODEL_SCALE_RANGE = (0.001, 1000.0)
 MATERIAL_TILE_RANGE_M = (0.1, 10.0)
 # Fields that only make sense for one kind of asset.
-_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots", "nodes", "text"}), "material": ({"tile"}, set()),
+_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots", "nodes", "exclude", "text"}), "material": ({"tile"}, set()),
                 "hdri": (set(), set())}
 
 
@@ -131,7 +150,8 @@ class AssetFile:
     bytes: int
     sha256: str
     map: str | None = None             # material without .blend: which map (MATERIAL_MAPS)
-    archive: Archive | None = None     # extracted from a zip (ambientCG)
+    archive: Archive | None = None     # extracted from a zip (ambientCG; a manual Sketchfab zip)
+    manual: bool = False               # downloaded by the user at `url` (a model page), never by fetch
 
 
 @dataclass(frozen=True)
@@ -152,6 +172,7 @@ class Asset:
     slot_first: tuple[float, float, float] | None = None   # local offset of slot 1 (document axes, m)
     slot_step: tuple[float, float, float] | None = None    # offset from one slot to the next
     nodes: tuple[str, ...] | None = None       # model: root nodes kept (None = the whole glTF)
+    exclude: tuple[str, ...] | None = None     # model: nodes dropped with their children
     text_brand: bool | None = None             # model with visible text: is it a third-party brand
     text_glyph: float | None = None            # its largest glyph, metres
     text_note: str | None = None
@@ -161,6 +182,7 @@ class Asset:
     credit_author_page: str | None = None
     credit_notice: str | None = None
     source_page: str | None = None
+    resolution: str | None = None              # texture resolution of the files ("1k", "2k")
 
     @property
     def license_accepted(self) -> bool:
@@ -246,10 +268,13 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
         arc = f["archive"]
         if _check_fields(arc, _ARCHIVE_FIELDS, _ARCHIVE_FIELDS, path + "/archive", iss):
             member = arc.get("member")
-            # a bare file name: the extraction never follows a path out of the target folder
-            if not isinstance(member, str) or not member or any(ch in member for ch in "/\\:") \
-                    or member in (".", ".."):
-                iss.error("value.invalid", path + "/archive/member", "nome de arquivo dentro do zip, sem pasta")
+            # the name inside the zip, folders with '/' (Sketchfab zips keep source/ and textures/).
+            # fetch reads only this member and writes it to the catalog `path`, never to a path
+            # built from the member, so a folder here cannot write outside the target folder
+            if not isinstance(member, str) or not member or "\\" in member or ":" in member \
+                    or member.startswith("/") or member.endswith("/") \
+                    or any(part in ("", ".", "..") for part in member.split("/")):
+                iss.error("value.invalid", path + "/archive/member", "caminho relativo dentro do zip, com '/', sem '..'")
                 ok = False
             if not _is_int(arc.get("bytes")) or arc.get("bytes") <= 0:
                 iss.error("value.invalid", path + "/archive/bytes", "tamanho do zip em bytes, inteiro positivo")
@@ -269,10 +294,16 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
     if f.get("role") not in FILE_ROLES:
         iss.error("value.invalid", path + "/role", f"papel precisa ser um de {', '.join(FILE_ROLES)}")
         ok = False
+    manual = f.get("manual", False)
+    if "manual" in f and manual is not True:
+        iss.error("value.invalid", path + "/manual", "true para o arquivo baixado à mão; sem o campo nos outros")
+        ok = False
     url = f.get("url")
     parsed = urlparse(url) if isinstance(url, str) else None
-    if not parsed or parsed.scheme != "https" or parsed.hostname not in DOWNLOAD_HOSTS:
-        iss.error("value.invalid", path + "/url", f"URL https de um destes hosts: {', '.join(DOWNLOAD_HOSTS)}")
+    hosts = MANUAL_HOSTS if manual is True else DOWNLOAD_HOSTS
+    if not parsed or parsed.scheme != "https" or parsed.hostname not in hosts:
+        what = "a página do modelo, num destes hosts" if manual is True else "URL https de um destes hosts"
+        iss.error("value.invalid", path + "/url", f"{what}: {', '.join(hosts)}")
         ok = False
     if not _is_int(f.get("bytes")) or f.get("bytes") <= 0:
         iss.error("value.invalid", path + "/bytes", "tamanho em bytes, inteiro positivo")
@@ -280,7 +311,7 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
     if not isinstance(f.get("sha256"), str) or not SHA256.match(f.get("sha256")):
         iss.error("value.invalid", path + "/sha256", "SHA-256 em 64 dígitos hexadecimais minúsculos")
         ok = False
-    return AssetFile(rel, f["role"], url, f["bytes"], f["sha256"], f.get("map"), archive) if ok else None
+    return AssetFile(rel, f["role"], url, f["bytes"], f["sha256"], f.get("map"), archive, manual is True) if ok else None
 
 
 def parse_library(data, path: Path | None = None) -> Library:
@@ -334,7 +365,7 @@ def parse_library(data, path: Path | None = None) -> Library:
             iss.error("type.invalid", p + "/notes", "texto")
         kind = a.get("kind")
         required, optional = _KIND_FIELDS.get(kind, (set(), set()))
-        for k in ("scale", "size", "tile", "slots", "nodes", "text"):
+        for k in ("scale", "size", "tile", "slots", "nodes", "exclude", "text"):
             if k in a and k not in required | optional:
                 iss.error("field.unknown", p + "/" + k, f"{k!r} não vale para um asset {kind!r}")
             elif k in required and k not in a:
@@ -345,16 +376,22 @@ def parse_library(data, path: Path | None = None) -> Library:
         if "size" in a:
             if not _vec3(size) or any(x <= 0 for x in size):
                 iss.error("value.invalid", p + "/size", "[largura, profundidade, altura] em metros")
-            elif any(not MODEL_SIZE_RANGE_M[0] <= x <= MODEL_SIZE_RANGE_M[1] for x in size):
+            elif any(not MODEL_SIZE_MIN_M <= x <= hi for x, hi in zip(size, MODEL_SIZE_MAX_M)):
                 iss.error("asset.size_implausible", p + "/size",
-                          f"{size} m depois da escala: cada lado de um objeto de sala fica entre "
-                          f"{MODEL_SIZE_RANGE_M[0]} e {MODEL_SIZE_RANGE_M[1]} m; confira a unidade do modelo e o 'scale'")
+                          f"{size} m depois da escala: um objeto de sala mede de {MODEL_SIZE_MIN_M} m até "
+                          f"{list(MODEL_SIZE_MAX_M)} m [largura, profundidade, altura], a maior sala; "
+                          f"confira a unidade do modelo e o 'scale'")
         if "tile" in a and (not _is_num(tile) or not MATERIAL_TILE_RANGE_M[0] <= tile <= MATERIAL_TILE_RANGE_M[1]):
             iss.error("value.invalid", p + "/tile", f"metros por repetição, de {MATERIAL_TILE_RANGE_M[0]} a {MATERIAL_TILE_RANGE_M[1]}")
         nodes = a.get("nodes")
         if "nodes" in a and (not isinstance(nodes, list) or not nodes or len(set(map(str, nodes))) != len(nodes)
                              or not all(isinstance(n, str) and n for n in nodes)):
             iss.error("value.invalid", p + "/nodes", "lista não vazia de nomes de nós raiz do glTF, sem repetição")
+        exclude = a.get("exclude")
+        if "exclude" in a and (not isinstance(exclude, list) or not exclude
+                               or not all(isinstance(n, str) and n for n in exclude)
+                               or len(set(exclude)) != len(exclude)):
+            iss.error("value.invalid", p + "/exclude", "lista não vazia de nomes de nós do glTF a tirar, sem repetição")
         text = a.get("text")
         if "text" in a and _check_fields(text, _TEXT_FIELDS, _TEXT_FIELDS, p + "/text", iss):
             if not isinstance(text.get("brand"), bool):
@@ -406,12 +443,13 @@ def parse_library(data, path: Path | None = None) -> Library:
                                 slot_first=tuple(float(x) for x in slots["first"]) if "slots" in a else None,
                                 slot_step=tuple(float(x) for x in slots["step"]) if "slots" in a else None,
                                 nodes=tuple(nodes) if "nodes" in a else None,
+                                exclude=tuple(exclude) if "exclude" in a else None,
                                 text_brand=text["brand"] if "text" in a else None,
                                 text_glyph=float(text["glyph"]) if "text" in a else None,
                                 text_note=text["note"] if "text" in a else None,
                                 credit_title=credit.get("title"), credit_author=credit.get("author"),
                                 credit_author_page=credit.get("authorPage"), credit_notice=credit.get("notice"),
-                                source_page=src["page"])
+                                source_page=src["page"], resolution=a.get("resolution"))
     if iss.errors:
         raise LibraryError(iss.errors)
     return lib

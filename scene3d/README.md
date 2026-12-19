@@ -11,7 +11,7 @@ com a RX 9060 XT.
 | Pasta | O que tem |
 |---|---|
 | `validate/` | Contratos `clipforge.scene3d-document` v1 e `clipforge.scene3d-render-input` v1, leitura do `edit.json` do anúncio, hash do take e chave de cache. `registry.py` lista kits, rigs, presets, ações, perfis N0–N7 e as versões fixadas. |
-| `library/` | `library.json` (`clipforge.scene3d-library` v1): assets CC0 com licença, origem, autor, URL e SHA-256 de cada arquivo, a escala e o tamanho de cada modelo, o `tile` de cada material, os encaixes e o orçamento de memória de vídeo (equivalentes 2k e triângulos). |
+| `library/` | `library.json` (`clipforge.scene3d-library` v1): assets CC0 e CC BY com licença, crédito, origem, autor, URL (ou a página do modelo, nos arquivos postos à mão do Sketchfab) e SHA-256 de cada arquivo, a escala e o tamanho de cada modelo, o `tile` de cada material, os encaixes e o orçamento de memória de vídeo (equivalentes 2k e triângulos). |
 | `builder/` | Construtor `bpy` (roda dentro do Blender): kits `sala-servidor` e `escritorio-pequeno` com sujeira e sinais de uso, props do catálogo, presets de luz e eventos, looks, câmera parada e deslize lateral com pilastra entre as salas (F3) e os três motores (Workbench, EEVEE, Cycles HIP). |
 | `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo; o N2 leva o áudio dos takes e toda saída em MP4 passa pela regra de flash. |
 | `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal), caminho do deslize e cobertura da pilastra (`dolly.py`), regra de flash portada do motor de animação (`flash.py`) e lint geométrico N0 em todos os quadros. |
@@ -23,7 +23,8 @@ com a RX 9060 XT.
 ## Comandos (da raiz do repositório)
 
 ```powershell
-# assets: só confere presença e SHA-256; --download baixa o que falta (download explícito)
+# assets: só confere presença e SHA-256; --download baixa o que falta (download explícito).
+# Os do Sketchfab («À MÃO») nunca são baixados: o comando diz a página, o formato e onde pôr o arquivo
 & .venv/Scripts/python.exe -m scene3d.library fetch
 & .venv/Scripts/python.exe -m scene3d.library fetch --download
 

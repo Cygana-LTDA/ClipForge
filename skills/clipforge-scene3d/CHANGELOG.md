@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4 (2026-12-19)
+
+- 12 balcões no catálogo (11 CC BY do Sketchfab e 1 CC0 da Poly Haven), com o tampo, a
+  profundidade e o lado fechado na `notes` (`references/documento.md`, «Balcões»).
+- Arquivos do Sketchfab postos à mão: o `fetch` nunca os baixa, diz onde pô-los e confere
+  o SHA-256.
+
 ## 1.0.3 (2026-12-19)
 
 - CC BY entra na cena com o crédito na descrição do post (decisão do usuário de 19/12):

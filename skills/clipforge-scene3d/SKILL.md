@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.0.3"
+  version: "1.0.4"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -61,7 +61,8 @@ Referências desta Skill:
   Nada de marca de terceiros, logotipo ou produto reconhecível; nas telas da
   cena, só dados fictícios.
 - **Sem downloads.** Assets e Blender ficam em `%USERPROFILE%\.cache\clipforge\`;
-  baixar só com `python -m scene3d.library fetch --download` e o OK do usuário.
+  baixar só com `python -m scene3d.library fetch --download` e o OK do usuário; os do
+  Sketchfab o usuário baixa à mão, e o `fetch` só confere o SHA-256.
   Validação, input do construtor e render nunca baixam.
 - **Memória de vídeo.** O validador recusa sala acima de 64 equivalentes 2k ou
   4 M de triângulos (aviso em 48 e 3 M). Nunca afrouxe o limite para caber;

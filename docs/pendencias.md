@@ -101,12 +101,23 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 15. **Skill `clipforge-scene3d`.** Não cita os 68 assets novos, o campo `text` (marca longe
     da câmera, `prop.brand_legible`), o `nodes` nem os materiais do ambientCG. Atualizar depois
     da reestruturação das Skills em andamento.
-16. **Assets CC BY do Sketchfab no `fetch`.** O download do Sketchfab exige o login da conta
-    do usuário (OAuth) e devolve uma URL que expira em minutos; o catálogo só aceita
-    `dl.polyhaven.org` e `ambientcg.com`. Caminho mais simples: um arquivo colocado à mão na
-    pasta dos assets, conferido pelo SHA-256 do catálogo, com a página do modelo no lugar da
-    URL de download (mudança aditiva do `clipforge.scene3d-library`). Só depois do OK do
-    usuário para baixar algum item CC BY.
+16. **Balcões do catálogo (19/12).** Os 12 balcões escolhidos estão no catálogo, medidos e
+    vistos numa prancha N3 de frente e de fundo (`balcoes-catalogo-relatorio.md` nas notas da
+    sessão de 19/12). Conferir ainda:
+    - a escala dos que vieram sem unidade: `modern_reception_desk_marble_wood_metal_tri`
+      (0,00495; o braço do L dá 7,9 m), `reception_desk_01` (0,025; 5,35 m de largura),
+      `island_counter` (0,327) e `counter_desk_with_cabinets_low_poly` (0,9). A escala
+      seguiu o tampo de 0,9–1,1 m; outra régua (a profundidade, uma porta) pode dar outra;
+    - o `exclude` acha os nós pelo nome que o Blender dá ao objeto importado; se outro
+      objeto da cena já tiver o mesmo nome (`Cylinder.001`), o Blender renomeia e o nó pode
+      não ser achado (o build para) ou, no pior caso, outro vaso igual sai no lugar;
+    - a URL do `.bin` do `painted_wooden_cabinet` segue o padrão dos outros da Poly Haven
+      (`gltf/8k/`) e não foi baixada por ela: o arquivo veio da pasta de downloads, conferido
+      pelo MD5 da API;
+    - `cabinet_base_four_drawers` pesa 21 equivalentes 2k (21 texturas de 2k, a maioria de
+      cor lisa): baixar a versão 1k reduziria para ~5;
+    - o `AGENTS.md` ainda diz que os assets do Cenário 3D vêm só do `fetch --download`; os do
+      Sketchfab agora entram postos à mão e conferidos pelo `fetch`.
 
 ### Decisões e material do usuário
 
@@ -132,7 +143,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    AtomX? A lista de downloads para as salas-base (39 assets CC0 e CC BY, 425,0 MB; 133,2 MB
    na prioridade 1) espera o OK do usuário, item a item: `downloads-propostos-salas.md` nas
    notas da sessão de 19/12. Os 19 do Sketchfab exigem login da conta do usuário e URL
-   temporária, que o `fetch --download` ainda não sabe usar. A vitrine de candidatos está em
+   temporária: o usuário baixa à mão e o `fetch` diz onde pôr e confere o SHA-256 (19/12). A vitrine de candidatos está em
    `artifacts/scene3d/referencias-assets/index.html`, fora do Git.
 7. **Sombra da pessoa e o cache da sala.** Confirmar a regra da F2, já implementada: com a
    pessoa recortada na sala (modo camada com sombra), trocar a gravação refaz o render da
@@ -172,7 +183,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    Decidir: se a faixa é aceitável ou qual correção (tampo mais raso, câmera mais baixa, mesa
    coberta na gravação, corte na borda de trás com as mãos altas); se a máscara vira recurso
    e o formato do campo (aditivo na v1 ou v2); um procedural «balcão» ou escala por eixo
-   (o catálogo não tem balcão maciço). Sem depender do usuário, depois da decisão: o passe no
+   (desde 19/12 o catálogo tem 12 balcões; item 16 acima). Sem depender do usuário, depois da decisão: o passe no
    construtor, esconder o plano de sombra no N1/N2 (aparece como painel cinza no Workbench),
    e as propostas de uso da prova (`--no-person`, `author prop add|remove`, aviso de prop fora
    da sala, aviso da faixa do tampo, gancho no build depois das camadas).
@@ -201,6 +212,12 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    de ruído da razão com/sem o shadow proxy no Cycles HIP com OIDN e mostrar o resultado; a
    decisão de adotar fica com o usuário. Detalhe em `docs/melhorias-cenario-3d.md` (Fase H) e
    em `pesquisa-clean-plate.md` nas notas da sessão.
+15. **Balcões pela prancha (19/12).** Ver as pranchas N3 de frente e de fundo dos 12 balcões
+   (`balcoes-prancha-frente.png` e `balcoes-prancha-fundo.png` nas notas da sessão de 19/12) e
+   decidir: quais entram nas salas-base; se a escala escolhida pelo tampo serve (sobretudo a
+   recepção em L de 7,9 m e a recepção curva de 5,35 m); se a palavra «SERVICE» na frente do
+   `serivce_counter` pode aparecer; se o caixa de supermercado, com tampo de 0,91 m, serve para
+   a pessoa atrás. Nenhum balcão foi aprovado.
 
 ## Voz clonada
 

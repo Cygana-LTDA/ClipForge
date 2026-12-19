@@ -5249,6 +5249,568 @@
         "triangles": 2298
       },
       "notes": "Na Poly Haven o id é WoodenTable_03; o catálogo usa minúsculas. O .bin vem de Models/gltf/4k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven)."
+    },
+    {
+      "id": "reception_desk_01",
+      "kind": "model",
+      "title": "Reception Desk 01",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/reception-desk-01-c1e6580ddcb74d26927470ac59d40787"
+      },
+      "authors": [
+        "Koho Woo"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/reception_desk_01/1k/reception_desk_01.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/reception-desk-01-c1e6580ddcb74d26927470ac59d40787",
+          "bytes": 452744,
+          "sha256": "1ca2a27a1b49f77b78f55a202bc3b347da1c6fbed502415aa5a1fab3ca252d26",
+          "manual": true
+        }
+      ],
+      "scale": 0.025,
+      "size": [
+        5.35,
+        0.902,
+        1.1
+      ],
+      "budget": {
+        "texture2k": 0.3125,
+        "triangles": 1066
+      },
+      "attribution": {
+        "title": "Reception Desk 01",
+        "author": "Koho Woo",
+        "authorPage": "https://sketchfab.com/koksky"
+      },
+      "notes": "Balcão de recepção curvo, frente de mármore e alas de madeira. Sem unidade no glTF (parece polegada): escala 0,025 dá o tampo alto de 1,10 m e a mesa de trás a 0,75 m. Frente fechada para +z (rotation 0): o trecho central de ~3,4 m é fechado do chão ao tampo; nas pontas, alas curvas de mesa a 0,75 m com o painel da frente parando a 15 cm do chão. Profundidade 0,90 m com a curva. AVISO: 5,35 m de largura, maior que o quadro vertical; a pessoa fica no meio."
+    },
+    {
+      "id": "modern_reception_desk_marble_wood_metal_tri",
+      "kind": "model",
+      "title": "Modern Reception Desk | Marble, Wood & Metal Tri",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/modern-reception-desk-marble-wood-metal-tri-e249711a3f8747baaaa37d606bc36d82"
+      },
+      "authors": [
+        "CG Lads"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/modern_reception_desk_marble_wood_metal_tri/1k/modern_reception_desk__marble_wood__metal_tri.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/modern-reception-desk-marble-wood-metal-tri-e249711a3f8747baaaa37d606bc36d82",
+          "bytes": 3715612,
+          "sha256": "2c59d2098eeec46ea28c4e13e7258c169338c413aa5ed21e17506a3847d545f7",
+          "manual": true
+        }
+      ],
+      "scale": 0.00495,
+      "size": [
+        2.359,
+        7.871,
+        1.1
+      ],
+      "exclude": [
+        "Cylinder.001",
+        "Cylinder.002",
+        "Cylinder.003",
+        "Cylinder.004",
+        "Cylinder.005"
+      ],
+      "budget": {
+        "texture2k": 3.0,
+        "triangles": 635
+      },
+      "attribution": {
+        "title": "Modern Reception Desk | Marble, Wood & Metal Tri",
+        "author": "CG Lads",
+        "authorPage": "https://sketchfab.com/CGlads"
+      },
+      "notes": "Recepção em L, madeira escura, mármore e metal. Sem unidade no glTF: escala 0,00495 dá o balcão alto (mármore, numa parte do braço) a 1,10 m, o tampo de trabalho a 0,84 m e o braço com 0,6 m de profundidade. Os 5 vasos com planta sobre o tampo (Cylinder.001 a .005) saem pelo exclude. Frente fechada no lado de fora do braço comprido, −x do glTF: use rotation 90 para virá-la para a câmera; o lado de dentro é aberto (vão das pernas). AVISO: o braço comprido tem 7,9 m e o retorno 2,4 m; em sala de 8 m só cabe girado e quase de parede a parede, e o quadro vertical mostra só um trecho."
+    },
+    {
+      "id": "small_modern_reception_counter",
+      "kind": "model",
+      "title": "Small modern reception counter",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/small-modern-reception-counter-c8392731f0da42d68042013df924ea66"
+      },
+      "authors": [
+        "DZigner"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/small_modern_reception_counter/1k/small_modern_reception_counter.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/small-modern-reception-counter-c8392731f0da42d68042013df924ea66",
+          "bytes": 812644,
+          "sha256": "ee8a6f73e03793b12bad1ffd4e80f7750f438152cc856669a671552662a94fe2",
+          "manual": true
+        }
+      ],
+      "scale": 0.0254,
+      "size": [
+        1.706,
+        0.902,
+        1.102
+      ],
+      "budget": {
+        "texture2k": 0.2031,
+        "triangles": 2616
+      },
+      "attribution": {
+        "title": "Small modern reception counter",
+        "author": "DZigner",
+        "authorPage": "https://sketchfab.com/safwandzigner"
+      },
+      "notes": "Balcão pequeno de recepção: bloco de mármore escuro inclinado e painel de ripas de madeira. Unidade do glTF em polegadas (SketchUp): escala 0,0254. Tampo alto 1,10 m, mesa de trás 0,75 m, profundidade 0,90 m. Frente fechada para +z (rotation 0). O glTF traz as arestas do SketchUp como linhas, que não aparecem no render."
+    },
+    {
+      "id": "renal_reception_counter_001",
+      "kind": "model",
+      "title": "Renal Reception Counter 001",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/renal-reception-counter-001-c1621ffe8ce64220a5e9da63f68f4b61"
+      },
+      "authors": [
+        "ebenvanrensburg"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "sketchfab/renal_reception_counter_001/2k/renal_reception_counter_001.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/renal-reception-counter-001-c1621ffe8ce64220a5e9da63f68f4b61",
+          "bytes": 767764,
+          "sha256": "a3bc43819804b975ae7ff958eeab6a18e68df4f134827874eb5d3dc88ce90ac4",
+          "manual": true
+        }
+      ],
+      "scale": 0.0254,
+      "size": [
+        3.614,
+        0.715,
+        0.9
+      ],
+      "budget": {
+        "texture2k": 0.5,
+        "triangles": 6283
+      },
+      "attribution": {
+        "title": "Renal Reception Counter 001",
+        "author": "ebenvanrensburg",
+        "authorPage": "https://sketchfab.com/ebenvanrensburg"
+      },
+      "notes": "Balcão de recepção reto de clínica, painel frontal ripado claro e tampo de quartzo. Unidade em polegadas (SketchUp): escala 0,0254. Tampo alto 0,90 m, mesa de trás 0,75 m com gaveteiro, profundidade 0,72 m. Frente fechada para −z do glTF: use rotation 180. AVISO: 3,61 m de largura."
+    },
+    {
+      "id": "serivce_counter",
+      "kind": "model",
+      "title": "serivce counter",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/serivce-counter-09625a75e42d423386ecff684f476e55"
+      },
+      "authors": [
+        "Abideen"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/serivce_counter/1k/serivce_counter.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/serivce-counter-09625a75e42d423386ecff684f476e55",
+          "bytes": 3482324,
+          "sha256": "b2ed97463a527889b492650051d43946b85c188660ab04cf212be937e2096ba0",
+          "manual": true
+        }
+      ],
+      "scale": 0.99,
+      "size": [
+        6.008,
+        0.775,
+        1.099
+      ],
+      "text": {
+        "brand": false,
+        "glyph": 0.27,
+        "note": "palavra «SERVICE» em letras de alumínio de ~27 cm na frente fechada (−z do glTF), perto da ponta; não é marca"
+      },
+      "budget": {
+        "texture2k": 1.0625,
+        "triangles": 3414
+      },
+      "attribution": {
+        "title": "serivce counter",
+        "author": "Abideen",
+        "authorPage": "https://sketchfab.com/Abideen"
+      },
+      "notes": "Balcão de atendimento reto e longo, base de madeira, faixa cinza e tampo de mármore (o título do autor tem o erro «serivce»). Já vem em metros: escala 0,99 deixa o tampo em 1,10 m (1,11 m sem ela). Profundidade 0,78 m. Frente fechada para −z do glTF (rotation 180); atrás, prateleiras abertas. AVISO: 6,0 m de largura e a palavra «SERVICE» em letras de 27 cm na frente (campo text; o N0 avisa quando fica legível)."
+    },
+    {
+      "id": "counter_desk_with_cabinets_low_poly",
+      "kind": "model",
+      "title": "Counter Desk with Cabinets - Low Poly",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/counter-desk-with-cabinets-low-poly-a6dbbf6ee2c746aa8b328a695ee5593c"
+      },
+      "authors": [
+        "Boycher"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/counter_desk_with_cabinets_low_poly/1k/source/counter.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/counter-desk-with-cabinets-low-poly-a6dbbf6ee2c746aa8b328a695ee5593c",
+          "bytes": 120528,
+          "sha256": "6d79267a86324313736709a4b147826ba548d53763628021f3dd3755f5d570e1",
+          "manual": true,
+          "archive": {
+            "member": "source/counter.glb",
+            "bytes": 191070,
+            "sha256": "cccde5e90e21bc48cb7a8b1af37cc82a84b388cb1606c4338297e6a4bf1e54a8"
+          }
+        }
+      ],
+      "scale": 0.9,
+      "size": [
+        3.6,
+        0.9,
+        1.094
+      ],
+      "budget": {
+        "texture2k": 0.0156,
+        "triangles": 516
+      },
+      "attribution": {
+        "title": "Counter Desk with Cabinets - Low Poly",
+        "author": "Boycher",
+        "authorPage": "https://sketchfab.com/boycher"
+      },
+      "notes": "Balcão de loja low poly de madeira clara com portas de armário atrás e portinhola de passagem numa ponta. O download do Sketchfab é um zip (source/counter.glb e uma textura que o GLB já traz dentro). Sem unidade: escala 0,9 dá o tampo em 1,08 m. Profundidade 0,90 m. Frente fechada para +z (rotation 0). AVISO: 3,6 m de largura."
+    },
+    {
+      "id": "bar_counter_mrbreads",
+      "kind": "model",
+      "title": "Bar counter",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/bar-counter-1bf163160fa34a2bac8c9c6218675478"
+      },
+      "authors": [
+        "Adam"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/bar_counter_mrbreads/1k/bar_counter.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/bar-counter-1bf163160fa34a2bac8c9c6218675478",
+          "bytes": 3155940,
+          "sha256": "d648cfbeaf2c9721b89c28331a2f5dd8afe62bb03bebe7c35e8fa4c38736e531",
+          "manual": true
+        }
+      ],
+      "scale": 1.0,
+      "size": [
+        2.536,
+        0.815,
+        1.101
+      ],
+      "budget": {
+        "texture2k": 0.75,
+        "triangles": 996
+      },
+      "attribution": {
+        "title": "Bar counter",
+        "author": "Adam",
+        "authorPage": "https://sketchfab.com/MrBreads"
+      },
+      "notes": "Balcão de bar de madeira com painel emoldurado e frisos dourados na frente, prateleiras abertas atrás. Em metros: tampo 1,10 m, profundidade 0,82 m, largura 2,54 m. Frente fechada para +z (rotation 0)."
+    },
+    {
+      "id": "pub_counter",
+      "kind": "model",
+      "title": "Pub counter",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/pub-counter-e3fe5390541649a0bb4dee299e3b07e7"
+      },
+      "authors": [
+        "chris_models"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/pub_counter/1k/pub_counter.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/pub-counter-e3fe5390541649a0bb4dee299e3b07e7",
+          "bytes": 10203056,
+          "sha256": "27f37ea77ed50d2a89194eca1c37d5c7930ad1088396fc1c5db37b92cda5d6d8",
+          "manual": true
+        }
+      ],
+      "scale": 1.0,
+      "size": [
+        4.327,
+        1.323,
+        1.1
+      ],
+      "exclude": [
+        "re_ho_02_0",
+        "re_ho_02 (1)_6",
+        "re_ho_02 (2)_12",
+        "re_ho_01 (1)_8",
+        "re_ho_01 (2)_7"
+      ],
+      "budget": {
+        "texture2k": 3.75,
+        "triangles": 4014
+      },
+      "attribution": {
+        "title": "Pub counter",
+        "author": "chris_models",
+        "authorPage": "https://sketchfab.com/chris_models"
+      },
+      "notes": "Balcão modular de pub, madeira escura com painéis em espinha de peixe, prateleiras atrás e retornos nas pontas. Em metros: tampo 1,10 m, largura 4,33 m, profundidade 1,32 m com os retornos. As 5 banquetas do modelo (re_ho_*) saem pelo exclude. Frente fechada para −z do glTF: use rotation 180."
+    },
+    {
+      "id": "island_counter",
+      "kind": "model",
+      "title": "Island counter",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/island-counter-bab4f1912c9f457491c251764571b557"
+      },
+      "authors": [
+        "SillyPyxL"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "sketchfab/island_counter/2k/island_counter.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/island-counter-bab4f1912c9f457491c251764571b557",
+          "bytes": 1544828,
+          "sha256": "a978703a4183048aeae972152169c4e9ce3254ee811a319d64ab45f7c8c35a25",
+          "manual": true
+        }
+      ],
+      "scale": 0.327,
+      "size": [
+        0.789,
+        1.667,
+        0.919
+      ],
+      "budget": {
+        "texture2k": 2.0,
+        "triangles": 2544
+      },
+      "attribution": {
+        "title": "Island counter",
+        "author": "SillyPyxL",
+        "authorPage": "https://sketchfab.com/sillypyxl"
+      },
+      "notes": "Ilha de cozinha branca com gavetas e tampo de madeira (textura assada). Sem unidade no glTF: escala 0,327 dá o tampo em 0,92 m, 1,67 m de comprimento e 0,79 m de profundidade. O lado comprido fechado, com as gavetas, fica em −x do glTF: use rotation 90; o lado oposto tem um recuo para banquetas."
+    },
+    {
+      "id": "cabinet_base_four_drawers",
+      "kind": "model",
+      "title": "Cabinet Base Four Drawers",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/cabinet-base-four-drawers-e77dc1c101c3483a834b2a9dbe2b9754"
+      },
+      "authors": [
+        "Oliver Apin"
+      ],
+      "resolution": "2k",
+      "files": [
+        {
+          "path": "sketchfab/cabinet_base_four_drawers/2k/cabinet_base_four_drawers.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/cabinet-base-four-drawers-e77dc1c101c3483a834b2a9dbe2b9754",
+          "bytes": 2156924,
+          "sha256": "555e677d0f91c5acf14a0a60dcf07625097e6422b316d8ee4e3b6c5d65bef92f",
+          "manual": true
+        }
+      ],
+      "scale": 0.01,
+      "size": [
+        0.56,
+        0.621,
+        0.915
+      ],
+      "budget": {
+        "texture2k": 21.0,
+        "triangles": 2880
+      },
+      "attribution": {
+        "title": "Cabinet Base Four Drawers",
+        "author": "Oliver Apin",
+        "authorPage": "https://sketchfab.com/oliver.apin"
+      },
+      "notes": "Módulo de armário de cozinha branco com 4 gavetas e tampo, em centímetros: escala 0,01. Tampo 0,92 m, 0,56 m de largura, profundidade 0,62 m. Fechado nos quatro lados, gavetas para +z. AVISO: é um módulo; um balcão pede 3 ou 4 lado a lado (as cópias dividem a textura). As 21 texturas de 2k (a maioria de cor lisa) pesam 21 equivalentes 2k."
+    },
+    {
+      "id": "cash_counter_checkout",
+      "kind": "model",
+      "title": "Cash Counter / Checkout",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "source": {
+        "name": "Sketchfab",
+        "page": "https://sketchfab.com/3d-models/cash-counter-checkout-1a0b9a90e22c4cbf876f4b822b51391b"
+      },
+      "authors": [
+        "Umar"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "sketchfab/cash_counter_checkout/1k/cash_counter__checkout.glb",
+          "role": "gltf",
+          "url": "https://sketchfab.com/3d-models/cash-counter-checkout-1a0b9a90e22c4cbf876f4b822b51391b",
+          "bytes": 1908248,
+          "sha256": "d4ebc04a07a96b7d6664b765c2f8f13cd146e305b0c67ef79640a9daf71978e7",
+          "manual": true
+        }
+      ],
+      "scale": 1.0,
+      "size": [
+        3.934,
+        1.186,
+        1.251
+      ],
+      "budget": {
+        "texture2k": 0.75,
+        "triangles": 632
+      },
+      "attribution": {
+        "title": "Cash Counter / Checkout",
+        "author": "Umar",
+        "authorPage": "https://sketchfab.com/123umar123"
+      },
+      "notes": "Caixa de supermercado low poly azul e cinza, com o monitor da caixa (sem marca nem texto) sobre o tampo. Em metros: tampo 0,91 m, o monitor chega a 1,25 m; largura 3,93 m, profundidade 1,19 m. O lado do cliente, fechado, fica em −z do glTF: use rotation 180; o trecho do meio tem o painel cinza com um vão embaixo, e atrás fica o vão do operador e as gavetas. AVISO: o tampo fica abaixo de 1 m, então a pessoa aparece mais."
+    },
+    {
+      "id": "painted_wooden_cabinet",
+      "kind": "model",
+      "title": "Painted Wooden Cabinet",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/painted_wooden_cabinet"
+      },
+      "authors": [
+        "Kirill Sannikov"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "polyhaven/painted_wooden_cabinet/1k/painted_wooden_cabinet_1k.gltf",
+          "role": "gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf",
+          "bytes": 9253,
+          "sha256": "ce04543cdb10e05fe9c2cc08e9c118b16c1c717a07bcbfac9b99859465c8d1ed"
+        },
+        {
+          "path": "polyhaven/painted_wooden_cabinet/1k/painted_wooden_cabinet.bin",
+          "role": "geometry",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/painted_wooden_cabinet/painted_wooden_cabinet.bin",
+          "bytes": 78072,
+          "sha256": "1023d773d84c42f2709ec297247d90b0e2833e37241fbe852e2f33b41ae10cda"
+        },
+        {
+          "path": "polyhaven/painted_wooden_cabinet/1k/textures/painted_wooden_cabinet_arm_1k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet/painted_wooden_cabinet_arm_1k.jpg",
+          "bytes": 622122,
+          "sha256": "34e0bcb00a62704d85161d41e844e798d4f894e416e7769079d50a21d561d171"
+        },
+        {
+          "path": "polyhaven/painted_wooden_cabinet/1k/textures/painted_wooden_cabinet_diff_1k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet/painted_wooden_cabinet_diff_1k.jpg",
+          "bytes": 688654,
+          "sha256": "2dbed9f9ec8e49fc2e87de8cd86e2029a80e9001b5102b4e47c7dfa913f34d89"
+        },
+        {
+          "path": "polyhaven/painted_wooden_cabinet/1k/textures/painted_wooden_cabinet_nor_gl_1k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet/painted_wooden_cabinet_nor_gl_1k.jpg",
+          "bytes": 463678,
+          "sha256": "e94edf68faeaf68016c28da9b9f299bb38c57463acd94130ecf98dcaef790016"
+        }
+      ],
+      "scale": 0.9,
+      "size": [
+        1.075,
+        0.555,
+        1.064
+      ],
+      "budget": {
+        "texture2k": 0.75,
+        "triangles": 2227
+      },
+      "notes": "Armário rústico de madeira pintada e gasta, com duas gavetas e duas portas na frente (+z). A Poly Haven o mede com 1,18 m de altura; a escala 0,9 deixa o tampo em 1,06 m, 1,08 m de largura e 0,56 m de profundidade. Fechado nos quatro lados."
     }
   ]
 }

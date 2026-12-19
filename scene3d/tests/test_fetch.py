@@ -193,3 +193,76 @@ def test_archive_itself_is_checked(tmp_path, server):
                 opener=LOCAL)
     assert res[0].status == "failed"
     assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+
+# ---------------------------------------------------------------- Sketchfab: files put in place by hand
+
+GLB = b"glb do balcao de teste " * 80
+
+
+def _manual_catalog(data: bytes, archive: dict | None = None):
+    f = {"path": "sketchfab/b/1k/balcao.glb", "role": "gltf",
+         "url": "https://sketchfab.com/3d-models/balcao-0123456789abcdef", "bytes": len(data),
+         "sha256": hashlib.sha256(data).hexdigest(), "manual": True}
+    if archive:
+        f["archive"] = archive
+    return parse_library({"schema": "clipforge.scene3d-library", "version": 1, "assets": [
+        {"id": "b", "kind": "model", "title": "B", "license": {"id": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/"},
+         "source": {"name": "Sketchfab", "page": "https://sketchfab.com/3d-models/balcao-0123456789abcdef"},
+         "authors": ["X"], "resolution": "1k", "files": [f], "scale": 1.0, "size": [2.0, 0.6, 1.0],
+         "budget": {"texture2k": 0, "triangles": 0}, "attribution": {"title": "B", "author": "X"}}]})
+
+
+def test_manual_file_is_never_downloaded_and_says_where_to_put_it(tmp_path, server):
+    """Item 16 of docs/pendencias.md: Sketchfab needs the user's login, so even --download only
+    tells what to download and where; nothing is requested."""
+    served, hits, url_for = server
+    served["balcao.glb"] = GLB
+    lib = _manual_catalog(GLB)
+    for download in (False, True):
+        res = fetch(lib, tmp_path, download=download, url_for=url_for, opener=LOCAL)
+        assert [s.status for s in res] == ["manual"]
+        hint = res[0].detail
+        assert "https://sketchfab.com/3d-models/balcao-0123456789abcdef" in hint and ".glb" in hint
+        assert "texturas em 1k" in hint and str(tmp_path / "sketchfab/b/1k/balcao.glb") in hint
+    assert hits == [] and not any(tmp_path.rglob("*"))
+
+
+def test_manual_file_put_by_hand_is_checked_like_any_other(tmp_path):
+    lib = _manual_catalog(GLB)
+    target = tmp_path / "sketchfab/b/1k/balcao.glb"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(GLB)
+    assert [s.status for s in fetch(lib, tmp_path, download=True)] == ["ok"]
+    target.write_bytes(GLB[:-1] + b"!")               # same size, other bytes: refused, never touched
+    res = fetch(lib, tmp_path, download=True)
+    assert res[0].status == "mismatch" and "SHA-256" in res[0].detail
+    assert target.read_bytes() != GLB
+
+
+def test_manual_zip_names_the_member_to_extract(tmp_path):
+    lib = _manual_catalog(GLB, {"member": "source/balcao.glb", "bytes": 1234, "sha256": "a" * 64})
+    hint = fetch(lib, tmp_path)[0].detail
+    assert "o .zip" in hint and "extraia só source/balcao.glb" in hint and "1234 bytes" in hint
+
+
+def test_cli_explains_manual_files(tmp_path, capsys):
+    code = cli.main(["fetch", "--root", str(tmp_path), "--asset", "reception_desk_01", "--download"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "À MÃO" in out and "https://sketchfab.com/3d-models/reception-desk-01-" in out
+    assert "nunca baixa este arquivo" in out and not any(tmp_path.rglob("*"))
+
+
+def test_archive_member_in_a_folder_is_extracted_to_the_catalog_path(tmp_path, server):
+    """A zip member may carry folders (Sketchfab's source/); the file still lands only at the
+    catalog path and the temporary zip is named after the member's file name."""
+    served, hits, url_for = server
+    zdata = _zip({"source/M_Color.jpg": COLOR})
+    served["pack.zip"] = zdata
+    lib = _zip_catalog(zdata, {"color": ("source/M_Color.jpg", COLOR)})
+    res = fetch(lib, tmp_path, download=True, url_for=lambda f: url_for(type("F", (), {"path": "pack.zip"})()),
+                opener=LOCAL)
+    assert [s.status for s in res] == ["downloaded"]
+    assert [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()] == \
+        ["ambientcg/M/1k/source/M_Color.jpg"]

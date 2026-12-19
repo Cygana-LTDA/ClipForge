@@ -11,13 +11,19 @@ the import the measured bounding box times the scale must match the recorded siz
 SIZE_TOLERANCE, so a model authored in other units (steel_frame_shelves_01 comes ten times too
 large, F0) fails loudly instead of filling the room. A model with catalog `nodes` keeps only those
 root nodes (and their children): the others are deleted right after the import, before the size
-check, so the size and the triangles are those of the part the catalog measured.
+check, so the size and the triangles are those of the part the catalog measured; a model with
+`exclude` loses those nodes (anywhere in the hierarchy) and their children the same way.
+
+GLB (Sketchfab): the buffer and the images live inside the hashed file itself, so they need no
+other file; a GLB that still names an external or embedded `uri` is refused like a .gltf, and
+the images the importer packs from the GLB are not looked up on disk.
 """
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
+
+from scene3d.library.gltfinfo import GltfError, read_gltf
 
 try:
     import bpy
@@ -52,8 +58,12 @@ def _check_hashed(paths, allowed: set[str], what: str) -> None:
 
 
 def check_gltf_references(gltf_path: str, allowed: set[str]) -> None:
-    """Buffers and images a glTF names must be hashed files of the same asset (no data: URIs)."""
-    data = json.loads(Path(gltf_path).read_text(encoding="utf-8"))
+    """Buffers and images a glTF names must be hashed files of the same asset (no data: URIs). A
+    GLB's own buffer and its bufferView images carry no `uri`: they are bytes of the hashed GLB."""
+    try:
+        data, _ = read_gltf(Path(gltf_path))
+    except GltfError as e:
+        raise AssetError(str(e)) from None
     base = Path(gltf_path).parent
     refs = []
     for kind in ("buffers", "images"):
@@ -104,9 +114,12 @@ class Models:
         new = [o for o in bpy.data.objects if o not in before]
         if asset.nodes:
             new = _keep_nodes(asset, new)
+        if asset.exclude:
+            new = _drop_nodes(asset, new)
+        # packed images come from the GLB's own bytes (hashed): only images read from disk are checked
         _check_hashed([bpy.path.abspath(i.filepath) for i in bpy.data.images
-                       if i not in images_before and i.source == "FILE" and i.filepath], allowed,
-                      f"o modelo {asset.id}")
+                       if i not in images_before and i.source == "FILE" and i.filepath and not i.packed_file],
+                      allowed, f"o modelo {asset.id}")
         if not any(o.type == "MESH" for o in new):
             raise AssetError(f"{asset.id}: glTF sem malha")
         for o in new:
@@ -158,6 +171,28 @@ def _keep_nodes(asset, new: list) -> list:
     keep = [o for o in new if kept(o)]
     for o in new:
         if o not in keep:
+            bpy.data.objects.remove(o, do_unlink=True)
+    return keep
+
+
+def _drop_nodes(asset, new: list) -> list:
+    """Deletes the catalog's `exclude` nodes and everything under them (gltfinfo drops the same);
+    each name must match exactly one imported object, or the build stops."""
+    hits = {n: [o for o in new if _root_name(o.name, (n,))] for n in asset.exclude}
+    bad = sorted(n for n, objs in hits.items() if len(objs) != 1)
+    if bad:
+        raise AssetError(f"{asset.id}: o glTF importado não tem um único nó para tirar: {', '.join(bad)}")
+    drop = {objs[0] for objs in hits.values()}
+
+    def dropped(o) -> bool:
+        while o is not None:
+            if o in drop:
+                return True
+            o = o.parent
+        return False
+    keep = [o for o in new if not dropped(o)]
+    for o in new:
+        if dropped(o):
             bpy.data.objects.remove(o, do_unlink=True)
     return keep
 
