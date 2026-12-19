@@ -394,6 +394,10 @@ architecture reference.
 Do not create additional phase, status, baseline, or roadmap documents unless
 explicitly requested. Prefer updating the consolidated documentation.
 
+Open follow-ups (pendências) live in one list, `docs/pendencias.md`, by area. Add a
+pendência there when work leaves one, and delete the item in the same commit that
+resolves it.
+
 ## Definition of done
 
 Before reporting completion:
