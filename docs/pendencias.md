@@ -143,7 +143,18 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    mais alta que a bancada 3D. Muda o documento de cena (campo novo, aditivo na v1 ou uma
    v2: decisão do usuário), o construtor (`BUILDER_VERSION`), o manifesto do render, o build,
    o `capface` e as pranchas; o `edit.json` não muda. Alternativas avaliadas: cartão parado,
-   passe da frente em RGBA, profundidade estimada por modelo (descartada). Decidir se segue.
+   passe da frente em RGBA, profundidade estimada por modelo (descartada). Prova real em 19/12
+   (`prova-oclusao-relatorio.md` nas notas; saídas em
+   `%USERPROFILE%\.cache\clipforge\scene3d-oclusao-teste\`, 95 MB, apagar depois): a pessoa
+   fica atrás do balcão nos 276 quadros, com corte limpo e mãos e papel inteiros; sobra uma
+   faixa de 85 px de calça sobre o tampo (balcão de 0,74 m de fundo com a câmera a 1,35 m).
+   Decidir: se a faixa é aceitável ou qual correção (tampo mais raso, câmera mais baixa, mesa
+   coberta na gravação, corte na borda de trás com as mãos altas); se a máscara vira recurso
+   e o formato do campo (aditivo na v1 ou v2); um procedural «balcão» ou escala por eixo
+   (o catálogo não tem balcão maciço). Sem depender do usuário, depois da decisão: o passe no
+   construtor, esconder o plano de sombra no N1/N2 (aparece como painel cinza no Workbench),
+   e as propostas de uso da prova (`--no-person`, `author prop add|remove`, aviso de prop fora
+   da sala, aviso da faixa do tampo, gancho no build depois das camadas).
 11. **Vários enquadramentos da mesma sala.** Pesquisa de 18/12
    (`pesquisa-varios-enquadramentos.md` nas as notas da sessão de 18/12) recomenda: já, o `zoom` do take para
    chegar mais perto, depois de um teste N7 em 1,1, 1,2 e 1,3 para fixar o limite; depois,
