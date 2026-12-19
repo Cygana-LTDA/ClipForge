@@ -2,8 +2,8 @@ import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, type MetricProps, type SharedProps } from '../props.ts';
 
 /**
- * `data-sound.metric` v1: ONE DataSound metric per scene (docs/motor-animacao.md
- * 8.4). Use one scene per metric when scenes follow the narration (timing by
+ * `data-sound.metric` v1: ONE DataSound metric per scene (docs/index.html#animacao-catalogo,
+ * DataSound). Use one scene per metric when scenes follow the narration (timing by
  * word indexes); the cut between scenes is the hard cut of the format.
  * Pagination comes from `page`/`pageCount` (the template cannot see the
  * other scenes). For a fixed-length video in a single scene, use

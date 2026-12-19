@@ -1,13 +1,13 @@
 ---
 name: clipforge-animation-benchmarks
-description: Run or rerun the F0 benchmarks of the ClipForge animation engine (docs/motor-animacao.md §10) on the render desktop: chrome-headless-shell GPU selection, beginFrame vs captureScreenshot, PNG/JPEG frame formats, the worker curve, GPU vs software raster, libx264 vs h264_amf and a long AMF stability run; the voice half lives in references/voice-workflow.md. Use to confirm or refresh the render decisions of the engine; do not use it to render real pieces, change product code, Windows graphics settings, BIOS or drivers.
+description: Run or rerun the F0 benchmarks of the ClipForge animation engine (docs/index.html#animacao-renderer) on the render desktop: chrome-headless-shell GPU selection, beginFrame vs captureScreenshot, PNG/JPEG frame formats, the worker curve, GPU vs software raster, libx264 vs h264_amf and a long AMF stability run; the voice half lives in references/voice-workflow.md. Use to confirm or refresh the render decisions of the engine; do not use it to render real pieces, change product code, Windows graphics settings, BIOS or drivers.
 metadata:
   version: "0.1.0"
 ---
 
 # Benchmarks do motor de animação (F0)
 
-Measures, on the render desktop, the choices the animation engine depends on, and records the numbers in [references/render-results.md](references/render-results.md). Read `AGENTS.md` and `docs/motor-animacao.md` (§2, §3, §5, §6.6, §6.11 and §10 F0) before applying a run. The latest results and recommendations are in the results file; rerun only to refresh them (new Chrome build, new driver, new machine).
+Measures, on the render desktop, the choices the animation engine depends on, and records the numbers in [references/render-results.md](references/render-results.md). Read `AGENTS.md` and `docs/index.html` (`#animacao-principios`, `#animacao-renderer`, `#animacao-render-input` and `#animacao-voz`) before applying a run. The latest results and recommendations are in the results file; rerun only to refresh them (new Chrome build, new driver, new machine).
 
 ## Scope and authority
 
@@ -87,4 +87,4 @@ They cover statistics, worker frame-range splitting, DXGI/LUID parsing and the C
 
 The voice half of F0 (TTS candidates, blind listening, WER, RTF) is documented in [references/voice-workflow.md](references/voice-workflow.md).
 
-This Skill does not authorize production adoption; it supplies evidence for the decision log of `docs/motor-animacao.md`.
+This Skill does not authorize production adoption; it supplies evidence for the decisions recorded in `docs/index.html#animacao-principios` and `#animacao-renderer`; a decision that changes goes into that section.

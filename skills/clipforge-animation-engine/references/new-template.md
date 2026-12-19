@@ -4,7 +4,7 @@ Guia para o Claude Code adicionar uma entrada ao catálogo do motor
 (`animation/`): manifesto, componente, testes, exemplo, lint, quadros dourados
 e revisão no Git. Templates e elementos são **código do repositório, revisado
 no Git**; nenhum documento, pacote ou arquivo externo carrega código para o
-runtime (`docs/motor-animacao.md` §3).
+runtime (`docs/index.html#animacao-principios`).
 
 Comandos e estrutura do pacote: [`package-and-templates.md`](package-and-templates.md).
 Regras de determinismo e lint: este guia e [`lint.md`](lint.md).
@@ -250,7 +250,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
   publicado é regressão até prova em contrário. Olhe o PNG antes e depois (`--out`)
   e escreva no commit/relatório o que mudou e por quê.
 - O arquivo de hashes guarda **um** ambiente: grave só na máquina de
-  referência (`docs/motor-animacao.md` §5), para não trocar o ambiente
+  referência (`docs/index.html#animacao-principios`), para não trocar o ambiente
   gravado por outro e perder a comparação.
 - `FALHA decodificação` quer dizer que o quadro depende de a imagem ter sido
   decodificada antes de ser desenhada pela primeira vez (típico de JPEG

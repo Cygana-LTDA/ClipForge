@@ -22,7 +22,7 @@ export interface BootFont {
 
 /**
  * A video asset pre-extracted into one image per frame (F5, `media.video`).
- * The runtime never decodes video inside Chromium (docs/motor-animacao.md §3):
+ * The runtime never decodes video inside Chromium (docs/index.html#animacao-principios):
  * the host extracts the frames with FFmpeg BEFORE the first seek and the
  * element only shows the image of the current frame. Frame i is the source at
  * i / fps seconds from the start of the video. Only the indexes the

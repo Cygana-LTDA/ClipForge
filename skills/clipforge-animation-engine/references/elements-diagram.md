@@ -1,7 +1,7 @@
 # Elementos de diagrama, máquina de escrever, terminal e menu (F5, "Lousa dev")
 
 Os elementos que montam o template [`dev-board.scene`](template-dev-board.md)
-(`docs/motor-animacao.md` §8.2 e §8.3, item 3). Todos valem também como
+(`docs/index.html#animacao-catalogo`, template 3). Todos valem também como
 camadas de uma cena `layers` (cada um é `range` de 1 a 5400 quadros) e ficam
 em `animation/src/elements/diagram/`, `elements/text/typewriter/`,
 `elements/ui/terminal/` e `elements/ui/menu-cursor/`. Coordenadas e tamanhos em

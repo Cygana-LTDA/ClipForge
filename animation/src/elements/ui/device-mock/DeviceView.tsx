@@ -31,7 +31,7 @@ function box(rect: Rect): CSSProperties {
  * flat `screenColor`: a CSS gradient there (and a blurred box-shadow on the
  * body) rasterized differently depending on the previous frame drawn (seek
  * order) in chrome-headless-shell, breaking the double-render determinism of
- * docs/motor-animacao.md 6.5.
+ * docs/index.html#animacao-pacote.
  */
 export function DeviceView({ kind, x, bottom, width, imageUrl, screenColor, screenText, frameColor, textColor, fontFamily, opacity, dy, mark, children }: DeviceViewProps) {
   const g = deviceGeometry(kind, width);

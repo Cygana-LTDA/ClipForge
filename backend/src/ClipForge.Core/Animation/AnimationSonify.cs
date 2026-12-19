@@ -11,7 +11,7 @@ public sealed record AnimationSonifySegment(int StartFrame, int EndFrame, string
     IReadOnlyList<double> Levels);
 
 /// <summary>
-/// Sonify (docs/motor-animacao.md §6.9 and §8.4): a deterministic tone whose pitch follows the
+/// Sonify (docs/index.html#animacao-audio and #animacao-catalogo, DataSound): a deterministic tone whose pitch follows the
 /// DataSound line. Pure: composition in, 48 kHz mono PCM out; no I/O (the API writes the WAV).
 /// </summary>
 /// <remarks>
@@ -29,7 +29,7 @@ public sealed record AnimationSonifySegment(int StartFrame, int EndFrame, string
 /// <para><b>Mapping (mode <c>pitch</c>).</b> <c>f = minHz · (maxHz/minHz)^level</c>: equal steps on screen
 /// are equal musical intervals. Levels are linearly interpolated between frame starts, sample by sample
 /// (1600 samples per frame). This behaviour is INFERRED from the name of the format, not confirmed by
-/// listening to the references (pending in docs/motor-animacao.md §12); the parameters live in the
+/// listening to the references (still pending, docs/pendencias.md, "Motor de animação"); the parameters live in the
 /// document so they can change without a new version.</para>
 /// <para><b>Synthesis.</b> Band-limited additive waveform (at most 16 harmonics, faded out between 14
 /// and 16 kHz so nothing aliases), phase restarted at every cut, 5 ms fade-in and 10 ms fade-out

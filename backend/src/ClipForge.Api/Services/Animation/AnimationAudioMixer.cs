@@ -32,7 +32,7 @@ public sealed record AnimationLoudnorm(double InputIntegrated, double InputTrueP
     double? OutputIntegrated, double? OutputTruePeak, string? NormalizationType);
 
 /// <summary>
-/// Builds the final audio of a render (docs/motor-animacao.md §6.9; docs/index.html#animacao-audio) before the renderer
+/// Builds the final audio of a render (docs/index.html#animacao-audio) before the renderer
 /// starts: narration + music (ducked under the narration words) + Sonify, at about −14 LUFS integrated and −1 dBTP,
 /// as a 48 kHz stereo 16-bit WAV exactly as long as the document. The renderer only encodes it to AAC (128 kbps in the
 /// draft, AAC-LC 320 kbps in the delivery) and muxes it.

@@ -257,6 +257,43 @@ código antes de agir.
 15. **Bruto 4K60 real** (Cygana `IMG_0034`, ausente de `_brutos`) não foi testado; só o
     sintético.
 
+## Motor de animação
+
+O motor está implementado e validado (arquitetura, contratos e decisões em `docs/index.html`,
+seção `motor-animacao`; uso nas Skills `skills/clipforge-animation-engine` e
+`skills/clipforge-animation-composer`). Falta o que depende do usuário ou do uso real.
+
+### Decisões e aprovações do usuário
+
+1. **Peça DataSound com dados reais.** A peça de demonstração usa números de exemplo. Falta
+   escolher as séries reais, com fonte, e o usuário aprovar a peça.
+2. **Peças com a voz clonada.** As peças do Palco preto tech refeitas com a voz pt-BR v3
+   esperam a aprovação do usuário (rodadas em `artifacts\animation-f4-v3\`).
+3. **Uma peça por template da biblioteca.** Lousa dev, Pill na palavra-chave, Curiosidade pt-BR
+   e Mapas têm exemplo com B-roll e números de demonstração; falta a peça de cada um com B-roll
+   e narração reais, aprovada pelo usuário.
+4. **Tom do Sonify.** O mapeamento do tom no valor (`pitch`) foi inferido pelo nome do formato,
+   sem ouvir os vídeos de referência. Ouvir as referências e confirmar ou ajustar os padrões
+   (`minHz`, `maxHz`, `scale`, forma de onda); os parâmetros já são campos do documento.
+5. **Margens do lint.** As margens mínimas de área segura são uma proposta derivada de números
+   de terceiros. Rever com prévias reais no celular antes de tratá-las como definitivas.
+
+### Sem depender do usuário
+
+1. **Catálogo sob demanda.** O que o desenho previa e ainda não existe no manifesto (conferir o
+   manifesto antes de começar): `BarReveal` e `BarChartRace`, `ProgressRing`, `StatCard`,
+   `CounterWithMetric`, `MirroredRankBars`, `TimelineScroll`, `KineticWordStack`,
+   `MarkerHighlight`, `CharScramble`, `WordRotate`, `PerLetterScatter`, `TitlePopScale`,
+   `AcronymReveal`, `FormulaBlock` (KaTeX local), `WindowFrame`, `SplitScreen`, `Letterbox`,
+   `MeshGradient`, `Particles`, `FilmDamage`, `PaperCutout`, `ClipWipe`, `ZoomBlurPunch`,
+   `ZoomPulse`, as legendas `phrase` e `window` e os templates de segunda prioridade
+   (tipografia cinética, flat, demonstração matemática, tela dividida com contador, faixa de
+   manchete, palavras empilhadas até a sigla, produto com tipografia cinética, corte anotado).
+   Entram quando uma história real pedir, com qualidade acima de volume.
+2. **Extras.** `LottieLayer` (sem expressões), `GLTransition` e efeitos WebGL quando houver GPU,
+   `Globe`, `SeamlessLoop`, tipografia 3D em CSS, 60 fps e outros formatos de quadro, se um caso
+   justificar.
+
 ## Fora de escopo, já conhecido
 
 - `skills/clipforge-vertical-ad/tests/test_site_tools.py::test_scroll_writes_the_video_and_the_scroll_json`

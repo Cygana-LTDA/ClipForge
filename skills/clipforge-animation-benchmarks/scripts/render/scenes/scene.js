@@ -1,4 +1,4 @@
-// F0 benchmark scene. Mirrors the runtime contract of docs/motor-animacao.md §6.2:
+// F0 benchmark scene. Mirrors the runtime contract of docs/index.html#animacao-pacote:
 //   window.__clipforge = { ready, durationFrames, seek(frame) }
 // Determinism rules (§6.5): no Date, Math.random, timers, rAF or free-running CSS
 // animation. Every value below is a pure function of the frame number and of a

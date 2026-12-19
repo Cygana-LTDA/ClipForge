@@ -72,7 +72,7 @@ public sealed record AnimationCompositionMusic(string TrackId, double Volume, bo
 /// <summary>
 /// <c>audio.sonify</c> of a v2 document, present only when <c>enabled</c> is true, with defaults
 /// applied. The mapping is explicit on purpose: that the pitch follows the value is inferred from the
-/// name of the format, not verified by listening (docs/motor-animacao.md §8.4), so every parameter can
+/// name of the format, not verified by listening (docs/index.html#animacao-catalogo), so every parameter can
 /// change per document without a new version. Synthesis: <see cref="AnimationSonify"/>.
 /// </summary>
 public sealed record AnimationCompositionSonify(string Mode, string Scale, string Waveform, double MinHz, double MaxHz, double Volume)

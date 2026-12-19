@@ -2,8 +2,8 @@ import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
 import { BACKGROUND_FIELD, BROLL_FIELD, captionField, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
- * `curiosity.scene` v1 — "Curiosidade pt-BR com palavra-soco" (docs/motor-animacao.md
- * §8.3, item 5; references desmontandoomundo, explicando3d): `punch` caption
+ * `curiosity.scene` v1 — "Curiosidade pt-BR com palavra-soco" (docs/index.html#animacao-catalogo,
+ * template 5; references desmontandoomundo, explicando3d): `punch` caption
  * at ~72%, optional TitleBand (dark band, yellow uppercase text, ~12%),
  * leader-line and chip labels, red arrows, SpeedBadge, the "COMENTA X" CTA and
  * the @handle watermark over a B-roll (an image with Ken Burns, or video

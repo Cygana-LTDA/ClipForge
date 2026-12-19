@@ -42,7 +42,7 @@ const payload = (fields: Record<string, PropSchema>, label: string, description?
 });
 
 /**
- * `dev-board.scene` v1 — "Lousa dev" (docs/motor-animacao.md §8.3, item 3): a
+ * `dev-board.scene` v1 — "Lousa dev" (docs/index.html#animacao-catalogo, template 3): a
  * black board in handwriting (Caveat), a small orange label (~14%), a title
  * typed word by word (17–23%) with a dashed underline, and a diagram canvas
  * (25–80%) that builds up over a long take, with no cuts, from a list of

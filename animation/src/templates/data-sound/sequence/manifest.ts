@@ -3,7 +3,7 @@ import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIE
 
 /**
  * `data-sound.sequence` v1: the whole DataSound structure in one scene
- * (docs/motor-animacao.md 8.4: 24–25 s, 5–7 metrics of ~3.3–4 s, no intro),
+ * (docs/index.html#animacao-catalogo: 24–25 s, 5–7 metrics of ~3.3–4 s, no intro),
  * with `durationRule: perItem` over `metrics`. The scene is split evenly
  * among the metrics; each metric is drawn exactly like `data-sound.metric`
  * and the pagination dots are automatic.

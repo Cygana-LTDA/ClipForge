@@ -3,7 +3,7 @@
  * the clipped box with its dim layer, a picture drawn with `object-fit`, the
  * pre-extracted video frame and the B-roll that picks between them.
  *
- * Determinism notes (docs/motor-animacao.md §6.5):
+ * Determinism notes (docs/index.html#animacao-pacote):
  * - nothing here keeps state; the picture, the zoom and the video frame are
  *   functions of the frame the host passes in;
  * - a video frame is a plain <img> whose element is RECREATED for every frame

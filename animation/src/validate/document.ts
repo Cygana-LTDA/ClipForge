@@ -75,7 +75,7 @@ export const MIN_POINTS = 2;
 export const MAX_POINTS = 2000;
 export const MAX_WORDS_PER_SECOND = 10;
 /**
- * "Narração não cabe na cena" (docs/motor-animacao.md 6.10): a narration word
+ * "Narração não cabe na cena" (docs/index.html#animacao-lint): a narration word
  * may cross an interior cut by at most this many frames on its shorter side.
  * Whisper word edges are approximate and floor/ceil make neighbouring words
  * share a frame, so a word that only grazes a cut is not a split; the caption

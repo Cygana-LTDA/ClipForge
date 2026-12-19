@@ -3,7 +3,7 @@ using ClipForge.Api.Services;
 
 namespace ClipForge.Api.Tests;
 
-/// <summary>The animation render takes every HeavyWorkGate slot while the speech reservation keeps priority (docs/motor-animacao.md §6.7).</summary>
+/// <summary>The animation render takes every HeavyWorkGate slot while the speech reservation keeps priority (docs/index.html#animacao-backend).</summary>
 public sealed class AnimationHeavyWorkGateTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(1);

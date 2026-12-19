@@ -6,8 +6,7 @@ export const MIN_FRAMES_PER_FACT = 120;
 export const MAX_FRAMES_PER_FACT = 240;
 
 /**
- * `story.rapid-facts` v1 — Fatos em sequência rápida (docs/motor-animacao.md
- * §8.3): a block every 5–7 s, each with a "FATO i/n" chip, the fact and its
+ * `story.rapid-facts` v1 — Fatos em sequência rápida (docs/index.html#animacao-catalogo): a block every 5–7 s, each with a "FATO i/n" chip, the fact and its
  * own image (Ken Burns) or the shared B-roll. One scene with `durationRule:
  * perItem` over `facts`, split evenly among them (a hard cut between blocks).
  */

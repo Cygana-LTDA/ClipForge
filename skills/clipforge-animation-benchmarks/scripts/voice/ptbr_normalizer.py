@@ -1,6 +1,6 @@
 """Brazilian Portuguese text normalization for TTS input and WER scoring.
 
-The animation engine plan (docs/motor-animacao.md, section 9) requires numbers,
+The animation engine documentation (docs/index.html#animacao-voz) requires numbers,
 dates, R$, acronyms, ordinals and times to be expanded *before* synthesis:
 the model must never guess how to read "1.299,90" or "14h30". This module is
 pure Python so the benchmark tests run in the project venv without num2words;

@@ -54,7 +54,7 @@ export function hookBrightness(frame: number, showFrames: number, dimFrames: num
  * `#RRGGBB` darkened toward black by `factor` (1 = unchanged, 0 = black), as an OPAQUE color. The hook "dims" by
  * darkening its colors, never by alpha or `opacity`: translucent text (a group `opacity`, or `rgba` colors) in the
  * same page made the antialiasing of the caption's translucent text-shadow differ with the previous frame drawn
- * (seek order) in chrome-headless-shell, breaking the double-render determinism of docs/motor-animacao.md §6.5.
+ * (seek order) in chrome-headless-shell, breaking the double-render determinism of docs/index.html#animacao-pacote.
  */
 export function shade(hex: string, factor: number): string {
   const value = hex.replace('#', '');

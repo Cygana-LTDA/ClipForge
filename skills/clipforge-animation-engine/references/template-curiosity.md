@@ -1,6 +1,6 @@
 # Template "Curiosidade pt-BR" (`curiosity.scene` v1)
 
-Quinta peça (`docs/motor-animacao.md` §8.3, item 5; referências
+Quinta peça (`docs/index.html#animacao-catalogo`, template 5; referências
 desmontandoomundo e explicando3d). Código em `animation/src/templates/curiosity/`.
 Personagens 3D estão fora do escopo: o visual é a imagem com Ken Burns (ou o
 vídeo) mais anotações.

@@ -29,7 +29,7 @@ export const TERMINAL_FIELDS = {
 } satisfies Record<string, PropSchema>;
 
 /**
- * `ui.terminal` v1 (Terminal, docs/motor-animacao.md 8.3): a terminal window
+ * `ui.terminal` v1 (Terminal, docs/index.html#animacao-catalogo): a terminal window
  * with the three macOS traffic-light buttons, a title and lines typed one
  * after another in JetBrains Mono. The window has its final size from the
  * first frame (it never grows); commands type character by character and

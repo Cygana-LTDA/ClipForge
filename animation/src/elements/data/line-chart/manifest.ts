@@ -5,7 +5,7 @@ import { CURVE_VALUES, LOCALE_VALUES, NOTATION_VALUES, X_FORMAT_VALUES, Y_SCALE_
  * `data.line-chart` v1: a data series drawn left to right with linear time on
  * x, a glowing head, a Y axis that is fixed for the whole series (`yScale`
  * `fixed`, default) or rescales to the visible peak (`rescale`), the scale at
- * the top-left and year ticks under the plot (docs/motor-animacao.md 8.2 and 8.4).
+ * the top-left and year ticks under the plot (docs/index.html#animacao-catalogo, DataSound).
  * The line reaches the right edge `holdFrames` frames before the layer ends.
  * Plot defaults are the DataSound reference zones (chart 27–77% of 1920).
  */

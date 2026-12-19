@@ -10,7 +10,7 @@ export const FRAME_WIDTH = 1080;
 export const FRAME_HEIGHT = 1920;
 export const FRAME_RECT: Rect = { left: 0, top: 0, right: FRAME_WIDTH, bottom: FRAME_HEIGHT };
 
-/** Margins in layout pixels (docs/motor-animacao.md 6.10). */
+/** Margins in layout pixels (docs/index.html#animacao-lint). */
 export interface Margins {
   top: number;
   bottom: number;
@@ -27,7 +27,7 @@ export interface Margins {
 export const MINIMUM_MARGINS: Margins = { top: 120, bottom: 340, left: 48, right: 130 };
 /**
  * Conservative area (warning) for `critical` text, organic Reels/TikTok/Shorts
- * (user decision of 15/12/2026, docs/motor-animacao.md §6.10): top 200 and
+ * (user decision of 15/12/2026, docs/index.html#animacao-lint): top 200 and
  * bottom 540 (y ≤ 1380). The previous values (top 290, bottom 680, y ≤ 1240)
  * were the Meta/Shorts AD zone, which flagged almost every organic piece.
  * Sides unchanged: left 70, right 200 (x ≤ 880, the measured Reels button

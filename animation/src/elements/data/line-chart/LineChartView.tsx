@@ -31,7 +31,7 @@ export const CHART_INK = {
   scaleLabel: '#9C9C9C',
 } as const;
 
-/** Minimum safe margins for text (docs/motor-animacao.md 6.10). */
+/** Minimum safe margins for text (docs/index.html#animacao-lint). */
 const TEXT_LEFT = 48;
 const TEXT_RIGHT = 1080 - 130;
 

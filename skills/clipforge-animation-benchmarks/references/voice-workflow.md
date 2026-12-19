@@ -1,6 +1,6 @@
 # Voice benchmark workflow (F0)
 
-How to rerun the F0 voice measurements of `docs/motor-animacao.md` section 9,
+How to rerun the F0 voice measurements of `docs/index.html#animacao-voz`,
 re-run only the clone voices with a new reference, build the blind listening
 panel and aggregate the listeners' scores. Results of the first run are in
 [voice-results.md](voice-results.md).

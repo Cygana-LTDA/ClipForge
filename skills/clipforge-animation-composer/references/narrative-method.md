@@ -41,7 +41,7 @@ Regras de amarração:
 
 ## 2. Evidências que sustentam o método
 
-Do plano do motor (`docs/motor-animacao.md` §7) e do guia do kit; trate como
+Da documentação do motor (`docs/index.html#animacao-convencoes`) e do guia do kit; trate como
 indicação, não como lei:
 
 - texto no primeiro quadro em 20 de 22 Shorts e 22 de 23 Reels analisados;

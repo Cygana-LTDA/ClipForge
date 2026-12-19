@@ -2,7 +2,7 @@ import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
 import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
 
 /**
- * `story.hook-reveal` v1 — Gancho → Revelação (docs/motor-animacao.md §8.3):
+ * `story.hook-reveal` v1 — Gancho → Revelação (docs/index.html#animacao-catalogo):
  * a statement that sets up the question stays on screen and, at `revealAt`,
  * gives way to the answer with the keyword highlighted. One scene is the
  * whole beat; the narration says the hook, a beat, then the reveal.

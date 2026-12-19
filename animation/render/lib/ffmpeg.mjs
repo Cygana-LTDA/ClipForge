@@ -2,7 +2,7 @@
 // spawns a process (encode.mjs does).
 //
 // Profiles: docs/index.html#animacao-render-input (profile table) and
-// docs/motor-animacao.md §6.11 + §11 (F0: h264_amf for draft AND delivery,
+// docs/index.html#animacao-render-input (profiles) + #animacao-renderer (F0: h264_amf for draft AND delivery,
 // libx264 as the fallback and the path without an AMD GPU).
 
 export const FPS = 30;

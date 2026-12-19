@@ -5,7 +5,7 @@ export const REVEAL_MODES = ['fill', 'draw'] as const;
 export type RevealMode = (typeof REVEAL_MODES)[number];
 
 /**
- * `map.reveal` v1 (docs/motor-animacao.md §8.2, MapReveal): world or region
+ * `map.reveal` v1 (docs/index.html#animacao-catalogo, MapReveal): world or region
  * map (Natural Earth 110m) with a projection fixed for the whole layer, and
  * highlighted countries by ISO alpha-2 that come in one after the other:
  * `fill` fades the color in, `draw` strokes the outline (stroke-dashoffset)

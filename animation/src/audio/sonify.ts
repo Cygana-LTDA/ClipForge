@@ -1,5 +1,5 @@
 /**
- * Sonify score (docs/motor-animacao.md §6.9 and §8.4): for each DataSound
+ * Sonify score (docs/index.html#animacao-audio and #animacao-catalogo, DataSound): for each DataSound
  * metric, the value at the line head at every frame, normalized to [0, 1] with
  * the chart's own math (same chartFrameState, hold frames and metric slots as
  * MetricView). The API (C# AnimationSonify) turns the same levels into a tone;

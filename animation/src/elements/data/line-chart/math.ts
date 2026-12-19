@@ -1,5 +1,5 @@
 /**
- * Pure math of the DataLineChart (docs/motor-animacao.md 8.2 and 8.4): where
+ * Pure math of the DataLineChart (docs/index.html#animacao-catalogo, DataSound): where
  * the head is at a frame, what part of the series is drawn, and the Y scale
  * that rescales so the peaks reach the top. No React, no DOM: tested in Node.
  *

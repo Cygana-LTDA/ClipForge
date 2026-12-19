@@ -3,7 +3,7 @@
  * Pure map geometry (no React, no DOM): projections fitted to a pixel box,
  * SVG paths, projected rings, bounds and point-in-polygon. Everything here is
  * a function of props only, never of the frame: the projection is FIXED for
- * the whole element (docs/motor-animacao.md §8.2 "Mapas"), so a reveal or a
+ * the whole element (docs/index.html#animacao-catalogo "Mapas"), so a reveal or a
  * morph only changes colors, opacities and clips, never where a border is.
  *
  * Determinism: d3-geo is plain floating-point math (no clock, no randomness,

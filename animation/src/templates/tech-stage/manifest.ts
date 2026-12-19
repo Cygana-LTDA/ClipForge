@@ -5,8 +5,8 @@ import { MASCOT_CORNERS, MASCOT_POSES_FIELD, type MascotCorner, type MascotPoseC
 import { SPEC_TABLE_FIELDS, type SpecTableFieldProps } from '../../elements/ui/spec-table/manifest.ts';
 
 /**
- * `tech-stage.scene` v1 — "Palco preto tech" (docs/motor-animacao.md §8.3,
- * item 2): black stage, `progressive` caption at the top (~19%) with a
+ * `tech-stage.scene` v1 — "Palco preto tech" (docs/index.html#animacao-catalogo,
+ * template 2): black stage, `progressive` caption at the top (~19%) with a
  * SelectionBox on the keywords, a central stage (25–70%) with one or two
  * device mockups labeled side by side (leader lines or chips) or a spec table
  * with the winner column and crown, a gray source line (~75%) and a reacting

@@ -5,7 +5,7 @@
 //
 // The browser lives outside OneDrive (sync would churn on ~200 MB of DLLs) and is
 // never committed: Google's redistribution terms for the binary are unclear
-// (docs/motor-animacao.md §6.6). The archive is kept until its SHA-256 is recorded,
+// (docs/index.html#animacao-renderer). The archive is kept until its SHA-256 is recorded,
 // then @puppeteer/browsers unpacks it from the same file, so the hash describes
 // exactly what was unpacked.
 import { createHash } from 'node:crypto';

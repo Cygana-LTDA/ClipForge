@@ -12,8 +12,8 @@ Its WAV hash is part of every clone voice's configHash, so replacing the
 reference makes only the clone voices regenerate on the next run. A previous
 reference.json is kept as reference-<hash>.json for the record.
 
-Consent: clone only a voice whose owner agreed, as section 9 of
-docs/motor-animacao.md requires. Clone outputs stay in the private artifacts
+Consent: clone only a voice whose owner agreed, as
+docs/index.html#animacao-voz requires. Clone outputs stay in the private artifacts
 folder.
 """
 

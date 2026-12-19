@@ -21,7 +21,7 @@ export const ICON_CONTENT_FIELDS = {
  * database, cloud, laptop, browser, lock, gear, code, user, cpu, folder, file,
  * key, bug, globe) drawn stroke by stroke, with an optional handwritten
  * label. Not in the original P2 list: the dev board needs "icons drawn by
- * stroke" (docs/motor-animacao.md 8.3), and `data.ghost-icon` is a faint,
+ * stroke" (docs/index.html#animacao-catalogo), and `data.ghost-icon` is a faint,
  * non-drawing backdrop with a different icon set.
  */
 export const iconDrawEntry = defineEntry({

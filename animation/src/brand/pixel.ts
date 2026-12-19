@@ -23,8 +23,8 @@ export const pixel: Brand = {
     lightGray: '#DDDDDD', // Cinza Claro
     // Functional "system error / blue screen" color of the kit, never a brand color.
     problem: '#0078D7',
-    // Saturated data palette of the DataSound template (docs/motor-animacao.md
-    // 8.4): one color per metric, all readable on black. Data colors are not
+    // Saturated data palette of the DataSound template (docs/index.html#animacao-catalogo,
+    // DataSound): one color per metric, all readable on black. Data colors are not
     // brand colors; they live here so documents can reference them as tokens.
     // Changing a value changes the frames of existing revisions.
     'data.cyan': '#00E5FF',
@@ -55,7 +55,7 @@ export const pixel: Brand = {
       style: 'normal',
       license: 'SIL Open Font License 1.1',
     },
-    // Extra tokens of the F5 library (docs/motor-animacao.md 8.3). They sit AFTER
+    // Extra tokens of the F5 library (docs/index.html#animacao-catalogo). They sit AFTER
     // display/body on purpose: the API takes `Fonts.FirstOrDefault()` of the brand
     // for the contact-sheet labels, which must stay Exo 2. Files live in
     // animation/fonts/<family>/ with the OFL.txt beside them; download source,

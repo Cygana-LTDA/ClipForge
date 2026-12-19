@@ -5,7 +5,7 @@ import { KEN_BURNS_FIELDS, MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type KenBurnsFi
  * `media.ken-burns` v1 (KenBurns): zoom and pan over an image for the whole
  * layer. Progress is the layer frame over its length, so the move always ends
  * with the layer; the focus is clamped so the box never shows the background.
- * It is a pure function of the frame (docs/motor-animacao.md §6.5).
+ * It is a pure function of the frame (docs/index.html#animacao-pacote).
  */
 export const kenBurnsEntry = defineEntry({
   id: 'media.ken-burns',

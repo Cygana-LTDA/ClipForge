@@ -22,7 +22,7 @@ export interface SvgPath {
  * antialiases the static strokes cut by that rect's edges slightly
  * differently from a full raster, so the pixels of frame N depend on the frame
  * drawn before it. That breaks the golden double-render check (both seek
- * orders must give the same hash, docs/motor-animacao.md 6.5). Fill opacity 0
+ * orders must give the same hash, docs/index.html#animacao-pacote). Fill opacity 0
  * paints nothing.
  */
 function FrameGuardRect() {

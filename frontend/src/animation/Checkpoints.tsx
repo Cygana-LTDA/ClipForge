@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 /**
- * Approval checkpoints of docs/motor-animacao.md §6.8 (roteiro, voz, primeiro
+ * Approval checkpoints of docs/index.html#animacao-studio (roteiro, voz, primeiro
  * corte, final). The API has no approval route yet, so these are LOCAL markers
  * kept in this browser's localStorage, per project, with the revision they
  * refer to. They are a review aid: they do not gate renders and approving a

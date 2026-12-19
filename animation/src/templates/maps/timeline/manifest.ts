@@ -2,13 +2,13 @@ import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import { BORDER_COLOR, colorProp, FOCUS_PROP, LAND_COLOR, projectionProp, type ProjectionKind } from '../../../elements/map/shared-props.ts';
 import { TERRITORY_CODES_FIELD } from '../../../elements/map/territory-morph/manifest.ts';
 
-/** Frames per keyframe: 1.5–3 s at 30 fps (docs/motor-animacao.md §8.3 item 6). */
+/** Frames per keyframe: 1.5–3 s at 30 fps (docs/index.html#animacao-catalogo, template 6). */
 export const TIMELINE_MIN_FRAMES = 45;
 export const TIMELINE_MAX_FRAMES = 90;
 
 /**
- * `maps.timeline` v1 — territory timeline (docs/motor-animacao.md §8.3 item
- * 6): a big bold italic year in the upper third, a map whose territory
+ * `maps.timeline` v1 — territory timeline (docs/index.html#animacao-catalogo,
+ * template 6): a big bold italic year in the upper third, a map whose territory
  * changes every 1.5–3 s (map.territory-morph: unions of today's countries,
  * cross-fade between keyframes) and the source line, which is required: the
  * keyframes are facts and must cite where they come from.

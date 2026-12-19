@@ -2,7 +2,7 @@
  * Numbers of maps.compare (pure). The multiplier N of "A = B × N" is computed
  * from the two sourced data series (last point of each), never typed in the
  * document: the template only shows numbers that come from `data[]` with a
- * `source` (docs/motor-animacao.md §8.3 item 6, data with sources).
+ * `source` (docs/index.html#animacao-catalogo, template 6, data with sources).
  */
 
 import type { DataSource, ResolvedDataSeries } from '../../../composition/types.ts';

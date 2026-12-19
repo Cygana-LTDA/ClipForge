@@ -1,6 +1,6 @@
 /**
- * Fields common to the story.* scene structures (docs/motor-animacao.md
- * §8.3, "estruturas de cena"). Each structure is its own small template so
+ * Fields common to the story.* scene structures (docs/index.html#animacao-catalogo,
+ * "estruturas de cena"). Each structure is its own small template so
  * its required props are validated; they all share an optional B-roll, an
  * optional narration caption (off by default) and a background.
  */

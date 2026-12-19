@@ -24,7 +24,7 @@ import ptbr_normalizer
 HERE = Path(__file__).resolve().parent
 SCHEMA = "clipforge.animation-f0.voice-corpus"
 LANGUAGES = ("pt-BR", "en")
-# Section 9 of docs/motor-animacao.md fixes the per-language composition.
+# docs/index.html#animacao-voz fixes the per-language composition.
 CATEGORY_COUNTS = {"narrative": 10, "emotion": 5, "numbers": 5, "long": 5, "hook": 5}
 HOOK_WORDS = (3, 8)
 LONG_MIN_WORDS = 30

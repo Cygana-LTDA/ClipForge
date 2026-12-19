@@ -5,7 +5,7 @@ no manifesto (`npm run build:manifest`) com versão 1 e aceitam só 1080 × 1920
 As props abaixo já mostram o default; prop sem default e não obrigatória fica
 ausente. Coordenadas em px do quadro 1080 × 1920. Contrato de props e de
 validação: `docs/index.html#animacao-manifesto`; regras de determinismo:
-`docs/motor-animacao.md` §6.5; catálogo e prioridades: §8.2.
+`docs/index.html#animacao-pacote`; catálogo: `docs/index.html#animacao-catalogo`.
 
 Código em `animation/src/elements/`. Lógica pura (testada em Node, sem React):
 `data/format.ts`, `data/line-chart/math.ts`, `data/line-chart/state.ts`,

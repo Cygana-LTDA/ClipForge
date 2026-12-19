@@ -1,6 +1,6 @@
 // Video assets as pre-extracted frames (F5, `media.video` and the video B-roll of the templates).
 //
-// The runtime never decodes video in Chromium (docs/motor-animacao.md §3): before the first seek the renderer
+// The runtime never decodes video in Chromium (docs/index.html#animacao-principios): before the first seek the renderer
 // extracts, with FFmpeg, exactly the 30 fps frames the composition can show and hands the runtime a URL template per
 // video asset (`boot.assets[id].frames`, src/runtime/contract.ts BootVideoFrames). The element then only shows the
 // image of the current frame, so the capture of a frame never depends on a decoder's state or on timing.

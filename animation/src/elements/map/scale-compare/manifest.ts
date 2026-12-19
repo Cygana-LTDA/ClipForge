@@ -2,7 +2,7 @@ import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import { boxProps, COUNTRY_CODE, STAGE_BOX, type MapBoxProps } from '../shared-props.ts';
 
 /**
- * `data.scale-compare` v1 (docs/motor-animacao.md §8.2, ScaleCompare): 2–5
+ * `data.scale-compare` v1 (docs/index.html#animacao-catalogo, ScaleCompare): 2–5
  * countries at the same scale (each in an equal-area projection centered on
  * itself), side by side from the smallest to the largest; the camera starts
  * on the smallest and pulls back until all fit. Sizes come from the atlas

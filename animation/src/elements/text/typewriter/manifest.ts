@@ -21,7 +21,7 @@ export const TYPEWRITER_FIELDS = {
 } satisfies Record<string, PropSchema>;
 
 /**
- * `text.typewriter` v1 (Typewriter, docs/motor-animacao.md 8.2): text that
+ * `text.typewriter` v1 (Typewriter, docs/index.html#animacao-catalogo): text that
  * appears word by word, with an optional blinking caret and a dashed underline
  * that draws itself. Nothing runs on a timer: the number of words shown is a
  * function of the frame (typewriter.ts). The whole text is always laid out

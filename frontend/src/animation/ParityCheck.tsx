@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { animationApi, errorText, isAbort } from './animationApi'
 
 /**
- * Parity check (docs/motor-animacao.md §4): the backend renders the PNG of a
+ * Parity check (docs/index.html#animacao-principios): the backend renders the PNG of a
  * frame with the real renderer (headless-shell, same bundle) and the Studio
  * shows it next to, or over, the Player at the same frame.
  *

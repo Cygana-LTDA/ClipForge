@@ -3,8 +3,8 @@
 Status: objective measurements complete (11/12/2026); human listening scores
 pending.
 
-Objective measurements of the section 9 voice test plan of
-`docs/motor-animacao.md`, run on 10–11/12/2026. Human listening scores are
+Objective measurements of the voice test plan of
+`docs/index.html#animacao-voz`, run on 10–11/12/2026. Human listening scores are
 **pending** until at least three listeners per language score the blind
 panel. How to rerun everything: [voice-workflow.md](voice-workflow.md).
 

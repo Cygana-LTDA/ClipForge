@@ -1,4 +1,4 @@
-// F0 render benchmarks for the ClipForge animation engine (docs/motor-animacao.md §10).
+// F0 render benchmarks for the ClipForge animation engine (docs/index.html#animacao-renderer).
 //
 //   node bench.mjs <command> [--apply] [options]
 //

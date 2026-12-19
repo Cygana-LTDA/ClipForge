@@ -93,7 +93,7 @@ export const lotusGuide: BrandGuideSource = {
     'animation/src/brand/lotus.ts',
     'animation/src/brand/pixel.ts',
     'skills/clipforge-vertical-ad/brands/pixel/brand.json',
-    'docs/motor-animacao.md',
+    'docs/index.html',
     'skills/clipforge-animation-engine/references/captions.md',
     'skills/clipforge-animation-engine/references/template-flow-handoff.md',
   ],

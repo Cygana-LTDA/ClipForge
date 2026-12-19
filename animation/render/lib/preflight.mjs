@@ -10,7 +10,7 @@ import path from 'node:path';
 import { RenderError } from './errors.mjs';
 import { isInsideAny } from './paths.mjs';
 
-// Pinned browser build (F0 decision, docs/motor-animacao.md §11). A different
+// Pinned browser build (F0 decision, docs/index.html#animacao-renderer). A different
 // build invalidates the capture timings, the GPU findings and the frame hashes.
 export const PINNED_BROWSER_VERSION = '159.0.8154.59';
 

@@ -1,6 +1,6 @@
 # Template "Lousa dev" (`dev-board.scene` v1)
 
-Terceira peça do motor (`docs/motor-animacao.md` §8.3, item 3; referências
+Terceira peça do motor (`docs/index.html#animacao-catalogo`, template 3; referências
 kodekloud). Uma lousa preta manuscrita em que um diagrama se constrói por
 traço, numa tomada longa (2 a 3 minutos, sem cortes), a partir de uma lista de
 passos com tempo. Código em `animation/src/templates/dev-board/`; os elementos

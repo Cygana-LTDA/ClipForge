@@ -1,4 +1,4 @@
-"""Opt-in end-to-end narration test on the real GPU (F4 of docs/motor-animacao.md).
+"""Opt-in end-to-end narration test on the real GPU (docs/index.html#animacao-voz).
 
 Skipped unless CLIPFORGE_NARRATION_GPU_E2E=1. It renders, through the same
 narrate.py commands the API sends:

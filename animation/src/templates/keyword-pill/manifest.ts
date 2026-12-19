@@ -2,8 +2,8 @@ import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
 import { BACKGROUND_FIELD, BROLL_FIELD, captionField, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
- * `keyword-pill.scene` v1 — "Pill na palavra-chave" (docs/motor-animacao.md
- * §8.3, item 4; reference charles.zhengg): a hook title at ~17–25% of the
+ * `keyword-pill.scene` v1 — "Pill na palavra-chave" (docs/index.html#animacao-catalogo,
+ * template 4; reference charles.zhengg): a hook title at ~17–25% of the
  * height with a colored pill on the keyword, shown for 2–3 s and then dimmed
  * over the B-roll; a `pill` caption at 70–75%; the B-roll (image with Ken
  * Burns, or video frames pre-extracted by FFmpeg) behind everything.

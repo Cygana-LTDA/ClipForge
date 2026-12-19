@@ -1,7 +1,7 @@
 /**
  * Zones of the DataSound frame, in 1080 × 1920 px.
  *
- * `reference` follows docs/motor-animacao.md 8.4 (measured on the viral
+ * `reference` follows docs/index.html#animacao-catalogo (measured on the viral
  * references): pill ~10%, metric title ~18%, dots ~22%, chart 27–77%, x axis
  * ~77%, year ~85%, value ~88%, source 90–95%.
  *

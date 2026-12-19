@@ -1,5 +1,5 @@
 // F5 "Mapas": pure geometry, timing and data of the map elements and the
-// maps.* templates (docs/motor-animacao.md §8.2 and §8.3 item 6).
+// maps.* templates (docs/index.html#animacao-catalogo, template 6).
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

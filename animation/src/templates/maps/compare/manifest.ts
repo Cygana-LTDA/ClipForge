@@ -5,12 +5,12 @@ import { LOCALE_VALUES, type NumberLocale } from '../../../elements/data/shared-
 export const COMPARE_ICONS = ['flag', 'shape'] as const;
 export type CompareIcon = (typeof COMPARE_ICONS)[number];
 
-/** Frames per comparison: 3–5 s at 30 fps (docs/motor-animacao.md §8.3 item 6). */
+/** Frames per comparison: 3–5 s at 30 fps (docs/index.html#animacao-catalogo, template 6). */
 export const COMPARE_MIN_FRAMES = 90;
 export const COMPARE_MAX_FRAMES = 150;
 
 /**
- * `maps.compare` v1 — "A = B × N" (docs/motor-animacao.md §8.3 item 6):
+ * `maps.compare` v1 — "A = B × N" (docs/index.html#animacao-catalogo, template 6):
  * header with the flag equation at ~8% of the height, the territory of A
  * (fixed equal-area projection) filled by a SpriteSwarm of B (flags or
  * silhouettes), and the source line. One scene holds 1–8 comparisons, each

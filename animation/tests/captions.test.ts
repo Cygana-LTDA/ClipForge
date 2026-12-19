@@ -1,4 +1,4 @@
-// F4 (docs/motor-animacao.md §8.1–8.3): caption chunking, the tech elements'
+// F4 (docs/index.html#animacao-legendas and #animacao-catalogo): caption chunking, the tech elements'
 // pure logic, the tech-stage template and the narration-fit rule, plus static
 // renders of the two narrated examples through the bare <Composition>.
 import { before, describe, test } from 'node:test';

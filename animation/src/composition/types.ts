@@ -117,7 +117,7 @@ export type SonifyWaveform = (typeof SONIFY_WAVEFORMS)[number];
 
 /**
  * audio.sonify of a v2 document, only when enabled, with defaults applied.
- * The pitch mapping is inferred (docs/motor-animacao.md §8.4), hence explicit.
+ * The pitch mapping is inferred (docs/index.html#animacao-catalogo), hence explicit.
  */
 export interface ResolvedSonify {
   mode: (typeof SONIFY_MODES)[number];

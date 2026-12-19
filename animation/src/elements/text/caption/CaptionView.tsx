@@ -57,7 +57,7 @@ const PUNCH_SHADOW = [
 
 // Hard (unblurred) shadow: a blurred text-shadow came out different depending on the
 // previous frame drawn (seek order) in chrome-headless-shell, breaking the double-render
-// determinism of docs/motor-animacao.md 6.5. Keep text shadows at blur 0.
+// determinism of docs/index.html#animacao-pacote. Keep text shadows at blur 0.
 const SOFT_SHADOW = '0 4px 0 rgba(0,0,0,0.7)';
 
 /** Entrance of a chunk at `t` frames after it appears (pure, exported for tests). */

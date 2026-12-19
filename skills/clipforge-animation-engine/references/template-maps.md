@@ -1,6 +1,6 @@
 # Templates "Mapas" (`maps.compare` v1 e `maps.timeline` v1)
 
-Template 6 da prioridade 1 (`docs/motor-animacao.md` §8.3). Código em
+Template 6 da prioridade 1 (`docs/index.html#animacao-catalogo`). Código em
 `animation/src/templates/maps/`; os elementos e as regras de país, projeção e
 bandeira estão em [`elements-map.md`](elements-map.md).
 

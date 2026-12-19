@@ -7,7 +7,7 @@ import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animatio
  * Studio Player: draws the resolved composition with the SAME <Composition>
  * and component registry the renderer bundles (animation/src).
  *
- * Determinism (docs/motor-animacao.md §4 and §6.5): the composition only ever
+ * Determinism (docs/index.html#animacao-principios and #animacao-pacote): the composition only ever
  * receives a frame number. Browser time is used here, in the host, to advance
  * that number while playing; templates and elements never see a clock, so the
  * frame shown for N is the frame the renderer captures for N.
@@ -16,7 +16,7 @@ import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animatio
 export const STAGE_WIDTH = 1080
 export const STAGE_HEIGHT = 1920
 
-// Safe areas of docs/motor-animacao.md §6.10, in 1080 × 1920 units, imported from the lint
+// Safe areas of docs/index.html#animacao-lint, in 1080 × 1920 units, imported from the lint
 // (animation/src/lint/math.ts) so the guides always show the zones the lint judges.
 const MINIMUM = MINIMUM_MARGINS
 const CONSERVATIVE = CONSERVATIVE_MARGINS

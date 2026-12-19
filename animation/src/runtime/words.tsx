@@ -1,7 +1,7 @@
 /**
  * Narration words of the composition (`composition.words`), for captions.
  *
- * Temporal authority (AGENTS.md, docs/motor-animacao.md §4): the frames come
+ * Temporal authority (AGENTS.md, docs/index.html#animacao-principios): the frames come
  * from the transcript revision of the narration audio, resolved by the
  * validator (startFrame = floor of the start, endFrame = max(ceil of the end,
  * startFrame + 1)). Components never take timestamps from props or files;

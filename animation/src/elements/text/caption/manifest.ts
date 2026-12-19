@@ -50,7 +50,7 @@ export const CAPTION_FIELDS = {
 
 /**
  * `text.caption` v1: ONE caption component synced to the narration words of
- * the composition (docs/motor-animacao.md §8.1), with the modes `punch`,
+ * the composition (docs/index.html#animacao-legendas), with the modes `punch`,
  * `progressive`, `pill` and `minimal`. `fromWords`: as a layer it requires
  * `audio.narration` (a caption without narration is a validation error).
  */

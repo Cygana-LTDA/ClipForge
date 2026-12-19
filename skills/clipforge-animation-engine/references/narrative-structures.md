@@ -1,6 +1,6 @@
 # Estruturas de cena narrativa (`story.*` v1)
 
-`docs/motor-animacao.md` §8.3 ("estruturas de cena"). São quatro templates
+`docs/index.html#animacao-catalogo` ("estruturas de cena"). São quatro templates
 pequenos, cada um com as props obrigatórias da sua estrutura, mais um B-roll
 opcional, legenda opcional e fundo. Código em `animation/src/templates/story/`.
 

@@ -2,7 +2,7 @@ import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
 import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
 
 /**
- * `story.myth-truth` v1 — Mito × Verdade (docs/motor-animacao.md §8.3): the
+ * `story.myth-truth` v1 — Mito × Verdade (docs/index.html#animacao-catalogo): the
  * claim under a "MITO OU VERDADE?" chip and, at `stampAt`, a stamp that slams
  * onto it, red "FALSO" or green "VERDADE", followed by the explanation. One
  * scene per claim.

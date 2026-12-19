@@ -61,7 +61,7 @@ internal sealed partial class AnimationDocumentValidation
     internal const int NarrationCutToleranceFrames = 3;
 
     /// <summary>
-    /// "Narração não cabe na cena" (docs/motor-animacao.md 6.10, blocking): an interior cut (the
+    /// "Narração não cabe na cena" (docs/index.html#animacao-lint, blocking): an interior cut (the
     /// end of every scene but the last; the document end is words_after_end) must not land inside
     /// a word with more than <see cref="NarrationCutToleranceFrames"/> of it on each side. Runs
     /// only when every scene has a duration. One error per scene, for the first such word in

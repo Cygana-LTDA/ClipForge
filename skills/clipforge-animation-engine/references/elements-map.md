@@ -1,6 +1,6 @@
 # Elementos de mapa (`map.*`, `data.sprite-swarm`, `data.scale-compare`)
 
-Elementos P2 de dados da F5 (`docs/motor-animacao.md` §8.2: MapReveal,
+Elementos P2 de dados da F5 (`docs/index.html#animacao-catalogo`: MapReveal,
 FlagFill, TerritoryMorph, SpriteSwarm e ScaleCompare). Código em
 `animation/src/elements/map/`. Os templates que os usam estão em
 [`template-maps.md`](template-maps.md).

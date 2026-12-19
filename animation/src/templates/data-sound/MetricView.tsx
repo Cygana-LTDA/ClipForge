@@ -1,5 +1,5 @@
 /**
- * One DataSound metric (docs/motor-animacao.md 8.4), drawn from its own
+ * One DataSound metric (docs/index.html#animacao-catalogo), drawn from its own
  * frame. Shared by `data-sound.metric` (one scene per metric) and
  * `data-sound.sequence` (perItem, many metrics in one scene), so both give
  * the same pixels for the same metric and local frame.

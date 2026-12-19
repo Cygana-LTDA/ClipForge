@@ -65,7 +65,7 @@ export function SpecTableView({ columns, rows, highlight, winner, highlightAt, t
       {lit && winner && state.crown > 0 && (
         // The pop resizes the SVG instead of scaling it with a transform: a transformed SVG
         // was rasterized differently depending on the previous frame drawn (seek order),
-        // which breaks the double-render determinism (docs/motor-animacao.md 6.5).
+        // which breaks the double-render determinism (docs/index.html#animacao-pacote).
         <div style={{ position: 'absolute', left: lit.left + lit.width / 2 - (CROWN_WIDTH * state.crown) / 2, top: layout.headerTop - 18 - CROWN_WIDTH * 0.7 * state.crown }}>
           <Crown width={CROWN_WIDTH * state.crown} color={CROWN_COLOR} />
         </div>

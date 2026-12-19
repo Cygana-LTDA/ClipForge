@@ -13,7 +13,7 @@ export const TERRITORY_CODES_FIELD = {
 } as const;
 
 /**
- * `map.territory-morph` v1 (docs/motor-animacao.md §8.2, TerritoryMorph): a
+ * `map.territory-morph` v1 (docs/index.html#animacao-catalogo, TerritoryMorph): a
  * territory that changes per keyframe on a fixed map. Keyframes share the
  * layer duration equally (each 1.5–3 s in the references); between two
  * keyframes the countries that join fade in and the ones that leave fade out

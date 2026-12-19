@@ -6,7 +6,7 @@ export const SWARM_ICONS = ['flag', 'shape', 'dot', 'square'] as const;
 export type SwarmIcon = (typeof SWARM_ICONS)[number];
 
 /**
- * `data.sprite-swarm` v1 (docs/motor-animacao.md §8.2, SpriteSwarm): `count`
+ * `data.sprite-swarm` v1 (docs/index.html#animacao-catalogo, SpriteSwarm): `count`
  * copies of an icon filling an area — the territory of `region` (projected
  * like map.flag-fill with the same box and projection, so both line up) or
  * the whole box. Placement is a seeded hexagonal fill (geo/swarm.ts); the

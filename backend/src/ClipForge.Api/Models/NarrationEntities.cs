@@ -72,8 +72,8 @@ internal sealed class NarrationRevisionReview
 }
 
 /// <summary>
-/// Persisted command of a Whisper pass over a narration revision's master WAV (F4 "Tempo", docs/motor-animacao.md
-/// §6.9). The narration job creates it in the transaction that publishes the revision, so the transcription is queued
+/// Persisted command of a Whisper pass over a narration revision's master WAV (F4 "Tempo", docs/index.html#animacao-audio
+/// and #animacao-voz). The narration job creates it in the transaction that publishes the revision, so the transcription is queued
 /// exactly once per published revision and runs only after the TTS process exited.
 /// </summary>
 internal sealed class NarrationTranscriptionWork

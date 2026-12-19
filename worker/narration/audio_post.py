@@ -1,6 +1,6 @@
 """Deterministic audio post-processing for GPU (Qwen3-TTS, VoxCPM2) narration.
 
-docs/motor-animacao.md section 9 lists the humanization chain: high-pass at
+docs/index.html#animacao-voz lists the humanization chain: high-pass at
 about 80 Hz, a light de-esser, low room tone, an optional low real breath at
 paragraph cuts and a two-pass loudnorm. They run in two places:
 

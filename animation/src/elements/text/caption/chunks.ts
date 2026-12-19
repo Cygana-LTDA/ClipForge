@@ -8,7 +8,7 @@
  * the first frame of its first word. Only the moment a chunk LEAVES the screen
  * is decided here (hold after speech, min display), never when a word is said.
  *
- * Rules (docs/motor-animacao.md §7: a caption changes every 0.3–1 s; §8.1):
+ * Rules (docs/index.html#animacao-convencoes: a caption changes every 0.3–1 s; #animacao-legendas):
  * 1. Membership: a word belongs to the window (scene or layer) that holds its
  *    anchor frame, the middle of [startFrame, endFrame). A word crossing a cut
  *    by a few frames (Whisper ends overlap the next word by a frame; the
@@ -61,7 +61,7 @@ export interface ChunkRules {
   minGapFrames: number;
 }
 
-/** 0.3 s at 30 fps (docs/motor-animacao.md §7). */
+/** 0.3 s at 30 fps (docs/index.html#animacao-convencoes). */
 export const CAPTION_MIN_FRAMES = 9;
 /** Speech span ≤ 0.8 s + hold 0.2 s keeps a change within ~1 s. */
 export const CAPTION_MAX_SPAN_FRAMES = 24;

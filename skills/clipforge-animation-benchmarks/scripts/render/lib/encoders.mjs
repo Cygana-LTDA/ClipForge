@@ -1,7 +1,7 @@
 // FFmpeg argument builders for the encoder comparison (item 6) and the AMF
 // stability run (item 7). Pure: returns argument arrays, spawns nothing.
 //
-// Settings come from docs/motor-animacao.md §6.11. Frames from Chromium are
+// Settings come from docs/index.html#animacao-render-input. Frames from Chromium are
 // full-range sRGB/BT.601-ish RGB; they are converted once to limited-range
 // BT.709 yuv420p and tagged, so every encoder receives identical YUV (§6.6 "Cor").
 

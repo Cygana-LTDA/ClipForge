@@ -2,7 +2,7 @@
  * Pure helpers of the media elements (no React): Ken Burns zoom/pan as a
  * function of the frame and the frame of a pre-extracted video. Both are
  * closed-form in (frame, props), so any seek order draws the same pixels
- * (docs/motor-animacao.md §6.5).
+ * (docs/index.html#animacao-pacote).
  */
 
 import type { BootVideoFrames } from '../../runtime/contract.ts';

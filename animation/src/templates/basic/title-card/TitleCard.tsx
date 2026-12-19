@@ -6,7 +6,7 @@
  * settles with a spring; the accent bar grows with a cubic-bezier. Seeking any
  * frame directly gives the same pixels as playing up to it.
  *
- * Layout uses the conservative safe area of docs/motor-animacao.md 6.10
+ * Layout uses the conservative safe area of docs/index.html#animacao-lint
  * (top 290, bottom 680, left 70, right 200 px in 1080 × 1920), so the title
  * never sits under the platform UI.
  */

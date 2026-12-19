@@ -89,7 +89,7 @@ public sealed record AnimationEnvironmentReport(bool Ready, IReadOnlyList<Animat
 /// <remarks>
 /// The manifest is parsed once and parsed again only when its length or write time changes, so a rebuild of the
 /// package is picked up without restarting the API. File hashes are cached the same way. The GPU LUID is never cached:
-/// Windows assigns new LUIDs at every boot (F0 decision log, docs/motor-animacao.md §11).
+/// Windows assigns new LUIDs at every boot (F0 decision log, docs/index.html#animacao-renderer).
 /// </remarks>
 public sealed partial class AnimationTools
 {

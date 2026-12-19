@@ -33,7 +33,7 @@ public sealed record JobQueueOptions
 /// </summary>
 /// <remarks>
 /// An animation render (<see cref="JobKinds.AnimationRender"/>) runs five headless-shell workers plus FFmpeg and
-/// saturates the CPU, so it takes every slot (docs/motor-animacao.md §6.7): it never runs beside another render or a
+/// saturates the CPU, so it takes every slot (docs/index.html#animacao-backend): it never runs beside another render or a
 /// transcription. The speech reservation still wins: a waiting transcription blocks a new animation render and gets
 /// the first slot an animation releases. A waiting animation render is not overtaken by single-slot renders (they
 /// would otherwise keep one slot busy forever and starve it); the slot freed meanwhile stays empty until the other

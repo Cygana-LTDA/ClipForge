@@ -17,7 +17,7 @@ export const LINE_DRAW_FIELDS = {
 } satisfies Record<string, PropSchema>;
 
 /**
- * `diagram.line-draw` v1 (LineDraw, docs/motor-animacao.md 8.2): a polyline
+ * `diagram.line-draw` v1 (LineDraw, docs/index.html#animacao-catalogo): a polyline
  * that draws itself from its first point to its last, solid, dashed or dotted,
  * with an optional arrowhead that rides the tip. The progress is the geometry
  * of the frame (see diagram/path.ts), so it works with dashes and any seek

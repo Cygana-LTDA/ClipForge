@@ -5,7 +5,7 @@ export const FLAG_FILL_REVEALS = ['wipe', 'fade', 'none'] as const;
 export type FlagFillReveal = (typeof FLAG_FILL_REVEALS)[number];
 
 /**
- * `map.flag-fill` v1 (docs/motor-animacao.md §8.2, FlagFill): the shape of one
+ * `map.flag-fill` v1 (docs/index.html#animacao-catalogo, FlagFill): the shape of one
  * country filled with its flag (clip-path), fitted to the box on its mainland.
  * The flag covers the country's bounding box (`slice`), so its stripes keep
  * their proportions. `wipe` uncovers the flag left to right over the empty

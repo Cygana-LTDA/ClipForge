@@ -15,7 +15,7 @@ synthesize, peak, release), ported from the F0 benchmark (tts_worker.py):
 Kokoro stays on the CPU path of narrate.py. Another engine plugs in as one more
 adapter here plus its voice modes in gpu_supervisor.ENGINES.
 
-ROCm rules from F0 (docs/motor-animacao.md section 9): fp16 instead of bf16,
+ROCm rules from F0 (docs/index.html#animacao-voz): fp16 instead of bf16,
 SDPA or eager attention for Qwen (FlashAttention 2 does not exist on ROCm for
 Windows), cuDNN/MIOpen disabled, the RX pinned through HIP_VISIBLE_DEVICES and
 checked by device name so the integrated Radeon never receives the model. VRAM: F0

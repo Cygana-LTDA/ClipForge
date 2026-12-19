@@ -89,8 +89,8 @@ Referências desta Skill:
   renderizado com alpha e sem áudio que a sequência de edição compõe sobre o
   vídeo (`put-graphics`), com os códigos `overlay.*` e `sequence.graphics.*`.
 
-A especificação normativa fica em `docs/index.html#motor-animacao`; o plano e
-as decisões, em `docs/motor-animacao.md`.
+A especificação normativa e as decisões de desenho ficam em
+`docs/index.html#motor-animacao`.
 
 ## Regras que não mudam
 

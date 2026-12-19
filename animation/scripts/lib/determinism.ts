@@ -1,4 +1,4 @@
-// Determinism lint (docs/motor-animacao.md 6.5): blocks clock, randomness,
+// Determinism lint (docs/index.html#animacao-pacote): blocks clock, randomness,
 // timers and network inside the code that draws frames. A frame must be a pure
 // function of (composition, frame); any of these makes two renders of the same
 // revision differ, or hangs the renderer (timers and rAF do not fire under

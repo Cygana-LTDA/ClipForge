@@ -23,7 +23,7 @@
  * - `critical` (default): content the viewer must read (title, value, pill).
  *   Error outside the minimum safe area, warning outside the conservative one.
  * - `caption`: subtitles. Same as critical, but may go down to y = 1300 before
- *   the conservative warning (docs/motor-animacao.md 6.10).
+ *   the conservative warning (docs/index.html#animacao-lint).
  * - `secondary`: supporting labels (axis ticks, scale, source line). Error
  *   outside the minimum area only; no conservative warning.
  * - `decorative`: text used as texture (watermarks, ghost words). Minimum area

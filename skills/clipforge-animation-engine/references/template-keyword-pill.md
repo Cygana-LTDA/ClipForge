@@ -1,6 +1,6 @@
 # Template "Pill na palavra-chave" (`keyword-pill.scene` v1)
 
-Quarta peça do catálogo (`docs/motor-animacao.md` §8.3, item 4; referência
+Quarta peça do catálogo (`docs/index.html#animacao-catalogo`, template 4; referência
 charles.zhengg). Código em `animation/src/templates/keyword-pill/`.
 
 ## O quadro

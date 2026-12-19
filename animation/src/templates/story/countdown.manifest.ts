@@ -2,8 +2,7 @@ import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
 import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
 
 /**
- * `story.countdown` v1 — Contagem regressiva / Top N (docs/motor-animacao.md
- * §8.3): a big NumberBadge with the rank, the item's title and an optional
+ * `story.countdown` v1 — Contagem regressiva / Top N (docs/index.html#animacao-catalogo): a big NumberBadge with the rank, the item's title and an optional
  * detail. One scene per item, in the order they are told (5, 4, 3 …); the
  * badge pops in on the scene's first frame.
  */

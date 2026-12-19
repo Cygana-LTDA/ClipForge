@@ -4,8 +4,7 @@
  * - Caption: progressive, block center 370 (~19%).
  * - Stage: 25–70%. Devices stand on one baseline (1130) so a phone and a
  *   laptop side by side line up; their labels sit below, ending above y 1240
- *   (the conservative bottom margin of critical text, docs/motor-animacao.md
- *   §6.10), so labels never warn.
+ *   (the conservative bottom margin of critical text, docs/index.html#animacao-lint), so labels never warn.
  * - Source line: top 1440 (75%), two lines end at ~1500, above the 1580
  *   minimum margin.
  * - Mascot: bottom corner, 1560–1780 at the default size (75–100%).

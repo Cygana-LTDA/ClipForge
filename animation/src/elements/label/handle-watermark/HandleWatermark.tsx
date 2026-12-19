@@ -22,7 +22,7 @@ export interface HandleViewProps {
 
 /**
  * The mark itself; templates draw it too (`handle` prop). No text-shadow: translucent text with a shadow drew
- * different antialiasing depending on the seek order in chrome-headless-shell (docs/motor-animacao.md §6.5).
+ * different antialiasing depending on the seek order in chrome-headless-shell (docs/index.html#animacao-pacote).
  */
 export function HandleView({ handle, x, y, align, size, opacity, color, fontFamily, mark }: HandleViewProps) {
   return (

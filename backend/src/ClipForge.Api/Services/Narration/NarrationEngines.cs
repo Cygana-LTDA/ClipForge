@@ -2,7 +2,7 @@ namespace ClipForge.Api.Services.Narration;
 
 /// <summary>
 /// Engine-independent narration rules: profile languages, the script language they can narrate, and the options each
-/// engine accepts. Engines (F4 of docs/motor-animacao.md): Kokoro (CPU, English, the original engine), Qwen3-TTS 1.7B
+/// engine accepts. Engines (docs/index.html#animacao-voz): Kokoro (CPU, English, the original engine), Qwen3-TTS 1.7B
 /// (GPU: Ryan/Aiden in English, designed and cloned pt-BR voices) and VoxCPM2 (GPU: cloned and designed pt-BR voices).
 /// After the F0 blind listening test (11/12/2026) the user chose the defaults <c>voxcpm2:clone-user</c> for pt-BR and
 /// Kokoro <c>am_michael</c> for English; they live in Narration:DefaultVoices and any installed voice can be requested.

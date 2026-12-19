@@ -70,7 +70,7 @@ export const STAGE_BOX: Box = { left: 60, top: 480, right: 1020, bottom: 1380 };
 
 /**
  * Land and border colors on the black stage. Borders are at least 3 px: the
- * layout lint blocks thinner SVG strokes (docs/motor-animacao.md §6.10).
+ * layout lint blocks thinner SVG strokes (docs/index.html#animacao-lint).
  */
 export const LAND_COLOR = '#2E2E2E';
 export const BORDER_COLOR = '#000000';

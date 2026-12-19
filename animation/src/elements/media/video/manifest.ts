@@ -3,8 +3,7 @@ import { MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type MediaLookProps, type MediaRe
 
 /**
  * `media.video` v1 (VideoLayer): a project video drawn from FRAMES PRE-EXTRACTED
- * BY FFMPEG. The runtime never decodes video in Chromium (docs/motor-animacao.md
- * §3): the renderer extracts one image per 30 fps frame before the first seek
+ * BY FFMPEG. The runtime never decodes video in Chromium (docs/index.html#animacao-principios): the renderer extracts one image per 30 fps frame before the first seek
  * (animation/render/lib/video-frames.mjs) and the element shows the image of
  * the current frame, from `startSeconds`, at real speed, without audio (the
  * video's sound is not part of the mix). With `loop` the video wraps around;

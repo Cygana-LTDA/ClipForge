@@ -2,8 +2,8 @@
 
 Referência do pacote TypeScript + React do motor de animação. A especificação
 normativa dos contratos está em `docs/index.html` (seção "Motor de animação");
-as decisões e as regras de determinismo, em `docs/motor-animacao.md` (§3, §6.2,
-§6.4 e §6.5). Este arquivo explica como usar e estender o código.
+as decisões e as regras de determinismo, em `docs/index.html#animacao-principios`
+e `#animacao-pacote`. Este arquivo explica como usar e estender o código.
 
 ## Comandos
 
@@ -33,7 +33,7 @@ outra dependência entra sem aprovação do usuário.
 
 ## Estrutura
 
-Dependências só para baixo, como em `docs/motor-animacao.md` §6.2.
+Dependências só para baixo, como em `docs/index.html#animacao-pacote`.
 
 | Pasta | Conteúdo | Depende de |
 |---|---|---|

@@ -4,7 +4,7 @@
 One batch is one narration job's paragraphs that need new audio, so the model
 loads once per job instead of once per paragraph (VoxCPM2 took ~60 s to load in F0).
 
-Robustness rules (docs/motor-animacao.md section 9 and AGENTS.md):
+Robustness rules (docs/index.html#animacao-voz and AGENTS.md):
 - the model runs in a child process (gpu_engine.py); a generation that
   produces no event for `generationTimeoutSeconds` (120 s) is a hang: the
   child's process tree is killed and that paragraph is retried once in a

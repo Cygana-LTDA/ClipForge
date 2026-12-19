@@ -1,6 +1,6 @@
 /**
  * Zones of the dev-board frame (pure, no React), in 1080 x 1920 px
- * (docs/motor-animacao.md 8.3, item 3: "Lousa dev").
+ * (docs/index.html#animacao-catalogo, template 3: "Lousa dev").
  *
  * - Label: small orange text centered at 14% (y 269). It is `secondary` for the
  *   layout lint: it sits above the conservative top margin (290) by design of

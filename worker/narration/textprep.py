@@ -1,6 +1,6 @@
 """Text preparation for GPU (Qwen3-TTS, VoxCPM2) narration: normalization, sentences and pauses.
 
-docs/motor-animacao.md section 9 ("Humanização"): the text is normalized per
+docs/index.html#animacao-voz ("Humanização"): the text is normalized per
 language before synthesis, split into sentences, and each sentence is
 synthesized on its own with 150-300 ms of silence after it. Paragraph pauses
 (400-700 ms recommended) come from the approved script and are inserted by the

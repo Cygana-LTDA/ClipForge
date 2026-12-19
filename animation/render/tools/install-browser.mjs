@@ -9,7 +9,7 @@
 //
 // The binary is downloaded from Chrome for Testing by @puppeteer/browsers and
 // lives outside the repository and outside OneDrive: Google's redistribution
-// terms for it are unclear (docs/motor-animacao.md §6.6), and sync would churn
+// terms for it are unclear (docs/index.html#animacao-renderer), and sync would churn
 // on ~200 MB of DLLs.
 import { existsSync } from 'node:fs';
 import { mkdir, stat, writeFile } from 'node:fs/promises';

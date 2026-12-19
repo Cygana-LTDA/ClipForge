@@ -3,7 +3,7 @@ import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 /**
  * `text.title-band` v1 (TitleBand): the dark band across the top (~12% of the
  * height) with uppercase yellow text, as in the pt-BR curiosity references
- * (docs/motor-animacao.md §8.3, item 5). The band slides down and fades in
+ * (docs/index.html#animacao-catalogo, template 5). The band slides down and fades in
  * over `enterFrames`; with 0 it is there from the first frame.
  */
 export const titleBandEntry = defineEntry({

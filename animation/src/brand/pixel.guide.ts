@@ -3,7 +3,7 @@ import type { BrandGuideSource } from './guide.ts';
 /**
  * Brand and motion guide of the Pixel kit. Every statement is grounded on a file
  * listed in `sources` (the brand manual notes of the vertical-ad kit, the
- * engine plan and the template references); values come from `pixel.ts` at
+ * engine documentation and the template references); values come from `pixel.ts` at
  * build time, so this file names tokens and never repeats a number of the
  * brand code. Changing a token in `pixel.ts` without updating its line here
  * fails the build (guide.ts).
@@ -113,7 +113,7 @@ export const pixelGuide: BrandGuideSource = {
   sources: [
     'skills/clipforge-vertical-ad/brands/pixel/brand.json',
     'animation/src/brand/pixel.ts',
-    'docs/motor-animacao.md',
+    'docs/index.html',
     'skills/clipforge-animation-engine/references/template-data-sound.md',
     'skills/clipforge-animation-engine/references/template-tech-stage.md',
     'skills/clipforge-animation-engine/references/template-dev-board.md',

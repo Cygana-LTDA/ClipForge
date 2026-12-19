@@ -1,7 +1,7 @@
 /**
  * Caption placement and type by mode (pure, no React), in 1080 × 1920 px.
  *
- * Positions (docs/motor-animacao.md §8.1 and §6.10):
+ * Positions (docs/index.html#animacao-legendas and #animacao-lint):
  * - progressive sits at the top (~19%): its block center is 370, so two lines
  *   of 64 px still start below the conservative top margin (200; 290 before
  *   15/12/2026).

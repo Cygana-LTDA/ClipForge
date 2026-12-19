@@ -1,7 +1,7 @@
 # Template DataSound ("If X Had Sound")
 
 Como um agente monta um documento DataSound. Formato medido nos vídeos de
-referência (`docs/motor-animacao.md` §8.4): 24–25 s, 5 a 7 métricas de
+referência (`docs/index.html#animacao-catalogo`): 24–25 s, 5 a 7 métricas de
 ~3,3–4 s cada (de 2 a 6 s), sem intro, corte seco entre métricas, fundo
 preto. Elementos usados por dentro: `elements-data.md`. Contrato do
 documento: `document-contract.md` e `docs/index.html#animacao-documento`.

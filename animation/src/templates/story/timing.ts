@@ -28,7 +28,7 @@ export function revealState(frame: number, revealAt: number): RevealState {
   };
 }
 
-/** Width of the story text boxes: symmetric 200 px insets, the conservative side margin (docs/motor-animacao.md §6.10). */
+/** Width of the story text boxes: symmetric 200 px insets, the conservative side margin (docs/index.html#animacao-lint). */
 export const STORY_TEXT_WIDTH = 680;
 export const STORY_TEXT_INSET = 200;
 

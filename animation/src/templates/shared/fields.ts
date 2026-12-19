@@ -18,7 +18,7 @@ export const BROLL_FIELD = {
   fields: BROLL_FIELDS,
 } satisfies PropSchema;
 
-/** Caption `y` of the 70–75% references (docs/motor-animacao.md §8.1): ~72% of the height. */
+/** Caption `y` of the 70–75% references (docs/index.html#animacao-legendas): ~72% of the height. */
 export const REFERENCE_CAPTION_Y = 1380;
 
 /** `caption` of a template: `modes` plus `none`, with the shared caption fields. `fallback` is the default mode. */

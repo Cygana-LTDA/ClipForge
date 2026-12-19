@@ -4,7 +4,7 @@
 (`label.chip` v2); props e regra de duração iguais. Use a v2 em documentos
 novos; a v1 continua para as revisões que já a usam, com os mesmos quadros.
 
-Segunda peça do motor (`docs/motor-animacao.md` §8.3, item 2; referências
+Segunda peça do motor (`docs/index.html#animacao-catalogo`, template 2; referências
 speedy_devv). Código em `animation/src/templates/tech-stage/` e nos elementos
 `text.selection-box`, `label.chip`, `label.leader-line`, `ui.device-mock`,
 `ui.reaction-mascot` e `ui.spec-table`. A legenda está em

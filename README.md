@@ -158,7 +158,7 @@ contratos ou contornar a API local.
 O motor de animação gera vídeos verticais a partir de um documento JSON
 versionado, pela API local em `/api/animation`. A Skill
 `skills/clipforge-animation-engine/SKILL.md` descreve o fluxo para agentes;
-o plano e as decisões estão em `docs/motor-animacao.md`.
+as decisões de desenho e a especificação estão em `docs/index.html#motor-animacao`.
 
 Preparação (idempotente), na raiz do repositório. O pacote `animation/` pede
 Node.js 24 ou mais novo; o renderer, 22 ou mais novo.

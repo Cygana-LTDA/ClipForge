@@ -26,7 +26,7 @@ export const MASCOT_POSES_FIELD = {
 
 /**
  * `ui.reaction-mascot` v1: small robot avatar in a bottom corner (75–100% of
- * the height, docs/motor-animacao.md §8.3) that swaps pose at given frames,
+ * the height, docs/index.html#animacao-catalogo) that swaps pose at given frames,
  * bobs gently and blinks. Everything is a function of the frame.
  */
 export const reactionMascotEntry = defineEntry({

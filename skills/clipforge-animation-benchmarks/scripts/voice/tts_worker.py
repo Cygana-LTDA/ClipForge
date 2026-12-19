@@ -7,7 +7,7 @@ events ("ready", "start", "done") so the supervisor can enforce the 120 s
 per-generation hang limit from outside: a stuck GPU kernel cannot be
 interrupted from inside the process.
 
-GPU adapters apply the fixes listed in docs/motor-animacao.md section 9 for
+GPU adapters apply the fixes listed in docs/index.html#animacao-voz for
 the earlier Qwen hang on ROCm/Windows: SDPA or eager attention (no
 FlashAttention 2), fp16 instead of bf16, cuDNN/MIOpen disabled and the RX
 pinned through HIP_VISIBLE_DEVICES (checked here by device name).

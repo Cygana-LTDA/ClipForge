@@ -1,7 +1,7 @@
 # Legendas: `text.caption` e as legendas dos templates
 
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
-narração (`docs/motor-animacao.md` §8.1). Ele aparece como elemento
+narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
 (`text.caption` v1, numa cena `layers`) e embutido nos templates (o
 `tech-stage.scene` usa o modo `progressive`). Código em
 `animation/src/elements/text/caption/`.

@@ -2,7 +2,7 @@
 
 Ported from the F0 voice benchmark
 (skills/clipforge-animation-benchmarks/scripts/voice/ptbr_normalizer.py).
-docs/motor-animacao.md section 9 requires numbers, dates, R$, acronyms,
+docs/index.html#animacao-voz requires numbers, dates, R$, acronyms,
 ordinals and times to be expanded *before* synthesis: the model must never
 guess how to read "1.299,90" or "14h30". The module is pure Python so the
 worker tests run in the project venv without num2words; the tests cross-check

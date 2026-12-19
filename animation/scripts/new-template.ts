@@ -320,7 +320,7 @@ import { barWidth, enterOffset, titleFontSize } from './logic.ts';
 import { ${n.entryVar}, type ${n.propsType} } from './manifest.ts';
 
 /**
- * Conservative safe area of the layout lint (docs/motor-animacao.md 6.10): the main text never sits under the
+ * Conservative safe area of the layout lint (docs/index.html#animacao-lint): the main text never sits under the
  * platform UI. Read from the lint itself, so a revised area (15/12/2026) reaches new templates without edits here.
  */
 const SAFE = CONSERVATIVE_MARGINS;

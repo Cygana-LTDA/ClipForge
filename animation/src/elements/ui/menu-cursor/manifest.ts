@@ -16,7 +16,7 @@ export const MENU_CURSOR_FIELDS = {
 } satisfies Record<string, PropSchema>;
 
 /**
- * `ui.menu-cursor` v1 (UICursor on a menu, docs/motor-animacao.md 8.3): a
+ * `ui.menu-cursor` v1 (UICursor on a menu, docs/index.html#animacao-catalogo): a
  * menu that comes in, an arrow cursor that travels to one item, hovering the
  * rows it crosses, and clicks it (ring and press), leaving the item
  * highlighted with a drawn check mark. The cursor is a filled polygon, not a
