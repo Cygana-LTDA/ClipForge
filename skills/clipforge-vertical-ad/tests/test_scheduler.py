@@ -295,3 +295,17 @@ def test_status_without_jobs(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "padrão seguro" in out and "fila vazia" in out and "trava de medição: livre" in out
     assert "uso medido: CPU sem medição" in out
+
+
+def test_acceptance_round_pairs_ignore_runs_outside_the_window():
+    """The window of the acceptance round (test_scheduler_e2e.round_pairs, synthetic history): a pair before
+    the round, or a run that started before it, does not count."""
+    from test_scheduler_e2e import BUILD, PREVIEW, round_pairs
+
+    def run(ticket, kind, t0, t1):
+        return [{"event": "start", "ticket": ticket, "kind": kind, "t": t0}, {"event": "end", "ticket": ticket, "t": t1}]
+    old = run("a", BUILD, 10, 50) + run("b", PREVIEW, 20, 30)
+    new = run("c", BUILD, 100, 200) + run("d", PREVIEW, 210, 220)            # no overlap in the round
+    assert round_pairs(old + new, 100, 300) == []
+    assert len(round_pairs(old + new, 0, 300)) == 1
+    assert round_pairs(old + run("e", PREVIEW, 40, 120), 100, 300) == []      # started before the round
