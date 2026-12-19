@@ -343,24 +343,17 @@ seção `motor-animacao`; uso nas Skills `skills/clipforge-animation-engine` e
 
 ## Skills e contexto dos agentes
 
-Análise de 18/12 (relatório nas notas da sessão): a sobrecarga de contexto está concentrada
-em poucos pontos. Plano em passos pequenos, só em Markdown (caminhos de references citados
-no código, como em `pixel.guide.ts` e `AnimationExchange.cs`, não podem mudar).
+O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o confere
+(`pytest scripts/tests`). Sobrou o que não é Markdown:
 
-1. **`clipforge-vertical-ad` monolítico.** `SKILL.md` com ~15 mil tokens (três vezes o
-   recomendado), 72 opções de linha de comando em texto; um anúncio simples lê ~50 mil
-   tokens antes do primeiro comando. Virar índice curto com references sob demanda e tirar
-   a documentação da fila da máquina para uma reference própria, compartilhada.
-2. **`docs/index.html` lido inteiro** (~86 mil tokens). Ensinar a leitura por âncora (um mapa
-   de seções) e trocar o «leia o `index.html`» por âncoras específicas.
-3. **`AGENTS.md` em todo agente** (~5,5 mil tokens, 57% de detalhe de módulo): levar a lista de
-   contratos e os detalhes do Cenário 3D, da narração e do agendador para o `index.html` e as
-   Skills, deixando as regras globais.
-4. **Roteador de Skills.** Uma tabela no `AGENTS.md` dizendo qual Skill usar para cada tarefa.
-5. **Resíduos.** Arquivar as Skills de marcos passados (Marco 0, 0B e 0C), menos os scripts
-   da `animation-benchmarks`, que o `scene3d/bench`, o `setup-narration.ps1` e o
-   `NarrationWorker` usam; encurtar descriptions longas; atualizar a `animation-engine` (o
-   lint já existe); sumário no topo das references com mais de 100 linhas.
+1. **`--help` dos scripts do anúncio.** As references do `clipforge-vertical-ad` ainda
+   descrevem opções em texto; o `build.py` tem `help=` em 8 dos 13 argumentos. Completar o
+   `help=` do `build.py`, `preview.py`, `review.py` e `ingest.py` e trocar as listas de
+   opções das references por «rode `<script> --help`».
+2. **Comentários de código que citam seções do `edit-json.md`** (`adlib.py`, `build.py`,
+   `site.cjs`, `scene3d/person/footage.py`): as seções de fontes e extras foram para
+   `edit-json-fontes.md` e `edit-json-extras.md`. O sumário do `edit-json.md` aponta cada
+   uma; atualizar os comentários na próxima mudança desses arquivos.
 
 ### Decisões do usuário
 
