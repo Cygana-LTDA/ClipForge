@@ -2,8 +2,10 @@
 
 Plano de implementação pedido pelo usuário em 19/12/2026, a partir das pesquisas sobre como
 adicionar, tirar e mexer em objetos de uma sala (fases A a D) e sobre os renders auxiliares
-da sala: clean plate, máscara de oclusão e medição de luz (fases E a H). O contrato e as regras atuais estão em
-`docs/index.html#cenario-3d-documento`; os comandos de hoje, na Skill `clipforge-scene3d`.
+da sala: clean plate, máscara de oclusão e medição de luz (fases E a H), e sobre as pendências do
+recorte, da gravação real, da sombra, dos avisos, do catálogo, dos kits e da câmera (fases I a P).
+O contrato e as regras atuais estão em `docs/index.html#cenario-3d-documento`; os comandos de
+hoje, na Skill `clipforge-scene3d`.
 As decisões que ainda faltam estão no fim e em `docs/pendencias.md`.
 
 ## O que a pesquisa concluiu
@@ -254,6 +256,264 @@ muda o contrato do anúncio; a sombra de contato, que hoje deixa a pessoa «flut
 pode mudar de desenho. Fica depois de E, F e G, começando por um teste de ruído da razão no
 Cycles HIP com OIDN.
 
+## Recorte, gravação real, sombra, avisos, catálogo, kits e câmera (fases I a P)
+
+Pesquisa de 19/12 sobre as pendências do módulo que não dependem do usuário. Estas fases não
+refazem as A a H: onde uma delas já cobre o problema, só há a remissão.
+
+### Fase I: recorte (`matte.py`)
+
+**Problema.** O modelo e o cache ficam dentro da checkout (diferentes em cada worktree), o
+SHA-256 só é conferido no download, `--start` e `--end` são obrigatórios, a troca de 24 para 30 fps
+duplica quadros sem aviso e a rede roda de novo em cada um, o recorte avulso não passa pelo
+agendador, e nada diz que existe recorte feito com outro modelo.
+
+**Solução.**
+- Modelo em `%USERPROFILE%\.cache\clipforge\rvm\` e cache em `...\vertical-ad\`, com o caminho
+  antigo só como leitura de reserva. As variáveis `CLIPFORGE_RVM_MODEL` e `CLIPFORGE_VA_CACHE_DIR`
+  continuam valendo.
+- Tabela de modelos conhecidos (SHA-256) conferida ao carregar. Modelo fora da tabela é erro, com
+  opção explícita para teste.
+- `--start` e `--end` opcionais (padrão: o arquivo inteiro).
+- **Quadro de entrada idêntico reaproveita a saída anterior**, sem passar pela rede: o estado
+  recorrente não avança numa cópia, e a borda deixa de tremer (~20 % de CPU a menos numa
+  fonte de 24 fps). Escolhido em vez de recortar no fps nativo, que mudaria o `matte.json`, o
+  build e o render.
+- `matte.json` ganha, de forma aditiva, a conversão de fps e o número de quadros duplicados.
+- Quando o `"auto"` não achar recorte, o render lista os que existem para o mesmo trecho com outro
+  modelo.
+- `python -m scene3d.checks.matte <pasta>` (relatório e avisos de uma pasta avulsa, com a borda de
+  baixo para corpo inteiro e lendo o `feather` da camada) e `matte.py --preview [--compare PASTA]`
+  (vídeo sobre xadrez e cinza e uma prancha).
+- Tipo `matte` no `job-resources.json` e a CLI pedindo vaga com `render_turn`. **Por último e
+  combinado com quem cuida do agendador**: é o mesmo arquivo.
+
+| Parte | Muda? |
+|---|---|
+| Contrato | `matte.json`: campos aditivos. |
+| `MATTE_VERSION` | Sobe (o resultado muda). |
+| `BUILDER_VERSION` | Não. |
+
+Arquivos: `skills/clipforge-vertical-ad/scripts/` (`matte.py`, `media_cache.py`,
+`job-resources.json`), `scene3d/person/footage.py`, `scene3d/checks/matte.py`, testes, Skill e
+`#cenario-3d-pessoa`. Esforço: ~1,5 dia. Depende de nada. Complexidade baixa a média.
+
+### Fase J: gravação real na sala
+
+**Problema.** `scene3d.person.pilot` só aceita o boneco sintético. Encaixar a camada na marca do
+chão é conta à mão. Não há modo «take sem fala». O `build.py` quebra com take mudo
+(`loudnorm measured_I -inf`) sem dizer o motivo. As pranchas não dão o N6 limpo com a pessoa. A
+checagem legenda × cabeça acusa alarme falso com barba e braço levantado.
+
+**Solução.**
+- `pilot --recording VIDEO [--matte PASTA] [--start S --end E] [--edit edit.json]`, por dentro com
+  o `attach`, que já grava revisão do edit.
+- **`python -m scene3d.person fit`**: mede o alfa (mediana do topo, dos pés e do centro ao longo do
+  take) e calcula `scale`, `x` e `y` para a altura bater com a do `cast[]` e os pés caírem na
+  projeção da marca; grava pelo `author layer` da Fase A. Com os pés fora do quadro, recusa e pede
+  `--scale`. Escolhido em vez de marcador na gravação (ArUco), que exigiria filmar fora da ficha.
+  Aviso novo do N0: pés do recorte longe da marca.
+- `--words synthetic`: palavras espaçadas pelo texto, gravadas com `synthetic: true`. O N7 e a
+  aprovação recusam palavras sintéticas.
+- Take mudo: o build detecta silêncio (pico abaixo de -70 dB) e falha cedo com «o take R1 não tem
+  som», ou pula a normalização com aviso.
+- `--video` das pranchas grava também o N6 limpo com a pessoa (rotulado «composição aproximada»),
+  pelo `composite.py`.
+- Legenda × cabeça: limitar a caixa da cabeça pela altura da **silhueta** (~1/7 a 1/8), não pela do
+  quadro; usar o detector de rosto do anúncio (`capface.py`) como segunda opinião; marcar na prancha
+  quando a caixa é estimativa.
+- `--help` do `author` e do `--matte` completos (o `--matte` só troca o recorte de um take que já
+  aponta para aquela gravação).
+
+| Parte | Muda? |
+|---|---|
+| Contrato | Não. O `edit` v2 e o documento já têm os campos. `words.json` ganha `synthetic` (aditivo). |
+| `BUILDER_VERSION` | Não. |
+
+Arquivos: `scene3d/person/` (`pilot.py`, `placement.py`, `fit.py` novo), `scene3d/checks/caption.py`,
+`scene3d/boards/`, `skills/clipforge-vertical-ad/scripts/build.py` (áudio mudo e palavras
+sintéticas: fora do módulo, combinar). Esforço: ~2 dias. Depende da Fase A (`author layer`). O
+`feather` e a borda de baixo da checagem de recorte ficam na I (mesmo arquivo).
+
+### Fase K: sombra de contato 2D
+
+**Problema.** A pessoa «flutua»: a sombra vem do plano invisível, que começa onde o plano começa,
+e o `cast` não tem campo de sombra. O usuário decidiu (18/12) que a sombra sob os pés tem de valer
+para qualquer gravação, sem ajuste manual.
+
+**Solução.** Somar à sombra do plano uma **sombra de contato 2D calculada do alfa**, quadro a
+quadro, no passo de composição (`composite.py` e a etapa `base` do anúncio), fora do Blender:
+1. achar a linha das solas (última linha do alfa, por percentil, para não seguir ruído do
+   recorte);
+2. uma mancha curta e escura sob cada pé, com raio vindo da largura do pé;
+3. uma faixa dos pés achatada e desfocada, na direção da luz, para o comprimento.
+- A intensidade acompanha a luz do chão (e o fator da Fase G, quando existir).
+- Checagem nova «pés × sombra»: a distância entre a sola e o começo da sombra, contra a marca
+  projetada pelo N0.
+- A ficha continua pedindo os dois pés na linha da marca como boa prática, não como requisito.
+
+Escolhida em vez de só a mancha (dá o encosto, não o comprimento), de só o plano de sombra (não
+corrige o começo nas solas) e do passe de sombra da Fase H (refaz a sala a cada gravação). A H pode
+vir depois sem desfazer esta.
+
+| Parte | Muda? |
+|---|---|
+| Contrato | Possível campo aditivo `cast[].contactShadow` (ligado por padrão em modo camada). |
+| `BUILDER_VERSION` | Não: a sombra nasce na composição, fora do render da sala. |
+
+Arquivos: `scene3d/person/composite.py`, `scene3d/checks/` (`feet.py` novo), a etapa `base` do
+`build.py`, pranchas, `#cenario-3d-pessoa`. Esforço: ~2 dias, com um N4 de comparação antes e
+depois. Depende da Fase E (esconder o painel cinza) para o teste visual.
+
+### Fase L: avisos do N0 e legibilidade do texto
+
+**Problema.** `prop.brand_legible` ignora a rotação (girar o extintor 160° mudou 8,2 para 8,1 px);
+nada avisa de prop fora do quadro; os 6 px de `TEXT_MAX_GLYPH_PX` e o `text.glyph` de 10 modelos
+são números de planejamento.
+
+**Solução.**
+- Campo opcional **`text.facing`** no catálogo (aditivo na v1): o eixo local para onde o texto
+  aponta. A conta usa a largura da letra projetada vezes o cosseno do ângulo com a câmera; texto de
+  costas ou rasante conta como ilegível. Sem `facing`, o aviso diz que a rotação foi ignorada.
+- **`prop.out_of_frame`**: nenhum canto da caixa (da Fase D) no quadro, com margem, em nenhum
+  quadro do take. Distingue «fora» de «cortado pela borda».
+- **Prancha de calibração do texto**: um cartaz de teste com maiúsculas de 4 a 24 px em N4, lido por
+  uma pessoa e, como referência, por OCR local (opcional, fora do caminho do build). Fixa dois
+  limites: o que o OCR lê (aviso) e o que uma pessoa lê no celular (erro para marca de terceiros).
+  Referência do OCR: altura do «x» de 20 a 30 px; abaixo de 10 px quase não lê. Os 6 px ficam como
+  estão até a medida.
+- Medir de perto os modelos ainda sem `text` (`tool_cart`, `standing_chalkboard_01`,
+  `power_box_01`).
+
+| Parte | Muda? |
+|---|---|
+| Contrato | `clipforge.scene3d-library` v1: `text.facing` aditivo. |
+| Validador | `brand_legible` muda a conta: um documento antigo pode ganhar ou perder o erro. |
+| `BUILDER_VERSION` | Não. |
+
+Arquivos: `scene3d/lint/` (`text.py`, `geometry.py`), `scene3d/validate/document.py`,
+`scene3d/library/catalog.py`, fixtures e a tabela do N0. Esforço: ~1,5 dia. O `out_of_frame` depende
+da Fase D; o resto não depende de nada. A calibração roda o Blender pela fila.
+
+### Fase M: pranchas, legenda e tempos das prévias
+
+**Problema.** `preview/frames.py` não propõe o quadro de gesto, o da cabeça mais alta nem as
+palavras-chave da legenda. O agrupamento de 3 palavras deixa «e» sozinha. A previsão do EEVEE ficou
+em 31 s para ~55 s medidos, e o N5 levou 7,5 s por quadro contra 6,1 s. A fixture do N5
+(`sala-servidor.json`) reenquadra a sala e não tem câmera: sai sem matte e sem sombra.
+
+**Solução.**
+- **Quadros**: gesto (maior largura do alfa) e cabeça mais alta por métrica sobre o alfa, com
+  distância mínima entre quadros. Palavras-chave e trocas de grupo vêm de um `captions.json` que a
+  etapa `words` do `build.py` grava (a prancha lê, não repete a regra de agrupamento). Os de maior
+  oclusão e de maior ângulo do cartão ficam para a F e a F4.
+- **Palavra solta**: palavra curta de ligação (artigo, preposição, conjunção de uma a duas letras)
+  nunca fecha nem abre sozinha um grupo: junta-se ao vizinho, com teto de `maxWords + 1`. Opção
+  `captions.joinShort`, desligada nos vídeos já aprovados.
+- **Tempos**: cada render já mede segundos por quadro; guardar a mediana por (perfil, faixa de
+  triângulos, faixa de texturas) no cache do render e usar a tabela da F0 só como ponto de partida.
+  Rever a tabela da F0 com as salas reais do piloto, do rack e dos balcões.
+- **Fixture do N5**: câmera e pessoa na fixture (ou `sala-servidor-n5.json`) e um teste que confirma
+  matte e sombra.
+
+| Parte | Muda? |
+|---|---|
+| Contrato | `captions.json` novo, só de leitura entre o build e a prancha (versionado e com fixture). |
+| `BUILDER_VERSION` | Não. |
+
+Arquivos: `scene3d/preview/frames.py`, `scene3d/boards/`, `scene3d/render/` (tempos),
+`scene3d/fixtures/e2e/`, `skills/clipforge-vertical-ad/scripts/build.py` (agrupamento: fora do
+módulo, combinar). Esforço: ~1,5 dia. Depende de nada.
+
+### Fase N: catálogo
+
+**Problema.** Um mesmo glTF não entra em duas entradas (`modular_electric_cables` e
+`mounted_fluorescent_lights` entram inteiros). O `exclude` acha o nó pelo nome do Blender, que
+muda com nome repetido. Não há como vistoriar um asset sem script. A escala dos modelos sem
+unidade vem de uma régua só. `tile`, `scale` e `size` dos assets sem `nodes` nem mapas não entram
+no hash do take.
+
+**Solução.**
+- **Entradas por peça** que dividem o arquivo: várias entradas do catálogo no mesmo glTF, com
+  `nodes` diferentes, valendo que o SHA e a licença sejam os mesmos e que a soma dos `nodes` não
+  repita nó. A escolha da peça no documento (`props[].part`) fica para quando alguém precisar
+  variar a peça por vídeo.
+- **`exclude` robusto**: antes de importar, o construtor tira do caminho (renomeia com prefixo
+  reservado) qualquer objeto com o nome de um nó do glTF, e confere o conjunto de objetos novos
+  com o JSON do glTF (`gltfinfo`), com erro claro se o número não bater.
+- **`python -m scene3d.library inspect <asset>`**: vista de frente, de fundo e de cima e alturas
+  das superfícies horizontais, pela fila.
+- **Escala por duas réguas**: além do tampo, uma segunda (profundidade ou porta); o `estimate`
+  avisa se divergirem mais de ~15 %.
+- **Hash**: `scale`, `size`, `tile` e `text` de **todo** asset entram no `assetDraw`, e um teste
+  falha quando o catálogo ganha um campo que não entra no hash nem na lista de exceções.
+- Limpeza: uma `license_message()` no catálogo, no lugar da regra repetida em quatro lugares.
+
+| Parte | Muda? |
+|---|---|
+| Contrato | Catálogo v1 sem campo novo. Documento sem mudança. |
+| `BUILDER_VERSION` | **Sobe** (o `exclude` e o hash invalidam o cache). Junto do bump de outra fase da trilha do construtor, nunca sozinho. |
+
+Arquivos: `scene3d/library/` (`catalog.py`, `gltfinfo.py`, `__main__.py`), `scene3d/builder/assets.py`,
+`scene3d/validate/resolve.py`, testes e `#cenario-3d-catalogo`. Esforço: ~2 dias. Depende de nada;
+as conferências visuais rodam o Blender pela fila.
+
+### Fase O: kits por roteiro e objetos por braço
+
+**Problema.** Faltam kits (escritório, reunião, recepção, copa, depósito, sala, loja, corredor), a
+Skill não leva o roteiro a salas, objetos e eventos, e os objetos do kit mudam de lugar a cada sala
+(a semente inclui o `room_id`).
+
+**Solução.**
+- **Kits como dados**: cada kit novo é uma sala-base `*.room.json` da B1, com um conjunto pequeno de
+  regras resolvidas por código determinístico (`against_wall`, `facing`, `clear_of_mark`,
+  `on_surface`), as mesmas que a Fase D confere. Escolhido em vez de um solver geral de restrições
+  (Infinigen Indoors usa busca por *simulated annealing*: poderoso, mas pesado e estocástico) e de
+  mais kits em Python.
+- **Tabela de kits com etiquetas** (para que cena serve, o que cabe, o que aparece ao fundo) e
+  `author kits` que a lista. O agente que lê o roteiro escolhe; não há LLM em tempo de execução.
+- **Objetos por braço**: procedurais com `dims` e `surface` da Fase C (bancada técnica, headset,
+  telefone IP, ponto de acesso, testador de cabo, painel perfurado, lupa com anel de luz,
+  gabinete aberto, escada de encosto, vidro), e modelos do catálogo quando houver CC0.
+- **Semente do kit** separada da da sala: `seed` opcional na sala-base, com o `room_id` só como
+  padrão. Documentos antigos não mudam.
+
+| Parte | Muda? |
+|---|---|
+| Contrato | `clipforge.scene3d-room` (B1): `seed` e as regras de posição. |
+| `BUILDER_VERSION` | Sobe se um procedural novo ou regra nova mudar o que o construtor desenha. |
+
+Arquivos: `scene3d/author/` (`starters.py`, `kits`), `scene3d/builder/` (`kits.py`, `plan.py`,
+`equipment.py`), `scene3d/rooms/`, a Skill. Esforço: ~1 dia por kit depois do primeiro (~3 dias).
+Depende das fases B1, C e D. Sob demanda: um kit por pauta, não a lista inteira de uma vez.
+
+### Fase P: câmera e telas
+
+**Problema.** Os rigs de aproximação lenta e de órbita curta entram no registro com
+`camera.rig_not_available`, e uma tela dentro da cena só mostra imagem parada.
+
+**Solução.**
+- **Rigs por quadro em Python**, sem `Follow Path` nem `Track To`: a posição e a rotação de cada
+  quadro vêm de uma função (aproximação retilínea com suavização no início e no fim; órbita de no
+  máximo ~20° em torno do alvo), como o dolly lateral já faz. A velocidade passa pela mesma
+  regra do lint (`camera.speed_high`). Sem pilastra: a troca de sala nesses rigs é corte seco, ou
+  uma sala só.
+- **Tela viva por sequência de PNG** extraída do MP4 do motor de animação ou do modelo de demo (só
+  dados fictícios), trocando o arquivo da textura a cada quadro dentro do laço do render, sem
+  depender do `frame_offset` do Blender (os relatos mostram divergência entre EEVEE e Cycles). O
+  hash do take inclui o SHA-256 dos quadros. Tela emissiva com brilho calibrado; o N0 trata a tela
+  como evento de luz na previsão de flash; moiré é risco a medir (filtrar a textura e usar
+  resolução maior que a ocupada no quadro).
+
+| Parte | Muda? |
+|---|---|
+| Contrato | Documento v1: `props[].screen` aditivo (MP4 de origem e intervalo). Rigs sem mudança de campo. |
+| `BUILDER_VERSION` | Sobe. |
+
+Arquivos: `scene3d/builder/` (`camera.py`, `equipment.py`, `materials.py`), `scene3d/validate/registry.py`
+e `document.py`, `scene3d/lint/` (flash e dolly), `scene3d/render/` (hash dos quadros), E2E na RX pela
+fila. Esforço: rigs ~1,5 dia; telas ~2 dias. Depende de nada, mas está na trilha do construtor.
+
 ## Ordem e paralelismo
 
 ```
@@ -262,6 +522,11 @@ Trilha 2:  D
 Trilha 3:  C (depois da escolha dos balcões e da regra do BUILDER_VERSION)
 Trilha 4:  E ──────────► F (depois das decisões da máscara)
               └────────► G (depois do formato da luz no documento) ───► H (depois)
+Trilha 5:  I          (recorte; o tipo `matte` do agendador por último)
+Trilha 6:  J (depois de A) ───► K (depois de E; G opcional)
+Trilha 7:  L (o `out_of_frame` depois de D)     M
+Trilha 8 (construtor): N + P + parte de O, junto de C, E, F, G e H (um bump só)
+           O (depois de B1, C e D; um kit por pauta)
 ```
 
 | Fase | Depende de | Arquivos principais | Pode rodar junto com |
@@ -275,6 +540,14 @@ Trilha 4:  E ──────────► F (depois das decisões da másca
 | F | E e decisões do usuário | `scene3d/builder/`, `scene3d/validate/`, build do anúncio | A, D |
 | G | E e decisão do usuário | `scene3d/builder/`, `scene3d/render/`, build do anúncio | A, D |
 | H | E, F e G | `scene3d/builder/`, `scene3d/render/`, anúncio | — |
+| I | — | `skills/clipforge-vertical-ad/scripts/matte.py`, `media_cache.py`, `scene3d/person/footage.py`, `scene3d/checks/matte.py` | todas, menos o `job-resources.json` (combinar com o agendador) |
+| J | A | `scene3d/person/`, `scene3d/checks/caption.py`, `build.py` (áudio) | I, D, L, M, N |
+| K | E (G opcional) | `scene3d/person/composite.py`, `scene3d/checks/feet.py`, etapa `base` do `build.py` | I, D, L, M, N |
+| L | D (só o `out_of_frame`) | `scene3d/lint/`, `scene3d/validate/document.py`, `scene3d/library/catalog.py` | I, J, K, M |
+| M | — | `scene3d/preview/`, `scene3d/boards/`, `scene3d/render/` (tempos), fixtures, `build.py` (agrupamento) | I, J, K, L, N |
+| N | — | `scene3d/library/`, `scene3d/builder/assets.py`, `scene3d/validate/resolve.py` | I, J, K, L, M; **com bump comum** às outras da trilha do construtor |
+| O | B1, C e D | `scene3d/author/`, `scene3d/builder/kits.py`, `scene3d/rooms/` | I, J, K, L, M |
+| P | — | `scene3d/builder/camera.py`, `equipment.py`, `scene3d/validate/registry.py` | I, J, K, L, M |
 
 - A, D e C mexem em pastas diferentes e podem ir em agentes paralelos, cada um numa
   worktree, com commit por fase.
@@ -284,6 +557,15 @@ Trilha 4:  E ──────────► F (depois das decisões da másca
   `BUILDER_VERSION`: um agente por vez nessa trilha, ou juntar os bumps num só.
 - F e G mexem no build do anúncio (`skills/clipforge-vertical-ad`), que é fora do módulo:
   combinar com quem estiver trabalhando nele.
+- I, J, K, L e M não mexem no construtor e podem ir em paralelo com A, D e C, cada uma numa
+  worktree. Os pontos de contato: `scene3d/checks/` (I fica com `matte.py`, J com `caption.py`, K
+  com `feet.py` novo); o `build.py` do anúncio (J no áudio, K na etapa `base`, M no agrupamento:
+  três mudanças em trechos diferentes, a combinar com quem estiver nele); e o
+  `job-resources.json`, que o agente do agendador também edita (a parte do `matte` da I vai por
+  último).
+- N, P e a parte de O que desenha coisa nova tocam o construtor: entram na trilha única das fases
+  C, E, F, G e H, com um bump do `BUILDER_VERSION` por lote. O N também corrige o hash do take
+  (campos antigos do catálogo), que só pode mudar junto de um bump.
 - Cada fase atualiza a sua seção do `docs/index.html`, a Skill `clipforge-scene3d` (versão e
   CHANGELOG) e os testes. O `scripts/check_skills.py` precisa passar.
 
@@ -315,3 +597,19 @@ Trilha 4:  E ──────────► F (depois das decisões da másca
 8. Luz na pessoa (G): o formato no documento (`cast[].relight` ou outro), aditivo na v1 ou v2.
 9. Sombra (H): manter a sombra dentro da sala, separá-la num passe ou desenhar uma sombra de
    contato sob os pés.
+10. Recorte (I): se o ResNet50 (0,30 s por quadro) substitui o MobileNetV3 (0,20 s). A fase só
+    precisa do hash do modelo escolhido na tabela.
+11. Sombra de contato (K): aceitar que a pessoa ganhe uma mancha 2D sob os pés, somada à sombra do
+    plano (mudança visível em todo vídeo com a pessoa em camada), e se ela vale também para os
+    vídeos já aprovados ou só para os novos. A decisão de H (item 9) não bloqueia esta.
+12. Texto legível (L): depois de ver a prancha de calibração, qual é o limite de «legível» (o OCR
+    lê; uma pessoa lê no celular). Muda quais salas recebem aviso ou erro.
+13. Legenda (M): a regra que junta a palavra solta ao grupo vizinho vale só para vídeos novos
+    (recomendado) ou também para os aprovados, que mudariam.
+14. Catálogo (N): autorizar o download do `cabinet_base_four_drawers` em 1k (de 21 para ~5
+    equivalentes 2k), com nome, origem e tamanho na hora do pedido. E, se um dia precisar variar
+    uma peça por vídeo, se a escolha da peça entra no documento (aditivo na v1).
+15. Kits e rigs (O e P): quais kits da lista entram primeiro (um por pauta) e quais rigs de câmera
+    valem agora (aproximação lenta, órbita curta), sabendo que sem pilastra a troca de sala neles
+    é corte seco. E se uma tela dentro da cena pode mostrar o demo do produto (sempre com dados
+    fictícios).
