@@ -1,7 +1,8 @@
-# Melhorias do Cenário 3D: edição das salas
+# Melhorias do Cenário 3D
 
-Plano de implementação pedido pelo usuário em 19/12/2026, a partir da pesquisa sobre como
-adicionar, tirar e mexer em objetos de uma sala. O contrato e as regras atuais estão em
+Plano de implementação pedido pelo usuário em 19/12/2026, a partir das pesquisas sobre como
+adicionar, tirar e mexer em objetos de uma sala (fases A a D) e sobre os renders auxiliares
+da sala: clean plate, máscara de oclusão e medição de luz (fases E a H). O contrato e as regras atuais estão em
 `docs/index.html#cenario-3d-documento`; os comandos de hoje, na Skill `clipforge-scene3d`.
 As decisões que ainda faltam estão no fim e em `docs/pendencias.md`.
 
@@ -175,12 +176,92 @@ Só quando vários vídeos do mesmo braço precisarem receber uma correção da 
 
 Depende de B1. Esforço: mais ~2 dias.
 
+## Renders auxiliares da sala (fases E a H)
+
+As provas da pessoa atrás do balcão e da pessoa no apagão mostraram que o módulo precisa de
+imagens auxiliares da mesma sala, além do render final. As pesquisas de 19/12 propõem tratar
+todas como **variantes do render** da mesma sala: `sala` (a de hoje), `limpa` (a clean plate,
+sem a pessoa e sem o shadow proxy), `mascara` (onde um móvel cobre a pessoa) e `sonda` (a luz
+que chega ao lugar da pessoa). `mascara` e `sonda` rodam sobre a `limpa`.
+
+Vocabulário: **clean plate** é a sala sem a pessoa e sem os auxiliares dela; **shadow proxy**
+é o plano invisível, cortado pelo alfa do recorte, que projeta a sombra da pessoa no chão 3D
+(`scene3d/builder/person.py`).
+
+### Fase E: clean plate e o painel cinza do N1/N2
+
+- **`--clean-plate` no comando de render.** O código já faz quase tudo: com a lista de
+  pessoas vazia, o construtor não cria o shadow proxy, e o hash da sala sem pessoa já é o
+  mesmo de uma sala sem gravação. Falta a opção, um campo opcional `cleanPlate` no resultado
+  do render e a recusa da opção no N7, na aprovação e no build do anúncio, para nunca sair
+  uma peça sem a pessoa por engano. Não cria chave de cache nova.
+- **Esconder o shadow proxy no Workbench.** O Workbench ignora a visibilidade por raio e
+  desenha o plano como um painel cinza no lugar da pessoa em toda prévia N1/N2 com gravação.
+  Muda o que o construtor desenha, então sobe o `BUILDER_VERSION`.
+
+Complexidade baixa nas duas. Não dependem de decisão do usuário.
+
+### Fase F: máscara de oclusão (pessoa atrás de um móvel)
+
+A prova de 19/12 mostrou que a pessoa fica atrás do balcão com um corte limpo e as mãos
+inteiras, compondo no FFmpeg (`maskedmerge`) a própria sala por cima da pessoa onde a
+máscara é branca. A máscara da prova saiu da diferença de dois renders e teve 17% de buracos.
+
+Das dez formas de gerar a máscara comparadas (Object Index, Cryptomatte, holdout, view layer
+com material branco, Workbench com cor por objeto, AOV, alfa, diferença de renders,
+profundidade com limiar, projeção da geometria em Python), a recomendada é:
+
+- **Workbench com cor por objeto, luz `FLAT` e mundo preto**, um quadro por take (câmera e
+  móveis parados; a máscara não depende da luz), em 1080 em todos os perfis, sem o AgX e sem
+  a exposição que o `run.py` aplica. É a única com hash exato, não liga o compositor (o módulo
+  mantém `use_compositing=False`; a API do compositor mudou no 5.0), não troca materiais e
+  serve à sala renderizada em EEVEE ou Cycles. Custo de ~0,15 s por take.
+- **O corte no tampo pela geometria real:** uma linha 2D calculada com `world_to_camera_view`
+  no vértice do tampo (a caixa do asset errou 2 px na prova), ou um objeto «tampo» separado
+  quando o tampo for inclinado.
+- **Reserva:** se a borda do Workbench divergir mais de ~0,5 px da do EEVEE ou do Cycles,
+  uma view layer com emissão branca e mundo preto, com tolerância no lugar do hash exato.
+
+O que muda: um campo no documento que marca o objeto da frente (`props[].front` ou outro),
+a passada da máscara no construtor (`BUILDER_VERSION`), um campo opcional no resultado do
+render, o passo `maskedmerge` no build do anúncio sem mudar o `edit.json`, a checagem
+legenda × rosto descontando a máscara, as pranchas, um aviso do N0 para a faixa do tampo e
+os itens da ficha de gravação. Complexidade média.
+
+A faixa do tampo é o limite físico do método: entre a borda de trás e a da frente do tampo,
+o mesmo pixel pode ser a mão (que deve aparecer) ou o quadril (que deveria sumir). A prova
+teve 85 px de calça sobre um tampo de 0,74 m com a câmera a 1,35 m. Diminuem a faixa: tampo
+raso (0,40 a 0,60 m), câmera mais baixa (1,0 a 1,2 m) ou uma mesa coberta com o pano do fundo
+na gravação, 1 a 2 cm mais alta que a bancada 3D.
+
+### Fase G: a pessoa acompanha a luz da sala
+
+Decisão do usuário de 18/12: num apagão em lugar fechado, sem luz, a pessoa some; com pouca
+luz, ela fica escura, mas visível. A recomendação é medir a luz por **estado de luz** (não
+por quadro) com uma sonda cinza no lugar da pessoa, renderizada sobre a clean plate e cortada
+no retângulo dela, calibrada contra um cálculo em Python das luzes da sala. O anúncio aplica
+um fator por quadro na camada da pessoa. Descartado: o Light Probe Volume do EEVEE (bake
+estático, sem leitura por Python). Depende da Fase E e do formato no documento
+(`cast[].relight` ou outro), que é decisão do usuário. Complexidade média.
+
+### Fase H: sombra num passe separado (depois)
+
+Hoje a sombra da pessoa vai dentro do render da sala, então trocar a gravação refaz a sala
+inteira (cerca de 10 min a cada 100 quadros no Cycles 1080). Separar a sombra (razão entre a
+sala com e sem o shadow proxy, ou um passe de sombra) deixaria a sala limpa sempre em cache
+e refaria só a sombra. É a solução certa para esse custo, mas a mais complexa e provavelmente
+muda o contrato do anúncio; a sombra de contato, que hoje deixa a pessoa «flutuando», também
+pode mudar de desenho. Fica depois de E, F e G, começando por um teste de ruído da razão no
+Cycles HIP com OIDN.
+
 ## Ordem e paralelismo
 
 ```
 Trilha 1:  A ──────────► B1 ──────────► B2 (quando houver vários vídeos por braço)
 Trilha 2:  D
 Trilha 3:  C (depois da escolha dos balcões e da regra do BUILDER_VERSION)
+Trilha 4:  E ──────────► F (depois das decisões da máscara)
+              └────────► G (depois do formato da luz no documento) ───► H (depois)
 ```
 
 | Fase | Depende de | Arquivos principais | Pode rodar junto com |
@@ -190,12 +271,19 @@ Trilha 3:  C (depois da escolha dos balcões e da regra do BUILDER_VERSION)
 | C | decisões do usuário | `scene3d/validate/registry.py`, `scene3d/builder/` | A, D |
 | B1 | A | `scene3d/author/`, contrato novo da sala-base | C, se C já tiver terminado o registro |
 | B2 | B1 | `scene3d/validate/`, `scene3d/render/` (resolução) | — |
+| E | — | `scene3d/render/`, `scene3d/builder/person.py` | A, D |
+| F | E e decisões do usuário | `scene3d/builder/`, `scene3d/validate/`, build do anúncio | A, D |
+| G | E e decisão do usuário | `scene3d/builder/`, `scene3d/render/`, build do anúncio | A, D |
+| H | E, F e G | `scene3d/builder/`, `scene3d/render/`, anúncio | — |
 
 - A, D e C mexem em pastas diferentes e podem ir em agentes paralelos, cada um numa
   worktree, com commit por fase.
 - O ponto de contato é o `scene3d/validate/`: D só acrescenta avisos, e C só acrescenta os
   campos `dims` e `surface`. O merge entre os dois é por união e precisa de revisão.
-- Só C roda o Blender (o E2E pela fila).
+- C, E, F, G e H rodam o Blender (o E2E pela fila). E, F, G e H tocam o construtor e o
+  `BUILDER_VERSION`: um agente por vez nessa trilha, ou juntar os bumps num só.
+- F e G mexem no build do anúncio (`skills/clipforge-vertical-ad`), que é fora do módulo:
+  combinar com quem estiver trabalhando nele.
 - Cada fase atualiza a sua seção do `docs/index.html`, a Skill `clipforge-scene3d` (versão e
   CHANGELOG) e os testes. O `scripts/check_skills.py` precisa passar.
 
@@ -220,3 +308,10 @@ Trilha 3:  C (depois da escolha dos balcões e da regra do BUILDER_VERSION)
 5. Se os avisos de D ficam só como aviso, ou qual caso vira erro (por exemplo, prop
    atravessando parede visível no quadro).
 6. Para B2, quando chegar a hora: contrato aditivo na v1 (recomendado) ou uma v2.
+7. Máscara (F): a solução (recomendada: Workbench com cor por objeto, com a view layer de
+   reserva), o campo que marca o objeto da frente (aditivo na v1 ou v2), a tolerância de
+   borda (sugestão: 0,5 px no 1080), se o N1/N2 mostra a máscara ou só do N3 em diante, e se
+   bancada vazada ou de vidro é caso suportado (o Workbench enche os vãos).
+8. Luz na pessoa (G): o formato no documento (`cast[].relight` ou outro), aditivo na v1 ou v2.
+9. Sombra (H): manter a sombra dentro da sala, separá-la num passe ou desenhar uma sombra de
+   contato sob os pés.
