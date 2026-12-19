@@ -215,8 +215,8 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 15. **Balcões: o que falta decidir.** Em 19/12 o usuário viu as pranchas dos 12 balcões e
    respondeu: quais ficam, «Todos.»; sobre a escala tirada pelo tampo, «Qualquer coisa a gente
    adapta depois.»; sobre o caixa `cash_counter_checkout` (tampo a 0,91 m) com a pessoa atrás,
-   «Dps vemos esse». Continua aberto: se a palavra «SERVICE» na frente do `serivce_counter`
-   pode aparecer no vídeo.
+   «Dps vemos esse». Sobre a palavra «SERVICE» na frente do `serivce_counter` aparecer no
+   vídeo: «Pode, aham.» Fica aberto só o caixa.
 
 ## Voz clonada
 
