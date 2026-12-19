@@ -1,7 +1,7 @@
 """E2E of the F2 pilot (CLIPFORGE_SCENE3D_E2E=1, with the real Blender, the real catalog and FFmpeg):
 the versioned pilot with the synthetic person and voice, N1 -> N3 -> N4 boards, the N6 draft with
 the guides video, and the ad built over the N6 room. Output in %USERPROFILE%\\.cache\\clipforge\\
-scene3d-f2\\e2e (outside Git), kept for the visual gate (7.9): the agent opens the boards.
+scene3d-f2\\e2e (outside Git), kept for the visual gate (docs/index.html#cenario-3d-escada): the agent opens the boards.
 
 The queue and the cache are the machine's real ones here (conftest gives private ones to the other
 tests): a real render must wait for, and be waited by, the other heavy work of the machine."""

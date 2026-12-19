@@ -1,4 +1,4 @@
-"""The recording sheet (7.4): what it says for the pilot and that its light table follows the
+"""The recording sheet: what it says for the pilot and that its light table follows the
 builder's presets."""
 from pathlib import Path
 

@@ -1,4 +1,4 @@
-"""The filmed person of a scene (docs/modulo-cenario-3d.md, 7.4, 7.5 and 7.7; F2).
+"""The filmed person of a scene (docs/index.html#cenario-3d-pessoa; F2).
 
 The person is never modelled: she is a recording cut out by the RVM of the vertical ad
 (`matte.py`: fgr.mp4 + pha.mp4 + matte.json). This package connects that recording to the room:

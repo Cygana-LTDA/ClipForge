@@ -1,7 +1,7 @@
 """Triangles and authored size of a glTF 2.0 model, from its JSON only (no `.bin` read, no numpy).
 
 The catalog stores, per model, the triangles (video-memory budget) and the size the model has in
-the room after its `scale` (docs/modulo-cenario-3d.md, 7.10; benchmarks.md, "Sala de teste"). Both
+the room after its `scale` (docs/index.html#cenario-3d-memoria; benchmarks.md, "Sala de teste"). Both
 come from here so they can be checked against the local files instead of trusted:
 
 - triangles: indexed primitives in TRIANGLES mode count indices / 3 (non-indexed: vertices / 3),

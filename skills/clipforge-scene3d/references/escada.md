@@ -1,7 +1,7 @@
 # Escada de prévias N0–N7 e os dois portões
 
 Cada take sobe uma escada de prévias, da mais barata à mais cara
-(`docs/modulo-cenario-3d.md`, 7.9). O nível é um perfil do render, nunca um
+(`docs/index.html#cenario-3d-escada`). O nível é um perfil do render, nunca um
 campo do documento: a prévia e a entrega leem o mesmo documento.
 
 | Nível | O que é | Comando | Custo (take de 8 s, F0) | Para julgar |

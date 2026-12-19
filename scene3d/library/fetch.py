@@ -2,7 +2,7 @@
 
 `python -m scene3d.library fetch` only checks; `--download` fetches what is missing. Nothing else
 in scene3d downloads: validation, the render-input builder and the render only read local files
-and refuse when one is missing or differs (docs/modulo-cenario-3d.md, section 4, like
+and refuse when one is missing or differs (docs/index.html#cenario-3d-regras, like
 `matte.py --download`).
 
 Safety rules of the download:

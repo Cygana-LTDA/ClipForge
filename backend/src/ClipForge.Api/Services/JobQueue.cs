@@ -42,7 +42,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _waiting = new();
     private readonly JobQueueOptions _options = JobQueueOptions.From(configuration, machineScheduler?.Profile);
     // With the machine scheduler (registered by Program.cs) every heavy job also takes its machine slots, shared with
-    // the ClipForge scripts (docs/modulo-cenario-3d.md §7.11); the internal slot count is capped by machine.json.
+    // the ClipForge scripts (docs/index.html#agendador-regras); the internal slot count is capped by machine.json.
     private readonly HeavyWorkGate _heavyWork = new(JobQueueOptions.From(configuration, machineScheduler?.Profile).HeavyWorkSlots,
         machineScheduler);
 
@@ -222,7 +222,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         }
         // A queued job cancelled while it waits for its slot stops waiting at once. Before the machine scheduler the
         // wait only delayed other API jobs and ended in a failed claim; now the waiting job also holds a ticket in the
-        // machine queue, and the strict order makes the scripts behind it wait too (docs/modulo-cenario-3d.md §7.11).
+        // machine queue, and the strict order makes the scripts behind it wait too (docs/index.html#agendador-regras).
         // The job row is already Cancelled by TryCancelQueuedAsync, so leaving here is the whole outcome.
         IDisposable resource;
         using (var waiting = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))

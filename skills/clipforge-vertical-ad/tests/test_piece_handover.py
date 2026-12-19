@@ -1,4 +1,4 @@
-"""Hand-over between pieces (F3.5, docs/modulo-cenario-3d.md §7.11 «Troca de vez só entre pedaços»):
+"""Hand-over between pieces (F3.5, docs/index.html#fila-recursos, «Troca de vez entre pedaços»):
 a long job in pieces (render_lock.BuildTurns, used by the vertical ad's build and by the Cenário 3D's
 long render) gives its slots away at the end of a piece to a waiting job that goes first, keeps its
 place with a seat that carries the remaining time measured in this run, gives way at most 3 times in

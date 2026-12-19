@@ -7,7 +7,7 @@
   agents may run CPU-heavy tests on this machine; a run whose foreign load is high is flagged and
   repeated (task rule), instead of silently entering the averages.
 
-The same kernel32 calls are the ones the resource scheduler of doc §7.11 plans to use, which keeps
+The same kernel32 calls are the ones the machine scheduler (docs/index.html#agendador-regras) uses, which keeps
 these numbers comparable with what it will read.
 """
 

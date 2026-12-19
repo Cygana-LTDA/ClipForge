@@ -5,7 +5,7 @@ no texture memory (registry.ROOM_BUDGET counts only catalog images). Procedural 
 world position (Geometry > Position, Blender metres): the shell meshes are built in world
 coordinates, so one material shared by three walls still knows the height of every point.
 
-Wear (section 9 of docs/modulo-cenario-3d.md, "cara de maquete"): add_wear() multiplies the base
+Wear (docs/index.html#cenario-3d-regras, «Realismo»): add_wear() multiplies the base
 colour of a surface by a mask of grime near the floor and scuffs at chair height on walls, and
 mixes dust into the floor along the walls, on top of the catalog material or the kit's own one.
 Every noise takes a `W` offset from the scene seed, so the dirt is the same on every render of

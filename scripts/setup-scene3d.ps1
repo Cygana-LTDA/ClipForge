@@ -1,5 +1,5 @@
 ﻿<#
-Prepares the Cenário 3D module (docs/modulo-cenario-3d.md, sections 6 and 7.2) on this machine. Idempotent.
+Prepares the Cenário 3D module (docs/index.html#cenario-3d-regras) on this machine. Idempotent.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-scene3d.ps1 [-ZipPath <zip>] [-Download] [-CheckAssets]
 

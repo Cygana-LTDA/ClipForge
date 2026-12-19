@@ -19,10 +19,10 @@ EVENT_ACTIONS = (*plan.LIGHT_ACTIONS, *plan.FRAME_ACTIONS)
 # registry.PROCEDURAL_PROPS -> equipment generator (pure Python; builder/procedural.py makes the object)
 PROCEDURAL_PROPS = equipment.GENERATORS
 ENGINES = engines.ENGINES
-# Layer mode (docs/modulo-cenario-3d.md, 7.5): the room renders without the person, who is composed
+# Layer mode (docs/index.html#cenario-3d-pessoa): the room renders without the person, who is composed
 # later by the vertical ad as a matted layer; since F2 the room carries her shadow (a shadow-only
 # plane cut from her alpha) when the recording exists. Card mode: the person on a visible plane in
-# the room, only with the static camera (the disposable F2 test, choice 1 of section 3).
+# the room, only with the static camera (the disposable F2 test).
 CAST_MODES = {"layer": person.layer, "card": person.card}
 # Rigs each mode accepts today. The card with a moving camera is F4 (angle limit, occlusion by
 # the pillar); the render command and run.py refuse it before building anything.

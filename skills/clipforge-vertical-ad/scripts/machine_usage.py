@@ -1,6 +1,6 @@
 """CPU, RAM and VRAM in use on this Windows machine, read through ctypes (no new dependency).
 
-Used by the machine scheduler (scheduler.py) before it admits a job (docs/modulo-cenario-3d.md §7.11,
+Used by the machine scheduler (scheduler.py) before it admits a job (docs/index.html#agendador-regras,
 «Medição»). Nothing here opens a PowerShell: gpu-sampler.ps1 of the benchmarks takes ~1 s per sample.
 
 | Resource    | API (Microsoft Learn)                                                       |

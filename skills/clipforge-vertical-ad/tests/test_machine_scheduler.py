@@ -1,4 +1,4 @@
-"""Machine scheduler with real processes (F1.5, docs/modulo-cenario-3d.md §7.11): two GPU jobs never
+"""Machine scheduler with real processes (F1.5, docs/index.html#agendador-regras): two GPU jobs never
 together, a CPU job beside a GPU job when the profile has two slots, a dead holder frees its slots
 (aceite 6), a declaration that does not fit waits and says why (aceite 4), the mixed queue with the
 frozen copies of the old scripts (aceite 5), the heavy-measure lock, and Whisper + machine nested

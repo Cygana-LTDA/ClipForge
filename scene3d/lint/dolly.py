@@ -1,4 +1,4 @@
-"""The lateral dolly (F3, docs/modulo-cenario-3d.md sections 1, 7.3, 7.8 and 7.9): rooms side by side,
+"""The lateral dolly (F3, docs/index.html#cenario-3d-pilastra): rooms side by side,
 the camera path of every frame and the pillar that hides each change of room.
 
 Pure Python without numpy, like projection.py: the validator (pillar rule), resolve (take hash),
@@ -10,7 +10,7 @@ wall at z = 0, the camera at z = `distance`). In the scene they stand side by si
 order, `pillarWidth` apart: room i+1's centre is room i's centre + w_i/2 + pillarWidth + w_(i+1)/2.
 `offset` is the scene x of a room's centre, the sum of the widths (and pillars) before it: the
 size of a room shifts every following room, which is why the offset enters the take hash
-(resolve.take_hash_material, section 7.9).
+(resolve.take_hash_material, docs/index.html#cenario-3d-render-input).
 
 Pillar. Between two rooms the partition comes forward from the open fourth walls to
 z = distance - clearance, where it ends in the pillar: a flat, dark, unlit face pillarWidth wide

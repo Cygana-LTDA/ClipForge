@@ -1,5 +1,5 @@
 """The filmed person inside the room (bpy): the two composition modes of registry.CAST_MODES
-(docs/modulo-cenario-3d.md, 7.5; F0 benchmarks.md section 7; F2).
+(docs/index.html#cenario-3d-pessoa; F0 benchmarks.md section 7; F2).
 
 Both modes put ONE plane in the room, built from the render input's `people[]` entry of the cast
 slot: its four corners (`material.plane`, document coordinates) were computed outside Blender by
@@ -10,7 +10,7 @@ its texture is the take's RGBA PNG sequence (`clipforge.scene3d-person`, scene3d
   EEVEE 5.2 and Cycles). The room render carries the person's shadow on the floor and the walls,
   and the ad composes the person herself on top, as before. The plane's colour is irrelevant; its
   alpha decides the shadow (Transparent BSDF where the person is not).
-- card (static camera only, the disposable F2 test of choice 1): the same plane is visible and
+- card (static camera only, the disposable F2 test): the same plane is visible and
   shows the footage as emission (the recording already carries its own light), mixed with
   Transparent by the alpha. It casts the same shadow. It is invisible to diffuse rays, or the
   emission would light the room like a lamp; glossy rays still see it (a reflection on the floor).
@@ -44,7 +44,7 @@ except ImportError:          # imported by the pure-Python tests (implementation
 PERSON_SCHEMA = "clipforge.scene3d-person"
 MATTE_KEYS = ("fgr", "pha", "base", "pad", "lead", "frames", "alpha")
 # The card shows the person only with the static camera in F2. With a moving camera the plane
-# turns «2.5D» (section 7.5) and the angle limit is measured in F4; until then it is refused.
+# turns «2.5D» (docs/index.html#cenario-3d-pessoa) and the angle limit is measured in F4; until then it is refused.
 CARD_RIGS = ("static",)
 SHADOW_GREY = 0.18
 

@@ -13,7 +13,7 @@ Surfaces. A `surfaces` asset of the document (a catalog material) replaces the k
 on that surface; each surface gets its own copy of the material (the images are shared, so a copy
 costs no texture memory) because the wear differs between walls, floor and ceiling.
 
-Use (section 9 of docs/modulo-cenario-3d.md: a clean, empty room reads as a scale model). Besides
+Use (docs/index.html#cenario-3d-regras, «Realismo»: a clean, empty room reads as a scale model). Besides
 the grime and dust of materials.add_wear, each kit lays out, from plan.wear_layout (seeded,
 avoiding the props and the cast marks): baseboards, wall outlets, a stack of cardboard boxes with
 one out of line, loose cables on the floor and, per kit, a ceiling cable tray, conduit with a

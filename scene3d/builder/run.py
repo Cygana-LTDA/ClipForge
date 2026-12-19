@@ -7,7 +7,7 @@ Protocol with scene3d/render (the caller treats all of it as untrusted process o
   sizes), the GPU platform and the timing marks;
 - exit code 0 (ok), 2 (refused input), 3 (failure while building or rendering).
 
-Order of the checks (docs/modulo-cenario-3d.md, sections 4 and 5): the input is validated with
+Order of the checks (docs/index.html#cenario-3d-regras): the input is validated with
 the files re-hashed (document, edit, words, catalog and every asset file) before anything is
 loaded; the document is validated again against that edit and catalog, and each room's take hash
 recomputed must equal the input's, so the pixels always belong to the hashes the cache and the

@@ -1,4 +1,4 @@
-"""Real hand-over between pieces (F3.5, docs/modulo-cenario-3d.md §7.11 and phase F3.5) with Blender
+"""Real hand-over between pieces (F3.5, docs/index.html#fila-recursos) with Blender
 5.2.6 on the desktop's RX 9060 XT: CLIPFORGE_SCENE3D_E2E=1.
 
 A long render (N6 of fixtures/e2e/deslize-tres-salas.json: EEVEE, the long queue, one Blender session

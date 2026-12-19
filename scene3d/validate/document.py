@@ -1,4 +1,4 @@
-"""Validator of `clipforge.scene3d-document` v1 (docs/modulo-cenario-3d.md, sections 7.3 and 7.8).
+"""Validator of `clipforge.scene3d-document` v1 (docs/index.html#cenario-3d-documento).
 
 The scene document is data written by the author (Claude, through the future Skill) and read by
 the `bpy` builder; it is never code (section 4). Everything here blocks the render when wrong:
@@ -13,9 +13,9 @@ the `bpy` builder; it is never code (section 4). Everything here blocks the rend
 - video memory: the 2k-equivalent textures and the triangles of each room stay within
   registry.ROOM_BUDGET (error above `error`, warning above `warning`).
 
-There is no render engine in the document: the engine belongs to the render profile (7.6).
+There is no render engine in the document: the engine belongs to the render profile.
 
-Coordinates (metres, Y up, like the draft of 7.3): x to the right, y up from the floor, z towards
+Coordinates (metres, Y up): x to the right, y up from the floor, z towards
 the camera. A room spans x in [-width/2, width/2], y in [0, height], z in [-depth, 0]; z = 0 is
 its open fourth wall. Props, lights and cast marks are in the room's own frame.
 """
@@ -278,9 +278,9 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
             spec = R.RIGS[rig]
             c.fields(camera, {"rig", *spec["required"], *spec["optional"]}, set(spec["required"]), "/camera")
             if not spec["available"]:
-                # A rig of the plan whose builder and lint do not exist yet (registry.RIGS): refused here,
+                # A registered rig whose builder and lint do not exist yet (registry.RIGS): refused here,
                 # before any input or queue turn, with the same code the builder uses (builder/run.py).
-                # Every rig is available since F3; the check stays for the next rigs (section 8) and is
+                # Every rig is available since F3; the check stays for the next rigs (docs/pendencias.md) and is
                 # covered by a unit test with a registered rig, since no fixture can name one today.
                 ready = ", ".join(r for r, sp in R.RIGS.items() if sp["available"])
                 iss.error("camera.rig_not_available", "/camera/rig",
@@ -355,7 +355,7 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
 
 
 def _check_dolly(iss: Issues, scene: ResolvedScene) -> bool:
-    """Hard rules of the lateral dolly (F3, section 7.8), on the projection of every frame:
+    """Hard rules of the lateral dolly (F3, docs/index.html#cenario-3d-pilastra), on the projection of every frame:
 
     - more than one room needs the pillar: without it, the frames near a cut would show the
       neighbour room, which neither the render (one room per Blender session) nor the take hash

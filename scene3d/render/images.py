@@ -1,5 +1,5 @@
-"""Decoded pixels of the rendered PNGs: hash and comparison (determinism, docs/modulo-cenario-3d.md
-sections 5 and 7.9; benchmarks.md section 5).
+"""Decoded pixels of the rendered PNGs: hash and comparison (docs/index.html#cenario-3d-determinismo;
+benchmarks.md section 5).
 
 The PNGs are decoded by FFmpeg to raw RGB, so the venv needs only numpy (for the comparison) and
 no image library. FFmpeg's output is untrusted process output: the byte count must be exactly

@@ -1,4 +1,4 @@
-"""Starts the builder in Blender and watches it (docs/modulo-cenario-3d.md, 7.2, 7.6 and 7.10).
+"""Starts the builder in Blender and watches it (docs/index.html#cenario-3d-render and #cenario-3d-memoria).
 
 Command (F0, benchmarks.md sections 1 and 8, decided by the user on 16/12/2026):
 
@@ -12,7 +12,7 @@ Command (F0, benchmarks.md sections 1 and 8, decided by the user on 16/12/2026):
   only unticked) - the same variable the narration worker uses.
 - `--factory-startup` ignores the machine's preferences and add-ons.
 
-The process has a timeout (section 7.10, safeguard 4): when it expires Blender is killed and the
+The process has a timeout (docs/index.html#cenario-3d-memoria): when it expires Blender is killed and the
 render fails with render.timeout - never a silent drop of quality. Ctrl+C kills it too. Its stdout
 is untrusted: only `SCENE3D {json}` lines are parsed (bounded), and result.json is checked by the
 caller against what was asked.

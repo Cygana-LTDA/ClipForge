@@ -1,4 +1,4 @@
-"""N0 geometric lint (docs/modulo-cenario-3d.md, 7.8 and 7.9): the camera projection of EVERY frame,
+"""N0 geometric lint (docs/index.html#cenario-3d-lint): the camera projection of EVERY frame,
 without rendering. Pixel 07/12 showed why every frame: the key-frame sheet saw +9 px, the full
 render +86 px.
 
@@ -10,14 +10,14 @@ height) on its floor mark is projected and checked against:
   skills/clipforge-vertical-ad/scripts/zones.py so there is one source of truth);
 - the caption of the take: the caption band (edit.json `captions.style` / `takes[].caption`, or the
   template's y 1180 and 64 px) must keep MARGIN px from the head and the neck. The caption never
-  sits over the head, the face or the neck (7.8).
+  sits over the head, the face or the neck.
 
 Since F3 also, for the whole scene: the lateral dolly (the camera of every frame on its room's
 path, scene3d.lint.dolly; the pillar cover of each cut, already enforced by the validator; the
 image speed of the back wall behind the caption; a layer person, who gets no parallax) and the
 flash rule forecast from the light events (scene3d.lint.flash, the animation engine's rule).
 
-These are warnings for the user to judge (7.8), never errors and never fixed in silence. The
+These are warnings for the user to judge, never errors and never fixed in silence. The
 figure is a planning model, not the recorded person: the alpha of the real cut-out replaces it in
 the later levels (capface.py with the layer's matte).
 """
@@ -251,8 +251,8 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
 def _lint_dolly(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
     """Lateral dolly (F3): the pillar cover of each cut (already a hard rule of the validator, so
     here it is the N0 checklist line with the numbers), the image speed of the back wall behind the
-    caption (warning, 7.8) and a person in layer mode, who neither gets parallax nor passes behind
-    the pillar (warning: 7.5 keeps the dolly for the card, F4)."""
+    caption (warning) and a person in layer mode, who neither gets parallax nor passes behind
+    the pillar (warning: the dolly is for the card, F4)."""
     camera = scene.data["camera"]
     ordered = [paths[r.id] for r in scene.rooms]
     for cut in dolly.cuts(camera, ordered):

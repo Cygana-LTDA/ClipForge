@@ -1,4 +1,4 @@
-"""The disposable card test of F2 (choice 1 of section 3, decided by the user on 16/12/2026): the
+"""The disposable card test of F2 (docs/index.html#cenario-3d-pessoa, decided by the user): the
 same room, the same cut-out and the same frames rendered in the two composition modes, side by side.
 
 - layer: the room with the shadow-only plane, the person composed over it in 2D (the ad's layer
@@ -8,8 +8,8 @@ same room, the same cut-out and the same frames rendered in the two composition 
 
 The copy lives in the output folder (never in Git, never next to the real document); the board
 `cartao-x-camada-<level>.png` shows, per frame, the layer, the card and a crop around the person at
-twice the scale. If the card does not look better than the layer, F4 can be postponed or cut
-(choice 1); the user decides on the board.
+twice the scale. If the card does not look better than the layer, F4 can be postponed or cut;
+the user decides on the board (docs/pendencias.md).
 """
 from __future__ import annotations
 

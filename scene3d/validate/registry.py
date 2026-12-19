@@ -1,5 +1,5 @@
 """What a scene document may name: brands, room kits, camera rigs, light and look presets, event
-actions and the render profiles of the preview ladder (docs/modulo-cenario-3d.md, 7.6 and 7.9).
+actions and the render profiles of the preview ladder (docs/index.html#cenario-3d-escada).
 
 This module is the contract between the pure-Python validator and the `bpy` builder (second half
 of F1): every kit, rig, preset and action listed here must be implemented by the builder, and the
@@ -55,7 +55,7 @@ SURFACES = ("floor", "walls", "ceiling")
 
 # Equipment modelled by code (scene3d/builder/equipment.py), named by a prop's `procedural` field
 # instead of a catalog `asset`: there is no modern electronics in CC0 and the CC BY models carry
-# third-party brands (docs/modulo-cenario-3d.md, sections 4 and 8). No brand, no logo; labels and
+# third-party brands (docs/index.html#cenario-3d-procedurais). No brand, no logo; labels and
 # screens carry fictitious data only. They use shader materials only (no texture memory).
 #
 # - size: [width (x), depth (z), height (y)] in metres, the box whose bottom centre is the prop's
@@ -104,10 +104,10 @@ PROCEDURAL_MOUNTS = ("floor", "rack", "rack-cabling")
 # ---------------------------------------------------------------- camera rigs
 
 # Fields each rig accepts (besides "rig"); "required" ones must be present. `available` False
-# means the rig is part of the plan but its builder and lint do not exist yet: the validator
-# refuses it with camera.rig_not_available instead of letting a render start. Every rig of the
-# plan is available since F3 (the lateral dolly); the mechanism stays for the next rigs (slow
-# push-in, short orbit, section 8).
+# means the rig is registered but its builder and lint do not exist yet: the validator
+# refuses it with camera.rig_not_available instead of letting a render start. Every registered
+# rig is available since F3 (the lateral dolly); the mechanism stays for the next rigs (slow
+# push-in, short orbit: docs/pendencias.md).
 RIGS = {
     "static": {"available": True, "required": ("height", "focal", "distance"),
                "optional": ("x", "tilt")},
@@ -123,7 +123,7 @@ RIGS = {
 CAMERA_SPEEDS = ("constant", "smooth")
 HIDDEN_CUTS = ("pillar", "none")
 
-# Lateral dolly (F3, docs/modulo-cenario-3d.md sections 1, 7.3 and 7.8). The rooms stand side by
+# Lateral dolly (F3, docs/index.html#cenario-3d-pilastra). The rooms stand side by
 # side along x, in scene order, each in its own frame; between two rooms the partition wall comes
 # forward to `clearance` metres in front of the camera track and ends in the pillar, a flat dark
 # face `pillarWidth` wide that passes in front of the lens and hides the change of room (and of
@@ -144,7 +144,7 @@ HIDDEN_CUTS = ("pillar", "none")
 #   would take the light of each room and jump at the cut, which is exactly what it hides.
 DOLLY = {"pillarWidth": 0.6, "pillarWidthRange": (0.3, 1.5), "clearance": 0.35, "minDistance": 0.6,
          "pillarHeight": 4.0, "inset": 0.5, "insetRange": (0.0, 2.0), "pillarColor": (0.030, 0.020, 0.013)}
-# Hard rule of the pillar (section 7.8): the frames fully covered by the pillar around each cut,
+# Hard rule of the pillar (docs/index.html#cenario-3d-pilastra): the frames fully covered by the pillar around each cut,
 # counted from the projection of every frame (N0) with PILLAR_MARGIN_PX of margin on every edge of
 # the 1080x1920 frame. A cut needs at least PILLAR_MIN_COVER_FRAMES covered frames in a row that
 # contain it, with at least PILLAR_MIN_SIDE_FRAMES on each side.
@@ -156,13 +156,13 @@ DOLLY = {"pillarWidth": 0.6, "pillarWidthRange": (0.3, 1.5), "clearance": 0.35, 
 # H.264 of two chunks). So one covered frame on each side already hides the cut in the render.
 # The rule asks two per side, four in all, because the cut of the finished ad may land one frame
 # off the scene's (the validator accepts a one-frame difference between the rooms and the edit,
-# section 7.3): with two per side, the frame on either side of the actual cut is still pillar.
+# docs/index.html#cenario-3d-documento): with two per side, the frame on either side of the actual cut is still pillar.
 # Margin: 8 px of the 1080 px frame (4 px at 540), four times the measured edge error, against
 # anti-aliasing and the denoiser at the pillar's edge.
 PILLAR_MIN_COVER_FRAMES = 4
 PILLAR_MIN_SIDE_FRAMES = 2
 PILLAR_MARGIN_PX = 8
-# Lint warning (7.8: "a velocidade da câmera prejudica a leitura do texto"): image speed of the
+# Lint warning (docs/index.html#cenario-3d-lint, the camera speed behind the caption): image speed of the
 # back wall, the background behind the caption band, in px per frame of the 1080 px wide frame.
 # 12 px/frame crosses the frame width in 3 s. A planning number for the user to judge, not a
 # measurement.
@@ -208,13 +208,13 @@ ASSET_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 SEED_MAX = 2**31 - 1
 DURATION_RANGE_S = (0.1, 120.0)
 
-# Video memory budget of one room (section 7.10, safeguard 2: EEVEE can crash the driver without
+# Video memory budget of one room (docs/index.html#cenario-3d-memoria: EEVEE can crash the driver without
 # warning when it runs out of video memory). Counted in the units F0 measured
 # (benchmarks.md, section 10): textures in "2k equivalents" (pixels / 2048^2, x4 when float) of the
 # distinct assets the room shows plus the look's HDRI, and triangles of every prop instance plus
 # the kit's own geometry. Above `error` the validator refuses the scene; above `warning` it warns.
 #
-# Decided by the user on 16/12/2026 (F0 proposal c, decision log of docs/modulo-cenario-3d.md):
+# Decided by the user on 16/12/2026 (F0 proposal c; docs/index.html#cenario-3d-memoria):
 # 64 equivalents and 4 M triangles for the error, 48 and 3 M for the warning, sized for 85% of
 # the 8 GB card minus 1.25 GiB for the rest of the machine. Change only this constant.
 ROOM_BUDGET = {"texture2k": {"warning": 48, "error": 64},
@@ -234,9 +234,9 @@ def vram_forecast_mib(engine: str, texture2k: float, triangles: int) -> int:
 
 # ---------------------------------------------------------------- render profiles
 
-# The preview ladder of section 7.9 as render profiles of the builder input. The engine, the
+# The preview ladder (docs/index.html#cenario-3d-escada) as render profiles of the builder input. The engine, the
 # samples, the resolution and the threads belong to the profile, never to the scene document,
-# so a preview and the delivery read the same document (section 7.6). `select` says whether a
+# so a preview and the delivery read the same document. `select` says whether a
 # profile renders chosen `frames` or a frame `range`.
 #
 # Numbers from F0 (benchmarks.md, sections 2, 3 and 6):
@@ -244,13 +244,13 @@ def vram_forecast_mib(engine: str, texture2k: float, triangles: int) -> int:
 # - EEVEE 64 TAA samples at 540x960 (0.3 s/frame).
 # - Cycles HIP 64 samples, OIDN on the GPU with albedo + normal, fixed seed: no visible noise or
 #   flicker in the test room at ~6.1 s/frame in 1080x1920 (section 3 and 4).
-# - threads: Blender `-t` and FFmpeg `-threads`, fixed per profile (section 7.11, rule 7): the
-#   desktop's 12 logical threads over its 2 CPU slots (choice 3 of section 3). They enter the cache
+# - threads: Blender `-t` and FFmpeg `-threads`, fixed per profile (docs/index.html#agendador-regras, rule 7): the
+#   desktop's 12 logical threads over its 2 CPU slots (the user's choice for the desktop). They enter the cache
 #   key and never follow the load of the moment; libx264 bytes depend on them.
 # Changing any value here changes the cache keys of that profile, which is intended.
 #
 # `queue`: "short" profiles are previews and enter the render queue as one short job; "long" ones
-# enter as one turn per take (section 7.10), so a preview fits between two takes.
+# enter as one turn per take (docs/index.html#cenario-3d-render), so a preview fits between two takes.
 # `determinism`: "exact" profiles must repeat the same pixels bit for bit (Workbench, F0 section
 # 5); "tolerance" ones (EEVEE, Cycles GPU + OIDN GPU) are compared with FRAME_TOLERANCE.
 # `encode`: FFmpeg settings class of the range profiles (render/encode.py), like the animation
@@ -277,12 +277,12 @@ PROFILES = {
 }
 ENGINES = ("workbench", "eevee", "cycles")
 # Per-frame seconds of each engine measured in F0 (regime) and a fixed cost per Blender session;
-# the render command's process timeout is TIMEOUT_FACTOR times their sum (section 7.10,
+# the render command's process timeout is TIMEOUT_FACTOR times their sum (docs/index.html#cenario-3d-memoria,
 # safeguard 4: a hung Blender is an error, never a silent quality drop).
 SECONDS_PER_FRAME = {"workbench": 0.05, "eevee": 0.7, "cycles": 6.2}
 SESSION_SECONDS = 15.0
 TIMEOUT_FACTOR = 6.0
-# Long renders in pieces (F3, section 7.11 "Troca de vez só entre pedaços"). The cache stays one
+# Long renders in pieces (F3, docs/index.html#fila-recursos). The cache stays one
 # MP4 chunk per take (changing a room re-renders only its take and the takes it shifts), but one
 # Blender session may render several consecutive takes when opening Blender again would cost too
 # much next to the work: a session keeps taking the next take while its estimated render time is

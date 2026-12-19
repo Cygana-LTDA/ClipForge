@@ -1,5 +1,5 @@
-"""`clipforge.scene3d-render-input` v1: the input of the `bpy` builder (docs/modulo-cenario-3d.md,
-7.1, 7.6, 7.9 and 7.10).
+"""`clipforge.scene3d-render-input` v1: the input of the `bpy` builder
+(docs/index.html#cenario-3d-render-input).
 
 Written by build_render_input() from a VALID scene document and read by the builder
 (`blender -b --factory-startup -P scene3d/builder/main.py -- --input <file>`, second half of F1).

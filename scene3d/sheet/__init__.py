@@ -1,5 +1,5 @@
-"""Recording sheet (ficha de gravação) generated from the scene document (docs/modulo-cenario-3d.md,
-7.4): what the user takes to the shoot, so the filmed person and the 3D room match.
+"""Recording sheet (ficha de gravação) generated from the scene document (docs/index.html#cenario-3d-ficha):
+what the user takes to the shoot, so the filmed person and the 3D room match.
 
 For every take with a person (`rooms[].cast[]`) it says:
 - the phone: height of the lens, floor distance to the mark, lateral offset, the lens (35 mm

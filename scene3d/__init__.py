@@ -1,4 +1,4 @@
-"""Cenário 3D do ClipForge (docs/modulo-cenario-3d.md).
+"""Cenário 3D do ClipForge (docs/index.html#cenario-3d).
 
 Salas 3D montadas por código no Blender, com a pessoa filmada de verdade por cima
 (modo camada) ou dentro da cena (modo cartão). Este pacote, fora de `builder/`,

@@ -247,10 +247,11 @@ PNG estão desligados).
   tracer na GPU e o EEVEE variam muito menos, mas também variam.
 - Todas as diferenças são de no máximo 1 ou 2 níveis de 255, com PSNR entre
   65 e 98 dB. Ninguém enxerga isso.
-- **Consequência para a F1:** o aceite «mesmos hashes de quadro» (seções 5 e
-  10 do plano) não se cumpre na GPU. A comparação de quadros precisa de
-  tolerância, como o motor de animação já faz: diferença máxima de 2 níveis,
-  no máximo 6% de pixels diferentes e PSNR de pelo menos 60 dB. A chave de
+- **Consequência para a F1:** o aceite «mesmos hashes de quadro» (hoje em
+  `docs/index.html#cenario-3d-determinismo`) não se cumpre na GPU. A
+  comparação de quadros precisa de tolerância, como o motor de animação já
+  faz: diferença máxima de 2 níveis, no máximo 6% de pixels diferentes e
+  PSNR de pelo menos 60 dB. A chave de
   cache e a aprovação continuam no hash do documento e dos assets, e não no
   dos pixels. Isso muda o plano, e precisa da confirmação do usuário.
 - **Depois de reiniciar a máquina** (medido em 17/12/2026, depois do boot das
@@ -332,8 +333,8 @@ quadro de 1080 × 1920. A comparação com um recorte real fica pendente.
 | EEVEE (5.2, Vulkan) | **funciona:** o plano com `visible_camera = False` e só `visible_shadow` projeta sombra e não aparece | funciona (`DITHERED` + `use_transparent_shadow`) |
 | Cycles | funciona | funciona |
 
-- **A dúvida da seção 7.5 está resolvida: o EEVEE 5.2 respeita o plano
-  invisível que só projeta sombra.** A sombra de fora da silhueta escurece o
+- **A dúvida da sombra no modo camada está resolvida: o EEVEE 5.2 respeita o
+  plano invisível que só projeta sombra.** A sombra de fora da silhueta escurece o
   chão e a mesa em 15 níveis em média, nos dois motores (EEVEE: 283 mil pixels
   com mais de 2 níveis; Cycles: 331 mil). A forma é a mesma, com borda mais
   dura e granulada no EEVEE e mais macia no Cycles
@@ -470,7 +471,7 @@ para cima.
   basta.
 - A VRAM do resto da máquina (Windows, navegador) fica entre 0,9 e 1,25 GiB.
 
-## Recomendação: decisão de renderizador (seção 2 do plano)
+## Recomendação: decisão de renderizador
 
 **A decisão está confirmada, com quatro ajustes.**
 

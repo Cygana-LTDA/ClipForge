@@ -6,7 +6,7 @@ usage (from the repository root):
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-history [--gpu-only]
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --measure -- COMMAND [ARGS...]
 
-Design: docs/modulo-cenario-3d.md §7.11 (F1.5). This docstring is the protocol; the C# client of the
+Design: docs/index.html#fila-recursos and #agendador-regras. This docstring is the protocol; the C# client of the
 API (backend/src/ClipForge.Api/Services/Scheduling) implements the same files and must stay in step.
 
 Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipForge\\scheduler):
@@ -22,7 +22,7 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
   only, never part of the order (the C# client ignores it). It is written before the ticket, so a
   live ticket without a readable sidecar is a job being created and counts as a waiting
   whole-machine job. The ticket name must stay readable by older copies, so every new datum goes
-  here (§7.11 «Compatibilidade»).
+  here (docs/index.html#fila-recursos, «Cópias antigas dos scripts»).
 - `cpu-<i>.lock` (i < cpuSlots) and `gpu.lock`: the slots, OS byte-range locks on LOCK_OFFSET. They
   are the only source of exclusivity (rule 3); the OS drops them when the holder dies (rule 4).
 - `bypass/<stem>.mark`: starvation guard (below). `history.jsonl` (+ `history.lock`): one line per
@@ -67,7 +67,7 @@ that starts with no older ticket waiting clears them. At MAX_SHORT_BYPASS marks 
 CLIPFORGE_QUEUE_MAX_SHORT_BYPASS) the order is FIFO by seniority until that happens: a job is passed
 at most 3 times in a row («proteção de 3»).
 
-Hand-over between pieces (F3.5, docs/modulo-cenario-3d.md §7.11 «Troca de vez só entre pedaços»):
+Hand-over between pieces (F3.5, docs/index.html#fila-recursos, «Troca de vez entre pedaços»):
 a long job in pieces (render_lock.BuildTurns: the vertical ad's build stages, the Cenário 3D's
 Blender sessions) takes one turn per piece. At the end of a piece it writes a seat with its remaining
 time (pieces left x the time measured per piece in this run) and releases the slots; a job that

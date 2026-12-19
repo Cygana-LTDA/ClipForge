@@ -1,4 +1,4 @@
-"""sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7): a room the build
+"""sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio): a room the build
 renders with `python -m scene3d.render` before the stages that read the picture, named in the media cache
 by document, edit and profile, timed by THIS edit and its words.json.
 

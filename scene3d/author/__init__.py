@@ -1,7 +1,7 @@
-"""Authoring of a scene document by the Skill clipforge-scene3d (F5, docs/modulo-cenario-3d.md section 10).
+"""Authoring of a scene document by the Skill clipforge-scene3d (F5, docs/index.html#cenario-3d-anuncio).
 
-The document is data the agent writes (section 4); these helpers keep it consistent so that the user
-never edits JSON by hand:
+The document is data the agent writes (docs/index.html#cenario-3d-regras); these helpers keep it
+consistent so that the user never edits JSON by hand:
 
 - new_document: a first document from the edit.json (the time authority) and the kit starters
   (starters.py): rooms bound to takes, timing, look, camera and the person's place for every take

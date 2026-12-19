@@ -26,8 +26,8 @@ def test_profiles_ladder():
         assert spec["engine"] in ("workbench", "eevee", "cycles")
         assert spec["select"] in ("frames", "range")
         assert isinstance(spec["threads"], int) and spec["threads"] > 0
-    # delivery and the proof frames share the delivery engine and resolution (7.9: N4 in the
-    # engine and samples of the delivery)
+    # delivery and the proof frames share the delivery engine and resolution (docs/index.html#cenario-3d-escada: N4 in
+    # the engine and samples of the delivery)
     for k in ("engine", "samples", "width", "height"):
         assert R.PROFILES["N4"][k] == R.PROFILES["N5"][k] == R.PROFILES["N7"][k]
     assert R.PROFILES["N5"]["maxFrames"] == 60

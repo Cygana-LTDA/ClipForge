@@ -1,4 +1,4 @@
-"""Real cancel of the Cenário 3D render (F1 pending item; docs/modulo-cenario-3d.md 7.10, safeguard 4) with
+"""Real cancel of the Cenário 3D render (docs/index.html#cenario-3d-memoria) with
 Blender 5.2.6 on the desktop's RX 9060 XT: CLIPFORGE_SCENE3D_E2E=1.
 
 `python -m scene3d.render` (the command, not the function: the signal path is the point) renders the N6

@@ -1,4 +1,4 @@
-"""Deterministic choice of the frames of the preview boards (docs/modulo-cenario-3d.md, 7.9).
+"""Deterministic choice of the frames of the preview boards (docs/index.html#cenario-3d-escada).
 
 One board per take (per room; a room without speech gets its own board, named after the room)
 and one board of the whole piece. Each chosen frame carries the reason written on the board.

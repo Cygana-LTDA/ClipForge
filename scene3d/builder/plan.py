@@ -2,7 +2,7 @@
 the wear-and-use layout of a kit. Runs in Blender's Python (3.13) and in the venv (3.12) alike, so
 it uses only the standard library, and every random choice comes from a seeded random.Random:
 `random.Random(int)` yields the same sequence on every CPython version, which keeps the room the
-same on every render of the same input (determinism, docs/modulo-cenario-3d.md, section 5).
+same on every render of the same input (docs/index.html#cenario-3d-determinismo).
 
 Coordinates. The scene document is Y up (x right, y up from the floor, z towards the camera; a room
 spans x in [-w/2, w/2], y in [0, h], z in [-d, 0], z = 0 being the open fourth wall). Blender is
@@ -209,7 +209,7 @@ def light_factor(levels: dict[str, list[float]], weights: dict[str, float], k: i
 def workbench_exposure(base_exposure: float, factor: float) -> float:
     """Exposure of a Workbench frame (N1, N2) that shows the light events. Workbench draws with
     its studio light and ignores the scene's lamps, so without this the animatic (N2, made to
-    judge "the light event on the right word", section 7.9) would show nothing. The view
+    judge "the light event on the right word", docs/index.html#cenario-3d-escada) would show nothing. The view
     exposure follows the room's light_factor, down to -6 stops; EEVEE and Cycles light the room
     with the real lamps instead."""
     return base_exposure + math.log2(max(factor, 1.0 / 64.0))

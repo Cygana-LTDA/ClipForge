@@ -1,5 +1,5 @@
 """The render command: validate, resolve, write the builder input, queue, run Blender, encode, hash
-(docs/modulo-cenario-3d.md, 7.6, 7.9 and 7.10).
+(docs/index.html#cenario-3d-render).
 
 Two shapes, by the profile's `select` (validate/registry.py):
 
@@ -13,7 +13,7 @@ Two shapes, by the profile's `select` (validate/registry.py):
   its SHA-256 and the pixel hash of every frame. The missing chunks render in Blender sessions of
   one or more consecutive takes (F3, render/sessions.py: joined only when reopening Blender would
   cost too much next to the work). A crash or a cancel loses only the session in progress, and
-  the next run resumes from the chunks on disk (section 7.10, safeguard 4). The chunks are then
+  the next run resumes from the chunks on disk (docs/index.html#cenario-3d-memoria). The chunks are then
   joined by stream copy into the final MP4; the N2 animatic gets the takes' sound (render/audio.py)
   and every range output gets the flash check (render/flashcheck.py) in its manifest.
 
@@ -266,7 +266,7 @@ def render(req: Request, blender: Blender | None = None) -> dict:
         if issues:
             raise ValidationFailed("input do construtor", issues)
     if pid == "N7":
-        # the delivery runs only on the takes the user approved (docs/modulo-cenario-3d.md, 7.9)
+        # the delivery runs only on the takes the user approved (docs/index.html#cenario-3d-aprovacao)
         from scene3d.approval.gate import delivery_refusal
         refusal = delivery_refusal(doc, data, req.approval)
         if refusal:

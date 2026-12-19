@@ -1,5 +1,5 @@
 """Render engines chosen by the profile (bpy): Workbench (N1, N2), EEVEE (N3, N6) and Cycles HIP
-(N4, N5, N7), each with its block of settings (docs/modulo-cenario-3d.md, 7.6; benchmarks.md).
+(N4, N5, N7), each with its block of settings (docs/index.html#cenario-3d-render; benchmarks.md).
 
 Settings that decide the pixels are all set here, every run: `--factory-startup` ignores the
 machine's preferences, so nothing is inherited from whoever used Blender last.

@@ -8,9 +8,9 @@ metadata:
 
 # Peça do Cenário 3D
 
-Esta Skill é o **fluxo de autoria**. O plano e as decisões do módulo estão em
-`docs/modulo-cenario-3d.md`; os contratos, em `docs/index.html` (seção «Cenário
-3D»); os comandos, em `scene3d/README.md`. O anúncio vertical termina o vídeo
+Esta Skill é o **fluxo de autoria**. O escopo, as regras e os contratos do módulo
+estão em `docs/index.html` (seção «Cenário 3D»); as pendências, em
+`docs/pendencias.md`; os comandos, em `scene3d/README.md`. O anúncio vertical termina o vídeo
 (legenda, trilha, capa, volume) pela Skill
 [`clipforge-vertical-ad`](../clipforge-vertical-ad/SKILL.md).
 

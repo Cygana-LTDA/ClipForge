@@ -1,7 +1,7 @@
 """Looks of registry.LOOKS (bpy): world light, colour management and the colour temperature of
 each light preset.
 
-The look is global to the scene (docs/modulo-cenario-3d.md, 7.3: `look.preset`), and the
+The look is global to the scene (docs/index.html#cenario-3d-documento: `look.preset`), and the
 recording sheet (F2) copies the key light's direction and colour from it so the filmed person and
 the room match. The world is the look's HDRI (`look.environment`, a catalog asset) when the
 document names one, otherwise a flat colour. It only enters the room through the open fourth wall

@@ -44,7 +44,7 @@ def launch_costs(spawn: float, script: float, built: float, end: float, exited: 
 
 @dataclass(frozen=True)
 class PreviewLevel:
-    """One rung of the preview ladder of doc §7.9, as the F0 measures it for a typical 8 s take."""
+    """One rung of the preview ladder (docs/index.html#cenario-3d-escada) as F0 measures it, 8 s take."""
 
     level: str
     profile: str  # key of the measured profile whose per-frame time applies

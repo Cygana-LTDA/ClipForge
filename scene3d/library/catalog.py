@@ -3,7 +3,7 @@
 The catalog is in Git; the files live outside the repository (it is in OneDrive), under
 %USERPROFILE%\\.cache\\clipforge\\scene3d-assets (or CLIPFORGE_SCENE3D_ASSETS), and are fetched
 only by the explicit command `python -m scene3d.library fetch --download`, never by validation,
-build or render (docs/modulo-cenario-3d.md, section 4).
+build or render (docs/index.html#cenario-3d-regras).
 
 Size: glTF has no unit discipline in practice (steel_frame_shelves_01 is authored ten times too
 large, benchmarks.md, "Sala de teste"), so every model records the `scale` the builder applies and
@@ -34,7 +34,7 @@ LIBRARY_VERSION = 1
 LIBRARY_PATH = Path(__file__).resolve().parent / "library.json"
 ASSETS_ENV = "CLIPFORGE_SCENE3D_ASSETS"
 
-# Decision of the user (16/12/2026, choice 2 of section 3): only CC0 for now. CC BY would enter
+# Decision of the user (docs/index.html#cenario-3d-catalogo): only CC0 for now. CC BY would enter
 # only with the credit recorded in the catalog, and NC or "editorial use" never. Widening this
 # set is the user's call, not an agent's.
 ACCEPTED_LICENSES = frozenset({"CC0-1.0"})

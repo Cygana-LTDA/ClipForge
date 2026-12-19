@@ -1,5 +1,5 @@
-"""Acceptance checks of F1.5 that need the desktop, Blender and real renders (aceites 2, 3, 7 and 8 of
-docs/modulo-cenario-3d.md §10). Skipped unless CLIPFORGE_SCHEDULER_E2E=1: run them on the desktop
+"""Acceptance checks of F1.5 that need the desktop, Blender and real renders (aceites 2, 3, 7 and 8; still
+open in docs/pendencias.md). Skipped unless CLIPFORGE_SCHEDULER_E2E=1: run them on the desktop
 after real work went through the scheduler, never on a notebook.
 
 They read the real machine history (history.jsonl of %LOCALAPPDATA%\\ClipForge\\scheduler, or
@@ -15,8 +15,8 @@ folder for every test.
   CLIPFORGE_SCHEDULER_E2E_HASHES_ALONE and CLIPFORGE_SCHEDULER_E2E_HASHES_BESIDE.
 - Aceite 8: two jobs together finish before one after the other. Give the wall time of the pair run
   together and the sum of the two runs alone (seconds) in CLIPFORGE_SCHEDULER_E2E_TOGETHER_S and
-  CLIPFORGE_SCHEDULER_E2E_SEQUENTIAL_S; if it fails, cpuSlots stays 1 and the decision goes to the
-  Registro de decisões.
+  CLIPFORGE_SCHEDULER_E2E_SEQUENTIAL_S; if it fails, cpuSlots stays 1 in the desktop's machine.json
+  (docs/index.html#agendador-regras).
 """
 import json
 import os
@@ -77,4 +77,4 @@ def test_aceite_8_two_jobs_together_finish_before_one_after_the_other():
     together, sequential = (os.environ.get(f"CLIPFORGE_SCHEDULER_E2E_{k}_S") for k in ("TOGETHER", "SEQUENTIAL"))
     if not together or not sequential:
         pytest.skip("informe CLIPFORGE_SCHEDULER_E2E_TOGETHER_S e _SEQUENTIAL_S")
-    assert float(together) < float(sequential), "sem ganho: cpuSlots fica em 1 (Registro de decisões)"
+    assert float(together) < float(sequential), "sem ganho: cpuSlots fica em 1 no machine.json do desktop"

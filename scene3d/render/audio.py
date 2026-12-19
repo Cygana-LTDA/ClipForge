@@ -1,5 +1,5 @@
-"""The sound of the N2 animatic (F3, docs/modulo-cenario-3d.md 7.9: "N2 Animatic: Workbench a 30 fps
-com o áudio do trecho", to judge the rhythm, the dolly speed and the light event on its word).
+"""The sound of the N2 animatic (F3, docs/index.html#cenario-3d-escada: Workbench at 30 fps with the
+takes' sound, to judge the rhythm, the dolly speed and the light event on its word).
 
 The sound comes from the takes of the ad's edit.json, the temporal authority (section 5): for each
 room bound to a take, the take's own source file from `start`, as long as the room; a room

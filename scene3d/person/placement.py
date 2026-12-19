@@ -16,7 +16,7 @@ uniform scale plus a translation: the texture on the plane lands pixel for pixel
 (no keystone, no triangle seam). With a tilted camera the plane leans by the tilt, which keeps the
 projection exact and moves the shadow a little; the recording sheet keeps the tilt at the scene's.
 
-The model of the recording (docs/modulo-cenario-3d.md, 7.4): the phone at the camera's height and
+The model of the recording (docs/index.html#cenario-3d-ficha): the phone at the camera's height and
 distance from the mark, with the same 35 mm-equivalent focal length (iPhone 1x = 26 mm), in
 portrait. Then the identity layer (scale 1, x 0, y 0) already puts the person on the mark, and the
 plane stands where she would stand. A layer moved or scaled by the editor moves the plane with it,

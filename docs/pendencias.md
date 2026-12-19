@@ -36,6 +36,18 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    quadro contra 6,1 s na F0, com outra sala. Rever a tabela da F0 com salas reais.
 6. **Fixture do N5.** `sala-servidor.json` reenquadra a sala e não tem câmera: sai sem
    matte e sem sombra.
+7. **Catálogo inicial ainda não coberto** (sob demanda, quando uma pauta pedir): os rigs
+   de aproximação lenta e de órbita curta (entram no registro com
+   `camera.rig_not_available` antes do construtor); os kits de bancada técnica, recepção
+   ou balcão de loja e corredor ou garagem (junto do item 3); os objetos por braço
+   (Shiva Labs: bancada, notebook aberto, console, ferramentas; IRISAC: balcão com
+   celular, monitor com tela de atendimento; Cygana: monitor com site); e as telas dentro
+   da cena recebendo como textura um MP4 do motor de animação ou do modelo de demo,
+   sempre com dados fictícios.
+8. **Quadros das pranchas ainda não escolhidos.** `scene3d/preview/frames.py` ainda não
+   propõe o quadro de gesto (maior largura do alfa da pessoa), o da cabeça mais alta nem
+   as palavras-chave e as trocas de grupo da legenda (precisam do `captions.js` do
+   anúncio). Os de maior oclusão e de maior ângulo do cartão dependem da F4.
 
 ### Decisões e material do usuário
 
@@ -53,6 +65,17 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    usuário.
 6. **Assets com marca ou texto.** Textura nova ou uso só longe da câmera: a regra do
    módulo proíbe marca de terceiros legível na peça.
+7. **Licenças além do CC0.** Hoje só CC0 entra. Perguntas guardadas: o crédito exigido
+   pelo CC BY pode ir na descrição do post? CC BY-SA entra? O que é o «console» da Shiva
+   Labs, e o que entra pela AtomX? A vitrine de candidatos está em
+   `artifacts/scene3d/referencias-assets/index.html`, fora do Git.
+8. **Sombra da pessoa e o cache da sala.** Confirmar a regra da F2, já implementada: com a
+   pessoa recortada na sala (modo camada com sombra), trocar a gravação refaz o render da
+   sala, porque a sombra vem do alfa dela. Sem recorte, mudar a pessoa ou a legenda não
+   refaz a sala.
+9. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
+   vem do clone da voz. Falta filmar o Leon pela ficha de gravação
+   (`python -m scene3d.sheet`) e recortar com o RVM (item 1).
 
 ## Voz clonada
 

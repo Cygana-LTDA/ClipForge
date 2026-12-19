@@ -1,4 +1,4 @@
-"""Long renders in pieces (F3, docs/modulo-cenario-3d.md 7.6, 7.10 and 7.11).
+"""Long renders in pieces (F3, docs/index.html#cenario-3d-render and #fila-recursos).
 
 Two different units, on purpose:
 

@@ -4,7 +4,7 @@ using ClipForge.Core.VerticalAds;
 namespace ClipForge.Core.Tests;
 
 /// <summary>
-/// <c>sources.&lt;id&gt;.kind "scene3d"</c> (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7): a room build.py renders
+/// <c>sources.&lt;id&gt;.kind "scene3d"</c> (docs/index.html#cenario-3d-anuncio): a room build.py renders
 /// with <c>python -m scene3d.render</c>, declared by its scene document and render profile. Additive inside v2: edits
 /// without the kind read as before. Mirrored from adlib.validate_scene3d_source; the skill's
 /// tests/test_scene3d_source.py rejects the same documents.

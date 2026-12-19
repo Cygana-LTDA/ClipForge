@@ -9,12 +9,12 @@ output size, its calibrated scale: «claro» when white text over the median bac
 ratio under 1.6:1, «carregado» when the background is busy. The frame is the room with the person
 composed over it (the background the caption really sits on).
 
-Caption × face (7.8: the caption never sits over the head, the face or the neck): the head and
+Caption × face (the caption never sits over the head, the face or the neck): the head and
 neck are found in the person's ALPHA, never in skin colour (in 3D, wood and amber light pass for
 skin). Per frame: the silhouette's top row, the widest row of the head, the narrowing under it (the
 neck) and the first row after that wider than SHOULDER_RATIO x the head (the shoulders). The box from the top to the shoulders, across the rows' extent, must keep
 geometry.MARGIN px from the caption band. Every frame of the take is checked (Pixel 07/12: key
-frames saw +9 px, the full render +86 px).
+frames saw +9 px, the full render +86 px; docs/index.html#cenario-3d-lint).
 """
 from __future__ import annotations
 

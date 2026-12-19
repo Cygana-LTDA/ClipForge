@@ -1,4 +1,4 @@
-"""The `bpy` builder of the Cenário 3D (docs/modulo-cenario-3d.md, 7.2 and 7.6).
+"""The `bpy` builder of the Cenário 3D (docs/index.html#cenario-3d-render).
 
 Runs inside Blender only through main.py:
 

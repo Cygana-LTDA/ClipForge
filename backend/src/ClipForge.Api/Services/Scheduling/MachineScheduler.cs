@@ -54,7 +54,7 @@ public sealed record MachineSchedulerOptions
 }
 
 /// <summary>
-/// C# client of the machine scheduler (docs/modulo-cenario-3d.md §7.11, F1.5): the CPU and GPU slots of this computer
+/// C# client of the machine scheduler (docs/index.html#agendador-regras): the CPU and GPU slots of this computer
 /// shared by every ClipForge script and by the API, through files in <c>%LOCALAPPDATA%\ClipForge\scheduler</c>.
 /// </summary>
 /// <remarks>

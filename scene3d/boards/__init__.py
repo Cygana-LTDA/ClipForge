@@ -1,4 +1,4 @@
-"""Preview boards of the Cenário 3D (docs/modulo-cenario-3d.md, 7.9; F2).
+"""Preview boards of the Cenário 3D (docs/index.html#cenario-3d-pranchas; F2).
 
 `python -m scene3d.boards` renders one level of the preview ladder (through scene3d.render, so the
 queue, the cache and the hashes are the render command's) and builds what the user sees:
@@ -18,5 +18,5 @@ queue, the cache and the hashes are the render command's) and builds what the us
 - from the second round on (`--before <boards.json of the previous round>`), before and after side
   by side on the same frames.
 
-The boards are pictures for the user; the agent opens them first (7.9, gate 1).
+The boards are pictures for the user; the agent opens them first (docs/index.html#cenario-3d-escada, gate 1).
 """

@@ -3,7 +3,7 @@
 Every frame of an MP4 of the render is decoded by ONE FFmpeg process at the animation engine's
 motion size (270 x 480, area scaling), averaged in 10 x 10 blocks of WCAG relative luminance and fed
 to the flash detector. The result goes to the render manifest as a check for the user and the
-agent (section 7.9, "checagens que o agente roda sozinho"); it never blocks the render nor changes
+agent (docs/index.html#cenario-3d-escada, first gate); it never blocks the render nor changes
 it. FFmpeg's output is untrusted: a short read is an error.
 """
 from __future__ import annotations

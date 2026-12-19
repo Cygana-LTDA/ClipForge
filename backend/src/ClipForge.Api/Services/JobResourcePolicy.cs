@@ -12,7 +12,7 @@ public sealed record JobQueueOptions
 
     /// <summary>
     /// Reads the <c>JobQueue:*</c> keys. <see cref="HeavyWorkSlots"/> is capped by the machine profile's CPU slots
-    /// (docs/modulo-cenario-3d.md §7.11): the total of the machine comes from <c>machine.json</c>, the keys still split it
+    /// (docs/index.html#agendador-regras): the total of the machine comes from <c>machine.json</c>, the keys still split it
     /// between the API's internal consumers. Without a profile (or without the machine scheduler) the cap is the safe
     /// default of rule 1, one slot, decided by the user on 16/12/2026: the API no longer runs two renders at once on a
     /// machine nobody configured for it.
@@ -38,7 +38,7 @@ public sealed record JobQueueOptions
 /// the first slot an animation releases. A waiting animation render is not overtaken by single-slot renders (they
 /// would otherwise keep one slot busy forever and starve it); the slot freed meanwhile stays empty until the other
 /// render finishes. Every other kind keeps its previous weight of one slot.
-/// <para>With a <see cref="MachineScheduler"/> (docs/modulo-cenario-3d.md §7.11, F1.5) the internal grant is followed by
+/// <para>With a <see cref="MachineScheduler"/> (docs/index.html#fila-recursos) the internal grant is followed by
 /// the machine slots of the job, shared with the ClipForge scripts through the scheduler files, so a script's Whisper,
 /// build or Blender render and an API job never overload the machine together. Without one the gate behaves exactly as
 /// before (the tests of the internal rules construct it that way).</para>

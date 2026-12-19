@@ -1,6 +1,6 @@
 """Procedural props of registry.PROCEDURAL_PROPS: network equipment modelled by code (pure Python).
 
-Why by code (docs/modulo-cenario-3d.md, section 8): there is no modern electronics in CC0, and the
+Why by code (docs/index.html#cenario-3d-procedurais): there is no modern electronics in CC0, and the
 CC BY models carry third-party brands. So the rack, the servers, the patch panel, the switch, the
 cable manager, the UPS, the patch cords, the crash cart and the open box are drawn here, without any
 brand, logo or recognisable product, and every label and screen shows fictitious data only

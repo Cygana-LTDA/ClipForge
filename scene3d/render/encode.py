@@ -11,7 +11,7 @@ yuv420p and the frames are stamped with setparams (FFmpeg 9 takes colour metadat
 frames; the CLI tags alone left the MP4 "unknown" in the engine's F0), plus the CLI tags.
 
 `-threads` is fixed by the profile (registry.PROFILES threads): libx264 can produce other bytes
-with another thread count (docs/modulo-cenario-3d.md, section 9, "Hash que muda com as threads").
+with another thread count (docs/index.html#cenario-3d-memoria).
 
 FFmpeg and ffprobe output is untrusted process output: only exit codes, a bounded stderr tail and
 the ffprobe JSON (read defensively) are used. Promotion is os.replace of a partial that passed

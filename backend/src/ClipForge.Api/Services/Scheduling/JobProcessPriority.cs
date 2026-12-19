@@ -4,7 +4,7 @@ using System.Diagnostics;
 namespace ClipForge.Api.Services.Scheduling;
 
 /// <summary>
-/// «Abaixo do normal» for the processes a long render job starts (docs/modulo-cenario-3d.md §7.11, choice 3 of 16/12/2026).
+/// «Abaixo do normal» for the processes a long render job starts (docs/index.html#agendador-regras).
 /// </summary>
 /// <remarks>
 /// The Python scripts lower their own process and let CreateProcess pass the class to the children. The API process

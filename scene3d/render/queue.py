@@ -1,5 +1,5 @@
 """The render queue of the machine, through the PUBLIC interface of the vertical ad's
-`skills/clipforge-vertical-ad/scripts/render_lock.py` (docs/modulo-cenario-3d.md, 7.10).
+`skills/clipforge-vertical-ad/scripts/render_lock.py` (docs/index.html#cenario-3d-render).
 
 Only `render_turn(description, priority, kind=)`, `BuildTurns(description, priority,
 render_turns=n, kind=, weights=, estimate_s=)` with begin()/end()/close(), `SHORT` and `LONG` are
@@ -14,7 +14,7 @@ default `vertical-ad-render` of render_lock is a CPU-only job and would let a se
 - A long render (N6, N7) takes one turn per Blender session (one or more takes, render/sessions.py),
   like a build takes one per stage, and keeps its seat in between, so a preview can run between two
   sessions and the long render keeps its place among the long jobs.
-- F3.5 (docs/modulo-cenario-3d.md §7.11): the Blender process ends with its session, so the VRAM is
+- F3.5 (docs/index.html#fila-recursos): the Blender process ends with its session, so the VRAM is
   free when the seat is taken; the seat carries the remaining time (frames left x the seconds per
   frame measured in this run, the F0 forecast before the first session), so a waiting job that ends
   sooner also goes first, and BuildTurns gives way at most 3 times in a row. A session is never

@@ -1,7 +1,7 @@
 """Starting points the author commands write into a new scene document (F5, Skill clipforge-scene3d).
 
-A starter is data reviewed in Git, never something a document can add (docs/modulo-cenario-3d.md,
-section 4). It only saves typing: every value is a plain field of `clipforge.scene3d-document` v1
+A starter is data reviewed in Git, never something a document can add (docs/index.html#cenario-3d-regras,
+«Documento é dado»). It only saves typing: every value is a plain field of `clipforge.scene3d-document` v1
 and goes through the validator like a hand-written one; the author then adjusts room by room.
 
 - KIT_STARTERS: per kit, a room already calibrated on the RX 9060 XT. `sala-servidor` is the pilot's

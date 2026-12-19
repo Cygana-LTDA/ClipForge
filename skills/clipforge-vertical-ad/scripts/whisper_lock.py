@@ -16,7 +16,7 @@ usage (from the repository root):
   --log stdout | --log FILE: the queue progress (stderr by default) goes to stdout or to FILE, also
   for the wrapped command's own render turns (Windows PowerShell 5.1 shows stderr as errors).
 
-F1.5 (docs/modulo-cenario-3d.md §7.11): this file is a facade. The queue code and its rules live in
+F1.5 (docs/index.html#agendador-regras): this file is a facade. The queue code and its rules live in
 jobqueue.py (tickets, order, starvation guard, seats, re-entry); the machine slots live in
 scheduler.py. `fifo_turn` keeps its interface and now takes two turns, always in this order:
 1. the Whisper queue of `queue` (one transcription at a time, same folder and rules as before);

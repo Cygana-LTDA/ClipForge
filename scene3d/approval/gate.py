@@ -1,4 +1,4 @@
-"""What still holds in an approval file, and the delivery gate (docs/modulo-cenario-3d.md, 7.9).
+"""What still holds in an approval file, and the delivery gate (docs/index.html#cenario-3d-aprovacao).
 
 An approval holds while the room's takeHash AND the edit's take (editTake) are the ones it recorded:
 a change of the room, of its assets, of the recording or of the take in the edit drops it by

@@ -1,6 +1,6 @@
 """python -m scene3d.sheet SCENE.json [--out PASTA] [--provisorio] [--library FILE]
 
-Gera a ficha de gravação (seção 7.4) do documento de cena: <cena>-ficha.html, <cena>-ficha.md e
+Gera a ficha de gravação (docs/index.html#cenario-3d-ficha) do documento de cena: <cena>-ficha.html, <cena>-ficha.md e
 <cena>-ficha.json em PASTA (padrão: a pasta do documento). Arquivos existentes são substituídos
 (a ficha é derivada do documento). --provisorio marca as falas como texto ainda não aprovado.
 Saída: 0 ok; 1 documento inválido; 2 erro de uso.

@@ -1,4 +1,4 @@
-"""Take hash and frame cache key (docs/modulo-cenario-3d.md, 7.6 and 7.9)."""
+"""Take hash and frame cache key (docs/index.html#cenario-3d-render-input)."""
 import copy
 
 import pytest

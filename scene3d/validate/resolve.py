@@ -1,12 +1,12 @@
 """Resolution of a validated scene: event frames, take hashes and cache keys.
 
-Take hash (docs/modulo-cenario-3d.md, 7.6 and 7.9): what decides the pixels of one room, hashed
+Take hash (docs/index.html#cenario-3d-render-input): what decides the pixels of one room, hashed
 with issues.canonical_json. It covers
 
 - the room as written, without what does not change its pixels: the room id, its `take`/`duration`
   (replaced by the resolved frame count) and, in layer mode, the person's footage (a cast entry in
   `layer` keeps only `mode`, `mark` and `height`: the person is composed later by the ad, so
-  changing the caption or the recorded take does not re-render the room, section 7.9);
+  changing the caption or the recorded take does not re-render the room);
 - the events resolved to frames of the room (a word anchor moves when the edit or its words move);
 - the layout offset of the room in the camera move (0 with the static camera; with the lateral
   dolly of F3 the size of a room shifts the following ones, so the offset must enter the hash);

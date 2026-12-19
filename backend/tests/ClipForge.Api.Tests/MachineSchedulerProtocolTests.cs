@@ -231,7 +231,7 @@ public sealed class MachineSchedulerProtocolTests
     }
 }
 
-/// <summary>The HeavyWorkGate with a machine scheduler (docs/modulo-cenario-3d.md §7.11). Without one, the gate is the
+/// <summary>The HeavyWorkGate with a machine scheduler (docs/index.html#agendador-regras). Without one, the gate is the
 /// one of AnimationHeavyWorkGateTests and HeavyWorkGateTests, unchanged.</summary>
 public sealed class MachineSchedulerHeavyWorkGateTests
 {
@@ -336,7 +336,7 @@ public sealed class MachineSchedulerHeavyWorkGateTests
 /// <summary>
 /// A job of the API that the user cancels while it waits for its machine slots (JobQueue._waiting): its ticket leaves
 /// the machine queue at once, not when the slot would have come. Before that fix the waiting ticket kept the scripts
-/// behind it waiting (strict order of the machine queue, docs/modulo-cenario-3d.md §7.11) until the holder finished.
+/// behind it waiting (strict order of the machine queue, docs/index.html#agendador-regras) until the holder finished.
 /// </summary>
 public sealed class MachineSchedulerJobQueueTests
 {

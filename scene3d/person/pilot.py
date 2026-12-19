@@ -1,6 +1,6 @@
 """The F2 pilot end to end, outside Git: a workspace made from the versioned pilot
 (scene3d/pilots/pixel-escritorio) plus a recording, then the preview ladder N1 -> N3 -> N4 with
-boards, the N6 draft and the ad assembled over it (docs/modulo-cenario-3d.md, 7.9 and 9).
+boards, the N6 draft and the ad assembled over it (docs/index.html#cenario-3d-piloto).
 
     python -m scene3d.person.pilot --out PASTA [--audio VOZ.wav --transcript transcript.json]
                                    [--levels N1,N3,N4] [--no-n6] [--no-ad] [--prepare-only]

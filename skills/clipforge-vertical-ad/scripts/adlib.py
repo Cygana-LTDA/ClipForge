@@ -270,7 +270,7 @@ TONEMAPS = ("auto", "on", "off")
 # screen takes out of the colour median and of the clipping/saturation/white warnings (a dark
 # site is not a badly exposed shot). SCREEN_KINDS lists every kind treated as a screen. "site" is a
 # page the build records scrolling with renderer/site.cjs (validate_site_source): a screen too.
-# "scene3d" (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7) is a room the build renders with
+# "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio) is a room the build renders with
 # `python -m scene3d.render` (validate_scene3d_source, build.ensure_scene3d). It counts as a screen
 # like the F2 pilot's hand-declared room video: a dark server room is a look, not a badly exposed
 # shot, and its exposure is checked by the Cenário 3D's own checks (scene3d/checks/image.py).

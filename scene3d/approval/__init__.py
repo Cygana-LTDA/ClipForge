@@ -1,5 +1,5 @@
 """The user's approval of the Cenário 3D previews: `clipforge.scene3d-approval` v1
-(docs/modulo-cenario-3d.md, 7.9).
+(docs/index.html#cenario-3d-aprovacao).
 
 - contract.py  the file format and its validator (closed schema, nothing repaired);
 - hashes.py    the current hashes of each take (what an approval binds);

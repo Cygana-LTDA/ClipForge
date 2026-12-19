@@ -1,4 +1,4 @@
-"""Machine scheduler (scheduler.py, F1.5, docs/modulo-cenario-3d.md §7.11): machine.json, the table of
+"""Machine scheduler (scheduler.py, F1.5, docs/index.html#agendador-regras): machine.json, the table of
 declarations, admission, order, the starvation guard, measurement injection and the heavy-measure
 lock, without processes. The order and admission cases come from tests/fixtures/scheduler/, shared
 with the C# client of the API (ClipForge.Api.Tests.MachineSchedulerFixtureTests)."""

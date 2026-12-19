@@ -74,7 +74,7 @@ def cancel_on_signals() -> None:
     outside the queue, the .partial folder left behind and the queue turn dropped only when the dead
     process is noticed. They raise the same KeyboardInterrupt, so pipeline.render kills Blender
     (blender.py), removes the partial folder and gives the queue turn back, while the chunks already
-    promoted stay in the cache (docs/modulo-cenario-3d.md 7.10, safeguard 4). A hard kill
+    promoted stay in the cache (docs/index.html#cenario-3d-memoria). A hard kill
     (TerminateProcess) still cannot run any of it."""
     import signal
 

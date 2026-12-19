@@ -722,7 +722,7 @@ def site_status(ed: adlib.Edit) -> list[dict]:
 
 # ------------------------------------------------------------------ scene3d sources
 
-# sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/modulo-cenario-3d.md 7.7; references/edit-json.md
+# sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio; references/edit-json.md
 # «Fonte scene3d»): a room the build renders with `python -m scene3d.render` before the first render stage
 # of a run (base, frames, compose or the --range render; base is the one that reads the picture). The
 # room video serves the main edit and every hook (scene3d_versions). The source video starts at frame 0
@@ -731,7 +731,7 @@ def site_status(ed: adlib.Edit) -> list[dict]:
 # one chunk per take (take hash + profile + versions): asking it again on every build is cheap when
 # nothing changed, and a changed room re-renders only its own take. The scene is always timed by the MAIN
 # edit (--edit) and its words.json: the edit's word indexes are the temporal authority
-# (docs/modulo-cenario-3d.md, section 5); a hook never re-times it (scene3d_hook_check).
+# (docs/index.html#cenario-3d-regras); a hook never re-times it (scene3d_hook_check).
 SCENE3D_RESULT_SCHEMA = "clipforge.scene3d-render-result"
 SCENE3D_CANCEL_GRACE_S = 30.0       # _run_scene3d: time the render gets to clean up after a Ctrl+C
 
@@ -812,7 +812,7 @@ def scene3d_versions(ed: adlib.Edit) -> list[adlib.Edit]:
 
 def scene3d_hook_check(main: adlib.Edit, hook: adlib.Edit, sid: str, scene) -> None:
     """A hook replaces opening takes keeping their ids (adlib.validate_hooks). The room is timed by the
-    MAIN edit and its words.json (the time authority, docs/modulo-cenario-3d.md section 5): a take the
+    MAIN edit and its words.json (the time authority, docs/index.html#cenario-3d-regras): a take the
     scene covers follows the words of the main edit's take of that id. A hook whose take of that id
     shows the room but cuts other raw seconds (another source, start or end) would show the room's
     events at the main take's words, not at the words heard in the hook: refused, never re-timed."""

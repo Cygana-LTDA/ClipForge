@@ -1,4 +1,4 @@
-"""The cut-out's edge, measured on pha.mp4 at FULL resolution (docs/modulo-cenario-3d.md, 9: the low
+"""The cut-out's edge, measured on pha.mp4 at FULL resolution (docs/index.html#cenario-3d-pranchas: the low
 resolution of the previews hides the jagged cut of the hair and the matte; pitfall 25 of the ad).
 
 Over every frame of the take (the matte frames the ad shows, scene3d/person/footage.Footage.index):

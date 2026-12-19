@@ -4,11 +4,12 @@
 python -m scene3d.boards card --document SCENE.json --profile N3 --out PASTA [--words ...] [--matte ...]
                           [--frames 0,40,95]
 
-Pranchas (seção 7.9): renderiza o nível pelo comando de render (fila, cache, hashes), compõe a
+Pranchas: renderiza o nível pelo comando de render (fila, cache, hashes), compõe a
 pessoa em camada por cima (aproximado, sem a cor do anúncio), desenha as guias (áreas seguras,
 faixa da legenda, cabeça e pescoço pelo alfa) e roda as checagens do primeiro portão. Grava
 PASTA/boards/<take>-<nível>.png, PASTA/boards/peca-<nível>.png e PASTA/boards-<nível>.json; com
 --video (N2, N5, N6), o MP4 com as guias; com --before, o antes e depois nos mesmos quadros.
+Veja docs/index.html#cenario-3d-pranchas.
 
 card: o teste descartável de cartão parado da F2, lado a lado com a camada, na mesma sala e com o
 mesmo recorte (PASTA/cartao-x-camada-<nível>.png).

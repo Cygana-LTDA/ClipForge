@@ -217,8 +217,9 @@ ponta a ponta da API, que renderiza de verdade, só roda com
 ## Cenário 3D
 
 Salas 3D montadas por código no Blender 5.2.6, com a pessoa filmada recortada
-por cima, para o anúncio vertical. O plano está em `docs/modulo-cenario-3d.md`,
-os contratos em `docs/index.html` e os comandos em `scene3d/README.md`. Render e
+por cima, para o anúncio vertical. O escopo, as regras e os contratos estão em
+`docs/index.html` (seção «Cenário 3D»), as pendências em `docs/pendencias.md` e
+os comandos em `scene3d/README.md`. Render e
 prévias só rodam no desktop com a RX 9060 XT; o Blender e os assets CC0 ficam
 em `%USERPROFILE%\.cache\clipforge\` e só são baixados por comando explícito.
 
@@ -262,7 +263,7 @@ modelo sem uma regressão comparável de qualidade e sincronismo.
 
 Os scripts das Skills e a API dividem as vagas de CPU e de GPU do computador
 por um agendador em `%LOCALAPPDATA%\ClipForge\scheduler\`, fora do
-repositório (desenho em `docs/modulo-cenario-3d.md` §7.11). Há uma vaga de GPU
+repositório (desenho em `docs/index.html#agendador-regras`). Há uma vaga de GPU
 por máquina. O número de vagas de CPU e os limites de uso vêm de um
 `machine.json` próprio de cada máquina. Sem o arquivo, roda um trabalho pesado
 por vez, com limites de 85%.

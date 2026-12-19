@@ -1,8 +1,8 @@
 # Cenário 3D (`scene3d/`)
 
 Salas 3D montadas por código no Blender, com a pessoa filmada de verdade por cima
-(modo camada) ou dentro da cena (modo cartão). O plano completo está em
-`docs/modulo-cenario-3d.md`; os contratos, em `docs/index.html`.
+(modo camada) ou dentro da cena (modo cartão). O escopo, as regras e os contratos
+estão em `docs/index.html` (seção «Cenário 3D»); as pendências, em `docs/pendencias.md`.
 
 Tudo fora de `builder/` e de `bench/` (F0) é Python puro e roda sem o Blender,
 também nos notebooks. O render (`render/` chamando o `builder/`) só roda no desktop

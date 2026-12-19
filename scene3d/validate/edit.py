@@ -1,6 +1,6 @@
 """The part of the vertical ad's edit.json (`clipforge.vertical-ad-edit` v1/v2) a scene depends on.
 
-The edit is the temporal authority (docs/modulo-cenario-3d.md, section 5): a room that follows a
+The edit is the temporal authority (docs/index.html#cenario-3d-regras): a room that follows a
 take lasts exactly that take, and the take's duration comes from the edit, never from the scene.
 This reader mirrors the rules of skills/clipforge-vertical-ad/scripts/adlib.py that decide time
 and word indexes, without importing it (adlib pulls numpy and the Skill's modules, and the scene

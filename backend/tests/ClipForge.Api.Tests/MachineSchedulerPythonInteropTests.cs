@@ -19,7 +19,7 @@ public sealed class PythonSchedulerFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// The API and the Python scripts share one machine queue (docs/modulo-cenario-3d.md §7.11): a Python
+/// The API and the Python scripts share one machine queue (docs/index.html#agendador-regras): a Python
 /// <c>scheduler.machine_turn</c> and <see cref="MachineScheduler.AcquireAsync"/> see each other's tickets and slot
 /// locks. This proves that Python's <c>msvcrt.locking</c> (LockFile) and the LockFileEx of the API conflict on the
 /// same byte in both directions, and that each side reads the other's files.

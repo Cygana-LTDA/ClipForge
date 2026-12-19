@@ -23,7 +23,7 @@ public sealed record VerticalAdFrameOverride(double? Scale, int? CropX, int? Cro
 /// <paramref name="Kind"/> is <c>sources.&lt;id&gt;.kind</c> as written (null when absent: a camera source). A site
 /// (<c>"kind": "site"</c>, 2026-12-10) is a page build.py records scrolling with <c>renderer/site.cjs</c>: <see cref="File"/>
 /// is its url as written and <see cref="Site"/> holds the recording spec; the video lives in the Skill's media cache.
-/// A Cenário 3D room (<c>"kind": "scene3d"</c>, F5 of docs/modulo-cenario-3d.md) is rendered by build.py with
+/// A Cenário 3D room (<c>"kind": "scene3d"</c>, docs/index.html#cenario-3d-anuncio) is rendered by build.py with
 /// <c>python -m scene3d.render</c>: <see cref="File"/> is the scene document as written and <see cref="Scene3d"/> holds
 /// the document and the render profile; the video lives in the Skill's media cache too.</summary>
 public sealed record VerticalAdSource(string Id, string File, string? Tonemap, string? Kind = null, VerticalAdSiteSource? Site = null,

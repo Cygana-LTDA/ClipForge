@@ -1,6 +1,6 @@
 """Revisions of the files the author commands write, and the difference between two of them.
 
-«Comentário vira revisão» (docs/modulo-cenario-3d.md, 7.9): every change the agent makes to a scene
+«Comentário vira revisão» (docs/index.html#cenario-3d-escada): every change the agent makes to a scene
 document or to the edit.json it attaches the scene to is a new revision. The current file is always
 the newest revision; before it is replaced, the previous content is kept, unchanged, as
 `<folder>/revisoes/<stem>.r<NNN>.json` (numbered in order, never overwritten). The difference is

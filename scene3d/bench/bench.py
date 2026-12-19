@@ -1,4 +1,4 @@
-"""Orchestrator of the Cenário 3D F0 measurements (doc docs/modulo-cenario-3d.md, §10 «F0: Medições»).
+"""Orchestrator of the Cenário 3D F0 measurements (results in skills/clipforge-scene3d/references/benchmarks.md).
 
     & .venv/Scripts/python.exe scene3d/bench/bench.py <suite> [options]
 
@@ -278,7 +278,7 @@ def suite_speed(s: Session) -> dict:
 
 
 def _encode(frames_dir: Path, out: Path, encoder: str = "h264_amf") -> float:
-    """MP4 at 30 fps; h264_amf as in the animation engine (doc §7.6), libx264 as the fallback."""
+    """MP4 at 30 fps; h264_amf with libx264 as the fallback (docs/index.html#cenario-3d-render)."""
     args = ["-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "14M", "-maxrate", "16M", "-bufsize", "32M"] \
         if encoder == "h264_amf" else ["-c:v", "libx264", "-preset", "slow", "-crf", "18"]
     start = time.perf_counter()

@@ -91,7 +91,7 @@ def _configure(job: dict) -> dict:
         cycles.samples = job["samples"]
         cycles.use_adaptive_sampling = bool(job.get("adaptive", False))
         cycles.seed = job.get("seed", 7)
-        cycles.use_animated_seed = False  # flicker is judged with a fixed seed (doc §7.6)
+        cycles.use_animated_seed = False  # fixed seed: docs/index.html#cenario-3d-determinismo
         cycles.use_denoising = bool(job.get("denoise", True))
         if cycles.use_denoising:
             cycles.denoiser = "OPENIMAGEDENOISE"

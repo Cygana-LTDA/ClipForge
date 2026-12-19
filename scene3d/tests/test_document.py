@@ -129,10 +129,10 @@ def test_word_event_needs_words_to_resolve(context):
 
 
 def test_a_planned_rig_without_builder_is_refused(context, monkeypatch):
-    """camera.rig_not_available (F3 pending item): every rig of the plan is available since F3, so no
-    fixture can name an unavailable one. The rule stays (the next rigs, section 8, enter the registry
+    """camera.rig_not_available (F3 pending item): every registered rig is available since F3, so no
+    fixture can name an unavailable one. The rule stays (the next rigs, docs/pendencias.md, enter the registry
     before their builder, and the builder refuses them with the same code), proven here with a rig
-    registered as the plan would register it."""
+    registered as a future rig would be."""
     from scene3d.validate import registry as R
     monkeypatch.setitem(R.RIGS, "push-in-lento", {"available": False, "phase": "F6",
                                                   "required": ("height", "focal", "distance"),

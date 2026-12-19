@@ -91,7 +91,7 @@ builder.Services.AddVerticalAds(builder.Configuration);
 builder.Services.AddMotion();
 builder.Services.AddAnimation();
 builder.Services.AddSingleton(TimeProvider.System);
-// Machine scheduler (docs/modulo-cenario-3d.md §7.11): the API's heavy jobs take the CPU and GPU slots of this computer
+// Machine scheduler (docs/index.html#agendador-regras): the API's heavy jobs take the CPU and GPU slots of this computer
 // through the same files as the ClipForge scripts. An invalid machine.json or job-resources.json throws here, when the
 // JobQueue is created at startup, so the API never runs with a guessed machine profile.
 builder.Services.AddSingleton(sp =>

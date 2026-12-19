@@ -2,7 +2,7 @@
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/render_lock.py [--status]
 
-F1.5 (docs/modulo-cenario-3d.md §7.11): this file is a facade with its old interface. A render turn
+F1.5 (docs/index.html#agendador-regras): this file is a facade with its old interface. A render turn
 (build.py base/frames/compose, a --range preview, color_preview.py) is a turn of the machine
 scheduler (scheduler.py, kind `vertical-ad-render`): without machine.json one heavy job runs at a
 time on the machine, scripts and API together (rule 1); with it, as many as the slots and the
@@ -11,7 +11,7 @@ preempting the running job and at most MAX_SHORT_BYPASS in a row past a waiting 
 takes the slot per heavy stage (BuildTurns), so a short preview can run between two stages of a
 long build.
 
-F3.5 (docs/modulo-cenario-3d.md §7.11, «Troca de vez só entre pedaços»): BuildTurns is the hand-over
+F3.5 (docs/index.html#fila-recursos, «Troca de vez entre pedaços»): BuildTurns is the hand-over
 between pieces of every long job, the build's stages and the Cenário 3D's Blender sessions alike.
 Its seat carries the remaining time measured in this run (pieces left x the time per piece), so a
 waiting job that ends sooner also passes it, and it gives way at most MAX_SHORT_BYPASS (3) times in
@@ -54,7 +54,7 @@ def render_turn(description: str, priority: str = LONG, seniority_ns: int | None
 
 def remaining_estimate(measured_s: list[float], weights: list[float], done: int, estimate_s: float | None = None,
                        per_turn_history_s: float | None = None) -> float | None:
-    """Remaining seconds of a job in pieces after `done` of them (F3.5, §7.11 «Como se estima»).
+    """Remaining seconds of a job in pieces after `done` of them (F3.5, docs/index.html#fila-recursos).
 
     - With pieces measured in this run: the time measured per unit of weight x the weight left. With
       equal weights this is «pieces left x the time measured per piece»; the Cenário 3D weighs each
@@ -78,8 +78,8 @@ def remaining_estimate(measured_s: list[float], weights: list[float], done: int,
 
 def max_cessions() -> int:
     """Hand-overs in a row a job in pieces accepts before it keeps the slots for its next piece: the
-    starvation guard's MAX_SHORT_BYPASS (3, env CLIPFORGE_QUEUE_MAX_SHORT_BYPASS), §7.11 «Proteção
-    contra espera infinita»."""
+    starvation guard's MAX_SHORT_BYPASS (3, env CLIPFORGE_QUEUE_MAX_SHORT_BYPASS),
+    docs/index.html#fila-recursos («Ordem»)."""
     return max_short_bypass()
 
 

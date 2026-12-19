@@ -15,7 +15,8 @@
 - `takeHash`: the room's take hash (scene3d/validate/resolve.py), with the recorded person when
   there is one (F2). `editTake`: SHA-256 of the canonical JSON of the take object of the edit.json
   as written (times, text, caption, picture, layers): what the ad shows over the room. Both must
-  still match for the approval to hold: a change of either drops it by itself (7.9).
+  still match for the approval to hold: a change of either drops it by itself
+  (docs/index.html#cenario-3d-aprovacao).
 - `scope` "take": one room, at a preview level (N0 to N6). "piece": every room of the scene, at
   N6 (the full draft assembled in the ad); this is what the delivery (N7) requires.
 - `phrase` is stored literally (1 to 2000 characters, never edited); `at` is an ISO 8601 date and

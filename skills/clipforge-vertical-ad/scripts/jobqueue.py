@@ -1,7 +1,8 @@
 """Common ticket queue of the ClipForge scripts: tickets, order, starvation guard, seats, re-entry and
-the single-slot FIFO turn (`fifo_turn`). Moved out of whisper_lock.py in F1.5 (docs/modulo-cenario-3d.md
-§7.11) so the Whisper queue, the render queue and the machine scheduler (scheduler.py) share one
-implementation; whisper_lock.py and render_lock.py are facades with their old interface.
+the single-slot FIFO turn (`fifo_turn`). Moved out of whisper_lock.py in F1.5
+(docs/index.html#agendador-regras) so the Whisper queue, the render queue and the machine scheduler
+(scheduler.py) share one implementation; whisper_lock.py and render_lock.py are facades with their
+old interface.
 
 Queue rules (what must stay true):
 - Exclusivity comes only from the OS lock on `<lock-dir>/active.lock`; ticket order only decides

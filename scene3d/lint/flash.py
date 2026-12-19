@@ -1,6 +1,6 @@
 """Flash rule (WCAG 2.3.1 general flash), ported from the animation engine's layout lint
-(animation/src/lint/motion.ts, FlashDetector) to the frames of the Cenário 3D (docs/modulo-cenario-3d.md,
-7.9: "regra de flash ... portada do lint do motor de animação").
+(animation/src/lint/motion.ts, FlashDetector) to the frames of the Cenário 3D (docs/index.html#cenario-3d-render,
+the flash rule every range render runs).
 
 It catches what the scene can do to a viewer: the cut to black (`blackout`), a light flickering too
 fast and, with the dolly, a dark pillar passing too often. Same numbers and the same algorithm as

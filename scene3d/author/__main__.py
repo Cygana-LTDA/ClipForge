@@ -9,7 +9,7 @@ python -m scene3d.author diff A.json B.json
 python -m scene3d.author revisions --document cena/scene.json
 python -m scene3d.author attach --document cena/scene.json --edit EDIT.json [--source SALA] [--profile N6]
 
-Autoria do documento de cena pela Skill clipforge-scene3d (docs/modulo-cenario-3d.md, F5): o usuário
+Autoria do documento de cena pela Skill clipforge-scene3d (docs/index.html#cenario-3d-anuncio): o usuário
 nunca edita o JSON. Cada comando valida o resultado antes de gravar (erro = nada é gravado, com os
 códigos do validador), guarda o conteúdo anterior em revisoes/<nome>.rNNN.json e mostra a diferença.
 
