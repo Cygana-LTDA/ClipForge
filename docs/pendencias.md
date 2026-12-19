@@ -217,6 +217,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    adapta depois.»; sobre o caixa `cash_counter_checkout` (tampo a 0,91 m) com a pessoa atrás,
    «Dps vemos esse». Continua aberto: se a palavra «SERVICE» na frente do `serivce_counter`
    pode aparecer no vídeo.
+
 ## Voz clonada
 
 Guia para o usuário gravar mais amostras da própria voz e lista das correções de áudio
