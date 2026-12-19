@@ -71,37 +71,30 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 
 ### Decisões e material do usuário
 
-1. **Modelo do recorte.** Os pesos do RVM já estão em `%USERPROFILE%\.cache\clipforge\rvm\`
-   (MobileNetV3, SHA-256 fixado no `matte.py`, e ResNet50, SHA-256
-   `25db300fcb6ee27f941a1b52c97856e8d1f13c7f35817f81a612f89af0e8a85c`, calculado no
-   download). Escolher o modelo pela comparação em
-   `%USERPROFILE%\.cache\clipforge\scene3d-rvm-teste\` (o MobileNetV3 é ~1,5 vez mais rápido e
-   tem a borda mais firme; o ResNet50 treme ~35% menos). Se for o ResNet50, fixar o hash
-   dele no código e usar o mesmo modelo no build e no render.
-2. **F4.** Rever a prancha cartão × camada e decidir se o cartão com câmera em
+1. **F4.** Rever a prancha cartão × camada e decidir se o cartão com câmera em
    movimento entra; no teste da F2 o cartão não foi melhor que a camada.
-3. **Aceite da peça do piloto (N6).** Depois da sala com os assets novos e da voz
+2. **Aceite da peça do piloto (N6).** Depois da sala com os assets novos e da voz
    melhorada. A entrega N7 só roda com essa aprovação, que nunca é simulada.
-4. **Texto do piloto.** Continua provisório.
-5. **Aceites 2, 3, 7 e 8 da F1.5.** Dependem de um render real acompanhado pelo
+3. **Texto do piloto.** Continua provisório.
+4. **Aceites 2, 3, 7 e 8 da F1.5.** Dependem de um render real acompanhado pelo
    usuário.
-6. **Assets com marca ou texto.** Textura nova ou uso só longe da câmera: a regra do
+5. **Assets com marca ou texto.** Textura nova ou uso só longe da câmera: a regra do
    módulo proíbe marca de terceiros legível na peça.
-7. **Licenças além do CC0.** Hoje só CC0 entra. Perguntas guardadas: o crédito exigido
+6. **Licenças além do CC0.** Hoje só CC0 entra. Perguntas guardadas: o crédito exigido
    pelo CC BY pode ir na descrição do post? CC BY-SA entra? O que é o «console» da Shiva
    Labs, e o que entra pela AtomX? A vitrine de candidatos está em
    `artifacts/scene3d/referencias-assets/index.html`, fora do Git.
-8. **Sombra da pessoa e o cache da sala.** Confirmar a regra da F2, já implementada: com a
+7. **Sombra da pessoa e o cache da sala.** Confirmar a regra da F2, já implementada: com a
    pessoa recortada na sala (modo camada com sombra), trocar a gravação refaz o render da
    sala, porque a sombra vem do alfa dela. Sem recorte, mudar a pessoa ou a legenda não
    refaz a sala.
-9. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
+8. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
    vem do clone da voz. Falta filmar o usuário pela ficha de gravação
-   (`python -m scene3d.sheet`) e recortar com o RVM (item 1).
+   (`python -m scene3d.sheet`) e recortar com o RVM (MobileNetV3, o modelo escolhido).
 
-10. **Pessoa e luz da sala.** No apagão a pessoa recortada continua acesa enquanto a sala
+9. **Pessoa e luz da sala.** No apagão a pessoa recortada continua acesa enquanto a sala
    fica preta. Decidir se a camada acompanha a luz da sala (escurece com os eventos).
-11. **Sombra de contato.** A sombra sai fraca e começa abaixo das solas; a pessoa parece
+10. **Sombra de contato.** A sombra sai fraca e começa abaixo das solas; a pessoa parece
    flutuar, e a camada tem uma profundidade só (o pé mais longe da câmera flutua). Decidir
    entre desenhar a sombra sob os pés a partir do recorte ou exigir na ficha de gravação
    os dois pés na linha da marca.
