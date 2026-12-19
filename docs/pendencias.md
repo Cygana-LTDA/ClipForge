@@ -49,13 +49,30 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    as palavras-chave e as trocas de grupo da legenda (precisam do `captions.js` do
    anúncio). Os de maior oclusão e de maior ângulo do cartão dependem da F4.
 
+9. **Recorte RVM: atritos de uso** (teste com vídeo real em 18/12; relatório completo nas
+   notas da sessão). O `matte.py` procura o modelo dentro do repositório
+   (`artifacts/vertical-ad/_models/rvm/`) e não em `%USERPROFILE%\.cache\clipforge\rvm\`;
+   o SHA-256 só é conferido no `--download`, nunca ao carregar; não há como pedir «o vídeo
+   inteiro», e a troca de 24 para 30 fps duplica quadros sem aviso (a rede roda de novo em
+   cada um); o recorte avulso não passa pelo agendador (não há tipo `matte` no
+   `job-resources.json`); o `--help` não descreve as opções nem as variáveis de ambiente; a
+   Skill fala em ~0,5 s por quadro e o medido foi 0,2 s; o cache dos recortes fica preso a
+   cada checkout; o render não diz que existe recorte feito com outro modelo; e falta um
+   comando de prévia do recorte sobre fundo e de checagem da borda de uma pasta avulsa.
+   Medido no desktop: MobileNetV3 0,20 s por quadro, ResNet50 0,30 s.
+10. **Fase 2 do teste do recorte.** Pôr o recorte escolhido do vídeo de teste dentro da sala do
+   rack (luz, sombra de contato, borda), cuidando do papel que some no fim, da mão que
+   encosta na borda esquerda e dos pés na borda de baixo. Espera a escolha do modelo.
+
 ### Decisões e material do usuário
 
-1. **Pesos do RVM** (`rvm_mobilenetv3_fp32.onnx`, ~15 MB, release v1.0.0 do
-   RobustVideoMatting no GitHub; o SHA-256 está no `matte.py`): sem eles, o vídeo de
-   teste não é recortado. O vídeo já está em
-   `%USERPROFILE%\.cache\clipforge\scene3d-video-teste\` (Pexels 7413802, homem de pé
-   de corpo inteiro, 1080×1920, 9 s), para testar borda, luz e sombra de contato.
+1. **Modelo do recorte.** Os pesos do RVM já estão em `%USERPROFILE%\.cache\clipforge\rvm\`
+   (MobileNetV3, SHA-256 fixado no `matte.py`, e ResNet50, SHA-256
+   `25db300fcb6ee27f941a1b52c97856e8d1f13c7f35817f81a612f89af0e8a85c`, calculado no
+   download). Escolher o modelo pela comparação em
+   `%USERPROFILE%\.cache\clipforge\scene3d-rvm-teste\` (o MobileNetV3 é ~1,5 vez mais rápido e
+   tem a borda mais firme; o ResNet50 treme ~35% menos). Se for o ResNet50, fixar o hash
+   dele no código e usar o mesmo modelo no build e no render.
 2. **F4.** Rever a prancha cartão × camada e decidir se o cartão com câmera em
    movimento entra; no teste da F2 o cartão não foi melhor que a camada.
 3. **Aceite da peça do piloto (N6).** Depois da sala com os assets novos e da voz
@@ -74,7 +91,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    sala, porque a sombra vem do alfa dela. Sem recorte, mudar a pessoa ou a legenda não
    refaz a sala.
 9. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
-   vem do clone da voz. Falta filmar o Leon pela ficha de gravação
+   vem do clone da voz. Falta filmar o usuário pela ficha de gravação
    (`python -m scene3d.sheet`) e recortar com o RVM (item 1).
 
 ## Voz clonada
@@ -316,6 +333,34 @@ seção `motor-animacao`; uso nas Skills `skills/clipforge-animation-engine` e
 2. **Extras.** `LottieLayer` (sem expressões), `GLTransition` e efeitos WebGL quando houver GPU,
    `Globe`, `SeamlessLoop`, tipografia 3D em CSS, 60 fps e outros formatos de quadro, se um caso
    justificar.
+
+## Skills e contexto dos agentes
+
+Análise de 18/12 (relatório nas notas da sessão): a sobrecarga de contexto está concentrada
+em poucos pontos. Plano em passos pequenos, só em Markdown (caminhos de references citados
+no código, como em `pixel.guide.ts` e `AnimationExchange.cs`, não podem mudar).
+
+1. **`clipforge-vertical-ad` monolítico.** `SKILL.md` com ~15 mil tokens (três vezes o
+   recomendado), 72 opções de linha de comando em texto; um anúncio simples lê ~50 mil
+   tokens antes do primeiro comando. Virar índice curto com references sob demanda e tirar
+   a documentação da fila da máquina para uma reference própria, compartilhada.
+2. **`docs/index.html` lido inteiro** (~86 mil tokens). Ensinar a leitura por âncora (um mapa
+   de seções) e trocar o «leia o `index.html`» por âncoras específicas.
+3. **`AGENTS.md` em todo agente** (~5,5 mil tokens, 57% de detalhe de módulo): levar a lista de
+   contratos e os detalhes do Cenário 3D, da narração e do agendador para o `index.html` e as
+   Skills, deixando as regras globais.
+4. **Roteador de Skills.** Uma tabela no `AGENTS.md` dizendo qual Skill usar para cada tarefa.
+5. **Resíduos.** Arquivar as Skills de marcos passados (Marco 0, 0B e 0C), menos os scripts
+   da `animation-benchmarks`, que o `scene3d/bench`, o `setup-narration.ps1` e o
+   `NarrationWorker` usam; encurtar descriptions longas; atualizar a `animation-engine` (o
+   lint já existe); sumário no topo das references com mais de 100 linhas.
+
+### Decisões do usuário
+
+1. As cópias em `~/.codex/skills` estão desatualizadas (a `editorial-editing` está na 1.0.0
+   lá e na 1.14.0 no repositório): sincronizar ou apagar.
+2. Registrar as Skills no Claude Code (descoberta automática, ~1,6 mil tokens fixos de
+   descriptions por sessão) ou ficar só com o roteador do `AGENTS.md`.
 
 ## Fora de escopo, já conhecido
 

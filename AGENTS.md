@@ -160,7 +160,7 @@ Current contracts and versions:
   with its `lint.json` result (layout lint, validated by the Core's
   `AnimationLint.ParseResult`);
 - editorial editing Skill v1.14.0;
-- Cenário 3D authoring Skill `clipforge-scene3d` v1.0.0 (F5);
+- Cenário 3D authoring Skill `clipforge-scene3d` v1.0.1;
 - editorial rubric v1.0.0.
 
 Do not change a contract without updating all affected parsers, validation,
