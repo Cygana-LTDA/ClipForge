@@ -120,6 +120,39 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 8. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
    vem do clone da voz. Falta filmar o usuário pela ficha de gravação
    (`python -m scene3d.sheet`) e recortar com o RVM (MobileNetV3, o modelo escolhido).
+9. **Salas-base dos braços da Lotus.** Cada braço ganha a sua casa, usada na maior parte
+   das histórias (pedido do usuário em 18/12). Propostas recomendadas pelos agentes
+   (detalhe em `identidade-cenario-*.md` nas as notas da sessão de 18/12): Shiva Labs «Laboratório de
+   precisão» (bancada, limpeza, peças e fila); AtomX «A Base» (galpão com bobinas, bancada de
+   crimpar e testar e o rack de demonstração arrumado); Pixel «Central Pixel» (atendimento e
+   monitoramento, com a sala técnica atrás do vidro); Cygana «Estúdio aberto» (mesa de
+   design, parede de rascunhos e tela vertical). Decidir: aprovar as quatro ou trocar alguma,
+   por qual braço começar, e se a sala do rack vira o rack de demonstração da AtomX e o anexo
+   da Pixel. A cadeira giratória e um reboco escuro não estão no catálogo: código ou download
+   novo (só com OK).
+10. **Pessoa atrás da bancada.** Pesquisa de 18/12 (`pesquisa-pessoa-atras-da-bancada.md`
+   nas as notas da sessão de 18/12) recomenda uma máscara de oclusão parada: um quadro de Workbench por take
+   com os objetos marcados como «frente», cortados na altura do tampo, e o build do anúncio
+   repõe a sala por cima da pessoa onde a máscara é branca (`maskedmerge`), com menos de 1 s
+   por take; somada a uma mesa substituta coberta com o pano do fundo na gravação, 1–2 cm
+   mais alta que a bancada 3D. Muda o documento de cena (campo novo, aditivo na v1 ou uma
+   v2: decisão do usuário), o construtor (`BUILDER_VERSION`), o manifesto do render, o build,
+   o `capface` e as pranchas; o `edit.json` não muda. Alternativas avaliadas: cartão parado,
+   passe da frente em RGBA, profundidade estimada por modelo (descartada). Decidir se segue.
+11. **Vários enquadramentos da mesma sala.** Pesquisa de 18/12
+   (`pesquisa-varios-enquadramentos.md` nas as notas da sessão de 18/12) recomenda: já, o `zoom` do take para
+   chegar mais perto, depois de um teste N7 em 1,1, 1,2 e 1,3 para fixar o limite; depois,
+   câmeras com nome escolhidas por sala no documento (esforço médio, o anúncio não muda),
+   com a mesma posição e só a lente mudando quando a pessoa aparece, para ela ser gravada uma
+   vez; e, quando o segundo vídeo de um braço começar, a sala-base num arquivo próprio preso
+   por SHA-256. Uma cópia do documento por enquadramento sai cara (render de takes que
+   ninguém vê, sombra recalculada, aprovação de takes não mostrados). O anúncio já aceita duas
+   fontes `scene3d` pelo código, sem teste. Decidir se segue.
+12. **Páginas do manual do Blender bloqueadas para os agentes** (403 em 18/12): abrir no
+   navegador do usuário e conferir o que as pesquisas tiraram só dos resumos de busca:
+   `docs.blender.org/manual/en/latest/render/layers/introduction.html`,
+   `.../5.1/render/layers/passes.html`, `.../4.3/render/cameras.html` (deslocamento da lente)
+   e `.../latest/animation/markers.html` (Bind Camera to Markers).
 
 ## Voz clonada
 
