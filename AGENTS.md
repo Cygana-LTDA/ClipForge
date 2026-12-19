@@ -260,7 +260,7 @@ providers.
   keep the user's voice reference only in the gitignored `voices/` folder at the
   repository root (`voices/pt-BR/clone-reference.24k.wav` and `.txt`), never
   committed or pushed; the narration venv and model weights stay in
-  `%USERPROFILE%\.cache\clipforge\` (the repository lives in OneDrive).
+  `%USERPROFILE%\.cache\clipforge\`, outside the repository.
 - Every published narration revision is transcribed by the pipeline Whisper
   (English: the `Worker` model and language; pt-BR: the multilingual
   `Narration:Transcription:PortugueseModel` with `pt`); that immutable transcript,
