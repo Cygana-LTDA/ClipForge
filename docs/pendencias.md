@@ -358,7 +358,7 @@ O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o
 ### Decisões do usuário
 
 1. As cópias em `~/.codex/skills` estão desatualizadas (a `editorial-editing` está na 1.0.0
-   lá e na 1.14.0 no repositório): sincronizar ou apagar.
+   lá e na 1.14.1 no repositório): sincronizar ou apagar.
 2. Registrar as Skills no Claude Code (descoberta automática, ~1,6 mil tokens fixos de
    descriptions por sessão) ou ficar só com o roteador do `AGENTS.md`.
 
