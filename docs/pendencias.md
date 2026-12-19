@@ -186,6 +186,12 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    com variantes). Antes de começar: a ordem, onde ficam as salas-base, as variantes de cada
    braço, procedural ou catálogo para os balcões (e o `BUILDER_VERSION`), aviso ou erro nas
    colisões. Seção «Decisões do usuário antes de começar» do plano.
+14. **Sombra num passe separado (S3 da pesquisa da clean plate).** O usuário achou o ponto
+   interessante e quer testar antes de decidir (19/12): separar a sombra da pessoa do render da
+   sala, para trocar a gravação sem refazer a sala. Quando chegar a hora, rodar primeiro o teste
+   de ruído da razão com/sem o shadow proxy no Cycles HIP com OIDN e mostrar o resultado; a
+   decisão de adotar fica com o usuário. Detalhe em `docs/melhorias-cenario-3d.md` (Fase H) e
+   em `pesquisa-clean-plate.md` nas notas da sessão.
 
 ## Voz clonada
 
