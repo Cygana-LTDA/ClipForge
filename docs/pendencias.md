@@ -68,6 +68,15 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    cabeça dá alarme falso com barba e braço levantado (`HEAD_MAX_SHARE` é relativo ao
    quadro); a checagem de borda ignora o `feather` da camada; o `--help` do `author` não
    descreve as opções.
+10. **Pessoa acompanha a luz da sala** (decidido pelo usuário em 18/12). A camada escurece
+   com os eventos de luz na proporção da luz que chega ao lugar dela: num apagão em lugar
+   fechado e sem nenhuma luz, ela some; num lugar pouco iluminado (tela acesa, LED, janela,
+   luz de fora), ela fica escura mas visível. Medir a luz no lugar da pessoa a partir da
+   própria sala (render sem a pessoa), não por um fator fixo por evento.
+11. **Sombra de contato automática** (decidido em 18/12: tem de valer para qualquer gravação
+   sem ajuste manual). Desenhar a sombra sob os pés a partir do recorte, quadro a quadro, e
+   corrigir o começo dela nas solas; a ficha de gravação continua pedindo os pés na linha da
+   marca como boa prática, não como requisito.
 
 ### Decisões e material do usuário
 
@@ -91,13 +100,6 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 8. **Gravação real do piloto.** A pessoa do piloto ainda é a silhueta sintética e a fala
    vem do clone da voz. Falta filmar o usuário pela ficha de gravação
    (`python -m scene3d.sheet`) e recortar com o RVM (MobileNetV3, o modelo escolhido).
-
-9. **Pessoa e luz da sala.** No apagão a pessoa recortada continua acesa enquanto a sala
-   fica preta. Decidir se a camada acompanha a luz da sala (escurece com os eventos).
-10. **Sombra de contato.** A sombra sai fraca e começa abaixo das solas; a pessoa parece
-   flutuar, e a camada tem uma profundidade só (o pé mais longe da câmera flutua). Decidir
-   entre desenhar a sombra sob os pés a partir do recorte ou exigir na ficha de gravação
-   os dois pés na linha da marca.
 
 ## Voz clonada
 
