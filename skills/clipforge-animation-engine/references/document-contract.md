@@ -1,8 +1,8 @@
 # Contrato do documento de animação
 
 Como escrever um `clipforge.animation-document` v2 (ou v1) que passe na validação e como
-corrigir cada erro. A especificação normativa está em `docs/index.html`, seção
-"Motor de animação" (`#animacao-documento`, `#animacao-validacao`). O validador
+corrigir cada erro. A especificação normativa está em `docs/index.html#animacao-documento` e
+`docs/index.html#animacao-validacao`. O validador
 em C# (`ClipForge.Core.Animation.AnimationDocumentValidator`) e o validador em
 TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 

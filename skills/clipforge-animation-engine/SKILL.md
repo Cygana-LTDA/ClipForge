@@ -1,11 +1,11 @@
 ---
 name: clipforge-animation-engine
-description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation), sem interface. Use para escrever um clipforge.animation-document, conferir o manifesto de templates e elementos, salvar revisões imutáveis, checar quadros em PNG ou numa folha de contato e gerar o MP4 de rascunho (720 × 1280) ou de entrega (1080 × 1920). Não use para carrosséis do /motion, anúncios verticais com vídeo gravado ou edição de cortes.
+description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
-# Motor de animação do ClipForge (F1)
+# Motor de animação do ClipForge
 
 O motor transforma um documento JSON versionado (`clipforge.animation-document`
 v2; a v1 continua aceita) em MP4 vertical. O documento descreve cenas de template ou de camadas; o
@@ -164,8 +164,8 @@ template ou prop fora do manifesto é erro. Se a história precisa de algo que
 não existe, o motor cresce sob demanda: primeiro tente reaproveitar um
 template ou uma cena de camadas; só depois crie a entrada nova, pelo guia
 [`references/new-template.md`](references/new-template.md) (um agente com
-acesso ao repositório; quem só usa a API não cria templates). Na F1 há `basic.title-card` v1 e os
-elementos `basic.solid` e `basic.text`.
+acesso ao repositório; quem só usa a API não cria templates). O catálogo atual é o que o
+manifesto devolve; as descrições estão nas references de template e de elementos acima.
 
 ## 3. Escrever o documento
 
@@ -296,13 +296,13 @@ Um job `failed` traz `failure` com `code`, `message`, `exitCode`,
 
 Uma falha não apaga nada: repita o pedido de render para criar um job novo.
 
-## Limites da F1
+## Limites atuais
 
-- Assets do projeto (imagens, vídeo, áudio) ainda não têm rota de importação;
-  documentos com props `asset` não validam.
 - Narração: a revisão de narração precisa de uma revisão de transcrição feita
-  sobre o próprio WAV (mesmo SHA-256). A automação dessa transcrição chega na
-  F4; até lá use `durationFrames` (sem essa transcrição a validação devolve
-  `audio.narration.transcript_missing`).
-- Lint de layout no navegador (área segura, contraste, estouro de texto) ainda
-  não existe: confira pelos PNGs.
+  sobre o próprio WAV (mesmo SHA-256). A narração publicada pela produção já é
+  transcrita sozinha (Skill `clipforge-narration-producer`); sem essa
+  transcrição a validação devolve `audio.narration.transcript_missing`: espere a
+  transcrição, peça uma nova ou use `durationFrames`.
+- O lint de layout ([`references/lint.md`](references/lint.md)) mede área
+  segura, contraste e estouro de texto; o que ele não cobre continua sendo
+  conferido nos PNGs.

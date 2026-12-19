@@ -1,7 +1,7 @@
 # Pacote `animation/`: primitivas, runtime, templates e comandos
 
 Referência do pacote TypeScript + React do motor de animação. A especificação
-normativa dos contratos está em `docs/index.html` (seção "Motor de animação");
+normativa dos contratos está em `docs/index.html#motor-animacao` (leia a subseção da âncora);
 as decisões e as regras de determinismo, em `docs/index.html#animacao-principios`
 e `#animacao-pacote`. Este arquivo explica como usar e estender o código.
 
