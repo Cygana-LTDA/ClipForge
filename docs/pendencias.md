@@ -57,10 +57,6 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    cada checkout; o render não diz que existe recorte feito com outro modelo; e falta um
    comando de prévia do recorte sobre fundo e de checagem da borda de uma pasta avulsa.
    Medido no desktop: MobileNetV3 0,20 s por quadro, ResNet50 0,30 s.
-9. **Fase 2 do teste do recorte.** Pôr o recorte escolhido do vídeo de teste dentro da sala do
-   rack (luz, sombra de contato, borda), cuidando do papel que some no fim, da mão que
-   encosta na borda esquerda e dos pés na borda de baixo. Espera a escolha do modelo.
-
 ### Decisões e material do usuário
 
 1. **Modelo do recorte.** Os pesos do RVM já estão em `%USERPROFILE%\.cache\clipforge\rvm\`
