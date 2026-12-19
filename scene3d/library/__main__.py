@@ -51,12 +51,12 @@ def main(argv=None) -> int:
         for aid in a.asset or list(lib.assets):
             asset = lib.assets[aid]
             files = [(f.role, root / Path(*f.path.split("/"))) for f in asset.files]
-            got = estimate(files)
+            got = estimate(files, asset.nodes)
             same = got == asset.budget
             line = f"{aid}: {json.dumps(got)}{'' if same else '  (difere do catálogo)'}"
             if asset.kind == "model":
                 gltf = next(p for role, p in files if role == "gltf")
-                size = [round(x, 3) for x in catalog_size(gltf_info(gltf)["extent"], asset.scale)]
+                size = [round(x, 3) for x in catalog_size(gltf_info(gltf, asset.nodes)["extent"], asset.scale)]
                 line += f"  tamanho {size} m com escala {asset.scale}" + ("" if list(asset.size) == size else "  (difere do catálogo)")
             print(line)
         return 0

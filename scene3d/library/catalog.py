@@ -15,6 +15,28 @@ filling the room. A material records `tile`, the metres one texture repeat cover
 Budget: `texture2k` (2k equivalents) and `triangles` of the asset, the units of the per-room video
 memory budget measured in F0 (imagesize.py; validate/registry.py ROOM_BUDGET).
 
+Materials come in two shapes. A Poly Haven material is its `.blend` (one `blend` file: the
+builder appends its single material). A material without `.blend` (ambientCG, whose own .blend
+carries two materials and a preview mesh) is built by the builder from its maps: every `texture`
+file then names its `map` (MATERIAL_MAPS; `color` is required), and `tile` is the metres one
+repeat covers along the image WIDTH (a 2:1 image covers tile x tile/2).
+
+Archives: ambientCG serves a material only as a zip. A file extracted from one records the zip in
+`archive` (`member`, the zip's `bytes` and `sha256`) and the zip's URL in `url`; `bytes` and
+`sha256` stay those of the extracted file, the one Blender reads (fetch.py extracts it).
+
+Visible text (`text`, models only): a model whose texture carries text or a mark (a brand on an
+appliance, a printed warning) records whether it is a third-party brand (`brand`), the height in
+metres of its largest glyph (`glyph`, estimated from the texture) and where it is (`note`). The
+module forbids a legible third-party brand in the piece: scene3d.lint.text projects that glyph
+on every frame; the validator refuses a brand above registry.TEXT_MAX_GLYPH_PX and the N0 lint
+warns about other text (docs/index.html#cenario-3d-catalogo).
+
+Parts (`nodes`, models only): some glTFs carry several variants or kit pieces side by side (the
+rollershutter door with and without graffiti, a modular duct of 18 pieces 7.7 m long). `nodes`
+names the root nodes of the default scene the prop keeps; size and triangles are those of the
+kept nodes, and the builder deletes the others after the import.
+
 Licences: the catalog records the licence of the asset's official licence field, never the one
 in its title (section 8). Which licences a scene may USE is a decision of the user, kept in
 ACCEPTED_LICENSES below; the catalog may list other assets, but the scene validator refuses them.
@@ -47,9 +69,16 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 ASSET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 _ASSET_FIELDS = {"id", "kind", "title", "license", "source", "authors", "resolution", "files",
-                 "budget", "scale", "size", "tile", "slots", "notes"}
+                 "budget", "scale", "size", "tile", "slots", "notes", "nodes", "text"}
 _ASSET_REQUIRED = {"id", "kind", "title", "license", "source", "authors", "files", "budget"}
 _FILE_FIELDS = {"path", "role", "url", "bytes", "sha256"}
+_FILE_OPTIONAL = {"map", "archive"}
+_ARCHIVE_FIELDS = {"member", "bytes", "sha256"}
+_TEXT_FIELDS = {"brand", "glyph", "note"}
+# Maps a material without .blend may name (builder/assets.pbr_material wires each one).
+MATERIAL_MAPS = ("color", "normal", "roughness", "metalness")
+# Height of the largest glyph of a model's text, in metres: from a 1 mm print to a 0.5 m sign.
+TEXT_GLYPH_RANGE_M = (0.001, 0.5)
 _LICENSE_FIELDS = {"id", "url"}
 _SOURCE_FIELDS = {"name", "page"}
 _BUDGET_FIELDS = {"texture2k", "triangles"}
@@ -60,7 +89,8 @@ MODEL_SIZE_RANGE_M = (0.01, 3.6)
 MODEL_SCALE_RANGE = (0.001, 1000.0)
 MATERIAL_TILE_RANGE_M = (0.1, 10.0)
 # Fields that only make sense for one kind of asset.
-_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots"}), "material": ({"tile"}, set()), "hdri": (set(), set())}
+_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots", "nodes", "text"}), "material": ({"tile"}, set()),
+                "hdri": (set(), set())}
 
 
 def default_assets_root() -> Path:
@@ -71,12 +101,21 @@ def default_assets_root() -> Path:
 
 
 @dataclass(frozen=True)
+class Archive:
+    member: str        # file name inside the zip at the file's `url`
+    bytes: int         # of the zip
+    sha256: str        # of the zip
+
+
+@dataclass(frozen=True)
 class AssetFile:
     path: str          # relative to the assets root, forward slashes
     role: str
     url: str
     bytes: int
     sha256: str
+    map: str | None = None             # material without .blend: which map (MATERIAL_MAPS)
+    archive: Archive | None = None     # extracted from a zip (ambientCG)
 
 
 @dataclass(frozen=True)
@@ -96,10 +135,23 @@ class Asset:
     slots: int | None = None                   # model with slots (rack units, shelves): how many
     slot_first: tuple[float, float, float] | None = None   # local offset of slot 1 (document axes, m)
     slot_step: tuple[float, float, float] | None = None    # offset from one slot to the next
+    nodes: tuple[str, ...] | None = None       # model: root nodes kept (None = the whole glTF)
+    text_brand: bool | None = None             # model with visible text: is it a third-party brand
+    text_glyph: float | None = None            # its largest glyph, metres
+    text_note: str | None = None
 
     @property
     def license_accepted(self) -> bool:
         return self.license_id in ACCEPTED_LICENSES
+
+    @property
+    def has_text(self) -> bool:
+        return self.text_glyph is not None
+
+    @property
+    def maps(self) -> dict[str, AssetFile]:
+        """Material without .blend: {map: file}."""
+        return {f.map: f for f in self.files if f.map}
 
     @property
     def budget(self) -> dict:
@@ -156,9 +208,32 @@ def _split(path: str) -> list[str]:
 
 
 def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
-    if not _check_fields(f, _FILE_FIELDS, _FILE_FIELDS, path, iss):
+    if not _check_fields(f, _FILE_FIELDS | _FILE_OPTIONAL, _FILE_FIELDS, path, iss):
         return None
     ok = True
+    if "map" in f and (f.get("role") != "texture" or f.get("map") not in MATERIAL_MAPS):
+        iss.error("value.invalid", path + "/map", f"mapa de uma textura: um de {', '.join(MATERIAL_MAPS)}")
+        ok = False
+    archive = None
+    if "archive" in f:
+        arc = f["archive"]
+        if _check_fields(arc, _ARCHIVE_FIELDS, _ARCHIVE_FIELDS, path + "/archive", iss):
+            member = arc.get("member")
+            # a bare file name: the extraction never follows a path out of the target folder
+            if not isinstance(member, str) or not member or any(ch in member for ch in "/\\:") \
+                    or member in (".", ".."):
+                iss.error("value.invalid", path + "/archive/member", "nome de arquivo dentro do zip, sem pasta")
+                ok = False
+            if not _is_int(arc.get("bytes")) or arc.get("bytes") <= 0:
+                iss.error("value.invalid", path + "/archive/bytes", "tamanho do zip em bytes, inteiro positivo")
+                ok = False
+            if not isinstance(arc.get("sha256"), str) or not SHA256.match(arc.get("sha256")):
+                iss.error("value.invalid", path + "/archive/sha256", "SHA-256 do zip em 64 dígitos hexadecimais minúsculos")
+                ok = False
+            if ok:
+                archive = Archive(member, arc["bytes"], arc["sha256"])
+        else:
+            ok = False
     rel = f.get("path")
     if not isinstance(rel, str) or not rel or "\\" in rel or rel.startswith("/") or ":" in rel \
             or ".." in PurePosixPath(rel).parts:
@@ -178,7 +253,7 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
     if not isinstance(f.get("sha256"), str) or not SHA256.match(f.get("sha256")):
         iss.error("value.invalid", path + "/sha256", "SHA-256 em 64 dígitos hexadecimais minúsculos")
         ok = False
-    return AssetFile(rel, f["role"], url, f["bytes"], f["sha256"]) if ok else None
+    return AssetFile(rel, f["role"], url, f["bytes"], f["sha256"], f.get("map"), archive) if ok else None
 
 
 def parse_library(data, path: Path | None = None) -> Library:
@@ -231,7 +306,7 @@ def parse_library(data, path: Path | None = None) -> Library:
             iss.error("type.invalid", p + "/notes", "texto")
         kind = a.get("kind")
         required, optional = _KIND_FIELDS.get(kind, (set(), set()))
-        for k in ("scale", "size", "tile", "slots"):
+        for k in ("scale", "size", "tile", "slots", "nodes", "text"):
             if k in a and k not in required | optional:
                 iss.error("field.unknown", p + "/" + k, f"{k!r} não vale para um asset {kind!r}")
             elif k in required and k not in a:
@@ -248,6 +323,20 @@ def parse_library(data, path: Path | None = None) -> Library:
                           f"{MODEL_SIZE_RANGE_M[0]} e {MODEL_SIZE_RANGE_M[1]} m; confira a unidade do modelo e o 'scale'")
         if "tile" in a and (not _is_num(tile) or not MATERIAL_TILE_RANGE_M[0] <= tile <= MATERIAL_TILE_RANGE_M[1]):
             iss.error("value.invalid", p + "/tile", f"metros por repetição, de {MATERIAL_TILE_RANGE_M[0]} a {MATERIAL_TILE_RANGE_M[1]}")
+        nodes = a.get("nodes")
+        if "nodes" in a and (not isinstance(nodes, list) or not nodes or len(set(map(str, nodes))) != len(nodes)
+                             or not all(isinstance(n, str) and n for n in nodes)):
+            iss.error("value.invalid", p + "/nodes", "lista não vazia de nomes de nós raiz do glTF, sem repetição")
+        text = a.get("text")
+        if "text" in a and _check_fields(text, _TEXT_FIELDS, _TEXT_FIELDS, p + "/text", iss):
+            if not isinstance(text.get("brand"), bool):
+                iss.error("type.invalid", p + "/text/brand", "true quando o texto é marca de terceiros")
+            g = text.get("glyph")
+            if not _is_num(g) or not TEXT_GLYPH_RANGE_M[0] <= g <= TEXT_GLYPH_RANGE_M[1]:
+                iss.error("value.invalid", p + "/text/glyph",
+                          f"altura da maior letra em metros, de {TEXT_GLYPH_RANGE_M[0]} a {TEXT_GLYPH_RANGE_M[1]}")
+            if not isinstance(text.get("note"), str) or not text.get("note"):
+                iss.error("type.invalid", p + "/text/note", "onde fica o texto e o que diz")
         slots = a.get("slots")
         if "slots" in a and _check_fields(slots, _SLOTS_FIELDS, _SLOTS_FIELDS, p + "/slots", iss):
             if not _is_int(slots.get("count")) or slots["count"] < 1:
@@ -273,6 +362,10 @@ def parse_library(data, path: Path | None = None) -> Library:
                         iss.error("id.duplicate", p + f"/files/{j}/path", f"arquivo repetido {af.path}")
                     seen_paths.add(af.path)
                     files.append(af)
+        if kind == "material" and isinstance(files_raw, list) and len(files) == len(files_raw):
+            _check_material_files(files, p, iss)
+        elif any(f.map for f in files):
+            iss.error("value.invalid", p + "/files", "'map' só vale nas texturas de um material")
         if iss.errors:
             continue
         lib.assets[aid] = Asset(id=aid, kind=a["kind"], title=a["title"], license_id=lic["id"],
@@ -283,10 +376,37 @@ def parse_library(data, path: Path | None = None) -> Library:
                                 tile=float(tile) if "tile" in a else None,
                                 slots=slots["count"] if "slots" in a else None,
                                 slot_first=tuple(float(x) for x in slots["first"]) if "slots" in a else None,
-                                slot_step=tuple(float(x) for x in slots["step"]) if "slots" in a else None)
+                                slot_step=tuple(float(x) for x in slots["step"]) if "slots" in a else None,
+                                nodes=tuple(nodes) if "nodes" in a else None,
+                                text_brand=text["brand"] if "text" in a else None,
+                                text_glyph=float(text["glyph"]) if "text" in a else None,
+                                text_note=text["note"] if "text" in a else None)
     if iss.errors:
         raise LibraryError(iss.errors)
     return lib
+
+
+def _check_material_files(files: list[AssetFile], p: str, iss: Issues) -> None:
+    """A material is either its single .blend (Poly Haven) or maps the builder wires (ambientCG):
+    never both, so the builder has one way to read each material."""
+    blends = [f for f in files if f.role == "blend"]
+    textures = [f for f in files if f.role == "texture"]
+    if blends:
+        if len(blends) > 1:
+            iss.error("value.invalid", p + "/files", "um material tem um único .blend")
+        if any(f.map for f in files):
+            iss.error("value.invalid", p + "/files", "material com .blend não declara 'map': o .blend já liga as imagens")
+        return
+    seen = set()
+    for j, f in enumerate(files):
+        if f.role != "texture" or not f.map:
+            iss.error("field.required", p + f"/files/{j}/map",
+                      "material sem .blend: cada arquivo é uma textura com o seu 'map'")
+        elif f.map in seen:
+            iss.error("id.duplicate", p + f"/files/{j}/map", f"mapa repetido {f.map!r}")
+        seen.add(f.map)
+    if textures and "color" not in seen:
+        iss.error("field.required", p + "/files", "material sem .blend precisa do mapa 'color'")
 
 
 def load_library(path: Path | None = None) -> Library:

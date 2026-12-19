@@ -420,6 +420,116 @@
     "texture2k": 50.0,
     "triangles": 100000
    }
+  },
+  {
+   "id": "test_brand_sign",
+   "kind": "model",
+   "title": "Placa com marca (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_brand_sign"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_brand_sign/test_brand_sign.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_brand_sign/test_brand_sign.gltf",
+     "bytes": 1000,
+     "sha256": "2197e43572255343b0bbaabd5e2ffb99b573023e6cb2fd7a16dd866a263bcda8"
+    },
+    {
+     "path": "test/test_brand_sign/test_brand_sign.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_brand_sign/test_brand_sign.bin",
+     "bytes": 1001,
+     "sha256": "34c5906069e2e2a7694dc9999bd829645b30907bfacc2f00d8084de1a33cbc3e"
+    },
+    {
+     "path": "test/test_brand_sign/test_brand_sign_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_brand_sign/test_brand_sign_diff.jpg",
+     "bytes": 1002,
+     "sha256": "3974da5cea29786b55787bde18fc8cbb6ae919a794677c12f80758deea753529"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    0.5,
+    0.3,
+    0.4
+   ],
+   "budget": {
+    "texture2k": 1.0,
+    "triangles": 5000
+   },
+   "text": {
+    "brand": true,
+    "glyph": 0.02,
+    "note": "marca fictícia de terceiro na frente"
+   }
+  },
+  {
+   "id": "test_text_box",
+   "kind": "model",
+   "title": "Caixa com aviso impresso (fixture)",
+   "license": {
+    "id": "CC0-1.0",
+    "url": "https://polyhaven.com/license"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://polyhaven.com/a/test_text_box"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_text_box/test_text_box.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_text_box/test_text_box.gltf",
+     "bytes": 1000,
+     "sha256": "0eaee3497b62d5bd932149c2f558fffcc89c1c78afdc02bdaa7b33efa0c24fdb"
+    },
+    {
+     "path": "test/test_text_box/test_text_box.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_text_box/test_text_box.bin",
+     "bytes": 1001,
+     "sha256": "51369c996dfef9601ac601351316d3c9ed5857d9d3e2c3e7c9901eefc828de3d"
+    },
+    {
+     "path": "test/test_text_box/test_text_box_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_text_box/test_text_box_diff.jpg",
+     "bytes": 1002,
+     "sha256": "7f048c8bc306374d5b9e999820ef1e7131a9e5d1b6b3e1a9191cb9c3e72f646a"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    0.4,
+    0.3,
+    0.3
+   ],
+   "budget": {
+    "texture2k": 1.0,
+    "triangles": 5000
+   },
+   "text": {
+    "brand": false,
+    "glyph": 0.03,
+    "note": "aviso genérico numa lateral"
+   }
   }
  ]
 }

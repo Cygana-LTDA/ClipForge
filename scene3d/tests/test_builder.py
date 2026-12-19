@@ -134,3 +134,22 @@ def test_wear_layout_is_seeded_and_avoids_props(kit):
 def test_bpy_modules_import_without_blender():
     from scene3d.builder import assets, camera, engines, kits, lights, looks, materials  # noqa: F401
     assert math.isclose(assets.SIZE_TOLERANCE, 0.02)
+
+
+def test_kept_node_names():
+    """Catalog `nodes`: an imported root counts as the node of its name, also with the `.001`
+    Blender adds when the name is taken, never by prefix alone."""
+    from scene3d.builder import assets
+    wanted = ("rollershutter_door",)
+    assert assets._root_name("rollershutter_door", wanted) == "rollershutter_door"
+    assert assets._root_name("rollershutter_door.001", wanted) == "rollershutter_door"
+    assert assets._root_name("rollershutter_door_graffiti", wanted) is None
+    assert assets._root_name("rollershutter_door.graffiti", wanted) is None
+
+
+def test_pbr_map_wiring_covers_the_catalog_maps():
+    """Every map the catalog accepts for a material without .blend has its colour space and input."""
+    from scene3d.builder import assets
+    from scene3d.library.catalog import MATERIAL_MAPS
+    assert set(assets._PBR_MAPS) == set(MATERIAL_MAPS)
+    assert [m for m, (space, _) in assets._PBR_MAPS.items() if space == "sRGB"] == ["color"]

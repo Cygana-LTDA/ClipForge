@@ -115,12 +115,30 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
         "globals": {"brand": d["brand"], "frame": d["frame"], "look": d["look"], "camera": d["camera"]},
         "assets": {a: scene.library.get(a).sha256s for a in sorted(room.assets)},
     }
+    draw = {a: _asset_draw(scene.library.get(a)) for a in sorted(room.assets)
+            if scene.library.get(a).nodes or scene.library.get(a).maps}
+    if draw:
+        material["assetDraw"] = draw
     if people:
         material["people"] = sorted(people, key=lambda p: p["slot"])
     dolly = _dolly_material(scene, room)
     if dolly is not None:
         material["dolly"] = dolly
     return material
+
+
+def _asset_draw(asset) -> dict:
+    """What the builder reads from the catalog entry of an asset with `nodes` (the parts kept) or
+    maps (which file feeds which input, and the tile of the UVs) beyond the file hashes. Only for
+    those assets, so every room made of the earlier assets keeps its hash and its cache; a change
+    of `nodes`, `map` or `tile` of one of them changes the pixels and must change the key."""
+    out: dict = {}
+    if asset.nodes:
+        out["nodes"] = list(asset.nodes)
+    if asset.maps:
+        out["maps"] = {m: f.sha256 for m, f in sorted(asset.maps.items())}
+        out["tile"] = asset.tile
+    return out
 
 
 def take_hash(scene: ResolvedScene, room: ResolvedRoom, words: dict | None = None,

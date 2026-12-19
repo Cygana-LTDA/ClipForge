@@ -163,7 +163,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     surfaces = {}
     for s, aid in rd.get("surfaces", {}).items():
         if aid not in loaded_mats:
-            loaded_mats[aid] = assets.append_material(library.get(aid), asset_entries[aid])
+            loaded_mats[aid] = assets.load_material(library.get(aid), asset_entries[aid])
         surfaces[s] = (loaded_mats[aid], library.get(aid).tile)
     facts["kit"] = kits.KITS[rd["kit"]](ctx, surfaces)
     for m in loaded_mats.values():

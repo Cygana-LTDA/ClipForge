@@ -15,12 +15,13 @@ OTHER = b"outro conteudo com o mesmo tamanho!!" * 75
 
 
 def _catalog(payloads: dict[str, bytes]):
-    files = [{"path": f"test/a/{name}", "role": "texture", "url": f"https://dl.polyhaven.org/file/ph-assets/test/{name}",
+    # an hdri: fetch does not care about the kind, and a material would need a .blend or its maps
+    files = [{"path": f"test/a/{name}", "role": "environment", "url": f"https://dl.polyhaven.org/file/ph-assets/test/{name}",
               "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in payloads.items()]
     return parse_library({"schema": "clipforge.scene3d-library", "version": 1, "assets": [
-        {"id": "a", "kind": "material", "title": "A", "license": {"id": "CC0-1.0", "url": "https://polyhaven.com/license"},
+        {"id": "a", "kind": "hdri", "title": "A", "license": {"id": "CC0-1.0", "url": "https://polyhaven.com/license"},
          "source": {"name": "Fixture", "page": "https://polyhaven.com/a/a"}, "authors": ["X"],
-         "files": files, "tile": 2.0, "budget": {"texture2k": 0, "triangles": 0}}]})
+         "files": files, "budget": {"texture2k": 0, "triangles": 0}}]})
 
 
 @pytest.fixture()
@@ -127,3 +128,68 @@ def test_cli_without_download_does_not_touch_network(tmp_path, capsys):
     assert code == 1
     assert "AUSENTE" in out and "fetch --download" in out
     assert not any(tmp_path.rglob("*"))
+
+
+# ---------------------------------------------------------------- ambientCG: maps inside a zip
+
+COLOR = b"mapa de cor do material " * 50
+ROUGH = b"mapa de rugosidade " * 60
+
+
+def _zip(members: dict[str, bytes]) -> bytes:
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in members.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def _zip_catalog(zdata: bytes, maps: dict[str, bytes]):
+    files = [{"path": f"ambientcg/M/1k/{name}", "role": "texture", "map": m,
+              "url": "https://ambientcg.com/get?file=M_1K-JPG.zip", "bytes": len(data),
+              "sha256": hashlib.sha256(data).hexdigest(),
+              "archive": {"member": name, "bytes": len(zdata), "sha256": hashlib.sha256(zdata).hexdigest()}}
+             for m, (name, data) in maps.items()]
+    return parse_library({"schema": "clipforge.scene3d-library", "version": 1, "assets": [
+        {"id": "m", "kind": "material", "title": "M", "license": {"id": "CC0-1.0", "url": "https://docs.ambientcg.com/license/"},
+         "source": {"name": "ambientCG", "page": "https://ambientcg.com/a/M"}, "authors": ["X"],
+         "files": files, "tile": 1.0, "budget": {"texture2k": 0, "triangles": 0}}]})
+
+
+def test_archive_downloads_once_and_extracts_only_the_members(tmp_path, server):
+    served, hits, url_for = server
+    zdata = _zip({"M_Color.jpg": COLOR, "M_Roughness.jpg": ROUGH, "../fora.txt": b"nunca extraido"})
+    served["pack.zip"] = zdata
+    lib = _zip_catalog(zdata, {"color": ("M_Color.jpg", COLOR), "roughness": ("M_Roughness.jpg", ROUGH)})
+    zip_url = lambda f: url_for(type("F", (), {"path": "pack.zip"})())
+    res = fetch(lib, tmp_path, download=True, url_for=zip_url, opener=LOCAL)
+    assert [s.status for s in res] == ["downloaded", "downloaded"]
+    assert hits == ["pack.zip"]                       # one download for both maps
+    assert (tmp_path / "ambientcg/M/1k/M_Color.jpg").read_bytes() == COLOR
+    assert (tmp_path / "ambientcg/M/1k/M_Roughness.jpg").read_bytes() == ROUGH
+    # the zip is only a vehicle and the hostile member is never written
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == ["M_Color.jpg", "M_Roughness.jpg"]
+
+
+def test_archive_with_other_member_content_is_refused(tmp_path, server):
+    served, _, url_for = server
+    zdata = _zip({"M_Color.jpg": b"x" * len(COLOR)})      # same size, other bytes
+    served["pack.zip"] = zdata
+    lib = _zip_catalog(zdata, {"color": ("M_Color.jpg", COLOR)})
+    res = fetch(lib, tmp_path, download=True, url_for=lambda f: url_for(type("F", (), {"path": "pack.zip"})()),
+                opener=LOCAL)
+    assert res[0].status == "failed" and "SHA-256" in res[0].detail
+    assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+
+def test_archive_itself_is_checked(tmp_path, server):
+    served, _, url_for = server
+    zdata = _zip({"M_Color.jpg": COLOR})
+    served["pack.zip"] = _zip({"M_Color.jpg": COLOR, "extra.txt": b"x"})   # another zip
+    lib = _zip_catalog(zdata, {"color": ("M_Color.jpg", COLOR)})
+    res = fetch(lib, tmp_path, download=True, url_for=lambda f: url_for(type("F", (), {"path": "pack.zip"})()),
+                opener=LOCAL)
+    assert res[0].status == "failed"
+    assert not any(p.is_file() for p in tmp_path.rglob("*"))

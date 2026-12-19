@@ -58,8 +58,11 @@ def _apply(m: list[float], p) -> tuple[float, float, float]:
             m[2] * x + m[6] * y + m[10] * z + m[14])
 
 
-def gltf_info(path: Path) -> dict:
-    """{"triangles": int, "extent": [x, y, z], "min": [...], "max": [...]} of the default scene."""
+def gltf_info(path: Path, keep=None) -> dict:
+    """{"triangles": int, "extent": [x, y, z], "min": [...], "max": [...]} of the default scene.
+
+    `keep` (the catalog's `nodes`): only these root nodes of the default scene and their children
+    count, the part of the glTF the builder keeps; a name the scene lacks is an error."""
     try:
         g = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -69,6 +72,12 @@ def gltf_info(path: Path) -> dict:
     accessors = g.get("accessors", [])
     scenes = g.get("scenes", [])
     roots = scenes[g.get("scene", 0)]["nodes"] if scenes else [i for i in range(len(nodes))]
+    if keep is not None:
+        names = {nodes[i].get("name"): i for i in roots}
+        missing = [n for n in keep if n not in names]
+        if missing:
+            raise GltfError(f"{path}: nós raiz ausentes na cena: {', '.join(missing)}")
+        roots = [names[n] for n in keep]
     lo = [math.inf] * 3
     hi = [-math.inf] * 3
     triangles = 0

@@ -1,4 +1,5 @@
-"""Catalog assets inside Blender: glTF models, Poly Haven material .blend files and HDRIs (bpy).
+"""Catalog assets inside Blender: glTF models, materials (a Poly Haven .blend or the maps of an
+ambientCG material) and HDRIs (bpy).
 
 Only files the render input hashed are read. run.py re-hashes them before the scene is built, and
 here every file a model or material would pull in by itself (the glTF buffers and images, the
@@ -8,7 +9,9 @@ or .gltf could otherwise point Blender at any path on the machine.
 Size check: the catalog records each model's `scale` and its `size` after it (catalog.py). After
 the import the measured bounding box times the scale must match the recorded size within
 SIZE_TOLERANCE, so a model authored in other units (steel_frame_shelves_01 comes ten times too
-large, F0) fails loudly instead of filling the room.
+large, F0) fails loudly instead of filling the room. A model with catalog `nodes` keeps only those
+root nodes (and their children): the others are deleted right after the import, before the size
+check, so the size and the triangles are those of the part the catalog measured.
 """
 from __future__ import annotations
 
@@ -99,6 +102,8 @@ class Models:
         images_before = set(bpy.data.images)
         bpy.ops.import_scene.gltf(filepath=gltf)
         new = [o for o in bpy.data.objects if o not in before]
+        if asset.nodes:
+            new = _keep_nodes(asset, new)
         _check_hashed([bpy.path.abspath(i.filepath) for i in bpy.data.images
                        if i not in images_before and i.source == "FILE" and i.filepath], allowed,
                       f"o modelo {asset.id}")
@@ -126,6 +131,35 @@ class Models:
                 o.location = o.location - offset
         root.scale = (asset.scale,) * 3
         return root, measured
+
+
+def _root_name(name: str, wanted: tuple) -> str | None:
+    """The catalog node an imported root object stands for: Blender names it after the glTF node,
+    with a `.001` suffix when the name was taken."""
+    for n in wanted:
+        if name == n or (name.startswith(n + ".") and name[len(n) + 1:].isdigit()):
+            return n
+    return None
+
+
+def _keep_nodes(asset, new: list) -> list:
+    """Deletes the imported objects outside the catalog's `nodes` (another variant, other kit
+    pieces); a node the import lacks stops the build."""
+    roots = [o for o in new if o.parent is None]
+    kept_roots = {o for o in roots if _root_name(o.name, asset.nodes)}
+    missing = set(asset.nodes) - {_root_name(o.name, asset.nodes) for o in kept_roots}
+    if missing:
+        raise AssetError(f"{asset.id}: o glTF importado não tem os nós {', '.join(sorted(missing))} do catálogo")
+
+    def kept(o) -> bool:
+        while o.parent is not None:
+            o = o.parent
+        return o in kept_roots
+    keep = [o for o in new if kept(o)]
+    for o in new:
+        if o not in keep:
+            bpy.data.objects.remove(o, do_unlink=True)
+    return keep
 
 
 def append_material(asset, entry: dict):
@@ -158,6 +192,67 @@ def append_material(asset, entry: dict):
     mat.displacement_method = "BUMP"
     mat.name = asset.id
     return mat
+
+
+# How each map of a material without .blend enters the Principled BSDF (catalog.MATERIAL_MAPS).
+# Only the color is sRGB; the normal map is OpenGL (+Y), the convention of ambientCG's NormalGL.
+_PBR_MAPS = {"color": ("sRGB", "Base Color"), "roughness": ("Non-Color", "Roughness"),
+             "metalness": ("Non-Color", "Metallic"), "normal": ("Non-Color", None)}
+
+
+def pbr_material(asset, entry: dict):
+    """The material of an asset without .blend (ambientCG), wired from its maps.
+
+    The render input lists the files in catalog order, so the catalog's `map` of each file pairs
+    with the hashed absolute path at the same position. The shell's UVs are in tiles of the
+    catalog's `tile` metres along both axes; a non-square image (PaintedPlaster017 is 2:1) has
+    its V multiplied by width/height so one repeat covers tile x tile*h/w metres instead of being
+    stretched. That scale is a Vector Math node, not a Mapping node, because kits.shell resets
+    every Mapping node to 1 (the Poly Haven .blend rule). No displacement and no ambient occlusion
+    map: the room surfaces are single quads and Cycles computes its own occlusion."""
+    files = entry["files"]
+    if len(files) != len(asset.files):
+        raise AssetError(f"{asset.id}: o input tem {len(files)} arquivos e o catálogo {len(asset.files)}")
+    allowed = {_norm(f["path"]) for f in files}
+    paths = {cf.map: f["path"] for cf, f in zip(asset.files, files) if cf.map}
+    _check_hashed(paths.values(), allowed, f"o material {asset.id}")
+    mat = bpy.data.materials.new(asset.id)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    uv = nt.nodes.new("ShaderNodeTexCoord").outputs["UV"]
+    images = {}
+    for m, path in paths.items():
+        img = bpy.data.images.load(path, check_existing=True)
+        img.colorspace_settings.name = _PBR_MAPS[m][0]
+        images[m] = img
+    w, h = images["color"].size
+    if w and h and w != h:
+        vm = nt.nodes.new("ShaderNodeVectorMath")
+        vm.operation = "MULTIPLY"
+        vm.inputs[1].default_value = (1.0, w / h, 1.0)
+        nt.links.new(uv, vm.inputs[0])
+        uv = vm.outputs["Vector"]
+    for m, img in images.items():
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        tex.interpolation = "Linear"
+        nt.links.new(uv, tex.inputs["Vector"])
+        target = _PBR_MAPS[m][1]
+        if target is not None:
+            nt.links.new(tex.outputs["Color"], bsdf.inputs[target])
+        else:
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def load_material(asset, entry: dict):
+    """A catalog material in Blender: the Poly Haven .blend when it has one, else its maps."""
+    if "blend" in files_by_role(entry):
+        return append_material(asset, entry)
+    return pbr_material(asset, entry)
 
 
 def load_hdri(asset, entry: dict):

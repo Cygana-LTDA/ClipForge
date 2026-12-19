@@ -10,6 +10,7 @@ from scene3d.library.fetch import fetch
 from scene3d.library.gltfinfo import catalog_size, gltf_info
 from scene3d.library.imagesize import estimate
 
+# The F0 catalog (16/12/2026): the assets of the test room and the first pilots.
 AUTHORS = {
     "metal_office_desk": ("Ulan Cabanilla",),
     "mounted_fluorescent_lights": ("Ulan Cabanilla",),
@@ -19,6 +20,13 @@ AUTHORS = {
     "painted_plaster_wall": ("Amal Kumar",),
     "storeroom": ("Greg Zaal",),
 }
+F0 = set(AUTHORS)
+# The 68 CC0 assets the user chose on 18/12/2026 (64 from Poly Haven, 4 from ambientCG).
+AMBIENTCG = {"carpet016", "metal027", "officeceiling001", "paintedplaster017"}
+# Models with a printed third-party brand (the validator refuses it legible) and with other text.
+BRANDS = {"cashregister_01", "vintage_microwave", "fire_alarm", "electric_stove", "plastic_container",
+          "wall_clock", "korean_fire_extinguisher_01"}
+OTHER_TEXT = {"cardboard_box_01", "stationery_supplies", "wetfloorsign_01"}
 
 
 def test_only_cc0_is_accepted():
@@ -28,12 +36,23 @@ def test_only_cc0_is_accepted():
 
 def test_repository_catalog():
     lib = load_library()
-    assert set(lib.assets) == set(AUTHORS)
+    assert F0 <= set(lib.assets) and len(lib.assets) == len(F0) + 68
     for aid, asset in lib.assets.items():
-        assert asset.authors == AUTHORS[aid]
-        assert asset.license_id == "CC0-1.0" and asset.license_url == "https://polyhaven.com/license"
-        assert asset.license_accepted
-        assert all(f.path.startswith(f"polyhaven/{aid}/2k/") for f in asset.files)
+        if aid in AUTHORS:
+            assert asset.authors == AUTHORS[aid]
+            assert all(f.path.startswith(f"polyhaven/{aid}/2k/") for f in asset.files)
+        assert asset.license_id == "CC0-1.0" and asset.license_accepted
+        if aid in AMBIENTCG:
+            assert asset.license_url == "https://docs.ambientcg.com/license/"
+            assert asset.authors == ("Lennart Demes",)
+            # built from its maps: no .blend, the zip recorded on every file
+            assert asset.kind == "material" and "color" in asset.maps and "normal" in asset.maps
+            assert all(f.role == "texture" and f.archive is not None and f.url.startswith("https://ambientcg.com/get?file=")
+                       for f in asset.files)
+        else:
+            assert asset.license_url == "https://polyhaven.com/license"
+            assert all(f.path.lower().startswith(f"polyhaven/{aid}/") for f in asset.files)
+            assert all(f.archive is None and f.map is None for f in asset.files)
         assert asset.texture_2k > 0
     kinds = {a.id: a.kind for a in lib.assets.values()}
     assert kinds["storeroom"] == "hdri"
@@ -42,6 +61,10 @@ def test_repository_catalog():
     for aid in ("metal_office_desk", "steel_frame_shelves_01", "power_box_01", "mounted_fluorescent_lights"):
         geo = [f for f in lib.assets[aid].files if f.role == "geometry"]
         assert len(geo) == 1 and "/Models/gltf/8k/" in geo[0].url
+    assert {a for a in lib.assets if lib.get(a).has_text and lib.get(a).text_brand} == BRANDS
+    assert {a for a in lib.assets if lib.get(a).has_text and not lib.get(a).text_brand} == OTHER_TEXT
+    # the graffiti variant of the door is third-party text: only the plain door enters
+    assert lib.get("rollershutter_door").nodes == ("rollershutter_door",)
 
 
 def _raw():
@@ -65,13 +88,54 @@ def _raw():
     (lambda d: d["assets"][0].update(slots={"count": 0, "first": [0, 0, 0], "step": [0, 0.04, 0]}),
      "value.invalid", "/assets/0/slots/count"),
     (lambda d: d["assets"][0]["budget"].update(triangles=-1), "value.invalid", "/assets/0/budget/triangles"),
+    # visible text and parts are model fields; text needs brand, glyph and note
+    (lambda d: _asset(d, "cashregister_01")["text"].update(glyph=0.0), "value.invalid", "/text/glyph"),
+    (lambda d: _asset(d, "cashregister_01")["text"].pop("brand"), "field.required", "/text/brand"),
+    (lambda d: _asset(d, "carpet016").update(text={"brand": True, "glyph": 0.02, "note": "x"}), "field.unknown", "/text"),
+    (lambda d: _asset(d, "rollershutter_door").update(nodes=[]), "value.invalid", "/nodes"),
+    # a material is its .blend or its maps, never both; maps need color and do not repeat
+    (lambda d: _asset(d, "carpet016")["files"][1].update(map="color"), "id.duplicate", "/files/1/map"),
+    (lambda d: _asset(d, "carpet016")["files"][0].update(map="roughness") or
+     _asset(d, "carpet016")["files"][2].update(map="normal"), "field.required", "/files"),
+    (lambda d: _asset(d, "carpet016")["files"][0].pop("map"), "field.required", "/files/0/map"),
+    (lambda d: d["assets"][4]["files"][1].update(map="color"), "value.invalid", "/assets/4/files"),
+    (lambda d: d["assets"][0]["files"][2].update(map="color"), "value.invalid", "/assets/0/files"),
+    (lambda d: _asset(d, "carpet016")["files"][0].update(map="height"), "value.invalid", "/files/0/map"),
+    # an archive member is a bare file name: the extraction never writes outside the folder
+    (lambda d: _asset(d, "carpet016")["files"][0]["archive"].update(member="../x.jpg"), "value.invalid",
+     "/files/0/archive/member"),
+    (lambda d: _asset(d, "carpet016")["files"][0]["archive"].pop("sha256"), "field.required",
+     "/files/0/archive/sha256"),
 ])
 def test_catalog_errors(mutate, code, path):
     d = copy.deepcopy(_raw())
     mutate(d)
     with pytest.raises(LibraryError) as e:
         parse_library(d)
-    assert (code, path) in {(i.code, i.path) for i in e.value.issues}
+    got = {(i.code, i.path) for i in e.value.issues}
+    # paths starting at the asset ("/text/glyph") are relative to the asset _asset() picked
+    assert (code, path) in got or any(c == code and p.endswith(path) for c, p in got), got
+
+
+def _asset(d, aid):
+    return next(a for a in d["assets"] if a["id"] == aid)
+
+
+def test_gltf_nodes_subset(tmp_path):
+    """`nodes` keeps some root nodes: size and triangles are theirs; a missing name is an error."""
+    from scene3d.library.gltfinfo import GltfError
+    g = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1]}],
+         "nodes": [{"name": "lisa", "mesh": 0}, {"name": "grafite", "mesh": 0, "translation": [2.0, 0, 0]}],
+         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+         "accessors": [{"count": 3, "min": [0, 0, 0], "max": [1, 2, 0.3]}, {"count": 6}]}
+    path = tmp_path / "porta.gltf"
+    path.write_text(json.dumps(g), encoding="utf-8")
+    whole = gltf_info(path)
+    assert whole["triangles"] == 4 and round(whole["extent"][0], 6) == 3.0
+    part = gltf_info(path, ["lisa"])
+    assert part["triangles"] == 2 and [round(x, 6) for x in part["extent"]] == [1.0, 2.0, 0.3]
+    with pytest.raises(GltfError):
+        gltf_info(path, ["outra"])
 
 
 def test_assets_root_env(monkeypatch, tmp_path):
@@ -99,7 +163,7 @@ def test_local_files_match_catalog():
 def test_budget_matches_local_headers():
     root, lib = _local_root()
     for a in lib.assets.values():
-        got = estimate([(f.role, root / f.path) for f in a.files])
+        got = estimate([(f.role, root / f.path) for f in a.files], a.nodes)
         assert got == a.budget, a.id
 
 
@@ -111,7 +175,18 @@ def test_sizes_match_local_gltf():
         if a.kind != "model":
             continue
         gltf = next(f for f in a.files if f.role == "gltf")
-        size = catalog_size(gltf_info(root / gltf.path)["extent"], a.scale)
+        size = catalog_size(gltf_info(root / gltf.path, a.nodes)["extent"], a.scale)
         assert [round(x, 3) for x in size] == list(a.size), a.id
     assert lib.get("steel_frame_shelves_01").scale == 0.1
-    assert sum(a.texture_2k for a in lib.assets.values()) == 38.0
+    assert sum(a.texture_2k for aid, a in lib.assets.items() if aid in F0) == 38.0
+
+
+def test_take_hash_reads_nodes_and_maps_only_where_they_exist():
+    """The take hash carries `nodes`, the maps and the tile of the assets that have them; the earlier
+    assets add nothing, so the rooms made of them keep their hash and their cache."""
+    from scene3d.validate.resolve import _asset_draw
+    lib = load_library()
+    assert _asset_draw(lib.get("metal_office_desk")) == {} == _asset_draw(lib.get("concrete_floor_worn_001"))
+    assert _asset_draw(lib.get("rollershutter_door")) == {"nodes": ["rollershutter_door"]}
+    carpet = _asset_draw(lib.get("carpet016"))
+    assert set(carpet["maps"]) == {"color", "normal", "roughness"} and carpet["tile"] == 1.7

@@ -351,7 +351,27 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
                           edit=edit, library=library)
     if data["camera"]["rig"] == "dolly-lateral" and not _check_dolly(iss, scene):
         return DocumentResult(iss.items, None)
+    if not _check_brand_text(iss, scene):
+        return DocumentResult(iss.items, None)
     return DocumentResult(iss.items, scene)
+
+
+def _check_brand_text(iss: Issues, scene: ResolvedScene) -> bool:
+    """Hard rule of the module (no legible third-party brand, docs/index.html#cenario-3d-regras): a
+    catalog model whose `text` is a brand never shows its largest glyph above
+    registry.TEXT_MAX_GLYPH_PX in any frame (scene3d.lint.text). Other text is the N0 lint's
+    warning. The fix is the author's: move the prop away, turn it or drop it."""
+    from scene3d.lint import text          # lazy: scene3d.lint imports this module
+    ok = True
+    for run in text.text_runs(scene):
+        if not run.brand:
+            continue
+        ok = False
+        iss.error("prop.brand_legible", pointer("rooms", run.room_index, "props", run.prop_index),
+                  f"{run.prop!r} ({run.asset}) tem marca de terceiros e a maior letra chega a {run.px:.2f} px "
+                  f"nos quadros {run.first}-{run.last} da cena (limite {R.TEXT_MAX_GLYPH_PX:g} px): afaste o "
+                  "objeto da câmera, gire o lado do texto para longe ou tire-o da sala")
+    return ok
 
 
 def _check_dolly(iss: Issues, scene: ResolvedScene) -> bool:

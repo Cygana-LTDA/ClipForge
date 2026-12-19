@@ -1,0 +1,12 @@
+{
+ "document": "prop-brand-legible.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "prop.brand_legible",
+   "/rooms/0/props/2"
+  ]
+ ]
+}

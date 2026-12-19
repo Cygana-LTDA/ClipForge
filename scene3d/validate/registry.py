@@ -167,6 +167,13 @@ PILLAR_MARGIN_PX = 8
 # 12 px/frame crosses the frame width in 3 s. A planning number for the user to judge, not a
 # measurement.
 DOLLY_SPEED_WARN_PX = 12.0
+# Visible text of catalog models (scene3d.lint.text, docs/index.html#cenario-3d-catalogo): the
+# largest glyph of a model's text (catalog `text.glyph`) projected at the nearest corner of its box,
+# in px of the 1080x1920 frame. Above this a third-party brand is an error of the validator and
+# other text a warning of the N0 lint. 6 px of cap height on a phone-sized vertical video is at the
+# edge of reading a word, and the glyph is an upper bound (nearest corner, rounded-up glyph). A
+# planning number, not a measurement: the boards and the user's approval still judge the frame.
+TEXT_MAX_GLYPH_PX = 6.0
 FOCAL_RANGE_MM = (12.0, 200.0)       # 35 mm-equivalent (diagonal), see scene3d.lint.projection
 CAMERA_HEIGHT_RANGE_M = (0.2, 3.5)
 CAMERA_DISTANCE_RANGE_M = (-8.0, 12.0)   # z of the camera; negative = inside the room

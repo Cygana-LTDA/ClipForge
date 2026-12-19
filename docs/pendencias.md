@@ -12,41 +12,32 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 
 ### Sem depender do usuário
 
-1. **Catálogo dos assets novos.** 64 assets do Poly Haven e 4 materiais do ambientCG,
-   todos CC0, já baixados e conferidos (MD5 da API do Poly Haven; zips do ambientCG
-   íntegros) em `%USERPROFILE%\.cache\clipforge\scene3d-assets\`. Os pacotes
-   originais ficam em `%USERPROFILE%\.cache\clipforge\downloads-originais\2026-12-18\`.
-   Falta registrá-los no `scene3d/library/library.json` (licença, SHA-256 de cada
-   arquivo, escala, tamanho, `tile`, orçamento em 2k equivalentes e triângulos).
-   Marcar «tem texto» nos que mostram marca ou escrita: caixa registradora,
-   micro-ondas, alarme de incêndio, fogão, pote plástico, relógio de parede, extintor,
-   caixa de papelão e objetos de mesa.
-2. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
+1. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
    recepção, copa, depósito, sala de estar ou home office, loja, corredor) e a Skill
    `clipforge-scene3d` levando o roteiro a salas, objetos e eventos.
-3. **Medições do agendador.** Os renders narrativo, de revisão e de remix da API não
+2. **Medições do agendador.** Os renders narrativo, de revisão e de remix da API não
    foram medidos (só o de corte e o de motion); o `whisper-script` segue contando como
    máquina inteira porque o modelo `medium` não está no cache (baixá-lo pede o OK do
    usuário).
-4. **Tempos das prévias.** A previsão do EEVEE da F0 ficou baixa para salas reais
+3. **Tempos das prévias.** A previsão do EEVEE da F0 ficou baixa para salas reais
    (~55 s medidos contra 31 s previstos na primeira sessão); o N5 levou 7,5 s por
    quadro contra 6,1 s na F0, com outra sala. Rever a tabela da F0 com salas reais.
-5. **Fixture do N5.** `sala-servidor.json` reenquadra a sala e não tem câmera: sai sem
+4. **Fixture do N5.** `sala-servidor.json` reenquadra a sala e não tem câmera: sai sem
    matte e sem sombra.
-6. **Catálogo inicial ainda não coberto** (sob demanda, quando uma pauta pedir): os rigs
+5. **Catálogo inicial ainda não coberto** (sob demanda, quando uma pauta pedir): os rigs
    de aproximação lenta e de órbita curta (entram no registro com
    `camera.rig_not_available` antes do construtor); os kits de bancada técnica, recepção
-   ou balcão de loja e corredor ou garagem (junto do item 3); os objetos por braço
+   ou balcão de loja e corredor ou garagem (junto do item 1); os objetos por braço
    (Shiva Labs: bancada, notebook aberto, console, ferramentas; IRISAC: balcão com
    celular, monitor com tela de atendimento; Cygana: monitor com site); e as telas dentro
    da cena recebendo como textura um MP4 do motor de animação ou do modelo de demo,
    sempre com dados fictícios.
-7. **Quadros das pranchas ainda não escolhidos.** `scene3d/preview/frames.py` ainda não
+6. **Quadros das pranchas ainda não escolhidos.** `scene3d/preview/frames.py` ainda não
    propõe o quadro de gesto (maior largura do alfa da pessoa), o da cabeça mais alta nem
    as palavras-chave e as trocas de grupo da legenda (precisam do `captions.js` do
    anúncio). Os de maior oclusão e de maior ângulo do cartão dependem da F4.
 
-8. **Recorte RVM: atritos de uso** (teste com vídeo real em 18/12; relatório completo nas
+7. **Recorte RVM: atritos de uso** (teste com vídeo real em 18/12; relatório completo nas
    notas da sessão). O `matte.py` procura o modelo dentro do repositório
    (`artifacts/vertical-ad/_models/rvm/`) e não em `%USERPROFILE%\.cache\clipforge\rvm\`;
    o SHA-256 só é conferido no `--download`, nunca ao carregar; não há como pedir «o vídeo
@@ -57,7 +48,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    cada checkout; o render não diz que existe recorte feito com outro modelo; e falta um
    comando de prévia do recorte sobre fundo e de checagem da borda de uma pasta avulsa.
    Medido no desktop: MobileNetV3 0,20 s por quadro, ResNet50 0,30 s.
-9. **Gravação real na sala: ferramentas** (teste da fase 2 em 18/12, relatório nas notas
+8. **Gravação real na sala: ferramentas** (teste da fase 2 em 18/12, relatório nas notas
    da sessão). `scene3d.person.pilot` só aceita o boneco sintético (falta `--recording
    VIDEO`); não há comando que encaixe a camada na marca do chão (hoje é conta à mão com
    `placement.py`; proposta `scene3d.person fit`); a camada só se edita à mão no
@@ -68,15 +59,43 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    cabeça dá alarme falso com barba e braço levantado (`HEAD_MAX_SHARE` é relativo ao
    quadro); a checagem de borda ignora o `feather` da camada; o `--help` do `author` não
    descreve as opções.
-10. **Pessoa acompanha a luz da sala** (decidido pelo usuário em 18/12). A camada escurece
+9. **Pessoa acompanha a luz da sala** (decidido pelo usuário em 18/12). A camada escurece
    com os eventos de luz na proporção da luz que chega ao lugar dela: num apagão em lugar
    fechado e sem nenhuma luz, ela some; num lugar pouco iluminado (tela acesa, LED, janela,
    luz de fora), ela fica escura mas visível. Medir a luz no lugar da pessoa a partir da
    própria sala (render sem a pessoa), não por um fator fixo por evento.
-11. **Sombra de contato automática** (decidido em 18/12: tem de valer para qualquer gravação
+10. **Sombra de contato automática** (decidido em 18/12: tem de valer para qualquer gravação
    sem ajuste manual). Desenhar a sombra sob os pés a partir do recorte, quadro a quadro, e
    corrigir o começo dela nas solas; a ficha de gravação continua pedindo os pés na linha da
    marca como boa prática, não como requisito.
+11. **Peças dos kits do catálogo.** O campo `nodes` deixa uma entrada usar só parte de um
+   glTF, mas o mesmo arquivo não entra em duas entradas. Hoje: `modular_airduct_rectangular_01`
+   só com o trecho reto triplo (as curvas, junções e grelhas ficam fora),
+   `metal_trash_can` só com a lata enferrujada, `rollershutter_door` só com a porta lisa, e
+   `modular_electric_cables` (49 peças) e `mounted_fluorescent_lights` (7 luminárias) entram
+   inteiros. Usar outra peça pede a escolha da peça no documento de cena (mudança do
+   `clipforge.scene3d-document`) ou entradas por peça que dividam os arquivos.
+12. **Texto dos modelos.** O `text.glyph` dos 10 modelos com texto foi estimado na textura
+    de 1k pela densidade de texels da Poly Haven, e os 6 px de `TEXT_MAX_GLYPH_PX` são número
+    de planejamento: medir num N4 de perto (a que distância cada marca fica legível) e ajustar.
+    Ainda sem `text`, por não terem sido conferidos de perto: `tool_cart` (possível logotipo),
+    `standing_chalkboard_01` (giz), `power_box_01` (etiquetas pequenas) e os quadros
+    `hanging_picture_frame_02` e `_03` (fotos de prédios reais, sem texto legível).
+13. **Conferências do catálogo novo.** O `tile` do `metal027` (1 m) e do `paintedplaster017`
+    (2 m) foi escolhido sem tamanho real na API do ambientCG; o `vintage_microwave` tem 1,07 m
+    de largura pela própria Poly Haven; `wooden_display_shelves_01`, `modern_coffee_table_01`
+    e `wooden_crate_02` vêm girados 90° no glTF (nota no catálogo); `potted_plant_01` tem 176
+    mil triângulos. O render de prova (N3, 18/12) mostrou escala e materiais certos em
+    `laminate_floor_02`, `paintedplaster017`, `officeceiling001`, `modern_wooden_cabinet`,
+    `ceramic_vase_01`, `wall_clock`, `cardboard_box_01` e `metal_trash_can`; os outros 60 só
+    foram medidos, não vistos num render.
+14. **Hash do take e os campos antigos do catálogo.** O `tile`, a `scale` e o `size` dos
+    assets sem `nodes` nem mapas não entram no hash do take: mudar o `tile` de um material
+    `.blend` não invalida o cache das salas que o usam. Corrigir junto de um próximo
+    `BUILDER_VERSION`, que já invalida tudo.
+15. **Skill `clipforge-scene3d`.** Não cita os 68 assets novos, o campo `text` (marca longe
+    da câmera, `prop.brand_legible`), o `nodes` nem os materiais do ambientCG. Atualizar depois
+    da reestruturação das Skills em andamento.
 
 ### Decisões e material do usuário
 
@@ -87,8 +106,9 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 3. **Texto do piloto.** Continua provisório.
 4. **Aceites 2, 3, 7 e 8 da F1.5.** Dependem de um render real acompanhado pelo
    usuário.
-5. **Assets com marca ou texto.** Textura nova ou uso só longe da câmera: a regra do
-   módulo proíbe marca de terceiros legível na peça.
+5. **Assets com marca ou texto.** Os 7 modelos com marca de terceiros entram só longe da
+   câmera (o validador recusa a marca acima de 6 px). Rever numa prancha se o limite basta ou
+   se algum deles merece textura nova sem a marca.
 6. **Licenças além do CC0.** Hoje só CC0 entra. Perguntas guardadas: o crédito exigido
    pelo CC BY pode ir na descrição do post? CC BY-SA entra? O que é o «console» da Shiva
    Labs, e o que entra pela AtomX? A vitrine de candidatos está em

@@ -106,9 +106,11 @@ def texture_2k(path: Path) -> float:
     return w * h / TEXTURE_2K_PIXELS * (4 if bpp >= FLOAT_BPP else 1)
 
 
-def estimate(files: list[tuple[str, Path]]) -> dict:
+def estimate(files: list[tuple[str, Path]], nodes=None) -> dict:
     """{"texture2k", "triangles"} for [(role, local path)] of one asset. texture2k is rounded to 4
-    decimals so the catalog stores the same number this function computes."""
+    decimals so the catalog stores the same number this function computes. `nodes`: the catalog's
+    kept root nodes of a model (triangles of those only). Every texture counts, also one only a
+    dropped node uses: the glTF import loads it anyway, so the budget stays on the safe side."""
     from .gltfinfo import gltf_info
     tex = 0.0
     tri = 0
@@ -116,5 +118,5 @@ def estimate(files: list[tuple[str, Path]]) -> dict:
         if role in ("texture", "environment"):
             tex += texture_2k(path)
         elif role == "gltf":
-            tri += gltf_info(path)["triangles"]
+            tri += gltf_info(path, nodes)["triangles"]
     return {"texture2k": round(tex, 4), "triangles": tri}

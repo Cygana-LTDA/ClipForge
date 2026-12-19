@@ -16,6 +16,8 @@ Since F3 also, for the whole scene: the lateral dolly (the camera of every frame
 path, scene3d.lint.dolly; the pillar cover of each cut, already enforced by the validator; the
 image speed of the back wall behind the caption; a layer person, who gets no parallax) and the
 flash rule forecast from the light events (scene3d.lint.flash, the animation engine's rule).
+Since the 68-asset catalog also the printed text of catalog models near the camera
+(scene3d.lint.text).
 
 These are warnings for the user to judge, never errors and never fixed in silence. The
 figure is a planning model, not the recorded person: the alpha of the real cut-out replaces it in
@@ -32,7 +34,7 @@ from scene3d.builder import looks, plan
 from scene3d.validate import registry as R
 from scene3d.validate.document import ResolvedScene
 
-from . import dolly, flash
+from . import dolly, flash, text
 from .projection import NEAR_M, camera_at
 
 # Flash forecast (N0): relative luminance of a room with every light on. A planning figure, about a
@@ -145,6 +147,7 @@ MESSAGES = {
     "cast.layer_on_dolly": ("a pessoa em camada não tem paralaxe no deslize e fica na frente da pilastra "
                             "(o cartão, que passa atrás dela, é da F4)"),
     "flash.too_many": "mais de 3 flashes em 1 s pelos eventos de luz (WCAG 2.3.1)",
+    "prop.text_legible": "o texto impresso no objeto pode ficar legível perto da câmera",
 }
 
 
@@ -180,6 +183,7 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
     if paths:
         _lint_dolly(scene, paths, report)
     _lint_flash(scene, words, report)
+    _lint_text(scene, paths, report)
     for room in scene.rooms:
         cast = room.data.get("cast", [])
         if not cast:
@@ -302,6 +306,23 @@ def predicted_luminance(scene: ResolvedScene, room, words: dict | None) -> list[
                for lt in lights}
     return [0.0 if k in black else PREDICT_LIT_LUMINANCE * plan.light_factor(levels, weights, k)
             for k in range(room.frames)]
+
+
+def _lint_text(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
+    """Visible text of catalog models (scene3d.lint.text): a third-party brand above the limit is
+    already an error of the validator, so here it is the checklist line; other text is a warning
+    whose `slot` is the prop id."""
+    texted = sum(1 for r in scene.rooms for pl in text.placements(r.data, scene.library) if pl.asset.has_text)
+    if not texted:
+        return
+    runs = text.text_runs(scene, paths)
+    for run in runs:
+        if not run.brand:
+            report.findings.append(Finding("prop.text_legible", run.room, run.take, run.prop, run.first, run.last,
+                                           int(round(run.px)), f"{run.asset}: maior letra até {run.px:.2f} px"))
+    report.checks.append(("texto impresso nos objetos do catálogo", "aviso" if runs else "ok",
+                          f"{texted} objeto(s) com texto; maior letra até {R.TEXT_MAX_GLYPH_PX:g} px "
+                          "(marca de terceiros acima disso é erro do validador)"))
 
 
 def _lint_flash(scene: ResolvedScene, words: dict | None, report: LintReport) -> None:
