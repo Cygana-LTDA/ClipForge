@@ -21,10 +21,14 @@ SEED = 7
 KIT_STARTERS = {
     "sala-servidor": {
         "size": [3.6, 3.4, 2.8],
-        "surfaces": {"floor": "concrete_floor_worn_001", "walls": "painted_plaster_wall"},
+        "surfaces": {"floor": "concrete_floor_painted", "walls": "paintedplaster017",
+                     "ceiling": "officeceiling001"},
         # the rack room of the pilot since the procedural props (18/12): the open rack is the hero of
         # the frame, right of and behind the person, its empty run under the cables where the caption
-        # band falls; the equipment is drawn by code (scene3d/builder/equipment.py), never a model
+        # band falls; the equipment is drawn by code (scene3d/builder/equipment.py), never a model.
+        # Painted concrete, ambientCG plaster and ceiling and the duct, clock, crate and trash bag came
+        # with the catalog of 18/12 (pilot N6 of 19/12, which the user liked); the fire extinguisher
+        # stayed out because its brand would be legible (prop.brand_legible).
         "props": [
             {"id": "estante", "asset": "steel_frame_shelves_01", "at": [-1.25, 0.0, -2.95]},
             {"id": "quadro", "asset": "power_box_01", "at": [-0.55, 1.25, -3.3]},
@@ -54,6 +58,10 @@ KIT_STARTERS = {
             {"id": "carrinho", "procedural": "carrinho-monitor", "at": [-1.0, 0.0, -2.25], "rotation": 25},
             {"id": "caixa", "procedural": "caixa-aberta", "at": [-0.95, 0.0, -1.45], "rotation": 18},
             {"id": "nobreak-chao", "procedural": "nobreak-torre", "at": [0.22, 0.0, -2.7], "rotation": -20},
+            {"id": "duto", "asset": "modular_airduct_rectangular_01", "at": [0.0, 2.25, -3.0], "rotation": 90},
+            {"id": "relogio", "asset": "wall_clock", "at": [-1.2, 2.3, -3.37]},
+            {"id": "caixas-plasticas", "asset": "plastic_crate_02", "at": [0.7, 0.0, -1.35], "rotation": -15},
+            {"id": "saco-lixo", "asset": "trashbag", "at": [-0.55, 0.0, -3.1], "rotation": 30},
         ],
         "lights": [{"preset": "teto-fluorescente", "at": [0.0, 2.74, -1.7]},
                    {"id": "teto-rack", "preset": "teto-fluorescente", "at": [0.7, 2.74, -2.9]}],

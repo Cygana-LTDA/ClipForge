@@ -36,8 +36,9 @@
    ],
    "take": "R1",
    "surfaces": {
-    "floor": "concrete_floor_worn_001",
-    "walls": "painted_plaster_wall"
+    "floor": "concrete_floor_painted",
+    "walls": "paintedplaster017",
+    "ceiling": "officeceiling001"
    },
    "props": [
     {
@@ -232,6 +233,45 @@
       -2.7
      ],
      "rotation": -20
+    },
+    {
+     "id": "duto",
+     "asset": "modular_airduct_rectangular_01",
+     "at": [
+      0.0,
+      2.25,
+      -3.0
+     ],
+     "rotation": 90
+    },
+    {
+     "id": "relogio",
+     "asset": "wall_clock",
+     "at": [
+      -1.2,
+      2.3,
+      -3.37
+     ]
+    },
+    {
+     "id": "caixas-plasticas",
+     "asset": "plastic_crate_02",
+     "at": [
+      0.7,
+      0.0,
+      -1.35
+     ],
+     "rotation": -15
+    },
+    {
+     "id": "saco-lixo",
+     "asset": "trashbag",
+     "at": [
+      -0.55,
+      0.0,
+      -3.1
+     ],
+     "rotation": 30
     }
    ],
    "lights": [

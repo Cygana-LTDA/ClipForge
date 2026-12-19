@@ -112,14 +112,12 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 
 1. **F4.** Rever a prancha cartão × camada e decidir se o cartão com câmera em
    movimento entra; no teste da F2 o cartão não foi melhor que a camada.
-2. **Aceite da peça do piloto (N6).** Peça pronta em 19/12, com os assets novos e a voz
-   corrigida sem mudar o código da narração (seed por parágrafo regenerando, pausas entre
-   parágrafos, glossário «rack → réqui», respiração inicial −12 dB): a respiração repetida
-   caiu de correlação 0,97 para 0,01. Arquivos em
-   `%USERPROFILE%\.cache\clipforge\scene3d-piloto-n6\entrega\` (relatório
-   `piloto-n6-relatorio.md` nas notas). Falta o usuário assistir, ouvir as vozes e aprovar
-   ou não com as palavras dele; a entrega N7 só roda com essa aprovação, que nunca é simulada.
-   Decidir também se a sala nova (duto, concreto pintado) vira a sala inicial `sala-servidor`.
+2. **Entrega N7 do piloto.** O usuário viu a peça N6 de 19/12 (sala nova, voz corrigida) e
+   disse: «Gostei. O personagem ali eventualmente vai virar uma pessoa, né? Então tá ok. E o
+   áudio vai ser melhorado depois nas atualizações que vão ser feitas com a melhoria de áudio.
+   Então fechou. Acho que por isso nessa parte ok.» A sala virou a sala inicial
+   `sala-servidor` e o piloto versionado. O N7 não foi pedido: rodar só se o usuário pedir,
+   e o arquivo de aprovação do módulo só com a frase dele para essa peça.
 3. **Texto do piloto.** Continua provisório.
 4. **Aceites 2, 3, 7 e 8 da F1.5.** Dependem de um render real acompanhado pelo
    usuário.
@@ -211,6 +209,11 @@ que ainda esperam a decisão dele. A voz pt-BR da narração é o clone `voxcpm2
 (VoxCPM2 na GPU), feito hoje a partir de **uma única referência** em `voices/pt-BR/`
 (gitignorado). As regras de pesos fixados, perfil de voz e transcrição estão no
 `AGENTS.md` e em `voices/README.md`.
+
+**Decisão do usuário (19/12), depois de ouvir o piloto N6:** a respiração repetida sumiu,
+mas o erro de pronúncia mudou de palavra; antes de otimizar mais o código da narração, a
+prioridade é gravar uma base de referência boa (roteiro abaixo). As correções A1–A7 esperam
+essa gravação.
 
 ### O que está errado hoje
 
