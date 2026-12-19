@@ -169,6 +169,11 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    `docs.blender.org/manual/en/latest/render/layers/introduction.html`,
    `.../5.1/render/layers/passes.html`, `.../4.3/render/cameras.html` (deslocamento da lente)
    e `.../latest/animation/markers.html` (Bind Camera to Markers).
+13. **Melhorias da edição das salas.** Plano em fases em `docs/melhorias-cenario-3d.md`
+   (verbos por id com cascata e lote, avisos de colisão, balcão e caixa por código, sala-base
+   com variantes). Antes de começar: a ordem, onde ficam as salas-base, as variantes de cada
+   braço, procedural ou catálogo para os balcões (e o `BUILDER_VERSION`), aviso ou erro nas
+   colisões. Seção «Decisões do usuário antes de começar» do plano.
 
 ## Voz clonada
 
