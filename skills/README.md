@@ -1,0 +1,56 @@
+# Padrão de autoria das Skills do ClipForge
+
+Siga este padrão antes de criar ou mudar uma Skill. Ele existe porque as Skills cresceram
+até virar manuais (um `SKILL.md` de ~15 mil tokens) e mandavam ler a referência de
+arquitetura inteira (`docs/index.html#…`, ~86 mil tokens). O verificador
+`scripts/check_skills.py` faz cumprir as regras marcadas com ✔; ele roda em
+`pytest scripts/tests` e precisa passar.
+
+Base: a orientação da Anthropic para Skills
+(<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>) e para
+`CLAUDE.md`/`AGENTS.md` (<https://code.claude.com/docs/en/memory>).
+
+## Regras
+
+1. ✔ **O `SKILL.md` é um índice**: até ~5 mil tokens (caracteres ÷ 4) e 500 linhas. Ele
+   traz o propósito, as regras que não mudam, o fluxo com um parágrafo e um comando por
+   passo e uma tabela «Abra quando» apontando as references.
+2. ✔ **A `description` é curta**: até 400 caracteres, em terceira pessoa, dizendo o que a
+   Skill faz e quando usá-la (e quando não). Não lista o conteúdo nem cita arquivos.
+3. **O detalhe vai para `references/`**, a um nível de profundidade do `SKILL.md`, lido
+   sob demanda. Uma reference não manda abrir outra reference para ser entendida.
+4. ✔ **Reference com mais de 100 linhas tem sumário no topo**: uma linha `Conteúdo:`
+   seguida dos links para as seções, nas primeiras 30 linhas.
+5. ✔ **Nunca mande ler a referência de arquitetura inteira.** Cite a seção pela âncora
+   (`docs/index.html#cenario-3d-render`); a âncora precisa existir. O mapa das seções está
+   no `AGENTS.md` («Reading the architecture reference by anchor»). Também não mande
+   reler o `AGENTS.md`: ele já está carregado.
+6. ✔ **Links relativos existem**, inclusive a âncora (`edit-json.md#campos`).
+7. **O que é comum a várias Skills vira uma reference compartilhada**, citada por todas,
+   nunca uma cópia (exemplo: a fila da máquina em
+   [`clipforge-vertical-ad/references/fila-da-maquina.md`](clipforge-vertical-ad/references/fila-da-maquina.md)).
+8. **Comando com muitas opções fica no `--help` do script**; a Skill mostra o comando
+   típico e aponta o `--help`. Opção que já mudou uma entrega pode ser explicada numa
+   reference.
+9. **Nada de casos datados ou histórico no `SKILL.md`** («na peça X de 07/12…»): a regra
+   fica, o caso vai para o `CHANGELOG.md` ou para a reference de armadilhas da Skill.
+10. **Versão e `CHANGELOG.md` em toda mudança**: `metadata.version` no frontmatter (patch
+    para texto, minor para fluxo novo) e uma entrada no `CHANGELOG.md` ao lado. Se a Skill
+    grava `skillVersion` numa proveniência, o texto acompanha a versão.
+11. ✔ **Toda Skill entra na tabela de roteamento do `AGENTS.md`** («Skill routing»), e o
+    `name` do frontmatter é o nome da pasta.
+12. Não mova nem renomeie uma reference que código cite pelo caminho (`git grep` antes).
+    Skill de marco encerrado que nada usa vai para `skills/_arquivadas/`, fora do
+    verificador.
+
+## Exceções
+
+Uma Skill que precise passar de um limite por um motivo real entra em `EXCEPTIONS`, no
+próprio `scripts/check_skills.py`, com o motivo. Nunca afrouxe o limite para todas.
+
+## Conferir
+
+```powershell
+& .venv/Scripts/python.exe scripts/check_skills.py
+& .venv/Scripts/python.exe -m pytest scripts/tests
+```

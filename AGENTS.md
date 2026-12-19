@@ -17,13 +17,13 @@ the sections of `docs/index.html#conteudo`.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `radar`: Content Radar instructions and package model.
 - `scripts`: setup, startup and `check_skills.py`.
-- `docs/index.html`: architecture, contracts and API; `docs/pendencias.md`: open items.
+- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items.
 - `voices/`: the user's voice references (gitignored except its README).
 
-## Reading `docs/index.html`
+## Reading the architecture reference by anchor
 
-It has ~86k tokens: never read it whole. Find the section with
-`Grep -n 'id="<anchor>"' docs/index.html` and read from that line to the next `id=`.
+`docs/index.html#<anchor>` has ~86k tokens in total: never read it whole. Find the section
+with `Grep -n 'id="<anchor>"'` on that file and read from that line to the next `id=`.
 Read the matching section before changing architecture, a contract, persistence or a
 production workflow.
 
@@ -140,8 +140,9 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 | Narrative production end to end | `clipforge-production-end-to-end` |
 | Narrative production steps | `clipforge-production-manager`, `clipforge-opportunity-researcher`, `clipforge-video-planner`, `clipforge-research-dossier`, `clipforge-english-scriptwriter`, `clipforge-visual-asset-curator`, `clipforge-timeline-editor`, `clipforge-production-renderer`, `clipforge-publication-packager` |
 
-Before creating or changing a Skill, follow `skills/README.md`; `scripts/check_skills.py`
-must pass. A new Skill gets a row here.
+Before creating or changing a Skill, follow `skills/README.md` (SKILL.md as a short index,
+detail in references, sections cited by anchor); `scripts/check_skills.py` must pass. A new
+Skill gets a row here. Archived Skills live in `skills/_arquivadas/`.
 
 ## Validation
 
