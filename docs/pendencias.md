@@ -15,10 +15,15 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 1. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
    recepção, copa, depósito, sala de estar ou home office, loja, corredor) e a Skill
    `clipforge-scene3d` levando o roteiro a salas, objetos e eventos.
-2. **Medições do agendador.** Os renders narrativo, de revisão e de remix da API não
-   foram medidos (só o de corte e o de motion); o `whisper-script` segue contando como
-   máquina inteira porque o modelo `medium` não está no cache (baixá-lo pede o OK do
-   usuário).
+2. **Medições do agendador com trabalho real.** Todas as linhas da tabela já têm pico
+   medido (18/12), mas os renders narrativo, de revisão e de remix da API foram medidos
+   repetindo os argumentos de FFmpeg do código sobre mídia sintética, e o Whisper `medium`
+   sobre 168 s de fala sintética. Conferir com um trabalho real da API (narrativo com a
+   voz clonada e imagens de verdade, revisão sobre um bruto 4K, Whisper sobre um bruto
+   longo), que pode subir a RAM. Além disso, `scheduler.py --measure` não segura a trava
+   de medição nem espera a máquina ficar quieta (as medições usaram um envoltório para
+   isso), e o aumento de VRAM que ele reporta pega ruído de outros programas (17 a 72 MiB
+   sem a RX em uso).
 3. **Tempos das prévias.** A previsão do EEVEE da F0 ficou baixa para salas reais
    (~55 s medidos contra 31 s previstos na primeira sessão); o N5 levou 7,5 s por
    quadro contra 6,1 s na F0, com outra sala. Rever a tabela da F0 com salas reais.

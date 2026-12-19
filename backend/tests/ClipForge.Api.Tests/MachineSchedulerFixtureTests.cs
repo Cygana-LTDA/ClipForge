@@ -144,21 +144,30 @@ public sealed class MachineSchedulerFixtureTests
     }
 
     [Fact]
-    public void The_versioned_table_is_valid_and_unmeasured_rows_take_the_whole_machine()
+    public void The_versioned_table_is_valid_and_every_row_has_a_measured_peak()
     {
         var table = SchedulerSandbox.RealTable();
         var two = MachineProfile.SafeDefault with { CpuSlots = 2 };
-        foreach (var kind in new[] { "whisper-script" })
+        // Since 18/12/2026 no row waits for a measurement: a `todo` would put the row back to the whole machine (rule 6,
+        // still covered by the `unmeasured` row of the profiles.json fixture).
+        using (var versioned = System.Text.Json.JsonDocument.Parse(File.ReadAllText(table.Source!)))
         {
-            var need = table.ResolveNeed(kind, two);
-            Assert.True(need.WholeMachine && need.CpuSlots == 2 && need.Gpu, kind);
+            foreach (var row in versioned.RootElement.GetProperty("jobs").EnumerateObject())
+            {
+                Assert.False(row.Value.TryGetProperty("todo", out _), row.Name);
+                Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("ramMiB").ValueKind);
+                Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("vramMiB").ValueKind);
+            }
         }
         // Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026): one
         // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
+        // whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
         Assert.True(table.ResolveNeed("vertical-ad-render", two) is
             { CpuSlots: 1, Gpu: false, RamMiB: 1530, VramMiB: 614, CpuPercent: 85, WholeMachine: false, Render: true });
         Assert.True(table.ResolveNeed("whisper-api", two) is
             { CpuSlots: 1, Gpu: false, RamMiB: 1050, VramMiB: 0, CpuPercent: 84, WholeMachine: false, Render: false });
+        Assert.True(table.ResolveNeed("whisper-script", two) is
+            { CpuSlots: 1, Gpu: false, RamMiB: 1586, VramMiB: 0, CpuPercent: 44, WholeMachine: false, Render: false });
         Assert.True(table.ResolveNeed("api-ffmpeg-render", two) is
             { CpuSlots: 1, Gpu: false, RamMiB: 1830, VramMiB: 200, CpuPercent: 32, WholeMachine: false, Render: true });
         // The Blender rows carry the F0 numbers (benchmarks.md) at the approved per-room budget.
