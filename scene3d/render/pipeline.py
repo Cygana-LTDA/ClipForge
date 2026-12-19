@@ -253,9 +253,11 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     doc = Path(req.document).resolve()
     out = Path(req.out_dir).resolve() if req.out_dir else doc.parent / "render"
     out.mkdir(parents=True, exist_ok=True)
+    budgets: dict = {}
     data = build_render_input(doc, req.profile, output_dir=out / ".partial", frames=req.frames, range_=req.range_,
                               words_path=req.words, assets_root=req.assets_root, library=req.library,
-                              check_files=True, edit_path=req.edit, people=people_resolver(req, log))
+                              check_files=True, edit_path=req.edit, people=people_resolver(req, log),
+                              room_budgets=budgets)
     refuse_deferred(loads_strict(read_text(doc)))
     pid = data["profile"]["id"]
     if req.takes:
@@ -283,9 +285,9 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     t0 = time.monotonic()
     try:
         if spec["select"] == "frames":
-            body = _render_frames(req, data, stem, out, run_dir, cache, blender, log)
+            body = _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets)
         else:
-            body = _render_range(req, data, stem, out, run_dir, cache, blender, log)
+            body = _render_range(req, data, stem, out, run_dir, cache, blender, log, budgets)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
         try:
@@ -321,7 +323,19 @@ def _note_credits(req: Request, data: dict, manifest: dict, path: Path, log) -> 
         log(f"créditos CC BY ({names}) em {path}")
 
 
-def _render_frames(req, data, stem, out, run_dir, cache, blender, log) -> dict:
+def _declare(prof: dict, budgets: dict, rooms: list[str], log) -> dict | None:
+    """The scheduler declaration of the rooms this run renders (queue.declaration), logged once. A room
+    without a known budget makes it None: the table row's ceiling, the safe reading."""
+    if not rooms or any(r not in budgets for r in rooms):
+        return None
+    declare = queue.declaration(prof, [budgets[r] for r in dict.fromkeys(rooms)])
+    if declare:
+        log(f"  agendador: declara {declare['ramMiB']} MiB de RAM e {declare['vramMiB']} MiB de VRAM "
+            f"(orçamento de {', '.join(dict.fromkeys(rooms))})")
+    return declare
+
+
+def _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets: dict | None = None) -> dict:
     prof = data["profile"]
     rooms = {r["id"]: r for r in data["rooms"]}
     plan_items = [(sf, item["room"], k) for item in plan.work_frames(data) for sf, k in item["frames"]]
@@ -338,8 +352,9 @@ def _render_frames(req, data, stem, out, run_dir, cache, blender, log) -> dict:
     if missing:
         unit_profile = {**prof, "frames": missing}
         log(f"{prof['id']}: {len(missing)} quadro(s) a renderizar, {len(have)} no cache")
+        declare = _declare(prof, budgets or {}, [room for sf, room, _ in plan_items if sf in missing], log)
         with queue.short_turn(f"scene3d {prof['id']} {Path(data['document']['path']).stem}", queue.kind_for(prof),
-                              req.queue):
+                              req.queue, declare=declare):
             frames, session = run_unit(data, unit_profile, blender, run_dir, req.timeout, log)
         for f in frames:
             meta = {"key": keys[f["frame"]], "sha256": images.file_hash(f["path"]), "pixelSha256": f["pixelSha256"],
@@ -380,7 +395,7 @@ def _session_facts(result: dict | None) -> dict | None:
     return {"gpu": result.get("gpu"), "rooms": rooms}
 
 
-def _render_range(req, data, stem, out, run_dir, cache, blender, log) -> dict:
+def _render_range(req, data, stem, out, run_dir, cache, blender, log, budgets: dict | None = None) -> dict:
     prof = data["profile"]
     spec = R.PROFILES[prof["id"]]
     klass = spec["encode"]
@@ -409,9 +424,10 @@ def _render_range(req, data, stem, out, run_dir, cache, blender, log) -> dict:
     long = spec["queue"] == "long"
     # F3.5: the seat between sessions carries the remaining time, weighed by each session's frames
     frames = [g[-1]["range"][1] - g[0]["range"][0] for g in groups]
+    declare = _declare(prof, budgets or {}, [c["room"] for c in todo], log) if todo else None
     turns = queue.LongTurns(desc, len(groups), queue.kind_for(prof), enabled=req.queue and long, frames=frames,
-                            estimate_s=sessions_mod.session_estimate_seconds(prof["engine"], frames))
-    short = queue.short_turn(desc, queue.kind_for(prof), req.queue and not long and bool(todo))
+                            estimate_s=sessions_mod.session_estimate_seconds(prof["engine"], frames), declare=declare)
+    short = queue.short_turn(desc, queue.kind_for(prof), req.queue and not long and bool(todo), declare=declare)
     try:
         with short:
             for group in groups:

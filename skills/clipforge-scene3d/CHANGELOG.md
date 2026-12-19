@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 (2026-12-19)
+
+- O Workbench e o EEVEE declaram ao agendador a RAM e a VRAM da sala que renderizam
+  (`registry.SCHEDULER_MODEL`, medido em três salas com margem), não o teto da linha
+  `blender-preview`; a sala no limite do orçamento continua pedindo o teto. O Cycles não muda.
+
 ## 1.0.4 (2026-12-19)
 
 - 12 balcões no catálogo (11 CC BY do Sketchfab e 1 CC0 da Poly Haven), com o tampo, a

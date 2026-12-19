@@ -174,11 +174,13 @@ class _FakeLock:
 
     def __init__(self):
         self.calls = []
-        self.long_kwargs = []                 # weights and estimate of each BuildTurns (F3.5)
+        self.long_kwargs = []                 # weights, estimate and declaration of each BuildTurns (F3.5)
+        self.declares = []                    # the declaration of each short turn
 
-    def render_turn(self, description, priority, kind):
+    def render_turn(self, description, priority, kind, declare=None):
         from contextlib import contextmanager
         calls = self.calls
+        self.declares.append(declare)
 
         @contextmanager
         def cm():
@@ -186,9 +188,9 @@ class _FakeLock:
             yield None
         return cm()
 
-    def BuildTurns(self, description, priority, render_turns, kind, weights=None, estimate_s=None):
+    def BuildTurns(self, description, priority, render_turns, kind, weights=None, estimate_s=None, declare=None):
         calls = self.calls
-        self.long_kwargs.append({"weights": weights, "estimate_s": estimate_s})
+        self.long_kwargs.append({"weights": weights, "estimate_s": estimate_s, "declare": declare})
 
         class T:
             stages = []
@@ -219,6 +221,10 @@ def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
     blender = _fake(monkeypatch)
     pipeline.render(_req(assets, tmp_path, "N1", frames=[0]), blender)
     assert lock.calls == [("turn", "short", "scene3d N1 pilot-layer", "blender-preview")]
+    # the preview declares its room's budget to the scheduler, not the row's ceiling
+    budgets = _budgets(PILOT, assets)
+    assert lock.declares == [R.scheduler_declaration("workbench", list(budgets.values()))]
+    assert lock.declares[0]["ramMiB"] > 0 and lock.declares[0]["vramMiB"] > 0
     lock.calls.clear()
     pipeline.render(_req(assets, tmp_path, "N6", document=p, edit=EDIT, encoder="libx264"), blender)
     begins = [c for c in lock.calls if c[0] == "begin"]
@@ -232,11 +238,44 @@ def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
     # first session is F0's (0.30 s per EEVEE frame + 2.5 s to open Blender, per session)
     (kw,) = lock.long_kwargs
     assert kw["weights"] == [96.0, 165.0]
+    # one declaration for the long render: the largest of its rooms (one room at a time in Blender)
+    assert kw["declare"] == R.scheduler_declaration("eevee", list(_budgets(p, assets, EDIT).values()))
     assert kw["estimate_s"] == pytest.approx(261 * 0.30 + 2 * 2.5)
     # cached work never waits in the queue
     lock.calls.clear()
     pipeline.render(_req(assets, tmp_path, "N6", document=p, edit=EDIT, encoder="libx264"), blender)
     assert [c for c in lock.calls if c[0] in ("begin", "turn")] == []
+
+
+def _budgets(document: Path, assets, edit: Path | None = None) -> dict:
+    from scene3d.validate.render_input import build_render_input
+    out: dict = {}
+    build_render_input(document, "N1", output_dir=Path(assets["root"]) / ".budgets", frames=[0], words_path=WORDS,
+                       assets_root=assets["root"], library=assets["library"], check_files=False, edit_path=edit,
+                       room_budgets=out)
+    assert out
+    return out
+
+
+def test_scheduler_declaration_follows_the_room_budget():
+    """Workbench and EEVEE declare their room's peaks (measured model + margin, registry.SCHEDULER_MODEL); a
+    room at the budget limit still asks for about the blender-preview row's ceiling; Cycles keeps the row."""
+    small = {"texture2k": 3.125, "triangles": 60_000}
+    pilot = {"texture2k": 31.0, "triangles": 118_000}
+    limit = {"texture2k": R.ROOM_BUDGET["texture2k"]["error"], "triangles": R.ROOM_BUDGET["triangles"]["error"]}
+    eevee = [R.scheduler_declaration("eevee", [b]) for b in (small, pilot, limit)]
+    # measured 19/12/2026 (process tree, scheduler.py --measure): small 902/1440, pilot 1697/1905 MiB of RAM/VRAM
+    assert eevee[0]["ramMiB"] >= 902 and eevee[0]["vramMiB"] >= 1440
+    assert eevee[1]["ramMiB"] >= 1697 and eevee[1]["vramMiB"] >= 1905
+    # the big room still asks for (at least) the row's ceiling: 3.480 MiB of RAM and 4.915 MiB of VRAM
+    assert eevee[2]["ramMiB"] >= 3480 and eevee[2]["vramMiB"] >= 4915
+    assert eevee[0]["ramMiB"] < eevee[1]["ramMiB"] < eevee[2]["ramMiB"]
+    wb = R.scheduler_declaration("workbench", [pilot])
+    assert wb["ramMiB"] >= 1043 and wb["vramMiB"] >= 348
+    # several rooms: the largest one (the builder resets Blender between rooms)
+    assert R.scheduler_declaration("eevee", [small, pilot]) == eevee[1]
+    assert R.scheduler_declaration("cycles", [pilot]) is None
+    assert R.scheduler_declaration("eevee", []) is None
 
 
 def test_real_render_lock_interface_in_private_folders(tmp_path, assets, monkeypatch):
@@ -246,6 +285,8 @@ def test_real_render_lock_interface_in_private_folders(tmp_path, assets, monkeyp
     assert {"render_turn", "BuildTurns", "SHORT", "LONG"} <= set(dir(rl))
     with queue.short_turn("scene3d teste curto", "blender-preview") as turn:
         assert turn.kind == "blender-preview"
+    with queue.short_turn("scene3d teste curto", "blender-preview", declare={"ramMiB": 900, "vramMiB": 1500}) as turn:
+        assert (turn.need.ram_mib, turn.need.vram_mib, turn.need.gpu) == (900, 1500, True)
     turns = queue.LongTurns("scene3d teste longo", 2, "blender-cycles")
     for stage in ("take A", "take B"):
         with turns.chunk(stage):
@@ -255,7 +296,8 @@ def test_real_render_lock_interface_in_private_folders(tmp_path, assets, monkeyp
     import scheduler
     rows = [json.loads(line) for line in (scheduler.scheduler_dir() / "history.jsonl").read_text(
         encoding="utf-8").splitlines() if line.strip()]
-    assert [r["kind"] for r in rows if r["event"] == "end"] == ["blender-preview", "blender-cycles", "blender-cycles"]
+    assert [r["kind"] for r in rows if r["event"] == "end"] == ["blender-preview", "blender-preview", "blender-cycles",
+                                                                 "blender-cycles"]
 
 
 def test_scheduler_kind_per_profile():

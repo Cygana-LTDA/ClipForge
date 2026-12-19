@@ -14,6 +14,10 @@ default `vertical-ad-render` of render_lock is a CPU-only job and would let a se
 - A long render (N6, N7) takes one turn per Blender session (one or more takes, render/sessions.py),
   like a build takes one per stage, and keeps its seat in between, so a preview can run between two
   sessions and the long render keeps its place among the long jobs.
+- Declaration (docs/index.html#agendador-regras): Workbench and EEVEE declare the RAM and VRAM of the
+  rooms they render (registry.scheduler_declaration, from the budget the validator computes) instead of
+  the `blender-preview` row's ceiling, which is sized for a room at the budget limit; Cycles keeps the
+  row. `declare` goes to render_lock (and from there to scheduler.resolve_need).
 - F3.5 (docs/index.html#fila-recursos): the Blender process ends with its session, so the VRAM is
   free when the seat is taken; the seat carries the remaining time (frames left x the seconds per
   frame measured in this run, the F0 forecast before the first session), so a waiting job that ends
@@ -41,6 +45,12 @@ def kind_for(profile: dict) -> str:
     return KINDS[profile["engine"]]
 
 
+def declaration(profile: dict, budgets: list[dict]) -> dict | None:
+    """{"ramMiB", "vramMiB"} of a Blender job on these rooms' budgets, or None (the table row): module docstring."""
+    from scene3d.validate.registry import scheduler_declaration
+    return scheduler_declaration(profile["engine"], budgets)
+
+
 def render_lock():
     """The render_lock module of the Skill (its scripts import each other as top-level modules)."""
     if str(SCRIPTS) not in sys.path:
@@ -50,12 +60,13 @@ def render_lock():
 
 
 @contextmanager
-def short_turn(description: str, kind: str, enabled: bool = True):
+def short_turn(description: str, kind: str, enabled: bool = True, declare: dict | None = None):
     if not enabled:
         yield None
         return
     rl = render_lock()
-    with rl.render_turn(description, rl.SHORT, kind=kind) as turn:
+    extra = {"declare": declare} if declare is not None else {}
+    with rl.render_turn(description, rl.SHORT, kind=kind, **extra) as turn:
         yield turn
 
 
@@ -65,13 +76,14 @@ class LongTurns:
     of all the sessions (render/sessions.py)."""
 
     def __init__(self, description: str, chunks: int, kind: str, enabled: bool = True,
-                 frames: list[int] | None = None, estimate_s: float | None = None):
+                 frames: list[int] | None = None, estimate_s: float | None = None, declare: dict | None = None):
         self.enabled = enabled and chunks > 0
         if self.enabled:
             rl = render_lock()
+            extra = {"declare": declare} if declare is not None else {}
             self.turns = rl.BuildTurns(description, rl.LONG, render_turns=chunks, kind=kind,
                                        weights=[float(n) for n in frames] if frames is not None else None,
-                                       estimate_s=estimate_s)
+                                       estimate_s=estimate_s, **extra)
         self.waits: list[float] = []
 
     @property

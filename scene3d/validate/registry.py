@@ -239,6 +239,52 @@ def vram_forecast_mib(engine: str, texture2k: float, triangles: int) -> int:
     return int(round(m["baseMiB"] + m["perTexture2kMiB"] * texture2k + m["perMillionTrianglesMiB"] * triangles / 1e6))
 
 
+# What a preview's Blender job declares to the machine scheduler (docs/index.html#agendador-regras), from the
+# budget of the room it renders instead of the table row's ceiling (job-resources.json `blender-preview`, sized
+# for a room AT the budget limit): a small room's preview then fits beside a build of the vertical ad, and a room
+# near the limit still asks for about the whole ceiling. Peaks of the whole process tree (the render command and
+# Blender), base + per 2k equivalent + per million triangles, plus a measured margin.
+# - EEVEE: the slopes of benchmarks.md section 10 (VRAM_MODEL; RAM 34 MiB per 2k equivalent and up to 240 MiB per
+#   million triangles), RAM base 546 MiB of the empty scene.
+# - Workbench (clay, no image textures on the card): VRAM 350 MiB + EEVEE's per-triangle slope; RAM 20 MiB per 2k
+#   equivalent (the slope measured between the small room and the pilot's).
+# Measured 19/12/2026 on the desktop with scheduler.py --measure, measurement lock held, 12 frames, no cache, the
+# pilot's person layer on, three rooms of the sala-servidor kit (T = 2k equivalents, M = million triangles):
+#   room              T      M      N1 RAM / VRAM    N3 RAM / VRAM
+#   small           3.1   0.06        509 / 285        902 / 1440
+#   pilot (rack)   31.0   0.12      1 043 / 348      1 697 / 1905
+#   large          60.3   3.37      1 669 / 247      2 845 / 2538
+# The model before the margin fell short only on RAM, by at most 236 MiB (EEVEE, small room: the Python process of
+# the command and the person's sequence are not in section 10); the margin covers that with room for the run to run
+# variation (the pilot's EEVEE VRAM was 2.3 GiB in an earlier run). VRAM never exceeded the model; its margin is the
+# noise of the card's counter, which also counts the other programs. Cycles keeps the row's ceiling (not measured
+# here: returns None). The protective limits of machine.json (85%) are not touched by any of this.
+SCHEDULER_MODEL = {
+    "workbench": {"ramBaseMiB": 546, "ramPerTexture2kMiB": 20, "ramPerMillionTrianglesMiB": 240,
+                  "vramBaseMiB": 350, "vramPerTexture2kMiB": 0, "vramPerMillionTrianglesMiB": 113},
+    "eevee": {"ramBaseMiB": 546, "ramPerTexture2kMiB": 34, "ramPerMillionTrianglesMiB": 240,
+              "vramBaseMiB": VRAM_MODEL["eevee"]["baseMiB"], "vramPerTexture2kMiB": VRAM_MODEL["eevee"]["perTexture2kMiB"],
+              "vramPerMillionTrianglesMiB": VRAM_MODEL["eevee"]["perMillionTrianglesMiB"]},
+}
+SCHEDULER_MARGIN_MIB = {"ram": 384, "vram": 128}
+
+
+def scheduler_declaration(engine: str, budgets: list[dict]) -> dict | None:
+    """{"ramMiB", "vramMiB"} for the scheduler (SCHEDULER_MODEL), or None (keep the table row: Cycles, or no budget
+    known). `budgets` are the {"texture2k", "triangles"} of the rooms one Blender session renders; the builder
+    builds one room at a time (read_factory_settings), so the peak is the largest room's."""
+    m = SCHEDULER_MODEL.get(engine)
+    if m is None or not budgets:
+        return None
+    ram = vram = 0.0
+    for b in budgets:
+        t, mt = float(b["texture2k"]), float(b["triangles"]) / 1e6
+        ram = max(ram, m["ramBaseMiB"] + m["ramPerTexture2kMiB"] * t + m["ramPerMillionTrianglesMiB"] * mt)
+        vram = max(vram, m["vramBaseMiB"] + m["vramPerTexture2kMiB"] * t + m["vramPerMillionTrianglesMiB"] * mt)
+    return {"ramMiB": int(round(ram + SCHEDULER_MARGIN_MIB["ram"])),
+            "vramMiB": int(round(vram + SCHEDULER_MARGIN_MIB["vram"]))}
+
+
 # ---------------------------------------------------------------- render profiles
 
 # The preview ladder (docs/index.html#cenario-3d-escada) as render profiles of the builder input. The engine, the

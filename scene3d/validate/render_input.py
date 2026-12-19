@@ -91,11 +91,15 @@ def profile_block(profile_name: str, frames: list | None = None, range_: list | 
 def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames: list | None = None,
                        range_: list | None = None, words_path: Path | None = None,
                        assets_root: Path | None = None, library: Library | None = None,
-                       check_files: bool = True, edit_path: Path | None = None, people=None) -> dict:
+                       check_files: bool = True, edit_path: Path | None = None, people=None,
+                       room_budgets: dict | None = None) -> dict:
     """`edit_path` replaces the document's `timing.edit` (the render command's --edit); without it
     the edit comes from the document. `library` defaults to the repository catalog. `people`, when
     given, is a callable(resolved scene) -> the input's `people[]` entries (the render command
-    resolves the recordings and prepares their PNG sequences, scene3d/render/pipeline.py)."""
+    resolves the recordings and prepares their PNG sequences, scene3d/render/pipeline.py).
+    `room_budgets`, when given, is filled with {room id: {"texture2k", "triangles"}} from the
+    validation (registry.ROOM_BUDGET units): the render command's declaration to the machine
+    scheduler (registry.scheduler_declaration). It is not part of the input contract."""
     doc_path = Path(doc_path).resolve()
     if library is None:
         library = load_library()
@@ -130,6 +134,8 @@ def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames
             th = take_hash(scene, r, words, [p["material"] for p in people_entries if p["room"] == r.id])
         except ResolveError as e:
             raise ValueError(str(e)) from None
+        if room_budgets is not None and r.budget:
+            room_budgets[r.id] = dict(r.budget)
         rooms.append({"id": r.id, "take": r.take, "startFrame": r.start_frame, "frames": r.frames,
                       "takeHash": th, "events": [{k: e[k] for k in ("do", "target", "frame", "frames")} for e in evs]})
         used += [a for a in r.assets if a not in used]

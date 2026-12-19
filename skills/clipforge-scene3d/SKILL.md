@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.0.4"
+  version: "1.0.5"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -191,7 +191,8 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   entre sessões (F3.5, `BuildTurns`): nunca interrompe uma sessão e cede no máximo 3 vezes
   seguidas (`docs/index.html#fila-recursos`).
 - **Blender só no desktop**, pela fila (`render_lock.py`, `kind=` `blender-preview` para
-  N1, N2, N3 e N6 e `blender-cycles` para N4, N5 e N7), com `--gpu-backend vulkan
+  N1, N2, N3 e N6 e `blender-cycles` para N4, N5 e N7; o Workbench e o EEVEE declaram a RAM
+  e a VRAM da sala, `registry.SCHEDULER_MODEL`), com `--gpu-backend vulkan
   --gpu-device <RX> --gpu-device-no-fallback` e `HIP_VISIBLE_DEVICES=0`.
 - **Flash.** `scene3d/lint/flash.py` mantém as constantes de `animation/src/lint/motion.ts`
   (um teste compara). O resultado vai para o manifesto como aviso e nunca bloqueia o render.
