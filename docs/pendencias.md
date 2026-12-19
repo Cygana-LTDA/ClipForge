@@ -115,9 +115,20 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
       (`gltf/8k/`) e não foi baixada por ela: o arquivo veio da pasta de downloads, conferido
       pelo MD5 da API;
     - `cabinet_base_four_drawers` pesa 21 equivalentes 2k (21 texturas de 2k, a maioria de
-      cor lisa): baixar a versão 1k reduziria para ~5;
-    - o `AGENTS.md` ainda diz que os assets do Cenário 3D vêm só do `fetch --download`; os do
-      Sketchfab agora entram postos à mão e conferidos pelo `fetch`.
+      cor lisa): baixar a versão 1k reduziria para ~5.
+17. **Declarações da tabela que impedem o paralelismo (aceites 2 e 8 da F1.5).**
+    O `vertical-ad-render` declara o pior estágio do build (85% de CPU) para todas as
+    etapas, mas só o `base` e o `compose` usam isso; os 270 s do `frames` ficam a 8%. E o
+    `blender-preview` declara o pico do orçamento por sala (3.480 MiB de RAM, 4.915 MiB de
+    VRAM), não o da sala real (1,6 GiB e 2,3 GiB no piloto). Numa máquina de 15 GB com ~9 GB
+    já em uso por outros programas, o limite de 85% de RAM nunca deixa uma prévia entrar ao
+    lado do build, mesmo com `cpuSlots` 2. Caminhos: declaração por etapa do build (a
+    admissão já lê o uso medido); declarar a prévia pelos equivalentes 2k e triângulos da
+    sala em vez do teto; ou aceitar que, neste desktop, só o `blender-preview` pequeno cabe
+    ao lado de um trabalho de CPU. Depois, repetir os aceites 2 e 8 com a prévia chegando
+    com o build já nos quadros (`aceites.py stagger`, no relatório) e exigir um ganho mínimo
+    no teste do aceite 8 (hoje ele passa com 0,4 s de diferença, dentro do ruído) e ao
+    menos um par sobreposto na rodada do aceite 2.
 
 ### Decisões e material do usuário
 
@@ -130,8 +141,35 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    `sala-servidor` e o piloto versionado. O N7 não foi pedido: rodar só se o usuário pedir,
    e o arquivo de aprovação do módulo só com a frase dele para essa peça.
 3. **Texto do piloto.** Continua provisório.
-4. **Aceites 2, 3, 7 e 8 da F1.5.** Dependem de um render real acompanhado pelo
-   usuário.
+4. **Aceites 2 e 8 da F1.5 (3 e 7 medidos).** Rodados em 19/12 no desktop (`cpuSlots`
+   2) com o piloto sintético: build do anúncio (~310 s, 405 quadros de interface) e
+   prévia N3+N1 da mesma sala (~24 s), só com a fila quieta (carga externa anotada e
+   descartada quando houve). Resultado:
+   - **3 (GPU nunca dividida): ok.** `scheduler.py --check-history --gpu-only` dá 0 pares,
+     com Blender e `animation-render` no histórico.
+   - **7 (mesmos hashes): ok, com ressalva.** Os 12 hashes de pixels do N1 (Workbench) e
+     os 405 hashes de quadro do MP4 do build são idênticos em todas as 8 execuções. O N3
+     (EEVEE) não repete o pixel nem sozinho contra sozinho (por isso o perfil é
+     «tolerance»), então o teste exato só vale no N1. Com a tabela atual os dois jobs
+     nunca rodaram lado a lado; a única sobreposição real (3,4 s, na rodada de teste com
+     a tabela alterada) deu os mesmos hashes.
+   - **2 e 8: não atendidos.** O build e a prévia **não rodam juntos** com a tabela atual:
+     0 pares em 2 rodadas completas, e a prévia espera com `CPU: 85% em uso, faltam 10
+     pontos`. Os tempos juntos (311 e 340 s, fila quieta) contra em sequência (~340 s)
+     ficam dentro da variação entre execuções (build sozinho 308 a 320 s), sem ganho
+     atribuível ao paralelismo. Em teste com o `cpuPercent` do build rebaixado para 10
+     (tabela alterada só no clone de teste e já revertida), a prévia continuou
+     esperando, agora por `RAM: 11,7 GB de 15,1 GB em uso, faltam 2,3 GB (declara 3,4
+     GB)` e pela VRAM: o `blender-preview` declara o pico do orçamento por sala (3.480
+     MiB de RAM e 4.915 MiB de VRAM), a sala do piloto usa 1,6 GiB e 2,3 GiB, e o
+     desktop já tem ~9 GB de RAM e ~1,8 GB de VRAM em uso por outros programas. Nessa
+     rodada o histórico real passou a ter 2 pares sobrepostos (N1 com `frames`, N3 com
+     `compose`), que vêm da tabela alterada: o teste do aceite 2 passa por causa deles,
+     não pela configuração real.
+   - **Decisão do usuário:** pela regra do agendador, sem ganho o `cpuSlots` fica 1 no
+     `machine.json` do desktop (não alterei o arquivo, que segue em 2). A causa não é a
+     CPU, e sim as declarações da tabela (ver o item 16 de «Sem depender do usuário»):
+     escolher entre voltar a 1 já, ou manter 2 até o item 16 e repetir os aceites.
 5. **Assets com marca ou texto.** Os 7 modelos com marca de terceiros entram só longe da
    câmera (o validador recusa a marca acima de 6 px). Rever numa prancha se o limite basta ou
    se algum deles merece textura nova sem a marca.
