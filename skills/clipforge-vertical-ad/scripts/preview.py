@@ -362,7 +362,7 @@ def find_font() -> str | None:
 
 
 def render_ui(html: Path, outdir: Path, fps: int, frames: list[int], rects: Path | None = None) -> dict:
-    if not (RENDERER / "node_modules" / "puppeteer-core").exists():
+    if not adlib.renderer_ready(RENDERER):
         raise SystemExit(f"run once: npm install --prefix \"{RENDERER}\"")
     outdir.mkdir(parents=True, exist_ok=True)
     for old in outdir.glob("o_*.png"):        # only our own previous preview frames

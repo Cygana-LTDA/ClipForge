@@ -10,6 +10,7 @@ import difflib
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -96,6 +97,71 @@ def grade_filter(g) -> str:
     if (v := val("vignette")) is not None:
         parts.append(f"vignette=angle={v * 3.141592653589793 / 3:.4f}")
     return ",".join(parts)
+
+
+def _main_checkout(start: Path) -> Path | None:
+    """The main checkout of the git worktree that holds `start`, or None (not a worktree, or unreadable).
+
+    A worktree's root has a `.git` FILE ("gitdir: <main>/.git/worktrees/<name>"); that folder's
+    `commondir` points to the shared `<main>/.git`, whose parent is the main checkout. Read without
+    running git (the scripts must not depend on it being on PATH)."""
+    for root in [start, *start.parents]:
+        marker = root / ".git"
+        if marker.is_dir():
+            return None                      # the main checkout itself (or a plain clone)
+        if not marker.is_file():
+            continue
+        try:
+            text = marker.read_text(encoding="utf-8").strip()
+            if not text.startswith("gitdir:"):
+                return None
+            gitdir = Path(text[len("gitdir:"):].strip())
+            common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        except OSError:
+            return None
+        return common.parent if common.name == ".git" else None
+    return None
+
+
+def renderer_ready(renderer: Path) -> bool:
+    """True when the renderer's Node modules (puppeteer-core) can be loaded by `node` children.
+
+    The renderer's own node_modules wins. A git worktree has none (node_modules is ignored by Git and
+    `npm install` is a download, which needs the user's authorization): then the MAIN checkout's copy is
+    used, through NODE_PATH in this process's environment (every renderer script loads it with
+    require(), which honours NODE_PATH; the children inherit it), but only when that checkout's
+    package-lock.json is byte-identical to ours, so the pinned puppeteer-core version (and the frames
+    it draws) is the same. Before this, agents in worktrees made a directory junction by hand, which a
+    careless cleanup (rm -rf) would follow into the main checkout."""
+    if (renderer / "node_modules" / "puppeteer-core").exists():
+        return True
+    main = _main_checkout(renderer.resolve())
+    if main is None:
+        return False
+    try:
+        rel = renderer.resolve().relative_to(_worktree_root(renderer))
+    except ValueError:
+        return False
+    other = main / rel
+    modules = other / "node_modules"
+    try:
+        same_lock = (other / "package-lock.json").read_bytes() == (renderer / "package-lock.json").read_bytes()
+    except OSError:
+        return False
+    if not same_lock or not (modules / "puppeteer-core").exists():
+        return False
+    paths = [p for p in os.environ.get("NODE_PATH", "").split(os.pathsep) if p]
+    if str(modules) not in paths:
+        os.environ["NODE_PATH"] = os.pathsep.join([str(modules), *paths])
+        log(f"renderer: usando o node_modules da checkout principal ({modules})")
+    return True
+
+
+def _worktree_root(start: Path) -> Path:
+    for root in [start.resolve(), *start.resolve().parents]:
+        if (root / ".git").exists():
+            return root
+    raise ValueError(f"{start} is not inside a git checkout")
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:

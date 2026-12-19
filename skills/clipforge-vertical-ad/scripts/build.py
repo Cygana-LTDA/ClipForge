@@ -2087,7 +2087,7 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = 
     if len(list(ov.glob("o_*.png"))) == ed.total_frames and receipt.matches():
         adlib.log(f"frames: {ed.total_frames} quadros de interface reaproveitados")
         return
-    if not (renderer / "node_modules" / "puppeteer-core").exists():
+    if not adlib.renderer_ready(renderer):
         raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
     receipt.invalidate()
     adlib.log(f"frames: renderizando {ed.total_frames} quadros de interface")
@@ -2794,7 +2794,7 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
         adlib.log(f"range: {len(names)} quadros de interface reaproveitados do render completo")
         return ov
     renderer = adlib.SKILL_DIR / "renderer"
-    if not (renderer / "node_modules" / "puppeteer-core").exists():
+    if not adlib.renderer_ready(renderer):
         raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
     adlib.log(f"range: renderizando {len(names)} quadros de interface")
     subprocess.run(["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov),

@@ -57,7 +57,7 @@ def load_rects(ed, work: Path, rv: Path, warnings: list, renderer: Path | None =
     if not ov.exists():
         warnings.append("áreas seguras e ritmo não medidos: falta overlay/ (rode --stages words,overlay)")
         return None
-    if not (renderer / "node_modules" / "puppeteer-core").exists():
+    if not adlib.renderer_ready(renderer):
         warnings.append(f"áreas seguras e ritmo não medidos: rode npm install --prefix \"{renderer}\"")
         return None
     rv.mkdir(parents=True, exist_ok=True)
@@ -207,7 +207,7 @@ def capfit_measure(html: Path, scratch: Path, renderer: Path | None = None):
     def measure(items: list[dict]) -> list:
         if not items:
             return []
-        if not (renderer / "node_modules" / "puppeteer-core").exists():
+        if not adlib.renderer_ready(renderer):
             raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
