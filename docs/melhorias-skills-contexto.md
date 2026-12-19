@@ -1,0 +1,205 @@
+# Melhorias das Skills e do contexto dos agentes
+
+Plano a partir da pesquisa de 19/12/2026 sobre a seção «Skills e contexto dos agentes» do
+`docs/pendencias.md` e sobre os atritos repetidos nos relatórios de «Dificuldades usando o
+sistema» (piloto N6, catálogo de balcões, aceites da F1.5, teste do RVM, prova de oclusão e os
+catálogos de assets). O padrão de autoria está em `skills/README.md`; o verificador, em
+`scripts/check_skills.py` (testes em `scripts/tests`). O que é do módulo Cenário 3D está em
+`docs/melhorias-cenario-3d.md` e não se repete aqui.
+As decisões do usuário (cópias em `~/.codex/skills` e registro das Skills no Claude Code) já
+estão em `docs/pendencias.md`.
+
+## O que a pesquisa concluiu
+
+A reestruturação já cortou o peso (o `AGENTS.md` tem 190 linhas e ~2,7 mil tokens; o `SKILL.md`
+do anúncio, ~2,5 mil). O que falta é **fazer o verificador pegar a próxima deriva**, porque
+hoje ele só olha Markdown. Três lacunas medidas:
+
+| Lacuna | Exemplo no código de hoje |
+|---|---|
+| Comentários de código citam seção que não existe mais. O verificador não lê código. | `site.cjs:14` cita «Site em tela cheia» (nenhum título assim; é «React de site»). `footage.py:4` cita «Camadas» e `adlib.py:786` / `build.py:725` citam «Fonte scene3d», hoje em `edit-json-fontes.md`. `adlib.py:712` aponta o `edit-json.md` para a regra do site, que também mudou. |
+| A references descrevem opções de linha de comando à mão. | `build.py` tem 13 `add_argument` e, pela pendência, 8 com `help=`; as references citam ~100 `--opções` sem conferência. |
+| As regras 3, 9 e 10 do `skills/README.md` (um nível de profundidade, versão e CHANGELOG, teto de reference) valem só por disciplina. | Só o teto do `SKILL.md`, da `description`, o sumário, os links, as âncoras e o roteamento são testados. |
+
+Fora do verificador, os relatórios repetem atritos de **ambiente**, que uma reference
+compartilhada resolve (fase F).
+
+## Fases
+
+### Fase A: `--help` completo e teste que o exige
+
+**Problema.** As references repetem opções que já estão (ou deviam estar) no script; quando uma
+opção muda, a reference fica velha sem ninguém notar. Regra 8 do `skills/README.md`.
+
+**Soluções.**
+
+| Opção | Trade-off | Complexidade |
+|---|---|---|
+| 1. Completar o `help=` à mão nos 4 scripts e trocar as listas das references por «rode `<script> --help`». | Simples e é o que a regra 8 pede. Nada impede o próximo argumento sem `help=`. | baixa |
+| 2. Opção 1 + teste que lê o código dos scripts (AST) e falha em `add_argument` sem `help=`. | Não exige refatorar: o `build.py` monta o parser dentro do `main`. Não pega `help` montado dinamicamente. | baixa |
+| 3. Opção 2 + gerar um bloco de opções dentro da reference a partir do parser (padrão de `argparse-help-markdown` com `cog`). | A reference nunca fica velha, mas pede `build_parser()` em cada script e um passo de geração; as references viram arquivo gerado. | média a alta |
+| 4. Teste de snapshot do `--help` (comparar com arquivo guardado, como a suíte do `rich-argparse`). | Pega mudança de texto, mas obriga atualizar o snapshot a cada ajuste; ruído sem ganho aqui. | média |
+
+**Escolhida: 2.** O custo de ler o `--help` sob demanda já é baixo e a regra 8 manda apontar para
+ele; o teste tira a única brecha. A geração (3) só compensa se alguma reference precisar mostrar
+a tabela de opções, o que a regra 8 desaconselha.
+
+**Arquivos.** `skills/clipforge-vertical-ad/scripts/{build,preview,review,ingest}.py`;
+`references/build-e-previas.md`, `revisao.md`, `montagem.md`, `material.md`, `fila-da-maquina.md`;
+novo `scripts/tests/test_script_help.py`; `SKILL.md` e `CHANGELOG.md` (patch). Os positionais
+(`edit`) ganham `help=` também. Os outros 18 scripts do `scripts/` ficam numa lista de
+exceções do teste, retirados um a um.
+
+**Contrato.** Não. **Dependências.** Nenhuma. **Esforço.** ~0,5 dia.
+
+### Fase B: as `--opções` citadas nas references existem no script
+
+**Problema.** Remover ou renomear uma opção não avisa a reference que a cita.
+
+**Soluções.**
+1. Teste que extrai de cada reference os trechos `` `script.py … --opção` `` (bloco de código e
+   inline) e confere contra os `add_argument` do script citado. Barato, com falso positivo
+   controlável (opção de outro programa, como `ffmpeg --…`, só conta junto de um `scripts/*.py`
+   na mesma linha ou bloco).
+2. Rodar `--help` de verdade em cada script. Pega mais, mas importa o script (Torch, onnx),
+   lento e frágil.
+3. Nada, confiando na fase A (a reference deixa de listar opções).
+
+**Escolhida: 1**, em cima do mesmo leitor de AST da fase A; mantém as references que ainda
+citam uma opção em contexto (regra 8: «opção que já mudou uma entrega»).
+
+**Arquivos.** O mesmo teste da fase A (uma função a mais). **Contrato.** Não.
+**Dependências.** A. **Esforço.** ~0,5 dia.
+
+### Fase C: citações de seção em comentários de código
+
+**Problema.** Os comentários do código citam `references/x.md «Seção»`, e o verificador só vê
+links Markdown e `docs/index.html#âncora`. O Linux resolve o mesmo problema com um script que
+procura referências a arquivos de documentação no código e acusa as quebradas
+(`scripts/documentation-file-ref-check`; não consegui abrir a página, ver o relatório).
+
+**Soluções.**
+1. Estender o `check_skills.py`: em arquivos rastreados de código, achar
+   `(references/|skills/…/)<arquivo>.md` e, se vier `«Título»` logo depois, conferir arquivo e
+   título (comparando com os cabeçalhos e o `slug`). Falha com a lista.
+2. Trocar a convenção por link com âncora (`edit-json-fontes.md#fonte-scene3d-sourcesidkind-scene3d`):
+   a âncora é conferida pelo mesmo código dos links. Ilegível em comentário e frágil ao renomear.
+3. Usar o `lychee` (offline, com fragmentos). Confere links, mas não entende `«Título»` e é um
+   binário a instalar: fora das regras de download.
+4. Manter a pendência «atualizar na próxima mudança». É o que falhou: já há 5 comentários velhos.
+
+**Escolhida: 1**, mais a correção agora dos 5 comentários (`site.cjs`, `adlib.py` ×2, `build.py`,
+`footage.py`). Também confere o caminho `skills/<skill>/(references|scripts)/…` citado em
+qualquer arquivo rastreado: hoje o único que quebra é uma frase em `animation/scripts/new-template.ts`
+(ponto final colado no nome), o que mostra que a regra precisa tolerar pontuação. As menções
+históricas em `CHANGELOG.md` (`docs/motor-animacao.md`) ficam de fora por regra: o CHANGELOG é
+registro.
+
+**Arquivos.** `scripts/check_skills.py`, `scripts/tests/test_check_skills.py`, os 5 comentários
+e `skills/README.md` (regra 6 passa a dizer que vale para código). **Contrato.** Não.
+**Dependências.** Nenhuma (os comentários são a «próxima mudança» das pendências).
+**Esforço.** ~0,5 dia. Mexe nos arquivos do anúncio (`build.py`, `adlib.py`, `site.cjs`) só em
+comentário: combinar com quem estiver neles.
+
+### Fase D: orçamento de contexto como teste
+
+**Problema.** O corte de tokens (−52% no `AGENTS.md`, −84% no `SKILL.md` do anúncio) pode
+voltar sem aviso: só o teto do `SKILL.md` é testado, e quatro references passam de 22 mil
+caracteres (`benchmarks.md` do scene3d, 31 mil; `edit-json-fontes.md`, 29 mil;
+`render-results.md`, 27 mil; `edit-json.md`, 23 mil).
+
+**Soluções.**
+1. Teto no `check_skills.py` para o `AGENTS.md` (hoje 190 linhas; meta de 200 linhas da
+   documentação do Claude Code) e para o `SKILL.md`, mais teto de reference (~8 mil tokens) com
+   `EXCEPTIONS` por motivo. Barato e na mesma estrutura.
+2. Orçamento por cenário («anúncio simples ≤ 30 mil tokens lidos»), somando SKILL.md e as
+   references obrigatórias. Mede o que importa, mas pede uma tabela de cenários mantida à mão.
+3. Contar com tokenizador real. Não há tokenizador do Claude no ambiente; caracteres ÷ 4 já
+   é o piso usado na análise.
+
+**Escolhida: 1**, e o cenário simples de 2 só como número no relatório de quem mexer (sem teste).
+O Codex corta o conjunto das instruções em 32 KiB (`project_doc_max_bytes`); o `AGENTS.md` está em
+~10,8 KB, então o teto de linhas basta. As quatro references grandes entram em `EXCEPTIONS` com o
+motivo ou são divididas (a divisão do `edit-json-fontes.md` por fonte é candidata natural).
+
+**Arquivos.** `scripts/check_skills.py`, testes, `skills/README.md` (regra 3 ganha o número).
+**Contrato.** Não. **Dependências.** C (mesmo arquivo; um agente por vez). **Esforço.** ~0,5 dia.
+
+### Fase E: versão e CHANGELOG em sincronia
+
+**Problema.** A regra 10 (`metadata.version` e uma entrada no `CHANGELOG.md`) não é testada.
+**Solução.** Teste: a versão do `SKILL.md` é a da primeira entrada do `CHANGELOG.md` da Skill.
+Alternativa (exigir que o diff mude os dois) pede o Git no teste e atrapalha `git stash`/rebase:
+descartada. Não consegui medir quantas Skills divergem hoje (o ambiente do agente não tinha o
+`python3` no Git Bash); a primeira execução do teste dirá, e as divergências se corrigem na hora.
+**Arquivos.** `check_skills.py`, testes. **Contrato.** Não. **Dependências.** D.
+**Esforço.** ~0,25 dia.
+
+### Fase F: «armadilhas de ambiente» numa reference compartilhada
+
+**Problema.** Quatro atritos voltam em relatórios diferentes:
+
+| Atrito | Onde apareceu |
+|---|---|
+| Worktree sem `node_modules`: o `build.py` recusa (sem `npm install` em runtime) e cada agente inventa uma junção com o checkout principal. | aceites F1.5; piloto N6 |
+| Saída com acento quebrado no Git Bash e em pipe (cp1252): `--status` do agendador, log do render. | aceites F1.5; prova de oclusão |
+| «Fila vazia» mas a máquina ocupada: suítes de teste de outros agentes fora do agendador contaminam medições. | rvm-teste; aceites F1.5; piloto N6 |
+| Número desatualizado na Skill («~0,5 s por quadro» contra 0,20 s medido). | rvm-teste |
+
+**Soluções.**
+- *node_modules:* (1) só documentar a junção; (2) o `build.py` procurar o `node_modules` do
+  checkout principal (`git rev-parse --git-common-dir`) e dizer o comando exato quando faltar;
+  (3) variável `CLIPFORGE_NODE_MODULES`. **Escolhida: documentar (1) e a mensagem de erro com o
+  comando da (2)**, sem ligar sozinho: a junção que o Git ignora é segura, mas criar link sem
+  pedir é surpresa.
+- *UTF-8:* (1) cada agente roda com `PYTHONUTF8=1`; (2) os CLIs de `scheduler.py`,
+  `scene3d.render` e `scene3d.boards` reconfiguram `stdout`/`stderr` para UTF-8, como o
+  `composer.py` e o `import_candidates.py` já fazem. **Escolhida: 2** (o agente não precisa
+  lembrar), com a linha `PYTHONUTF8=1` na reference para os demais.
+- *Máquina ocupada:* regra na reference («suíte longa de teste fora do agendador contamina medição:
+  confira `--status` antes e anote a carga») e a mudança de código do `--status` (listar os maiores
+  consumidores quando a CPU estiver alta e a fila vazia) fica no plano do agendador, não aqui.
+- *Números datados:* convenção «medido em <data>, <máquina>» na Skill; sem teste (não dá para
+  distinguir número de prosa).
+
+**Arquivos.** `references/fila-da-maquina.md` (nova seção «Worktrees e ambiente»), mensagem de
+erro do `build.py`, `scheduler.py` e o ponto de entrada de `scene3d.render`/`boards`, Skill
+`clipforge-vertical-ad` (versão, CHANGELOG), teste do UTF-8 (rodar com `PYTHONIOENCODING=cp1252`
+e conferir os bytes). **Contrato.** Não. **Dependências.** Nenhuma (o `scheduler.py` é o arquivo
+que o agente do agendador edita: combinar). **Esforço.** ~0,75 dia.
+
+## Ordem e paralelismo
+
+```
+Trilha 1:  A ──► B
+Trilha 2:  C ──► D ──► E     (os três mexem no check_skills.py: um agente por vez)
+Trilha 3:  F
+```
+
+| Fase | Depende de | Arquivos principais | Roda junto com |
+|---|---|---|---|
+| A | — | `scripts/{build,preview,review,ingest}.py`, references do anúncio, teste novo | C, F (se F não tocar no `build.py` ao mesmo tempo) |
+| B | A | teste novo da A | C |
+| C | — | `check_skills.py`, 5 comentários | A, F |
+| D | C | `check_skills.py` | A, B, F |
+| E | D | `check_skills.py` | A, B, F |
+| F | — | `fila-da-maquina.md`, `scheduler.py`, entradas do `scene3d` | A, B, C, D, E |
+
+A, C e F tocam o `build.py`/`scheduler.py`; combinar com quem estiver no anúncio e no agendador.
+Cada fase sobe a versão da Skill tocada, escreve o CHANGELOG e roda `pytest scripts/tests`.
+
+## O que fica de fora
+
+- Gerar as references a partir do `--help` (fase A, opção 3) e snapshot do `--help`.
+- Instalar o `lychee` ou outro verificador externo (download e não entende a convenção).
+- Contador de tokens por tokenizador real.
+- Mudar o que o `scene3d.library inspect`, o pilot ou o recorte fazem: estão em
+  `docs/melhorias-cenario-3d.md`.
+- Sincronizar `~/.codex/skills` e registrar as Skills no Claude Code: decisões do usuário em
+  `docs/pendencias.md`. Se ele registrar, o Claude Code aceita pasta de Skill por link simbólico e
+  corta a `description` em 1.536 caracteres, bem acima do teto de 400 do verificador.
+
+## Decisões do usuário antes de começar
+
+Nenhuma bloqueia as fases A a F. Falta só dizer se quer o `check_skills.py` rodando também antes do
+commit (hoje roda só no `pytest scripts/tests`; o repositório não tem hook nem CI).
