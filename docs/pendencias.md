@@ -21,22 +21,19 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    Marcar «tem texto» nos que mostram marca ou escrita: caixa registradora,
    micro-ondas, alarme de incêndio, fogão, pote plástico, relógio de parede, extintor,
    caixa de papelão e objetos de mesa.
-2. **Sala do rack com os assets novos.** Refazer a sala do piloto com forro, piso,
-   dutos, carrinho de ferramentas, caixas, lixo e objetos de mesa, e mostrar o antes e
-   depois ao usuário.
-3. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
+2. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
    recepção, copa, depósito, sala de estar ou home office, loja, corredor) e a Skill
    `clipforge-scene3d` levando o roteiro a salas, objetos e eventos.
-4. **Medições do agendador.** Os renders narrativo, de revisão e de remix da API não
+3. **Medições do agendador.** Os renders narrativo, de revisão e de remix da API não
    foram medidos (só o de corte e o de motion); o `whisper-script` segue contando como
    máquina inteira porque o modelo `medium` não está no cache (baixá-lo pede o OK do
    usuário).
-5. **Tempos das prévias.** A previsão do EEVEE da F0 ficou baixa para salas reais
+4. **Tempos das prévias.** A previsão do EEVEE da F0 ficou baixa para salas reais
    (~55 s medidos contra 31 s previstos na primeira sessão); o N5 levou 7,5 s por
    quadro contra 6,1 s na F0, com outra sala. Rever a tabela da F0 com salas reais.
-6. **Fixture do N5.** `sala-servidor.json` reenquadra a sala e não tem câmera: sai sem
+5. **Fixture do N5.** `sala-servidor.json` reenquadra a sala e não tem câmera: sai sem
    matte e sem sombra.
-7. **Catálogo inicial ainda não coberto** (sob demanda, quando uma pauta pedir): os rigs
+6. **Catálogo inicial ainda não coberto** (sob demanda, quando uma pauta pedir): os rigs
    de aproximação lenta e de órbita curta (entram no registro com
    `camera.rig_not_available` antes do construtor); os kits de bancada técnica, recepção
    ou balcão de loja e corredor ou garagem (junto do item 3); os objetos por braço
@@ -44,12 +41,12 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    celular, monitor com tela de atendimento; Cygana: monitor com site); e as telas dentro
    da cena recebendo como textura um MP4 do motor de animação ou do modelo de demo,
    sempre com dados fictícios.
-8. **Quadros das pranchas ainda não escolhidos.** `scene3d/preview/frames.py` ainda não
+7. **Quadros das pranchas ainda não escolhidos.** `scene3d/preview/frames.py` ainda não
    propõe o quadro de gesto (maior largura do alfa da pessoa), o da cabeça mais alta nem
    as palavras-chave e as trocas de grupo da legenda (precisam do `captions.js` do
    anúncio). Os de maior oclusão e de maior ângulo do cartão dependem da F4.
 
-9. **Recorte RVM: atritos de uso** (teste com vídeo real em 18/12; relatório completo nas
+8. **Recorte RVM: atritos de uso** (teste com vídeo real em 18/12; relatório completo nas
    notas da sessão). O `matte.py` procura o modelo dentro do repositório
    (`artifacts/vertical-ad/_models/rvm/`) e não em `%USERPROFILE%\.cache\clipforge\rvm\`;
    o SHA-256 só é conferido no `--download`, nunca ao carregar; não há como pedir «o vídeo
@@ -60,7 +57,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    cada checkout; o render não diz que existe recorte feito com outro modelo; e falta um
    comando de prévia do recorte sobre fundo e de checagem da borda de uma pasta avulsa.
    Medido no desktop: MobileNetV3 0,20 s por quadro, ResNet50 0,30 s.
-10. **Fase 2 do teste do recorte.** Pôr o recorte escolhido do vídeo de teste dentro da sala do
+9. **Fase 2 do teste do recorte.** Pôr o recorte escolhido do vídeo de teste dentro da sala do
    rack (luz, sombra de contato, borda), cuidando do papel que some no fim, da mão que
    encosta na borda esquerda e dos pés na borda de baixo. Espera a escolha do modelo.
 
