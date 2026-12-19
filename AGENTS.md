@@ -118,7 +118,9 @@ compatibility paths, concurrency and cancellation, atomicity and idempotency, fi
 and database safety, contract validation, FFmpeg/yt-dlp/Whisper workarounds, deliberate
 deviations and temporary paths (with their removal condition). Do not restate the code.
 When editing commented code, fix stale comments and keep the safety and compatibility ones;
-cite the contract or `docs/index.html#…` section when it helps. No generic TODOs.
+cite the contract or `docs/index.html#…` section when it helps. Use documentation comments
+on public contracts, important services and complex domain types. A TODO states its
+reason and removal condition.
 
 ## Skill routing
 

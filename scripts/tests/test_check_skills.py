@@ -71,7 +71,7 @@ def test_placeholders_and_other_index_files_pass(tmp_path):
 
 
 def test_missing_index_anchor_fails(tmp_path):
-    skill = SKILL + "\nSee `docs/index.html#does-not-exist`.\n"
+    skill = SKILL + "\nSee `docs/index.html" + "#does-not-exist`.\n"  # split: the repo-wide scan reads this file
     assert "anchor" in rules(make_repo(tmp_path, skill=skill))
 
 
