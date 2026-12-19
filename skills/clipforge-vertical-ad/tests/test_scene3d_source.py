@@ -90,11 +90,11 @@ def test_edits_without_the_kind_keep_their_sources(tmp_path):
     assert not build.scene3d_status(ed)
 
 
-def _scene(total=90, covered=("R1",), start=15, edit_takes=None):
-    """A stand-in of scene3d's ResolvedScene: what scene3d_frames reads."""
+def _scene(total=90, covered=("R1",), start=15, edit_takes=None, rooms=(), library=None):
+    """A stand-in of scene3d's ResolvedScene: what scene3d_frames and scene3d_credits read."""
     takes = edit_takes or [SimpleNamespace(id="R1", start_frame=15), SimpleNamespace(id="R2", start_frame=75)]
     return SimpleNamespace(total_frames=total, covered_takes=list(covered), scene_start_frame=start,
-                           edit=SimpleNamespace(takes=takes))
+                           edit=SimpleNamespace(takes=takes), rooms=list(rooms), library=library)
 
 
 def test_the_scene_range_runs_from_frame_zero_to_the_last_frame_shown(tmp_path):
@@ -377,3 +377,31 @@ def test_colour_review_treats_scene_takes_as_screens(tmp_path, monkeypatch):
     timing = {"takes": [{"id": "R1", "out": 0.5, "end": 2.5}, {"id": "R2", "out": 2.5, "end": 3.5}]}
     review.check_color(ed, tmp_path, tmp_path / "v.mp4", timing, {"warnings": []})
     assert seen["kinds"] == {"R1": "screen"}
+
+
+def _fixture_library():
+    build._scene3d_lib()
+    from scene3d.library.catalog import load_library
+    return load_library(REPO / "scene3d" / "fixtures" / "library" / "library.json")
+
+
+def test_cc_by_credits_go_next_to_the_delivery(tmp_path, monkeypatch):
+    """CC BY in the room (decision of the user, 19/12/2026): the build gathers the credit from the scene
+    it validated itself and writes <delivery>.creditos.txt for the post's description; N7 warns."""
+    lib = _fixture_library()
+    scene = _scene(rooms=[SimpleNamespace(assets=["test_desk", "test_monitor_ccby"]),
+                          SimpleNamespace(assets=["test_monitor_ccby"])], library=lib)
+    credits = build.scene3d_credits(scene)
+    assert [c["asset"] for c in credits] == ["test_monitor_ccby"]
+    ed = adlib.load_edit(_edit(tmp_path))
+    logs = []
+    monkeypatch.setattr(adlib, "log", logs.append)
+    delivery = tmp_path / "out" / "001.mp4"
+    path = build.write_scene3d_credits(ed, delivery, [{"source": "SALA", "profile": "N7", "credits": credits}])
+    assert path == tmp_path / "out" / "001.creditos.txt"
+    assert "«Monitor de teste», de Autor Fictício" in path.read_text(encoding="utf-8")
+    assert any("crédito pendente (entrega N7)" in line for line in logs)
+    # a room of CC0 assets needs no credit: no file
+    assert build.scene3d_credits(_scene(rooms=[SimpleNamespace(assets=["test_desk"])], library=lib)) == []
+    assert build.write_scene3d_credits(ed, tmp_path / "out" / "002.mp4", [{"credits": []}]) is None
+    assert not (tmp_path / "out" / "002.creditos.txt").exists()

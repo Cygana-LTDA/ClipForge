@@ -101,6 +101,12 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 15. **Skill `clipforge-scene3d`.** Não cita os 68 assets novos, o campo `text` (marca longe
     da câmera, `prop.brand_legible`), o `nodes` nem os materiais do ambientCG. Atualizar depois
     da reestruturação das Skills em andamento.
+16. **Assets CC BY do Sketchfab no `fetch`.** O download do Sketchfab exige o login da conta
+    do usuário (OAuth) e devolve uma URL que expira em minutos; o catálogo só aceita
+    `dl.polyhaven.org` e `ambientcg.com`. Caminho mais simples: um arquivo colocado à mão na
+    pasta dos assets, conferido pelo SHA-256 do catálogo, com a página do modelo no lugar da
+    URL de download (mudança aditiva do `clipforge.scene3d-library`). Só depois do OK do
+    usuário para baixar algum item CC BY.
 
 ### Decisões e material do usuário
 
@@ -114,9 +120,15 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 5. **Assets com marca ou texto.** Os 7 modelos com marca de terceiros entram só longe da
    câmera (o validador recusa a marca acima de 6 px). Rever numa prancha se o limite basta ou
    se algum deles merece textura nova sem a marca.
-6. **Licenças além do CC0.** Hoje só CC0 entra. Perguntas guardadas: o crédito exigido
-   pelo CC BY pode ir na descrição do post? CC BY-SA entra? O que é o «console» da Shiva
-   Labs, e o que entra pela AtomX? A vitrine de candidatos está em
+6. **Licenças além do CC0.** Decidido em 19/12/2026, nas palavras do usuário: «sobre o
+   ponto 6, a gente poderia colocar a descrição no post, pode ser. Dá para puxar os assets
+   também.» CC BY (4.0 e 3.0) entra com o crédito na descrição do post: `attribution` no
+   catálogo, `python -m scene3d.library credits` e `<entrega>.creditos.txt` ao lado do MP4.
+   Ainda em aberto: CC BY-SA entra? O que é o «console» da Shiva Labs, e o que entra pela
+   AtomX? A lista de downloads para as salas-base (39 assets CC0 e CC BY, 425,0 MB; 133,2 MB
+   na prioridade 1) espera o OK do usuário, item a item: `downloads-propostos-salas.md` nas
+   notas da sessão de 19/12. Os 19 do Sketchfab exigem login da conta do usuário e URL
+   temporária, que o `fetch --download` ainda não sabe usar. A vitrine de candidatos está em
    `artifacts/scene3d/referencias-assets/index.html`, fora do Git.
 7. **Sombra da pessoa e o cache da sala.** Confirmar a regra da F2, já implementada: com a
    pessoa recortada na sala (modo camada com sombra), trocar a gravação refaz o render da
@@ -134,7 +146,7 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
    design, parede de rascunhos e tela vertical). Decidir: aprovar as quatro ou trocar alguma,
    por qual braço começar, e se a sala do rack vira o rack de demonstração da AtomX e o anexo
    da Pixel. A cadeira giratória e um reboco escuro não estão no catálogo: código ou download
-   novo (só com OK).
+   novo (só com OK). Candidatos de cada sala na lista de downloads do item 6.
 10. **Pessoa atrás da bancada.** Pesquisa de 18/12 (`pesquisa-pessoa-atras-da-bancada.md`
    nas as notas da sessão de 18/12) recomenda uma máscara de oclusão parada: um quadro de Workbench por take
    com os objetos marcados como «frente», cortados na altura do tampo, e o build do anúncio

@@ -325,3 +325,21 @@ def test_compare_exact_and_tolerance(tmp_path):
     pa.write_text(json.dumps(ma), encoding="utf-8")
     pb.write_text(json.dumps(mb), encoding="utf-8")
     assert compare_manifests(pa, pb)["ok"]
+
+
+@needs_ffmpeg
+def test_render_of_a_cc_by_scene_writes_its_credits(tmp_path, assets, monkeypatch):
+    """CC BY in the scene (decision of the user, 19/12/2026): the manifest lists the credit and the text
+    for the post's description lands next to it (scene3d/library/credits.py)."""
+    src = FIXTURES / "documents" / "invalid" / "license-not-accepted.json"
+    docs = tmp_path / "fixtures" / "documents" / "invalid"
+    docs.mkdir(parents=True)
+    shutil.copytree(FIXTURES / "edit", tmp_path / "fixtures" / "edit")
+    doc = docs / "cena-ccby.json"
+    doc.write_text(src.read_text(encoding="utf-8").replace('"test_monitor_ccbysa"', '"test_monitor_ccby"'),
+                   encoding="utf-8")
+    m = pipeline.render(_req(assets, tmp_path, "N1", frames=[0], document=doc), _fake(monkeypatch))
+    assert [c["asset"] for c in m["credits"]] == ["test_monitor_ccby"]
+    text = (tmp_path / "out" / "cena-ccby-N1.creditos.txt").read_text(encoding="utf-8")
+    assert "«Monitor de teste», de Autor Fictício" in text
+    assert json.loads((tmp_path / "out" / "cena-ccby-N1.json").read_text(encoding="utf-8"))["credits"] == m["credits"]

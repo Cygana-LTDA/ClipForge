@@ -29,9 +29,11 @@ BRANDS = {"cashregister_01", "vintage_microwave", "fire_alarm", "electric_stove"
 OTHER_TEXT = {"cardboard_box_01", "stationery_supplies", "wetfloorsign_01"}
 
 
-def test_only_cc0_is_accepted():
-    # decision of the user (16/12/2026): only CC0 for now
-    assert ACCEPTED_LICENSES == frozenset({"CC0-1.0"})
+def test_accepted_licenses_follow_the_user():
+    # decisions of the user: CC0 (16/12/2026) and CC BY with the credit in the post (19/12/2026);
+    # CC BY-SA is still open, NC and ND never
+    assert ACCEPTED_LICENSES == frozenset({"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0"})
+    assert not {"CC-BY-SA-4.0", "CC-BY-NC-4.0", "CC-BY-ND-4.0"} & ACCEPTED_LICENSES
 
 
 def test_repository_catalog():
@@ -115,6 +117,48 @@ def test_catalog_errors(mutate, code, path):
     got = {(i.code, i.path) for i in e.value.issues}
     # paths starting at the asset ("/text/glyph") are relative to the asset _asset() picked
     assert (code, path) in got or any(c == code and p.endswith(path) for c, p in got), got
+
+
+def _cc_by(d, **attribution):
+    """The first asset turned into a CC BY 4.0 one with a valid credit, then overridden."""
+    a = d["assets"][0]
+    a["license"] = {"id": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/"}
+    a["attribution"] = {"title": "Office Chair", "author": "Autor", **attribution}
+    return a
+
+
+def test_cc_by_asset_carries_its_credit():
+    d = copy.deepcopy(_raw())
+    _cc_by(d, authorPage="https://sketchfab.com/autor", notice="© 2024 Autor")
+    a = parse_library(d).get(d["assets"][0]["id"])
+    assert a.license_accepted and a.needs_credit
+    assert (a.credit_title, a.credit_author, a.credit_author_page, a.credit_notice) == \
+        ("Office Chair", "Autor", "https://sketchfab.com/autor", "© 2024 Autor")
+    assert a.source_page == d["assets"][0]["source"]["page"]
+    cc0 = parse_library(_raw()).get(d["assets"][1]["id"])
+    assert not cc0.needs_credit and cc0.credit_title is None
+
+
+@pytest.mark.parametrize("mutate, code, path", [
+    # CC BY without the credit, with an empty one, or pointing at another deed
+    (lambda d: _cc_by(d).pop("attribution"), "field.required", "/assets/0/attribution"),
+    (lambda d: _cc_by(d)["attribution"].pop("author"), "field.required", "/assets/0/attribution/author"),
+    (lambda d: _cc_by(d, title=" "), "type.invalid", "/assets/0/attribution/title"),
+    (lambda d: _cc_by(d, authorPage="http://x"), "value.invalid", "/assets/0/attribution/authorPage"),
+    (lambda d: _cc_by(d, extra="x"), "field.unknown", "/assets/0/attribution/extra"),
+    (lambda d: _cc_by(d)["license"].update(url="https://creativecommons.org/licenses/by-sa/4.0/"),
+     "value.invalid", "/assets/0/license/url"),
+    # a credit on a licence that asks for none (CC0) or that is not accepted (CC BY-SA) is refused
+    (lambda d: d["assets"][0].update(attribution={"title": "x", "author": "y"}), "field.unknown",
+     "/assets/0/attribution"),
+    (lambda d: _cc_by(d)["license"].update(id="CC-BY-SA-4.0"), "field.unknown", "/assets/0/attribution"),
+])
+def test_cc_by_credit_errors(mutate, code, path):
+    d = copy.deepcopy(_raw())
+    mutate(d)
+    with pytest.raises(LibraryError) as e:
+        parse_library(d)
+    assert (code, path) in {(i.code, i.path) for i in e.value.issues}
 
 
 def _asset(d, aid):

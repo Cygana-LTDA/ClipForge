@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.3 — crédito dos assets CC BY da sala 3D (2026-12-19, decisão do usuário: o crédito vai na descrição do post).** Com uma fonte `scene3d` cuja cena usa asset CC BY, o `build.py` grava `<entrega>.creditos.txt` ao lado de cada MP4 entregue e avisa «crédito pendente» (`references/edit-json-fontes.md`, «Fonte scene3d»). O `clipforge.vertical-ad-edit` não muda.
+
 - **1.7.2 — `SKILL.md` vira índice (2026-12-18, reestruturação das Skills para reduzir o contexto dos agentes).** Só Markdown; scripts, contratos e saídas não mudam.
   - O `SKILL.md` cai de ~15 mil para ~2,5 mil tokens: regras que não mudam, pré-requisitos curtos, o fluxo em 10 passos com um comando cada e a tabela «Abra quando». O texto de cada passo foi movido sem mudança para `references/` (`pre-requisitos.md`, `fila-da-maquina.md`, `material.md`, `vozes.md`, `trechos-e-esquete.md`, `trilha.md`, `montagem.md`, `build-e-previas.md`, `revisao.md`, `capa.md`), com as opções de linha de comando e os casos datados.
   - `references/fila-da-maquina.md` é a reference compartilhada da fila do Whisper e do agendador da máquina, para a API, o Cenário 3D e o motor apontarem.

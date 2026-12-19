@@ -40,6 +40,14 @@ kept nodes, and the builder deletes the others after the import.
 Licences: the catalog records the licence of the asset's official licence field, never the one
 in its title (section 8). Which licences a scene may USE is a decision of the user, kept in
 ACCEPTED_LICENSES below; the catalog may list other assets, but the scene validator refuses them.
+
+Attribution (`attribution`, since 19/12/2026, additive in v1): a CC BY asset (ATTRIBUTION_LICENSES)
+must carry the credit its licence asks for, as the source shows it: the work's `title`, the
+`author` credit, optionally the author's page (`authorPage`) and a copyright `notice` the source
+supplies. With the source page (`source.page`) and the licence deed (`license.url`, which must be
+the canonical deed of that version), that is the TASL credit CC BY 4.0 section 3(a) requires.
+scene3d.library.credits turns it into the text the user pastes in the post's description. The field
+is refused on other licences, so a CC0 asset never shows up as "needs credit" by mistake.
 """
 from __future__ import annotations
 
@@ -56,10 +64,16 @@ LIBRARY_VERSION = 1
 LIBRARY_PATH = Path(__file__).resolve().parent / "library.json"
 ASSETS_ENV = "CLIPFORGE_SCENE3D_ASSETS"
 
-# Decision of the user (docs/index.html#cenario-3d-catalogo): only CC0 for now. CC BY would enter
-# only with the credit recorded in the catalog, and NC or "editorial use" never. Widening this
-# set is the user's call, not an agent's.
-ACCEPTED_LICENSES = frozenset({"CC0-1.0"})
+# Decisions of the user (docs/index.html#cenario-3d-catalogo): CC0 since 16/12/2026; CC BY since
+# 19/12/2026, with the credit in the post's description («a gente poderia colocar a descrição no
+# post»), so a CC BY asset needs `attribution`. CC BY-SA is still an open question and NC, ND or
+# "editorial use" never enter. Widening this set is the user's call, not an agent's.
+# Licence id -> the canonical deed its `license.url` must point to.
+ATTRIBUTION_LICENSES = {
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
+}
+ACCEPTED_LICENSES = frozenset({"CC0-1.0", *ATTRIBUTION_LICENSES})
 
 ASSET_KINDS = ("model", "material", "hdri")
 FILE_ROLES = ("gltf", "geometry", "texture", "blend", "environment")
@@ -69,12 +83,14 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 ASSET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 _ASSET_FIELDS = {"id", "kind", "title", "license", "source", "authors", "resolution", "files",
-                 "budget", "scale", "size", "tile", "slots", "notes", "nodes", "text"}
+                 "budget", "scale", "size", "tile", "slots", "notes", "nodes", "text", "attribution"}
 _ASSET_REQUIRED = {"id", "kind", "title", "license", "source", "authors", "files", "budget"}
 _FILE_FIELDS = {"path", "role", "url", "bytes", "sha256"}
 _FILE_OPTIONAL = {"map", "archive"}
 _ARCHIVE_FIELDS = {"member", "bytes", "sha256"}
 _TEXT_FIELDS = {"brand", "glyph", "note"}
+_ATTRIBUTION_REQUIRED = {"title", "author"}
+_ATTRIBUTION_FIELDS = _ATTRIBUTION_REQUIRED | {"authorPage", "notice"}
 # Maps a material without .blend may name (builder/assets.pbr_material wires each one).
 MATERIAL_MAPS = ("color", "normal", "roughness", "metalness")
 # Height of the largest glyph of a model's text, in metres: from a 1 mm print to a 0.5 m sign.
@@ -139,10 +155,21 @@ class Asset:
     text_brand: bool | None = None             # model with visible text: is it a third-party brand
     text_glyph: float | None = None            # its largest glyph, metres
     text_note: str | None = None
+    # CC BY: the credit as the source shows it (None on CC0)
+    credit_title: str | None = None
+    credit_author: str | None = None
+    credit_author_page: str | None = None
+    credit_notice: str | None = None
+    source_page: str | None = None
 
     @property
     def license_accepted(self) -> bool:
         return self.license_id in ACCEPTED_LICENSES
+
+    @property
+    def needs_credit(self) -> bool:
+        """CC BY: the piece that shows it must credit it (scene3d/library/credits.py)."""
+        return self.license_id in ATTRIBUTION_LICENSES
 
     @property
     def has_text(self) -> bool:
@@ -296,6 +323,7 @@ def parse_library(data, path: Path | None = None) -> Library:
             if not isinstance(src.get("name"), str) or not isinstance(src.get("page"), str) \
                     or not src["page"].startswith("https://"):
                 iss.error("value.invalid", p + "/source", "name e page (URL https) da origem")
+        credit = _check_attribution(a, lic, p, iss)
         authors = a.get("authors")
         if not isinstance(authors, list) or not authors or not all(isinstance(x, str) and x for x in authors):
             iss.error("type.invalid", p + "/authors", "lista não vazia de nomes")
@@ -380,10 +408,44 @@ def parse_library(data, path: Path | None = None) -> Library:
                                 nodes=tuple(nodes) if "nodes" in a else None,
                                 text_brand=text["brand"] if "text" in a else None,
                                 text_glyph=float(text["glyph"]) if "text" in a else None,
-                                text_note=text["note"] if "text" in a else None)
+                                text_note=text["note"] if "text" in a else None,
+                                credit_title=credit.get("title"), credit_author=credit.get("author"),
+                                credit_author_page=credit.get("authorPage"), credit_notice=credit.get("notice"),
+                                source_page=src["page"])
     if iss.errors:
         raise LibraryError(iss.errors)
     return lib
+
+
+def _check_attribution(a: dict, lic, p: str, iss: Issues) -> dict:
+    """CC BY needs the credit (title, author) and the canonical deed as `license.url`; any other
+    licence must not carry `attribution` (credits.py lists exactly the assets that need it).
+    Returns the attribution object when it is valid, else {}."""
+    lid = lic.get("id") if isinstance(lic, dict) else None
+    deed = ATTRIBUTION_LICENSES.get(lid)
+    att = a.get("attribution")
+    if deed is None:
+        if "attribution" in a:
+            iss.error("field.unknown", p + "/attribution",
+                      f"'attribution' só vale para as licenças que pedem crédito: {', '.join(ATTRIBUTION_LICENSES)}")
+        return {}
+    if lic.get("url") != deed:
+        iss.error("value.invalid", p + "/license/url", f"{lid}: o link da licença é {deed}")
+    if "attribution" not in a:
+        iss.error("field.required", p + "/attribution",
+                  f"{lid} pede crédito: 'attribution' com título e autor como a fonte mostra")
+        return {}
+    if not _check_fields(att, _ATTRIBUTION_FIELDS, _ATTRIBUTION_REQUIRED, p + "/attribution", iss):
+        return {}
+    ok = True
+    for k in ("title", "author", "notice"):
+        if k in att and (not isinstance(att[k], str) or not att[k].strip()):
+            iss.error("type.invalid", p + f"/attribution/{k}", "texto não vazio, como a fonte mostra")
+            ok = False
+    if "authorPage" in att and (not isinstance(att["authorPage"], str) or not att["authorPage"].startswith("https://")):
+        iss.error("value.invalid", p + "/attribution/authorPage", "URL https da página do autor")
+        ok = False
+    return att if ok and _ATTRIBUTION_REQUIRED <= set(att) else {}
 
 
 def _check_material_files(files: list[AssetFile], p: str, iss: Issues) -> None:

@@ -368,7 +368,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
         if not fields(a, _ASSET, _ASSET, p):
             continue
         if a.get("license") not in ACCEPTED_LICENSES:
-            iss.error("asset.license_not_accepted", p + "/license", f"licença {a.get('license')!r} não aceita (só CC0 por enquanto)")
+            iss.error("asset.license_not_accepted", p + "/license", f"licença {a.get('license')!r} não aceita (só CC0 e CC BY)")
         files = a.get("files")
         if not isinstance(files, list) or not files:
             iss.error("type.invalid", p + "/files", "lista não vazia")

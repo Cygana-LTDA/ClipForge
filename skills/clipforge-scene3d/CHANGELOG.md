@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 (2026-12-19)
+
+- CC BY entra na cena com o crédito na descrição do post (decisão do usuário de 19/12):
+  `attribution` no catálogo, `python -m scene3d.library credits`, `<saída>.creditos.txt`
+  do render e `<entrega>.creditos.txt` do build do anúncio, com o aviso «crédito
+  pendente» na entrega. CC BY-SA continua fora.
+
 ## 1.0.2 (2026-12-18)
   - Sumário («Conteúdo:») no topo das references com mais de 100 linhas.
 

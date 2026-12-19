@@ -41,7 +41,8 @@ from pathlib import Path
 
 from scene3d.builder import plan
 from scene3d.builder.impl import CAST_MODES, DEFERRED
-from scene3d.library.catalog import Library
+from scene3d.library.catalog import Library, load_library
+from scene3d.library.credits import credit_entries, write_credits
 from scene3d.library.imagesize import image_info
 from scene3d.validate import registry as R
 from scene3d.validate.issues import ValidationFailed, canonical_json, loads_strict, read_text
@@ -295,8 +296,29 @@ def render(req: Request, blender: Blender | None = None) -> dict:
                 "profile": data["profile"], "blender": data["blender"], "builder": data["builder"],
                 "rooms": [{"id": r["id"], "take": r["take"], "takeHash": r["takeHash"]} for r in data["rooms"]],
                 "seconds": round(time.monotonic() - t0, 3), **body}
+    _note_credits(req, data, manifest, out / f"{stem}.creditos.txt", log)
     _write_json_atomic(out / f"{stem}.json", manifest)
     return manifest
+
+
+def _note_credits(req: Request, data: dict, manifest: dict, path: Path, log) -> None:
+    """CC BY assets (decision of the user, 19/12/2026): `credits` in the manifest, only when the scene
+    uses one (a manifest without CC BY is unchanged), and `<stem>.creditos.txt` next to it, ready for the
+    post's description. A stale file of this same output is removed when the scene no longer needs it,
+    so the folder never shows a credit the video does not. N7, the delivery, says it out loud."""
+    library = req.library or load_library(Path(data["library"]["path"]))
+    entries = credit_entries(library, [a["id"] for a in data["assets"]])
+    if not entries:
+        path.unlink(missing_ok=True)
+        return
+    manifest["credits"] = entries
+    write_credits(path, entries)
+    names = ", ".join(e["asset"] for e in entries)
+    if data["profile"]["id"] == "N7":
+        log(f"! crédito pendente: a entrega usa {len(entries)} asset(s) CC BY ({names}); cole {path} "
+            "na descrição do post")
+    else:
+        log(f"créditos CC BY ({names}) em {path}")
 
 
 def _render_frames(req, data, stem, out, run_dir, cache, blender, log) -> dict:

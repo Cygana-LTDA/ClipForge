@@ -6,7 +6,7 @@ the `bpy` builder; it is never code (section 4). Everything here blocks the rend
 - closed schema: an unknown field is an error at its JSON Pointer, never ignored;
 - references: brand, kit, look, light preset, asset (and its kind), take of the edit.json and word
   index of that take;
-- licence: every asset used has a licence in catalog.ACCEPTED_LICENSES (only CC0 for now);
+- licence: every asset used has a licence in catalog.ACCEPTED_LICENSES (CC0, and CC BY with its credit);
 - time: a room bound to a take lasts that take (the edit is the authority, section 5); only a
   room without speech carries `duration`; the rooms add up to the covered takes within one frame,
   and a room bound to a take starts where that take starts;
@@ -431,7 +431,8 @@ def _asset_ref(c: _Checker, library: Library, aid, path: str, kind: str | tuple)
         return None
     if not asset.license_accepted:
         c.iss.error("asset.license_not_accepted", path,
-                    f"{aid!r} tem licença {asset.license_id}; por decisão do usuário, só CC0 por enquanto")
+                    f"{aid!r} tem licença {asset.license_id}; por decisão do usuário, só CC0 e CC BY "
+                    "(com o crédito na descrição do post)")
         return None
     return aid
 

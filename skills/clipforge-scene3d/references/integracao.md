@@ -102,7 +102,7 @@ sobre o rosto em movimento.
 A peça não prende nem o cenário nem a voz; os dois trocam sem refazer o resto.
 
 - **Cenário.** Objetos novos entram primeiro no catálogo
-  (`scene3d/library/library.json`, só CC0, com SHA-256) e são baixados só com
+  (`scene3d/library/library.json`, CC0 ou CC BY com o crédito, com SHA-256) e são baixados só com
   `python -m scene3d.library fetch --download` e o OK do usuário. Na cena, a troca
   é `author set` na sala (kit, `props`, visual): grava uma revisão, muda o
   `takeHash` só daquela sala e o build refaz só os takes dela; a aprovação dessa

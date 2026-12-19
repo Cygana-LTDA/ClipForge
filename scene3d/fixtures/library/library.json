@@ -175,7 +175,7 @@
    },
    "source": {
     "name": "Fixture",
-    "page": "https://polyhaven.com/a/test_monitor_ccby"
+    "page": "https://sketchfab.com/3d-models/test-monitor-ccby"
    },
    "authors": [
     "Autor Fictício"
@@ -202,6 +202,61 @@
      "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccby/test_monitor_ccby_diff.jpg",
      "bytes": 1002,
      "sha256": "3b2e4adc7f777dfe6d547f2c00f10f0d63c3b029f30271cc08de66a08b2877e1"
+    }
+   ],
+   "scale": 1.0,
+   "size": [
+    0.6,
+    0.2,
+    0.45
+   ],
+   "budget": {
+    "texture2k": 0.25,
+    "triangles": 8000
+   },
+   "attribution": {
+    "title": "Monitor de teste",
+    "author": "Autor Fictício",
+    "authorPage": "https://sketchfab.com/autor-ficticio"
+   }
+  },
+  {
+   "id": "test_monitor_ccbysa",
+   "kind": "model",
+   "title": "Monitor CC BY-SA (fixture)",
+   "license": {
+    "id": "CC-BY-SA-4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+   },
+   "source": {
+    "name": "Fixture",
+    "page": "https://sketchfab.com/3d-models/test-monitor-ccbysa"
+   },
+   "authors": [
+    "Autor Fictício"
+   ],
+   "resolution": "2k",
+   "files": [
+    {
+     "path": "test/test_monitor_ccbysa/test_monitor_ccbysa.gltf",
+     "role": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccbysa/test_monitor_ccbysa.gltf",
+     "bytes": 1000,
+     "sha256": "2b778e37f18b82f2b4150d25b2c33b5b4c031ac0c72efcf6be8e89fc3617afc1"
+    },
+    {
+     "path": "test/test_monitor_ccbysa/test_monitor_ccbysa.bin",
+     "role": "geometry",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccbysa/test_monitor_ccbysa.bin",
+     "bytes": 1001,
+     "sha256": "4049e90c37675fa7a28e70c81902c1a2cb2c0f6326bf00c62dfe81baebdb77e9"
+    },
+    {
+     "path": "test/test_monitor_ccbysa/test_monitor_ccbysa_diff.jpg",
+     "role": "texture",
+     "url": "https://dl.polyhaven.org/file/ph-assets/test/test/test_monitor_ccbysa/test_monitor_ccbysa_diff.jpg",
+     "bytes": 1002,
+     "sha256": "989e0a0b47da78d9cd0d559d8676c60ced506df2d507f072644c069ec629ce48"
     }
    ],
    "scale": 1.0,

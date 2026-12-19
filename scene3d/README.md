@@ -96,7 +96,10 @@ encerrar o render à força.
 
 Os assets ficam em `%USERPROFILE%\.cache\clipforge\scene3d-assets\` (ou
 `CLIPFORGE_SCENE3D_ASSETS`), fora do repositório. Só entra asset com licença
-aceita: por decisão do usuário, só CC0 por enquanto (`library/catalog.py`).
+aceita: por decisão do usuário, CC0 e, desde 19/12/2026, CC BY com o crédito na
+descrição do post (`library/catalog.py`). `python -m scene3d.library credits <documento>
+--out creditos.txt` mostra e grava esse crédito; o render e o build do anúncio também o
+gravam ao lado da saída (`library/credits.py`).
 
 Os números vêm da F0 (`skills/clipforge-scene3d/references/benchmarks.md`): amostras,
 threads e motores dos perfis, o orçamento por sala (64 equivalentes 2k e 4 M de

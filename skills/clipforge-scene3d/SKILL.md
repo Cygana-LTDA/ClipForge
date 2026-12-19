@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -54,10 +54,12 @@ Referências desta Skill:
   todas as salas; mudar uma sala ou a gravação derruba a aprovação dela.
 - **Aprovar não autoriza publicar.** `authorizesPublication` é sempre falso. A
   publicação é do usuário, fora do ClipForge.
-- **Só CC0.** Asset fora do catálogo (`scene3d/library/library.json`) ou sem
-  licença aceita não entra na cena. Por decisão do usuário, só CC0 por
-  enquanto. Nada de marca de terceiros, logotipo ou produto reconhecível; nas
-  telas da cena, só dados fictícios.
+- **CC0 e CC BY com crédito.** Asset fora do catálogo (`scene3d/library/library.json`)
+  ou sem licença aceita não entra na cena. Por decisão do usuário, CC0 e, desde
+  19/12, CC BY com o crédito na descrição do post (`scene3d.library credits`;
+  [`references/documento.md`](references/documento.md)). CC BY-SA ainda não.
+  Nada de marca de terceiros, logotipo ou produto reconhecível; nas telas da
+  cena, só dados fictícios.
 - **Sem downloads.** Assets e Blender ficam em `%USERPROFILE%\.cache\clipforge\`;
   baixar só com `python -m scene3d.library fetch --download` e o OK do usuário.
   Validação, input do construtor e render nunca baixam.

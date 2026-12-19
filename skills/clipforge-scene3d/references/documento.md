@@ -99,10 +99,17 @@ Se o comentário mexe na fala, no corte ou na duração, a mudança vai para o
 
 ## Limites
 
-- **Licença.** Só assets do catálogo com licença aceita; hoje só CC0 (Poly Haven
-  e ambientCG). CC BY, CC BY-SA, «uso editorial» e NC estão fora. O título de um
-  modelo pode mentir («[CC0]» com licença CC BY): vale o campo oficial, que o
-  catálogo grava. Asset novo pede download explícito com o OK do usuário.
+- **Licença.** Só assets do catálogo com licença aceita: CC0 (Poly Haven e
+  ambientCG) e, desde 19/12/2026, CC BY 4.0 ou 3.0 com o crédito (`attribution`)
+  no catálogo, que vai na descrição do post. CC BY-SA (ainda em aberto), «uso
+  editorial», NC e ND estão fora. O título de um modelo pode mentir («[CC0]» com
+  licença CC BY): vale o campo oficial, que o catálogo grava. Asset novo pede
+  download explícito com o OK do usuário.
+- **Crédito do CC BY.** `python -m scene3d.library credits cena/scene.json --out
+  creditos.txt` mostra o texto pronto para a descrição do post (título, autor,
+  link, licença). O render grava `<saída>.creditos.txt` e o build do anúncio grava
+  `<entrega>.creditos.txt` ao lado do MP4; cena só de CC0 não gera arquivo. Diga
+  ao usuário que o crédito está pendente: publicar é dele.
 - **Memória de vídeo por sala.** 64 equivalentes 2k de textura e 4 M de
   triângulos (aviso em 48 e 3 M), medidos na F0 para os 8 GB da RX com folga
   para o resto da máquina. O EEVEE pode derrubar o driver sem aviso quando a

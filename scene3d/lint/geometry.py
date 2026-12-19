@@ -177,7 +177,7 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
     dests = zones.destinations_of(scene.edit.destinations)
     unsafe = zones.unsafe_rects(dests)
     report = LintReport(scene.fps, scene.total_frames, scene.scene_start_frame)
-    report.checks.append(("validação", "ok", "schema, referências, licença CC0, tempo e memória de vídeo"))
+    report.checks.append(("validação", "ok", "schema, referências, licença aceita (CC0 ou CC BY), tempo e memória de vídeo"))
     camera = scene.data["camera"]
     paths = dolly.scene_paths(scene)
     if paths:

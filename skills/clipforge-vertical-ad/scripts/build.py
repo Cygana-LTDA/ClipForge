@@ -951,8 +951,37 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
         rendered = [c.get("take") or c.get("room") for c in manifest.get("chunks", []) if not c.get("cached")]
         adlib.log(f"source {sid}: sala -> {s.path} ({'refeitos: ' + ', '.join(rendered) if rendered else 'tudo do cache'}"
                   f"{'' if current != digest else ', vídeo igual ao anterior'})")
-        done.append({"source": sid, "frames": end, "sha256": digest, "rendered": rendered})
+        done.append({"source": sid, "frames": end, "sha256": digest, "rendered": rendered,
+                     "profile": s.scene3d["profile"], "credits": scene3d_credits(scene)})
     return done
+
+
+def scene3d_credits(scene) -> list[dict]:
+    """Credits of the CC BY assets the room shows (scene3d/library/credits.py), from the scene the build
+    itself validated: never read back from the render's output, which is untrusted process output."""
+    _scene3d_lib()                       # puts the repository root on sys.path
+    from scene3d.library.credits import credit_entries, scene_asset_ids
+    return credit_entries(scene.library, scene_asset_ids(scene))
+
+
+def write_scene3d_credits(ed: adlib.Edit, delivery: Path, done: list[dict]) -> Path | None:
+    """`<delivery>.creditos.txt` next to the ad when its rooms use CC BY assets (decision of the user,
+    19/12/2026: the credit goes in the post's description). The file is ready to paste; publishing stays
+    the user's. Deliveries get new names, so each one gets its own credits file. A delivery at N7 warns."""
+    _scene3d_lib()                       # puts the repository root on sys.path
+    from scene3d.library.credits import write_credits
+    entries, seen = [], set()
+    for d in done or []:
+        for e in d.get("credits") or []:
+            if e["asset"] not in seen:
+                seen.add(e["asset"])
+                entries.append(e)
+    if not entries:
+        return None
+    path = write_credits(delivery.with_name(delivery.stem + ".creditos.txt"), entries)
+    level = "entrega N7" if any(d.get("profile") == "N7" for d in done) else "rascunho"
+    adlib.log(f"! crédito pendente ({level}): {len(entries)} asset(s) CC BY na sala; cole {path} na descrição do post")
+    return path
 
 
 def scene3d_status(ed: adlib.Edit) -> list[dict]:
@@ -2915,12 +2944,14 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
     # (ensure_scene3d). A run without base (--stages frames,compose) still leaves the room video at the
     # source's path, the file the tools after a build read (color_preview.py, layout_test.py, capface.py);
     # a run without a render stage (words, overlay) never asks for it. Hooks show the same room video.
-    scenes = {"done": not any(s.kind == "scene3d" for s in main_ed.sources.values())}
+    # "rendered": what ensure_scene3d returned (with the CC BY credits of each room, written next to
+    # every delivery after compose); a stand-in that returns None leaves no credits.
+    scenes = {"done": not any(s.kind == "scene3d" for s in main_ed.sources.values()), "rendered": []}
 
     def scenes_ready() -> None:
         if not scenes["done"]:
             scenes["done"] = True
-            ensure_scene3d(main_ed, root / "words.json")
+            scenes["rendered"] = ensure_scene3d(main_ed, root / "words.json") or []
 
     for v in versions:
         ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
@@ -2972,6 +3003,8 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 stage_frames(ed, work, args.workers, reuse=root if v != "main" else (work if block_mode else None))
             elif st == "compose":
                 stage_compose(ed, work, args.overwrite, args.output, args.cover_output, **block_mode, **compose_cache)
+                if scenes["rendered"]:
+                    write_scene3d_credits(ed, output_paths(ed, args.output, args.cover_output)[0], scenes["rendered"])
             turns.end()
             elapsed = time.perf_counter() - started
             note_stage_time(work, st, receipt_before, elapsed, ed.total_frames, bool(block_mode))
