@@ -6,8 +6,9 @@
     "accentDeep": "#C63651",
     "accentHi": "#F07A8D",
     "accentLight": "#FF8FA3",
-    "problem": "#1FAF54",
-    "bg": "#0A0A0A"
+    "problem": "#F07A8D",
+    "bg": "#0A0A0A",
+    "problemInk": "#0A0A0A"
   },
   "font": {
     "family": "Urbanist",
@@ -21,7 +22,7 @@
   "notes": [
     "Write the name as IRISAC in caps, masculine (o IRISAC, do IRISAC).",
     "#BE1622 is the Lotus Squad red, not an IRISAC colour.",
-    "Green (problem) is the functional WhatsApp/online colour, never a brand colour.",
+    "problem #F07A8D (problem phase: caption pills, ticks, alerts) is «Rosa Destaque» of the IRISAC manual, with problemInk #0A0A0A (7.4:1). Until 2026-12-21 it was the WhatsApp green #1FAF54; the manual's only green is «Verde Online» #4FD18B, functional only (connected status, WhatsApp button, confirmations inside the interface) and never a brand colour, so a keyword pill cannot be green. For a drawn WhatsApp button in a scene, use #4FD18B in that scene, not the kit.",
     "Logos were extracted as vectors from page 2 of the manual; the gradient star was redrawn."
   ]
 }

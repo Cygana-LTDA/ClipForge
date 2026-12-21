@@ -383,7 +383,7 @@ def _contrast(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-@pytest.mark.parametrize("name", ["shiva-labs", "atomx"])
+@pytest.mark.parametrize("name", ["shiva-labs", "atomx", "pixel", "cygana"])
 def test_problem_colour_is_the_manual_pink_with_readable_ink(name):
     # the user rejected the orange problem colour (an orange pill with dark text recalls another brand)
     c = _kit(name)["colors"]
@@ -399,5 +399,16 @@ def test_problem_ink_is_optional_and_the_template_falls_back_to_white():
     tpl = Path(build.__file__).resolve().parent.parent / "template"
     assert ".pill.g{background:var(--problem);color:var(--problemInk,#fff)}" in (tpl / "overlay.html").read_text(encoding="utf-8")
     assert "var(--problemInk,#fff)" in (tpl / "scenes" / "checklist.js").read_text(encoding="utf-8")
-    for name in ("cygana", "irisac", "pixel"):                                  # untouched kits keep white text
-        assert "problemInk" not in _kit(name)["colors"]
+    css = build.brand_css({k: v for k, v in _kit("atomx")["colors"].items() if k != "problemInk"}, "Exo 2")
+    assert "--problemInk" not in css                                            # a kit without ink keeps white text
+
+
+def test_kits_use_only_manual_swatches():
+    # 2026-12-21: every kit colour comes from the brand manuals 2027 (no derived reds or pinks, no blue or green)
+    eco = {"#BE1622", "#AC151F", "#EB7B88", "#0A0A0A"}
+    for name in ("atomx", "cygana", "pixel", "shiva-labs"):
+        c = _kit(name)["colors"]
+        assert {v.upper() for v in c.values()} <= eco and c["accentDeep"].upper() == "#AC151F"
+    c = _kit("irisac")["colors"]
+    assert {v.upper() for v in c.values()} <= {"#DA4A61", "#C63651", "#F07A8D", "#FF8FA3", "#0A0A0A"}
+    assert c["problem"].upper() == "#F07A8D" and _contrast(c["problem"], c["problemInk"]) >= 4.5

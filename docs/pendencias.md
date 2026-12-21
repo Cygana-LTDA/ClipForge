@@ -541,6 +541,18 @@ O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o
    `site.cjs`, `scene3d/person/footage.py`): as seções de fontes e extras foram para
    `edit-json-fontes.md` e `edit-json-extras.md`. O sumário do `edit-json.md` aponta cada
    uma; atualizar os comentários na próxima mudança desses arquivos.
+3. **Conferência das cores dos manuais 2027 (vertical-ad 1.7.4 e motion-composer 1.5.1,
+   21/12/2026).** Os kits trocaram `accentDeep`, `accentLight` e `problem` (Pixel, Cygana e
+   IRISAC saíram do azul e do verde para o Rosa Destaque), e o template passou a usar
+   `problemInk` no `.scn-tone-solid`, no `.scn-ex-toast` e no `#badgeOk`. Rodaram só
+   `test_build_compose.py`, `test_scenes.py`, `test_scenes_fitsafe.py`, `test_motion_base.py`
+   e `scripts/tests` (a suíte completa leva dias, decisão do usuário). Falta:
+   - rodar a suíte completa do `clipforge-vertical-ad` e um build de conferência por marca
+     (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem o âmbar);
+   - atualizar `animation/fixtures/brand-guide/brand-guides.json` e
+     `animation/fixtures/manifest/animation.manifest.json`, que ainda copiam o kit antigo da
+     Pixel (`accentLight` `#F1A3AC`, `problem` `#0078D7`), junto com os validadores em C# e em
+     TypeScript, como pede o `animation/fixtures/README.md`.
 
 ### Decisões do usuário
 

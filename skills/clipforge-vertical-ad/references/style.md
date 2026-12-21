@@ -9,7 +9,7 @@
 
 1. **Abertura (~4 s):**
    - cena criada que mostra o problema (no 003, o celular do cliente no sábado);
-   - título de 2 linhas com a palavra-chave em pílula verde;
+   - título de 2 linhas com a palavra-chave em pílula na cor `problem` do kit;
    - o quadro 0 já tem título e cena, porque ele serve de capa.
 2. **Falas do apresentador:**
    - **ritmo:** um evento visual novo a cada ~1,5–3 s (corte, punch-in, B-roll ou elemento de interface; troca de legenda não conta), **só quando ele traz informação nova** e ilustra a frase daquele momento. Frase longa pede mais eventos; frase de impacto segura o plano. Todo corte, zoom ou elemento precisa de um motivo nomeável: informação nova, ênfase, prova ou virada (pesquisa de 02/12/2026; o "um elemento a cada 0,5–1 s" do 003 virou ruído);
@@ -47,7 +47,7 @@ O padrão acima é a gramática de anúncio. No Reels orgânico, o envio acontec
 - **Largura:** no TikTok, a coluna de botões cobre x ≥ 780 a partir de y 840; um grupo com mais de ~480 px de largura sai da área segura. Prefira grupos curtos quando o TikTok for destino.
 - **Tipo:** fonte da marca em ExtraBold, 64 px, branco com sombra.
 - **Regras dos grupos:** um grupo nunca cruza o fim da frase nem a troca de trecho.
-- **Palavra-chave:** vai em pílula, na cor `problem` do kit na fase do problema (verde do WhatsApp no IRISAC; Rosa Destaque com texto preto na Shiva Labs e na AtomX) e na cor profunda da marca depois do glitch. Nunca laranja/âmbar com texto escuro, que lembra outra marca (reprovado em 02/12/2026; ver `brands/README.md`).
+- **Palavra-chave:** vai em pílula, na cor `problem` do kit na fase do problema (desde 21/12/2026, o Rosa Destaque com texto preto em todos os kits: `#EB7B88` nos braços e `#F07A8D` no IRISAC) e na cor profunda da marca depois do glitch. Nunca laranja/âmbar com texto escuro, que lembra outra marca (reprovado em 02/12/2026; ver `brands/README.md`).
 - **Texto:** segue a fala real do apresentador e a grafia da marca (por exemplo, "IRISAC" em caixa alta).
 
 ## Áreas seguras por destino

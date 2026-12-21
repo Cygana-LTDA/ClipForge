@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.7.4 — kits nas cores dos manuais 2027 (2026-12-21, pedido do usuário: corrigir tudo que desvia do manual da marca).**
+  - `brands/*/brand.json`: `accentDeep` passa a `#AC151F` (Vermelho Faceta do manual da Lotus) nos quatro braços, no lugar de três vermelhos derivados diferentes (`#A0131D`, `#A2131D`, `#A5131D`); `accentLight` passa a `#EB7B88` (Rosa Destaque) no lugar de `#F1A3AC`/`#F09CA6`. A cor `problem` vira o Rosa Destaque com `problemInk` `#0A0A0A` também na Pixel (era o azul `#0078D7`), na Cygana (verde `#1FAF54`) e no IRISAC (`#F07A8D`; o verde do manual dele, `#4FD18B`, é só funcional).
+  - Template: texto e ícone sobre a cor `problem` usam `problemInk` também em `.scn-tone-solid`, `.scn-ex-toast` e `#badgeOk` (o branco ficava em 2,7:1 sobre o rosa).
+  - `examples/scenes-demo` perde a sobreposição âmbar `#F2A93B` e usa o kit da Cygana; `references/style.md`, `plan-template.md`, `edit-json.md` e `brands/README.md` descrevem a regra nova. Toda vermelha, colorida e monocromática clara ficam registradas como opções válidas do logotipo em fundo escuro.
+
 - **1.7.3 — crédito dos assets CC BY da sala 3D (2026-12-19, decisão do usuário: o crédito vai na descrição do post).** Com uma fonte `scene3d` cuja cena usa asset CC BY, o `build.py` grava `<entrega>.creditos.txt` ao lado de cada MP4 entregue e avisa «crédito pendente» (`references/edit-json-fontes.md`, «Fonte scene3d»). O `clipforge.vertical-ad-edit` não muda.
 
 - **1.7.2 — `SKILL.md` vira índice (2026-12-18, reestruturação das Skills para reduzir o contexto dos agentes).** Só Markdown; scripts, contratos e saídas não mudam.

@@ -3,9 +3,9 @@
   "source": "Manual da Marca Shiva Labs 2027 (C:\\Users\\user\\Downloads\\Manual\\Manual da Marca - Shiva Labs.pdf), received 2026-11-30",
   "colors": {
     "accent": "#BE1622",
-    "accentDeep": "#A5131D",
+    "accentDeep": "#AC151F",
     "accentHi": "#EB7B88",
-    "accentLight": "#F09CA6",
+    "accentLight": "#EB7B88",
     "problem": "#EB7B88",
     "bg": "#0A0A0A",
     "problemInk": "#0A0A0A"
@@ -28,7 +28,7 @@
     "accent #BE1622 is \"Vermelho Shiva Labs\" (manual page 2, Paleta de cores). The manual states Shiva Labs shares the Lotus Squad palette (page 2 Paleta de cores; page 3 \"Mesmo vermelho, mesmos cinzas e mesma tipografia\"), so this red is the client's own colour by the manual, not a Lotus substitution.",
     "accentHi #EB7B88 is \"Rosa Destaque\" (manual page 2, Paleta de cores): the digital highlight for keywords, numbers and links on dark backgrounds.",
     "problem #EB7B88 (problem phase: caption pills, ticks, alerts) is «Rosa Destaque», the manual's highlight for keywords on dark backgrounds; it replaced the functional amber #E07B00 on 2026-12-02 (user: an orange pill with dark text recalls another, unwanted brand; keep any problem colour away from orange). problemInk #0A0A0A («Preto») is the text on it: 7.6:1 (white would be 2.6:1). The phase still turns to accentDeep red at the brand glitch.",
-    "accentDeep #A5131D is derived: #BE1622 at HSL lightness 36% (white text 8.1:1). accentLight #F09CA6 is derived: Rosa Destaque mixed 25% with white.",
+    "accentDeep #AC151F is «Vermelho Faceta» (Lotus Squad manual 2027, Paleta de cores › Vermelhos), the darker red of the shared ecosystem palette; white text on it is 7.3:1. Before 2026-12-21 each kit had its own derived red (#A0131D, #A2131D, #A5131D), none of them a manual swatch. accentLight #EB7B88 is «Rosa Destaque» (manual p. 2, Cores principais), the same swatch as accentHi: small labels, rings and the light leak on dark backgrounds use only manual colours since 2026-12-21 (it was a derived pink before).",
     "bg #0A0A0A is \"Preto\" (manual page 2, Paleta de cores; Estilo visual: \"Base em #0A0A0A\"). Symbol grey #DDDDDD is \"Cinza Claro\" (page 2).",
     "Logos were extracted as vectors from page 2 of the manual (no gradient in the logo). logo-vertical.svg and logo-symbol.svg are the manual's \"Monocromática clara · fundo escuro\" and dark-background icon (#DDDDDD), chosen because the overlay puts the logo over red glows. logo-vertical-red.svg (\"Toda vermelha\", the manual's preferred version) and logo-vertical-color.svg (\"Colorida\") are kept as alternatives. Since 2026-12-09 logos.onDark is \"red\": the template shows the all-red logo (rule of 07/12: all-red on a dark background, with the red glow moved away from it; build.LOGO_VARIANT_CSS). An edit pins another one with \"logo\": \"vertical\" (the light version every Shiva video before 09/12 used) or \"color\".",
     "Manual rules: do not recolour, rotate, distort, add effects or reduce logo opacity; minimum vertical logo height 80 px, icon 24 px; clear space = height of the S in SHIVA."

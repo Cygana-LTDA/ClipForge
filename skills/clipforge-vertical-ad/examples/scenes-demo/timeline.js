@@ -3,7 +3,7 @@
 // lane, the approval flowchart, the pending card and the chips are library scenes fed by CONTENT;
 // this file only keeps the anchors (word(...)) and the template's shared beats (backgrounds, hook,
 // logo flash, cursor, end card). All interface data is fictitious ("Simulação · dados fictícios").
-// The amber problem colour comes from edit.json "colors"; scene.html provides the #demoScenes root.
+// The problem colour comes from the Cygana kit (Rosa Destaque); scene.html provides the #demoScenes root.
 
 const CONTENT = {
   brandName: 'Cygana',

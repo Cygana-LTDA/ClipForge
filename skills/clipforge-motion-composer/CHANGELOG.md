@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-12-21)
+
+- `TEMA_IRISAC` usa os cinzas do manual do IRISAC (texto `#D6D6DA`, rodapé `#A3A3A8`, grafite `#131314`) no lugar dos da Lotus. Pedido do usuário: corrigir tudo que desvia do manual da marca. Teste em `tests/test_motion_base.py::test_tema_irisac`.
+
 ## 1.5.0 (2026-12-21)
 
 - O padrão dos carrosséis da Lotus (ilustração em todo card, prévia antes do render, manual do braço, trilha com energia) sai do `SKILL.md` e vira `references/padrao-lotus.md`, lido quando o carrossel é da Lotus. O `SKILL.md` fica só com a ferramenta `/motion`, os scripts e um parágrafo que aponta o padrão (regra 9 do `skills/README.md`: nada de caso datado no índice). Pedido do usuário de 21/12/2026: uma responsabilidade por Skill.

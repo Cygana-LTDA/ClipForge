@@ -10,8 +10,8 @@ Apresente no chat, antes de qualquer render:
 
 | Tempo | Fala (trecho) | Legenda (palavra-chave em **[pílula]**) | Elemento visual | Motivo | Efeito sonoro | Cor |
 |---|---|---|---|---|---|---|
-| 0,0–4,0 | — (cena criada) | Título: "Quem responde / no **[sábado?]**" | Celular com o chat; o cliente envia a pergunta | Gancho (problema) | Digitação, envio, tique | Verde (problema) |
-| 4,0–4,9 | R1: "Fora do horário," | "Fora do **[horário,]**" | O celular encolhe para o canto e aparece o selo "Fora do horário" | Informação | Whoosh, pop | Verde |
+| 0,0–4,0 | — (cena criada) | Título: "Quem responde / no **[sábado?]**" | Celular com o chat; o cliente envia a pergunta | Gancho (problema) | Digitação, envio, tique | Rosa Destaque (problema) |
+| 4,0–4,9 | R1: "Fora do horário," | "Fora do **[horário,]**" | O celular encolhe para o canto e aparece o selo "Fora do horário" | Informação | Whoosh, pop | Rosa Destaque |
 | 4,9–5,3 | "o IRISAC" | "o **[IRISAC]**" | Glitch de marca com o logo | Virada | Glitch e impacto (virada da trilha) | Passa à cor da marca |
 | … | … | … | … | … | … | … |
 | fim | — (tela final) | — | Logo, frase de valor, botão clicado, link na bio | CTA | Glitch, clique, final da trilha | Marca |

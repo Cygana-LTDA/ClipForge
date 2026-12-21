@@ -252,7 +252,9 @@ class Tema:
 
 TEMA_ECOSSISTEMA = Tema()
 TEMA_IRISAC = Tema(fonte="Urbanist", peso_titulo=700, peso_texto=600, destaque="#F07A8D", acao="#DA4A61",
-                   brilho="#DA4A61")   # só cores do kit do IRISAC, nunca o vermelho da Lotus
+                   brilho="#DA4A61", texto="#D6D6DA", cinza="#A3A3A8", grafite="#131314")
+# Só cores do manual do IRISAC, nunca o vermelho nem os cinzas da Lotus: Cinza 200 no texto,
+# Cinza 400 no rodapé e Grafite IRISAC (manual 2027, Neutros e apoio; correção de 21/12/2026).
 TEMAS = {"Shiva": TEMA_ECOSSISTEMA, "Irisac": TEMA_IRISAC, "Pixel": TEMA_ECOSSISTEMA,
          "Cygana": TEMA_ECOSSISTEMA, "AtomX": TEMA_ECOSSISTEMA}
 TEMA = TEMA_ECOSSISTEMA

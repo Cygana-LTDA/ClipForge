@@ -3,11 +3,12 @@
   "source": "Manual da Marca Cygana, versão 2027 (C:\\Users\\user\\Downloads\\Manual\\Manual da Marca - Cygana.pdf), received 2026-11-30",
   "colors": {
     "accent": "#BE1622",
-    "accentDeep": "#A2131D",
+    "accentDeep": "#AC151F",
     "accentHi": "#EB7B88",
-    "accentLight": "#F1A3AC",
-    "problem": "#1FAF54",
-    "bg": "#0A0A0A"
+    "accentLight": "#EB7B88",
+    "problem": "#EB7B88",
+    "bg": "#0A0A0A",
+    "problemInk": "#0A0A0A"
   },
   "font": {
     "family": "Exo 2",
@@ -23,10 +24,10 @@
     "Ad destination is lotussquad.com/cygana (decision of 2026-11-30 in lotus-brain wiki/servicos/cygana.md); the manual's cygana.com.br is not used as a destination.",
     "accent #BE1622 is «Vermelho Cygana», manual page 2 (Paleta de cores, Cores principais). The manual states that Cygana shares the Lotus Squad palette, so this red is intentionally the same hex as the Lotus red.",
     "accentHi #EB7B88 is «Rosa Destaque», manual page 2 (Cores principais): the digital highlight colour for keywords, numbers and links on dark backgrounds.",
-    "accentDeep #A2131D is derived: #BE1622 mixed with 15% black, for keyword pills with white text. Not a manual swatch.",
-    "accentLight #F1A3AC is derived: #EB7B88 mixed with 30% white, a point on the manual's white-to-pink title gradient (page 2, Estilo visual). Not a manual swatch.",
+    "accentDeep #AC151F is «Vermelho Faceta» (Lotus Squad manual 2027, Paleta de cores › Vermelhos), the darker red of the shared ecosystem palette; white text on it is 7.3:1. Before 2026-12-21 each kit had its own derived red (#A0131D, #A2131D, #A5131D), none of them a manual swatch.",
+    "accentLight #EB7B88 is «Rosa Destaque» (manual p. 2, Cores principais), the same swatch as accentHi: small labels, rings and the light leak on dark backgrounds use only manual colours since 2026-12-21 (it was a derived pink before).",
     "bg #0A0A0A is «Preto», manual page 2 (Cores principais and Estilo visual: base em #0A0A0A).",
-    "problem #1FAF54 is the functional WhatsApp/online green, never a brand colour. Do not use red for the problem phase: red is the Cygana signature.",
+    "problem #EB7B88 (problem phase: caption pills, ticks, alerts) is «Rosa Destaque», the manual's highlight for keywords on dark backgrounds, with problemInk #0A0A0A («Preto», 7.3:1). Since 2026-12-21 every kit takes its problem colour from its own manual (it was the WhatsApp green #1FAF54, which the Cygana manual does not have); never orange or amber (vetoed 2026-12-02). Do not use red for the problem phase: red is the Cygana signature.",
     "Logos were extracted as vectors from the hero logo on manual page 2 (Colorida, fundo escuro: eye in Cinza Claro #DDDDDD, name in #BE1622). The logo has no gradient; the red glow behind it on the page is a separate shading.",
     "Manual typography is Exo 2 (titles SemiBold, text Regular); the variable file covers weights 100-900, including the ExtraBold 800 used by the template."
   ]

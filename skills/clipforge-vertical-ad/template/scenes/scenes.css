@@ -22,7 +22,7 @@
 .scn-tone-problem{background:rgba(var(--problemRgb),.22);border:2px solid var(--problem);color:#fff}
 .scn-tone-brand{background:rgba(16,16,18,.92);border:2px solid var(--accent);color:#fff}
 .scn-tone-light{background:#fff;color:#111}
-.scn-tone-solid{background:var(--problem);color:#fff}
+.scn-tone-solid{background:var(--problem);color:var(--problemInk,#fff)}
 
 /* lane (order pipeline) */
 .scn-lane-card{width:640px;height:400px;border-radius:24px}
@@ -52,7 +52,7 @@
 .scn-ex-doc{width:46px;height:54px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex:none}
 .scn-ex-pxwrap{left:0;top:0;width:60px;height:60px;pointer-events:none}
 .scn-ex-px{position:absolute;width:9px;height:10px;border-radius:2px;background:#fff}
-.scn-ex-toast{display:flex;align-items:center;gap:12px;padding:18px 30px;border-radius:18px;font-weight:800;font-size:38px;white-space:nowrap;background:var(--problem);box-shadow:0 14px 40px rgba(0,0,0,.5);transform-origin:50% 50%}
+.scn-ex-toast{display:flex;align-items:center;gap:12px;padding:18px 30px;border-radius:18px;font-weight:800;font-size:38px;white-space:nowrap;background:var(--problem);color:var(--problemInk,#fff);box-shadow:0 14px 40px rgba(0,0,0,.5);transform-origin:50% 50%}
 
 /* chat */
 .scn-chat-list{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:0 18px 8px;border-top:1px solid rgba(255,255,255,.06)}

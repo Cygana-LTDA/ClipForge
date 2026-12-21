@@ -256,6 +256,8 @@ def test_tema_irisac():
     mb.definir_tema(mb.TEMA_IRISAC)
     p = mb.pill("P", "pedido", 0, 0, 100, 110, 0, 30)
     assert p["fontFamily"] == "Urbanist" and p["fontWeight"] == 700 and p["fill"] == "#F07A8D"
+    assert mb.text("T", 0, 90, 0, 0, 10, 10, "x")["fill"] == "#D6D6DA"          # Cinza 200 do manual do IRISAC
+    assert (mb.TEMA_IRISAC.cinza, mb.TEMA_IRISAC.grafite) == ("#A3A3A8", "#131314")
     assert mb.tema_do_braco("irisac") is mb.TEMA_IRISAC and mb.tema_do_braco("Shiva Labs") is mb.TEMA_ECOSSISTEMA
 
 
