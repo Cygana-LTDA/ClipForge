@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (2026-12-21)
+
+- O padrão dos carrosséis da Lotus (ilustração em todo card, prévia antes do render, manual do braço, trilha com energia) sai do `SKILL.md` e vira `references/padrao-lotus.md`, lido quando o carrossel é da Lotus. O `SKILL.md` fica só com a ferramenta `/motion`, os scripts e um parágrafo que aponta o padrão (regra 9 do `skills/README.md`: nada de caso datado no índice). Pedido do usuário de 21/12/2026: uma responsabilidade por Skill.
+- O padrão ganha duas regras que estavam só fora do repositório: faixas animadas não repetem o card e a entrega vai para `Clips\Prontos`, nunca `Clips\Testes`.
+
 ## 1.4.1 (2026-12-18)
 
 - Só Markdown: sumário («Conteúdo:») no topo de `references/motion-api.md` e `references/scripts.md`, que passam de 100 linhas.
