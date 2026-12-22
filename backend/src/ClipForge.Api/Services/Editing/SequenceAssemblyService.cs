@@ -10,7 +10,8 @@ namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceService
 {
-    public async Task<AssemblyResult> AssembleAsync(Guid projectId, AssemblyRequest request, bool dryRun, CancellationToken ct)
+    public async Task<AssemblyResult> AssembleAsync(Guid projectId, AssemblyRequest request, bool dryRun, CancellationToken ct,
+        string client = EditorActivityService.ApiClient)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         // Take SQLite's write lock before checking the expected revision and dependencies.
@@ -58,7 +59,7 @@ public sealed partial class SequenceService
             return new(null, proposed, diff,
                 zooms?.Select(trace => trace.Project(request.Operations, proposed)).OfType<AssemblyZoomPreview>().ToArray(),
                 CaptionPreviews(request, basis.Document, proposed));
-        var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, ct, requestHash, restored);
+        var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, client, ct, requestHash, restored);
         await transaction.CommitAsync(ct);
         return new(result.Revision, result.Document, diff);
     }

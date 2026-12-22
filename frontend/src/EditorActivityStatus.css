@@ -1,0 +1,11 @@
+.editor-activity { display: grid; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.editor-activity summary { cursor: pointer; width: fit-content; font-weight: 650; }
+.editor-activity > :not(summary) { margin-block: 10px 0; }
+.editor-activity dl { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+.editor-activity dt { font-size: 12px; color: var(--muted); }
+.editor-activity dd { margin: 1px 0 0; }
+.editor-activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.editor-activity > label { display: flex; align-items: center; gap: 8px; }
+.editor-activity input { width: auto; }
+.editor-activity small { display: block; color: var(--muted); }
+.editor-activity button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-soft); color: inherit; font: inherit; cursor: pointer; }

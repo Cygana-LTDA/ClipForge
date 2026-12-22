@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { readLocation } from './navigation'
-import { request } from './projectMedia'
+import { isRefusal, request } from './projectMedia'
 import type { Clip } from './projectMedia'
+import { editorClientHeader } from './editorActivity'
+import type { RecordActivity } from './editorActivity'
 import { readCaptionLayout, trackName, zoomNames } from './sequenceAssembly'
 import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange,
   CaptionLayout, ZoomCapabilities, ZoomOperation, ZoomPreset } from './sequenceAssembly'
@@ -89,9 +91,10 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
   }
 }
 
-export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, renderPlan, renderReview }: {
+export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, onActivity, renderPlan, renderReview }: {
   path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean
   onSaved: (revisionId: string, from: string) => Promise<void>; onReload: () => Promise<void>
+  onActivity: RecordActivity
   renderPlan: (document: SequenceDocument) => ReactNode
   renderReview: (stageCaption: StageCaptionLayout, stageReframe: StageReframe, stagePause: StagePause) => ReactNode
 }) {
@@ -132,12 +135,18 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
     const payload = JSON.stringify({ ...body, requestId: latest.current.requestId })
     try {
       const result = await request<AssemblyResult>(`${path}/operations/${action}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...editorClientHeader },
         body: payload,
       })
       if (action === 'preview') setPreview({ result, body: payload })
-      else if (result.revision) await onSaved(result.revision.id, from)
-    } catch (reason) { setError((reason as Error).message) }
+      else if (result.revision) {
+        for (const operation of operations) onActivity('command', operation.op, basis.revision.id)
+        await onSaved(result.revision.id, from)
+      }
+    } catch (reason) {
+      if (isRefusal(reason)) onActivity('refusal', `${action}-batch`, basis.revision.id)
+      setError((reason as Error).message)
+    }
     finally { setBusy('') }
   }
 

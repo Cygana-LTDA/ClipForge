@@ -58,6 +58,7 @@ builder.Services.AddSingleton<EditorialQualityService>();
 builder.Services.AddSingleton<EditRevisionService>();
 builder.Services.AddSingleton<SequenceSourceReader>();
 builder.Services.AddSingleton<SequenceService>();
+builder.Services.AddSingleton<EditorActivityService>();
 builder.Services.AddSingleton<SequenceBrollAssets>();
 builder.Services.AddSingleton<SequenceGraphicsAssets>();
 builder.Services.AddSingleton<SequenceReviewRenderer>();
@@ -118,8 +119,8 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
-    Directory.CreateDirectory(Path.GetDirectoryName(db.Database.GetDbConnection().DataSource)!);
-    await db.Database.MigrateAsync();
+    if (await DatabaseUpgrade.ApplyAsync(db, TimeProvider.System.GetUtcNow(), default) is { } backup)
+        app.Logger.LogInformation("Banco migrado. Cópia verificada de antes da migração: {Backup}", backup);
     await scope.ServiceProvider.GetRequiredService<TranscriptRevisionService>().BackfillExistingAsync(default);
 }
 
@@ -134,6 +135,7 @@ app.MapNarrationEndpoints();
 app.MapVisualAssetEndpoints();
 app.MapTimelineEndpoints();
 app.MapEditingSequences();
+app.MapEditorActivity();
 app.MapProductionPublication();
 app.MapVerticalAdEndpoints();
 app.MapMotion();

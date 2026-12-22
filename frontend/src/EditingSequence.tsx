@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import { navigate, projectPath, readLocation, subscribeLocation } from './navigation'
-import { request } from './projectMedia'
+import { isRefusal, request } from './projectMedia'
 import type { Clip } from './projectMedia'
 import { trackName } from './sequenceAssembly'
 import type { RevisionInfo, SegmentInput, SequenceDocument, SequenceRevision, TrackItem } from './sequenceAssembly'
+import { editorClientHeader, useActivityArea, useEditorActivity } from './editorActivity'
+import type { RecordActivity } from './editorActivity'
+import EditorActivityStatus from './EditorActivityStatus'
 import SequenceAssemblyEditor from './SequenceAssemblyEditor'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceReview from './SequenceReview'
@@ -17,7 +20,7 @@ type DraftSegment = SegmentInput & { label: string }
 
 const seconds = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
 const editSelection = (method: 'POST' | 'PUT', body: object): RequestInit => ({
-  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  method, headers: { 'Content-Type': 'application/json', ...editorClientHeader }, body: JSON.stringify(body),
 })
 
 function revisionLink(projectId: string, id?: string) {
@@ -35,6 +38,7 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
   const panel = useRef<HTMLElement>(null)
+  const record = useEditorActivity('sequence', projectId)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -75,9 +79,11 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
       await request<SequenceRevision>(path + '/current', editSelection('PUT', {
         revisionId: id, expectedCurrentRevisionId: state.currentRevisionId,
       }))
+      record('command', 'select-version', state.currentRevisionId)
       await load()
       setNotice('Versão atualizada.')
     } catch (reason) {
+      if (isRefusal(reason)) record('refusal', 'select-version', state.currentRevisionId)
       setLoadFailure((reason as Error).message)
     } finally { setPending(false) }
   }
@@ -85,6 +91,7 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   const viewed = requested || state?.currentRevisionId || ''
   const history = new Map(state?.history.map(version => [version.id, version]))
   const knownRevision = history.has(viewed)
+  useActivityArea(panel, 'sequence', projectId, knownRevision ? viewed : null)
   let effective = history.get(viewed)
   while (effective?.restoredFromRevisionId) effective = history.get(effective.restoredFromRevisionId)
 
@@ -120,19 +127,21 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
       {viewed && !knownRevision && <p role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir sequência do projeto</a></p>}
       {viewed && knownRevision && <RevisionView key={viewed} path={path} id={viewed}
         projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history} canUndo={Boolean(effective?.parentRevisionId)}
-        onReload={load} onSaved={save} onInspectSource={onInspectSource} />}
+        onReload={load} onSaved={save} onActivity={record} onInspectSource={onInspectSource} />}
       {!viewed && <>
         <p>Ainda não há versões da sequência.</p>
-        <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} onSaved={save} />
+        <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} onActivity={record} onSaved={save} />
       </>}
+      <EditorActivityStatus surface="sequence" projectId={projectId} />
     </>}
   </section>
 }
 
-function RevisionView({ path, id, projectId, current, clips, history, canUndo, onSaved, onReload, onInspectSource }: {
+function RevisionView({ path, id, projectId, current, clips, history, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
   path: string; id: string; projectId: string; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
   canUndo: boolean; history: RevisionInfo[]
   onReload: () => Promise<void>
+  onActivity: RecordActivity
   onInspectSource: (start: number, end: number) => void
 }) {
   const [data, setData] = useState<SequenceRevision | null>(null)
@@ -161,13 +170,13 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
     {id === current ? <>
       <SequenceAssemblyEditor renderReview={(stageCaption, stageReframe, stagePause) => <SequenceReview path={path + '/revisions/' + id + '/reviews'}
         revision={data} history={history} stageCaptionLayout={stageCaption} stageReframe={stageReframe}
-        stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onSaved={async (revisionId, from) => {
+        stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
         await onSaved()
         navigate(revisionLink(projectId, revisionId), from)
       }} renderPlan={document => <SequenceTimeline document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
       <details className="sequence-new">
         <summary>Montar nova versão a partir das fontes</summary>
-        <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onSaved={onSaved} />
+        <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onActivity={onActivity} onSaved={onSaved} />
       </details>
     </> : <p>Defina a versão como atual no histórico para editar esta montagem.</p>}
   </>
@@ -249,8 +258,8 @@ function SequenceTimeline({ document, title, onInspectSource }: {
   </section>
 }
 
-function VersionForm({ path, projectId, current, clips, document, onSaved }: {
-  path: string; projectId: string; current: string | null; clips: Clip[]; document?: SequenceDocument; onSaved: () => Promise<void>
+function VersionForm({ path, projectId, current, clips, document, onActivity, onSaved }: {
+  path: string; projectId: string; current: string | null; clips: Clip[]; document?: SequenceDocument; onActivity: RecordActivity; onSaved: () => Promise<void>
 }) {
   const [mode, setMode] = useState(document?.segments[0]?.editRevisionId ? 'clips' : 'original')
   const [draft, setDraft] = useState<DraftSegment[]>(() => document?.segments.filter(segment => segment.editRevisionId) ?? [])
@@ -275,9 +284,13 @@ function VersionForm({ path, projectId, current, clips, document, onSaved }: {
     const from = readLocation()
     try {
       const saved = await request<SequenceRevision>(path + '/revisions', editSelection('POST', { ...body, requestId: lastRequest.current.id }))
+      onActivity('command', 'save-version', current)
       await onSaved()
       navigate(revisionLink(projectId, saved.revision.id), from)
-    } catch (reason) { setFailure((reason as Error).message) }
+    } catch (reason) {
+      if (isRefusal(reason)) onActivity('refusal', 'save-version', current)
+      setFailure((reason as Error).message)
+    }
     finally { setBusy(false) }
   }
 

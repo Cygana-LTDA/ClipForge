@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, SyntheticEvent } from 'react'
 import './ClipEditor.css'
 
-const API = 'http://127.0.0.1:5187/api'
+const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 type CaptionCue = { id: string; startSeconds: number; endSeconds: number; text: string }
 type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean' | 'custom'

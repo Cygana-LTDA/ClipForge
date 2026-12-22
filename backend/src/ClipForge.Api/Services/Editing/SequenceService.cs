@@ -47,7 +47,8 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         return ToRevision(await FindRevisionAsync(db, projectId, revisionId, ct));
     }
 
-    public async Task<SequenceRevision> SaveAsync(Guid projectId, SaveSequenceRequest request, CancellationToken ct)
+    public async Task<SequenceRevision> SaveAsync(Guid projectId, SaveSequenceRequest request, CancellationToken ct,
+        string client = EditorActivityService.ApiClient)
     {
         Validate(request);
         await using var db = await factory.CreateDbContextAsync(ct);
@@ -88,13 +89,13 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
 
         var segments = await ResolveSegmentsAsync(db, source, request.Segments, ct);
         var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments);
-        var result = await AppendAsync(db, sequence, request.RequestId, request.ExpectedCurrentRevisionId, document, ct);
+        var result = await AppendAsync(db, sequence, request.RequestId, request.ExpectedCurrentRevisionId, document, client, ct);
         await transaction.CommitAsync(ct);
         return result;
     }
 
     private async Task<SequenceRevision> AppendAsync(AppDbContext db, EditingSequence sequence, Guid requestId,
-        Guid? parent, SequenceDocument document, CancellationToken ct, string? assemblyHash = null, Guid? restored = null)
+        Guid? parent, SequenceDocument document, string client, CancellationToken ct, string? assemblyHash = null, Guid? restored = null)
     {
         var number = (await db.EditingSequenceRevisions.Where(r => r.SequenceId == sequence.Id)
             .MaxAsync(r => (int?)r.Number, ct) ?? 0) + 1;
@@ -102,7 +103,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         {
             Id = Guid.NewGuid(), SequenceId = sequence.Id, RequestId = requestId, AssemblyRequestHash = assemblyHash,
             ParentRevisionId = parent, RestoredFromRevisionId = restored, Number = number, Name = document.Name,
-            DocumentJson = JsonSerializer.Serialize(document, Json), CreatedAt = clock.GetUtcNow()
+            DocumentJson = JsonSerializer.Serialize(document, Json), CreatedAt = clock.GetUtcNow(), Client = client
         };
         db.EditingSequenceRevisions.Add(revision);
         sequence.CurrentRevisionId = revision.Id;

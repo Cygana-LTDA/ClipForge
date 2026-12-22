@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const API = 'http://127.0.0.1:5187/api'
+const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 type Proposal = {
   projectId: string; projectName: string; transcriptRevisionId?: string; eligible: boolean; reason: string; lastExternalBatchAt?: string

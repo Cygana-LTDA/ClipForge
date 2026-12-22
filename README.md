@@ -354,7 +354,9 @@ para compatibilidade histórica e não devem ser removidas de forma destrutiva.
 1. Pare a API antes de copiar ou restaurar o banco.
 2. Preserve o SQLite, o WAL e o SHM do mesmo conjunto, quando presentes, e os
    originais, transcrições e artefatos referenciados.
-3. Rode a versão nova sobre uma cópia isolada. Verifique a integridade do banco,
+3. A API copia e verifica o banco em `data\database\backups` antes de aplicar
+   migrations pendentes. A cópia cobre só o SQLite, não os artefatos.
+4. Rode a versão nova sobre uma cópia isolada. Verifique a integridade do banco,
    as revisões atuais, os projetos e as saídas existentes antes de usar a base real.
 
 Consulte a [arquitetura do ClipForge](docs/index.html) para componentes,

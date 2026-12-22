@@ -889,6 +889,10 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<string>("AssemblyRequestHash")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Client")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -925,6 +929,60 @@ namespace ClipForge.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("EditingSequenceRevisions");
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditorActivityEventRow", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AtUtcTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Command")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SessionId", "Sequence");
+
+                    b.ToTable("EditorActivityEvents", (string)null);
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditorActivitySessionRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProductionProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Surface")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductionProjectId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("EditorActivitySessions", (string)null);
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.EditorialQualityEvaluation", b =>
@@ -3421,6 +3479,28 @@ namespace ClipForge.Api.Data.Migrations
                         .HasForeignKey("SequenceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditorActivityEventRow", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.EditorActivitySessionRow", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.EditorActivitySessionRow", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.ProductionProject", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionProjectId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ClipForge.Api.Models.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.EditorialQualityEvaluation", b =>

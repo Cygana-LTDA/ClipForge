@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-const API = 'http://127.0.0.1:5187/api'
+const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 type AnalysisRun = {
   id: string; status: string; provider: string; model: string; contentType: string; effectiveContentType: string

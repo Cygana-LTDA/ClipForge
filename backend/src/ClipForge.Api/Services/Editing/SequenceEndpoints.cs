@@ -28,8 +28,8 @@ public static class SequenceEndpoints
             RunAsync(() => service.GetStateAsync(projectId, ct)));
         group.MapGet("/revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.GetRevisionAsync(projectId, revisionId, ct)));
-        group.MapPost("/revisions", (Guid projectId, SaveSequenceRequest input, SequenceService service, CancellationToken ct) =>
-            RunAsync(() => service.SaveAsync(projectId, input, ct)));
+        group.MapPost("/revisions", (Guid projectId, SaveSequenceRequest input, HttpRequest request, SequenceService service, CancellationToken ct) =>
+            RunAsync(() => service.SaveAsync(projectId, input, ct, EditorActivityService.ClientOf(request))));
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
@@ -76,8 +76,9 @@ public static class SequenceEndpoints
                 var basis = await service.GetRevisionAsync(projectId, request.ExpectedCurrentRevisionId, ct);
                 return Results.File(await reviews.RenderCaptionPreviewAsync(basis.Document, result.Document, selected, ct), "image/png");
             })).WithMetadata(new RequestSizeLimitAttribute(196_608));
-        group.MapPost("/operations/apply", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
-            RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct)))
+        group.MapPost("/operations/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, CancellationToken ct) =>
+            RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct,
+                EditorActivityService.ClientOf(request))))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
             SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>

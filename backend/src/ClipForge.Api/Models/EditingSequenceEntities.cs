@@ -20,6 +20,9 @@ public sealed class EditingSequenceRevision
     public string Name { get; set; } = "";
     public string DocumentJson { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary><c>editor</c> for the browser editor, <c>api</c> for an agent or script; null in revisions older than the field.</summary>
+    public string? Client { get; set; }
 }
 
 public sealed class SequenceReviewWork

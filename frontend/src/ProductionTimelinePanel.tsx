@@ -8,14 +8,22 @@ import type {
   TimelineCommand, TimelineDecision, TimelineDocument, TimelineJob, TimelineMode,
   TimelineOutput, TimelineRenderPlan, TimelineRevision, TimelineState, TimelineTemplate,
 } from './productionTimelineApi'
+import { timelineEdits, useActivityArea, useEditorActivity } from './editorActivity'
+import EditorActivityStatus from './EditorActivityStatus'
 import ProductionTimelineEditor from './ProductionTimelineEditor'
 import './ProductionMediaPanels.css'
 import './ProductionTimelinePanel.css'
 
 const labels = { preview: 'Prévia', final: 'Vídeo final' }
 const statuses = { queued: 'Na fila', running: 'Em execução', completed: 'Concluído', failed: 'Falhou', cancelled: 'Cancelado' }
+/** Name of the action in the activity record; a saved revision is recorded by its edits and only refused under this name. */
+function actionName(command: TimelineCommand) {
+  return command.kind === 'revision' ? 'save-revision' : command.kind === 'render' ? `render-${command.mode}`
+    : command.decision === 'approved' ? 'approve-output' : 'reject-output'
+}
 type ReviewTarget = { output: TimelineOutput; revision: TimelineRevision; decision: TimelineDecision }
-type Pending = { key: string; command: TimelineCommand }
+/** `activity` is fixed when the command is sent: by the time it is confirmed, the revision it changed is no longer the current one. */
+type Pending = { key: string; command: TimelineCommand; activity: { commands: string[]; revisionId?: string | null } }
 type Draft = TimelineTemplate & { baseRevisionId: string | null }
 const active = (job: TimelineJob) => job.status === 'queued' || job.status === 'running'
 
@@ -74,6 +82,8 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
   const [review, setReview] = useState<ReviewTarget>()
   const inFlight = useRef(false)
   const video = useRef<HTMLVideoElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  const record = useEditorActivity('timeline', projectId)
   const anyActive = state?.jobs.some(active) ?? false
 
   useEffect(() => {
@@ -113,18 +123,33 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
       setPending(item)
       try {
         const result = await applyTimelineCommand(projectId, item.command, item.key, retry)
+        for (const command of item.activity.commands) record('command', command, item.activity.revisionId)
         setState(result); setPending(undefined); setRenderPlan(undefined)
         if (item.command.kind === 'revision') { setDraft(undefined); setHistorical(undefined) }
         setNotice({ text: 'Operação confirmada no histórico da timeline.' })
         if (item.command.kind === 'revision' || item.command.kind === 'review') onChange?.()
       } catch (error) {
-        if (isDefinitiveMediaError(error)) { setPending(undefined); setRenderPlan(undefined); setRefresh(value => value + 1) }
+        if (isDefinitiveMediaError(error)) {
+          record('refusal', actionName(item.command), item.activity.revisionId)
+          setPending(undefined); setRenderPlan(undefined); setRefresh(value => value + 1)
+        }
         throw error
       }
     })
   }
 
-  function submit(command: TimelineCommand) { if (!pending) void apply({ key: crypto.randomUUID(), command }, false) }
+  function submit(command: TimelineCommand) {
+    if (!pending) void apply({ key: crypto.randomUUID(), command, activity: activityOf(command) }, false)
+  }
+
+  function activityOf(command: TimelineCommand): Pending['activity'] {
+    if (command.kind !== 'revision') return {
+      commands: [actionName(command)],
+      revisionId: command.kind === 'render' ? command.revisionId : state?.outputs.find(output => output.id === command.outputId)?.revisionId,
+    }
+    const base = state?.currentRevision?.id === command.expectedRevisionId ? state.currentRevision.document : undefined
+    return { commands: timelineEdits(base, command.document), revisionId: command.expectedRevisionId }
+  }
 
   function edit(document: TimelineDocument) {
     if (!selectedTemplate) return
@@ -141,6 +166,7 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
   const revision = historical ?? current
   const historyId = historical?.id ?? ''
   const selectedTemplate = draft ?? revision
+  useActivityArea(panel, 'timeline', projectId, revision?.id)
   const locked = disabled || busy || loading || !!loadError || !!pending
   const compatible = !!current && !!state?.canCreateRevision && state.blockers.length === 0
   const canRender = compatible && !historical && !draft
@@ -150,7 +176,7 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
   const canReview = canRender && selectedOutput?.mode === 'final' && !selectedOutput.review
   const staleDraft = !!draft && draft.baseRevisionId !== state?.currentRevisionId
 
-  return <section id="production-timeline" className="production-panel production-media-panel timeline-panel" aria-labelledby="production-timeline-heading">
+  return <section ref={panel} id="production-timeline" className="production-panel production-media-panel timeline-panel" aria-labelledby="production-timeline-heading">
     <div className="production-media-heading production-media-top">
       <h2 id="production-timeline-heading">Timeline narrativa</h2>
       <button type="button" className="production-button" disabled={loading || busy} onClick={() => setRefresh(value => value + 1)}>Atualizar timeline</button>
@@ -201,14 +227,18 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
       {draft && <div className="production-actions timeline-actions">
         <button type="button" className="production-button is-primary" disabled={locked || staleDraft || !canEdit}
           onClick={() => submit({ kind: 'revision', expectedRevisionId: draft.baseRevisionId, document: draft.document })}>Salvar revisão da timeline</button>
-        <button type="button" className="production-button" disabled={!!pending || busy} onClick={() => setDraft(undefined)}>Descartar rascunho</button>
+        <button type="button" className="production-button" disabled={!!pending || busy} onClick={() => { record('command', 'discard-draft', draft.baseRevisionId); setDraft(undefined) }}>Descartar rascunho</button>
         {staleDraft && <p role="alert">Outra revisão foi salva durante a edição. Descarte o rascunho para editar a revisão atual.</p>}
       </div>}
       {canRender && revision && <div className="production-media-group">
         <h3>Composição da revisão {revision.number}</h3>
         <div className="production-actions">{(['preview', 'final'] as TimelineMode[]).map(mode => <button type="button" className="production-button" key={mode}
           disabled={locked || displayedOutputs.some(output => output.mode === mode) || state.jobs.some(job => active(job) && job.mode === mode && job.revisionId === revision.id)}
-          onClick={() => void execute(async () => { setRenderPlan(undefined); setRenderPlan(await simulateTimelineJob(projectId, revision.id, mode)) })}>
+          onClick={() => void execute(async () => {
+            setRenderPlan(undefined)
+            try { setRenderPlan(await simulateTimelineJob(projectId, revision.id, mode)) }
+            catch (error) { if (isDefinitiveMediaError(error)) record('refusal', `render-${mode}`, revision.id); throw error }
+          })}>
           {mode === 'preview' ? 'Planejar prévia' : 'Planejar render final'}</button>)}</div>
         {renderPlan?.revisionId === revision.id && <div className="production-gate production-media-preview">
           <p>{labels[renderPlan.mode]} da revisão {revision.number} · {renderPlan.sceneCount} cenas · {timelineTime(renderPlan.durationFrames)}</p>
@@ -219,6 +249,7 @@ export default function ProductionTimelinePanel({ projectId, refreshKey, disable
       <RenderJobs jobs={state.jobs.filter(job => active(job) || job.revisionId === revision?.id)} disabled={locked} onCancel={id => void execute(async () => {
         await cancelTimelineJob(id); setState(await readTimeline(projectId)); setNotice({ text: 'Cancelamento solicitado. Confira o estado do job.' })
       })} />
+      <EditorActivityStatus surface="timeline" projectId={projectId} />
     </>}
     {review && <ReviewDialog target={review} onClose={() => setReview(undefined)} onConfirm={reason => {
       submit({ kind: 'review', outputId: review.output.id, decision: review.decision, reason }); setReview(undefined)

@@ -1,4 +1,4 @@
-export const API = 'http://127.0.0.1:5187/api'
+export const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(API + path, options)

@@ -1,10 +1,24 @@
-export const API = 'http://127.0.0.1:5187/api'
+export const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 export type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean' | 'custom'
 export type CaptionStyleOptions = { fontName?: string; textColor?: string; highlightColor?: string; fontSize?: number; position?: 'top' | 'center' | 'bottom' }
 export type Clip = { id: string; sequenceNumber: number; title: string; description: string; startSeconds: number; endSeconds: number; subtitlesEnabled: boolean; captionStyle: CaptionStyle; captionStyleOptions: CaptionStyleOptions; status: string; hasOutput: boolean; errorMessage?: string }
 export type Project = { id: string; name: string; originalFileName: string; durationSeconds: number; width: number; height: number; fps: number; videoCodec: string; audioCodec?: string; hasAudio: boolean; fileSizeBytes: number; hasTranscript: boolean; createdAt?: string; originalCreator?: string; sourceReference?: string; authorizationType?: string; authorizationNotes?: string; clips?: Clip[] }
 export type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; activityAt?: string }
+
+export class RequestError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** The API read the request and said no, as opposed to being offline, busy or broken. */
+export function isRefusal(error: unknown) {
+  return error instanceof RequestError && error.status >= 400 && error.status < 500 && ![408, 425, 429].includes(error.status)
+}
 
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await requestResponse(url, init)).json() as Promise<T>
@@ -14,7 +28,7 @@ export async function requestResponse(url: string, init?: RequestInit): Promise<
   const response = await fetch(`${API}${url}`, init)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(body.error || body.detail || `Falha na requisição (${response.status})`)
+    throw new RequestError(response.status, body.error || body.detail || `Falha na requisição (${response.status})`)
   }
   return response
 }

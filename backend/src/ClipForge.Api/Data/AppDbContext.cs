@@ -44,6 +44,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         TimelineModelConfiguration.Configure(model);
         PublicationModelConfiguration.Configure(model);
         VerticalAdModelConfiguration.Configure(model);
+        EditorActivityModelConfiguration.Configure(model);
         model.Entity<EditingSequence>().HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId)
             .OnDelete(DeleteBehavior.Cascade);
         model.Entity<EditingSequence>().HasIndex(s => s.ProjectId).IsUnique();
@@ -54,6 +55,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<EditingSequenceRevision>().HasIndex(r => new { r.SequenceId, r.Number }).IsUnique();
         model.Entity<EditingSequenceRevision>().HasIndex(r => new { r.SequenceId, r.RequestId }).IsUnique();
         model.Entity<EditingSequenceRevision>().Property(r => r.Name).HasMaxLength(120);
+        model.Entity<EditingSequenceRevision>().Property(r => r.Client).HasMaxLength(20);
         model.Entity<SequenceReviewWork>().HasKey(w => w.JobId);
         model.Entity<SequenceReviewWork>().HasOne(w => w.Job).WithOne().HasForeignKey<SequenceReviewWork>(w => w.JobId)
             .OnDelete(DeleteBehavior.Cascade);
