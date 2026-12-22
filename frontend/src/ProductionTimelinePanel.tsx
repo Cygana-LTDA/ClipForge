@@ -8,7 +8,8 @@ import type {
   TimelineCommand, TimelineDecision, TimelineDocument, TimelineJob, TimelineMode,
   TimelineOutput, TimelineRenderPlan, TimelineRevision, TimelineState, TimelineTemplate,
 } from './productionTimelineApi'
-import { timelineEdits, useActivityArea, useEditorActivity } from './editorActivity'
+import { useActivityArea, useEditorActivity } from './editorActivity'
+import { timelineEdits } from './timelineEdits'
 import EditorActivityStatus from './EditorActivityStatus'
 import ProductionTimelineEditor from './ProductionTimelineEditor'
 import './ProductionMediaPanels.css'

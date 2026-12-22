@@ -8,11 +8,11 @@ import type {
   JobStatus, MusicJobPlan, MusicJobRequest, PendingMusicJob, Track, TrackCatalog, VerticalAdDetail, VerticalAdMusicJob,
   VerticalAdMusicJobs, VerticalAdTake,
 } from './verticalAdsApi'
+import { baseName, suggestedAnchor, suggestedName } from './verticalAdMusic'
 
 const NAME_PATTERN = /^\d{3} - [^\\/:*?"<>|]*[^\\/:*?"<>|\s.]\.mp4$/i
 const NAME_LIMIT = 150
 const CUSTOM = '__custom'
-const baseName = (path: string) => path.split(/[\\/]/).pop() ?? ''
 
 type AnchorGroup = { take: string; options: { value: string; label: string }[] }
 
@@ -30,28 +30,6 @@ function anchorGroups(takes: VerticalAdTake[]): AnchorGroup[] {
     })
     return { take: take.id, options: [{ value: take.id, label: `${take.id} · início do trecho` }, ...words] }
   })
-}
-
-/**
- * The build refuses a mix whose track drop (`dropAt`, seconds into the track) is earlier than the anchor's time in the
- * delivered video (`drop_before_anchor`): the track starts at anchor − dropAt, so that must not be negative. The safest
- * take-start anchor is the latest take whose `out` still fits; returns '' when no take qualifies or times are unknown.
- */
-function suggestedAnchor(takes: VerticalAdTake[], dropAt: number | null | undefined) {
-  if (dropAt == null || !Number.isFinite(dropAt)) return ''
-  const fitting = takes.filter(take => take.out != null && take.out <= dropAt)
-  if (!fitting.length) return ''
-  return fitting.reduce((best, take) => (take.out ?? 0) > (best.out ?? 0) ? take : best).id
-}
-
-function suggestedName(ad: VerticalAdDetail, jobs: VerticalAdMusicJob[]) {
-  // Failed and cancelled jobs leave no file behind, so their numbers can be reused.
-  const kept = jobs.filter(job => job.status !== 'failed' && job.status !== 'cancelled')
-  const names = [ad.output.path, ...kept.flatMap(job => [job.outputName, job.outputPath])].filter((name): name is string => !!name).map(baseName)
-  const numbers = names.map(name => /^(\d{3}) - /.exec(name)?.[1]).filter((value): value is string => !!value).map(Number)
-  const next = String((numbers.length ? Math.max(...numbers) : 0) + 1).padStart(3, '0')
-  const title = /^\d{3} - (.+)\.mp4$/i.exec(baseName(ad.output.path ?? ''))?.[1] ?? ad.title.replace(/^\d{3} - /, '')
-  return `${next} - ${title}.mp4`
 }
 
 /** The API's `applicable` also checks that the note and the audio file exist; without it only the note is known. */

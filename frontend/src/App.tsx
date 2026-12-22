@@ -4,7 +4,7 @@ import './App.css'
 import DownloadBatchPanel from './DownloadBatchPanel'
 import ProjectLibrary from './ProjectLibrary'
 import { projectPath, workspacePaths } from './navigation'
-import { formatTime, request } from './projectMedia'
+import { API, formatTime, request } from './projectMedia'
 import type { Project } from './projectMedia'
 
 const LOCAL_AUTHORIZATION_TYPE = 'Uso próprio'
@@ -39,7 +39,7 @@ function App({ view }: { view: AppView }) {
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const loadProjects = useCallback(async () => {
     try { setProjects(await request<Project[]>('/projects')) }
-    catch { setError('Não foi possível conectar à API. Inicie o backend na porta 5187.') }
+    catch { setError(`Não foi possível conectar à API em ${API}. Confira se o backend está em execução.`) }
     finally { setProjectsLoading(false) }
   }, [])
 
