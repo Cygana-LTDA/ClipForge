@@ -1,0 +1,13 @@
+{
+  "about": "On/off fields of `captions` in edit.json, read by tests/test_caption_flags.py (adlib) and by VerticalAdEditCaptionFlagsTests.cs (Core): both readers accept and refuse the same values. `value` missing = field absent.",
+  "fields": ["fitSafe", "dropBackground", "joinShort"],
+  "cases": [
+    { "name": "absent", "valid": true, "on": false },
+    { "name": "false", "value": false, "valid": true, "on": false },
+    { "name": "true", "value": true, "valid": true, "on": true },
+    { "name": "text", "value": "true", "valid": false },
+    { "name": "number", "value": 1, "valid": false },
+    { "name": "null", "value": null, "valid": false },
+    { "name": "object", "value": {}, "valid": false }
+  ]
+}

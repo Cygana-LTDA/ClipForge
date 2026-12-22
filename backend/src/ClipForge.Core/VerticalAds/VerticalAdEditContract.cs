@@ -198,7 +198,8 @@ public sealed record VerticalAdEdit(
     VerticalAdCaptionStyle? CaptionStyle = null,
     string? Logo = null,
     bool ScenesFitSafe = false,
-    bool CaptionsDropBackground = false)
+    bool CaptionsDropBackground = false,
+    bool CaptionsJoinShort = false)
 {
     public VerticalAdSource SourceOf(VerticalAdTake take) => Sources.First(source => source.Id == take.Source);
 
@@ -387,6 +388,7 @@ public static class VerticalAdEditContract
 
         var captionsFitSafe = false;
         var captionsDropBackground = false;
+        var captionsJoinShort = false;
         VerticalAdCaptionStyle? captionStyle = null;
         if (reader.OptionalObject(root, "captions", "$.captions") is { } captions)
         {
@@ -407,6 +409,13 @@ public static class VerticalAdEditContract
             {
                 if (dropBackground.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsDropBackground = dropBackground.GetBoolean();
                 else reader.Error("invalid_type", "$.captions.dropBackground", "captions.dropBackground deve ser true ou false.");
+            }
+            // captions.joinShort (opt-in, 2026-12-21): the words stage never closes a group with a short connective nor
+            // leaves one alone (capgroups.py). Strictly true/false like adlib.
+            if (captions.TryGetProperty("joinShort", out var joinShort))
+            {
+                if (joinShort.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsJoinShort = joinShort.GetBoolean();
+                else reader.Error("invalid_type", "$.captions.joinShort", "captions.joinShort deve ser true ou false.");
             }
         }
         if (reader.OptionalArray(root, "glitch", "$.glitch") is { } glitches)
@@ -467,7 +476,7 @@ public static class VerticalAdEditContract
         if (reader.Errors.Count > 0 || title is null || brand is null || output is null || overlay is null) return null;
         return new(version, title, brand, language, hotwords, fps, frame, tonemap, grade, intro, lead, sources, takes, endCard,
             music, colors, overlay, cover, output, variant, endCardMode, destinations, gradeSettings, hooks, captionsFitSafe, captionStyle,
-            logo, scenesFitSafe, captionsDropBackground);
+            logo, scenesFitSafe, captionsDropBackground, captionsJoinShort);
     }
 
     /// <summary>
