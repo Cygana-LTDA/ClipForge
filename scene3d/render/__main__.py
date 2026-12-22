@@ -90,6 +90,8 @@ def cancel_on_signals() -> None:
 
 
 def main(argv=None) -> int:
+    from .queue import utf8_stdio
+    utf8_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["compare"]:
         ap = argparse.ArgumentParser(prog="python -m scene3d.render compare")

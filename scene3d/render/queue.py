@@ -59,6 +59,14 @@ def render_lock():
     return rl
 
 
+def utf8_stdio() -> None:
+    """UTF-8 on stdout and stderr whatever the pipe says (cp1252 on Windows): the same helper the
+    queue's own command line uses. First line of the `main` of a command that prints in Portuguese."""
+    render_lock()       # puts the Skill's scripts on the path
+    import jobqueue
+    jobqueue.utf8_stdio()
+
+
 @contextmanager
 def short_turn(description: str, kind: str, enabled: bool = True, declare: dict | None = None):
     if not enabled:
