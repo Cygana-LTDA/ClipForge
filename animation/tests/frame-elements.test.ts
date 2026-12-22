@@ -1,9 +1,10 @@
-// Elements that draw other layers (phase E): the wipe and the pulse. The pure
-// geometry of each one, and the hosting rules on the example documents. Pixels belong to the suite `reveal`.
+// Elements that draw other layers (phases E and D): the wipe, the pulse, the split screen and the window. The pure
+// geometry of each one, and the hosting rules on the example documents. Pixels belong to the suites `reveal` and `frames`.
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateManifestText } from '../scripts/build-manifest.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
+import { splitAt } from '../src/elements/layout/split-screen/logic.ts';
 import { bandFront, fullRadius, wipeProgress } from '../src/elements/motion/clip-wipe/logic.ts';
 import { pulseScale } from '../src/elements/motion/zoom-pulse/logic.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
@@ -37,6 +38,26 @@ describe('motion.zoom-pulse', () => {
   });
 });
 
+describe('layout.split-screen', () => {
+  const props = { axis: 'vertical', from: 1, to: 0.5, frames: 16, dividerWidth: 6, joinAt: 60 } as const;
+
+  test('the sides always fill the frame, on whole pixels', () => {
+    for (let frame = 0; frame < 90; frame++) {
+      const { first, second } = splitAt(frame, 10, props, CURVE);
+      assert.equal(first.width + second.width, 1080);
+      assert.ok(Number.isInteger(first.width) && second.x === first.width);
+    }
+  });
+
+  test('there is no line with one side only, nor after the sides join', () => {
+    assert.equal(splitAt(0, 10, props, CURVE).divider, null);
+    assert.equal(splitAt(40, 10, props, CURVE).divider?.height, 1920);
+    const joining = splitAt(63, 10, props, CURVE).divider!;
+    assert.ok(joining.height < 1920 && joining.y > 0);
+    assert.equal(splitAt(76, 10, props, CURVE).divider, null);
+  });
+});
+
 describe('layers drawn by another layer', () => {
   let manifest: AnimationManifest;
   let render: { renderFrame(composition: ResolvedComposition, frame: number): string };
@@ -54,8 +75,8 @@ describe('layers drawn by another layer', () => {
   const layerOf = (composition: ResolvedComposition, element: string) =>
     (composition.scenes as any[]).flatMap((scene) => scene.layers.map((layer: any) => ({ layer, start: scene.startFrame }))).find(({ layer }) => layer.element.id === element)!;
 
-  test('the example draws every scene, the same in any seek order', () => {
-    for (const name of ['reveal-demo.json']) {
+  test('the examples draw every scene, the same in any seek order', () => {
+    for (const name of ['reveal-demo.json', 'frames-demo.json']) {
       const composition = example(name);
       const frames = composition.scenes.flatMap((scene) => [scene.startFrame, scene.startFrame + 33, scene.endFrame - 1]);
       const forward = frames.map((frame) => render.renderFrame(composition, frame));
@@ -66,6 +87,8 @@ describe('layers drawn by another layer', () => {
   for (const [name, element, prop] of [
     ['reveal-demo.json', 'motion.clip-wipe', 'content'],
     ['reveal-demo.json', 'motion.zoom-pulse', 'content'],
+    ['frames-demo.json', 'ui.window-frame', 'content'],
+    ['frames-demo.json', 'layout.split-screen', 'second'],
   ] as const) {
     test(`${element}: the layer is drawn once, inside; an id out of the scene or its own fails the frame`, () => {
       const composition = structuredClone(example(name));

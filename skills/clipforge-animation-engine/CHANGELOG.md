@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.16.0 (2026-12-21, janela e tela dividida).** Novos `ui.window-frame` e `layout.split-screen`, que apontam outra camada da cena por id (`references/elements-frames.md`). Exemplo: `animation/examples/frames-demo.json`.
+
 - **0.15.0 (2026-12-21, revelação e pulso sobre outra camada).** Novos `motion.clip-wipe` e `motion.zoom-pulse`, que apontam outra camada da cena por id (`references/elements-frames.md`). Exemplo: `animation/examples/reveal-demo.json`.
 
 - **0.14.0 (2026-12-21, transições entre cenas).** Num documento v2, `transition` da cena aceita `fade`, `wipe`, `slide`, `push` e `zoom`, com `durationFrames`, `curve` e `direction` (`references/document-contract.md`, «Transição de entrada»). O corte seco continua o padrão, e a v1 não muda.

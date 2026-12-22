@@ -21,6 +21,7 @@
 //   transitions    examples/transitions-demo.json (every transition kind; video, Lottie and the same template on both sides)
 //   scene-title    examples/scene-title-demo.json (title on four surfaces of one brand)
 //   reveal         examples/reveal-demo.json (layer revealed by a circle and by a 45° band; pulse on a layer)
+//   frames         examples/frames-demo.json (window, browser and split screen around other layers)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -105,6 +106,7 @@ const SUITES: Record<string, Suite> = {
   transitions: { frames: [0, 100, 101, 106, 110, 111, 191, 197, 202, 249, 256, 262, 309, 317, 324, 399, 407, 414, 489, 497, 504, 534], hashes: 'transitions.hashes.json', doc: 'transitions-demo.json' },
   'scene-title': { frames: [0, 59, 60, 78, 100, 125, 190], hashes: 'scene-title.hashes.json', doc: 'scene-title-demo.json' },
   'reveal': { frames: [0, 29, 30, 33, 38, 45, 46, 104, 105, 112, 124, 150, 168, 170, 173, 178, 209], hashes: 'reveal.hashes.json', doc: 'reveal-demo.json' },
+  'frames': { frames: [0, 4, 9, 40, 84, 89, 90, 120, 150, 165, 180, 200, 230, 239], hashes: 'frames.hashes.json', doc: 'frames-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

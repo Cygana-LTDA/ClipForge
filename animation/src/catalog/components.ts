@@ -145,6 +145,10 @@ import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { ZoomPulse } from '../elements/motion/zoom-pulse/ZoomPulse.tsx';
+import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
+import { WindowFrame } from '../elements/ui/window-frame/WindowFrame.tsx';
+import { splitScreenEntry } from '../elements/layout/split-screen/manifest.ts';
+import { SplitScreen } from '../elements/layout/split-screen/SplitScreen.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -238,6 +242,8 @@ export const components: ComponentRegistry = {
     [sceneTitleEntry, SceneTitle],
     [clipWipeEntry, ClipWipe],
     [zoomPulseEntry, ZoomPulse],
+    [windowFrameEntry, WindowFrame],
+    [splitScreenEntry, SplitScreen],
     // scaffold:elements
   ]),
 };

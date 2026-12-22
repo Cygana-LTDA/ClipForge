@@ -8,6 +8,8 @@ continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-run
 |---|---|---|
 | `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
 | `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
+| `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
+| `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
 
 Regras que valem para todos:
 
@@ -36,3 +38,17 @@ A camada de `content` vai de 1 a `peak` (padrão 1,08) e volta a exatamente 1 em
 partir do ponto `x`, `y`. Um pulso por item de `at` ou de `cueWords`, até seis; dois pulsos próximos recomeçam, não
 se somam. É o golpe da Shiva Labs no ponto do defeito: um por ideia, nunca de enfeite. Deixe folga até a borda da
 área segura: no auge o texto fica 8% maior.
+
+## `ui.window-frame` v1
+
+Moldura no estilo dos cards da marca, que entra com o gesto. `content` aparece recortada dentro dela, abaixo da
+barra (`bar`: `title`, `browser` ou `none`). A camada continua nas coordenadas do quadro: centralize o conteúdo na
+janela, não na tela. As tintas dela são as da superfície da cena, não as do card: numa superfície em que as duas
+diferem, ponha um fundo próprio na camada. Duas janelas lado a lado levam `index` e `count`, como as partes de um grupo.
+
+## `layout.split-screen` v1
+
+`first` fica à esquerda (ou em cima) e `second` à direita (ou embaixo), cada uma recortada no lado dela e **sem
+mudar de lugar**: a mesma tela em dois estados fica alinhada. A divisa vai de `from` a `to` em `frames` quadros e, com
+`joinAt`, encolhe até sumir. O texto de cada lado tem de caber no lado dele durante todo o movimento; com duas frases
+largas, use `axis: "horizontal"`.

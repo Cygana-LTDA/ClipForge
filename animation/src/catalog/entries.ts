@@ -79,6 +79,8 @@ import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest
 import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
+import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
+import { splitScreenEntry } from '../elements/layout/split-screen/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -164,5 +166,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   sceneTitleEntry,
   clipWipeEntry,
   zoomPulseEntry,
+  windowFrameEntry,
+  splitScreenEntry,
   // scaffold:elements
 ];

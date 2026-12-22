@@ -1,0 +1,131 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "b277f7bd-e08b-4bc3-8d60-74416af24a98",
+      "name": "Janela",
+      "kind": "layers",
+      "timing": {"durationFrames": 90},
+      "layers": [
+        {
+          "id": "3add372f-e820-4deb-a404-84219f96ea42",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7b97751b-8900-4052-9792-1716b80e1933",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {"words": ["Chamado", "registrado"], "size": 96, "y": 860}
+        },
+        {
+          "id": "8beb0a1f-513c-4001-b3f9-6a923ab24eb5",
+          "element": {"id": "ui.window-frame", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {"content": "7b97751b-8900-4052-9792-1716b80e1933", "x": 160, "y": 560, "width": 760, "height": 520, "title": "Chamado", "exit": true}
+        }
+      ]
+    },
+    {
+      "id": "fa8b9598-1dd3-4841-a9bf-775a8a1d2a26",
+      "name": "Navegador",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "c24c50ba-486b-48e0-9289-b4e9e10513a2",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "97ba1f1d-b4f2-4470-883a-00379cf28161",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"words": ["Pequenos", "detalhes"], "size": 110, "y": 860}
+        },
+        {
+          "id": "dbe89330-b659-4156-81c6-afa6688d1720",
+          "element": {"id": "ui.window-frame", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "content": "97ba1f1d-b4f2-4470-883a-00379cf28161",
+            "x": 160,
+            "y": 520,
+            "width": 760,
+            "height": 640,
+            "bar": "browser",
+            "title": "lotussquad.com/pixel"
+          }
+        }
+      ]
+    },
+    {
+      "id": "9303ccc8-265d-4c72-84c5-56d7589b1403",
+      "name": "Antes e depois",
+      "kind": "layers",
+      "timing": {"durationFrames": 90},
+      "layers": [
+        {
+          "id": "d86eb068-2218-4283-97cf-aea2570e4318",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "8c8376c5-5cde-429d-91d9-6d19163447e8",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {"words": ["Site", "antigo"], "size": 130, "y": 480}
+        },
+        {
+          "id": "e696beb6-1624-413a-9234-998508127545",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {"words": ["Site", "novo"], "size": 130, "y": 1080}
+        },
+        {
+          "id": "735264e1-ca2c-4d40-917c-60e9d341f9b9",
+          "element": {"id": "layout.split-screen", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "first": "8c8376c5-5cde-429d-91d9-6d19163447e8",
+            "second": "e696beb6-1624-413a-9234-998508127545",
+            "from": 0.41,
+            "to": 0.36,
+            "startAt": 30,
+            "frames": 16,
+            "joinAt": 60,
+            "axis": "horizontal"
+          }
+        }
+      ]
+    }
+  ]
+}

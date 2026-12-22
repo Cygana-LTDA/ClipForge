@@ -17,6 +17,19 @@ export function useCardStyle(): { background: string; borderRadius: number; bord
   return { background: card.fill, borderRadius: radius, border: `${borderWidth}px solid ${card.borderColor}${alphaHex(card.borderAlpha)}` };
 }
 
+/** The three dots of the bar of a window. */
+export function WindowDots({ size, style, children }: { size: number; style?: CSSProperties; children?: ReactNode }) {
+  const { track } = useSurface();
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: Math.round(size * 0.78), boxSizing: 'border-box', ...style }}>
+      {[0, 1, 2].map((i) => (
+        <div key={i} style={{ width: size, height: size, borderRadius: size, background: track, flex: 'none' }} />
+      ))}
+      {children}
+    </div>
+  );
+}
+
 /**
  * Shows only `rect` of its children, which keep the coordinates of the frame. The crop is `overflow`
  * and not `clip-path` because the layout lint reads it: a text cut by the box is reported.
