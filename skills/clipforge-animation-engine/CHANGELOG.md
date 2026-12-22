@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.30.1 (2026-12-22, começo do estúdio de luz).** Em `scene.light-studio` o círculo atravessa a janela desde o quadro 0 e o rascunho se desenha à vista, com o cursor puxando a moldura da imagem. Passo novo: `drawAt` / `drawAtWord` (`references/elements-perspective.md`). A v1 mudou de desenho antes de qualquer peça usá-la.
+
 - **0.30.0 (2026-12-22, estúdio de luz da Cygana).** `scene.light-studio`: janela, celular e folha tracejados no escuro e prontos dentro de um círculo de luz; o cursor aperta o botão e um recado cola (`references/elements-perspective.md`). A base ganha a luz de borda dura (`pool`, `inTwoStates`). Exemplo: `animation/examples/light-studio-demo.json`.
 
 - **0.29.0 (2026-12-22, sala técnica da AtomX).** `scene.network-room`: o cabo sobe do rack com cotovelos de 45°, encaixa na tomada e acende até o ponto. A base ganha o palco de sala, com parede, piso e sólidos em qualquer direção (`references/elements-perspective.md`). Exemplo: `animation/examples/network-room-demo.json`.

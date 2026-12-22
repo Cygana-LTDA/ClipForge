@@ -8,7 +8,7 @@ import { project, scaleAt, type V3 } from '../src/elements/scene/perspective/cam
 import { rect, type Mark } from '../src/elements/scene/perspective/marks.ts';
 import { standing } from '../src/elements/scene/perspective/person.ts';
 import { inTwoStates, isLit, pool, within, type Lamp } from '../src/elements/scene/perspective/spotlight.ts';
-import { HANDSET, NOTE, SHEET, WINDOW } from '../src/elements/scene/objects/studio.ts';
+import { DRAG, HANDSET, NOTE, SHEET, WINDOW } from '../src/elements/scene/objects/studio.ts';
 import { cursorAt, FLOOR, lampAt, PERSON, PHONE_AT, SHEET_AT, studioBodies, studioFloor, VIEWS, WINDOW_AT } from '../src/elements/scene/light-studio/logic.ts';
 import { STUDIO_VIEWS } from '../src/elements/scene/light-studio/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
@@ -44,7 +44,7 @@ test('a face is lit when its four corners are, and then it has only the ready dr
   assert.throws(() => within(face, [{ kind: 'line', points: face, color: '#ffffff', width: 4 }]), /a luz não corta/);
 });
 
-const CUES = { ready: 81, phone: 109, click: 149, note: 233 };
+const CUES = { draw: 44, ready: 81, phone: 109, click: 149, note: 233 };
 const FRAMES = 261;
 const LABEL = { text: 'AJUSTE', size: 52 };
 const colors = { accent: cygana.colors.accent, note: cygana.colors.accentHi };
@@ -53,7 +53,7 @@ const FRONT = moved(WINDOW_AT, { x: 0, y: 0 }, WINDOW.d);
 const PHONE_FRONT = moved(PHONE_AT, { x: 0, y: 0 }, HANDSET.d);
 
 test('studio: no body goes through another in any frame, also with every step on the same word', () => {
-  const together = { ready: 0, phone: 0, click: 0, note: 0 };
+  const together = { draw: 0, ready: 0, phone: 0, click: 0, note: 0 };
   for (const cues of [CUES, together]) for (let frame = 0; frame < FRAMES; frame += 1) bodyOrder(bodiesAt(frame, cues), VIEWS.wide);
 });
 
@@ -62,7 +62,10 @@ test('studio: the light is on the window on frame 0 and moves in the first secon
   const circle = pool(at(0), FRONT);
   assert.ok(circle.every((p) => p.x > 0 && p.x < WINDOW.w && p.y < WINDOW.h));
   const middle = (points: readonly Pt[]) => points.reduce((sum, p) => sum + p.x, 0) / points.length;
-  assert.ok(middle(pool(at(30), FRONT)) - middle(circle) > 40);
+  // It goes to the other side of the window, and is back on the button before it opens.
+  assert.ok(middle(pool(at(12), FRONT)) - middle(circle) > 150);
+  assert.ok(middle(pool(at(CUES.draw - 8), FRONT)) > WINDOW.w * 0.65);
+  assert.ok(middle(pool(at(CUES.ready - 4), FRONT)) < WINDOW.w * 0.35);
   const [windowLit, phoneLit] = [(frame: number) => isLit(at(frame), FRONT, WINDOW.w, WINDOW.h), (frame: number) => isLit(at(frame), PHONE_FRONT, HANDSET.w, HANDSET.h)];
   assert.deepEqual([windowLit(CUES.ready - 4), windowLit(CUES.ready + 12)], [false, true]);
   assert.deepEqual([phoneLit(CUES.phone - 4), phoneLit(CUES.phone + 12)], [false, true]);
@@ -79,6 +82,16 @@ test('studio: the floor is dark until the light opens, and the cursor and the no
   const without = bodiesAt(240).filter(({ id }) => id !== 'cursor' && id !== 'recado');
   assert.equal(without.length, bodiesAt(240).length - 2);
   assert.deepEqual(floor(240), floor(240, without));
+});
+
+test('studio: the plan is drawn from its word until the light opens, and the cursor drags the picture', () => {
+  const lines = (frame: number, id = 'janela') => JSON.stringify(bodiesAt(frame).find((body) => body.id === id)).split('"line"').length - 1;
+  assert.equal(lines(CUES.draw), 0);
+  for (let frame = CUES.draw; frame < CUES.ready - 4; frame += 4) assert.ok(lines(frame + 4) >= lines(frame), `quadro ${frame}`);
+  assert.ok(lines(CUES.draw + 10) > 10 && lines(CUES.draw + 33) > lines(CUES.draw + 20));
+  assert.ok(lines(CUES.ready - 1, 'celular') > 20);
+  const { x, y, w, h } = WINDOW.image;
+  assert.deepEqual([cursorAt(CUES.draw, CUES), cursorAt(CUES.draw + DRAG, CUES)], [{ x, y }, { x: x + w, y: y + h }]);
 });
 
 test('studio: the note sticks on its word and the button answers the click', () => {

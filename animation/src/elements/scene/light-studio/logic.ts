@@ -3,7 +3,7 @@ import type { BrandMove } from '../../../brand/gesture.ts';
 import { cubicBezier, Easing } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import type { Pt } from '../../diagram/path.ts';
-import { browser, cursor, leaning, note, phone, sheet, SHEET, WINDOW, type ButtonState } from '../objects/studio.ts';
+import { browser, DRAG, cursor, leaning, note, phone, sheet, SHEET, WINDOW, type ButtonState } from '../objects/studio.ts';
 import { facing, lying, moved, shadowMarks, swung, type Body, type Light, type Plane } from '../perspective/body.ts';
 import type { Camera, V3 } from '../perspective/camera.ts';
 import { circle, rect, times } from '../perspective/marks.ts';
@@ -30,9 +30,9 @@ export const VIEWS: Record<(typeof STUDIO_VIEWS)[number], Camera> = {
 export const PERSON = { x: 150, y: 880, z: FLOOR, height: 280 } as const;
 
 const LAMP: V3 = [-300, 2400, 760];
-/** Where the light looks at and how open it is: a small circle on the window, the whole window, everything on the stage. */
+/** Where the light looks at and how open it is: a small circle that goes over the window and back, the whole window, everything on the stage. */
 const LIGHTS = {
-  small: { from: [-330, 0, 110], to: [-90, 0, 40], half: 3.4 },
+  small: { path: [[-360, 0, 150], [95, 0, 70], [-330, 0, -95]], half: 3.4 },
   window: { to: [-124, 0, 48], half: 13.7 },
   stage: { to: [-40, 200, -140], half: 30 },
 } as const;
@@ -43,6 +43,7 @@ export const ON_FLOOR: Light = [0.3, -0.6, -1];
 const ON_FACE: Light = [0.35, -1, -0.6];
 
 export interface StudioCues {
+  draw: number;
   ready: number;
   phone: number;
   click: number;
@@ -62,17 +63,21 @@ function openings({ motion }: Move, frame: number, cues: StudioCues) {
   return { opens: done(cues.ready), spreads: done(Math.max(cues.phone, cues.ready + motion.enterFrames)) };
 }
 
-/** The light on the screens. It is already on the window on frame 0 and crosses it slowly until it opens. */
+/** The light on the screens. It crosses the window from frame 0, comes back while the plan is drawn, and opens. */
 export function lampAt(move: Move, frame: number, cues: StudioCues): Lamp {
   const { small, window, stage } = LIGHTS;
   const { opens, spreads } = openings(move, frame, cues);
-  const walk = Easing.out(Easing.sine)(progress(frame, 0, Math.max(1, cues.ready + 4)));
-  const to = point(point(point(small.from, small.to, walk), window.to, opens), stage.to, spreads);
+  const turn = Math.max(1, Math.min(cues.draw - 8, cues.ready - EARLY - 1));
+  const goes = Easing.out(Easing.sine)(progress(frame, 0, turn));
+  const returns = Easing.inOut(Easing.sine)(progress(frame, turn, Math.max(1, cues.ready - turn)));
+  const small3 = point(point(small.path[0], small.path[1], goes), small.path[2], returns);
+  const to = point(point(small3, window.to, opens), stage.to, spreads);
   return { at: LAMP, to, half: small.half + (window.half - small.half) * opens + (stage.half - window.half) * spreads };
 }
 
 const PRESS = { go: 18, down: 3, hold: 5, up: 6 } as const;
 /** Where the cursor waits, what it presses, and what it looks for before the note, px of the window. */
+const START: Pt = { x: 250, y: 500 };
 const REST: Pt = { x: 640, y: 440 };
 const AIM: Pt = { x: WINDOW.button.x + 150, y: WINDOW.button.y + 34 };
 const BESIDE: Pt = { x: AIM.x + 74, y: AIM.y + 26 };
@@ -85,18 +90,22 @@ const FOLLOWS = 14;
 /** Frames before the note: the cursor leaves the button, gets to the picture, leaves it, and is out of the way. */
 const SEARCH = [46, 28, 21, LANDS + 1] as const;
 
-/** Tip of the cursor. It never stops: where it waits, it floats. */
-export function cursorAt(frame: number, { click, note: noteAt }: StudioCues): Pt {
+/** Tip of the cursor. It drags the frame of the picture open in the plan. It never stops: where it waits, it floats. */
+export function cursorAt(frame: number, { draw, click, note: noteAt }: StudioCues): Pt {
   const smooth = Easing.inOut(Easing.sine);
   const free = click + PRESS.hold + PRESS.up / 2;
-  const stops: [number, Pt][] = [[click - PRESS.go, REST], [click - PRESS.down, AIM], [free, AIM], [free + 16, BESIDE]];
+  const { x, y, w, h } = WINDOW.image;
+  const drags = draw + DRAG + 14 <= click - PRESS.go;
+  const drawing: [number, Pt][] = drags ? [[0, START], [draw, { x, y }], [draw + DRAG, { x: x + w, y: y + h }], [draw + DRAG + 14, REST]] : [];
+  const stops: [number, Pt][] = [...drawing, [click - PRESS.go, REST], [click - PRESS.down, AIM], [free, AIM], [free + 16, BESIDE]];
   // Without time to look for something, it stays by the button.
   if (noteAt - SEARCH[0] >= free + 16) stops.push(...SEARCH.map((before, i): [number, Pt] => [noteAt - before, [BESIDE, SEEK, SEEK, ASIDE][i]]));
   const next = stops.findIndex(([at]) => at > frame);
   const [from, to] = next === 0 ? [stops[0], stops[0]] : next < 0 ? [stops[stops.length - 1], stops[stops.length - 1]] : [stops[next - 1], stops[next]];
   const t = from === to ? 0 : smooth((frame - from[0]) / (to[0] - from[0]));
   const loose = 1 - smooth(progress(frame, click - PRESS.go, PRESS.go - PRESS.down)) + smooth(progress(frame, free, 16));
-  return { x: from[1].x + (to[1].x - from[1].x) * t, y: from[1].y + (to[1].y - from[1].y) * t + Math.sin(frame / 13) * 9 * loose };
+  const held = drags ? smooth(progress(frame, draw - 14, 14)) - smooth(progress(frame, draw + DRAG, 14)) : 0;
+  return { x: from[1].x + (to[1].x - from[1].x) * t, y: from[1].y + (to[1].y - from[1].y) * t + Math.sin(frame / 13) * 9 * loose * (1 - held) };
 }
 
 export function studioBodies(move: Move, frame: number, cues: StudioCues, label: { text: string; size: number }, colors: { accent: string; note: string }): Body[] {
@@ -110,7 +119,7 @@ export function studioBodies(move: Move, frame: number, cues: StudioCues, label:
   const far = 1 - cubicBezier(...move.motion.enterCurve)(progress(frame, cues.note - LANDS, LANDS + 1));
   const paper = frame <= cues.note - LANDS ? [] : [note(front, { x: STUCK.x - 110 * far, y: STUCK.y - 50 * far }, 1 + 260 * far, -5 - 14 * far, { ...label, prop: '/label' }, colors.note)];
   const light = { lamp: lampAt(move, frame, cues), light: ON_FACE };
-  return [...browser(WINDOW_AT, FLOOR, { ...light, over: [arrow, ...paper] }, state, colors.accent), arrow, ...paper, ...phone(PHONE_AT, FLOOR, light, frame >= released + FOLLOWS, colors.accent), sheet(SHEET_AT, light, colors.accent)];
+  return [...browser(WINDOW_AT, FLOOR, { ...light, over: [arrow, ...paper] }, frame - cues.draw, state, colors.accent), arrow, ...paper, ...phone(PHONE_AT, FLOOR, light, frame - cues.draw, frame >= released + FOLLOWS, colors.accent), sheet(SHEET_AT, light, colors.accent)];
 }
 
 const HALF = 2400;

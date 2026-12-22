@@ -33,7 +33,7 @@
           "startFrame": 0,
           "endFrame": 261,
           "z": 1,
-          "props": {"readyAtWord": 9, "phoneAtWord": 11, "clickAtWord": 13, "noteAtWord": 19}
+          "props": {"drawAtWord": 4, "readyAtWord": 9, "phoneAtWord": 11, "clickAtWord": 13, "noteAtWord": 19}
         },
         {
           "id": "5ec5fcbe-001c-459c-b922-3e7de14ecd82",

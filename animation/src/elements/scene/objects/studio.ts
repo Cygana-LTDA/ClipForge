@@ -3,6 +3,8 @@ import type { Pt } from '../../diagram/path.ts';
 import { box, disk, facing, join, lying, moved, on, prism, shadowMarks, swung, type Body, type Light, type Material, type Plane } from '../perspective/body.ts';
 import { dashed } from '../perspective/dashes.ts';
 import { circle, disc, rect, roundedRect, times, type Mark } from '../perspective/marks.ts';
+import { interpolate } from '../../../time/interpolate.ts';
+import { Easing } from '../../../time/easing.ts';
 import { mix } from '../perspective/solid.ts';
 import { inTwoStates, isLit, pool, type Lamp } from '../perspective/spotlight.ts';
 
@@ -60,25 +62,32 @@ const face = (plane: Plane, outline: readonly Pt[], { lamp, light, over = [] }: 
 export const WINDOW = { w: 860, h: 600, d: 74, r: 26, bar: 54, button: { x: 48, y: 352, w: 222, h: 72 }, image: { x: 452, y: 148, w: 364, h: 276 } } as const;
 const CARDS = { xs: [48, 312, 576], y: 462, w: 240, h: 102 } as const;
 
-/** The page as a plan: only dashes. */
-function plan(): Mark[] {
+/** Frames the cursor takes to drag the frame of the picture open. */
+export const DRAG = 20;
+/** Part of a drawing that is done `since` frames after the plan started: it begins at `at` and takes `frames`. */
+const drawn = (marks: readonly Mark[], since: number, at: number, frames = 9) => marks.slice(0, Math.round(marks.length * interpolate(since, [at, at + frames], [0, 1])));
+
+/** The page as a plan: only dashes, drawn from the top to the bottom. */
+function plan(since: number): Mark[] {
   const { w, bar, button, image } = WINDOW;
   const frame = (x: number, y: number, bw: number, h: number, r = 8) => dashed(roundedRect({ x, y, w: bw, h, r }), DASH, 4.5, 18, 13);
-  const across = (a: Pt, b: Pt): Mark => ({ kind: 'line', points: [a, b], color: '#4A4A4A', width: 4.5 });
+  const pulled = Easing.inOut(Easing.sine)(interpolate(since, [0, DRAG], [0, 1]));
+  const crossed = interpolate(since, [DRAG, DRAG + 7], [0, 1]);
+  const across = (a: Pt, b: Pt): Mark[] => (crossed > 0 ? [{ kind: 'line', points: [a, { x: a.x + (b.x - a.x) * crossed, y: a.y + (b.y - a.y) * crossed }], color: '#4A4A4A', width: 4.5 }] : []);
   const [l, t, r, b] = [image.x + 14, image.y + 14, image.x + image.w - 14, image.y + image.h - 14];
   return [
     rect(0, bar - 5, w, 5, '#5A5A5A'),
     ...[34, 66, 98].flatMap((x) => [disc(x, bar / 2, 10, DASH), disc(x, bar / 2, 5, OFF.front)]),
-    ...frame(48, 82, 150, 34),
-    ...frame(560, 84, 256, 30),
-    ...frame(48, 146, 340, 50),
-    ...frame(48, 208, 270, 50),
-    ...frame(48, 276, 316, 44),
-    ...frame(button.x, button.y, button.w, button.h - 6, 28),
-    ...frame(image.x, image.y, image.w, image.h),
-    across({ x: l, y: t }, { x: r, y: b }),
-    across({ x: r, y: t }, { x: l, y: b }),
-    ...CARDS.xs.flatMap((x) => frame(x, CARDS.y, CARDS.w, CARDS.h)),
+    ...drawn(frame(48, 82, 150, 34), since, 0),
+    ...drawn(frame(560, 84, 256, 30), since, 2),
+    ...drawn(frame(48, 146, 340, 50), since, 4),
+    ...drawn(frame(48, 208, 270, 50), since, 8),
+    ...drawn(frame(48, 276, 316, 44), since, 12),
+    ...drawn(frame(button.x, button.y, button.w, button.h - 6, 28), since, 16),
+    ...(pulled > 0.05 ? frame(image.x, image.y, image.w * pulled, image.h * pulled) : []),
+    ...across({ x: l, y: t }, { x: r, y: b }),
+    ...across({ x: r, y: t }, { x: l, y: b }),
+    ...CARDS.xs.flatMap((x, i) => drawn(frame(x, CARDS.y, CARDS.w, CARDS.h), since, 18 + i * 3)),
   ];
 }
 
@@ -129,23 +138,23 @@ function stand(id: string, plane: Plane, x: number, from: number, floor: number,
   return join(id, disk(lying([px, py, floor]), { x: 0, y: 0 }, wide, 14, STEEL), box(facing([px - 11, py - 11, pz]), { x: 0, y: 0, w: 22, h: pz - floor - 14 }, 22, STEEL));
 }
 
-/** Browser window on a stand: a plan in the dark, the ready page where the light is. */
-export function browser(plane: Plane, floor: number, light: Lit, state: ButtonState, accent: string): Body[] {
+/** Browser window on a stand: a plan in the dark, `since` frames after it started, and the ready page where the light is. */
+export function browser(plane: Plane, floor: number, light: Lit, since: number, state: ButtonState, accent: string): Body[] {
   const { w, h, d, r } = WINDOW;
   const front = moved(plane, { x: 0, y: 0 }, d);
   const lit = isLit(light.lamp, front, w, h);
   const outline = roundedRect({ x: 4, y: 4, w: w - 8, h: h - 8, r: r - 4 });
-  return [stand('pé da janela', plane, w / 2, h * 0.6, floor, 116), join('janela', box(plane, { x: 0, y: 0, w, h, r }, d, lit ? ON : OFF, { main: face(front, outline, light, lit, plan(), page(state, accent)) }))];
+  return [stand('pé da janela', plane, w / 2, h * 0.6, floor, 116), join('janela', box(plane, { x: 0, y: 0, w, h, r }, d, lit ? ON : OFF, { main: face(front, outline, light, lit, plan(since), page(state, accent)) }))];
 }
 
 export const HANDSET = { w: 172, h: 348, d: 24, r: 28, rim: 9 } as const;
 
-export function phone(plane: Plane, floor: number, light: Lit, done: boolean, accent: string): Body[] {
+export function phone(plane: Plane, floor: number, light: Lit, since: number, done: boolean, accent: string): Body[] {
   const { w, h, d, r, rim } = HANDSET;
   const front = moved(plane, { x: 0, y: 0 }, d);
   const lit = isLit(light.lamp, front, w, h);
   const frame = (x: number, y: number, bw: number, bh: number, br = 6) => dashed(roundedRect({ x, y, w: bw, h: bh, r: br }), DASH, 4, 12, 9);
-  const dark = [...frame(26, 52, w - 52, 100), ...frame(26, 172, w - 52, 38), ...frame(26, 226, w - 52, 38), ...frame(26, 286, w - 52, 34, 16)];
+  const dark = [frame(26, 52, w - 52, 100), frame(26, 172, w - 52, 38), frame(26, 226, w - 52, 38), frame(26, 286, w - 52, 34, 16)].flatMap((marks, i) => drawn(marks, since, 14 + i * 4));
   const ready: Mark[] = [
     rect(rim, rim, w - 2 * rim, h - 2 * rim, '#F3F3F3', r - rim),
     rect(w / 2 - 24, 18, 48, 12, INK, 6),

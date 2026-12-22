@@ -65,18 +65,19 @@ tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a e
 
 ## `scene.light-studio` (Cygana)
 
-Palco escuro, sem mesa, com uma janela e um celular em pé e uma folha de rascunho no chão. No escuro tudo é tracejado; dentro
-do círculo de luz a tela já está pronta. O círculo passeia pela janela desde o quadro 0, abre, chega ao celular e ao chão, o
-cursor aperta o botão e o recado cola. Exemplo: `animation/examples/light-studio-demo.json`.
+Palco escuro, sem mesa, com uma janela e um celular em pé e uma folha de rascunho no chão. O círculo de luz atravessa a
+janela vazia desde o quadro 0 e mostra a tela pronta dentro dele. O rascunho se desenha em tracejado, com o cursor puxando a
+moldura da imagem, a luz abre, chega ao celular e ao chão, o cursor aperta o botão e o recado cola. Exemplo: `animation/examples/light-studio-demo.json`.
 
 | Prop | O que faz |
 |---|---|
 | `label` | Texto do recado, até 10 letras. |
 | `cameraFrom`, `cameraTo` | `wide`, `near`, `left` ou `right`; `left` → `near` é o padrão. |
-| `readyAt`, `phoneAt`, `clickAt`, `noteAt` | Quadro de cada passo, nesta ordem. |
-| `readyAtWord`, `phoneAtWord`, `clickAtWord`, `noteAtWord` | O mesmo passo, na palavra da narração. |
+| `drawAt`, `readyAt`, `phoneAt`, `clickAt`, `noteAt` | Quadro de cada passo, nesta ordem. |
+| `drawAtWord`, `readyAtWord`, `phoneAtWord`, `clickAtWord`, `noteAtWord` | O mesmo passo, na palavra da narração. |
 
 - Ponha por baixo um `texture.brand-ground` com `surface: dark` e `pattern: none`.
+- O rascunho leva 35 quadros para se desenhar: dê isso entre `draw` e `ready`.
 - A janela fica toda pronta até 12 quadros depois de `ready`, e o celular até 12 depois de `phone`.
 - Com 70 quadros ou mais entre `click` e `note`, o cursor procura o que falta na imagem antes do recado.
 - O lugar do personagem é `PERSON`, em `light-studio/logic.ts`: no chão, à direita da folha, com espaço para os braços

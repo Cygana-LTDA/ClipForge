@@ -24,6 +24,7 @@ export function LightStudio({ props }: { props: LightStudioProps }) {
   const accent = useColor('accent');
   const face = useTitleFace();
   const cues = {
+    draw: useCue(props.drawAt, props.drawAtWord),
     ready: useCue(props.readyAt, props.readyAtWord),
     phone: useCue(props.phoneAt, props.phoneAtWord),
     click: useCue(props.clickAt, props.clickAtWord),
