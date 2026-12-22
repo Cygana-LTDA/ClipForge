@@ -1185,10 +1185,10 @@ def check_audio_gap(ed, work: Path, rv: Path, report: dict):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("edit")
-    ap.add_argument("--work", required=True)
-    ap.add_argument("--video")
-    ap.add_argument("--reference")
+    ap.add_argument("edit", help="edit.json of the video")
+    ap.add_argument("--work", required=True, help="work folder of the build; the results go to its review/ folder")
+    ap.add_argument("--video", help="MP4 to review (default: the delivery of this version)")
+    ap.add_argument("--reference", help="reference MP4 for review/compare.png; needs --compare")
     ap.add_argument("--compare", default="", help="pairs REF_T:OUR_T separated by commas")
     ap.add_argument("--no-transcribe", action="store_true", help="skip the Whisper voice check (tests, quick passes)")
     ap.add_argument("--summary", action="store_true", help="print only the compact QC table; full log in review/review.log")

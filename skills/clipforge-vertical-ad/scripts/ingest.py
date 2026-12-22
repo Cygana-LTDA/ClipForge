@@ -436,12 +436,13 @@ def summary(doc: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("input", nargs="?", help="zip from Drive or a folder of takes")
-    ap.add_argument("--work", required=True)
-    ap.add_argument("--hotwords", default="")
-    ap.add_argument("--language", default="pt")
-    ap.add_argument("--no-transcribe", action="store_true")
-    ap.add_argument("--no-sheets", action="store_true")
-    ap.add_argument("--lock-dir", default=None)
+    ap.add_argument("--work", required=True, help="work folder: ingest.json, sheets/ and the unpacked raws go there")
+    ap.add_argument("--hotwords", default="", help="brand and product terms that help Whisper, separated by spaces")
+    ap.add_argument("--language", default="pt", help="spoken language of the takes (default: %(default)s)")
+    ap.add_argument("--no-transcribe", action="store_true", help="only probe the takes and draw the sheets, without Whisper")
+    ap.add_argument("--no-sheets", action="store_true", help="skip the 6-frame sheet of each take")
+    ap.add_argument("--lock-dir", default=None,
+                    help="folder of the Whisper queue (default: the one whisper_lock.py uses)")
     ap.add_argument("--pitch-min-sep", type=float, default=PITCH_MIN_SEP,
                     help="minimum ratio between the pitch group medians for two voices (default 1.35)")
     ap.add_argument("--pitch-max-flips", type=float, default=PITCH_MAX_FLIPS,

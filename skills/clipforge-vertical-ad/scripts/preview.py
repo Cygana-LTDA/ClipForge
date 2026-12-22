@@ -381,8 +381,8 @@ def render_ui(html: Path, outdir: Path, fps: int, frames: list[int], rects: Path
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("edit")
-    ap.add_argument("--work", required=True)
+    ap.add_argument("edit", help="edit.json of the video")
+    ap.add_argument("--work", required=True, help="work folder of the build (words and overlay done; base is optional)")
     ap.add_argument("--frames", help="explicit frame numbers, e.g. 12,40,95")
     ap.add_argument("--sample", type=int, default=12, help="number of key frames when --frames is not given")
     ap.add_argument("--out", default="review/preview.png", help="relative to --work unless absolute")

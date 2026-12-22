@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.6 — `--help` completo e conferido (2026-12-21).** `build.py`, `preview.py`, `review.py` e `ingest.py` descrevem todos os argumentos no `--help`, e as references apontam para ele no lugar das listas de opções. `scripts/tests/test_script_help.py` lê o código dos scripts: argumento novo sem `help=` falha, e toda `--opção` citada ao lado de um script no `SKILL.md` ou nas references precisa existir nele. Nenhuma opção mudou.
+
 - **1.7.5 — declaração por etapa e fila mais legível (2026-12-19, decisão do usuário «Manter 2 e corrigir»: `cpuSlots` 2 no desktop e declarações corrigidas).**
   - `scripts/job-resources.json` passa ao contrato `clipforge.job-resources` v2: a linha `vertical-ad-render` ganha `stages` com o medido em cada etapa (`base` 81% de CPU, `frames` 15%, `compose` 85%), e cada turno do build pede a declaração da sua etapa (`scheduler.resolve_need`, gêmeo em C#). A linha sobe para 1.643 MiB de RAM, o `frames` medido no piloto em 19/12. A v1 continua lida.
   - `scheduler.py`: `declare` (RAM e VRAM do próprio trabalho, usado pelo Blender do Cenário 3D pela sala), `--status --json` só em ASCII, `CLIPFORGE_JOB_LABEL` para dizer de quem é cada trabalho, e o `history.jsonl` grava o motivo da espera (`waitReason`, `waitReasons`) e a declaração (`need`) de cada início (`references/fila-da-maquina.md`).

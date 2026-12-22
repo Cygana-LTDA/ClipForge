@@ -2845,12 +2845,17 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("edit")
-    ap.add_argument("--work", required=True)
-    ap.add_argument("--stages", default=",".join(STAGES))
-    ap.add_argument("--workers", type=int, default=2)
-    ap.add_argument("--overwrite", action="store_true")
+    ap = argparse.ArgumentParser(description="Build a vertical ad (base, audio, UI and delivery) from its edit.json.")
+    ap.add_argument("edit", help="edit.json of the video (clipforge.vertical-ad-edit v1 or v2)")
+    ap.add_argument("--work", required=True,
+                    help="work folder of this video, e.g. artifacts/vertical-ad/<slug>; reuse it to rebuild only what changed")
+    ap.add_argument("--stages", default=",".join(STAGES),
+                    help="stages to run, comma-separated (default: %(default)s); words may load Whisper: "
+                         "run it through whisper_lock.py")
+    ap.add_argument("--workers", type=int, default=2,
+                    help="browser pages that render the UI frames in parallel (default: %(default)s)")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="replace an existing delivery; without it the build refuses (deliveries get new names)")
     ap.add_argument("--output", help="delivered MP4; overrides edit.json output")
     ap.add_argument("--cover-output", help="cover PNG; overrides edit.json cover.output")
     ap.add_argument("--hook", help="versions to build: main and/or hook ids, comma-separated (default: main + every hook)")

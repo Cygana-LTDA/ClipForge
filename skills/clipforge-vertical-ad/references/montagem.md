@@ -1,6 +1,6 @@
 # Passo 6: `edit.json` e `timeline.js`
 
-Detalhe do passo 6 do [SKILL.md](../SKILL.md#fluxo): brutos e v2, trechos, coreografia, variante e ganchos, cor e som, pessoa recortada (`layout_test.py`), prévia de cor (`color_preview.py`) e cenas de interface. Os campos estão em [edit-json.md](edit-json.md).
+Detalhe do passo 6 do [SKILL.md](../SKILL.md#fluxo): brutos e v2, trechos, coreografia, variante e ganchos, cor e som, pessoa recortada (`layout_test.py`), prévia de cor (`color_preview.py`) e cenas de interface. Os campos estão em [edit-json.md](edit-json.md); as opções dos scripts, no `--help` de cada um.
 
 **`edit.json` e `timeline.js`.** Copie `examples/irisac-003/` e ajuste:
 - **brutos:** com mais de um bruto, use a v2 (`sources` + `source` por trecho, tempos de cada bruto; não concatene) e, se o apresentador muda de lado entre brutos, `frame` por trecho. Em v2 cada bruto é normalizado para 1080 px de largura no fps de saída antes do `frame` (um 4K60 usa a mesma escala de um 1080p). Para converter um edit v1: `scripts/migrate_edit.py IN.json OUT.json`. Detalhes em [edit-json.md](edit-json.md);
