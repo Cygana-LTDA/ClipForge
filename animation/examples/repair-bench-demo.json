@@ -1,0 +1,57 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "shiva-labs",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000011",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000011",
+      "transcriptContentHash": "a3dbc4afef9b9528a95699f26cd1b9208591bae7b07be32668671eced6e32164"
+    }
+  },
+  "scenes": [
+    {
+      "id": "692590e0-d3f2-471f-a891-4cc869348ea5",
+      "name": "Bancada de reparo",
+      "kind": "layers",
+      "timing": {"durationFrames": 255},
+      "layers": [
+        {
+          "id": "086b06ec-f8da-4b0a-98bc-14c2db6df516",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 0,
+          "props": {"surface": "light", "pattern": "none"}
+        },
+        {
+          "id": "dc7bd2f1-c413-49cc-9f24-b940588c76a6",
+          "element": {"id": "scene.repair-bench", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 1,
+          "props": {"nameAtWord": 4, "seatAtWord": 6, "screwAtWord": 12, "plugAtWord": 15, "spinAtWord": 18}
+        },
+        {
+          "id": "cb98d955-5268-45e6-96da-dec1c403cfd8",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 2,
+          "props": {"text": "Você sabe o nome [[dessa peça?]]", "size": 94}
+        },
+        {
+          "id": "7d5a376e-c5fe-4a61-a78a-76e9574e11cf",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 3,
+          "props": {"mode": "pill", "tone": "solution"}
+        }
+      ]
+    }
+  ]
+}

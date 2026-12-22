@@ -27,6 +27,24 @@ HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquiv
   cabo até o HD e depois mostra a tela, dos arquivos até abrir. O teclado e o mouse saem e a câmera gira menos. Exemplo:
   `animation/examples/support-desk-person-demo.json`, com a legenda à direita do rosto (`x` 712, `y` 1262, `size` 48).
 
+## `scene.repair-bench` (Shiva Labs)
+
+Notebook aberto visto do alto e em diagonal. O cooler já sai no quadro 0, a etiqueta com o nome cai, ele volta ao lugar, a
+chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadros depois, o calor sai pelas aletas. Exemplo:
+`animation/examples/repair-bench-demo.json`.
+
+| Prop | O que faz |
+|---|---|
+| `label` | Nome na etiqueta vermelha, até 10 letras. |
+| `cameraFrom`, `cameraTo` | `wide`, `low`, `top` ou `close`; `low` → `top` é o padrão. |
+| `nameAt`, `seatAt`, `screwAt`, `plugAt`, `spinAt` | Quadro de cada passo, nesta ordem. |
+| `nameAtWord`, `seatAtWord`, `screwAtWord`, `plugAtWord`, `spinAtWord` | O mesmo passo, na palavra da narração. |
+
+- Ponha por baixo um `texture.brand-ground` com `surface: light` e `pattern: none`.
+- A chave chega ao primeiro parafuso na palavra e leva 34 quadros nos três; dê uns 45 até o passo seguinte.
+- Título de até duas linhas, com tamanho 94 ou menor: abaixo de y 476 já é cena.
+- O lugar do personagem é `PERSON`, em `repair-bench/logic.ts`: à esquerda, na frente do notebook. A v1 ainda não o recebe.
+
 ## Montar outra cena
 
 O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z para cima a partir do tampo.
@@ -42,6 +60,9 @@ O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z 
 | `slab`, `cylinder` | Prisma de cantos redondos e cilindro. Um objeto (`Solid`) é uma lista deles, com posição, altura `z` e giro. |
 | `Tones` | Cor de cima, lado claro, médio e escuro do material, e o filete de luz `edge`. A luz vem do fundo, à esquerda. |
 | `top`, `front`, `right` | Desenho numa face, em px da face: `rect`, `disc`, `line`, `{ kind: 'text' }` e `{ kind: 'raised' }` (teclas, portas). |
+| `well` (`relief.ts`) | Furo no tampo de um sólido, com fundo em um ou mais níveis: pás do cooler, bandeja. O fundo se desloca com a câmera. |
+| `dashed` (`dashes.ts`) | Contorno tracejado numa face, um traço por linha: o lugar de uma peça que saiu. |
+| `withShadows` (`relief.ts`) | Sombra de um sólido em cima de outro. Sem ela, o que paira sobre um objeto só faz sombra na mesa. |
 | `project`, `scaleAt` | Onde um ponto cai no quadro e com que tamanho. |
 
 O palco faz sozinho o chão, a mesa, as emendas, a sombra dura e a ordem de quem cobre quem.

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.28.0 (2026-12-22, bancada da Shiva Labs).** Nova cena em perspectiva, `scene.repair-bench`: o cooler de um notebook aberto sai, recebe o nome, volta, é parafusado, gira e solta o calor (`references/elements-perspective.md`). A base ganha o furo com fundo (`well`), a sombra de um sólido sobre outro (`withShadows`) e o tracejado (`dashed`). Exemplo: `animation/examples/repair-bench-demo.json`.
+
 - **0.27.0 (2026-12-22, personagem na mesa).** `character.client`: a turma de oito clientes, com boca, mão e estado seguindo as palavras da narração (`references/elements-characters.md`). `scene.support-desk` v2 recebe um personagem de pé na mesa, e a base das cenas em perspectiva ganha o lugar dele: ordem com os objetos, sombra da silhueta e mão que alcança (`references/elements-perspective.md`). Toda peça com o pinguim leva o crédito do autor. O exemplo da mesa passa para `text.caption` v3.
 
 - **0.26.0 (2026-12-22, render de cenas em perspectiva).** Peça com mais de uma cena que declara `constraints.perspective` é cortada em um trecho por cena, cada um num navegador novo, para o render duplo repetir na GPU (`plan.cuts`, `references/renderer-cli.md`). Sem o campo, plano e entrada do renderer não mudam.

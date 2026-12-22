@@ -88,6 +88,7 @@ import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
 import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
 import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts';
 import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
+import { repairBenchEntry } from '../elements/scene/repair-bench/manifest.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { supportDeskEntry, supportDeskEntryV2 } from '../elements/scene/support-desk/manifest.ts';
 import { clientEntry } from '../elements/character/client/manifest.ts';
@@ -186,6 +187,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   timelineScrollEntry,
   acronymRevealEntry,
   titlePopEntry,
+  repairBenchEntry,
   particlesEntry,
   supportDeskEntry,
   supportDeskEntryV2,

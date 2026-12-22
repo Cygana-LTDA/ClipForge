@@ -26,6 +26,7 @@
 //   caption-window examples/caption-window-demo.json (text.caption v2 in a window, on two surfaces)
 //   acronym        examples/acronym-demo.json (acronym that opens into its words)
 //   title-pop      examples/title-pop-demo.json (line that pops with the spring, in a balloon and bare)
+//   repair-bench   examples/repair-bench-demo.json (the repair bench in perspective, with a synthetic narration)
 //   particles      examples/particles-demo.json (dust from a point, cleared)
 //   support-desk   examples/support-desk-demo.json (the support desk in perspective, with a synthetic narration)
 //   support-desk-person examples/support-desk-person-demo.json (a client on the support desk: its place, shadow and hand)
@@ -120,6 +121,7 @@ const SUITES: Record<string, Suite> = {
   'caption-window': { frames: [0, 3, 20, 44, 60, 100, 101, 120, 150, 200, 249], hashes: 'caption-window.hashes.json', doc: 'caption-window-demo.json' },
   'acronym': { frames: [0, 29, 32, 38, 50, 52, 60, 80, 109], hashes: 'acronym.hashes.json', doc: 'acronym-demo.json' },
   'title-pop': { frames: [0, 4, 5, 8, 12, 30, 50, 52, 56, 80], hashes: 'title-pop.hashes.json', doc: 'title-pop-demo.json' },
+  'repair-bench': { frames: [0, 4, 9, 25, 28, 61, 64, 68, 104, 108, 113, 118, 146, 157, 199, 215, 230, 246, 254], hashes: 'repair-bench.hashes.json', doc: 'repair-bench-demo.json' },
   'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
   'support-desk': { frames: [0, 6, 12, 58, 62, 107, 112, 124, 126, 147, 168, 169, 200, 261], hashes: 'support-desk.hashes.json', doc: 'support-desk-demo.json' },
   'support-desk-person': { frames: [0, 25, 62, 85, 108, 112, 140, 166, 185, 215, 261], hashes: 'support-desk-person.hashes.json', doc: 'support-desk-person-demo.json' },

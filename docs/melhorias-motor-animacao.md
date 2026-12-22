@@ -105,7 +105,7 @@ testes.
 | Ordem | Marca | Objetos da primeira cena | O que falta na base | Tamanho |
 |---|---|---|---|---|
 | feita | Pixel | HD, plugue, notebook, teclado, mouse, caneca, bloco, caneta | nada | 194 de objetos, 134 de cena (medido) |
-| 1 | Shiva Labs | cooler com pás que giram, bateria, memória, base do notebook aberta, chave de fenda, bandeja, manta | nada; a manta é uma placa fina | 280 de objetos, 150 de cena |
+| feita | Shiva Labs | cooler com pás que giram, bateria, memória, base do notebook aberta, chave de fenda no suporte, bandeja, manta, etiqueta, calor | nada; o furo com fundo, a sombra de um sólido sobre outro e o tracejado (`relief.ts`, `dashes.ts`) servem às outras | 143 na base, 375 de objetos, 217 de cena (medido) |
 | 2 | AtomX | rack, patch panel, switch, organizador, plugue, tomada, etiqueta | cabo grosso com cotovelo de 45° que acende até o ponto; parede no lugar da mesa | 80 na base, 220 de objetos, 160 de cena |
 | 3 | Cygana | janela e celular em dois estados (tracejado e pronto), folha de rascunho, recado, cursor | círculo de luz de borda dura no chão, que muda a cor do que está dentro; palco sem mesa | 90 na base, 160 de objetos, 150 de cena |
 | 4 | IRISAC | balcão em curva, balão em pé, campainha, placa, senha, relógio | sólido em pé (contorno de frente, com espessura para trás) e contorno côncavo, para a curva do balcão | 130 na base, 180 de objetos, 160 de cena |
