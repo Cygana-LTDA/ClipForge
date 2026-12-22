@@ -40,7 +40,7 @@ _ROOM_REQUIRED = {"id", "kit", "size"}
 _PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot"}
 _LIGHT = {"id", "preset", "at"}
 _EVENT = {"at", "do", "target", "duration"}
-_CAST = {"slot", "take", "mode", "mark", "height"}
+_CAST = {"slot", "take", "mode", "mark", "height", "contactShadow"}
 
 ID_RE = re.compile(R.ID_PATTERN)
 SLOT_RE = re.compile(R.SLOT_PATTERN)
@@ -718,6 +718,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
         if mark and size and not inside_room(mark, size):
             iss.error("room.position_out_of_bounds", cp + "/mark", f"{mark} fica fora da sala {size}")
         c.number(person, "height", cp, *R.PERSON_HEIGHT_RANGE_M)
+        _check_contact(c, person, cp)
 
     if len(iss.errors) > n_before or frames is None:
         return None
@@ -726,6 +727,26 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
         return None
     return ResolvedRoom(index=i, id=rid, take=take, start_frame=0, frames=frames, events=events,
                         assets=assets, budget=budget, data=room)
+
+
+def _check_contact(c: _Checker, person: dict, cp: str) -> None:
+    """`contactShadow`: true, false or {strength, direction}. The same rule as the ad's
+    contact_shadow.settings, which draws it (a test compares them): this package imports no numpy."""
+    value = person.get("contactShadow")
+    if "contactShadow" not in person or isinstance(value, bool):
+        pass
+    elif isinstance(value, dict):
+        p = cp + "/contactShadow"
+        c.fields(value, {"strength", "direction"}, set(), p)
+        c.number(value, "strength", p, 0, 1)
+        way = value.get("direction", [0, 0])
+        if not (isinstance(way, list) and len(way) == 2 and all(_is_num(v) and -1 <= v <= 1 for v in way)):
+            c.iss.error("value.invalid", p + "/direction", "precisa ser [x, y], de -1 a 1 (direita e para a câmera)")
+    else:
+        c.iss.error("type.invalid", cp + "/contactShadow", "precisa ser true, false ou {strength, direction}")
+    if value not in (None, False) and person.get("mode") == "card":
+        c.iss.error("cast.contact_needs_layer", cp + "/contactShadow",
+                    "a sombra de contato é da pessoa em camada; no cartão a sombra já é da sala")
 
 
 def room_budget(library: Library, kit: str, assets: list[str], prop_assets: list[str],

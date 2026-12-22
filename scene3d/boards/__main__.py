@@ -75,6 +75,8 @@ def text_chart(argv: list[str]) -> int:
 
 
 def main(argv=None) -> int:
+    from scene3d.render.queue import utf8_stdio
+    utf8_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["text-chart"]:
         return text_chart(argv[1:])
@@ -128,6 +130,8 @@ def main(argv=None) -> int:
                   + ", ".join(f"quadros {a}-{b} (+{px} px)" for a, b, px in cf["runs"]))
         if t.get("captionContrast") and t["captionContrast"]["issue"]:
             print(f"aviso {rid}: fundo da legenda {t['captionContrast']['issue']} ({json.dumps(t['captionContrast']['stats'])})")
+        for flag in (t.get("feetShadow") or {}).get("flags", []):
+            print(f"aviso {rid}: pés × sombra: {flag}")
         for flag in (t.get("matteEdge") or {}).get("flags", []):
             print(f"aviso {rid}: recorte: {flag}")
         if t.get("personMissing"):

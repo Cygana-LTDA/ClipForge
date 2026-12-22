@@ -78,14 +78,19 @@ def in_output(f: Footage, m: Measure) -> tuple[float, float, float]:
     return f.y + m.top * sy, f.y + m.feet * sy, f.x + m.center * sx
 
 
+def planned(camera: dict, cf: CastFootage) -> dict | None:
+    """The figure N0 projects on her mark, or None with a moving camera, which has no single framing."""
+    try:
+        return placement.figure(camera, cf.mark, cf.height or R.TYPICAL_PERSON_HEIGHT_M)
+    except ValueError:
+        return None
+
+
 def feet_expected(camera: dict, cf: CastFootage) -> bool:
     """True when the planned framing shows her feet: then the bottom edge of the recording cutting the
     body is a mistake (checks/matte.py `full_body`), not the waist-up framing it is otherwise."""
-    try:
-        fig = placement.figure(camera, cf.mark, cf.height or R.TYPICAL_PERSON_HEIGHT_M)
-    except ValueError:                                    # a moving camera has no single framing
-        return False
-    return fig["cutAtMetres"] is None
+    fig = planned(camera, cf)
+    return fig is not None and fig["cutAtMetres"] is None
 
 
 def body_height(camera: dict, cf: CastFootage) -> float | None:
@@ -98,10 +103,8 @@ def body_height(camera: dict, cf: CastFootage) -> float | None:
             return feet - top
     except FitError:
         pass
-    try:
-        return placement.figure(camera, cf.mark, cf.height or R.TYPICAL_PERSON_HEIGHT_M)["pixelHeight"]
-    except ValueError:
-        return None
+    fig = planned(camera, cf)
+    return fig["pixelHeight"] if fig else None
 
 
 def fit(camera: dict, mark, height: float | None, m: Measure, scale: float | None = None) -> dict:

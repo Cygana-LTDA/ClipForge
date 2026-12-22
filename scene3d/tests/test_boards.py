@@ -60,10 +60,10 @@ def test_clean_video_has_the_person_over_every_frame(tmp_path):
     pha = encode(tmp_path / "pha.mp4", [alpha] * n, "gray")
     f = Footage(take="R1", layer=0, fgr=fgr, pha=pha, base=0, pad=0, lead=0, frames=n, size=(1080, 1920),
                 shown=(1080, 1920), x=0, y=0, alpha=None, origin="folder")
-    scene = SimpleNamespace(fps=30, rooms=[SimpleNamespace(id="a", start_frame=0, end_frame=6),
+    scene = SimpleNamespace(fps=30, rooms=[SimpleNamespace(id="a", start_frame=0, end_frame=6, data={"cast": [{"slot": "leon"}]}),
                                            SimpleNamespace(id="b", start_frame=6, end_frame=n)])
     manifest = {"mp4": str(room), "frames": n, "profile": {"width": 108, "height": 192, "range": [0, n]}}
-    out = person_video(scene, manifest, {"a": SimpleNamespace(footage=f)}, tmp_path / "pessoa-N6.mp4", chunk=4)
+    out = person_video(scene, manifest, {"a": SimpleNamespace(footage=f, room="a", slot="leon", mode="layer")}, tmp_path / "pessoa-N6.mp4", chunk=4)
     assert out.name == "pessoa-N6-composicao-aproximada.mp4" and not list(tmp_path.glob(".*"))
     got = media.decode_range(out, 0, n, (108, 192))
     assert all(g[100, 55].mean() > 190 for g in got[:6]) and all(g[100, 55].mean() < 80 for g in got[6:])

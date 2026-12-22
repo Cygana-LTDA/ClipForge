@@ -125,7 +125,8 @@ def _with_library(context):
 
 
 def _input(doc: Path, take_hash: str) -> dict:
-    return {"edit": {"path": str((FIXTURES / "edit" / "edit.json").resolve())},
+    doc.write_text(json.dumps({"rooms": [{"id": "rack", "cast": [{"slot": "leon"}]}]}), encoding="utf-8")
+    return {"document": {"path": str(doc)}, "edit": {"path": str((FIXTURES / "edit" / "edit.json").resolve())},
             "rooms": [{"id": "rack", "take": "R1", "takeHash": take_hash}]}
 
 

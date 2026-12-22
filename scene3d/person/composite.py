@@ -2,14 +2,15 @@
 
 Used by the boards, the card test and the checks. It reproduces the geometry of the ad's plate
 (build.LayerPlan: the matte frame scaled to `shown`, placed at (x, y), the `alpha` levels, alpha
-over in straight alpha) but NOT the ad's grade, vignette and punch-in: a board made here says
+over in straight alpha, and the contact shadow of `cast[].contactShadow` under her, from the same
+contact_shadow.py) but NOT the ad's grade, vignette and punch-in: a board made here says
 «composição aproximada»; the ad's own build (N6) is the reference.
 """
 from __future__ import annotations
 
 import numpy as np
 
-from . import media
+from . import adlink, media
 from .footage import Footage
 
 
@@ -68,9 +69,56 @@ def output_alpha(f: Footage, ks: list[int], out_size: tuple[int, int]) -> dict[i
     return out
 
 
-def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None) -> np.ndarray:
+def contact_of(scene, cf) -> dict | None:
+    """The contact shadow settings of one cast entry (footage.CastFootage): None when the document does
+    not ask for it, or in card mode, where the person is an object of the room and casts the real one."""
+    if cf.mode != "layer":
+        return None
+    room = next(r for r in scene.rooms if r.id == cf.room)
+    entry = next(p for p in room.data["cast"] if p["slot"] == cf.slot)
+    return adlink.contact_shadow().settings(entry.get("contactShadow"))
+
+
+def visible_floor(f: Footage, out_h: int) -> int:
+    """First row below the visible part of the recording, on a frame `out_h` tall."""
+    return min(out_h, int(round((f.y + f.shown[1]) * out_h / 1920.0)))
+
+
+def _grow(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """Bilinear enlargement of a soft (h, w) mask to `size` (H, W)."""
+    for axis, n in enumerate(size):
+        m = a.shape[axis]
+        at = np.clip((np.arange(n) + 0.5) * m / n - 0.5, 0, m - 1)
+        lo = np.floor(at).astype(int)
+        t = (at - lo).astype(np.float32)
+        t = t[:, None] if axis == 0 else t[None, :]
+        a = np.take(a, lo, axis) * (1 - t) + np.take(a, np.minimum(lo + 1, m - 1), axis) * t
+    return a
+
+
+def with_contact(base: np.ndarray, alpha: np.ndarray, x: int, y: int, contact: dict) -> np.ndarray:
+    """The room frame darkened under the feet of the layer whose `alpha` goes at (x, y). Computed on a
+    frame about 360 px wide, like the ad's plate (build.CONTACT_SHADOW_SCALE): the drawing is soft and
+    follows the person's height, not the pixels."""
+    H, W = base.shape[:2]
+    full = np.zeros((H, W), np.float32)
+    h, w = alpha.shape
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    if x0 >= x1 or y0 >= y1:
+        return base
+    full[y0:y1, x0:x1] = alpha[y0 - y:y1 - y, x0 - x:x1 - x]
+    s = max(1, W // 360)
+    small = full[:H // s * s, :W // s * s].reshape(H // s, s, W // s, s).mean(axis=(1, 3))
+    dark = adlink.contact_shadow().shadow(small, **contact, floor=round(y1 / s))
+    if not dark.any():
+        return base
+    return np.clip(base.astype(np.float32) * (1 - _grow(dark, (H, W)))[..., None] + 0.5, 0, 255).astype(np.uint8)
+
+
+def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, contact: dict | None = None) -> np.ndarray:
+    """`contact`: contact_of() of the person, None = no contact shadow."""
     W = base.shape[1]
     frames = frames if frames is not None else person_frames(f, [k], W)
     rgb, a = frames[k]
     x, y, _, _ = scaled_rect(f, W)
-    return over(base, rgb, a, x, y)
+    return over(with_contact(base, a, x, y, contact) if contact else base, rgb, a, x, y)

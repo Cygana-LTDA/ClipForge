@@ -101,9 +101,12 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
     ed = adlib.load_edit(str(out / "edit.json"))
     k = next(t for t in ed.takes if t.id == TAKE)
     shared, meta = build.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
-    media_cache.write_entry_json(shared, {**meta, "words": ww})
+    # without a transcript the times were spaced from the text: the mark keeps them out of an approval and
+    # of the ad's delivery, in the shared cache (the build reads it) and in words.json
+    mark = {} if heard else {"synthetic": True}
+    media_cache.write_entry_json(shared, {**meta, **mark, "words": ww})
     al = adlib.align_text(ww, adlib.parse_marked_text(k.text))
-    words = {TAKE: [[w["text"], round(k.out + w["start"], 4), round(k.out + w["end"], 4)] for w in al]}
+    words = {**mark, TAKE: [[w["text"], round(k.out + w["start"], 4), round(k.out + w["end"], 4)] for w in al]}
     (out / "words.json").write_text(json.dumps(words, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     info = {"scene": str(out / "scene.json") if with_scene else None, "edit": str(out / "edit.json"),
             "words": str(out / "words.json"),
@@ -138,7 +141,8 @@ def ladder(info: dict, out: Path, levels=("N1", "N3", "N4"), n6: bool = True, ad
         t0 = time.monotonic()
         env = {**os.environ, "CLIPFORGE_VA_CACHE_DIR": info["vaCache"]}
         run = subprocess.run([sys.executable, str(adlink.SCRIPTS / "build.py"), info["edit"], "--work",
-                              str(out / "anuncio" / "work"), "--no-whisper", "--overwrite"], env=env, cwd=str(ROOT),
+                              str(out / "anuncio" / "work"), "--no-whisper", "--overwrite",
+                              *([] if info["heard"] else ["--allow-synthetic-words"])], env=env, cwd=str(ROOT),
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
         times["anuncio"] = round(time.monotonic() - t0, 1)
         (out / "anuncio").mkdir(parents=True, exist_ok=True)

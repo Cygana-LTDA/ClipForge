@@ -1,0 +1,12 @@
+{
+ "document": "cast-contact-shadow-card.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "cast.contact_needs_layer",
+   "/rooms/0/cast/0/contactShadow"
+  ]
+ ]
+}

@@ -100,7 +100,8 @@ def card_test(document: Path, profile: str, out: Path, *, words: Path | None = N
         layer = media.read_image(Path(fl["file"]))
         card = media.read_image(Path(fc["file"]))
         if cf is not None and cf.footage is not None:
-            layer = composite.composite(layer, cf.footage, fr - room.start_frame)
+            layer = composite.composite(layer, cf.footage, fr - room.start_frame,
+                                        contact=composite.contact_of(scene, cf))
         t = (scene.scene_start_frame + fr) / scene.fps
         when = f"{t:.2f}".replace(".", ",")
         tiles.append((draw.resize(layer, draw.TILE_W, draw.TILE_H), [f"camada · quadro {fr} · {when} s", "pessoa em 2D por cima"]))

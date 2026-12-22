@@ -1,0 +1,12 @@
+{
+ "document": "cast-contact-shadow-type.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "type.invalid",
+   "/rooms/0/cast/0/contactShadow"
+  ]
+ ]
+}

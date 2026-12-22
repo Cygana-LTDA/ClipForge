@@ -3,6 +3,7 @@ synthetic words and the pilot over a real file. Videos are small ones made here;
 import json
 import shutil
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,10 +14,10 @@ from scene3d.person import fit, pilot, placement, recording
 from scene3d.person.__main__ import main as person_main
 from scene3d.person.footage import CastFootage, Footage, cast_footage, materials_by_room
 from scene3d.validate.document import validate_file
-from scene3d.validate.edit import load_edit, load_words, synthetic_words
+from scene3d.validate.edit import load_edit, load_words, synthetic_words, text_words
 
 from .conftest import FIXTURES
-from .person_piece import make_piece as moving_piece
+from .person_piece import make_piece as moving_piece, still_recording
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg no PATH")
 CAM = {"rig": "static", "height": 1.35, "focal": 26, "distance": 1.1}
@@ -195,3 +196,30 @@ def test_the_n5_piece_has_the_matte_and_the_shadow_plane(tmp_path):
     assert people[0].footage is not None and people[0].notes == []
     material = by_room["rack"][0]
     assert len(material["pha"]) == 64 and len(material["plane"]) == 4 and material["shown"] == [1080, 1920]
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("heard", [False, True])
+def test_the_pilot_marks_the_words_nobody_spoke(tmp_path, monkeypatch, heard):
+    """Evenly spaced times carry `synthetic: true` in words.json and in the ad's word cache, so an
+    approval and a delivery refuse them; the words of a transcript carry nothing."""
+    monkeypatch.setenv("CLIPFORGE_VA_CACHE_DIR", str(tmp_path / "va-cache"))
+    transcript = None
+    if heard:
+        transcript = tmp_path / "transcript.json"
+        transcript.write_text(json.dumps({"words": [{"text": w, "startSeconds": i * 0.3, "endSeconds": i * 0.3 + 0.2}
+                                                    for i, w in enumerate(("um", "dois", "três"))]}), encoding="utf-8")
+
+    def recorded(out, camera, mark, height, seconds, text, audio=None, words=None):
+        still_recording(out, camera, mark, height)
+        tokens = [w[0] for w in words] if words else text_words(text)
+        (out / "whisper.json").write_text(json.dumps([{"text": w, "start": i * 0.2, "end": i * 0.2 + 0.1}
+                                                      for i, w in enumerate(tokens)]), encoding="utf-8")
+        return {"raw": str(out / "raw.mp4"), "takeStart": 0.0, "takeEnd": 4.0}
+    monkeypatch.setattr(pilot.synthetic, "make_recording", recorded)
+    info = pilot.prepare(tmp_path / "peca", transcript=transcript, log=lambda m: None)
+    words = Path(info["words"])
+    assert synthetic_words(words) is not heard
+    assert load_words(words, load_edit(Path(info["edit"])))["R1"]
+    [entry] = [p for p in Path(info["vaCache"]).rglob("*.json") if "words" in json.loads(p.read_text(encoding="utf-8"))]
+    assert json.loads(entry.read_text(encoding="utf-8")).get("synthetic", False) is not heard

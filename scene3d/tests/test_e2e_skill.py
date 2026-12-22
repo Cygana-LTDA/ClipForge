@@ -42,6 +42,7 @@ def _py(*args, env=None) -> subprocess.CompletedProcess:
 
 def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
     from scene3d.person import pilot
+    from scene3d.validate.edit import synthetic_words
     # CLIPFORGE_SCENE3D_F5_OUT: another folder, so two agents never run this test over the same outputs
     out = Path(os.environ.get("CLIPFORGE_SCENE3D_F5_OUT")
                or Path(os.environ["USERPROFILE"]) / ".cache" / "clipforge" / "scene3d-f5" / "e2e")
@@ -51,6 +52,8 @@ def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
     info = pilot.prepare(out, with_scene=False)
     # the Skill writes its own document (cena/scene.json): no unused copy of the pilot's scene next to the edit
     assert info["scene"] is None and not (out / "scene.json").exists()
+    # nobody spoke: the marked times stay out of an approval and of the ad's delivery
+    assert synthetic_words(Path(info["words"]))
     env = {**os.environ, "CLIPFORGE_VA_CACHE_DIR": info["vaCache"]}
     monkeypatch.setenv("CLIPFORGE_VA_CACHE_DIR", info["vaCache"])
     edit, words, scene = out / "edit.json", out / "words.json", out / "cena" / "scene.json"
@@ -78,7 +81,8 @@ def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
     # edit.json: the room as a scene3d source, then the ad's build renders it (N6)
     _py("-m", "scene3d.author", "attach", "--document", str(scene), "--edit", str(edit), "--profile", "N6")
     work = out / "anuncio" / "work"
-    first = _py(str(BUILD), str(edit), "--work", str(work), "--no-whisper", "--overwrite", env=env)
+    first = _py(str(BUILD), str(edit), "--work", str(work), "--no-whisper", "--allow-synthetic-words",
+                "--overwrite", env=env)
     log = first.stdout + first.stderr
     assert "scene3d: " in log and "source SALA: sala ->" in log
     mp4 = Path(json.loads(edit.read_text(encoding="utf-8"))["output"])
@@ -91,6 +95,7 @@ def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
 
     # a second build: the Cenário 3D cache answers, the room video is the same file
     stamp = ed.sources["SALA"].path.stat().st_mtime_ns
-    second = _py(str(BUILD), str(edit), "--work", str(work), "--no-whisper", "--overwrite", "--stages", "base", env=env)
+    second = _py(str(BUILD), str(edit), "--work", str(work), "--no-whisper", "--allow-synthetic-words",
+                 "--overwrite", "--stages", "base", env=env)
     assert "tudo do cache" in second.stdout + second.stderr
     assert ed.sources["SALA"].path.stat().st_mtime_ns == stamp

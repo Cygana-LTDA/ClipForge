@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from scene3d.checks import caption as cap_check
+from scene3d.checks import feet as feet_check
 from scene3d.checks import image as img_check
 from scene3d.checks import matte as matte_check
 from scene3d.checks import motion as motion_check
@@ -135,6 +136,9 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
             body = fit.body_height(scene.data["camera"], cf)
             entry["captionFace"] = cap_check.caption_face(alphas, band, 360 / 1080, body) if band else None
             entry["heads"] = {k: cap_check.head_neck(a, 360 / 1080, body) for k, a in alphas.items()}
+            entry["contact"] = composite.contact_of(scene, cf)
+            entry["feetShadow"] = feet_check.feet_shadow(alphas, fit.planned(scene.data["camera"], cf), cf.height,
+                                                         entry["contact"], composite.visible_floor(f, 640))
             entry["matteEdge"] = matte_check.edge_report(f, full_body=fit.feet_expected(scene.data["camera"], cf))
         elif cf is not None:
             entry["personMissing"] = cf.reason
@@ -147,7 +151,7 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         cf = people.get(room.id)
         img = base
         if cf is not None and cf.footage is not None:
-            img = composite.composite(base, cf.footage, k)
+            img = composite.composite(base, cf.footage, k, contact=take_checks[room.id]["contact"])
         composed[fr] = img
         media.write_png(tiles_dir / f"f{fr:06d}.png", img)
     # per-frame checks and the labelled tiles
@@ -204,7 +208,7 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
                             "estimated": sum(h["estimated"] for h in cf_["hits"]),
                             "detector": [{"frame": h["frame"], **(h["detector"] or {"over": None})}
                                          for h in cf_["hits"] if "detector" in h]} if cf_ else None,
-            "matteEdge": tc.get("matteEdge")}
+            "feetShadow": tc.get("feetShadow"), "matteEdge": tc.get("matteEdge")}
     # video levels: flashes and static stretches over the whole MP4, and the MP4 with the guides
     if spec["select"] == "range":
         mp4 = Path(manifest["mp4"])
@@ -244,13 +248,14 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
         for room in scene.rooms:
             a, b = max(first, room.start_frame), min(first + n, room.end_frame)
             cf = people.get(room.id)
+            contact = composite.contact_of(scene, cf) if cf is not None else None
             for s in range(a, b, chunk):
                 e = min(b, s + chunk)
                 base = media.decode_range(Path(manifest["mp4"]), s - first, e - s, (W, H))
                 ks = [f - room.start_frame for f in range(s, e)]
                 layer = composite.person_frames(cf.footage, ks, W) if cf is not None and cf.footage is not None else None
                 for k, img in zip(ks, base):
-                    enc.stdin.write((composite.composite(img, cf.footage, k, layer) if layer else img).tobytes())
+                    enc.stdin.write((composite.composite(img, cf.footage, k, layer, contact) if layer else img).tobytes())
         _, err = enc.communicate()
     except BaseException:
         enc.kill()

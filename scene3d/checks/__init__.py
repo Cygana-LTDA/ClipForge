@@ -9,6 +9,8 @@ gate), ported from the animation engine's lint and from the vertical ad:
 - caption.py  caption background contrast (capcontrast.py's rule and numbers) and caption × face
               by the PERSON'S ALPHA in every frame of the take: never by skin colour, which wood and
               amber light already passed for in 3D;
+- feet.py     feet × shadow: how far the soles are, frame by frame, from where the room's shadow starts,
+              and the stretches where the contact shadow finds no feet;
 - matte.py    the cut-out's edge measured on pha.mp4 at full resolution, even when the preview is
               small (soft edge width, frame-to-frame jitter, touching the phone frame's border,
               semi-transparent parts inside the silhouette: pitfall 25 of the ad).

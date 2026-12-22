@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 (2026-12-21)
+
+- `cast[].contactShadow` no documento (opcional; o `new` não liga): validação igual à do anúncio, sombra
+  nas pranchas e checagem «pés × sombra» (`docs/index.html#cenario-3d-sombra-contato`).
+- O piloto sem narração marca as palavras com `synthetic: true` e monta o anúncio com
+  `--allow-synthetic-words`.
+
 ## 1.8.0 (2026-12-21)
 
 - Salas-base com variantes (`scene3d/rooms`, `clipforge.scene3d-room` v1): `author rooms`,

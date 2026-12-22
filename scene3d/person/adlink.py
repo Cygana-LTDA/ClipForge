@@ -43,6 +43,12 @@ def media_cache():
     return m
 
 
+def contact_shadow():
+    scripts_on_path()
+    import contact_shadow as m
+    return m
+
+
 def capface():
     scripts_on_path()
     import capface as m
