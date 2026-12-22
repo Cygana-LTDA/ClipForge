@@ -113,4 +113,5 @@ quadros depois e `site` 10 quadros depois, com o gesto. Não há prop de cor, op
 
 `npm run render:example -- examples/gesture-demo.json --out <arquivo.mp4> --brand <marca>` (em
 `animation/`) renderiza os três retângulos cinza na marca pedida, pela fila da máquina, em rascunho.
-Qualquer exemplo serve no lugar de `gesture-demo.json`.
+Qualquer exemplo serve no lugar de `gesture-demo.json`. `--hashes <arquivo.json>` guarda o hash de cada quadro: dois
+renders iguais provam que o elemento se repete na GPU.

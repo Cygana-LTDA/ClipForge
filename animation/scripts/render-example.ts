@@ -1,10 +1,11 @@
 // Renders an example document to MP4 through the real renderer and the machine queue, without the API.
 //
-//   npm run render:example -- examples/<name>.json --out <file.mp4> [--brand <id>] [--software]
+//   npm run render:example -- examples/<name>.json --out <file.mp4> [--brand <id>] [--software] [--hashes <file.json>]
 //
 // For looking at a new element or gesture, not for deliveries: profile `draft` (720 x 1280, JPEG capture), no audio,
 // no delivery gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
-// (docs/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand.
+// (docs/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand. `--hashes` keeps the hash of
+// every captured frame: two renders of a document with the same file prove that its frames repeat.
 //
 // The render takes a turn of the machine scheduler (docs/index.html#fila-recursos, kind `animation-render`) through
 // the Python module that owns the protocol. CLIPFORGE_PYTHON chooses the interpreter.
@@ -27,9 +28,9 @@ sys.exit(code)
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const option = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const target = args.find((arg, index) => !arg.startsWith('--') && !['--out', '--brand'].includes(args[index - 1]));
+  const target = args.find((arg, index) => !arg.startsWith('--') && !['--out', '--brand', '--hashes'].includes(args[index - 1]));
   const out = option('--out');
-  if (!target || !out) throw new ExampleError('uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--software]');
+  if (!target || !out) throw new ExampleError('uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--software] [--hashes <arquivo.json>]');
   const outPath = resolve(process.cwd(), out);
   // Deliveries and reviews never overwrite: a new render gets a new name.
   if (existsSync(outPath)) throw new ExampleError(`já existe: ${outPath}`);
@@ -63,7 +64,11 @@ async function main(): Promise<number> {
     }
     mkdirSync(dirname(outPath), { recursive: true });
     copyFileSync(finalPath, outPath);
-    console.log(`${composition.durationFrames} quadros em ${outPath}`);
+    const hashes = option('--hashes');
+    if (hashes) copyFileSync(input.output.frameHashesPath, resolve(process.cwd(), hashes));
+    const result = run.stdout.split('\n').filter((line) => line.includes('"elapsedMs"')).map((line) => JSON.parse(line))[0];
+    const seconds = result ? ` em ${(result.elapsedMs / 1000).toFixed(1)} s (sem a espera da fila)` : '';
+    console.log(`${composition.durationFrames} quadros${seconds}: ${outPath}`);
     return 0;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
