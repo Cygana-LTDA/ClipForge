@@ -2,7 +2,7 @@
 
 ## Referência e duração
 
-- **Referência:** `C:\Users\user\Downloads\Exemplo\ADS 01 - PARE DE PERDER CLIENTES - 9x16.mp4`, com 19,6 s.
+- **Referência:** `ADS 01 - PARE DE PERDER CLIENTES - 9x16.mp4` (arquivo do usuário, fora do repositório), com 19,6 s.
 - **Duração:** mire em 18–25 s. Corte qualquer tempo morto em vez de esticar até o tempo do roteiro.
 
 ## Estrutura

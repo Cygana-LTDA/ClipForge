@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.11.1 — referência de estilo sem caminho de máquina (21/12/2026).**
+
 - **1.11.0 — sombra de contato por pé e sombra da sala que segue os pés (21/12/2026).**
   - `contact_shadow.py` (desenho v2): a sombra segue o contorno de cada sola, na altura de cada pé; o pé de trás deixa de ficar sem sombra. Só muda placa com `contactShadow` ligado.
   - Com o campo ligado, a sombra que vem da sala também segue os pés (`scene3d/person/stance.py`), então ligar ou desligar refaz a sala.
