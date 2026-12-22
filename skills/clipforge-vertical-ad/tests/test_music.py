@@ -16,8 +16,9 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "music.py"
 MUSICGEN = Path(__file__).resolve().parents[1] / "scripts" / "musicgen.py"
 
-pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
-                                reason="ffmpeg/ffprobe not on PATH")
+pytestmark = [pytest.mark.render,
+              pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+                                 reason="ffmpeg/ffprobe not on PATH")]
 
 BPM = 128.0
 BEAT = 60 / BPM

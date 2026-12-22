@@ -168,6 +168,7 @@ def words_workspace(tmp_path, caps, **captions):
 WIDE = ["Na", "Pixel,", "a", "rede", "fica", "organizada,", "etiquetada", "e", "monitorada"]
 
 
+@pytest.mark.render
 @real_page
 @pytest.mark.parametrize("timeline", ["ok", "missing", "broken"])
 def test_the_words_stage_warns_about_a_caption_that_leaves_the_frame(tmp_path, timeline):

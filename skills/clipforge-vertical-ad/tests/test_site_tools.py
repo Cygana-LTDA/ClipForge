@@ -109,6 +109,7 @@ def test_map_measures_the_still_page_with_header_and_targets(tmp_path):
 
 # ------------------------------------------------------------------ scroll: video + scroll.json
 
+@pytest.mark.render
 def test_scroll_writes_the_video_and_the_scroll_json(tmp_path):
     _skip_without_browser()
     page = _page_copy(tmp_path)
@@ -134,11 +135,12 @@ def test_scroll_writes_the_video_and_the_scroll_json(tmp_path):
     assert "rolagens: 1 gravada(s), 0 inalterada(s)" in r.stdout
 
 
+@pytest.mark.render
 def test_scroll_redoes_only_what_changed(tmp_path):
     _skip_without_browser()
     page = _page_copy(tmp_path)
-    a = _spec(tmp_path, page, "a", overwrite=True)
-    b = _spec(tmp_path, page, "b", overwrite=True, scroll=[{"t": 0, "y": 300}])
+    a = _spec(tmp_path, page, "a", overwrite=True, fps=2)
+    b = _spec(tmp_path, page, "b", overwrite=True, fps=2, scroll=[{"t": 0, "y": 300}])
     _site("scroll", a, b)
     stamp = {n: (tmp_path / f"{n}.mp4").stat().st_mtime_ns for n in "ab"}
     # nothing changed: both kept
@@ -157,10 +159,11 @@ def test_scroll_redoes_only_what_changed(tmp_path):
     assert "rolagens: 2 gravada(s), 0 inalterada(s)" in r.stdout
 
 
+@pytest.mark.render
 def test_scroll_refuses_to_replace_a_changed_video_without_overwrite(tmp_path):
     _skip_without_browser()
     page = _page_copy(tmp_path)
-    a = _spec(tmp_path, page)
+    a = _spec(tmp_path, page, fps=2)
     _site("scroll", a)
     a.write_text(a.read_text(encoding="utf-8").replace('"duration": 1.0', '"duration": 0.8'), encoding="utf-8")
     r = _site("scroll", a, check=False)

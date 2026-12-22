@@ -22,6 +22,7 @@ def _browser():
 
 
 pytestmark = [
+    pytest.mark.render,
     pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH"),
     pytest.mark.skipif(not (SKILL / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing"),
     pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found"),

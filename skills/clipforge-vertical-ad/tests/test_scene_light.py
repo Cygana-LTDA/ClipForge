@@ -9,6 +9,8 @@ import build
 import scene_light
 from test_contact_shadow import _solid, needs_ffmpeg, plate, room_edit
 
+pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
+
 DARK = [[10, 255, 255, 255], [5, 128, 128, 128], [40, 0, 0, 0]]
 
 

@@ -16,7 +16,8 @@ import build
 import media_cache
 from test_build_blocks import cli, setup, write_edit  # noqa: F401 (setup is a fixture)
 
-pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
+pytestmark = [pytest.mark.render,
+              pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]
 
 
 def snapshot(*roots: Path) -> dict:

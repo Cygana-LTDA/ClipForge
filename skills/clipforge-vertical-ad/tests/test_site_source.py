@@ -200,29 +200,31 @@ def test_the_review_reads_a_page_recorded_in_the_old_cache_folder(tmp_path, monk
     assert not (tmp_path / "home" / "site").exists()                     # only read
 
 
+@pytest.mark.render
 @needs_browser[0]
 @needs_browser[1]
 @needs_browser[2]
 @needs_browser[3]
 def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path, cache_root):
-    ed = adlib.load_edit(_edit(tmp_path))
+    fps = 10                                      # the recording costs per frame; nothing here depends on the rate
+    ed = adlib.load_edit(_edit(tmp_path, fps=fps))
     w = ed.sources["W"]
     with pytest.raises(FileNotFoundError, match="run the build"):
         pagetext.load_pages(ed)
     build.ensure_sites(ed)
     sj = w.path.with_name(w.path.stem + ".scroll.json")
     doc = json.loads(sj.read_text(encoding="utf-8"))
-    assert doc["frames"] == 90 and doc["url"] == w.file and "cta" in doc["targets"]
+    assert doc["frames"] == 3 * fps and doc["url"] == w.file and "cta" in doc["targets"]
     assert not list(w.path.parent.glob("*.part"))
     probe = adlib.probe_source(str(w.path))
     assert (probe["width"], probe["height"]) == (1080, 1920)
     stamp = (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns)
-    build.ensure_sites(adlib.load_edit(_edit(tmp_path)))                 # unchanged: not recorded again
+    build.ensure_sites(adlib.load_edit(_edit(tmp_path, fps=fps)))                 # unchanged: not recorded again
     assert (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns) == stamp
     assert [x["status"] for x in build.site_status(ed)] == ["reuse"]      # build.py --plan agrees
     longer = [{**t, "end": 4.0} if t["id"] == "S0" else {**t, "start": 4.0, "end": 4.5}
               for t in json.loads((tmp_path / "edit.json").read_text(encoding="utf-8"))["takes"]]
-    assert build.site_status(adlib.load_edit(_edit(tmp_path, takes=longer)))[0]["why"] == "spec ou duração mudou"
+    assert build.site_status(adlib.load_edit(_edit(tmp_path, fps=fps, takes=longer)))[0]["why"] == "spec ou duração mudou"
     (tmp_path / "mock" / "index.html").write_text(FIXTURE.read_text(encoding="utf-8") + "<!-- x -->", encoding="utf-8")
     assert build.site_status(ed)[0]["why"] == "arquivo local da página mudou"
     shutil.copy2(FIXTURE, tmp_path / "mock" / "index.html")
@@ -235,7 +237,7 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     assert list(data) == ["W"] and data["W"]["specHash"] == doc["specHash"]
     assert '"S0"' in text and '"S1"' not in text.split("window.DATA_TAKES", 1)[1]
     # the same recording works as a takes[].layers source: the plate composes the cached video
-    led = adlib.load_edit(_edit(tmp_path, takes=[{**LAYERED[0], "layers": [{"source": "W", "start": 0.5, "scale": 0.5, "x": 40, "y": 900}]}]))
+    led = adlib.load_edit(_edit(tmp_path, fps=fps, takes=[{**LAYERED[0], "layers": [{"source": "W", "start": 0.5, "scale": 0.5, "x": 40, "y": 900}]}]))
     k = led.take("S0")
     plan = build.LayerPlan(led, k, 0, k.layers[0], k.frames, 0, 1)
     assert plan.size == (1080, 1920) and plan.shown == (540, 960)

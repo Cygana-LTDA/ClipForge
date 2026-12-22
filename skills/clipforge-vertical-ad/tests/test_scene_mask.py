@@ -12,6 +12,8 @@ import layer_matte
 import scene_mask
 from test_contact_shadow import needs_ffmpeg, plate, room_edit
 
+pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
+
 COUNTER = [{"id": "balcao", "procedural": "balcao", "front": True}]
 
 

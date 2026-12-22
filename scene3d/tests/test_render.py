@@ -87,6 +87,7 @@ def test_frames_profile_png_hash_and_cache(tmp_path, assets, monkeypatch):
     assert m3["frames"][0]["cached"] is False and _sessions(count) == 3
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypatch, context):
     """Three rooms (the card of the fixture switched to layer): one MP4 per take, joined by stream
@@ -127,6 +128,7 @@ def test_range_profile_one_chunk_per_take_and_resume(tmp_path, assets, monkeypat
     assert [c["sha256"] for c in m2["chunks"]] == [c["sha256"] for c in m["chunks"]]
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_failed_chunk_keeps_the_finished_ones(tmp_path, assets, monkeypatch):
     doc = copy.deepcopy(load_json(THREE))
@@ -209,6 +211,7 @@ class _FakeLock:
         return T()
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
     lock = _FakeLock()

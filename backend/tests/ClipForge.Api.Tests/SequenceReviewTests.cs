@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
+[Trait("Category", "Render")]     // real FFmpeg, minutes: out of the quick level (run_tests.py --changed)
 public sealed partial class SequenceReviewTests : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");

@@ -16,7 +16,8 @@ import adlib
 import build
 from test_build_compose import write_png
 
-pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
+pytestmark = [pytest.mark.render,
+              pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]
 
 FPS = 30
 # intro 6 frames (3 black + the 3-frame lead of R1), R1 30, R2 21, R3 48, end card 6 = 111 frames;
@@ -141,7 +142,8 @@ def audio_packets(path: Path) -> str:
 
 
 def psnr(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    mse = ((a.astype(float) - b.astype(float)) ** 2).mean(1)
+    # frame by frame: the two whole clips as float64 committed some 8 GB, near the runner's ceiling
+    mse = np.array([((x.astype(np.float64) - y) ** 2).mean() for x, y in zip(a, b)])
     return 10 * np.log10(255 ** 2 / np.maximum(mse, 1e-10))
 
 

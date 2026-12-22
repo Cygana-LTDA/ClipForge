@@ -72,6 +72,7 @@ def test_cover_frames_decodes_a_photo_at_full_size(tmp_path, ext, extra):
 
 # ------------------------------------------------------------------ cover.js
 
+@pytest.mark.render
 @needs_ffmpeg
 @needs_browser
 def test_background_shows_where_a_free_face_target_uncovers_the_canvas(tmp_path):
@@ -97,6 +98,7 @@ def test_background_shows_where_a_free_face_target_uncovers_the_canvas(tmp_path)
     assert low[0] > low[1] and "mask-image" not in (tmp_path / "work" / "capa.html").read_text(encoding="utf-8")
 
 
+@pytest.mark.render
 @needs_ffmpeg
 @needs_browser
 def test_text_top_auto_moves_the_title_off_a_low_face(tmp_path):
@@ -121,6 +123,7 @@ def _real_model():
         return None
 
 
+@pytest.mark.render
 @needs_ffmpeg
 @needs_browser
 @pytest.mark.skipif(_real_model() is None, reason="modelo RVM ausente (CLIPFORGE_RVM_MODEL ou ~/.cache/clipforge/rvm)")

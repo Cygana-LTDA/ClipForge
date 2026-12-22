@@ -5,11 +5,14 @@ import json
 import subprocess
 
 import numpy as np
+import pytest
 
 import build
 import layer_matte
 import scene_move
 from test_contact_shadow import needs_ffmpeg, plate, room_edit
+
+pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
 
 PUSH = {"rig": "push-in", "height": 1.35, "focal": 26, "distance": 1.1, "travel": 0.5}
 MARK = [0.1, 0.0, -1.5]

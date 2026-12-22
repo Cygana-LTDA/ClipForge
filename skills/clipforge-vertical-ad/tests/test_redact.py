@@ -185,6 +185,7 @@ def _plain(take):
     return {k: v for k, v in take.items() if k != "redact"}
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_moving_blur_box_follows_its_keys_in_a_real_plate(tmp_path):
     ed, outs = _plates(tmp_path / "a", [R1])
@@ -204,6 +205,7 @@ def test_moving_blur_box_follows_its_keys_in_a_real_plate(tmp_path):
         assert np.abs(got[n][:250] - ref[n][:250]).mean() < 5               # far from every box: untouched
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_fill_on_freeze_and_ramp_pictures(tmp_path):
     ed, outs = _plates(tmp_path / "a", [R1, R2, R3])
@@ -237,6 +239,7 @@ def test_fill_on_freeze_and_ramp_pictures(tmp_path):
     assert np.abs(_cut(got[14], early) - _cut(ref[14], early)).mean() < 5
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_changing_a_box_re_encodes_only_that_plate(tmp_path, monkeypatch):
     encodes = []

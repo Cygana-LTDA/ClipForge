@@ -164,6 +164,7 @@ def _alpha_max(png: Path) -> int:
         return int(next(c.decode(video=0)).to_ndarray(format="rgba")[..., 3].max())
 
 
+@pytest.mark.render
 @pytest.mark.parametrize("name", sorted(CASES))
 @needs_renderer[0]
 @needs_renderer[1]

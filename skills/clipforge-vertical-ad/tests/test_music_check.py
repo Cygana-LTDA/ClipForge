@@ -157,6 +157,7 @@ def render_wav(path: Path, **kw) -> dict:
     return info
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_cygana_curto_track_measures_without_alarm(tmp_path):
     """Frente A (07/12): the Curto track (92,16 BPM, drop 6,6 s, 27,4 s) was «bpm DIVERGE (ACF 32
@@ -169,6 +170,7 @@ def test_cygana_curto_track_measures_without_alarm(tmp_path):
     assert abs(m["check"]["dropEbur128"] - info["dropAt"]) < 1.0
 
 
+@pytest.mark.render
 @needs_ffmpeg
 def test_cygana_parte1_v2_track_doubled_tempo_is_reported_as_such(tmp_path):
     """Parte 1 v2 (08/12): 93,634 BPM measured as 187,25 «bpm DIVERGE»; drop at 3,5 s, before the
