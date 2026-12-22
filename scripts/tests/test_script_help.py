@@ -23,7 +23,7 @@ SCRIPTS = SKILLS / "clipforge-vertical-ad" / "scripts"
 
 # Arguments still without help= in the scripts older than the rule. Lower the number (or drop the
 # line at 0) when a script gains its help; never raise it and never add a script.
-HELP_DEBT = {"scheduler.py": 1}
+HELP_DEBT: dict[str, int] = {}
 
 # Options of other programs that a reference names on their own.
 FOREIGN_OPTIONS = {"--factory-startup"}                  # Blender
