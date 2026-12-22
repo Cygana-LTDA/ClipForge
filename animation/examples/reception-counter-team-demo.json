@@ -1,0 +1,102 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "irisac",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000022",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000022",
+      "transcriptContentHash": "8adef83253654bb84a9ac494c295af084d1234d59351984d1e3e6bd8bdd9b807"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e00",
+      "name": "Balcão de atendimento com o personagem do IRISAC",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 276
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e01",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 276,
+          "z": 0,
+          "props": {"surface": "dark", "pattern": "none"}
+        },
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e02",
+          "element": {"id": "character.team", "version": 1},
+          "startFrame": 0,
+          "endFrame": 276,
+          "z": 1,
+          "props": {
+            "who": "irisac",
+            "mood": "listening",
+            "rim": "#DA4A61",
+            "faces": "left",
+            "lines": [{"fromWord": 0, "toWord": 3}, {"fromWord": 14, "toWord": 23}],
+            "moods": [
+              {"atWord": 4, "mood": "listening"},
+              {"atWord": 10, "mood": "doubt"},
+              {"atWord": 13, "mood": "listening"},
+              {"atWord": 24, "mood": "smile"}
+            ]
+          }
+        },
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e03",
+          "element": {"id": "scene.reception-counter", "version": 1},
+          "startFrame": 0,
+          "endFrame": 276,
+          "z": 2,
+          "props": {
+            "channels": [{"text": "site", "atWord": 8}, {"text": "telefone", "atWord": 10}, {"text": "e-mail", "atWord": 13}],
+            "gatherAtWord": 18,
+            "ticketAtWord": 20,
+            "openAtWord": 23,
+            "replyAtWord": 24,
+            "person": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e02"
+          }
+        },
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e04",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 276,
+          "z": 3,
+          "props": {"text": "Quem responde no [[sábado?]]", "size": 108}
+        },
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e05",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 142,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "problem", "x": 671, "y": 1422, "size": 46}
+        },
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e06",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 142,
+          "endFrame": 237,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "x": 671, "y": 1422, "size": 46}
+        },
+        {
+          "id": "9e3d5bb2-4c1a-4e27-8b60-2f7a8c9d1e07",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 237,
+          "endFrame": 276,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "x": 671, "y": 1422, "size": 46}
+        }
+      ]
+    }
+  ]
+}

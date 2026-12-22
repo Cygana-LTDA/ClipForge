@@ -9,7 +9,10 @@ import { MEMBERS, TEAM_MOODS } from '../src/elements/character/team/manifest.ts'
 import { TEAM } from '../src/elements/character/team/paint.ts';
 import { bySentence, stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
 import { lens } from '../src/elements/character/team/space.ts';
+import { project } from '../src/elements/scene/perspective/camera.ts';
 import { beside as besideRack, PERSON as ROOM_PERSON, personReach as roomReach, VIEWS as ROOM } from '../src/elements/scene/network-room/logic.ts';
+import { COUNTER } from '../src/elements/scene/objects/reception.ts';
+import { layoutOf, PERSON as COUNTER_PERSON, personReach as counterReach, beside as besideCounter, VIEWS as COUNTER_VIEWS } from '../src/elements/scene/reception-counter/logic.ts';
 import { benchCamera, PERSON as BENCH_PERSON, personReach as benchReach, VIEWS_WITH_PERSON as BENCH } from '../src/elements/scene/repair-bench/logic.ts';
 import { BESIDE_PERSON, deskCamera, personReach } from '../src/elements/scene/support-desk/logic.ts';
 import { packageRoot } from './helpers/fixtures.ts';
@@ -116,4 +119,17 @@ test('AtomX: the caption is off the hand and the body', () => {
   const room = example('scene.network-room', 'network-room');
   const cues = { plug: room.cue('plugAtWord'), link: room.cue('linkAtWord'), signal: room.cue('signalAtWord'), done: room.cue('doneAtWord'), tag: room.cue('tagAtWord') };
   assertTeamOffCaption(room, (frame) => ({ camera: deskCamera(besideRack(ROOM.side), besideRack(ROOM.outlet), frame, room.frames), person: { layer: 'p', ...ROOM_PERSON, reach: roomReach(frame, cues) } }));
+});
+
+test('IRISAC: the caption is off the hand and off what the counter leaves in sight', () => {
+  const desk = example('scene.reception-counter', 'reception-counter');
+  const gather = desk.cue('gatherAtWord');
+  const layout = layoutOf(true);
+  const camera = (frame: number) => deskCamera(besideCounter(COUNTER_VIEWS.side), besideCounter(COUNTER_VIEWS.front), frame, desk.frames);
+  assertTeamOffCaption(
+    desk,
+    (frame) => ({ camera: camera(frame), person: { layer: 'p', ...COUNTER_PERSON, reach: counterReach(frame, { channels: [], gather, ticket: 0, open: 0, reply: 0 }, layout) } }),
+    // The far edge of the lower top: what is below it is behind the counter.
+    (frame) => project(camera(frame), [COUNTER_PERSON.x, COUNTER.y - COUNTER.b, COUNTER.low]).y,
+  );
 });
