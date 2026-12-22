@@ -1,0 +1,38 @@
+{
+  "narrationRevisionId": "c2000000-0000-4000-8000-000000000021",
+  "transcript": {
+    "transcriptRevisionId": "d2000000-0000-4000-8000-000000000021",
+    "schemaVersion": 1,
+    "language": "pt",
+    "durationSeconds": 8.9,
+    "contentHash": "ea270e0ada6b7f8c644ec5364059f5ace15483195ffeb55474a5423d3c99af50",
+    "isWordAnalysisCompatible": true,
+    "incompatibilityReason": null,
+    "words": [
+      {"index": 0, "startSeconds": 0.1, "endSeconds": 0.45, "text": "Mudou", "probability": 0.98},
+      {"index": 1, "startSeconds": 0.46, "endSeconds": 0.52, "text": "o", "probability": 0.98},
+      {"index": 2, "startSeconds": 0.53, "endSeconds": 1.0, "text": "layout", "probability": 0.98},
+      {"index": 3, "startSeconds": 1.01, "endSeconds": 1.1, "text": "e", "probability": 0.98},
+      {"index": 4, "startSeconds": 1.11, "endSeconds": 1.5, "text": "faltou", "probability": 0.98},
+      {"index": 5, "startSeconds": 1.51, "endSeconds": 2.0, "text": "ponto?", "probability": 0.98},
+      {"index": 6, "startSeconds": 2.3, "endSeconds": 2.4, "text": "O", "probability": 0.98},
+      {"index": 7, "startSeconds": 2.41, "endSeconds": 2.8, "text": "cabo", "probability": 0.98},
+      {"index": 8, "startSeconds": 2.81, "endSeconds": 3.4, "text": "encaixa,", "probability": 0.98},
+      {"index": 9, "startSeconds": 3.55, "endSeconds": 3.62, "text": "o", "probability": 0.98},
+      {"index": 10, "startSeconds": 3.63, "endSeconds": 4.05, "text": "switch", "probability": 0.98},
+      {"index": 11, "startSeconds": 4.06, "endSeconds": 4.5, "text": "acende", "probability": 0.98},
+      {"index": 12, "startSeconds": 4.6, "endSeconds": 4.68, "text": "e", "probability": 0.98},
+      {"index": 13, "startSeconds": 4.69, "endSeconds": 4.75, "text": "o", "probability": 0.98},
+      {"index": 14, "startSeconds": 4.76, "endSeconds": 5.15, "text": "sinal", "probability": 0.98},
+      {"index": 15, "startSeconds": 5.16, "endSeconds": 5.55, "text": "chega", "probability": 0.98},
+      {"index": 16, "startSeconds": 5.56, "endSeconds": 5.8, "text": "até", "probability": 0.98},
+      {"index": 17, "startSeconds": 5.81, "endSeconds": 5.87, "text": "a", "probability": 0.98},
+      {"index": 18, "startSeconds": 5.88, "endSeconds": 6.4, "text": "mesa.", "probability": 0.98},
+      {"index": 19, "startSeconds": 6.7, "endSeconds": 7.0, "text": "Ponto", "probability": 0.98},
+      {"index": 20, "startSeconds": 7.01, "endSeconds": 7.4, "text": "ligado", "probability": 0.98},
+      {"index": 21, "startSeconds": 7.41, "endSeconds": 7.5, "text": "e", "probability": 0.98},
+      {"index": 22, "startSeconds": 7.51, "endSeconds": 7.7, "text": "com", "probability": 0.98},
+      {"index": 23, "startSeconds": 7.71, "endSeconds": 8.2, "text": "nome.", "probability": 0.98}
+    ]
+  }
+}

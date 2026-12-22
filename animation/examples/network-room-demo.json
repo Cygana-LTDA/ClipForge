@@ -1,0 +1,65 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "atomx",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000021",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000021",
+      "transcriptContentHash": "ea270e0ada6b7f8c644ec5364059f5ace15483195ffeb55474a5423d3c99af50"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a70f1000-0000-4000-8000-000000000001",
+      "name": "Sala técnica",
+      "kind": "layers",
+      "timing": {"durationFrames": 267},
+      "layers": [
+        {
+          "id": "a70f1000-0000-4000-8000-000000000002",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 0,
+          "props": {"surface": "gray", "pattern": "none"}
+        },
+        {
+          "id": "a70f1000-0000-4000-8000-000000000003",
+          "element": {"id": "scene.network-room", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 1,
+          "props": {"plugAtWord": 8, "linkAtWord": 10, "signalAtWord": 14, "doneAtWord": 18, "tagAtWord": 23}
+        },
+        {
+          "id": "a70f1000-0000-4000-8000-000000000004",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 2,
+          "props": {"text": "Mudou o [[layout?]]", "size": 124}
+        },
+        {
+          "id": "a70f1000-0000-4000-8000-000000000005",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 176,
+          "z": 3,
+          "props": {"mode": "pill", "tone": "problem"}
+        },
+        {
+          "id": "a70f1000-0000-4000-8000-000000000006",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 176,
+          "endFrame": 267,
+          "z": 3,
+          "props": {"mode": "pill", "tone": "solution"}
+        }
+      ]
+    }
+  ]
+}

@@ -45,6 +45,24 @@ chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadro
 - Título de até duas linhas, com tamanho 94 ou menor: abaixo de y 476 já é cena.
 - O lugar do personagem é `PERSON`, em `repair-bench/logic.ts`: à esquerda, na frente do notebook. A v1 ainda não o recebe.
 
+## `scene.network-room` (AtomX)
+
+Sala técnica vista de frente, um pouco de lado. O cabo já sobe da lateral do rack no quadro 0, dobra a 45° e encaixa na
+tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a etiqueta. Exemplo:
+`animation/examples/network-room-demo.json`.
+
+| Prop | O que faz |
+|---|---|
+| `label` | Nome do ponto na etiqueta, até 9 letras. |
+| `cameraFrom`, `cameraTo` | `wide`, `side`, `outlet` ou `rack`; `side` → `outlet` é o padrão. |
+| `plugAt`, `linkAt`, `signalAt`, `doneAt`, `tagAt` | Quadro de cada passo, nesta ordem. |
+| `plugAtWord`, `linkAtWord`, `signalAtWord`, `doneAtWord`, `tagAtWord` | O mesmo passo, na palavra da narração. |
+| `person` | Camada `character.client` da mesma cena. Fica à direita, aponta a tomada quando o ponto liga e pede `faces: left`; a câmera gira menos. |
+
+- Ponha por baixo um `texture.brand-ground` com `surface: gray` e `pattern: none`.
+- O sinal anda do quadro `signalAt` ao `doneAt`: dê de 25 a 50 quadros. A etiqueta começa a sair 10 quadros antes da palavra.
+- O cabo contorna a legenda pela direita (x acima de 780). Só ele é vermelho; o cabo curto do rack acende em branco.
+
 ## Montar outra cena
 
 O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z para cima a partir do tampo.
@@ -66,6 +84,18 @@ O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z 
 | `project`, `scaleAt` | Onde um ponto cai no quadro e com que tamanho. |
 
 O palco faz sozinho o chão, a mesa, as emendas, a sombra dura e a ordem de quem cobre quem.
+
+Para uma sala vista de frente, com parede e objetos em pé, use o palco de sala, com a mesma câmera (`pitch` de 78 a 86):
+
+| Peça | Para quê |
+|---|---|
+| `RoomStage` | Lugares planos (parede, piso) com as suas sombras, corpos e pessoas. A luz é um vetor da cena. |
+| `facing`, `lying` (`body.ts`) | Plano de frente, como parede, e deitado, como piso. `moved` anda e gira nele; `swung` gira na vertical. |
+| `box`, `prism`, `disk` | Sólido que sai de um plano: a face principal para a frente e a espessura atrás. `cut` corta o canto a 45°. |
+| `Material` | Cor por direção da face: frente, cima, esquerda, direita, baixo. |
+| `join` | Junta peças num corpo, pintadas na ordem da lista. A ordem entre corpos é calculada. |
+| `shadowMarks` | Sombra de corpos em qualquer plano, como desenho dele: a do cabo curto no rack, por exemplo. |
+| `cable`, `strip` (`cable.ts`) | Cabo grosso com cotovelos, aceso até um ponto do caminho. |
 
 ### Personagem na cena
 
