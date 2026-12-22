@@ -1,70 +1,12 @@
-# Melhorias da Produção
+# Produção: o que falta
 
-Plano de 19/12/2026 para a produção narrativa (fases A a C) e os anúncios verticais (D a I). Tudo o
-que não dependia de material ou de decisão do usuário foi entregue em 21 e 22/12/2026. Este documento
-guarda o que cada fase entregou, as decisões e medidas que explicam o código e o que falta. A
-arquitetura está em `docs/index.html#producao-narrativa` e `#composicoes-verticais`; os comandos do
-anúncio, na Skill `clipforge-vertical-ad`; as decisões do usuário, em `docs/pendencias.md`.
+Só o que ainda não foi implementado na produção narrativa, nos anúncios verticais e nos clipes de live. O que está pronto está descrito em
+`docs/index.html#producao-narrativa` e `#composicoes-verticais` e na Skill `clipforge-vertical-ad`; as decisões do
+usuário, em `docs/pendencias.md`. Quando um item for feito, apague-o aqui no mesmo commit; quando não sobrar nenhum,
+apague o arquivo. A numeração não é refeita, porque `docs/pendencias.md` cita os itens pelo número: um número que falta já
+foi feito ou descartado.
 
-O que mexe no anúncio por causa da sala 3D (gravação real, sombra de contato, palavra solta) está em
-`docs/melhorias-cenario-3d.md`, fases J, K e M.
-
-## Situação das fases
-
-| Fase | O que é | Entrega |
-|---|---|---|
-| A | Pexels, Pixabay e vidIQ | `47726a2`; falta o teste com chave |
-| B | Tempo ativo e intervenções no editor | `6af0baf`, `ddd68b1`, `cb36dff`; falta a primeira medição real |
-| C | Paridade em vídeo longo | `c65f556`; medido em 1 e 5 min |
-| D | Determinismo do render | `6f5472f`, `3d0a905`, `6cabb2e` |
-| E | Limites de fala e ditado | `a219618` |
-| F | Rosto e olhar | `e12f78b`, `f7086fb`; o olhar espera a instalação do MediaPipe |
-| G | Cenas da biblioteca | `11fd4ff` |
-| H | Prévia | `6373278` |
-| I | Bruto 4K60 sintético | `3fb1fe4` |
-| Anúncios 5 | Teste como usuário | `db1d26a`, `695f172`, `fbb212f` |
-| Anúncios 8 | Mudar caixa ou pontuação não pede Whisper | já resolvido no código; teste em `079ff34` |
-| Anúncios 7 e 14 | Revisão da Shiva e quadros do IRISAC 003 | falta o material |
-
-## Fases entregues: decisões, medidas e limites
-
-### Produção narrativa
-
-- **A.** O ClipForge não chama o vidIQ: as observações entram por arquivo, no `opportunity-import`. A
-  chave dos bancos nunca vai para URL gravada nem para log. O teste vivo só roda com
-  `CLIPFORGE_VISUAL_PROVIDERS_LIVE=1`; gasta duas requisições por provedor e não baixa mídia. As
-  fixtures atuais são sintéticas.
-- **B.** O tempo ativo soma os intervalos entre eventos menores que 60 s. Só eventos, nunca o
-  conteúdo da tela. Conta como intervenção o que a pessoa muda depois de uma revisão feita por agente;
-  revisão de origem desconhecida é contada à parte. Antes de migrar o banco, o app faz e verifica uma
-  cópia; se a cópia falhar, não migra.
-- **C.** A prévia monta a timeline inteira, com o mesmo plano do render, então o `loudnorm` de uma
-  passada dá o mesmo som nas duas saídas. Em 5 min: pior SSIM 0,9846, PSNR 40,25 dB, corte sem
-  diferença, início da fala a 3 ms e som idêntico.
-
-### Anúncios verticais
-
-- **D.** Dois builds dão o mesmo áudio, amostra por amostra. O modo do navegador fica no documento
-  (`overlay.browser`): sem o campo vale sempre GPU, e um quadro de um modo nunca é copiado para o
-  outro. Medido em 592 quadros: 435 s na GPU, com a máquina ocupada, e 67,5 s por software. A diferença
-  é a suavização da borda das letras e o degradê do brilho, em cerca de 1% dos pixels.
-- **E.** O limite de frase vai ao vale de energia mais próximo, até 0,6 s. O `takes.py` transcreve com
-  0,5 s de contexto real. Conversa de bastidor perto do limiar ganha a marca `nearThreshold`. O
-  alinhamento forçado e a separação de vozes por modelo ficaram de fora.
-- **F.** O resumo da revisão diz qual detector achou o rosto. O `gaze` só vira `camera` ou `away`
-  depois de calibrado com palavras marcadas pelo usuário; sem isso, grava só o ângulo. O MediaPipe
-  processa a imagem na máquina, mas envia ao Google métricas de uso, e o aviso de privacidade não diz
-  como desligar.
-- **G.** `Scenes.airflow`, termômetro que desce (`track`) e `slot` contra a sobreposição nos cortes. O
-  `slot` exige entrada e saída em `opts.marks`. Os quadros dos dois exemplos aprovados não mudaram.
-- **H.** O fim das cenas sai do `rects.json`, então vale também para cartões feitos à mão.
-- **I.** Gerar 20 s levou 118 s; `ingest.py` sem transcrição, 10,4 s; `base` de 6 s de vídeo, de 21 a
-  24 s. Nenhum script precisou mudar.
-- A etapa `words` avisa a legenda mais larga que a tela, com a quebra sugerida (`2e71bb8`). Só avisa.
-- O FFmpeg não abre a fonte da legenda se o caminho passa de 259 caracteres. A pasta de trabalho da
-  cena narrativa foi encurtada por isso (`cb19610`).
-
-## Sobras da implementação de 21 e 22/12/2026
+## Itens em aberto
 
 ### Dependem do usuário
 
@@ -73,10 +15,10 @@ As perguntas estão em `docs/pendencias.md`.
 | # | O que falta | O que fazer | Arquivos |
 |---|---|---|---|
 | S1 | Padrão do navegador nos vídeos novos. | Se ele aprovar o software, a autoria escreve `"browser": "software"` no `overlay` dos vídeos novos. A regra «sem o campo é GPU» não muda. Rodar antes um build completo, com áudio. | documentos novos, `scene3d/author/`, Skill do anúncio |
-| S2 | Teste vivo de Pexels e Pixabay. | Com as chaves no ambiente, rodar o teste e revisar as respostas gravadas como fixtures novas. | `VisualAssetServiceTests.cs` |
-| S3 | Primeira medição do editor. | Ler o painel «Tempo de edição» depois de um corte real. As sobras S6 e S7 dependem desse número. | nenhum |
+| S2 | Teste vivo de Pexels e Pixabay. | Com as chaves no ambiente, rodar o teste e revisar as respostas gravadas como fixtures novas. | `VisualAssetLiveProviderTests.cs` |
+| S3 | Primeira medição do editor. | Ler o painel «Tempo de edição» depois de um corte real. Os itens S6 e S7 dependem desse número. | nenhum |
 | S4 | Olhar para a câmera. | Se ele autorizar o MediaPipe: `gaze.py --install --accept-metrics`, conferir a lista de pacotes (o `opencv-contrib-python` 5.1 é versão maior nova) e calibrar com 5 palavras olhando e 5 não. O instalador e o `gaze_worker.py` nunca rodaram com o pacote real. | `gaze.py`, `gaze_worker.py` |
-| S5 | Material de 30/11: brutos, IRISAC 003 aprovado e pasta da Shiva. | Com ele: antes e depois da fase E (`speakers.py` com e sem `--no-refine`); `review.py --summary` da Shiva; quadros 481 a 486 do IRISAC 003; ingestão e cor do 4K60 real (`CLIPFORGE_VA_RAW4K60` só aceita o sintético). | nenhum |
+| S5 | Material de 30/11: brutos, IRISAC 003 aprovado e pasta da Shiva. | Com ele: comparar os limites de fala (`speakers.py` com e sem `--no-refine`); `review.py --summary` da Shiva; quadros 481 a 486 do IRISAC 003; ingestão e cor do 4K60 real (`CLIPFORGE_VA_RAW4K60` só aceita o sintético). | nenhum |
 
 ### Sem depender do usuário
 
@@ -84,15 +26,33 @@ As perguntas estão em `docs/pendencias.md`.
 |---|---|---|---|---|
 | S6 | O tempo depois do último evento da sessão não conta (até 60 s), e tocar o vídeo original também não. | Evento de fechamento e ligação do player, só se a medição mostrar que importa. | `frontend/src/editorActivity.ts` | S3 |
 | S7 | Corte criado por intervalo avulso fica com origem desconhecida: a tela e um script fazem o mesmo pedido. | Gravar quem criou o corte, numa coluna nova. | API e banco | S3 |
-| S8 | Um agente que opera o navegador da pessoa conta como pessoa, se `navigator.webdriver` não estiver ligado. | Limite aceito: o agente desliga «Registrar a minha atividade», como dizem as Skills de edição. | nenhum | nenhuma |
 | S9 | A mixagem narrativa fica abaixo do alvo de −16 LUFS quando as vozes variam muito: −19,5 em 1 min e −17,8 em 5 min, numa fixture com 20 dB de variação. | Medir com uma narração real antes de decidir por duas passadas, que mudam o som das próximas peças. | `NarrativeRenderer.cs` | narração real |
 | S10 | O motivo da espera só aparece no job de trilha. Render, transcrição, narração e animação mostram só «Na fila». | Usar `JobWaitReasons.Read` em `/api/jobs/{id}` e nas listas dessas telas. | `JobEndpoints.cs`, telas do frontend | nenhuma |
 | S11 | Constantes escolhidas sem material real: janela de 0,6 s, contraste de 10 dB, `nearThreshold` de 3 dB e giros de olho de 30° e 25°. | Conferir com os brutos e ajustar. | `speakers.py`, `gaze.py` | S5 |
 | S12 | Os exemplos do anúncio não rodam do começo ao fim: faltam os brutos. Testar a página também exigiu escrever um gerador. | Um anúncio sintético pequeno e completo nas fixtures da Skill (edit, bruto, vozes, faixas e licenças). | `skills/clipforge-vertical-ad/tests/fixtures/` | nenhuma |
 | S13 | `examples/irisac-003/edit.json` cita um caminho genérico de outra máquina. | Trocar pelo bruto da S12, sem mudar os quadros. | `skills/clipforge-vertical-ad/examples/` | S12 |
-| S14 | Um teste do conjunto narrativo falhou uma vez sem nome (1 em 31) e não voltou em 5 rodadas. | Nada a fazer agora. Se voltar, a mensagem traz o código de saída do processo. | `NarrativeRendererTests.cs` | reaparecer |
 | S15 | Uma entrada errada no cache de palavras do anúncio nunca é regravada, e o build só diz «sem palavras em cache». | Dizer qual trecho não casou e o comando que refaz a entrada; refazer sozinho quando a chave não bate. | `skills/clipforge-vertical-ad/scripts/build.py`, `adlib.py` | nada |
-| S16 | Um `output` relativo no `edit.json` cai na pasta de onde o comando roda, não ao lado do `edit.json`. | Resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. | `skills/clipforge-vertical-ad/scripts/adlib.py` | nada |
+| S16 | Um `output` relativo no `edit.json` parte da raiz do repositório, não da pasta do `edit.json`, e o vídeo pode cair onde ninguém espera. Está documentado, mas surpreende. | Resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. Muda o comportamento: decidir antes. | `skills/clipforge-vertical-ad/scripts/build.py` | nenhuma |
+
+### Clipes verticais de live
+
+Pedido de 22/12/2026, a partir do relatório do repositório Content Creation (`Relatórios do ClipForge/2026-12-22 - Clipes
+verticais de live no ClipForge.md`), que tem as evidências, os sete clipes de referência e os documentos de montagem. O
+usuário aprovou o da vovó. Os números de linha do relatório são do commit 42b252d; ele não rodou o aplicativo.
+
+Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: documento e revisão gravados não mudam.
+
+| # | O que falta | O que fazer | Pronto quando | Arquivos |
+|---|---|---|---|---|
+| S17 | O recorte (`FinishCrop`) é fixo. Mover com `x` em tela cheia mostra faixa preta, então live de rua não funciona. | Enquadramento definido na fonte: centro, tamanho e pontos no tempo, preso às bordas, antes da ampliação. Mover só a posição de um recorte de tamanho fixo, porque mudar a dimensão no meio quebra o `overlay`. Aceitar ao menos 32 pontos (hoje 12). | O trecho 203,6–211,0 s de `montagem-nabo.json` sai sem coluna preta ou desfocada e com nitidez igual à da referência; dividir ou aparar mantém o movimento no lugar. | `SequenceFinishing.cs`, `SequenceFinishFilters.cs`, `SequenceFinishFields.tsx`, `#acabamento-sequencia` |
+| S18 | A Edição não destaca a palavra falada, e trocar uma palavra no corte perde o tempo de todas. Fonte desconhecida vira Arial sem aviso. | Legenda com palavras e tempos próprios; texto exibido separado do transcrito; estilo «só a palavra atual» com cor e escala; máximo de palavras por bloco; posição por trecho; uma fonte pesada; aviso de fonte que não existe. O tempo continua vindo da transcrição. | No máximo uma palavra em destaque por quadro; trocar o texto exibido mantém o tempo; a medição de legibilidade continua valendo. | `SequenceDocument.cs`, `SequenceAss.cs`, `CaptionStyles.cs`, `SequenceFonts.cs`, `TranscriptService.cs` |
+| S19 | Montar um clipe pede mais de 80 operações com ids e quadros à mão, e o lote aceita 50. | Um documento de montagem (fonte, trechos em segundos, layout por trecho, legendas, título, volume), compilado para uma revisão da sequência atual. Layouts: `cheio`, `dividido` e `camera-jogo`. Sem segundo renderizador: o `SequenceRenderPlan` continua único. É contrato novo. | Uma chamada de prévia e uma de aplicação montam o equivalente a `montagem-nabo.json`; o erro aponta trecho e campo; repetir o pedido não duplica nada. | sobre `SequenceAssembler`, rota própria, `#contratos` |
+| S20 | O título dura o trecho inteiro e tem uma cor. | Início e fim em quadros da sequência, cor por linha, saída suave, atravessando cortes. | Título de 3 s sobre dois trechos, sem dividir o vídeo nem repetir o texto. | `SequenceFinishing.cs` ou faixa própria em `SequenceAssembly.cs` |
+| S21 | O corte simples sai sempre com fundo desfocado, número, caixa de título e barra de progresso. | Escolher entre fundo desfocado e tela inteira, e poder desligar cada enfeite. O padrão dos projetos atuais não muda. | Um corte em tela inteira sai sem faixa e sem enfeite. | `MediaService.cs`, `TranscriptService.cs`, `CreateClipRequest`, Skill `clipforge-clip-producer` |
+| S22 | O envio copia a fonte inteira para o projeto, não dá para baixar só um intervalo e a única limpeza é apagar o projeto. | Usar arquivo local sem copiar; baixar só um intervalo; «guardar trechos e liberar a fonte», com margem, conferência, confirmação e o tamanho liberado. A sequência é presa ao SHA-256 do original: gravar a correspondência de tempo, não só trocar o caminho. | Uma live de 3 h vira trechos curtos, e os clipes já feitos exportam de novo a partir deles. | `Program.cs`, `JobQueue.cs`, `SequenceService.cs`, `ProjectDeletionService.cs`, `#dados` |
+| S23 | O reenquadramento assistido propõe uma posição parada e não enche a tela. | Propor pontos no tempo, sempre com a tela cheia. Depende da S17. | Num giro rápido, marca o trecho para revisão em vez de perder a pessoa em silêncio. | `SequenceReframing.cs` |
+| S24 | O alvo de volume padrão é −16 LUFS, e o ganho para no teto de pico sem deixar claro. | Perfil de −14 LUFS para clipes, aviso quando o teto impedir e, talvez, um limitador opcional. | O MP4 fica a até 1 LU do alvo ou diz por que não ficou. | `SequenceAudioLevel.cs`, `appsettings.json` |
+| S25 | Não há Skill para clipe de live: `clipforge-clip-producer` e `clipforge-end-to-end` levam ao corte com faixa desfocada. | Skill curta que usa o documento único, com o enquadramento e o estilo vindos do pedido. Depende das S17 a S20. | Um agente faz um clipe como os de referência sem script próprio. | `skills/`, `AGENTS.md` |
 
 ### A conferir com trabalho real
 

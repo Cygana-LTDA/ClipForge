@@ -1,8 +1,8 @@
 # Identidade de animação da Lotus e dos braços
 
 Como cada marca se move no motor de animação: Lotus Squad, Pixel, Cygana, AtomX, Shiva Labs e
-IRISAC. Serve de entrada para os kits de `animation/src/brand/` e é a «história real» que pede cada
-elemento de `docs/melhorias-motor-animacao.md`. Formato fixo: 1080 × 1920, 30 fps, sem blur de sombra
+IRISAC. Serve de entrada para os kits de `animation/src/brand/` e é a «história real» que o motor
+pede para cada elemento novo (`skills/clipforge-animation-engine/references/new-template.md`). Formato fixo: 1080 × 1920, 30 fps, sem blur de sombra
 ou brilho, nada baixado. Nesta página, «q» é quadro (33,3 ms).
 
 **De onde vem cada regra.** Toda linha leva uma destas marcas:

@@ -93,6 +93,8 @@ MODELS = {"mobilenetv3": (MODEL_NAME, MODEL_SHA256),
           "resnet50": ("rvm_resnet50_fp32.onnx", "25db300fcb6ee27f941a1b52c97856e8d1f13c7f35817f81a612f89af0e8a85c")}
 MODEL_LICENSE = "GPL-3.0 (PeterL1n/RobustVideoMatting); o modelo fica fora do Git"
 
+# Reuse was chosen over cutting at the native fps, which would change matte.json, the build and the render. It saves
+# passes through the network; it does not reduce the tremor of the edge.
 MATTE_VERSION = "matte-v2"            # v2: a repeated input frame reuses the previous output
 PREVIOUS_VERSIONS = ("matte-v1",)     # finished mattes of these keep serving the same request (matte_key)
 STILL_VERSION = "matte-v1"            # a photo has no repeated frames: its result did not change

@@ -1,75 +1,16 @@
-# Melhorias do Motor de animação
+# Motor de animação: o que falta
 
-Plano de 19/12/2026 para o catálogo sob demanda (fases A a H) e os extras (I a M). Boa parte foi
-entregue em 21 e 22/12/2026, junto com o movimento e os ambientes de cada marca. Este documento
-guarda o que cada fase entregou, as decisões que explicam o código e o que falta. O contrato e as
-regras estão em `docs/index.html#motor-animacao` (e nas `#animacao-*`); os valores por marca, em
-`docs/identidade-animacao-lotus.md`; o uso, nas Skills `clipforge-animation-engine` e
-`clipforge-animation-composer`; as decisões do usuário, em `docs/pendencias.md`.
+Só o que ainda não foi implementado. O que está pronto está descrito em `docs/index.html#motor-animacao` (e nas
+`#animacao-*`) e nas Skills `clipforge-animation-engine` e `clipforge-animation-composer`; os valores por marca, em
+`docs/identidade-animacao-lotus.md`; como criar um elemento, em
+`skills/clipforge-animation-engine/references/new-template.md`; as decisões do usuário, em `docs/pendencias.md`.
+Quando um item for feito, apague-o aqui no mesmo commit; quando não sobrar nenhum, apague o
+arquivo. A numeração não é refeita, porque `docs/pendencias.md` cita os itens pelo número: um número que falta já foi
+feito ou descartado.
 
-## Regras que valem para todas as fases
+## Elementos e templates que entram quando uma peça pedir
 
-- Um quadro é função pura de `(composição, quadro)`. Nada de simulação quadro a quadro.
-- Sem blur de sombra ou brilho.
-- Nada baixado em runtime. Dependência nova entra com versão exata, licença em
-  `THIRD_PARTY_NOTICES.md` e SHA-256; instalar é decisão do usuário.
-- Cada elemento nasce de uma história real. Qualidade antes de volume.
-- Entrada publicada no catálogo não muda: mudança de desenho pede versão nova do elemento.
-- Checklist de elemento novo: `skills/clipforge-animation-engine/references/new-template.md`.
-
-## Situação das fases
-
-| Fase | O que é | Entrega |
-|---|---|---|
-| Marcas | Gesto, fundo e fecho por marca; superfícies; legenda por superfície | `ac270cb`, `026b05c`, `16c6498`, `29c60d1`, `f0d8e39` |
-| Personagem antigo | `character.person` e `cast.counter` retirados por ordem do usuário | `003b59d` |
-| A | Texto cinético | `bb6cced`, `a10ba75` |
-| B | Gráficos de dados | `c2b727a`; faltam `BarChartRace` e `MirroredRankBars` |
-| C | Fórmula | `140a5f6` |
-| D | Molduras e layouts | `47d9102`; faltam `Letterbox` e `PaperCutout` |
-| E | Cortes dentro da cena | `80f7545` |
-| F | Fundos e textura | partículas em `a10ba75`; faltam `MeshGradient` e `FilmDamage` |
-| G | Legendas `phrase` e `window` | `16c6498`, `c730115` |
-| H | Templates de segunda prioridade | não feita |
-| I | Lottie | `aef0954`, `0fecdf6` |
-| J | Transições entre cenas | `08b667a` |
-| K, L, M | `Globe`, `SeamlessLoop`, tipografia 3D | não feitas |
-| Lint e contrato | Texto inclinado; borda e traço inclinados; prop `layerRef` e círculo de camadas; hash dos quadros no exemplo | `3b113c9`, `86ae469`, `c2c695e` |
-
-## Fases entregues: decisões, medidas e limites
-
-- **A.** O texto continua em DOM, porque é o que o lint mede; uma biblioteca com relógio próprio
-  precisaria de adaptador. O corte é por grafema e o tamanho sai das larguras medidas da fonte.
-  `TitlePopScale` virou `text.title-pop`, com teto de 3% no auge da mola.
-- **B.** O número vem só de `data[]` e termina no valor exato. `data.progress-ring` conta itens
-  conferidos, não porcentagem, para não pedir número sem fonte. A Urbanist não tem algarismo de
-  largura fixa, então cada algarismo ocupa uma caixa fixa.
-- **C.** KaTeX 0.19.1 no bundle, com a fórmula separada em `terms[]` e uma lista fechada de comandos,
-  a mesma em TypeScript e C#. Matrizes, ambientes (`\begin`), `\underbrace` e `\overset` ficam fora
-  até uma peça pedir. Vírgula decimal se escreve `3{,}14`.
-- **D e E.** A camada continua plana no documento: a moldura aponta para outra camada pelo id
-  (`layerRef`), e a validação recusa id que não existe na cena. `ZoomBlurPunch` não entrou: nenhuma
-  marca usa, e o teste de `filter: blur()` na GPU foi inconclusivo (até a página sem filtro variou).
-- **F.** `texture.particles` é SVG, não canvas: com até 60 pontos não há ganho.
-- **G.** A legenda das marcas usa a régua de anúncio (y 1180, x 120 a 780), que cabe também na
-  orgânica. A `text.caption` v1 não mudou.
-- **I.** `lottie-web` 5.13.0 (SVG, sem expressões), posicionado pelo quadro. O arquivo é validado na
-  importação e de novo no render. O lint não mede texto dentro de um Lottie; só avisa que existe.
-- **J.** As transições são feitas no DOM, e não num misturador de pixels, para a prévia e o render
-  usarem o mesmo código. A cena que entra já corre e a que sai fica parada no último quadro;
-  nenhuma duração nem índice de palavra muda. A última cena não tem transição de saída. Na GPU, um
-  `fade` pode ter até 20 pixels com diferença de até 8 níveis; o teste aceita isso.
-- **Perspectiva não repete bit a bit na GPU.** Com mais de uma cena em perspectiva na mesma página do
-  navegador, de 0 a 125 de 300 quadros mudaram entre renders. Não se vê (73,7 dB no pior quadro
-  capturado), mas a regra de render duplo falha. Repete com a cena isométrica, com render por software e
-  com uma cena em perspectiva por trecho, cada um num navegador novo, que é o que o render faz quando
-  o elemento declara `constraints.perspective`. O mecanismo dentro da GPU não foi provado.
-  `preserve-3d` também não serve: muda conforme a ordem dos quadros.
-
-## Fases não feitas
-
-Entram só quando uma peça pedir. `docs/identidade-animacao-lotus.md` diz por que nenhuma marca as usa
-hoje.
+`docs/identidade-animacao-lotus.md` diz por que nenhuma marca usa estes itens hoje.
 
 | Item | Desenho escolhido | Esforço |
 |---|---|---|
@@ -84,52 +25,31 @@ hoje.
 | `SeamlessLoop` (L) | `loopPhase(frame, period)` nos elementos de fundo, campo opcional `loop` no documento e aviso do lint quando o começo e o fim não batem. | 1 dia |
 | Tipografia 3D (M) | Cópias do texto deslocadas e mais escuras, sem perspectiva. | 1 dia |
 
-## Sobras da implementação de 21 e 22/12/2026
+## Itens em aberto
 
 ### Dependem de uma resposta do usuário
 
 | # | O que falta | O que fazer | Arquivos |
 |---|---|---|---|
-| S1 | Feita. Mesa da Pixel em perspectiva (`scene.support-desk`), vista antes das outras cinco marcas. | As cenas das outras cinco foram aprovadas em 22/12 («Aprovo todas»). O protótipo isométrico e os objetos chapados não entraram; uma cópia fica em `artifacts/melhorias-2026-12/prototipo-profundidade/fb86489.patch`, só na máquina local. | `animation/src/elements/scene/` |
-| S2 | Feita. Ambientes das outras cinco marcas, sobre a base de `elements-perspective.md`. | Shiva Labs, AtomX, Cygana, IRISAC e Lotus aprovadas pelo usuário em 22/12 («Aprovo todas»), sem personagem na cena. | `animation/src/elements/scene/` |
-| S3 | Personagens no motor: os personagens principais, a turma de clientes e o olho da Cygana. Hoje só existem pranchas fora do Git. | Depois da forma escolhida: redesenhar em SVG/React com ids estáveis; poses de ofício e expressões de lado; uma versão de cor que não suma na parede da Pixel; fundo mais claro atrás dos escuros na AtomX e no IRISAC; balcão e bancada mais baixos para a personagem de cadeira de rodas; teste da boca com 5 s de narração; o olho em movimento; a duração real das falas. Antes de publicar: unir os nomes dos desenhos aos ids do elenco, regravar as pranchas com a borda escolhida, comparar o tatu com o mascote da Copa de 2014 e buscar marca registrada dos nomes. O pinguim leva na descrição da peça o crédito «Tux, por Larry Ewing e The GIMP». | elemento novo, `docs/identidade-animacao-lotus.md` |
-| S4 | Se os objetos chapados ficarem, dois ajustes: legenda sobre objeto que se move e primeiro segundo parado. | Um aviso do lint para objeto que passa sob a legenda, que serve também à versão escolhida na S1. | `animation/src/lint/` |
+| S3 | Personagens: falta o teste da boca com 5 s de narração real, com a duração real das falas, e a busca de marca registrada dos nomes. | O teste da boca pode ser feito já; a busca, quando ele der os nomes. | `animation/src/elements/character/` |
+| S42 | Personagens em pixel art. Os estilos 1 (bonequinho) e 2 (corpo inteiro) foram aprovados e vivem no estúdio `pixelstudio/`, com giro, andar, fala e as cinco salas, fora do motor. | Só se um vídeo do motor precisar deles: levar ao motor com giro, andar, fala e as roupas (polo, maçom, químico e equipe), e as salas no mesmo tamanho de pixel. | `animation/src/elements/character/`, `animation/src/elements/scene/` |
 | S5 | Transição própria de cada marca. | Mais um `kind` na tabela `DRAW`, no validador e no C#. | `animation/src/runtime/transitions.ts`, `validate/document.ts`, Core |
 | S6 | Logotipos: vetor da Lotus, versão certa em cada fundo, horizontais vermelhas do site. O fecho da Lotus falha de propósito sem o arquivo. | Comparar os SVG do site com o manual (o SHA-256 do arquivo atual mudou em relação à cópia de 15/12) e gerar de novo `logos.data.ts`. | `animation/src/brand/logos.data.ts`, `animation/scripts/build-brand-logos.ts` |
-
-O que cada ambiente precisa (S2). Os objetos vêm da tabela «Objetos, luz e proibições» de
-`docs/identidade-animacao-lotus.md`; entram os que a primeira cena usa, e o resto fica para quando uma peça pedir. O tamanho
-está em linhas de código e é estimado pela Pixel, a única medida: umas 25 por objeto, mais umas 150 de cena, manifesto e
-testes.
-
-| Ordem | Marca | Objetos da primeira cena | O que falta na base | Tamanho |
-|---|---|---|---|---|
-| feita | Pixel | HD, plugue, notebook, teclado, mouse, caneca, bloco, caneta | nada | 194 de objetos, 134 de cena (medido) |
-| feita | Shiva Labs | cooler com pás que giram, bateria, memória, base do notebook aberta, chave de fenda no suporte, bandeja, manta, etiqueta, calor | nada; o furo com fundo, a sombra de um sólido sobre outro e o tracejado (`relief.ts`, `dashes.ts`) servem às outras | 143 na base, 375 de objetos, 217 de cena (medido) |
-| feita | AtomX | rack, patch panel, switch, organizador, plugue, tomada, etiqueta, bobina | nada; a parede, o cabo e o sólido em pé servem às outras | 474 na base, 209 de objetos, 257 de cena (medido) |
-| feita | Cygana | janela, celular e folha de rascunho em dois estados (tracejado e pronto), recado, cursor | nada; a luz de borda dura (`spotlight.ts`) serve às outras; o palco sem mesa é o `RoomStage` | 79 na base, 236 de objetos, 249 de cena (medido) |
-| feita | IRISAC | balcão em curva com parte baixa, balão, campainha, placa que vira, senha, relógio | nada; a cúpula, o plano inclinado e a sombra por plano servem às outras | 58 na base, 249 de objetos, 359 de cena (medido) |
-| feita | Lotus | mesa em losango, quatro abas que dobram, peça facetada, pasta do caso, switch; notebook, telas e cooler vêm das outras cenas | nada; a dobradiça e o objeto em outro tamanho (`hinge.ts`, `carry.ts`) servem às outras | 127 na base, 175 de objetos, 246 de cena (medido) |
-
-A Lotus ficou por último porque pega objetos emprestados das outras. Custo de render da mesa da Pixel: 38 a 47 ms por quadro
-no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 90 do protótipo em perspectiva.
+| S41 | As cenas da AtomX e do IRISAC, com personagem, não cabem na área de anúncio (x 120 a 780, y 288 a 1248). Na AtomX, o rosto passa de x 780 em mais de 100 px. No IRISAC, só cabe com o título em 60 e a legenda em 40, que encosta no prego da placa; a placa e o relógio ficam em parte fora. | Aprovadas as propostas em quadro parado: lugar de anúncio nas duas cenas, em versão nova, sem mudar o post. AtomX: personagem à esquerda, virado para a direita (`PERSON` x -322); rack em x -165; tomada em (-335, -290), etiqueta em (-335, 12) e cabo subindo em x 157; título 74 e legenda em y 447. IRISAC: prego em (-272, -346), relógio em (92, -286), balões 56 px mais baixos, `PERSON` x 48; título 74 e legenda em y 502, tamanho 46. Exemplo e teste com `assertInAdArea`, que hoje não confere o lado direito do rosto (`facesInAd`). | `animation/src/elements/scene/network-room/`, `animation/src/elements/scene/reception-counter/`, `animation/tests/helpers/person-caption.ts` |
 
 ### Sem depender do usuário
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
 | S7 | O lint confere só a régua orgânica: nada no documento diz que a peça é anúncio. | Campo opcional de destino no documento, com a régua de `zones.py`. | `composition/types.ts`, `validate/document.ts`, `lint/`, Core, fixtures, `#contratos` | nenhuma |
-| S8 | Superfície com nome errado só falha no render. | Conferir o nome contra o kit na validação, em TypeScript e C#. | `validate/props.ts`, `AnimationPropValidator.cs` | nenhuma |
+| S8 | O nome da superfície é conferido contra a lista de todas as marcas. A superfície de outra marca passa na validação e só falha no render. | Conferir o nome contra o kit da marca do documento, em TypeScript e C#. | `validate/props.ts`, `AnimationPropValidator.cs` | nenhuma |
 | S10 | Overlay com um quadro totalmente opaco é recusado (`render.overlay_not_rgba`): o Chromium grava PNG sem transparência. Uma transição entre duas cenas de tela cheia cai nisso. | Aceitar o PNG sem alfa como opaco e convertê-lo. | `animation/render/lib/render.mjs`, `png.mjs` | nenhuma |
 | S12 | Os templates pintam o próprio fundo e não seguem a superfície da marca. | Versão nova do template quando uma peça de marca o usar. | `animation/src/templates/` | uma peça |
-| S13 | Branco fixo em `data.line-chart`, `MapCommon`, `ui.reaction-mascot` e na cena de número do `data-sound`. Os que escrevem `fg` sobre `accent` (fecho com CTA, selos e pílulas) também precisam ser conferidos em fundo claro. | Tinta da superfície, em versão nova do elemento. | `animation/src/elements/` | uma peça |
+| S13 | Branco fixo em `data.line-chart`, `ui.reaction-mascot` e na cena de número do `data-sound`. Os que escrevem `fg` sobre `accent` (fecho com CTA, selos e pílulas) também precisam ser conferidos em fundo claro. | Tinta da superfície, em versão nova do elemento. | `animation/src/elements/` | uma peça |
 | S14 | Amarelo `#FFD60A` com texto preto é o padrão de `ui.cta-end-card` e fixo em `curiosity.scene`: é a pílula vetada. | Cor da marca como padrão, na v2 dos dois. | `elements/ui/cta-end-card/`, `templates/curiosity/` | nenhuma |
-| S15 | Uma cena tem uma superfície só. | Manter; rever se uma peça precisar de dois fundos de marca. | `animation/src/runtime/` | uma peça |
-| S16 | Medidas fixas no código: tamanhos (200, 72 e 64) e quadros (6 e 10) do fecho, célula acesa a 6%, grade de 72 px. | Levar ao kit da marca se alguma precisar de outro valor. | `elements/brand/sign-off/`, `texture/brand-ground/` | uma peça |
 | S17 | Um `transform` que continua depois da entrada muda pixels conforme a ordem dos quadros. Hoje é disciplina de quem escreve. | Regra no lint de determinismo. | `animation/scripts/` | nenhuma |
 | S18 | Não há faixa de efeitos sonoros no documento (só narração, música e `sonify`). | Faixa opcional com assets aprovados. | documento, áudio do render, Core | uma peça |
 | S19 | A marca está em três lugares (`brand.json`, `motion_base.py`, `animation/src/brand/`) e já divergiu uma vez. | Um teste que compara os três e só aceita diferença declarada (a Pixel e a Lotus mantêm `accentDeep`, `accentLight` e `problem` antigos porque documentos podem citá-los). | `scripts/tests/` | nenhuma |
-| S20 | O validador de Lottie confere a estrutura, não cada número. | Acrescentar o caso quando um arquivo real falhar no runtime. | `validate/lottie.ts`, `AnimationLottie.cs` | um arquivo real |
 | S21 | Repetir um render e comparar exige um script descartável. O arquivo de `--hashes` traz dados do ambiente, então compará-lo inteiro sempre acusa diferença. | `render:example --repeat N`, com os quadros que diferem e o PSNR; e um comando que compara só os quadros de dois arquivos de `--hashes`. | `animation/scripts/render-example.ts` | nenhuma |
 | S22 | `lint:example` usa um `dist/` velho sem avisar. | Comparar as datas de `dist/` e das fontes. | `animation/scripts/lint-example.ts` | nenhuma |
 | S23 | `npm run new` não tem `--help` e cria props de texto mesmo para elemento de mídia. | Aceitar `--help` e um esqueleto por categoria. | `animation/scripts/new-template.ts` | nenhuma |
@@ -141,16 +61,34 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 | S29 | Com uma ou duas palavras por bloco, a `text.caption` v3 ainda separa verbo e complemento em inglês («night so you \| can sleep»). | Mais casos na tabela de palavras em inglês, com teste; a regra não usa gramática. | `animation/src/elements/` | nenhuma |
 | S30 | O teste de integração do renderer grava em `artifacts/animation-f1` do checkout principal, mesmo rodando de uma worktree. | Gravar na raiz da árvore em que o teste roda. | `animation/render/` | nenhuma |
 | S31 | Para testar só o que foi commitado numa worktree compartilhada é preciso montar uma cópia à mão. | `run_tests.py --commit <ref>`, que monta a cópia, roda e apaga. | `scripts/run_tests.py` | nenhuma |
-| S32 | O recorte de polígono por um plano está repetido em três arquivos da base das cenas. | Uma função só, com os goldens das cenas iguais. | `animation/src/elements/scene/perspective/` (`body.ts`, `ahead.ts`, `relief.ts`) | nenhuma |
+| S32 | O recorte de polígono por um plano está repetido em dois arquivos da base das cenas. | Uma função só, com os goldens das cenas iguais. | `animation/src/elements/scene/perspective/` (`body.ts`, `relief.ts`) | nenhuma |
 | S33 | `render:example` não regrava um arquivo que já existe: corrigir um vídeo no mesmo caminho pede mover o antigo à mão. | Opção que guarda o anterior com outro nome e só troca quando o novo termina. | `animation/scripts/render-example.ts` | nenhuma |
-| S34 | Não há comando para ver quadros soltos antes do render; cada agente fez o seu script. | Comando que recebe o documento e os quadros e grava uma folha, por software e sem a trava da GPU. | `animation/scripts/` | nenhuma |
+| S34 | Ver quadros soltos antes do render ainda pede um script. O comando dos quadros dourados (`run.ts --doc --frames --out`) grava os quadros, mas exige uma suíte, espera a trava da GPU e não monta a folha. | Comando que recebe o documento e os quadros e grava uma folha, por software e sem a trava. | `animation/scripts/` | nenhuma |
 | S35 | A legenda pode trocar de tom no meio de uma frase sem que nada avise. | Aviso do lint quando a troca não cai entre duas frases. | `animation/src/lint/` | nenhuma |
 | S36 | Nada cobra o crédito do pinguim («Tux, por Larry Ewing e The GIMP») na entrega de uma peça. | Aviso na entrega quando o documento usa `penguin`, com o texto pronto para a descrição. | `animation/src/lint/`, `skills/clipforge-animation-composer/` | nenhuma |
 | S37 | Na GPU, cinco quadros do balcão do IRISAC não se repetem de um render para outro: 28 a 30, 131 e 133 de `reception-counter-demo.json`. A diferença fica na área do balão que está entrando e não se vê (perto de 67 dB no quadro). Deu igual em 4 renders com a correção da legenda e em 4 sem ela. O golden, que roda por software, passa. | Achar o que muda no balão que entra e repetir 4 renders com os quadros iguais. | `animation/src/elements/scene/reception-counter/`, `animation/src/elements/scene/objects/reception.ts` | nenhuma |
 | S38 | O golden grava o que estiver na tela: um desenho errado na primeira gravação passa a ser o certo. A cena que dá erro já para o comando. | Gravar a folha dos quadros junto com um `--update` de suíte nova, para ser vista antes do commit. | `animation/tests/golden/run.ts` | nenhuma |
 | S39 | `render:example` falha com `render.bundle_mismatch` se `dist/` é recompilado enquanto ele espera na fila. | Copiar o `dist/runtime` para a pasta da execução antes de entrar na fila. | `animation/scripts/lib/example-input.ts` | nenhuma |
 | S40 | A etiqueta «BACKUP» do HD da `scene.support-desk` v3 sai com 31 px no post e 29 px no anúncio, abaixo dos 32 recomendados. | Letra maior na etiqueta, em versão nova da cena. | `animation/src/elements/scene/support-desk/` | próxima mudança na mesa |
-| S41 | As cenas da AtomX e do IRISAC, com personagem, não cabem na área de anúncio (x 120 a 780, y 288 a 1248). Na AtomX, o rosto passa de x 780 em mais de 100 px. No IRISAC, só cabe com o título em 60 e a legenda em 40, que encosta no prego da placa; a placa e o relógio ficam em parte fora. | Lugar de anúncio nas duas cenas, em versão nova, sem mudar o post. AtomX: personagem à esquerda, virado para a direita (`PERSON` x -322); rack em x -165; tomada em (-335, -290), etiqueta em (-335, 12) e cabo subindo em x 157; título 74 e legenda em y 447. IRISAC: prego em (-272, -346), relógio em (92, -286), balões 56 px mais baixos, `PERSON` x 48; título 74 e legenda em y 502, tamanho 46. Exemplo e teste com `assertInAdArea`, que hoje não confere o lado direito do rosto (`facesInAd`). | `animation/src/elements/scene/network-room/`, `animation/src/elements/scene/reception-counter/`, `animation/tests/helpers/person-caption.ts` | aprovação das propostas em quadro parado |
+| S4 | Nada avisa quando um objeto que se move passa por baixo da legenda, nem quando a legenda cobre um objeto que importa. | Aviso do lint com a caixa da legenda e a dos objetos marcados. | `animation/src/lint/` | nenhuma |
+| S53 | A base das salas em pixel art (`pixel-desenho/motor.py`) apaga linhas de 1 pixel pintadas com cor fixa, mancha superfícies grandes e claras, não abre vão na parede direita e recorta o personagem pela cor do fundo. As peças boas de cada sala (cabo, rack, poltrona, notebook, janela redonda, porta à direita) ficaram nos arquivos das cenas. | Ao levar ao motor: juntar as peças numa biblioteca só, incluir a cor fixa na chave do filtro, abrir vãos nas duas laterais e entregar o personagem com máscara. | `animation/src/elements/scene/` | S42 |
+| S54 | No estúdio em pixel art, a legenda não desvia sozinha de rosto e mão, e a conferência não vê corpo que desliza nem efeito próprio do vídeo sobre um rosto. | Posição da legenda escolhida pelas caixas de cabeça e mão; os dois avisos no `confere`. | `pixelstudio/estudio.py` | nenhuma |
+| S56 | Letra de placa se desfaz de longe, o texto que entra caindo passa por cima dos rostos e a poeira forte vira fila de bolas. | Aviso de tamanho mínimo em toda placa; entrada que não atravessa rosto; mais bolas em vez de bolas maiores. | `pixelstudio/` | nenhuma |
+| S57 | Faltam mão no close, vista de cima, deitado, abraço em objeto, objeto pequeno legível e bigode que não pareça sorriso; a troca `puxar` para `levantar_objeto` desce o braço, `t0` vale para o ator inteiro, `cor` tem dois sentidos e o close aceita 12 expressões contra 8 do corpo. | Desenhos novos conforme um roteiro pedir; tempo inicial por ação; tinta de luz com nome próprio; as mesmas expressões nos dois. Aproveitar as mãos grandes, as poses de criança e a luz por personagem feitas nos vídeos (seção 6 de cada relatório). | `pixelstudio/` | nenhuma |
+| S58 | Cores copiadas à mão entre corpo e close; lustre em pedaços no fundo do close; objeto solto que some com a câmera inclinada. | Uma tabela de cores só; esconder lustre no close; rever a comparação de profundidade. Os vídeos aprovados têm de sair iguais (`pixelstudio/tests/`). | `pixelstudio/` | nenhuma |
+| S59 | O roteiro em texto não gera o esqueleto do vídeo, e ninguém viu os vídeos tocando antes da entrega. | Gerar os planos do `video.py` a partir da tabela do roteiro; prévia vista em movimento e num celular. | `pixelstudio/novo.py`, Skill `clipforge-story-animation` | nenhuma |
+| S60 | No estúdio em pixel art, erro de nome só aparece ao desenhar, a ordem dos argumentos dos móveis varia, o acervo tem itens sem imagem e a mistura não iguala vozes. | `planos` recusa efeito, parâmetro e `estado` desconhecidos; `exemplo` em todos os móveis do acervo; cela só com o objeto da mão; ajuste de volume por fala na lista de mixagem, sem achatar sussurro. | `pixelstudio/` | primeiro vídeo com voz |
+| S61 | O `final` do estúdio em pixel art usa uma trava própria e não pede vez ao agendador da máquina: pode rodar ao lado de um render pesado. | Medir com `scheduler.py --measure` e pedir a vez com uma linha própria em `job-resources.json`. | `pixelstudio/render_.py`, `skills/clipforge-vertical-ad/scripts/` | máquina livre |
+| S43 | As cenas da Lotus e da Cygana, com personagem, só foram feitas para post. | Quadros parados em formato de anúncio, com o rosto e o que importa em x 120 a 780 e y 288 a 1248, para o usuário ver antes de mudar a cena. | `animation/src/elements/scene/meeting-table/`, `light-studio/` | uma peça de anúncio |
+| S44 | Na `scene.light-studio` com o olho, o «AJUSTE» passa 53 px da margem mais rígida por alguns quadros. | Rever a posição em versão nova da cena. | `animation/src/elements/scene/light-studio/` | próxima mudança na cena |
+| S45 | Na mesa da Pixel em anúncio, parte do notebook fica fora da área livre. Rosto, título, legenda e HD ficam dentro. | Notebook menor ou mais ao centro, em versão nova da cena. | `animation/src/elements/scene/support-desk/` | junto da S40 |
+| S46 | Salas vetoriais e personagem visto de todos os lados: prontos no projeto, sem commit. Faltam os quadros dourados e os testes das salas novas (o `team-room.test.ts` ainda aponta para uma pasta que mudou de nome), a documentação e a versão da Skill; e o personagem ainda não senta, não se apoia nem pega objetos. | Fechar testes e documentação e guardar as salas como peças para uso futuro. | `animation/src/elements/scene/rooms/`, `animation/tests/` | nenhuma |
+| S47 | Nem toda superfície de marca tem quadro dourado. | Uma peça curta por superfície. | `animation/tests/golden/` | nenhuma |
+| S48 | Não há comando para ver os oito clientes numa mesma cena. | Folha com um quadro por cliente, junto do comando da S34. | `animation/scripts/` | S34 |
+| S49 | O teste da legenda confere mão e corpo só nos principais; nos clientes, só a mão; e em nenhum confere os objetos. | Estender o teste aos clientes e aos objetos marcados. | `animation/tests/helpers/person-caption.ts` | nenhuma |
+| S50 | A legenda não aceita um bloco mais curto: pedir duas palavras ainda junta três. | Quebra escolhida por trecho, em versão nova do elemento. | `animation/src/elements/text/caption/` | nenhuma |
+| S51 | Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra. | Dizer na reference `new-template.md` quais testes rodar ao criar um exemplo. | `skills/clipforge-animation-engine/references/` | nenhuma |
+| S52 | A posição do personagem, da legenda e dos objetos ainda sai por tentativa; mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam; e não há comando que diga em que quadro começa cada frase, estado e gesto. | Comando que lista os quadros de cada gesto e as áreas ocupadas; poucos quadros dourados por cena com personagem. | `animation/scripts/`, `animation/tests/golden/` | nenhuma |
 
 ### A conferir com trabalho real
 
@@ -158,6 +96,8 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 - Um Lottie exportado do After Effects, com a licença conferida antes.
 - Prévia do Studio contra o render, pixel a pixel, com Lottie e com transição («Comparar o quadro»).
 - O Studio aberto na tela com os elementos novos, o campo `layerRef` e um fade entre dois mapas.
+- Personagens principais em formato de anúncio (os exemplos são de post) e dois renders deles na GPU, comparados.
+- A `text.caption` v3 fora do modo pílula.
 - As superfícies de Cygana, AtomX, IRISAC e Lotus em imagem, e a legenda da marca em duas linhas: só
   os números de contraste e de medida foram conferidos.
 - Serrilhado das bordas inclinadas em 1080 × 1920.
