@@ -30,11 +30,13 @@ import {
   SMALL_TEXT_WARNING_PX,
   clipOverrun,
   contrastMinimum,
+  insideQuad,
   intersect,
   isEmptyRect,
   marginOverrun,
   marginsOf,
   pixelContrast,
+  quadBounds,
   quantile,
   round2,
   union,
@@ -152,7 +154,9 @@ export function textContrast(text: MeasuredText, alpha: number, background: Pixe
   const color: [number, number, number] = [text.color[0], text.color[1], text.color[2]];
   const scaleX = background.width / FRAME_RECT.right;
   const scaleY = background.height / FRAME_RECT.bottom;
-  for (const line of text.lines) {
+  // A tilted text is read against what is behind its own slanted lines, not behind the upright box around them.
+  const areas = text.quads?.map((quad) => ({ box: quadBounds(quad), quad })) ?? text.lines.map((line) => ({ box: line, quad: null }));
+  for (const { box: line, quad } of areas) {
     let box = intersect(line, FRAME_RECT);
     if (text.clip) box = intersect(box, text.clip);
     if (isEmptyRect(box)) continue;
@@ -162,6 +166,7 @@ export function textContrast(text: MeasuredText, alpha: number, background: Pixe
     const y1 = Math.ceil(box.bottom * scaleY);
     for (let y = y0; y < Math.min(y1, background.height); y += CONTRAST_STEP) {
       for (let x = x0; x < Math.min(x1, background.width); x += CONTRAST_STEP) {
+        if (quad && !insideQuad(quad, (x + 0.5) / scaleX, (y + 0.5) / scaleY)) continue;
         const offset = (y * background.width + x) * background.channels;
         values.push(pixelContrast(color, alpha, [background.data[offset], background.data[offset + 1], background.data[offset + 2]]));
       }

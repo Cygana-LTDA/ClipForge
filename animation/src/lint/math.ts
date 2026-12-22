@@ -4,7 +4,7 @@
  * imports this file in Node and the unit tests run it directly.
  */
 
-import type { Rect } from './types.ts';
+import type { MeasuredText, Quad, Rect } from './types.ts';
 
 export const FRAME_WIDTH = 1080;
 export const FRAME_HEIGHT = 1920;
@@ -188,6 +188,41 @@ export function groupLines(rects: readonly Rect[]): Rect[] {
     }
   }
   return lines.sort((a, b) => a.top - b.top);
+}
+
+/** True when a point is inside a convex quad, whatever its winding (a mirrored text runs the other way). */
+export function insideQuad(quad: Quad, x: number, y: number): boolean {
+  let side = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = quad[i];
+    const b = quad[(i + 1) % 4];
+    const cross = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+    if (cross === 0) continue;
+    if (side !== 0 && Math.sign(cross) !== side) return false;
+    side = Math.sign(cross);
+  }
+  return side !== 0;
+}
+
+export function quadBounds(quad: Quad): Rect {
+  const xs = quad.map((point) => point.x);
+  const ys = quad.map((point) => point.y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+
+/**
+ * A tilted text with its real line boxes, `quads[node]` as the browser reports them for each text node (8 numbers per
+ * line). The upright box around a tilted line is taller than the line, so the scale also comes from here: how long the
+ * sides of the first line are against its height before the transforms (their mean, since perspective shortens one).
+ */
+export function withQuads(text: MeasuredText, quads: readonly (readonly number[])[][]): MeasuredText {
+  const read = (n: readonly number[]): Quad => [{ x: n[0], y: n[1] }, { x: n[2], y: n[3] }, { x: n[4], y: n[5] }, { x: n[6], y: n[7] }];
+  const all = quads.map((node) => node.map(read).filter((quad) => !isEmptyRect(quadBounds(quad))));
+  const first = all.flat()[0];
+  if (!text.tilted || !first || !all[0]?.length) return text;
+  const side = (a: number, b: number) => Math.hypot(first[a].x - first[b].x, first[a].y - first[b].y);
+  const scale = layoutScale((side(0, 3) + side(1, 2)) / 2, text.tilted.fontHeight);
+  return { ...text, quads: all.flat(), fontSize: text.tilted.fontSize * scale, strokeWidth: text.tilted.strokeWidth * scale };
 }
 
 /** Pixels of `rect` outside `clip` (largest per-side amount); 0 when inside. */

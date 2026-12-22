@@ -9,6 +9,8 @@ import { build } from 'esbuild';
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const scripts = readdirSync(join(packageRoot, 'scripts')).filter((name) => name.endsWith('.ts')).map((name) => `scripts/${name}`);
 
+const golden = readdirSync(join(packageRoot, 'tests', 'golden')).filter((name) => name.endsWith('.ts')).map((name) => `tests/golden/${name}`);
+
 const compile = (entry: string, platform: 'node' | 'browser') =>
   build({
     absWorkingDir: packageRoot,
@@ -24,6 +26,6 @@ const compile = (entry: string, platform: 'node' | 'browser') =>
 
 test('the page of the golden harness compiles', () => compile('tests/golden/page-entry.tsx', 'browser'));
 
-for (const entry of ['tests/golden/run.ts', ...scripts]) {
+for (const entry of [...golden, ...scripts]) {
   test(`${entry} compiles`, () => compile(entry, 'node'));
 }

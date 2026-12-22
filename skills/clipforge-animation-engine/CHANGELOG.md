@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.21.0 (2026-12-22, lint de texto inclinado).** O lint mede contraste, tamanho e contorno de texto girado ou em perspectiva pelos cantos reais da linha, e não pela caixa reta em volta (`references/lint.md`). Um texto que passava pode agora ser acusado de pequeno: a caixa reta aumentava o tamanho dele.
+
 - **0.20.0 (2026-12-21, hash dos quadros do exemplo).** `npm run render:example` aceita `--hashes <arquivo.json>` e diz o tempo de render sem a espera da fila.
 
 - **0.19.0 (2026-12-21, sigla, fala e partículas).** Novos `text.acronym-reveal`, `text.title-pop` (`references/elements-kinetic-text.md`) e `texture.particles` (`references/elements-data.md`). Exemplos: `acronym-demo.json`, `title-pop-demo.json` e `particles-demo.json`.

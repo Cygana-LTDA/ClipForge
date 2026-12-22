@@ -41,17 +41,40 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, motion, templates, lottie, transition] = await Promise.all([
-      import('../../src/lint/analyze.ts'), import('../../src/lint/motion.ts'),
+    const [analyze, math, motion, templates, lottie, transition] = await Promise.all([
+      import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
       import('../../src/lint/lottie-text.ts'),
       import('../../src/lint/transition.ts'),
     ]);
-    return { ...analyze, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues };
+    return { ...analyze, withQuads: math.withQuads, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
+}
+
+// The page can only read the upright box around a rotated or projected line; the browser knows its four corners. Asked
+// per text node and only for those texts. A node it cannot answer for leaves the text with the upright boxes.
+export async function withTiltedQuads(session, texts, { withQuads }) {
+  const result = [];
+  for (const [index, text] of texts.entries()) {
+    if (!text.tilted) { result.push(text); continue; }
+    const quads = [];
+    for (let node = 0; node < text.tilted.nodes; node++) {
+      const { result: remote } = await session.send('Runtime.evaluate', { expression: `window.__clipforgeLint.tiltedNode(${index}, ${node})` });
+      if (!remote.objectId) { quads.push([]); continue; }
+      try {
+        quads.push((await session.send('DOM.getContentQuads', { objectId: remote.objectId })).quads);
+      } catch {
+        quads.push([]);
+      } finally {
+        await session.send('Runtime.releaseObject', { objectId: remote.objectId });
+      }
+    }
+    result.push(withQuads(text, quads));
+  }
+  return result;
 }
 
 function decode(bytes, at) {
@@ -109,12 +132,13 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         const at = { frame };
         await seekFrame(session, frame, { beginFrame, where: at });
         const measured = await evaluate(session, 'window.__clipforgeLint.measure()');
+        const texts = await withTiltedQuads(session, measured.texts, analyzers);
         await evaluate(session, 'window.__clipforgeLint.setTextHidden(true)');
         const bytes = await captureFrame(session, { method: captureMethod, ...settings, where: at });
         await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
         assertPageHealthy(state, at);
         hashes.push({ frame, sha256: sha256(bytes) });
-        layout.add({ frame, texts: measured.texts, strokes: measured.strokes }, decode(bytes, at));
+        layout.add({ frame, texts, strokes: measured.strokes }, decode(bytes, at));
         progress.add(1);
         activity[0] = now();
       }

@@ -20,6 +20,7 @@ import {
   pixelContrast,
   quantile,
   relativeLuminance,
+  withQuads,
   worstOverrun,
 } from '../src/lint/math.ts';
 import { ENTRANCE_WINDOW_FRAMES, LayoutLint, isEntranceOvershoot, sortIssues, textPath } from '../src/lint/analyze.ts';
@@ -283,6 +284,28 @@ describe('layout analyzer', () => {
     assert.deepEqual(contrast(lint([frame(0, [text({ prop: '/pillText', color: [0, 0, 0, 1], fontSize: 44, lines: [box(300, 300, 780, 344)] })])], pill)), [
       'error lint.contrast.low /scenes/0/props/pillText',
     ]);
+  });
+
+  test('a tilted text is read inside its own slanted lines, at the size its sides give', () => {
+    // Line of 400 x 50 turned 45 degrees around (540, 960) on a white plate of the same shape, over black.
+    const turn = (x: number, y: number) => [540 + (x - y) * Math.SQRT1_2, 960 + (x + y) * Math.SQRT1_2];
+    const quad = [turn(-200, -25), turn(200, -25), turn(200, 25), turn(-200, 25)].flat();
+    const plate = solid(1080, 1920, '#000000');
+    for (let y = 700; y < 1220; y++) for (let x = 280; x < 800; x++) {
+      const [dx, dy] = [x + 0.5 - 540, y + 0.5 - 960];
+      if (Math.abs(dx + dy) * Math.SQRT1_2 <= 204 && Math.abs(dy - dx) * Math.SQRT1_2 <= 29) plate.data.set([255, 255, 255], (y * 1080 + x) * 3);
+    }
+    const upright = text({ color: [0, 0, 0, 1], fontSize: 280, strokeWidth: 21, lines: [box(381, 801, 699, 1119)], tilted: { nodes: 1, fontHeight: 50, fontSize: 44, strokeWidth: 3 } });
+    assert.deepEqual(codes(lint([frame(0, [upright])], plate)), ['error lint.contrast.low /scenes/0/props/title']);
+    const real = withQuads(upright, [[quad]]);
+    assert.ok(Math.abs(real.fontSize - 44) < 1e-9 && Math.abs(real.strokeWidth - 3) < 1e-9);
+    assert.deepEqual(lint([frame(0, [real])], plate), []);
+    // The same slanted line over the ground alone is still an error, and a mirrored one is read the same way.
+    assert.deepEqual(codes(lint([frame(0, [real])])), ['error lint.contrast.low /scenes/0/props/title']);
+    const mirrored = withQuads(upright, [[[...quad.slice(2, 4), ...quad.slice(0, 2), ...quad.slice(6, 8), ...quad.slice(4, 6)]]]);
+    assert.deepEqual(lint([frame(0, [mirrored])], plate), []);
+    // No answer from the browser: the upright measurement stands.
+    assert.equal(withQuads(upright, [[]]), upright);
   });
 
   test('thin strokes block; strokes are judged at their widest sample', () => {

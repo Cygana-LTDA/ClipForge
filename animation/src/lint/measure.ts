@@ -98,6 +98,36 @@ function placeOf(element: Element, composition: ResolvedComposition): Place | nu
   return { scene, layer: layer === -1 ? null : layer };
 }
 
+const LINEAR_EPSILON = 1e-3;
+
+/** True when a transform on the way to the root turns, slants or projects the text, so its client rects are only bounding boxes. */
+function isTilted(element: Element, root: Element, win: Window): boolean {
+  // Covers the transforms inside an SVG drawing, which are not CSS.
+  const matrix = (element as SVGGraphicsElement).getScreenCTM?.();
+  if (matrix && (Math.abs(matrix.b) > LINEAR_EPSILON || Math.abs(matrix.c) > LINEAR_EPSILON)) return true;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const style = win.getComputedStyle(node);
+    if (style.rotate && style.rotate !== 'none' && Number.parseFloat(style.rotate) !== 0) return true;
+    const { transform } = style;
+    if (transform.startsWith('matrix3d(')) return true;
+    if (transform.startsWith('matrix(')) {
+      const [, b, c] = transform.slice(7).split(',').map(Number);
+      if (Math.abs(b) > LINEAR_EPSILON || Math.abs(c) > LINEAR_EPSILON) return true;
+    }
+    if (node === root) break;
+  }
+  return false;
+}
+
+/** Height of a line box of the element's font before any transform: what Range.getClientRects reports for an upright text. */
+function fontHeight(style: CSSStyleDeclaration, doc: Document): number {
+  const context = doc.createElement('canvas').getContext('2d');
+  if (!context) return 0;
+  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const metrics = context.measureText('x');
+  return Math.round(metrics.fontBoundingBoxAscent) + Math.round(metrics.fontBoundingBoxDescent);
+}
+
 function textNodes(root: Element): Text[] {
   const doc = root.ownerDocument;
   const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
@@ -112,8 +142,11 @@ function readRole(value: string | null): TextRole {
   return TEXT_ROLES.includes(value as TextRole) ? (value as TextRole) : 'critical';
 }
 
-/** Measures every text and stroke of the frame currently drawn. */
-export function measurePage(doc: Document, composition: ResolvedComposition): PageMeasurement {
+/**
+ * Measures every text and stroke of the frame currently drawn. `keepTilted` receives the text nodes of each text that is
+ * not upright, by its index in `texts`: only the browser's protocol reports their real corners (render/lib/lint.mjs).
+ */
+export function measurePage(doc: Document, composition: ResolvedComposition, keepTilted?: (index: number, nodes: Text[]) => void): PageMeasurement {
   const win = doc.defaultView!;
   const root = doc.querySelector('[data-cf-root]');
   if (!root) return { texts: [], strokes: [] };
@@ -158,6 +191,8 @@ export function measurePage(doc: Document, composition: ResolvedComposition): Pa
     ordinals.set(key, ordinal + 1);
     const fill = style.webkitTextFillColor && style.webkitTextFillColor !== style.color ? style.webkitTextFillColor : style.color;
     const content = (carrier.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const tilted = isTilted(parent, root, win);
+    if (tilted) keepTilted?.(texts.length, nodes);
     texts.push({
       scene: place.scene,
       layer: place.layer,
@@ -174,6 +209,7 @@ export function measurePage(doc: Document, composition: ResolvedComposition): Pa
       opacity: effectiveOpacity(parent, root, win),
       clip: ancestorClip(parent, root, origin, win),
       strokeWidth: px(style.webkitTextStrokeWidth) * scale,
+      ...(tilted ? { tilted: { nodes: nodes.length, fontHeight: fontHeight(style, doc), fontSize: px(style.fontSize), strokeWidth: px(style.webkitTextStrokeWidth) } } : {}),
     });
   }
   range.detach();

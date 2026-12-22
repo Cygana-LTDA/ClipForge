@@ -92,6 +92,11 @@ assentada conta. Texto que fica grande mais tempo, cresce, sai ou só se move é
 medido em toda amostra. Não é mais preciso mexer em `stampAt` para escapar do
 lint.
 
+**Texto inclinado.** Texto girado, inclinado ou em perspectiva tem o contraste, o
+tamanho e o contorno medidos pelos quatro cantos reais da linha. A área segura
+e o corte usam a caixa reta em volta dele. Borda e traço de um elemento
+inclinado também saem da caixa reta: confira a espessura no quadro.
+
 Fora do lint de layout (são regras estáticas da validação): velocidade de
 leitura (`text.reading_speed`, que só conta texto novo: o que já estava, idêntico,
 na cena anterior não conta de novo) e duração acima de 90 s

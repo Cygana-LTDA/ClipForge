@@ -29,6 +29,7 @@ Rode tudo dentro de `animation/`.
 | `npm run lint:determinism` | Lint de determinismo sobre `src/`; sai com 1 e lista `arquivo:linha:coluna  regra  mensagem`. |
 | `npm run new -- template\|element <grupo>.<nome>` | Scaffold de um template ou elemento novo: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista). Guia em [`new-template.md`](new-template.md). |
 | `npm run lint:example -- examples/<arquivo>.json` | Lint de layout do exemplo pelo renderer real (perfil `lint`, GPU e lock pesado; `--software` dispensa os dois; `--out <pasta>` guarda `lint.json`). Sai com 1 se houver erro. |
+| `npm run test:tilted-text` | Lint de texto girado e em perspectiva num Chromium real, por software: cantos, tamanho e contraste. |
 | `npm run test:golden -- --suite <nome>` | Quadros dourados: determinismo em dois sentidos de seek e hashes gravados (`--update` grava, `--out <pasta>` guarda PNGs). Veja [`template-data-sound.md`](template-data-sound.md). |
 
 `dist/` é saída de build e fica fora do Git (`animation/.gitignore`). O build é

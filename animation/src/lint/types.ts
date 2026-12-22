@@ -19,6 +19,25 @@ export interface Rect {
   bottom: number;
 }
 
+/** Corner of a line box, in the same pixels. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A line box as drawn: top left, top right, bottom right and bottom left of the text, wherever its transforms put them. */
+export type Quad = readonly [Point, Point, Point, Point];
+
+/** Text drawn rotated, skewed or in perspective: `lines` are only the upright boxes around it. */
+export interface TiltedText {
+  /** Text nodes of the text, in order (`__clipforgeLint.tiltedNode(index, node)`). */
+  nodes: number;
+  /** Line height, font size and outline of the first node before the transforms. */
+  fontHeight: number;
+  fontSize: number;
+  strokeWidth: number;
+}
+
 /** One text as rendered in a frame. */
 export interface MeasuredText {
   /** Index in composition.scenes. */
@@ -48,6 +67,10 @@ export interface MeasuredText {
   clip: Rect | null;
   /** `-webkit-text-stroke-width` after transforms (0 = none). */
   strokeWidth: number;
+  /** Present only when the text is not upright. */
+  tilted?: TiltedText;
+  /** Real line boxes of a tilted text, filled by the renderer (see withQuads). */
+  quads?: Quad[];
 }
 
 /** A visible stroke: SVG geometry with a stroke, or an element border. */
