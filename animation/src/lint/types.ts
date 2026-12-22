@@ -98,6 +98,8 @@ export const LintCodes = {
   textOverflow: 'lint.text.overflow',
   staticSegment: 'lint.static_segment',
   hookEmptyFirstFrame: 'lint.hook.empty_first_frame',
+  // Static check of the renderer (lint/lottie-text.ts): text the DOM measurement cannot see (warning).
+  lottieTextUnmeasured: 'lint.lottie.text_unmeasured',
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',

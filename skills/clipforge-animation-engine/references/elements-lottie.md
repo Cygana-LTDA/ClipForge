@@ -31,7 +31,7 @@ Exemplo com os dois arquivos escritos à mão em `examples/assets/`:
 `animation/examples/media-lottie-demo.json`.
 
 O texto dentro do Lottie é desenho: o lint de layout **não** mede tamanho, contraste
-nem área segura dele. Prefira pôr o texto num elemento de texto por cima.
+nem área segura dele, e avisa isso com `lint.lottie.text_unmeasured`. Prefira pôr o texto num elemento de texto por cima.
 
 ## O que é aceito
 

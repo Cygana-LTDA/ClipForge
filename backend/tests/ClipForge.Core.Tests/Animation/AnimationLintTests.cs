@@ -133,6 +133,7 @@ public sealed class AnimationLintTests
             """), composition);
         Assert.Equal((0, 1), (result.Errors, result.Warnings));
         Assert.Equal("warning", AnimationLint.SeverityOf("lint.text.small"));
+        Assert.Equal("warning", AnimationLint.SeverityOf("lint.lottie.text_unmeasured"));
         Assert.Equal("error", AnimationLint.SeverityOf("lint.text.too_small"));
         Assert.False(AnimationLint.BlocksProfile("delivery", result.Issues));
         Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult(Result(composition, """

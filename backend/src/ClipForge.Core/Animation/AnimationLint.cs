@@ -31,6 +31,8 @@ public static partial class AnimationLint
         "template.dev_board.pen_over_text",
         // F6 (15/12/2026): critical text or caption drawn at 24–32 px; a warning (below 24 px is lint.text.too_small).
         "lint.text.small",
+        // Text inside a Lottie is glyph shapes: the layout pass cannot measure it (animation/src/lint/lottie-text.ts).
+        "lint.lottie.text_unmeasured",
     ];
 
     /// <summary>
@@ -117,7 +119,7 @@ public static partial class AnimationLint
     public static string SeverityOf(string code) => code switch
     {
         "lint.safe_area.conservative" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
-            or "template.dev_board.pen_over_text" or "lint.text.small" => AnimationIssue.WarningSeverity,
+            or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 
