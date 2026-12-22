@@ -34,9 +34,8 @@
           "endFrame": 267,
           "z": 1,
           "props": {
-            "who": "multimeter",
+            "who": "pen-sketch",
             "mood": "listening",
-            "rim": "#FFFFFF",
             "faces": "left",
             "lines": [{"fromWord": 0, "toWord": 2}],
             "moods": [
@@ -69,7 +68,7 @@
           "startFrame": 0,
           "endFrame": 200,
           "z": 4,
-          "props": {"mode": "pill", "tone": "problem", "x": 684, "y": 1400, "size": 46}
+          "props": {"mode": "pill", "tone": "problem", "x": 330, "y": 1145, "size": 46}
         },
         {
           "id": "a70f1000-0000-4000-9000-000000000006",
@@ -77,7 +76,7 @@
           "startFrame": 200,
           "endFrame": 267,
           "z": 4,
-          "props": {"mode": "pill", "tone": "solution", "x": 684, "y": 1400, "size": 46}
+          "props": {"mode": "pill", "tone": "solution", "x": 330, "y": 1145, "size": 46}
         }
       ]
     }

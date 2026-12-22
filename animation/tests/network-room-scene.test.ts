@@ -7,7 +7,7 @@ import { ahead, bodyOrder, box, cut, disk, facing, join, lying, on, shadowMarks,
 import { stretch, strip } from '../src/elements/scene/perspective/cable.ts';
 import { project, scaleAt, type Camera, type V3 } from '../src/elements/scene/perspective/camera.ts';
 import { OUTLET, RACK_SIZE, TAG } from '../src/elements/scene/objects/network.ts';
-import { beside, FLOOR, OUTLET_AT, PERSON, personReach, RACK_AT, roomBodies, roomPlaces, TAG_AT, VIEWS, WALL, WAY } from '../src/elements/scene/network-room/logic.ts';
+import { ALONE, beside, FLOOR, layoutOf, OUTLET_AT, PERSON, personReach, RACK_AT, roomBodies, roomPlaces, TAG_AT, TOGETHER, VIEWS, WALL } from '../src/elements/scene/network-room/logic.ts';
 import { ROOM_VIEWS } from '../src/elements/scene/network-room/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
 import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
@@ -87,27 +87,30 @@ const CUES = { plug: 72, link: 109, signal: 143, done: 176, tag: 231 };
 const FRAMES = 267;
 const LABEL = { text: 'MESA 04', size: 54 };
 const accent = atomx.colors.accent;
-const bodiesAt = (frame: number) => roomBodies(atomx, { frame, cues: CUES, label: LABEL, accent, tip: atomx.colors.accentHi });
-const cameras = [...ROOM_VIEWS.map((name) => VIEWS[name]), ...ROOM_VIEWS.map((name) => beside(VIEWS[name]))];
+const bodiesAt = (frame: number, person = false) => roomBodies(atomx, { layout: layoutOf(person), frame, cues: CUES, label: LABEL, accent, tip: atomx.colors.accentHi });
+const viewOf = (name: (typeof ROOM_VIEWS)[number], person: boolean) => (person ? beside(VIEWS[name]) : VIEWS[name]);
+const cameras = [false, true].flatMap((person) => ROOM_VIEWS.map((name) => viewOf(name, person)));
 
 test('room: no body goes through another in any frame', () => {
-  for (const view of cameras) for (let frame = 0; frame < FRAMES; frame += 1) bodyOrder(bodiesAt(frame), view);
+  for (const person of [false, true]) for (const name of ROOM_VIEWS) for (let frame = 0; frame < FRAMES; frame += 1) bodyOrder(bodiesAt(frame, person), viewOf(name, person));
 });
 
 test('room: cues on the same frame, or on the first one, still draw', () => {
   for (const at of [0, 5]) {
     const cues = { plug: at, link: at, signal: at, done: at, tag: at };
-    for (let frame = 0; frame < 30; frame += 1) bodyOrder(roomBodies(atomx, { frame, cues, label: LABEL, accent, tip: accent }), VIEWS.wide);
+    for (const person of [false, true]) for (let frame = 0; frame < 30; frame += 1) bodyOrder(roomBodies(atomx, { layout: layoutOf(person), frame, cues, label: LABEL, accent, tip: accent }), viewOf('wide', person));
   }
 });
 
 test('room: the cable moves from the first frame, stops short of the port and is in it on its cue', () => {
-  const right = (frame: number) => Math.min(...bodiesAt(frame).find(({ id }) => id === 'cabo')!.hulls.flatMap((h) => h.points.map((p) => p[0])));
-  const top = (frame: number) => Math.max(...bodiesAt(frame).find(({ id }) => id === 'cabo')!.hulls.flatMap((h) => h.points.map((p) => p[2])));
-  assert.ok(top(3) > top(0) + 20);
-  const port = OUTLET_AT.x + OUTLET.w;
-  assert.ok(right(60) > port + 5);
-  near(right(CUES.plug), port, 1);
+  for (const person of [false, true]) {
+    const right = (frame: number) => Math.min(...bodiesAt(frame, person).find(({ id }) => id === 'cabo')!.hulls.flatMap((h) => h.points.map((p) => p[0])));
+    const top = (frame: number) => Math.max(...bodiesAt(frame, person).find(({ id }) => id === 'cabo')!.hulls.flatMap((h) => h.points.map((p) => p[2])));
+    assert.ok(top(3) > top(0) + 20);
+    const port = OUTLET_AT.x + OUTLET.w;
+    assert.ok(right(60) > port + 5);
+    near(right(CUES.plug), port, 1);
+  }
 });
 
 test('room: the light gets to the port on the frame of its cue, not before', () => {
@@ -121,35 +124,39 @@ test('room: the outlet and the label are whole between the title and the caption
     for (const to of ROOM_VIEWS) {
       for (const person of [false, true]) {
         for (let frame = 0; frame < FRAMES; frame += 12) {
-          const [a, b] = [VIEWS[from], VIEWS[to]].map((view) => (person ? beside(view) : view));
-          const at = slowCamera(a, b, frame, FRAMES);
+          const at = slowCamera(viewOf(from, person), viewOf(to, person), frame, FRAMES);
           const where = `${from} → ${to}, quadro ${frame}`;
           const corners = (o: { x: number; y: number }, w: number, h: number, out: number) => [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => project(at, on(WALL, { x: o.x + x, y: o.y + y }, out)));
           for (const p of [...corners(OUTLET_AT, OUTLET.w, OUTLET.h, 0), ...corners(OUTLET_AT, OUTLET.w, OUTLET.h, OUTLET.d), ...corners(TAG_AT, TAG.w, TAG.h, TAG.d)]) {
             assert.ok(p.x >= 70 && p.x <= 880 && p.y >= 590 && p.y <= 1120, `${where}: (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
           }
           assert.ok(scaleAt(at, on(WALL, TAG_AT)) * LABEL.size * 0.8 >= 24, `${where}: etiqueta pequena`);
-          const cable = project(at, on(WALL, { x: WAY[3].x - 20, y: 320 }));
-          assert.ok(cable.x > 780, `${where}: cabo na legenda (${cable.x.toFixed(0)})`);
-          assert.ok(project(at, [RACK_AT.x + RACK_SIZE.w, 0, -RACK_AT.top]).y > 1230, `${where}: rack na legenda`);
+          // Alone the caption is in the band of the brand; with a person, on the wall between the label and the rack, left of the cable.
+          const up = person ? TOGETHER.way[1] : ALONE.way[3];
+          const cable = project(at, on(WALL, { x: up.x - 20, y: 320 }));
+          assert.ok(cable.x > (person ? 600 : 780), `${where}: cabo na legenda (${cable.x.toFixed(0)})`);
+          assert.ok(project(at, [RACK_AT.x + RACK_SIZE.w, 0, -RACK_AT.top]).y > (person ? 1200 : 1230), `${where}: rack na legenda`);
+          if (person) assert.ok(project(at, on(WALL, { x: TAG_AT.x, y: TAG_AT.y + TAG.h })).y < 1090, `${where}: etiqueta na legenda`);
         }
       }
     }
   }
 });
 
-test('room: the place of the person is the one of the identity, with nothing on it', () => {
+test('room: the person has the right side: off the rack and the cable, with nothing on them', () => {
+  assert.equal(TOGETHER.spool, false);
+  const feet: V3 = [PERSON.x, PERSON.y, PERSON.z];
+  const person = join('pessoa', box(facing([PERSON.x - 60, PERSON.y - 12, PERSON.z + PERSON.height]), { x: 0, y: 0, w: 120, h: PERSON.height }, 24, material));
   for (const name of ROOM_VIEWS) {
-    const at = beside(VIEWS[name]);
-    const feet: V3 = [PERSON.x, PERSON.y, PERSON.z];
+    const at = viewOf(name, true);
     const p = project(at, feet);
-    const head = p.y - PERSON.room * scaleAt(at, feet);
-    assert.ok(Math.abs(p.x - 690) <= 70 && Math.abs(p.y - 1790) <= 40, `${name}: pés em (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
-    const cable = project(at, [WAY[WAY.length - 1].x, 0, -WAY[WAY.length - 1].y]);
-    assert.ok(head >= cable.y + 60, `${name}: cabeça em ${head.toFixed(0)}, cabo em ${cable.y.toFixed(0)}`);
+    assert.ok(Math.abs(p.x - 820) <= 30 && Math.abs(p.y - 1805) <= 30, `${name}: pés em (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+    // 130 px is half of the widest trunk of who fits here.
+    const rack = project(at, [RACK_AT.x + RACK_SIZE.w, RACK_SIZE.d, -RACK_AT.top]);
+    const cable = project(at, on(WALL, { x: TOGETHER.way[0].x + 14, y: 0 }));
+    assert.ok(Math.max(rack.x, cable.x) <= p.x - 130, `${name}: rack em ${rack.x.toFixed(0)}, cabo em ${cable.x.toFixed(0)}`);
     for (let frame = 0; frame < FRAMES; frame += 20) {
-      const person = join('pessoa', box(facing([PERSON.x - 60, PERSON.y - 12, PERSON.z + PERSON.height]), { x: 0, y: 0, w: 120, h: PERSON.height }, 24, material));
-      for (const body of bodiesAt(frame)) assert.equal(bodyOrder([body, person], at)[1].id, 'pessoa', `${name}, quadro ${frame}: ${body.id} na frente`);
+      for (const body of bodiesAt(frame, true)) assert.equal(bodyOrder([body, person], at)[1].id, 'pessoa', `${name}, quadro ${frame}: ${body.id} na frente`);
     }
   }
 });

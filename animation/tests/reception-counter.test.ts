@@ -119,6 +119,13 @@ test('reception: the place of the person is the one of the identity, behind the 
   assert.deepEqual([0, CUES.gather, FRAMES].map((frame) => personReach(frame, CUES, layout).amount), [0, 1, 0]);
 });
 
+test('reception: with every step on the first frames nothing goes through anything', () => {
+  for (const at of [0, 4]) {
+    const cues = { channels: [at, at, at], gather: at, ticket: at, open: at, reply: at };
+    for (const person of [false, true]) for (let frame = 0; frame < 40; frame += 1) bodyOrder(bodiesAt(frame, person, cues), viewOf('side', person));
+  }
+});
+
 test('reception: with a person no balloon crosses them', () => {
   for (const cues of [CUES, four]) {
     for (let frame = 0; frame < FRAMES; frame += 1) {

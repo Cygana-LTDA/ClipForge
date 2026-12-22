@@ -146,7 +146,8 @@ export function receptionBodies(move: Move, { frame, cues, layout, labels, color
     // The first one is on its way when the scene begins, and is still writing until its word.
     const start = i === 0 ? Math.min(-6, at - TRAVEL.come) : at - TRAVEL.come;
     const leave = there[i] - TRAVEL.go;
-    if (frame < start || frame >= there[i]) return [];
+    // The answer takes the place of what still waits: with every word already said, all the steps are on one frame.
+    if (frame < start || frame >= there[i] || frame >= cues.reply - TRAVEL.come) return [];
     const t = progress(frame, leave, TRAVEL.go) ** 1.7;
     const from = coming(move, Math.min(frame, leave), start, spots[i], right && layout.bothSides);
     const label = labels.channels[i];

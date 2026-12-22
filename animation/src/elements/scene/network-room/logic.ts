@@ -30,10 +30,10 @@ export const VIEWS: Record<(typeof ROOM_VIEWS)[number], Camera> = {
   rack: { ...SEEN_AT, target: { x: -80, y: 0 }, screen: { x: 540, y: 880 }, distance: 1900, pitch: 78, yaw: 17 },
 };
 /** With a person the camera stays farther and turns less: the nearer a point is, the more a turn moves it. */
-export const beside = (camera: Camera): Camera => ({ ...camera, distance: camera.distance * 0.35 + 1400, yaw: 12 + (camera.yaw - 12) * 0.3, pitch: 85 });
+export const beside = (camera: Camera): Camera => ({ ...camera, distance: camera.distance * 0.35 + 1400, yaw: 12 + (camera.yaw - 12) * 0.08, pitch: 85 });
 
-/** Feet and height on the floor, right of the point: nothing in front, and the head under the cable, which has to stay in sight. */
-export const PERSON = { x: 118, y: 330, z: -FLOOR, height: 1180, room: 800 } as const;
+/** Feet and height on the floor, right of the rack and of the cable: nothing in front of the person, and nothing of the scene behind. */
+export const PERSON = { x: 266, y: 330, z: -FLOOR, height: 950 } as const;
 /** A person has the lamp almost overhead, so the shadow ends before the wall. */
 export const PERSON_LIGHT: Light = [0.12, -0.3, -1];
 
@@ -48,21 +48,35 @@ export interface RoomCues {
 const portY = OUTLET_AT.y + OUTLET.port;
 const outletRight = OUTLET_AT.x + OUTLET.w;
 const side = RACK_AT.x + RACK_SIZE.w;
-/** Way of the cable on the wall, from the side of the rack to the port. It goes round the band of the caption. */
-export const WAY: readonly Pt[] = [{ x: side, y: 520 }, { x: side + 66, y: 520 }, { x: side + 156, y: 430 }, { x: side + 156, y: portY + 76 }, { x: side + 80, y: portY }, { x: outletRight + PLUG.boot, y: portY }];
+/** Up the wall at `x`, one elbow, and to the port. */
+const upTo = (x: number, elbow: number): readonly Pt[] => [{ x, y: portY + elbow }, { x: x - elbow, y: portY }, { x: outletRight + PLUG.boot, y: portY }];
+
+export interface Layout {
+  /** Way of the cable on the wall, from the rack to the port. */
+  way: readonly Pt[];
+  /** Where the plug waits, px of cable before the end: past the elbow, so it is already straight. */
+  gap: number;
+  /** The spool of cable on the floor, right of the rack. */
+  spool: boolean;
+}
+/** Alone, the cable leaves the side of the rack and goes round the band of the caption. */
+export const ALONE: Layout = { way: [{ x: side, y: 520 }, { x: side + 66, y: 520 }, { x: side + 156, y: 430 }, ...upTo(side + 156, 76)], gap: 74, spool: true };
+/** With a person: they take the right side, the cable comes up from behind the rack and the caption is on the wall between the label and the rack. */
+export const TOGETHER: Layout = { way: [{ x: side - 34, y: RACK_AT.top - 8 }, ...upTo(side - 34, 36)], gap: 64, spool: false };
+export const layoutOf = (person: boolean): Layout => (person ? TOGETHER : ALONE);
+
 const CLICK = 9;
-const GAP = 74;
 
 type Move = Pick<BrandMove, 'motion'>;
 
 const progress = (frame: number, from: number, to: number) => (frame <= from ? 0 : interpolate(frame, [from, Math.max(from + 1, to)], [0, 1]));
 
 /** Length of cable on the wall. It is already on its way on frame 0, stops short of the port and enters on its frame. */
-function laidLength(move: Move, frame: number, plugAt: number): number {
-  const total = polylineLength(WAY);
+function laidLength(move: Move, { way, gap }: Layout, frame: number, plugAt: number): number {
+  const total = polylineLength(way);
   const reach = Math.min(46, Math.max(2, plugAt - CLICK));
   const near = interpolate(Math.min(frame, reach), [0, reach], [0.4, 1], { easing: (t) => 1 - (1 - t) ** 1.7 });
-  return (total - GAP) * near + GAP * cubicBezier(...move.motion.enterCurve)(progress(frame, plugAt - CLICK, plugAt));
+  return (total - gap) * near + gap * cubicBezier(...move.motion.enterCurve)(progress(frame, plugAt - CLICK, plugAt));
 }
 
 /** Frames the hand takes to go up, how long it points and the way back. */
@@ -75,16 +89,17 @@ export function personReach(frame: number, cues: RoomCues): { at: V3; amount: nu
   return { at: [OUTLET_AT.x - 120, OUTLET.d, -OUTLET_AT.y - OUTLET.h - 40], amount: interpolate(frame, [start, cues.done, end, end + HAND.back], [0, 1, 1, 0], { easing: Easing.inOut(Easing.sine) }) };
 }
 
-const turnAt = (length: number) => {
+const turnAt = (way: readonly Pt[], length: number) => {
   // The plug turns with the cable, along the elbow and not at once.
   const half = 34;
-  const [a, b] = [pointOnPolyline(WAY, length - half).angle, pointOnPolyline(WAY, length + half).angle];
+  const [a, b] = [pointOnPolyline(way, length - half).angle, pointOnPolyline(way, length + half).angle];
   // To the left is 0 for the plug and half a turn for the way.
   const from = (angle: number) => (((angle * 180) / Math.PI + 360) % 360) - 180;
   return (from(a) + from(b)) / 2;
 };
 
 export interface Lamp {
+  layout: Layout;
   frame: number;
   cues: RoomCues;
   label: { text: string; size: number };
@@ -92,22 +107,23 @@ export interface Lamp {
   tip: string;
 }
 
-export function roomBodies(move: Move, { frame, cues, label, accent, tip }: Lamp): Body[] {
+export function roomBodies(move: Move, { layout, frame, cues, label, accent, tip }: Lamp): Body[] {
   const between = (from: number, to: number) => progress(frame, from, to);
-  const total = polylineLength(WAY);
-  const length = laidLength(move, frame, cues.plug);
-  const laid = stretch(WAY, 0, length);
+  const { way } = layout;
+  const total = polylineLength(way);
+  const length = laidLength(move, layout, frame, cues.plug);
+  const laid = stretch(way, 0, length);
   const head = laid[laid.length - 1];
   const insidePort = Math.max(0, length - (total - PLUG.metal));
   const done = frame >= cues.done;
 
   const lit = frame <= cues.signal ? 0 : between(cues.signal, cues.done) * (length + CABLE.tip);
-  const line = join('cabo', cable(WALL, laid, lit, cableLook(accent, tip)), plug(WALL, head, turnAt(length), insidePort, accent));
+  const line = join('cabo', cable(WALL, laid, lit, cableLook(accent, tip)), plug(WALL, head, turnAt(way, length), insidePort, accent));
   const top = -RACK_AT.top;
 
   const out = progress(frame, cues.tag - 10, cues.tag);
   return [
-    spool(302, 60, -FLOOR, 118),
+    ...(layout.spool ? [spool(302, 60, -FLOOR, 118)] : []),
     rack([RACK_AT.x, RACK_SIZE.d, top], -FLOOR, { on: Math.floor(between(cues.link, cues.link + 20) * 10), fed: frame >= cues.signal, frame }, accent, LIGHT, []),
     outlet(OUTLET_AT, done, accent),
     line,

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.36.1 (2026-12-22, sala da AtomX rearrumada para o personagem).** Em `scene.network-room` com `person`, o personagem fica à direita do rack, a bobina sai, o cabo sobe de trás do rack e a legenda vai para a parede, sem nada por baixo (`references/elements-perspective.md`). O exemplo passa ao `pen-sketch`. Em `scene.reception-counter`, passos no mesmo quadro não fazem mais um balão atravessar outro. Sem personagem, a sala não muda.
+
 - **0.36.0 (2026-12-22, personagens principais).** `character.team`: o personagem principal de cada marca, com seis estados e a fala, no mesmo lugar de cena que um cliente (`references/elements-characters.md`). A figura gira de verdade, então vira para os dois lados sem espelhar. Exemplos: `animation/examples/team-demo.json` e `animation/examples/support-desk-team-demo.json`.
 
 - **0.35.0 (2026-12-22, cena com personagem em anúncio).** `text.scene-title` v2 ganha `area` (a coluna livre em anúncio) e `text.caption` v4 ganha `align`, para a legenda começar na mesma linha do título. O formato e os personagens que cabem estão em `references/elements-perspective.md`, «Legenda com personagem, em anúncio». As versões anteriores não mudaram. Exemplos: `animation/examples/support-desk-person-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.

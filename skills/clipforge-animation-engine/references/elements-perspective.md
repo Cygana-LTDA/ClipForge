@@ -61,13 +61,14 @@ tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a e
 | `cameraFrom`, `cameraTo` | `wide`, `side`, `outlet` ou `rack`; `side` → `outlet` é o padrão. |
 | `plugAt`, `linkAt`, `signalAt`, `doneAt`, `tagAt` | Quadro de cada passo, nesta ordem. |
 | `plugAtWord`, `linkAtWord`, `signalAtWord`, `doneAtWord`, `tagAtWord` | O mesmo passo, na palavra da narração. |
-| `person` | Camada `character.client` da mesma cena. Fica à direita, aponta a tomada quando o ponto liga e pede `faces: left`; a câmera gira menos. |
+| `person` | Camada `character.client` da mesma cena. Fica à direita, aponta a tomada quando o ponto liga e pede `faces: left`. A bobina sai, o cabo sobe de trás do rack e a câmera gira menos. |
 
 - Ponha por baixo um `texture.brand-ground` com `surface: gray` e `pattern: none`.
-- Com `person`, não sobra lugar livre ao lado do corpo: a legenda cruza a cintura (`x` 684, `y` 1400, `size` 46). Use o
-  multímetro, com o rosto acima dela e as mãos dos lados; em quem tem braços na frente ela cai no peito ou na mão.
+- Com `person`, não sobra lugar ao lado da cintura: a legenda fica na parede, entre a etiqueta e o rack (`x` 330, `y` 1145,
+  `size` 46), sem tocar no corpo, no cabo nem no rack. Use um cliente estreito, como o `pen-sketch`; o multímetro cobre
+  parte do rack, e a ponta dele chega à legenda.
 - O sinal anda do quadro `signalAt` ao `doneAt`: dê de 25 a 50 quadros. A etiqueta começa a sair 10 quadros antes da palavra.
-- O cabo contorna a legenda pela direita (x acima de 780). Só ele é vermelho; o cabo curto do rack acende em branco.
+- Sem personagem, o cabo contorna a legenda pela direita (x acima de 780). Só ele é vermelho; o cabo curto do rack acende em branco.
 
 ## `scene.light-studio` (Cygana)
 

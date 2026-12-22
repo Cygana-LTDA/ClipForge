@@ -6,7 +6,7 @@ import { fitSize } from '../../text/shared/glyphs.ts';
 import { TAG } from '../objects/network.ts';
 import { RoomStage } from '../perspective/RoomStage.tsx';
 import { deskCamera as slowCamera } from '../support-desk/logic.ts';
-import { beside, LIGHT, PERSON, PERSON_LIGHT, personReach, roomBodies, roomPlaces, VIEWS } from './logic.ts';
+import { beside, layoutOf, LIGHT, PERSON, PERSON_LIGHT, personReach, roomBodies, roomPlaces, VIEWS } from './logic.ts';
 import type { NetworkRoomProps } from './manifest.ts';
 
 function useCue(at: number, word: number | undefined): number {
@@ -28,7 +28,7 @@ export function NetworkRoom({ props }: { props: NetworkRoomProps }) {
     tag: useCue(props.tagAt, props.tagAtWord),
   };
   const label = { text: props.label, size: fitSize(face, props.label, TAG.w - TAG.point - 44, 54) };
-  const bodies = roomBodies(brand, { frame, cues, label, accent, tip: brand.colors.accentHi });
+  const bodies = roomBodies(brand, { layout: layoutOf(props.person !== undefined), frame, cues, label, accent, tip: brand.colors.accentHi });
   const view = (name: NetworkRoomProps['cameraFrom']) => (props.person ? beside(VIEWS[name]) : VIEWS[name]);
   return (
     <RoomStage

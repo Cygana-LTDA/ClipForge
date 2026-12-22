@@ -292,15 +292,16 @@ Mínimo de 4,5 para texto e 3 para texto grande e desenho.
 
 ### Lugar do personagem [D]
 
-O topo da cabeça fica em y 600, com título de até duas linhas; na AtomX, abaixo do cabo (y 890). A legenda cruza o
-tronco: a mão que importa fica acima de y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no celular.
+O topo da cabeça fica em y 600, com título de até duas linhas. A legenda cruza o tronco: a mão que importa fica acima de
+y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no celular.
+Na AtomX o personagem divide o quadro com o rack: a cabeça fica em y 900 e a legenda, na parede, entre a etiqueta e o rack.
 
 | Marca | Centro (x) | Chão (y) | Na frente do corpo | Mão no objeto (x, y) | Área livre |
 |---|---|---|---|---|---|
 | Lotus | 620 | 1790 | Nada | Pasta do caso (372, 1010) | x 70 a 480, y 640 a 1100 |
 | Pixel | 220 a 330 | 1670 a 1770 | Nada; em pé na mesa, abaixo do HD | Cabo do HD e, depois, a tela | Legenda ao lado da cintura, y 1380 |
 | Cygana | 720 | 1716 | Nada | Borda do círculo (430, 1010) | x 70 a 560, y 600 a 1100 |
-| AtomX | 690 | 1790 | Nada | Plugue (372, 850) | x 70 a 420, y 690 a 1010 |
+| AtomX | 820 | 1805 | Nada | Plugue (372, 850) | x 70 a 420, y 690 a 1010 |
 | Shiva Labs | 250 a 350 | 1530 a 1580 | Nada; em pé na bancada, abaixo do notebook | Etiqueta da peça (527, 1177) e, depois, aponta a bateria | Legenda ao lado da cintura, y 1400 |
 | IRISAC | 600 | 1700 | Balcão, a partir de y 1400 | Campainha (330, 1286) | x 70 a 440, y 640 a 1100 |
 
