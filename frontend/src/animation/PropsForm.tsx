@@ -21,6 +21,8 @@ import type { RefusalReason } from './playerAssets'
 export type FieldContext = BlankContext & {
   brandColors: Record<string, string>
   issuesAt: (pointer: string) => ValidationIssue[]
+  /** The other layers of the scene being edited, for layerRef props (LayersEditor); absent elsewhere. */
+  siblingLayers?: { id: string; label: string }[]
   /** The project's asset store (F5); absent where no project is known (the asset field is then a plain UUID input). */
   assets?: AssetFieldContext
 }
@@ -251,6 +253,16 @@ function ValueControl(props: ValueProps) {
         {typeof value === 'string' && value !== '' && !context.dataIds.includes(value) && <option value={value}>{value} (não existe)</option>}
         {context.dataIds.map(id => <option key={id} value={id}>{id}</option>)}
       </select>
+    case 'layerRef': {
+      const layers = context.siblingLayers ?? []
+      // The runtime and the validator compare layer ids without case.
+      const current = typeof value === 'string' ? layers.find(layer => layer.id.toLowerCase() === value.toLowerCase())?.id ?? value : ''
+      return <select {...common} value={current} onChange={event => onChange(event.target.value === '' ? undefined : event.target.value)}>
+        <option value="">{layers.length ? '— escolha uma camada —' : '(nenhuma outra camada nesta cena)'}</option>
+        {current !== '' && !layers.some(layer => layer.id === current) && <option value={current}>{current} (não está na cena)</option>}
+        {layers.map(layer => <option key={layer.id} value={layer.id}>{layer.label}</option>)}
+      </select>
+    }
     case 'list':
       return <ListControl {...props} schema={schema} />
     case 'object':

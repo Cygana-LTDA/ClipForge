@@ -361,6 +361,38 @@
           ]
         }
       }
+    },
+    {
+      "id": "layout.split-screen",
+      "version": 1,
+      "name": "Tela dividida",
+      "description": "Só as props que apontam outras camadas.",
+      "category": "layout",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "first": {
+          "type": "layerRef",
+          "required": true
+        },
+        "second": {
+          "type": "layerRef",
+          "required": false
+        }
+      }
     }
   ]
 }

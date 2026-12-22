@@ -1,7 +1,7 @@
 # Elementos que desenham outra camada
 
 Revelar, dividir, emoldurar ou pulsar: o elemento não tem conteúdo próprio, ele **aponta outra camada da mesma
-cena pelo id**, e a camada passa a ser desenhada dentro dele. O contrato do documento não muda: as camadas
+cena pelo id**, e a camada passa a ser desenhada dentro dele. As camadas
 continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
 
 | Elemento | Para quê | Exemplo |
@@ -13,8 +13,9 @@ continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-run
 
 Regras que valem para todos:
 
-- **O id é o `id` da camada**, no mesmo `scenes[].layers[]`. A validação não confere se ele existe: um id fora da
-  cena, ou uma camada que hospeda a si mesma, falha o quadro com `runtime.render_failed`.
+- **O id é o `id` da camada**, no mesmo `scenes[].layers[]`. A validação recusa um id fora da cena ou o
+  da própria camada (`props.layer_ref.not_found`). Duas camadas que hospedam uma à outra só falham no render
+  (`runtime.render_failed`).
 - A camada apontada guarda **o tempo dela** (`startFrame` e `endFrame`) e as coordenadas do quadro. Enquanto o
   hospedeiro está na tela ela só aparece dentro dele, na altura (`z`) dele; fora desse trecho, volta a ser uma camada comum.
 - Uma camada por área. Para revelar um texto **com** fundo, aponte o fundo e ponha o texto numa camada comum que

@@ -33,6 +33,8 @@ export type ColorPropSchema = { type: 'color' };
 export type AssetKind = 'image' | 'video' | 'audio' | 'lottie';
 export type AssetPropSchema = { type: 'asset'; kinds: AssetKind[] };
 export type DataRefPropSchema = { type: 'dataRef' };
+/** Id of another layer of the same scene, drawn inside this one (runtime/hosted-layers.tsx). */
+export type LayerRefPropSchema = { type: 'layerRef' };
 export type ListPropSchema = { type: 'list'; of: ItemSchema; min: number; max: number };
 export type ObjectPropSchema = { type: 'object'; fields: Record<string, PropSchema> };
 
@@ -47,6 +49,7 @@ export type ItemSchema = (
   | ColorPropSchema
   | AssetPropSchema
   | DataRefPropSchema
+  | LayerRefPropSchema
   | ListPropSchema
   | ObjectPropSchema
 ) & { label?: string; description?: string };
@@ -63,6 +66,7 @@ export const PROP_TYPES: readonly PropType[] = [
   'color',
   'asset',
   'dataRef',
+  'layerRef',
   'list',
   'object',
 ];

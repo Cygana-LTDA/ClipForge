@@ -1,0 +1,46 @@
+{
+  "document": "layer-ref.json",
+  "context": "../../context/templates.context.json",
+  "note": "Uma camada aponta outras duas da mesma cena, sem diferenciar maiúsculas. O id não é texto para ler: em 2 quadros, ele estouraria text.reading_speed.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 60,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000010",
+            "props": {
+              "terms": [
+                {
+                  "tex": "E"
+                }
+              ]
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000011",
+            "props": {
+              "terms": [
+                {
+                  "tex": "E"
+                }
+              ]
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000012",
+            "props": {
+              "first": "A1000000-0000-4000-8000-000000000010",
+              "second": "a1000000-0000-4000-8000-000000000011"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

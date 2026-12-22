@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.22.0 (2026-12-22, referência de camada).** Tipo de prop `layerRef`, usado por `motion.clip-wipe`, `motion.zoom-pulse`, `ui.window-frame` e `layout.split-screen`. Um id que não é de outra camada da cena vira erro da validação (`props.layer_ref.not_found`), em vez de falhar só no render, e o id deixa de contar palavras em `text.reading_speed`. O valor no documento não muda.
+
 - **0.21.0 (2026-12-22, lint de texto inclinado).** O lint mede contraste, tamanho e contorno de texto girado ou em perspectiva pelos cantos reais da linha, e não pela caixa reta em volta (`references/lint.md`). Um texto que passava pode agora ser acusado de pequeno: a caixa reta aumentava o tamanho dele.
 
 - **0.20.0 (2026-12-21, hash dos quadros do exemplo).** `npm run render:example` aceita `--hashes <arquivo.json>` e diz o tempo de render sem a espera da fila.

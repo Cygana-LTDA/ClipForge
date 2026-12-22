@@ -121,6 +121,12 @@ function LayersEditor({ scene, base, manifest, context, editScene }: { scene: Ob
     const [item] = list.splice(from, 1)
     list.splice(to, 0, item)
   })
+  /** What a layerRef prop of this layer may point at, named as in the list below. */
+  const siblingsOf = (index: number) => layers.flatMap((raw, i) => {
+    const layer = asObj(raw)
+    if (i === index || typeof layer.id !== 'string') return []
+    return [{ id: layer.id, label: (i + 1) + '. ' + (findEntry(manifest.elements, layer.element)?.name ?? String(asObj(layer.element).id ?? 'elemento?')) }]
+  })
   return <div className="animation-layers" data-pointer={base + '/layers'} tabIndex={-1}>
     <h3>Camadas</h3>
     <p className="animation-muted">Quadros relativos ao início da cena; o fim é exclusivo. Desenho em z crescente (empate segue a ordem da lista).</p>
@@ -154,7 +160,7 @@ function LayersEditor({ scene, base, manifest, context, editScene }: { scene: Ob
           <IntegerInput label="z" value={layer.z} pointer={pointer + '/z'} onChange={value => editLayer(index, target => { target.z = value })} />
         </div>
         <FieldIssues pointer={pointer} context={context} />
-        {element && <PropsForm schema={element.props} value={asObj(layer.props)} pointer={pointer + '/props'} context={context}
+        {element && <PropsForm schema={element.props} value={asObj(layer.props)} pointer={pointer + '/props'} context={{ ...context, siblingLayers: siblingsOf(index) }}
           onChange={props => editLayer(index, target => { target.props = props })} />}
       </details>
     })}

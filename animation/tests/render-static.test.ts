@@ -40,6 +40,17 @@ describe('component registry', () => {
     assert.deepEqual(Object.keys(mod.components.templates).sort(), templateEntries.map((e) => `${e.id}@${e.version}`).sort());
     assert.deepEqual(Object.keys(mod.components.elements).sort(), elementEntries.map((e) => `${e.id}@${e.version}`).sort());
   });
+
+  // A layerRef the component does not declare in `hosts` would draw the layer twice; a hosted id in any other prop
+  // type would skip the validation and only fail in the render.
+  test('an element hosts exactly the layers its layerRef props name', () => {
+    for (const entry of elementEntries) {
+      const refs = Object.entries(entry.props).filter(([, prop]) => prop.type === 'layerRef').map(([name]) => name);
+      const component = mod.components.elements[`${entry.id}@${entry.version}`] as { hosts?: (props: never) => readonly unknown[] };
+      const props = Object.fromEntries(refs.map((name) => [name, name]));
+      assert.deepEqual([...(component.hosts?.(props as never) ?? [])].sort(), refs.sort(), entry.id);
+    }
+  });
 });
 
 describe('<Composition>', () => {

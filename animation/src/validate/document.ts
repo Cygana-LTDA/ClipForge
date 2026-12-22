@@ -882,21 +882,22 @@ class DocumentValidator {
     return entry;
   }
 
-  private propContext(): PropContext {
+  private propContext(siblingLayerIds: ReadonlySet<string> | null): PropContext {
     return {
       documentVersion: this.version,
       brandColors: this.brandColors,
       assets: this.assets,
       dataIds: this.dataIds,
+      siblingLayerIds,
       colorMode: 'document',
       usedDataIds: this.usedDataIds,
     };
   }
 
   /** Props of a template or element: the manifest schema, then the rules the schema cannot express. */
-  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string): void {
+  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, siblingLayerIds: ReadonlySet<string> | null = new Set()): void {
     if (propsNode === undefined) return;
-    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(), this.issues);
+    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(siblingLayerIds), this.issues);
     if (propsNode.kind !== 'object') return;
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
@@ -956,6 +957,10 @@ class DocumentValidator {
     if (!list) return undefined;
     this.read.arrayLength(list, layersPath, 1, MAX_LAYERS);
     const layers: ResolvedLayer[] = [];
+    const sceneIds = list.items.map((item) => {
+      const id = item.kind === 'object' ? item.map.get('id') : undefined;
+      return id?.kind === 'string' ? id.value.toLowerCase() : null;
+    });
     list.items.forEach((item, j) => {
       const layerPath = `${layersPath}/${j}`;
       const layer = this.read.object(item, layerPath);
@@ -990,7 +995,8 @@ class DocumentValidator {
         }
       }
       if (!entry) return;
-      this.checkEntryProps(entry, propsNode, layerPath);
+      const siblings = sceneIds.includes(null) ? null : new Set(sceneIds.filter((other): other is string => other !== sceneIds[j]));
+      this.checkEntryProps(entry, propsNode, layerPath, siblings);
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,

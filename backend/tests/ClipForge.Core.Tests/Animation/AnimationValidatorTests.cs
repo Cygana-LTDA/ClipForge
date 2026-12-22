@@ -313,6 +313,12 @@ public sealed class AnimationValidatorTests
         var issue = Assert.Single(result.Issues);
         Assert.Equal((AnimationIssueCodes.ManifestDefaultInvalid, "/templates/1/props/series/default"), (issue.Code, issue.Path));
 
+        var layerRef = AnimationFixtures.ReadText(AnimationFixtures.FullPath("manifest", "templates.manifest.json")).ReplaceLineEndings("\n");
+        var withLayerRefDefault = layerRef.Replace("\"type\": \"layerRef\",\n          \"required\": false", "\"type\": \"layerRef\",\n          \"required\": false,\n          \"default\": \"x\"");
+        Assert.NotEqual(layerRef, withLayerRefDefault);
+        issue = Assert.Single(AnimationManifestParser.Parse(withLayerRefDefault).Issues);
+        Assert.Equal((AnimationIssueCodes.ManifestDefaultInvalid, "/elements/2/props/second/default"), (issue.Code, issue.Path));
+
         var withItemRequired = manifest.Replace(
             "\"of\": {\n            \"type\": \"text\",",
             "\"of\": {\n            \"type\": \"text\",\n            \"required\": true,");

@@ -33,9 +33,15 @@ export interface PropContext {
    */
   dataIds: ReadonlySet<string> | null;
   /**
+   * Lowercase ids of the other layers of the scene; empty in a template scene. null when a layer of the scene has no
+   * readable id, which suppresses the layerRef lookup (that layer's own error explains it). Manifest defaults never
+   * name a layer.
+   */
+  siblingLayerIds: ReadonlySet<string> | null;
+  /**
    * 'manifest-default' validates a manifest default: colors only as hex or a
-   * base token (so they work with every brand), and no asset or series can be
-   * referenced because both belong to a project or document.
+   * base token (so they work with every brand), and no asset, series or layer can be
+   * referenced because they belong to a project or document.
    */
   colorMode: 'document' | 'manifest-default';
   /** Collector of referenced series ids (for data.unused). */
@@ -237,6 +243,16 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
         });
       } else {
         ctx.usedDataIds?.add(node.value);
+      }
+      return;
+    }
+    case 'layerRef': {
+      if (node.kind !== 'string') return typeError('string');
+      if (ctx.colorMode === 'manifest-default' || (ctx.siblingLayerIds !== null && !ctx.siblingLayerIds.has(node.value.toLowerCase()))) {
+        issues.error('props.layer_ref.not_found', path, `"${node.value}" não é o id de outra camada desta cena.`, {
+          actual: node.value,
+          hint: 'Aponte o id (UUID) de outra camada da mesma cena. Uma camada não hospeda a si mesma.',
+        });
       }
       return;
     }

@@ -10,8 +10,8 @@ internal sealed class AnimationPropEnvironment
 {
     /// <summary>
     /// Validation of a manifest <c>default</c>: a color must be hex or a base token (so it works in
-    /// any brand), and asset/dataRef defaults are refused because they depend on one project or
-    /// one document.
+    /// any brand), and asset/dataRef/layerRef defaults are refused because they depend on one
+    /// project or one document.
     /// </summary>
     public static AnimationPropEnvironment ManifestDefault { get; } = new() { IsManifestDefault = true };
 
@@ -24,6 +24,12 @@ internal sealed class AnimationPropEnvironment
 
     /// <summary>Series ids of <c>data[]</c>; null when <c>data</c> itself is malformed, which suppresses the lookup.</summary>
     public IReadOnlySet<string>? DataIds { get; init; }
+
+    /// <summary>
+    /// Lowercase ids of the other layers of the scene being read; empty in a template scene. Null when a layer of the
+    /// scene has no readable id, which suppresses the layerRef lookup. Set per layer by the document validator.
+    /// </summary>
+    public IReadOnlySet<string>? SiblingLayerIds { get; set; } = new HashSet<string>();
 
     /// <summary>Version of the document; null for a manifest default. Assets of kind <c>lottie</c> came with v2.</summary>
     public int? DocumentVersion { get; init; }
@@ -164,6 +170,23 @@ internal static class AnimationPropValidator
                 var seriesId = value.GetString()!;
                 ValidateDataRef(seriesId, path, environment, sink);
                 return JsonValue.Create(seriesId);
+
+            case AnimationPropSchema.LayerRef:
+                if (!RequireKind(value, JsonValueKind.String, prop, path, sink))
+                {
+                    return null;
+                }
+
+                var layerId = value.GetString()!;
+                if (environment.IsManifestDefault || (environment.SiblingLayerIds is { } layers && !layers.Contains(layerId.ToLowerInvariant())))
+                {
+                    sink.Error(AnimationIssueCodes.PropsLayerRefNotFound, path,
+                        $"\"{layerId}\" não é o id de outra camada desta cena.",
+                        actual: JsonValue.Create(layerId),
+                        hint: "Aponte o id (UUID) de outra camada da mesma cena. Uma camada não hospeda a si mesma.");
+                }
+
+                return JsonValue.Create(layerId);
 
             case AnimationPropSchema.List:
                 return ValidateList(value, prop, path, environment, sink);
@@ -601,6 +624,7 @@ internal static class AnimationPropValidator
         AnimationPropSchema.Color => "Espera #RRGGBB ou um token de cor da marca.",
         AnimationPropSchema.Asset => "Espera o UUID de um asset do projeto (" + string.Join(", ", prop.Kinds!) + ").",
         AnimationPropSchema.DataRef => "Espera o id de uma série de data[].",
+        AnimationPropSchema.LayerRef => "Espera o id de outra camada da mesma cena.",
         AnimationPropSchema.List => $"Espera uma lista de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)} itens do tipo {prop.Of!.Type}.",
         AnimationPropSchema.Object => "Espera um objeto com os campos: " + string.Join(", ", prop.Fields!.Keys) + ".",
         _ => "",

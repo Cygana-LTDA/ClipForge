@@ -47,6 +47,7 @@ const TYPE_KEYS: Record<string, string[]> = {
   color: [],
   asset: ['kinds'],
   dataRef: [],
+  layerRef: [],
   list: ['of', 'min', 'max'],
   object: ['fields'],
 };
@@ -462,7 +463,7 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
     defaultNode,
     toPlain(node) as ItemSchema,
     defaultPath,
-    { documentVersion: null, brandColors: null, assets: null, dataIds: null, colorMode: 'manifest-default' },
+    { documentVersion: null, brandColors: null, assets: null, dataIds: null, siblingLayerIds: null, colorMode: 'manifest-default' },
     scratch,
   );
   if (defaultNode.kind === 'null' || scratch.errorCount > 0) {

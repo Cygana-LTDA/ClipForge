@@ -1,0 +1,13 @@
+{
+  "document": "layer-ref-suppressed-without-ids.json",
+  "context": "../../context/templates.context.json",
+  "note": "Uma camada sem id já é erro: não dá para saber se a referência apontava para ela, então só esse erro aparece.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/scenes/0/layers/2/id"
+    }
+  ]
+}

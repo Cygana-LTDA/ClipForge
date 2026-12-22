@@ -265,13 +265,22 @@ internal sealed partial class AnimationDocumentValidation
                 hint: "Divida a cena em duas ou use um template.");
         }
 
+        var sceneIds = layers.EnumerateArray()
+            .Select(layer => layer.ValueKind == JsonValueKind.Object && layer.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+                ? id.GetString()!.ToLowerInvariant()
+                : null)
+            .ToList();
         var index = 0;
         foreach (var layer in layers.EnumerateArray())
         {
+            var own = sceneIds[index];
+            environment.SiblingLayerIds = sceneIds.Contains(null) ? null : sceneIds.Where(id => id != own).Select(id => id!).ToHashSet();
             var layerState = new LayerState(AnimationJsonPointer.Append(layersPath, index++));
             state.Layers.Add(layerState);
             ReadLayer(layer, layerState);
         }
+
+        environment.SiblingLayerIds = new HashSet<string>();
     }
 
     private void KindMismatch(string path, string field, string kind) =>

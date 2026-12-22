@@ -121,11 +121,13 @@ public sealed record AnimationPropSchema(
     public const string Color = "color";
     public const string Asset = "asset";
     public const string DataRef = "dataRef";
+    /// <summary>Id of another layer of the same scene, drawn inside this one.</summary>
+    public const string LayerRef = "layerRef";
     public const string List = "list";
     public const string Object = "object";
 
     public static readonly IReadOnlyList<string> Types =
-        [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, List, Object];
+        [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, LayerRef, List, Object];
 
     public static readonly IReadOnlyList<string> AssetKinds = ["image", "video", "audio", "lottie"];
 

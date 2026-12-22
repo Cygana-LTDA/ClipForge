@@ -105,12 +105,12 @@ Convenções de props, as mesmas dos templates existentes:
 
 - Tipos: `text { maxChars, maxLines, minChars? }`, `richText` (com `[[palavra]]`
   e `maxKeywords`), `number`/`integer { min, max }`, `boolean`, `enum { values }`,
-  `color`, `asset { kinds }`, `dataRef`, `list { of, min, max }`,
+  `color`, `asset { kinds }`, `dataRef`, `layerRef` (elemento com a estática `hosts`), `list { of, min, max }`,
   `object { fields }`. Todo texto tem `maxChars` e `maxLines` realistas: o lint
   compara as linhas desenhadas com `maxLines`.
 - Prop obrigatória não tem `default`. Cor com default só em token base (`bg`,
   `fg`, `accent`, `muted`) ou hex; use token da marca, nunca hex solto no
-  componente. `asset` e `dataRef` não têm default; `list.of` não tem `required`
+  componente. `asset`, `dataRef` e `layerRef` não têm default; `list.of` não tem `required`
   nem `default`. Valor de posição/tempo em inteiros com `min`/`max`.
 - `label` e `description` em pt-BR em tudo que o usuário ajusta: o Studio monta
   o formulário a partir deles.

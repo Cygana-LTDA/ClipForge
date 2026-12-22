@@ -1,0 +1,92 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "text.formula-block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 10,
+          "props": {
+            "terms": [
+              {
+                "tex": "E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 11,
+          "props": {
+            "first": "a1000000-0000-4000-8000-000000000099",
+            "second": "a1000000-0000-4000-8000-000000000011"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 12,
+          "props": {
+            "first": "a1000000-0000-4000-8000-000000000020",
+            "second": 7
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000020",
+          "element": {
+            "id": "text.formula-block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 20,
+          "props": {
+            "terms": [
+              {
+                "tex": "E"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

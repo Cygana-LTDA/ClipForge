@@ -64,6 +64,8 @@ export function blankValue(schema: ItemSchema, context: BlankContext): unknown {
     case 'color': return 'accent'
     case 'asset': return ''
     case 'dataRef': return context.dataIds[0] ?? ''
+    // Which layer goes inside is the author's choice: the validator points at the empty one.
+    case 'layerRef': return ''
     case 'list': return Array.from({ length: schema.min }, () => blankValue(schema.of, context))
     case 'object': return requiredBlanks(schema.fields, context)
   }
