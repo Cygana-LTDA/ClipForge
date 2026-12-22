@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.25.0 (2026-12-22, legenda por sentido).** `text.caption` v3: os blocos fecham um sentido em vez de encher por contagem, em pt-BR e inglês, sem terminar em artigo, preposição ou conjunção quando há outro corte (`references/captions.md`). Props e desenho da v2; v1 e v2 não mudaram. O aviso de legenda coberta por transição passa a usar os blocos que cada modo desenha de verdade.
+
 - **0.24.0 (2026-12-22, traço inclinado e camadas em círculo).** O lint mede a espessura de borda e de traço SVG de um elemento inclinado pelos cantos reais dele (`references/lint.md`): um traço que passava pode ser acusado, e o contrário. A validação recusa camadas que se hospedam em círculo enquanto estão na tela juntas (`props.layer_ref.cycle`); antes só o render falhava.
 
 - **0.23.0 (2026-12-22, cenas em perspectiva).** Base para montar cenas em perspectiva (câmera, mesa, sólidos, sombra, desenho e texto nas faces) e a primeira cena, `scene.support-desk`, a mesa do suporte da Pixel (`references/elements-perspective.md`). Exemplo: `animation/examples/support-desk-demo.json`, com transcrição própria em `animation/examples/transcripts/`.

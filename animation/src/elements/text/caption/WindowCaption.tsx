@@ -6,19 +6,17 @@ import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCardStyle, WindowDots } from '../../shared/card.tsx';
 import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
-import { captionChunks, chunkRules, displayWord } from './chunks.ts';
+import { captionChunks, displayWord, type ChunkRules } from './chunks.ts';
 import { chunkEntrance } from './CaptionView.tsx';
 import { BRAND_CAPTION, WINDOW_CAPTION, windowCaptionLines } from './layout.ts';
 import type { CaptionPropsV2 } from './manifest.ts';
-
-const MAX_WORDS = 5;
 
 /**
  * Caption inside a small desktop window (text.caption v2, mode `window`), with the keywords in the accent of
  * the card. The window is one object from the first word to the last: it enters once and keeps its size, and
  * only the words change in it, because a frame that jumps with every block takes the eye off the words.
  */
-export function WindowCaption({ props }: { props: CaptionPropsV2 }) {
+export function WindowCaption({ props, rules }: { props: CaptionPropsV2; rules: ChunkRules }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   // As in ContainerCaption: nothing in the outgoing scene of a transition.
   const held = useSceneHeld();
@@ -29,7 +27,7 @@ export function WindowCaption({ props }: { props: CaptionPropsV2 }) {
   const cardStyle = useCardStyle();
   const accent = useColor(props.keywordColor ?? card.accent);
   const start = absoluteFrame - frame;
-  const chunks = captionChunks(words, start, start + durationInFrames, chunkRules('punch', props.maxWords ?? MAX_WORDS));
+  const chunks = captionChunks(words, start, start + durationInFrames, rules);
   const first = chunks[0];
   if (held || !first || absoluteFrame < first.showFrom || absoluteFrame >= chunks[chunks.length - 1].showUntil) return <FullFrameGuard />;
   // In a pause the last words stay: an empty window would look like something that failed to load.

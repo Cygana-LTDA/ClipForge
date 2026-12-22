@@ -5,7 +5,7 @@ import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
-import { activeChunk, captionChunks, chunkRules, displayWord } from './chunks.ts';
+import { activeChunk, captionChunks, displayWord, type ChunkRules } from './chunks.ts';
 import { chunkEntrance } from './CaptionView.tsx';
 import { BRAND_CAPTION, brandCaptionLines } from './layout.ts';
 import type { CaptionPropsV2, CaptionTone } from './manifest.ts';
@@ -15,7 +15,7 @@ import type { CaptionPropsV2, CaptionTone } from './manifest.ts';
  * story, with the pair of colors of the surface it is on. It enters the same way in every brand: a caption
  * is read, so it has no gesture of its own (docs/identidade-animacao-lotus.md).
  */
-export function BrandCaption({ props, words: maxWords, tone }: { props: CaptionPropsV2; words: number; tone?: CaptionTone }) {
+export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; rules: ChunkRules; tone?: CaptionTone }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   // As in ContainerCaption: nothing in the outgoing scene of a transition.
   const held = useSceneHeld();
@@ -26,8 +26,7 @@ export function BrandCaption({ props, words: maxWords, tone }: { props: CaptionP
   const textColor = useColor(props.color);
   const fontFamily = useFontFamily('display');
   const start = absoluteFrame - frame;
-  // The rules of punch are the plain ones: a merge never goes over the word limit.
-  const chunk = activeChunk(captionChunks(words, start, start + durationInFrames, chunkRules('punch', props.maxWords ?? maxWords)), absoluteFrame);
+  const chunk = activeChunk(captionChunks(words, start, start + durationInFrames, rules), absoluteFrame);
   if (held || !chunk) return <FullFrameGuard />;
   const pair = tone && surface.caption[tone];
   const texts = chunk.words.map((word) => displayWord(word.text, 'pill', props.textCase));

@@ -95,6 +95,23 @@ export const captionEntryV2 = defineEntry({
   },
 });
 
+/** The first version whose blocks close a thought; the lint reads the same rule from the version. */
+export const CAPTION_SENSE_VERSION = 3;
+
+/**
+ * `text.caption` v3: v2 with the words cut where the sentence allows (sense.ts): a block does not end in an article, a
+ * preposition or a conjunction. Same props and same drawing.
+ */
+export const captionEntryV3 = defineEntry({
+  ...captionEntryV2,
+  version: CAPTION_SENSE_VERSION,
+  description: 'Legenda sincronizada às palavras da transcrição da narração, em blocos que fecham um sentido: os modos e o desenho da v2, sem bloco que termine em artigo, preposição ou conjunção.',
+  props: {
+    ...captionEntryV2.props,
+    maxWords: { ...captionEntryV2.props.maxWords, description: 'Máximo de palavras por bloco, mais uma quando ela liga um artigo, preposição ou conjunção à palavra dele; sem valor, o padrão do modo (punch 1, progressive 4, pill 5, pill com fase 3, minimal 2, phrase 4, window 5).' },
+  },
+});
+
 export interface CaptionPropsV2 extends CaptionFieldProps {
   mode: (typeof CAPTION_MODES_V2)[number];
   tone?: CaptionTone;

@@ -2,7 +2,7 @@ import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo, useSceneHeld } from '../../../runtime/frame-context.tsx';
 import type { TextMark } from '../../../runtime/text-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
-import { activeChunk, captionChunks, chunkRules, type CaptionMode } from './chunks.ts';
+import { activeChunk, captionChunks, captionRules, type CaptionMode, type ChunkRules } from './chunks.ts';
 import { CaptionView } from './CaptionView.tsx';
 import { KEYWORD_DEFAULT_COLOR } from './layout.ts';
 import { BrandCaption } from './BrandCaption.tsx';
@@ -17,7 +17,7 @@ const CAPTION_MARK: TextMark = { prop: '/mode', place: '/y', role: 'caption' };
  * caption layer shorter than its scene only shows the words said while it is
  * on. Shared by `text.caption` and the templates that embed a caption.
  */
-export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; props: CaptionFieldProps; mark: TextMark }) {
+export function ContainerCaption({ mode, props, mark, rules = captionRules({ mode, maxWords: props.maxWords }) }: { mode: CaptionMode; props: CaptionFieldProps; mark: TextMark; rules?: ChunkRules }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   // The outgoing scene of a transition is stopped while the narration goes on: its words were already said.
   const held = useSceneHeld();
@@ -28,7 +28,7 @@ export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; pro
   const background = useColor('bg');
   const family = useFontFamily('display');
   const windowStart = absoluteFrame - frame;
-  const chunks = captionChunks(words, windowStart, windowStart + durationInFrames, chunkRules(mode, props.maxWords));
+  const chunks = captionChunks(words, windowStart, windowStart + durationInFrames, rules);
   if (held) return null;
   return (
     <CaptionView
@@ -46,12 +46,22 @@ export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; pro
   );
 }
 
+function BrandOrPlain({ props, sense }: { props: CaptionPropsV2; sense: boolean }) {
+  const rules = captionRules(props, sense);
+  if (props.mode === 'phrase') return <BrandCaption props={props} rules={rules} />;
+  if (props.mode === 'window') return <WindowCaption props={props} rules={rules} />;
+  if (props.mode === 'pill' && props.tone) return <BrandCaption props={props} rules={rules} tone={props.tone} />;
+  return <ContainerCaption mode={props.mode} props={props} mark={CAPTION_MARK} rules={rules} />;
+}
+
 /** text.caption v2. */
 export function CaptionV2({ props }: { props: CaptionPropsV2 }) {
-  if (props.mode === 'phrase') return <BrandCaption props={props} words={4} />;
-  if (props.mode === 'window') return <WindowCaption props={props} />;
-  if (props.mode === 'pill' && props.tone) return <BrandCaption props={props} words={3} tone={props.tone} />;
-  return <ContainerCaption mode={props.mode} props={props} mark={CAPTION_MARK} />;
+  return <BrandOrPlain props={props} sense={false} />;
+}
+
+/** text.caption v3: v2 with blocks that close a thought (sense.ts). */
+export function CaptionV3({ props }: { props: CaptionPropsV2 }) {
+  return <BrandOrPlain props={props} sense />;
 }
 
 /** text.caption v1. */

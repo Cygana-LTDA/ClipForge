@@ -29,7 +29,7 @@ import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
 import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -126,6 +126,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   grainEntry,
   captionEntry,
   captionEntryV2,
+  captionEntryV3,
   selectionBoxEntry,
   chipEntry,
   chipEntryV2,

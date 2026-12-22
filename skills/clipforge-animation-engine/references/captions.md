@@ -12,7 +12,7 @@ Conteúdo:
 
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
 narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
-(`text.caption` v1, numa cena `layers`) e embutido nos templates (o
+(`text.caption`, numa cena `layers`; **peça nova usa a v3**) e embutido nos templates (o
 `tech-stage.scene` usa o modo `progressive`). Código em
 `animation/src/elements/text/caption/`.
 
@@ -38,7 +38,7 @@ narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
 | `pill` | 2–5 palavras bold brancas; a palavra-chave ganha um pill (`accent`) com pop quando é dita | até 5 | y 1220 |
 | `minimal` | 1–2 palavras finas (300), minúsculas, sem caixa e sem sombra; palavra-chave amarela | até 2 | y 1250 |
 
-### Só na v2: `phrase`, `window` e a pílula por fase
+### Da v2 em diante: `phrase`, `window` e a pílula por fase
 
 | Uso | Visual | Palavras por troca |
 |---|---|---|
@@ -123,8 +123,24 @@ PNG do quadro.
    não teria nenhum quadro na tela e as palavras dele sumiriam. Fixture
    compartilhada: `animation/fixtures/transcripts/narration-zero-length.*`.
 
+### Blocos que fecham um sentido (v3)
+
+A v3 tem as props e o desenho da v2 e troca só a regra 2 (`sense.ts`): «Ter uma | cópia não | basta» vira
+«Ter uma cópia | não basta». Ela corta sempre na pontuação e, dentro da oração, escolhe o conjunto de cortes
+mais barato:
+
+- termina em artigo, preposição ou conjunção só quando nenhum outro corte cabe; evita terminar em negação,
+  possessivo, sujeito, auxiliar ou número («3 cópias»);
+- prefere cortar numa pausa da fala; 0,5 s ou mais corta sempre, a não ser depois de uma palavra de ligação;
+- respeita `maxWords`, com uma palavra a mais (duas, se `maxWords` for 1 ou 2) quando ela é de ligação, 40
+  caracteres (16 no `punch`) e 1,5 s de fala por bloco;
+- evita palavra sozinha e bloco com menos de 0,5 s na tela.
+
+As listas de palavras são uma só para pt-BR e inglês. A v1 e a v2 não mudaram: para usar a regra nova num
+documento que já existe, troque a versão do elemento e confira os quadros. A legenda embutida nos templates segue a regra 2.
+
 O resultado é uma troca a cada 0,3–1 s (§7), salvo uma palavra sozinha mais
-longa que isso. Pontuação de borda (`, . ; : …`) some do texto desenhado;
+longa que isso e os blocos da v3, que chegam a 1,5 s. Pontuação de borda (`, . ; : …`) some do texto desenhado;
 `?` e `!` ficam.
 
 ## Lint e determinismo

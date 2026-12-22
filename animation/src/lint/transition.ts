@@ -5,7 +5,8 @@
  */
 import { elementEntries, templateEntries } from '../catalog/entries.ts';
 import type { ResolvedComposition, ResolvedScene, ResolvedWord } from '../composition/types.ts';
-import { CAPTION_MIN_FRAMES, CAPTION_MODES, captionChunks, chunkRules, type CaptionMode } from '../elements/text/caption/chunks.ts';
+import { CAPTION_MIN_FRAMES, captionChunks, captionRules, type ChunkRules } from '../elements/text/caption/chunks.ts';
+import { CAPTION_SENSE_VERSION } from '../elements/text/caption/manifest.ts';
 import type { CatalogEntry } from '../manifest/types.ts';
 import { countNewWords, visibleTexts } from '../validate/props.ts';
 import { sceneFrameValues } from '../validate/scene-frames.ts';
@@ -45,11 +46,12 @@ function wordCues(value: unknown, pointer: string, isCue = false): { pointer: st
 }
 
 /** The caption this part draws, with the props that decide its chunks. */
-function captionOf(part: Part): { path: string; mode: string; maxWords?: number } | null {
+function captionOf(part: Part): { path: string; rules: ChunkRules } | null {
   const own = part.entry?.id === 'text.caption';
-  const props = (own ? part.props : part.props.caption) as { mode?: unknown; maxWords?: number } | null | undefined;
+  const props = (own ? part.props : part.props.caption) as { mode?: unknown; tone?: string; maxWords?: number } | null | undefined;
   if (!props || typeof props.mode !== 'string' || props.mode === 'none') return null;
-  return { path: own ? part.path : `${part.path}/caption`, mode: props.mode, maxWords: props.maxWords };
+  const rules = captionRules(props as Parameters<typeof captionRules>[0], own && part.entry!.version >= CAPTION_SENSE_VERSION);
+  return { path: own ? part.path : `${part.path}/caption`, rules };
 }
 
 const tooFast = (words: number, frames: number, fps: number) => words > 0 && words * fps > MAX_WORDS_PER_SECOND * Math.max(0, frames);
@@ -83,8 +85,7 @@ export function transitionIssues(composition: ResolvedComposition): LintIssue[] 
 
       const caption = captionOf(part);
       if (caption && composition.words) {
-        const rules = CAPTION_MODES.includes(caption.mode as CaptionMode) ? chunkRules(caption.mode as CaptionMode, caption.maxWords) : chunkRules('punch', caption.maxWords ?? 4);
-        const hidden = captionChunks(composition.words, scene.startFrame + part.from, scene.startFrame + part.to, rules)
+        const hidden = captionChunks(composition.words, scene.startFrame + part.from, scene.startFrame + part.to, caption.rules)
           .filter((chunk) => chunk.showFrom < alone && chunk.showUntil - alone < CAPTION_MIN_FRAMES);
         if (hidden.length > 0) {
           const said = hidden.flatMap((chunk) => chunk.words.map((word) => word.text)).join(' ');

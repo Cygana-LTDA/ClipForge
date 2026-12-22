@@ -13,6 +13,7 @@ import {
   CAPTION_MIN_FRAMES,
   CAPTION_MODES,
   captionChunks,
+  captionRules,
   chunkRules,
   displayWord,
   endsClause,
@@ -180,6 +181,68 @@ describe('caption: chunking', () => {
       const s = CAPTION_MODE_STYLE[mode];
       assert.ok(s.y + (s.size * 1.25) / 2 <= CAPTION_LIMIT_Y, mode);
     }
+  });
+});
+
+describe('caption blocks that close a thought (text.caption v3)', () => {
+  /** Evenly spoken words; `/` before a word is a pause of 20 frames, `~` one of 8. */
+  const say = (line: string): ResolvedWord[] => {
+    let frame = 0;
+    return line.split(' ').map((part, index) => {
+      if (part.startsWith('/')) frame += 20;
+      if (part.startsWith('~')) frame += 8;
+      const text = part.replace(/^[/~]/, '');
+      const length = Math.max(3, Math.round(text.length * 1.9));
+      frame += length;
+      return word(index, text, frame - length, frame);
+    });
+  };
+  const pill = { mode: 'pill', tone: 'problem' } as const;
+  const blocks = (words: readonly ResolvedWord[], caption: Parameters<typeof captionRules>[0] = pill, sense = true) =>
+    captionChunks(words, 0, 9999, captionRules(caption, sense)).map((chunk) => texts(chunk.words));
+
+  test('the narration of the support desk: v2 leaves connectives hanging, v3 does not', () => {
+    const { transcript: desk } = JSON.parse(readFileSync(join(packageRoot, 'examples', 'transcripts', 'support-desk.json'), 'utf8')) as { transcript: typeof transcript };
+    const words = desk.words.map((w) => ({ index: w.index, text: w.text, ...wordFrames(w.startSeconds, w.endSeconds) }));
+    assert.deepEqual(blocks(words, pill, false).slice(0, 8), ['Ter uma', 'cópia não', 'basta.', 'Conecte o', 'HD,', 'escolha um', 'arquivo e', 'abra.']);
+    assert.deepEqual(blocks(words), ['Ter uma cópia', 'não basta.', 'Conecte o HD,', 'escolha um arquivo', 'e abra.', 'Abriu?', 'Agora sim,', 'é backup.']);
+  });
+
+  test('Portuguese and English, at every size of block', () => {
+    const pt = say('Quando o computador da recepção trava no meio do atendimento, o cliente espera e a equipe perde tempo com uma solução que não resolve o problema.');
+    assert.deepEqual(blocks(pt), ['Quando o computador', 'da recepção', 'trava no meio', 'do atendimento,', 'o cliente espera', 'e a equipe', 'perde tempo', 'com uma solução', 'que não resolve', 'o problema.']);
+    const en = say('The backup of the server fails and nobody knows until the day that you need it.');
+    const connective = /^(o|a|os|as|um|uma|de|do|da|no|na|com|e|que|the|of|and|until|that|an?)$/i;
+    for (const words of [pt, en]) {
+      for (const caption of [pill, { mode: 'phrase' }, { mode: 'window' }, { mode: 'progressive' }, { mode: 'minimal' }] as const) {
+        const chunks = blocks(words, caption);
+        assert.equal(chunks.join(' '), texts(words));
+        for (const chunk of chunks) assert.doesNotMatch(chunk.split(' ').pop()!, connective, `${caption.mode}: ${chunks.join(' | ')}`);
+      }
+    }
+  });
+
+  test('a pause cuts, but not between a connective and its word; punctuation always cuts', () => {
+    assert.deepEqual(blocks(say('eles /abrem tudo')), ['eles', 'abrem tudo']);
+    assert.deepEqual(blocks(say('abra o /arquivo')), ['abra o arquivo']);
+    assert.deepEqual(blocks(say('sim, o arquivo abriu')), ['sim,', 'o arquivo abriu']);
+  });
+
+  test('limits: words, line and time hold in every mode, and no word is lost or retimed', () => {
+    const long = say('a responsabilidade administrativa da confidencialidade e o extraordinariamente complicado desenvolvimento de uma infraestrutura');
+    for (const caption of [pill, { mode: 'phrase' }, { mode: 'punch' }, { ...pill, maxWords: 1 }] as const) {
+      const rules = captionRules(caption, true);
+      const chunks = captionChunks(long, 0, 9999, rules);
+      assert.equal(chunks.map((chunk) => texts(chunk.words)).join(' '), texts(long));
+      for (const { words, showFrom } of chunks) {
+        assert.equal(showFrom, words[0].startFrame);
+        // Alone it would be on screen under 0.3 s: rule 3 joins it to the next whatever the limits.
+        if (words.length === 1 || words[1].startFrame - words[0].startFrame < CAPTION_MIN_FRAMES) continue;
+        assert.ok(texts(words).length <= rules.maxChars && words[words.length - 1].endFrame - words[0].startFrame <= 45, texts(words));
+        assert.ok(words.length <= rules.maxWords + (rules.maxWords < 3 ? 2 : 1), texts(words));
+      }
+    }
+    assert.deepEqual(blocks([]), []);
   });
 });
 

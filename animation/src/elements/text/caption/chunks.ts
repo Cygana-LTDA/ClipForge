@@ -40,6 +40,8 @@
  */
 
 import type { ResolvedWord } from '../../../composition/types.ts';
+import { CAPTION_WIDTH, PUNCH_EM_PER_CHAR, PUNCH_MIN_SIZE } from './layout.ts';
+import { senseBlocks } from './sense.ts';
 
 export const CAPTION_MODES = ['punch', 'progressive', 'pill', 'minimal'] as const;
 export type CaptionMode = (typeof CAPTION_MODES)[number];
@@ -59,6 +61,10 @@ export interface ChunkRules {
   holdFrames: number;
   /** Blank gaps shorter than this between two chunks are filled by the earlier chunk. */
   minGapFrames: number;
+  /** Blocks that close a thought (sense.ts, `text.caption` v3) instead of filled word by word: replaces rule 2 but for the punctuation. */
+  sense: boolean;
+  /** Characters of the longest block, for the grouping by sense: what the mode can draw at a readable size. */
+  maxChars: number;
 }
 
 /** 0.3 s at 30 fps (docs/index.html#animacao-convencoes). */
@@ -74,7 +80,7 @@ export const MODE_MAX_WORDS: Record<CaptionMode, number> = { punch: 1, progressi
 /** Merge allowance: punch may pair two very short words so no change is faster than 0.3 s. */
 const MODE_MERGE_LIMIT: Record<CaptionMode, number> = { punch: 2, progressive: 4, pill: 5, minimal: 2 };
 
-export function chunkRules(mode: CaptionMode, maxWords?: number): ChunkRules {
+export function chunkRules(mode: CaptionMode, maxWords?: number, sense = false): ChunkRules {
   const max = maxWords ?? MODE_MAX_WORDS[mode];
   return {
     maxWords: max,
@@ -84,7 +90,23 @@ export function chunkRules(mode: CaptionMode, maxWords?: number): ChunkRules {
     pauseFrames: CAPTION_PAUSE_FRAMES,
     holdFrames: CAPTION_HOLD_FRAMES,
     minGapFrames: CAPTION_MIN_GAP_FRAMES,
+    sense,
+    maxChars: mode === 'punch' ? Math.floor(CAPTION_WIDTH / (PUNCH_MIN_SIZE * PUNCH_EM_PER_CHAR)) : TWO_LINES_CHARS,
   };
+}
+
+/** Two lines at the smallest usual size. */
+const TWO_LINES_CHARS = 40;
+
+/** Words per block of the brand captions of v2 on, by what they draw. */
+export const BRAND_MAX_WORDS = { phrase: 4, window: 5, tone: 3 } as const;
+
+/** The rules of a `text.caption` layer or of the caption of a template, for the components and for the lint. */
+export function captionRules(caption: { mode: CaptionMode | 'phrase' | 'window'; tone?: string; maxWords?: number }, sense = false): ChunkRules {
+  const { mode, tone, maxWords } = caption;
+  const brand = mode === 'phrase' || mode === 'window' ? BRAND_MAX_WORDS[mode] : mode === 'pill' && tone ? BRAND_MAX_WORDS.tone : null;
+  // The rules of punch are the plain ones: a merge never goes over the word limit.
+  return brand === null ? chunkRules(mode as CaptionMode, maxWords, sense) : { ...chunkRules('punch', maxWords ?? brand, sense), maxChars: TWO_LINES_CHARS };
 }
 
 /** Clause punctuation at the end of a word (after closing quotes/brackets). */
@@ -117,8 +139,16 @@ export interface CaptionChunk {
   showUntil: number;
 }
 
-/** Greedy grouping (rule 2). */
+/** Grouping (rule 2): greedy, or by sense. */
 export function groupWords(words: readonly ResolvedWord[], rules: ChunkRules): ResolvedWord[][] {
+  if (rules.sense) {
+    const clauses: ResolvedWord[][] = [[]];
+    for (const word of words) {
+      clauses[clauses.length - 1].push(word);
+      if (endsClause(word.text)) clauses.push([]);
+    }
+    return clauses.flatMap((clause) => senseBlocks(clause, rules));
+  }
   const groups: ResolvedWord[][] = [];
   let current: ResolvedWord[] = [];
   for (const word of words) {

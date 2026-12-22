@@ -31,7 +31,7 @@ import { DataSoundMetric, DataSoundMetricV2 } from '../templates/data-sound/metr
 import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence, DataSoundSequenceV2 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -39,7 +39,7 @@ import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
 import { reactionMascotEntry } from '../elements/ui/reaction-mascot/manifest.ts';
 import { specTableEntry } from '../elements/ui/spec-table/manifest.ts';
 import { techStageEntry, techStageEntryV2 } from '../templates/tech-stage/manifest.ts';
-import { Caption, CaptionV2 } from '../elements/text/caption/Caption.tsx';
+import { Caption, CaptionV2, CaptionV3 } from '../elements/text/caption/Caption.tsx';
 import { SelectionBox } from '../elements/text/selection-box/SelectionBox.tsx';
 import { Chip, ChipV2 } from '../elements/label/chip/Chip.tsx';
 import { LeaderLine } from '../elements/label/leader-line/LeaderLine.tsx';
@@ -211,6 +211,7 @@ export const components: ComponentRegistry = {
     [grainEntry, Grain],
     [captionEntry, Caption],
     [captionEntryV2, CaptionV2],
+    [captionEntryV3, CaptionV3],
     [selectionBoxEntry, SelectionBox],
     [chipEntry, Chip],
     [chipEntryV2, ChipV2],
