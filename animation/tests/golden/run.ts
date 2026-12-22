@@ -45,6 +45,7 @@
 //   repair-bench-team  examples/repair-bench-team-demo.json (the main character of Shiva Labs on its bench)
 //   reception-counter-team  examples/reception-counter-team-demo.json (the main character of IRISAC behind its counter)
 //   network-room-team  examples/network-room-team-demo.json (the main character of AtomX in its server room)
+//   meeting-table-team  examples/meeting-table-team-demo.json (the main character of Lotus Squad by its table)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
@@ -156,6 +157,7 @@ const SUITES: Record<string, Suite> = {
   'repair-bench-team': { frames: [0, 48, 110, 159, 205, 254], hashes: 'repair-bench-team.hashes.json', doc: 'repair-bench-team-demo.json' },
   'reception-counter-team': { frames: [0, 30, 105, 176, 215, 275], hashes: 'reception-counter-team.hashes.json', doc: 'reception-counter-team-demo.json' },
   'network-room-team': { frames: [0, 20, 90, 176, 215, 266], hashes: 'network-room-team.hashes.json', doc: 'network-room-team-demo.json' },
+  'meeting-table-team': { frames: [0, 20, 80, 134, 215, 263], hashes: 'meeting-table-team.hashes.json', doc: 'meeting-table-team-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)

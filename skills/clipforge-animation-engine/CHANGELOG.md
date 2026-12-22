@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.39.4 (2026-12-22, personagem principal na mesa da Lotus Squad).** Exemplo de `scene.meeting-table` com o principal da Lotus Squad, que aponta a pasta do caso e acompanha os itens. Exemplo: `animation/examples/meeting-table-team-demo.json`.
+
 - **0.39.3 (2026-12-22, personagem principal no balcão do IRISAC).** Exemplo de `scene.reception-counter` com o principal do IRISAC de pé atrás do balcão: ele ouve cada conversa e toca a campainha. Exemplo: `animation/examples/reception-counter-team-demo.json`.
 
 - **0.39.2 (2026-12-22, personagem principal na sala da AtomX).** Exemplo de `scene.network-room` com o principal da AtomX, que aponta a tomada quando o ponto liga; a legenda fica na parede, acima do dedo. Exemplo: `animation/examples/network-room-team-demo.json`.

@@ -10,6 +10,7 @@ import { TEAM } from '../src/elements/character/team/paint.ts';
 import { bySentence, stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
 import { lens } from '../src/elements/character/team/space.ts';
 import { project } from '../src/elements/scene/perspective/camera.ts';
+import { beside as besideTable, PERSON as TABLE_PERSON, personReach as tableReach, VIEWS as TABLE } from '../src/elements/scene/meeting-table/logic.ts';
 import { beside as besideRack, PERSON as ROOM_PERSON, personReach as roomReach, VIEWS as ROOM } from '../src/elements/scene/network-room/logic.ts';
 import { COUNTER } from '../src/elements/scene/objects/reception.ts';
 import { layoutOf, PERSON as COUNTER_PERSON, personReach as counterReach, beside as besideCounter, VIEWS as COUNTER_VIEWS } from '../src/elements/scene/reception-counter/logic.ts';
@@ -132,4 +133,10 @@ test('IRISAC: the caption is off the hand and off what the counter leaves in sig
     // The far edge of the lower top: what is below it is behind the counter.
     (frame) => project(camera(frame), [COUNTER_PERSON.x, COUNTER.y - COUNTER.b, COUNTER.low]).y,
   );
+});
+
+test('Lotus Squad: the caption is off the hand and the body', () => {
+  const table = example('scene.meeting-table', 'meeting-table');
+  const cues = { open: [], gather: table.cue('gatherAtWord'), case: table.cue('caseAtWord'), owner: table.cue('ownerAtWord'), start: table.cue('startAtWord'), end: table.cue('endAtWord') };
+  assertTeamOffCaption(table, (frame) => ({ camera: besideTable(deskCamera(TABLE.left, TABLE.right, frame, table.frames)), person: { layer: 'p', ...TABLE_PERSON, reach: tableReach(frame, cues) } }));
 });
