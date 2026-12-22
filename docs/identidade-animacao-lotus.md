@@ -41,7 +41,7 @@ slogan e tom [M]. O IRISAC tem identidade própria [M]. Na animação, cada marc
 | Shiva Labs | **Golpe preciso** | vertical, curta, em três tempos | quase imediata, depois imóvel |
 | IRISAC | **Convergir** | dos dois lados, em curva, para o meio | macia, com um leve respiro |
 
-O que mantém a família [P]: a mesma paleta e a mesma fonte, desenho chapado com sombra dura, um movimento principal por
+O que mantém a família [P]: a mesma paleta e a mesma fonte, cena em perspectiva com cores chapadas e sombra dura, um movimento principal por
 vez, corte seco entre cenas, legenda no mesmo lugar, conteúdo já legível no quadro 0 e logotipo parado.
 
 **Teste de aceite [P].** Anime os mesmos três retângulos cinza, sem cor, texto nem logotipo, com o gesto de cada
@@ -227,24 +227,33 @@ processo, exclamação em série e gesto de outro braço.
 
 Cada marca tem um lugar, uma superfície que domina e objetos do seu ofício [D 21/12]. A superfície do motor é a prop
 `surface` de `texture.brand-ground` ([`docs/index.html#animacao-catalogo`](index.html#animacao-catalogo)). «Descanso» é a
-superfície que alterna com a principal, para o olho não cansar.
+superfície que alterna com a principal, para o olho não cansar. Todos os ambientes são cenas **em perspectiva**: objetos
+sólidos sobre um plano, vistos por uma câmera que se move devagar. A perspectiva é [D 22/12: «Perspectiva»]; o ângulo e o
+movimento de cada câmera, na tabela, são [P]. A mesa da Pixel está no motor
+(`scene.support-desk`); como montar as outras está em
+[`elements-perspective.md`](../skills/clipforge-animation-engine/references/elements-perspective.md).
 
 | Marca | Lugar | Superfície que domina | Descanso | Câmera | Palavra-chave |
 |---|---|---|---|---|---|
-| Lotus | Mesa de encontro em losango | Quatro abas (vermelha, branca, cinza e clara) em volta do preto | Mesa preta inteira | De cima | Rosa no preto |
-| Pixel | Mesa do suporte | Vermelho `#BE1622`, com emendas a cada 216 px | Tapete `#141414` ou prancheta branca | De cima, reta | Bloco branco, letra vermelha |
-| Cygana | Estúdio com um círculo de luz | Preto `#0A0A0A` | Dentro da luz: branco | De frente, chega perto | Rosa no preto, vermelho no branco |
-| AtomX | Sala técnica com rack | Cinza `#494949`, com canaletas em 45° | Rack quase preto ou planta `#DDDDDD` | De frente, segue o cabo | Etiqueta de cabo branca |
-| Shiva Labs | Bancada do laboratório | Cinza-claro `#DDDDDD`, tampo `#CFCFCF` | Manta `#1B1B1B`, peça bem de perto | Em diagonal, sobe e desce | Bloco preto de corte inclinado |
-| IRISAC | Balcão de atendimento em curva | Três salas: preta, branca e rosa `#DA4A61` | A cor troca de sala em sala | De frente, na altura do balcão | Rosa no preto, pílula preta no rosa |
+| Lotus | Mesa de encontro em losango | Quatro abas (vermelha, branca, cinza e clara) em volta do preto | Mesa preta inteira | Do alto, com giro lento em volta do centro | Rosa no preto |
+| Pixel | Mesa do suporte | Vermelho `#BE1622`, com emendas a cada 216 px | Tapete `#141414` ou prancheta branca | Do alto, inclinada uns 45 a 55°; passa devagar de um lado ao outro | Bloco branco, letra vermelha |
+| Cygana | Estúdio com um círculo de luz | Preto `#0A0A0A` | Dentro da luz: branco | Quase de frente, com as telas em pé no espaço; chega perto | Rosa no preto, vermelho no branco |
+| AtomX | Sala técnica com rack | Cinza `#494949`, com canaletas em 45° | Rack quase preto ou planta `#DDDDDD` | De frente e um pouco de lado, para o rack mostrar a lateral; segue o cabo | Etiqueta de cabo branca |
+| Shiva Labs | Bancada do laboratório | Cinza-claro `#DDDDDD`, tampo `#CFCFCF` | Manta `#1B1B1B`, peça bem de perto | Do alto e em diagonal; sobe e desce | Bloco preto de corte inclinado |
+| IRISAC | Balcão de atendimento em curva | Três salas: preta, branca e rosa `#DA4A61` | A cor troca de sala em sala | Pouco acima do balcão, com o tampo à vista | Rosa no preto, pílula preta no rosa |
 
 ### Regras de todos os ambientes [D]
 
-- **Desenho:** forma chapada em três tons, um filete claro em cima e sombra dura de uma cor só, deslocada. Cenário sem foto.
+- **Desenho:** objeto com volume em perspectiva: a face de cima, a da frente e a do lado em três tons, um filete claro na
+  borda de cima e sombra dura de uma cor só, que se afasta quando o objeto sobe. Cor chapada em cada face, sem degradê, sem
+  brilho e sem foto. Objeto só de frente ou só de cima, sem espessura, não entra [P].
+- **Câmera [P]:** um movimento lento por cena, com começo e fim suaves, sem tremer. O objeto do assunto fica inteiro no quadro o
+  tempo todo.
 - **Zonas:** título em x 70 a 880 e y 200 a 640; objeto principal de y 640 a 1110; legenda de y 1130 a 1230, sem texto por
   baixo. Abaixo de y 1380, só cenário.
 - **Troca de superfície:** na troca de cena, por corte ou pelo gesto da marca. Nunca no meio da frase.
-- **Texto num objeto:** 24 px no mínimo; menor que isso, vira barra.
+- **Texto num objeto:** segue a inclinação da face e tem 24 px no mínimo no quadro em que está mais longe; menor que isso,
+  vira barra.
 - **Vermelho da Pixel:** em peso no gancho e no fecho; no máximo duas cenas seguidas com mais da metade da tela vermelha [P].
 
 ### Objetos, luz e proibições [D]
@@ -261,7 +270,7 @@ superfície que alterna com a principal, para o olho não cansar.
 - **IRISAC fora da mesa da Lotus [P]:** as quatro abas são os braços da mesma família visual. Citado, ele entra pelo nome.
 - **Tela real do IRISAC:** só em gravação, com «Demonstração • dados fictícios».
 - **Para não misturar:** tela é da Cygana, balão é do IRISAC. Na AtomX o cabo faz cotovelo; na Pixel é curto e reto, entre
-  dois aparelhos. Notebook na Pixel é inteiro e de cima; na Shiva, aberto e em diagonal.
+  dois aparelhos. Notebook na Pixel é inteiro e ligado; na Shiva, sem a tampa e em diagonal.
 
 ### Contraste nas superfícies [C]
 
@@ -294,6 +303,8 @@ y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no
 | Shiva Labs | 600 | 1780 | Bancada, a partir de y 1400 | Cooler (372, 960) e chave (800, 930) | x 70 a 440, y 740 a 1000 |
 | IRISAC | 600 | 1780 | Balcão, a partir de y 1400 | Campainha (330, 1286) | x 70 a 440, y 640 a 1100 |
 
+- **Personagem na cena:** é uma camada plana, sempre de frente para a câmera, com luz de borda, pés num ponto do chão e o
+  tamanho que a perspectiva dá àquele ponto [P].
 - **Pixel e Lotus mudam de câmera com personagem:** a mesa da Pixel vira balcão, com a parede vermelha; na Lotus o losango
   fica em pé, atrás.
 - **Personagem principal:** cada marca tem o seu [D].

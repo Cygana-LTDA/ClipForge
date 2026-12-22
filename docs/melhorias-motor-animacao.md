@@ -89,25 +89,29 @@ hoje.
 
 | # | O que falta | O que fazer | Arquivos |
 |---|---|---|---|
-| S1 | Cena com cara de 3D: isométrica ou perspectiva. Os dois protótipos e os objetos chapados estão no ramo local `prototipo-profundidade-animacao` (`fb86489`), que não foi enviado e não pode ser apagado. | Levar o escolhido ao catálogo e rever a seção «Ambientes» da identidade. Se for a perspectiva, declarar isso no manifesto e cortar o render em um trecho por cena, igual em Node e C#. Antes de publicar: a etiqueta «BACKUP» tem 23 px na perspectiva (o mínimo é 24) e 31 px na isométrica (aviso), e há um traço de 2,49 px no último quadro da perspectiva, sem investigação. | `animation/src/elements/`, `animation/render/lib/plan.mjs`, Core `Animation/`, manifesto |
-| S2 | Objetos das marcas como sólidos. | Fazer na ordem da tabela abaixo, com a técnica da S1. | `animation/src/elements/` |
+| S1 | Ver a mesa da Pixel em perspectiva (`scene.support-desk`) antes de fazer as outras cinco marcas. | O usuário olha o vídeo; o ajuste de câmera, luz ou acabamento vale para a base e para todas. O protótipo isométrico e os objetos chapados ficam no ramo local `prototipo-profundidade-animacao` (`fb86489`), que não foi enviado e não pode ser apagado. | `animation/src/elements/scene/` |
+| S2 | Ambientes das outras cinco marcas. | Um por vez, na ordem da tabela abaixo, sobre a base de `elements-perspective.md`, na Skill do motor. | `animation/src/elements/scene/` |
 | S3 | Personagens no motor: os personagens principais, a turma de clientes e o olho da Cygana. Hoje só existem pranchas fora do Git. | Depois da forma escolhida: redesenhar em SVG/React com ids estáveis; poses de ofício e expressões de lado; uma versão de cor que não suma na parede da Pixel; fundo mais claro atrás dos escuros na AtomX e no IRISAC; balcão e bancada mais baixos para a personagem de cadeira de rodas; teste da boca com 5 s de narração; o olho em movimento; a duração real das falas. Antes de publicar: unir os nomes dos desenhos aos ids do elenco, regravar as pranchas com a borda escolhida, comparar o tatu com o mascote da Copa de 2014 e buscar marca registrada dos nomes. O pinguim leva na descrição da peça o crédito «Tux, por Larry Ewing e The GIMP». | elemento novo, `docs/identidade-animacao-lotus.md` |
 | S4 | Se os objetos chapados ficarem, três ajustes: palavra de ligação solta na legenda, legenda sobre objeto que se move e primeiro segundo parado. | `joinShort` na `text.caption` v2, com os casos compartilhados do anúncio, e um aviso do lint para objeto que passa sob a legenda. Os dois servem também à versão escolhida na S1. | `elements/text/caption/`, `animation/src/lint/` |
 | S5 | Transição própria de cada marca. | Mais um `kind` na tabela `DRAW`, no validador e no C#. | `animation/src/runtime/transitions.ts`, `validate/document.ts`, Core |
 | S6 | Logotipos: vetor da Lotus, versão certa em cada fundo, horizontais vermelhas do site. O fecho da Lotus falha de propósito sem o arquivo. | Comparar os SVG do site com o manual (o SHA-256 do arquivo atual mudou em relação à cópia de 15/12) e gerar de novo `logos.data.ts`. | `animation/src/brand/logos.data.ts`, `animation/scripts/build-brand-logos.ts` |
 
-Esforço estimado da S2, em linhas de código por objeto. O mesmo sólido serve às duas técnicas.
+O que cada ambiente precisa (S2). Os objetos vêm da tabela «Objetos, luz e proibições» de
+`docs/identidade-animacao-lotus.md`; entram os que a primeira cena usa, e o resto fica para quando uma peça pedir. O tamanho
+está em linhas de código e é estimado pela Pixel, a única medida: umas 25 por objeto, mais umas 150 de cena, manifesto e
+testes.
 
-| Marca | Objetos | Esforço |
-|---|---|---|
-| Pixel | HD, notebook, teclado | feitos no protótipo |
-| Shiva Labs | cooler, base do notebook | 100 a 160 cada |
-| AtomX | patch panel, plugue, tomada | 30 a 60 cada |
-| Cygana | tela em dois estados | 20 a 40 |
-| IRISAC | balão (já existe em `text.title-pop`), balcão em curva | 40 a 70 |
-| Lotus | losango com abas que dobram | 60 a 90 |
+| Ordem | Marca | Objetos da primeira cena | O que falta na base | Tamanho |
+|---|---|---|---|---|
+| feita | Pixel | HD, plugue, notebook, teclado, mouse, caneca, bloco, caneta | nada | 194 de objetos, 134 de cena (medido) |
+| 1 | Shiva Labs | cooler com pás que giram, bateria, memória, base do notebook aberta, chave de fenda, bandeja, manta | nada; a manta é uma placa fina | 280 de objetos, 150 de cena |
+| 2 | AtomX | rack, patch panel, switch, organizador, plugue, tomada, etiqueta | cabo grosso com cotovelo de 45° que acende até o ponto; parede no lugar da mesa | 80 na base, 220 de objetos, 160 de cena |
+| 3 | Cygana | janela e celular em dois estados (tracejado e pronto), folha de rascunho, recado, cursor | círculo de luz de borda dura no chão, que muda a cor do que está dentro; palco sem mesa | 90 na base, 160 de objetos, 150 de cena |
+| 4 | IRISAC | balcão em curva, balão em pé, campainha, placa, senha, relógio | sólido em pé (contorno de frente, com espessura para trás) e contorno côncavo, para a curva do balcão | 130 na base, 180 de objetos, 160 de cena |
+| 5 | Lotus | mesa em losango, quatro abas que dobram, peça facetada, pasta do caso e um objeto de cada braço | face que gira numa dobradiça e mesa em losango; os objetos dos braços já existirão | 150 na base, 100 de objetos, 180 de cena |
 
-Medida dos protótipos: cerca de 85 a 90 ms por quadro, contra uns 50 do chapado.
+A Lotus fica por último porque pega objetos emprestados das outras. Custo de render da mesa da Pixel: 38 a 47 ms por quadro
+no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 90 do protótipo em perspectiva.
 
 ### Sem depender do usuário
 

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.23.0 (2026-12-22, cenas em perspectiva).** Base para montar cenas em perspectiva (câmera, mesa, sólidos, sombra, desenho e texto nas faces) e a primeira cena, `scene.support-desk`, a mesa do suporte da Pixel (`references/elements-perspective.md`). Exemplo: `animation/examples/support-desk-demo.json`, com transcrição própria em `animation/examples/transcripts/`.
+
 - **0.22.1 (2026-12-22, perspectiva na GPU).** Registrado que um elemento com `matrix3d` em perspectiva não repete os quadros bit a bit na GPU, e o que usar no lugar (`references/new-template.md`, seção 4).
 
 - **0.22.0 (2026-12-22, referência de camada).** Tipo de prop `layerRef`, usado por `motion.clip-wipe`, `motion.zoom-pulse`, `ui.window-frame` e `layout.split-screen`. Um id que não é de outra camada da cena vira erro da validação (`props.layer_ref.not_found`), em vez de falhar só no render, e o id deixa de contar palavras em `text.reading_speed`. O valor no documento não muda.

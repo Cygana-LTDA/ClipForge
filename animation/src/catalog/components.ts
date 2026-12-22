@@ -165,6 +165,8 @@ import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { TitlePop } from '../elements/text/title-pop/TitlePop.tsx';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
+import { supportDeskEntry } from '../elements/scene/support-desk/manifest.ts';
+import { SupportDesk } from '../elements/scene/support-desk/SupportDesk.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -268,6 +270,7 @@ export const components: ComponentRegistry = {
     [acronymRevealEntry, AcronymReveal],
     [titlePopEntry, TitlePop],
     [particlesEntry, Particles],
+    [supportDeskEntry, SupportDesk],
     // scaffold:elements
   ]),
 };

@@ -1,0 +1,50 @@
+import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+
+export const DESK_VIEWS = ['wide', 'left', 'right', 'screen'] as const;
+const EVENTS = { plug: 'o cabo encaixa no HD', files: 'a tela mostra os arquivos', test: 'o teste começa', done: 'o arquivo abre e o HD fica conferido' } as const;
+
+const eventAt = (what: string, at: number) => ({ type: 'integer', required: false, default: at, min: 0, max: 5390, label: `Quadro em que ${what}` }) as const;
+const eventWord = (what: string) => ({ type: 'integer', required: false, min: 0, max: 99999, label: `Palavra em que ${what} (índice)`, description: 'Índice na transcrição; vale no lugar do quadro.' }) as const;
+
+/**
+ * `scene.support-desk` v1: the support desk of Pixel in perspective. A drive is plugged to a notebook, a file is
+ * tested and opens; the camera goes slowly from one view to another.
+ *
+ * A published version is immutable (references/new-template.md, "Versões").
+ */
+export const supportDeskEntry = defineEntry({
+  id: 'scene.support-desk',
+  version: 1,
+  name: 'Mesa do suporte',
+  description: 'Mesa em perspectiva com HD, notebook, teclado e papéis. O cabo encaixa, um arquivo é testado e abre, enquanto a câmera se move devagar.',
+  category: 'scene',
+  durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
+  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  props: {
+    label: { type: 'text', required: false, default: 'BACKUP', maxChars: 8, maxLines: 1, label: 'Etiqueta do HD' },
+    cameraFrom: { type: 'enum', required: false, default: 'left', values: [...DESK_VIEWS], label: 'Câmera no começo' },
+    cameraTo: { type: 'enum', required: false, default: 'right', values: [...DESK_VIEWS], label: 'Câmera no fim', description: 'Igual à do começo, a câmera fica parada.' },
+    plugAt: eventAt(EVENTS.plug, 24),
+    plugAtWord: eventWord(EVENTS.plug),
+    filesAt: eventAt(EVENTS.files, 45),
+    filesAtWord: eventWord(EVENTS.files),
+    testAt: eventAt(EVENTS.test, 72),
+    testAtWord: eventWord(EVENTS.test),
+    doneAt: eventAt(EVENTS.done, 110),
+    doneAtWord: eventWord(EVENTS.done),
+  },
+});
+
+export interface SupportDeskProps {
+  label: string;
+  cameraFrom: (typeof DESK_VIEWS)[number];
+  cameraTo: (typeof DESK_VIEWS)[number];
+  plugAt: number;
+  plugAtWord?: number;
+  filesAt: number;
+  filesAtWord?: number;
+  testAt: number;
+  testAtWord?: number;
+  doneAt: number;
+  doneAtWord?: number;
+}
