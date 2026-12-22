@@ -4,6 +4,15 @@ Cada marca tem um jeito de se mover. A identidade (de onde vêm os números, o q
 está em [`docs/identidade-animacao-lotus.md`](../../../docs/identidade-animacao-lotus.md); aqui fica como
 usar no documento.
 
+Conteúdo:
+
+- [Gesto da marca](#gesto-da-marca)
+- [Superfícies](#superfícies)
+- [`basic.block` v1](#basicblock-v1)
+- [`texture.brand-ground` v1](#texturebrand-ground-v1)
+- [`brand.sign-off` v1](#brandsign-off-v1)
+- [Ver um gesto em vídeo](#ver-um-gesto-em-vídeo)
+
 ## Gesto da marca
 
 O elemento novo lê a marca do documento (`"brand"`) e se move sozinho. **Nenhuma prop pede curva,
