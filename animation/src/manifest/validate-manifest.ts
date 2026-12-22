@@ -211,7 +211,7 @@ function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', r
     const constraints = read.object(read.required(entry, 'constraints', path), `${path}/constraints`);
     if (constraints) {
       const cPath = `${path}/constraints`;
-      read.closed(constraints, cPath, ['sizes', 'alpha', 'requiresGpu']);
+      read.closed(constraints, cPath, ['sizes', 'alpha', 'requiresGpu', 'perspective']);
       const sizes = read.array(read.required(constraints, 'sizes', cPath), `${cPath}/sizes`);
       if (sizes) {
         read.arrayLength(sizes, `${cPath}/sizes`, 1, 16);
@@ -226,6 +226,7 @@ function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', r
       }
       read.boolean(constraints, 'alpha', cPath, true);
       read.boolean(constraints, 'requiresGpu', cPath, true);
+      read.boolean(constraints, 'perspective', cPath);
     }
 
     const propsNode = read.object(read.required(entry, 'props', path), `${path}/props`);

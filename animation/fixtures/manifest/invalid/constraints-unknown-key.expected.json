@@ -1,6 +1,6 @@
 {
   "manifest": "constraints-unknown-key.json",
-  "note": "constraints é fechado: sizes, alpha e requiresGpu.",
+  "note": "constraints é fechado: sizes, alpha, requiresGpu e perspective.",
   "valid": false,
   "issues": [
     {

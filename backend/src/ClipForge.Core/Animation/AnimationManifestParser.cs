@@ -535,7 +535,7 @@ public static class AnimationManifestParser
             }
 
             var errors = sink.ErrorCount;
-            reader.CheckUnknown(constraints, constraintsPath, ["sizes", "alpha", "requiresGpu"]);
+            reader.CheckUnknown(constraints, constraintsPath, ["sizes", "alpha", "requiresGpu", "perspective"]);
             var sizes = new List<AnimationFrameSize>();
             if (reader.TryGetRequired(constraints, "sizes", constraintsPath, out var sizesElement) &&
                 reader.RequireArray(sizesElement, constraintsPath + "/sizes", "sizes"))
@@ -578,7 +578,13 @@ public static class AnimationManifestParser
                 reader.TryBoolean(alphaElement, constraintsPath + "/alpha", out alpha);
             var gpuOk = reader.TryGetRequired(constraints, "requiresGpu", constraintsPath, out var gpuElement) &&
                 reader.TryBoolean(gpuElement, constraintsPath + "/requiresGpu", out gpu);
-            return sink.ErrorCount == errors && alphaOk && gpuOk ? new(sizes, alpha, gpu) : null;
+            var perspective = false;
+            if (constraints.TryGetProperty("perspective", out var perspectiveElement))
+            {
+                reader.TryBoolean(perspectiveElement, constraintsPath + "/perspective", out perspective);
+            }
+
+            return sink.ErrorCount == errors && alphaOk && gpuOk ? new(sizes, alpha, gpu, perspective) : null;
         }
 
         /// <summary>

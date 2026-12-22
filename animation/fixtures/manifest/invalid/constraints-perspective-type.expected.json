@@ -1,0 +1,12 @@
+{
+  "manifest": "constraints-perspective-type.json",
+  "note": "perspective é opcional, mas booleana.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/templates/0/constraints/perspective"
+    }
+  ]
+}

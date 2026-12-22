@@ -86,6 +86,12 @@ export interface Constraints {
   alpha: boolean;
   /** Needs a GPU to render correctly. Not checked by document v1. */
   requiresGpu: boolean;
+  /**
+   * Draws with perspective (`matrix3d`, `perspective`, `rotateX/Y`, `preserve-3d`). The render gives each scene that has
+   * one its own page, which is what makes its frames repeat on the GPU (docs/index.html#animacao-determinismo). Absent
+   * means false. tests/perspective.test.ts checks it against the code.
+   */
+  perspective?: boolean;
 }
 
 /** Manifest entry of a template or an element. */

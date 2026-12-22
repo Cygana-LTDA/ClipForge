@@ -79,11 +79,15 @@ public sealed record AnimationDurationRule(
     public const string FromWords = "fromWords";
 }
 
-/// <summary>v1 documents only check <see cref="Sizes"/>; alpha and GPU are read by later phases.</summary>
+/// <summary>
+/// v1 documents only check <see cref="Sizes"/>; alpha and GPU are read by later phases. <see cref="Perspective"/>
+/// (optional in the manifest, false when absent) gives each scene that uses the entry its own render page.
+/// </summary>
 public sealed record AnimationEntryConstraints(
     IReadOnlyList<AnimationFrameSize> Sizes,
     bool Alpha,
-    bool RequiresGpu);
+    bool RequiresGpu,
+    bool Perspective = false);
 
 public sealed record AnimationFrameSize(int Width, int Height);
 

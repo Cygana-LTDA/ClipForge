@@ -71,6 +71,8 @@ function orderedEntry(entry: CatalogEntry): CatalogEntry {
       sizes: entry.constraints.sizes.map((s) => ({ width: s.width, height: s.height })),
       alpha: entry.constraints.alpha,
       requiresGpu: entry.constraints.requiresGpu,
+      // Written only when true, so the entries without it keep their bytes.
+      ...(entry.constraints.perspective ? { perspective: true } : {}),
     },
     props: orderedProps(entry.props) as Record<string, PropSchema>,
   };
