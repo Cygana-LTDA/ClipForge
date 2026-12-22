@@ -83,10 +83,11 @@ def lock_dir(arg: str | None) -> Path:
 def _queue_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
                 priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
                 replaces: tuple | None = None):
-    """The turn of the Whisper queue. None inside a measurement (scheduler.measuring_tree): whoever
-    holds the Whisper turn there may be waiting for the machine, that is, for this measurement to end.
-    The machine slot still serializes the measured command's own jobs."""
-    if scheduler.measuring_tree() is None:
+    """The turn of the Whisper queue. None inside a measurement (scheduler.measuring_tree) or inside a
+    turn that holds the whole machine (scheduler.holds_whole_machine): whoever holds the Whisper turn
+    there may be waiting for the machine, that is, for this very work to end. The machine still
+    serializes its own jobs."""
+    if scheduler.measuring_tree() is None and not scheduler.holds_whole_machine():
         with jobqueue.fifo_turn(queue, command, poll, label, priority, seniority_ns, report_every, replaces) as turn:
             yield turn
         return

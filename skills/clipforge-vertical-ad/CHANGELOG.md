@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.12.1 — filho de quem já tem a vez (22/12/2026).** Um comando nascido de um script com a vez em curso roda dentro dela mesmo sem `CLIPFORGE_SCHEDULER_HELD` (pai conferido por PID e hora de início), em Python e C#; antes entrava na fila atrás da própria vez e nada andava. Quem herda a máquina inteira também não entra na fila do Whisper.
+
 - **1.12.0 — aviso de legenda maior que a tela já na etapa `words` (22/12/2026).** Mede no navegador só as legendas compridas e diz trecho, tempo, largura e quebra sugerida. Não muda o `edit.json` nem o render; com `captions.fitSafe` não mede.
 
 - **1.11.3 — ajuda completa nos scripts antigos (22/12/2026).** Todo argumento de 13 scripts ganhou `help=`; nenhum comportamento mudou.

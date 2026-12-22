@@ -519,3 +519,81 @@ def test_a_late_job_is_told_apart_by_sign_of_life(dirs, living, capsys, monkeypa
         capsys.readouterr()
         scheduler.status(dirs["machine"], dirs["render"], sample=False)
     assert "atrasado (estimativa ~15 s), sem sinal de CPU" in capsys.readouterr().out
+
+
+# Grandparent, parent and grandchild of the deadlock of 21/12/2026, none of them this test process: the
+# grandparent holds the whole machine, and the grandchild comes without HELD_ENV.
+NESTED_GRANDCHILD = (
+    "import sys, pathlib; sys.path.insert(0, sys.argv[1]); import scheduler, whisper_lock\n"
+    "with whisper_lock.fifo_turn(pathlib.Path(sys.argv[2]), 'neto', poll=0.05):\n"
+    "    with scheduler.machine_turn('whisper-script', 'neto', poll=0.05) as turn:\n"
+    "        print('rodei', turn.held, flush=True)\n")
+NESTED_PARENT = (
+    "import subprocess, sys\n"
+    "sys.exit(subprocess.run([sys.executable, '-c', sys.argv[1], *sys.argv[2:]]).returncode)\n")
+NESTED_GRANDPARENT = (
+    "import os, pathlib, subprocess, sys, time; sys.path.insert(0, sys.argv[1]); import scheduler\n"
+    "def wait(flag):\n"
+    "    until = time.time() + 40\n"
+    "    while not flag.exists() and time.time() < until: time.sleep(0.02)\n"
+    "    assert flag.exists(), flag\n"
+    "d = pathlib.Path(sys.argv[2]); env = {k: v for k, v in os.environ.items() if k != scheduler.HELD_ENV}\n"
+    "with scheduler.machine_turn('teste', 'avo', poll=0.05,\n"
+    "                            need=scheduler.whole_machine(scheduler.load_profile())):\n"
+    "    (d / 'held').touch(); wait(d / 'go')\n"
+    "    done = subprocess.run([sys.executable, '-c', *sys.argv[3:]], env=env, capture_output=True, text=True,\n"
+    "                          encoding='utf-8', timeout=30)\n"
+    "    print(done.returncode, done.stdout.strip(), done.stderr, flush=True)\n"
+    "    (d / 'done').touch(); wait(d / 'release')\n")
+
+
+def test_a_grandchild_without_the_environment_runs_inside_the_turn_of_its_ancestor(dirs, tmp_path):
+    """A test run held the machine, an end-to-end test cleaned HELD_ENV and started a render, which
+    queued behind the jobs that waited for the slots of its own grandparent: nobody ever moved."""
+    flags = tmp_path / "flags"
+    flags.mkdir()
+    grandparent = subprocess.Popen(
+        [sys.executable, "-c", NESTED_GRANDPARENT, str(SCRIPTS), str(flags), NESTED_PARENT, NESTED_GRANDCHILD,
+         str(SCRIPTS), str(tmp_path / "whisper")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8")
+    behind = None
+    try:
+        _wait((flags / "held").exists, what="the grandparent's turn")
+        behind = _job(dirs, "atras")                                  # waits for the slots held above
+        _wait(lambda: len(list((dirs["machine"] / "queue").glob("*.ticket"))) == 2, what="the job behind")
+        (flags / "go").touch()
+        _wait((flags / "done").exists, timeout=60, what="the grandchild")
+        assert not _started(dirs, "atras")                            # it did run ahead, not after
+        (flags / "release").touch()
+        out, err = grandparent.communicate(timeout=30)
+    finally:
+        (flags / "go").touch()
+        (flags / "release").touch()
+        if grandparent.poll() is None:
+            grandparent.kill()
+        if behind is not None:
+            _finish({"atras": behind})
+    assert grandparent.returncode == 0, err
+    assert out.startswith("0 rodei True"), out
+
+def test_a_recycled_parent_pid_is_not_an_ancestor(monkeypatch):
+    born = {10: 100.0, 20: 200.0, 30: 50.0}                          # 20 was created after its "child" 10
+    monkeypatch.setattr(scheduler.jq, "_parent_pids", lambda: {10: 20, 20: 30})
+    monkeypatch.setattr(scheduler, "_process_times", lambda pid: (True, born.get(pid), 0.0))
+    assert scheduler._verified_ancestors(10) == set()
+    born[20] = 80.0
+    assert scheduler._verified_ancestors(10) == {20, 30}
+
+
+def test_a_process_gets_a_queued_turn_runs_and_gives_it_back(dirs):
+    """The plain path, start to end in its own process: a failure after the slots are taken (a name
+    left behind by a refactor, 21/12/2026) stops every render and test run of the machine."""
+    done = subprocess.run([sys.executable, "-c",
+                           "import sys; sys.path.insert(0, sys.argv[1]); import scheduler\n"
+                           "with scheduler.machine_turn('whisper-script', 'sozinho', poll=0.05) as turn:\n"
+                           "    print('rodei', turn.held, scheduler.holding_turn(), flush=True)\n", str(SCRIPTS)],
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert "rodei False True" in done.stdout
+    assert not list((dirs["machine"] / "queue").glob("*.ticket"))
+    assert [r["event"] for r in scheduler.read_history(dirs["machine"])] == ["start", "end"]

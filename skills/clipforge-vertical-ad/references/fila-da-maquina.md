@@ -85,7 +85,8 @@ Vale para qualquer agente, em qualquer Skill.
   prende o `heavy-measure.lock`, espera a fila ficar quieta e imprime os picos e a carga de base.
   O comando medido não entra atrás de quem espera a trava, e a trava de um processo que morreu é
   ignorada: não apague à mão a de um processo vivo. Se a fila não ficar quieta em 15 min, o
-  `--measure` solta a trava por 90 s e tenta de novo. Quem precisa da trava a pega antes de pedir a
+  `--measure` solta a trava por 90 s e tenta de novo. Um comando que nasce de um script com a vez em
+  curso (um teste que abre um render) roda dentro dela, mesmo sem `CLIPFORGE_SCHEDULER_HELD`. Quem precisa da trava a pega antes de pedir a
   vez da máquina, nunca de dentro dela.
 - **Commit com outros agentes na mesma worktree.** `python scripts/commit_paths.py -m "..."
   <seus arquivos> --take <arquivo compartilhado> "<regex dos seus trechos>"` monta o commit num

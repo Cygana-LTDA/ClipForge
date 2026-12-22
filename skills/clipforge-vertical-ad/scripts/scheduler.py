@@ -1019,11 +1019,63 @@ def _held_from_env(queue: Path) -> MachineTurn | None:
                        slots=list(info.get("slots") or []))
 
 
+def _verified_ancestors(pid: int) -> set[int]:
+    """Parent, grandparent... of `pid`, each one created before its child: a parent pid the system
+    gave to a newer process (or one that cannot be asked) ends the chain."""
+    parents, out = jq._parent_pids(), set()
+    born = _process_times(pid)[1]
+    while born is not None:
+        parent = parents.get(pid, 0)
+        if parent <= 0 or parent in out:
+            break
+        running, parent_born, _ = _process_times(parent)
+        if not running or parent_born is None or parent_born > born:
+            break
+        out.add(parent)
+        pid, born = parent, parent_born
+    return out
+
+
+def _held_from_ancestor(queue: Path) -> MachineTurn | None:
+    """The running turn of a script this process descends from, when HELD_ENV did not reach it (a test
+    that cleans the environment, then runs a real render). Queueing behind it would wait for ever: the
+    ancestor waits for this process. A turn of the API does not count: the API is the parent of many
+    independent jobs."""
+    up, now = None, time.time_ns()
+    for path in sorted(queue.glob("*.ticket")) if queue.is_dir() else []:
+        t = jq.parse_ticket(path)
+        info = read_info(queue, path.name) or {}
+        if info.get("state") != "running" or info.get("source") != "python" or not t.pid.isdigit():
+            continue
+        up = _verified_ancestors(os.getpid()) if up is None else up
+        if int(t.pid) in up and not jq._is_stale(path, now):
+            return MachineTurn(path.name, t.priority, t.seniority_ns, held=True, kind=str(info.get("kind", "")),
+                               slots=list(info.get("slots") or []))
+    return None
+
+
+def _current_turn(queue: Path) -> MachineTurn | None:
+    """The turn this code already runs inside: of this thread, told by HELD_ENV, or of an ancestor."""
+    stack = _held_stack()
+    return stack[-1] if stack else _held_from_env(queue) or _held_from_ancestor(queue)
+
+
+def holds_whole_machine(directory: Path | None = None) -> bool:
+    """Whether the turn around this code holds every slot: then nothing else heavy can be running, and
+    whoever is ahead in an outer queue (Whisper) is waiting for this very turn to end."""
+    d = scheduler_dir(directory)
+    held = _current_turn(d / "queue")
+    if held is None:
+        return False
+    cpus = sum(1 for s in held.slots if s.startswith("cpu-"))
+    return "gpu" in held.slots and cpus >= load_profile(d).cpu_slots
+
+
 def holding_turn(directory: Path | None = None) -> bool:
     """Whether this thread, or the command around this process (HELD_ENV), already has a turn of the
     machine. A job that declares more than that turn holds must not ask from inside it: it would wait
     for that very turn to end (build.py, the matte made before a room)."""
-    return bool(_held_stack()) or _held_from_env(scheduler_dir(directory) / "queue") is not None
+    return _current_turn(scheduler_dir(directory) / "queue") is not None
 
 
 def _remainder(need: Need, held: MachineTurn) -> Need | None:
@@ -1182,8 +1234,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     profile = load_profile(d)
     need = need or resolve_need(kind, profile, stage=stage, declare=declare)
 
-    stack = _held_stack()
-    held = stack[-1] if stack else _held_from_env(queue)
+    held = _current_turn(queue)
     if held is not None:
         rest = _remainder(need, held)
         if rest is None:
@@ -1319,6 +1370,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {description[:80]}")
         elif turn.wait_s >= 1:
             _say(f"[{label}] vagas da máquina obtidas após {turn.wait_s:.0f} s ({', '.join(slots.names)})")
+        stack = _held_stack()
         stack.append(turn)
         ran = time.monotonic()
         try:
