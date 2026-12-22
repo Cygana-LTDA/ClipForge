@@ -46,6 +46,7 @@ import numpy as np
 
 import adlib
 import face as facelib
+import gaze as gazelib
 import ingest
 import media_cache
 from build_cache import input_key
@@ -363,7 +364,7 @@ def speaker_threshold(values: list[float], floor: float = DEFAULT_FLOOR, min_sep
 def label_words(words: list[dict], threshold: float, split: bool) -> None:
     for w in words:
         w["speaker"] = "offscreen" if split and w["db"] < threshold else "presenter"
-        # No gaze detector exists here: a strip is for a human to look at, not a measurement.
+        # until gaze.label_words measures it (--gaze, with MediaPipe installed and calibrated)
         w["gaze"] = "unknown"
 
 
@@ -692,6 +693,7 @@ def main():
             v = facelib.span_mean(motion, w["start"], w["end"])
             w["mouthMotion"] = None if v is None else round(v, 2)
         lap("mouthMotion")
+    gaze_model = None
     phrases = group_phrases(words)
     near = mark_near_threshold(phrases, cl["threshold"]) if cl["split"] and pitch is None else []
     if track:
@@ -704,6 +706,12 @@ def main():
             p["gazeStrip"] = rel
         lap("gazeStrips")
 
+        def seed(t: float):
+            b = facelib.face_at(track, t, t)
+            return b["x"], b["y"]
+        gaze_model = gazelib.label_words(args.source, words, [(p["start"], p["end"]) for p in phrases], seed)
+        lap("gaze")
+
     for r in regions:
         r["start"] = round(r["start"] + t0, 2)
         r["end"] = round(r["end"] + t0, 2)
@@ -712,6 +720,8 @@ def main():
            "face": face, "words": words, "phrases": phrases, "regions": regions,
            "clusters": {k: cl.get(k) for k in ("low", "high", "separationDb", "reason")},
            "minSeparationDb": round(args.min_sep, 1), "timings": timings}
+    if gaze_model is not None:
+        out["gazeModel"] = gaze_model  # additive: who measured words[].gazeAngle and whether gaze is calibrated
     if windowed:
         out["window"] = {"start": round(t0, 3), "end": round(t1, 3)}
     if pitch is not None:

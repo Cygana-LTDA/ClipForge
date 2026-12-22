@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.16 — olhar pela pose e pelos olhos, opcional (2026-12-21, fase F do plano de Produção, passo 2).** `gaze.py` e `gaze_worker.py`: MediaPipe Face Landmarker num venv próprio, chamado por subprocesso pelo `speakers.py --gaze`. Grava `words[].gazeAngle` e `gazeModel`; `gaze` só vira `camera` ou `away` depois de calibrado com marcas do usuário. A instalação é um comando explícito que avisa das métricas de uso que o MediaPipe envia ao Google e não baixa nada sem `--accept-metrics`. Sem ele, nada muda.
+
 - **1.7.15 — a suíte entra na fila da máquina (2026-12-21).** `job-resources.json` ganha os tipos `test-suite` (o `run_tests.py`) e `matte` (o recorte avulso), sem medição: valem a máquina inteira.
 
 - **1.7.14 — quem achou o rosto (2026-12-21, fase F do plano de Produção, passo 1).** O resumo do `review.py` ganha a linha «rosto (legenda × rosto)» com o detector de cada trecho (Haar, `frame.face` + pele ou heurística) e os trechos sem rosto, que não foram conferidos; `captionFace.detector` no `review.json`; `sizeDetector` quando o detector só mediu o tamanho. `references/pre-requisitos.md` lista os limites do Haar e da heurística. Nenhuma detecção mudou.
