@@ -312,8 +312,11 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 35. Nada avisa quando um personagem não cabe na área livre do anúncio. Na mesa da Pixel, o tatu, o multímetro, o peludo e o
     pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
 36. A etiqueta «BACKUP» do HD da Pixel sai com 31 px no post e 29 px no anúncio. O recomendado é 32. (MOT S40)
-37. Recompilar o motor enquanto outro agente renderiza pode derrubar o render, porque a pasta compilada é a mesma para
-    todos. Causa provável de uma falha em 22/12, sem mensagem guardada. Ainda sem linha no plano.
+37. Recompilar o motor enquanto outro render espera na fila derruba esse render, porque a pasta compilada é a mesma para
+    todos. (MOT S39)
+
+### Voz
+
 38. A audição da voz descarta fala boa quando o Whisper a escreve de outro jeito, como «9h30» no lugar de «nove e meia».
     O comando precisa aceitar a lista de grafias equivalentes, que a medição já aceita. Ainda sem linha no plano.
 
