@@ -760,6 +760,19 @@ def resolve_face(source: str, face: str | None = None, edit: str | None = None, 
         d = auto_face(source, *window)
         if d is not None and math.hypot(d["x"] - out["x"], d["y"] - out["y"]) <= 0.6 * d["size"]:
             out["size"] = d["size"]
+            out["sizeDetector"] = d["detector"]      # who measured the size; the position is the user's
+    return out
+
+
+def detector_summary(takes: list[dict]) -> dict:
+    """Who found the face of each take of a caption × face report (capface.check): ``available``
+    (``haar`` or ``skin``: what this machine has) and the take ids per answer: ``haar``, ``edit``
+    (frame.face plus the skin around it), ``skin`` (the colour heuristic alone) and ``none``. A review
+    that says "no caption over the face" is worth as much as the detector behind it."""
+    names = {"detector": "haar", "edit": "edit", "auto": "skin", None: "none"}
+    out = {"available": "haar" if face_detector() is not None else "skin", "haar": [], "edit": [], "skin": [], "none": []}
+    for t in takes:
+        out[names.get(t.get("method"), "none")].append(t["take"])
     return out
 
 

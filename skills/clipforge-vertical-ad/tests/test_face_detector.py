@@ -297,3 +297,31 @@ def test_capface_auto_face_drops_lit_hair():
     p = capface.person_boxes(img)
     assert p["method"] == "auto"
     assert abs(p["face"][1] - (800 - 170 + 0.45 * 170)) < 40          # where the skin starts, not the hair
+
+
+# ---------------------------------------------------------------- who found the face, in the review summary
+
+def test_the_review_summary_says_which_detector_answered(no_cv2):
+    import qc
+    takes = [{"take": "R1", "method": "edit"}, {"take": "R2", "method": "auto"}, {"take": "R3", "method": None}]
+    det = face.detector_summary(takes)
+    assert det == {"available": "skin", "haar": [], "edit": ["R1"], "skin": ["R2"], "none": ["R3"]}
+    line = next(x for x in qc.format_summary({"video": "x.mp4", "captionFace": {"detector": det}}).splitlines()
+                if x.startswith("rosto"))
+    assert "heurística de pele em 1" in line and "sem rosto em R3" in line and "sem OpenCV" in line
+
+
+def test_the_review_summary_with_the_cascade(fake_cv2):
+    import qc
+    det = face.detector_summary([{"take": "R1", "method": "detector"}])
+    assert det["available"] == "haar" and det["haar"] == ["R1"]
+    s = qc.format_summary({"video": "x.mp4", "captionFace": {"detector": det}})
+    assert "Haar em 1" in s and "sem OpenCV" not in s
+    assert "rosto (" not in qc.format_summary({"video": "x.mp4", "captionFace": {"checked": False}})      # older reports
+
+
+def test_a_size_lent_by_the_detector_names_it(monkeypatch):
+    monkeypatch.setattr(face, "probe_frame", lambda s: (1080, 1920, False))
+    monkeypatch.setattr(face, "auto_face", lambda *a, **k: {"x": 505.0, "y": 610.0, "size": 200.0, "detector": "skin"})
+    out = face.resolve_face("raw.MOV", "500,600", window=(0.0, 5.0), measure_size=True)
+    assert out == {"x": 500.0, "y": 600.0, "method": "manual", "size": 200.0, "sizeDetector": "skin"}

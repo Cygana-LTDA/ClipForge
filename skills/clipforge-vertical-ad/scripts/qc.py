@@ -409,6 +409,14 @@ def format_summary(rep: dict) -> str:
     if z:
         L.append(f"áreas seguras ({', '.join(z.get('destinations', []))}): {len(z.get('violations', []))} saída(s)"
                  + ("" if z.get("checked", True) else f" - não conferidas: {z.get('reason')}"))
+    det = (rep.get("captionFace") or {}).get("detector")
+    if det:
+        who = [f"{label} em {len(det[k])}" for k, label in (("haar", "Haar"), ("edit", "frame.face + pele"), ("skin", "heurística de pele"))
+               if det.get(k)]
+        L.append("rosto (legenda × rosto): " + (", ".join(who) or "nenhum rosto achado")
+                 + (f"; sem rosto em {', '.join(det['none'])} (não conferido)" if det.get("none") and who else "")
+                 + ("; confira review/caption-face.png: sem OpenCV, a heurística erra com braço, madeira e luz âmbar"
+                    if det.get("available") == "skin" else ""))
     for c in (rep.get("captionFace") or {}).get("confirmed") or []:
         L.append(f"conferido: {c}")          # takes[].caption.faceChecked: who checked and when
     for p in probs:

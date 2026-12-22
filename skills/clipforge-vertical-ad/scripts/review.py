@@ -1092,6 +1092,9 @@ def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict, 
     sheet = work / "review" / "caption-face.png"
     sheet.unlink(missing_ok=True)              # a sheet of an earlier run must not pass for this one
     r = capface.check(ed, work, rects, dests, sheet=sheet)
+    if r["checked"]:
+        import face
+        r["detector"] = face.detector_summary(r["takes"])
     report["captionFace"] = r
     report["warnings"] += r["lines"]
     adlib.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.14 — quem achou o rosto (2026-12-21, fase F do plano de Produção, passo 1).** O resumo do `review.py` ganha a linha «rosto (legenda × rosto)» com o detector de cada trecho (Haar, `frame.face` + pele ou heurística) e os trechos sem rosto, que não foram conferidos; `captionFace.detector` no `review.json`; `sizeDetector` quando o detector só mediu o tamanho. `references/pre-requisitos.md` lista os limites do Haar e da heurística. Nenhuma detecção mudou.
+
 - **1.7.13 — quem fala e onde a fala começa (2026-12-21, fase E do plano de Produção).** Só vale para análises novas; `speakers.json` e peças prontas não mudam.
   - `speakers.py`: limites de frase pela energia (`refined`, `boundaryShiftMs`; `--no-refine`), conversa de bastidor perto do limiar não vira apresentador (`relabelled: "island"` nos dois sentidos, `nearThreshold`), regiões transcritas no cache da máquina (`--no-cache`) e tempo por etapa (`timings`).
   - `takes.py`: 0,5 s de áudio real antes do trecho e primeira palavra na borda da voz (`startShiftMs`); acaba o falso «voz fora de quadro» na primeira palavra.
