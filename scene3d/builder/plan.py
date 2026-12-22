@@ -115,6 +115,14 @@ def seeded(*parts) -> random.Random:
     return random.Random(int.from_bytes(digest[:8], "big"))
 
 
+def draw_key(room: dict, room_id: str) -> str:
+    """The room's part of the key of everything drawn at random in it: the kit's clutter and the details of
+    the equipment. `rooms[].seed` keeps the same clutter in every scene that shows the room; without it
+    the key is the room id, as it always was, so an older document keeps its pixels. The flicker and the
+    LEDs stay on the room id: they belong to the piece."""
+    return str(room.get("seed", room_id))
+
+
 # Levels of a failing fluorescent tube: short drops (1 to 3 frames, nearly off or half lit) with
 # the tube back on between them. The first frame of a flicker is always a deep drop so the event
 # lands on its word, and the tube recovers to the light's state after it.

@@ -36,7 +36,7 @@ VERSION = 1
 
 _TOP = {"schema", "version", "brand", "title", "frame", "timing", "look", "camera", "rooms"}
 _TOP_REQUIRED = {"schema", "version", "brand", "frame", "timing", "look", "camera", "rooms"}
-_ROOM = {"id", "kit", "size", "take", "duration", "surfaces", "props", "lights", "events", "cast"}
+_ROOM = {"id", "kit", "seed", "size", "take", "duration", "surfaces", "props", "lights", "events", "cast"}
 _ROOM_REQUIRED = {"id", "kit", "size"}
 _PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot", "screen", "dims", "surface"}
 _LIGHT = {"id", "preset", "at"}
@@ -470,6 +470,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
     else:
         room_ids.add(rid)
     kit = c.enum(room, "kit", p, tuple(R.KITS), code="ref.kit_unknown")
+    c.number(room, "seed", p, 0, R.SEED_MAX, integer=True)      # of what is drawn at random (builder/plan.draw_key)
     size = c.vec3(room, "size", p)
     if size and kit:
         lo, hi = R.KITS[kit]["size"]["min"], R.KITS[kit]["size"]["max"]

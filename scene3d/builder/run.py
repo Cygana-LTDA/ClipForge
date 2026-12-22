@@ -157,7 +157,8 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     cam = doc["camera"]
     apron = max(0.5, float(cam["distance"]) + APRON_BEHIND_CAMERA_M)
     seed = int(doc["look"]["seed"])
-    ctx = kits.Room(rd["kit"], (w, d, h), collection, seed, room.id, apron, _footprints(room, library),
+    draw = plan.draw_key(rd, room.id)
+    ctx = kits.Room(rd["kit"], (w, d, h), collection, seed, draw, apron, _footprints(room, library),
                     _shelves(room, library))
     # F3: on the lateral dolly the side walls facing a neighbour stop at the pillar face, so the
     # camera can slide past the room's edge (builder/pillar.py, scene3d.lint.dolly)
