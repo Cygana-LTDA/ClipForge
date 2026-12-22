@@ -132,7 +132,7 @@ describe('brand.sign-off and texture.brand-ground', () => {
     const composition = validateExample(manifest, 'sign-off-demo.json').composition!;
     const logoAt = (frame: number) => /<svg[^>]*role="img"[\s\S]*?<\/svg>/.exec(render.renderFrame(composition, frame))?.[0];
     const first = logoAt(30);
-    assert.ok(first?.includes(BRAND_LOGOS.pixel!.primary.viewBox));
+    assert.ok(first?.includes(BRAND_LOGOS.pixel!.color!.primary.viewBox));
     for (const frame of [31, 36, 45, 89]) assert.equal(logoAt(frame), first);
     assert.ok(!/opacity|transform/.test(first!.slice(0, first!.indexOf('>'))));
     assert.ok(render.renderFrame(composition, 35).includes('visibility:hidden'));
@@ -144,11 +144,11 @@ describe('brand.sign-off and texture.brand-ground', () => {
     for (const brand of brands) {
       const draw = () => render.renderFrame({ ...composition, brand: brand.id }, 60);
       if (brand.id === 'lotus') assert.throws(draw, /não tem logotipo em vetor/);
-      else assert.ok(draw().includes(BRAND_LOGOS[brand.id]!.primary.viewBox));
+      else assert.ok(draw().includes(BRAND_LOGOS[brand.id]!.color!.primary.viewBox));
     }
   });
 
-  test('the ground follows look.ground of the kit', () => {
+  test('the ground follows the kit', () => {
     const composition = validateExample(manifest, 'sign-off-demo.json').composition!;
     const ground = (id: string) => render.renderFrame({ ...composition, brand: id }, 10);
     assert.ok(ground('pixel').includes('background-size:72px 72px'));

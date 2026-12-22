@@ -1,5 +1,8 @@
 # Changelog
 
+- **0.9.0 (2026-12-21, superfícies).** O kit da marca passa a ter superfícies nomeadas (`surfaces`): um fundo com as tintas que se leem nele. `texture.brand-ground` ganha `surface` (`dark` por padrão), e as outras camadas da cena seguem a cor dela por `useSurface()` e pelos tokens neutros. Todo kit tem `dark`, igual ao de antes: nenhum quadro muda (`references/elements-brand.md`, «Superfícies»).
+  - Um elemento pode desenhar outra camada da cena dentro dele (`HostedLayer` e a estática `hosts`), sem mudar o contrato do documento.
+
 - **0.8.1 (2026-12-21, personagens retirados).** Por ordem do usuário, saem o elemento `character.person` v1, o template `cast.counter` v1, os exemplos, os testes, as suítes douradas `character-person` e `cast-counter` e `references/elements-character.md`.
   - Documento salvo que os cite não renderiza mais: a validação responde `element.not_found` ou `template.not_found` no caminho da entrada e confere o resto (fixture `retired-character-entries`). Os ids não voltam com outro desenho.
 

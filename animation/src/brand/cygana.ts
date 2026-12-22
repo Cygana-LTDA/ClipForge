@@ -1,4 +1,5 @@
 import { exo2Fonts, lotusFamilyColors } from './lotus-family.ts';
+import { darkSurface } from './surfaces.ts';
 import type { Brand } from './types.ts';
 
 /** Cygana, the software house: «abrir o olho». What matters is revealed by a mask that opens; nothing slides. */
@@ -25,9 +26,9 @@ export const cygana: Brand = {
   },
   look: {
     title: { weight: 600, tracking: -0.01 },
-    card: { radius: 28, surface: 'graphite', borderColor: 'fg', borderAlpha: 0.1, borderWidth: 3 },
-    pill: { radius: 999, fill: 'facet', ink: 'fg' },
-    accent: { text: 'accentHi', fill: 'accent', line: 'accent' },
-    ground: { pattern: 'grid', lineAlpha: 0.03, glow: { corner: 'top-left', radius: 900, alpha: 0.26, color: 'accent' }, topLight: 0 },
+    card: { radius: 28, borderWidth: 3 },
+    pill: { radius: 999 },
+    ground: { pattern: 'grid', glow: { corner: 'top-left', radius: 900 } },
   },
+  surfaces: { dark: darkSurface({ texture: 0.03, glow: 0.26 }) },
 };

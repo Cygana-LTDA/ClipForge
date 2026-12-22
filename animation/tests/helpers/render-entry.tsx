@@ -7,7 +7,8 @@ import { components } from '../../src/catalog/components.ts';
 import { assertSupported, Composition } from '../../src/runtime/composition.tsx';
 import type { RenderEnvironment } from '../../src/runtime/environment.tsx';
 
-export { components, assertSupported };
+// `brands` is this bundle's copy: a test may give a kit a surface it does not have yet and take it back.
+export { brands, components, assertSupported };
 
 export function environmentFor(brandId: string): RenderEnvironment {
   const brand = brands.find((b) => b.id === brandId);

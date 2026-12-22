@@ -60,8 +60,8 @@ export type GlowCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-righ
 export type GroundPattern = 'grid' | 'paths' | 'curves' | 'none';
 
 /**
- * How a brand looks beyond its colors and fonts: ground, shape of the boxes, place of the accent and
- * title treatment. The four arms share palette and typeface, so whatever tells them apart must be
+ * How a brand looks beyond its colors and fonts: texture, shape of the boxes and title treatment (the
+ * colors of each ground are in BrandSurface). The four arms share palette and typeface, so whatever tells them apart must be
  * changeable HERE, in the kit: an element reads these and never decides one of them by itself.
  */
 export interface BrandLook {
@@ -72,19 +72,41 @@ export interface BrandLook {
     tracking: number;
   };
   /** Cards, windows and blocks. */
-  card: { radius: number; surface: string; borderColor: string; borderAlpha: number; borderWidth: number };
+  card: { radius: number; borderWidth: number };
   /** Pills and tags; 999 is a full pill. */
-  pill: { radius: number; fill: string; ink: string };
-  /** Where the accent goes: color tokens of the kit. */
-  accent: { text: string; fill: string; line: string };
-  ground: {
-    pattern: GroundPattern;
-    /** Opacity of the pattern's white lines. */
-    lineAlpha: number;
-    glow: { corner: GlowCorner; radius: number; alpha: number; color: string };
-    /** White light from above, like a workbench lamp: opacity at the top, 0 for none. */
-    topLight: number;
-  };
+  pill: { radius: number };
+  ground: { pattern: GroundPattern; glow: { corner: GlowCorner; radius: number } };
+}
+
+/** Grounds a scene can ask for. `dark` exists in every kit and is the default; a kit may have the others. */
+export type SurfaceName = 'dark' | 'light' | 'accent';
+
+/**
+ * Colors that belong together on one ground. An element never assumes a dark ground: it asks for a role
+ * (`useSurface()`) or for a neutral token (`useColor('fg')`), and both follow the surface of the scene
+ * (surfaces.ts). Colors are tokens of the kit or #RRGGBB.
+ */
+export interface BrandSurface {
+  ground: string;
+  /** Text, and secondary text. */
+  ink: string;
+  inkSoft: string;
+  /** The word or number that stands out. */
+  accent: string;
+  /** Accent lines: divider, ring, route, outline. */
+  outline: string;
+  /** What is off or yet to come: rail, empty step. */
+  track: string;
+  card: { fill: string; borderColor: string; borderAlpha: number };
+  /** Full block, pill and marker band, and what is written on them. */
+  block: { fill: string; ink: string };
+  /** Lines of the ground's pattern. */
+  texture: { color: string; alpha: number };
+  glow: { color: string; alpha: number };
+  /** White light from above, like a workbench lamp: opacity at the top, 0 for none. */
+  topLight: number;
+  /** Which version of the logo reads here (logos.data.ts). */
+  logo: string;
 }
 
 export interface Brand {
@@ -98,4 +120,5 @@ export interface Brand {
   motion: BrandMotion;
   gesture: BrandGesture;
   look: BrandLook;
+  surfaces: { dark: BrandSurface } & Partial<Record<SurfaceName, BrandSurface>>;
 }

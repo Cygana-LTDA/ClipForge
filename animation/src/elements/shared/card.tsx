@@ -1,6 +1,6 @@
-/** Card surface of the brand (`look.card`) and a box that crops hosted layers without moving them. */
+/** Card surface of the brand (shape from `look.card`, colors from the surface) and a box that crops hosted layers without moving them. */
 import type { CSSProperties, ReactNode } from 'react';
-import { useBrand, useColor } from '../../runtime/environment.tsx';
+import { useBrand, useSurface } from '../../runtime/environment.tsx';
 import type { Rect } from './rect.ts';
 
 /** Opacity 0..1 as the last two digits of #RRGGBBAA. */
@@ -12,10 +12,9 @@ export function alphaHex(alpha: number): string {
 }
 
 export function useCardStyle(): { background: string; borderRadius: number; border: string } {
-  const { card } = useBrand().look;
-  const surface = useColor(card.surface);
-  const borderColor = useColor(card.borderColor);
-  return { background: surface, borderRadius: card.radius, border: `${card.borderWidth}px solid ${borderColor}${alphaHex(card.borderAlpha)}` };
+  const { radius, borderWidth } = useBrand().look.card;
+  const { card } = useSurface();
+  return { background: card.fill, borderRadius: radius, border: `${borderWidth}px solid ${card.borderColor}${alphaHex(card.borderAlpha)}` };
 }
 
 /**

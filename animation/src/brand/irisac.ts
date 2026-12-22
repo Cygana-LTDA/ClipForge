@@ -1,5 +1,6 @@
 import { MONO_FONT } from './lotus-family.ts';
 import { MATH_FONTS } from './math-fonts.ts';
+import { darkSurface } from './surfaces.ts';
 import type { Brand, BrandFont } from './types.ts';
 
 const urbanist = (token: 'display' | 'body'): BrandFont => ({
@@ -56,9 +57,9 @@ export const irisac: Brand = {
   },
   look: {
     title: { weight: 700, tracking: -0.01 },
-    card: { radius: 22, surface: 'graphite', borderColor: 'fg', borderAlpha: 0.1, borderWidth: 3 },
-    pill: { radius: 999, fill: 'facet', ink: 'fg' },
-    accent: { text: 'accentHi', fill: 'accent', line: 'accent' },
-    ground: { pattern: 'curves', lineAlpha: 0.07, glow: { corner: 'top-right', radius: 900, alpha: 0.24, color: 'accent' }, topLight: 0 },
+    card: { radius: 22, borderWidth: 3 },
+    pill: { radius: 999 },
+    ground: { pattern: 'curves', glow: { corner: 'top-right', radius: 900 } },
   },
+  surfaces: { dark: darkSurface({ texture: 0.07, glow: 0.24 }) },
 };

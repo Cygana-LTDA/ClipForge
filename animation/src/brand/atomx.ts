@@ -1,4 +1,5 @@
 import { exo2Fonts, lotusFamilyColors } from './lotus-family.ts';
+import { darkSurface } from './surfaces.ts';
 import type { Brand } from './types.ts';
 
 /** AtomX, networks and infrastructure: «percorrer». Things arrive along a line with a 45° elbow, node by node. */
@@ -25,9 +26,9 @@ export const atomx: Brand = {
   },
   look: {
     title: { weight: 600, tracking: -0.01 },
-    card: { radius: 20, surface: 'graphite', borderColor: 'fg', borderAlpha: 0.1, borderWidth: 3 },
-    pill: { radius: 999, fill: 'facet', ink: 'fg' },
-    accent: { text: 'accentHi', fill: 'accent', line: 'accent' },
-    ground: { pattern: 'paths', lineAlpha: 0.06, glow: { corner: 'bottom-left', radius: 900, alpha: 0.24, color: 'accent' }, topLight: 0 },
+    card: { radius: 20, borderWidth: 3 },
+    pill: { radius: 999 },
+    ground: { pattern: 'paths', glow: { corner: 'bottom-left', radius: 900 } },
   },
+  surfaces: { dark: darkSurface({ texture: 0.06, glow: 0.24 }) },
 };

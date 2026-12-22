@@ -1,4 +1,5 @@
 import { pixel } from './pixel.ts';
+import { darkSurface } from './surfaces.ts';
 import type { Brand } from './types.ts';
 
 /**
@@ -40,9 +41,9 @@ export const lotus: Brand = {
   },
   look: {
     title: { weight: 600, tracking: -0.01 },
-    card: { radius: 24, surface: 'graphite', borderColor: 'fg', borderAlpha: 0.1, borderWidth: 3 },
-    pill: { radius: 999, fill: 'facet', ink: 'fg' },
-    accent: { text: 'accentHi', fill: 'accent', line: 'accent' },
-    ground: { pattern: 'grid', lineAlpha: 0.03, glow: { corner: 'bottom-right', radius: 900, alpha: 0.28, color: 'accent' }, topLight: 0 },
+    card: { radius: 24, borderWidth: 3 },
+    pill: { radius: 999 },
+    ground: { pattern: 'grid', glow: { corner: 'bottom-right', radius: 900 } },
   },
+  surfaces: { dark: darkSurface({ texture: 0.03, glow: 0.28 }) },
 };

@@ -1,14 +1,15 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 
-import type { GlowCorner, GroundPattern } from '../../../brand/types.ts';
+import type { GlowCorner, GroundPattern, SurfaceName } from '../../../brand/types.ts';
 
 /** `brand` follows the kit; the others are the keys of patterns.ts. A new texture needs `version: 2`. */
 export const GROUND_PATTERNS: readonly ('brand' | GroundPattern)[] = ['brand', 'grid', 'paths', 'curves', 'none'];
+export const GROUND_SURFACES: readonly SurfaceName[] = ['dark', 'light', 'accent'];
 export const GROUND_CORNERS: readonly ('brand' | 'none' | GlowCorner)[] = ['brand', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'none'];
 
 /**
- * `texture.brand-ground` v1: the ground of every scene of the brands, black with the manual's texture
- * and a soft radial glow in one corner. It replaces the background PNG. The glow is a gradient, never a
+ * `texture.brand-ground` v1: the ground of every scene of the brands: a surface of the kit with the
+ * manual's texture and a soft radial glow in one corner. It tells the other layers which surface they are on. It replaces the background PNG. The glow is a gradient, never a
  * blur nor stacked circles.
  *
  * A published version is immutable (references/new-template.md, "Versões").
@@ -22,6 +23,7 @@ export const brandGroundEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {
+    surface: { type: 'enum', required: false, default: 'dark', values: [...GROUND_SURFACES], label: 'Superfície', description: 'Fundo do kit em que a cena inteira é desenhada: texto, cards, linhas e logotipo das outras camadas seguem as cores dela. `dark` existe em toda marca; falha se o kit não tiver a pedida.' },
     pattern: { type: 'enum', required: false, default: 'brand', values: [...GROUND_PATTERNS], label: 'Textura' },
     glowCorner: { type: 'enum', required: false, default: 'brand', values: [...GROUND_CORNERS], label: 'Canto do brilho', description: 'Ponha o brilho longe do texto.' },
     glowRadius: { type: 'integer', required: false, min: 200, max: 1400, label: 'Raio do brilho (px)', description: 'Sem valor, o da marca.' },
@@ -48,6 +50,7 @@ export const brandGroundEntry = defineEntry({
 });
 
 export interface BrandGroundProps {
+  surface: SurfaceName;
   pattern: 'brand' | GroundPattern;
   glowCorner: 'brand' | 'none' | GlowCorner;
   glowRadius?: number;

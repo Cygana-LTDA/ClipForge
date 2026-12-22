@@ -20,11 +20,28 @@ percurso ou mola**: trocar a marca do documento troca o movimento da peça intei
 
 - Uma parte aparece por corte no começo do movimento dela e já está inteira; nada entra por
   transparência. Na saída, algumas marcas somem em fade.
-- Os números (tempo, curva, percurso, intervalo, saída) e a aparência (textura do fundo, canto e
-  superfície dos cards, forma da pílula, lugar do vermelho, peso do título) ficam em
-  `animation/src/brand/<marca>.ts`, em `motion`, `gesture` e `look`. Mudar ali muda todos os elementos.
+- Os números (tempo, curva, percurso, intervalo, saída) e a aparência (textura do fundo, canto dos
+  cards, forma da pílula, peso do título, cores de cada superfície) ficam em
+  `animation/src/brand/<marca>.ts`, em `motion`, `gesture`, `look` e `surfaces`. Mudar ali muda todos os
+  elementos.
 - Os elementos publicados antes do gesto (`basic.title-card`, `text.number-badge`,
   `label.speed-badge`, `ui.cta-end-card`, `flow.handoff`) usam a constante congelada `MOTION_V1`.
+
+## Superfícies
+
+Uma superfície é um fundo do kit com as cores que se leem nele: tinta, tinta secundária, destaque,
+contorno, trilho, card, bloco cheio, linhas da textura, brilho e versão do logotipo. A cena tem uma: a
+da camada `texture.brand-ground` que está por cima (`surface`). Sem fundo da marca, vale `dark`.
+
+- `dark` existe em toda marca. `light` e `accent` só valem na marca cujo kit as traz; pedir a que falta
+  falha no quadro com `runtime.render_failed` e a lista das que existem.
+- Os tokens `bg`, `fg`, `lightGray`, `muted`, `gray600`, `graphite` e `accentHi` seguem a superfície:
+  `"color": "fg"` é branco no escuro e escuro no claro. `accent`, `facet`, `data.*` e `#RRGGBB` são a
+  mesma cor em qualquer uma.
+- A superfície vale para cenas de camadas. Template pinta o próprio fundo e continua no escuro.
+- Elemento novo lê `useSurface()` (papéis já em `#RRGGBB`) ou os tokens acima, nunca branco, rosa ou
+  `rgba(255,…)` fixos.
+- O lint de layout mede o contraste nos pixels atrás do texto, então vale para qualquer superfície.
 
 ## `basic.block` v1
 
@@ -45,6 +62,7 @@ Fundo de cena da marca, no lugar do PNG de fundo. Pinta o quadro inteiro: ponha 
 
 | Prop | Padrão | Uso |
 |---|---|---|
+| `surface` | `dark` | superfície da cena inteira (acima) |
 | `pattern` | `brand` | `grid` (72 px), `paths` (trajetos com 45°), `curves` (curvas que se aproximam) ou `none` |
 | `glowCorner` | `brand` | canto do brilho; escolha o mais longe do texto. `none` apaga |
 | `glowRadius`, `glowAlpha`, `glowColor` | da marca | `glowAlpha` até 0,3 |
@@ -61,6 +79,7 @@ quadros depois e `site` 10 quadros depois, com o gesto. Não há prop de cor, op
   "props": { "slogan": "Pequenos detalhes, grandes soluções", "site": "lotussquad.com/pixel" } }
 ```
 
+- A versão do logotipo é a da superfície da cena.
 - `logo: "symbol"` usa o símbolo isolado. O desenho vem de `animation/src/brand/logos.data.ts`, gerado
   dos SVG do kit por `node scripts/build-brand-logos.ts`.
 - Marca sem logotipo em vetor no repositório (a `lotus`) falha com `runtime.render_failed`: o nome

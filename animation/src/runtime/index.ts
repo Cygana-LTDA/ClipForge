@@ -4,9 +4,11 @@
 export * from './contract.ts';
 export { FrameProvider, SceneProvider, Sequence, useFrame, useFrameInfo, useScene } from './frame-context.tsx';
 export type { FrameInfo, FrameProviderProps, SequenceProps } from './frame-context.tsx';
-export { EnvironmentProvider, useAssetUrl, useBrand, useBrandMotion, useColor, useEnvironment, useFontFamily } from './environment.tsx';
+export { EnvironmentProvider, useAssetUrl, useBrand, useBrandMotion, useColor, useEnvironment, useFontFamily, useSurface } from './environment.tsx';
 export type { RenderEnvironment } from './environment.tsx';
 export { DataSeriesProvider, useDataSeries, useOptionalDataSeries } from './data.tsx';
+export { HostedLayer } from './hosted-layers.tsx';
+export type { HostsLayers } from './hosted-layers.tsx';
 export { NarrationWordsProvider, useNarrationWords } from './words.tsx';
 export { Composition, assertSupported, findActiveScene, visibleLayers } from './composition.tsx';
 export type { CatalogComponent, ComponentRegistry, CompositionProps } from './composition.tsx';

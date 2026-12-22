@@ -1,0 +1,105 @@
+// Named surfaces of the brands (src/brand/surfaces.ts): what is written on each ground reads on it, the ground layer
+// decides for the whole scene, and the dark ground, the default, changes nothing.
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { generateManifestText } from '../scripts/build-manifest.ts';
+import { brands } from '../src/brand/index.ts';
+import { resolveSurface } from '../src/brand/surfaces.ts';
+import type { Brand, BrandSurface, SurfaceName } from '../src/brand/types.ts';
+import type { ResolvedComposition } from '../src/composition/types.ts';
+import { contrastRatio, relativeLuminance } from '../src/lint/math.ts';
+import type { AnimationManifest } from '../src/manifest/types.ts';
+import { importTsx } from './helpers/bundle.ts';
+import { validateExample } from './helpers/example-context.ts';
+
+const luminance = (hex: string) => relativeLuminance(...([1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as [number, number, number]));
+const ratio = (a: string, b: string) => contrastRatio(luminance(a), luminance(b));
+
+/** Invented for the test, not a proposal for any brand. */
+const LIGHT: BrandSurface = {
+  ground: '#DDDDDD',
+  ink: '#0A0A0A',
+  inkSoft: '#272727',
+  accent: '#8A0F18',
+  outline: '#BE1622',
+  track: '#AAAAAA',
+  card: { fill: '#FFFFFF', borderColor: '#0A0A0A', borderAlpha: 0.2 },
+  block: { fill: '#BE1622', ink: '#FFFFFF' },
+  texture: { color: '#0A0A0A', alpha: 0.05 },
+  glow: { color: '#FFFFFF', alpha: 0.4 },
+  topLight: 0,
+  logo: 'color',
+};
+
+describe('surfaces of the kits', () => {
+  test('everything written on a surface reads on it', () => {
+    for (const brand of brands) {
+      for (const name of Object.keys(brand.surfaces) as SurfaceName[]) {
+        const s = resolveSurface(brand, name);
+        const at = `${brand.id}/${name}`;
+        for (const on of [s.ground, s.card.fill]) {
+          assert.ok(ratio(s.ink, on) >= 4.5, `${at}: tinta`);
+          assert.ok(ratio(s.inkSoft, on) >= 4.5, `${at}: tinta secundária`);
+          assert.ok(ratio(s.accent, on) >= 4.5, `${at}: destaque`);
+        }
+        assert.ok(ratio(s.block.ink, s.block.fill) >= 4.5, `${at}: bloco`);
+      }
+    }
+  });
+
+  test('dark keeps every token of the kit, so no published document changes', () => {
+    for (const brand of brands) {
+      const { tokens } = resolveSurface(brand, 'dark');
+      for (const [token, color] of Object.entries(tokens)) assert.equal(color, brand.colors[token], `${brand.id}/${token}`);
+    }
+  });
+
+  test('another surface moves the neutral tokens and leaves the brand colors', () => {
+    const kit: Brand = { ...brands.find((brand) => brand.id === 'pixel')!, surfaces: { dark: brands[0].surfaces.dark, light: LIGHT } };
+    const { tokens } = resolveSurface(kit, 'light');
+    assert.equal(tokens.bg, LIGHT.ground);
+    assert.equal(tokens.fg, LIGHT.ink);
+    assert.equal(tokens.muted, LIGHT.inkSoft);
+    assert.equal(tokens.graphite, LIGHT.card.fill);
+    assert.equal(tokens.accent, undefined);
+  });
+});
+
+describe('the ground layer decides for the scene', () => {
+  let render: { renderFrame(composition: ResolvedComposition, frame: number): string; brands: readonly Brand[] };
+  let demo: ResolvedComposition;
+  let kit: Brand;
+  before(async () => {
+    render = await importTsx('tests/helpers/render-entry.tsx');
+    demo = validateExample(JSON.parse(generateManifestText()) as AnimationManifest, 'sign-off-demo.json').composition!;
+    kit = render.brands.find((brand) => brand.id === 'pixel')!;
+  });
+  after(() => delete kit.surfaces.light);
+
+  /** The same example with every ground on another surface. */
+  const on = (surface: SurfaceName): ResolvedComposition => ({
+    ...demo,
+    scenes: demo.scenes.map((scene) =>
+      scene.kind !== 'layers' ? scene : { ...scene, layers: scene.layers.map((layer) => (layer.element.id === 'texture.brand-ground' ? { ...layer, props: { ...layer.props, surface } } : layer)) },
+    ),
+  });
+
+  test('a surface the kit does not have fails by name, never falls back to dark', () => {
+    assert.throws(() => render.renderFrame(on('light'), 60), /a marca pixel não tem a superfície "light"; o kit tem dark/);
+  });
+
+  test('the layers above take the inks of the ground', () => {
+    kit.surfaces.light = LIGHT;
+    const html = render.renderFrame(on('light'), 60);
+    assert.ok(html.includes(`background:${LIGHT.ground}`));
+    assert.ok(html.includes(`color:${LIGHT.ink}`), 'the slogan is written in the ink of the surface');
+    assert.ok(html.includes(`background:${LIGHT.block.fill};color:${LIGHT.block.ink}`), 'the pill too');
+    // Each scene has its own: nothing leaks from one document to the next.
+    assert.ok(render.renderFrame(demo, 60).includes('color:#FFFFFF'));
+  });
+
+  test('a logo version the kit does not have fails instead of drawing the one of another ground', () => {
+    kit.surfaces.light = { ...LIGHT, logo: 'branca' };
+    assert.throws(() => render.renderFrame(on('light'), 60), /não tem logotipo em vetor para a superfície light/);
+  });
+});

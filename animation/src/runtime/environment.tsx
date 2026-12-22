@@ -7,7 +7,8 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import { findBrand } from '../brand/index.ts';
-import type { Brand } from '../brand/types.ts';
+import { resolveSurface, type ResolvedSurface } from '../brand/surfaces.ts';
+import type { Brand, SurfaceName } from '../brand/types.ts';
 import type { BootAsset } from './contract.ts';
 
 export interface RenderEnvironment {
@@ -23,6 +24,8 @@ export interface RenderEnvironment {
 
 const EnvironmentContext = createContext<RenderEnvironment | null>(null);
 const BrandContext = createContext<string | null>(null);
+/** null is `dark`: a scene without a ground layer, and every document from before surfaces existed. */
+const SurfaceContext = createContext<ResolvedSurface | null>(null);
 
 /**
  * `brand` is the id in the document. <Composition> passes it, so every host (renderer, Studio
@@ -50,6 +53,33 @@ export function useBrand(): Brand {
 /** Motion tokens of the document's brand. An entry published before 21/12/2026 uses MOTION_V1 instead (brand/motion-v1.ts). */
 export function useBrandMotion(): Brand['motion'] {
   return useBrand().motion;
+}
+
+/**
+ * Puts what is inside on a surface of the brand: `useSurface()` gives its roles and the neutral tokens
+ * of `useColor` become its inks. <Composition> uses it with the surface declared by the ground layer.
+ */
+export function SurfaceProvider({ name, children }: { name: SurfaceName; children?: ReactNode }) {
+  const current = useContext(SurfaceContext);
+  if (name === (current?.name ?? 'dark')) return <>{children}</>;
+  return <OtherSurface name={name}>{children}</OtherSurface>;
+}
+
+function OtherSurface({ name, children }: { name: SurfaceName; children?: ReactNode }) {
+  const env = useEnvironment();
+  const surface = resolveSurface(useBrand(), name);
+  return (
+    <SurfaceContext.Provider value={surface}>
+      <EnvironmentContext.Provider value={{ ...env, colors: { ...env.colors, ...surface.tokens } }}>{children}</EnvironmentContext.Provider>
+    </SurfaceContext.Provider>
+  );
+}
+
+/** The colors of the ground this element is on, by role and already resolved. */
+export function useSurface(): ResolvedSurface {
+  const current = useContext(SurfaceContext);
+  const brand = useBrand();
+  return current ?? resolveSurface(brand, 'dark');
 }
 
 export function useEnvironment(): RenderEnvironment {

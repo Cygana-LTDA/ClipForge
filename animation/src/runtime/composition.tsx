@@ -7,7 +7,8 @@
  * - a template receives frame - scene.startFrame;
  * - a layer receives the frame relative to its own start and is drawn only in
  *   layer.startFrame <= sceneFrame < layer.endFrame, in ascending z (ties keep
- *   the array order);
+ *   the array order); a layer named by a host on screen is drawn inside the host
+ *   instead (hosted-layers.tsx);
  * - templates and elements come from the `components` registry, which is code
  *   compiled into the bundle; the composition only names them.
  *
@@ -18,12 +19,18 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene, ResolvedScene, ResolvedTemplateScene } from '../composition/types.ts';
 import { DataSeriesProvider } from './data.tsx';
-import { EnvironmentProvider, type RenderEnvironment } from './environment.tsx';
+import { EnvironmentProvider, SurfaceProvider, type RenderEnvironment } from './environment.tsx';
 import { FrameProvider, SceneProvider } from './frame-context.tsx';
+import type { SurfaceName } from '../brand/types.ts';
+import { HostingProvider, type HostsLayers } from './hosted-layers.tsx';
 import { NarrationWordsProvider } from './words.tsx';
 
 /** A template or element component: receives its resolved props (defaults applied). */
-export type CatalogComponent<P = any> = ComponentType<{ props: P }>;
+export type CatalogComponent<P = any> = ComponentType<{ props: P }> & {
+  hosts?: HostsLayers<P>;
+  /** Declared by a ground: the surface the other layers of the scene are drawn on (brand/surfaces.ts). */
+  surface?: (props: P) => SurfaceName;
+};
 
 export interface ComponentRegistry {
   /** Keyed by `${id}@${version}`. */
@@ -83,20 +90,73 @@ function TemplateScene({ scene, frame, fps, components }: { scene: ResolvedTempl
 
 function LayersScene({ scene, frame, fps, components }: { scene: ResolvedLayersScene; frame: number; fps: number; components: ComponentRegistry }) {
   const sceneFrame = frame - scene.startFrame;
+  const visible = visibleLayers(scene, sceneFrame);
+  const hosted = new Set(visible.flatMap((layer) => hostedIds(layer, components)));
+  refuseHostCycles(visible, components);
+  // The topmost ground decides, and only while it is on screen.
+  const surface = visible.filter((layer) => !hosted.has(layer.id.toLowerCase())).reduce<SurfaceName>((name, layer) => surfaceOf(layer, components) ?? name, 'dark');
+  const layerProps = { scene, sceneFrame, absoluteFrame: frame, fps, components, surface };
   return (
     <div data-cf-scene={scene.id} data-cf-local-frame={sceneFrame} style={FILL}>
-      {visibleLayers(scene, sceneFrame).map((layer) => {
-        const Component = components.elements[`${layer.element.id}@${layer.element.version}`];
-        if (!Component) throw missing('elemento', layer.element.id, layer.element.version);
-        const layerFrame = sceneFrame - layer.startFrame;
-        return (
-          <div key={layer.id} data-cf-layer={layer.id} data-cf-local-frame={layerFrame} style={LAYER_STYLE}>
-            <FrameProvider frame={layerFrame} durationInFrames={layer.endFrame - layer.startFrame} absoluteFrame={frame} fps={fps}>
-              <Component props={layer.props} />
-            </FrameProvider>
-          </div>
-        );
-      })}
+      {visible
+        .filter((layer) => !hosted.has(layer.id.toLowerCase()))
+        .map((layer) => (
+          <LayerView key={layer.id} layer={layer} {...layerProps} />
+        ))}
+    </div>
+  );
+}
+
+/** Ids (lowercase) of the layers a layer draws inside itself. */
+function hostedIds(layer: ResolvedLayer, components: ComponentRegistry): string[] {
+  const hosts = components.elements[`${layer.element.id}@${layer.element.version}`]?.hosts;
+  return hosts ? hosts(layer.props).flatMap((id) => (id === undefined ? [] : [id.toLowerCase()])) : [];
+}
+
+function surfaceOf(layer: ResolvedLayer, components: ComponentRegistry): SurfaceName | undefined {
+  return components.elements[`${layer.element.id}@${layer.element.version}`]?.surface?.(layer.props);
+}
+
+/** Two hosts that name each other would both vanish from the frame, with no error: refuse them by name. */
+function refuseHostCycles(visible: readonly ResolvedLayer[], components: ComponentRegistry): void {
+  const byId = new Map(visible.map((layer) => [layer.id.toLowerCase(), layer]));
+  const walk = (id: string, chain: readonly string[]): void => {
+    if (chain.includes(id)) throw new Error(`runtime.render_failed: a camada ${id} hospeda a si mesma`);
+    const layer = byId.get(id);
+    if (layer) for (const inner of hostedIds(layer, components)) walk(inner, [...chain, id]);
+  };
+  for (const id of byId.keys()) walk(id, []);
+}
+
+interface LayerViewProps {
+  layer: ResolvedLayer;
+  scene: ResolvedLayersScene;
+  sceneFrame: number;
+  absoluteFrame: number;
+  fps: number;
+  components: ComponentRegistry;
+  surface: SurfaceName;
+}
+
+function LayerView({ layer, ...shared }: LayerViewProps) {
+  const { scene, sceneFrame, absoluteFrame, fps, components, surface } = shared;
+  const Component = components.elements[`${layer.element.id}@${layer.element.version}`];
+  if (!Component) throw missing('elemento', layer.element.id, layer.element.version);
+  const layerFrame = sceneFrame - layer.startFrame;
+  let body: ReactNode = <Component props={layer.props} />;
+  if (Component.hosts) {
+    const draw = (id: string) => {
+      const inner = scene.layers.find((candidate) => candidate.id.toLowerCase() === id.toLowerCase());
+      if (!inner) throw new Error(`runtime.render_failed: a camada ${layer.id} aponta para ${id}, que não está na cena`);
+      return inner.startFrame <= sceneFrame && sceneFrame < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} /> : null;
+    };
+    body = <HostingProvider draw={draw}>{body}</HostingProvider>;
+  }
+  return (
+    <div data-cf-layer={layer.id} data-cf-local-frame={layerFrame} style={LAYER_STYLE}>
+      <FrameProvider frame={layerFrame} durationInFrames={layer.endFrame - layer.startFrame} absoluteFrame={absoluteFrame} fps={fps}>
+        <SurfaceProvider name={surfaceOf(layer, components) ?? surface}>{body}</SurfaceProvider>
+      </FrameProvider>
     </div>
   );
 }
