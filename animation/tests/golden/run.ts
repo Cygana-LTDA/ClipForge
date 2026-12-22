@@ -37,6 +37,8 @@
 //   network-room-person examples/network-room-person-demo.json (a client in the server room: its place, shadow and hand)
 //   support-desk-person examples/support-desk-person-demo.json (a client on the support desk: its place, shadow and hand)
 //   clients        examples/clients-demo.json (the eight clients of character.client, one state per frame)
+//   team           examples/team-demo.json (the five main characters of character.team, both sides, with and without the tool)
+//   support-desk-team   examples/support-desk-team-demo.json (the main character of Pixel on its desk)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
@@ -140,6 +142,8 @@ const SUITES: Record<string, Suite> = {
   'network-room-person': { frames: [0, 20, 45, 90, 125, 150, 171, 176, 195, 208, 240, 266], hashes: 'network-room-person.hashes.json', doc: 'network-room-person-demo.json' },
   'support-desk-person': { frames: [0, 25, 62, 85, 108, 112, 140, 166, 185, 215, 261], hashes: 'support-desk-person.hashes.json', doc: 'support-desk-person-demo.json' },
   'clients': { frames: [0, 40, 86, 118], hashes: 'clients.hashes.json', doc: 'clients-demo.json' },
+  'team': { frames: [0, 40, 62, 72, 100, 126, 160], hashes: 'team.hashes.json', doc: 'team-demo.json' },
+  'support-desk-team': { frames: [0, 20, 62, 107, 150, 172, 200, 261], hashes: 'support-desk-team.hashes.json', doc: 'support-desk-team-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)

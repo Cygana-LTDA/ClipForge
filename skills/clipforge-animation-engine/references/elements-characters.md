@@ -40,3 +40,31 @@ e para onde a mão vai. Como dar esse lugar numa cena nova: [`elements-perspecti
 Cada personagem é um arquivo em `animation/src/elements/character/client/cast/`, com as quatro poses (`worried`, `talking`,
 `listening`, `relieved`) e a função que desenha num palco de 400 × 480, chão em y 440, virado para a direita. O canvas é o
 da CPU (`willReadFrequently`), para o quadro se repetir. Tudo depende só da pose e do tempo da camada.
+
+## Personagens principais
+
+`character.team` é o personagem principal de cada marca do grupo, no mesmo lugar de cena que um cliente (`person`). São
+desenhos, e quem fala por eles é a marca. Exemplos: `team-demo.json` (os cinco, dos dois lados) e
+`support-desk-team-demo.json` (o da Pixel na mesa).
+
+| `who` | Marca | Movimento | `rim` na superfície da marca |
+|---|---|---|---|
+| `lotus` | Lotus Squad | Lento, assenta | Branco |
+| `pixel` | Pixel | Rápido, em ângulo reto | Branco |
+| `atomx` | AtomX | Velocidade constante | Claro (`#DDDDDD`); em fundo claro, escuro |
+| `shiva` | Shiva Labs | Três toques curtos | Nenhum em fundo claro; em fundo escuro, branco obrigatório |
+| `irisac` | IRISAC | Suave, passa um pouco e volta | Rosa da marca |
+
+| Prop | O que faz |
+|---|---|
+| `mood`, `moods` | `neutral`, `smile`, `doubt`, `discovery`, `focused` ou `listening`. Falando vem de `lines`. |
+| `lines`, `x`, `y`, `height`, `faces`, `rim`, `shadow` | Iguais às do cliente. |
+| `tool` | A ferramenta da marca na mão. Ligue só quando a cena não tem o objeto: a mão que segura não alcança nada. |
+| `light` | `left`, a luz das cenas em perspectiva, ou `right`. |
+
+- **Vira de verdade.** A figura é feita de volumes que giram: `faces: left` mostra o outro lado dela, sem espelhar.
+- **Mão que alcança.** Com o ponto ao alcance do braço, a mão fecha nele. Longe demais, ela aponta.
+- **Legenda.** Vale o lugar que a cena dá; ao lado da cintura, só em post.
+- **Desenho.** Um arquivo por personagem em `animation/src/elements/character/team/cast/`: volumes, roupa e poses, todas
+  viradas para a direita. O rosto é o aprovado pelo usuário: não redesenhe. Na mão que aponta, o polegar fica dobrado; para
+  fora, o indicador parece o dedo do meio.

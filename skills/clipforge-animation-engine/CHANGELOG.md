@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.36.0 (2026-12-22, personagens principais).** `character.team`: o personagem principal de cada marca, com seis estados e a fala, no mesmo lugar de cena que um cliente (`references/elements-characters.md`). A figura gira de verdade, então vira para os dois lados sem espelhar. Exemplos: `animation/examples/team-demo.json` e `animation/examples/support-desk-team-demo.json`.
+
 - **0.35.0 (2026-12-22, cena com personagem em anúncio).** `text.scene-title` v2 ganha `area` (a coluna livre em anúncio) e `text.caption` v4 ganha `align`, para a legenda começar na mesma linha do título. O formato e os personagens que cabem estão em `references/elements-perspective.md`, «Legenda com personagem, em anúncio». As versões anteriores não mudaram. Exemplos: `animation/examples/support-desk-person-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.
 
 - **0.34.2 (2026-12-22, personagem na sala da AtomX).** Exemplo de `scene.network-room` com o multímetro, que aponta a tomada quando o ponto liga. O personagem fica maior e, se for alto, encolhe para não cobrir o cabo: o palco de sala passa a respeitar `room` (`references/elements-perspective.md`). Sem personagem, nada muda. Exemplo: `animation/examples/network-room-person-demo.json`.

@@ -94,6 +94,7 @@ import { meetingTableEntry } from '../elements/scene/meeting-table/manifest.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
 import { clientEntry } from '../elements/character/client/manifest.ts';
+import { teamEntry } from '../elements/character/team/manifest.ts';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
 import { receptionCounterEntry } from '../elements/scene/reception-counter/manifest.ts';
 // scaffold:imports
@@ -202,6 +203,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   supportDeskEntryV2,
   supportDeskEntryV3,
   clientEntry,
+  teamEntry,
   networkRoomEntry,
   receptionCounterEntry,
   // scaffold:elements

@@ -175,6 +175,8 @@ import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../ele
 import { SupportDesk, SupportDeskV3 } from '../elements/scene/support-desk/SupportDesk.tsx';
 import { clientEntry } from '../elements/character/client/manifest.ts';
 import { Client } from '../elements/character/client/Client.tsx';
+import { teamEntry } from '../elements/character/team/manifest.ts';
+import { Team } from '../elements/character/team/Team.tsx';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
 import { NetworkRoom } from '../elements/scene/network-room/NetworkRoom.tsx';
 import { receptionCounterEntry } from '../elements/scene/reception-counter/manifest.ts';
@@ -293,6 +295,7 @@ export const components: ComponentRegistry = {
     [supportDeskEntryV2, SupportDesk],
     [supportDeskEntryV3, SupportDeskV3],
     [clientEntry, Client],
+    [teamEntry, Team],
     [networkRoomEntry, NetworkRoom],
     [receptionCounterEntry, ReceptionCounter],
     // scaffold:elements
