@@ -528,7 +528,8 @@ segunda prioridade na H, `LottieLayer` na I, transição entre cenas na J, `Glob
 
 Plano de 19/12 em `docs/melhorias-skills-contexto.md` (pesquisa `pesquisa-pendencias-skills.md`):
 `--help` nas fases A e B, comentários que citam seções na C, tetos de contexto na D, versão ×
-CHANGELOG na E, atritos dos relatórios de dificuldades na F.
+CHANGELOG na E, atritos dos relatórios de dificuldades na F, suítes de teste mais leves nas fases
+G a J (o usuário decidiu em 21/12 fazer; a suíte completa do item 3 espera por elas).
 
 O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o confere
 (`pytest scripts/tests`). Sobrou o que não é Markdown:
@@ -560,6 +561,7 @@ O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o
    lá e na 1.14.1 no repositório): sincronizar ou apagar.
 2. Registrar as Skills no Claude Code (descoberta automática, ~1,6 mil tokens fixos de
    descriptions por sessão) ou ficar só com o roteador do `AGENTS.md`.
+3. Em que horário a medição das suítes (fase G) pode ocupar o computador.
 
 ## Fora de escopo, já conhecido
 

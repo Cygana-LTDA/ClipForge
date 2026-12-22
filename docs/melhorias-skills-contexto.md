@@ -3,7 +3,8 @@
 Plano a partir da pesquisa de 19/12/2026 sobre a seção «Skills e contexto dos agentes» do
 `docs/pendencias.md` e sobre os atritos repetidos nos relatórios de «Dificuldades usando o
 sistema» (piloto N6, catálogo de balcões, aceites da F1.5, teste do RVM, prova de oclusão e os
-catálogos de assets). O padrão de autoria está em `skills/README.md`; o verificador, em
+catálogos de assets). As fases G a J, das suítes de teste, entraram em 21/12/2026 a pedido do
+usuário. O padrão de autoria está em `skills/README.md`; o verificador, em
 `scripts/check_skills.py` (testes em `scripts/tests`). O que é do módulo Cenário 3D está em
 `docs/melhorias-cenario-3d.md` e não se repete aqui.
 As decisões do usuário (cópias em `~/.codex/skills` e registro das Skills no Claude Code) já
@@ -168,12 +169,89 @@ erro do `build.py`, `scheduler.py` e o ponto de entrada de `scene3d.render`/`boa
 e conferir os bytes). **Contrato.** Não. **Dependências.** Nenhuma (o `scheduler.py` é o arquivo
 que o agente do agendador edita: combinar). **Esforço.** ~0,75 dia.
 
+## Suítes de teste mais leves (fases G a J)
+
+**Problema.** Em 19/12 o usuário parou um agente porque a validação completa deixou o
+computador inutilizável, e isso se repete. O que se vê no código (sem tempo medido ainda):
+
+| Causa provável | Evidência |
+|---|---|
+| Todo agente roda tudo | A seção «Validation» do `AGENTS.md` pede as suítes completas ao fim de qualquer mudança em contrato, persistência, mídia ou produção. |
+| O .NET roda sem limite de paralelismo | Não há `xunit.runner.json` nem `[Collection]`: o xUnit roda as classes em paralelo, até o número de núcleos, e o `dotnet test` da solução roda os dois projetos juntos. |
+| A suíte do anúncio é grande e usa processo real | 742 funções de teste, 1.147 casos (57 pulados); 53 dos 78 arquivos chamam `subprocess`. |
+| As suítes ficam fora da fila da máquina | Disputam CPU e RAM com renders, com outras suítes e com o usuário. |
+| Sobra pouca RAM | 10 a 11 GB de 15,1 GB já em uso por outros programas, medido em 19/12 pelos aceites do agendador. |
+
+### Fase G: medir antes de cortar
+
+**Solução.** Rodar cada suíte uma vez, sozinha, em prioridade baixa, com a máquina livre, e
+guardar o tempo por teste e o pico de RAM e de processos da árvore: `--durations=0` e
+`--junitxml` no pytest, `--logger trx` no `dotnet test`, o relatório do `node --test`. O
+resultado é uma tabela por suíte com os 20 testes mais lentos, quanto do total eles somam e
+quais iniciam FFmpeg, Chrome, Node ou Python. Nenhum teste muda nesta fase.
+
+**Arquivos.** Nenhum do repositório; os números vão para o relatório nas notas.
+**Contrato.** Não. **Dependências.** Um horário em que o usuário não esteja no computador.
+**Esforço.** ~0,5 dia, quase todo de espera.
+
+### Fase H: um rodador que respeita o computador
+
+**Soluções.**
+
+| Opção | Trade-off | Complexidade |
+|---|---|---|
+| 1. Só `xunit.runner.json` com `maxParallelThreads` baixo e `-m:1` na solução. | Resolve o pico do .NET; não toca nas suítes Python nem na prioridade. | baixa |
+| 2. Opção 1 + `scripts/run_tests.py`: uma suíte por vez, prioridade abaixo do normal e a árvore de processos num Job Object do Windows com teto de RAM. | Vale para todas as suítes e para qualquer agente. O teto derruba o teste que passar dele, então sai da medição da G, com folga. | média |
+| 3. Opção 2 + um tipo `test-suite` na fila da máquina. | Suíte e render deixam de disputar a máquina. Mexe na tabela de recursos e no gêmeo em C#. | média |
+| 4. Docker. | No Windows roda numa máquina virtual (WSL2), que gasta RAM numa máquina em que ela já falta; Blender e narração dependem da GPU AMD, sem caminho confiável dentro do contêiner; os testes conferem caminhos e processos do Windows. O teto de memória que ele daria sai do Job Object. | alta |
+
+**Escolhida: 2, depois 3.** O valor inicial é 2 threads no xUnit; a G confirma ou corrige. O
+rodador cancela a árvore inteira no Ctrl+C, para não deixar processo órfão.
+
+**Arquivos.** `scripts/run_tests.py` e o teste dele em `scripts/tests`; `xunit.runner.json` nos
+dois projetos de `backend/tests`; no passo 3, `job-resources.json`, `scheduler.py`, o gêmeo em C#
+e a fixture. **Contrato.** Não no passo 2. No 3, um tipo novo em `clipforge.job-resources`: seguir
+a regra de contratos do `AGENTS.md`. **Dependências.** G para os tetos; o passo 3 depois de o
+`job-resources` v2 (declaração por etapa) entrar na main. **Esforço.** ~1 dia, mais ~0,5 do passo 3.
+
+### Fase I: validação em dois níveis
+
+**Solução.**
+- **Rápida**, o padrão de todo agente: só as suítes da área mexida, sem os testes que
+  renderizam. Uma tabela «pasta mexida → suíte» no rodador (`run_tests.py --changed`) escolhe
+  pelo `git diff`. Meta inicial: até 2 minutos.
+- **Completa** (`run_tests.py --full`): uma vez, no fim de uma fase ou antes de integrar, por quem
+  coordena, e não por cada agente; de preferência com o computador livre.
+- Os testes que iniciam render, navegador ou FFmpeg de verdade ganham marca (`render` no pytest,
+  `[Trait]` no xUnit), pela lista da G. A rápida **diz quantos pulou e de que tipo**, para ninguém
+  ler «passou» como validação completa.
+- Mudança em contrato roda sempre os testes de contrato dos dois lados (Python e C#), mesmo na
+  rápida.
+
+**Arquivos.** `AGENTS.md` (seção «Validation»), `scripts/run_tests.py`, marcas nos testes,
+`references/fila-da-maquina.md`. **Contrato.** Não. **Dependências.** G e H. **Esforço.** ~1 dia.
+
+### Fase J: enxugar o que sobra
+
+**Solução.** Com a tabela da G, atacar só os testes que somam a maior parte do tempo, nesta ordem:
+1. trocar render repetido por fixture de sessão (um render, várias asserções);
+2. reduzir a entrada (menos quadros, resolução menor) onde a asserção não depende disso;
+3. juntar casos parametrizados que passam pelo mesmo caminho;
+4. remover um teste só quando outro cobre a mesma regra, com o par citado no commit.
+
+Nenhuma asserção é afrouxada (regra do `AGENTS.md`). A lista de remoções vai para o usuário antes
+do commit. Aceite: a G repetida mostra o ganho por suíte.
+
+**Arquivos.** Os testes que a G apontar. **Contrato.** Não. **Dependências.** G; roda junto com a I
+se não tocar os mesmos testes. **Esforço.** 1 a 2 dias, conforme a G.
+
 ## Ordem e paralelismo
 
 ```
 Trilha 1:  A ──► B
 Trilha 2:  C ──► D ──► E     (os três mexem no check_skills.py: um agente por vez)
 Trilha 3:  F
+Trilha 4:  G ──► H ──► I ──► J     (testes; a primeira a fazer)
 ```
 
 | Fase | Depende de | Arquivos principais | Roda junto com |
@@ -184,6 +262,10 @@ Trilha 3:  F
 | D | C | `check_skills.py` | A, B, F |
 | E | D | `check_skills.py` | A, B, F |
 | F | — | `fila-da-maquina.md`, `scheduler.py`, entradas do `scene3d` | A, B, C, D, E |
+| G | computador livre | nenhum (só medição) | nada: outra carga estraga a medição |
+| H | G; `job-resources` v2 na main para o passo 3 | `run_tests.py`, `xunit.runner.json`, tabela do agendador | A a E |
+| I | H | `AGENTS.md`, marcas nos testes, `fila-da-maquina.md` | A, B, C, E |
+| J | G | testes apontados pela G | A a F |
 
 A, C e F tocam o `build.py`/`scheduler.py`; combinar com quem estiver no anúncio e no agendador.
 Cada fase sobe a versão da Skill tocada, escreve o CHANGELOG e roda `pytest scripts/tests`.
@@ -193,6 +275,7 @@ Cada fase sobe a versão da Skill tocada, escreve o CHANGELOG e roda `pytest scr
 - Gerar as references a partir do `--help` (fase A, opção 3) e snapshot do `--help`.
 - Instalar o `lychee` ou outro verificador externo (download e não entende a convenção).
 - Contador de tokens por tokenizador real.
+- Docker para o sistema ou para os testes (motivos na fase H).
 - Mudar o que o `scene3d.library inspect`, o pilot ou o recorte fazem: estão em
   `docs/melhorias-cenario-3d.md`.
 - Sincronizar `~/.codex/skills` e registrar as Skills no Claude Code: decisões do usuário em
@@ -201,5 +284,8 @@ Cada fase sobe a versão da Skill tocada, escreve o CHANGELOG e roda `pytest scr
 
 ## Decisões do usuário antes de começar
 
-Nenhuma bloqueia as fases A a F. Falta só dizer se quer o `check_skills.py` rodando também antes do
+1. **Testes (G):** em que horário a medição pode ocupar o computador.
+2. **Testes (J):** aprovar a lista de testes a remover, quando ela existir.
+
+Nenhuma bloqueia as fases A a F. Falta também dizer se quer o `check_skills.py` rodando também antes do
 commit (hoje roda só no `pytest scripts/tests`; o repositório não tem hook nem CI).
