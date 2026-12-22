@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseRichText } from '@clipforge/animation'
 import type { ItemSchema, PropSchema, ValidationIssue } from '@clipforge/animation'
-import { errorText, isAbort } from './animationApi'
+import { AnimationApiError, errorText, isAbort } from './animationApi'
 import type { AnimationAsset } from './animationApi'
 import { asArr, asObj, blankValue } from './documentModel'
 import type { BlankContext, Obj } from './documentModel'
+import { describeAsset, refusalReasons } from './playerAssets'
+import type { RefusalReason } from './playerAssets'
 
 /**
  * Props form generated from the manifest schema of a template or element.
@@ -36,12 +38,7 @@ const ASSET_EXTENSIONS: Record<string, string[]> = {
   image: ['.jpg', '.jpeg', '.png', '.webp'],
   video: ['.mp4', '.mov', '.m4v', '.webm', '.mkv'],
   audio: ['.wav', '.mp3', '.m4a', '.flac', '.ogg'],
-}
-
-function describeAsset(asset: AnimationAsset) {
-  const size = asset.bytes >= 1024 * 1024 ? (asset.bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(asset.bytes / 1024) + ' KB'
-  const video = asset.video ? ' · ' + asset.video.width + '×' + asset.video.height + (asset.video.durationSeconds !== null ? ' · ' + asset.video.durationSeconds.toFixed(1).replace('.', ',') + ' s' : '') : ''
-  return asset.fileName + ' (' + asset.kind + video + ' · ' + size + ')'
+  lottie: ['.json'],
 }
 
 /**
@@ -52,7 +49,7 @@ function AssetControl({ kinds, value, pointer, required, label, onChange, contex
   { kinds: string[]; value: unknown; pointer: string; required: boolean; label: string; onChange: (value: unknown) => void; context: FieldContext; invalid: boolean }) {
   const store = context.assets
   const [upload, setUpload] = useState<{ name: string; fraction: number } | null>(null)
-  const [uploadError, setUploadError] = useState('')
+  const [uploadError, setUploadError] = useState<{ text: string; reasons: RefusalReason[] } | null>(null)
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
   const text = typeof value === 'string' ? value : ''
@@ -70,14 +67,14 @@ function AssetControl({ kinds, value, pointer, required, label, onChange, contex
     controller.current?.abort()
     const current = new AbortController()
     controller.current = current
-    setUploadError('')
+    setUploadError(null)
     setUpload({ name: file.name, fraction: 0 })
     try {
       const asset = await store!.importFile(file, fraction => setUpload({ name: file.name, fraction }), current.signal)
-      if (!kinds.includes(asset.kind)) setUploadError('Importado como ' + asset.kind + ', mas este campo aceita ' + kinds.join(', ') + '.')
+      if (!kinds.includes(asset.kind)) setUploadError({ text: 'Importado como ' + asset.kind + ', mas este campo aceita ' + kinds.join(', ') + '.', reasons: [] })
       else onChange(asset.assetId)
     } catch (err) {
-      if (!isAbort(err)) setUploadError(errorText(err))
+      if (!isAbort(err)) setUploadError({ text: errorText(err), reasons: err instanceof AnimationApiError ? refusalReasons(err.issues, errorText(err)) : [] })
     } finally {
       if (controller.current === current) { controller.current = null; setUpload(null) }
     }
@@ -103,7 +100,14 @@ function AssetControl({ kinds, value, pointer, required, label, onChange, contex
       Enviando {upload.name}: {Math.round(upload.fraction * 100)}%
       {' '}<button type="button" className="animation-link" onClick={() => controller.current?.abort()}>Cancelar</button>
     </span>}
-    {uploadError && <span role="alert" className="animation-error">{uploadError}</span>}
+    {uploadError && <div role="alert">
+      <span className="animation-error">{uploadError.text}</span>
+      {uploadError.reasons.length > 0 && <ul className="animation-field-issues">
+        {uploadError.reasons.map(reason => <li key={reason.path + reason.message}>
+          {reason.path && <code>{reason.path}</code>} {reason.message}{reason.hint && ' — ' + reason.hint}
+        </li>)}
+      </ul>}
+    </div>}
     {store.error && <span role="alert" className="animation-error">Assets do projeto: {store.error}</span>}
     <span className="animation-muted">Tipos aceitos: {kinds.join(', ')}. O arquivo fica no store do projeto; o documento guarda só o id.</span>
   </div>

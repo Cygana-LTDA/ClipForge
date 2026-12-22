@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { BootAsset, ResolvedComposition } from '@clipforge/animation'
 import { animationApi, apiUrl, errorText, isAbort } from './animationApi'
-import type { AnimationAsset, PlayerAssetsResponse } from './animationApi'
+import type { AnimationAsset } from './animationApi'
+import { toBoot } from './playerAssets'
 
 /**
  * The project's asset store (F5) as the Studio sees it: the list (null while loading), a visible error and the
@@ -43,17 +44,6 @@ function referencedAssets(composition: ResolvedComposition, list: AnimationAsset
   return [...found].sort()
 }
 
-function toBoot(response: PlayerAssetsResponse): Record<string, BootAsset> {
-  const assets: Record<string, BootAsset> = {}
-  for (const [id, asset] of Object.entries(response.assets)) {
-    assets[id] = asset.frames
-      // apiUrl only rewrites the /api prefix, so the %06d token of the pattern survives untouched.
-      ? { kind: asset.kind, url: apiUrl(asset.url), frames: { ...asset.frames, urlPattern: apiUrl(asset.frames.urlPattern) } }
-      : { kind: asset.kind, url: apiUrl(asset.url) }
-  }
-  return assets
-}
-
 const DEBOUNCE_MS = 400
 
 /**
@@ -75,7 +65,7 @@ export function usePlayerAssets(projectId: string, text: string, composition: Re
     const timer = window.setTimeout(() => {
       setState(current => ({ ...current, loading: true, error: '' }))
       animationApi.playerAssets(projectId, key, controller.signal).then(
-        response => setState({ assets: toBoot(response), loading: false, error: '' }),
+        response => setState({ assets: toBoot(response, apiUrl), loading: false, error: '' }),
         err => { if (!isAbort(err)) setState(current => ({ ...current, loading: false, error: errorText(err) })) })
     }, DEBOUNCE_MS)
     return () => { window.clearTimeout(timer); controller.abort() }

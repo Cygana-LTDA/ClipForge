@@ -830,6 +830,8 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
         <li>lista de cenas (template ou camadas), com ordem e duração;</li>
         <li>escolha de template e formulário de props gerado a partir do manifesto;</li>
         <li>Player com scrub que usa os mesmos componentes do render: o quadro vem do scrubber e o tempo do navegador nunca dirige a animação;</li>
+        <li>o palco descarta as regras de estilo do app com <code>all: revert-layer</code>, que mantém os atributos de apresentação do SVG (<code>d</code>, <code>transform</code>, <code>fill</code>); por isso nenhum CSS do app usa camadas de cascata (<code>@layer</code>);</li>
+        <li>importação de assets no próprio campo, Lottie (<code>.json</code>) inclusive: a animação chega ao Player em <code>data</code>, e um arquivo recusado mostra cada motivo com o caminho dentro dele;</li>
         <li>guias de área segura sobrepostas só na prévia;</li>
         <li>resultado do lint, pontos de aprovação (roteiro, voz, primeiro corte, final) e botões de rascunho e entrega;</li>
         <li>estados de carregamento, falha, progresso e cancelamento sempre visíveis.</li>

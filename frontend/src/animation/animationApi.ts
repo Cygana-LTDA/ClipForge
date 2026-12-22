@@ -60,13 +60,15 @@ export type SaveResponse = { project: AnimationProject; revision: AnimationRevis
 export type AnimationAsset = {
   assetId: string
   projectId: string
-  kind: 'image' | 'video' | 'audio'
+  kind: 'image' | 'video' | 'audio' | 'lottie'
   fileName: string
   mediaType: string
   bytes: number
   sha256: string
   createdAt: string
   video: { width: number; height: number; durationSeconds: number | null } | null
+  /** Only on a Lottie; absent on answers of an API older than the kind. */
+  lottie?: { width: number; height: number; frameRate: number; frames: number } | null
   url: string
 }
 
@@ -74,10 +76,13 @@ export type ImportAssetResponse = { asset: AnimationAsset; created: boolean }
 
 /**
  * POST …/player-assets: the Player's boot assets for a document (relative URLs; `frames.urlPattern` keeps one
- * `%06d` token). Video frames are extracted by the API with the renderer's rule and arguments.
+ * `%06d` token). Video frames are extracted by the API with the renderer's rule and arguments; a Lottie brings its
+ * parsed animation in `data`.
  */
 export type PlayerAssetsResponse = {
-  assets: Record<string, { kind: 'image' | 'video' | 'audio'; url: string; frames: { urlPattern: string; count: number; fps: number } | null }>
+  assets: Record<string, {
+    kind: AnimationAsset['kind']; url: string; frames: { urlPattern: string; count: number; fps: number } | null; data?: unknown
+  }>
   extractedFrames: number
 }
 
@@ -141,7 +146,8 @@ export type LintReport = {
 
 /**
  * API error with the stable body every animation route uses: { code, error, hint?, issues?, failure? }.
- * `animation.lint_blocking` (422 on a delivery request) carries the lint issues, with `frame`, in `issues`.
+ * `animation.lint_blocking` (422 on a delivery request) carries the lint issues, with `frame`, in `issues`;
+ * `animation.asset_invalid` (422 on an import) may carry why the file was refused, with the path inside it.
  */
 export class AnimationApiError extends Error {
   readonly status: number
