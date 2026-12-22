@@ -88,7 +88,44 @@ def test_select_frames_default_contains_every_key_moment():
 
 def test_select_frames_small_budget_keeps_priority_order():
     sel = preview.select_frames(TIMING, 2, cover_t=1.6)
-    assert [e["reason"] for e in sel] == ["capa", "tela final"]
+    assert [e["reason"] for e in sel] == ["capa", "inicio R1"]
+    # cover, take starts, end card, scene ends, last frame, glitches: cut at any point of that order
+    ends = [(300, "scn-lane"), (500, "panel")]
+    order = [why for _, why in preview.key_moments(TIMING, 1.6, ends)]
+    assert order == ["capa", "inicio R1", "inicio R2", "inicio R3", "inicio R4", "tela final",
+                     "fim scn-lane", "fim panel", "ultimo quadro", "glitch", "glitch"]
+    for n in range(1, len(order) + 1):
+        assert {e["reason"] for e in preview.select_frames(TIMING, n, 1.6, [("R1", "sumir", 1)], ends)} == set(order[:n])
+
+
+def test_left_out_line_names_the_frames_and_the_smallest_sample():
+    moments = preview.key_moments(TIMING, 1.6, [(300, "scn-lane")])
+    assert preview.left_out_line(moments, len(moments)) is None
+    line = preview.left_out_line(moments, 7)
+    assert line.startswith(f"3 de {len(moments)} quadros") and "ultimo quadro (#819)" in line and f"--sample {len(moments)} " in line
+    assert "fim scn-lane" not in line
+
+
+def _rects(**units):
+    """rects.json frames 0..299 from {name: [(first, last), ...]} (role `ui`, or name__role)."""
+    out = {}
+    for f in range(300):
+        out[str(f)] = [[name.split("__")[0], (name.split("__") + ["ui"])[1], 0, 0, 10, 10, "", "0"]
+                       for name, runs in units.items() if any(a <= f <= b for a, b in runs)]
+    return out
+
+
+def test_scene_ends_steps_back_before_the_exit():
+    rects = _rects(panel=[(30, 120)], phone__decor=[(0, 90)], cap__caption=[(0, 299)], cta__cta=[(200, 299)], s1bg__backdrop=[(0, 200)])
+    assert preview.scene_ends(rects, 30) == [(80, "phone"), (110, "panel")]
+
+
+def test_scene_ends_skips_chips_and_flashes_and_joins_a_dimmed_card():
+    rects = _rects(**{"scn-chip": [(0, 90)], "chipBrand": [(0, 90)], "logoFlash": [(100, 124)], "scn-service": [(120, 150), (170, 200)]})
+    assert preview.scene_ends(rects, 30) == [(190, "scn-service")]
+    # the same card twice, far apart: two scenes
+    assert preview.scene_ends(_rects(panel=[(0, 60), (150, 250)]), 30) == [(50, "panel"), (240, "panel")]
+    assert preview.scene_ends(None, 30) == []
 
 
 def test_select_frames_drops_near_duplicates():

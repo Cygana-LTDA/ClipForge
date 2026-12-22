@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.8.1 — prévia com o fim das cenas e aviso do que ficou de fora (2026-12-21).** `preview.py`: o último quadro completo de cada card entra nos quadros padrão, lido dos `rects.json` (vale também para card escrito à mão). A prioridade passa a ser capa, inícios de trecho, tela final, fim das cenas, último quadro e glitch; quando o `--sample` não dá para todos, o terminal e o `leftOut` do `preview.json` dizem quais ficaram de fora e o `--sample` mínimo.
+
 - **1.8.0 — cenas: fluxo de ar, termômetro que desce e `slot` (2026-12-21).**
   - `Scenes.airflow` (`template/scenes/airflow.js`): entradas e saída de ar de um aparelho, com uma entrada que tampa (`block`) e destampa (`clear`).
   - `Scenes.thermometer`: marco `track: [[t, valor], ...]`, que sobe e desce; `rise` continua com a mesma curva.

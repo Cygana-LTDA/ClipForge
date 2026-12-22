@@ -26,9 +26,12 @@ the estimated head out of the frame is reported with the largest zoom that keeps
 warns; the render is not changed.
 <work>/review/preview.json lists the frames. The full sequence is never rendered here.
 
-Default frames (--sample N, default 12): cover frame, start of every take (the cut frame), the
-middle of every glitch window, the end card shortly after it starts, then moments anchored with
-word('R1','...') in the overlay's timeline.js, spread so they are as far apart as possible.
+Default frames (--sample N, default 12), in priority order: cover frame, start of every take (the cut
+frame), the end card shortly after it starts, the end of every scene (the last complete picture of
+each card before it leaves, read from the same rects), the last frame and the middle of every glitch
+window; then moments anchored with word('R1','...') in the overlay's timeline.js, spread so they are
+as far apart as possible. When --sample is too small for the key moments, the preview says which ones
+were left out and the smallest --sample that keeps them all (preview.json `leftOut`).
 
 usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/preview.py EDIT.json --work DIR
        [--frames 12,40,95 | --sample 12] [--out review/preview.png] [--destinations reels,tiktok]
@@ -62,6 +65,9 @@ CAPTION_BAND = (0, 1120, 1080, 120)            # #cap is centred on y=1180 (temp
 MIN_GAP = 4                                    # frames closer than this show the same moment
 END_CARD_OFFSET = 10                           # the end card flashes in behind a glitch; ~0.33 s in it is readable
 ANCHOR_OFFSET = 0.3                            # UI elements animate in for ~0.25-0.35 s after their anchor word
+SCENE_EXIT = 0.35                              # exit of the library's cards (EXIT in template/scenes/core.js)
+SCENE_MIN_S = 1.0                              # a unit on screen for less than this is a passing effect, not a scene
+SCENE_GAP_S = 1.0                              # a card dimmed under the logo flash (0.95 s) and back is the same scene
 THUMB_W = 360
 FONTS = ("C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf")
 
@@ -184,11 +190,66 @@ def segment_of(timing: dict, frame: int) -> str:
     return "final"
 
 
-def select_frames(timing: dict, n: int = 12, cover_t: float | None = None, anchors=()) -> list[dict]:
+def scene_ends(rects: dict | None, fps: int) -> list[tuple[int, str]]:
+    """[(frame, name)]: the last complete picture of every card, from the rects of all frames.
+
+    Read from what the page shows and not from the marks of the scene library, so it also covers the
+    cards written by hand in timeline.js and overlays built before this existed. `rects` is
+    rects.json's {"<frame>": [[name, role, ...], ...]}. Chips and units that stay under SCENE_MIN_S
+    are left out (they would take the budget of the cards); the frame steps back SCENE_EXIT from the
+    last visible one, before the exit animation, and never past the scene's first frame."""
+    runs: dict[str, list[list[int]]] = {}
+    for f in sorted(map(int, rects or {})):
+        for unit in rects[str(f)]:
+            if unit[1] not in ("ui", "decor") or "chip" in unit[0].lower():
+                continue
+            seen = runs.setdefault(unit[0], [])
+            if seen and f - seen[-1][1] <= SCENE_GAP_S * fps:
+                seen[-1][1] = f
+            else:
+                seen.append([f, f])
+    back = int(round(SCENE_EXIT * fps))
+    return sorted((max(a, b - back), name) for name, seen in runs.items() for a, b in seen if b - a + 1 >= SCENE_MIN_S * fps)
+
+
+def key_moments(timing: dict, cover_t: float | None = None, ends=()) -> list[tuple[int, str]]:
+    """(frame, reason) of every mandatory moment, most important first, without near duplicates (a
+    moment within MIN_GAP of a more important one shows the same picture). `ends`: scene_ends()."""
+    fps, total = int(timing["fps"]), int(timing["frames"])
+
+    def fr(t):
+        return max(0, min(total - 1, int(round(t * fps))))
+
+    wanted = [(fr(cover_t), "capa")] if cover_t is not None else []
+    wanted += [(fr(k["out"]), f"inicio {k['id']}") for k in timing["takes"]]
+    wanted.append((min(total - 1, fr(timing["endCard"]) + END_CARD_OFFSET), "tela final"))
+    wanted += [(min(total - 1, f), f"fim {name}") for f, name in ends]
+    # the end card builds up (tagline, CTA button, link) after its start: the last frame shows the
+    # complete CTA, which is the one that must clear the Reels zones
+    wanted.append((total - 1, "ultimo quadro"))
+    wanted += [(fr((a + b) / 2), "glitch") for a, b in timing.get("glitch", [])]
+    out: list[tuple[int, str]] = []
+    for f, why in wanted:
+        if all(abs(f - p) >= MIN_GAP for p, _ in out):
+            out.append((f, why))
+    return out
+
+
+def left_out_line(moments: list[tuple[int, str]], n: int) -> str | None:
+    """What a --sample of n leaves out of the key moments, and the one that keeps them all."""
+    if len(moments) <= n:
+        return None
+    out = moments[n:]
+    names = ", ".join(f"{why} (#{f})" for f, why in out)
+    return (f"{len(out)} de {len(moments)} quadros obrigatórios ficaram de fora com --sample {n}: {names}. "
+            f"Use --sample {len(moments)} ou mais para ver todos")
+
+
+def select_frames(timing: dict, n: int = 12, cover_t: float | None = None, anchors=(), ends=()) -> list[dict]:
     """Pick about n key frames: [{frame, t, reason}] sorted by frame.
 
-    Mandatory moments (cover, end card, take starts, glitch windows) come first, in that priority
-    when n is too small for all of them; the rest of the budget goes to timeline anchors chosen
+    The key moments come first, in the priority of key_moments when n is too small for all of them
+    (left_out_line tells what was left out); the rest of the budget goes to timeline anchors chosen
     greedily as far as possible from frames already picked. Frames within MIN_GAP of a picked one
     are dropped as duplicates.
     """
@@ -197,23 +258,7 @@ def select_frames(timing: dict, n: int = 12, cover_t: float | None = None, ancho
     def fr(t):
         return max(0, min(total - 1, int(round(t * fps))))
 
-    mandatory = []
-    if cover_t is not None:
-        mandatory.append((fr(cover_t), "capa"))
-    mandatory.append((min(total - 1, fr(timing["endCard"]) + END_CARD_OFFSET), "tela final"))
-    # the end card builds up (tagline, CTA button, link) after its start: the last frame shows the
-    # complete CTA, which is the one that must clear the Reels zones
-    mandatory.append((total - 1, "ultimo quadro"))
-    mandatory += [(fr(k["out"]), f"inicio {k['id']}") for k in timing["takes"]]
-    mandatory += [(fr((a + b) / 2), "glitch") for a, b in timing.get("glitch", [])]
-
-    picked: list[tuple[int, str]] = []
-    for f, why in mandatory:
-        if len(picked) >= n:
-            break
-        if all(abs(f - p) >= MIN_GAP for p, _ in picked):
-            picked.append((f, why))
-
+    picked = key_moments(timing, cover_t, ends)[:n]
     cands = []
     for take, text, nth in anchors:
         t = resolve_anchor(timing, take, text, nth)
@@ -400,6 +445,13 @@ def main():
         k.words = [{"text": w[0], "start": w[1], "end": w[2]} for w in timing["words"][k.id]]
     fps, total = int(timing["fps"]), int(timing["frames"])
 
+    rv = work / "review"; rv.mkdir(exist_ok=True)
+    # Safe zones on EVERY frame, with review.py's rects and rule (safearea): the key frames alone
+    # missed the full width of caption groups (Pixel 07/12: +9 px here, +86 px in the review). Read
+    # before choosing the frames, because the end of each scene comes from the same rects.
+    zone_warnings: list[str] = []
+    all_rects = safearea.load_rects(ed, work, rv, zone_warnings, RENDERER)
+    left_out = None
     if args.frames:
         frames = parse_frame_list(args.frames)
         bad = [f for f in frames if f >= total]
@@ -413,20 +465,19 @@ def main():
         cover_t = adlib.resolve(ed, cover["at"]) if cover else None
         tl = work / "overlay" / "timeline.js"
         anchors = anchors_from_timeline(tl.read_text(encoding="utf-8")) if tl.exists() else []
-        entries = select_frames(timing, args.sample, cover_t, anchors)
+        ends = scene_ends((all_rects or {}).get("rects"), fps)
+        entries = select_frames(timing, args.sample, cover_t, anchors, ends)
+        left_out = left_out_line(key_moments(timing, cover_t, ends), args.sample)
     frames = [e["frame"] for e in entries]
     adlib.log(f"preview frames: {frames}")
+    if left_out:
+        adlib.log("! prévia: " + left_out)
 
-    rv = work / "review"; rv.mkdir(exist_ok=True)
     ovdir = rv / "preview-frames"
     t0 = time.time()
     rects_path = rv / "preview-rects.json"
     summary = render_ui(html, ovdir, fps, frames, rects_path)
     t_render = time.time() - t0
-    # Safe zones on EVERY frame, with review.py's rects and rule (safearea): the key frames alone
-    # missed the full width of caption groups (Pixel 07/12: +9 px here, +86 px in the review).
-    zone_warnings: list[str] = []
-    all_rects = safearea.load_rects(ed, work, rv, zone_warnings, RENDERER)
     violations, zone_lines = safearea.check(ed, all_rects, dests) if all_rects is not None else ([], [])
     caption_fit = safearea.caption_advice(ed, work, dests, violations) if all_rects is not None else []
     # the largest box allowed at the height of each card that leaves the safe area (2026-12-09)
@@ -492,6 +543,7 @@ def main():
 
     report = {"edit": str(ed.path), "work": str(work), "fps": fps, "totalFrames": total, "base": str(base) if has_base else None,
               "png": str(out), "frames": [{**e, "segment": segment_of(timing, e["frame"])} for e in entries],
+              "leftOut": left_out,
               "seconds": {"render": round(t_render, 2), "compose": round(t_compose, 2), "total": round(time.time() - t_start, 2)},
               "browserSessions": summary.get("sessions"),
               "safeZones": {"destinations": list(dests), "checked": all_rects is not None, "frames": "all",
