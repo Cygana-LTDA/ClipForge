@@ -23,7 +23,8 @@ BLENDER_VERSION = "5.2.6"
 # exposure that shows the light events in N1/N2 change the pixels of rooms with light events.
 # 0.3.0: procedural props (equipment modelled by code, PROCEDURAL_PROPS) and their LEDs.
 # 0.4.0: the shadow-only person plane stays out of the Workbench (it drew as a grey panel),
-# and the parts of a glTF (`nodes`, `exclude`) are found by the node's exact name.
+# and the parts of a glTF (`nodes`, `exclude`) are found by the node's exact name; the moving rigs
+# (push-in, orbit) and the live screen (`props[].screen`).
 BUILDER_VERSION = "0.4.0"
 
 # ---------------------------------------------------------------- frame
@@ -70,7 +71,9 @@ SURFACES = ("floor", "walls", "ceiling")
 #   U, `units` tall) or stands alone; "rack-cabling" needs a rack `parent` and no slot;
 # - slots (racks): rack units, U1 at the bottom; a rack-mount child's ears sit on the front rails;
 # - leds: the prop has LEDs, so an event may target its id (off / on / flicker, which also act on
-#   the LEDs of the units mounted in it).
+#   the LEDs of the units mounted in it);
+# - screen: the prop has a screen that may show a video (`props[].screen`, validate/screen.py): the
+#   visible [width, height] and the centre of its face in the prop's own document axes, facing +z.
 PROCEDURAL_PROPS = {
     "rack-19": {"size": [0.6, 0.8, 2.0], "triangles": 1_900, "mount": "floor", "slots": 42, "leds": True,
                 "label": "rack 19\" de 42U, porta perfurada fechada"},
@@ -97,6 +100,7 @@ PROCEDURAL_PROPS = {
     "cabos-chao": {"size": [1.8, 0.4, 0.05], "triangles": 3_500, "mount": "floor", "leds": False,
                    "label": "feixe de cabos soltos no chão"},
     "carrinho-monitor": {"size": [0.6, 0.45, 1.25], "triangles": 1_300, "mount": "floor", "leds": True,
+                         "screen": {"size": [0.536, 0.30], "center": [0.0, 1.208, -0.0515]},
                          "label": "carrinho com monitor (terminal fictício) e teclado"},
     "caixa-aberta": {"size": [0.45, 0.35, 0.3], "triangles": 950, "mount": "floor", "leds": False,
                      "label": "caixa de papelão aberta"},
@@ -107,9 +111,10 @@ PROCEDURAL_MOUNTS = ("floor", "rack", "rack-cabling")
 
 # Fields each rig accepts (besides "rig"); "required" ones must be present. `available` False
 # means the rig is registered but its builder and lint do not exist yet: the validator
-# refuses it with camera.rig_not_available instead of letting a render start. Every registered
-# rig is available since F3 (the lateral dolly); the mechanism stays for the next rigs (slow
-# push-in, short orbit: docs/pendencias.md).
+# refuses it with camera.rig_not_available instead of letting a render start. Every
+# registered rig was available from F3 (the lateral dolly) until the moving rigs came in: their builder
+# is ready (validate/moves.py, builder/camera.py), and they stay closed until scene3d.lint.projection
+# projects them, because a rig the N0 cannot check must not render.
 RIGS = {
     "static": {"available": True, "required": ("height", "focal", "distance"),
                "optional": ("x", "tilt")},
@@ -118,7 +123,27 @@ RIGS = {
     "dolly-lateral": {"available": True, "phase": "F3",
                       "required": ("height", "focal", "distance", "speed", "hiddenCut"),
                       "optional": ("tilt", "inset", "pillarWidth")},
+    # Slow straight push-in and short orbit around a point (validate/moves.py). No pillar: each room
+    # plays its own move from start to end and the change of room is a dry cut.
+    "push-in": {"available": False, "phase": "fase que liga o N0 a ele", "required": ("height", "focal", "distance"),
+                "optional": ("x", "tilt", "travel")},
+    "orbit": {"available": False, "phase": "fase que liga o N0 a ele",
+              "required": ("height", "focal", "distance", "pivot"), "optional": ("x", "tilt", "angle")},
 }
+# Moving rigs. `travel`: metres the camera advances along its own view axis in each room. `pivot`: z of
+# the vertical axis the orbit turns around (the subject), always in the centre of the frame; `angle`:
+# degrees of the whole arc, positive from the left to the right. Above 20 degrees the open fourth wall
+# and the kit's undressed sides come into view, and the filmed person, who stays flat, gives it away.
+# `wallMargin`: how far the lens stays from the walls.
+MOVES = {"travel": 0.35, "travelRange": (0.05, 1.5), "angle": 12.0, "angleRange": (-20.0, 20.0), "minAngle": 1.0,
+         "pivotRange": (-12.0, 2.0), "minRadius": 0.8, "wallMargin": 0.15}
+
+# Live screen (`props[].screen`, validate/screen.py; docs/index.html#cenario-3d-tela). Frames are
+# extracted `width` px wide whatever the screen takes of the picture: at 26 mm the cart's screen fills
+# 236 px of the frame at 3 m and 710 px at 1 m, so the texture always has more pixels than the picture
+# shows (the renderer reduces it; it never enlarges a small one). `brightness` multiplies
+# builder/screen.STRENGTH.
+SCREEN = {"width": 960, "brightness": 1.0, "brightnessRange": (0.2, 3.0), "maxStart": 3600.0}
 # "constant": the camera crosses each room at a constant speed (the speed may differ from room to
 # room; the jump happens while the pillar covers the frame). "smooth": the same, but the move
 # eases in on the first room and out on the last one (one room alone: ease in and out).

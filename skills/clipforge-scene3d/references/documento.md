@@ -57,7 +57,12 @@ quando o `attach` ou o `layer` muda.
   inicial. A imagem dela é a primeira camada com `matte` daquele take no
   `edit.json` (`takes[].layers`).
 - `--rig static` (padrão) ou `dolly-lateral` (o deslize com pilastra que esconde
-  o corte entre salas).
+  o corte entre salas). `push-in` (aproximação lenta) e `orbit` (órbita curta em
+  volta de `pivot`) entram por `author set --global --path camera`; o corte entre
+  salas é seco (`docs/index.html#cenario-3d-movimentos`).
+- Vídeo na tela do `carrinho-monitor`: `props[].screen` com `video`, `start`,
+  `end` e `brightness`, **só com dados fictícios**
+  (`docs/index.html#cenario-3d-tela`).
 - Sem `--replace`, o `new` não substitui um documento que já existe; ajuste com
   os outros comandos.
 

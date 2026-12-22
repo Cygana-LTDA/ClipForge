@@ -45,9 +45,12 @@ def current(document: Path, *, words: Path | None = None, edit: Path | None = No
     if scene.data["camera"]["rig"] == "static":
         from scene3d.person.footage import materials_by_room
         people, _ = materials_by_room(scene, matte)
+    from scene3d.render.screens import materials
+    screens = materials(scene, Path(document))
     out = {}
     for r in scene.rooms:
-        out[r.id] = {"room": r.id, "take": r.take, "takeHash": take_hash(scene, r, w, people.get(r.id)),
+        out[r.id] = {"room": r.id, "take": r.take, "takeHash": take_hash(
+            scene, r, w, people.get(r.id), [m for m, _ in screens.get(r.id, [])]),
                      "editTake": edit_take_hash(scene.edit.path, r.take)}
     return out
 

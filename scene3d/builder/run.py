@@ -29,12 +29,15 @@ from scene3d.library.catalog import load_library
 from scene3d.lint import dolly
 from scene3d.validate import registry as R
 from scene3d.validate.document import validate_file
+from scene3d.validate import moves
 from scene3d.validate.edit import load_edit, load_words
 from scene3d.validate.issues import StrictJsonError, loads_strict, read_text
 from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import take_hash
+from scene3d.validate.screen import screens_of
 
 from . import assets, camera, engines, equipment, impl, kits, lights, looks, pillar, plan, procedural
+from . import screen as live_screen
 
 GPU_NAME_ENV = "CLIPFORGE_SCENE3D_GPU_NAME"
 DEFAULT_GPU_NAME = "RX 9060 XT"
@@ -84,7 +87,12 @@ def resolve_scene(data: dict):
     for room in scene.rooms:
         # F2: the room's recorded people (input people[]) are part of its take hash
         people = [p["material"] for p in data.get("people", []) if p["room"] == room.id]
-        if by_id.get(room.id, {}).get("takeHash") != take_hash(scene, room, words, people):
+        # and so are the videos of its live screens (input screens[])
+        screens = [s["material"] for s in data.get("screens", []) if s["room"] == room.id]
+        if {s["prop"] for s in screens} != {pid for _, pid, _, _ in screens_of(room.data)}:
+            raise Refused("screen.missing", f"sala {room.id!r}: o input não traz os vídeos das telas (screens[]) que "
+                                            "o documento pede: refaça o input")
+        if by_id.get(room.id, {}).get("takeHash") != take_hash(scene, room, words, people, screens):
             raise Refused("input.take_hash_mismatch", f"o hash do take da sala {room.id!r} não bate com o documento "
                                                       "e os assets: refaça o input")
     rig = scene.data["camera"]["rig"]
@@ -182,6 +190,8 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     eq_mats = procedural.Materials(room.id, seed)
     by_id = {_prop_id(q): q for q in rd.get("props", [])}
     targets = {e.get("target") for e in rd.get("events", [])}
+    screens = {s["prop"]: s for s in data.get("screens", []) if s["room"] == room.id}
+    live: list = []
     for j, p in enumerate(rd.get("props", [])):
         pid = _prop_id(p)
         rot = float(p.get("rotation", 0.0))
@@ -203,7 +213,12 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
             kind = p["procedural"]
             mesh = equipment.generate(kind, equipment.prop_key(seed, room.id, pid), _equipment_context(p, by_id, seed, room.id))
             chain = tuple(q for q in _ancestry(pid, by_id) if q in targets)
-            root = procedural.build(ctx, f"prop-{j}-{pid}", mesh, eq_mats, bank, chain)
+            own = {}
+            if "screen" in p and profile["engine"] != "workbench":     # the Workbench draws no texture
+                live.append(live_screen.LiveScreen(f"{room.id}-{pid}-screen", screens[pid], float(
+                    p["screen"].get("brightness", R.SCREEN["brightness"]))))
+                own["screen"] = live[-1].material
+            root = procedural.build(ctx, f"prop-{j}-{pid}", mesh, eq_mats, bank, chain, own)
             root.scale = (scale,) * 3
             root.data.calc_loop_triangles()
             # what Blender will render, next to the registry bound the validator counted (the E2E
@@ -228,6 +243,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     facts["look"] = looks.apply(scene_bl, doc["look"]["preset"], hdri)
     rig = Rig()
     rig.leds = bank
+    rig.screens = live
     # an event on a procedural prop with LEDs reaches them through the light rig (LedGroup)
     for pid, q in by_id.items():
         if "procedural" in q and R.PROCEDURAL_PROPS[q["procedural"]]["leds"] and pid in targets:
@@ -251,8 +267,10 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
 
 
 class Rig(dict):
-    """{light or LED-prop id: object with set_level(level)} plus the room's LED bank (`leds`)."""
+    """{light or LED-prop id: object with set_level(level)} plus the room's LED bank (`leds`) and its
+    live screens (`screens`, builder/screen.py)."""
     leds = None
+    screens = ()
 
 
 def _prop_id(p: dict) -> str:
@@ -304,7 +322,8 @@ def _texture_2k() -> float:
 
 def frame_setup(data: dict, scene, room, rig: dict):
     """What changes per frame besides the light levels (F3), as a callable(k) run before frame k
-    renders: the dolly camera's position (the same path the N0 lint projects) and, in Workbench,
+    renders: the moving camera's position (the same path the N0 lint projects), the frame of each live
+    screen and, in Workbench,
     the view exposure that stands in for the lamps (plan.workbench_exposure: Workbench ignores the
     scene's lights, and the N2 animatic is where the user judges the light event on its word)."""
     scene_bl = bpy.context.scene
@@ -327,6 +346,10 @@ def frame_setup(data: dict, scene, room, rig: dict):
             leds.set_frame(k)
         if path is not None:
             camera.place(scene_bl.camera, cam, path, k)
+        elif moves.is_move(cam):
+            camera.place_move(scene_bl.camera, cam, k, room_in["frames"])
+        for screen in getattr(rig, "screens", ()):
+            screen.load(k)
         if factor is not None:
             scene_bl.view_settings.exposure = factor(k)
     return before

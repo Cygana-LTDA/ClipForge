@@ -10,6 +10,7 @@ with issues.canonical_json. It covers
 - the events resolved to frames of the room (a word anchor moves when the edit or its words move);
 - the layout offset of the room in the camera move (0 with the static camera; with the lateral
   dolly of F3 the size of a room shifts the following ones, so the offset must enter the hash);
+- the video of each live screen (its SHA-256 and interval) and the resolved numbers of a moving rig;
 - the global fields the room uses: brand, frame, look and camera;
 - the SHA-256 of every file of every asset the room shows, and the catalog fields the builder and the
   checks read from its entry (scale, size, tile, slots, nodes, exclude, maps, text).
@@ -22,9 +23,11 @@ from __future__ import annotations
 
 import hashlib
 
+from . import moves
 from . import registry as R
 from .document import ResolvedRoom, ResolvedScene
 from .issues import canonical_json
+from .screen import screens_of
 
 TAKE_HASH_SCHEMA = "scene3d-take-hash/1"
 FRAME_KEY_SCHEMA = "scene3d-frame-key/1"
@@ -71,6 +74,8 @@ def layout_offset(scene: ResolvedScene, room: ResolvedRoom) -> float:
     if rig == "dolly-lateral":
         from scene3d.lint.dolly import scene_paths     # lazy: scene3d.lint imports this package
         return round(scene_paths(scene)[room.id].offset, 6)
+    if rig in moves.RIGS:
+        return 0.0                       # each room plays its own move; nothing depends on the others
     raise ResolveError(f"o rig {rig!r} não tem layout")
 
 
@@ -96,17 +101,27 @@ def _room_for_hash(room: dict) -> dict:
             else:
                 cast.append(person)
         out["cast"] = cast
+    if any("screen" in p for p in out.get("props", [])):
+        # the video of a live screen enters by its SHA-256 (`screens`), so moving the file changes nothing
+        out["props"] = [{**p, "screen": {k: v for k, v in p["screen"].items() if k != "video"}} if "screen" in p else p
+                        for p in out["props"]]
     return out
 
 
 def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | None,
-                       people: list | None = None) -> dict:
+                       people: list | None = None, screens: list | None = None) -> dict:
     """`people`: the room's person materials (scene3d/person/footage.material: matte SHA-256, frame
     mapping, alpha levels, layer rectangle and plane). Since F2 the layer mode casts the person's
     shadow from her alpha and the card shows her, so the recording decides pixels of the room and
     must enter the hash. Only when present: a room without a recording (or without a person) keeps
-    the F1 hash, and its cache entries stay valid."""
+    the F1 hash, and its cache entries stay valid.
+    `screens`: the materials of the room's live screens (scene3d/render/screens.materials: SHA-256 of the
+    video and its interval), one per prop with `screen`. A room that has them has no hash without them."""
     d = scene.data
+    wanted = {pid for _, pid, _, _ in screens_of(room.data)}
+    if wanted != {s["prop"] for s in screens or []}:
+        raise ResolveError(f"sala {room.id!r}: o hash do take precisa do vídeo das telas {', '.join(sorted(wanted))} "
+                           "(scene3d.render.screens.materials)")
     material = {
         "schema": TAKE_HASH_SCHEMA,
         "room": _room_for_hash(room.data),
@@ -119,6 +134,10 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
     }
     if people:
         material["people"] = sorted(people, key=lambda p: p["slot"])
+    if screens:
+        material["screens"] = sorted(screens, key=lambda s: s["prop"])
+    if moves.is_move(d["camera"]):
+        material["move"] = moves.material(d["camera"])
     dolly = _dolly_material(scene, room)
     if dolly is not None:
         material["dolly"] = dolly
@@ -158,8 +177,8 @@ def _asset_draw(asset) -> dict:
 
 
 def take_hash(scene: ResolvedScene, room: ResolvedRoom, words: dict | None = None,
-              people: list | None = None) -> str:
-    return hashlib.sha256(canonical_json(take_hash_material(scene, room, words, people))).hexdigest()
+              people: list | None = None, screens: list | None = None) -> str:
+    return hashlib.sha256(canonical_json(take_hash_material(scene, room, words, people, screens))).hexdigest()
 
 
 def profile_for_key(profile: dict) -> dict:

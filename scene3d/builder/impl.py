@@ -7,6 +7,8 @@ in DEFERRED with the phase that brings it (and keeps DEFERRED to exactly those).
 """
 from __future__ import annotations
 
+from scene3d.validate import registry as R
+
 from . import camera, engines, equipment, kits, lights, looks, person, plan
 
 
@@ -28,10 +30,9 @@ CAST_MODES = {"layer": person.layer, "card": person.card}
 # the pillar); the render command and run.py refuse it before building anything.
 CAST_MODE_RIGS = {"layer": None, "card": person.CARD_RIGS}
 
-# Registry entries the validator knows but the builder does not build yet, with the phase. Empty
-# since F3 built the lateral dolly (camera.dolly_lateral, pillar.py); a future rig or mode that the
-# validator accepts before the builder has it goes here.
-DEFERRED: dict = {}
+# Registry entries the validator knows but nothing may render yet, with the phase: the rigs the registry
+# marks as not available. A future mode that the validator accepts before the builder has it goes here.
+DEFERRED: dict = {("rig", rig): spec["phase"] for rig, spec in R.RIGS.items() if not spec["available"]}
 
 
 def cast_refusal(mode: str, rig: str, has_footage: bool) -> tuple[str, str] | None:

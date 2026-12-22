@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 (2026-12-21)
+
+- Aproximação lenta e órbita curta (`push-in`, `orbit`), com a posição de cada quadro calculada em Python
+  e conferida pelo N0 (`docs/index.html#cenario-3d-movimentos`).
+- Tela viva: `props[].screen` toca um MP4 com dados fictícios no monitor do carrinho
+  (`docs/index.html#cenario-3d-tela`).
+
 ## 1.4.0 (2026-12-21)
 
 - `scene3d.person fit`: mede o recorte e põe a pessoa na marca do chão, com a altura do `cast[]`; o N0

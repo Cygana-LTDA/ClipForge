@@ -49,7 +49,7 @@ from scene3d.validate.issues import ValidationFailed, canonical_json, loads_stri
 from scene3d.validate.render_input import build_render_input, validate_render_input
 from scene3d.validate.resolve import frame_cache_key, profile_for_key
 
-from . import audio, encode, flashcheck, images, queue
+from . import audio, encode, flashcheck, images, queue, screens
 from . import sessions as sessions_mod
 from .blender import Blender, BlenderError
 from .tools import cache_root
@@ -262,6 +262,7 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     data = build_render_input(doc, req.profile, output_dir=out / ".partial", frames=req.frames, range_=req.range_,
                               words_path=req.words, assets_root=req.assets_root, library=req.library,
                               check_files=True, edit_path=req.edit, people=None if req.clean_plate else people_resolver(req, log),
+                              screens=lambda scene: screens.input_entries(scene, doc, log),
                               room_budgets=budgets)
     refuse_deferred(loads_strict(read_text(doc)))
     pid = data["profile"]["id"]

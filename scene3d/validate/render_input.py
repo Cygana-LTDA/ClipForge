@@ -40,12 +40,17 @@ VERSION = 1
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 _TOP = {"schema", "version", "document", "edit", "words", "library", "profile", "seed", "blender", "builder",
-        "fps", "totalFrames", "sceneStartFrame", "takes", "rooms", "assets", "output", "people"}
+        "fps", "totalFrames", "sceneStartFrame", "takes", "rooms", "assets", "output", "people", "screens"}
 # `people` (F2, optional and additive: an input without it reads as in F1): the filmed person of a
 # cast entry that has a recording, {"room", "slot", "mode", "material", "sequence"}. `material` is
 # what of the recording decides pixels (scene3d/person/footage.material) and enters the room's
 # take hash; `sequence` is the `clipforge.scene3d-person` manifest of the PNGs the builder loads.
-_TOP_REQUIRED = _TOP - {"words", "people"}
+# `screens` (optional and additive too): one entry per prop with a live screen, {"room", "prop",
+# "material", "sequence"}: `material` (scene3d/render/screens.materials) enters the take hash and
+# `sequence` is the `clipforge.scene3d-screen` manifest of the PNGs the builder loads.
+_TOP_REQUIRED = _TOP - {"words", "people", "screens"}
+_SCREEN = {"room", "prop", "material", "sequence"}
+_SCREEN_MATERIAL = {"prop", "video", "start", "end", "frames", "size"}
 _PERSON = {"room", "slot", "mode", "material", "sequence"}
 _PERSON_MATERIAL = {"slot", "mode", "fgr", "pha", "base", "pad", "lead", "frames", "size", "shown", "x", "y",
                     "alpha", "plane"}
@@ -92,12 +97,14 @@ def profile_block(profile_name: str, frames: list | None = None, range_: list | 
 def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames: list | None = None,
                        range_: list | None = None, words_path: Path | None = None,
                        assets_root: Path | None = None, library: Library | None = None,
-                       check_files: bool = True, edit_path: Path | None = None, people=None,
+                       check_files: bool = True, edit_path: Path | None = None, people=None, screens=None,
                        room_budgets: dict | None = None) -> dict:
     """`edit_path` replaces the document's `timing.edit` (the render command's --edit); without it
     the edit comes from the document. `library` defaults to the repository catalog. `people`, when
     given, is a callable(resolved scene) -> the input's `people[]` entries (the render command
     resolves the recordings and prepares their PNG sequences, scene3d/render/pipeline.py).
+    `screens`, likewise, gives the `screens[]` entries; by default the videos of the live screens are
+    extracted to the render cache (scene3d/render/screens.input_entries).
     `room_budgets`, when given, is filled with {room id: {"texture2k", "triangles"}} from the
     validation (registry.ROOM_BUDGET units): the render command's declaration to the machine
     scheduler (registry.scheduler_declaration). It is not part of the input contract."""
@@ -128,11 +135,16 @@ def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames
             raise ValueError(str(e)) from None
     root = Path(assets_root) if assets_root else default_assets_root()
     people_entries = list(people(scene)) if people is not None else []
+    if screens is None:
+        from scene3d.render.screens import input_entries      # lazy: scene3d.render imports this module
+        screens = lambda s: input_entries(s, doc_path, log=lambda _: None)      # noqa: E731
+    screen_entries = list(screens(scene))
     rooms, used = [], []
     for r in scene.rooms:
         try:
             evs = event_frames(scene, r, words)
-            th = take_hash(scene, r, words, [p["material"] for p in people_entries if p["room"] == r.id])
+            th = take_hash(scene, r, words, [p["material"] for p in people_entries if p["room"] == r.id],
+                           [s["material"] for s in screen_entries if s["room"] == r.id])
         except ResolveError as e:
             raise ValueError(str(e)) from None
         if room_budgets is not None and r.budget:
@@ -176,6 +188,8 @@ def build_render_input(doc_path: Path, profile: str, *, output_dir: Path, frames
         data["words"] = {"path": str(wp), "sha256": sha256_file(wp)}
     if people_entries:
         data["people"] = people_entries
+    if screen_entries:
+        data["screens"] = screen_entries
     issues = validate_render_input(data, check_files=check_files)
     if any(i.severity == "error" for i in issues):
         raise ValidationFailed("input do construtor", issues)
@@ -423,4 +437,39 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                 if not _is_int(m.get("frames")) or (p.get("room") in room_frames and m["frames"] != room_frames[p["room"]][1]):
                     iss.error("value.invalid", pp + "/material/frames", "os quadros do take da sala")
             file_ref(p.get("sequence"), pp + "/sequence")
+
+    # screens: one entry per prop of a room with a live screen
+    if "screens" in data:
+        screens = data["screens"]
+        if not isinstance(screens, list) or not screens:
+            iss.error("type.invalid", "/screens", "lista não vazia (sem tela viva, omita o campo)")
+            screens = []
+        seen = set()
+        for i, s in enumerate(screens):
+            sp = pointer("screens", i)
+            if not fields(s, _SCREEN, _SCREEN, sp):
+                continue
+            room, prop = s.get("room"), s.get("prop")
+            if not isinstance(room, str) or room not in room_frames:
+                iss.error("ref.room_unknown", sp + "/room", f"{room!r} não é uma sala de rooms[]")
+                continue
+            if not isinstance(prop, str) or (room, prop) in seen:
+                iss.error("id.duplicate", sp + "/prop", "id de objeto, uma vez por sala")
+                continue
+            seen.add((room, prop))
+            m = s.get("material")
+            if fields(m, _SCREEN_MATERIAL, _SCREEN_MATERIAL, sp + "/material"):
+                if m.get("prop") != prop:
+                    iss.error("value.invalid", sp + "/material/prop", "o material é de outro objeto")
+                if not isinstance(m.get("video"), str) or not SHA256.match(m["video"]):
+                    iss.error("value.invalid", sp + "/material/video", "SHA-256 em hexadecimal minúsculo")
+                if not _is_int(m.get("frames")) or m["frames"] != room_frames[room][1]:
+                    iss.error("value.invalid", sp + "/material/frames", "os quadros da sala")
+                for k in ("start", "end"):
+                    v = m.get(k)
+                    if not (k == "end" and v is None) and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
+                        iss.error("value.invalid", sp + f"/material/{k}", "segundos do vídeo, a partir de 0")
+                if not (isinstance(m.get("size"), list) and len(m["size"]) == 2 and all(_is_int(v) and v > 0 for v in m["size"])):
+                    iss.error("type.invalid", sp + "/material/size", "[largura, altura] em px")
+            file_ref(s.get("sequence"), sp + "/sequence")
     return iss.items

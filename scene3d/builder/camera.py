@@ -15,6 +15,9 @@ take's session builds only its room at the origin, so the camera slides past it 
 rooms moving (the materials' procedural wear reads world positions, and a room must render the
 same pixels wherever it sits in the layout; its offset still enters the take hash). No keyframes
 and no motion blur: each frame is a still at its own position, exactly the one the lint projects.
+
+Push-in and orbit: the same, with the position and the rotation of validate/moves.camera_of(), the
+function the N0 projects with.
 run.py refuses any rig missing from RIGS.
 """
 from __future__ import annotations
@@ -22,6 +25,8 @@ from __future__ import annotations
 import math
 
 from scene3d.lint.projection import blender_camera
+from scene3d.validate import moves
+from scene3d.validate import registry as R
 
 from . import plan
 
@@ -60,5 +65,19 @@ def dolly_lateral(scene, camera: dict, width: int, height: int, path=None):
     return obj
 
 
+def place_move(obj, camera: dict, k: int, frames: int) -> None:
+    """Puts a moving camera (validate/moves.py) on frame k of its room. Blender turns about +z
+    counter-clockwise seen from above, the document's pan clockwise, hence the sign."""
+    cam = moves.camera_of(camera, k, frames)
+    obj.location = plan.to_blender(cam.position)
+    obj.rotation_euler = (math.radians(90.0 + cam.tilt_deg), 0.0, math.radians(-cam.pan_deg))
+
+
+def moving(scene, camera: dict, width: int, height: int, path=None):
+    """Push-in and orbit: run.frame_setup places the camera before every frame."""
+    return static(scene, camera, width, height)
+
+
 # registry.RIGS (available ones) -> builder
-RIGS = {"static": static, "dolly-lateral": dolly_lateral}
+RIGS = {rig: build for rig, build in {"static": static, "dolly-lateral": dolly_lateral,
+                                      **{r: moving for r in moves.RIGS}}.items() if R.RIGS[rig]["available"]}

@@ -316,8 +316,11 @@ class LedGroup:
         self.bank.apply()
 
 
-def build(ctx, name: str, mesh: "E.Mesh", mats: Materials, bank: LedBank, chain: tuple):
-    """A Blender object with `mesh` (equipment local axes), its materials and LED attribute."""
+def build(ctx, name: str, mesh: "E.Mesh", mats: Materials, bank: LedBank, chain: tuple, own: dict | None = None):
+    """A Blender object with `mesh` (equipment local axes), its materials and LED attribute. `own`
+    ({key: material}) takes the place of the shared material of that key on this prop only: the
+    video of a live screen (builder/screen.py)."""
+    own = own or {}
     me = bpy.data.meshes.new(name)
     me.from_pydata(mesh.verts, [], mesh.faces)
     keys = list(dict.fromkeys(mesh.mats))
@@ -325,7 +328,7 @@ def build(ctx, name: str, mesh: "E.Mesh", mats: Materials, bank: LedBank, chain:
         if k.startswith("led:"):
             me.materials.append(bank.material(k[4:], chain))
         else:
-            me.materials.append(mats.get(k))
+            me.materials.append(own.get(k) or mats.get(k))
     index = {k: i for i, k in enumerate(keys)}
     me.polygons.foreach_set("material_index", [index[k] for k in mesh.mats])
     me.polygons.foreach_set("use_smooth", mesh.smooth)
