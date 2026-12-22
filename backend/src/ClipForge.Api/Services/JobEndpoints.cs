@@ -1,0 +1,26 @@
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services;
+
+public static class JobEndpoints
+{
+    /// <summary>State and cancellation of any job of the queue, whatever its kind (<c>/api/jobs</c>).</summary>
+    public static IEndpointRouteBuilder MapJobEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/jobs/{id:guid}", async (Guid id, IDbContextFactory<AppDbContext> factory, DownloadProgressStore progress, CancellationToken ct) =>
+        {
+            await using var db = await factory.CreateDbContextAsync(ct);
+            var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, ct);
+            return job is null ? Results.NotFound() : Results.Ok(JobDto.From(job, progress.Get(job.Id)));
+        });
+        // 202, not 200: a running job only received the signal; its final state comes from the GET above.
+        endpoints.MapPost("/api/jobs/{id:guid}/cancel", async (Guid id, JobQueue queue, DownloadProgressStore progress, CancellationToken ct) =>
+        {
+            var job = await queue.CancelAsync(id, ct);
+            return job is null ? Results.NotFound() : Results.Accepted($"/api/jobs/{id}", JobDto.From(job, progress.Get(id)));
+        });
+        return endpoints;
+    }
+}

@@ -612,6 +612,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
         await using (var db = await application.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
             await db.Database.MigrateAsync();
         application.MapVerticalAdEndpoints();
+        application.MapJobEndpoints();
         await application.StartAsync();
         app = application;
         Client = new HttpClient { BaseAddress = new Uri(application.Urls.First()) };

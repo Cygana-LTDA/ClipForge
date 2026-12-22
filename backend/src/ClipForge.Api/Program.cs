@@ -654,17 +654,7 @@ app.MapGet("/api/clips/{id:guid}/preview", async (Guid id, IDbContextFactory<App
     return path is null || !File.Exists(path) ? Results.NotFound() : Results.File(path, "video/mp4", enableRangeProcessing: true);
 });
 
-app.MapGet("/api/jobs/{id:guid}", async (Guid id, IDbContextFactory<AppDbContext> factory, DownloadProgressStore progress, CancellationToken ct) =>
-{
-    await using var db = await factory.CreateDbContextAsync(ct); var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
-    return job is null ? Results.NotFound() : Results.Ok(JobDto.From(job, progress.Get(job.Id)));
-});
-
-app.MapPost("/api/jobs/{id:guid}/cancel", async (Guid id, JobQueue queue, DownloadProgressStore progress, CancellationToken ct) =>
-{
-    var job = await queue.CancelAsync(id, ct);
-    return job is null ? Results.NotFound() : Results.Accepted($"/api/jobs/{id}", JobDto.From(job, progress.Get(id)));
-});
+app.MapJobEndpoints();
 
 app.Run();
 
