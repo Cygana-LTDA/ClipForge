@@ -406,14 +406,15 @@ def find_font() -> str | None:
     return next((f for f in FONTS if Path(f).exists()), None)
 
 
-def render_ui(html: Path, outdir: Path, fps: int, frames: list[int], rects: Path | None = None) -> dict:
+def render_ui(html: Path, outdir: Path, fps: int, frames: list[int], rects: Path | None = None,
+              browser: list[str] | None = None) -> dict:
     if not adlib.renderer_ready(RENDERER):
         raise SystemExit(adlib.renderer_missing(RENDERER))
     outdir.mkdir(parents=True, exist_ok=True)
     for old in outdir.glob("o_*.png"):        # only our own previous preview frames
         old.unlink()
     r = subprocess.run(["node", str(RENDERER / "frames.js"), str(html), str(outdir), "--fps", str(fps),
-                        "--list", ",".join(map(str, frames))] + (["--rects", str(rects)] if rects else []),
+                        "--list", ",".join(map(str, frames))] + (["--rects", str(rects)] if rects else []) + (browser or []),
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"frames.js --list failed ({r.returncode}):\n{r.stdout}\n{r.stderr}")
@@ -476,7 +477,7 @@ def main():
     ovdir = rv / "preview-frames"
     t0 = time.time()
     rects_path = rv / "preview-rects.json"
-    summary = render_ui(html, ovdir, fps, frames, rects_path)
+    summary = render_ui(html, ovdir, fps, frames, rects_path, adlib.browser_args(ed))
     t_render = time.time() - t0
     violations, zone_lines = safearea.check(ed, all_rects, dests) if all_rects is not None else ([], [])
     caption_fit = safearea.caption_advice(ed, work, dests, violations) if all_rects is not None else []

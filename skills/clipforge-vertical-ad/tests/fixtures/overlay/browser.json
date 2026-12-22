@@ -1,0 +1,14 @@
+{
+  "about": "Values of `overlay.browser` in edit.json, read by tests/test_overlay_browser.py (adlib) and by VerticalAdEditOverlayBrowserTests.cs (Core): both readers accept and refuse the same ones. `value` missing = field absent, which means gpu forever.",
+  "cases": [
+    { "name": "absent", "valid": true },
+    { "name": "gpu", "value": "gpu", "valid": true },
+    { "name": "software", "value": "software", "valid": true },
+    { "name": "other mode", "value": "cpu", "valid": false },
+    { "name": "upper case", "value": "GPU", "valid": false },
+    { "name": "empty", "value": "", "valid": false },
+    { "name": "null", "value": null, "valid": false },
+    { "name": "boolean", "value": true, "valid": false },
+    { "name": "list", "value": ["gpu"], "valid": false }
+  ]
+}

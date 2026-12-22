@@ -59,7 +59,7 @@ Ele renderiza só esses quadros numa única sessão do navegador (`renderer/fram
 | `software`, Chrome sem GPU nem texto subpixel | 24 e 24 de 24 | idêntico | 0,22 e 0,17 s | muda o serrilhado de todo texto (36,6 dB) |
 | `shell`, `chrome-headless-shell` com BeginFrame | 24 e 21 de 24 | 81,0 dB (7 níveis) | 0,15 e 0,11 s | muda o serrilhado de todo texto (36,6 dB) |
 
-O padrão continua `current`, porque as outras duas mudariam a borda das letras de vídeos já aprovados. Para medir de novo (um turno curto da fila; não baixa nada):
+O padrão continua `current`, porque as outras duas mudariam a borda das letras de vídeos já aprovados. Um vídeo novo pode pedir a segunda com `overlay.browser: "software"` no `edit.json`; o modo fica gravado no documento, e sem o campo é sempre a atual (`"gpu"`). Para medir de novo (um turno curto da fila; não baixa nada):
 ```powershell
 & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/frame_determinism.py artifacts/vertical-ad/<slug>/overlay/overlay.html --out artifacts/vertical-ad/<slug>/determinismo
 ```

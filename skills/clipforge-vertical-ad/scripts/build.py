@@ -2360,7 +2360,8 @@ def frames_receipt(ed: adlib.Edit, work: Path, overlay: Path | None = None) -> S
                 "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
     key = input_key("frames-v1", ed.fps, ed.total_frames, tree_content(overlay or work / "overlay"),
                     [content_hash(renderer / name) for name in ("frames.js", "probe.js", "package-lock.json")],
-                    tool_stamp("node"), [file_stamp(Path(path)) if path else None for path in browsers])
+                    tool_stamp("node"), [file_stamp(Path(path)) if path else None for path in browsers],
+                    *adlib.browser_args(ed))
     return StageReceipt(work, "frames", key, [work / "rects.json", work / "frames-sigs.json", dependencies, *frames])
 
 
@@ -2395,7 +2396,7 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = 
     cmd = ["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(tmp_ov), "--fps", str(ed.fps),
            "--frames", str(ed.total_frames), "--workers", str(workers),
            "--rects", str(tmp_files[work / "rects.json"]), "--sigs", str(tmp_files[work / "frames-sigs.json"]),
-           "--cache-dependencies", str(tmp_files[dependencies])]
+           "--cache-dependencies", str(tmp_files[dependencies]), *adlib.browser_args(ed)]
     if reuse and (reuse / "frames-sigs.json").exists() and (reuse / "ov").is_dir():
         cmd += ["--reuse-from", str(reuse / "ov"), "--reuse-sigs", str(reuse / "frames-sigs.json")]
     try:
@@ -3092,7 +3093,7 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
     adlib.log(f"range: renderizando {len(names)} quadros de interface")
     subprocess.run(["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov),
                     "--fps", str(ed.fps), "--from", str(f0), "--to", str(f1 - 1),
-                    "--workers", str(max(1, min(workers, len(names))))], check=True)
+                    "--workers", str(max(1, min(workers, len(names)))), *adlib.browser_args(ed)], check=True)
     missing = [name for name in names if not (ov / name).is_file()]
     if missing:
         raise RuntimeError(f"range: frames.js did not write {len(missing)} frames ({missing[0]}...)")

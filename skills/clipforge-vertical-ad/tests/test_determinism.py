@@ -100,9 +100,13 @@ def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_
 
 def test_the_measured_configuration_is_the_one_frames_js_launches():
     renderer = adlib.SKILL_DIR / "renderer"
-    launch = re.search(r"puppeteer\.launch\(\{[^}]*args: \[([^\]]*)\]", (renderer / "frames.js").read_text(encoding="utf-8")).group(1)
-    base = re.search(r"const BASE = \[([^\]]*)\]", (renderer / "determinism.cjs").read_text(encoding="utf-8")).group(1)
-    assert launch == base
+    frames = (renderer / "frames.js").read_text(encoding="utf-8")
+    measured = (renderer / "determinism.cjs").read_text(encoding="utf-8")
+    base = r"const BASE = \[([^\]]*)\]"
+    assert re.search(base, frames).group(1) == re.search(base, measured).group(1)
+    assert "args: BROWSERS[browserMode] }" in frames and "gpu: BASE," in frames and "current: { args: BASE }" in measured
+    assert (re.search(r"software: \[([^\]]*)\]", frames).group(1)
+            == re.search(r"software: \{ args: \[([^\]]*)\] \}", measured).group(1))
 
 
 def test_difference_of_two_frames():

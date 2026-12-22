@@ -13,6 +13,10 @@
 // shows exactly what compose will overlay. The last stdout line is a JSON summary
 // ({"mode","frames","sessions","seconds"}) that preview.py and the tests read.
 //
+// --browser gpu|software (edit.json overlay.browser; default gpu, how every video before the field was drawn):
+// "software" paints on the CPU, repeats the same pixels in every session and is several times faster, but
+// smooths the edges of the letters another way, so a video never changes mode without its document saying so.
+//
 // Probe options (all optional; without them the render is exactly the historical one):
 //   --rects FILE        after render(t), probe.js measures the visible UI units of every rendered
 //                       frame; FILE = clipforge.vertical-ad-rects v1 {fps, frames, rects: {"<n>": units}}
@@ -49,6 +53,14 @@ const reuseSigs = arg('reuse-sigs', null);
 const dependenciesFile = arg('cache-dependencies', null);
 const probing = !!(rectsFile || sigsFile || probeOnly || reuseFrom || dependenciesFile);
 const crypto = require('crypto');
+// Repeated in determinism.cjs (BASE, CONFIGS.software), which measures both; a test compares them.
+const BASE = ['--allow-file-access-from-files', '--force-color-profile=srgb'];
+const BROWSERS = {
+  gpu: BASE,
+  software: [...BASE, '--disable-gpu', '--disable-gpu-compositing', '--disable-lcd-text', '--font-render-hinting=none'],
+};
+const browserMode = arg('browser', 'gpu');
+if (!Object.hasOwn(BROWSERS, browserMode)) { console.error(`--browser must be gpu or software, got ${browserMode}`); process.exit(1); }
 
 function browserPath() {
   const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -141,9 +153,12 @@ function isLocalOverlayAsset(address, root) {
 // results {rects, sigs, reused} (empty when not probing).
 async function renderFrames(frames) {
   const puppeteer = require('puppeteer-core');
-  const browser = await puppeteer.launch({ executablePath: browserPath(), headless: true, args: ['--allow-file-access-from-files', '--force-color-profile=srgb'] });
+  const browser = await puppeteer.launch({ executablePath: browserPath(), headless: true, args: BROWSERS[browserMode] });
   const page = await browser.newPage();
-  const res = { rects: {}, sigs: {}, reused: 0, allAssetsTracked: true, browser: await browser.version() };
+  // The mode is part of the browser's identity: a frame painted on the GPU is never copied into a software render.
+  // gpu adds nothing, so the signatures of earlier renders are still valid.
+  const identity = await browser.version() + (browserMode === 'gpu' ? '' : ` ${browserMode}`);
+  const res = { rects: {}, sigs: {}, reused: 0, allAssetsTracked: true, browser: identity };
   if (dependenciesFile) {
     const root = fs.realpathSync(path.dirname(path.resolve(html)));
     page.on('request', request => {
@@ -227,7 +242,7 @@ function range(a, b) { const r = []; for (let f = a; f <= b; f++) r.push(f); ret
     if (a > b) break;
     jobs.push(new Promise((res, rej) => {
       const extra = [];
-      for (const k of ['rects', 'sigs', 'reuse-from', 'reuse-sigs', 'cache-dependencies']) {
+      for (const k of ['browser', 'rects', 'sigs', 'reuse-from', 'reuse-sigs', 'cache-dependencies']) {
         if (arg(k, null) !== null) extra.push('--' + k, arg(k, null));
       }
       const p = spawn(process.execPath, [__filename, html, outdir, '--fps', String(fps), '--from', String(a), '--to', String(b), '--worker', String(w), ...extra], { stdio: 'inherit' });

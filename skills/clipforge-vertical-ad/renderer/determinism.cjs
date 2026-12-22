@@ -1,7 +1,7 @@
 // Captures the same overlay frames twice under several browser configurations, so that
 // scripts/frame_determinism.py can measure how far two renders of one page differ. Measurement
 // only: frames.js, the renderer of the deliveries, does not read anything from here. Its launch
-// options are repeated in CONFIGS.current and must follow it.
+// options are repeated in CONFIGS.current (gpu) and CONFIGS.software and must follow it.
 //
 // usage: node determinism.cjs <overlay.html> <outdir> --list 12,40,95 [--fps 30]
 //        [--configs current,software,shell] [--shell <chrome-headless-shell.exe>]
@@ -27,7 +27,7 @@ function browserPath() {
 
 const BASE = ['--allow-file-access-from-files', '--force-color-profile=srgb'];
 const CONFIGS = {
-  // exactly what frames.js launches today
+  // exactly what frames.js launches without --browser
   current: { args: BASE },
   // CPU raster and no subpixel text: nothing left to the GPU driver
   software: { args: [...BASE, '--disable-gpu', '--disable-gpu-compositing', '--disable-lcd-text', '--font-render-hinting=none'] },

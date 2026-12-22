@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.13.0 — campo opcional `overlay.browser` no `edit.json` (22/12/2026).** `"gpu"` ou `"software"`: grava no documento como o navegador desenha a interface. Sem o campo vale `"gpu"`, sempre, e nada muda: mesmo comando e mesma assinatura dos quadros. Um quadro de um modo nunca é reaproveitado no outro. Lido também pelo Core, com a fixture `tests/fixtures/overlay/browser.json`.
+
 - **1.12.1 — filho de quem já tem a vez (22/12/2026).** Um comando nascido de um script com a vez em curso roda dentro dela mesmo sem `CLIPFORGE_SCHEDULER_HELD` (pai conferido por PID e hora de início), em Python e C#; antes entrava na fila atrás da própria vez e nada andava. Quem herda a máquina inteira também não entra na fila do Whisper.
 
 - **1.12.0 — aviso de legenda maior que a tela já na etapa `words` (22/12/2026).** Mede no navegador só as legendas compridas e diz trecho, tempo, largura e quebra sugerida. Não muda o `edit.json` nem o render; com `captions.fitSafe` não mede.

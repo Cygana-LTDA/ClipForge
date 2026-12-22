@@ -531,6 +531,8 @@ def validate_optional_fields(d: dict) -> None:
             raise ValueError(f"edit.json overlay.{key} must be a non-empty path relative to edit.json")
     if ov and "data" in ov:
         validate_overlay_data(ov["data"])
+    if ov and "browser" in ov and ov["browser"] not in BROWSER_MODES:
+        raise ValueError(f"edit.json overlay.browser must be one of {', '.join(BROWSER_MODES)}, got {ov['browser']!r}")
     if "grade" in d:
         validate_grade(d["grade"])
     m = d.get("music")
@@ -560,6 +562,17 @@ def validate_optional_fields(d: dict) -> None:
         capstyle.validate_style(cap["style"], "edit.json captions.style")
     if "scenes" in d:
         validate_scenes(d["scenes"])
+
+
+# How the browser paints the interface frames (overlay.browser, 2026-12-22). Without the field it is "gpu", and that
+# never changes: every video approved before it was painted that way, and the other mode moves the edges of the letters.
+BROWSER_MODES = ("gpu", "software")
+
+
+def browser_args(ed) -> list[str]:
+    """The frames.js option of the edit's mode; empty for gpu, so commands and receipts stay as before the field."""
+    mode = (ed.data.get("overlay") or {}).get("browser", "gpu")
+    return [] if mode == "gpu" else ["--browser", mode]
 
 
 def validate_scenes(v) -> dict:

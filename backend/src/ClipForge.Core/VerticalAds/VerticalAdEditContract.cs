@@ -139,8 +139,11 @@ public sealed record VerticalAdMusic(string File, string License, double? Bpm, d
 /// <c>overlay</c>: the video's timeline.js and optional scene files. <see cref="Data"/> (<c>overlay.data</c>, 2026-12-10) maps
 /// names to JSON files the overlay stage hands to the page as <c>window.DATA</c>; an entry named after a source id holding a
 /// <c>renderer/site.cjs</c> scroll.json is the page that source shows (<c>adlib.validate_overlay_data</c>). Null without the field.
+/// <see cref="Browser"/> (<c>overlay.browser</c>, 2026-12-22): how the browser paints the interface frames, <c>gpu</c> or
+/// <c>software</c>. Null without the field, which means gpu forever, so an approved video never changes mode by itself.
 /// </summary>
-public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css, IReadOnlyDictionary<string, string>? Data = null);
+public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css, IReadOnlyDictionary<string, string>? Data = null,
+    string? Browser = null);
 
 public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 
@@ -1419,7 +1422,14 @@ public static class VerticalAdEditContract
         if (css is not null && !css.EndsWith(".css", StringComparison.OrdinalIgnoreCase))
             reader.Error("invalid_overlay_css", "$.overlay.css", "overlay.css deve apontar para um arquivo .css.");
         var data = ReadOverlayData(reader, overlay);
-        return timeline is null ? null : new(timeline, html, css, data);
+        string? browser = null;
+        if (overlay.TryGetProperty("browser", out var mode))
+        {
+            browser = mode.ValueKind == JsonValueKind.String ? mode.GetString() : null;
+            if (browser is not ("gpu" or "software"))
+                reader.Error("invalid_overlay_browser", "$.overlay.browser", "overlay.browser deve ser \"gpu\" ou \"software\".");
+        }
+        return timeline is null ? null : new(timeline, html, css, data, browser);
     }
 
     /// <summary><c>adlib.OVERLAY_DATA_MAX</c>.</summary>
