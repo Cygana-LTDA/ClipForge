@@ -1,7 +1,8 @@
 """python -m scene3d.author <comando> --help mostra as opções de cada comando.
 
   ls         lista cada objeto, luz e evento da sala, com id, posição, tamanho e quem aponta para ele
-  new        primeiro documento, a partir do edit.json e das salas iniciais
+  new        primeiro documento, a partir do edit.json e das salas-base
+  rooms      salas-base que o new copia, com lugares e variantes
   prop       add | move | remove | rename de um objeto, pelo id
   light      add | move | remove | rename de uma luz, pelo id
   event      add (padrão) | remove de um evento de luz, preso a uma PALAVRA do take
@@ -28,9 +29,9 @@ from pathlib import Path
 from scene3d.validate.edit import EditError
 from scene3d.validate.issues import StrictJsonError, ValidationFailed, loads_strict, read_text
 
-from . import (AuthorError, apply_ops, attach, check_edit, checked, format_room, list_room, new_document, read_json,
+from . import (AuthorError, apply_ops, attach, check_edit, checked, compose_document, format_room, list_room, read_json,
                room_index, set_layer)
-from .revisions import diff, format_diff, revisions, write_revision
+from .revisions import (diff, format_diff, format_origin, read_origin, revisions, write_origin, write_revision)
 
 APPLY_HELP = """O arquivo é uma lista JSON de operações, aplicadas em ordem sobre uma cópia; o documento é validado uma
 vez, no fim. Erro em qualquer uma: nada é gravado. Cada operação vale na sala de --room ou na do próprio "room".
@@ -100,13 +101,21 @@ def _parser() -> argparse.ArgumentParser:
     n.add_argument("--brand", required=True, metavar="MARCA", help="marca do anúncio (pixel, shiva-labs, irisac, cygana, atomx)")
     n.add_argument("--look", required=True, metavar="VISUAL", help="escritorio-dia, escritorio-noite ou sala-servidor-fria")
     n.add_argument("--room", action="append", required=True, metavar="ID:KIT:TEMPO",
-                   help="sala na ordem da cena; TEMPO é o take (rack:sala-servidor:R1) ou segundos sem fala "
+                   help="sala na ordem da cena; KIT é o kit (rack:sala-servidor:R1) ou @ e uma sala-base "
+                        "(bancada:@minha-sala:R1, veja o comando rooms); TEMPO é o take ou segundos sem fala "
                         "(corredor:sala-servidor:1.5s); repita para cada sala")
     n.add_argument("--cast", action="append", default=[], metavar="TAKE=LUGAR",
                    help="a pessoa filmada neste take, na marca da sala inicial (ex.: R1=leon)")
+    n.add_argument("--variant", action="append", default=[], metavar="CONJUNTO=OPÇÃO",
+                   help="variante da sala-base (periodo=noite), nas salas que a têm; SALA/CONJUNTO=OPÇÃO escolhe uma sala")
+    n.add_argument("--hero", action="append", default=[], metavar="LUGAR=OBJETO",
+                   help="objeto do catálogo num lugar da sala-base (destaque=wifi_router_01)")
     n.add_argument("--rig", default="static", metavar="CÂMERA", help="static (padrão) ou dolly-lateral")
     n.add_argument("--title", metavar="TÍTULO", help="título da peça")
     n.add_argument("--replace", action="store_true", help="substitui um documento que já existe (o atual vai para revisoes/)")
+
+    rb = command(sub, "rooms", "Lista e confere as salas-base (scene3d/rooms), com lugares e variantes.")
+    rb.add_argument("--file", type=Path, metavar="SALA.room.json", help="confere só este arquivo")
 
     for kind, noun, article in (("prop", "objeto", "um objeto"), ("light", "luz", "uma luz")):
         verbs = command(sub, kind, f"Põe, move, tira ou renomeia {article} de uma sala, pelo id."
@@ -242,6 +251,24 @@ def _ops_of(args) -> list[dict]:
     return [op]
 
 
+def _rooms(file: Path | None) -> None:
+    """Every base room with what `new` can choose in it; an invalid one is an error of the command."""
+    from scene3d import rooms
+    bad = []
+    for path in [file] if file else [rooms.ROOMS_DIR / f"{n}{rooms.SUFFIX}" for n in rooms.names()]:
+        data, issues = rooms.validate_file(path)
+        if any(i.severity == "error" for i in issues):
+            bad += issues
+        else:
+            sets = "; ".join(f"{s}: {', '.join(options)}" for s, options in data.get("variants", {}).items())
+            print(f"@{data['id']}: kit {data['kit']}" + (f", marca {data['brand']}" if "brand" in data else "")
+                  + (f"; lugares: {', '.join(data['places'])}" if data.get("places") else "") + (f"; {sets}" if sets else ""))
+        for i in issues:
+            print(f"  {i.line()}")
+    if bad:
+        raise ValidationFailed("sala-base", bad)
+
+
 def _run(args) -> None:
     if args.cmd == "ls":
         from scene3d.library.catalog import load_library
@@ -262,11 +289,17 @@ def _run(args) -> None:
             if not take or not slot:
                 raise AuthorError(f"--cast {c!r}: use TAKE=LUGAR (ex.: R1=leon)")
             cast[take] = slot
-        data = new_document(args.edit, args.out, brand=args.brand, look=args.look, rooms=args.room, cast=cast,
-                            rig=args.rig, title=args.title)
+        data, origins = compose_document(args.edit, args.out, brand=args.brand, look=args.look, rooms=args.room,
+                                         cast=cast, rig=args.rig, title=args.title, variants=args.variant,
+                                         heroes=args.hero)
         warnings = checked(data, args.out)
         before = read_json(args.out) if args.out.exists() else None
         _save(args.out, before, data, warnings)
+        write_origin(args.out, origins)
+        for o in origins:
+            print(f"origem: {format_origin(o)}")
+    elif args.cmd == "rooms":
+        _rooms(args.file)
     elif args.cmd in ("prop", "light", "event", "set", "apply"):
         before = read_json(args.document)
         ops = loads_strict(read_text(args.ops)) if args.cmd == "apply" else _ops_of(args)
@@ -287,6 +320,8 @@ def _run(args) -> None:
     elif args.cmd == "diff":
         print("\n".join(format_diff(diff(read_json(args.a), read_json(args.b)))))
     elif args.cmd == "revisions":
+        for entry in read_origin(args.document):
+            print(f"origem em {entry['at']}: " + "; ".join(format_origin(r) for r in entry["rooms"]))
         for p in revisions(args.document):
             print(p)
         print(f"{args.document} (atual)")

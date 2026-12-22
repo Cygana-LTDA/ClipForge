@@ -17,6 +17,7 @@ validador juntos.
 | `documents/invalid/` | Um documento por regra. O `*.expected.json` traz os erros esperados. `json-invalid`, `json-duplicate-key` e `number-not-finite` dependem do texto bruto. |
 | `render-input/valid/` | Inputs do construtor (com o `library` e o papel de cada arquivo) (`clipforge.scene3d-render-input` v1) gerados dos documentos válidos, com caminhos absolutos fictícios: N3 (quadros), N4 (quadros de prova) e N7 (intervalo). |
 | `render-input/invalid/` | Um input por regra, com `*.expected.json`. |
+| `rooms/` | Sala-base de exemplo (`bancada-exemplo.room.json`, com lugar nomeado e variantes, uma que não combina) e `invalid.json`: um caso por regra, como mudança do exemplo. |
 | `boards/cases.json` | Casos da escolha de quadros das pranchas: entrada, quadros por prancha com os motivos e a prancha da peça. O caso `dolly-three-rooms` (F3) sai de `documents/valid/dolly-three-rooms.json` e traz a pilastra e a velocidade do deslize. |
 
 ## Como o harness roda um documento

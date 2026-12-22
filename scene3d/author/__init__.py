@@ -3,8 +3,8 @@
 The document is data the agent writes (docs/index.html#cenario-3d-regras); these helpers keep it
 consistent so that the user never edits JSON by hand:
 
-- new_document: a first document from the edit.json (the time authority) and the kit starters
-  (starters.py): rooms bound to takes, timing, look, camera and the person's place for every take
+- new_document: a first document from the edit.json (the time authority), the base rooms
+  (scene3d/rooms, with their variants) and the starters (starters.py): rooms bound to takes, timing, look, camera and the person's place for every take
   with a recording;
 - ops.py: the edits by id (add, remove with cascade, move, rename, set, test), one by one or as a
   batch that is a single revision; add_event anchors a light event to a WORD OF THE TAKE, found by
@@ -59,21 +59,59 @@ def checked(data: dict, doc_path: Path) -> list:
 
 def parse_room(spec: str) -> dict:
     """"rack:sala-servidor:R1" (room bound to take R1) or "corredor:sala-servidor:1.5s" (a room without
-    speech lasting 1.5 s)."""
+    speech lasting 1.5 s). "bancada:@minha-sala:R1" names a base room; a kit alone is the base room with
+    the kit's own name."""
     m = ROOM_SPEC.match(spec.strip())
     if not m:
-        raise AuthorError(f"sala {spec!r}: use id:kit:TAKE ou id:kit:SEGUNDOSs (ex.: rack:sala-servidor:R1)")
+        raise AuthorError(f"sala {spec!r}: use id:kit:TAKE, id:@sala-base:TAKE ou SEGUNDOSs no lugar do take "
+                          "(ex.: rack:sala-servidor:R1)")
     t = m["time"]
+    room = {"id": m["id"], "base": m["kit"].removeprefix("@"), "named": m["kit"].startswith("@")}
     if re.fullmatch(r"\d+(\.\d+)?s", t):
-        return {"id": m["id"], "kit": m["kit"], "duration": float(t[:-1])}
-    return {"id": m["id"], "kit": m["kit"], "take": t}
+        return {**room, "duration": float(t[:-1])}
+    return {**room, "take": t}
+
+
+def _choices(items: list[str], option: str, bases: dict, has) -> dict[str, dict[str, str]]:
+    """{room id: {name: value}} of the repeated "NAME=VALUE" or "ROOM/NAME=VALUE" options. Without the
+    room, it goes to every room whose base has that name (`has(base, name)`)."""
+    out: dict = {r: {} for r in bases}
+    for text in items:
+        left, _, value = text.partition("=")
+        room, slash, name = left.rpartition("/")
+        if not name or not value:
+            raise AuthorError(f"{option} {text!r}: use NOME=VALOR ou SALA/NOME=VALOR")
+        if slash and room not in bases:
+            raise AuthorError(f"{option} {text!r}: a cena não tem a sala {room!r}")
+        rooms = [room] if slash else [r for r, b in bases.items() if has(b, name)]
+        if not rooms:
+            known = "; ".join(f"{r}: {', '.join(b.variants if option == '--variant' else b.places) or 'nada'}" for r, b in bases.items())
+            raise AuthorError(f"{option} {text!r}: nenhuma sala-base tem {name!r} ({known})")
+        if option == "--hero" and len(rooms) > 1:
+            raise AuthorError(f"{option} {text!r}: {', '.join(rooms)} têm esse lugar; diga qual, com SALA/{name}={value}")
+        for r in rooms:
+            if name in out[r]:
+                raise AuthorError(f"{option} {text!r}: {name!r} repetido na sala {r}")
+            out[r][name] = value
+    return out
 
 
 def new_document(edit_path: Path, out_path: Path, *, brand: str, look: str, rooms: list[str],
                  cast: dict[str, str] | None = None, rig: str = "static", title: str | None = None,
-                 seed: int = starters.SEED) -> dict:
-    """The first document of a piece. `rooms` in scene order (parse_room); `cast` maps a take to the
-    slot of the person filmed in it (the take's first layer with a matte in the edit is her image)."""
+                 seed: int = starters.SEED, variants: list[str] | None = None, heroes: list[str] | None = None) -> dict:
+    """compose_document() without the origin of the rooms."""
+    return compose_document(edit_path, out_path, brand=brand, look=look, rooms=rooms, cast=cast, rig=rig, title=title,
+                            seed=seed, variants=variants, heroes=heroes)[0]
+
+
+def compose_document(edit_path: Path, out_path: Path, *, brand: str, look: str, rooms: list[str],
+                     cast: dict[str, str] | None = None, rig: str = "static", title: str | None = None,
+                     seed: int = starters.SEED, variants: list[str] | None = None,
+                     heroes: list[str] | None = None) -> tuple[dict, list[dict]]:
+    """(the first document of a piece, where each room came from: base, SHA-256, variants and places).
+    `variants` and `heroes` are the command's options ("periodo=noite", "destaque=wifi_router_01").
+    `rooms` in scene order (parse_room); `cast` maps a take to the slot of the person filmed in it
+    (the take's first layer with a matte in the edit is their image)."""
     edit = load_edit(Path(edit_path).resolve())
     specs = [parse_room(s) for s in rooms]
     if not specs:
@@ -91,10 +129,25 @@ def new_document(edit_path: Path, out_path: Path, *, brand: str, look: str, room
     for t in cast:
         if t not in bound:
             raise AuthorError(f"--cast {t}: nenhuma sala acompanha o take {t}")
-    out_rooms = []
+    from scene3d import rooms as room_bases            # it validates with the document and applies with ops.py
+    bases = {}
     for s in specs:
-        r = {"id": s["id"], "kit": s["kit"]}
-        base = starters.room(s["kit"])
+        if s["id"] in bases:
+            raise AuthorError(f"sala repetida: {s['id']}")
+        if not s["named"] and s["base"] not in room_bases.names():
+            raise AuthorError(f"o kit {s['base']!r} não tem sala inicial; há: {', '.join(room_bases.names())}")
+        base = bases[s["id"]] = room_bases.load(s["base"])
+        if base.data.get("brand", brand) != brand:
+            raise AuthorError(f"a sala-base {base.id} é da marca {base.data['brand']}, e o documento é de {brand}")
+    options = _choices(variants or [], "--variant", bases, lambda b, n: n in b.variants)
+    objects = _choices(heroes or [], "--hero", bases, lambda b, n: n in b.places)
+    out_rooms, origins = [], []
+    for s in specs:
+        room_base = bases[s["id"]]
+        base, mark = room_bases.resolve(room_base, options[s["id"]], objects[s["id"]])
+        origins.append({"room": s["id"], "base": room_base.id, "sha256": room_base.sha256,
+                        "variants": dict(sorted(options[s["id"]].items())), "places": objects[s["id"]]})
+        r = {"id": s["id"], "kit": room_base.data["kit"]}
         r["size"] = base.pop("size")
         if "take" in s:
             r["take"] = s["take"]
@@ -102,7 +155,7 @@ def new_document(edit_path: Path, out_path: Path, *, brand: str, look: str, room
             r["duration"] = s["duration"]
         r.update(base)
         if s.get("take") in cast:
-            r["cast"] = [{"slot": cast[s["take"]], "take": s["take"], "mode": "layer", "mark": starters.mark(s["kit"])}]
+            r["cast"] = [{"slot": cast[s["take"]], "take": s["take"], "mode": "layer", "mark": mark}]
         out_rooms.append(r)
     data = {"schema": SCHEMA, "version": VERSION, "brand": brand}
     if title:
@@ -115,7 +168,7 @@ def new_document(edit_path: Path, out_path: Path, *, brand: str, look: str, room
         "camera": starters.camera(rig),
         "rooms": out_rooms,
     })
-    return data
+    return data, origins
 
 
 # ---------------------------------------------------------------- attach to the ad

@@ -1,0 +1,21 @@
+{
+ "comment": "Each case applies `ops` ({pointer: value}; null removes) to bancada-exemplo.room.json and names the errors expected as [code, path], compared as a set.",
+ "cases": [
+  {"name": "unknown-field", "ops": {"/camera": {}}, "errors": [["field.unknown", "/camera"]]},
+  {"name": "missing-mark", "ops": {"/mark": null}, "errors": [["field.required", "/mark"]]},
+  {"name": "wrong-schema", "ops": {"/schema": "clipforge.scene3d-document"}, "errors": [["schema.mismatch", "/schema"]]},
+  {"name": "wrong-version", "ops": {"/version": 2}, "errors": [["version.unsupported", "/version"]]},
+  {"name": "unknown-brand", "ops": {"/brand": "acme"}, "errors": [["ref.brand_unknown", "/brand"]]},
+  {"name": "base-room-invalid", "ops": {"/props/0/asset": "nao-existe"}, "errors": [["ref.asset_unknown", "/props/0/asset"]]},
+  {"name": "mark-outside", "ops": {"/mark": [9.0, 0.0, -1.6]}, "errors": [["room.position_out_of_bounds", "/mark"]]},
+  {"name": "place-named-as-a-prop", "ops": {"/places/mesa": {"at": [0.0, 0.0, -1.0]}}, "errors": [["id.duplicate", "/places/mesa"]]},
+  {"name": "place-outside", "ops": {"/places/destaque/at": [0.5, 9.0, -2.8]}, "errors": [["room.position_out_of_bounds", "/places/destaque/at"]]},
+  {"name": "place-unknown-field", "ops": {"/places/destaque/asset": "mesa"}, "errors": [["field.unknown", "/places/destaque/asset"]]},
+  {"name": "variant-of-a-missing-prop", "ops": {"/variants/bancada/baguncada/1/prop": "armario"}, "errors": [["variant.operation", "/variants/bancada/baguncada"]]},
+  {"name": "variant-with-an-event", "ops": {"/variants/periodo/noite/1": {"op": "add", "event": {"do": "off", "target": "teto", "at": 0.5}}}, "errors": [["variant.operation", "/variants/periodo/noite"]]},
+  {"name": "variant-changes-the-kit", "ops": {"/variants/periodo/noite/0": {"op": "set", "path": "kit", "value": "sala-servidor"}}, "errors": [["variant.operation", "/variants/periodo/noite"]]},
+  {"name": "variant-by-position", "ops": {"/variants/periodo/noite/0/path": "lights/0/preset"}, "errors": [["variant.operation", "/variants/periodo/noite"]]},
+  {"name": "variant-makes-the-room-invalid", "ops": {"/variants/periodo/noite/0/value": "vela"}, "errors": [["variant.room_invalid", "/variants/periodo/noite"]]},
+  {"name": "variant-not-a-list", "ops": {"/variants/periodo/noite": {}}, "errors": [["type.invalid", "/variants/periodo/noite"]]}
+ ]
+}

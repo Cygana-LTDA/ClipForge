@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 (2026-12-21)
+
+- Salas-base com variantes (`scene3d/rooms`, `clipforge.scene3d-room` v1): `author rooms`,
+  `new --room id:@sala:TAKE --variant --hero`; a origem fica ao lado das revisões
+  (`docs/index.html#cenario-3d-salas-base`). As duas salas iniciais viraram salas-base, com o mesmo
+  documento gerado.
+
 ## 1.7.0 (2026-12-21)
 
 - Móveis por código na medida pedida: `balcao`, `bancada` e `caixa`, com `props[].dims` e

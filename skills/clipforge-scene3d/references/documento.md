@@ -69,8 +69,20 @@ quando o `attach` ou o `layer` muda.
 - Sem `--replace`, o `new` não substitui um documento que já existe; ajuste com
   os outros comandos.
 
-**Salas iniciais** (`scene3d/author/starters.py`, revisadas no Git): a
-`sala-servidor` é a sala do rack do piloto (o rack aberto e os equipamentos
+**Salas-base** (`scene3d/rooms/*.room.json`, revisadas no Git; formato em
+`docs/index.html#cenario-3d-salas-base`): `author rooms` lista as que existem, com
+lugares e variantes. Sem variante, `rack:sala-servidor:R1` basta; com elas:
+
+```powershell
+& $py -m scene3d.author new --edit edit.json --out cena/scene.json --brand shiva-labs `
+    --look escritorio-noite --room bancada:@minha-sala:R1 --variant periodo=noite `
+    --hero destaque=wall_clock --cast R1=leon
+```
+
+O documento é uma cópia: mudar a sala-base não muda cenas prontas, e
+`author revisions` diz de qual ela veio. Duas variantes que mexem no mesmo objeto
+são erro. A sala de um braço da Lotus é decisão do usuário: não crie uma sem ele.
+A `sala-servidor` é a sala do rack do piloto (o rack aberto e os equipamentos
 desenhados por código, os «props procedurais») e a `escritorio-pequeno` é o
 escritório do teste do deslize da F3, ambas já calibradas na RX. Elas só poupam
 digitação: cada valor é um campo comum do documento e passa pelo validador.

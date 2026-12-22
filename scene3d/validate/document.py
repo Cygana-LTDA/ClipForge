@@ -160,7 +160,7 @@ class _Checker:
         return v
 
 
-def _inside_room(p: list[float], size: list[float], eps: float = 1e-6) -> bool:
+def inside_room(p: list[float], size: list[float], eps: float = 1e-6) -> bool:
     w, d, h = size
     return (-w / 2 - eps <= p[0] <= w / 2 + eps and -eps <= p[1] <= h + eps and -d - eps <= p[2] <= eps)
 
@@ -598,7 +598,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
             iss.error("field.required", pp + "/slot", f"equipamento no rack {parent!r} precisa de slot (a U de baixo)")
         if "parent" not in prop and "at" not in prop:
             iss.error("field.required", pp + "/at", "objeto sem parent precisa de 'at'")
-        if at and "parent" not in prop and size and not _inside_room(at, size):
+        if at and "parent" not in prop and size and not inside_room(at, size):
             iss.error("room.position_out_of_bounds", pp + "/at", f"{at} fica fora da sala {size}")
         if isinstance(pid, str) and isinstance(prop.get("asset"), str):
             prop_ids.setdefault(pid, ("asset", prop["asset"]))
@@ -627,7 +627,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
         elif lid is not None:
             light_ids.add(lid)
         at = c.vec3(light, "at", lp)
-        if at and size and not _inside_room(at, size):
+        if at and size and not inside_room(at, size):
             iss.error("room.position_out_of_bounds", lp + "/at", f"{at} fica fora da sala {size}")
 
     # events
@@ -715,7 +715,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
             elif person["take"] != take:
                 iss.error("cast.take_mismatch", cp + "/take", f"a pessoa vem do take da sala ({take!r})")
         mark = c.vec3(person, "mark", cp)
-        if mark and size and not _inside_room(mark, size):
+        if mark and size and not inside_room(mark, size):
             iss.error("room.position_out_of_bounds", cp + "/mark", f"{mark} fica fora da sala {size}")
         c.number(person, "height", cp, *R.PERSON_HEIGHT_RANGE_M)
 

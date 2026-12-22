@@ -10,12 +10,16 @@ Writes are atomic (temporary file + os.replace): a reader never sees half a docu
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import shutil
 import uuid
+from datetime import datetime
 from pathlib import Path
+
+from scene3d.validate.issues import loads_strict, read_text
 
 from .ops import event_label, item_id
 
@@ -68,6 +72,38 @@ def write_revision(path: Path, data: dict) -> Path | None:
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
     return kept
+
+
+# ---------------------------------------------------------------- where the rooms came from
+
+def origin_path(path: Path) -> Path:
+    return revision_dir(path) / f"{Path(path).stem}.origem.json"
+
+
+def write_origin(path: Path, rooms: list[dict]) -> None:
+    """Appends to `revisoes/<stem>.origem.json` which base rooms, by SHA-256, and which variants the
+    document just written came from. It is a note beside the revisions and not a field of the scene: the
+    document is closed, and once copied the room owes nothing to its base."""
+    file = origin_path(path)
+    entries = read_origin(path)
+    entries.append({"at": datetime.now().astimezone().replace(microsecond=0).isoformat(),
+                    "documentSha256": hashlib.sha256(dumps(loads_strict(read_text(Path(path)))).encode()).hexdigest(),
+                    "rooms": rooms})
+    file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = file.with_name(file.name + f".{uuid.uuid4().hex[:8]}.tmp")
+    tmp.write_text(dumps(entries), encoding="utf-8")
+    os.replace(tmp, file)
+
+
+def read_origin(path: Path) -> list[dict]:
+    """Oldest first; [] without the note (a document written by hand or before it existed)."""
+    file = origin_path(path)
+    return loads_strict(read_text(file)) if file.is_file() else []
+
+
+def format_origin(room: dict) -> str:
+    picked = [f"{k}={v}" for k, v in {**room["variants"], **room["places"]}.items()]
+    return f"{room['room']}: sala-base {room['base']} ({room['sha256'][:12]})" + (f", {', '.join(picked)}" if picked else "")
 
 
 # ---------------------------------------------------------------- difference

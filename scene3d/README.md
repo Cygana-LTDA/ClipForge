@@ -16,7 +16,8 @@ com a RX 9060 XT.
 | `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo; o N2 leva o áudio dos takes e toda saída em MP4 passa pela regra de flash. |
 | `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal), caminho do deslize e cobertura da pilastra (`dolly.py`), regra de flash portada do motor de animação (`flash.py`), caixas dos objetos contra a sala, os outros e a pessoa (`boxes.py`, `collision.py`) e lint geométrico N0 em todos os quadros. |
 | `preview/` | Escolha determinística dos quadros das pranchas, com o motivo de cada quadro. |
-| `author/` | Comandos de autoria da Skill `clipforge-scene3d` (F5): `new`, `ls`, `prop`, `light`, `event`, `set`, `apply`, `layer`, `diff`, `revisions` e `attach`, com edição por id (`ops.py`), validação antes de gravar, revisões em `revisoes/` e salas iniciais dos kits (`starters.py`). |
+| `author/` | Comandos de autoria da Skill `clipforge-scene3d` (F5): `new`, `ls`, `prop`, `light`, `event`, `set`, `apply`, `layer`, `diff`, `revisions` e `attach`, com edição por id (`ops.py`), validação antes de gravar, revisões em `revisoes/` e câmeras iniciais (`starters.py`). |
+| `rooms/` | Salas-base com variantes (`*.room.json`, `clipforge.scene3d-room` v1), copiadas pelo `author new`. |
 | `fixtures/` | Documentos e inputs válidos e inválidos (um por regra), `edit.json` e `words.json` fictícios, catálogo de teste e casos das pranchas. Veja `fixtures/README.md`. |
 | `tests/` | pytest. O render real fica atrás de `CLIPFORGE_SCENE3D_E2E=1`. |
 

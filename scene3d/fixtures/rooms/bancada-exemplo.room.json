@@ -1,0 +1,40 @@
+{
+ "schema": "clipforge.scene3d-room",
+ "version": 1,
+ "id": "bancada-exemplo",
+ "brand": "shiva-labs",
+ "note": "Exemplo dos testes: lugar nomeado, dois conjuntos que combinam e um que briga com eles. Não é a sala de um braço.",
+ "kit": "escritorio-pequeno",
+ "size": [4.0, 3.5, 2.7],
+ "surfaces": {"floor": "concrete_floor_worn_001", "walls": "painted_plaster_wall", "ceiling": "painted_plaster_wall"},
+ "mark": [0.0, 0.0, -1.6],
+ "props": [
+  {"id": "mesa", "asset": "metal_office_desk", "at": [0.4, 0.0, -2.9]},
+  {"id": "caixa", "asset": "cardboard_box_01", "at": [-1.4, 0.0, -3.0]}
+ ],
+ "lights": [
+  {"id": "teto", "preset": "teto-fluorescente", "at": [0.0, 2.65, -1.8]}
+ ],
+ "places": {
+  "destaque": {"at": [0.5, 0.78, -2.8], "rotation": 20}
+ },
+ "variants": {
+  "periodo": {
+   "dia": [],
+   "noite": [
+    {"op": "set", "path": "lights/teto/preset", "value": "luz-pratica-teto"},
+    {"op": "add", "light": {"id": "tela", "preset": "luz-de-tela", "at": [0.4, 1.0, -2.7]}}
+   ]
+  },
+  "bancada": {
+   "limpa": [],
+   "baguncada": [
+    {"op": "add", "prop": {"id": "cabos-soltos", "procedural": "cabos-chao", "at": [0.2, 0.0, -1.9]}},
+    {"op": "move", "prop": "caixa", "by": [0.2, 0.0, 0.0], "rotation": 15}
+   ]
+  },
+  "arrumacao": {
+   "sem-caixa": [{"op": "remove", "prop": "caixa"}]
+  }
+ }
+}

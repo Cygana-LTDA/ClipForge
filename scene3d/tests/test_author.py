@@ -9,7 +9,8 @@ import pytest
 
 from scene3d import author
 from scene3d.author import __main__ as cli
-from scene3d.author import revisions, starters
+from scene3d import rooms
+from scene3d.author import revisions
 from scene3d.validate.document import validate_document
 from scene3d.validate.issues import ValidationFailed
 
@@ -36,9 +37,9 @@ def _new_pilot(ws: Path) -> Path:
 
 
 def test_every_starter_is_a_valid_room(tmp_path):
-    """Each kit's starter, alone and in the dolly, validates against the fixture edit (registry + catalog)."""
+    """Each kit's base room, alone and in the dolly, validates against the fixture edit (registry + catalog)."""
     shutil.copyfile(FIX / "edit" / "edit.json", tmp_path / "edit.json")
-    for kit in starters.KIT_STARTERS:
+    for kit in rooms.names():
         data = author.new_document(tmp_path / "edit.json", tmp_path / "scene.json", brand="pixel",
                                    look="escritorio-dia", rooms=[f"sala:{kit}:R1"], cast={"R1": "leon"})
         res = validate_document(data, doc_path=tmp_path / "scene.json")
