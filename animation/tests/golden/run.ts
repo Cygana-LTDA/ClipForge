@@ -288,8 +288,11 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       args: chromiumArgs({ gpuMode: 'software', beginFrame: false }),
       defaultViewport: { width: 1080, height: 1920, deviceScaleFactor: 1 },
     });
+    // A scene that throws leaves the page blank, and a blank frame has a hash like any other.
+    const failures: string[] = [];
     const openReviewPage = async (context: any) => {
       const reviewPage = await context.newPage();
+      reviewPage.on('pageerror', (error: Error) => failures.push(error.message));
       await reviewPage.goto(pathToFileURL(join(work, 'index.html')).href);
       await reviewPage.evaluate(() => (window as any).__review.ready);
       return reviewPage;
@@ -298,6 +301,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     const shoot = async (target: any, frame: number, order: string) => {
       await target.evaluate((f: number, o: string) => (window as any).__review.seek(f, o), frame, order);
       const png: Uint8Array = await target.screenshot({ type: 'png' });
+      if (failures.length > 0) throw new Error(`golden ${name}, quadro ${frame}: a página falhou: ${failures[0]}`);
       return { png, hash: createHash('sha256').update(png).digest('hex') };
     };
     const capture = async (frame: number) => {
