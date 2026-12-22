@@ -1960,8 +1960,9 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     try:
         adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
                    "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(target)])
-        frames = int(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
-                               "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(target)]).stdout.strip())
+        frames = adlib.probe_count(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                                              "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0",
+                                              str(target)]).stdout)
         if frames != ed.total_frames:
             raise RuntimeError(f"base.mp4 has {frames} frames, expected {ed.total_frames}")
         if receipt:
@@ -2541,7 +2542,7 @@ def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:
 def count_frames(path: Path) -> int:
     r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
                    "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)])
-    return int(r.stdout.strip())
+    return adlib.probe_count(r.stdout)
 
 
 def _temp_sibling(path: Path) -> Path:

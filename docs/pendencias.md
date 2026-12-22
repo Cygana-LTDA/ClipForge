@@ -257,8 +257,3 @@ Plano e sobras: `docs/melhorias-skills-contexto.md`.
    prova e relatórios.
 3. **Ícone padrão do Laravel no site da Lotus.** O `favicon` do site ainda é o do framework, e a cópia dele
    está em `artifacts/`. Trocar no site e apagar a cópia?
-
-## Fora de escopo, já conhecido
-
-- `skills/clipforge-vertical-ad/tests/test_site_tools.py::test_scroll_writes_the_video_and_the_scroll_json`
-  falha porque o ffprobe 9.0 escreve uma vírgula no fim do número de quadros.

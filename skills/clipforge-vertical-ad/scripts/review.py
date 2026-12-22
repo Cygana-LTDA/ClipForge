@@ -1324,7 +1324,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
 
     info = adlib.ffprobe_json(str(video))
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
-    frames = int(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(video)]).stdout.strip())
+    frames = adlib.probe_count(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(video)]).stdout)
     adlib.log(f"video {v['width']}x{v['height']} {v.get('r_frame_rate')} frames={frames} (expected {ed.total_frames}) primaries={v.get('color_primaries')}")
     if (v["width"], v["height"]) != (1080, 1920):
         problems.append("output is not 1080x1920")

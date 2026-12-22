@@ -175,6 +175,12 @@ def _worktree_root(start: Path) -> Path:
     raise ValueError(f"{start} is not inside a git checkout")
 
 
+def probe_count(stdout: str) -> int:
+    """The one number of an ffprobe `-of csv=p=0` answer. ffprobe 9 ends the line with a comma when the
+    stream carries side data."""
+    return int(stdout.strip().rstrip(","))
+
+
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
     if r.returncode != 0:

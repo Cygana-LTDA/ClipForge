@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+import adlib
 import plate
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -71,7 +72,13 @@ def _spec(tmp_path, page: Path, name="a", **extra) -> Path:
 def _frames(mp4: Path) -> int:
     r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v", "-show_entries",
                         "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True, check=True)
-    return int(r.stdout.strip())
+    return adlib.probe_count(r.stdout)
+
+
+def test_probe_count_reads_the_trailing_comma_of_ffprobe_9():
+    assert adlib.probe_count("96\n") == adlib.probe_count("96,\n") == 96
+    with pytest.raises(ValueError):
+        adlib.probe_count("N/A\n")
 
 
 # ------------------------------------------------------------------ map: the page measured still
