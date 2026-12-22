@@ -30,7 +30,11 @@ appliance, a printed warning) records whether it is a third-party brand (`brand`
 metres of its largest glyph (`glyph`, estimated from the texture) and where it is (`note`). The
 module forbids a legible third-party brand in the piece: scene3d.lint.text projects that glyph
 on every frame; the validator refuses a brand above registry.TEXT_MAX_GLYPH_PX and the N0 lint
-warns about other text (docs/index.html#cenario-3d-catalogo).
+warns about other text (docs/index.html#cenario-3d-catalogo). `facing` (optional) says which sides
+of the box carry the text: {local axis of the glTF the text points to: its largest glyph there}. A
+side seen from behind or at a grazing angle does not count; without `facing` the prop's rotation is
+ignored, the safe reading. The largest value is `glyph`. On a brand model the glyphs are the
+brand's: a generic word on it (an extinguisher's «소화기») is told in the note.
 
 Parts (`nodes`, models only): some glTFs carry several variants or kit pieces side by side (the
 rollershutter door with and without graffiti, a modular duct of 18 pieces 7.7 m long). `nodes`
@@ -112,7 +116,11 @@ _ASSET_REQUIRED = {"id", "kind", "title", "license", "source", "authors", "files
 _FILE_FIELDS = {"path", "role", "url", "bytes", "sha256"}
 _FILE_OPTIONAL = {"map", "archive", "manual"}
 _ARCHIVE_FIELDS = {"member", "bytes", "sha256"}
-_TEXT_FIELDS = {"brand", "glyph", "note"}
+_TEXT_REQUIRED = {"brand", "glyph", "note"}
+_TEXT_FIELDS = _TEXT_REQUIRED | {"facing"}
+# Sides of a model's box (document axes, before the prop's rotation) a text can point to.
+TEXT_AXES = {"+x": (1.0, 0.0, 0.0), "-x": (-1.0, 0.0, 0.0), "+y": (0.0, 1.0, 0.0), "-y": (0.0, -1.0, 0.0),
+             "+z": (0.0, 0.0, 1.0), "-z": (0.0, 0.0, -1.0)}
 _ATTRIBUTION_REQUIRED = {"title", "author"}
 _ATTRIBUTION_FIELDS = _ATTRIBUTION_REQUIRED | {"authorPage", "notice"}
 # Maps a material without .blend may name (builder/assets.pbr_material wires each one).
@@ -186,6 +194,8 @@ class Asset:
     text_brand: bool | None = None             # model with visible text: is it a third-party brand
     text_glyph: float | None = None            # its largest glyph, metres
     text_note: str | None = None
+    # ((axis of TEXT_AXES, largest glyph on that side), ...); None = not recorded, rotation ignored
+    text_facing: tuple[tuple[str, float], ...] | None = None
     # CC BY: the credit as the source shows it (None on CC0)
     credit_title: str | None = None
     credit_author: str | None = None
@@ -403,7 +413,7 @@ def parse_library(data, path: Path | None = None) -> Library:
                                or len(set(exclude)) != len(exclude)):
             iss.error("value.invalid", p + "/exclude", "lista não vazia de nomes de nós do glTF a tirar, sem repetição")
         text = a.get("text")
-        if "text" in a and _check_fields(text, _TEXT_FIELDS, _TEXT_FIELDS, p + "/text", iss):
+        if "text" in a and _check_fields(text, _TEXT_FIELDS, _TEXT_REQUIRED, p + "/text", iss):
             if not isinstance(text.get("brand"), bool):
                 iss.error("type.invalid", p + "/text/brand", "true quando o texto é marca de terceiros")
             g = text.get("glyph")
@@ -412,6 +422,8 @@ def parse_library(data, path: Path | None = None) -> Library:
                           f"altura da maior letra em metros, de {TEXT_GLYPH_RANGE_M[0]} a {TEXT_GLYPH_RANGE_M[1]}")
             if not isinstance(text.get("note"), str) or not text.get("note"):
                 iss.error("type.invalid", p + "/text/note", "onde fica o texto e o que diz")
+            if "facing" in text:
+                _check_text_facing(text["facing"], g, p + "/text/facing", iss)
         slots = a.get("slots")
         if "slots" in a and _check_fields(slots, _SLOTS_FIELDS, _SLOTS_FIELDS, p + "/slots", iss):
             if not _is_int(slots.get("count")) or slots["count"] < 1:
@@ -456,6 +468,8 @@ def parse_library(data, path: Path | None = None) -> Library:
                                 text_brand=text["brand"] if "text" in a else None,
                                 text_glyph=float(text["glyph"]) if "text" in a else None,
                                 text_note=text["note"] if "text" in a else None,
+                                text_facing=(tuple((k, float(text["facing"][k])) for k in TEXT_AXES if k in text["facing"])
+                                             if "text" in a and "facing" in text else None),
                                 credit_title=credit.get("title"), credit_author=credit.get("author"),
                                 credit_author_page=credit.get("authorPage"), credit_notice=credit.get("notice"),
                                 source_page=src["page"], resolution=a.get("resolution"))
@@ -484,6 +498,24 @@ def _check_shared_file(f: AssetFile, a: dict, others: list, p: str, j: int, iss:
         repeated = [n for n in a["nodes"] if n in b["nodes"]]
         if repeated and f.role == "gltf":
             iss.error("asset.node_repeated", p + "/nodes", f"{', '.join(map(str, repeated))} já está em {b.get('id')!r}")
+
+
+def _check_text_facing(facing, glyph, p: str, iss: Issues) -> None:
+    """{axis: glyph in metres}. The largest one must be `glyph`, or the same text would have two sizes."""
+    if not isinstance(facing, dict) or not facing:
+        iss.error("type.invalid", p, "objeto não vazio: {eixo: altura da maior letra daquele lado, em metros}")
+        return
+    ok = True
+    for axis, g in facing.items():
+        if axis not in TEXT_AXES:
+            iss.error("value.invalid", p + pointer(axis), f"eixo local do modelo: um de {', '.join(TEXT_AXES)}")
+            ok = False
+        elif not _is_num(g) or not TEXT_GLYPH_RANGE_M[0] <= g <= TEXT_GLYPH_RANGE_M[1]:
+            iss.error("value.invalid", p + pointer(axis),
+                      f"altura da maior letra em metros, de {TEXT_GLYPH_RANGE_M[0]} a {TEXT_GLYPH_RANGE_M[1]}")
+            ok = False
+    if ok and _is_num(glyph) and max(facing.values()) != glyph:
+        iss.error("text.facing_mismatch", p, f"a maior letra dos lados ({max(facing.values()):g}) precisa ser o glyph ({glyph:g})")
 
 
 def _check_attribution(a: dict, lic, p: str, iss: Issues) -> dict:

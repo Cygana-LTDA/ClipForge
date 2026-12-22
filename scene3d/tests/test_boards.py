@@ -1,5 +1,6 @@
 """Boards: labelled grid through FFmpeg (no fontconfig, `%` in labels), guides, before/after and
 the card test's document copy."""
+import json
 import shutil
 
 import numpy as np
@@ -46,3 +47,38 @@ def test_card_document_copy(tmp_path):
     res = validate_file(dest)
     assert res.valid, [i.line() for i in res.issues]
     assert load_json(PILOT)["rooms"][0]["cast"][0]["mode"] == "layer"     # the pilot is untouched
+
+
+# ---------------------------------------------------------------- text-chart (calibration of TEXT_MAX_GLYPH_PX)
+
+def test_text_chart_is_a_valid_room_with_the_letters_at_the_stated_height(tmp_path):
+    from scene3d.boards import textchart as T
+    from scene3d.library.catalog import load_library
+    from scene3d.lint import boxes, collision
+    from scene3d.validate.document import validate_file
+    chart = T.make_chart(tmp_path)
+    key = json.loads(chart["key"].read_text(encoding="utf-8"))
+    assert [r["row"] for r in key["rows"]] == [f"{c}{i + 1}" for c in "AB" for i in range(len(T.SIZES_PX))]
+    # measured on the drawing: round letters overshoot the capital's height a little
+    assert all(r["nominalPx"] <= r["px"] <= r["nominalPx"] * 1.08 + 0.25 for r in key["rows"]), key["rows"]
+    assert json.loads(chart["reading"].read_text(encoding="utf-8")) == {r["row"]: "" for r in key["rows"]}
+    res = validate_file(chart["document"], library=load_library(chart["library"]))
+    assert res.valid and not res.issues, [i.line() for i in res.issues]
+    # the front of the poster shows at one texture height per OVERSAMPLE: PX_PER_M holds on the frame
+    room = res.resolved.rooms[0]
+    (cam, _, _), = collision.room_cameras(res.resolved, room, {})
+    front = sorted(boxes.corners(boxes.placements(room.data, res.resolved.library)[0]), key=lambda p: -p[2])[:4]
+    vs = [cam.project(p, 1080, 1920)[1] for p in front]
+    assert abs((max(vs) - min(vs)) - T.HEIGHT_PX) < 1.0
+    assert {i for _, i in ((f, collision.frame_view(cam, [p] * 8)) for f, p in enumerate(front))} == {"in"}
+
+
+def test_text_chart_score_ignores_a_lucky_small_row():
+    from scene3d.boards import textchart as T
+    rows = [{"row": f"A{i}", "contrast": "alto", "px": px, "letters": "CDHKN"} for i, px in enumerate((24, 12, 8, 6))]
+    key = {"schema": T.CHART_SCHEMA, "version": 1, "rows": rows}
+    res = T.score(key, {"A0": "c d h k n", "A1": "CDHKZ", "A2": "CZZZZ", "A3": "CDHKN"})
+    assert [r["right"] for r in res["rows"]] == [5, 4, 1, 5] and res["readableFromPx"] == {"alto": 12}
+    assert T.score(key, {})["readableFromPx"] == {"alto": None}
+    with pytest.raises(ValueError):
+        T.score(key, {"Z9": "C"})

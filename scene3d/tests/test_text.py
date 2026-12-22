@@ -73,3 +73,66 @@ def test_placements_follow_the_builder(context):
     assert [p.id for p in pls] == ["rack", "placa"]
     assert pls[1].at == at and pls[1].rotation == rot
     assert pls[1].asset.has_text and pls[1].asset.text_brand is True
+
+
+# ---------------------------------------------------------------- text.facing
+
+def _faced(lib, facing, asset="test_brand_sign"):
+    """The fixture library with `text.facing` on one asset (without it the rotation is ignored)."""
+    import dataclasses
+    from scene3d.library.catalog import Library
+    changed = dataclasses.replace(lib.get(asset), text_facing=facing)
+    return Library(assets={**lib.assets, asset: changed}, path=lib.path)
+
+
+def _faced_px(context, facing, rotation):
+    doc = load_json(BASE)
+    _props(doc)[2]["rotation"] = rotation
+    lib = _faced(context["library"], facing) if facing else context["library"]
+    return validate_document(json.dumps(doc), doc_path=BASE, edit=context["edit"], library=lib)
+
+
+def test_a_brand_turned_away_passes_only_when_the_catalog_says_where_it_is(context):
+    front = (("+z", 0.02),)
+    assert [i.code for i in _faced_px(context, front, 0).issues if i.severity == "error"] == ["prop.brand_legible"]
+    for away in (160, 180, 90, -90):                     # from behind and edge-on: no text
+        assert _faced_px(context, front, away).valid, away
+    # the same sign without `facing`: turning it changes nothing, and the message says why
+    (error,) = [i for i in _faced_px(context, None, 180).issues if i.severity == "error"]
+    assert error.code == "prop.brand_legible" and "text.facing" in error.message
+    assert "text.facing" not in next(i.message for i in _faced_px(context, front, 0).issues if i.severity == "error")
+
+
+def test_the_side_that_looks_at_the_camera_counts(context):
+    both = (("+z", 0.02), ("-z", 0.004))
+    assert not _faced_px(context, both, 0).valid
+    assert _faced_px(context, both, 180).valid           # only the 4 mm print is seen then
+
+
+def test_side_px_shrinks_with_the_cosine(context):
+    import math
+
+    import pytest
+    from scene3d.lint.projection import Camera
+    cam = Camera((0.0, 0.5, 3.0), 0.0, 26.0)
+    lib = _faced(context["library"], (("+z", 0.02),))
+
+    def px(rotation):
+        (pl,) = text.placements({"props": [{"id": "p", "asset": "test_brand_sign", "at": [0.0, 0.0, 0.0],
+                                            "rotation": rotation}]}, lib)
+        return text.side_px(cam, pl, "+z", 0.02, 1080, 1920)
+    assert px(0) > px(30) > px(60) > 0 and px(180) is None
+    # an upper bound: never under the glyph at the side's centre times the cosine of the turn
+    for deg in (0, 30, 60):
+        assert px(deg) >= focal_px(26, 1080, 1920) * 0.02 / 3.0 * math.cos(math.radians(deg)) * 0.99
+    assert px(0) == pytest.approx(focal_px(26, 1080, 1920) * 0.02 / (3.0 - 0.15), rel=0.01)
+
+
+def test_side_corners_lie_on_the_side(context):
+    (pl,) = text.placements({"props": [{"id": "p", "asset": "test_brand_sign", "at": [1.0, 0.5, -2.0]}]},
+                            context["library"])
+    w, d, h = pl.size
+    for axis, i, value in (("+x", 0, 1.0 + w / 2), ("-x", 0, 1.0 - w / 2), ("+z", 2, -2.0 + d / 2),
+                           ("-z", 2, -2.0 - d / 2), ("+y", 1, 0.5 + h), ("-y", 1, 0.5)):
+        pts = text.side_corners(pl, axis)
+        assert len(set(pts)) == 4 and all(abs(p[i] - value) < 1e-9 for p in pts), axis

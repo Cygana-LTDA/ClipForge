@@ -3,6 +3,8 @@
                           [--video] [--no-cache] [--no-queue]
 python -m scene3d.boards card --document SCENE.json --profile N3 --out PASTA [--words ...] [--matte ...]
                           [--frames 0,40,95]
+python -m scene3d.boards text-chart --out PASTA [--render] [--no-queue]
+python -m scene3d.boards text-chart --out PASTA --read LEITURA.json
 
 Pranchas: renderiza o nível pelo comando de render (fila, cache, hashes), compõe a
 pessoa em camada por cima (aproximado, sem a cor do anúncio), desenha as guias (áreas seguras,
@@ -13,6 +15,11 @@ Veja docs/index.html#cenario-3d-pranchas.
 
 card: o teste descartável de cartão parado da F2, lado a lado com a camada, na mesma sala e com o
 mesmo recorte (PASTA/cartao-x-camada-<nível>.png).
+
+text-chart: o cartaz que calibra o limite de texto legível (TEXT_MAX_GLYPH_PX): linhas de letras de
+4 a 24 px, em dois contrastes, numa sala própria. Grava a sala, o gabarito.json e o leitura.json
+vazio; --render faz o quadro N4 pela fila; --read compara uma leitura com o gabarito e diz a partir
+de que altura cada contraste foi lido.
 
 Saída: 0 ok; 1 falha de render; 2 entrada inválida.
 """
@@ -30,8 +37,45 @@ def _ints(text: str) -> list[int]:
     return [int(x) for x in text.split(",") if x.strip()]
 
 
+def text_chart(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="python -m scene3d.boards text-chart", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", type=Path, required=True, help="pasta do cartaz, fora do Git")
+    ap.add_argument("--render", action="store_true", help="renderiza o quadro N4 (Blender, pela fila da máquina)")
+    ap.add_argument("--no-queue", action="store_true", help="com --render, sem esperar a fila")
+    ap.add_argument("--read", type=Path, metavar="LEITURA.json",
+                    help="compara a leitura ({linha: letras}) com o gabarito.json da pasta e não gera nada")
+    a = ap.parse_args(argv)
+    from scene3d.render.pipeline import RenderError
+
+    from . import textchart
+    try:
+        if a.read:
+            key, reading = (json.loads(p.read_text(encoding="utf-8")) for p in (a.out / "gabarito.json", a.read))
+            res = textchart.score(key, reading)
+            for r in res["rows"]:
+                print(f"{r['row']:>4} contraste {r['contrast']}: {r['px']:g} px, {r['right']} de {r['of']}")
+            for contrast, px in res["readableFromPx"].items():
+                print(f"contraste {contrast}: " + ("nenhuma linha lida" if px is None else f"lido a partir de {px:g} px"))
+            print(f"limite em uso (TEXT_MAX_GLYPH_PX): {key['limitPx']:g} px")
+            return 0
+        chart = textchart.make_chart(a.out)
+        print(f"sala: {chart['document']}\ngabarito: {chart['key']}\nleitura em branco: {chart['reading']}")
+        if a.render:
+            print(f"quadro: {textchart.render_chart(chart, a.out, queue=not a.no_queue)}")
+    except (OSError, ValueError) as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 2
+    except RenderError as e:
+        print(f"erro {e.code}: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["text-chart"]:
+        return text_chart(argv[1:])
     card = argv[:1] == ["card"]
     if card:
         argv = argv[1:]

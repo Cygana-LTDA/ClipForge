@@ -139,3 +139,36 @@ def test_the_crossing_says_whether_the_cut_is_in_the_frame(context):
     assert "aparece no quadro" in detail()
     desk["at"] = [-1.3, 0.0, -0.4]              # the side wall near the camera is outside a 26 mm frame
     assert "fora do quadro" in detail()
+
+
+def test_out_of_frame_is_not_the_same_as_cut_by_the_edge():
+    from scene3d.lint import collision as C
+    from scene3d.lint.boxes import corners
+    from scene3d.lint.projection import Camera
+    cam = Camera((0.0, 1.35, 1.0), 0.0, 26.0)          # 2 m to z = -1: the frame shows x within 0.82 m
+    def view(at, size=(0.4, 0.02, 0.4), margin=0.0):
+        return C.frame_view(cam, corners(_box(at, size)), margin)
+    assert view((0.0, 1.0, -1.0)) == "in"
+    assert view((0.8, 1.0, -1.0)) == view((-0.8, 1.0, -1.0)) == "cut"
+    assert view((1.2, 1.0, -1.0)) == "right" and view((-1.2, 1.0, -1.0)) == "left"
+    assert view((0.0, 3.2, -1.0)) == "above" and view((0.0, -1.0, -1.0)) == "below"
+    assert view((0.0, 1.0, 2.0)) == "behind"
+    # 1 cm of the box is in the frame (about 7 px): out for the margin of the warning
+    assert view((1.01, 1.0, -1.0)) == "cut" and view((1.01, 1.0, -1.0), margin=C.OUT_MARGIN_PX) == "right"
+    # a long box beside the lens enters the frame far away; its near corners are behind the camera
+    assert view((1.0, 1.0, -1.0), (0.4, 6.0, 0.4)) == "cut"
+    # a wall-sized box covers the whole frame with every corner outside it
+    assert view((0.0, -3.0, -1.0), (9.0, 0.02, 9.0)) == "cut"
+
+
+def test_what_hangs_on_a_prop_out_of_frame_is_not_repeated(context):
+    doc = load_json(FIXTURES / "documents" / "valid" / "box-warnings.json")
+    props = doc["rooms"][0]["props"]
+    rack = next(p for p in props if p.get("id") == "rack")
+    rack["at"] = [1.0, 0.0, 0.0]
+    doc["camera"]["distance"] = -1.0                   # the camera inside the room, past the rack
+    res = validate_document(doc, edit=context["edit"], library=context["library"])
+    out = [i.path for i in res.issues if i.code == "prop.out_of_frame"]
+    assert f"/rooms/0/props/{props.index(rack)}" in out
+    child = next(j for j, p in enumerate(props) if p.get("parent") == "rack")
+    assert f"/rooms/0/props/{child}" not in out

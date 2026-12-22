@@ -205,6 +205,15 @@
         0.402,
         0.503
       ],
+      "text": {
+        "brand": false,
+        "glyph": 0.025,
+        "note": "«PowerHaven» (marca fictícia da própria Poly Haven) atrás e, menor, no disjuntor da frente; «C20», «WARNING» e «DANGER» na frente; o raio na porta é símbolo",
+        "facing": {
+          "+z": 0.009,
+          "-z": 0.025
+        }
+      },
       "budget": {
         "texture2k": 3.0,
         "triangles": 21272
@@ -1212,7 +1221,11 @@
       "text": {
         "brand": false,
         "glyph": 0.015,
-        "note": "avisos «Keep Out of Reach of Children» e «no sharp instruments to open» e símbolos de transporte numa lateral"
+        "note": "avisos «Keep Out of Reach of Children» e «no sharp instruments to open» no fundo, «Recommended storage below 30 °C» e símbolos de transporte numa lateral",
+        "facing": {
+          "-x": 0.008,
+          "-y": 0.015
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -1303,7 +1316,11 @@
       "text": {
         "brand": true,
         "glyph": 0.02,
-        "note": "marca «TITCH BANKS» na frente e na gaveta, «TITCH CO.» na lateral, adesivos «I ♥ LAS VEGAS», «TORONTO» e «QUEBEC», teclas numeradas"
+        "note": "marca «TITCH BANKS» na frente (painel e gaveta) e atrás, «TITCH CO.» embaixo na frente, adesivos «I ♥ LAS VEGAS», «TORONTO» e «QUEBEC», teclas numeradas",
+        "facing": {
+          "+z": 0.02,
+          "-z": 0.016
+        }
       },
       "budget": {
         "texture2k": 1.5,
@@ -1569,7 +1586,10 @@
       "text": {
         "brand": true,
         "glyph": 0.02,
-        "note": "marca «ARIMA» no painel e números dos botões"
+        "note": "marca «ARIMA» no painel e números dos botões",
+        "facing": {
+          "+z": 0.02
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -1639,7 +1659,10 @@
       "text": {
         "brand": true,
         "glyph": 0.012,
-        "note": "marca «HOTRESCUE», «FIRE», «ALARM» e «PULL DOWN» na frente"
+        "note": "marca «HOTRESCUE», «FIRE», «ALARM» e «PULL DOWN» na frente",
+        "facing": {
+          "+z": 0.012
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -2139,7 +2162,11 @@
       "text": {
         "brand": true,
         "glyph": 0.025,
-        "note": "«소화기» (extintor) na base e rótulo com a marca «FIREY 3.3kg» no cilindro"
+        "note": "«소화기» (extintor) na base e rótulo com a marca «FIREY 3.3kg» no cilindro",
+        "facing": {
+          "+z": 0.025,
+          "-x": 0.012
+        }
       },
       "budget": {
         "texture2k": 2.25,
@@ -3298,7 +3325,10 @@
       "text": {
         "brand": true,
         "glyph": 0.07,
-        "note": "logotipo (emblema de animal) impresso no corpo e números de molde"
+        "note": "logotipo (emblema de animal) impresso no corpo e números de molde",
+        "facing": {
+          "+z": 0.07
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -4091,7 +4121,10 @@
       "text": {
         "brand": false,
         "glyph": 0.004,
-        "note": "«Haven Penworks» (marca fictícia da própria Poly Haven) nas canetas, lápis e borracha"
+        "note": "«Haven Penworks» (marca fictícia da própria Poly Haven) nas canetas, lápis e borracha",
+        "facing": {
+          "+z": 0.004
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -4574,7 +4607,11 @@
       "text": {
         "brand": true,
         "glyph": 0.02,
-        "note": "«A&V Microwave Oven» no painel frontal, etiquetas «DANGER» e «IMPORTANT» e escalas do painel"
+        "note": "«A&V Microwave Oven» no painel frontal, etiquetas «DANGER» e «IMPORTANT» e escalas do painel",
+        "facing": {
+          "+z": 0.02,
+          "-z": 0.008
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -4650,8 +4687,11 @@
       ],
       "text": {
         "brand": true,
-        "glyph": 0.012,
-        "note": "marca «URBAN quartz» no mostrador, além dos números do relógio"
+        "glyph": 0.015,
+        "note": "marca «URBAN quartz» no mostrador, além dos números do relógio",
+        "facing": {
+          "+z": 0.015
+        }
       },
       "budget": {
         "texture2k": 1.0,
@@ -4720,8 +4760,12 @@
       ],
       "text": {
         "brand": false,
-        "glyph": 0.035,
-        "note": "«CAUTION» e «WET FLOOR» com pictograma nas duas faces (aviso genérico, sem marca)"
+        "glyph": 0.04,
+        "note": "«CAUTION» e «WET FLOOR» com pictograma nas duas faces (aviso genérico, sem marca)",
+        "facing": {
+          "+z": 0.04,
+          "-z": 0.04
+        }
       },
       "budget": {
         "texture2k": 0.75,
@@ -5464,7 +5508,10 @@
       "text": {
         "brand": false,
         "glyph": 0.27,
-        "note": "palavra «SERVICE» em letras de alumínio de ~27 cm na frente fechada (−z do glTF), perto da ponta; não é marca"
+        "note": "palavra «SERVICE» em letras de alumínio de ~27 cm na frente fechada (−z do glTF), perto da ponta; não é marca",
+        "facing": {
+          "-z": 0.27
+        }
       },
       "budget": {
         "texture2k": 1.0625,

@@ -383,7 +383,8 @@ def _check_brand_text(iss: Issues, scene: ResolvedScene) -> bool:
         iss.error("prop.brand_legible", pointer("rooms", run.room_index, "props", run.prop_index),
                   f"{run.prop!r} ({run.asset}) tem marca de terceiros e a maior letra chega a {run.px:.2f} px "
                   f"nos quadros {run.first}-{run.last} da cena (limite {R.TEXT_MAX_GLYPH_PX:g} px): afaste o "
-                  "objeto da câmera, gire o lado do texto para longe ou tire-o da sala")
+                  "objeto da câmera, gire o lado do texto para longe ou tire-o da sala"
+                  + ("" if run.faced else f"; {text.ROTATION_IGNORED}"))
     return ok
 
 

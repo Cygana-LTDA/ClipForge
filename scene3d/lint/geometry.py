@@ -322,7 +322,8 @@ def _lint_text(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
     for run in runs:
         if not run.brand:
             report.findings.append(Finding("prop.text_legible", run.room, run.take, run.prop, run.first, run.last,
-                                           int(round(run.px)), f"{run.asset}: maior letra até {run.px:.2f} px"))
+                                           int(round(run.px)), f"{run.asset}: maior letra até {run.px:.2f} px"
+                                           + ("" if run.faced else f"; {text.ROTATION_IGNORED}")))
     report.checks.append(("texto impresso nos objetos do catálogo", "aviso" if runs else "ok",
                           f"{texted} objeto(s) com texto; maior letra até {R.TEXT_MAX_GLYPH_PX:g} px "
                           "(marca de terceiros acima disso é erro do validador)"))
@@ -335,10 +336,13 @@ def _lint_boxes(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
         if not room.data.get("props"):
             continue
         found = collision.room_findings(scene, room, paths)
+        views = collision.room_views(room.data, scene.library, collision.room_cameras(scene, room, paths))
+        cut = [pid for pid, (view, _) in views.items() if view == "cut"]
         for f in found:
             report.findings.append(Finding(f.code, room.id, room.take, f.prop, f.first, f.last, detail=f.detail))
         report.checks.append((f"sala {room.id}: caixas dos objetos", "aviso" if found else "ok",
-                              f"{len(room.data['props'])} objeto(s) contra as paredes, entre si e com a pessoa"))
+                              f"{len(room.data['props'])} objeto(s) contra as paredes, entre si, com a pessoa e com o quadro"
+                              + (f"; cortados pela borda: {', '.join(cut)}" if cut else "")))
 
 
 def _lint_flash(scene: ResolvedScene, words: dict | None, report: LintReport) -> None:

@@ -8,7 +8,10 @@ The validator checks the point a prop stands on; here its whole box (boxes.py) i
 - prop.overlap: two boxes go into each other;
 - prop.person_overlap: a box stands where the person does (a cylinder on the floor mark);
 - prop.hides_person: a box is between the camera and the person's head. In layer mode the ad
-  composes the person over the room, so she would show in front of an object that is nearer.
+  composes the person over the room, so she would show in front of an object that is nearer;
+- prop.out_of_frame: the box is in no frame of the take, so nobody sees the prop (its shadow and what
+  it reflects may still show). A box only cut by the edge is no warning: frame_view tells the two
+  apart, and the N0 lists the cut ones. What hangs on a prop that is out (`parent`) is not repeated.
 
 Everything here is a warning and never an error: a box is not the object (the space under a table
 belongs to its box), and a prop may cross a wall on purpose, outside the frame. What is
@@ -46,6 +49,8 @@ OVERLAP_TOLERANCE_M = 0.02
 FLAT_M = 0.06
 # Half the shoulder width of a standing adult, about: closer than this a prop touches the person.
 PERSON_RADIUS_M = 0.20
+# A box must enter the 1080x1920 frame by more than this to be in it: a sliver at the edge shows nothing.
+OUT_MARGIN_PX = 20.0
 # The head of the planning figure (geometry.py: 13% of the height, 0.095 of it wide).
 HEAD_FROM = 0.87
 HEAD_HALF_WIDTH = 0.0475
@@ -54,6 +59,7 @@ MESSAGES = {
     "prop.box_out_of_room": "a caixa do objeto atravessa a sala",
     "prop.overlap": "a caixa do objeto cruza a de outro",
     "prop.person_overlap": "o objeto ocupa o lugar da pessoa",
+    "prop.out_of_frame": "o objeto não aparece em nenhum quadro do take",
     "prop.hides_person": ("o objeto fica entre a câmera e a cabeça da pessoa, e em camada ela sai na frente dele"),
 }
 _EDGES = [(i, j) for i in range(8) for j in range(i + 1, 8) if bin(i ^ j).count("1") == 1]
@@ -179,6 +185,45 @@ def in_frame(cam, pts, margin: float = 0.0) -> bool:
     return max(us) > margin and min(us) < w - margin and max(vs) > margin and min(vs) < h - margin
 
 
+def frame_view(cam, pts, margin: float = 0.0) -> str:
+    """How the box with these 8 corners (boxes.corners) shows in one frame: "in" (whole), "cut" (by an
+    edge of the frame) or the side it is out by: "left", "right", "above", "below", "behind" (the lens).
+
+    A box that crosses the lens plane is clipped there before it is projected: with its near corners
+    just dropped, a wide box beside the camera would look smaller than it is and pass for out."""
+    w, h = R.FRAME["width"], R.FRAME["height"]
+    deps = [cam.project(p, w, h)[2] for p in pts]
+    near = NEAR_M * 1.01                       # strictly in front, so project() gives a pixel
+    front = [p for p, d in zip(pts, deps) if d >= near]
+    if not front:
+        return "behind"
+    whole = len(front) == len(pts)
+    for i, j in _EDGES:
+        if (deps[i] >= near) != (deps[j] >= near):
+            s = (near - deps[i]) / (deps[j] - deps[i])
+            front.append(tuple(pts[i][k] + s * (pts[j][k] - pts[i][k]) for k in range(3)))
+    uv = [cam.project(p, w, h) for p in front]
+    us, vs = [u for u, _, _ in uv], [v for _, v, _ in uv]
+    for side, out in (("left", max(us) <= margin), ("right", min(us) >= w - margin),
+                      ("above", max(vs) <= margin), ("below", min(vs) >= h - margin)):
+        if out:
+            return side
+    return "in" if whole and min(us) >= 0 and max(us) <= w and min(vs) >= 0 and max(vs) <= h else "cut"
+
+
+_SIDES = {"left": "à esquerda", "right": "à direita", "above": "acima", "below": "abaixo", "behind": "atrás da câmera"}
+
+
+def room_views(room_data: dict, library, cams) -> dict[str, tuple[str, set]]:
+    """{prop id: (best view over the take, sides it was out by)}: "in" when it shows whole in some frame,
+    "cut" when it only shows cut by an edge, "out" when no frame shows it."""
+    out = {}
+    for pl in boxes.placements(room_data, library):
+        seen = {frame_view(cam, boxes.corners(pl), OUT_MARGIN_PX) for cam, _, _ in cams}
+        out[pl.id] = ("in" if "in" in seen else "cut" if "cut" in seen else "out", seen - {"in", "cut"})
+    return out
+
+
 def room_cameras(scene, room, paths: dict) -> list:
     """One camera per distinct view of the room, with the static camera only once: [(camera, first
     frame in the room, last frame in the room)]."""
@@ -203,12 +248,16 @@ def room_findings(scene, room, paths: dict | None = None) -> list[BoxFinding]:
     by_id = {pl.id: pl for pl in pls}
     cams = room_cameras(scene, room, paths)
     start, end = room.start_frame, room.end_frame - 1
+    views = room_views(room.data, scene.library, cams)
     out = []
 
     def add(code, pl, detail, first=start, last=end, **kw):
         out.append(BoxFinding(code, room.index, pl.index, pl.id, detail, first, last, **kw))
 
     for i, pl in enumerate(pls):
+        view, sides = views[pl.id]
+        if view == "out" and (pl.parent is None or views[pl.parent][0] != "out"):
+            add("prop.out_of_frame", pl, "fica " + " e ".join(_SIDES[s] for s in _SIDES if s in sides), in_frame=False)
         for wall, depth, cut in wall_crossings(pl, size):
             seen = [(a, b) for cam, a, b in cams if in_frame(cam, cut)]
             first, last = (start + seen[0][0], start + seen[-1][1]) if seen else (start, end)

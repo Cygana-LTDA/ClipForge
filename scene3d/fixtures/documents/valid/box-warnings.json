@@ -107,6 +107,16 @@
       0.0,
       -1.5
      ]
+    },
+    {
+     "id": "fora",
+     "asset": "test_monitor_ccby",
+     "at": [
+      1.4,
+      0.8,
+      -0.3
+     ],
+     "rotation": 90
     }
    ],
    "lights": [

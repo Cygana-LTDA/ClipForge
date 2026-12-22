@@ -22,6 +22,11 @@
    "warning",
    "prop.hides_person",
    "/rooms/0/props/5"
+  ],
+  [
+   "warning",
+   "prop.out_of_frame",
+   "/rooms/0/props/8"
   ]
  ],
  "resolved": {
@@ -47,7 +52,7 @@
     ],
     "budget": {
      "texture2k": 8.5,
-     "triangles": 165500
+     "triangles": 173500
     }
    }
   ]
@@ -65,6 +70,14 @@
    "prop.hides_person",
    "rack",
    "tela",
+   0,
+   95,
+   ""
+  ],
+  [
+   "prop.out_of_frame",
+   "rack",
+   "fora",
    0,
    95,
    ""

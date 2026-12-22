@@ -26,7 +26,7 @@ AMBIENTCG = {"carpet016", "metal027", "officeceiling001", "paintedplaster017"}
 # Models with a printed third-party brand (the validator refuses it legible) and with other text.
 BRANDS = {"cashregister_01", "vintage_microwave", "fire_alarm", "electric_stove", "plastic_container",
           "wall_clock", "korean_fire_extinguisher_01"}
-OTHER_TEXT = {"cardboard_box_01", "stationery_supplies", "wetfloorsign_01", "serivce_counter"}
+OTHER_TEXT = {"power_box_01", "cardboard_box_01", "stationery_supplies", "wetfloorsign_01", "serivce_counter"}
 # The 12 counters the user chose on 19/12/2026: 11 CC BY 4.0 from Sketchfab (put in place by hand,
 # docs/pendencias.md item 16) and one CC0 from Poly Haven. Author's Sketchfab user in parentheses.
 COUNTERS_CC_BY = {
@@ -87,6 +87,8 @@ def test_repository_catalog():
         assert len(geo) == 1 and "/Models/gltf/8k/" in geo[0].url
     assert {a for a in lib.assets if lib.get(a).has_text and lib.get(a).text_brand} == BRANDS
     assert {a for a in lib.assets if lib.get(a).has_text and not lib.get(a).text_brand} == OTHER_TEXT
+    # every catalog text says where it points: without it the rotation of the prop would be ignored
+    assert not [a for a in BRANDS | OTHER_TEXT if not lib.get(a).text_facing]
     # the graffiti variant of the door is third-party text: only the plain door enters
     assert lib.get("rollershutter_door").nodes == ("rollershutter_door",)
 
@@ -115,6 +117,11 @@ def _raw():
     # visible text and parts are model fields; text needs brand, glyph and note
     (lambda d: _asset(d, "cashregister_01")["text"].update(glyph=0.0), "value.invalid", "/text/glyph"),
     (lambda d: _asset(d, "cashregister_01")["text"].pop("brand"), "field.required", "/text/brand"),
+    # facing: known axes, and its largest glyph is the text's glyph
+    (lambda d: _asset(d, "wall_clock")["text"].update(facing={"z": 0.015}), "value.invalid", "/text/facing/z"),
+    (lambda d: _asset(d, "wall_clock")["text"].update(facing={"+z": 0}), "value.invalid", "/text/facing/+z"),
+    (lambda d: _asset(d, "wall_clock")["text"].update(facing={}), "type.invalid", "/text/facing"),
+    (lambda d: _asset(d, "wall_clock")["text"].update(facing={"+z": 0.01}), "text.facing_mismatch", "/text/facing"),
     (lambda d: _asset(d, "carpet016").update(text={"brand": True, "glyph": 0.02, "note": "x"}), "field.unknown", "/text"),
     (lambda d: _asset(d, "rollershutter_door").update(nodes=[]), "value.invalid", "/nodes"),
     # a material is its .blend or its maps, never both; maps need color and do not repeat

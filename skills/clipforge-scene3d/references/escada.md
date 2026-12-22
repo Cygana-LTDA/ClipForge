@@ -35,8 +35,9 @@ Em cada nível, antes de mostrar:
      **todos** os quadros (pela projeção no N0 e depois pelo alfa da pessoa,
      nunca por cor de pele: madeira e luz âmbar passam por pele no 3D);
    - caixas dos objetos (`prop.box_out_of_room`, `prop.overlap`, `prop.person_overlap`,
-     `prop.hides_person`; `docs/index.html#cenario-3d-caixas`): são avisos, porque a caixa
-     não é o objeto. Conserte com `prop move`, ou diga por que fica;
+     `prop.hides_person`, `prop.out_of_frame`; `docs/index.html#cenario-3d-caixas`): são avisos,
+     porque a caixa não é o objeto. Conserte com `prop move`, ou diga por que fica;
+   - texto impresso dos modelos (`prop.text_legible`): gire o lado do texto ou afaste o objeto;
    - contraste da legenda, exposição, histograma, quadro preto, regra de flash
      e trecho parado;
    - borda do recorte medida no `pha.mp4` em resolução cheia;

@@ -126,10 +126,12 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
 
 
 # Catalog fields (catalog.Asset) that change no pixel: identity, provenance, credit, prose and the
-# budget. `files` is here because their SHA-256s are in the hash on their own (`assets`).
+# budget. `files` is here because their SHA-256s are in the hash on their own (`assets`). `text_facing`
+# only tells the legibility rule which side of the box the text is on, and that rule runs again on the
+# catalog at every validation, frames in cache or not; brand and glyph stay in the hash as they were.
 ASSET_FIELDS_NOT_DRAWN = frozenset({"id", "kind", "title", "license_id", "license_url", "authors", "files",
-                                    "texture_2k", "triangles", "text_note", "credit_title", "credit_author",
-                                    "credit_author_page", "credit_notice", "source_page", "resolution"})
+                                    "texture_2k", "triangles", "text_note", "text_facing", "credit_title",
+                                    "credit_author", "credit_author_page", "credit_notice", "source_page", "resolution"})
 
 
 def _asset_draw(asset) -> dict:

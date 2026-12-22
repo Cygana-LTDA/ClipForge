@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 (2026-12-21)
+
+- Texto impresso dos modelos por lado (`text.facing` no catálogo): girar o objeto passa a contar para
+  `prop.brand_legible` e `prop.text_legible`. Um documento antigo pode ganhar ou perder o aviso
+  (`docs/index.html#cenario-3d-catalogo`).
+- Aviso `prop.out_of_frame`: objeto que não aparece em nenhum quadro do take
+  (`docs/index.html#cenario-3d-caixas`).
+- `scene3d.boards text-chart`: o cartaz que mede o limite de texto legível
+  (`docs/index.html#cenario-3d-calibracao-texto`).
+
 ## 1.2.1 (2026-12-21)
 
 - `scene3d.library inspect`: frente, fundo, vista de cima, alturas das superfícies e peças de um
