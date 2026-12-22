@@ -118,6 +118,14 @@ test('reception: the place of the person is the one of the identity, behind the 
   assert.deepEqual([0, CUES.gather, FRAMES].map((frame) => personReach(frame, CUES, layout).amount), [0, 1, 0]);
 });
 
+test('reception: with a person no balloon crosses them', () => {
+  for (const cues of [CUES, four]) {
+    for (let frame = 0; frame < FRAMES; frame += 1) {
+      for (const body of bodiesAt(frame, true, cues, 150).filter(isBalloon)) assert.ok(spread(body, viewOf('front', true)).right <= 480, `quadro ${frame}, ${body.id}`);
+    }
+  }
+});
+
 test('reception: the sign does not enter the wall while it turns', () => {
   for (let frame = CUES.open - 8; frame < CUES.open + 30; frame += 1) {
     const plate = bodiesAt(frame).find(({ id }) => id === 'placa')!;

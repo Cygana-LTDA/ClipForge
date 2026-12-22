@@ -44,6 +44,8 @@ export interface Layout {
   /** Size of the balloons of the conversations, and widest one before that. */
   size: (count: number) => number;
   widest: number;
+  /** One side, then the other. With a person all come from the left: from the right they would cross the face. */
+  bothSides: boolean;
 }
 
 /** They lean back, so a lower one is behind the one over it: this keeps the thickness of a balloon between two of them. */
@@ -59,6 +61,7 @@ const ALONE: Layout = {
   talk: [[-226, lane(0), 84], [62, lane(0), -28]],
   size: () => 1,
   widest: 300,
+  bothSides: true,
 };
 const TOGETHER: Layout = {
   bell: [-212, 318, COUNTER.low],
@@ -69,6 +72,7 @@ const TOGETHER: Layout = {
   talk: [[-278, lane(0), 98], [-264, lane(0), -50]],
   size: (count) => (count > 3 ? 0.64 : 0.82),
   widest: 314,
+  bothSides: false,
 };
 export const layoutOf = (person: boolean): Layout => (person ? TOGETHER : ALONE);
 
@@ -141,7 +145,7 @@ export function receptionBodies(move: Move, { frame, cues, layout, labels, color
     const leave = there[i] - TRAVEL.go;
     if (frame < start || frame >= there[i]) return [];
     const t = progress(frame, leave, TRAVEL.go) ** 1.7;
-    const from = coming(move, Math.min(frame, leave), start, spots[i], right);
+    const from = coming(move, Math.min(frame, leave), start, spots[i], right && layout.bothSides);
     const label = labels.channels[i];
     return [balloon({ id: `conversa ${i + 1}`, at: t === 0 ? from : going(from, above, t, right), w: widthOf(label), scale: size * (1 - 0.86 * t), right, color: looks[i], ink: INK, frame, ...(frame >= at && frame <= leave ? { text: label } : {}) })];
   });
@@ -149,7 +153,7 @@ export function receptionBodies(move: Move, { frame, cues, layout, labels, color
   const talk = ([[labels.hello, cues.reply, WHITE], [labels.answer, cues.reply + APART, accent]] as const).flatMap(([label, at, color], i): Body[] => {
     const start = at - TRAVEL.come;
     if (frame < start) return [];
-    return [balloon({ id: i === 0 ? 'cliente' : 'equipe', at: coming(move, frame, start, layout.talk[i], i === 1), w: widthOf(label), scale: 1, right: i === 1, color, ink: INK, frame, ...(frame >= at ? { text: label } : {}) })];
+    return [balloon({ id: i === 0 ? 'cliente' : 'equipe', at: coming(move, frame, start, layout.talk[i], i === 1 && layout.bothSides), w: widthOf(label), scale: 1, right: i === 1, color, ink: INK, frame, ...(frame >= at ? { text: label } : {}) })];
   });
 
   const last = Math.max(-Infinity, ...there.filter((at) => at <= frame));
