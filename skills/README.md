@@ -40,8 +40,9 @@ Base: a orientação da Anthropic para Skills
    reference.
 9. **Nada de casos datados ou histórico no `SKILL.md`** («na peça X de 07/12…»): a regra
    fica, o caso vai para o `CHANGELOG.md` ou para a reference de armadilhas da Skill.
-10. **Versão e `CHANGELOG.md` em toda mudança**: `metadata.version` no frontmatter (patch
-    para texto, minor para fluxo novo) e uma entrada no `CHANGELOG.md` ao lado. Se a Skill
+10. ✔ **Versão e `CHANGELOG.md` em toda mudança**: `metadata.version` no frontmatter (patch
+    para texto, minor para fluxo novo) e uma entrada no `CHANGELOG.md` ao lado. O verificador
+    exige que a primeira entrada com versão seja a do frontmatter. Se a Skill
     grava `skillVersion` numa proveniência, o texto acompanha a versão.
 11. ✔ **Toda Skill entra na tabela de roteamento do `AGENTS.md`** («Skill routing»), e o
     `name` do frontmatter é o nome da pasta.

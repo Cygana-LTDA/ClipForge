@@ -33,7 +33,7 @@ REFERENCE_SUMMARY_FROM_LINES = 100
 SUMMARY_WINDOW_LINES = 30
 
 # Per-Skill exceptions: {"<skill>": {"<rule>": "<reason>"}}. Rules: skill-size,
-# description, whole-index, summary, reference-size:<file.md>. Keep it empty unless a Skill has a
+# description, whole-index, summary, version, reference-size:<file.md>. Keep it empty unless a Skill has a
 # real reason.
 EXCEPTIONS: dict[str, dict[str, str]] = {}
 
@@ -55,6 +55,11 @@ COMMENT_LEAD_RE = re.compile(r"^\s*(?:///|//|/\*+|\*|#|::)?\s*")
 # History and plans name files as they were or will be, not as they are; the checker's own tests
 # are full of made-up citations.
 CITATION_EXEMPT = re.compile(r"(^|/)CHANGELOG\.md$|^docs/(melhorias-[^/]*|pendencias)\.md$|^scripts/tests/test_check_skills\.py$")
+# metadata.version of the frontmatter, and the newest entry of the CHANGELOG: the first heading or
+# top-level bold bullet that starts with a version ("## 1.2.0", "- **1.2.0 (date).**"); "Unreleased"
+# headings and undated notes are not versions.
+SKILL_VERSION_RE = re.compile(r"^metadata:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+version:[ \t]*[\"']?([0-9][^\s\"']*)", re.M)
+CHANGELOG_VERSION_RE = re.compile(r"^(?:#{2,6}[ \t]+|[-*][ \t]+\*\*)\[?v?(\d+\.\d+\.\d+)", re.M)
 SUMMARY_RE = re.compile(r"^\s*(#+\s*)?(\*\*)?(Conteúdo|Sumário|Contents)\b", re.I)
 FENCE_RE = re.compile(r"^\s*```")
 
@@ -214,6 +219,7 @@ class Checker:
             self.problem(md, None, "description", f"description com {len(desc)} caracteres (limite {DESCRIPTION_MAX_CHARS}): diga o que faz e quando usar, sem listar o conteúdo")
         if fm.get("name") != skill:
             self.problem(md, None, "name", f"name do frontmatter ({fm.get('name')!r}) difere da pasta")
+        self.check_version(d, text)
         if skill not in routed:
             self.problem(md, None, "routing", "Skill fora da tabela de roteamento do AGENTS.md")
         docs = [md] + sorted((d / "references").glob("*.md")) if (d / "references").is_dir() else [md]
@@ -228,6 +234,23 @@ class Checker:
             if len(ref_lines) > REFERENCE_SUMMARY_FROM_LINES and not self.excepted(skill, "summary"):
                 if not any(SUMMARY_RE.match(l) for l in ref_lines[:SUMMARY_WINDOW_LINES]):
                     self.problem(ref, None, "summary", f"reference com {len(ref_lines)} linhas sem sumário («Conteúdo:») nas primeiras {SUMMARY_WINDOW_LINES} linhas")
+
+    def check_version(self, d: Path, text: str) -> None:
+        """Rule 10: a Skill has a version and a CHANGELOG, and they say the same number."""
+        if self.excepted(d.name, "version"):
+            return
+        declared = SKILL_VERSION_RE.search(text)
+        changelog = d / "CHANGELOG.md"
+        if declared is None:
+            self.problem(d / "SKILL.md", None, "version", "frontmatter sem metadata.version")
+        if not changelog.is_file():
+            self.problem(d / "SKILL.md", None, "version", "Skill sem CHANGELOG.md")
+            return
+        newest = CHANGELOG_VERSION_RE.search(changelog.read_text(encoding="utf-8"))
+        if newest is None:
+            self.problem(changelog, None, "version", "CHANGELOG sem entrada com versão (## x.y.z ou - **x.y.z …**)")
+        elif declared is not None and newest.group(1) != declared.group(1):
+            self.problem(changelog, None, "version", f"a primeira entrada é a {newest.group(1)}, o SKILL.md diz {declared.group(1)}: suba os dois juntos")
 
     def routed_skills(self) -> set[str]:
         agents = self.repo / "AGENTS.md"

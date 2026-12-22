@@ -1,6 +1,8 @@
 ---
 name: clipforge-candidate-importer
 description: Import a completed ClipForge candidate-import v2 JSON into the matching local ClipForge project through its API. Use when the user asks to add, apply, or import GPT-selected clip candidates into ClipForge; do not select moments, edit candidate JSON, promote candidates, create clips, or automate the browser.
+metadata:
+  version: "1.0.0"
 ---
 
 # ClipForge candidate importer

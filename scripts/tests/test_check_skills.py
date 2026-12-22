@@ -33,6 +33,7 @@ def make_repo(tmp_path: Path, skill: str = SKILL, reference: str = REFERENCE, ag
     refs.mkdir(parents=True)
     (refs.parent / "SKILL.md").write_text(skill, encoding="utf-8")
     (refs / "guide.md").write_text(reference, encoding="utf-8")
+    (refs.parent / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n- **1.0.0 (2026-01-01).** First.\n", encoding="utf-8")
     return tmp_path
 
 
@@ -163,6 +164,7 @@ def test_a_list_of_paths_is_not_read_as_a_title(tmp_path):
 def test_history_keeps_the_names_of_its_time(tmp_path):
     repo = make_code(make_repo(tmp_path), "skills/clipforge-demo/CHANGELOG.md",
                      "## 1.0.0\n\nMoved skills/clipforge-demo/scripts/old.py.\n")
+    assert "scripts/old.py" in (repo / "skills" / "clipforge-demo" / "CHANGELOG.md").read_text(encoding="utf-8")
     assert rules(repo) == []
 
 
@@ -179,3 +181,28 @@ def test_oversized_reference_fails_unless_excepted(tmp_path, monkeypatch):
 def test_oversized_agents_file_fails(tmp_path):
     agents = AGENTS + "line\n" * check_skills.AGENTS_MAX_LINES
     assert rules(make_repo(tmp_path, agents=agents)) == ["agents-size"]
+
+
+# --- version and CHANGELOG (rule 10) -----------------------------------------------------------
+
+@pytest.mark.parametrize("changelog", [
+    "## 1.0.0\n\n- First.\n",
+    "## [1.0.0] - 2026-01-01\n",
+    "- **1.0.0 (2026-01-01).** First.\n\n## 0.9.0\n",
+    "## Unreleased\n\n- **A note without a version.**\n\n- **1.0.0 — first.**\n",
+])
+def test_the_newest_changelog_entry_is_the_version(tmp_path, changelog):
+    repo = make_code(make_repo(tmp_path), "skills/clipforge-demo/CHANGELOG.md", "# Changelog\n\n" + changelog)
+    assert rules(repo) == []
+
+
+def test_version_and_changelog_out_of_step_fail(tmp_path):
+    repo = make_code(make_repo(tmp_path), "skills/clipforge-demo/CHANGELOG.md", "## 1.1.0\n\n## 1.0.0\n")
+    assert rules(repo) == ["version"]
+    (repo / "skills" / "clipforge-demo" / "CHANGELOG.md").unlink()
+    assert rules(repo) == ["version"]
+
+
+def test_a_skill_without_a_version_fails(tmp_path):
+    skill = SKILL.replace('metadata:\n  version: "1.0.0"\n', "")
+    assert rules(make_repo(tmp_path, skill=skill)) == ["version"]
