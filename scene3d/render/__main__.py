@@ -33,6 +33,7 @@ import json
 import sys
 from pathlib import Path
 
+from scene3d.person import MATTE_HELP
 from scene3d.validate.issues import ValidationFailed
 
 
@@ -121,7 +122,7 @@ def main(argv=None) -> int:
     ap.add_argument("--encoder", choices=("auto", "h264_amf", "libx264"), default="auto")
     # F2: the person's matte when the edit's "auto" has none in the ad's cache, and the approval
     # file the delivery (N7) checks (default <document>.approval.json)
-    ap.add_argument("--matte", action="append", metavar="TAKE=PASTA")
+    ap.add_argument("--matte", action="append", metavar="TAKE=PASTA", help=MATTE_HELP)
     ap.add_argument("--approval", type=Path)
     ap.add_argument("--clean-plate", action="store_true")
     args = ap.parse_args(argv)

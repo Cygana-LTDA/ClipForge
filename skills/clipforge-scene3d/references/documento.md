@@ -57,9 +57,11 @@ quando o `attach` ou o `layer` muda.
   inicial. A imagem dela é a primeira camada com `matte` daquele take no
   `edit.json` (`takes[].layers`).
 - `--rig static` (padrão) ou `dolly-lateral` (o deslize com pilastra que esconde
-  o corte entre salas). `push-in` (aproximação lenta) e `orbit` (órbita curta em
-  volta de `pivot`) entram por `author set --global --path camera`; o corte entre
-  salas é seco (`docs/index.html#cenario-3d-movimentos`).
+  o corte entre salas). `orbit` (órbita curta em volta de `pivot`) entra por
+  `author set --global --path camera`, com o corte entre salas seco. Ponha o eixo
+  na marca da pessoa (`pivot` = z da marca, `x` perto do x dela), senão o chão
+  corre sob os pés. `push-in` (aproximação lenta) está fechado e o validador o
+  recusa (`docs/index.html#cenario-3d-movimentos`).
 - Vídeo na tela do `carrinho-monitor`: `props[].screen` com `video`, `start`,
   `end` e `brightness`, **só com dados fictícios**
   (`docs/index.html#cenario-3d-tela`).

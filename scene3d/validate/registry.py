@@ -124,9 +124,11 @@ PROCEDURAL_MOUNTS = ("floor", "rack", "rack-cabling")
 # Fields each rig accepts (besides "rig"); "required" ones must be present. `available` False
 # means the rig is registered but its builder and lint do not exist yet: the validator
 # refuses it with camera.rig_not_available instead of letting a render start. Every
-# registered rig was available from F3 (the lateral dolly) until the moving rigs came in: their builder
-# is ready (validate/moves.py, builder/camera.py), and they stay closed until scene3d.lint.projection
-# projects them, because a rig the N0 cannot check must not render.
+# registered rig is available but the push-in. Its builder and its projection are ready, and the room
+# renders right, but the filmed person (layer) keeps her size while the room grows 16% behind her: in the
+# proof of 21/12/2026, with the default `travel`, the floor slid 107 px of 1920 under her feet. It opens
+# when the ad scales and moves that layer with the camera. The orbit passed the same proof with her on the
+# axis (feet_slide_px in validate/moves.py: 6 px).
 RIGS = {
     "static": {"available": True, "required": ("height", "focal", "distance"),
                "optional": ("x", "tilt")},
@@ -137,9 +139,9 @@ RIGS = {
                       "optional": ("tilt", "inset", "pillarWidth")},
     # Slow straight push-in and short orbit around a point (validate/moves.py). No pillar: each room
     # plays its own move from start to end and the change of room is a dry cut.
-    "push-in": {"available": False, "phase": "fase que liga o N0 a ele", "required": ("height", "focal", "distance"),
-                "optional": ("x", "tilt", "travel")},
-    "orbit": {"available": False, "phase": "fase que liga o N0 a ele",
+    "push-in": {"available": False, "phase": "fase que move a pessoa em camada com a câmera",
+                "required": ("height", "focal", "distance"), "optional": ("x", "tilt", "travel")},
+    "orbit": {"available": True,
               "required": ("height", "focal", "distance", "pivot"), "optional": ("x", "tilt", "angle")},
 }
 # Moving rigs. `travel`: metres the camera advances along its own view axis in each room. `pivot`: z of

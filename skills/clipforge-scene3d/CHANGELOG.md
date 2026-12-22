@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0 (2026-12-21)
+
+- `orbit` aberto depois da prova com pessoa e tela viva: o eixo fica na marca da pessoa. `push-in` segue
+  fechado, porque a pessoa em camada não acompanha a escala da sala (`docs/index.html#cenario-3d-movimentos`).
+
 ## 1.12.0 (2026-12-21)
 
 - Com `cast[].contactShadow`, a sombra da sala segue as solas medidas no recorte, com um valor suave por quadro,

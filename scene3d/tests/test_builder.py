@@ -23,11 +23,11 @@ def test_every_registry_entry_is_built_or_deferred():
     deferred = {(kind, name) for kind, name in impl.DEFERRED}
     assert deferred == {("rig", r) for r in R.RIGS if r not in available} | \
         {("cast", m) for m in R.CAST_MODES if m not in impl.CAST_MODES}
-    # what may be deferred: the moving rigs, whose builder is ready, until the N0 projects them
-    # (validate/moves.py). The card mode is built since F2, with the static camera only
+    # what is deferred: the push-in, whose builder is ready, until the ad moves the person in layer mode
+    # with the camera (registry.RIGS). The card mode is built since F2, with the static camera only
     # (impl.cast_refusal, test_card_needs_the_static_camera)
     assert ("cast", "card") not in deferred
-    assert deferred <= {("rig", "push-in"), ("rig", "orbit")}
+    assert deferred == {("rig", "push-in")}
     assert set(impl.CAST_MODES) | {m for k, m in deferred if k == "cast"} == set(R.CAST_MODES)
     for look in impl.LOOKS.values():
         assert set(look["kelvin"]) == set(look["power"]) == set(R.LIGHT_PRESETS)

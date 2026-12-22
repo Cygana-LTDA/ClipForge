@@ -17,9 +17,6 @@ from .conftest import FIXTURES, load_json
 W, H = 1080, 1920
 PUSH = {"rig": "push-in", "height": 1.35, "focal": 26, "distance": 1.1, "tilt": -4, "travel": 0.6}
 ORBIT = {"rig": "orbit", "height": 1.35, "focal": 26, "distance": 1.1, "pivot": -1.6, "angle": 14}
-# the rigs open in the registry together with their projection in the N0 (scene3d.lint.projection)
-opened = pytest.mark.skipif(not all(R.RIGS[r]["available"] for r in moves.RIGS),
-                            reason="os rigs móveis ainda não foram ligados ao N0")
 
 
 def test_without_pan_the_projection_is_the_static_camera_s():
@@ -83,9 +80,25 @@ def test_a_closed_rig_is_deferred_in_the_builder_too():
         assert (rig in impl.RIGS) == R.RIGS[rig]["available"] == (("rig", rig) not in impl.DEFERRED)
 
 
-@opened
+def test_the_orbit_is_open_and_the_push_in_waits_for_the_person(context):
+    base = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")
+    assert validate_document({**base, "camera": ORBIT}, edit=context["edit"], library=context["library"]).valid
+    res = validate_document({**base, "camera": PUSH}, edit=context["edit"], library=context["library"])
+    assert [i.code for i in res.issues if i.severity == "error"] == ["camera.rig_not_available"]
+
+
+def test_the_feet_stay_only_on_the_axis_of_the_orbit():
+    orbit = {**ORBIT, "pivot": -1.5, "angle": 12}
+    assert moves.feet_slide_px(orbit, (0.0, 0.0, -1.5), 96) < 0.1
+    assert moves.feet_slide_px(orbit, (0.1, 0.0, -1.5), 96) < 6
+    assert moves.feet_slide_px(orbit, (0.0, 0.0, -1.3), 96) > 20
+    # why the push-in stays closed: the floor runs under a person who does not grow
+    assert moves.feet_slide_px({**PUSH, "tilt": 0, "travel": R.MOVES["travel"]}, (0.1, 0.0, -1.5), 96) > 100
+
+
 def test_document_hash_and_lint(context, monkeypatch):
     from scene3d.lint.geometry import lint_scene
+    monkeypatch.setitem(R.RIGS, "push-in", {**R.RIGS["push-in"], "available": True})
     base = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")
     hashes = set()
     for camera in (PUSH, {**PUSH, "travel": 0.3}, ORBIT, {k: v for k, v in ORBIT.items() if k != "angle"}):

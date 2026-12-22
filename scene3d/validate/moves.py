@@ -115,6 +115,15 @@ def image_speed_px(camera: dict, k: int, frames: int, depth: float, width: int =
     return best
 
 
+def feet_slide_px(camera: dict, mark, frames: int, width: int = 1080, height: int = 1920) -> float:
+    """How far, in px, the floor under a person in layer mode slides during the room: her picture stands
+    still, so the floor point of her mark should too. It is the largest distance between two frames. In
+    the orbit it is close to zero only with the mark on the axis, (x, pivot): 0.2 m off already slides
+    ~23 px in the default arc."""
+    seen = [camera_of(camera, k, frames).project(tuple(mark), width, height)[:2] for k in range(frames)]
+    return max(math.dist(a, b) for a in (seen[0], seen[frames // 2], seen[-1]) for b in seen)
+
+
 # ---------------------------------------------------------------- validation
 
 
