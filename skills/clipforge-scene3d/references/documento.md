@@ -169,7 +169,9 @@ dela cai.
 - **Balcões.** 12 no catálogo desde 19/12/2026, com o tampo, a profundidade e o lado
   fechado na `notes` de cada um; vários têm a frente fechada para −z no glTF e
   pedem `rotation` 180 (ou 90) para a frente ficar para a câmera. Leia a `notes`
-  antes de pôr a pessoa atrás de um.
+  antes de pôr a pessoa atrás de um. Na dúvida sobre a frente, a altura do tampo ou as
+  peças de qualquer modelo, rode `python -m scene3d.library inspect <asset> --out <pasta>`
+  e abra a prancha (frente, fundo, de cima), em vez de renderizar a sala para descobrir.
 - **Crédito do CC BY.** `python -m scene3d.library credits cena/scene.json --out
   creditos.txt` mostra o texto pronto para a descrição do post (título, autor,
   link, licença). O render grava `<saída>.creditos.txt` e o build do anúncio grava

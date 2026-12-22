@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 (2026-12-21)
+
+- `scene3d.library inspect`: frente, fundo, vista de cima, alturas das superfícies e peças de um
+  modelo do catálogo (`references/documento.md`); `estimate --ruler` confere a escala por duas medidas.
+- Corrigir a escala, o tamanho ou o `tile` de um asset refaz as salas que o mostram
+  (`docs/index.html#cenario-3d-catalogo`).
+
 ## 1.2.0 (2026-12-21)
 
 - O validador e o N0 avisam quando a caixa de um objeto atravessa a sala, cruza outra, ocupa o

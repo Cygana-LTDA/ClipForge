@@ -204,6 +204,51 @@ def gltf_info(path: Path, keep=None, exclude=None) -> dict:
     return {"triangles": triangles, "extent": extent, "min": lo, "max": hi}
 
 
+def scene_nodes(path: Path) -> list[str | None]:
+    """The names of the nodes the importer turns into objects (every node reachable in the default
+    scene, one object each), for the builder to check what came in. A model with a skeleton or with
+    more than one scene is refused: the importer would add objects of its own (bones, armature)."""
+    g, _ = read_gltf(path)
+    if g.get("skins"):
+        raise GltfError(f"{path}: modelo com esqueleto (skins) não é aceito")
+    nodes, scenes = g.get("nodes", []), g.get("scenes", [])
+    if len(scenes) > 1:
+        raise GltfError(f"{path}: glTF com {len(scenes)} cenas; esperada 1")
+    stack = list(scenes[0].get("nodes", [])) if scenes else list(range(len(nodes)))
+    names = []
+    while stack:
+        if len(names) > 100_000:
+            raise GltfError(f"{path}: hierarquia de nós cíclica ou grande demais")
+        node = nodes[stack.pop()]
+        names.append(node.get("name"))
+        stack.extend(node.get("children", []))
+    return names
+
+
+def root_nodes(path: Path) -> list[str | None]:
+    """The names of the default scene's root nodes: what a catalog entry's `nodes` may pick."""
+    g, _ = read_gltf(path)
+    nodes, scenes = g.get("nodes", []), g.get("scenes", [])
+    roots = scenes[g.get("scene", 0)].get("nodes", []) if scenes else range(len(nodes))
+    return [nodes[i].get("name") for i in roots]
+
+
+def ruler_scales(extent_xyz: list[float], rulers: list[tuple[str, float | None, float]]) -> dict[str, float]:
+    """{ruler name: the scale it implies}. A ruler is (name, length in the model's own units, metres);
+    without the model length the name must be a side of the box: largura, profundidade or altura."""
+    x, y, z = extent_xyz
+    sides = {"largura": x, "profundidade": z, "altura": y}
+    out: dict[str, float] = {}
+    for name, model, metres in rulers:
+        length = sides.get(name) if model is None else model
+        if length is None:
+            raise ValueError(f"régua {name!r}: sem a medida no modelo, use {', '.join(sides)}")
+        if length <= 0 or metres <= 0:
+            raise ValueError(f"régua {name!r}: as medidas são positivas")
+        out[name] = metres / length
+    return out
+
+
 def catalog_size(extent_xyz: list[float], scale: float) -> list[float]:
     """Catalog `size` [width (x), depth (z), height (y)] in metres of a glTF extent after `scale`."""
     x, y, z = extent_xyz

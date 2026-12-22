@@ -29,7 +29,8 @@ from pathlib import Path
 
 from .tools import blender_path, gpu_name
 
-MAIN = Path(__file__).resolve().parents[1] / "builder" / "main.py"
+BUILDER = Path(__file__).resolve().parents[1] / "builder"
+MAIN = "main.py"            # the room builder; `run(script=)` picks another entry point of that folder
 EVENT_PREFIX = "SCENE3D "
 MAX_EVENT_LINE = 20_000
 
@@ -69,12 +70,12 @@ class Blender:
         self.executable = None if prefix else (Path(executable) if executable else blender_path())
         self.gpu = gpu or gpu_name()
 
-    def command(self, input_path: Path, threads: int) -> list[str]:
+    def command(self, input_path: Path, threads: int, script: str = MAIN) -> list[str]:
         if self.prefix:
             return [*self.prefix, "--", "--input", str(input_path)]
         device = vulkan_device_id(self.executable, self.gpu)
         return [str(self.executable), "-b", "--factory-startup", "--gpu-backend", "vulkan", "--gpu-device", device,
-                "--gpu-device-no-fallback", "-t", str(threads), "-P", str(MAIN), "--", "--input", str(input_path)]
+                "--gpu-device-no-fallback", "-t", str(threads), "-P", str(BUILDER / script), "--", "--input", str(input_path)]
 
     def environment(self) -> dict:
         env = dict(os.environ)
@@ -83,9 +84,10 @@ class Blender:
         env.setdefault("PYTHONUTF8", "1")
         return env
 
-    def run(self, input_path: Path, threads: int, timeout: float, log_path: Path, on_event=None) -> int:
+    def run(self, input_path: Path, threads: int, timeout: float, log_path: Path, on_event=None,
+            script: str = MAIN) -> int:
         """Runs one builder session; returns its exit code. Raises BlenderError on timeout."""
-        cmd = self.command(input_path, threads)
+        cmd = self.command(input_path, threads, script)
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "w", encoding="utf-8", errors="replace") as log:
             log.write(" ".join(cmd) + "\n")

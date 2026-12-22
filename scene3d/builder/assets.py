@@ -12,7 +12,10 @@ SIZE_TOLERANCE, so a model authored in other units (steel_frame_shelves_01 comes
 large, F0) fails loudly instead of filling the room. A model with catalog `nodes` keeps only those
 root nodes (and their children): the others are deleted right after the import, before the size
 check, so the size and the triangles are those of the part the catalog measured; a model with
-`exclude` loses those nodes (anywhere in the hierarchy) and their children the same way.
+`exclude` loses those nodes (anywhere in the hierarchy) and their children the same way. Both find
+the objects by the glTF node's exact name: Blender appends `.001` when a name is taken, so any
+earlier object with the name of one of the model's nodes is renamed first (_reserve_names), and the
+objects that came in are counted against the glTF's own node list (check_imported).
 
 GLB (Sketchfab): the buffer and the images live inside the hashed file itself, so they need no
 other file; a GLB that still names an external or embedded `uri` is refused like a .gltf, and
@@ -23,7 +26,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from scene3d.library.gltfinfo import GltfError, read_gltf
+from scene3d.library.gltfinfo import GltfError, read_gltf, scene_nodes
 
 try:
     import bpy
@@ -108,10 +111,16 @@ class Models:
         allowed = {_norm(p) for p in sum(roles.values(), [])}
         gltf = roles["gltf"][0]
         check_gltf_references(gltf, allowed)
+        try:
+            names = scene_nodes(Path(gltf))
+        except GltfError as e:
+            raise AssetError(str(e)) from None
+        _reserve_names(names)
         before = set(bpy.data.objects)
         images_before = set(bpy.data.images)
         bpy.ops.import_scene.gltf(filepath=gltf)
         new = [o for o in bpy.data.objects if o not in before]
+        check_imported(asset, [o.name for o in new], names)
         if asset.nodes:
             new = _keep_nodes(asset, new)
         if asset.exclude:
@@ -146,21 +155,43 @@ class Models:
         return root, measured
 
 
-def _root_name(name: str, wanted: tuple) -> str | None:
-    """The catalog node an imported root object stands for: Blender names it after the glTF node,
-    with a `.001` suffix when the name was taken."""
-    for n in wanted:
-        if name == n or (name.startswith(n + ".") and name[len(n) + 1:].isdigit()):
-            return n
-    return None
+RESERVED_PREFIX = "~cf"
+
+
+def _base(name: str) -> str:
+    """`Cylinder` for `Cylinder.001`: the name Blender would try to give a repeated `Cylinder`."""
+    head, dot, tail = name.rpartition(".")
+    return head if dot and head and tail.isdigit() else name
+
+
+def _reserve_names(names: list) -> None:
+    """Moves every existing object out of the way of the names the import is about to use."""
+    wanted = {_base(n) for n in names if n}
+    taken = [o for o in bpy.data.objects if _base(o.name) in wanted]
+    for o in taken:
+        o.name = f"{RESERVED_PREFIX}{len(bpy.data.objects)}~{o.name}"
+
+
+def check_imported(asset, imported: list[str], names: list) -> None:
+    """One object per glTF node, and each catalog `nodes`/`exclude` name exactly on one of them. A name
+    like `Cylinder.001` in a glTF that also repeats `Cylinder` is refused: Blender may give it to the
+    second `Cylinder`, and the builder would keep or drop the wrong part."""
+    if len(imported) != len(names):
+        raise AssetError(f"{asset.id}: o glTF tem {len(names)} nós e o Blender criou {len(imported)} objetos; "
+                         "o construtor não sabe qual objeto é qual nó")
+    for n in (*(asset.nodes or ()), *(asset.exclude or ())):
+        if _base(n) != n and names.count(_base(n)) > 1:
+            raise AssetError(f"{asset.id}: o nó {n!r} se confunde com os {names.count(_base(n))} nós {_base(n)!r} do glTF")
+        if names.count(n) != 1 or imported.count(n) != 1:
+            raise AssetError(f"{asset.id}: o glTF importado não tem um único nó {n!r}")
 
 
 def _keep_nodes(asset, new: list) -> list:
     """Deletes the imported objects outside the catalog's `nodes` (another variant, other kit
-    pieces); a node the import lacks stops the build."""
+    pieces); a node that is not a root of the import stops the build."""
     roots = [o for o in new if o.parent is None]
-    kept_roots = {o for o in roots if _root_name(o.name, asset.nodes)}
-    missing = set(asset.nodes) - {_root_name(o.name, asset.nodes) for o in kept_roots}
+    kept_roots = {o for o in roots if o.name in asset.nodes}
+    missing = set(asset.nodes) - {o.name for o in kept_roots}
     if missing:
         raise AssetError(f"{asset.id}: o glTF importado não tem os nós {', '.join(sorted(missing))} do catálogo")
 
@@ -177,12 +208,8 @@ def _keep_nodes(asset, new: list) -> list:
 
 def _drop_nodes(asset, new: list) -> list:
     """Deletes the catalog's `exclude` nodes and everything under them (gltfinfo drops the same);
-    each name must match exactly one imported object, or the build stops."""
-    hits = {n: [o for o in new if _root_name(o.name, (n,))] for n in asset.exclude}
-    bad = sorted(n for n, objs in hits.items() if len(objs) != 1)
-    if bad:
-        raise AssetError(f"{asset.id}: o glTF importado não tem um único nó para tirar: {', '.join(bad)}")
-    drop = {objs[0] for objs in hits.values()}
+    check_imported already found each name on exactly one object."""
+    drop = {o for o in new if o.name in asset.exclude}
 
     def dropped(o) -> bool:
         while o is not None:

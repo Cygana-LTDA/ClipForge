@@ -136,15 +136,20 @@ def test_bpy_modules_import_without_blender():
     assert math.isclose(assets.SIZE_TOLERANCE, 0.02)
 
 
-def test_kept_node_names():
-    """Catalog `nodes`: an imported root counts as the node of its name, also with the `.001`
-    Blender adds when the name is taken, never by prefix alone."""
+def test_kept_node_names(monkeypatch):
+    """Before an import, every object whose name one of the glTF's nodes could collide with moves out of
+    the way, `.001` copies included, and no other (never by prefix alone): the imported object then has
+    the node's exact name, which is how `nodes` and `exclude` find it."""
+    from types import SimpleNamespace
+
     from scene3d.builder import assets
-    wanted = ("rollershutter_door",)
-    assert assets._root_name("rollershutter_door", wanted) == "rollershutter_door"
-    assert assets._root_name("rollershutter_door.001", wanted) == "rollershutter_door"
-    assert assets._root_name("rollershutter_door_graffiti", wanted) is None
-    assert assets._root_name("rollershutter_door.graffiti", wanted) is None
+    assert [assets._base(n) for n in ("Cylinder", "Cylinder.001", "a.b", ".001", "porta.")] == \
+        ["Cylinder", "Cylinder", "a.b", ".001", "porta."]
+    names = ("rollershutter_door", "rollershutter_door.001", "rollershutter_door_graffiti", "rollershutter_door.graffiti")
+    objects = [SimpleNamespace(name=n) for n in names]
+    monkeypatch.setattr(assets, "bpy", SimpleNamespace(data=SimpleNamespace(objects=objects)))
+    assets._reserve_names(["rollershutter_door", None])
+    assert [o.name.startswith(assets.RESERVED_PREFIX) for o in objects] == [True, True, False, False]
 
 
 def test_glb_references_need_no_other_file(tmp_path):

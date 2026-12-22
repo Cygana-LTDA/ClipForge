@@ -1,5 +1,6 @@
 """python -m scene3d.library fetch [--download] [--asset ID ...] [--root DIR] [--catalog FILE]
-python -m scene3d.library estimate --asset ID [--root DIR] [--catalog FILE]
+python -m scene3d.library estimate --asset ID [--ruler NOME=[MODELO:]METROS ...] [--root DIR] [--catalog FILE]
+python -m scene3d.library inspect ID [ID ...] --out PASTA [--no-queue] [--root DIR] [--catalog FILE]
 python -m scene3d.library credits DOCUMENTO [--edit EDIT] [--out creditos.txt] [--catalog FILE]
 
 fetch     confere presença, tamanho e SHA-256 de cada arquivo do catálogo na pasta local
@@ -10,6 +11,11 @@ fetch     confere presença, tamanho e SHA-256 de cada arquivo do catálogo na p
           que página baixá-lo e onde pô-lo, e depois confere o SHA-256 dele.
 estimate  calcula, pelos arquivos locais, o `budget` (equivalentes 2k e triângulos) e, nos
           modelos, o tamanho depois do `scale` do catálogo, para conferir ou preencher o catálogo.
+          --ruler dá a escala por uma medida real conhecida: altura=1.10 (ou largura, profundidade)
+          compara com a caixa do modelo; porta=82.5:2.10 diz a medida no modelo e a real. Use duas
+          réguas: acima de 15% de diferença entre elas, ou delas para o catálogo, o comando avisa.
+inspect   renderiza frente, fundo e vista de cima de cada modelo (Blender, pela fila) e lista as
+          alturas das superfícies horizontais e os nós raiz com o tamanho de cada peça.
 credits   valida o documento de cena e mostra os créditos dos assets CC BY que ele usa, prontos
           para a descrição do post; com --out, grava o arquivo (creditos.txt). Sem asset CC BY,
           diz que nenhum crédito é exigido e não grava nada.
@@ -26,11 +32,41 @@ from pathlib import Path
 
 from .catalog import LibraryError, default_assets_root, load_library
 from .fetch import fetch
-from .gltfinfo import catalog_size, gltf_info
+from .gltfinfo import catalog_size, gltf_info, ruler_scales
 from .imagesize import estimate
 
 LABEL = {"ok": "ok", "missing": "AUSENTE", "mismatch": "DIVERGE", "downloaded": "baixado", "failed": "FALHOU",
          "manual": "À MÃO"}
+
+
+# Two rulers of the same object this far apart mean that one of them is wrong, or that the model is
+# not in proportion: a single ruler (a counter's top) cannot show it.
+RULER_TOLERANCE = 0.15
+
+
+def _ruler(text: str) -> tuple[str, float | None, float]:
+    name, eq, value = text.partition("=")
+    model, colon, metres = value.rpartition(":")
+    try:
+        if not name or not eq:
+            raise ValueError
+        return name, float(model) if colon else None, float(metres)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"régua NOME=METROS ou NOME=MODELO:METROS: {text}") from None
+
+
+def _rulers(asset, extent: list, rulers: list) -> list[str]:
+    scales = ruler_scales(extent, rulers)
+    lines = [f"  régua {n}: escala {s:.5g}" for n, s in scales.items()]
+    pairs = [(a, b) for i, a in enumerate(scales) for b in list(scales)[i + 1:]]
+    for a, b, x, y in [(a, b, scales[a], scales[b]) for a, b in pairs] + \
+            [(n, "o catálogo", s, asset.scale) for n, s in scales.items()]:
+        off = max(x, y) / min(x, y) - 1
+        if off > RULER_TOLERANCE:
+            lines.append(f"  ! {a} e {b} divergem {off:.0%}: confira as medidas ou a proporção do modelo")
+    if len(scales) == 1:
+        lines.append("  ! uma régua só não mostra modelo fora de proporção: dê uma segunda")
+    return lines
 
 
 def main(argv=None) -> int:
@@ -42,6 +78,12 @@ def main(argv=None) -> int:
     cr.add_argument("--edit", type=Path, default=None, help="edit.json (padrão: o timing.edit do documento)")
     cr.add_argument("--out", type=Path, default=None, help="grava o texto neste arquivo")
     cr.add_argument("--catalog", type=Path, default=None, help="library.json (padrão: o do repositório)")
+    ins = sub.add_parser("inspect")
+    ins.add_argument("asset", nargs="+", help="modelos do catálogo")
+    ins.add_argument("--out", type=Path, required=True, help="pasta das pranchas e do inspecao.json")
+    ins.add_argument("--no-queue", action="store_true")
+    ins.add_argument("--root", type=Path, default=None, help="pasta local dos assets")
+    ins.add_argument("--catalog", type=Path, default=None, help="library.json (padrão: o do repositório)")
     for name in ("fetch", "estimate"):
         s = sub.add_parser(name)
         s.add_argument("--root", type=Path, default=None, help="pasta local dos assets")
@@ -49,6 +91,9 @@ def main(argv=None) -> int:
         s.add_argument("--asset", action="append", default=[], help="só este asset (repetível)")
         if name == "fetch":
             s.add_argument("--download", action="store_true", help="baixa o que falta (download explícito)")
+        else:
+            s.add_argument("--ruler", action="append", type=_ruler, default=[], metavar="NOME=[MODELO:]METROS",
+                           help="medida real conhecida, para conferir a escala (repetível; com um só --asset)")
     a = ap.parse_args(argv)
     try:
         lib = load_library(a.catalog)
@@ -62,7 +107,12 @@ def main(argv=None) -> int:
     if unknown:
         print(f"asset fora do catálogo: {', '.join(unknown)}", file=sys.stderr)
         return 2
+    if a.cmd == "inspect":
+        return _inspect(a, lib, root)
     if a.cmd == "estimate":
+        if a.ruler and (len(a.asset) != 1 or lib.assets[a.asset[0]].kind != "model"):
+            print("--ruler pede um só --asset, de um modelo", file=sys.stderr)
+            return 2
         for aid in a.asset or list(lib.assets):
             asset = lib.assets[aid]
             files = [(f.role, root / Path(*f.path.split("/"))) for f in asset.files]
@@ -71,9 +121,16 @@ def main(argv=None) -> int:
             line = f"{aid}: {json.dumps(got)}{'' if same else '  (difere do catálogo)'}"
             if asset.kind == "model":
                 gltf = next(p for role, p in files if role == "gltf")
-                size = [round(x, 3) for x in catalog_size(gltf_info(gltf, asset.nodes, asset.exclude)["extent"], asset.scale)]
+                extent = gltf_info(gltf, asset.nodes, asset.exclude)["extent"]
+                size = [round(x, 3) for x in catalog_size(extent, asset.scale)]
                 line += f"  tamanho {size} m com escala {asset.scale}" + ("" if list(asset.size) == size else "  (difere do catálogo)")
             print(line)
+            if a.ruler:
+                try:
+                    print("\n".join(_rulers(asset, extent, a.ruler)))
+                except ValueError as e:
+                    print(e, file=sys.stderr)
+                    return 2
         return 0
     res = fetch(lib, root, download=a.download, only=set(a.asset) or None, log=print)
     bad = 0
@@ -87,6 +144,21 @@ def main(argv=None) -> int:
     if any(st.status == "manual" for st in res):
         print("Os arquivos «À MÃO» não são baixados pelo comando: siga a instrução de cada um e rode o fetch de novo.")
     return 1 if bad else 0
+
+
+def _inspect(a, lib, root) -> int:
+    from scene3d.render.blender import BlenderError
+    from scene3d.render.tools import ToolMissing
+    from .inspection import InspectionError, inspect
+    try:
+        report = inspect(lib, list(dict.fromkeys(a.asset)), a.out, root=root, use_queue=not a.no_queue)
+    except (InspectionError, BlenderError, ToolMissing) as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 1
+    for r in report["assets"]:
+        for p in r.get("pieces", []):
+            print(f"  {r['asset']} nó {p['node']!r}: {p['size']} m, {p['triangles']} triângulos")
+    return 1 if any("error" in r for r in report["assets"]) else 0
 
 
 def _credits(a, lib) -> int:

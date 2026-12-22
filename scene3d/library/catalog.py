@@ -87,6 +87,14 @@ ATTRIBUTION_LICENSES = {
 }
 ACCEPTED_LICENSES = frozenset({"CC0-1.0", *ATTRIBUTION_LICENSES})
 
+
+def license_message(asset_id, license_id) -> str:
+    """The refusal of an asset whose licence the user has not accepted: one text for every place that
+    refuses one (document validator, render input), so widening the set changes a single line."""
+    return (f"{asset_id!r} tem licença {license_id}; por decisão do usuário, só CC0 e CC BY "
+            "(com o crédito na descrição do post)")
+
+
 ASSET_KINDS = ("model", "material", "hdri")
 FILE_ROLES = ("gltf", "geometry", "texture", "blend", "environment")
 # Hosts the catalog may point downloads at. A new host is a reviewed change of this list.
@@ -156,6 +164,8 @@ class AssetFile:
 
 @dataclass(frozen=True)
 class Asset:
+    """One catalog entry. A new field enters the take hash (scene3d/validate/resolve._asset_draw) or the
+    list of fields that do not change pixels (resolve.ASSET_FIELDS_NOT_DRAWN): a test fails otherwise."""
     id: str
     kind: str
     title: str
@@ -327,7 +337,7 @@ def parse_library(data, path: Path | None = None) -> Library:
     if not isinstance(assets, list):
         iss.error("type.invalid", "/assets", "precisa ser lista")
         raise LibraryError(iss.items)
-    seen_paths = set()
+    seen_paths: dict[str, list] = {}         # path -> [(file, raw asset)] of the entries that use it
     for i, a in enumerate(assets):
         p = pointer("assets", i)
         if not _check_fields(a, _ASSET_FIELDS, _ASSET_REQUIRED, p, iss):
@@ -423,9 +433,8 @@ def parse_library(data, path: Path | None = None) -> Library:
             for j, f in enumerate(files_raw):
                 af = _check_file(f, p + f"/files/{j}", iss)
                 if af:
-                    if af.path in seen_paths:
-                        iss.error("id.duplicate", p + f"/files/{j}/path", f"arquivo repetido {af.path}")
-                    seen_paths.add(af.path)
+                    _check_shared_file(af, a, seen_paths.get(af.path, []), p, j, iss)
+                    seen_paths.setdefault(af.path, []).append((af, a))
                     files.append(af)
         if kind == "material" and isinstance(files_raw, list) and len(files) == len(files_raw):
             _check_material_files(files, p, iss)
@@ -453,6 +462,28 @@ def parse_library(data, path: Path | None = None) -> Library:
     if iss.errors:
         raise LibraryError(iss.errors)
     return lib
+
+
+def _check_shared_file(f: AssetFile, a: dict, others: list, p: str, j: int, iss: Issues) -> None:
+    """Pieces of one kit: several model entries may share the files of a glTF when each names its own
+    root `nodes`. The bytes, the licence and the credit must be the same ones (it is one download and
+    one author), and no node may be in two entries, or the same piece would have two names, sizes and
+    budgets. Any other repeated path is an error."""
+    where = p + f"/files/{j}/path"
+    for other, b in others:
+        if other is None or a is b or a.get("kind") != "model" or b.get("kind") != "model" \
+                or not isinstance(a.get("nodes"), list) or not isinstance(b.get("nodes"), list):
+            iss.error("id.duplicate", where, f"arquivo repetido {f.path}: só as peças de um mesmo modelo dividem o "
+                                             "arquivo, cada uma com os seus 'nodes'")
+            return
+        if (f.sha256, f.bytes, f.role) != (other.sha256, other.bytes, other.role):
+            iss.error("asset.shared_file_mismatch", where, f"{f.path} tem outro SHA-256, tamanho ou papel em {b.get('id')!r}")
+        if a.get("license") != b.get("license") or a.get("attribution") != b.get("attribution"):
+            iss.error("asset.shared_file_mismatch", p + "/license",
+                      f"o mesmo arquivo tem outra licença ou outro crédito em {b.get('id')!r}")
+        repeated = [n for n in a["nodes"] if n in b["nodes"]]
+        if repeated and f.role == "gltf":
+            iss.error("asset.node_repeated", p + "/nodes", f"{', '.join(map(str, repeated))} já está em {b.get('id')!r}")
 
 
 def _check_attribution(a: dict, lic, p: str, iss: Issues) -> dict:

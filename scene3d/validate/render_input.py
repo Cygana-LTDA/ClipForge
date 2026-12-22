@@ -26,7 +26,8 @@ from __future__ import annotations
 import re
 from pathlib import Path, PureWindowsPath, PurePosixPath
 
-from scene3d.library.catalog import ACCEPTED_LICENSES, FILE_ROLES, Library, default_assets_root, load_library
+from scene3d.library.catalog import (ACCEPTED_LICENSES, FILE_ROLES, Library, default_assets_root, license_message,
+                                     load_library)
 from scene3d.library.fetch import sha256_file
 from . import registry as R
 from .document import validate_file
@@ -374,7 +375,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
         if not fields(a, _ASSET, _ASSET, p):
             continue
         if a.get("license") not in ACCEPTED_LICENSES:
-            iss.error("asset.license_not_accepted", p + "/license", f"licença {a.get('license')!r} não aceita (só CC0 e CC BY)")
+            iss.error("asset.license_not_accepted", p + "/license", license_message(a.get("id"), a.get("license")))
         files = a.get("files")
         if not isinstance(files, list) or not files:
             iss.error("type.invalid", p + "/files", "lista não vazia")

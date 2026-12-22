@@ -104,3 +104,14 @@ def test_frame_key():
     assert k == frame_cache_key(th, {**PROFILE, "frames": [0, 10]}, 10)
     with pytest.raises(ValueError):
         frame_cache_key(th, PROFILE, -1)
+
+
+def test_catalog_scale_and_tile_enter_the_hash(context):
+    """A corrected scale (or size, tile, text) of an asset re-renders the rooms that show it, and only
+    them: until builder 0.4.0 it left the old frames in the cache."""
+    base = _hashes(context)
+    for change in ({"scale": 2.0}, {"size": [1.0, 1.0, 1.0]}):
+        lib_raw = load_json(context["library_path"])
+        next(a for a in lib_raw["assets"] if a["id"] == "test_desk").update(change)
+        got = _hashes(context, library=parse_library(lib_raw))
+        assert got["rack"] != base["rack"] and got["corredor"] == base["corredor"], change

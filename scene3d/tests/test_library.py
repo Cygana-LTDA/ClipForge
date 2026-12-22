@@ -308,13 +308,174 @@ def test_sizes_match_local_gltf():
     assert sum(a.texture_2k for aid, a in lib.assets.items() if aid in F0) == 38.0
 
 
-def test_take_hash_reads_nodes_and_maps_only_where_they_exist():
-    """The take hash carries `nodes`, the maps and the tile of the assets that have them; the earlier
-    assets add nothing, so the rooms made of them keep their hash and their cache."""
+def test_take_hash_reads_the_catalog_fields_that_draw():
+    """The take hash carries what the entry decides of every asset (builder 0.4.0): a corrected scale
+    or tile re-renders the rooms that show it."""
     from scene3d.validate.resolve import _asset_draw
     lib = load_library()
-    assert _asset_draw(lib.get("metal_office_desk")) == {} == _asset_draw(lib.get("concrete_floor_worn_001"))
-    assert _asset_draw(lib.get("rollershutter_door")) == {"nodes": ["rollershutter_door"]}
-    assert _asset_draw(lib.get("pub_counter")) == {"exclude": list(lib.get("pub_counter").exclude)}
+    desk = lib.get("metal_office_desk")
+    assert _asset_draw(desk) == {"scale": desk.scale, "size": list(desk.size)}
+    assert _asset_draw(lib.get("concrete_floor_worn_001")) == {"tile": 2.0}
+    assert _asset_draw(lib.get("rollershutter_door"))["nodes"] == ["rollershutter_door"]
+    assert _asset_draw(lib.get("pub_counter"))["exclude"] == list(lib.get("pub_counter").exclude)
+    assert _asset_draw(lib.get("cashregister_01"))["text"] == {"brand": True, "glyph": lib.get("cashregister_01").text_glyph}
     carpet = _asset_draw(lib.get("carpet016"))
     assert set(carpet["maps"]) == {"color", "normal", "roughness"} and carpet["tile"] == 1.7
+
+
+def test_every_catalog_field_is_hashed_or_listed_as_not_drawn():
+    """A new field of the catalog must enter the take hash or be declared as one that draws nothing:
+    otherwise a change of it would leave stale frames in the cache."""
+    import dataclasses
+
+    from scene3d.library.catalog import Asset, AssetFile
+    from scene3d.validate.resolve import ASSET_FIELDS_NOT_DRAWN, _asset_draw
+    fields = {f.name for f in dataclasses.fields(Asset)}
+    assert ASSET_FIELDS_NOT_DRAWN <= fields
+    base = dict(id="x", kind="model", title="t", license_id="CC0-1.0", license_url="u", authors=("a",),
+                files=(AssetFile("a.jpg", "texture", "u", 1, "0" * 64, "color"),), texture_2k=1.0, triangles=1,
+                scale=1.0, size=(1.0, 1.0, 1.0), tile=1.0, slots=1, slot_first=(0.0, 0.0, 0.0),
+                slot_step=(0.0, 1.0, 0.0), nodes=("a",), exclude=("b",), text_brand=False, text_glyph=0.1)
+    other = dict(scale=2.0, size=(1.0, 2.0, 1.0), tile=2.0, slots=2, slot_first=(1.0, 0.0, 0.0),
+                 slot_step=(0.0, 2.0, 0.0), nodes=("c",), exclude=("d",), text_brand=True, text_glyph=0.2)
+    assert set(other) == fields - ASSET_FIELDS_NOT_DRAWN, "campo novo do catálogo: hash do take ou lista de exceções"
+    draw = _asset_draw(Asset(**base))
+    for k, v in other.items():
+        assert _asset_draw(Asset(**{**base, k: v})) != draw, k
+
+
+def _pieces():
+    """The catalog with the steel shelf's file split into two entries by node."""
+    d = _raw()
+    a = _asset(d, "steel_frame_shelves_01")
+    a["nodes"] = ["estante"]
+    b = copy.deepcopy(a)
+    b.update(id="steel_frame_shelves_01_b", nodes=["caixa"])
+    d["assets"].append(b)
+    return d, a, b
+
+
+def test_pieces_of_one_gltf_share_the_file(tmp_path):
+    d, a, b = _pieces()
+    lib = parse_library(d)
+    assert lib.get(a["id"]).sha256s == lib.get(b["id"]).sha256s and lib.get(b["id"]).nodes == ("caixa",)
+    # fetch checks (and would download) the shared file under both ids, always at the same place
+    res = fetch(lib, tmp_path, only={a["id"], b["id"]})
+    assert len({s.path for s in res}) == len(a["files"]) and len(res) == 2 * len(a["files"])
+
+
+@pytest.mark.parametrize("mutate, code", [
+    (lambda a, b: b.pop("nodes"), "id.duplicate"),                          # the whole model and one of its pieces
+    (lambda a, b: b.update(nodes=["caixa", "estante"]), "asset.node_repeated"),
+    (lambda a, b: b["files"][0].update(sha256="0" * 64), "asset.shared_file_mismatch"),
+    (lambda a, b: b["files"][0].update(bytes=1), "asset.shared_file_mismatch"),
+    (lambda a, b: b.update(license={"id": "CC0-1.0", "url": "https://example.com/"}), "asset.shared_file_mismatch"),
+    (lambda a, b: b["files"].append(copy.deepcopy(b["files"][0])), "id.duplicate"),    # twice in one entry
+])
+def test_shared_file_errors(mutate, code):
+    d, a, b = _pieces()
+    mutate(a, b)
+    with pytest.raises(LibraryError) as e:
+        parse_library(d)
+    assert code in {i.code for i in e.value.issues}, [i.line() for i in e.value.issues]
+
+
+def test_license_message_is_the_one_everywhere():
+    from scene3d.library.catalog import license_message
+    text = license_message("x", "CC-BY-SA-4.0")
+    assert "CC-BY-SA-4.0" in text and "CC0" in text and "CC BY" in text
+
+
+def test_imported_objects_are_checked_against_the_gltf():
+    from types import SimpleNamespace
+
+    from scene3d.builder.assets import AssetError, check_imported
+    asset = SimpleNamespace(id="x", nodes=("a",), exclude=("Cylinder.001",))
+    names = ["a", "Cylinder", "Cylinder.001"]
+    check_imported(asset, list(names), names)
+    for imported, gltf, text in (
+            (["a", "Cylinder"], names, "3 nós e o Blender criou 2"),
+            (["a.001", "Cylinder", "Cylinder.001"], names, "único nó 'a'"),       # the name was taken
+            # the second Cylinder may take the name of the real Cylinder.001
+            (["a", "Cylinder", "Cylinder.001", "Cylinder.002"], ["a", "Cylinder", "Cylinder", "Cylinder.001"], "se confunde")):
+        with pytest.raises(AssetError, match=text):
+            check_imported(asset, imported, gltf)
+
+
+def test_scene_nodes_and_rulers(tmp_path):
+    from scene3d.library.gltfinfo import GltfError, root_nodes, ruler_scales, scene_nodes
+    g = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+         "nodes": [{"name": "raiz", "children": [1]}, {"name": "filho"}, {"name": "solto"}]}
+    p = tmp_path / "a.gltf"
+    p.write_text(json.dumps(g), encoding="utf-8")
+    assert sorted(scene_nodes(p)) == ["filho", "raiz"] and root_nodes(p) == ["raiz"]
+    p.write_text(json.dumps({**g, "skins": [{"joints": [1]}]}), encoding="utf-8")
+    with pytest.raises(GltfError):
+        scene_nodes(p)
+    # x, y, z of the glTF: width, height, depth
+    assert ruler_scales([200.0, 110.0, 60.0], [("altura", None, 1.1), ("profundidade", None, 0.6), ("porta", 80.0, 0.8)]) == \
+        pytest.approx({"altura": 0.01, "profundidade": 0.01, "porta": 0.01})
+    for bad in (("porta", None, 2.0), ("altura", None, 0.0)):
+        with pytest.raises(ValueError):
+            ruler_scales([1.0, 1.0, 1.0], [bad])
+
+
+def test_estimate_warns_when_the_rulers_diverge(capsys):
+    from scene3d.library.__main__ import main
+    _local_root()
+    args = ["estimate", "--asset", "painted_wooden_cabinet", "--ruler", "altura=1.06"]
+    assert main([*args, "--ruler", "profundidade=0.55"]) == 0
+    assert "!" not in capsys.readouterr().out
+    assert main([*args, "--ruler", "profundidade=0.80"]) == 0
+    assert "altura e profundidade divergem" in capsys.readouterr().out
+    assert main(args) == 0 and "uma régua só" in capsys.readouterr().out
+    assert main(["estimate", "--asset", "carpet016", "--ruler", "altura=1"]) == 2
+
+
+def test_inspection_groups_surfaces():
+    from scene3d.library.inspection import surfaces
+    # a bevelled top (two bins 5 mm apart), a shelf, and a bolt too small to name
+    got = surfaces({"180": 0.3, "181": 0.5, "60": 0.4, "100": 0.001}, 0.005, 1.0)
+    assert [(s["height"], s["share"]) for s in got] == [(0.3, 0.4), (0.903, 0.8)]
+
+
+def test_inspect_command(tmp_path, monkeypatch):
+    """The inspection with a stand-in for Blender: the job names hashed files, the output is checked,
+    the partial folder goes away and each model gets its board."""
+    import shutil
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("FFmpeg no PATH")
+    from scene3d.library.inspection import InspectionError, inspect
+
+    from .fake_builder import png
+    root, lib = _local_root()
+    seen = {}
+
+    class Fake:
+        answer = None
+
+        def run(self, job, threads, timeout, log_path, on_event=None, script=None):
+            data = seen["job"] = json.loads(job.read_text(encoding="utf-8"))
+            assert script == "inspect_main.py"
+            log_path.write_text("", encoding="utf-8")
+            out = job.parent
+            assets = []
+            for a in data["assets"]:
+                for v in ("frente", "fundo", "cima"):
+                    png(out / f"{a['id']}-{v}.png", 64, 64, (90, 120, 90))
+                assets.append({"id": a["id"], "bin": 0.005, "horizontal": {"212": 0.5}})
+            (out / "result.json").write_text(json.dumps(self.answer or {"ok": True, "assets": assets}), encoding="utf-8")
+            return 0
+    fake = Fake()
+    out = tmp_path / "out"
+    report = inspect(lib, ["painted_wooden_cabinet"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)
+    assert (out / "inspecao-painted_wooden_cabinet.png").is_file() and (out / "inspecao.json").is_file()
+    assert not (out / ".partial").exists()
+    entry = report["assets"][0]
+    assert entry["surfaces"][0]["height"] == 1.06 and len(entry["pieces"]) == 5
+    assert all(len(f["sha256"]) == 64 for f in seen["job"]["assets"][0]["files"])
+    fake.answer = {"ok": True, "assets": []}
+    with pytest.raises(InspectionError):
+        inspect(lib, ["painted_wooden_cabinet"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)
+    with pytest.raises(InspectionError):
+        inspect(lib, ["carpet016"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)

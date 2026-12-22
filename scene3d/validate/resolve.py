@@ -11,7 +11,8 @@ with issues.canonical_json. It covers
 - the layout offset of the room in the camera move (0 with the static camera; with the lateral
   dolly of F3 the size of a room shifts the following ones, so the offset must enter the hash);
 - the global fields the room uses: brand, frame, look and camera;
-- the SHA-256 of every file of every asset the room shows.
+- the SHA-256 of every file of every asset the room shows, and the catalog fields the builder and the
+  checks read from its entry (scale, size, tile, slots, nodes, exclude, maps, text).
 
 Frame cache key: take hash + render profile (engine, samples, threads, resolution) + pinned
 Blender and builder versions + the frame index INSIDE the take. Using the index inside the take
@@ -114,11 +115,8 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
         "layoutOffset": layout_offset(scene, room),
         "globals": {"brand": d["brand"], "frame": d["frame"], "look": d["look"], "camera": d["camera"]},
         "assets": {a: scene.library.get(a).sha256s for a in sorted(room.assets)},
+        "assetDraw": {a: _asset_draw(scene.library.get(a)) for a in sorted(room.assets)},
     }
-    draw = {a: _asset_draw(scene.library.get(a)) for a in sorted(room.assets)
-            if scene.library.get(a).nodes or scene.library.get(a).exclude or scene.library.get(a).maps}
-    if draw:
-        material["assetDraw"] = draw
     if people:
         material["people"] = sorted(people, key=lambda p: p["slot"])
     dolly = _dolly_material(scene, room)
@@ -127,20 +125,33 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
     return material
 
 
+# Catalog fields (catalog.Asset) that change no pixel: identity, provenance, credit, prose and the
+# budget. `files` is here because their SHA-256s are in the hash on their own (`assets`).
+ASSET_FIELDS_NOT_DRAWN = frozenset({"id", "kind", "title", "license_id", "license_url", "authors", "files",
+                                    "texture_2k", "triangles", "text_note", "credit_title", "credit_author",
+                                    "credit_author_page", "credit_notice", "source_page", "resolution"})
+
+
 def _asset_draw(asset) -> dict:
-    """What the builder reads from the catalog entry of an asset with `nodes` (the parts kept),
-    `exclude` (the parts dropped) or maps (which file feeds which input, and the tile of the UVs)
-    beyond the file hashes. Only for those assets, so every room made of the earlier assets keeps
-    its hash and its cache; a change of `nodes`, `exclude`, `map` or `tile` of one of them changes
-    the pixels and must change the key."""
-    out: dict = {}
+    """What the catalog entry decides beyond the file hashes: the scale and size of a model, the metres
+    per repeat of a material, the slots its children sit on, the parts kept (`nodes`) or dropped
+    (`exclude`), which map feeds which input, and the printed text the legibility rule judges. A
+    corrected scale or tile changes the pixels of every room with the asset, so it must change the
+    key; until builder 0.4.0 only `nodes`, `exclude` and the maps did."""
+    out: dict = {k: v for k, v in (("scale", asset.scale), ("size", asset.size), ("tile", asset.tile),
+                                   ("slots", asset.slots), ("slotFirst", asset.slot_first),
+                                   ("slotStep", asset.slot_step)) if v is not None}
+    for k in ("size", "slotFirst", "slotStep"):
+        if k in out:
+            out[k] = list(out[k])
+    if asset.has_text:
+        out["text"] = {"brand": asset.text_brand, "glyph": asset.text_glyph}
     if asset.nodes:
         out["nodes"] = list(asset.nodes)
     if asset.exclude:
         out["exclude"] = list(asset.exclude)
     if asset.maps:
         out["maps"] = {m: f.sha256 for m, f in sorted(asset.maps.items())}
-        out["tile"] = asset.tile
     return out
 
 

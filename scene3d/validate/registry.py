@@ -22,7 +22,8 @@ BLENDER_VERSION = "5.2.6"
 # 0.2.0 (F3): the WCAG-safe flicker pattern (builder/plan.flicker_pattern) and the Workbench
 # exposure that shows the light events in N1/N2 change the pixels of rooms with light events.
 # 0.3.0: procedural props (equipment modelled by code, PROCEDURAL_PROPS) and their LEDs.
-# 0.4.0: the shadow-only person plane stays out of the Workbench (it drew as a grey panel).
+# 0.4.0: the shadow-only person plane stays out of the Workbench (it drew as a grey panel),
+# and the parts of a glTF (`nodes`, `exclude`) are found by the node's exact name.
 BUILDER_VERSION = "0.4.0"
 
 # ---------------------------------------------------------------- frame
