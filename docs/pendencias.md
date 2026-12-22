@@ -202,10 +202,6 @@ Plano e sobras: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ### Marcas em movimento
 
-6. **Cena com cara de 3D:** perspectiva (indicação) ou isométrica? Vale para as seis marcas. À espera da
-   resposta. Os protótipos estão no ramo local `prototipo-profundidade-animacao`, que não pode ser apagado.
-7. **Objetos chapados da Pixel e da Shiva.** Aposentar depois da escolha do item 6? Ele já disse: «Acho que
-   é mais legal coisas que fiquem em um plano meio que 3d».
 8. **Jeito de cada marca se mover (gestos).** À espera da resposta sobre os seis vídeos.
 9. **Transições entre cenas.** À espera da resposta sobre as cinco. Quer uma própria por marca?
 10. **Lottie e fórmula.** À espera da resposta sobre os exemplos. Um arquivo Lottie real precisa ter a
