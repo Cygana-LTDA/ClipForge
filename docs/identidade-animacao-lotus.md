@@ -296,7 +296,9 @@ y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no
 
 - **Pixel e Lotus mudam de câmera com personagem:** a mesa da Pixel vira balcão, com a parede vermelha; na Lotus o losango
   fica em pé, atrás.
-- **Roupa:** nunca da cor da parede, senão a silhueta some.
+- **Personagem principal:** cada marca tem o seu [D].
+- **Roupa:** nunca da cor da parede, senão a silhueta some. Um tom claro e um escuro acima da cintura, porque a mesa ou o
+  balcão cobre as pernas [P].
 - **Quando usar:** personagem quando há dúvida, reação ou conversa. Objeto sozinho quando o assunto é a peça, o cabo ou a tela [P].
 
 ## Lotus Squad: reunir
@@ -344,7 +346,7 @@ Olho estilizado: visão e clareza. Área de proteção: o círculo central do ol
 - **Texto cinético:** letras embaralhadas que assentam na resposta (a adivinhação que acaba). Uma vez por vídeo.
 - **Números:** poucos; prefira antes e depois da mesma tela de demonstração. **Ícones:** pontas redondas; cards com 28 px.
 - **Fecho:** logotipo todo vermelho. **Som:** cerca de 90 BPM com piano elétrico, sem ficar apagado.
-- **Nunca:** desenhar um olho que pisca, usar o símbolo como máscara, deslizar blocos em grade, prometer prazo ou conversão.
+- **Nunca:** animar o logotipo, usar o símbolo como máscara, deslizar blocos em grade, prometer prazo ou conversão.
 
 ## AtomX: percorrer
 
