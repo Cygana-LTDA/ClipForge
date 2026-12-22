@@ -25,11 +25,16 @@ ARCHIVE = "_arquivadas"
 SKILL_MAX_TOKENS = 5000
 SKILL_MAX_LINES = 500
 DESCRIPTION_MAX_CHARS = 400
+# Context budget: AGENTS.md is read by every agent on every task (the 200 lines of the CLAUDE.md
+# guidance), and a reference is read whole when its task comes.
+AGENTS_MAX_LINES = 200
+REFERENCE_MAX_TOKENS = 8000
 REFERENCE_SUMMARY_FROM_LINES = 100
 SUMMARY_WINDOW_LINES = 30
 
 # Per-Skill exceptions: {"<skill>": {"<rule>": "<reason>"}}. Rules: skill-size,
-# description, whole-index, summary. Keep it empty unless a Skill has a real reason.
+# description, whole-index, summary, reference-size:<file.md>. Keep it empty unless a Skill has a
+# real reason.
 EXCEPTIONS: dict[str, dict[str, str]] = {}
 
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
@@ -216,7 +221,10 @@ class Checker:
             self.check_links(doc)
             self.check_index_refs(doc, skill)
         for ref in docs[1:]:
-            ref_lines = ref.read_text(encoding="utf-8").splitlines()
+            ref_text = ref.read_text(encoding="utf-8")
+            if len(ref_text) / 4 > REFERENCE_MAX_TOKENS and not self.excepted(skill, f"reference-size:{ref.name}"):
+                self.problem(ref, None, "reference-size", f"reference com ~{len(ref_text) / 4:.0f} tokens (limite {REFERENCE_MAX_TOKENS}): divida por assunto, para quem abre ler só o que precisa")
+            ref_lines = ref_text.splitlines()
             if len(ref_lines) > REFERENCE_SUMMARY_FROM_LINES and not self.excepted(skill, "summary"):
                 if not any(SUMMARY_RE.match(l) for l in ref_lines[:SUMMARY_WINDOW_LINES]):
                     self.problem(ref, None, "summary", f"reference com {len(ref_lines)} linhas sem sumário («Conteúdo:») nas primeiras {SUMMARY_WINDOW_LINES} linhas")
@@ -300,10 +308,17 @@ class Checker:
                     if not any(has_section(p, wanted) for p in found):
                         self.problem(path, n, "citation", f"seção inexistente em {cited}: «{wanted}»")
 
+    def check_agents_size(self, agents: Path) -> None:
+        lines = len(agents.read_text(encoding="utf-8").splitlines())
+        if lines > AGENTS_MAX_LINES:
+            self.problem(agents, None, "agents-size", f"AGENTS.md com {lines} linhas (limite {AGENTS_MAX_LINES}): leve o detalhe para uma Skill ou para o docs/index.html")
+
     def run(self) -> list[str]:
         routed = self.routed_skills()
         for d in self.skill_dirs():
             self.check_skill(d, routed)
+        if (self.repo / "AGENTS.md").exists():
+            self.check_agents_size(self.repo / "AGENTS.md")
         for doc in (self.repo / "AGENTS.md", self.skills_dir / "README.md"):
             if doc.exists():
                 self.check_links(doc)

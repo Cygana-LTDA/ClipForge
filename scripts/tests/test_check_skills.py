@@ -164,3 +164,18 @@ def test_history_keeps_the_names_of_its_time(tmp_path):
     repo = make_code(make_repo(tmp_path), "skills/clipforge-demo/CHANGELOG.md",
                      "## 1.0.0\n\nMoved skills/clipforge-demo/scripts/old.py.\n")
     assert rules(repo) == []
+
+
+# --- context budget ----------------------------------------------------------------------------
+
+def test_oversized_reference_fails_unless_excepted(tmp_path, monkeypatch):
+    big = REFERENCE + "x" * (check_skills.REFERENCE_MAX_TOKENS * 4)
+    repo = make_repo(tmp_path, reference=big)
+    assert rules(repo) == ["reference-size"]
+    monkeypatch.setattr(check_skills, "EXCEPTIONS", {"clipforge-demo": {"reference-size:guide.md": "test"}})
+    assert rules(repo) == []
+
+
+def test_oversized_agents_file_fails(tmp_path):
+    agents = AGENTS + "line\n" * check_skills.AGENTS_MAX_LINES
+    assert rules(make_repo(tmp_path, agents=agents)) == ["agents-size"]

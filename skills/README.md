@@ -18,13 +18,14 @@ Base: a orientação da Anthropic para Skills
 2. ✔ **A `description` é curta**: até 400 caracteres, em terceira pessoa, dizendo o que a
    Skill faz e quando usá-la (e quando não). Não lista o conteúdo nem cita arquivos.
 3. **O detalhe vai para `references/`**, a um nível de profundidade do `SKILL.md`, lido
-   sob demanda. Uma reference não manda abrir outra reference para ser entendida.
+   sob demanda. Uma reference não manda abrir outra reference para ser entendida. ✔ Teto de
+   ~8 mil tokens por reference (32 mil caracteres): acima disso, divida por assunto.
 4. ✔ **Reference com mais de 100 linhas tem sumário no topo**: uma linha `Conteúdo:`
    seguida dos links para as seções, nas primeiras 30 linhas.
 5. ✔ **Nunca mande ler a referência de arquitetura inteira.** Cite a seção pela âncora
    (`docs/index.html#cenario-3d-render`); a âncora precisa existir. O mapa das seções está
    no `AGENTS.md` («Reading the architecture reference by anchor»). Também não mande
-   reler o `AGENTS.md`: ele já está carregado.
+   reler o `AGENTS.md`: ele já está carregado, e por isso tem teto próprio ✔ (200 linhas).
 6. ✔ **Links relativos existem**, inclusive a âncora (`edit-json.md#campos`). Vale também para
    o que o código cita: um comentário aponta uma seção como `references/<arquivo>.md «Título»`
    (ou `references/<arquivo>.md, "Título"`), o título precisa ser um cabeçalho do arquivo (pode
