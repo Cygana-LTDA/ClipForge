@@ -114,8 +114,8 @@ seguir com o que existe; o resto entra depois.
 
 ### Decisões do usuário
 
-2. **Como gerar a voz nova para ouvir.** «Gerar direto», com o gerador dos testes, fora da API e nunca
-   usado para isso, ou «caminho oficial», com briefing, pesquisa e roteiro aprovados por ele.
+2. **Escolher a referência da voz.** Geração direta liberada em 22/12 («Pode gerar»). Falta ouvir os pares às
+   cegas e dizer qual soa melhor.
 3. **Resto das gravações, sem pressa:** a amostra neutra 07 de novo, Anúncio 09 a 25, as 10 leituras mais
    fortes, as Sessões 2 e 3 e as respirações.
 4. **Guardar as gravações.** Copiar a sessão 1 e o roteiro de `artifacts/` para `voices/pt-BR/` da
@@ -214,7 +214,6 @@ Plano e sobras: `docs/melhorias-motor-animacao.md`. Valores por marca:
     o fecho da Lotus não sai; a versão certa do logotipo da Cygana, AtomX, Shiva e IRISAC em cada fundo; um
     PNG aprovado, com fundo transparente, de peças da Shiva; medidas reais para os gráficos.
 14. **Conferência técnica** dos desenhos do cooler, da placa e do rack, por alguém da bancada.
-15. **IRISAC na mesa da Lotus.** Sem resposta; fica fora.
 
 ### Personagens
 
@@ -228,8 +227,7 @@ Plano e sobras: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 Plano e sobras: `docs/melhorias-skills-contexto.md`.
 
-3. **Conferência das cores dos manuais 2027.** Falta a suíte completa do `clipforge-vertical-ad` e um build de
-   conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
+3. **Conferência das cores dos manuais 2027.** Falta um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
    âmbar). Os valores antigos que restam no kit da Pixel do motor são de propósito: documentos antigos podem
    citá-los.
 
@@ -238,13 +236,69 @@ Plano e sobras: `docs/melhorias-skills-contexto.md`.
 1. **Cópias em `~/.codex/skills`** desatualizadas: sincronizar ou apagar.
 2. **Registrar as Skills no Claude Code** (cerca de 1,6 mil tokens fixos por sessão) ou ficar só com o
    roteador do `AGENTS.md`.
-3. **Testes a remover (fase J).** Aprovar a lista quando ela existir; sai da medição da fase G. Nada foi
-   apagado.
+3. **Testes a remover (fase J).** A lista está no plano. Indicação: não tirar nenhum, porque o ganho é de cerca de
+   um minuto e cada um confere uma regra que nenhum outro confere. Nada foi apagado.
 4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook?
+
+## Melhorias pedidas pelos agentes
+
+O que atrapalhou os agentes que implementaram os planos, em 21 e 22/12, e ainda não foi resolvido. O usuário pediu para
+manter aqui. O código no fim aponta a linha do plano com a solução: MOT é o do motor, SKI o de Skills e contexto, C3D o do
+Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aqui e lá.
+
+### Fila e testes
+
+1. Trabalho grande no começo da fila ainda segura os pequenos atrás dele. (SKI S1)
+2. Lint e quadros dourados do motor, que não usam a placa de vídeo, esperam na fila dela. (MOT S25)
+3. Os testes de integração do render, os quadros dourados e o teste de ponta a ponta da animação não rodam na rodada
+   completa. (SKI S10)
+4. Um trabalho travado não é encerrado nem avisa ninguém. (SKI S5)
+5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
+6. A gravação sintética dos testes do Cenário 3D é lenta, usa muita memória e não pede vaga. (C3D S8)
+7. O teste do Cenário 3D falha no cache se alguém muda o construtor durante a rodada. (C3D S9)
+8. O teste de integração do render grava na pasta do projeto principal, mesmo rodando de outra cópia. (MOT S30)
+
+### Vários agentes na mesma pasta
+
+9. Não há como testar só o que foi commitado sem montar uma cópia à mão. (MOT S31, SKI S15)
+10. O comando de commit não separa linhas coladas de dois agentes. (SKI S16)
+11. O número da versão da Skill colide quando dois agentes gravam no mesmo dia. (SKI S18)
+12. O fim de linha muda conforme a ferramenta e suja as diferenças. (SKI S17)
+13. Tropeços que se repetem: pasta temporária comum, porta presa, comando parado à espera do teclado e pedido entre
+    agentes que não chega. Falta um bloco padrão na instrução de cada agente. (SKI S20 e S21)
+
+### Ver e comparar o resultado
+
+14. Não há comando para ver quadros soltos antes do render, nem para juntar imagens numa folha. (MOT S34, SKI S19)
+15. Comparar dois renders do mesmo vídeo pede um script à parte. (MOT S21)
+16. O comando que grava o vídeo de exemplo não regrava por cima. (MOT S33)
+17. O lint do exemplo usa uma compilação velha sem avisar. (MOT S22)
+18. Não há folha de poses pronta para um personagem do motor. (MOT S27)
+19. O teste de quadros dourados passa mesmo com o desenho errado, se a primeira gravação já saiu errada: a cabeça de um
+    personagem sumia e só apareceu a olho. Pedir a folha vista antes de gravar os quadros de um elemento novo. Ainda sem
+    linha no plano.
+20. Nem toda superfície de marca tem quadro dourado: o defeito no contorno da legenda só apareceu na Lotus. Uma peça curta
+    por superfície resolveria. Ainda sem linha no plano.
+21. Um render da AtomX falhou sem mensagem e passou na segunda vez. O erro precisa dizer a causa. Ainda sem linha no plano.
+22. As pranchas do Cenário 3D não mostram a cor final do anúncio, e um material só dá para ver renderizando uma sala.
+    (C3D S7 e S21)
+
+### Material de teste e ferramentas
+
+23. Os exemplos do anúncio não rodam do começo ao fim, porque faltam os vídeos brutos. (PRO S12 e S13)
+24. Palavra errada guardada no cache do anúncio não é refeita, e o aviso não diz onde está. (PRO S15)
+25. O vídeo do anúncio pode cair na pasta errada quando o caminho de saída é relativo. (PRO S16)
+26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
+27. O gerador de elementos novos não tem ajuda nem modelo por tipo, e o lint aponta o campo errado no estouro para o lado.
+    (MOT S23 e S24)
+28. Animação que continua depois da entrada muda pixels conforme a ordem dos quadros. Falta uma regra que avise. (MOT S17)
+29. As cores e regras da marca estão em três lugares e já ficaram diferentes uma vez. (MOT S19)
+30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
 
 ## Repositório
 
-1. **Juntar o ramo das melhorias ao `main` e enviar ao GitHub**, que é público. Só com o pedido dele.
+1. **Juntar o ramo das melhorias ao `main`.** O ramo `worktree-melhorias-planos` foi enviado ao GitHub em 22/12, com o
+   ok dele. A junção ao `main` só com o pedido dele.
 2. **Guardar o que está em `artifacts/`** antes de remover a worktree: gravações da voz, desenhos, vídeos de
    prova e relatórios.
 3. **Ícone padrão do Laravel no site da Lotus.** O `favicon` do site ainda é o do framework, e a cópia dele
