@@ -8,6 +8,7 @@ Conteúdo:
 - [Re-running only the clones with a better reference](#re-running-only-the-clones-with-a-better-reference)
 - [Listening panel](#listening-panel)
 - [Measuring a new clone reference in the product](#measuring-a-new-clone-reference-in-the-product)
+- [Direct audition without a production](#direct-audition-without-a-production)
 - [Tests](#tests)
 
 How to rerun the F0 voice measurements of `docs/index.html#animacao-voz`,
@@ -221,6 +222,30 @@ sentences of the recording script. The 30 pt-BR sentences of `scripts/voice/corp
 can be a second set: write them as `{"sentences": [{"id", "style", "text", "test": true}]}`, approve a
 production script with exactly those paragraphs and pass the file as `--script`. Reports with
 different sentence sets are not compared in one table.
+
+## Direct audition without a production
+
+Only with the user's explicit ok: the project rule is to generate through the API. It answers «which
+reference sounds better» when no approved test script exists; it is not a product measurement (no
+`audio_post.py`, no sentence splitting) and its reports are never compared with `evaluate` reports.
+The references pass the same check as `evaluate` (text reviewed by the user). From the repository root,
+with the project Python:
+
+```powershell
+$a = 'skills\clipforge-animation-benchmarks\scripts\voice\clone_audition.py'
+# Plan: checks, writes <output>\pedido.json, counts takes. No model loaded.
+& .venv\Scripts\python.exe $a --output <output> --script <roteiro.json> --base <base> `
+  --baseline "<atual.wav>::<atual.txt>" --style neutro=<neutro.wav> --style anuncio=<anuncio.wav>
+# Everything else, in one command: generation, Whisper, A/B pairs.
+& .venv\Scripts\python.exe $a --output <output> --apply
+```
+
+`--apply` verifies the pinned VoxCPM2 weights, takes one `narration-gpu`
+scheduler turn per candidate (below normal priority; the scheduler turn serializes it, so `supervise.py`
+gets a private lock file instead of the global measurement lock), prints the free memory before each load
+(it refuses below 12,000 MiB of free commit), transcribes through the Whisper queue and
+writes the page in `<output>\audicao\<panel>\ouvir\index.html` (the key stays in `chave\`). It copies no
+voice file. Run it again after a failure: finished takes are kept and failed ones are tried once more.
 
 ## Tests
 

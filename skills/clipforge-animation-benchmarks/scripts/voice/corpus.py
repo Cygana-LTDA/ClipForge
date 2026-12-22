@@ -60,7 +60,7 @@ def word_count(text: str) -> int:
     return len(re.findall(r"[\wÀ-ÿ'-]+", text))
 
 
-def validate_sentences(sentences: list[dict]) -> None:
+def validate_sentences(sentences: list[dict], complete: bool = True) -> None:
     identifiers = set()
     for item in sentences:
         identifier = item.get("id")
@@ -83,7 +83,8 @@ def validate_sentences(sentences: list[dict]) -> None:
             raise ValueError(f"Hook {identifier} must have 3-8 words, has {words}")
         if item["category"] == "long" and words < LONG_MIN_WORDS:
             raise ValueError(f"Long sentence {identifier} has only {words} words")
-    for language in LANGUAGES:
+    # A `subset` corpus (clone_audition.py) is not a benchmark: it has no per-language composition to meet.
+    for language in LANGUAGES if complete else ():
         counts = {category: 0 for category in CATEGORY_COUNTS}
         for item in sentences:
             if item["lang"] == language:
@@ -96,7 +97,7 @@ def load(path: Path) -> dict:
     corpus = json.loads(path.read_text(encoding="utf-8"))
     if corpus.get("schema") != SCHEMA or corpus.get("version") != 1:
         raise ValueError("Unsupported voice corpus contract")
-    validate_sentences(corpus["sentences"])
+    validate_sentences(corpus["sentences"], complete=not corpus.get("subset"))
     if content_hash(corpus["sentences"]) != corpus.get("sha256"):
         raise ValueError("Voice corpus content does not match its SHA-256")
     return corpus

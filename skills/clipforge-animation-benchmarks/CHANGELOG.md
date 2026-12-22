@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.1.5 (2026-12-22).** `scripts/voice/clone_audition.py`: blind A/B audition of clone references generated directly, without a production, only with the user's ok; `corpus.py` accepts a corpus marked `subset`.
+
 - **0.1.4 (2026-12-22).** A lock left by a process that no longer exists (shutdown, kill) no longer blocks `lock.mjs` and `measure_lock.py`; an unreadable one is dated by its file.
 
 - **0.1.3 (2026-12-22).** `scheduler.py --measure -- <benchmark>` waited for ever: `lock.mjs` and `measure_lock.py` now run inside the lock their parent holds.
