@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.12.0 (2026-12-21, legenda da marca na régua de anúncio).** A pílula por fase e a `phrase` da `text.caption` v2 nascem em x 120 a 780, centro em y 1180, a área livre ao mesmo tempo em Reels, Meta Ads, TikTok e Shorts. A prop `x` ajusta o centro. A v1 continua onde estava (`references/captions.md`).
+
 - **0.11.0 (2026-12-21, superfície com nome livre, legenda por fase e traço grosso).** O kit pode ter superfícies com qualquer nome, e cada uma traz a pílula da legenda no problema e na solução (`caption`).
   - `text.caption` v2: modo `phrase` e a prop `tone` no modo `pill` (`references/captions.md`). A v1 não muda.
   - `diagram.line-draw` v2: até 60 px e contorno (`references/elements-diagram.md`). A v1 não muda.

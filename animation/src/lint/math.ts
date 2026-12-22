@@ -41,6 +41,14 @@ export const CAPTION_CONSERVATIVE_MARGINS: Margins = { ...CONSERVATIVE_MARGINS, 
 export const CONSERVATIVE_LIMIT_Y = FRAME_HEIGHT - CONSERVATIVE_MARGINS.bottom;
 export const CAPTION_LIMIT_Y = FRAME_HEIGHT - CAPTION_CONSERVATIVE_MARGINS.bottom;
 
+/**
+ * The other ruler: what no interface covers in Reels, Meta Ads, TikTok and Shorts at the same time, for a
+ * piece that also runs as an ad. Common free area of DESTINATIONS in
+ * skills/clipforge-vertical-ad/scripts/zones.py (parity checked in tests/captions.test.ts). The lint
+ * does not apply it: a document has no way to say that it is an ad (docs/index.html#animacao-lint).
+ */
+export const AD_FREE_AREA = { left: 120, right: 780, top: 288, bottom: 1248 } as const;
+
 /** F1 decision: text below 24 px and strokes below 3 px in 1080 × 1920 block. */
 export const MIN_TEXT_PX = 24;
 export const MIN_STROKE_PX = 3;

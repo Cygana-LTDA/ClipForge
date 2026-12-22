@@ -15,6 +15,8 @@
  *   conservative right margin (platform buttons), mirrored on the left.
  */
 
+import { AD_FREE_AREA } from '../../../lint/math.ts';
+import { placeWords, type PlacedLine, type TypeFace } from '../shared/glyphs.ts';
 import type { CaptionMode } from './chunks.ts';
 
 export interface CaptionModeStyle {
@@ -59,13 +61,36 @@ export const KEYWORD_DEFAULT_COLOR: Record<CaptionMode, string> = {
   progressive: 'accent',
 };
 
-/** Smallest size a brand caption shrinks to; past it, the block takes a second line. */
-export const BRAND_CAPTION_MIN_SIZE = 44;
-/** Average advance of a lowercase letter of the kits' title weights, in em, rounded up. */
-const BRAND_EM_PER_CHAR = 0.58;
+/**
+ * Brand caption (text.caption v2): the column of AD_FREE_AREA, so the same piece serves organic and ad.
+ * Two lines at BRAND_CAPTION_TWO_LINES_MAX, with the padding of the pill, still end above its bottom.
+ */
+export const BRAND_CAPTION = {
+  x: (AD_FREE_AREA.left + AD_FREE_AREA.right) / 2,
+  y: 1180,
+  width: AD_FREE_AREA.right - AD_FREE_AREA.left,
+  size: 64,
+  lineHeight: 1.2,
+  /** Room of the pill around the text, em. */
+  padding: { x: 0.5, top: 0.16, bottom: 0.22 },
+} as const;
+/** Below this size one line becomes two. */
+export const BRAND_CAPTION_ONE_LINE_MIN = 44;
+export const BRAND_CAPTION_TWO_LINES_MAX = 48;
+/** The lint warns below 32 px. */
+export const BRAND_CAPTION_MIN = 32;
 
-/** Font size of a brand caption (text.caption v2) that keeps the text in one line of CAPTION_WIDTH. */
-export function brandCaptionSize(text: string, maxSize: number, paddingEm: number): number {
-  const fit = Math.floor(CAPTION_WIDTH / ([...text].length * BRAND_EM_PER_CHAR + 2 * paddingEm));
-  return Math.max(Math.min(BRAND_CAPTION_MIN_SIZE, maxSize), Math.min(maxSize, fit));
+/** Lines and size of a brand caption, from the measured advances of the title face: one line while it stays readable, then two. */
+export function brandCaptionLines(face: TypeFace, words: readonly string[], maxSize: number, pill: boolean): { size: number; lines: PlacedLine[] } {
+  const width = (size: number) => BRAND_CAPTION.width - (pill ? 2 * BRAND_CAPTION.padding.x * size : 0);
+  const unit = placeWords(face, words, 1, Number.POSITIVE_INFINITY)[0]?.width ?? 0;
+  const one = Math.min(maxSize, Math.floor(BRAND_CAPTION.width / (unit + (pill ? 2 * BRAND_CAPTION.padding.x : 0))));
+  if (one >= Math.min(maxSize, BRAND_CAPTION_ONE_LINE_MIN)) return { size: one, lines: placeWords(face, words, one, Number.POSITIVE_INFINITY) };
+  let size = Math.min(maxSize, BRAND_CAPTION_TWO_LINES_MAX);
+  let lines = placeWords(face, words, size, width(size));
+  while (size > BRAND_CAPTION_MIN && (lines.length > 2 || lines.some((line) => line.width > width(size)))) {
+    size -= 1;
+    lines = placeWords(face, words, size, width(size));
+  }
+  return { size, lines };
 }

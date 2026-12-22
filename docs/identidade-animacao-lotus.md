@@ -148,6 +148,10 @@ nos quatro kits [C]). `animation/fonts/` só tem Caveat e JetBrains Mono.
 - Texto cinético só em gancho, virada e fecho; no miolo, a legenda basta [P].
 - **A legenda não tem gesto próprio**: é igual em todas as marcas, para a leitura não mudar. Pílula, 1 a 3 palavras,
   y ≈ 1180 [D], 600 (700 no IRISAC), 64 px, dentro de x 120 a 780 [D].
+- Essa posição é a **régua de anúncio**: a área livre ao mesmo tempo em Reels, Meta Ads, TikTok e Shorts (x 120 a 780,
+  y 288 a 1248, de `skills/clipforge-vertical-ad/scripts/zones.py`) [C]. O lint do motor usa a **régua orgânica**, mais
+  larga (x 70 a 880, legenda até y 1460) [C]. As duas valem; a legenda das marcas segue a de anúncio, que cabe nas duas.
+  Detalhe em [`docs/index.html#animacao-legendas`](index.html#animacao-legendas).
 - Fase do problema: pílula `problem` com `problemInk`. Fase da solução: pílula `accent` com branco [D].
 
 ### Números, ícones e ilustração

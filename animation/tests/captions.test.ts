@@ -22,8 +22,8 @@ import {
   wordAnchor,
   wordsInWindow,
 } from '../src/elements/text/caption/chunks.ts';
-import { BRAND_CAPTION_MIN_SIZE, brandCaptionSize, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize } from '../src/elements/text/caption/layout.ts';
-import { CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y } from '../src/lint/math.ts';
+import { BRAND_CAPTION, brandCaptionLines, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize } from '../src/elements/text/caption/layout.ts';
+import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y } from '../src/lint/math.ts';
 import { SELECTION_HANDLE, selectionGeometry, selectionReveal } from '../src/elements/text/selection-box/geometry.ts';
 import { chipEntrance, chipText, chipTranslateX } from '../src/elements/label/chip/chip.ts';
 import { leaderProgress, leaderSide, leaderTextPlacement } from '../src/elements/label/leader-line/geometry.ts';
@@ -184,12 +184,43 @@ describe('caption: chunking', () => {
 });
 
 describe('brand caption (text.caption v2)', () => {
-  test('keeps the asked size while the line fits, shrinks to fit, and stops at the floor', () => {
-    assert.equal(brandCaptionSize('Um parceiro só', 64, 0.5), 64);
-    const long = brandCaptionSize('responsável pelo atendimento', 64, 0.5);
-    assert.ok(long < 64 && long >= BRAND_CAPTION_MIN_SIZE, String(long));
-    assert.equal(brandCaptionSize('funcionamento extraordinariamente simplificado', 64, 0.5), BRAND_CAPTION_MIN_SIZE);
-    assert.equal(brandCaptionSize('funcionamento extraordinariamente simplificado', 30, 0.5), 30, 'an asked size below the floor is kept');
+  const FACES = [{ family: 'Exo 2', weight: 600 }, { family: 'Urbanist', weight: 700 }];
+  const blocks = [['Um', 'parceiro', 'só'], ['responsável', 'pelo', 'atendimento'], ['Você', 'ouviu', 'a', 'equipe'], ['funcionamento', 'extraordinariamente', 'simplificado'], ['MMMMMMMMMM', 'WWWWWWWWWW', 'MMMMMMMMMM']];
+
+  test('the widest line, and the descenders of the last one, stay in the free area of an ad', () => {
+    for (const face of FACES) {
+      for (const pill of [true, false]) {
+        for (const words of blocks) {
+          const { size, lines } = brandCaptionLines(face, words, BRAND_CAPTION.size, pill);
+          const at = `${face.family} ${words.join(' ')}`;
+          const { x, y, width, lineHeight, padding } = BRAND_CAPTION;
+          const w = Math.max(...lines.map((line) => line.width)) + (pill ? 2 * padding.x * size : 0);
+          const h = size * (lines.length * lineHeight + (pill ? padding.top + padding.bottom : 0));
+          assert.ok(lines.length <= 2 && size >= 32, `${at}: ${lines.length} linhas a ${size} px`);
+          assert.equal(lines.flatMap((line) => line.words).length, words.length);
+          assert.ok(w <= width && x - w / 2 >= AD_FREE_AREA.left && x + w / 2 <= AD_FREE_AREA.right, `${at}: ${w}`);
+          // The line box holds the descender (line height 1.2, half of the rest above and half below).
+          assert.ok(y - h / 2 >= AD_FREE_AREA.top && y + h / 2 <= AD_FREE_AREA.bottom, `${at}: ${y + h / 2}`);
+        }
+      }
+    }
+  });
+
+  test('a short block keeps the size asked, and a small one asked is kept', () => {
+    assert.equal(brandCaptionLines(FACES[0], blocks[0], 64, true).size, 64);
+    assert.equal(brandCaptionLines(FACES[0], blocks[1], 30, true).size, 30);
+  });
+
+  test('AD_FREE_AREA is the largest free box of the four destinations of zones.py', () => {
+    const source = readFileSync(join(packageRoot, '..', 'skills', 'clipforge-vertical-ad', 'scripts', 'zones.py'), 'utf8');
+    const table = source.slice(source.indexOf('DESTINATIONS = {'), source.indexOf('DEFAULT_DESTINATIONS'));
+    const value = (text: string) => text.split('-').map((part) => ({ W: 1080, H: 1920 })[part.trim()] ?? Number(part)).reduce((a, b) => a - b);
+    const zones = [...table.matchAll(/: \(([^)]+)\)/g)].map((match) => match[1].split(',').map(value));
+    assert.equal(zones.length, 16);
+    const { left, right, top, bottom } = AD_FREE_AREA;
+    const covered = (x0: number, y0: number, x1: number, y1: number) => zones.some((zone) => x0 < zone[2] && x1 > zone[0] && y0 < zone[3] && y1 > zone[1]);
+    assert.ok(!covered(left, top, right, bottom));
+    for (const grown of [[left - 1, top, right, bottom], [left, top - 1, right, bottom], [left, top, right + 1, bottom], [left, top, right, bottom + 1]] as const) assert.ok(covered(...grown), String(grown));
   });
 });
 

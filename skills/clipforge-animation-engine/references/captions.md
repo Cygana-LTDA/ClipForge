@@ -45,7 +45,11 @@ narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
 | `mode: "phrase"` | texto na cor `color`, sem caixa e sem destaque | até 4 |
 | `mode: "pill"` com `tone: "problem"` ou `"solution"` | o bloco inteiro na pílula da fase | até 3 |
 
-Os dois usam a fonte e o peso de título da marca, 64 px (diminui até 44 e depois quebra a linha), y 1220.
+Os dois usam a fonte e o peso de título da marca, até 64 px; o bloco que não cabe em uma linha de 44 px
+vai para duas. A posição é a da **régua de anúncio** (x 120 a 780, centro em x 450 e y 1180), que fica livre
+em Reels, Meta Ads, TikTok e Shorts ao mesmo tempo. Os outros modos usam a régua orgânica do lint. `x`
+(centro, só nestes dois) e `y` ajustam; `x: 540` centra no quadro e só serve ao orgânico. As duas réguas:
+`docs/index.html#animacao-legendas`.
 As cores da pílula vêm da superfície da cena (`caption` em `animation/src/brand/`), então `color`,
 `keywordColor` e `keywords` não valem com `tone`. O lint mede o texto contra a pílula; que a pílula se
 separe do fundo é conferido nos kits por teste. Os modos da v1 desenham igual na v2.

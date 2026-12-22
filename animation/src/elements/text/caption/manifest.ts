@@ -89,13 +89,16 @@ export const captionEntryV2 = defineEntry({
     tone: { type: 'enum', required: false, values: [...CAPTION_TONES], label: 'Fase da história', description: 'Só no modo pill: o bloco inteiro fica na pílula do problema ou da solução, com as cores da superfície da cena. Com ela, color, keywordColor e keywords não valem.' },
     ...CAPTION_FIELDS,
     maxWords: { ...CAPTION_FIELDS.maxWords, description: 'Máximo de palavras por bloco; sem valor, o padrão do modo (punch 1, progressive 4, pill 5, pill com fase 3, minimal 2, phrase 4).' },
-    y: { ...CAPTION_FIELDS.y, description: 'Centro do bloco da legenda em px; sem valor, o padrão do modo (progressive 370, punch, pill e phrase 1220, minimal 1250).' },
+    y: { ...CAPTION_FIELDS.y, description: 'Centro do bloco da legenda em px; sem valor, o padrão do modo (progressive 370, punch e pill 1220, minimal 1250, phrase e pill com fase 1180).' },
+    x: { type: 'integer', required: false, min: 330, max: 750, label: 'Centro horizontal', description: 'Só em phrase e na pílula com fase, que ocupam 660 px. Sem valor, 450: a faixa livre também em anúncio (x 120 a 780). 540 centra no quadro e serve só ao orgânico.' },
+    size: { ...CAPTION_FIELDS.size, description: 'Sem valor, o padrão do modo. Em punch, phrase e na pílula com fase é o máximo: diminui até caber.' },
   },
 });
 
 export interface CaptionPropsV2 extends CaptionFieldProps {
   mode: (typeof CAPTION_MODES_V2)[number];
   tone?: CaptionTone;
+  x?: number;
 }
 
 export interface CaptionFieldProps {
