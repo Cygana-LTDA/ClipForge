@@ -105,26 +105,6 @@ e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente
 - A primeira conversa chega à campainha em `gatherAt`; as outras, a cada 6 quadros. Dê uns 20 quadros até a senha.
 - Com `person`, a legenda fica na altura da cintura (`x` 680, `y` 1400, `size` 46) e o personagem pede `faces: left`.
 
-
-Mesa em losango vista do alto, fechada por quatro abas. Cada aba se abre na sua palavra, na cor do braço, e o objeto dele chega
-da borda: notebook (Pixel), switch com cabo (AtomX), telas (Cygana) e cooler que gira (Shiva Labs). Eles se juntam, a pasta do
-caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a folha mostra quatro itens marcados. Exemplo:
-
-| Prop | O que faz |
-|---|---|
-| `label`, `doneLabel` | Nome na pasta e o que entra no lugar dele quando o último item é marcado, até 14 letras cada. |
-| `cameraFrom`, `cameraTo` | `wide`, `left`, `right` ou `near`; `left` → `right` é o padrão. |
-| `openAt`, `openEvery` | Quadro em que a primeira aba está aberta e o intervalo até a seguinte. |
-| `openAtWords` | As quatro palavras em que as abas se abrem, na ordem Pixel, AtomX, Cygana e Shiva Labs. |
-| `gatherAt`, `caseAt`, `ownerAt`, `startAt`, `endAt` | Quadro de cada passo, nesta ordem. |
-| `gatherAtWord`, `caseAtWord`, `ownerAtWord`, `startAtWord`, `endAtWord` | O mesmo passo, na palavra da narração. |
-
-- Ponha por baixo um `texture.brand-ground` com `surface: folds` e `pattern: none`: a legenda cruza várias cores e ganha
-  contorno branco.
-- Dê 18 quadros ou mais entre uma aba e outra, e entre `case` e `owner`. Os quatro itens são marcados de `start` a `end`.
-- O IRISAC não tem aba: citado, entra pelo nome.
-  `beside` e a legenda à direita dele em y 1400. A v1 ainda não o recebe.
-
 ## Montar outra cena
 
 O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z para cima a partir do tampo.
