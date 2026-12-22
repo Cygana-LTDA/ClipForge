@@ -1,8 +1,8 @@
 # Melhorias das Skills e do contexto dos agentes
 
 Plano de 19/12/2026 sobre o contexto dos agentes (fases A a F), as suítes de teste mais leves (G a J)
-e as sobras do agendador (K). Quase tudo foi entregue em 21 e 22/12/2026; falta medir as suítes e o
-que depende dessa medição. Este documento guarda o que cada fase entregou, as decisões que explicam o
+e as sobras do agendador (K). Foi entregue em 21 e 22/12/2026, com as suítes medidas; da fase J fica a
+lista para o usuário decidir. Este documento guarda o que cada fase entregou, as decisões que explicam o
 código e o que falta. O padrão de autoria está em `skills/README.md`; a fila, em
 `docs/index.html#fila-recursos` e na reference `fila-da-maquina.md` da Skill `clipforge-vertical-ad`;
 as decisões do usuário, em `docs/pendencias.md`.
@@ -16,11 +16,11 @@ as decisões do usuário, em `docs/pendencias.md`.
 | D | Orçamento de contexto como teste | `d008ef6` |
 | E | Versão e CHANGELOG em sincronia | `ccad386` |
 | F | Worktrees e ambiente; saída em UTF-8 | `798bdba`, `6a9dbe4` |
-| G | Medir as suítes | preparada em `8ceb89e`; falta rodar |
+| G | Medir as suítes | `8ceb89e`, `3ecad4a`, `e658253` |
 | H | Rodador de testes e vaga na fila da máquina | `8ff0363`, `ef1d05d` |
 | I | Validação em dois níveis | `28766e0` |
-| J | Enxugar os testes | não feita; depende da G |
-| K | Sobras do agendador | `484d638`, `3846129`, `7447c02`; falta o passo 2 |
+| J | Enxugar os testes | em parte (`3ecad4a`); a lista espera o usuário |
+| K | Sobras do agendador | `484d638`, `3846129`, `7447c02`, `6ad7894` |
 | Extras da fila | Medição, trava órfã, filho de quem tem a vez | `f219bf6`, `fd83298`, `ebe3f04`, `e844b04`, `f208a99`, `bd9de63` |
 | Extras dos agentes | Commit por caminho, suíte do frontend, conferência de caminhos | `c1643d9`, `3eec031`, `c3cd6a5`, `670f9c1` |
 
@@ -35,53 +35,60 @@ as decisões do usuário, em `docs/pendencias.md`.
 - **H.** O `run_tests.py` roda uma suíte por vez, com prioridade baixa e a árvore num Job Object com
   teto de RAM. Docker foi descartado: no Windows gasta RAM numa máquina virtual, não dá acesso
   confiável à GPU AMD e os testes conferem caminhos do Windows.
-- `test-suite` e `matte` entraram na tabela sem inventar números. Sem medição, `test-suite` reserva a
+- Nenhuma linha da tabela entra com número inventado: sem RAM ou VRAM medida, o trabalho reserva a
   máquina inteira.
 - **I.** O `--changed` usa o `git status` e aceita caminhos, porque a worktree é compartilhada, e diz
   quantos testes pulou. A marca `render` é para arquivo que chama FFmpeg, navegador ou Blender e leva
-  mais de 10 s sozinho, medido. A meta de 2 minutos da validação rápida não foi medida.
+  mais de 10 s sozinho, medido. A meta de 2 minutos da validação rápida não vale quando o `vertical-ad`
+  entra: sem render, ele sozinho leva 4 min.
 - **K.** O `--measure` prende a trava e espera a fila ficar quieta por até 15 min; depois solta por 90 s.
   Trava de dono morto é removida; a de dono vivo, nunca.
 - **Filho de quem tem a vez.** Quem descende de um script com a vez em curso roda dentro dela,
   conferido por PID e hora de início. A regra não vale para trabalhos da API: se um render da API
   passar a pedir vez própria pelos scripts, ela precisa definir `CLIPFORGE_SCHEDULER_HELD`.
 
-## Fase G: medir as suítes (falta rodar)
+## Fase G: suítes medidas
 
-Pede a máquina quieta. Um comando só, que retoma o que já mediu:
+`python scripts/measure_suites.py` mede cada suíte com `scheduler.py --measure` e escreve
+`artifacts/test-runs/fase-g/medicoes.md`; rodar de novo só quando o peso de uma suíte mudar.
 
-```powershell
-python scripts/measure_suites.py          # --plano mostra sem rodar
-```
+- A linha `test-suite` tem um `stages` por suíte e uma vaga de CPU. A maioria usa menos de 1,6 GiB e
+  25% de CPU; o `vertical-ad`, 2,3 GiB. Uma execução focada declara a suíte inteira, várias suítes
+  declaram os maiores picos e uma de ponta a ponta, a máquina inteira.
+- `DEFAULT_RAM_MIB` passou de 10.240 para 6.144 MiB; ponta a ponta continua em 10.240.
+- O `test_build_blocks.py` comprometia 9,6 GB por calcular o PSNR em `float64` sobre os vídeos
+  inteiros; quadro a quadro, a suíte do anúncio caiu de 9.603 para 2.798 MiB, sem mudar o que confere.
+- Os testes de página que somavam 256 s usam menos quadros: 158 s para 51 s e 98 s para 30 s.
 
-A tabela sai em `artifacts/test-runs/fase-g/medicoes.md`. Com ela:
+## Fase J: o que ainda dá para enxugar
 
-1. preencher `ramMiB`, `vramMiB` e `cpuPercent` da linha `test-suite` no `job-resources.json` e tirar
-   `test-suite` das exceções dos testes da tabela;
-2. rever `DEFAULT_RAM_MIB` no `run_tests.py` (hoje 10.240 MiB, folgado);
-3. marcar com `render` (pytest) ou `Category=Render` (xUnit, que ainda não tem nenhum) os testes
-   acima de 10 s que renderizam;
-4. fazer a lista da fase J.
+Nenhum teste sai sem perder uma regra hoje. O que se ganharia e o que se perderia:
 
-## Fase J: enxugar o que sobra
+| Candidato | Ganho | O que se perde ou o que precisa antes |
+|---|---|---|
+| 8 testes de `skills/clipforge-animation-benchmarks/tests/voice/test_normalizers.py`, iguais aos de `worker/tests/test_narration_text.py` | menos de 1 s | Cada arquivo testa a sua cópia do normalizador: só saem se a cópia do benchmark for aposentada e ele importar a do `worker`. |
+| `SequenceReviewTests.PerceptionLabelsScenes…(variable: False)` | 36 s | O caminho de taxa fixa, que é o comum; sobraria só o de taxa variável. |
+| `SequenceReviewTests.CompositeAndExport…(variable: False)` | 21 s | O mesmo. |
+| `SequenceReviewTests.FinishingShares…(False, "dip-white")` | 19 s | É o único que confere o pixel da transição para o branco. |
+| `test_site_tools::test_scroll_refuses_to_replace_a_changed_video_without_overwrite` | 7 s | Não sai; dá para juntar ao `test_scroll_redoes_only_what_changed`, que já grava a mesma página. |
 
-Com a tabela da G, atacar só os testes que somam a maior parte do tempo, nesta ordem: trocar render
-repetido por fixture de sessão; reduzir a entrada onde a asserção não depende dela; juntar casos que
-passam pelo mesmo caminho; remover um teste só quando outro cobre a mesma regra, com o par citado no
-commit. Nenhuma asserção é afrouxada, e a lista de remoções vai para o usuário antes do commit.
+Sem remover: o primeiro build de `test_build_blocks.py` e `test_build_plan.py` se repete em cinco
+testes (de 8 a 10 s cada) e é o candidato a fixture compartilhada, copiando a pasta de trabalho
+pronta; o `SetupAsync` das `SequenceReviewTests` gera a mesma fonte sintética a cada teste.
+`ReframingSamplesTheFullThirtySecondWindow` (49 s) precisa dos 30 s; só o quadro poderia ser menor.
 
-Já se sabe:
+## Fase K, passo 2: medições feitas
 
-- A sequência de 45 testes narrativos levou 7,5 min, e os de plano e de build incremental do anúncio
-  passam de 1 min por arquivo. São os candidatos a fixture compartilhada.
-- Oito testes de `skills/clipforge-animation-benchmarks/tests/voice/test_normalizers.py` são iguais aos
-  de `worker/tests/test_narration_text.py`, mas cada arquivo testa a sua cópia do normalizador. Só
-  podem sair se a cópia do benchmark for aposentada e ele importar a do `worker`.
+Com a máquina quieta, em 22/12/2026. Os números estão na `source` de cada linha do
+`job-resources.json`:
 
-## Fase K, passo 2: medições que faltam
-
-Medir a sessão inteira da prévia (`blender-preview` declara 10% de CPU, e a sessão deu de 23 a 41%) e o
-Cycles por sala, que ainda declara o teto. Usar `scheduler.py --measure -- <comando>` com a máquina livre.
+- **Prévia do Cenário 3D** (animatic N2 e rascunho N6 completos): de 1,0 a 1,6 GiB de RAM e de 0,4 a
+  2,2 GiB de VRAM, abaixo do que o `scene3d.render` declara por sala; a CPU da linha passou de 10
+  para 41%.
+- **Cycles por sala** (N4, três salas médias): de 1,0 a 1,5 GiB de RAM e de 2,9 a 3,4 GiB de VRAM.
+  Continua declarando o teto: uma declaração por sala pede medir também uma sala pequena, uma no
+  limite do orçamento e um N7 longo.
+- **Recorte v2**: 2.714 MiB de RAM, 151 MiB de VRAM.
 
 ## Sobras da implementação de 21 e 22/12/2026
 
@@ -89,15 +96,14 @@ Cycles por sala, que ainda declara o teto. Usar `scheduler.py --measure -- <coma
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S1 | Testes focados de 40 s esperaram de 30 a 45 min: a suíte reserva a máquina inteira e, quando a cabeça da fila não cabe, segura todos os de trás. | Preencher a linha `test-suite`; depois, deixar passar quem cabe, com o mesmo limite de 3 passadas que já existe. | `job-resources.json`, `scheduler.py`, gêmeo em C# | fase G |
+| S1 | A suíte reservava a máquina inteira e, quando a cabeça da fila não cabia, segurava todos os de trás. Com a linha medida ela pede uma vaga; um trabalho grande na cabeça da fila ainda segura os pequenos. | Se voltar a incomodar, deixar passar quem cabe, com o mesmo limite de 3 passadas que já existe. | `scheduler.py`, gêmeo em C# | reaparecer |
 | S2 | Trabalho sem etapa reserva o pior caso da linha: `color_preview.py` declara 86% de CPU para poucos quadros. | Passar `stage="frames"` ou a etapa certa ao pedir a vez. | `color_preview.py` e scripts de bancada | nenhuma |
-| S3 | A linha `matte` tem os números do recorte v1. | `scheduler.py --measure` sobre o `matte.py` com um bruto sintético. | `job-resources.json` | máquina livre |
 | S4 | Um benchmark que pega a trava de medição de dentro de outra vez ainda pode travar. | Recusar com mensagem quando o processo já descende de uma vez que não é `--measure`. | `measure_lock.py`, `lock.mjs` | nenhuma |
 | S5 | Ninguém encerra um trabalho travado; o `--status` só diz «sem sinal de CPU». Trabalho que usa só GPU também aparece assim. | Manter sem corte automático; avisar na hora em que passa da estimativa e olhar a GPU antes de dizer «sem sinal». | `scheduler.py` | nenhuma |
 | S6 | Um checkout antigo sem o `whisper_lock.py` novo usa a fila da própria pasta. | Some quando o ramo chegar ao `main` e as worktrees velhas forem atualizadas. | nenhum | integração |
 | S7 | Pytest ou `dotnet test` chamados direto não passam pela fila. | Só a regra do `AGENTS.md`; um aviso no `conftest.py` é possível. | `conftest.py` das suítes | nenhuma |
 | S8 | Rodadas iguais esperam juntas. | Reaproveitar o resultado que passou, com a mesma árvore (hash de `HEAD`, diff e arquivos novos), dizendo que reaproveitou; `--no-reuse` roda de novo. Cerca de 40 linhas. | `scripts/run_tests.py` | depois da S1: o ganho é menor |
-| S9 | Medições de frentes diferentes disputam a mesma máquina livre. | Uma janela única: G, K2, S3 e as medidas do Cenário 3D e da paridade, uma por vez. | nenhum | máquina livre |
+| S9 | Medições de frentes diferentes disputam a mesma máquina livre. | Uma janela única para as medidas do Cenário 3D e da paridade, uma por vez. | nenhum | máquina livre |
 
 ### Rodador e testes
 
@@ -105,7 +111,6 @@ Cycles por sala, que ainda declara o teto. Usar `scheduler.py --measure -- <coma
 |---|---|---|---|---|
 | S10 | `test:integration` do renderer, os quadros dourados e o E2E da animação não são suítes do rodador, então o `--full` não os roda. | Suítes próprias, só no `--full`, com a marca `render`. | `scripts/run_tests.py`, `AGENTS.md` | nenhuma |
 | S11 | `foundation-smoke.mjs` do `production-manager` exige a API no ar e não é suíte. | Deixar fora do rodador e dizer isso na Skill, ou subir a API de teste. | `skills/clipforge-production-manager/` | nenhuma |
-| S12 | `HELP_DEBT` ainda aceita um argumento sem `help=` no `scheduler.py`, e ele já tem todos. | Esvaziar a lista. | `scripts/tests/test_script_help.py` | nenhuma |
 | S13 | `test_starvation_guard...` falhou uma vez com a máquina cheia e passou nas duas rodadas seguintes. | Trocar a espera por tempo por um evento, se voltar. | `test_render_queue.py` | reaparecer |
 | S14 | `dotnet build` numa pasta de saída fora do repositório quebra os testes que sobem as pastas atrás do `ClipForge.slnx`. Com a API aberta, a pasta padrão fica presa. | Um helper único que aceita a raiz por variável de ambiente. | `backend/tests/` | nenhuma |
 
@@ -125,9 +130,9 @@ Cycles por sala, que ainda declara o teto. Usar `scheduler.py --measure -- <coma
 
 - Quadros dourados com a trava comum (`npm run test:golden` em `animation`), o E2E do lint e a
   integração do renderer.
-- `--full` e `--changed` sobre as suítes grandes; frontend e `animation` inteiros pelo rodador.
-- `--measure` com `dotnet` e `node`; o limite de 15 min numa medição real; o teto de RAM com Chrome e
-  Blender na árvore; Ctrl+C num console de verdade.
+- Um `--full` inteiro numa rodada só.
+- O limite de 15 min do `--measure` numa medição real; o teto de RAM com Blender na árvore; Ctrl+C num
+  console de verdade.
 - Desligar a máquina com trava e fila ocupadas; dois benchmarks disputando a mesma trava morta.
 - E2E do agendador (`CLIPFORGE_SCHEDULER_E2E=1`), junto dos aceites 2 e 8 de `docs/pendencias.md`.
 
