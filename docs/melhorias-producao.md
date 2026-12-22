@@ -91,6 +91,8 @@ As perguntas estão em `docs/pendencias.md`.
 | S12 | Os exemplos do anúncio não rodam do começo ao fim: faltam os brutos. Testar a página também exigiu escrever um gerador. | Um anúncio sintético pequeno e completo nas fixtures da Skill (edit, bruto, vozes, faixas e licenças). | `skills/clipforge-vertical-ad/tests/fixtures/` | nenhuma |
 | S13 | `examples/irisac-003/edit.json` cita um caminho genérico de outra máquina. | Trocar pelo bruto da S12, sem mudar os quadros. | `skills/clipforge-vertical-ad/examples/` | S12 |
 | S14 | Um teste do conjunto narrativo falhou uma vez sem nome (1 em 31) e não voltou em 5 rodadas. | Nada a fazer agora. Se voltar, a mensagem traz o código de saída do processo. | `NarrativeRendererTests.cs` | reaparecer |
+| S15 | Uma entrada errada no cache de palavras do anúncio nunca é regravada, e o build só diz «sem palavras em cache». | Dizer qual trecho não casou e o comando que refaz a entrada; refazer sozinho quando a chave não bate. | `skills/clipforge-vertical-ad/scripts/build.py`, `adlib.py` |
+| S16 | Um `output` relativo no `edit.json` cai na pasta de onde o comando roda, não ao lado do `edit.json`. | Resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. | `skills/clipforge-vertical-ad/scripts/adlib.py` |
 
 ### A conferir com trabalho real
 
