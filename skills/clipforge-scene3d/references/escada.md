@@ -53,6 +53,8 @@ Aviso que você decidiu manter é dito ao usuário, com o motivo. Nunca esconda.
 
 - O N0 chega como lista de checagens (erros e avisos).
 - Do N1 ao N6, as pranchas por take, a prancha da peça e os MP4 (N2, N5, N6).
+- Pediram a sala sem ninguém, nem a sombra (compor à mão, comparar)? `scene3d.render
+  --clean-plate`. Ela não substitui o render da peça: o N7 e a aprovação a recusam.
 - O usuário comenta por take e quadro («take 2, quadro 3»). Cada comentário vira
   revisão (`set`/`event` na sala daquele take); comentário sobre fala ou corte
   vai para o `edit.json`.

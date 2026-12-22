@@ -157,6 +157,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
         ctx.apron_sides = pillar.apron_sides(cam, path, apron)
     # F2: the recorded people of this room (builder/person.py reads them by cast slot)
     ctx.people = {p["slot"]: p for p in data.get("people", []) if p["room"] == room.id}
+    ctx.engine = profile["engine"]
 
     # surfaces: catalog materials (copied per surface inside kits.shell)
     loaded_mats: dict = {}

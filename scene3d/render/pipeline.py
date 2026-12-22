@@ -91,6 +91,9 @@ class Request:
     # takes' sound (render/audio.py), for edits whose raw files are not on this machine.
     takes: list[str] | None = None
     audio: bool = True
+    # The room without the filmed person's shadow (`--clean-plate`): a plate for compositing by hand
+    # or for judging the room alone. Never a delivery, an approval basis or a source of the ad.
+    clean_plate: bool = False
 
 
 # Range profiles whose MP4 carries the takes' sound (F3, render/audio.py): the N2 animatic.
@@ -251,12 +254,14 @@ def run_unit(data: dict, unit_profile: dict, blender: Blender, work: Path, timeo
 def render(req: Request, blender: Blender | None = None) -> dict:
     log = req.log or (lambda *_: None)
     doc = Path(req.document).resolve()
+    if req.clean_plate:
+        _refuse_clean_plate(req, doc)
     out = Path(req.out_dir).resolve() if req.out_dir else doc.parent / "render"
     out.mkdir(parents=True, exist_ok=True)
     budgets: dict = {}
     data = build_render_input(doc, req.profile, output_dir=out / ".partial", frames=req.frames, range_=req.range_,
                               words_path=req.words, assets_root=req.assets_root, library=req.library,
-                              check_files=True, edit_path=req.edit, people=people_resolver(req, log),
+                              check_files=True, edit_path=req.edit, people=None if req.clean_plate else people_resolver(req, log),
                               room_budgets=budgets)
     refuse_deferred(loads_strict(read_text(doc)))
     pid = data["profile"]["id"]
@@ -278,6 +283,10 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     stem = f"{doc.stem}-{pid}"
     if spec["select"] == "range" and data["profile"]["range"] != [0, data["totalFrames"]]:
         stem += "-{}-{}".format(*data["profile"]["range"])
+    if req.clean_plate:
+        # its own name: the plate never replaces the piece's render nor is found in its place
+        stem += "-clean-plate"
+        log("prancha limpa: a sala sai sem a sombra da pessoa; não serve para aprovação, entrega nem anúncio")
     _write_json_atomic(out / f"{stem}.input.json", data)
     blender = blender or Blender()
     run_dir = out / ".partial" / uuid.uuid4().hex[:12]
@@ -298,9 +307,25 @@ def render(req: Request, blender: Blender | None = None) -> dict:
                 "profile": data["profile"], "blender": data["blender"], "builder": data["builder"],
                 "rooms": [{"id": r["id"], "take": r["take"], "takeHash": r["takeHash"]} for r in data["rooms"]],
                 "seconds": round(time.monotonic() - t0, 3), **body}
+    if req.clean_plate:
+        manifest["cleanPlate"] = True        # additive: absent in every other render
     _note_credits(req, data, manifest, out / f"{stem}.creditos.txt", log)
     _write_json_atomic(out / f"{stem}.json", manifest)
     return manifest
+
+
+def _refuse_clean_plate(req: Request, doc: Path) -> None:
+    """What a clean plate cannot be: the delivery, a render of a recording (--matte), or a room whose
+    person is a card (the card IS in the room's picture, so there is no plate without her)."""
+    if R.canonical_profile(req.profile) == "N7":
+        raise ValueError("--clean-plate não vale para a entrega (N7): a sala aprovada tem a sombra da pessoa")
+    if req.matte:
+        raise ValueError("--clean-plate e --matte se contradizem: a prancha limpa não usa recorte")
+    rooms = loads_strict(read_text(doc)).get("rooms")
+    for room in rooms if isinstance(rooms, list) else []:
+        cast = room.get("cast") if isinstance(room, dict) else None
+        if any(isinstance(p, dict) and p.get("mode") == "card" for p in (cast if isinstance(cast, list) else [])):
+            raise ValueError(f"--clean-plate só vale para a pessoa em camada; a sala {room.get('id')!r} usa o cartão")
 
 
 def _note_credits(req: Request, data: dict, manifest: dict, path: Path, log) -> None:

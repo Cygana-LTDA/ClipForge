@@ -1,6 +1,6 @@
 """python -m scene3d.render --document SCENE.json --profile N3 [--frames 0,40 | --range 0:96 | --takes R2]
                            [--edit EDIT.json] [--words WORDS.json] [--out DIR] [--no-audio]
-                           [--no-queue] [--no-cache] [--timeout S] [--encoder auto|h264_amf|libx264]
+                           [--clean-plate] [--no-queue] [--no-cache] [--timeout S] [--encoder auto|h264_amf|libx264]
 python -m scene3d.render compare A.json B.json
 
 Renders one profile of the preview ladder (N1-N7, or the aliases sketch, animatic, look, proof,
@@ -17,6 +17,9 @@ job waits in the machine's render queue (preview = short job; N6/N7 = one turn p
 --no-queue, and the cache (%USERPROFILE%\\.cache\\clipforge\\scene3d-cache) skips frames and
 chunks already rendered unless --no-cache. --edit replaces the document's timing.edit; --words is
 the ad build's words.json, needed by events anchored to a word.
+
+--clean-plate renders the room without the filmed person's shadow, as <scene>-<profile>-clean-plate,
+with `cleanPlate: true` in the manifest: never for the delivery (N7), an approval or the ad.
 
 compare: compares two manifests of the same profile frame by frame (exact pixel hash for the
 Workbench profiles, the tolerance of registry.FRAME_TOLERANCE for the others).
@@ -118,6 +121,7 @@ def main(argv=None) -> int:
     # file the delivery (N7) checks (default <document>.approval.json)
     ap.add_argument("--matte", action="append", metavar="TAKE=PASTA")
     ap.add_argument("--approval", type=Path)
+    ap.add_argument("--clean-plate", action="store_true")
     args = ap.parse_args(argv)
     from scene3d.person.footage import env_overrides
     from .pipeline import RenderError, Request, render
@@ -130,7 +134,7 @@ def main(argv=None) -> int:
                   range_=args.range_, words=args.words, edit=args.edit, assets_root=args.assets_root,
                   queue=not args.no_queue, cache=not args.no_cache, timeout=args.timeout, encoder=args.encoder,
                   log=lambda msg: print(msg, flush=True), matte=matte, approval=args.approval,
-                  takes=args.takes, audio=not args.no_audio)
+                  takes=args.takes, audio=not args.no_audio, clean_plate=args.clean_plate)
     try:
         manifest = render(req)
     except KeyboardInterrupt:

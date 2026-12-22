@@ -108,3 +108,15 @@ def test_render_input_people_block():
     bad = copy.deepcopy(data)
     bad["people"].append(copy.deepcopy(bad["people"][0]))
     assert any(i.severity == "error" for i in validate_render_input(bad, check_files=False))
+
+
+def test_workbench_leaves_the_shadow_plane_out():
+    """Workbench has no ray visibility: the shadow-only plane would draw as a grey panel (N1, N2). The
+    layer builds nothing there (no bpy is touched, so this runs outside Blender) and says why."""
+    from types import SimpleNamespace
+
+    from scene3d.builder import person
+    ctx = SimpleNamespace(engine="workbench", people={"leon": {"mode": "layer"}}, facts={})
+    person.layer(ctx, {"slot": "leon", "mode": "layer"})
+    assert ctx.facts["cast"] == [{"slot": "leon", "mode": "layer", "shadow": False,
+                                  "reason": "o Workbench não desenha a sombra da camada"}]

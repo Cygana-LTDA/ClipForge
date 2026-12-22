@@ -42,6 +42,8 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N7 --out <pasta>
 # só os takes que mudaram (seguidos na cena); o resto vem do cache ao montar a peça inteira
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N6 --takes R2 --out <pasta>
+# a sala sem a sombra da pessoa (nunca para entrega nem aprovação)
+& .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N3 --frames 0 --clean-plate --out <pasta>
 # animatic N2 sem som (quando os brutos do anúncio não estão nesta máquina)
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N2 --no-audio --out <pasta>
 & .venv/Scripts/python.exe -m scene3d.render compare <a>.json <b>.json   # determinismo
@@ -73,6 +75,7 @@ com a RX 9060 XT.
 
 & .venv/Scripts/python.exe -m pytest scene3d
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_person.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s

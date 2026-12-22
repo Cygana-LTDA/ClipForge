@@ -139,3 +139,26 @@ def test_delivery_gate(tmp_path):
 def test_cli_validate(tmp_path, capsys):
     assert cli.main(["validate", str(_doc(VALID[0]))]) == 0
     assert cli.main(["validate", str(_doc(INVALID[0]))]) == 1
+
+
+def test_record_checks_the_render_the_user_saw(tmp_path, monkeypatch, context):
+    """--render: a clean plate, another level, a room that changed and a partial render are refused,
+    and nothing is written."""
+    monkeypatch.setattr(hashes, "validate_file", _with_library(context))
+    doc = _pilot_copy(tmp_path)
+    cur = list(hashes.current(doc, words=WORDS).values())
+    good = {"schema": cli.RESULT_SCHEMA, "version": 1, "profile": {"id": "N6"},
+            "rooms": [{"id": c["room"], "take": c["take"], "takeHash": c["takeHash"]} for c in cur],
+            "chunks": [{"room": c["room"]} for c in cur]}
+    p = tmp_path / "scene-N6.json"
+    kw = dict(piece=True, words=WORDS, at="2026-12-16T18:10:00-03:00", render=p)
+    for change, text in (({"cleanPlate": True}, "prancha limpa"), ({"profile": {"id": "N3"}}, "nível"),
+                         ({"rooms": [{**r, "takeHash": "0" * 64} for r in good["rooms"]]}, "mudou"),
+                         ({"chunks": []}, "não mostra"), ({"schema": "outro"}, "manifesto")):
+        p.write_text(json.dumps({**good, **change}), encoding="utf-8")
+        with pytest.raises(ValueError, match=text):
+            cli.record(doc, "N6", "frase de teste", **kw)
+    assert not contract.default_path(doc).exists()
+    p.write_text(json.dumps(good), encoding="utf-8")
+    cli.record(doc, "N6", "frase de teste", **kw)
+    assert len(contract.load_approval(contract.default_path(doc))["approvals"]) == 1

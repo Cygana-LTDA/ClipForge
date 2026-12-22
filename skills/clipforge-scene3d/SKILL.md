@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -158,7 +158,9 @@ que mudou). A partir da 2ª rodada, as pranchas vêm com antes e depois
 
 O build renderiza a sala pela fonte `scene3d` e monta o anúncio com legenda,
 trilha e tela final. Mostre o MP4 do N6 montado. Se o usuário aprovar a peça,
-registre com a frase literal dele (`scene3d.approval record --piece --level N6`).
+registre com a frase literal dele (`scene3d.approval record --piece --level N6
+--render <hash>.render.json`, o manifesto da sala ao lado do vídeo no cache de mídia:
+ele recusa uma sala que mudou depois do que foi visto).
 
 ### 8. Entrega (N7)
 
@@ -178,7 +180,7 @@ e as pendências. Aprovação registrada não é autorização para publicar.
 Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
 
 - **Cache honesto.** Quem muda o que o construtor desenha sobe `BUILDER_VERSION` em
-  `scene3d/validate/registry.py` (0.2.0 desde a F3): ele entra nas chaves de cache de
+  `scene3d/validate/registry.py`: ele entra nas chaves de cache de
   quadro e de pedaço. A gravação recortada entra no hash do take só quando existe; sem ela
   o hash é o da F1 (por isso a F2 não subiu a versão). `docs/index.html#cenario-3d-render-input`.
 - **Pilastra.** O deslize lateral esconde todo corte atrás da pilastra
@@ -213,6 +215,7 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   ```powershell
   $env:CLIPFORGE_SCENE3D_E2E = "1"
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_person.py -s
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 (2026-12-21)
+
+- `scene3d.render --clean-plate`: a sala sem a sombra da pessoa, com nome próprio e
+  `cleanPlate` no manifesto; nunca para entrega nem aprovação (`references/escada.md`).
+- `scene3d.approval record --render <manifesto>` confere o render que o usuário viu.
+- N1 e N2 saem sem o painel cinza no lugar da pessoa (construtor 0.4.0).
+
 ## 1.1.0 (2026-12-21)
 
 - `scene3d.author` edita a sala pelo id: `ls`, `prop` e `light` (`add`, `move`, `remove` com

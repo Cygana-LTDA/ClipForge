@@ -385,3 +385,32 @@ def test_render_of_a_cc_by_scene_writes_its_credits(tmp_path, assets, monkeypatc
     text = (tmp_path / "out" / "cena-ccby-N1.creditos.txt").read_text(encoding="utf-8")
     assert "«Monitor de teste», de Autor Fictício" in text
     assert json.loads((tmp_path / "out" / "cena-ccby-N1.json").read_text(encoding="utf-8"))["credits"] == m["credits"]
+
+
+@needs_ffmpeg
+def test_clean_plate(tmp_path, assets, monkeypatch):
+    """The room without the recorded person: her resolver is never asked, the hash is the one of a room
+    without a recording, and the output has its own name and says what it is."""
+    blender = _fake(monkeypatch)
+    asked = []
+
+    def people(req, log):
+        asked.append(req.profile)
+        return lambda scene: []
+    monkeypatch.setattr(pipeline, "people_resolver", people)
+    normal = pipeline.render(_req(assets, tmp_path, "N1", frames=[0]), blender)
+    assert asked == ["N1"] and "cleanPlate" not in normal
+    clean = pipeline.render(_req(assets, tmp_path, "N1", frames=[0], clean_plate=True), blender)
+    assert asked == ["N1"] and clean["cleanPlate"] is True
+    assert clean["rooms"] == normal["rooms"] and clean["frames"][0]["cached"], "same key as without a recording"
+    out = tmp_path / "out"
+    assert json.loads((out / "pilot-layer-N1.json").read_text(encoding="utf-8")).get("cleanPlate") is None
+    assert json.loads((out / "pilot-layer-N1-clean-plate.json").read_text(encoding="utf-8"))["cleanPlate"] is True
+
+
+def test_clean_plate_refusals(tmp_path, assets, monkeypatch):
+    blender = _fake(monkeypatch)
+    for kw in ({"profile": "N7"}, {"profile": "delivery"}, {"profile": "N1", "frames": [0], "matte": {"R1": tmp_path}},
+               {"profile": "N1", "frames": [0], "document": THREE}):          # THREE has a card
+        with pytest.raises(ValueError, match="clean-plate"):
+            pipeline.render(_req(assets, tmp_path, kw.pop("profile"), clean_plate=True, **kw), blender)

@@ -9,7 +9,9 @@ its texture is the take's RGBA PNG sequence (`clipforge.scene3d-person`, scene3d
 - layer: the plane is invisible to the camera and to every ray except shadow rays (F0: works in
   EEVEE 5.2 and Cycles). The room render carries the person's shadow on the floor and the walls,
   and the ad composes the person herself on top, as before. The plane's colour is irrelevant; its
-  alpha decides the shadow (Transparent BSDF where the person is not).
+  alpha decides the shadow (Transparent BSDF where the person is not). Workbench has neither ray
+  visibility nor cast shadows of a transparent plane, so it would draw a grey panel across the
+  room (N1, N2): there the plane is left out of the render, and the facts say so.
 - card (static camera only, the disposable F2 test): the same plane is visible and
   shows the footage as emission (the recording already carries its own light), mixed with
   Transparent by the alpha. It casts the same shadow. It is invisible to diffuse rays, or the
@@ -165,6 +167,10 @@ def _build(ctx, person: dict, mode: str) -> None:
     people = getattr(ctx, "people", None) or {}
     entry = people.get(person["slot"])
     facts = ctx.facts.setdefault("cast", [])
+    if mode == "layer" and ctx.engine == "workbench":
+        facts.append({"slot": person["slot"], "mode": mode, "shadow": False,
+                      "reason": "o Workbench não desenha a sombra da camada"})
+        return
     if entry is None:
         if mode == "card":
             raise PersonError(f"o cartão de {person['slot']!r} precisa do recorte da gravação (people[] do input)")

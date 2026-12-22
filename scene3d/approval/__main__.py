@@ -2,13 +2,15 @@
                                   --phrase "<o que o usuário disse, literalmente>"
                                   [--words WORDS.json] [--edit EDIT.json] [--matte R1=PASTA]
                                   [--approval ARQ.json] [--at 2026-12-16T18:03:00-03:00]
+                                  [--render SAIDA.json]
 python -m scene3d.approval status --document SCENE.json [--words ...] [--edit ...] [--matte ...] [--approval ...]
 python -m scene3d.approval validate ARQ.json
 
 record    acrescenta UMA aprovação ao arquivo (padrão <cena>.approval.json, ao lado do documento),
           com os hashes de agora. Só quando o usuário aprovou de verdade, com a frase literal dele:
           o agente nunca aprova por conta própria nem resume a frase. --piece aprova a peça
-          inteira (N6), o que a entrega (N7) exige.
+          inteira (N6), o que a entrega (N7) exige. --render confere o manifesto do render que o
+          usuário viu: recusa prancha limpa (--clean-plate), outro nível e sala que já mudou.
 status    mostra o que ainda vale: uma aprovação cai sozinha quando a sala, a gravação ou o take
           do edit mudam.
 validate  confere o arquivo contra o contrato clipforge.scene3d-approval v1.
@@ -25,9 +27,11 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from scene3d.validate.issues import ValidationFailed
+from scene3d.validate.issues import StrictJsonError, ValidationFailed, loads_strict, read_text
 
 from . import contract, gate, hashes
+
+RESULT_SCHEMA = "clipforge.scene3d-render-result"
 
 
 def _write(path: Path, data: dict) -> None:
@@ -43,9 +47,34 @@ def _now() -> str:
     return datetime.now().astimezone().replace(microsecond=0).isoformat()
 
 
+def check_render(manifest: Path, level: str, wanted: list[dict]) -> None:
+    """The render the user judged must be of this level and of the rooms as they are now, whole, and
+    never a clean plate: its rooms lack the person's shadow, so nobody saw what the delivery shows."""
+    try:
+        m = loads_strict(read_text(Path(manifest)))
+    except StrictJsonError as e:
+        raise ValueError(f"{manifest}: {e}") from None
+    if not isinstance(m, dict) or m.get("schema") != RESULT_SCHEMA:
+        raise ValueError(f"{manifest}: não é um manifesto {RESULT_SCHEMA}")
+    if m.get("cleanPlate"):
+        raise ValueError(f"{manifest}: é uma prancha limpa (--clean-plate), sem a sombra da pessoa; "
+                         "aprovação só com o render da peça")
+    profile = m.get("profile") if isinstance(m.get("profile"), dict) else {}
+    if profile.get("id") != level:
+        raise ValueError(f"{manifest}: é do nível {profile.get('id')!r}, a aprovação é do {level}")
+    rooms = {r["id"]: r.get("takeHash") for r in m.get("rooms") or [] if isinstance(r, dict) and "id" in r}
+    stale = [c["room"] for c in wanted if rooms.get(c["room"]) != c["takeHash"]]
+    shown = {x.get("room") for k in ("chunks", "frames") if isinstance(m.get(k), list) for x in m[k] if isinstance(x, dict)}
+    unseen = [c["room"] for c in wanted if c["room"] not in shown]
+    if unseen:
+        raise ValueError(f"{manifest}: o render não mostra {', '.join(unseen)}")
+    if stale:
+        raise ValueError(f"{manifest}: a sala mudou depois deste render, ou ele é de outro recorte ({', '.join(stale)})")
+
+
 def record(document: Path, level: str, phrase: str, *, take: str | None = None, piece: bool = False,
            words: Path | None = None, edit: Path | None = None, matte: dict | None = None,
-           approval: Path | None = None, at: str | None = None) -> dict:
+           approval: Path | None = None, at: str | None = None, render: Path | None = None) -> dict:
     """Appends one approval and returns it. Refuses an empty phrase, an unknown take and a level the
     scope does not take; the file is validated before it is written."""
     if not phrase or not phrase.strip():
@@ -62,6 +91,8 @@ def record(document: Path, level: str, phrase: str, *, take: str | None = None, 
             raise ValueError(f"nenhuma sala da cena usa o take {take!r}")
         entry = {"scope": "take", "room": room["room"], "take": take, "level": level,
                  "takeHash": room["takeHash"], "editTake": room["editTake"], "phrase": phrase, "at": when}
+    if render is not None:
+        check_render(render, level, entry["takes"] if piece else [entry])
     data["approvals"].append(entry)
     _write(path, data)
     return entry
@@ -85,6 +116,7 @@ def main(argv=None) -> int:
             g.add_argument("--piece", action="store_true")
             p.add_argument("--phrase", required=True)
             p.add_argument("--at")
+            p.add_argument("--render", type=Path)
     v = sub.add_parser("validate")
     v.add_argument("file", type=Path)
     a = ap.parse_args(argv)
@@ -104,7 +136,7 @@ def main(argv=None) -> int:
         matte = env_overrides(a.matte)
         if a.cmd == "record":
             e = record(a.document, a.level, a.phrase, take=a.take, piece=a.piece, words=a.words, edit=a.edit,
-                       matte=matte, approval=a.approval, at=a.at)
+                       matte=matte, approval=a.approval, at=a.at, render=a.render)
             print(f"aprovação registrada: {e['scope']} {e.get('take') or 'peça'} no {e['level']} em {e['at']}")
             print("lembrete: aprovar não autoriza publicar")
             return 0
