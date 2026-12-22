@@ -154,5 +154,35 @@ internal static class SchedulerRepository
 
     public static string Scripts => Path.Combine(Root(), "skills", "clipforge-vertical-ad", "scripts");
 
-    public static string Python => Path.Combine(Root(), ".venv", "Scripts", "python.exe");
+    /// <summary>The Python of the real scripts: $CLIPFORGE_TEST_PYTHON, else the checkout's .venv, else (a git
+    /// worktree has none) the main checkout's, the same order as scripts/run_tests.py.</summary>
+    public static string Python
+    {
+        get
+        {
+            var configured = Environment.GetEnvironmentVariable("CLIPFORGE_TEST_PYTHON");
+            if (!string.IsNullOrWhiteSpace(configured)) return configured;
+            var own = VenvPython(Root());
+            if (File.Exists(own) || MainCheckout(Root()) is not { } main) return own;
+            return VenvPython(main);
+        }
+    }
+
+    private static string VenvPython(string checkout) => Path.Combine(checkout, ".venv", "Scripts", "python.exe");
+
+    /// <summary>The main checkout of a git worktree, read from its <c>.git</c> file and the <c>commondir</c> it
+    /// points to (no git process); null in a main checkout, whose <c>.git</c> is a folder.</summary>
+    public static string? MainCheckout(string root)
+    {
+        const string prefix = "gitdir:";
+        var pointer = Path.Combine(root, ".git");
+        if (!File.Exists(pointer)) return null;
+        var line = File.ReadAllText(pointer).Trim();
+        if (!line.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var gitDirectory = Path.GetFullPath(line[prefix.Length..].Trim(), root);
+        var commonPointer = Path.Combine(gitDirectory, "commondir");
+        if (!File.Exists(commonPointer)) return null;
+        var common = Path.GetFullPath(File.ReadAllText(commonPointer).Trim(), gitDirectory);
+        return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(common));
+    }
 }

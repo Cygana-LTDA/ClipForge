@@ -298,3 +298,65 @@ def test_whisper_and_machine_nested_never_deadlock(dirs, tmp_path):
         outs[tag] = out.decode("utf-8", errors="replace")
     # the wrapper hands its machine slot to the command: the child's render turn runs inside it
     assert outs["W1"].strip() == "held True" and outs["W2"].strip() == "held True"
+
+
+# --- --measure: the lock of the benchmarks and a quiet queue (fase K) ---------------------------
+
+def _measure_env(dirs, monkeypatch) -> Path:
+    lock = dirs["machine"].parent / "heavy-measure.lock"
+    monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
+    return lock
+
+
+def test_measure_holds_the_lock_waits_for_the_running_job_and_releases(dirs, monkeypatch, tmp_path):
+    lock = _measure_env(dirs, monkeypatch)
+    running = _job(dirs, "A", need=CPU, gate=True)
+    measured = None
+    try:
+        _wait(lambda: _started(dirs, "A"), what="o trabalho em curso")
+        out = tmp_path / "row.txt"
+        seen = tmp_path / "seen.json"
+        child = "import sys, pathlib; pathlib.Path(sys.argv[2]).write_text(pathlib.Path(sys.argv[1]).read_text())"
+        measured = subprocess.Popen(
+            [sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c", child,
+             str(lock), str(seen)], stdout=out.open("wb"), stderr=subprocess.PIPE)
+        _wait(lock.exists, what="a trava de medição")
+        time.sleep(2.0)
+        assert not seen.exists(), "a medição começou com um trabalho rodando"
+        dirs["gate"].touch()
+        _, err = measured.communicate(timeout=60)
+    finally:
+        dirs["gate"].touch()
+        _finish({"A": running})
+        if measured is not None and measured.poll() is None:
+            measured.kill()
+    assert measured.returncode == 0, err.decode("utf-8", "replace")
+    assert "esperando a máquina ficar quieta" in err.decode("utf-8")
+    assert json.loads(seen.read_text())["owner"] == scheduler.MEASURE_OWNER
+    row = json.loads(out.read_text(encoding="utf-8"))
+    assert row["exitCode"] == 0 and "baselineCpuPercent" in row and row["ramMiB"] >= 0
+    assert not lock.exists()
+
+
+def test_measure_waits_for_another_measurement_and_leaves_its_lock_alone(dirs, monkeypatch):
+    lock = _measure_env(dirs, monkeypatch)
+    other = json.dumps({"owner": "voice", "pid": 999999,
+                        "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())})
+    lock.write_text(other)
+    looks = []
+
+    def sleep(_):
+        looks.append(lock.read_text())
+        lock.unlink()                                   # the other measurement ends
+    monkeypatch.setattr(scheduler.time, "sleep", sleep)
+    with scheduler.measurement_lock(poll=0.01):
+        assert json.loads(lock.read_text())["owner"] == scheduler.MEASURE_OWNER
+    assert looks == [other] and not lock.exists()
+
+
+def test_measure_inside_a_benchmark_that_holds_the_lock_keeps_it(dirs, monkeypatch):
+    lock = _measure_env(dirs, monkeypatch)
+    lock.write_text(json.dumps({"owner": "voice", "pid": os.getpid()}))
+    with scheduler.measurement_lock(poll=0.01) as holder:
+        assert holder["owner"] == "voice"
+    assert lock.exists()

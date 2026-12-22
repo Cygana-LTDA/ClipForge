@@ -76,6 +76,7 @@ Vale para qualquer agente, em qualquer Skill.
 - **Fila vazia, máquina ocupada.** O agendador só vê os trabalhos dele: suíte chamada direto,
   outro programa ou um agente fora da fila não aparecem. Antes de medir um tempo ou de estranhar
   um render lento, veja o «uso medido» do `render_lock.py --status` e o `run_tests.py --status`,
-  e anote a carga junto do número.
+  e anote a carga junto do número. Para medir um trabalho, `scheduler.py --measure -- <comando>`
+  prende o `heavy-measure.lock`, espera a fila ficar quieta e imprime os picos e a carga de base.
 - **Números datados.** Todo número medido que entra numa Skill diz quando e onde
   («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu.

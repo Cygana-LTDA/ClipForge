@@ -4,7 +4,8 @@ using ClipForge.Api.Services.Scheduling;
 
 namespace ClipForge.Api.Tests;
 
-/// <summary>Skips when the repository's .venv Python is missing (the cross-process tests need the real scripts).</summary>
+/// <summary>Skips when no .venv Python is found, in this checkout or the main one (the cross-process tests need the
+/// real scripts).</summary>
 public sealed class PythonSchedulerFactAttribute : FactAttribute
 {
     public PythonSchedulerFactAttribute()
@@ -12,7 +13,7 @@ public sealed class PythonSchedulerFactAttribute : FactAttribute
         try
         {
             if (!File.Exists(SchedulerRepository.Python))
-                Skip = $"Python do repositório ausente ({SchedulerRepository.Python}): crie o .venv (README) para o teste entre processos";
+                Skip = $"Python do repositório ausente ({SchedulerRepository.Python}): crie o .venv (README) ou aponte CLIPFORGE_TEST_PYTHON para o teste entre processos";
         }
         catch (DirectoryNotFoundException error) { Skip = error.Message; }
     }

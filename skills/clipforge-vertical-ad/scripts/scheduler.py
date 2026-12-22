@@ -5,6 +5,7 @@ usage (from the repository root):
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-profile [machine.json]
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-history [--gpu-only]
   .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --measure -- COMMAND [ARGS...]
+      (takes the heavy-measure.lock, waits until nothing of the scheduler is running, then measures)
 
 Design: docs/index.html#fila-recursos and #agendador-regras. This docstring is the protocol; the C# client of the
 API (backend/src/ClipForge.Api/Services/Scheduling) implements the same files and must stay in step.
@@ -122,7 +123,7 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import jobqueue as jq
@@ -628,12 +629,10 @@ def old_copy_blockers(render_queue: Path, my_name: str, label: str = "agendador"
     return out
 
 
-def measure_lock_holder() -> dict | None:
-    """The heavy-measure.lock holder that blocks new jobs, or None (absent, stale, or held by this
-    process or an ancestor). An unreadable lock still blocks, as in measure_lock.py."""
-    path = measure_lock_path()
+def _read_measure_lock() -> dict | None:
+    """The content of heavy-measure.lock, None when absent; unreadable counts as an unknown holder."""
     try:
-        text = path.read_text(encoding="utf-8")
+        text = measure_lock_path().read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
     except OSError:
@@ -644,6 +643,20 @@ def measure_lock_holder() -> dict | None:
             raise ValueError
     except ValueError:
         return {"owner": "desconhecido"}
+    return holder
+
+
+def _own_holder(holder: dict) -> bool:
+    pid = holder.get("pid")
+    return isinstance(pid, int) and (pid == os.getpid() or pid in jq.ancestors(os.getpid(), jq._parent_pids()))
+
+
+def measure_lock_holder() -> dict | None:
+    """The heavy-measure.lock holder that blocks new jobs, or None (absent, stale, or held by this
+    process or an ancestor). An unreadable lock still blocks, as in measure_lock.py."""
+    holder = _read_measure_lock()
+    if holder is None:
+        return None
     stamp = holder.get("startedAt") or holder.get("timestamp")
     try:
         started = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
@@ -651,10 +664,7 @@ def measure_lock_holder() -> dict | None:
             return None                       # stale: reported by measure_lock.py, never deleted here
     except ValueError:
         pass
-    pid = holder.get("pid")
-    if isinstance(pid, int) and (pid == os.getpid() or pid in jq.ancestors(os.getpid(), jq._parent_pids())):
-        return None
-    return holder
+    return None if _own_holder(holder) else holder
 
 
 # --------------------------------------------------------------------------- slots
@@ -1345,12 +1355,97 @@ def status_data(directory: Path | None = None, render_dir: Path | None = None, s
 
 # --------------------------------------------------------------------------- measure
 
-def measure(cmd: list[str], every: float = 0.5, out=None) -> int:
-    """Run `cmd` and print the peaks a table row needs (RAM of the process tree, machine CPU, VRAM of
-    the RX above the level before the start). Nothing is queued: run it on a quiet machine."""
+MEASURE_OWNER = "scheduler-measure"
+
+
+@contextmanager
+def measurement_lock(poll: float = 5.0):
+    """Hold heavy-measure.lock while measuring, with the protocol of the benchmarks' measure_lock.py:
+    exclusive create of {owner, pid, startedAt}, released only while still ours, and a stale lock is
+    reported, never deleted (its owner may still be inside a long measurement). Inside a process
+    that already holds it (a benchmark around this one), nothing is taken."""
+    path = measure_lock_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    started = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    record = {"owner": MEASURE_OWNER, "pid": os.getpid(), "startedAt": started}
+    last = None
+    while True:
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+        except FileExistsError:
+            holder = _read_measure_lock()
+            if holder is None:                  # released between the two looks
+                continue
+            if _own_holder(holder):
+                yield holder
+                return
+            message = (f"[medição] trava ocupada por {holder.get('owner', '?')} (pid {holder.get('pid', '?')}, desde "
+                       f"{holder.get('startedAt') or holder.get('timestamp') or '?'})")
+            if measure_lock_holder() is None:
+                message += f"; ela tem mais de 3 h: confira se a medição morreu e apague {path} à mão"
+            if message != last:
+                _say(message)
+                last = message
+            time.sleep(poll)
+            continue
+        break
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(record) + "\n")
+    try:
+        yield record
+    finally:
+        current = _read_measure_lock() or {}
+        if current.get("owner") == MEASURE_OWNER and current.get("pid") == os.getpid():
+            _try_delete(path, attempts=50)
+
+
+def running_now(directory: Path | None = None, render_dir: Path | None = None) -> list[str]:
+    """What is using the machine through the scheduler right now (running jobs, held slots, older
+    copies of the scripts). Empty means a measurement is alone. A job this process runs inside
+    (HELD_ENV) is not counted: it cannot end before the measurement does."""
+    d, r = scheduler_dir(directory), render_lock_dir(render_dir)
+    mine = os.environ.get(HELD_ENV, "").strip()
+    jobs = live_jobs(d / "queue")
+    out = [j.describe() for j in jobs if j.state == "running" and j.name != mine]
+    if not out and not any(j.name == mine for j in jobs) and d.exists():
+        busy = [name for name, taken in probe_slots(d, load_profile(d)).items() if taken]
+        if busy:
+            out.append(f"vagas ocupadas: {', '.join(busy)}")
+    rq = r / "queue"
+    out += [jq._description(t, 80) for t in (jq.live_tickets(rq, "medição") if rq.exists() else [])
+            if not (rq / (t.path.stem + ".machine")).exists()]
+    return out
+
+
+def wait_quiet(poll: float = 2.0) -> None:
+    """Wait for two looks in a row with nothing running: a job that passed the lock check just
+    before the lock was taken shows up in the second one. Nothing new starts meanwhile."""
+    quiet, last = 0, None
+    while quiet < 2:
+        busy = running_now()
+        quiet = 0 if busy else quiet + 1
+        if busy and busy != last:
+            _say(f"[medição] esperando a máquina ficar quieta: {'; '.join(busy)}")
+        last = busy
+        if quiet < 2:
+            time.sleep(poll)
+
+def measure(cmd: list[str], every: float = 0.5, out=None, poll: float = 2.0) -> int:
+    """Run `cmd` alone (measurement_lock, wait_quiet) and print the peaks a table row needs: RAM of
+    the process tree, machine CPU, VRAM of the RX above the level before the start, and the load
+    that was already there, to tell a quiet machine from a busy one. The command's own scheduler
+    turns start, because the lock is held by their ancestor."""
+    with measurement_lock(poll):
+        wait_quiet(poll)
+        return _measure(cmd, every, out)
+
+
+def _measure(cmd: list[str], every: float, out) -> int:
     out = out or sys.stdout
     profile = load_profile()
     mon = UsageMonitor(profile.gpu_name_hint)
+    mon.sample()
+    time.sleep(every)                   # the CPU percent is a difference between two readings
     base = mon.sample()
     started = time.monotonic()
     proc = subprocess.Popen(cmd)
@@ -1368,7 +1463,9 @@ def measure(cmd: list[str], every: float = 0.5, out=None) -> int:
         if u.vram_used_mib is not None and base.vram_used_mib is not None:
             vram_peak = max(vram_peak, u.vram_used_mib - base.vram_used_mib)
     row = {"ramMiB": round(ram), "vramMiB": round(vram_peak), "cpuPercent": round(cpu_sum / n) if n else None,
-           "cpuPeakPercent": round(cpu_peak), "seconds": round(time.monotonic() - started, 1), "exitCode": proc.returncode}
+           "cpuPeakPercent": round(cpu_peak), "seconds": round(time.monotonic() - started, 1), "exitCode": proc.returncode,
+           "baselineCpuPercent": None if base.cpu_percent is None else round(base.cpu_percent),
+           "baselineRamMiB": None if base.ram_used_mib is None else round(base.ram_used_mib)}
     _say(json.dumps(row, ensure_ascii=False), out)
     return proc.returncode
 
@@ -1382,7 +1479,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check-profile", nargs="?", const="", metavar="MACHINE_JSON", help="validate machine.json")
     ap.add_argument("--check-history", action="store_true", help="list runs that overlapped in history.jsonl")
     ap.add_argument("--gpu-only", action="store_true", help="with --check-history: only runs holding the GPU")
-    ap.add_argument("--measure", action="store_true", help="run the command after -- and print its peaks")
+    ap.add_argument("--measure", action="store_true",
+                    help="run the command after -- alone (heavy-measure.lock, quiet queue) and print its peaks")
     ap.add_argument("command", nargs=argparse.REMAINDER)
     args = ap.parse_args(argv)
     if args.check_profile is not None:
@@ -1407,7 +1505,10 @@ def main(argv: list[str] | None = None) -> int:
         cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
         if not cmd:
             ap.error("informe o comando depois de --")
-        return measure(cmd)
+        try:
+            return measure(cmd)
+        except KeyboardInterrupt:
+            return 130
     if args.json:
         data = status_data()
         print(json.dumps(data, ensure_ascii=True))
