@@ -1,7 +1,7 @@
 /** Legs, feet, arms, hands and the tools of the main characters. */
 import { box, clamp, fill, lerp, line, oval, within, type Ctx } from '../client/cast/canvas.ts';
 import { area, inks, inside, moved, round, stroke, tube, type Ink, type Light, type XY } from './ink.ts';
-import type { ArmPose, HandName, Leg, LegsLook, MemberLook, Tones, ToolName } from './look.ts';
+import type { ArmPose, HandName, Leg, LegsLook, MemberLook, SkinMark, Tones, ToolName } from './look.ts';
 import { hull, lens, RAD, type Bone, type Dot, type V3 } from './space.ts';
 
 const { sin, cos, atan2, min, max, PI } = Math;
@@ -11,12 +11,12 @@ const at = (p: V3): Dot & { depth: number } => {
 };
 const between = (a: XY, b: XY, t: number): XY => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
 
-function foot({ shoe, colors: [upper, sole] }: LegsLook, { toe, heel = 0, foot: [px, , pz] }: Leg, light: Light, bone: Bone): Ink {
+function foot({ shoe, colors: [upper, sole] }: LegsLook, { toe, heel = 0, up = 0, toes = 0, foot: [px, , pz] }: Leg, light: Light, bone: Bone): Ink {
   const a = toe * RAD;
   const size = shoe === 'boot' ? 1.14 : shoe === 'dress' ? 0.92 : 1;
   const length = shoe === 'dress' ? 33 : 28;
   const h = shoe === 'boot' ? 9 : 6;
-  const point = (ahead: number, aside: number, y: number) => at(bone([px + sin(a) * ahead + cos(a) * aside, y - heel * clamp((22 - ahead) / 36), pz + cos(a) * ahead - sin(a) * aside]));
+  const point = (ahead: number, aside: number, y: number) => at(bone([px + sin(a) * ahead + cos(a) * aside, y - up - heel * clamp((22 - ahead) / 36) - toes * clamp((ahead + 14) / 44), pz + cos(a) * ahead - sin(a) * aside]));
   const ring = (wide: number, y: number, long = 1) => Array.from({ length: 26 }, (_, i) => {
     const t = (i / 26) * 2 * PI;
     const c = cos(t);
@@ -34,9 +34,10 @@ function foot({ shoe, colors: [upper, sole] }: LegsLook, { toe, heel = 0, foot: 
   ]);
 }
 
-export function leg(look: LegsLook, one: Leg, light: Light, bone: Bone): Ink {
+/** `heading`, radians: where the hips of someone who moves look. */
+export function leg(look: LegsLook, one: Leg, light: Light, bone: Bone, heading?: number): Ink {
   const [px, py, pz] = one.foot;
-  const [hip, knee, ankle] = ([one.hip, one.knee, [px, py - 12 - (one.heel ?? 0), pz]] as V3[]).map((p) => at(bone(p)));
+  const [hip, knee, ankle] = ([one.hip, one.knee, [px, py - 12 - (one.heel ?? 0) - (one.up ?? 0), pz]] as V3[]).map((p) => at(bone(p)));
   const { width, color, hem } = look;
   const r = (p: Dot, i: number) => (width[i] * p.k) / 1.05;
   const [rh, rk, ra] = [r(hip, 0), r(knee, 1), r(ankle, 2)];
@@ -46,7 +47,11 @@ export function leg(look: LegsLook, one: Leg, light: Light, bone: Bone): Ink {
     if (!look.pockets) return [];
     const across = atan2(knee.y - hip.y, knee.x - hip.x) + PI / 2;
     const on = (t: number, x: number): XY => moved(between(hip, knee, t), cos(across) * lerp(rh, rk, t) * x, sin(across) * lerp(rh, rk, t) * x);
-    const [a, b] = one.hip[0] < 0 ? [0.96, 0.1] : [-0.96, -0.1];
+    const side = one.hip[0] < 0 ? -1 : 1;
+    // The pocket is on the outer side of the leg: in profile it is in the middle of the near one, and the far one hides it.
+    if (heading !== undefined && -side * sin(heading) < -0.5) return [];
+    const middle = -0.53 * side * cos(heading ?? 0);
+    const [a, b] = heading === undefined ? (side < 0 ? [0.96, 0.1] : [-0.96, -0.1]) : [middle + 0.43, middle - 0.43];
     const piece = (from: number, to: number, fillWith: string) => area([on(from, a), on(from, b), on(to, b), on(to, a)], fillWith);
     return [piece(0.52, 1, '#26262B'), piece(0.5, 0.63, '#44444C')];
   })();
@@ -91,6 +96,12 @@ const TOOLS: Record<ToolName, Tool> = {
   folder: { at: [16, -18, -5], draw: (c, light) => { thick(c, light, -46, -34, 92, 70, -7, 6, '#6E0B13'); fill(c, 'M-46 -34H-10L-4 -42H26L32 -34H46V36H-46Z', '#8E1019'); fill(c, box(-41, -29, 82, 56, 2), '#FFFFFF'); fill(c, 'M-46 -20H46V36H-46Z', RED); fill(c, box(-46, -20, 92, 5, 2), '#E04550'); fill(c, box(-32, -4, 44, 7, 3), '#FFFFFF'); fill(c, box(-32, 9, 28, 6, 2), '#EB7B88'); } },
   plug: { hangs: true, draw: (c, light) => { const lead = 'M-8 0C-44 2 -60 34 -52 104'; line(c, lead, '#FFFFFF', 15); line(c, lead, RED, 9); line(c, 'M-8 -2.5C-46 0 -62 32 -54.5 104', '#E8606A', 2); thick(c, light, -12, -10, 52, 21, -3, 6, '#7A7A80'); fill(c, box(-12, -10, 22, 20, 3), RED); fill(c, box(8, -12, 32, 24, 3), '#F0F0F0'); fill(c, box(18, -12, 16, 6), '#B4B4B8'); for (const i of [0, 1, 2, 3]) fill(c, box(34, -8.6 + i * 4.8, 7, 2.6), '#D8B25A'); } },
   fan: { at: [22, -26, -6], draw: (c, light) => { thick(c, light, -32, -32, 64, 64, -8, 7, '#0C0C0E'); fill(c, box(-32, -32, 64, 64, 7), '#35353B'); fill(c, oval(0, 0, 27), '#111114'); for (let i = 0; i < 7; i++) within(c, 0, 0, i * 51.4 * RAD, () => fill(c, 'M3 -7C12 -10 20 -16 23 -8C20 2 10 5 4 4Z', '#8E9096')); fill(c, oval(0, 0, 8.5), '#DDDDDD'); fill(c, oval(0, 0, 3.4), RED); for (const [x, y] of [[-26, -26], [26, -26], [-26, 26], [26, 26]]) fill(c, oval(x, y, 3), '#77777F'); } },
+  flask: { at: [4, -30, 0], draw: (c, light) => {
+    const glass = 'M-8 -34H8V-10L27 24Q30 32 21 32H-21Q-30 32 -27 24L-8 -10Z';
+    fill(c, glass, '#E9EEF0D9'); fill(c, 'M-15.5 4H15.5L27 24Q30 32 21 32H-21Q-30 32 -27 24Z', RED); fill(c, 'M-15.5 4H15.5L18 8.5H-18Z', '#E04550');
+    for (const [x, y, r] of [[-8, 18, 3], [4, 24, 2.2], [9, 14, 2.6]]) fill(c, oval(x, y, r), '#F08A93');
+    line(c, glass, '#AEB6BB', 2.4); fill(c, box(-11, -38, 22, 6, 2.5), '#C9D0D4'); line(c, `M${10 * light} -4L${19 * light} 13`, '#FFFFFF', 3);
+  } },
   bell: { at: [20, -26, 0], draw: (c, light) => {
     fill(c, box(-36, 8, 72, 10, 4), '#3A3A41'); fill(c, box(-36, 8, 72, 4, 2), '#777781');
     const dome = 'M-30 8C-30 -16 -16 -28 0 -28C16 -28 30 -16 30 8Z'; fill(c, dome, '#DA4A61');
@@ -99,6 +110,21 @@ const TOOLS: Record<ToolName, Tool> = {
     crescent(7 * light, -3.5, '#0000004D'); crescent(-3.15 * light, 2.8, '#FFFFFF59');
     fill(c, box(-4, -38, 8, 11, 3), '#DDDDDD'); fill(c, oval(0, -39, 9, 4), '#FFFFFF');
   } },
+};
+
+/** A mark of the skin follows the limb, whatever its length on the drawing, and never leaves its outline. */
+const marked = (a: XY, b: XY, ra: number, rb: number, shapes: SkinMark['shapes']): Ink => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const size = Math.hypot(dx, dy) || 1;
+  const [nx, ny] = [-dy / size, dx / size];
+  const ring = (p: XY, r: number) => Array.from({ length: 24 }, (_, i) => moved(p, cos((i / 24) * 2 * PI) * r, sin((i / 24) * 2 * PI) * r));
+  const r = max(ra, rb);
+  return inside(hull([...ring(a, ra), ...ring(b, rb)]), (c) => {
+    c.save();
+    c.transform(dx, dy, nx * r, ny * r, a.x, a.y);
+    for (const [path, color] of shapes) fill(c, path, color);
+    c.restore();
+  });
 };
 
 const placed = ({ x, y }: XY, degrees: number, size: number, draw: (c: Ctx) => void): Ink => (c) => within(c, x, y, degrees * RAD, () => draw(c), size);
@@ -117,7 +143,9 @@ export function arm(look: MemberLook, side: 1 | -1, { elbow, hand, shape, angle 
   const cloth = side * light < 0 ? (sleeve.dark ?? sleeve.color) : sleeve.color;
   const { covers, cuff } = sleeve;
   const list: Ink[] = [];
-  if (covers < 1) list.push(round(S, w0 * 0.84, tones.base), tube(light, S, E, w0 * 0.84, w1 * 0.88, tones.base), round(E, w1 * 0.88, tones.base), tube(light, E, H, w1 * 0.88, w2, tones.base));
+  if (covers < 1) list.push(round(S, w0 * 0.84, tones.base), tube(light, S, E, w0 * 0.84, w1 * 0.88, tones.base), round(E, w1 * 0.88, tones.base), tube(light, E, H, w1 * 0.88, w2, look.gloves?.base ?? tones.base));
+  // Before the cloth, that covers what is under it.
+  for (const { side: on, part, shapes } of look.marks ?? []) if (on === side) list.push(part === 'upper' ? marked(S, E, w0 * 0.84, w1 * 0.88, shapes) : marked(E, H, w1 * 0.88, w2, shapes));
   if (covers > 0) {
     const end = between(E, H, min(covers, 0.93));
     const re = w1 + (w2 + 3 - w1) * covers;
@@ -132,7 +160,7 @@ export function arm(look: MemberLook, side: 1 | -1, { elbow, hand, shape, angle 
     const size = H.k * 1.08;
     // The hand points to the other side: its thumb stays up, and what it holds hangs down.
     const back = Math.abs(angle) > 95;
-    if (look.onWrist) list.push(placed(H, atan2(H.y - E.y, H.x - E.x) / RAD, size, inks(look.onWrist)));
+    if (side > 0 && look.onWrist) list.push(placed(H, atan2(H.y - E.y, H.x - E.x) / RAD, size, inks(look.onWrist)));
     if (tool) {
       const { at: held, draw, hangs } = TOOLS[tool];
       const [dx, dy, turn] = held ? [held[0] * (back ? -1 : 1), held[1], held[2] * (back ? -1 : 1)] : [0, 0, angle];
@@ -143,7 +171,7 @@ export function arm(look: MemberLook, side: 1 | -1, { elbow, hand, shape, angle 
     }
     list.push(placed(H, angle, size, (c) => {
       if (back) c.scale(1, -1);
-      HANDS[shape](c, tones);
+      HANDS[shape](c, look.gloves ? { ...tones, ...look.gloves } : tones);
       look.onHand?.forEach((ink) => ink(c));
     }));
   }

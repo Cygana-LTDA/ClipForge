@@ -1,0 +1,149 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "irisac",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000045",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000045",
+      "transcriptContentHash": "74d29b9e21ebd61b23f8c23b944b53425537ac044ca4bc5083a752562a623435"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4500",
+      "name": "Quem responde no sábado?",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 402
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4501",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 402,
+          "z": 0,
+          "props": {
+            "surface": "dark",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4502",
+          "element": {
+            "id": "character.team",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 402,
+          "z": 1,
+          "props": {
+            "who": "irisac",
+            "mood": "neutral",
+            "rim": "#DA4A61",
+            "lines": [
+              {
+                "fromWord": 0,
+                "toWord": 9
+              },
+              {
+                "fromWord": 10,
+                "toWord": 16
+              },
+              {
+                "fromWord": 25,
+                "toWord": 29
+              }
+            ],
+            "moods": [
+              {
+                "atWord": 29,
+                "mood": "smile"
+              }
+            ]
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4503",
+          "element": {
+            "id": "scene.reception-room",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 402,
+          "z": 2,
+          "props": {
+            "person": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4502",
+            "shots": [
+              {
+                "atWord": 0,
+                "shot": "door"
+              },
+              {
+                "atWord": 3,
+                "shot": "walk"
+              },
+              {
+                "atWord": 10,
+                "shot": "half"
+              },
+              {
+                "atWord": 13,
+                "shot": "opposite"
+              },
+              {
+                "atWord": 17,
+                "shot": "detail"
+              },
+              {
+                "atWord": 25,
+                "shot": "half"
+              }
+            ],
+            "arriveAtWord": 7,
+            "showAtWord": 12,
+            "startAtWord": 17,
+            "endAtWord": 21
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4504",
+          "element": {
+            "id": "text.scene-title",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 402,
+          "z": 3,
+          "props": {
+            "text": "Quem responde no [[sábado?]]",
+            "size": 94
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4505",
+          "element": {
+            "id": "text.caption",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 402,
+          "z": 4,
+          "props": {
+            "mode": "pill",
+            "tone": "solution",
+            "y": 1540,
+            "size": 52
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "atomx",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000043",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000043",
+      "transcriptContentHash": "3c137f1bde6489cf4b75545cb9c20880295f2b4471ef6333a953582effd26b4a"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4300",
+      "name": "Mudou o layout?",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 400
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4301",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 400,
+          "z": 0,
+          "props": {
+            "surface": "gray",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4302",
+          "element": {
+            "id": "character.team",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 400,
+          "z": 1,
+          "props": {
+            "who": "atomx",
+            "mood": "neutral",
+            "rim": "#DDDDDD",
+            "lines": [
+              {
+                "fromWord": 0,
+                "toWord": 10
+              },
+              {
+                "fromWord": 11,
+                "toWord": 18
+              },
+              {
+                "fromWord": 29,
+                "toWord": 34
+              }
+            ],
+            "moods": [
+              {
+                "atWord": 34,
+                "mood": "smile"
+              }
+            ]
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4303",
+          "element": {
+            "id": "scene.server-room",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 400,
+          "z": 2,
+          "props": {
+            "person": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4302",
+            "shots": [
+              {
+                "atWord": 0,
+                "shot": "door"
+              },
+              {
+                "atWord": 4,
+                "shot": "walk"
+              },
+              {
+                "atWord": 12,
+                "shot": "half"
+              },
+              {
+                "atWord": 15,
+                "shot": "opposite"
+              },
+              {
+                "atWord": 19,
+                "shot": "detail"
+              },
+              {
+                "atWord": 29,
+                "shot": "half"
+              }
+            ],
+            "arriveAtWord": 8,
+            "showAtWord": 14,
+            "startAtWord": 20,
+            "endAtWord": 26
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4304",
+          "element": {
+            "id": "text.scene-title",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 400,
+          "z": 3,
+          "props": {
+            "text": "Mudou o [[layout?]]",
+            "size": 94
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4305",
+          "element": {
+            "id": "text.caption",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 400,
+          "z": 4,
+          "props": {
+            "mode": "pill",
+            "tone": "solution",
+            "y": 1540,
+            "size": 52
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -50,6 +50,10 @@ export const shiva: MemberLook = {
     });
     return [inks([area(hull([...ring(54, 46, -30, -284), ...ring(50, 40, -8, -276)]), graphite), area(ring(42, 34, -6, -282), '#8E1019'), area(ring(36, 26, -10, -272), '#6A0B13')])];
   },
+  back: ({ trunk }) => [
+    drawn(trunk, 'M-66 -222Q0 -206 66 -222', '#3A3A42', 2.4, 2), drawn(trunk, 'M0 -212V-156', '#33333A', 2.2, 2), laid(trunk, 'M-190 -153H190V-139H-190Z', graphite, 2),
+    drawn(trunk, 'M-56 -151V-141M-42 -151V-141M-28 -151V-141M-14 -151V-141M0 -151V-141M14 -151V-141M28 -151V-141M42 -151V-141M56 -151V-141', '#4C4C55', 2, 2.6),
+  ],
   // One foot well ahead and soft knees.
   legs: { width: [27, 23, 15], left: { hip: [-24, -152, 0], knee: [-44, -86, 34], foot: [-40, -18, 46], toe: -24 }, right: { hip: [26, -152, 0], knee: [36, -84, 2], foot: [34, -18, -30], toe: 48 }, shoe: 'boot', colors: ['#1B1B1E', '#77777D'], color: '#55555B', hem: { color: '#3A3A40', out: false } },
   sleeve: { color: black, dark: '#17171A', covers: 0.84, cuff: graphite, width: [20, 16, 10] },

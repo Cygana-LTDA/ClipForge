@@ -6,7 +6,7 @@ export type TeamMood = 'neutral' | 'smile' | 'doubt' | 'discovery' | 'focused' |
 /** What the face draws. Listening has the neutral face: the head and the eyes do the rest. */
 export type Face = Exclude<TeamMood, 'listening'>;
 export type HandName = 'closed' | 'open' | 'loose' | 'flat' | 'thumb' | 'point';
-export type ToolName = 'driver' | 'fan' | 'plug' | 'drive' | 'folder' | 'bell';
+export type ToolName = 'driver' | 'fan' | 'plug' | 'drive' | 'folder' | 'bell' | 'flask';
 
 export interface Tones {
   base: string;
@@ -45,6 +45,10 @@ export interface HeadLook {
   onJaw?: (parts: HeadParts) => Ink[];
   onMouth?: (parts: HeadParts) => Ink[];
   onCap?: (parts: HeadParts) => Ink[];
+  /** Over the nose. */
+  onNose?: (parts: HeadParts) => Ink[];
+  /** On the back of the cap, seen from behind. */
+  onBack?: (cap: Volume, light: Light) => Ink[];
   nose?: { y: number; out: number };
   hoops?: boolean;
   lenses?: { shape: Flat; x: number; y: number; w: number; h: number; color: string; clear?: string; glass: string; opacity: number; line: number; bridge: number };
@@ -58,6 +62,12 @@ export interface TrunkParts {
   base: (color: string) => Ink;
   shades: (out: number, dark: number, clear: number) => Ink;
 }
+/** The back of the trunk, and the same with wide shoulders. */
+export interface BackParts {
+  trunk: Volume;
+  wide: Volume;
+  light: Light;
+}
 
 export interface Leg {
   hip: V3;
@@ -66,6 +76,9 @@ export interface Leg {
   /** Where the foot looks, degrees, and how much of the heel is up. */
   toe: number;
   heel?: number;
+  /** The whole foot off the floor, and how much of the toes is up. */
+  up?: number;
+  toes?: number;
 }
 export interface LegsLook {
   width: readonly [number, number, number];
@@ -87,6 +100,14 @@ export interface SleeveLook {
   covers: number;
   cuff: string;
   width: readonly [number, number, number];
+}
+
+/** Drawn on the bare skin of an arm: x goes from the shoulder or the elbow (0) to the next joint (1), y from one edge (-1) to the other (1). */
+export interface SkinMark {
+  /** The arm on the left (-1) or on the right (1) of the drawing. */
+  side: 1 | -1;
+  part: 'upper' | 'lower';
+  shapes: readonly (readonly [path: string, color: string])[];
 }
 
 export interface ArmPose {
@@ -123,15 +144,20 @@ export interface MemberLook {
   shoulders: readonly [number, number];
   nape: number;
   clothes: (parts: TrunkParts) => Ink[];
+  /** Seen from behind, over the clothes. */
+  back?: (parts: BackParts) => Ink[];
   /** Behind the neck. */
   behind?: (bone: Bone) => Ink[];
   legs: LegsLook;
   sleeve: SleeveLook;
-  /** Drawn on the hand and on the wrist, in their own space. */
+  /** Drawn on the hands and on the right wrist, in their own space. */
   onHand?: Ink[];
   onWrist?: Ink[];
   /** On the right arm, above the elbow. */
   onArm?: Ink[];
+  marks?: readonly SkinMark[];
+  /** Colors of the hands when they are not bare. */
+  gloves?: Pick<Tones, 'base' | 'shade'>;
   poses: Record<TeamMood, Pose>;
   /** The arms while it talks: each sentence takes the next pair, and after the last one the first comes back. */
   speech: readonly Pick<Pose, 'near' | 'far'>[];

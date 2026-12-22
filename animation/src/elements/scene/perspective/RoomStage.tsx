@@ -9,7 +9,7 @@ import { StandingPlaceContext, type StandingPlace } from '../../character/client
 import type { Pt } from '../../diagram/path.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useTitleFace } from '../../text/shared/face.ts';
-import { ahead, bodyOrder, box, cut, facing, join, on, shadowMarks, type Body, type Light, type Plane } from './body.ts';
+import { ahead, bodyOrder, box, cut, facing, join, on, shadowMarks, swung, type Body, type Light, type Plane } from './body.ts';
 import { eye, project, type Camera, type V3 } from './camera.ts';
 import type { Mark } from './marks.ts';
 import { standing, type Person } from './person.ts';
@@ -59,21 +59,32 @@ export interface Guest extends Person {
   light: Light;
   /** Color of the shadow on the floor. */
   shadow: string;
+  /** px across it takes for the order of the pieces; the arms of 120 px stay close to the body. */
+  wide?: number;
 }
 
 const NONE = '#000000';
-/** What a person takes of the floor: a thin box, only to find what is in front of it and what is behind. */
-const place = ({ layer, x, y, z = 0, height }: Person): Body =>
-  join(`personagem ${layer}`, box(facing([x - 60, y - 12, z + height]), { x: 0, y: 0, w: 120, h: height }, 24, { front: NONE, up: NONE, left: NONE, right: NONE, down: NONE }));
+/** What a person takes of the floor: a thin box, only to find what is in front of it and what is behind. Who is filmed from any side has it turned to the camera. */
+const place = (camera: Camera, { layer, x, y, z = 0, height, staged, wide = 120 }: Guest): Body => {
+  const from = eye(camera);
+  const yaw = staged ? Math.atan2(from[0] - x, from[1] - y) : 0;
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  const corner = facing([x - (wide / 2) * c - 12 * s, y + (wide / 2) * s - 12 * c, z + height]);
+  return join(`personagem ${layer}`, box(staged ? swung(corner, (-yaw * 180) / Math.PI) : corner, { x: 0, y: 0, w: wide, h: height }, 24, { front: NONE, up: NONE, left: NONE, right: NONE, down: NONE }));
+};
 
 function GuestLayer({ camera, guest, pass }: { camera: Camera; guest: Guest; pass: StandingPlace['pass'] }) {
-  const { x, y, z = 0, height, room, light, reach } = guest;
+  const { x, y, z = 0, height, room, light, reach, staged } = guest;
   const { feet, scale, shadow } = standing(camera, guest);
   // One px of height lies on the floor this far from the feet.
   const [a, b] = [-1, 1].map((side) => project(camera, [x + (side * light[0]) / -light[2], y + (side * light[1]) / -light[2], z]));
+  // How far the target is ahead of the feet, on the way to the camera.
+  const from = eye(camera);
+  const flat = Math.hypot(from[0] - x, from[1] - y);
+  const near = reach ? (((reach.at[0] - x) * (from[0] - x) + (reach.at[1] - y) * (from[1] - y)) / flat) * scale : 0;
   const up = { x: (b.x - a.x) / 2 / scale, y: (b.y - a.y) / 2 / scale };
   return (
-    <StandingPlaceContext.Provider value={{ pass, feet, height: height * scale, ...(room ? { room: room * scale } : {}), shadow: { right: shadow.right, up, color: guest.shadow }, ...(reach ? { reach: { ...project(camera, reach.at), amount: reach.amount } } : {}) }}>
+    <StandingPlaceContext.Provider value={{ pass, feet, height: height * scale, ...(room ? { room: room * scale } : {}), shadow: { right: shadow.right, up, color: guest.shadow }, ...(reach ? { reach: { ...project(camera, reach.at), amount: reach.amount, ...(staged ? { near } : {}) } } : {}), ...(staged ? { staged } : {}) }}>
       <HostedLayer id={guest.layer} />
     </StandingPlaceContext.Provider>
   );
@@ -82,7 +93,7 @@ function GuestLayer({ camera, guest, pass }: { camera: Camera; guest: Guest; pas
 export function RoomStage({ camera, places, bodies, light, background, people = [] }: { camera: Camera; places: readonly Place[]; bodies: readonly Body[]; light: Light; background: string; people?: readonly Guest[] }) {
   const face = useTitleFace();
   const fontFamily = useFontFamily('display');
-  const guests = new Map(people.map((guest) => [place(guest), guest]));
+  const guests = new Map(people.map((guest) => [place(camera, guest), guest]));
   // The person is a layer of the page: the drawing is cut where it comes in.
   const groups: { bodies: Body[]; guest?: Guest }[] = [{ bodies: [] }];
   for (const body of bodyOrder([...bodies, ...guests.keys()], camera)) {

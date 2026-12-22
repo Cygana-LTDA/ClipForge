@@ -36,6 +36,11 @@ export const irisac: MemberLook = {
     ...[-60, 35].flatMap((x) => [flap(trunk, light, `M${x} -222H${x + 26}V-192H${x}Z`, '#3E3E47', 9, '#1A1A1E'), laid(trunk, `M${x - 1} -223H${x + 27}V-213H${x - 1}Z`, '#565661', 10)]), laid(trunk, ellipse(48, -238, 6, 6, 18), rose, 9),
     laid(trunk, 'M-19 -278L0 -255L-10 -240L-25 -264Z', '#EDEDEF', 6), laid(trunk, 'M19 -278L0 -255L10 -240L25 -264Z', white, 6), flap(wide, light, 'M-27 -276L-13 -264L-33 -222L-60 -256ZM27 -276L13 -264L33 -222L60 -256Z', '#565661', 12, '#26262B'), drawn(wide, 'M-33 -266L-46 -248M-26 -262L-40 -236M33 -266L46 -248M26 -262L40 -236', '#7D7D89', 2, 12.6),
   ],
+  back: ({ trunk, light }) => [
+    drawn(trunk, 'M-68 -224Q-30 -214 0 -208Q30 -214 68 -224', '#5C5C68', 2.6, 8), drawn(trunk, 'M-26 -212L-20 -148M26 -212L20 -148', '#50505B', 2.4, 8), laid(trunk, 'M-190 -148H190V-134H-190Z', '#3E3E47', 8), drawn(trunk, 'M-80 -147Q0 -142 80 -147', '#6A6A76', 2, 8.6),
+    ...[-40, 32].map((x) => laid(trunk, `M${x} -146H${x + 8}V-136H${x}Z`, metal, 9)),
+    flap(trunk, light, 'M-48 -274Q0 -269 48 -274L43 -252Q0 -241 -43 -252Z', '#565661', 9, '#26262B'), drawn(trunk, 'M-38 -257Q0 -247 38 -257', '#7D7D89', 2, 9.6),
+  ],
   // A step open to who arrives.
   legs: { width: [25, 19, 16], left: { hip: [-26, -150, 0], knee: [-30, -82, 4], foot: [-48, -15, -26], toe: -52 }, right: { hip: [28, -150, 0], knee: [44, -84, 30], foot: [40, -15, 44], toe: 16 }, shoe: 'sneaker', colors: ['#F2F2F2', rose], color: '#5C5C64', hem: { color: '#7C7C85', out: true } },
   sleeve: { color: '#2E2E35', dark: '#222227', covers: 0.84, cuff: '#565661', width: [20, 16, 10] },

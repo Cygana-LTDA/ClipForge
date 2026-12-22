@@ -5,6 +5,7 @@
  * is the one of that point, objects pass in front of it and behind it, and its shadow is the one of its silhouette
  * under the light of the scene, so it turns with the table.
  */
+import type { Staged } from '../../character/client/place.ts';
 import type { Pt } from '../../diagram/path.ts';
 import { project, scaleAt, type Camera, type V3 } from './camera.ts';
 import { roundedRect } from './marks.ts';
@@ -24,6 +25,8 @@ export interface Person {
   room?: number;
   /** Point of the world the front hand goes to, and how much of the way it has gone (0 to 1). */
   reach?: { at: V3; amount: number };
+  /** Where it faces, looks and steps, when the scene moves it (`walk.ts`). */
+  staged?: Staged;
 }
 
 export interface Standing {

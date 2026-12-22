@@ -1,0 +1,149 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000042",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000042",
+      "transcriptContentHash": "432698598b424de1e9b757d7f15cb03577827ed600d2c1d1bfb4ea2b780e8c8e"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4200",
+      "name": "Você já testou seu backup?",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 392
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4201",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 392,
+          "z": 0,
+          "props": {
+            "surface": "accent",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4202",
+          "element": {
+            "id": "character.team",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 392,
+          "z": 1,
+          "props": {
+            "who": "pixel",
+            "mood": "neutral",
+            "rim": "#FFFFFF",
+            "lines": [
+              {
+                "fromWord": 0,
+                "toWord": 9
+              },
+              {
+                "fromWord": 10,
+                "toWord": 18
+              },
+              {
+                "fromWord": 29,
+                "toWord": 32
+              }
+            ],
+            "moods": [
+              {
+                "atWord": 32,
+                "mood": "smile"
+              }
+            ]
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4203",
+          "element": {
+            "id": "scene.support-room",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 392,
+          "z": 2,
+          "props": {
+            "person": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4202",
+            "shots": [
+              {
+                "atWord": 0,
+                "shot": "door"
+              },
+              {
+                "atWord": 4,
+                "shot": "walk"
+              },
+              {
+                "atWord": 12,
+                "shot": "half"
+              },
+              {
+                "atWord": 15,
+                "shot": "opposite"
+              },
+              {
+                "atWord": 20,
+                "shot": "detail"
+              },
+              {
+                "atWord": 29,
+                "shot": "half"
+              }
+            ],
+            "arriveAtWord": 8,
+            "showAtWord": 14,
+            "startAtWord": 21,
+            "endAtWord": 25
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4204",
+          "element": {
+            "id": "text.scene-title",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 392,
+          "z": 3,
+          "props": {
+            "text": "Você já testou seu [[backup?]]",
+            "size": 94
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4205",
+          "element": {
+            "id": "text.caption",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 392,
+          "z": 4,
+          "props": {
+            "mode": "pill",
+            "tone": "solution",
+            "y": 1540,
+            "size": 52
+          }
+        }
+      ]
+    }
+  ]
+}

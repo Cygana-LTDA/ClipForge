@@ -2,7 +2,7 @@ import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import type { Line } from '../client/timeline.ts';
 import type { TeamMood } from './look.ts';
 
-export const MEMBERS = ['lotus', 'pixel', 'atomx', 'shiva', 'irisac'] as const;
+export const MEMBERS = ['lotus', 'pixel', 'atomx', 'shiva', 'irisac', 'lotus-crew', 'shiva-chemist', 'lotus-mason'] as const;
 export type MemberName = (typeof MEMBERS)[number];
 /** Talking is not asked for: it comes from the words. */
 export const TEAM_MOODS = ['neutral', 'smile', 'doubt', 'discovery', 'focused', 'listening'] as const satisfies readonly Exclude<TeamMood, 'talking'>[];
@@ -12,7 +12,7 @@ type AskedMood = (typeof TEAM_MOODS)[number];
 export const TEAM_PLACE = { x: 610, y: 1760, height: 1160 } as const;
 
 /**
- * `character.team` v1: the main character of each brand, in the same place of a scene as `character.client`. The figure is
+ * `character.team` v1: the main character of each brand, one more of the crew and changes of clothes, in the same place of a scene as `character.client`. The figure is
  * made of volumes that turn, so it faces both sides without being mirrored.
  */
 export const teamEntry = defineEntry({
@@ -24,7 +24,7 @@ export const teamEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
-    who: { type: 'enum', required: true, values: [...MEMBERS], label: 'De que marca', description: 'lotus: Lotus Squad; pixel: Pixel; atomx: AtomX; shiva: Shiva Labs; irisac: IRISAC.' },
+    who: { type: 'enum', required: true, values: [...MEMBERS], label: 'De que marca', description: 'lotus: Lotus Squad; pixel: Pixel; atomx: AtomX; shiva: Shiva Labs; irisac: IRISAC; lotus-crew: equipe da Lotus Squad; shiva-chemist: o da Shiva Labs, de químico; lotus-mason: o da Lotus Squad, de maçom.' },
     mood: { type: 'enum', required: false, default: 'neutral', values: [...TEAM_MOODS], label: 'Como começa' },
     lines: {
       type: 'list',

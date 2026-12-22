@@ -35,6 +35,10 @@ export const pixel: MemberLook = {
     ...[-48, 32].flatMap((x) => [flap(trunk, light, `M${x} -214H${x + 19}V-190H${x}Z`, '#EDEDEF', 8, gray), laid(trunk, `M${x} -214H${x + 19}V-209H${x}Z`, gray, 8.4)]),
     laid(trunk, 'M38 -224H43V-208H38Z', red, 10), flap(wide, light, 'M-30 -280L-14 -270L-32 -230L-52 -262ZM30 -280L14 -270L32 -230L52 -262Z', white, 11, gray),
   ],
+  back: ({ trunk, light }) => [
+    drawn(trunk, 'M-54 -226Q0 -216 54 -226', '#B9B9BE', 2.4, 7), drawn(trunk, 'M-5 -219V-146M5 -219V-146', '#C9C9CE', 2.2, 7), drawn(trunk, 'M-60 -148Q0 -142 60 -148', '#C9C9CE', 2, 7),
+    flap(trunk, light, 'M-44 -276Q0 -272 44 -276L40 -256Q0 -246 -40 -256Z', '#F4F4F5', 7, gray), laid(trunk, 'M-7 -219H7V-210H-7Z', red, 8),
+  ],
   // Weight on one leg, the other bent with its heel up.
   legs: { width: [20, 15, 12], left: { hip: [-20, -160, 0], knee: [-20, -84, 4], foot: [-14, -15, -6], toe: -26 }, right: { hip: [20, -160, 0], knee: [40, -92, 34], foot: [22, -13, 10], toe: 34, heel: 12 }, shoe: 'sneaker', colors: ['#F2F2F2', '#B4B4B8'], color: '#26262B', hem: { color: '#4A4A52', out: true } },
   sleeve: { color: white, dark: '#DDDDDD', covers: -0.42, cuff: gray, width: [16, 12, 8.6] },

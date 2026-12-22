@@ -43,7 +43,7 @@ export function Team({ props }: { props: TeamProps }) {
   useLayoutEffect(() => {
     const c = ref.current?.getContext('2d', { willReadFrequently: true });
     if (!c) return;
-    const moment: TeamMoment = { moods, frame, fps, mouth: mouthAt(words, lines, absoluteFrame), beat: beatAt(words, lines, absoluteFrame), left: props.faces === 'left', tool: props.tool, ...(hosted?.reach ? { reach: { ...inDrawing(place, hosted.reach), amount: hosted.reach.amount } } : {}) };
+    const moment: TeamMoment = { moods, frame, fps, mouth: mouthAt(words, lines, absoluteFrame), beat: beatAt(words, lines, absoluteFrame), left: props.faces === 'left', tool: props.tool, ...(hosted?.reach ? { reach: { ...inDrawing(place, hosted.reach), amount: hosted.reach.amount, ...(hosted.reach.near === undefined ? {} : { near: hosted.reach.near / place.scale }) } } : {}), ...(hosted?.staged ? { staged: hosted.staged } : {}) };
     if (laid) paintShadow(c, props.who, moment, place, laid);
     else paint(c, props.who, moment, place);
   });

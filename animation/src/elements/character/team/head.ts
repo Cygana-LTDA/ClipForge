@@ -1,8 +1,8 @@
 /** Head of a main character on its volumes: ear, cap, face, jaw, eyes, nose and lenses. */
-import { lerp } from '../client/cast/canvas.ts';
+import { clamp, lerp } from '../client/cast/canvas.ts';
 import { area, blend, drawn, inks, inside, laid, lit, moved, outline, round, shades, stroke, type Ink, type Light, type XY } from './ink.ts';
 import type { Face, HeadLook, HeadParts, Tones } from './look.ts';
-import { ellipse, hull, points, RAD, volume, type Bone, type Dot, type Volume } from './space.ts';
+import { behindOf, ellipse, hull, points, RAD, volume, type Bone, type Dot, type Rings, type Volume } from './space.ts';
 
 const { sin, cos, abs, min, max, PI } = Math;
 const INK = '#1A1210';
@@ -73,6 +73,11 @@ function eyes(v: Volume, look: HeadLook, { face, shut, gaze }: Expression, light
     return [...eye, laid(v, brow, color, 2.4)];
   }));
 }
+
+/** Past this turn the face is out of sight, radians. */
+export const REAR = 1.83;
+/** Where the head ends seen from behind, units below the eyes. */
+const NAPE = 34;
 
 type Side = 1 | -1;
 /** An ear goes out and back from the side of the head. */
@@ -160,8 +165,12 @@ export function head(look: HeadLook, tones: Tones, expression: Expression, light
   };
   const parts: HeadParts = { skull, cap, jaw, light, within };
 
+  /** Seen from behind: the hair, the ears and the nape, without the face. */
+  const rear = abs(turn) > REAR;
+  /** In profile the far lens is behind the nose, and the hair does not cover the forehead. */
+  const profile = abs(turn) > 0.95;
   const temple = (side: Side): Ink[] => {
-    if (!lenses) return [];
+    if (!lenses || rear) return [];
     const { w } = skull.ringAt(0);
     const line = [skull.ahead(side * (lenses.x + lenses.w * 0.96), lenses.y - 4, -1), skull.loose(side * (w + 3), 0, 4), skull.loose(side * (w + 3), 3, -12)];
     return [within(stroke(line.map((p) => moved(p, 0, 2.4)), '#000000', lenses.line * 1.05, 0.3)), stroke(line, lenses.color, lenses.line * 1.05), ...(lenses.clear ? [stroke(line, lenses.clear, 1.8)] : [])];
@@ -172,9 +181,20 @@ export function head(look: HeadLook, tones: Tones, expression: Expression, light
   const tufts = tuftLook ? tuftsOf(cap, tuftLook.size) : [];
   const tuft = ({ at, r }: Tuft) => round(at, r * at.k, color);
   if (look.cap) list.push(...tufts.map(tuft), area(cap.lid(cap.top, -40), color), area(cap.shell(undefined, 24), color), shades(cap, light, cap.top, 24, 0, 0.3, 0.1));
-  else list.push(area(skull.shell(), color), shades(skull, light, skull.top, 20, 0, 0.16, 0.2));
-  list.push(laid(skull, look.opening, tones.base, 0.4));
+  else list.push(area(skull.shell(undefined, rear ? 14 : undefined), color), shades(skull, light, skull.top, 20, 0, 0.16, 0.2));
 
+  if (rear) {
+    // The skull goes on to the chin, ahead of the neck: from behind only the nape is in sight.
+    const nape = volume(look.skull.map(([y, ...sizes]) => [y, ...sizes.map((v) => v * (1 - 0.55 * clamp((y - 6) / NAPE) ** 2))] as unknown as Rings[number]), bone, turn);
+    list.unshift(area(nape.shell(-30, NAPE), tones.base), area(light > 0 ? nape.shell(-30, NAPE - 4, 0, 0, 0.3) : nape.shell(-30, NAPE - 4, 0, 0.7, 1), tones.shade, 0.8));
+    const back = behindOf(look.cap ?? look.skull, bone, turn);
+    list.push(ear(skull, near, light, tones, look.hoops ?? false), ...(look.onCap?.(parts) ?? []), ...(look.onBack?.(back, light) ?? []));
+    if (tuftLook) list.push(...tufts.filter(({ front }) => front > 0.1).map(tuft), ...tufts.filter(({ front }) => front > 0.3).map((t) => glint(t, tuftLook.glint, light)));
+    return { back: ear(skull, far, light, tones, look.hoops ?? false), front: inks(list) };
+  }
+
+  if (profile && look.cap) list.push(laid(cap, points(look.opening)[0].map(([x, y]) => [clamp(x, -44, 44), min(y, -2)] as const), tones.base, 0.4));
+  list.push(laid(skull, look.opening, tones.base, 0.4));
   // Side of the face away from the light, kept off the cap.
   const [rim, inner]: [Dot[], Dot[]] = [[], []];
   for (let y = -38; y <= skull.bottom; y += 3) {
@@ -204,23 +224,27 @@ export function head(look: HeadLook, tones: Tones, expression: Expression, light
   } else if (firstOnJaw) list.push(firstOnJaw);
   list.push(...onJaw, mouth(jaw, look.mouth, expression, tones), ...(look.onMouth?.(parts) ?? []), eyes(skull, look, expression, light, tones));
   if (look.dot) list.push(laid(skull, ellipse(look.dot.x, look.dot.y, 2.3, 2.3, 12), tones.deep, 0.8));
-  list.push(nose(skull, look.nose ?? { y: 15, out: 15 }, light, tones), ear(skull, near, light, tones, look.hoops ?? false));
+  // Its length was chosen for a face seen almost from the front.
+  const { y: noseY, out: noseOut } = look.nose ?? { y: 15, out: 15 };
+  list.push(nose(skull, { y: noseY, out: noseOut * (1 - 0.4 * clamp((abs(turn) - 0.8) / 0.5)) }, light, tones), ...(look.onNose?.(parts) ?? []), ear(skull, near, light, tones, look.hoops ?? false));
   if (tuftLook) list.push(...tufts.filter(({ front, row, away }) => front > 0.1 && row === 2 && away < 1.3).map(tuft), ...tufts.filter(({ front }) => front > 0.3).map((t) => glint(t, tuftLook.glint, light)));
   list.push(...(look.onCap?.(parts) ?? []));
 
+  const behind: Ink[] = [];
   if (lenses) {
     const [bend, out] = [0.3, 6];
     const { x, y, w, h, shape, line, bridge } = lenses;
     const arc = (side: Side, dz: number) => closed(shape.map(([p, r]) => skull.ahead(side * x + p * w * cos(bend), y + r * h, dz - p * side * w * sin(bend))));
     const order = [far, near];
-    list.push(...order.map((side) => stroke(closed(shape.map(([a, b]) => skull.point(side * x + a * w - 3 * light, y + b * h + 3.5, 1))), '#000000', line, 0.13)), ...temple(near));
+    list.push(...(profile ? [near] : order).map((side) => stroke(closed(shape.map(([a, b]) => skull.point(side * x + a * w - 3 * light, y + b * h + 3.5, 1))), '#000000', line, 0.13)), ...temple(near));
     for (const side of order) {
       const shine = ([[-0.55, 0.35], [0.25, -0.6], [0.5, -0.45], [-0.3, 0.5]] as const).map(([a, b]) => skull.ahead(side * x + a * w * light, y + b * h, out));
       // The rim behind is its thickness.
-      list.push(stroke(arc(side, out - 5), blend(lenses.color, '#000000', 0.45), line), area(arc(side, out), lenses.glass, lenses.opacity), area(shine, '#FFFFFF', 0.28), stroke(arc(side, out), lenses.color, line));
-      if (lenses.clear) list.push(stroke(arc(side, out), lenses.clear, 2));
+      const under = (profile && side === far) || abs(turn) > 1.62;
+      (under ? behind : list).push(stroke(arc(side, out - 5), blend(lenses.color, '#000000', 0.45), line), area(arc(side, out), lenses.glass, lenses.opacity), area(shine, '#FFFFFF', 0.28), stroke(arc(side, out), lenses.color, line));
+      if (lenses.clear) (under ? behind : list).push(stroke(arc(side, out), lenses.clear, 2));
     }
-    list.push(stroke([skull.ahead(-3, y + bridge, out), skull.ahead(0, y + bridge - 3, out + 1), skull.ahead(3, y + bridge, out)], lenses.color, line));
+    (profile ? behind : list).push(stroke([skull.ahead(-3, y + bridge, out), skull.ahead(0, y + bridge - 3, out + 1), skull.ahead(3, y + bridge, out)], lenses.color, line));
   }
-  return { back: inks([ear(skull, far, light, tones, look.hoops ?? false), ...temple(far)]), front: inks(list) };
+  return { back: inks([ear(skull, far, light, tones, look.hoops ?? false), ...temple(far), ...behind]), front: inks(list) };
 }

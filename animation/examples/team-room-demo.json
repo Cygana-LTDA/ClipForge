@@ -1,0 +1,149 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000041",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000041",
+      "transcriptContentHash": "f9b493b6c8fa9574e530a4a9b6d3e148c7011584f6c05cd96dec830df4c92de1"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4100",
+      "name": "Sala da equipe da Lotus Squad",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 372
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4101",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 0,
+          "props": {
+            "surface": "folds",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4102",
+          "element": {
+            "id": "character.team",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 1,
+          "props": {
+            "who": "lotus",
+            "mood": "neutral",
+            "rim": "#A8A8B0",
+            "lines": [
+              {
+                "fromWord": 0,
+                "toWord": 11
+              },
+              {
+                "fromWord": 12,
+                "toWord": 21
+              },
+              {
+                "fromWord": 28,
+                "toWord": 32
+              }
+            ],
+            "moods": [
+              {
+                "atWord": 32,
+                "mood": "smile"
+              }
+            ]
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4103",
+          "element": {
+            "id": "scene.team-room",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 2,
+          "props": {
+            "person": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4102",
+            "shots": [
+              {
+                "atWord": 0,
+                "shot": "door"
+              },
+              {
+                "atWord": 5,
+                "shot": "walk"
+              },
+              {
+                "atWord": 12,
+                "shot": "half"
+              },
+              {
+                "atWord": 17,
+                "shot": "opposite"
+              },
+              {
+                "atWord": 22,
+                "shot": "detail"
+              },
+              {
+                "atWord": 28,
+                "shot": "half"
+              }
+            ],
+            "arriveAtWord": 7,
+            "showAtWord": 16,
+            "startAtWord": 22,
+            "endAtWord": 27
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4104",
+          "element": {
+            "id": "text.scene-title",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 3,
+          "props": {
+            "text": "Um caso, [[um time só]]",
+            "size": 94
+          }
+        },
+        {
+          "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4105",
+          "element": {
+            "id": "text.caption",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 4,
+          "props": {
+            "mode": "pill",
+            "tone": "solution",
+            "y": 1540,
+            "size": 52
+          }
+        }
+      ]
+    }
+  ]
+}

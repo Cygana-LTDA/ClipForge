@@ -133,7 +133,14 @@ interface Ring {
 /** How much of the width, from the left edge (0) to the right one (1), at each height (0 to 1). */
 type Along = number | ((t: number) => number);
 
+/** Past this turn a figure is in profile or from behind, radians. */
+const SIDEWAYS = 0.9;
+/** An angle between -180 and 180. */
+export const around = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
 export type Volume = ReturnType<typeof volume>;
+/** The same volume seen as its back: a drawing laid on it goes on the side opposite to the face, x to the right of who sees that side. */
+export const behindOf = (rings: Rings, bone: Bone, turn: number) => volume(rings.map(([y, w, front, back]) => [y, w, back, front] as const), (p) => bone(turnY(p, PI)), around((turn + PI) / RAD) * RAD);
 /** `bone` takes a point of the part to the figure; `turn` is the whole angle, to know what faces us. */
 export function volume(rings: Rings, bone: Bone, turn: number) {
   const n = rings.length;
@@ -142,6 +149,8 @@ export function volume(rings: Rings, bone: Bone, turn: number) {
     return (b[k] - a[k]) / (b[0] - a[0] || 1);
   }));
   const [top, bottom] = [rings[0][0], rings[n - 1][0]];
+  // In profile a shape that only touches the edge would be a sliver along the outline: it has to come this far into sight.
+  const slack = abs(turn) > SIDEWAYS ? -0.09 : 0.02;
 
   const ringAt = (height: number): Ring => {
     const y = clamp(height, top, bottom);
@@ -167,7 +176,7 @@ export function volume(rings: Rings, bone: Bone, turn: number) {
     const s = ringAt(y);
     const angle = angleOf(s, x);
     const [left, right] = edges(s);
-    const at = on(s, clamp(angle, left, right), out, angle > left - 0.02 && angle < right + 0.02);
+    const at = on(s, clamp(angle, left, right), out, angle > left - slack && angle < right + slack);
     return { ...at, y: at.y + y - s.y };
   };
   const laid = (shape: Shape, out = 0, dx = 0, dy = 0) => (typeof shape === 'string' ? points(shape) : [shape]).map((part) => part.map(([x, y]) => point(x + dx, y + dy, out)));

@@ -4,8 +4,11 @@ import { laidFrame, paintLaid, sheets, silhouette, type Laid } from '../client/c
 import type { Pt } from '../../diagram/path.ts';
 import { atomx } from './cast/atomx.ts';
 import { irisac } from './cast/irisac.ts';
+import { lotusCrew } from './cast/lotus-crew.ts';
+import { lotusMason } from './cast/lotus-mason.ts';
 import { lotus } from './cast/lotus.ts';
 import { pixel } from './cast/pixel.ts';
+import { shivaChemist } from './cast/shiva-chemist.ts';
 import { shiva } from './cast/shiva.ts';
 import { figure, trunkBone } from './figure.ts';
 import type { Light } from './ink.ts';
@@ -14,7 +17,7 @@ import type { MemberName } from './manifest.ts';
 import { stanceOf, type TeamMoment } from './pose.ts';
 import { lens } from './space.ts';
 
-export const TEAM: Record<MemberName, MemberLook> = { lotus, pixel, atomx, shiva, irisac };
+export const TEAM: Record<MemberName, MemberLook> = { lotus, pixel, atomx, shiva, irisac, 'lotus-crew': lotusCrew, 'shiva-chemist': shivaChemist, 'lotus-mason': lotusMason };
 
 /** Room around the feet that a figure may use, units: arms and tool to the sides, above the head and below the floor. */
 const ROOM = { side: 270, up: 530, down: 40 } as const;
