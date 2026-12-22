@@ -217,7 +217,9 @@ def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, se
         run.save()
 
     def job(state: dict):
-        found = next(entry for entry in state["jobs"] if entry["id"] == record["jobId"])
+        found = next((entry for entry in state["jobs"] if entry["id"] == record["jobId"]), None)
+        if found is None:
+            raise ValueError(f"O job {record['jobId']} não está nesta produção; confira a API e a pasta retomada")
         return found["status"], found.get("resultRevisionId"), found.get("errorMessage")
 
     record["revisionId"] = _wait(api, narration, job, f"job {record['jobId']}", poll, timeout, sleep)
