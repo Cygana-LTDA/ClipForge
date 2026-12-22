@@ -29,7 +29,7 @@ $key = [guid]::NewGuid().ToString()
 $command = @{
   expectedRevisionId = $state.currentRevisionId
   document = $document
-  actor = @{ requestId = $key; agentRunId = [guid]::NewGuid().ToString(); skill = 'clipforge-timeline-editor'; skillVersion = '1.0.0' }
+  actor = @{ requestId = $key; agentRunId = [guid]::NewGuid().ToString(); skill = 'clipforge-timeline-editor'; skillVersion = '1.1.0' }
 } | ConvertTo-Json -Depth 12 -Compress
 ```
 
