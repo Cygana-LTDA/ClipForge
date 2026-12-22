@@ -17,15 +17,15 @@ namespace ClipForge.Api.Tests;
 /// </summary>
 public sealed class VisualAssetLiveProviderTests(ITestOutputHelper output)
 {
-    [Theory]
+    [LiveProviderTheory]
     [InlineData("pexels", "VisualAssetProviders__PexelsApiKey")]
     [InlineData("pixabay", "VisualAssetProviders__PixabayApiKey")]
     public async Task Real_answers_still_match_the_parser(string provider, string variable)
     {
         var key = Environment.GetEnvironmentVariable(variable);
-        if (Environment.GetEnvironmentVariable("CLIPFORGE_VISUAL_PROVIDERS_LIVE") != "1" || string.IsNullOrWhiteSpace(key))
+        if (string.IsNullOrWhiteSpace(key))
         {
-            output.WriteLine($"Pulado: defina CLIPFORGE_VISUAL_PROVIDERS_LIVE=1 e {variable} para consultar o provedor.");
+            output.WriteLine($"Sem {variable}: este provedor não foi consultado.");
             return;
         }
         var root = Directory.CreateTempSubdirectory("clipforge-assets-live-");
@@ -92,5 +92,15 @@ public sealed class VisualAssetLiveProviderTests(ITestOutputHelper output)
     {
         public AppDbContext CreateDbContext() => new(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options);
+    }
+}
+
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class LiveProviderTheoryAttribute : TheoryAttribute
+{
+    public LiveProviderTheoryAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("CLIPFORGE_VISUAL_PROVIDERS_LIVE") != "1")
+            Skip = "Opt-in: defina CLIPFORGE_VISUAL_PROVIDERS_LIVE=1 e a chave do provedor (consulta a internet).";
     }
 }
