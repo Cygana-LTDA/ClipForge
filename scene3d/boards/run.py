@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from scene3d.checks import matte as matte_check
 from scene3d.checks import motion as motion_check
 from scene3d.person import adlink, composite, fit, media
 from scene3d.person.footage import cast_footage
+from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
 from scene3d.render import pipeline
 from scene3d.render.tools import ffmpeg_path
@@ -26,10 +28,12 @@ from . import draw
 
 BOARDS_SCHEMA = "clipforge.scene3d-boards"
 # N4 renders at most 3 frames per take (registry): the board keeps the most telling ones.
-PRIORITY = ("durante", "início", "fim do take", "último quadro", "antes", "depois", "meio", "gancho")
+PRIORITY = ("durante", "início", "fim do take", "último quadro", "gesto", "cabeça mais alta", "antes", "depois",
+            "palavra em destaque", "meio", "legenda troca", "gancho")
 
 
 def _rank(reason: str) -> int:
+    reason = re.sub("«[^»]*»", "", reason)              # a caption that says «antes» is not a moment
     for i, word in enumerate(PRIORITY):
         if word in reason:
             return i
@@ -79,7 +83,7 @@ def _unsafe(scene) -> list:
 
 def make_boards(document: Path, profile: str, out: Path, *, words: Path | None = None, edit: Path | None = None,
                 matte: dict | None = None, before: Path | None = None, video: bool = False, cache: bool = True,
-                queue: bool = True, blender=None, log=print) -> dict:
+                queue: bool = True, blender=None, captions: Path | None = None, log=print) -> dict:
     t0 = time.monotonic()
     document, out = Path(document).resolve(), Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -90,6 +94,7 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
     spec = R.PROFILES[pid]
     w = load_words(Path(words), scene.edit) if words else None
     rooms = board_rooms(scene, w)
+    moments.enrich(rooms, scene, words=words, captions=captions, overrides=matte, log=log)
     board = select_board_frames(rooms, scene.fps, hook_take_of(scene), scene.scene_start_frame)
     piece = select_piece_frames(rooms, scene.fps, scene.scene_start_frame)
     if spec.get("perTake"):

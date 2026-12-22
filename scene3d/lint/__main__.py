@@ -1,4 +1,5 @@
-"""python -m scene3d.lint SCENE.json [--words WORK/words.json] [--matte R1=PASTA] [--library FILE] [--json]
+"""python -m scene3d.lint SCENE.json [--words WORK/words.json] [--captions WORK/captions.json]
+                           [--matte R1=PASTA] [--library FILE] [--json]
 
 N0 da escada de prévias: valida o documento e projeta a câmera em todos os quadros. Imprime a
 lista de checagens (o que o usuário recebe no N0) e os quadros escolhidos para as pranchas. Quando o
@@ -16,6 +17,7 @@ from pathlib import Path
 from scene3d.library.catalog import LibraryError, load_library
 from scene3d.person import MATTE_HELP
 from scene3d.person.footage import env_overrides
+from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import EditError, load_words
@@ -31,6 +33,8 @@ def main(argv=None) -> int:
     ap.add_argument("scene", type=Path)
     ap.add_argument("--words", type=Path, help="words.json do build do anúncio (eventos presos à palavra)")
     ap.add_argument("--library", type=Path, help="library.json (padrão: o do repositório)")
+    ap.add_argument("--captions", type=Path, metavar="CAPTIONS.json",
+                    help="grupos da legenda do build (padrão: o captions.json ao lado do --words)")
     ap.add_argument("--matte", action="append", metavar="TAKE=PASTA", help=MATTE_HELP)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
@@ -59,6 +63,11 @@ def main(argv=None) -> int:
     lint_cutouts(scene, report, matte)
     try:
         rooms = board_rooms(scene, words)
+        try:
+            moments.enrich(rooms, scene, words=a.words, captions=a.captions, overrides=matte,
+                           log=lambda m: print(m, file=sys.stderr))
+        except (ValueError, RuntimeError, OSError) as e:       # the boards refuse it; N0 lists the rest
+            print(f"pranchas: {e}", file=sys.stderr)
         board = select_board_frames(rooms, scene.fps, hook_take_of(scene), scene.scene_start_frame)
         piece = select_piece_frames(rooms, scene.fps, scene.scene_start_frame)
     except (EditError, ResolveError) as e:

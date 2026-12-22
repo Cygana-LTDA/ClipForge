@@ -49,6 +49,12 @@ def capface():
     return m
 
 
+def capgroups():
+    scripts_on_path()
+    import capgroups as m
+    return m
+
+
 def zones():
     scripts_on_path()
     import zones as m

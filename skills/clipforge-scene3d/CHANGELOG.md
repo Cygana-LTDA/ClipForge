@@ -7,6 +7,13 @@
 - Tela viva: `props[].screen` toca um MP4 com dados fictícios no monitor do carrinho
   (`docs/index.html#cenario-3d-tela`).
 
+## 1.5.0 (2026-12-21)
+
+- As pranchas e o N0 escolhem também o gesto mais aberto, a cabeça mais alta e, com o `captions.json` do
+  build (`--captions` ou ao lado do `--words`), as palavras em destaque e as trocas de legenda
+  (`docs/index.html#cenario-3d-quadros-pessoa`).
+- E2E do N5 com câmera e pessoa: confere o recorte e a sombra.
+
 ## 1.4.0 (2026-12-21)
 
 - `scene3d.person fit`: mede o recorte e põe a pessoa na marca do chão, com a altura do `cast[]`; o N0

@@ -1,6 +1,6 @@
 """python -m scene3d.boards --document SCENE.json --profile N3 --out PASTA [--words WORDS.json]
                           [--edit EDIT.json] [--matte R1=PASTA] [--before PASTA/boards-N3.json]
-                          [--video] [--no-cache] [--no-queue]
+                          [--captions CAPTIONS.json] [--video] [--no-cache] [--no-queue]
 python -m scene3d.boards card --document SCENE.json --profile N3 --out PASTA [--words ...] [--matte ...]
                           [--frames 0,40,95]
 python -m scene3d.boards text-chart --out PASTA [--render] [--no-queue]
@@ -94,6 +94,8 @@ def main(argv=None) -> int:
         ap.add_argument("--frames", type=_ints, metavar="0,40,95", help="quadros a comparar")
     else:
         ap.add_argument("--edit", type=Path, metavar="EDIT.json", help="edit.json no lugar do timing.edit da cena")
+        ap.add_argument("--captions", type=Path, metavar="CAPTIONS.json",
+                        help="grupos da legenda do build do anúncio (padrão: o captions.json ao lado do --words)")
         ap.add_argument("--before", type=Path, metavar="BOARDS.json", help="boards-<nível>.json da rodada anterior")
         ap.add_argument("--video", action="store_true", help="grava também os vídeos com guias e limpo (N2, N5, N6)")
     a = ap.parse_args(argv)
@@ -109,7 +111,7 @@ def main(argv=None) -> int:
             return 0
         from .run import make_boards
         rep = make_boards(a.document, a.profile, a.out, words=a.words, edit=a.edit, matte=matte, before=a.before,
-                          video=a.video, cache=not a.no_cache, queue=not a.no_queue)
+                          captions=a.captions, video=a.video, cache=not a.no_cache, queue=not a.no_queue)
     except (ValidationFailed, ValueError) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2

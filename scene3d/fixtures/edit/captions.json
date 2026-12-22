@@ -1,0 +1,14 @@
+{
+ "schema": "clipforge.vertical-ad-captions",
+ "version": 1,
+ "fps": 30,
+ "frames": 336,
+ "maxWords": 3,
+ "joinShort": false,
+ "groups": [
+  {"take": "R1", "start": 0.62, "end": 1.65, "words": [{"index": 0, "text": "O", "start": 0.62, "keyword": false}, {"index": 1, "text": "servidor", "start": 0.7, "keyword": false}, {"index": 2, "text": "caiu", "start": 1.2, "keyword": true}]},
+  {"take": "R1", "start": 1.8, "end": 3.2, "words": [{"index": 3, "text": "de", "start": 1.8, "keyword": false}, {"index": 4, "text": "novo", "start": 1.92, "keyword": false}, {"index": 5, "text": "hoje", "start": 2.25, "keyword": false}, {"index": 6, "text": "cedo", "start": 2.6, "keyword": false}]},
+  {"take": "R2", "start": 5.3, "end": 6.5, "words": [{"index": 0, "text": "A", "start": 5.3, "keyword": false}, {"index": 1, "text": "Pixel", "start": 5.38, "keyword": false}, {"index": 2, "text": "resolve", "start": 5.8, "keyword": false}]},
+  {"take": "R2", "start": 6.7, "end": 8.4, "words": [{"index": 3, "text": "antes", "start": 6.7, "keyword": false}, {"index": 4, "text": "do", "start": 7.05, "keyword": false}, {"index": 5, "text": "café", "start": 7.15, "keyword": true}, {"index": 6, "text": "esfriar", "start": 7.6, "keyword": false}]}
+ ]
+}

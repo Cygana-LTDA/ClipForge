@@ -559,6 +559,138 @@
      ]
     ]
    ]
+  },
+  {
+   "name": "person-and-captions",
+   "note": "Com a gravação e o captions.json: o gesto e a cabeça mais alta a menos de 0,5 s viram um quadro; a palavra em destaque vale mais que a troca de grupo.",
+   "input": {
+    "fps": 30,
+    "hookTake": null,
+    "outputOffset": 15,
+    "rooms": [
+     {
+      "id": "rack",
+      "take": "R1",
+      "startFrame": 0,
+      "frames": 300,
+      "events": [],
+      "person": {
+       "gesture": [
+        80,
+        1.42
+       ],
+       "head": [
+        90,
+        31
+       ]
+      },
+      "captions": [
+       {
+        "frame": 4,
+        "text": "O servidor caiu",
+        "keywords": [
+         {
+          "frame": 21,
+          "text": "caiu"
+         }
+        ]
+       },
+       {
+        "frame": 110,
+        "text": "de novo hoje",
+        "keywords": []
+       },
+       {
+        "frame": 200,
+        "text": "antes do café",
+        "keywords": [
+         {
+          "frame": 214,
+          "text": "café"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "board": [
+    [
+     "R1",
+     1,
+     0,
+     [
+      "início do take",
+      "legenda troca para «O servidor caiu» (junto: quadro 4)"
+     ]
+    ],
+    [
+     "R1",
+     2,
+     24,
+     [
+      "palavra em destaque «caiu»"
+     ]
+    ],
+    [
+     "R1",
+     3,
+     80,
+     [
+      "gesto mais aberto (1.42x a largura mediana)",
+      "cabeça mais alta (+31 px) (junto: quadro 90)"
+     ]
+    ],
+    [
+     "R1",
+     4,
+     110,
+     [
+      "legenda troca para «de novo hoje»"
+     ]
+    ],
+    [
+     "R1",
+     5,
+     150,
+     [
+      "meio do take"
+     ]
+    ],
+    [
+     "R1",
+     6,
+     200,
+     [
+      "legenda troca para «antes do café»"
+     ]
+    ],
+    [
+     "R1",
+     7,
+     217,
+     [
+      "palavra em destaque «café»"
+     ]
+    ],
+    [
+     "R1",
+     8,
+     299,
+     [
+      "último quadro da cena"
+     ]
+    ]
+   ],
+   "piece": [
+    [
+     "rack",
+     150,
+     [
+      "meio do take"
+     ]
+    ]
+   ]
   }
  ]
 }

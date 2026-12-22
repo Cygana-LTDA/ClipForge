@@ -21,9 +21,16 @@ With the lateral dolly (F3, the optional "dolly" of a room):
      varies by more than 5% (the "smooth" move, or rooms crossed at different speeds); in a room
      crossed at a constant speed the frame is the room's middle
 
+With the recording on this machine (the optional "person" of a room, preview/moments.py):
+  2  the widest gesture and the highest head, when they stand out from the rest of the take
+With the captions.json of the ad's build (the optional "captions"):
+  3  a highlighted word, KEYWORD_SETTLE_S after it starts (its colour is on by then)
+  4  a change of caption group
+  At most CAPTION_MAX of these per take, highlighted words first, spread over the take: a caption
+  changes about once a second, and a board with a frame per group hides the frames that matter.
+
 Not yet here (later phases add candidate generators to _candidates): the frames of most occlusion
-and widest angle of the card and the gesture frame of widest person alpha (F4), the caption
-keywords and group changes (they need the ad's captions.js).
+and widest angle of the card (F4).
 
 Input rooms are plain dicts so the fixtures are self-contained:
   {"id", "take" (or null), "startFrame" (scene frame), "frames",
@@ -31,7 +38,9 @@ Input rooms are plain dicts so the fixtures are self-contained:
    "dolly" (only with the lateral dolly): {"start": bool, "end": bool (the move starts or ends in
      this room), "pillarEnd": {"enter", "cover"} or null (the pillar of the cut after the room),
      "pillarStart": {"cover", "exit"} or null (the cut before it), "peak": [frame, m/s],
-     "slowest": [frame, m/s] or null}}
+     "slowest": [frame, m/s] or null},
+   "person" (optional): {"gesture": [frame, times the median width], "head": [frame, px]},
+   "captions" (optional): [{"frame", "text", "keywords": [{"frame", "text"}]}] per group}
 board_rooms() builds them from a resolved scene; a static scene has no "dolly", as in F1.
 """
 from __future__ import annotations
@@ -41,6 +50,8 @@ EVENT_OFFSET_S = 0.6
 HOOK_STEP_S = 1.0
 HOOK_MAX_EXTRA = 8
 PIECE_PER_TAKE = 2
+CAPTION_MAX = 6
+KEYWORD_SETTLE_S = 0.1
 
 ACTION_PT = {"flicker": "luz piscando", "off": "luz apagando", "on": "luz acendendo", "blackout": "corte para preto"}
 
@@ -73,7 +84,33 @@ def _candidates(room: dict, fps: int, is_hook: bool, is_last: bool) -> list[tupl
         extra = [f for f in range(step, last, step)][:HOOK_MAX_EXTRA]
         out += [(f, 4, f"gancho: {f / fps:.1f} s do take") for f in extra]
     out += _dolly_candidates(room.get("dolly"), last, fps)
+    person = room.get("person") or {}
+    if "gesture" in person:
+        k, ratio = person["gesture"]
+        out.append((k, 2, f"gesto mais aberto ({ratio:.2f}x a largura mediana)"))
+    if "head" in person:
+        k, px = person["head"]
+        out.append((k, 2, f"cabeça mais alta (+{px} px)"))
+    out += _caption_candidates(room.get("captions") or [], last, fps)
     return out
+
+
+def _spread(items: list, n: int) -> list:
+    """At most n of the items, evenly spaced, first and last included."""
+    if len(items) <= n:
+        return items
+    return [items[round(i * (len(items) - 1) / (n - 1))] for i in range(n)] if n > 1 else items[:n]
+
+
+def _caption_candidates(groups: list[dict], last: int, fps: int) -> list[tuple[int, int, str]]:
+    def quoted(text: str) -> str:
+        return f"«{text if len(text) <= 28 else text[:27] + '…'}»"
+    settle = int(round(KEYWORD_SETTLE_S * fps))
+    keywords = [(min(last, w["frame"] + settle), 3, f"palavra em destaque {quoted(w['text'])}")
+                for g in groups for w in g["keywords"]]
+    changes = [(min(last, g["frame"]), 4, f"legenda troca para {quoted(g['text'])}") for g in groups]
+    keywords = _spread(keywords, CAPTION_MAX)
+    return keywords + (_spread(changes, CAPTION_MAX - len(keywords)) if len(keywords) < CAPTION_MAX else [])
 
 
 def _dolly_candidates(d: dict | None, last: int, fps: int) -> list[tuple[int, int, str]]:

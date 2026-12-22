@@ -9,13 +9,14 @@ import pytest
 
 from scene3d.lint.cutout import CODE, lint_cutouts
 from scene3d.lint.geometry import LintReport
-from scene3d.person import adlink, fit, pilot, placement, recording, synthetic
+from scene3d.person import fit, pilot, placement, recording
 from scene3d.person.__main__ import main as person_main
-from scene3d.person.footage import CastFootage, Footage
+from scene3d.person.footage import CastFootage, Footage, cast_footage, materials_by_room
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import load_edit, load_words, synthetic_words
 
-from .conftest import FIXTURES, load_json
+from .conftest import FIXTURES
+from .person_piece import make_piece as moving_piece
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg no PATH")
 CAM = {"rig": "static", "height": 1.35, "focal": 26, "distance": 1.1}
@@ -37,31 +38,7 @@ def _footage(pha, n, **kw):
 
 
 def make_piece(folder):
-    """person_piece.make_piece without the motion: one frame of the synthetic figure held for 5 s, enough
-    to measure and to validate (the moving one costs minutes of numpy)."""
-    rec = folder / "gravacao"
-    (rec / "matte").mkdir(parents=True)
-    scene, edit = load_json(FIXTURES / "e2e" / "sala-servidor.json"), load_json(FIXTURES / "edit" / "edit.json")
-    scene["timing"]["edit"] = "edit.json"
-    mark = scene["rooms"][0]["cast"][0]["mark"]
-    rgb, alpha = synthetic.figure_frame(1.0, placement.figure(scene["camera"], mark, 1.75))
-    for path, img, pix in ((rec / "raw.mp4", rgb, "rgb24"), (rec / "matte" / "fgr.mp4", rgb, "rgb24"),
-                           (rec / "matte" / "pha.mp4", alpha, "gray")):
-        sound = ["-f", "lavfi", "-i", "sine=r=48000", "-c:a", "aac"] if path.name == "raw.mp4" else []
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pix, "-s", "1080x1920",
-                        "-r", "30", "-i", "-", *sound, "-t", "5", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12",
-                        "-pix_fmt", "gray" if pix == "gray" else "yuv420p", str(path)],
-                       input=img.tobytes() * 150, check=True)
-    (rec / "matte" / "matte.json").write_text(json.dumps({
-        "schema": "clipforge.vertical-ad-matte", "version": 1, "source": str((rec / "raw.mp4").resolve()),
-        "sourceId": adlink.media_cache().source_id(rec / "raw.mp4"), "start": 0.0, "end": 5.0, "fps": 30, "frames": 150,
-        "width": 1080, "height": 1920}), encoding="utf-8")
-    edit["sources"]["CAM"]["file"] = "gravacao/raw.mp4"
-    edit["takes"][0]["layers"][0]["matte"] = "gravacao/matte"
-    edit["takes"][0]["frame"] = {"scale": 1.0, "cropX": 0, "cropY": 0}
-    (folder / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
-    (folder / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
-    return folder / "scene.json", FIXTURES / "edit" / "words.json"
+    return moving_piece(folder, still=True)                # nothing here needs her to move
 
 
 def _body(top, feet, cx=180, arm=False):
@@ -204,3 +181,17 @@ def test_pilot_over_the_users_edit_keeps_a_revision(tmp_path):
 def test_pilot_refuses_mixed_options(tmp_path, capsys):
     assert pilot.main(["--out", str(tmp_path), "--matte", str(tmp_path)]) == 2
     assert pilot.main(["--out", str(tmp_path), "--recording", "x.mp4", "--audio", "a.wav", "--transcript", "t.json"]) == 2
+
+
+@needs_ffmpeg
+def test_the_n5_piece_has_the_matte_and_the_shadow_plane(tmp_path):
+    """The versioned E2E room alone cannot show the person: its edit reframes the plate (frame.scale
+    1.2) and names a camera that does not exist. person_piece gives it both."""
+    bare = cast_footage(validate_file(FIXTURES / "e2e" / "sala-servidor.json").resolved)[0]
+    assert bare.footage is None and any("scale 1.2" in n for n in bare.notes)
+    doc, _ = make_piece(tmp_path / "peca")
+    scene = validate_file(doc).resolved
+    by_room, people = materials_by_room(scene)
+    assert people[0].footage is not None and people[0].notes == []
+    material = by_room["rack"][0]
+    assert len(material["pha"]) == 64 and len(material["plane"]) == 4 and material["shown"] == [1080, 1920]

@@ -1,5 +1,12 @@
 # Escada de prévias N0–N7 e os dois portões
 
+Conteúdo:
+
+- [Primeiro portão: o agente se confere](#primeiro-portão-o-agente-se-confere)
+- [Segundo portão: o usuário vê todos os níveis](#segundo-portão-o-usuário-vê-todos-os-níveis)
+- [Cache e o que é refeito](#cache-e-o-que-é-refeito)
+- [Riscos que a escada pega](#riscos-que-a-escada-pega)
+
 Cada take sobe uma escada de prévias, da mais barata à mais cara
 (`docs/index.html#cenario-3d-escada`). O nível é um perfil do render, nunca um
 campo do documento: a prévia e a entrega leem o mesmo documento.
@@ -42,7 +49,8 @@ Em cada nível, antes de mostrar:
      e trecho parado;
    - borda do recorte em resolução cheia, e os pés na marca (`person.feet_off_mark`: rode `person fit`);
    - hash de quadro por perfil (determinismo).
-2. Abra cada prancha e olhe o que a checagem não vê: a pessoa «senta» na sala
+2. Abra cada prancha (os quadros incluem o gesto mais aberto, a cabeça mais alta e a legenda do
+   `captions.json` do build) e olhe o que a checagem não vê: a pessoa «senta» na sala
    (escala, pé no chão, luz do mesmo lado)? Tem cara de maquete (sala limpa
    demais)? A sombra é plausível? Há marca de terceiros nas telas ou nos
    objetos?
