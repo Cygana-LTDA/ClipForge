@@ -1,0 +1,70 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "shiva-labs",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000011",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000011",
+      "transcriptContentHash": "a3dbc4afef9b9528a95699f26cd1b9208591bae7b07be32668671eced6e32164"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a4f8033e-a712-43a6-8d81-2593154154c1",
+      "name": "Bancada de reparo com personagem",
+      "kind": "layers",
+      "timing": {"durationFrames": 255},
+      "layers": [
+        {
+          "id": "c0683757-ce7f-42e0-80af-c3f8c76dc919",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 0,
+          "props": {"surface": "light", "pattern": "none"}
+        },
+        {
+          "id": "fe4b0fdc-7ec1-4c24-bd1d-b8e00a068413",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 1,
+          "props": {
+            "who": "pixel-person",
+            "mood": "worried",
+            "lines": [{"fromWord": 18, "toWord": 18}],
+            "moods": [{"atWord": 4, "mood": "listening"}, {"atWord": 20, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "87b060e0-e907-4a03-be20-a7560f18ae7e",
+          "element": {"id": "scene.repair-bench", "version": 2},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 2,
+          "props": {"person": "fe4b0fdc-7ec1-4c24-bd1d-b8e00a068413", "nameAtWord": 4, "seatAtWord": 6, "screwAtWord": 12, "plugAtWord": 15, "spinAtWord": 18}
+        },
+        {
+          "id": "8f7014d8-4a36-4cd4-a7a9-9c77f1648674",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 3,
+          "props": {"text": "Você sabe o nome [[dessa peça?]]", "size": 94}
+        },
+        {
+          "id": "6ac9fc44-52ed-4beb-8579-ac21790e0cdd",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "x": 676, "y": 1400, "size": 46}
+        }
+      ]
+    }
+  ]
+}

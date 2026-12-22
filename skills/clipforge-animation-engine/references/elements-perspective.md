@@ -32,7 +32,7 @@ HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquiv
 
 Notebook aberto visto do alto e em diagonal. O cooler já sai no quadro 0, a etiqueta com o nome cai, ele volta ao lugar, a
 chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadros depois, o calor sai pelas aletas. Exemplo:
-`animation/examples/repair-bench-demo.json`.
+`animation/examples/repair-bench-demo.json`; com personagem, `animation/examples/repair-bench-person-demo.json`.
 
 | Prop | O que faz |
 |---|---|
@@ -44,7 +44,10 @@ chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadro
 - Ponha por baixo um `texture.brand-ground` com `surface: light` e `pattern: none`.
 - A chave chega ao primeiro parafuso na palavra e leva 34 quadros nos três; dê uns 45 até o passo seguinte.
 - Título de até duas linhas, com tamanho 94 ou menor: abaixo de y 476 já é cena.
-- O lugar do personagem é `PERSON`, em `repair-bench/logic.ts`: à esquerda, na frente do notebook. A v1 ainda não o recebe.
+- Na v2, `person` recebe a camada de um personagem, que fica à esquerda, na frente do notebook. A mão vai à etiqueta quando
+  ela cai e aponta a bateria na palavra dela; só a lagartixa tem braço para chegar perto da bateria.
+- Com `person`, a etiqueta cai ao lado da mão, a manta e as peças descem para dar lugar à legenda (`x` 676, `y` 1400,
+  `size` 46) e a câmera gira menos.
 
 ## `scene.network-room` (AtomX)
 

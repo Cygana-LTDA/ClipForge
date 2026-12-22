@@ -2,11 +2,11 @@
 import type { BrandMove } from '../../../brand/gesture.ts';
 import { cubicBezier, Easing } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
-import { base, BASE, battery, batteryPlug, blanket, board, cooler, COOLER, coolerPlace, heat, memory, nameTag, PLANK, PORT, screw, screwdriver, STAND, storage, toolStand, tray } from '../objects/repair.ts';
-import { between, type Camera } from '../perspective/camera.ts';
+import { base, BASE, battery, batteryPlug, blanket, board, cooler, COOLER, coolerPlace, heat, memory, nameTag, PLANK, PORT, screw, screwdriver, STAND, storage, TAG, toolStand, tray } from '../objects/repair.ts';
+import { between, type Camera, type V3 } from '../perspective/camera.ts';
 import { withShadows } from '../perspective/relief.ts';
 import type { Solid } from '../perspective/solid.ts';
-import type { BENCH_VIEWS } from './manifest.ts';
+import { BENCH_VIEWS } from './manifest.ts';
 
 export const TABLE = { box: { x: -1240, y: -640, w: 2300, d: 2300 }, r: 34, h: 46, module: 288 } as const;
 
@@ -29,8 +29,18 @@ export interface BenchCues {
 export const NOTEBOOK = { x: -BASE.w / 2, y: -BASE.d / 2 } as const;
 /** Corner of the cooler in its place, and the top of the board it lies on. */
 export const SEAT = { x: NOTEBOOK.x + 166, y: NOTEBOOK.y + 40, z: BASE.floor + PLANK.h } as const;
-/** Feet and height of a character on the bench: in front of the left corner of the notebook, away from the cooler. */
-export const PERSON = { x: -560, y: 500, height: 700 } as const;
+/** With a person the camera turns less: the nearer a point is, the more a turn moves it. */
+const TURNED: Record<(typeof BENCH_VIEWS)[number], Pick<Camera, 'distance' | 'pitch' | 'yaw'>> = {
+  wide: { distance: 2170, pitch: 48, yaw: -25 },
+  low: { distance: 2140, pitch: 51, yaw: -27 },
+  top: { distance: 2130, pitch: 45, yaw: -22 },
+  close: { distance: 2090, pitch: 47, yaw: -24 },
+};
+export const VIEWS_WITH_PERSON = Object.fromEntries(BENCH_VIEWS.map((view) => [view, { ...SEEN_AT, ...TURNED[view] }])) as unknown as typeof VIEWS;
+/** Feet and height of a character on the bench: before the left corner of the notebook, with the caption beside its waist. */
+export const PERSON = { x: -590, y: 750, height: 760, room: 520 } as const;
+/** Where the tag falls: on the right of the notebook, or by the hand of the person. */
+const TAG_AT = { alone: { x: -64, y: 312 }, beside: { x: -235, y: 415 } } as const;
 const HOVER = 170;
 const LEAVES = 9;
 const FALLS = 7;
@@ -54,6 +64,20 @@ export function benchCamera(from: Camera, to: Camera, frame: number, frames: num
   return between(from, to, interpolate(frame, [0, Math.max(1, frames - 1)], [0, 1], { easing: Easing.inOut(Easing.sine) }));
 }
 
+/** Frames the hand takes to get to something, how long it stays there and the way back. */
+const HAND = { go: 9, stay: 16, back: 10 } as const;
+
+/** The hand of the person goes to the edge of the tag when it lands; later it points to the battery when it is plugged. */
+export function personReach(frame: number, cues: BenchCues): { at: V3; amount: number } {
+  const smooth = { easing: Easing.inOut(Easing.sine) };
+  const visit = (start: number) => interpolate(frame, [start, start + HAND.go, start + HAND.go + HAND.stay, start + HAND.go + HAND.stay + HAND.back], [0, 1, 1, 0], smooth);
+  const tag = cues.name;
+  // One thing at a time: the hand is back before it points to the battery.
+  const shows = Math.max(cues.plug - HAND.go, tag + HAND.go + HAND.stay + HAND.back);
+  if (frame < shows) return { at: [TAG_AT.beside.x - 20, TAG_AT.beside.y + TAG.d * 0.6, TAG.h], amount: visit(tag) };
+  return { at: [NOTEBOOK.x + 330, NOTEBOOK.y + BASE.d, BASE.h + 14], amount: visit(shows) };
+}
+
 interface Spot {
   x: number;
   y: number;
@@ -62,7 +86,7 @@ interface Spot {
 
 const mixSpot = (a: Spot, b: Spot, t: number): Spot => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
 
-export function benchSolids(move: Pick<BrandMove, 'motion'>, camera: Camera, frame: number, cues: BenchCues, label: { text: string; size: number }, accent: string): Solid[] {
+export function benchSolids(move: Pick<BrandMove, 'motion'>, camera: Camera, frame: number, cues: BenchCues, label: { text: string; size: number }, accent: string, person = false): Solid[] {
   const ease = cubicBezier(...move.motion.enterCurve);
   const run = (at: number, frames: number, easing: (t: number) => number = ease) => (frame <= at ? 0 : interpolate(frame, [at, at + frames], [0, 1], { easing }));
   const smooth = Easing.inOut(Easing.sine);
@@ -116,11 +140,12 @@ export function benchSolids(move: Pick<BrandMove, 'motion'>, camera: Camera, fra
     ...holes.map((hole, i) => screw(`parafuso ${i + 1}`, hole, i * 25 + driven[i] * 300, SCREW_OUT * (1 - driven[i]))),
     toolStand(STOOL),
     screwdriver(driver, turned, frame < leaves + DRIVER.lift || frame >= last + DRIVER.down + DRIVER.travel ? STAND.h : 0, accent),
-    ...(frame < cues.name ? [] : [nameTag({ x: -64, y: 312, z: 190 * (1 - run(cues.name - 1, FALLS)) }, { ...label, prop: '/label' }, accent)]),
+    ...(frame < cues.name ? [] : [nameTag({ ...TAG_AT[person ? 'beside' : 'alone'], z: 190 * (1 - run(cues.name - 1, FALLS)) }, { ...label, prop: '/label' }, accent)]),
     storage({ x: NOTEBOOK.x + 648, y: NOTEBOOK.y + 360, z: BASE.floor }, accent),
-    blanket({ x: -720, y: 640 }, { w: 800, d: 336 }),
-    memory({ x: -650, y: 730, z: 8, turn: 5 }, accent),
-    tray({ x: -230, y: 702, z: 8, turn: -6 }, camera),
+    // With a person the mat is smaller and lower on the frame: nothing is under the caption beside its waist.
+    ...(person
+      ? [blanket({ x: -460, y: 930 }, { w: 740, d: 340 }), memory({ x: -420, y: 1090, z: 8, turn: 5 }, accent), tray({ x: -20, y: 985, z: 8, turn: -6 }, camera)]
+      : [blanket({ x: -720, y: 640 }, { w: 800, d: 336 }), memory({ x: -650, y: 730, z: 8, turn: 5 }, accent), tray({ x: -230, y: 702, z: 8, turn: -6 }, camera)]),
   ];
   return withShadows(solids, ['base', 'placa', 'bateria', 'cooler', 'manta', 'suporte', 'etiqueta']);
 }

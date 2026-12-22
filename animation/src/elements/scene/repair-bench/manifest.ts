@@ -43,6 +43,24 @@ export const repairBenchEntry = defineEntry({
   },
 });
 
+/**
+ * `scene.repair-bench` v2: v1 with a character standing on the bench (`person`), in front of the notebook. Its hand goes
+ * to the tag with the name and points to the battery when it is plugged. Without a person it draws the same pixels as v1.
+ */
+export const repairBenchEntryV2 = defineEntry({
+  ...repairBenchEntry,
+  version: 2,
+  description: 'Bancada em perspectiva com um notebook aberto e um personagem de pé no tampo. O cooler sai, recebe o nome, volta ao lugar, é parafusado, gira e solta o calor, enquanto a câmera se move devagar.',
+  props: {
+    ...repairBenchEntry.props,
+    person: { type: 'layerRef', required: false, label: 'Personagem', description: 'Id da camada do personagem (character.client), na mesma cena. A bancada decide o lugar, o tamanho e a sombra.' },
+  },
+});
+
+export interface RepairBenchPropsV2 extends RepairBenchProps {
+  person?: string;
+}
+
 export interface RepairBenchProps {
   label: string;
   cameraFrom: (typeof BENCH_VIEWS)[number];

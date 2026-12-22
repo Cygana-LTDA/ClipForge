@@ -163,7 +163,7 @@ import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts'
 import { AcronymReveal } from '../elements/text/acronym-reveal/AcronymReveal.tsx';
 import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { TitlePop } from '../elements/text/title-pop/TitlePop.tsx';
-import { repairBenchEntry } from '../elements/scene/repair-bench/manifest.ts';
+import { repairBenchEntry, repairBenchEntryV2 } from '../elements/scene/repair-bench/manifest.ts';
 import { RepairBench } from '../elements/scene/repair-bench/RepairBench.tsx';
 import { lightStudioEntry } from '../elements/scene/light-studio/manifest.ts';
 import { LightStudio } from '../elements/scene/light-studio/LightStudio.tsx';
@@ -283,6 +283,7 @@ export const components: ComponentRegistry = {
     [acronymRevealEntry, AcronymReveal],
     [titlePopEntry, TitlePop],
     [repairBenchEntry, RepairBench],
+    [repairBenchEntryV2, RepairBench],
     [lightStudioEntry, LightStudio],
     [meetingTableEntry, MeetingTable],
     [particlesEntry, Particles],

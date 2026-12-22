@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.34.0 (2026-12-22, personagem na bancada).** `scene.repair-bench` v2 recebe um personagem de pé na frente do notebook: a mão vai à etiqueta e aponta a bateria, com a legenda ao lado da cintura (`references/elements-perspective.md`). A v1 não mudou. Exemplo: `animation/examples/repair-bench-person-demo.json`.
+
 - **0.33.0 (2026-12-22, legenda com personagem).** `scene.support-desk` v3: a legenda fica ao lado da cintura do personagem, com o bloco de notas mais baixo (`references/elements-perspective.md`, «Personagem na cena»). O lugar na cena ganha `room`, o limite de altura do personagem, e os testes ganham a conferência da mão contra a legenda.
 
 - **0.32.0 (2026-12-22, mesa de encontro da Lotus).** `scene.meeting-table`: quatro abas se abrem em volta de um losango preto, um objeto de cada braço chega e todos se juntam na pasta do caso (`references/elements-perspective.md`). A base ganha a dobradiça (`hinged`, `leaf`), a pedra facetada (`stone`) e o objeto de uma cena em outra (`carried`, `sized`). A caixa arredondada que muda pixels conforme a ordem dos quadros entra na tabela de `references/new-template.md`. Exemplo: `animation/examples/meeting-table-demo.json`.

@@ -18,12 +18,12 @@ export interface Line {
 const HANDS_REST = 5;
 
 /** The moods the document asks for, with every line of speech on top: after it, back to the mood of that moment. */
-export function moodTimeline(moods: readonly MoodChange[], lines: readonly { start: number; end: number }[]): MoodChange[] {
+export function moodTimeline<M extends string>(moods: readonly { at: number; mood: M }[], lines: readonly { start: number; end: number }[]): { at: number; mood: M | 'talking' }[] {
   const base = [...moods].sort((a, b) => a.at - b.at);
   const moodAt = (frame: number) => [...base].reverse().find((change) => change.at <= frame)?.mood ?? base[0].mood;
   const talking = (frame: number) => lines.some((line) => frame >= line.start && frame < line.end);
   const frames = [...new Set([0, ...base.map((change) => change.at), ...lines.flatMap((line) => [line.start, line.end])])].filter((at) => at >= 0).sort((a, b) => a - b);
-  const out: MoodChange[] = [];
+  const out: { at: number; mood: M | 'talking' }[] = [];
   for (const at of frames) {
     const mood = talking(at) ? 'talking' : moodAt(at);
     if (out[out.length - 1]?.mood !== mood) out.push({ at, mood });

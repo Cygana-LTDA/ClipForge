@@ -6,11 +6,13 @@ import { ahead } from '../src/elements/scene/perspective/ahead.ts';
 import { project, scaleAt, type Camera, type V3 } from '../src/elements/scene/perspective/camera.ts';
 import { circle, disc, roundedRect } from '../src/elements/scene/perspective/marks.ts';
 import { clip, eyeOver, well, withShadows } from '../src/elements/scene/perspective/relief.ts';
-import { footprint } from '../src/elements/scene/perspective/person.ts';
+import { footprint, standing } from '../src/elements/scene/perspective/person.ts';
 import { drawingOrder, place, slab, type Solid, type Tones } from '../src/elements/scene/perspective/solid.ts';
 import { BASE, COOLER, TAG } from '../src/elements/scene/objects/repair.ts';
-import { benchCamera, benchSolids, NOTEBOOK, PERSON, SEAT, TABLE, VIEWS } from '../src/elements/scene/repair-bench/logic.ts';
+import { benchCamera, benchSolids, NOTEBOOK, PERSON, personReach, SEAT, TABLE, VIEWS, VIEWS_WITH_PERSON } from '../src/elements/scene/repair-bench/logic.ts';
 import { BENCH_VIEWS } from '../src/elements/scene/repair-bench/manifest.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
+import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
 
 const tones: Tones = { top: '#ffffff', light: '#dddddd', mid: '#888888', dark: '#222222' };
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} != ${b}`);
@@ -71,17 +73,17 @@ const CUES = { name: 25, seat: 60, screw: 108, plug: 168, spin: 199 };
 const FRAMES = 255;
 const LABEL = { text: 'COOLER', size: 66 };
 const accent = shivaLabs.colors.accent;
-const solidsAt = (frame: number, camera: Camera, cues = CUES) => benchSolids(shivaLabs, camera, frame, cues, LABEL, accent);
+const solidsAt = (frame: number, camera: Camera, cues = CUES, person = false) => benchSolids(shivaLabs, camera, frame, cues, LABEL, accent, person);
 
 test('bench: no object goes through another in any frame, also with every step on the same word', () => {
   const together = { name: 0, seat: 0, screw: 0, plug: 0, spin: 0 };
   // Whether two solids cross does not depend on the camera.
-  for (const cues of [CUES, together]) for (let frame = 0; frame < FRAMES; frame += 1) drawingOrder(solidsAt(frame, VIEWS.wide, cues), VIEWS.wide);
+  for (const person of [false, true]) for (const cues of [CUES, together]) for (let frame = 0; frame < FRAMES; frame += 1) drawingOrder(solidsAt(frame, VIEWS.wide, cues, person), VIEWS.wide);
 });
 
 test('bench: everything stays on the table', () => {
   const { box: table } = TABLE;
-  for (const solid of solidsAt(40, VIEWS.wide)) {
+  for (const solid of [false, true].flatMap((person) => solidsAt(40, VIEWS.wide, CUES, person))) {
     for (const p of solid.parts.flatMap((part) => part.outline.map((v) => place(solid, v)))) {
       assert.ok(p.x >= table.x && p.x <= table.x + table.w && p.y >= table.y && p.y <= table.y + table.d, `${solid.id} sai da bancada`);
     }
@@ -137,21 +139,60 @@ test('bench: notebook, cooler, screwdriver and tag are whole, between the title 
   }
 });
 
-test('bench: the place of the character is free, on the frame, under the title and away from the cooler', () => {
+const person = { layer: 'p', ...PERSON };
+
+test('bench with a person: it stands before the notebook, touches nothing, and its head leaves the cooler in sight', () => {
   for (const [from, to] of moves) {
     for (let frame = 0; frame < FRAMES; frame += 12) {
-      const camera = benchCamera(VIEWS[from], VIEWS[to], frame, FRAMES);
+      const camera = benchCamera(VIEWS_WITH_PERSON[from], VIEWS_WITH_PERSON[to], frame, FRAMES);
+      const where = `${from} → ${to}, quadro ${frame}`;
       // An object that touches the figure fails the order (perspective/person.ts).
-      const order = drawingOrder([...solidsAt(frame, camera), footprint(camera, { layer: 'p', ...PERSON })], camera).map(({ solid }) => solid.id);
+      const order = drawingOrder([...solidsAt(frame, camera, CUES, true), footprint(camera, person)], camera).map(({ solid }) => solid.id);
       assert.ok(order.lastIndexOf('base') < order.indexOf('personagem p'), 'o personagem fica na frente do notebook');
-      const at: V3 = [PERSON.x, PERSON.y, 0];
-      const feet = project(camera, at);
-      const height = PERSON.height * scaleAt(camera, at);
-      assert.ok(feet.x >= 120 && feet.x <= 330 && feet.y <= 1400 && feet.y - height >= TITLE_BOTTOM, `${from} → ${to}, quadro ${frame}: (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)}), ${height.toFixed(0)}`);
-      const fan = project(camera, [SEAT.x + COOLER.fins.x, SEAT.y + COOLER.d, SEAT.z]);
-      assert.ok(fan.x - feet.x > 200, 'o cooler fica atrás do personagem');
+      const { feet, scale } = standing(camera, person);
+      const head = feet.y - PERSON.room * scale;
+      assert.ok(feet.x >= 230 && feet.x <= 390 && feet.y <= 1700, `${where}: pés em (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
+      const { fan } = COOLER;
+      const front = project(camera, [SEAT.x + fan.x, SEAT.y + fan.y + fan.w, SEAT.z]);
+      assert.ok(front.y < head && front.x - feet.x > 200, `${where}: a cabeça (y ${head.toFixed(0)}) chega ao cooler (${front.x.toFixed(0)}, ${front.y.toFixed(0)})`);
     }
   }
+});
+
+test('bench with a person: nothing on the bench is under the caption beside its waist', () => {
+  const { pills } = captioned('repair-bench-person-demo', 'repair-bench');
+  for (const pill of pills) {
+    for (let frame = pill.from; frame < Math.min(pill.until, FRAMES); frame += 1) {
+      const camera = benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES);
+      for (const solid of solidsAt(frame, camera, CUES, true)) {
+        if (solid.id === 'etiqueta' && solid.z! > 0) continue;
+        for (const part of solid.parts) for (const v of part.outline) for (const z of [part.z, part.z + part.h]) {
+          const { x, y } = place(solid, v);
+          const p = project(camera, [x, y, (solid.z ?? 0) + z]);
+          assert.ok(p.x < pill.left || p.x > pill.right || p.y < pill.top || p.y > pill.bottom, `«${pill.text}», quadro ${frame}: ${solid.id} em (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+        }
+      }
+    }
+  }
+});
+
+test('bench with a person: the hand of every client stays off the caption', () => {
+  const example = captioned('repair-bench-person-demo', 'repair-bench');
+  for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES), person: { ...person, reach: personReach(frame, CUES) } }), who);
+});
+
+test('bench with a person: the hand never jumps and does one thing at a time', () => {
+  for (const cues of [CUES, { name: 10, seat: 20, screw: 24, plug: 26, spin: 40 }]) {
+    let before = personReach(0, cues);
+    for (let frame = 1; frame < FRAMES; frame += 1) {
+      const reach = personReach(frame, cues);
+      assert.ok(Math.abs(reach.amount - before.amount) <= 0.2, `quadro ${frame}`);
+      if (reach.at.some((v, i) => v !== before.at[i])) near(before.amount + reach.amount, 0, 0.05);
+      before = reach;
+    }
+  }
+  assert.equal(personReach(CUES.name + 15, CUES).amount, 1);
+  assert.equal(personReach(CUES.plug + 3, CUES).amount, 1);
 });
 
 test('bench: the notebook keeps its floor and four walls', () => {
