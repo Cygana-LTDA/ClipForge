@@ -9,6 +9,7 @@ import { BELL, BELL_HEIGHT, COUNTER, SIGN } from '../src/elements/scene/objects/
 import { arrivals, beside, isBalloon, layoutOf, PERSON, personReach, receptionBodies, VIEWS, type CounterCues, type Label } from '../src/elements/scene/reception-counter/logic.ts';
 import { COUNTER_VIEWS } from '../src/elements/scene/reception-counter/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
+import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
 
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} != ${b}`);
 const material: Material = { front: '#808080', up: '#ffffff', left: '#dddddd', right: '#333333', down: '#000000' };
@@ -132,4 +133,18 @@ test('reception: the sign does not enter the wall while it turns', () => {
     assert.ok(Math.min(...plate.hulls.flatMap((h) => h.points.map((p) => p[1]))) >= -0.5, `quadro ${frame}`);
   }
   assert.ok(SIGN.d > 0);
+});
+
+test('reception: beside the example\'s person the caption is off the hand and off the bell', () => {
+  const example = captioned('reception-counter-person-demo', 'reception-counter');
+  const layout = layoutOf(true);
+  const cameraAt = (frame: number) => slowCamera(viewOf('side', true), viewOf('front', true), frame, FRAMES);
+  assertHandOffCaption(example, (frame) => ({ camera: cameraAt(frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES, layout) } }));
+  const [x, y, z] = layout.bell;
+  for (const pill of example.pills) {
+    for (const frame of [pill.from, pill.until - 1]) {
+      const { x: right } = project(cameraAt(frame), [x + BELL.base, y, z]);
+      assert.ok(right <= pill.left, `quadro ${frame}: a campainha chega a x ${right.toFixed(0)} e «${pill.text}» começa em ${pill.left.toFixed(0)}`);
+    }
+  }
 });

@@ -302,7 +302,7 @@ y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no
 | Cygana | 720 | 1716 | Nada | Borda do círculo (430, 1010) | x 70 a 560, y 600 a 1100 |
 | AtomX | 690 | 1790 | Nada | Plugue (372, 850) | x 70 a 420, y 690 a 1010 |
 | Shiva Labs | 250 a 350 | 1530 a 1580 | Nada; em pé na bancada, abaixo do notebook | Etiqueta da peça (527, 1177) e, depois, aponta a bateria | Legenda ao lado da cintura, y 1400 |
-| IRISAC | 600 | 1780 | Balcão, a partir de y 1400 | Campainha (330, 1286) | x 70 a 440, y 640 a 1100 |
+| IRISAC | 600 | 1700 | Balcão, a partir de y 1400 | Campainha (330, 1286) | x 70 a 440, y 640 a 1100 |
 
 - **Personagem na cena:** é uma camada plana, sempre de frente para a câmera, com luz de borda, pés num ponto do chão e o
   tamanho que a perspectiva dá àquele ponto [P].

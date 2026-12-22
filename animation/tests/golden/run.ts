@@ -36,6 +36,7 @@
 //   support-desk-person examples/support-desk-person-demo.json (a client on the support desk: its place, shadow and hand)
 //   clients        examples/clients-demo.json (the eight clients of character.client, one state per frame)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
+//   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -136,6 +137,7 @@ const SUITES: Record<string, Suite> = {
   'support-desk-person': { frames: [0, 25, 62, 85, 108, 112, 140, 166, 185, 215, 261], hashes: 'support-desk-person.hashes.json', doc: 'support-desk-person-demo.json' },
   'clients': { frames: [0, 40, 86, 118], hashes: 'clients.hashes.json', doc: 'clients-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
+  'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

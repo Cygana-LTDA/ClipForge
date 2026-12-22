@@ -91,7 +91,7 @@ moldura da imagem, a luz abre, chega ao celular e ao chão, o cursor aperta o bo
 
 Balcão em curva visto um pouco de cima, com a parte da esquerda mais baixa. Os canais chegam em balões, um de cada lado,
 e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente é respondido. Exemplo:
-`animation/examples/reception-counter-demo.json`.
+`animation/examples/reception-counter-demo.json`; com personagem, `animation/examples/reception-counter-person-demo.json`.
 
 | Prop | O que faz |
 |---|---|
@@ -107,7 +107,8 @@ e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente
 - Título de até duas linhas, com tamanho 108 ou menor: abaixo de y 480 já é cena.
 - A primeira conversa chega à campainha em `gatherAt`; as outras, a cada 6 quadros. Dê uns 20 quadros até a senha.
 - Com `person`, o personagem pede `faces: left` e a legenda fica no tampo, à direita da campainha (`x` 671, `y` 1420, `size` 46).
-  O bloco tem até 416 px: «E a equipe responde» não cabe, e no exemplo uma camada nova começa em «responde».
+  O bloco tem até 416 px: «E a equipe responde» não cabe, e no exemplo uma camada nova começa em «responde». Confira a
+  mão com `assertHandOffCaption` ao trocar de personagem: a da `pixel-person` cabe, a da lagartixa não.
 
 ## `scene.meeting-table` (Lotus Squad)
 

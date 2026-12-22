@@ -28,8 +28,11 @@ export const VIEWS: Record<(typeof COUNTER_VIEWS)[number], Camera> = {
 /** With a person the camera turns less: the counter is nearer than the person, and moves more. */
 export const beside = (camera: Camera): Camera => ({ ...camera, distance: camera.distance * 0.35 + 1300, yaw: -4 + (camera.yaw + 4) * 0.3, pitch: 79 });
 
-/** Behind the lower part of the counter, that covers from the waist down. Right of the bell the top is free: the caption goes there. */
-export const PERSON = { x: 66, y: 70, z: COUNTER.floor, height: 1230 } as const;
+/**
+ * Behind the lower part of the counter, that covers from the waist down. Right of the bell the top is free: the caption goes
+ * there. A little over the floor, which nobody sees, so the hand at rest stays off that caption.
+ */
+export const PERSON = { x: 66, y: 70, z: COUNTER.floor + 26, height: 1230 } as const;
 export const PERSON_LIGHT: Light = [0.12, -0.3, -1];
 
 /** Where things are, alone or with a person: with one, everything goes to the left of them. */
