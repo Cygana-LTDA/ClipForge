@@ -15,8 +15,8 @@ em movimento) não foi feita e depende da decisão abaixo; não há F6.
 A solução de quase todos estes itens está pesquisada e planejada em fases no
 `docs/melhorias-cenario-3d.md` (pesquisa de 19/12 em `pesquisa-pendencias-cenario-3d.md` nas
 notas): itens 1 e 5 nas fases O e P; 3, 4 e 6 na M; 7 na I; 8 na J; 10 na K; 11, 14 e 16 na N;
-12 na L. Os itens 2 e 17 (agendador) estão em andamento; 9 é a Fase G; 13 e 15 são trabalho
-manual, sem pesquisa.
+12 na L. O 17 (agendador) está na Fase K do `docs/melhorias-skills-contexto.md`; 2 é medição com
+trabalho real; 9 é a Fase G; 13 e 15 são trabalho manual, sem pesquisa.
 
 1. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
    recepção, copa, depósito, sala de estar ou home office, loja, corredor) e a Skill
@@ -122,20 +122,12 @@ manual, sem pesquisa.
       pelo MD5 da API;
     - `cabinet_base_four_drawers` pesa 21 equivalentes 2k (21 texturas de 2k, a maioria de
       cor lisa): baixar a versão 1k reduziria para ~5.
-17. **Aceites 2 e 8 da F1.5: a RAM dos outros programas ainda impede o paralelismo.**
-    As declarações foram corrigidas em 19/12 (decisão do usuário «Manter 2 e corrigir»): o
-    build declara por etapa (`stages` do `clipforge.job-resources` v2; `frames` a 15% de
-    CPU) e a prévia declara a RAM e a VRAM da sala (`registry.SCHEDULER_MODEL`; a do piloto
-    no EEVEE pede 2,0 GB e 2,9 GB, não 3,4 GB e 4,8 GB). Com isso a CPU e a VRAM deixaram de
-    bloquear, mas em 4 rodadas `stagger` (prévia chegando com o build já no `frames`, fila
-    quieta, nenhum trabalho externo) a prévia esperou o `frames` inteiro só pela RAM: o
-    desktop tinha 10 a 11 GB em uso por outros programas, o `frames` usa ~1,6 GB, e faltaram
-    de 0,1 a 1,0 GB para o limite de 85% (12,85 GB). 0 pares sobrepostos, sem ganho. Para
-    repetir: `scheduler.py --status --json` antes, `CLIPFORGE_JOB_LABEL` em cada carga e a
-    janela da rodada nos testes (`CLIPFORGE_SCHEDULER_E2E_SINCE_NS` e `_UNTIL_NS`). Sobra
-    também: o `cpuPercent` do `blender-preview` (10%) é só o render; a sessão inteira deu 23
-    a 41% de média da máquina nas medições de 19/12 (com ~5% de fundo), e o Cycles ainda
-    declara o teto da linha (sem medição por sala).
+17. **Sobras do agendador.** As declarações foram corrigidas (`job-resources` v2). O que falta sem
+    o usuário está na Fase K do `docs/melhorias-skills-contexto.md`; os aceites 2 e 8 dependem da
+    decisão do item 4 abaixo. Para repeti-los: `scheduler.py --status --json` antes,
+    `CLIPFORGE_JOB_LABEL` em cada carga e a janela da rodada nos testes
+    (`CLIPFORGE_SCHEDULER_E2E_SINCE_NS` e `_UNTIL_NS`). Os E2E do Blender não rodaram depois da
+    mudança da prévia no `scene3d.render`.
 
 ### Decisões e material do usuário
 
@@ -516,7 +508,7 @@ segunda prioridade na H, `LottieLayer` na I, transição entre cenas na J, `Glob
 Plano de 19/12 em `docs/melhorias-skills-contexto.md` (pesquisa `pesquisa-pendencias-skills.md`):
 `--help` nas fases A e B, comentários que citam seções na C, tetos de contexto na D, versão ×
 CHANGELOG na E, atritos dos relatórios de dificuldades na F, suítes de teste mais leves nas fases
-G a J (o usuário decidiu em 21/12 fazer; a suíte completa do item 3 espera por elas).
+G a J e sobras do agendador na K (o usuário decidiu em 21/12 fazer as G a J; a suíte completa do item 3 espera por elas).
 
 O padrão de autoria está em `skills/README.md` e o `scripts/check_skills.py` o confere
 (`pytest scripts/tests`). Sobrou o que não é Markdown:

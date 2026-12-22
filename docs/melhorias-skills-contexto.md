@@ -3,7 +3,7 @@
 Plano a partir da pesquisa de 19/12/2026 sobre a seção «Skills e contexto dos agentes» do
 `docs/pendencias.md` e sobre os atritos repetidos nos relatórios de «Dificuldades usando o
 sistema» (piloto N6, catálogo de balcões, aceites da F1.5, teste do RVM, prova de oclusão e os
-catálogos de assets). As fases G a J, das suítes de teste, entraram em 21/12/2026 a pedido do
+catálogos de assets). As fases G a J, das suítes de teste, e a K entraram em 21/12/2026 a pedido do
 usuário. O padrão de autoria está em `skills/README.md`; o verificador, em
 `scripts/check_skills.py` (testes em `scripts/tests`). O que é do módulo Cenário 3D está em
 `docs/melhorias-cenario-3d.md` e não se repete aqui.
@@ -148,11 +148,10 @@ descartada. Não consegui medir quantas Skills divergem hoje (o ambiente do agen
 | Número desatualizado na Skill («~0,5 s por quadro» contra 0,20 s medido). | rvm-teste |
 
 **Soluções.**
-- *node_modules:* (1) só documentar a junção; (2) o `build.py` procurar o `node_modules` do
+- *node_modules:* resolvido em 19/12 (o build usa o da checkout principal pelo `NODE_PATH`, com o
+  `package-lock.json` idêntico); falta só a fonte `site` (fase K). As opções eram: (1) só documentar a junção; (2) o `build.py` procurar o `node_modules` do
   checkout principal (`git rev-parse --git-common-dir`) e dizer o comando exato quando faltar;
-  (3) variável `CLIPFORGE_NODE_MODULES`. **Escolhida: documentar (1) e a mensagem de erro com o
-  comando da (2)**, sem ligar sozinho: a junção que o Git ignora é segura, mas criar link sem
-  pedir é surpresa.
+  (3) variável `CLIPFORGE_NODE_MODULES`.
 - *UTF-8:* (1) cada agente roda com `PYTHONUTF8=1`; (2) os CLIs de `scheduler.py`,
   `scene3d.render` e `scene3d.boards` reconfiguram `stdout`/`stderr` para UTF-8, como o
   `composer.py` e o `import_candidates.py` já fazem. **Escolhida: 2** (o agente não precisa
@@ -211,8 +210,8 @@ rodador cancela a árvore inteira no Ctrl+C, para não deixar processo órfão.
 **Arquivos.** `scripts/run_tests.py` e o teste dele em `scripts/tests`; `xunit.runner.json` nos
 dois projetos de `backend/tests`; no passo 3, `job-resources.json`, `scheduler.py`, o gêmeo em C#
 e a fixture. **Contrato.** Não no passo 2. No 3, um tipo novo em `clipforge.job-resources`: seguir
-a regra de contratos do `AGENTS.md`. **Dependências.** G para os tetos; o passo 3 depois de o
-`job-resources` v2 (declaração por etapa) entrar na main. **Esforço.** ~1 dia, mais ~0,5 do passo 3.
+a regra de contratos do `AGENTS.md`. **Dependências.** G para os tetos; o passo 3 parte do
+`job-resources` v2 (declaração por etapa). **Esforço.** ~1 dia, mais ~0,5 do passo 3.
 
 ### Fase I: validação em dois níveis
 
@@ -245,6 +244,26 @@ do commit. Aceite: a G repetida mostra o ganho por suíte.
 **Arquivos.** Os testes que a G apontar. **Contrato.** Não. **Dependências.** G; roda junto com a I
 se não tocar os mesmos testes. **Esforço.** 1 a 2 dias, conforme a G.
 
+### Fase K: sobras do agendador
+
+**Problema.** A correção das declarações (`job-resources` v2, relatório
+`agendador-declaracoes-relatorio.md` nas notas) deixou pontas que não dependem do usuário.
+
+**Solução.**
+1. `scheduler.py --measure` segura a trava de medição e espera a fila quieta; hoje quem mede
+   precisa de um envoltório.
+2. Com isso, medir a sessão inteira da prévia: o `cpuPercent` do `blender-preview` (10%) é só o
+   render, e a sessão deu 23 a 41% da máquina. Medir o Cycles por sala, que ainda declara o teto.
+3. As duas chamadas do `site.cjs` no `build.py` passam pelo `adlib.renderer_ready`, para a fonte
+   `site` funcionar numa worktree sem `node_modules`.
+4. Os testes entre Python e C# acham o `.venv` da checkout principal; hoje são pulados em toda
+   worktree, que é onde os agentes trabalham.
+5. Uma sala de fixture perto do limite do orçamento, com assets reais do catálogo.
+
+**Arquivos.** `scheduler.py`, `job-resources.json`, `scene3d/validate/registry.py`, `build.py`,
+`MachineSchedulerPythonInteropTests.cs`, fixtures do `scene3d`. **Contrato.** Não: só valores
+da tabela. **Dependências.** O passo 2 pede o computador livre, como a G. **Esforço.** ~1 dia.
+
 ## Ordem e paralelismo
 
 ```
@@ -252,6 +271,7 @@ Trilha 1:  A ──► B
 Trilha 2:  C ──► D ──► E     (os três mexem no check_skills.py: um agente por vez)
 Trilha 3:  F
 Trilha 4:  G ──► H ──► I ──► J     (testes; a primeira a fazer)
+Trilha 5:  K                     (não junto de F ou H: mesmo scheduler.py)
 ```
 
 | Fase | Depende de | Arquivos principais | Roda junto com |
@@ -263,9 +283,10 @@ Trilha 4:  G ──► H ──► I ──► J     (testes; a primeira a fazer
 | E | D | `check_skills.py` | A, B, F |
 | F | — | `fila-da-maquina.md`, `scheduler.py`, entradas do `scene3d` | A, B, C, D, E |
 | G | computador livre | nenhum (só medição) | nada: outra carga estraga a medição |
-| H | G; `job-resources` v2 na main para o passo 3 | `run_tests.py`, `xunit.runner.json`, tabela do agendador | A a E |
+| H | G | `run_tests.py`, `xunit.runner.json`, tabela do agendador | A a E |
 | I | H | `AGENTS.md`, marcas nos testes, `fila-da-maquina.md` | A, B, C, E |
 | J | G | testes apontados pela G | A a F |
+| K | computador livre no passo 2 | `scheduler.py`, `job-resources.json`, `build.py` | B, D, E, I |
 
 A, C e F tocam o `build.py`/`scheduler.py`; combinar com quem estiver no anúncio e no agendador.
 Cada fase sobe a versão da Skill tocada, escreve o CHANGELOG e roda `pytest scripts/tests`.
