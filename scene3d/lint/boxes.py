@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from scene3d.builder import equipment, plan
-from scene3d.validate import registry as R
+from scene3d.validate import parametric
 
 
 @dataclass
@@ -39,7 +39,7 @@ def prop_id(p: dict) -> str:
 
 def prop_size(p: dict, library) -> tuple:
     if "procedural" in p:
-        return tuple(float(v) for v in R.PROCEDURAL_PROPS[p["procedural"]]["size"])
+        return parametric.prop_size(p)
     return tuple(library.get(p["asset"]).size)
 
 

@@ -60,7 +60,8 @@ class Camera:
 def camera_at(camera: dict, frame_in_room: int, room_frames: int, path=None) -> Camera:
     """The camera of one frame of a room, in the room's own coordinates. The static rig ignores
     the frame; the lateral dolly (F3) needs the room's path (scene3d.lint.dolly.RoomPath), which
-    moves `x` frame by frame, so every check runs on the frame the render shows."""
+    moves `x` frame by frame; the push-in and the orbit are functions of the frame (validate/moves.py).
+    Every check runs on the frame the render shows."""
     rig = camera["rig"]
     if rig == "static":
         return Camera((float(camera.get("x", 0.0)), float(camera["height"]), float(camera["distance"])),
@@ -70,4 +71,7 @@ def camera_at(camera: dict, frame_in_room: int, room_frames: int, path=None) -> 
             raise ValueError("o deslize lateral precisa do caminho da sala (scene3d.lint.dolly.scene_paths)")
         return Camera((path.x(frame_in_room), float(camera["height"]), float(camera["distance"])),
                       float(camera.get("tilt", 0.0)), float(camera["focal"]))
+    from scene3d.validate import moves                     # lazy: moves builds on this module
+    if rig in moves.RIGS:
+        return moves.camera_of(camera, frame_in_room, room_frames)
     raise NotImplementedError(f"rig {rig!r} sem projeção por quadro")

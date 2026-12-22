@@ -1,0 +1,113 @@
+{
+ "schema": "clipforge.scene3d-document",
+ "version": 1,
+ "brand": "pixel",
+ "title": "Piloto: o escritório onde tudo quebra (fixture)",
+ "frame": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "timing": {
+  "edit": "../../edit/edit.json",
+  "takes": [
+   "R1"
+  ]
+ },
+ "look": {
+  "preset": "sala-servidor-fria",
+  "seed": 7,
+  "environment": "test_hdri"
+ },
+ "camera": {
+  "rig": "static",
+  "height": 1.35,
+  "focal": 26,
+  "distance": 2.4
+ },
+ "rooms": [
+  {
+   "id": "rack",
+   "kit": "sala-servidor",
+   "size": [
+    3.2,
+    2.6,
+    2.8
+   ],
+   "take": "R1",
+   "surfaces": {
+    "floor": "test_floor",
+    "walls": "test_wall"
+   },
+   "props": [
+    {
+     "id": "rack",
+     "asset": "test_rack",
+     "at": [
+      0.9,
+      0.0,
+      -1.1
+     ]
+    },
+    {
+     "asset": "test_switch",
+     "parent": "rack",
+     "slot": 12
+    },
+    {
+     "asset": "test_desk",
+     "at": [
+      -0.8,
+      0.0,
+      -1.6
+     ],
+     "rotation": 90
+    },
+    {
+     "id": "movel",
+     "at": [
+      0.0,
+      0.0,
+      -1.5
+     ],
+     "procedural": "nobreak-torre",
+     "screen": {
+      "video": "telas/painel.mp4"
+     }
+    }
+   ],
+   "lights": [
+    {
+     "preset": "teto-fluorescente",
+     "at": [
+      0.0,
+      2.75,
+      -1.3
+     ]
+    }
+   ],
+   "events": [
+    {
+     "at": {
+      "take": "R1",
+      "word": 3
+     },
+     "do": "flicker",
+     "target": "teto-fluorescente"
+    }
+   ],
+   "cast": [
+    {
+     "slot": "leon",
+     "take": "R1",
+     "mode": "layer",
+     "mark": [
+      0.0,
+      0.0,
+      -0.6
+     ]
+    }
+   ]
+  }
+ ]
+}

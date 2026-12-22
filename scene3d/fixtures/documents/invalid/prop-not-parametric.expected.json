@@ -1,0 +1,12 @@
+{
+ "document": "prop-not-parametric.json",
+ "context": "../../context.json",
+ "valid": false,
+ "issues": [
+  [
+   "error",
+   "prop.not_parametric",
+   "/rooms/0/props/3/dims"
+  ]
+ ]
+}

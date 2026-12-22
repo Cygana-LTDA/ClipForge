@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0 (2026-12-21)
+
+- O documento aceita `dims` e `surface` (`balcao`, `bancada`, `caixa`; `prop add --dims --surface`) e
+  `screen` (tela viva). O N0 usa a medida pedida nas caixas, projeta a aproximação e a órbita quadro a
+  quadro e mede o flash do vídeo das telas (`docs/index.html#cenario-3d-lint-camera`).
+
 ## 1.9.0 (2026-12-21)
 
 - `cast[].contactShadow` no documento (opcional; o `new` não liga): validação igual à do anúncio, sombra

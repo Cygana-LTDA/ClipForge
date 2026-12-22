@@ -24,6 +24,7 @@ from scene3d.validate.edit import EditError, load_words
 from scene3d.validate.resolve import ResolveError
 
 from .cutout import lint_cutouts
+from .screens import lint_screens
 from .geometry import lint_scene
 
 
@@ -61,6 +62,7 @@ def main(argv=None) -> int:
         print(f"words.json: {e}", file=sys.stderr)
     report = lint_scene(scene, words)
     lint_cutouts(scene, report, matte)
+    lint_screens(scene, report, a.scene)
     try:
         rooms = board_rooms(scene, words)
         try:

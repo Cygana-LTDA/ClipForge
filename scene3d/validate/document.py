@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath, PurePosixPath
 
 from scene3d.library.catalog import Library, LibraryError, load_library
+from . import moves, parametric, screen
 from . import registry as R
 from .edit import EditError, EditInfo, load_edit
 from .issues import Issues, StrictJsonError, loads_strict, pointer, read_text
@@ -37,7 +38,7 @@ _TOP = {"schema", "version", "brand", "title", "frame", "timing", "look", "camer
 _TOP_REQUIRED = {"schema", "version", "brand", "frame", "timing", "look", "camera", "rooms"}
 _ROOM = {"id", "kit", "size", "take", "duration", "surfaces", "props", "lights", "events", "cast"}
 _ROOM_REQUIRED = {"id", "kit", "size"}
-_PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot"}
+_PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot", "screen", "dims", "surface"}
 _LIGHT = {"id", "preset", "at"}
 _EVENT = {"at", "do", "target", "duration"}
 _CAST = {"slot", "take", "mode", "mark", "height", "contactShadow"}
@@ -302,6 +303,7 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
                               f"no deslize lateral a câmera fica fora das salas: distance >= {R.DOLLY['minDistance']} m")
                 c.number(camera, "inset", "/camera", *R.DOLLY["insetRange"])
                 c.number(camera, "pillarWidth", "/camera", *R.DOLLY["pillarWidthRange"])
+            moves.check_fields(c, camera)
     elif "camera" in data:
         iss.error("type.invalid", "/camera", "precisa ser objeto")
 
@@ -350,6 +352,8 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
                           scene_start_frame=covered_takes[0].start_frame, rooms=resolved_rooms,
                           edit=edit, library=library)
     if data["camera"]["rig"] == "dolly-lateral" and not _check_dolly(iss, scene):
+        return DocumentResult(iss.items, None)
+    if not moves.check_rooms(iss, data["camera"], [(r.index, r.id, r.data["size"]) for r in scene.rooms]):
         return DocumentResult(iss.items, None)
     if not _check_brand_text(iss, scene):
         return DocumentResult(iss.items, None)
@@ -541,6 +545,10 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
         kind = c.enum(prop, "procedural", pp, tuple(R.PROCEDURAL_PROPS), code="ref.procedural_unknown")
         if kind:
             procedural.append(kind)
+        screen.check(c, prop, kind, pp)
+        surface = parametric.check(c, prop, kind, pp, lambda v, path: _asset_ref(c, library, v, path, "material"))
+        if surface and surface not in assets:
+            assets.append(surface)
         pid = prop.get("id", prop.get("asset", prop.get("procedural")))
         if "id" in prop and (not isinstance(pid, str) or not ASSET_RE.match(pid)):
             iss.error("id.invalid", pp + "/id", "id de objeto inválido")

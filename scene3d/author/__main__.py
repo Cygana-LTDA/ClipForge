@@ -131,6 +131,8 @@ def _parser() -> argparse.ArgumentParser:
                                                           "com --parent é o deslocamento a partir dele")
             place(v)
             v.add_argument("--scale", type=float, metavar="F", help="escala uniforme (padrão 1)")
+            v.add_argument("--dims", metavar="[l,p,a]", help="largura, profundidade e altura em metros (balcao, bancada e caixa)")
+            v.add_argument("--surface", metavar="ASSET", help="material do catálogo nesse móvel (balcao, bancada e caixa)")
             v.add_argument("--parent", metavar="ID", help="objeto que carrega este (precisa vir antes na lista)")
             v.add_argument("--slot", type=int, metavar="N", help="encaixe do parent: prateleira, ou a U de baixo no rack")
         else:
@@ -237,7 +239,9 @@ def _ops_of(args) -> list[dict]:
         if args.at is not None:
             item["at"] = _json(args.at, "--at")
         if args.cmd == "prop":
-            item.update(_given(args, "rotation", "scale", "parent", "slot"))
+            item.update(_given(args, "rotation", "scale", "surface", "parent", "slot"))
+            if args.dims is not None:
+                item["dims"] = _json(args.dims, "--dims")
         return [{"op": "add", args.cmd: item}]
     op = {"op": args.verb, args.cmd: args.id}
     if args.verb == "move":

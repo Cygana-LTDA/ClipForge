@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scene3d.builder import looks, plan
+from scene3d.validate import moves
 from scene3d.validate import registry as R
 from scene3d.validate.document import ResolvedScene
 
@@ -145,10 +146,12 @@ MESSAGES = {
     "person.head_cut": "o quadro corta a cabeça da pessoa",
     "person.head_unsafe": "cabeça ou pescoço na área coberta",
     "caption.over_head": "a legenda encosta na cabeça ou no pescoço",
-    "camera.speed_high": "o deslize anda rápido atrás da legenda e pode atrapalhar a leitura",
+    "camera.speed_high": "a câmera anda rápido atrás da legenda e pode atrapalhar a leitura",
     "cast.layer_on_dolly": ("a pessoa em camada não tem paralaxe no deslize e fica na frente da pilastra "
                             "(o cartão, que passa atrás dela, é da F4)"),
+    "cast.layer_on_move": "a pessoa em camada fica parada enquanto a sala se move atrás dela, e não projeta sombra",
     "flash.too_many": "mais de 3 flashes em 1 s pelos eventos de luz (WCAG 2.3.1)",
+    "flash.screen": "o vídeo da tela pisca mais de 3 vezes em 1 s numa área que conta (WCAG 2.3.1)",
     "prop.text_legible": "o texto impresso no objeto pode ficar legível perto da câmera",
 }
 
@@ -184,6 +187,8 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
     paths = dolly.scene_paths(scene)
     if paths:
         _lint_dolly(scene, paths, report)
+    if moves.is_move(camera):
+        _lint_move(scene, report)
     _lint_flash(scene, words, report)
     _lint_text(scene, paths, report)
     _lint_boxes(scene, paths, report)
@@ -285,6 +290,24 @@ def _lint_dolly(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
         for person in room.data.get("cast", []):
             if person.get("mode") == "layer":
                 report.findings.append(Finding("cast.layer_on_dolly", room.id, room.take, person["slot"],
+                                               room.start_frame, room.end_frame - 1))
+
+
+def _lint_move(scene: ResolvedScene, report: LintReport) -> None:
+    """Push-in and orbit (validate/moves.py): the dolly's speed limit on the back wall behind the caption,
+    and a person in layer mode, who stays still while the room moves."""
+    camera = scene.data["camera"]
+    for room in scene.rooms:
+        speed = [moves.image_speed_px(camera, k, room.frames, float(room.data["size"][1])) for k in range(room.frames)]
+        hits = [(room.start_frame + k, int(px * 1000), f"até {px:.1f} px/quadro na parede do fundo")
+                for k, px in enumerate(speed) if px > R.DOLLY_SPEED_WARN_PX]
+        for key, first, last, mpx, detail in _runs({("camera.speed_high",): hits} if hits else {}):
+            report.findings.append(Finding(key[0], room.id, room.take, "", first, last, int(math.ceil(mpx / 1000)), detail))
+        report.checks.append((f"sala {room.id}: velocidade da câmera", "aviso" if hits else "ok",
+                              f"até {max(speed):.1f} px/quadro na parede do fundo (aviso acima de {R.DOLLY_SPEED_WARN_PX:g})"))
+        for person in room.data.get("cast", []):
+            if person.get("mode") == "layer":
+                report.findings.append(Finding("cast.layer_on_move", room.id, room.take, person["slot"],
                                                room.start_frame, room.end_frame - 1))
 
 
