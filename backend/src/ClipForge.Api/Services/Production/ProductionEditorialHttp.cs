@@ -14,7 +14,7 @@ internal static class ProductionEditorialHttp
             var value = await read();
             return render is null ? Results.Ok(value) : render(value);
         }
-        catch (ProductionRequestException error) { return Error(error.StatusCode, error.Code, error.Message); }
+        catch (ProductionRequestException error) { return Error(error); }
     }
 
     internal static Task<IResult> WriteAsync<T, TDetail>(HttpRequest request, Func<T, string, Task<TDetail>> mutate,
@@ -44,11 +44,25 @@ internal static class ProductionEditorialHttp
         if (input is null)
             return InvalidJson();
         try { return await operate(input); }
-        catch (ProductionRequestException error) { return Error(error.StatusCode, error.Code, error.Message); }
+        catch (ProductionRequestException error) { return Error(error); }
     }
 
     internal static IResult ExportJson<T>(T value, string filename) =>
         Results.File(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options), "application/json", filename);
+
+    private static IResult Error(ProductionRequestException error) => error.RetryAfter is not { } wait
+        ? Error(error.StatusCode, error.Code, error.Message)
+        : new RetryLaterResult(error, (int)Math.Ceiling(wait.TotalSeconds));
+
+    private sealed class RetryLaterResult(ProductionRequestException error, int seconds) : IResult
+    {
+        public Task ExecuteAsync(HttpContext context)
+        {
+            context.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Results.Json(new { code = error.Code, error = error.Message, retryAfterSeconds = seconds }, statusCode: error.StatusCode)
+                .ExecuteAsync(context);
+        }
+    }
 
     private static IResult Error(int status, string code, string error) => Results.Json(new { code, error }, statusCode: status);
     private static IResult InvalidJson() =>

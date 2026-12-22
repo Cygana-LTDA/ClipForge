@@ -93,4 +93,7 @@ public sealed class ProductionRequestException(int statusCode, string code, stri
 {
     public int StatusCode { get; } = statusCode;
     public string Code { get; } = code;
+
+    /// <summary>How long to wait before repeating the request, when an external provider said so.</summary>
+    public TimeSpan? RetryAfter { get; init; }
 }

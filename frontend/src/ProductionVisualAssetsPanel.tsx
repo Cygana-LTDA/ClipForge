@@ -39,6 +39,13 @@ function SourceLink({ url, children }: { url: string | null; children: string })
   return <a href={url} target="_blank" rel="noreferrer">{children}</a>
 }
 
+/** Pexels and Pixabay ask for a visible credit to the author and the provider wherever their material is shown. */
+function ProviderCredit({ asset }: { asset: Pick<LocalVisualAsset, 'provider' | 'creator' | 'sourceUrl'> & { kind?: 'image' | 'video' } }) {
+  if (asset.provider === 'local') return <>{asset.creator}</>
+  const label = `${asset.kind === 'video' ? 'Vídeo' : asset.kind === 'image' ? 'Foto' : 'Material'} de ${asset.creator} no ${providerNames[asset.provider]}`
+  return asset.sourceUrl ? <SourceLink url={asset.sourceUrl}>{label}</SourceLink> : <>{label}</>
+}
+
 function AuthorizationFields({ remote = false }: { remote?: boolean }) {
   return <>
     <label>Base da autorização<textarea name="authorization" required rows={2} maxLength={1000} /></label>
@@ -106,7 +113,7 @@ function DownloadDialog({ candidate, onClose, onConfirm }: { candidate: AssetSea
   return <dialog ref={dialog} className="production-dialog" aria-labelledby="asset-download-title" onClose={onClose}>
     <form className="production-form" onSubmit={submit}>
       <h2 id="asset-download-title">Baixar material para o acervo</h2>
-      <p>{candidate.title} · {candidate.creator} · {candidate.license}</p>
+      <p>{candidate.title} · <ProviderCredit asset={candidate} /> · {candidate.license}</p>
       <fieldset><AuthorizationFields /></fieldset>
       <div className="production-actions">
         <button type="button" className="production-button" autoFocus onClick={() => dialog.current?.close()}>Voltar</button>
@@ -133,7 +140,7 @@ function SelectionDialog({ target, onClose, onConfirm }: { target: SelectionTarg
       <h2 id="asset-select-title">{target.asset ? 'Confirmar material da cena' : 'Remover material da cena'}</h2>
       <p>{target.scene.sectionTitle} · <span lang="en">{target.scene.text}</span></p>
       {target.asset && <>
-        <p>{target.asset.title} · {target.asset.creator} · {target.asset.license}</p>
+        <p>{target.asset.title} · <ProviderCredit asset={target.asset} /> · {target.asset.license}</p>
         {target.asset.restrictions && <p>{target.asset.restrictions}</p>}
         <AssetFlagList list={target.asset.reviewFlags} />
       </>}
@@ -191,7 +198,7 @@ function AssetSearch({ projectId, providers, query, onQuery, disabled, onDownloa
     {enabled.length > 0 && <form className="production-form" onSubmit={event => void submit(event)}>
       <fieldset className="production-media-fields" disabled={disabled || loading}>
         <label>Provedor<select name="provider">{enabled.map(provider => <option key={provider.id} value={provider.id}>{providerNames[provider.id]}</option>)}</select></label>
-        <label>Palavras-chave da busca<input name="q" value={query} required maxLength={160} onChange={event => onQuery(event.target.value)} /></label>
+        <label>Palavras-chave da busca<input name="q" value={query} required minLength={2} maxLength={100} onChange={event => onQuery(event.target.value)} /></label>
         <label>Tipo de material<select name="kind" value={kind} onChange={event => setKind(event.target.value)}><option value="image">Imagem</option><option value="video">Vídeo</option></select></label>
         <label>Orientação<select name="orientation"><option value="">Qualquer</option>
           {Object.entries(orientationNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -209,9 +216,10 @@ function AssetSearch({ projectId, providers, query, onQuery, disabled, onDownloa
     {error && <p className="production-feedback is-error" role="alert">{error}</p>}
     {result && <div className="production-media-spacing">
       <p role="status">{result.items.length} resultado(s) para “{result.query}”. Cache até {dateTimeFormat.format(new Date(result.expiresAt))}.</p>
+      <p><SourceLink url={providers.find(provider => provider.id === result.provider)?.sourceUrl ?? null}>{`Resultados fornecidos por ${providerNames[result.provider]}`}</SourceLink></p>
       <ul className="production-media-list">{result.items.map(asset => <li className="production-media-item" key={asset.id}>
         <strong>{asset.title}</strong>
-        <p>{asset.creator} · {asset.license} · {asset.width}×{asset.height}{asset.durationSeconds != null && ` · ${asset.durationSeconds} s`}</p>
+        <p><ProviderCredit asset={asset} /> · {asset.license} · {asset.width}×{asset.height}{asset.durationSeconds != null && ` · ${asset.durationSeconds} s`}</p>
         <div className="production-actions">
           <SourceLink url={asset.sourceUrl}>Abrir página de origem</SourceLink>
           <button className="production-button" type="button" disabled={disabled} onClick={() => onDownload(asset)}>Baixar para o acervo</button>
@@ -227,7 +235,7 @@ function LibraryEntry({ asset, projectId }: { asset: LocalVisualAsset; projectId
   return <li className="production-media-item">
     <details onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>{asset.title}</summary>
-      <p>{providerNames[asset.provider]} · {asset.creator} · {asset.width}×{asset.height}
+      <p><ProviderCredit asset={asset} /> · {asset.width}×{asset.height}
         {asset.durationSeconds != null && ` · ${asset.durationSeconds} s`}</p>
       {open && (asset.kind === 'video' ? <video className="production-media-visual" controls preload="none" src={media} aria-label={asset.title} />
         : <img className="production-media-visual" src={media} alt={asset.title} loading="lazy" />)}
@@ -314,7 +322,7 @@ function Credits({ projectId, revisionId }: { projectId: string; revisionId: str
     {error && <p className="production-feedback is-error" role="alert">{error}</p>}
     {current && (current.credits.length > 0 ? <ul className="production-media-list">{current.credits.map(entry => <li className="production-media-item" key={entry.assetId}>
       <strong>{entry.title}</strong>
-      <p>{entry.creator} · {entry.license} · {entry.sceneIds.length} cena(s)</p>
+      <p><ProviderCredit asset={entry} /> · {entry.license} · {entry.sceneIds.length} cena(s)</p>
       {entry.restrictions && <p>{entry.restrictions}</p>}
       <AssetFlagList list={entry.reviewFlags} />
       <SourceLink url={entry.sourceUrl}>Ver origem</SourceLink>

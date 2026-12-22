@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -23,6 +25,9 @@ public sealed class VisualAssetProviderService(IDbContextFactory<AppDbContext> d
     private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(24);
     private readonly SemaphoreSlim networkLane = new(1);
 
+    /// <summary>When a provider said it accepts requests again. Read and written only inside <see cref="networkLane"/>.</summary>
+    private readonly Dictionary<string, DateTimeOffset> quotaResets = new(StringComparer.Ordinal);
+
     public IReadOnlyList<VisualAssetProvider> ListProviders() =>
         [new(Pexels, HasKey(Pexels), PexelsSite), new(Pixabay, HasKey(Pixabay), PixabaySite)];
 
@@ -42,6 +47,9 @@ public sealed class VisualAssetProviderService(IDbContextFactory<AppDbContext> d
             if (cached is not null && now - cached.CachedAt < CacheDuration)
                 return Result(input, provider, query, cached);
 
+            // Asking again before the limit resets can only be refused, and Pexels ends the access of who insists.
+            if (quotaResets.TryGetValue(provider, out var reset) && reset > now)
+                throw QuotaError(reset - now);
             var candidates = await RequestCandidatesAsync(provider, kind, query, id, ct);
             var replacement = new VisualAssetSearchCache
             {
@@ -128,7 +136,11 @@ public sealed class VisualAssetProviderService(IDbContextFactory<AppDbContext> d
             using var request = provider == Pexels ? PexelsRequest(kind, query, key) : PixabayRequest(kind, query, key);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw Error(429, "asset_provider_quota", "O provedor indicou limite de requisições. Aguarde antes de repetir.");
+            {
+                var wait = QuotaWait(provider, response.Headers);
+                if (wait is not null) quotaResets[provider] = clock.GetUtcNow() + wait.Value;
+                throw QuotaError(wait);
+            }
             if (!response.IsSuccessStatusCode)
                 throw ProviderError();
             await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
@@ -149,6 +161,28 @@ public sealed class VisualAssetProviderService(IDbContextFactory<AppDbContext> d
             // responses and logging so credentials do not leave the connector.
             throw ProviderError();
         }
+    }
+
+    /// <summary>
+    /// Wait announced with a 429: the standard Retry-After or, on Pixabay, X-RateLimit-Reset, in seconds. Pexels documents its
+    /// own reset header only for successful answers and as the turn of the monthly quota, so it is not read as a wait.
+    /// </summary>
+    private TimeSpan? QuotaWait(string provider, HttpResponseHeaders headers)
+    {
+        var wait = headers.RetryAfter?.Delta ?? (headers.RetryAfter?.Date is { } date ? date - clock.GetUtcNow() : null);
+        if (wait is null && provider == Pixabay && headers.TryGetValues("X-RateLimit-Reset", out var values)
+            && int.TryParse(values.First(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+            wait = TimeSpan.FromSeconds(seconds);
+        return wait > TimeSpan.Zero && wait <= TimeSpan.FromDays(31) ? wait : null;
+    }
+
+    private static ProductionRequestException QuotaError(TimeSpan? wait)
+    {
+        var when = wait is not { } value ? "Aguarde antes de repetir."
+            : value < TimeSpan.FromMinutes(2) ? $"Tente de novo em {Math.Ceiling(value.TotalSeconds)} s."
+            : value < TimeSpan.FromHours(2) ? $"Tente de novo em {Math.Ceiling(value.TotalMinutes)} min."
+            : $"Tente de novo em {Math.Ceiling(value.TotalHours)} h.";
+        return new(429, "asset_provider_quota", "O provedor indicou limite de requisições. " + when) { RetryAfter = wait };
     }
 
     private static HttpRequestMessage PexelsRequest(string kind, string query, string key)

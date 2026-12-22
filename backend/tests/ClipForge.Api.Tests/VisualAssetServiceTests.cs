@@ -9,6 +9,7 @@ using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.VisualAssets;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
@@ -153,6 +154,72 @@ public sealed class VisualAssetServiceTests
         Assert.Single((await offline.GetAsync(project.Id, Ct)).Library);
     }
 
+    [Theory]
+    [InlineData("pexels", "Retry-After", "90", 90, "90 s")]
+    [InlineData("pixabay", "X-RateLimit-Reset", "42", 42, "42 s")]
+    [InlineData("pixabay", "Retry-After", "7200", 7200, "2 h")]
+    // On Pexels this header is the turn of the monthly quota, not a wait.
+    [InlineData("pexels", "X-Ratelimit-Reset", "1790000000", null, "Aguarde")]
+    [InlineData("pixabay", "X-RateLimit-Reset", "logo", null, "Aguarde")]
+    public async Task Quota_reports_the_wait_and_holds_new_searches_until_it_ends(string provider, string header, string value,
+        int? seconds, string message)
+    {
+        using var lab = new AssetSandbox();
+        var project = await lab.SeedProjectAsync();
+        using var transport = new QuotaTransport(header, value);
+        var assets = lab.OpenAssets(transport, new() { PexelsApiKey = "fake-pexels", PixabayApiKey = "fake-pixabay" });
+        var query = new VisualAssetSearchQuery(provider, "image", "Estuary", null, null, null, null, null);
+
+        var refused = await SearchAsync();
+        Assert.Equal((429, "asset_provider_quota"), (refused.StatusCode, refused.Code));
+        Assert.Equal(seconds, refused.RetryAfter?.TotalSeconds);
+        Assert.Contains(message, refused.Message);
+        Assert.DoesNotContain("fake-", refused.ToString());
+
+        await SearchAsync();
+        Assert.Equal(seconds is null ? 2 : 1, transport.Requests);
+        lab.Clock.Now = lab.Clock.Now.AddSeconds(seconds ?? 0);
+        await SearchAsync();
+        Assert.Equal(seconds is null ? 3 : 2, transport.Requests);
+
+        Task<ProductionRequestException> SearchAsync() =>
+            Assert.ThrowsAsync<ProductionRequestException>(() => assets.SearchAsync(project.Id, query, Ct));
+    }
+
+    [Fact]
+    public async Task The_wait_reaches_the_client_as_header_and_field()
+    {
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
+        };
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var result = await ProductionEditorialHttp.ReadAsync<string>(() =>
+            throw new ProductionRequestException(429, "asset_provider_quota", "espera") { RetryAfter = TimeSpan.FromSeconds(41.2) });
+        await result.ExecuteAsync(context);
+        Assert.Equal((429, "42"), (context.Response.StatusCode, context.Response.Headers.RetryAfter.ToString()));
+        Assert.Contains("\"retryAfterSeconds\":42", System.Text.Encoding.UTF8.GetString(body.ToArray()));
+    }
+
+    [Fact]
+    public async Task Api_keys_never_reach_the_database_or_the_answer()
+    {
+        using var lab = new AssetSandbox();
+        var project = await lab.SeedProjectAsync();
+        using var transport = new FixtureTransport(await FixtureAsync("pexels-photo.json"), await FixtureAsync("pixabay-video.json"));
+        var assets = lab.OpenAssets(transport, new() { PexelsApiKey = "fake-pexels", PixabayApiKey = "fake-pixabay" });
+        foreach (var query in new VisualAssetSearchQuery[]
+            { new("pexels", "image", "Estuary", null, null, null, null, null), new("pixabay", "video", "Estuary", null, null, null, null, null) })
+            Assert.DoesNotContain("fake-", System.Text.Json.JsonSerializer.Serialize(await assets.SearchAsync(project.Id, query, Ct)));
+        Assert.All(Directory.GetFiles(lab.DatabaseFolder), file =>
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream, System.Text.Encoding.Latin1);
+            Assert.DoesNotContain("fake-", reader.ReadToEnd());
+        });
+    }
+
     private static MemoryStream OpenPng() => new(Png, writable: false);
 
     private static async Task<string> FixtureAsync(string name)
@@ -183,6 +250,7 @@ public sealed class VisualAssetServiceTests
         }
 
         public TestClock Clock { get; } = new();
+        public string DatabaseFolder => Path.Combine(paths.Root, "database");
 
         public VisualAssetService OpenAssets(HttpMessageHandler? handler = null, VisualAssetProviderOptions? options = null) =>
             new(factory, new VisualAssetStorage(paths, new PngProbe()),
@@ -266,6 +334,19 @@ public sealed class VisualAssetServiceTests
                     throw new InvalidOperationException($"Transporte não simulado: {uri.Host}");
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    private sealed class QuotaTransport(string header, string value) : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests++;
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("API rate limit exceeded") };
+            Assert.True(response.Headers.TryAddWithoutValidation(header, value));
+            return Task.FromResult(response);
         }
     }
 
