@@ -4,7 +4,7 @@ One engine behind every command that changes a room: `set` and `event`, the verb
 and `event remove`, the batch `apply` and the variants of a base room. An operation is a closed
 object, like the document itself: an unknown field is an error, never ignored.
 
-    {"op": "add", "prop": {"id": "roteador", "asset": "wifi_router_01", "at": [0.3, 0.97, -1.1]}}
+    {"op": "add", "prop": {"id": "chaleira", "asset": "vintage_electric_kettle", "at": [0.3, 0.97, -1.1]}}
     {"op": "add", "light": {"id": "abajur", "preset": "luz-de-tela", "at": [0.4, 1.0, -2.7]}}
     {"op": "add", "event": {"do": "off", "target": "abajur", "word": "para", "nth": 1}}
     {"op": "remove", "prop": "rack", "cascade": true}          (also "light", or "event": {match})

@@ -112,8 +112,8 @@ Kit, visual, preset de luz e ação de evento novos são mudança de código
 
 ```powershell
 & $py -m scene3d.author ls --document cena/scene.json --room bancada
-& $py -m scene3d.author prop add --document cena/scene.json --room bancada --id roteador `
-    --asset wifi_router_01 --at "[0.3, 0.97, -1.1]" --rotation 15
+& $py -m scene3d.author prop add --document cena/scene.json --room bancada --id chaleira `
+    --asset vintage_electric_kettle --at "[0.3, 0.97, -1.1]" --rotation 15
 & $py -m scene3d.author prop move --document cena/scene.json --room bancada --id mesa --by "[-0.2, 0, 0]"
 & $py -m scene3d.author prop remove --document cena/scene.json --room rack --id rack --cascade
 ```

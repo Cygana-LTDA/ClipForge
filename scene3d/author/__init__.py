@@ -109,7 +109,7 @@ def compose_document(edit_path: Path, out_path: Path, *, brand: str, look: str, 
                      seed: int = starters.SEED, variants: list[str] | None = None,
                      heroes: list[str] | None = None) -> tuple[dict, list[dict]]:
     """(the first document of a piece, where each room came from: base, SHA-256, variants and places).
-    `variants` and `heroes` are the command's options ("periodo=noite", "destaque=wifi_router_01").
+    `variants` and `heroes` are the command's options ("periodo=noite", "destaque=vintage_electric_kettle").
     `rooms` in scene order (parse_room); `cast` maps a take to the slot of the person filmed in it
     (the take's first layer with a matte in the edit is their image)."""
     edit = load_edit(Path(edit_path).resolve())

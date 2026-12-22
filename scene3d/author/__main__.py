@@ -39,7 +39,7 @@ vez, no fim. Erro em qualquer uma: nada é gravado. Cada operação vale na sala
 
   {"op": "test",   "path": "props/mesa/at", "value": [0.4, 0, -2.9]}   recusa o lote se a sala mudou
   {"op": "test",   "path": "props/caixa", "exists": false}
-  {"op": "add",    "prop": {"id": "roteador", "asset": "wifi_router_01", "at": [0.3, 0.97, -1.1]}}
+  {"op": "add",    "prop": {"id": "chaleira", "asset": "vintage_electric_kettle", "at": [0.3, 0.97, -1.1]}}
   {"op": "add",    "light": {"id": "abajur", "preset": "luz-de-tela", "at": [0.4, 1.0, -2.7]}}
   {"op": "add",    "event": {"do": "off", "target": "abajur", "word": "para"}}
   {"op": "move",   "prop": "mesa", "by": [-0.2, 0, 0], "rotation": 15}
@@ -110,7 +110,7 @@ def _parser() -> argparse.ArgumentParser:
     n.add_argument("--variant", action="append", default=[], metavar="CONJUNTO=OPÇÃO",
                    help="variante da sala-base (periodo=noite), nas salas que a têm; SALA/CONJUNTO=OPÇÃO escolhe uma sala")
     n.add_argument("--hero", action="append", default=[], metavar="LUGAR=OBJETO",
-                   help="objeto do catálogo num lugar da sala-base (destaque=wifi_router_01)")
+                   help="objeto do catálogo num lugar da sala-base (destaque=vintage_electric_kettle)")
     n.add_argument("--rig", default="static", metavar="CÂMERA", help="static (padrão) ou dolly-lateral")
     n.add_argument("--title", metavar="TÍTULO", help="título da peça")
     n.add_argument("--replace", action="store_true", help="substitui um documento que já existe (o atual vai para revisoes/)")
