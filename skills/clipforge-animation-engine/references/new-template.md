@@ -172,7 +172,7 @@ antialiasing muda com o quadro desenhado antes. O que já quebrou:
 
 | Sintoma | Causa | Solução usada |
 |---|---|---|
-| Hash de um quadro muda com a ordem dos seeks em SVG (mapas, traços) | Raster só da região suja corta o antialiasing dos traços estáticos | Termine todo SVG de quadro inteiro com o retângulo invisível chaveado pelo quadro absoluto: `StrokeLayer`/`FullFrameGuard` (`elements/diagram/StrokeLayer.tsx`), `FullFrameSvg` nos mapas. Quadros que só mudam HTML: ponha um `FullFrameGuard`. |
+| Hash de um quadro muda com a ordem dos seeks em SVG (mapas, traços) | Raster só da região suja corta o antialiasing dos traços estáticos | Termine todo SVG de quadro inteiro com o retângulo invisível chaveado pelo quadro absoluto: `StrokeLayer`/`FullFrameGuard` (`elements/diagram/StrokeLayer.tsx`), `FullFrameSvg` nos mapas. Quadros que só mudam HTML: ponha um `FullFrameGuard`. Se a curva de uma caixa arredondada ainda mudar, dê a ela `key={absoluteFrame}`, como em `BrandCaption.tsx`. |
 | Diferença de ±2 níveis na sombra de texto sobre B-roll em movimento | `text-shadow` translúcido sobre fundo que mexe | Camada própria para a legenda (`willChange: 'transform'`, `TemplateCaptionView`); nada de `text-shadow` borrado sobre B-roll. |
 | Hash instável ao escurecer ou revelar texto | `opacity` de grupo ou cor `rgba` em texto ao lado de outra sombra translúcida | Escureça por cor **opaca** (`shade()` do keyword-pill) em vez de alfa; anime posição/escala, não opacidade de texto. |
 | SVG transformado rasteriza diferente | `transform` em SVG | Calcule a geometria já transformada (trigonometria) e desenhe os pontos. |

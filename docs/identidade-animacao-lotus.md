@@ -230,7 +230,8 @@ Cada marca tem um lugar, uma superfície que domina e objetos do seu ofício [D 
 superfície que alterna com a principal, para o olho não cansar. Todos os ambientes são cenas **em perspectiva**: objetos
 sólidos sobre um plano, vistos por uma câmera que se move devagar. A perspectiva é [D 22/12: «Perspectiva»]; o ângulo e o
 movimento de cada câmera, na tabela, são [P]. A mesa da Pixel (`scene.support-desk`), a bancada da Shiva Labs
-(`scene.repair-bench`), a sala da AtomX (`scene.network-room`) e o estúdio da Cygana (`scene.light-studio`) estão no motor; como montar as outras está em
+(`scene.repair-bench`), a sala da AtomX (`scene.network-room`), o estúdio da Cygana (`scene.light-studio`), o balcão do
+IRISAC (`scene.reception-counter`) e a mesa da Lotus (`scene.meeting-table`) estão no motor; como montar outra cena está em
 [`elements-perspective.md`](../skills/clipforge-animation-engine/references/elements-perspective.md).
 
 | Marca | Lugar | Superfície que domina | Descanso | Câmera | Palavra-chave |

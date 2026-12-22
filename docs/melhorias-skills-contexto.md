@@ -119,7 +119,7 @@ Com a máquina quieta, em 22/12/2026. Os números estão na `source` de cada lin
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
 | S15 | O `commit_paths.py` não testa a árvore que monta: um commit pode ficar sem um arquivo de que depende. | Opção que exporta o commit para uma pasta temporária e roda os testes pedidos. | `scripts/commit_paths.py` | nenhuma |
-| S16 | Trecho escolhido por padrão pode levar uma linha vizinha de outra frente. | Avisar quando o bloco tem linhas que o padrão não cita. | `scripts/commit_paths.py` | nenhuma |
+| S16 | Trecho escolhido por padrão pode levar uma linha vizinha de outra frente. | Avisar quando o bloco tem linhas que o padrão não cita e deixar escolher linhas: com as de dois agentes coladas, `--take` não separa e é preciso montar um patch à mão. | `scripts/commit_paths.py` | nenhuma |
 | S17 | Não há `.gitattributes` na raiz: o fim de linha muda conforme a ferramenta e suja o diff. | Criar o arquivo sem renormalizar o repositório inteiro de uma vez. | `.gitattributes` | uma hora sem outras frentes |
 | S18 | Várias frentes disputam o número da versão da mesma Skill. | Entradas sem número até integrar, e quem coordena numera. O `check_skills.py` precisa aceitar isso. | `skills/README.md`, `check_skills.py` | nenhuma |
 | S19 | Cada agente escreve o seu capturador de página para mostrar uma prancha. | Um script único: página para PNG, com folha de contato, sem biblioteca nova. | `scripts/` | nenhuma |

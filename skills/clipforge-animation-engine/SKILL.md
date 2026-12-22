@@ -94,7 +94,8 @@ Referências desta Skill:
 - [`references/elements-perspective.md`](references/elements-perspective.md): a mesa
   da Pixel (`scene.support-desk`), a bancada da Shiva Labs (`scene.repair-bench`), a
   sala técnica da AtomX (`scene.network-room`), o estúdio de luz da Cygana
-  (`scene.light-studio`) e o balcão do IRISAC (`scene.reception-counter`) em perspectiva, e como montar a cena de outra marca
+  (`scene.light-studio`), o balcão do IRISAC (`scene.reception-counter`) e a mesa de
+  encontro da Lotus (`scene.meeting-table`) em perspectiva, e como montar outra cena
   com a mesma base (câmera, sólidos, sombra, texto numa face).
 - [`references/elements-lottie.md`](references/elements-lottie.md): animação
   Lottie do projeto (`media.lottie`), o que o arquivo pode ter e cada código

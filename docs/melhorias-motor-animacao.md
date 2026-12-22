@@ -90,8 +90,8 @@ hoje.
 
 | # | O que falta | O que fazer | Arquivos |
 |---|---|---|---|
-| S1 | Ver a mesa da Pixel em perspectiva (`scene.support-desk`) antes de fazer as outras cinco marcas. | O usuário olha o vídeo; o ajuste de câmera, luz ou acabamento vale para a base e para todas. O protótipo isométrico e os objetos chapados ficam no ramo local `prototipo-profundidade-animacao` (`fb86489`), que não foi enviado e não pode ser apagado. | `animation/src/elements/scene/` |
-| S2 | Ambientes das outras cinco marcas. | Um por vez, na ordem da tabela abaixo, sobre a base de `elements-perspective.md`, na Skill do motor. | `animation/src/elements/scene/` |
+| S1 | Feita. Mesa da Pixel em perspectiva (`scene.support-desk`), vista antes das outras cinco marcas. | As cenas das outras cinco foram aprovadas em 22/12 («Aprovo todas»). O protótipo isométrico e os objetos chapados ficam no ramo local `prototipo-profundidade-animacao` (`fb86489`), que não foi enviado e não pode ser apagado. | `animation/src/elements/scene/` |
+| S2 | Feita. Ambientes das outras cinco marcas, sobre a base de `elements-perspective.md`. | Shiva Labs, AtomX, Cygana, IRISAC e Lotus aprovadas pelo usuário em 22/12 («Aprovo todas»), sem personagem na cena. | `animation/src/elements/scene/` |
 | S3 | Personagens no motor: os personagens principais, a turma de clientes e o olho da Cygana. Hoje só existem pranchas fora do Git. | Depois da forma escolhida: redesenhar em SVG/React com ids estáveis; poses de ofício e expressões de lado; uma versão de cor que não suma na parede da Pixel; fundo mais claro atrás dos escuros na AtomX e no IRISAC; balcão e bancada mais baixos para a personagem de cadeira de rodas; teste da boca com 5 s de narração; o olho em movimento; a duração real das falas. Antes de publicar: unir os nomes dos desenhos aos ids do elenco, regravar as pranchas com a borda escolhida, comparar o tatu com o mascote da Copa de 2014 e buscar marca registrada dos nomes. O pinguim leva na descrição da peça o crédito «Tux, por Larry Ewing e The GIMP». | elemento novo, `docs/identidade-animacao-lotus.md` |
 | S4 | Se os objetos chapados ficarem, dois ajustes: legenda sobre objeto que se move e primeiro segundo parado. | Um aviso do lint para objeto que passa sob a legenda, que serve também à versão escolhida na S1. | `animation/src/lint/` |
 | S5 | Transição própria de cada marca. | Mais um `kind` na tabela `DRAW`, no validador e no C#. | `animation/src/runtime/transitions.ts`, `validate/document.ts`, Core |
@@ -109,9 +109,9 @@ testes.
 | feita | AtomX | rack, patch panel, switch, organizador, plugue, tomada, etiqueta, bobina | nada; a parede, o cabo e o sólido em pé servem às outras | 474 na base, 209 de objetos, 257 de cena (medido) |
 | feita | Cygana | janela, celular e folha de rascunho em dois estados (tracejado e pronto), recado, cursor | nada; a luz de borda dura (`spotlight.ts`) serve às outras; o palco sem mesa é o `RoomStage` | 79 na base, 236 de objetos, 249 de cena (medido) |
 | feita | IRISAC | balcão em curva com parte baixa, balão, campainha, placa que vira, senha, relógio | nada; a cúpula, o plano inclinado e a sombra por plano servem às outras | 58 na base, 249 de objetos, 359 de cena (medido) |
-| 5 | Lotus | mesa em losango, quatro abas que dobram, peça facetada, pasta do caso e um objeto de cada braço | face que gira numa dobradiça e mesa em losango; os objetos dos braços já existirão | 150 na base, 100 de objetos, 180 de cena |
+| feita | Lotus | mesa em losango, quatro abas que dobram, peça facetada, pasta do caso, switch; notebook, telas e cooler vêm das outras cenas | nada; a dobradiça e o objeto em outro tamanho (`hinge.ts`, `carry.ts`) servem às outras | 127 na base, 175 de objetos, 246 de cena (medido) |
 
-A Lotus fica por último porque pega objetos emprestados das outras. Custo de render da mesa da Pixel: 38 a 47 ms por quadro
+A Lotus ficou por último porque pega objetos emprestados das outras. Custo de render da mesa da Pixel: 38 a 47 ms por quadro
 no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 90 do protótipo em perspectiva.
 
 ### Sem depender do usuário
@@ -130,7 +130,7 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 | S18 | Não há faixa de efeitos sonoros no documento (só narração, música e `sonify`). | Faixa opcional com assets aprovados. | documento, áudio do render, Core | uma peça |
 | S19 | A marca está em três lugares (`brand.json`, `motion_base.py`, `animation/src/brand/`) e já divergiu uma vez. | Um teste que compara os três e só aceita diferença declarada (a Pixel e a Lotus mantêm `accentDeep`, `accentLight` e `problem` antigos porque documentos podem citá-los). | `scripts/tests/` | nenhuma |
 | S20 | O validador de Lottie confere a estrutura, não cada número. | Acrescentar o caso quando um arquivo real falhar no runtime. | `validate/lottie.ts`, `AnimationLottie.cs` | um arquivo real |
-| S21 | Repetir um render e comparar exige um script descartável. | `render:example --repeat N`, com os quadros que diferem e o PSNR. | `animation/scripts/render-example.ts` | nenhuma |
+| S21 | Repetir um render e comparar exige um script descartável. O arquivo de `--hashes` traz dados do ambiente, então compará-lo inteiro sempre acusa diferença. | `render:example --repeat N`, com os quadros que diferem e o PSNR; e um comando que compara só os quadros de dois arquivos de `--hashes`. | `animation/scripts/render-example.ts` | nenhuma |
 | S22 | `lint:example` usa um `dist/` velho sem avisar. | Comparar as datas de `dist/` e das fontes. | `animation/scripts/lint-example.ts` | nenhuma |
 | S23 | `npm run new` não tem `--help` e cria props de texto mesmo para elemento de mídia. | Aceitar `--help` e um esqueleto por categoria. | `animation/scripts/new-template.ts` | nenhuma |
 | S24 | No estouro horizontal, o lint aponta sempre `/props/y`. | Apontar `/props/x` ou a largura. | `animation/src/lint/analyze.ts` | nenhuma |
@@ -141,6 +141,11 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 | S29 | Com uma ou duas palavras por bloco, a `text.caption` v3 ainda separa verbo e complemento em inglês («night so you \| can sleep»). | Mais casos na tabela de palavras em inglês, com teste; a regra não usa gramática. | `animation/src/elements/` | nenhuma |
 | S30 | O teste de integração do renderer grava em `artifacts/animation-f1` do checkout principal, mesmo rodando de uma worktree. | Gravar na raiz da árvore em que o teste roda. | `animation/render/` | nenhuma |
 | S31 | Para testar só o que foi commitado numa worktree compartilhada é preciso montar uma cópia à mão. | `run_tests.py --commit <ref>`, que monta a cópia, roda e apaga. | `scripts/run_tests.py` | nenhuma |
+| S32 | O recorte de polígono por um plano está repetido em três arquivos da base das cenas. | Uma função só, com os goldens das cenas iguais. | `animation/src/elements/scene/perspective/` (`body.ts`, `ahead.ts`, `relief.ts`) | nenhuma |
+| S33 | `render:example` não regrava um arquivo que já existe: corrigir um vídeo no mesmo caminho pede mover o antigo à mão. | Opção que guarda o anterior com outro nome e só troca quando o novo termina. | `animation/scripts/render-example.ts` | nenhuma |
+| S34 | Não há comando para ver quadros soltos antes do render; cada agente fez o seu script. | Comando que recebe o documento e os quadros e grava uma folha, por software e sem a trava da GPU. | `animation/scripts/` | nenhuma |
+| S35 | A legenda pode trocar de tom no meio de uma frase sem que nada avise. | Aviso do lint quando a troca não cai entre duas frases. | `animation/src/lint/` | nenhuma |
+| S36 | Nada cobra o crédito do pinguim («Tux, por Larry Ewing e The GIMP») na entrega de uma peça. | Aviso na entrega quando o documento usa `penguin`, com o texto pronto para a descrição. | `animation/src/lint/`, `skills/clipforge-animation-composer/` | nenhuma |
 
 ### A conferir com trabalho real
 

@@ -1,0 +1,57 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000015",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000015",
+      "transcriptContentHash": "ecc58ce6f16e30eff4cc47348d38de3894325ecb5593f7e00fd4d4145e4d7d79"
+    }
+  },
+  "scenes": [
+    {
+      "id": "7d907367-3c20-4015-8a56-c74bd27c31db",
+      "name": "Mesa de encontro",
+      "kind": "layers",
+      "timing": {"durationFrames": 264},
+      "layers": [
+        {
+          "id": "c074d3fd-17ba-4f1a-bb6d-431c436b52ec",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 0,
+          "props": {"surface": "folds", "pattern": "none"}
+        },
+        {
+          "id": "c74c2c56-119a-4966-b177-2da7d0b734c3",
+          "element": {"id": "scene.meeting-table", "version": 1},
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 1,
+          "props": {"openAtWords": [0, 1, 2, 4], "gatherAtWord": 5, "caseAtWord": 8, "ownerAtWord": 11, "startAtWord": 14, "endAtWord": 16}
+        },
+        {
+          "id": "972f3239-5393-4818-826c-30c42249bc87",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 2,
+          "props": {"text": "Toda a sua T.I., [[um caso só]]", "size": 94}
+        },
+        {
+          "id": "3849e27b-cca7-4c2b-9d7e-7f1b6f09a9d7",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 3,
+          "props": {"mode": "pill", "tone": "solution"}
+        }
+      ]
+    }
+  ]
+}

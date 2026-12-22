@@ -103,7 +103,31 @@ e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente
 - Ponha por baixo um `texture.brand-ground` com `surface: dark` e `pattern: none`. O rosa fica no balcão, nunca também na parede.
 - Título de até duas linhas, com tamanho 108 ou menor: abaixo de y 480 já é cena.
 - A primeira conversa chega à campainha em `gatherAt`; as outras, a cada 6 quadros. Dê uns 20 quadros até a senha.
-- Com `person`, a legenda fica na altura da cintura (`x` 680, `y` 1400, `size` 46) e o personagem pede `faces: left`.
+- Com `person`, o personagem pede `faces: left` e a legenda fica no tampo, à direita da campainha (`x` 671, `y` 1420, `size` 46).
+  O bloco tem até 416 px: «E a equipe responde» não cabe, e no exemplo uma camada nova começa em «responde».
+
+## `scene.meeting-table` (Lotus Squad)
+
+Mesa em losango vista do alto, fechada por quatro abas. Cada aba se abre na sua palavra, na cor do braço, e o objeto dele chega
+da borda: notebook (Pixel), switch com cabo (AtomX), telas (Cygana) e cooler que gira (Shiva Labs). Eles se juntam, a pasta do
+caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a folha mostra quatro itens marcados. Exemplo:
+`animation/examples/meeting-table-demo.json`.
+
+| Prop | O que faz |
+|---|---|
+| `label`, `doneLabel` | Nome na pasta e o que entra no lugar dele quando o último item é marcado, até 14 letras cada. |
+| `cameraFrom`, `cameraTo` | `wide`, `left`, `right` ou `near`; `left` → `right` é o padrão. |
+| `openAt`, `openEvery` | Quadro em que a primeira aba está aberta e o intervalo até a seguinte. |
+| `openAtWords` | As quatro palavras em que as abas se abrem, na ordem Pixel, AtomX, Cygana e Shiva Labs. |
+| `gatherAt`, `caseAt`, `ownerAt`, `startAt`, `endAt` | Quadro de cada passo, nesta ordem. |
+| `gatherAtWord`, `caseAtWord`, `ownerAtWord`, `startAtWord`, `endAtWord` | O mesmo passo, na palavra da narração. |
+
+- Ponha por baixo um `texture.brand-ground` com `surface: folds` e `pattern: none`: a legenda cruza várias cores e ganha
+  contorno branco.
+- Dê 18 quadros ou mais entre uma aba e outra, e entre `case` e `owner`. Os quatro itens são marcados de `start` a `end`.
+- O IRISAC não tem aba: citado, entra pelo nome.
+- O lugar do personagem é `PERSON`, em `meeting-table/logic.ts`, no chão, à esquerda e na frente da mesa, com a câmera
+  `beside` e a legenda à direita dele em y 1400. A v1 ainda não o recebe.
 
 ## Montar outra cena
 
@@ -140,6 +164,9 @@ Para uma sala vista de frente, com parede e objetos em pé, use o palco de sala,
 | `cable`, `strip` (`cable.ts`) | Cabo grosso com cotovelos, aceso até um ponto do caminho. |
 | `leaned`, `dome`, `bend` (`round.ts`) | Plano inclinado para trás, que mostra a espessura de baixo; cúpula; curva entre dois pontos. |
 | `casts` de um `Place` | Quais corpos fazem sombra nele. O que flutua longe da parede não faz. |
+| `hinged`, `leaf` (`hinge.ts`) | Aba que gira de 0 a 180° numa dobradiça, com uma cor em cada face. |
+| `stone` (`hinge.ts`) | Pedra convexa de faces planas, cada face num tom só. |
+| `carried`, `sized` (`carry.ts`) | Objeto do palco de mesa (`Solid`) no palco de sala, em outro tamanho; e um plano com px menores, para um objeto que já é `Body`. |
 | `pool` (`spotlight.ts`) | Contorno da luz de um refletor em qualquer plano, com borda dura. |
 | `inTwoStates` (`spotlight.ts`) | Face com dois desenhos: o do escuro e, recortado pela luz, o pronto. Só corta áreas: faça as linhas como áreas finas. |
 
