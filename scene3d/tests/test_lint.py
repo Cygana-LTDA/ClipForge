@@ -89,3 +89,53 @@ def test_same_rules_as_the_vertical_ad():
     assert geometry.MARGIN == capface.MARGIN
     zones = geometry.zones_module()
     assert zones.W == 1080 and zones.H == 1920 and "tiktok" in zones.DESTINATIONS
+
+
+# ---------------------------------------------------------------- boxes (scene3d.lint.collision)
+
+def _box(at, size, rotation=0.0, scale=1.0, pid="a", parent=None, index=0):
+    from scene3d.lint.boxes import Placement
+    return Placement(index, pid, None, tuple(at), rotation, scale, tuple(size), "x", parent)
+
+
+def test_penetration_is_the_shortest_way_out():
+    from scene3d.lint import collision as C
+    a = _box((0, 0, 0), (1.0, 1.0, 1.0))
+    assert C.penetration(a, _box((0.9, 0, 0), (1.0, 1.0, 1.0))) == pytest.approx(0.1)
+    assert C.penetration(a, _box((0, 0.95, 0), (1.0, 1.0, 1.0))) == pytest.approx(0.05)      # standing on top
+    assert C.penetration(a, _box((1.5, 0, 0), (1.0, 1.0, 1.0))) <= 0
+    # the corners of the axis-aligned bounds overlap, the turned boxes do not (separating axis)
+    turned = _box((0.95, 0, 0.95), (1.0, 1.0, 1.0), rotation=45)
+    assert C.penetration(a, turned) <= 0 < C.penetration(a, _box((0.95, 0, 0.95), (1.0, 1.0, 1.0)))
+
+
+def test_parents_children_and_siblings_are_never_an_overlap():
+    from scene3d.lint import collision as C
+    rack, unit, other = _box((0, 0, 0), (1, 1, 1), pid="rack"), _box((0, 0, 0), (1, 1, 1), pid="u", parent="rack"), \
+        _box((0, 0, 0), (1, 1, 1), pid="v", parent="rack")
+    grandchild = _box((0, 0, 0), (1, 1, 1), pid="g", parent="u")
+    by_id = {p.id: p for p in (rack, unit, other, grandchild)}
+    assert all(C.related(a, b, by_id) for a, b in ((rack, unit), (unit, other), (grandchild, rack)))
+    assert not C.related(rack, _box((0, 0, 0), (1, 1, 1), pid="solto"), by_id)
+
+
+def test_a_panel_may_be_set_into_the_wall_a_standing_box_may_not():
+    from scene3d.lint import collision as C
+    size = [4.0, 3.0, 2.7]
+    assert C.wall_crossings(_box((0, 1.3, -2.95), (0.5, 0.4, 0.5)), size) == []             # 15 of 40 cm, hung
+    (wall, depth, _), = C.wall_crossings(_box((0, 0.0, -2.95), (0.5, 0.4, 0.5)), size)      # the same, on the floor
+    assert wall == "parede do fundo" and depth == pytest.approx(0.15)
+    assert C.wall_crossings(_box((0, 0.0, -0.1), (0.5, 0.4, 0.5)), size) == []              # z = 0 is the open wall
+    assert [w for w, _, _ in C.wall_crossings(_box((0, 2.0, -1), (0.2, 0.2, 1.6)), size)] == ["teto"]
+
+
+def test_the_crossing_says_whether_the_cut_is_in_the_frame(context):
+    doc = load_json(FIXTURES / "documents" / "valid" / "box-warnings.json")
+    desk = doc["rooms"][0]["props"][0]
+
+    def detail():
+        res = validate_document(doc, edit=context["edit"], library=context["library"])
+        return next(i.message for i in res.issues if i.code == "prop.box_out_of_room")
+    assert "aparece no quadro" in detail()
+    desk["at"] = [-1.3, 0.0, -0.4]              # the side wall near the camera is outside a 26 mm frame
+    assert "fora do quadro" in detail()

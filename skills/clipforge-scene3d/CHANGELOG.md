@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-21)
+
+- O validador e o N0 avisam quando a caixa de um objeto atravessa a sala, cruza outra, ocupa o
+  lugar da pessoa ou esconde a cabeça dela (`docs/index.html#cenario-3d-caixas`,
+  `references/escada.md`). São avisos, nunca erros: documentos antigos continuam válidos.
+
 ## 1.1.1 (2026-12-21)
 
 - `scene3d.render --clean-plate`: a sala sem a sombra da pessoa, com nome próprio e

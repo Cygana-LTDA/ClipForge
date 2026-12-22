@@ -6,7 +6,7 @@ campo do documento: a prévia e a entrega leem o mesmo documento.
 
 | Nível | O que é | Comando | Custo (take de 8 s, F0) | Para julgar |
 |---|---|---|---|---|
-| N0 Lint | Validador e projeção da câmera em todos os quadros | `scene3d.lint` | segundos | Tempos, referências, pessoa no quadro e na área segura, pilastra, flash previsto |
+| N0 Lint | Validador e projeção da câmera em todos os quadros | `scene3d.lint` | segundos | Tempos, referências, pessoa no quadro e na área segura, caixas dos objetos, pilastra, flash previsto |
 | N1 Esboço | Workbench 540×960, quadros-chave, recorte real e guias | `scene3d.boards --profile N1` | ~2,4 s | Composição, câmera, escala, lugar da pessoa |
 | N2 Animatic | Workbench a 30 fps com o áudio dos takes | `scene3d.boards --profile N2 --video` | ~12 s | Ritmo, velocidade do deslize, luz na palavra certa |
 | N3 Aparência | EEVEE 540×960, quadros-chave | `scene3d.boards --profile N3` | ~4,4 s | Luz geral, cor, materiais, legenda × rosto, contraste |
@@ -34,6 +34,9 @@ Em cada nível, antes de mostrar:
    - pessoa dentro da área segura e legenda fora da cabeça e do pescoço, em
      **todos** os quadros (pela projeção no N0 e depois pelo alfa da pessoa,
      nunca por cor de pele: madeira e luz âmbar passam por pele no 3D);
+   - caixas dos objetos (`prop.box_out_of_room`, `prop.overlap`, `prop.person_overlap`,
+     `prop.hides_person`; `docs/index.html#cenario-3d-caixas`): são avisos, porque a caixa
+     não é o objeto. Conserte com `prop move`, ou diga por que fica;
    - contraste da legenda, exposição, histograma, quadro preto, regra de flash
      e trecho parado;
    - borda do recorte medida no `pha.mp4` em resolução cheia;
@@ -42,7 +45,7 @@ Em cada nível, antes de mostrar:
    (escala, pé no chão, luz do mesmo lado)? Tem cara de maquete (sala limpa
    demais)? A sombra é plausível? Há marca de terceiros nas telas ou nos
    objetos?
-3. Corrija o que conseguir com `scene3d.author set`/`event` (uma revisão por
+3. Corrija o que conseguir com `scene3d.author` (`prop`, `light`, `event`, `set`; uma revisão por
    correção, com a diferença) e refaça só aquele nível e aquele take.
 4. Repita até ficar satisfeito, **no máximo 3 voltas**. Depois da 3ª, mostre
    mesmo assim, dizendo o que ainda falha e por quê.

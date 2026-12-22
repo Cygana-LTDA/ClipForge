@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.1.1"
+  version: "1.2.0"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -110,8 +110,8 @@ Detalhes, salas iniciais e limites: [`references/documento.md`](references/docum
 ```
 
 O N0 chega ao usuário como lista de checagens: erros (bloqueiam) e avisos
-(pessoa fora da área segura, legenda sobre a cabeça, velocidade da câmera, luz
-diferente da ficha). Aviso mantido é dito, nunca escondido.
+(pessoa fora da área segura, legenda sobre a cabeça, velocidade da câmera, objeto que
+atravessa a parede, outro objeto ou o lugar da pessoa, luz diferente da ficha). Aviso mantido é dito, nunca escondido.
 
 ### 4. Ficha de gravação
 

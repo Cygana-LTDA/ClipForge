@@ -1,0 +1,89 @@
+{
+ "document": "box-warnings.json",
+ "context": "../../context.json",
+ "valid": true,
+ "issues": [
+  [
+   "warning",
+   "prop.box_out_of_room",
+   "/rooms/0/props/0"
+  ],
+  [
+   "warning",
+   "prop.overlap",
+   "/rooms/0/props/4"
+  ],
+  [
+   "warning",
+   "prop.person_overlap",
+   "/rooms/0/props/4"
+  ],
+  [
+   "warning",
+   "prop.hides_person",
+   "/rooms/0/props/5"
+  ]
+ ],
+ "resolved": {
+  "totalFrames": 96,
+  "coveredTakes": [
+   "R1"
+  ],
+  "sceneStartFrame": 15,
+  "rooms": [
+   {
+    "id": "rack",
+    "take": "R1",
+    "startFrame": 0,
+    "frames": 96,
+    "assets": [
+     "test_hdri",
+     "test_floor",
+     "test_wall",
+     "test_desk",
+     "test_monitor_ccby",
+     "test_rack",
+     "test_switch"
+    ],
+    "budget": {
+     "texture2k": 8.5,
+     "triangles": 165500
+    }
+   }
+  ]
+ },
+ "lint": [
+  [
+   "prop.box_out_of_room",
+   "rack",
+   "mesa",
+   0,
+   95,
+   ""
+  ],
+  [
+   "prop.hides_person",
+   "rack",
+   "tela",
+   0,
+   95,
+   ""
+  ],
+  [
+   "prop.overlap",
+   "rack",
+   "balcao",
+   0,
+   95,
+   ""
+  ],
+  [
+   "prop.person_overlap",
+   "rack",
+   "balcao",
+   0,
+   95,
+   ""
+  ]
+ ]
+}

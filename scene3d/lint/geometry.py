@@ -17,7 +17,8 @@ path, scene3d.lint.dolly; the pillar cover of each cut, already enforced by the 
 image speed of the back wall behind the caption; a layer person, who gets no parallax) and the
 flash rule forecast from the light events (scene3d.lint.flash, the animation engine's rule).
 Since the 68-asset catalog also the printed text of catalog models near the camera
-(scene3d.lint.text).
+(scene3d.lint.text), and the box of every prop against the walls, the other props and the person
+(scene3d.lint.collision).
 
 These are warnings for the user to judge, never errors and never fixed in silence. The
 figure is a planning model, not the recorded person: the alpha of the real cut-out replaces it in
@@ -34,7 +35,7 @@ from scene3d.builder import looks, plan
 from scene3d.validate import registry as R
 from scene3d.validate.document import ResolvedScene
 
-from . import dolly, flash, text
+from . import collision, dolly, flash, text
 from .projection import NEAR_M, camera_at
 
 # Flash forecast (N0): relative luminance of a room with every light on. A planning figure, about a
@@ -138,6 +139,7 @@ class LintReport:
 
 
 MESSAGES = {
+    **collision.MESSAGES,
     "person.behind_camera": "a pessoa fica atrás da câmera",
     "person.out_of_frame": "a cabeça da pessoa fica fora do quadro",
     "person.head_cut": "o quadro corta a cabeça da pessoa",
@@ -184,6 +186,7 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
         _lint_dolly(scene, paths, report)
     _lint_flash(scene, words, report)
     _lint_text(scene, paths, report)
+    _lint_boxes(scene, paths, report)
     for room in scene.rooms:
         cast = room.data.get("cast", [])
         if not cast:
@@ -323,6 +326,19 @@ def _lint_text(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
     report.checks.append(("texto impresso nos objetos do catálogo", "aviso" if runs else "ok",
                           f"{texted} objeto(s) com texto; maior letra até {R.TEXT_MAX_GLYPH_PX:g} px "
                           "(marca de terceiros acima disso é erro do validador)"))
+
+
+def _lint_boxes(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
+    """The box warnings (scene3d.lint.collision), the same the validator gives, as findings of the N0
+    whose `slot` is the prop id."""
+    for room in scene.rooms:
+        if not room.data.get("props"):
+            continue
+        found = collision.room_findings(scene, room, paths)
+        for f in found:
+            report.findings.append(Finding(f.code, room.id, room.take, f.prop, f.first, f.last, detail=f.detail))
+        report.checks.append((f"sala {room.id}: caixas dos objetos", "aviso" if found else "ok",
+                              f"{len(room.data['props'])} objeto(s) contra as paredes, entre si e com a pessoa"))
 
 
 def _lint_flash(scene: ResolvedScene, words: dict | None, report: LintReport) -> None:

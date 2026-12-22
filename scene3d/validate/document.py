@@ -353,7 +353,20 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
         return DocumentResult(iss.items, None)
     if not _check_brand_text(iss, scene):
         return DocumentResult(iss.items, None)
+    _warn_boxes(iss, scene)
     return DocumentResult(iss.items, scene)
+
+
+def _warn_boxes(iss: Issues, scene: ResolvedScene) -> None:
+    """The box of every prop against the room, the other props and the person (scene3d.lint.collision,
+    docs/index.html#cenario-3d-lint). Warnings, never errors: `at` is the only position the contract
+    refuses, a box is not the object, and crossing a wall outside the frame is a legitimate choice."""
+    from scene3d.lint import collision, dolly          # lazy: scene3d.lint imports this module
+    paths = dolly.scene_paths(scene)
+    for room in scene.rooms:
+        for f in collision.room_findings(scene, room, paths):
+            iss.warning(f.code, pointer("rooms", f.room_index, "props", f.prop_index),
+                        f"{f.prop!r}: {collision.MESSAGES[f.code]} ({f.detail})")
 
 
 def _check_brand_text(iss: Issues, scene: ResolvedScene) -> bool:

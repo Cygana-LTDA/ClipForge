@@ -7,6 +7,11 @@
    "warning",
    "budget.vram_near_limit",
    "/rooms/0"
+  ],
+  [
+   "warning",
+   "prop.overlap",
+   "/rooms/0/props/3"
   ]
  ],
  "resolved": {
@@ -45,5 +50,14 @@
    }
   ]
  },
- "lint": []
+ "lint": [
+  [
+   "prop.overlap",
+   "rack",
+   "test_big",
+   0,
+   95,
+   ""
+  ]
+ ]
 }
