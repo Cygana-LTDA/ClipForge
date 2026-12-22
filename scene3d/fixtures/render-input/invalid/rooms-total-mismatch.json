@@ -30,7 +30,7 @@
   "version": "5.2.6"
  },
  "builder": {
-  "version": "0.5.0"
+  "version": "0.6.0"
  },
  "fps": 30,
  "totalFrames": 300,

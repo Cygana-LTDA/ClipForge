@@ -201,7 +201,8 @@ def light_levels(events: list[dict], light_ids: list[str], room_frames: int, see
 
 # Base power of each light preset in watts (lights.py builds them with these numbers; F0's two
 # 220 W tubes for the ceiling fitting). Also the weight of each light in light_factor().
-PRESET_WATTS = {"teto-fluorescente": 220.0, "luz-pratica-teto": 80.0, "luz-de-tela": 18.0, "janela-dia": 400.0}
+PRESET_WATTS = {"teto-fluorescente": 220.0, "luz-pratica-teto": 80.0, "luz-de-tela": 18.0, "janela-dia": 400.0,
+                "luz-de-lupa": 6.0}
 # Share of a room's brightness that does not come from its lights (the look's world through the
 # open fourth wall, bounces). A planning figure for the Workbench animatic and the N0 flash
 # forecast, not a measurement: it keeps a room with every light off from reading as pure black.

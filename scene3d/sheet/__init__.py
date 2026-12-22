@@ -41,7 +41,8 @@ LIGHT_POWER_W = PRESET_WATTS
 def default_light_at(preset: str, size) -> tuple[float, float, float]:
     w, d, h = size
     return {"teto-fluorescente": (0.0, h - 0.06, -d * 0.5), "luz-pratica-teto": (0.0, h - 0.65, -d * 0.5),
-            "luz-de-tela": (0.0, 1.1, -d * 0.6), "janela-dia": (-w / 2 + 0.05, min(1.6, h - 0.7), -d * 0.5)}[preset]
+            "luz-de-tela": (0.0, 1.1, -d * 0.6), "janela-dia": (-w / 2 + 0.05, min(1.6, h - 0.7), -d * 0.5),
+            "luz-de-lupa": (0.0, min(1.3, h - 0.5), -d * 0.8)}[preset]
 
 
 def kelvin_words(k: float) -> str:

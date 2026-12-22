@@ -137,7 +137,7 @@ def _parser() -> argparse.ArgumentParser:
             v.add_argument("--slot", type=int, metavar="N", help="encaixe do parent: prateleira, ou a U de baixo no rack")
         else:
             v.add_argument("--preset", required=True, metavar="PRESET",
-                           help="teto-fluorescente, luz-pratica-teto, luz-de-tela ou janela-dia")
+                           help="teto-fluorescente, luz-pratica-teto, luz-de-tela, janela-dia ou luz-de-lupa")
             v.add_argument("--at", metavar="[x,y,z]", help="posição em metros (sem ela, o lugar do kit)")
         v = command(verbs, "move", f"Move {article}: posição nova, deslocamento{' ou giro' if kind == 'prop' else ''}.")
         document(v)

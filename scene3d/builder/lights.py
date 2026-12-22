@@ -186,10 +186,23 @@ def window_day(ctx, light_id: str, at, kelvin: float):
     return Light(light_id, [obj], [watts], [])
 
 
+def magnifier(ctx, light_id: str, at, kelvin: float):
+    """What the ring of the bench magnifier throws on the work under it: a 17 cm, 6 W disc facing down. The
+    ring the camera sees is the prop's (`lupa-anel-luz`), whose LEDs alone light nothing."""
+    w, d, h = ctx.size
+    at = at or (0.0, min(1.3, h - 0.5), -d * 0.8)
+    watts = plan.PRESET_WATTS["luz-de-lupa"]
+    obj = _light(ctx.collection, light_id, "AREA", watts, plan.kelvin_rgb(kelvin), at)
+    obj.data.shape = "DISK"
+    obj.data.size = 0.17
+    return Light(light_id, [obj], [watts], [])
+
+
 # registry.LIGHT_PRESETS -> builder (test_builder keeps the keys equal)
 PRESETS = {
     "teto-fluorescente": ceiling_tube,
     "luz-pratica-teto": pendant_bulb,
     "luz-de-tela": screen_glow,
     "janela-dia": window_day,
+    "luz-de-lupa": magnifier,
 }

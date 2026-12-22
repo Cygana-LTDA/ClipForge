@@ -21,21 +21,27 @@ LOOKS = {
     "escritorio-dia": {
         "world": (0.62, 0.68, 0.78), "worldStrength": 0.8, "hdriStrength": 0.8,
         "agx": "None", "exposure": 0.0,
-        "kelvin": {"teto-fluorescente": 4800, "luz-pratica-teto": 3000, "luz-de-tela": 6500, "janela-dia": 6000},
-        "power": {"teto-fluorescente": 1.0, "luz-pratica-teto": 1.0, "luz-de-tela": 1.0, "janela-dia": 1.0},
+        "kelvin": {"teto-fluorescente": 4800, "luz-pratica-teto": 3000, "luz-de-tela": 6500, "janela-dia": 6000,
+                   "luz-de-lupa": 5600},
+        "power": {"teto-fluorescente": 1.0, "luz-pratica-teto": 1.0, "luz-de-tela": 1.0, "janela-dia": 1.0,
+                  "luz-de-lupa": 1.0},
     },
     "escritorio-noite": {
         "world": (0.012, 0.016, 0.03), "worldStrength": 1.0, "hdriStrength": 0.08,
         "agx": "AgX - Medium High Contrast", "exposure": -0.7,
-        "kelvin": {"teto-fluorescente": 4200, "luz-pratica-teto": 2500, "luz-de-tela": 7000, "janela-dia": 9000},
+        "kelvin": {"teto-fluorescente": 4200, "luz-pratica-teto": 2500, "luz-de-tela": 7000, "janela-dia": 9000,
+                   "luz-de-lupa": 5600},
         # at night the "window" is street and moon light, the screen glow reads stronger
-        "power": {"teto-fluorescente": 1.0, "luz-pratica-teto": 1.0, "luz-de-tela": 1.6, "janela-dia": 0.06},
+        "power": {"teto-fluorescente": 1.0, "luz-pratica-teto": 1.0, "luz-de-tela": 1.6, "janela-dia": 0.06,
+                  "luz-de-lupa": 1.4},
     },
     "sala-servidor-fria": {
         "world": (0.05, 0.065, 0.085), "worldStrength": 1.0, "hdriStrength": 0.35,
         "agx": "AgX - Medium High Contrast", "exposure": -0.2,
-        "kelvin": {"teto-fluorescente": 6200, "luz-pratica-teto": 3000, "luz-de-tela": 7500, "janela-dia": 6500},
-        "power": {"teto-fluorescente": 1.0, "luz-pratica-teto": 1.0, "luz-de-tela": 1.0, "janela-dia": 0.5},
+        "kelvin": {"teto-fluorescente": 6200, "luz-pratica-teto": 3000, "luz-de-tela": 7500, "janela-dia": 6500,
+                   "luz-de-lupa": 6000},
+        "power": {"teto-fluorescente": 1.0, "luz-pratica-teto": 1.0, "luz-de-tela": 1.0, "janela-dia": 0.5,
+                  "luz-de-lupa": 1.0},
     },
 }
 

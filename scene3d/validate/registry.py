@@ -28,7 +28,8 @@ BLENDER_VERSION = "5.2.6"
 # 0.4.1: with cast[].contactShadow, the shadow plane follows the soles (people[].material.follow); without
 # it the pixels are those of 0.4.0.
 # 0.5.0: the occlusion mask of props[].front (builder/mask.py); the rooms keep the pixels of 0.4.1.
-BUILDER_VERSION = "0.5.0"
+# 0.6.0: the props and the light of the technical bench (builder/bench_props.py); no older room changes.
+BUILDER_VERSION = "0.6.0"
 
 # ---------------------------------------------------------------- frame
 
@@ -78,7 +79,11 @@ SURFACES = ("floor", "walls", "ceiling")
 # - screen: the prop has a screen that may show a video (`props[].screen`, validate/screen.py): the
 #   visible [width, height] and the centre of its face in the prop's own document axes, facing +z;
 # - dims: the prop takes its size from the document (`props[].dims`, inside this range) and its main
-#   material from the catalog (`props[].surface`). The geometry is drawn at that size, never stretched.
+#   material from the catalog (`props[].surface`). The geometry is drawn at that size, never stretched;
+# - flatTop: the top of its box is a surface things stand on (the `on_surface` rule of a base room,
+#   scene3d/rooms/positions.py);
+# - solids: [([centre x, base y, centre z], [w, d, h])] in document axes, the parts that are not air, for
+#   the same rules. Only for a kind whose box is mostly empty; the N0 still warns by the whole box.
 PROCEDURAL_PROPS = {
     "rack-19": {"size": [0.6, 0.8, 2.0], "triangles": 1_900, "mount": "floor", "slots": 42, "leds": True,
                 "label": "rack 19\" de 42U, porta perfurada fechada"},
@@ -112,11 +117,22 @@ PROCEDURAL_PROPS = {
     # Parametric: `size` is the default of the prop's `dims`, `triangles` holds at any size of the range
     # (validate/parametric.py).
     "balcao": {"size": [2.0, 0.6, 0.97], "dims": {"min": [0.6, 0.35, 0.7], "max": [4.0, 1.2, 1.3]}, "triangles": 440,
-               "mount": "floor", "leds": False, "label": "balcão de atendimento fechado, com rodapé"},
+               "mount": "floor", "leds": False, "flatTop": True, "label": "balcão de atendimento fechado, com rodapé"},
     "bancada": {"size": [1.5, 0.7, 0.9], "dims": {"min": [0.6, 0.4, 0.5], "max": [3.5, 1.2, 1.2]}, "triangles": 720,
-                "mount": "floor", "leds": False, "label": "bancada de trabalho com pés de aço e prateleira"},
+                "mount": "floor", "leds": False, "flatTop": True, "label": "bancada de trabalho com pés de aço e prateleira"},
     "caixa": {"size": [0.4, 0.3, 0.3], "dims": {"min": [0.08, 0.08, 0.04], "max": [1.5, 1.5, 1.5]}, "triangles": 60,
-              "mount": "floor", "leds": False, "label": "caixa de papelão fechada, ou bloco do material de `surface`"},
+              "mount": "floor", "leds": False, "flatTop": True, "label": "caixa de papelão fechada, ou bloco do material de `surface`"},
+    # The technical bench (builder/bench_props.py).
+    "painel-ferramentas": {"size": [1.2, 0.12, 0.7], "triangles": 5_600, "mount": "floor", "leds": False,
+                           "label": "painel perfurado de parede com ferramentas, potes de parafuso e solda"},
+    "lupa-anel-luz": {"size": [0.6, 0.29, 0.54], "triangles": 3_300, "mount": "floor", "leds": True,
+                      "solids": [([-0.2, 0.0, -0.05], [0.21, 0.22, 0.11]), ([-0.225, 0.1, -0.045], [0.11, 0.07, 0.42]),
+                                 ([0.0, 0.33, 0.02], [0.57, 0.27, 0.21]), ([-0.06, 0.0, -0.125], [0.18, 0.04, 0.05])],
+                      "label": "lupa de bancada com braço articulado e anel de luz"},
+    "gabinete-aberto": {"size": [0.44, 0.22, 0.46], "triangles": 3_000, "mount": "floor", "leds": False,
+                        "label": "gabinete de computador sem a tampa lateral, com as peças à vista"},
+    "manta-trabalho": {"size": [0.62, 0.4, 0.05], "triangles": 3_050, "mount": "floor", "leds": False,
+                       "label": "manta antiestática com cooler, memórias, multímetro, pinça e parafusos"},
 }
 PROCEDURAL_MOUNTS = ("floor", "rack", "rack-cabling")
 
@@ -225,7 +241,7 @@ CAMERA_TILT_RANGE_DEG = (-45.0, 45.0)
 
 LOOKS = ("escritorio-dia", "escritorio-noite", "sala-servidor-fria")
 
-LIGHT_PRESETS = ("teto-fluorescente", "luz-pratica-teto", "luz-de-tela", "janela-dia")
+LIGHT_PRESETS = ("teto-fluorescente", "luz-pratica-teto", "luz-de-tela", "janela-dia", "luz-de-lupa")
 
 # Event actions. `target` names a light of the room (its id); "blackout" cuts the frame to black
 # and has no target. `duration` in seconds; the default is the action's.

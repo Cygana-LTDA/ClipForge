@@ -31,7 +31,7 @@ import math
 
 from scene3d.validate import registry as R
 
-from . import plan
+from . import bench_props, plan
 
 U = 0.04445                     # one rack unit (1.75 in)
 EAR_WIDTH = 0.4826              # 19 in panel width, ears included
@@ -1038,6 +1038,7 @@ GENERATORS = {
     "bancada": lambda key, ctx: workbench(key, ctx.get("dims") or R.PROCEDURAL_PROPS["bancada"]["size"]),
     "caixa": lambda key, ctx: closed_box(key, ctx.get("dims") or R.PROCEDURAL_PROPS["caixa"]["size"],
                                          bool(ctx.get("surface"))),
+    **bench_props.GENERATORS,
 }
 
 

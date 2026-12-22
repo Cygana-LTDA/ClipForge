@@ -98,6 +98,32 @@ def _perforated(name: str, color, seed: int):
     return mat
 
 
+def _pegboard(name: str, color, seed: int):
+    """Perforated tool panel: 6 mm holes every 25 mm, dark (the wall behind is in shadow)."""
+    mat = M.plain(name, color, 0.5)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    nt.links.new(M._mix(nt, "MIX", _holes(nt, 40.0, 0.13), tuple(color), (0.012, 0.012, 0.013)), bsdf.inputs["Base Color"])
+    _rough_noise(mat, seed, 0.5, 0.08)
+    return mat
+
+
+def _lens(name: str, color, seed: int):
+    """Clear lens: mostly see-through, with the reflections of polished glass. No refraction on purpose:
+    it needs ray tracing that EEVEE does not have on, and N6 has to look like N7."""
+    mat = M.plain(name, color, 0.04)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    out = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial")
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    mix.inputs[0].default_value = 0.2
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(bsdf.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mat
+
+
 def _vent(name: str, color, seed: int):
     """Front grille of a unit: a field of dark round holes (not see-through: the unit is closed)."""
     mat = M.plain(name, color, 0.45)
@@ -234,6 +260,32 @@ SPECS = {
     "cable-green": ("cable", (0.03, 0.26, 0.06)),
     "cable-white": ("cable", (0.72, 0.72, 0.7)),
     "cable-orange": ("cable", (0.62, 0.2, 0.02)),
+    "cable-black": ("cable", (0.012, 0.012, 0.013)),
+    # the technical bench (builder/bench_props.py)
+    "pegboard": ("pegboard", (0.52, 0.53, 0.54)),
+    "panel-edge": ("painted", (0.42, 0.43, 0.44), 0.42),
+    "tool-red": ("plain", (0.42, 0.012, 0.012), 0.35),
+    "tool-dark": ("plain", (0.022, 0.022, 0.024), 0.42),
+    "bin-grey": ("plain", (0.4, 0.41, 0.42), 0.45),
+    "steel": ("metal", (0.66, 0.66, 0.65), 0.28),
+    "steel-dark": ("metal", (0.24, 0.24, 0.24), 0.45),
+    "bristle": ("plain", (0.03, 0.03, 0.03), 0.9),
+    "fan-frame": ("plain", (0.02, 0.02, 0.022), 0.45),
+    "fan-blade": ("plain", (0.1, 0.102, 0.107), 0.35),
+    "lamp-white": ("painted", (0.76, 0.76, 0.74), 0.38),
+    "lens": ("lens", (0.75, 0.8, 0.82)),
+    "case-paint": ("painted", (0.028, 0.029, 0.031), 0.42),
+    "case-inner": ("painted", (0.44, 0.45, 0.46), 0.4),
+    "pcb": ("plain", (0.014, 0.017, 0.02), 0.38),
+    "pcb-green": ("plain", (0.012, 0.085, 0.035), 0.38),
+    "heatsink": ("metal", (0.72, 0.73, 0.74), 0.34),
+    "copper": ("metal", (0.8, 0.36, 0.2), 0.3),
+    "gold": ("metal", (0.86, 0.6, 0.22), 0.3),
+    "psu": ("painted", (0.17, 0.175, 0.18), 0.42),
+    "drive": ("metal", (0.55, 0.56, 0.57), 0.4),
+    "mat": ("plain", (0.012, 0.012, 0.0125), 0.82),
+    "mat-line": ("plain", (0.36, 0.36, 0.36), 0.7),
+    "meter-lcd": ("plain", (0.3, 0.35, 0.27), 0.2),
 }
 
 
@@ -274,6 +326,10 @@ class Materials:
             _dust(mat, self.seed, 0.5)
         elif kind == "perforated":
             mat = _perforated(name, spec[1], self.seed)
+        elif kind == "pegboard":
+            mat = _pegboard(name, spec[1], self.seed)
+        elif kind == "lens":
+            mat = _lens(name, spec[1], self.seed)
         elif kind == "vent":
             mat = _vent(name, spec[1], self.seed)
         elif kind == "rail":
