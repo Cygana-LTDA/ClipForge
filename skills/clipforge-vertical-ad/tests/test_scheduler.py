@@ -163,7 +163,7 @@ def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     assert (stage["base"].cpu_percent, stage["base"].ram_mib) == (86, 1439)
     matte = scheduler.resolve_need("matte", two, table)                              # RVM on the CPU, 18/12/2026
     assert (matte.cpu_slots, matte.gpu, matte.ram_mib, matte.vram_mib, matte.cpu_percent, matte.whole) \
-        == (1, False, 2711, 33, 89, False)
+        == (1, False, 2714, 151, 89, False)
     assert (stage["frames"].cpu_percent, stage["frames"].ram_mib, stage["frames"].vram_mib) == (15, 1643, 614)
     assert (stage["compose"].cpu_percent, stage["compose"].ram_mib) == (85, 1254)
     row = table["vertical-ad-render"]

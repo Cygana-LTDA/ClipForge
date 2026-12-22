@@ -202,7 +202,7 @@ public sealed class MachineSchedulerFixtureTests
         Assert.Equal(6, table.JobThreads("narration-kokoro", two, 12));
         // The RVM cut on the CPU (18/12/2026).
         Assert.True(table.ResolveNeed("matte", two) is
-            { CpuSlots: 1, Gpu: false, RamMiB: 2711, VramMiB: 33, CpuPercent: 89, WholeMachine: false, Render: true });
+            { CpuSlots: 1, Gpu: false, RamMiB: 2714, VramMiB: 151, CpuPercent: 89, WholeMachine: false, Render: true });
         // The copy published next to the API is the versioned file (csproj Content link).
         var published = JobResourceTable.DefaultPath();
         Assert.Equal(Path.Combine(AppContext.BaseDirectory, "scheduling", "job-resources.json"), published);
