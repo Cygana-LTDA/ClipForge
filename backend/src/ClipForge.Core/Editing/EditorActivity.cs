@@ -27,7 +27,7 @@ public static class EditorActivity
     public const string EventsContract = "clipforge.editor-activity-events";
     public const int Version = 1;
 
-    public const string Sequence = "sequence", Timeline = "timeline";
+    public const string Sequence = "sequence", Timeline = "timeline", Clip = "clip";
     public const string Interaction = "interaction", Command = "command", Refusal = "refusal";
     public const string AgentOrigin = "agent", EditorOrigin = "editor", UnknownOrigin = "unknown";
     public const string Undo = "undo";
@@ -45,6 +45,9 @@ public static class EditorActivity
             "delete-broll", "put-graphics", "delete-graphics", Undo, "save-version", "select-version"], ["preview-batch", "apply-batch"]),
         [Timeline] = Table(["scene-source-in", "scene-motion", "scene-transition", "scene-crop", "scene-keyframes", "load-selections"],
             ["save-revision", "discard-draft", "render-preview", "render-final", "approve-output", "reject-output"]),
+        // The clip editor saves the whole document at once: the browser names the parts that changed, and a save that
+        // changed nothing only renders again.
+        [Clip] = Table(["clip-cut", "clip-layout", "clip-audio", "clip-captions", Undo, "select-version"], ["save-version"]),
     };
 
     public static bool IsSurface(string? surface) => surface is not null && Commands.ContainsKey(surface);

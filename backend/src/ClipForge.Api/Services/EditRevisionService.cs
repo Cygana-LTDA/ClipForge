@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Editing;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -68,7 +69,8 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
     public async Task<EditRevisionDto> CreateAsync(
         Guid clipId,
         CreateEditRevisionRequest request,
-        CancellationToken ct)
+        CancellationToken ct,
+        string client = EditorActivityService.ApiClient)
     {
         var gate = _locks.GetOrAdd(clipId, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct);
@@ -89,7 +91,8 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
                 ParentRevisionId = clip.CurrentEditRevisionId,
                 RevisionNumber = revisionNumber,
                 DocumentSchemaVersion = request.Document.SchemaVersion,
-                DocumentJson = JsonSerializer.Serialize(request.Document, JsonOptions)
+                DocumentJson = JsonSerializer.Serialize(request.Document, JsonOptions),
+                Client = client
             };
             db.EditRevisions.Add(revision);
             clip.CurrentEditRevisionId = revision.Id;

@@ -21,13 +21,13 @@ public sealed record EditorActivityReceipt(Guid SessionId, int Recorded, int Alr
 
 /// <summary>
 /// Stores the events of the human editors and reports active time and interventions
-/// (docs/index.html#producao-editor). Everything stays in the local database.
+/// (docs/index.html#atividade-editor). Everything stays in the local database.
 /// </summary>
 public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factory, IConfiguration configuration, TimeProvider clock)
 {
     public const int MaximumEvents = 500;
 
-    /// <summary>Header the browser editor sends with a write. A sequence revision written without it came from an agent or script.</summary>
+    /// <summary>Header the browser editor sends with a write. A sequence or clip revision written without it came from an agent or script.</summary>
     public const string ClientHeader = "X-ClipForge-Client";
     public const string EditorClient = "editor", ApiClient = "api";
 
@@ -56,7 +56,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
             db.Add(new EditorActivitySessionRow
             {
                 Id = input.SessionId, Surface = surface,
-                ProjectId = surface == EditorActivity.Sequence ? input.ProjectId : null,
+                ProjectId = surface != EditorActivity.Timeline ? input.ProjectId : null,
                 ProductionProjectId = surface == EditorActivity.Timeline ? input.ProjectId : null,
             });
         else if (session.Surface != surface || (session.ProjectId ?? session.ProductionProjectId) != input.ProjectId)
@@ -90,7 +90,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
 
     public async Task<EditorActivityReport> ReportAsync(string? surface, Guid projectId, int? idleSeconds, CancellationToken ct)
     {
-        if (!EditorActivity.IsSurface(surface)) throw Invalid("invalid_activity_surface", "Use surface=sequence ou surface=timeline.");
+        if (!EditorActivity.IsSurface(surface)) throw Invalid("invalid_activity_surface", "Use surface=sequence, surface=clip ou surface=timeline.");
         var limit = idleSeconds ?? configuration.GetValue("EditorActivity:IdleLimitSeconds", EditorActivity.DefaultIdleLimitSeconds);
         if (limit is < EditorActivity.MinIdleLimitSeconds or > EditorActivity.MaxIdleLimitSeconds)
             throw Invalid("invalid_idle_limit", $"O limite de ocioso vai de {EditorActivity.MinIdleLimitSeconds} a {EditorActivity.MaxIdleLimitSeconds} segundos.");
@@ -107,12 +107,12 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
     internal static string ToText(EditorActivityReport report)
     {
         var text = new StringBuilder();
-        text.AppendLine($"Atividade do editor · {(report.Surface == EditorActivity.Sequence ? "sequência de edição" : "timeline narrativa")} · projeto {report.ProjectId}");
+        text.AppendLine($"Atividade do editor · {Editor(report.Surface)} · projeto {report.ProjectId}");
         text.AppendLine($"Pausa maior que {report.IdleLimitSeconds} s conta como tempo ocioso.");
         text.AppendLine();
         Write("Total", report.Totals);
         foreach (var row in report.Revisions)
-            Write(row.RevisionId is null ? "Sem revisão aberta" : $"Revisão {row.Number?.ToString(CultureInfo.InvariantCulture) ?? row.RevisionId.ToString()} (origem: {Origin(row.Origin)})", row.Totals);
+            Write(Title(row), row.Totals);
         foreach (var session in report.Sessions)
             Write($"Sessão de {session.StartedAt:yyyy-MM-dd HH:mm} a {session.EndedAt:yyyy-MM-dd HH:mm} UTC", session.Totals);
         return text.ToString();
@@ -127,6 +127,14 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
             foreach (var (command, count) in totals.CommandsByType) text.AppendLine($"    {command}: {count}");
         }
 
+        // Each clip numbers its own revisions, so in a project with several clips the number alone names more than one.
+        string Title(EditorActivityRevisionTotals row) => row.RevisionId is not Guid id ? "Sem revisão aberta"
+            : $"Revisão {row.Number?.ToString(CultureInfo.InvariantCulture) ?? id.ToString()}{(report.Surface == EditorActivity.Clip ? $" [{id.ToString()[..8]}]" : "")} (origem: {Origin(row.Origin)})";
+
+        static string Editor(string surface) => surface switch
+        {
+            EditorActivity.Sequence => "sequência de edição", EditorActivity.Clip => "editor de corte", _ => "timeline narrativa",
+        };
         static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Round(seconds)) is var time
             ? $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}" : "";
         static string Origin(string origin) => origin switch
@@ -144,12 +152,15 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
                               where sequence.ProjectId == projectId
                               from revision in sequence.Revisions
                               select new { revision.Id, revision.Number, revision.Client }).ToListAsync(ct);
-            return rows.Select(row => new EditorActivityRevision(row.Id, row.Number, row.Client switch
-            {
-                EditorClient => EditorActivity.EditorOrigin, ApiClient => EditorActivity.AgentOrigin,
-                // Written before the client was recorded: guessing would turn a person's own work into interventions.
-                _ => EditorActivity.UnknownOrigin,
-            })).ToArray();
+            return rows.Select(row => new EditorActivityRevision(row.Id, row.Number, Written(row.Client))).ToArray();
+        }
+
+        if (surface == EditorActivity.Clip)
+        {
+            if (!await db.Projects.AnyAsync(row => row.Id == projectId, ct)) throw NotFound();
+            var rows = await db.EditRevisions.AsNoTracking().Where(row => row.Clip.ProjectId == projectId)
+                .Select(row => new { row.Id, row.RevisionNumber, row.Client }).ToListAsync(ct);
+            return rows.Select(row => new EditorActivityRevision(row.Id, row.RevisionNumber, Written(row.Client))).ToArray();
         }
 
         if (!await db.ProductionProjects.AnyAsync(row => row.Id == projectId, ct)) throw NotFound();
@@ -161,6 +172,13 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
             .Select(row => row.RevisionId!.Value).ToListAsync(ct)).ToHashSet();
         return timelines.Select(row => new EditorActivityRevision(row.Id, row.Number,
             agents.Contains(row.Id) ? EditorActivity.AgentOrigin : EditorActivity.EditorOrigin)).ToArray();
+
+        static string Written(string? client) => client switch
+        {
+            EditorClient => EditorActivity.EditorOrigin, ApiClient => EditorActivity.AgentOrigin,
+            // Written before the client was recorded: guessing would turn a person's own work into interventions.
+            _ => EditorActivity.UnknownOrigin,
+        };
     }
 
     /// <summary>Audit action of <c>TimelineService.CreateRevisionAsync</c>, whose actor says who wrote the revision.</summary>
@@ -170,7 +188,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
     {
         if (input.Contract != EditorActivity.EventsContract || input.Version != EditorActivity.Version)
             throw Invalid("unsupported_activity_contract", $"Envie {EditorActivity.EventsContract} v{EditorActivity.Version}.");
-        if (!EditorActivity.IsSurface(input.Surface)) throw Invalid("invalid_activity_surface", "O editor deve ser sequence ou timeline.");
+        if (!EditorActivity.IsSurface(input.Surface)) throw Invalid("invalid_activity_surface", "O editor deve ser sequence, clip ou timeline.");
         if (input.SessionId == Guid.Empty || input.ProjectId == Guid.Empty)
             throw Invalid("invalid_activity_session", "Informe a sessão e o projeto dos eventos.");
         if (input.Events is not { Count: >= 1 and <= MaximumEvents } events || events.Any(item => item is null))

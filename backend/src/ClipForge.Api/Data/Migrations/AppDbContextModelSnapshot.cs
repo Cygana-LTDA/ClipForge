@@ -829,6 +829,10 @@ namespace ClipForge.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Client")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("ClipId")
                         .HasColumnType("TEXT");
 

@@ -332,6 +332,8 @@ public sealed class EditRevision
     public int RevisionNumber { get; set; }
     public int DocumentSchemaVersion { get; set; } = 1;
     public string DocumentJson { get; set; } = "{}";
+    /// <summary>Who wrote it, <c>editor</c> or <c>api</c>. Null in revisions written before the client was recorded.</summary>
+    public string? Client { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

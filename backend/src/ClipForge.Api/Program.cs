@@ -323,13 +323,14 @@ app.MapGet("/api/clips/{id:guid}/edit-revisions", async (Guid id, EditRevisionSe
 app.MapPost("/api/clips/{id:guid}/edit-revisions", async (
     Guid id,
     CreateEditRevisionRequest input,
+    HttpRequest request,
     EditRevisionService edits,
     ClipProductionService production,
     CancellationToken ct) =>
 {
     try
     {
-        var revision = await edits.CreateAsync(id, input, ct);
+        var revision = await edits.CreateAsync(id, input, ct, EditorActivityService.ClientOf(request));
         await production.ScheduleRenderAsync(id, ct);
         return Results.Created($"/api/clips/{id}/edit-revisions/{revision.Id}", revision);
     }

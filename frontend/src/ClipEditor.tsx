@@ -1,22 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, SyntheticEvent } from 'react'
+import { savedCommands } from './clipEdits'
+import type { CaptionCue, CaptionStyle, CaptionStyleOptions, EditDocument } from './clipEdits'
+import { editorClientHeader, useActivityArea, useEditorActivity } from './editorActivity'
+import EditorActivityStatus from './EditorActivityStatus'
+import { API, isRefusal, request } from './projectMedia'
 import './ClipEditor.css'
 
-const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
-
-type CaptionCue = { id: string; startSeconds: number; endSeconds: number; text: string }
-type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean' | 'custom'
-type CaptionStyleOptions = { fontName?: string; textColor?: string; highlightColor?: string; fontSize?: number; position?: 'top' | 'center' | 'bottom' }
 const captionStyleLabels: Record<CaptionStyle, string> = { karaoke: 'Karaoke', minimal: 'Minimalista', tiktok: 'TikTok', gaming: 'Gaming', mrbeast: 'MrBeast', clean: 'Clean', custom: 'Personalizado' }
 const defaultCaptionOptions: CaptionStyleOptions = { fontName: 'Arial', textColor: '#FFFFFF', highlightColor: '#FFE800', fontSize: 68, position: 'bottom' }
-type EditDocument = {
-  schemaVersion: 1
-  startSeconds: number
-  endSeconds: number
-  layout: { scale: number; positionX: number; positionY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number }
-  audio: { volume: number; fadeInSeconds: number; fadeOutSeconds: number }
-  captions: { enabled: boolean; cues: CaptionCue[]; style: CaptionStyle; styleOptions?: CaptionStyleOptions }
-}
 type EditRevision = {
   id?: string; clipId: string; parentRevisionId?: string; revisionNumber: number; isCurrent: boolean
   document: EditDocument; createdAt?: string
@@ -34,15 +26,6 @@ function timecode(seconds: number, precise = false) {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
-
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API}${url}`, init)
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { error?: string; detail?: string }
-    throw new Error(body.error || body.detail || `Falha na requisição (${response.status})`)
-  }
-  return response.json() as Promise<T>
-}
 
 export default function ClipEditor({ clipId, projectId, projectDuration, title, segments, hasAudio, onChanged }: {
   clipId: string; projectId: string; projectDuration: number; title: string;
@@ -65,6 +48,8 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   const [notice, setNotice] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
   const studioRef = useRef<HTMLElement>(null)
+  const record = useEditorActivity('clip', projectId)
+  useActivityArea(studioRef, 'clip', projectId, current?.id)
 
   const load = useCallback(async () => {
     const [active, revisions] = await Promise.all([
@@ -109,19 +94,24 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   }
 
   async function save() {
-    if (!document) return
+    if (!document || !current) return
     setBusy(true); setError('')
     try {
       const saved = await request<EditRevision>(`/clips/${clipId}/edit-revisions`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedCurrentRevisionId: current?.id || null, document })
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...editorClientHeader },
+        body: JSON.stringify({ expectedCurrentRevisionId: current.id || null, document })
       })
+      // The commands belong to the revision they changed, not to the one they created.
+      for (const command of savedCommands(current.document, document)) record('command', command, current.id)
       setCurrent(saved); setDocument(saved.document); await Promise.all([load(), onChanged()]); setNotice(`Revisão ${saved.revisionNumber} salva e enviada à fila de renderização.`)
-    } catch (reason) { setError((reason as Error).message) }
+    } catch (reason) {
+      if (isRefusal(reason)) record('refusal', 'save-version', current.id)
+      setError((reason as Error).message)
+    }
     finally { setBusy(false) }
   }
 
-  async function selectRevision(revision: EditRevision) {
+  async function selectRevision(revision: EditRevision, command: 'undo' | 'select-version') {
     if (!revision.id) return
     setBusy(true); setError(''); setNotice('')
     try {
@@ -129,8 +119,12 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ revisionId: revision.id, expectedCurrentRevisionId: current?.id || null })
       })
+      record('command', command, current?.id)
       setCurrent(selected); setDocument(selected.document); await Promise.all([load(), onChanged()])
-    } catch (reason) { setError((reason as Error).message) }
+    } catch (reason) {
+      if (isRefusal(reason)) record('refusal', command, current?.id)
+      setError((reason as Error).message)
+    }
     finally { setBusy(false) }
   }
 
@@ -244,8 +238,8 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
     <header className="studio-toolbar">
       <div><h3>{title}</h3><span>Revisão {current?.revisionNumber ?? 0}</span></div>
       <div className="studio-actions">
-        <button type="button" className="mini-button" disabled={busy || !undoRevision} onClick={() => undoRevision && selectRevision(undoRevision)}>Desfazer</button>
-        <button type="button" className="mini-button" disabled={busy || !redoRevision} onClick={() => redoRevision && selectRevision(redoRevision)}>Refazer</button>
+        <button type="button" className="mini-button" disabled={busy || !undoRevision} onClick={() => undoRevision && selectRevision(undoRevision, 'undo')}>Desfazer</button>
+        <button type="button" className="mini-button" disabled={busy || !redoRevision} onClick={() => redoRevision && selectRevision(redoRevision, 'select-version')}>Refazer</button>
         <button type="button" className="primary" disabled={busy} onClick={save}>{busy ? 'Aguarde…' : 'Salvar e renderizar'}</button>
       </div>
     </header>
@@ -390,5 +384,6 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
         </div>
       </div>
     </section>
+    <EditorActivityStatus surface="clip" projectId={projectId} />
   </section>
 }

@@ -132,6 +132,53 @@ public sealed class EditorActivityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ClipOriginComesFromWhoSavedTheRevisionAcrossTheClipsOfTheProject()
+    {
+        await SeedAsync();
+        Guid first = Guid.NewGuid(), second = Guid.NewGuid(), foreign = Guid.NewGuid(), other = Guid.NewGuid();
+        await using (var db = _factory.CreateDbContext())
+        {
+            db.Projects.Add(new() { Id = other, Name = "Outro", OriginalFileName = "b.mp4", SourcePath = "b.mp4", DurationSeconds = 10 });
+            foreach (var (id, project, number) in new[] { (first, _project, 1), (second, _project, 2), (foreign, other, 1) })
+                db.Clips.Add(new() { Id = id, ProjectId = project, SequenceNumber = number, Title = "Corte", StartSeconds = 0, EndSeconds = 1 });
+            await db.SaveChangesAsync();
+        }
+        var edits = new ClipForge.Api.Services.EditRevisionService(_factory);
+        var document = (await edits.GetCurrentAsync(first, default)).Document;
+        var agent = (await edits.CreateAsync(first, new(null, document), default)).Id!.Value;
+        var person = (await edits.CreateAsync(second, new(null, document), default, EditorActivityService.EditorClient)).Id!.Value;
+        var old = Guid.NewGuid();
+        await using (var db = _factory.CreateDbContext())
+        {
+            db.EditRevisions.Add(new() { Id = old, ClipId = second, ParentRevisionId = person, RevisionNumber = 2, DocumentJson = "{}" });
+            await db.SaveChangesAsync();
+        }
+        var outside = (await edits.CreateAsync(foreign, new(null, document), default)).Id!.Value;
+
+        var service = Service();
+        var now = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await service.RecordAsync(Batch(new(0, now, "command", "clip-captions", agent), new(1, now, "command", "undo", agent),
+            new(2, now, "command", "save-version", agent), new(3, now, "command", "clip-cut", person), new(4, now, "command", "clip-audio", old),
+            new(5, now, "command", "clip-layout")), default);
+        var report = await service.ReportAsync("clip", _project, null, default);
+        // Rendering an agent's cut again unchanged is a command; editing it or leaving it for another version is an intervention.
+        Assert.Equal((6, 2, 2, 1), (report.Totals.Commands, report.Totals.Interventions, report.Totals.CommandsOnUnknownOrigin, report.Totals.Undos));
+        Assert.Equal(0, (await service.ReportAsync("sequence", _project, null, default)).Totals.Commands);
+        // Both clips have a revision 1, so the text also carries the identifier.
+        var text = EditorActivityService.ToText(report);
+        Assert.Contains("editor de corte", text);
+        Assert.Contains($"Revisão 1 [{agent.ToString()[..8]}] (origem: agente)", text);
+        Assert.Contains($"Revisão 1 [{person.ToString()[..8]}] (origem: pessoa)", text);
+
+        var refused = await Assert.ThrowsAsync<ClipForge.Api.Services.Production.ProductionRequestException>(() =>
+            service.RecordAsync(Batch(new EditorActivityEventInput(0, now, "command", "clip-cut", outside)), default));
+        Assert.Equal("activity_revision_not_found", refused.Code);
+
+        EditorActivityEventsRequest Batch(params EditorActivityEventInput[] events) =>
+            new("clipforge.editor-activity-events", 1, Guid.NewGuid(), "clip", _project, events);
+    }
+
+    [Fact]
     public async Task ExistingDatabaseIsBackedUpAndVerifiedBeforeTheMigration()
     {
         var now = new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
@@ -175,7 +222,8 @@ public sealed class EditorActivityTests : IAsyncLifetime
         // A file where the backup folder should be: the copy can't be written.
         await File.WriteAllTextAsync(Path.Combine(_root.FullName, "backups"), "");
         await Assert.ThrowsAnyAsync<IOException>(() => DatabaseUpgrade.ApplyAsync(db, now, default));
-        Assert.EndsWith("_AddEditorActivity", Assert.Single(await db.Database.GetPendingMigrationsAsync()));
+        Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
+            name => Assert.EndsWith("_AddEditorActivity", name), name => Assert.EndsWith("_AddEditRevisionClient", name));
     }
 
     public Task InitializeAsync()

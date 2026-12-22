@@ -92,6 +92,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .OnDelete(DeleteBehavior.Restrict);
         model.Entity<EditRevision>().HasIndex(r => new { r.ClipId, r.RevisionNumber }).IsUnique();
         model.Entity<EditRevision>().HasIndex(r => new { r.ClipId, r.ParentRevisionId });
+        model.Entity<EditRevision>().Property(r => r.Client).HasMaxLength(20);
         model.Entity<PerformanceImportBatch>().Property(b => b.Provider).HasMaxLength(50);
         model.Entity<PerformanceImportBatch>().Property(b => b.AccountReference).HasMaxLength(200);
         model.Entity<PerformanceImportBatch>().Property(b => b.AuthorizationReference).HasMaxLength(500);

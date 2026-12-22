@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.14.1"
+  version: "1.15.0"
 ---
 
 # Edição editorial no ClipForge
@@ -29,6 +29,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 - Para operar o ClipForge, confira quais operações o documento de edição e a API local aceitam. Preserve original e transcrições. A prévia e o render de uma edição do ClipForge devem consumir a mesma revisão.
 - Se a montagem pedir operações além da capacidade atual, explique a lacuna. Quando o pedido autorizar um protótipo independente, use a mídia local em leitura, grave uma saída separada e identifique o arquivo como protótipo. Render ou aprovação editorial não autorizam publicação.
 - Ao entregar, indique a edição ou arquivo revisado, as mudanças solicitadas e o que foi de fato verificado. Validação técnica, inspeção visual e escuta são verificações distintas. Declare qualquer uma que tenha ficado pendente.
+- O tempo e as intervenções da pessoa saem de `GET /api/editor-activity/report?surface=sequence&projectId=<id>&format=text`; use `surface=clip` para o editor de corte ([regras](../../docs/index.html#atividade-editor)). Nunca envie `X-ClipForge-Client: editor`: ele marca a revisão como feita pela pessoa. Ao operar o navegador da pessoa, desligue antes **Registrar a minha atividade neste editor**, no painel **Tempo de edição**, e religue no fim.
 
 ## Retome ou monte uma versão da sequência
 
