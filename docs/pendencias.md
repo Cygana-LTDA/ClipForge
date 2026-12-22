@@ -306,6 +306,10 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
     abrir outra camada de legenda. Ainda sem linha no plano.
 34. Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra isso. O balcão do
     IRISAC foi gravado assim. Falta avisar quais testes rodar ao criar um exemplo. Ainda sem linha no plano.
+40. Mão, legenda e objetos disputam o mesmo lugar, e a posição do personagem ainda sai por tentativa. Ainda sem linha no
+    plano.
+41. Mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam. Ainda sem linha
+    no plano.
 
 ### Anúncio com personagem
 
