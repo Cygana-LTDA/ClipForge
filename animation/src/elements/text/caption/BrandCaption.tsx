@@ -35,7 +35,8 @@ export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; ru
   const { padding, lineHeight, width } = BRAND_CAPTION;
   return (
     <>
-      <div style={{ position: 'absolute', left: (props.x ?? BRAND_CAPTION.x) - width / 2, width, top: props.y ?? BRAND_CAPTION.y, display: 'flex', justifyContent: 'center', opacity, transform: `translateY(-50%) translateY(${dy.toFixed(3)}px)` }}>
+      {/* A new node on every frame: reused, the curve of the pill and of its ring kept the antialiasing of the frame drawn before (docs/index.html#animacao-pacote). */}
+      <div key={absoluteFrame} style={{ position: 'absolute', left: (props.x ?? BRAND_CAPTION.x) - width / 2, width, top: props.y ?? BRAND_CAPTION.y, display: 'flex', justifyContent: 'center', opacity, transform: `translateY(-50%) translateY(${dy.toFixed(3)}px)` }}>
         <div
           style={{
             ...KERNING_OFF,
