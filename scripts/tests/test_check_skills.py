@@ -113,3 +113,54 @@ def test_slug_matches_github_anchors():
     assert check_skills.slug("Legenda × rosto conferida") == "legenda--rosto-conferida"
     assert check_skills.slug("3. Formato do `narrative.json`") == "3-formato-do-narrativejson"
     assert check_skills.slug('Fonte site (`sources.<id>.kind: "site"`)') == "fonte-site-sourcesidkind-site"
+
+
+# --- citations in code (comments cannot use Markdown links) ------------------------------------
+
+def make_code(repo: Path, name: str, text: str) -> Path:
+    path = repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return repo
+
+
+GUIDE = REFERENCE + "\n## 8. Versões\n\n## Camadas (`layers`)\n"
+
+
+@pytest.mark.parametrize("comment", [
+    "# see references/guide.md «First»",
+    "// the format is in references/guide.md, \"Versões\".",
+    "# references/guide.md «Camadas»",
+    "# (skills/clipforge-demo/references/guide.md «Camadas (`layers`)»)",
+    "# the rules are in references/guide.md\n# «First»",
+    "# run skills/clipforge-demo/references/guide.md.",
+    "# every skills/clipforge-demo/references/template-<id>.md and skills/clipforge-demo/scripts/{a,b}.py",
+])
+def test_good_citations_in_code_pass(tmp_path, comment):
+    repo = make_code(make_repo(tmp_path, reference=GUIDE), "tools/a.py", comment + "\n")
+    assert rules(repo) == []
+
+
+@pytest.mark.parametrize("comment", [
+    "# see references/guide.md «Gone»",
+    "// references/guide.md, \"Sumiu\"",
+    "# references/nada.md has it",
+    "# the rules are in references/guide.md\n# «Gone»",
+    "# skills/clipforge-demo/scripts/nada.py",
+    "# references/guide.md «Fir»",
+])
+def test_broken_citations_in_code_fail(tmp_path, comment):
+    repo = make_code(make_repo(tmp_path, reference=GUIDE), "tools/a.py", comment + "\n")
+    assert rules(repo) == ["citation"]
+
+
+def test_a_list_of_paths_is_not_read_as_a_title(tmp_path):
+    repo = make_code(make_repo(tmp_path), "tools/a.cs",
+                     '    "skills/clipforge-demo/references/guide.md", "skills/clipforge-demo/SKILL.md"\n')
+    assert rules(repo) == []
+
+
+def test_history_keeps_the_names_of_its_time(tmp_path):
+    repo = make_code(make_repo(tmp_path), "skills/clipforge-demo/CHANGELOG.md",
+                     "## 1.0.0\n\nMoved skills/clipforge-demo/scripts/old.py.\n")
+    assert rules(repo) == []

@@ -25,7 +25,12 @@ Base: a orientação da Anthropic para Skills
    (`docs/index.html#cenario-3d-render`); a âncora precisa existir. O mapa das seções está
    no `AGENTS.md` («Reading the architecture reference by anchor»). Também não mande
    reler o `AGENTS.md`: ele já está carregado.
-6. ✔ **Links relativos existem**, inclusive a âncora (`edit-json.md#campos`).
+6. ✔ **Links relativos existem**, inclusive a âncora (`edit-json.md#campos`). Vale também para
+   o que o código cita: um comentário aponta uma seção como `references/<arquivo>.md «Título»`
+   (ou `references/<arquivo>.md, "Título"`), o título precisa ser um cabeçalho do arquivo (pode
+   ser só o começo dele), e todo caminho `skills/<skill>/(references|scripts)/…` citado em
+   qualquer arquivo precisa existir. `CHANGELOG.md`, os planos `docs/melhorias-*.md` e
+   `docs/pendencias.md` ficam de fora: registram nomes de outra época.
 7. **O que é comum a várias Skills vira uma reference compartilhada**, citada por todas,
    nunca uma cópia (exemplo: a fila da máquina em
    [`clipforge-vertical-ad/references/fila-da-maquina.md`](clipforge-vertical-ad/references/fila-da-maquina.md)).
