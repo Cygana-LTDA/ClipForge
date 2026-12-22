@@ -222,8 +222,6 @@ Plano e sobras: `docs/melhorias-motor-animacao.md`. Valores por marca:
     Falta dizer nomes, mania, frase e voz de cada um.
 17. **Aceite das pessoas retratadas**, para o desenho e para as falas, antes de publicar.
 18. **Onde guardar os desenhos.** O repositório é público. Até ele decidir, ficam fora do Git.
-19. **Olho da Cygana.** À espera da resposta sobre a terceira versão: só as linhas do símbolo, sem branco e sem
-    pernas, com os dois braços.
 
 ## Skills e contexto dos agentes
 
