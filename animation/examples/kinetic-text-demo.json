@@ -1,0 +1,130 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f3c9adf0-e0f6-463d-92e3-2bb352cf3a65",
+      "name": "A gente cuida do seu ___",
+      "kind": "layers",
+      "timing": {"durationFrames": 120},
+      "layers": [
+        {
+          "id": "a5014404-de13-45ed-a49a-d37f1ec7e433",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "f1debb0c-0b54-48b1-ba7a-39d5d5a3eab1",
+          "element": {"id": "text.word-rotate", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {"prefix": "A gente cuida do seu", "words": ["suporte", "backup", "servidor", "Wi-Fi"]}
+        }
+      ]
+    },
+    {
+      "id": "10b68688-5df1-407e-924c-6d68dd739c8a",
+      "name": "Um parceiro só",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "bb0d996e-84de-4c51-81ff-0a5c1bdd9cae",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "c734db8d-1b56-477e-bdb5-4b0fd7deb179",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"words": ["Um", "parceiro", "só"], "emphasis": 2, "exit": true}
+        }
+      ]
+    },
+    {
+      "id": "0b8d1215-ee9b-4a60-8e68-87a8ea1916a3",
+      "name": "Chega de adivinhações",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "05dc887f-2618-4b78-b4e3-4f62cd27385a",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "ee2ddb14-d192-4b5c-88ed-98b8f83ee100",
+          "element": {"id": "text.char-scramble", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {"lines": ["Chega de", "adivinhações"], "settleAt": 12}
+        }
+      ]
+    },
+    {
+      "id": "c59786d9-f59e-4279-af80-ee939c378950",
+      "name": "Você sabe o nome dessa peça?",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "49369d6f-f45c-4602-a4f5-cc91c8f4fc3f",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "1c3b6f8a-e20f-46b2-a0a6-59dc124473e4",
+          "element": {"id": "text.per-letter-scatter", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"text": "Você sabe o nome dessa peça?"}
+        }
+      ]
+    },
+    {
+      "id": "94f5fd9a-cb52-40f4-a3bc-ae70b7325f04",
+      "name": "Antes de automatizar, desenhe a exceção",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "c62e9e8e-2aab-4d0d-97f0-b716e243e036",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "47b131dd-3bea-4bfe-b14a-5e9cf7c1a476",
+          "element": {"id": "text.marker-highlight", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"text": "Antes de automatizar, [[desenhe a exceção]]"}
+        }
+      ]
+    }
+  ]
+}

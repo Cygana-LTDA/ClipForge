@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.10.0 (2026-12-21, texto cinético).** Elementos novos `text.word-rotate`, `text.kinetic-word-stack`, `text.char-scramble`, `text.per-letter-scatter` e `text.marker-highlight`, todos v1 (`references/elements-kinetic-text.md`). O tamanho sai de uma tabela de larguras medida na fonte de cada kit (`node scripts/build-glyph-advances.ts`).
+
 - **0.9.1 (2026-12-21, texto em Lottie).** Aviso novo do lint `lint.lottie.text_unmeasured`: o Lottie tem camada de texto, que o lint não mede (`references/lint.md`).
 
 - **0.9.0 (2026-12-21, superfícies).** O kit da marca passa a ter superfícies nomeadas (`surfaces`): um fundo com as tintas que se leem nele. `texture.brand-ground` ganha `surface` (`dark` por padrão), e as outras camadas da cena seguem a cor dela por `useSurface()` e pelos tokens neutros. Todo kit tem `dark`, igual ao de antes: nenhum quadro muda (`references/elements-brand.md`, «Superfícies»).

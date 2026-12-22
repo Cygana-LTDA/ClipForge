@@ -129,6 +129,16 @@ import { signOffEntry } from '../elements/brand/sign-off/manifest.ts';
 import { SignOff } from '../elements/brand/sign-off/SignOff.tsx';
 import { lottieEntry } from '../elements/media/lottie/manifest.ts';
 import { LottieLayer } from '../elements/media/lottie/LottieLayer.tsx';
+import { wordRotateEntry } from '../elements/text/word-rotate/manifest.ts';
+import { WordRotate } from '../elements/text/word-rotate/WordRotate.tsx';
+import { kineticWordStackEntry } from '../elements/text/kinetic-word-stack/manifest.ts';
+import { KineticWordStack } from '../elements/text/kinetic-word-stack/KineticWordStack.tsx';
+import { charScrambleEntry } from '../elements/text/char-scramble/manifest.ts';
+import { CharScramble } from '../elements/text/char-scramble/CharScramble.tsx';
+import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manifest.ts';
+import { PerLetterScatter } from '../elements/text/per-letter-scatter/PerLetterScatter.tsx';
+import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
+import { MarkerHighlight } from '../elements/text/marker-highlight/MarkerHighlight.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -212,6 +222,11 @@ export const components: ComponentRegistry = {
     [brandGroundEntry, BrandGround],
     [signOffEntry, SignOff],
     [lottieEntry, LottieLayer],
+    [wordRotateEntry, WordRotate],
+    [kineticWordStackEntry, KineticWordStack],
+    [charScrambleEntry, CharScramble],
+    [perLetterScatterEntry, PerLetterScatter],
+    [markerHighlightEntry, MarkerHighlight],
     // scaffold:elements
   ]),
 };

@@ -1,0 +1,34 @@
+# Texto cinético
+
+Cinco elementos de texto que se movem por palavra ou por letra. Fonte, peso, curva, percurso e cor de
+destaque vêm da marca do documento ([`elements-brand.md`](elements-brand.md)). Exemplo com os cinco:
+`animation/examples/kinetic-text-demo.json` (suíte dourada `kinetic-text`).
+
+| Elemento | Para quê | O que se move |
+|---|---|---|
+| `text.word-rotate` v1 | uma frase que serve a várias palavras («A gente cuida do seu ___») | só a palavra; a frase fica |
+| `text.kinetic-word-stack` v1 | gancho de duas a cinco palavras empilhadas | cada palavra entra com o gesto |
+| `text.char-scramble` v1 | dúvida que vira resposta («Chega de adivinhações») | letras trocam até assentar, na ordem de leitura |
+| `text.per-letter-scatter` v1 | peças soltas que se montam («Você sabe o nome dessa peça?») | letras vêm de fora do lugar |
+| `text.marker-highlight` v1 | um trecho de uma frase já inteira na tela | uma faixa cheia cresce atrás do trecho |
+
+Regras que valem para os cinco:
+
+- **O tamanho pedido é o máximo.** O elemento mede as letras numa tabela gerada da fonte do kit e
+  diminui até a linha mais longa caber na área segura. Letra fora da tabela falha o quadro; peso novo de
+  título pede `node scripts/build-glyph-advances.ts`.
+- **Tempo pela narração.** `cueWords` (ou `cueWord`) recebe índices da transcrição, um por parte. Índice
+  que não existe ou lista de outro tamanho falha: tempo adivinhado se afasta da fala sem ninguém notar.
+- **Destaque é um por frase**, e a cor dele sai da superfície da cena.
+- `align: "left"` usa a largura toda (810 px a partir de 70); `center` fica no meio do quadro com 680 px.
+
+Uso de cada um:
+
+- `word-rotate`: ponha a palavra mais importante primeiro (ela está inteira no quadro 0) e a que resume
+  por último. `hold` não desce de 15 quadros.
+- `kinetic-word-stack`: `exit` faz a pilha sair com o gesto no fim da camada; sem ele, corte seco.
+- `char-scramble`: `settleAt` é quanto a dúvida dura. Frase ilegível no quadro 0 não serve de gancho:
+  use depois de um texto lido, ou com `settleAt: 0`.
+- `per-letter-scatter`: também começa ilegível. As letras não saem da coluna de texto.
+- `marker-highlight`: marque o trecho com `[[ ]]`. Cada palavra passa para a tinta do bloco quando a
+  faixa cobre a metade dela, e assim lê também em fundo claro.

@@ -71,6 +71,11 @@ import { blockEntry } from '../elements/basic/block/manifest.ts';
 import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
 import { signOffEntry } from '../elements/brand/sign-off/manifest.ts';
 import { lottieEntry } from '../elements/media/lottie/manifest.ts';
+import { wordRotateEntry } from '../elements/text/word-rotate/manifest.ts';
+import { kineticWordStackEntry } from '../elements/text/kinetic-word-stack/manifest.ts';
+import { charScrambleEntry } from '../elements/text/char-scramble/manifest.ts';
+import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manifest.ts';
+import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -146,5 +151,10 @@ export const elementEntries: readonly CatalogEntry[] = [
   brandGroundEntry,
   signOffEntry,
   lottieEntry,
+  wordRotateEntry,
+  kineticWordStackEntry,
+  charScrambleEntry,
+  perLetterScatterEntry,
+  markerHighlightEntry,
   // scaffold:elements
 ];

@@ -1,0 +1,69 @@
+import { useBrand, useColor, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
+import { useFrame } from '../../../runtime/frame-context.tsx';
+import { textMark } from '../../../runtime/text-marks.ts';
+import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
+import { useCues } from '../../shared/gesture.tsx';
+import { COLUMN, lineLeft } from '../shared/column.ts';
+import { useTitleFace } from '../shared/face.ts';
+import { fitLines, KERNING_OFF, placeWords } from '../shared/glyphs.ts';
+import { bandsOf, bandWidths, markedWords } from './logic.ts';
+import { markerHighlightEntry, type MarkerHighlightProps } from './manifest.ts';
+
+const LINE_HEIGHT = 1.26;
+/** The band passes the letters by this much on each side, em. */
+const BLEED = 0.12;
+const MAX_LINES = markerHighlightEntry.props.text.maxLines;
+
+/** text.marker-highlight v1. */
+export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
+  const frame = useFrame();
+  const { motion } = useBrand();
+  const { block } = useSurface();
+  const face = useTitleFace();
+  const family = useFontFamily('display');
+  const color = useColor(props.textColor);
+  const bandColor = useColor(props.bandColor ?? block.fill);
+  const bandInk = useColor(props.bandTextColor ?? block.ink);
+  const [start] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.startAt);
+  const column = COLUMN[props.align];
+  const { words, marked } = markedWords(props.text);
+  const size = fitLines(face, words, column.width, MAX_LINES, props.size, 52);
+  const lines = placeWords(face, words, size, column.width);
+  const bands = bandsOf(lines, marked);
+  const widths = bandWidths(bands, frame, start, props.frames, motion.enterCurve);
+  const height = Math.round(size * LINE_HEIGHT);
+  const top = props.y - (height * lines.length) / 2;
+  const bleed = size * BLEED;
+  // A word takes the ink of the band when the band passes its middle: on a light surface the text ink does not read on it.
+  const covered = (line: number, x: number) => bands.some((band, i) => band.line === line && widths[i] > 0 && x >= band.x && x <= band.x + widths[i]);
+  return (
+    <>
+      {bands.map((band, i) =>
+        widths[i] <= 0 ? null : (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              left: lineLeft(props.align, lines[band.line].width) + band.x - bleed,
+              top: top + band.line * height + height * 0.06,
+              width: Number((widths[i] + 2 * bleed).toFixed(3)),
+              height: height * 0.88,
+              background: bandColor,
+              borderRadius: 6,
+            }}
+          />
+        ),
+      )}
+      <div {...textMark({ prop: '/text', place: '/y', maxLines: MAX_LINES })} style={{ position: 'absolute', left: 0, top: 0, color, fontFamily: family, fontWeight: face.weight, fontSize: size, lineHeight: `${height}px`, whiteSpace: 'pre', ...KERNING_OFF }}>
+        {lines.map((line, l) => (
+          <span key={l} style={{ position: 'absolute', left: lineLeft(props.align, line.width), top: top + l * height }}>
+            {line.words.map((word, w) => (
+              <span key={w} style={covered(l, word.x + word.width / 2) ? { color: bandInk } : {}}>{`${word.text} `}</span>
+            ))}
+          </span>
+        ))}
+      </div>
+      <FullFrameGuard />
+    </>
+  );
+}
