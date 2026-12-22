@@ -314,6 +314,7 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 36. A etiqueta «BACKUP» do HD da Pixel sai com 31 px no post e 29 px no anúncio. O recomendado é 32. (MOT S40)
 37. Recompilar o motor enquanto outro render espera na fila derruba esse render, porque a pasta compilada é a mesma para
     todos. (MOT S39)
+39. O teste do rosto no anúncio não confere o lado direito: um rosto cortado ali passaria. (MOT S41)
 
 ### Voz
 
