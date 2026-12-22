@@ -49,13 +49,13 @@ Ele renderiza só esses quadros numa única sessão do navegador (`renderer/fram
 - **Fila:** com `words` nas etapas, passe pela fila do Whisper como no build; sem `words`, as palavras vêm do `timing.js` já gerado. Na fila de render, o `--range` é um trabalho curto: entra antes dos builds longos que esperam, inclusive entre duas etapas de um deles, sem interromper quem está rodando. O log mostra a posição, quem está à frente e, no fim, `tempos: fila … · range … s`.
 - Para comparar 2 ou 3 opções, salve cada edit numa pasta própria ou renomeie a prévia antes de gerar a seguinte.
 
-**Determinismo.** Dois builds do mesmo edit dão o mesmo áudio, amostra por amostra (compare o PCM do `mix.wav`, não o AAC). A interface não é idêntica bit a bit: de uma sessão do Chrome para outra, bordas e degradês mudam até 1 nível por canal. Tolerância aceita entre dois renders dos mesmos quadros: PSNR de 45 dB ou mais e nenhuma diferença visível. Medido em 21/12/2026 no desktop, 24 quadros de cada exemplo aprovado, sobre cinza:
+**Determinismo.** Dois builds do mesmo edit dão o mesmo áudio, amostra por amostra (compare o PCM do `mix.wav`, não o AAC). A interface não é idêntica bit a bit: de uma sessão do Chrome para outra, bordas e degradês mudam até 1 nível por canal. Tolerância aceita entre dois renders dos mesmos quadros: PSNR de 45 dB ou mais e nenhuma diferença visível. Medido em 21/12/2026 no desktop, 24 quadros de cada exemplo (`irisac-003` e `scenes-demo`), sobre cinza:
 
 | Configuração (`renderer/determinism.cjs`) | Quadros idênticos | Pior PSNR | Tempo por quadro | Contra a atual |
 |---|---|---|---|---|
-| `current`, a do `frames.js` | 21 de 24 | 98,4 dB | 1,04 s | — |
-| `software`, Chrome sem GPU nem texto subpixel | 24 de 24 | idêntico | 0,22 s | muda o serrilhado de todo texto (36,6 dB) |
-| `shell`, `chrome-headless-shell` com BeginFrame | 24 de 24 | idêntico | 0,15 s | muda o serrilhado de todo texto (36,6 dB) |
+| `current`, a do `frames.js` | 21 e 24 de 24 | 98,4 dB (1 nível) | 1,04 e 0,94 s | — |
+| `software`, Chrome sem GPU nem texto subpixel | 24 e 24 de 24 | idêntico | 0,22 e 0,17 s | muda o serrilhado de todo texto (36,6 dB) |
+| `shell`, `chrome-headless-shell` com BeginFrame | 24 e 21 de 24 | 81,0 dB (7 níveis) | 0,15 e 0,11 s | muda o serrilhado de todo texto (36,6 dB) |
 
 O padrão continua `current`, porque as outras duas mudariam a borda das letras de vídeos já aprovados. Para medir de novo (um turno curto da fila; não baixa nada):
 ```powershell
