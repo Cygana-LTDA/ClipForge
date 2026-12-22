@@ -63,7 +63,7 @@
           "startFrame": 0,
           "endFrame": 169,
           "z": 4,
-          "props": {"mode": "pill", "tone": "problem", "x": 648, "y": 1400, "size": 46}
+          "props": {"mode": "pill", "tone": "problem", "x": 648, "y": 1380, "size": 46}
         },
         {
           "id": "d9c7901e-2291-4ca0-8aa2-2573fab2a72b",
@@ -71,7 +71,7 @@
           "startFrame": 169,
           "endFrame": 262,
           "z": 4,
-          "props": {"mode": "pill", "tone": "solution", "x": 720, "y": 1400, "size": 46}
+          "props": {"mode": "pill", "tone": "solution", "x": 720, "y": 1380, "size": 46}
         }
       ]
     }

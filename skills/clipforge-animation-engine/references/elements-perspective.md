@@ -204,7 +204,8 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
 - O `x` é o centro. Meça a pílula mais longa do trecho: ela começa a 24 px do corpo e termina em x 880. Frase curta pode ir
   mais para a direita, longe da mão que gesticula.
 - Com personagem largo (o multímetro, por exemplo), use `size` 42 ou frases mais curtas.
-- Nada da cena passa por baixo da pílula: desça o objeto que estiver ali.
+- Nada da cena passa por baixo da pílula: desça o objeto que estiver ali. Na mesa da Pixel use `y` 1380; em 1400 ela encosta
+  na espiral do bloco no começo da cena.
 - A mão fica a 36 px ou mais da pílula em todo quadro. Teste com `captioned` e `assertHandOffCaption`
   (`animation/tests/helpers/person-caption.ts`), como a mesa da Pixel faz com os oito clientes.
 - **Não serve para anúncio**, que tem outro formato:

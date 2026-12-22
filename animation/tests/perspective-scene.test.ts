@@ -137,6 +137,23 @@ test('desk with a person: the hand of every client stays off the caption beside 
   for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: deskCamera(left, right, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } }), who);
 });
 
+test('desk with a person: nothing on the desk is under the caption beside its waist', () => {
+  const { pills } = captioned('support-desk-person-demo', 'support-desk');
+  const { views: { left, right } } = BESIDE_PERSON[3];
+  for (const pill of pills) {
+    for (let frame = pill.from; frame < Math.min(pill.until, FRAMES); frame += 1) {
+      const at = deskCamera(left, right, frame, FRAMES);
+      for (const solid of deskSolids(pixel, frame, CUES, LABEL, accent, true)) {
+        for (const part of solid.parts) for (const v of part.outline) for (const z of [part.z, part.z + part.h]) {
+          const { x, y } = place(solid, v);
+          const p = project(at, [x, y, (solid.z ?? 0) + z]);
+          assert.ok(p.x < pill.left || p.x > pill.right || p.y < pill.top || p.y > pill.bottom, `«${pill.text}», quadro ${frame}: ${solid.id} em (${p.x.toFixed(0)}, ${p.y.toFixed(0)}), pílula até y ${pill.bottom.toFixed(0)}`);
+        }
+      }
+    }
+  }
+});
+
 test('desk with a person, in an ad: title, caption, face and the label of the drive are where no app covers them', () => {
   const example = captioned('support-desk-person-ad-demo', 'support-desk');
   const { views: { left, screen }, person } = BESIDE_PERSON[3];
