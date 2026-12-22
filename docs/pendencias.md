@@ -114,8 +114,6 @@ seguir com o que existe; o resto entra depois.
 
 ### Decisões do usuário
 
-1. **Conferir os três áudios da sessão 1.** O texto das duas referências está igual ao falado? O fim da
-   frase 08 de anúncio dá para entender? Sem isso a voz nova não é gerada.
 2. **Como gerar a voz nova para ouvir.** «Gerar direto», com o gerador dos testes, fora da API e nunca
    usado para isso, ou «caminho oficial», com briefing, pesquisa e roteiro aprovados por ele.
 3. **Resto das gravações, sem pressa:** a amostra neutra 07 de novo, Anúncio 09 a 25, as 10 leituras mais
