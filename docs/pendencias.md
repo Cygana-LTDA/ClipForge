@@ -332,9 +332,5 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 
 ## Repositório
 
-1. **Juntar o ramo das melhorias ao `main`.** O ramo `worktree-melhorias-planos` foi enviado ao GitHub em 22/12, com o
-   ok dele. A junção ao `main` só com o pedido dele.
-2. **Guardar o que está em `artifacts/`** antes de remover a worktree: gravações da voz, desenhos, vídeos de
-   prova e relatórios.
 3. **Ícone padrão do Laravel no site da Lotus.** O `favicon` do site ainda é o do framework, e a cópia dele
    está em `artifacts/`. Trocar no site e apagar a cópia?
