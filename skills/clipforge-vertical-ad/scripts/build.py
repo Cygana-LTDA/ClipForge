@@ -195,6 +195,55 @@ def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path, promote: bool 
     return None, None
 
 
+def synthetic_words(k: adlib.Take, hot: str, lang: str) -> bool:
+    """The take's cached words were written evenly spaced from the text by the Cenário 3D pilot
+    (`synthetic: true` in the shared entry), not heard by Whisper: good for a draft of a room before
+    the recording exists, never a temporal authority (docs/index.html#contratos)."""
+    try:
+        doc = json.loads(shared_words(k, hot, lang)[0].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(doc, dict) and doc.get("synthetic") is True
+
+
+def words_file_synthetic(work: Path) -> bool:
+    try:
+        doc = json.loads((work / "words.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(doc, dict) and doc.get("synthetic") is True
+
+
+def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bool) -> str | None:
+    """Why these stages must not run over synthetic words, or None. A room at N7 (the delivery profile)
+    is refused always: its events would follow times nobody said. A finished MP4 needs
+    --allow-synthetic-words, which only a draft has a reason to pass."""
+    if not words_file_synthetic(work):
+        return None
+    rooms = [sid for sid, s in ed.sources.items() if s.kind == "scene3d" and s.scene3d["profile"] == "N7" and scene3d_uses(ed, sid)]
+    if rooms and RENDER_STAGES.intersection(stages):
+        return (f"as palavras são sintéticas (words.json com synthetic: true) e a sala {', '.join(rooms)} está em N7, o perfil "
+                "de entrega: grave a fala e rode a etapa words, ou use um perfil de prévia")
+    if "compose" in stages and not allowed:
+        return ("as palavras são sintéticas (words.json com synthetic: true): o vídeo não pode ser entregue. Grave a fala e "
+                "rode a etapa words; para um rascunho, passe --allow-synthetic-words")
+    return None
+
+
+def has_sound(k: adlib.Take, wav: Path, synthetic: bool = False) -> bool:
+    """False for a silent voice take over synthetic words (a draft before the recording). Any other
+    silent voice take stops here with its reason: further on it was «could not measure loudness» or
+    a loudnorm error about measured_I=-inf that named no take."""
+    peak = adlib.peak_db(adlib.read_wav(wav)[0])
+    if peak >= adlib.SILENT_PEAK_DB:
+        return True
+    if synthetic:
+        return False
+    raise RuntimeError(f"o take {k.id} não tem som: pico de {peak:.0f} dB entre {k.start:.2f} e {k.end:.2f} s de "
+                       f"{Path(take_source(k)).name} (o mínimo é {adlib.SILENT_PEAK_DB:.0f} dB). Confira o áudio da gravação; "
+                       'se ninguém fala no trecho, use "audio": "mute" ou "ambient"')
+
+
 def missing_words(ed: adlib.Edit, cache: Path) -> list[str]:
     """Voice takes of the edit whose Whisper words are in no cache (shared or this folder's)."""
     d = ed.data
@@ -302,6 +351,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
     max_words = int(cap.get("maxWords", 3))
     drop_bg = cap.get("dropBackground") is True
     all_words = {}
+    synthetic = False
     for k in ed.takes:
         if k.audio != "voice":
             # B-roll (audio "ambient"/"mute"): nobody speaks, so no Whisper and no caption. Anchors
@@ -311,6 +361,9 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
             adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
             continue
         wav = take_wav(k) if take_wav else extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
+        fake = cache is not None and synthetic_words(k, hot, d.get("language", "pt"))
+        synthetic = synthetic or fake
+        has_sound(k, wav, fake)                # before Whisper: a silent take ends as «no speech recognized»
         a, sr = adlib.read_wav(wav)
         ww = take_words(k, a) if take_words else cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
@@ -381,7 +434,11 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
         timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
     timing.update(layout_keys(ed))
     add_picture_timing(ed, timing)
-    (work / "words.json").write_text(json.dumps(timing["words"], ensure_ascii=False, indent=1), encoding="utf-8")
+    # `synthetic` is additive and only there when true: every reader looks takes up by id
+    words_doc = {**timing["words"], "synthetic": True} if synthetic else timing["words"]
+    if synthetic:
+        adlib.log("! palavras sintéticas (espaçadas pelo texto, sem fala): só para rascunho, a entrega e a sala em N7 recusam")
+    (work / "words.json").write_text(json.dumps(words_doc, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
     adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
@@ -1858,13 +1915,19 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         adlib.log("audio: reconstruindo voz, trilha, efeitos e mix")
     # voice: every speech take matched to -20 LUFS first (take_voice_gain)
     chains, ins = [], []
+    synthetic = words_file_synthetic(work)
     for i, (k, out) in enumerate(zip(ed.takes, audio_takes)):
         # each take is cut from its own raw file at the same -ss as its video (stage_base), so a
         # take's voice and picture come from the same file timeline (v2: no concat offset to add)
         w = extract_take_wav(k, out, 48000, cache)
         ins += ["-i", str(w)]
         dur = k.frames / ed.fps
-        chains.append(f"[{i}]{take_voice_gain(k, w)},afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
+        if k.audio == "voice" and not has_sound(k, w, synthetic):
+            adlib.log(f"! take {k.id} sem som: nível da voz não ajustado (palavras sintéticas)")
+            gain = "volume=0.00dB"
+        else:
+            gain = take_voice_gain(k, w)
+        chains.append(f"[{i}]{gain},afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
     n = len(ed.takes)
     chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
                   (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
@@ -1956,9 +2019,15 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
     if on_measured:
         on_measured()
+    level = (f"loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
+             f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,")
+    if not math.isfinite(float(j["input_i"])):
+        # nothing sounds (every take mute, no music, no effect): there is no loudness to bring to the
+        # target, and loudnorm refuses measured_I=-inf
+        adlib.log("! mixagem sem som nenhum: volume final não ajustado")
+        level = ""
     (run or adlib.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
-                        f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
-                        f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000,{fixed_length(samples)}",
+                        f"{fc},{level}aresample=48000,{fixed_length(samples)}",
                         "-c:a", "pcm_s16le", str(out)])
     return out
 
@@ -2895,6 +2964,9 @@ def main():
                                         "else artifacts/vertical-ad/_cache); an empty folder gives a build without cache")
     ap.add_argument("--no-whisper", action="store_true",
                     help="words stage from cached words only: fails listing the takes that need Whisper, never loads it")
+    ap.add_argument("--allow-synthetic-words", action="store_true",
+                    help="drafts only: let compose write an MP4 whose words were spaced from the text, not transcribed "
+                         "(words.json synthetic: true); a room at N7 is refused anyway")
     ap.add_argument("--range", help="preview only A:B of the output timeline (seconds or anchors, e.g. 0:5 or R1:R2+1.0) "
                                     "into <work>/preview/range-<a>-<b>.mp4; base/frames/compose render just that interval")
     ap.add_argument("--plan", action="store_true",
@@ -2990,6 +3062,11 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             scenes["done"] = True
             scenes["rendered"] = ensure_scene3d(main_ed, root / "words.json") or []
 
+    def refuse_synthetic(ed: adlib.Edit, work: Path, asked: list[str]) -> None:
+        why = synthetic_refusal(ed, work, asked, bool(getattr(args, "allow_synthetic_words", False)))
+        if why:
+            raise SystemExit(why)
+
     for v in versions:
         ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
         work = root if v == "main" else root / "hooks" / v
@@ -3011,6 +3088,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                  "audio": lambda: audio_with_reuse(ed, work, cache)}[st]()
                 turns.end()
             if RENDER_STAGES.intersection(stages):
+                refuse_synthetic(ed, work, ["base"])          # a preview is no delivery: only an N7 room is refused
                 scenes_ready()
                 adlib.log(f"--- range {preview_range}{label}")
                 turns.begin(f"range {preview_range}{label}", render=True)
@@ -3021,6 +3099,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             continue
         for st in stages:
             if st in RENDER_STAGES:
+                refuse_synthetic(ed, work, stages)
                 scenes_ready()
             adlib.log(f"--- {st}{label}")
             turns.begin(f"{st}{label}", render=st in RENDER_STAGES)

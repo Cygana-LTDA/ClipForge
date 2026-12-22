@@ -357,6 +357,9 @@ class Plan:
             out["frames"] = frames = self.frames(ed, v, work, overlay_dir, overlay_dep)
         if "compose" in st:
             out["compose"] = self.compose(ed, v, work, timing, timing_dep, base, segments, frames)
+        refused = build.synthetic_refusal(ed, timing_dir or work, st, bool(getattr(self.args, "allow_synthetic_words", False)))
+        if refused:
+            out[next(s for s in ("compose", "frames", "base") if s in out)]["error"] = refused
         return {"version": v, "work": str(work), "stages": out, "estimate": estimate(work, ed, out)}
 
 

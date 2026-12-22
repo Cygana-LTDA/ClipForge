@@ -170,7 +170,7 @@ def _voice_review(tmp_path, monkeypatch, caption):
     # what Whisper "heard": the approved text with one word changed (a caption divergence)
     heard = [{"text": t["text"], "start": k.out + 0.1 + 0.2 * i, "end": k.out + 0.25 + 0.2 * i} for i, t in enumerate(expected)]
     heard[-1] = {**heard[-1], "text": "outra"}
-    monkeypatch.setattr(adlib, "read_wav", lambda p: (np.zeros(int(ed.total * 16000), np.float32), 16000))
+    monkeypatch.setattr(adlib, "read_wav", lambda p: (np.full(int(ed.total * 16000), .001, np.float32), 16000))
     monkeypatch.setattr(review, "take_identity", lambda k: None)
 
     def decode(clip, silence, s0, kk, hot, lang):
