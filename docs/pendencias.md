@@ -274,12 +274,13 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 16. O comando que grava o vídeo de exemplo não regrava por cima. (MOT S33)
 17. O lint do exemplo usa uma compilação velha sem avisar. (MOT S22)
 18. Não há folha de poses pronta para um personagem do motor. (MOT S27)
-19. O teste de quadros dourados passa mesmo com o desenho errado, se a primeira gravação já saiu errada: a cabeça de um
-    personagem sumia e só apareceu a olho. Pedir a folha vista antes de gravar os quadros de um elemento novo. Ainda sem
-    linha no plano.
+19. O teste de quadros dourados já falha quando a cena dá erro, mas ainda passa com um desenho errado, se a primeira
+    gravação saiu errada: a cabeça de um personagem sumia e só apareceu a olho. Pedir a folha vista antes de gravar os
+    quadros de um elemento novo. (MOT S38)
 20. Nem toda superfície de marca tem quadro dourado: o defeito no contorno da legenda só apareceu na Lotus. Uma peça curta
     por superfície resolveria. Ainda sem linha no plano.
-21. Um render da AtomX falhou sem mensagem e passou na segunda vez. O erro precisa dizer a causa. Ainda sem linha no plano.
+21. O vídeo de exemplo falha quando outro agente recompila o motor enquanto ele espera na fila. É a causa
+    provável de duas falhas, uma da AtomX e uma da Shiva Labs, que passaram na segunda vez. (MOT S39)
 22. As pranchas do Cenário 3D não mostram a cor final do anúncio, e um material só dá para ver renderizando uma sala.
     (C3D S7 e S21)
 
@@ -294,6 +295,12 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 28. Animação que continua depois da entrada muda pixels conforme a ordem dos quadros. Falta uma regra que avise. (MOT S17)
 29. As cores e regras da marca estão em três lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
+
+### Anúncio com personagem
+
+35. Nada avisa quando um personagem não cabe na área livre do anúncio. Na mesa da Pixel, o tatu, o multímetro, o peludo e o
+    pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
+36. A etiqueta «BACKUP» do HD da Pixel sai com 31 px no post e 29 px no anúncio. O recomendado é 32. (MOT S40)
 
 ## Repositório
 

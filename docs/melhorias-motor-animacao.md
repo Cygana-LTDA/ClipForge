@@ -146,6 +146,9 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 | S34 | Não há comando para ver quadros soltos antes do render; cada agente fez o seu script. | Comando que recebe o documento e os quadros e grava uma folha, por software e sem a trava da GPU. | `animation/scripts/` | nenhuma |
 | S35 | A legenda pode trocar de tom no meio de uma frase sem que nada avise. | Aviso do lint quando a troca não cai entre duas frases. | `animation/src/lint/` | nenhuma |
 | S36 | Nada cobra o crédito do pinguim («Tux, por Larry Ewing e The GIMP») na entrega de uma peça. | Aviso na entrega quando o documento usa `penguin`, com o texto pronto para a descrição. | `animation/src/lint/`, `skills/clipforge-animation-composer/` | nenhuma |
+| S38 | O golden grava o que estiver na tela: um desenho errado na primeira gravação passa a ser o certo. A cena que dá erro já para o comando. | Gravar a folha dos quadros junto com um `--update` de suíte nova, para ser vista antes do commit. | `animation/tests/golden/run.ts` | nenhuma |
+| S39 | `render:example` falha com `render.bundle_mismatch` se `dist/` é recompilado enquanto ele espera na fila. | Copiar o `dist/runtime` para a pasta da execução antes de entrar na fila. | `animation/scripts/lib/example-input.ts` | nenhuma |
+| S40 | A etiqueta «BACKUP» do HD da `scene.support-desk` v3 sai com 31 px no post e 29 px no anúncio, abaixo dos 32 recomendados. | Letra maior na etiqueta, em versão nova da cena. | `animation/src/elements/scene/support-desk/` | próxima mudança na mesa |
 
 ### A conferir com trabalho real
 
