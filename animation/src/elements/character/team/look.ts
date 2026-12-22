@@ -133,6 +133,8 @@ export interface MemberLook {
   /** On the right arm, above the elbow. */
   onArm?: Ink[];
   poses: Record<TeamMood, Pose>;
+  /** The arms while it talks: each sentence takes the next pair, and after the last one the first comes back. */
+  speech: readonly Pick<Pose, 'near' | 'far'>[];
   /** The arms with the tool of its trade (`tool`). An arm that carries does not reach. */
   carries: { near?: ArmPose; far?: ArmPose };
   motion: {

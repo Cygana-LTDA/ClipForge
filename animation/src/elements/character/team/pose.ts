@@ -10,8 +10,15 @@ const TURN = { body: 22, head: 1.35 } as const;
 /** Opening of the eyes to the side it faces, units. */
 const GAZE = 2.2;
 
+/** A state from a frame on. While it talks, `turn` is the sentence, which picks the arms (`speech` of its look). */
+export interface MoodTurn {
+  at: number;
+  mood: TeamMood;
+  turn?: number;
+}
+
 export interface TeamMoment {
-  moods: readonly { at: number; mood: TeamMood }[];
+  moods: readonly MoodTurn[];
   /** Frame of the layer. */
   frame: number;
   fps: number;
@@ -32,7 +39,23 @@ interface Numbers {
   far: number[];
 }
 const numbersOf = ({ shift = 0, tilt = 0, nod = 0, turn = 0, lean = 0, near, far }: Pose): Numbers => ({ head: [shift, tilt, nod, turn, lean], near: [...near.elbow, ...near.hand, near.angle ?? 0], far: [...far.elbow, ...far.hand, far.angle ?? 0] });
-const carrying = (look: MemberLook, pose: Pose, tool: boolean): Pose => (tool ? { ...pose, ...look.carries } : pose);
+const poseOf = (look: MemberLook, { mood, turn }: MoodTurn, tool: boolean): Pose => ({ ...look.poses[mood], ...(turn === undefined ? {} : look.speech[turn % look.speech.length]), ...(tool ? look.carries : {}) });
+
+/**
+ * The speech cut where a sentence begins, so the hands change with it. A change with no time to end before the next one is
+ * left out: the hand would jump.
+ */
+export function bySentence(look: MemberLook, moods: readonly MoodTurn[], sentences: readonly number[], fps: number): MoodTurn[] {
+  const takes = look.motion.seconds * fps;
+  let turn = 0;
+  return moods.flatMap((state, i) => {
+    if (state.mood !== 'talking') return [state];
+    const until = moods[i + 1]?.at ?? Number.POSITIVE_INFINITY;
+    const out: MoodTurn[] = [{ ...state, turn: turn++ }];
+    for (const at of [...sentences].sort((a, b) => a - b)) if (at >= out[out.length - 1].at + takes && at + takes <= until) out.push({ ...state, at, turn: turn++ });
+    return out;
+  });
+}
 
 const middle = ([a, b]: readonly [number, number]) => (a + b) / 2;
 function armBetween(a: readonly number[], b: readonly number[], way: readonly [number, number], bulge: number): number[] {
@@ -98,11 +121,12 @@ export function stanceOf(look: MemberLook, { moods, frame, fps, mouth, beat, lef
   let i = moods.length - 1;
   while (i > 0 && frame + 1e-3 < moods[i].at) i--;
   const { mood, at } = moods[i];
-  const before = moods[Math.max(0, i - 1)].mood;
+  const previous = moods[Math.max(0, i - 1)];
+  const before = previous.mood;
   // The first state has always been there: frame 0 already reads.
   const k = i === 0 ? 1 : clamp((frame - at) / fps / look.motion.seconds);
   const way = look.motion.way(k);
-  const [from, to] = [carrying(look, look.poses[before], tool), carrying(look, look.poses[mood], tool)];
+  const [from, to] = [poseOf(look, previous, tool), poseOf(look, moods[i], tool)];
   const [a, b] = [numbersOf(from), numbersOf(to)];
   const bulge = Math.sin(Math.PI * k) * (look.motion.arc ?? 0);
   const [shift, tilt, nod, turn, lean] = a.head.map((v, j) => lerp(v, b.head[j], middle(way)));
@@ -122,7 +146,8 @@ export function stanceOf(look: MemberLook, { moods, frame, fps, mouth, beat, lef
   const held = { turn: TURN.body * facing, lean: lean * facing, breath };
 
   const pose = (n: readonly number[], kind: ArmPose, lift: number): ArmPose => ({ ...kind, elbow: [n[0], n[1] - lift * 0.4, n[2]], hand: [n[3], n[4] - lift, n[5]], angle: n[6] });
-  let near = pose(arms.near, kept.near, speaks * 9);
+  // A hand at rest by the body hardly marks the words: the lift grows with how far ahead of the trunk it is.
+  let near = pose(arms.near, kept.near, speaks * 9 * clamp(arms.near[5] / 80));
   let far = pose(arms.far, kept.far, speaks * 4);
   let up = 0;
   if (reach && amount > 0) {

@@ -2,11 +2,13 @@ import { box, fill, line, oval } from '../../client/cast/canvas.ts';
 import { drawn, flap, laid, lit } from '../ink.ts';
 import type { ArmPose, MemberLook } from '../look.ts';
 import { ellipse } from '../space.ts';
-import { CLOTH, JAW, JAW_PLANE, LONG, WAYS } from './kit.ts';
+import { CLOTH, JAW, JAW_PLANE, LONG, loose, pocket, WAYS, wide } from './kit.ts';
 
 const { black, graphite, metal, light: clear, red } = CLOTH;
 const GOLD = '#D8B25A';
 const rest: ArmPose = { elbow: [84, -200, 0], hand: [50, -148, 26], shape: 'hidden' };
+const ahead: ArmPose = { elbow: [-94, -208, 30], hand: [-70, -214, 110], shape: 'open', angle: -36 };
+const open: ArmPose = { elbow: [88, -204, 24], hand: [62, -200, 100], shape: 'flat', angle: -150 };
 
 export const lotus: MemberLook = {
   taller: 40,
@@ -51,8 +53,9 @@ export const lotus: MemberLook = {
     discovery: { shift: 2, tilt: -3, nod: -0.05, near: { elbow: [-100, -216, 26], hand: [-120, -262, 84], shape: 'open', angle: -108 }, far: { elbow: [98, -216, 22], hand: [120, -256, 74], shape: 'open', angle: -68 } },
     focused: { shift: 6, tilt: 4, nod: 0.06, lean: 3, near: { elbow: [-90, -204, 24], hand: [-30, -200, 104], shape: 'flat', angle: -14 }, far: { elbow: [86, -202, 22], hand: [40, -196, 96], shape: 'flat', angle: -166 } },
     listening: { shift: 7, tilt: 8, nod: 0.04, turn: 6, lean: 3, near: { elbow: [-90, -204, 24], hand: [-34, -192, 100], shape: 'loose', angle: 4 }, far: { elbow: [86, -202, 22], hand: [38, -190, 92], shape: 'loose', angle: -176 } },
-    talking: { shift: 4, tilt: 3, nod: 0.02, lean: 2, near: { elbow: [-94, -208, 30], hand: [-70, -214, 110], shape: 'open', angle: -36 }, far: { elbow: [88, -204, 24], hand: [62, -200, 100], shape: 'flat', angle: -150 } },
+    talking: { shift: 4, tilt: 3, nod: 0.02, lean: 2, near: ahead, far: open },
   },
+  speech: [{ near: wide(54), far: rest }, { near: loose(54), far: open }, { near: ahead, far: rest }, { near: pocket(54), far: open }],
   carries: { far: { elbow: [86, -200, 16], hand: [26, -186, 78], shape: 'closed', angle: 10, tool: 'folder' } },
   motion: { seconds: 0.85, way: WAYS.settle, sway: 1.2, phase: 0.4 },
 };

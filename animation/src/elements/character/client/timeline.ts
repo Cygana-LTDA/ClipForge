@@ -44,6 +44,13 @@ export function mouthAt(words: readonly ResolvedWord[], line: readonly Line[], f
   return Math.sin((along % 1) * Math.PI) ** 0.7 * strength;
 }
 
+/** Frames of the video where a sentence it says begins. A capital after the full stop tells it from an abbreviation. */
+export function sentenceStarts(words: readonly ResolvedWord[], line: readonly Line[]): number[] {
+  return words
+    .filter((word, i) => i > 0 && /[.?!…]["”»)]*$/u.test(words[i - 1].text) && /^\P{L}*\p{Lu}/u.test(word.text) && line.some(({ from, to }) => word.index >= from && word.index <= to))
+    .map(({ startFrame }) => startFrame);
+}
+
 /** The hand marks the start of each word it says: 1 there, gone in a few frames. */
 export function beatAt(words: readonly ResolvedWord[], line: readonly Line[], frame: number): number {
   const said = words.filter((w) => w.startFrame <= frame && line.some(({ from, to }) => w.index >= from && w.index <= to));

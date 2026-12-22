@@ -89,6 +89,9 @@ desenhos, e quem fala por eles é a marca. Exemplos: `team-demo.json` (os cinco,
 
 - **Vira de verdade.** A figura é feita de volumes que giram: `faces: left` mostra o outro lado dela, sem espelhar.
 - **Mão que alcança.** Com o ponto ao alcance do braço, a ponta do indicador toca nele. Longe demais, ela aponta.
+- **Mãos na fala.** Cada frase troca os braços, na primeira palavra: gesto aberto, braço solto, mão à frente e mão no
+  bolso ou na cintura (`speech`, no arquivo do personagem). A frase começa depois de `.`, `?` ou `!`, com maiúscula. Frase
+  curta demais para a troca terminar fica com a mão de antes.
 - **Legenda.** Vale o lugar que a cena dá; ao lado da cintura, só em post. `assertTeamOffCaption`
   (`animation/tests/helpers/person-caption.ts`) confere a mão e o corpo em todos os quadros.
 - **Desenho.** Um arquivo por personagem em `animation/src/elements/character/team/cast/`: volumes, roupa e poses, todas

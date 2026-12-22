@@ -2,12 +2,14 @@ import { fill, line } from '../../client/cast/canvas.ts';
 import { drawn, flap, inks, laid, lit } from '../ink.ts';
 import type { ArmPose, MemberLook } from '../look.ts';
 import { ellipse } from '../space.ts';
-import { CLOTH, JAW, JAW_PLANE, WAYS, WIDE } from './kit.ts';
+import { CLOTH, JAW, JAW_PLANE, loose, pocket, WAYS, wide, WIDE } from './kit.ts';
 
 const { gray, metal, rose, white } = CLOTH;
 const rest: ArmPose = { elbow: [-92, -188, -6], hand: [-58, -150, 22], shape: 'hidden' };
 const hip: ArmPose = { elbow: [96, -188, 10], hand: [64, -146, 44], shape: 'loose', angle: 118 };
 const wave: ArmPose = { elbow: [-104, -188, 34], hand: [-104, -226, 112], shape: 'open', angle: -112 };
+const ahead: ArmPose = { elbow: [-98, -192, 28], hand: [-78, -204, 108], shape: 'open', angle: -44 };
+const open: ArmPose = { elbow: [98, -192, 28], hand: [92, -208, 104], shape: 'open', angle: -76 };
 
 export const irisac: MemberLook = {
   taller: 4,
@@ -45,8 +47,9 @@ export const irisac: MemberLook = {
     discovery: { shift: 1, tilt: -4, nod: -0.05, near: { elbow: [-102, -200, 24], hand: [-118, -244, 88], shape: 'open', angle: -108 }, far: { elbow: [104, -200, 24], hand: [118, -244, 88], shape: 'open', angle: -72 } },
     focused: { shift: 4, tilt: 5, nod: 0.05, near: { elbow: [-92, -188, 24], hand: [-40, -186, 100], shape: 'flat', angle: -8 }, far: { elbow: [90, -186, 24], hand: [40, -184, 96], shape: 'flat', angle: -172 } },
     listening: { shift: 6, tilt: 8, nod: 0.02, turn: 6, near: rest, far: hip },
-    talking: { shift: 2, tilt: 2, near: { elbow: [-98, -192, 28], hand: [-78, -204, 108], shape: 'open', angle: -44 }, far: { elbow: [98, -192, 28], hand: [92, -208, 104], shape: 'open', angle: -76 } },
+    talking: { shift: 2, tilt: 2, near: ahead, far: open },
   },
+  speech: [{ near: wide(62), far: hip }, { near: pocket(62), far: open }, { near: ahead, far: hip }, { near: loose(62), far: open }],
   carries: { far: { elbow: [92, -188, 18], hand: [24, -176, 80], shape: 'flat', angle: 0, tool: 'bell' } },
   motion: { seconds: 0.6, way: WAYS.breathe, arc: 16, sway: 1.8, phase: 1.9 },
 };

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.39.1 (2026-12-22, mãos na fala).** Em `character.team`, cada frase da fala troca os braços: gesto aberto, braço solto, mão à frente e mão no bolso ou na cintura (`references/elements-characters.md`). As props não mudaram.
+
 - **0.39.0 (2026-12-22, tatu redesenhado).** `character.client` v2: o tatu tem casco grafite redondo nas costas, pele cinza, orelhas pequenas e focinho fino, com as mesmas poses e a bola. A v1 deixa de aceitar `armadillo`, porque o desenho lembrava o Fuleco; os outros sete não mudaram. A Skill diz onde usar `rim` (`references/elements-characters.md`).
 
 - **0.38.1 (2026-12-22, personagem principal na bancada).** Em `character.team`, a ponta do indicador toca o ponto (antes era a mão fechada) e o sorriso do IRISAC levanta a mão do lado de cá, sem cobrir o que está na frente dele (`references/elements-characters.md`). O teste da legenda confere também o corpo. Exemplo: `animation/examples/repair-bench-team-demo.json`.

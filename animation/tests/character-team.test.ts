@@ -7,7 +7,7 @@ import { pixel } from '../src/brand/pixel.ts';
 import { trunkBone } from '../src/elements/character/team/figure.ts';
 import { MEMBERS, TEAM_MOODS } from '../src/elements/character/team/manifest.ts';
 import { TEAM } from '../src/elements/character/team/paint.ts';
-import { stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
+import { bySentence, stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
 import { lens } from '../src/elements/character/team/space.ts';
 import { benchCamera, PERSON as BENCH_PERSON, personReach as benchReach, VIEWS_WITH_PERSON as BENCH } from '../src/elements/scene/repair-bench/logic.ts';
 import { BESIDE_PERSON, deskCamera, personReach } from '../src/elements/scene/support-desk/logic.ts';
@@ -49,6 +49,21 @@ for (const who of MEMBERS) {
     const [right, left] = [stanceOf(look, moment(12)), stanceOf(look, moment(12, { left: true }))];
     near([left.turn, left.look, left.shift, left.expression.gaze], [-right.turn, -right.look, -right.shift, -right.expression.gaze]);
     near(left.right.hand, [-right.left.hand[0], right.left.hand[1], right.left.hand[2]]);
+  });
+
+  test(`${who}: every sentence changes the hands, without a jump, and a change with no time to end is left out`, () => {
+    const takes = Math.ceil(look.motion.seconds * 30);
+    const starts = [1, 2, 3, 4].map((n) => 10 + n * (takes + 20));
+    const moods = bySentence(look, [{ at: 0, mood: 'neutral' }, { at: 10, mood: 'talking' }, { at: 400, mood: 'smile' }], [...starts, starts[3] + 2, 398], 30);
+    assert.deepEqual(moods.map(({ at }) => at), [0, 10, ...starts, 400]);
+    const hands = moods.slice(1, 6).map(({ at }) => stanceOf(look, moment(at + takes, { moods })).left.hand);
+    for (let i = 1; i < 5; i += 1) assert.ok(Math.hypot(...hands[i].map((v, j) => v - hands[i - 1][j])) > 30, `frase ${i}: a mão fica onde estava`);
+    // Slow changes only: the longest way, over the whole change, is what one frame may take.
+    const all = Array.from({ length: 460 }, (_, frame) => stanceOf(look, moment(frame, { moods })));
+    for (const side of ['left', 'right'] as const) for (let f = 1; f < all.length; f += 1) {
+      const step = Math.hypot(...all[f][side].hand.map((v, j) => v - all[f - 1][side].hand[j]));
+      assert.ok(step <= 70, `quadro ${f}: a mão anda ${step.toFixed(0)}`);
+    }
   });
 
   test(`${who}: the index touches a point in reach and shows the way to a far one, on both sides`, () => {

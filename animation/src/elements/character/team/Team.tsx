@@ -5,10 +5,10 @@ import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { StandingPlaceContext } from '../client/place.ts';
-import { beatAt, moodTimeline, mouthAt } from '../client/timeline.ts';
+import { beatAt, moodTimeline, mouthAt, sentenceStarts } from '../client/timeline.ts';
 import { linesOf, type TeamProps } from './manifest.ts';
-import { frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame, type TeamPlace } from './paint.ts';
-import type { TeamMoment } from './pose.ts';
+import { frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame, TEAM, type TeamPlace } from './paint.ts';
+import { bySentence, type TeamMoment } from './pose.ts';
 
 /** character.team v1. */
 export function Team({ props }: { props: TeamProps }) {
@@ -26,7 +26,8 @@ export function Team({ props }: { props: TeamProps }) {
     const last = words.find((word) => word.index === line.to);
     return { start: starts[i], end: lasts[i] + (last ? last.endFrame - last.startFrame : 0) };
   });
-  const moods = moodTimeline([{ at: 0, mood: props.mood }, ...(props.moods ?? []).map(({ mood }, i) => ({ at: changes[i], mood }))], spoken);
+  const states = moodTimeline([{ at: 0, mood: props.mood }, ...(props.moods ?? []).map(({ mood }, i) => ({ at: changes[i], mood }))], spoken);
+  const moods = bySentence(TEAM[props.who], states, sentenceStarts(words, lines).map((at) => at - absoluteFrame + frame), fps);
 
   const place: TeamPlace = {
     x: hosted?.feet.x ?? props.x,

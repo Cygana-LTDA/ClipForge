@@ -1,11 +1,12 @@
 import { drawn, flap, inks, laid, lit } from '../ink.ts';
 import type { ArmPose, MemberLook } from '../look.ts';
 import { ellipse } from '../space.ts';
-import { CLOTH, JAW, JAW_PLANE, WAYS, WIDE } from './kit.ts';
+import { CLOTH, JAW, JAW_PLANE, loose, pocket, WAYS, wide, WIDE } from './kit.ts';
 
 const { black, graphite, metal, gray, light: clear } = CLOTH;
 const rest: ArmPose = { elbow: [96, -190, -2], hand: [58, -150, 20], shape: 'hidden' };
 const low: ArmPose = { elbow: [-96, -188, 6], hand: [-66, -142, 36], shape: 'loose', angle: 62 };
+const ahead: ArmPose = { elbow: [-100, -194, 24], hand: [-80, -212, 104], shape: 'open', angle: -46 };
 
 export const atomx: MemberLook = {
   taller: 0,
@@ -44,8 +45,9 @@ export const atomx: MemberLook = {
     discovery: { shift: 2, tilt: -2, nod: -0.05, near: { elbow: [-106, -208, 22], hand: [-104, -274, 72], shape: 'point', angle: -72 }, far: rest },
     focused: { shift: 4, tilt: 5, nod: 0.05, near: { elbow: [-96, -190, 26], hand: [-40, -192, 102], shape: 'closed', angle: -20 }, far: { elbow: [92, -188, 24], hand: [40, -186, 96], shape: 'point', angle: -174 } },
     listening: { shift: 6, tilt: 6, nod: 0.03, turn: 6, near: low, far: rest },
-    talking: { shift: 2, tilt: 1, near: { elbow: [-100, -194, 24], hand: [-80, -212, 104], shape: 'open', angle: -46 }, far: rest },
+    talking: { shift: 2, tilt: 1, near: ahead, far: rest },
   },
+  speech: [{ near: wide(68), far: rest }, { near: loose(68), far: rest }, { near: ahead, far: rest }, { near: pocket(68), far: rest }],
   carries: { near: { elbow: [-94, -190, 24], hand: [-34, -206, 104], shape: 'closed', angle: -12, tool: 'plug' } },
   motion: { seconds: 0.8, way: WAYS.steady, sway: 0.5, phase: 1.4 },
 };

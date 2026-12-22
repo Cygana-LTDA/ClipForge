@@ -1,11 +1,12 @@
 import { drawn, flap, laid, lit } from '../ink.ts';
 import type { ArmPose, MemberLook } from '../look.ts';
 import { line } from '../../client/cast/canvas.ts';
-import { CLOTH, LONG, WAYS } from './kit.ts';
+import { CLOTH, LONG, loose, pocket, WAYS, wide } from './kit.ts';
 
 const { black, graphite, metal, gray, red, white } = CLOTH;
 const hip: ArmPose = { elbow: [86, -196, -4], hand: [52, -150, 20], shape: 'loose', angle: 140 };
 const thumb: ArmPose = { elbow: [-88, -190, 20], hand: [-70, -236, 92], shape: 'thumb', angle: -14 };
+const ahead: ArmPose = { elbow: [-92, -196, 26], hand: [-72, -218, 104], shape: 'open', angle: -52 };
 
 export const pixel: MemberLook = {
   taller: 18,
@@ -45,8 +46,9 @@ export const pixel: MemberLook = {
     discovery: { shift: 1, tilt: -3, nod: -0.05, near: { elbow: [-96, -214, 24], hand: [-92, -284, 72], shape: 'point', angle: -72 }, far: hip },
     focused: { shift: 4, tilt: 3, nod: 0.05, near: { elbow: [-88, -188, 22], hand: [-38, -188, 98], shape: 'flat', angle: -6 }, far: { elbow: [84, -188, 22], hand: [36, -186, 92], shape: 'flat', angle: -174 } },
     listening: { shift: 6, tilt: 6, nod: 0.02, turn: 6, near: { elbow: [-84, -190, 0], hand: [-54, -148, 28], shape: 'loose', angle: 42 }, far: hip },
-    talking: { shift: 2, tilt: -1, near: { elbow: [-92, -196, 26], hand: [-72, -218, 104], shape: 'open', angle: -52 }, far: hip },
+    talking: { shift: 2, tilt: -1, near: ahead, far: hip },
   },
+  speech: [{ near: wide(54), far: hip }, { near: loose(54), far: hip }, { near: ahead, far: hip }, { near: pocket(54), far: hip }],
   carries: { far: { elbow: [86, -190, 18], hand: [22, -180, 80], shape: 'flat', angle: 0, tool: 'drive' } },
   motion: { seconds: 0.4, way: WAYS.square, sway: 0.6, phase: 0.9 },
 };

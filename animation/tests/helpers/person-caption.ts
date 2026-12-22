@@ -6,11 +6,11 @@ import { brands } from '../../src/brand/index.ts';
 import { wordFrames, type ResolvedWord } from '../../src/composition/types.ts';
 import { CLIENTS, linesOf, type ClientProps } from '../../src/elements/character/client/manifest.ts';
 import { CAST, handOnFrame, scaleOf, STAGE } from '../../src/elements/character/client/paint.ts';
-import { beatAt, moodTimeline } from '../../src/elements/character/client/timeline.ts';
+import { beatAt, moodTimeline, sentenceStarts } from '../../src/elements/character/client/timeline.ts';
 import { trunkBone } from '../../src/elements/character/team/figure.ts';
 import { linesOf as teamLines, type TeamProps } from '../../src/elements/character/team/manifest.ts';
 import { scaleOf as teamScale, TEAM } from '../../src/elements/character/team/paint.ts';
-import { stanceOf } from '../../src/elements/character/team/pose.ts';
+import { bySentence, stanceOf } from '../../src/elements/character/team/pose.ts';
 import { lens, type V3 as Point } from '../../src/elements/character/team/space.ts';
 import type { Camera } from '../../src/elements/scene/perspective/camera.ts';
 import { project, type V3 } from '../../src/elements/scene/perspective/camera.ts';
@@ -140,7 +140,8 @@ export function assertTeamOffCaption(example: Example, at: At, hiddenBelow: (fra
   const { who } = team;
   const lines = teamLines(team);
   const word = (index: number) => words.find((candidate) => candidate.index === index)!;
-  const moods = moodTimeline([{ at: 0, mood: team.mood ?? ('neutral' as const) }, ...(team.moods ?? []).map(({ atWord, mood }) => ({ at: word(atWord).startFrame, mood }))], lines.map(({ from, to }) => ({ start: word(from).startFrame, end: word(to).endFrame })));
+  const states = moodTimeline([{ at: 0, mood: team.mood ?? ('neutral' as const) }, ...(team.moods ?? []).map(({ atWord, mood }) => ({ at: word(atWord).startFrame, mood }))], lines.map(({ from, to }) => ({ start: word(from).startFrame, end: word(to).endFrame })));
+  const moods = bySentence(TEAM[who], states, sentenceStarts(words, lines), 30);
   for (const pill of pills) for (let frame = pill.from; frame < Math.min(pill.until, frames); frame += 1) {
     const { camera, person } = at(frame);
     const { feet, scale } = standing(camera, person);
