@@ -23,4 +23,9 @@
     <ProjectReference Include="..\..\src\ClipForge.Core\ClipForge.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 2 threads: the suites run beside the user's programs (docs/index.html#fila-recursos). -->
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

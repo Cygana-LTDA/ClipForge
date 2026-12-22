@@ -1,0 +1,280 @@
+"""Tests for scripts/run_tests.py: one run at a time, below normal priority, a process tree that leaves
+nothing behind and a RAM ceiling. The process tests start small Python children only."""
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import textwrap
+import time
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import run_tests  # noqa: E402
+
+windows = pytest.mark.skipif(os.name != "nt", reason="Job Object do Windows")
+
+
+@pytest.fixture(autouse=True)
+def _private_lock(tmp_path_factory, monkeypatch):
+    """A test never waits behind the run that is running it, nor behind the machine's real queue."""
+    directory = tmp_path_factory.mktemp("run-tests-lock")
+    monkeypatch.setenv(run_tests.LOCK_DIR_ENV, str(directory))
+    monkeypatch.delenv(run_tests.HELD_ENV, raising=False)
+    monkeypatch.delenv(run_tests.RAM_ENV, raising=False)
+    return directory
+
+
+def alive(pid: int) -> bool:
+    return pid in run_tests.jq._parent_pids()
+
+
+def wait_for(condition, what: str, seconds: float = 30.0):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, f"esperando {what}"
+        time.sleep(0.05)
+
+
+def script(tmp_path: Path, name: str, body: str) -> Path:
+    path = tmp_path / name
+    path.write_text(textwrap.dedent(body), encoding="utf-8")
+    return path
+
+
+# a child that leaves a grandchild sleeping and records both pids
+SPAWNER = """
+    import os, subprocess, sys, time
+    grandchild = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    open(sys.argv[1], "w").write(f"{os.getpid()} {grandchild.pid}")
+    time.sleep(float(sys.argv[2]))
+"""
+
+
+def pids_from(path: Path) -> list[int]:
+    wait_for(lambda: path.exists() and len(path.read_text().split()) == 2, "os pids do filho e do neto")
+    return [int(p) for p in path.read_text().split()]
+
+
+# --------------------------------------------------------------------------- commands
+
+def test_every_suite_points_at_something_that_exists():
+    for name, steps in run_tests.SUITES.items():
+        for step in steps:
+            base = run_tests.ROOT / step.cwd
+            if step.kind == "npm":
+                assert f'"{step.target}"' in (base / "package.json").read_text(encoding="utf-8"), name
+            else:
+                assert (base / step.target.split("*", 1)[0]).exists(), f"{name}: {step.target}"
+
+
+def test_both_dotnet_projects_cap_xunit_at_two_threads():
+    for project in ("ClipForge.Core.Tests", "ClipForge.Api.Tests"):
+        folder = run_tests.ROOT / "backend" / "tests" / project
+        assert '"maxParallelThreads": 2' in (folder / "xunit.runner.json").read_text(encoding="utf-8")
+        assert 'Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest"' in \
+            (folder / f"{project}.csproj").read_text(encoding="utf-8-sig")
+
+
+def test_a_focused_path_replaces_the_default_target_from_any_starting_folder():
+    step = run_tests.SUITES["scripts"][0]
+    for written in ("test_run_tests.py", "scripts/tests/test_run_tests.py", "tests/test_run_tests.py"):
+        root_relative = written if written != "tests/test_run_tests.py" else "scripts/tests/test_run_tests.py"
+        cmd = run_tests.command_for(step, [root_relative, "-q"], "py")
+        assert cmd == ["py", "-m", "pytest", "scripts/tests/test_run_tests.py", "-q"]
+    node_id = run_tests.command_for(step, ["test_run_tests.py::test_x"], "py")
+    assert node_id[-1] == "scripts/tests/test_run_tests.py::test_x"
+
+
+def test_a_filter_keeps_the_default_target_and_option_values_are_not_paths():
+    step = run_tests.SUITES["scripts"][0]
+    assert run_tests.command_for(step, ["-k", "tests"], "py")[3:] == ["scripts/tests", "-k", "tests"]
+    ignored = run_tests.command_for(step, ["--ignore", "scripts/tests/test_run_tests.py"], "py")
+    assert ignored[3:] == ["scripts/tests", "--ignore", "scripts/tests/test_run_tests.py"]
+    dotnet = run_tests.command_for(run_tests.SUITES["core"][0], ["--filter", "Name~X"], None)
+    assert dotnet[:2] == ["dotnet", "test"] and dotnet[-2:] == ["--filter", "Name~X"]
+
+
+def test_node_options_go_before_the_files():
+    step = run_tests.SUITES["animation"][1]
+    cmd = run_tests.command_for(step, [], None)
+    assert cmd[1:] == ["--test", "tests/**/*.test.ts"]
+    focused = run_tests.command_for(step, ["animation/tests/nothing.test.ts", "--test-name-pattern=a"], None)
+    assert focused[1:3] == ["--test", "--test-name-pattern=a"]
+
+
+def test_measure_asks_each_runner_for_per_test_times(tmp_path):
+    assert any(a.startswith("--junitxml=") for a in run_tests.command_for(
+        run_tests.SUITES["scripts"][0], [], "py", tmp_path / "r.xml"))
+    assert "trx;LogFileName=r.trx" in run_tests.command_for(run_tests.SUITES["core"][0], [], None, tmp_path / "r.trx")
+
+
+def test_usage_errors_do_not_start_anything(capsys):
+    assert run_tests.main([]) == 2
+    assert run_tests.main(["nada"]) == 2
+    assert run_tests.main(["core", "api", "--", "--filter", "x"]) == 2
+    assert run_tests.main(["frontend", "--", "x"]) == 2
+    assert run_tests.main(["scripts", "--ram-mib", "-1"]) == 2
+    assert "suíte desconhecida: nada" in capsys.readouterr().out
+
+
+def test_the_ceiling_comes_from_the_option_then_the_environment(monkeypatch):
+    assert run_tests.ram_ceiling(None) == run_tests.DEFAULT_RAM_MIB
+    monkeypatch.setenv(run_tests.RAM_ENV, "2048")
+    assert run_tests.ram_ceiling(None) == 2048 and run_tests.ram_ceiling(0) == 0
+    monkeypatch.setenv(run_tests.RAM_ENV, "muito")
+    with pytest.raises(run_tests.UsageError):
+        run_tests.ram_ceiling(None)
+
+
+def test_slowest_table_and_both_report_formats(tmp_path):
+    junit = tmp_path / "r.xml"
+    junit.write_text('<testsuites><testsuite><testcase classname="m" name="slow" time="3.0"/>'
+                     '<testcase classname="m" name="fast" time="1.0"/></testsuite></testsuites>', encoding="utf-8")
+    trx = tmp_path / "r.trx"
+    trx.write_text('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Results>'
+                   '<UnitTestResult testName="C.T" duration="00:01:02.5000000"/></Results></TestRun>', encoding="utf-8")
+    assert run_tests.test_times(trx) == [("C.T", 62.5)]
+    table = run_tests.slowest_table(run_tests.test_times(junit), limit=1)
+    assert "2 teste(s), 4.0 s somados" in table and "75%" in table and "m::slow" in table and "fast" not in table
+
+
+# --------------------------------------------------------------------------- one run at a time
+
+HOLDER = """
+    import sys, time
+    sys.path.insert(0, sys.argv[1])
+    import run_tests
+    with run_tests.test_turn("holder", focused=False, poll=0.05):
+        open(sys.argv[2], "w").write("ok")
+        time.sleep(120)
+"""
+
+
+def test_a_second_run_waits_and_the_lock_of_a_dead_runner_is_released(tmp_path, capfd):
+    ready = tmp_path / "ready"
+    holder = subprocess.Popen([sys.executable, str(script(tmp_path, "holder.py", HOLDER)), str(SCRIPTS), str(ready)])
+    waiter = None
+    try:
+        wait_for(ready.exists, "o primeiro rodador")
+        waited = tmp_path / "second"
+        waiter = subprocess.Popen([sys.executable, str(tmp_path / "holder.py"), str(SCRIPTS), str(waited)])
+        time.sleep(1.5)
+        assert not waited.exists(), "dois rodadores ao mesmo tempo"
+        holder.kill()                               # dies without releasing anything
+        holder.wait()
+        wait_for(waited.exists, "o segundo rodador depois que o primeiro morreu")
+    finally:
+        for proc in (holder, waiter):
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def test_a_run_started_by_a_running_test_goes_on_inside_its_turn(monkeypatch):
+    with run_tests.test_turn("fora", focused=False) as outer:
+        monkeypatch.setenv(run_tests.HELD_ENV, outer)
+        with run_tests.test_turn("dentro", focused=False, poll=0.05) as inner:
+            assert inner == outer
+
+
+# --------------------------------------------------------------------------- the process tree
+
+@windows
+def test_the_children_run_below_normal_priority(tmp_path):
+    out = tmp_path / "priority"
+    code = script(tmp_path, "prio.py", """
+        import ctypes, sys
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.GetPriorityClass.argtypes = [ctypes.c_void_p]
+        open(sys.argv[1], "w").write(str(k.GetPriorityClass(k.GetCurrentProcess())))
+    """)
+    assert run_tests.run_process([sys.executable, str(code), str(out)], tmp_path, run_tests.child_env(),
+                                 0, run_tests.Peaks()) == 0
+    assert int(out.read_text()) == subprocess.BELOW_NORMAL_PRIORITY_CLASS
+
+
+@windows
+def test_what_a_step_leaves_behind_is_killed(tmp_path, capsys):
+    pids = tmp_path / "pids"
+    cmd = [sys.executable, str(script(tmp_path, "spawn.py", SPAWNER)), str(pids), "0"]
+    peaks = run_tests.Peaks()
+    assert run_tests.run_process(cmd, tmp_path, run_tests.child_env(), 0, peaks) == 0
+    child, grandchild = pids_from(pids)
+    wait_for(lambda: not alive(grandchild), "o neto morrer")
+    assert "deixou para trás" in capsys.readouterr().out
+    assert peaks.total_processes >= 2 and peaks.commit_mib > 0
+
+
+RUNNER = """
+    import sys
+    sys.path.insert(0, sys.argv[1])
+    import signal
+    import run_tests
+    from pathlib import Path
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)
+    try:
+        run_tests.run_process([sys.executable, sys.argv[2], sys.argv[3], "120"], Path(sys.argv[4]),
+                              run_tests.child_env(), 0, run_tests.Peaks())
+    except KeyboardInterrupt:
+        sys.exit(130)
+"""
+
+
+@windows
+@pytest.mark.parametrize("how", ["death", "ctrl-break"])
+def test_the_whole_tree_dies_with_the_runner(tmp_path, how):
+    """Ctrl+C (sent here as Ctrl+Break, the only console event one process can aim at another) and a
+    runner killed from outside both take the grandchildren with them."""
+    pids = tmp_path / "pids"
+    runner = subprocess.Popen(
+        [sys.executable, str(script(tmp_path, "runner.py", RUNNER)), str(SCRIPTS),
+         str(script(tmp_path, "spawn.py", SPAWNER)), str(pids), str(tmp_path)],
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    try:
+        child, grandchild = pids_from(pids)
+        assert alive(child) and alive(grandchild)
+        if how == "death":
+            runner.kill()
+        else:
+            runner.send_signal(signal.CTRL_BREAK_EVENT)
+        runner.wait(timeout=30)
+        wait_for(lambda: not alive(child) and not alive(grandchild), "a árvore morrer")
+    finally:
+        if runner.poll() is None:
+            runner.kill()
+
+
+@windows
+def test_the_ram_ceiling_refuses_the_allocation_and_says_so(tmp_path, capsys):
+    code = script(tmp_path, "hog.py", """
+        try:
+            data = bytearray(600 * 1024 * 1024)
+        except MemoryError:
+            raise SystemExit(3)
+    """)
+    peaks = run_tests.Peaks()
+    assert run_tests.run_process([sys.executable, str(code)], tmp_path, run_tests.child_env(), 300, peaks) == 3
+    assert "teto de RAM de 300 MiB" in capsys.readouterr().out
+    assert peaks.commit_mib <= 300
+
+
+def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatch, capfd):
+    case = script(tmp_path, "test_sample.py", """
+        import os
+        def test_env():
+            assert os.environ["PYTHONUTF8"] == "1" and os.environ["CLIPFORGE_TEST_LOCK_HELD"]
+    """)
+    monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step("pytest", str(case)),))
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    report = tmp_path / "medida"
+    assert run_tests.main(["amostra", "--measure", "--report", str(report)]) == 0
+    out = capfd.readouterr().out
+    assert "amostra: ok" in out and "teste(s)" in out
+    assert (report / "amostra.json").is_file() and (report / "amostra-0.xml").is_file()
