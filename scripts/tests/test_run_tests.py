@@ -445,3 +445,25 @@ def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, mo
     assert run_tests.missing_paths({"scene3d": ["test_document.py::test_x", "-s", "-k", "a.py"]}) == []
     assert run_tests.missing_paths({"scene3d": ["-s", "nada.py"]}) == ["nada.py"]
     assert run_tests.missing_paths({"animation-benchmarks": ["test_measure_lock.py"], "api": ["--filter", "A.ts"]}) == []
+
+
+def test_only_an_end_to_end_run_takes_the_whole_machine_and_the_wider_ceiling(monkeypatch):
+    for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+        monkeypatch.delenv(switch)
+    monkeypatch.delenv(run_tests.RAM_ENV, raising=False)
+    assert not run_tests.end_to_end({"vertical-ad": ["test_scene_mask.py"]})       # render tests, on the CPU
+    assert run_tests.renders_for_real({"vertical-ad": ["test_scene_mask.py"]})
+    assert run_tests.end_to_end({"api": ["--filter", "FullyQualifiedName~EndToEnd"]})
+    assert run_tests.ram_ceiling(None) < run_tests.ram_ceiling(None, True) == run_tests.E2E_RAM_MIB
+    assert run_tests.machine_need({"core": []}, True)["need"].whole
+    monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
+    assert run_tests.end_to_end({"scripts": []})
+
+
+def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
+    row = {"ramMiB": 900, "vramMiB": 90, "stages": {"core": {"ramMiB": 400, "vramMiB": 0},
+                                                    "scripts": {"ramMiB": 200, "vramMiB": 5}}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    assert run_tests.machine_need({"core": []}, False) == {}
+    assert run_tests.machine_need({"core": [], "scripts": []}, False) == {"declare": {"ramMiB": 400, "vramMiB": 5}}
+    assert run_tests.machine_need({"core": [], "api": []}, False) == {"declare": {"ramMiB": 900, "vramMiB": 90}}

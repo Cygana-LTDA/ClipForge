@@ -66,9 +66,10 @@ LOCK_DIR_ENV = "CLIPFORGE_TEST_LOCK_DIR"
 HELD_ENV = "CLIPFORGE_TEST_LOCK_HELD"
 PYTHON_ENV = "CLIPFORGE_TEST_PYTHON"
 RAM_ENV = "CLIPFORGE_TEST_RAM_MIB"
-# Generous on purpose: no suite has been measured yet (--measure does it). It only has to stop a
-# runaway test before the machine (15 GB) starts swapping.
-DEFAULT_RAM_MIB = 10 * 1024
+# Committed memory, measured on 22/12/2026 (artifacts/test-runs/fase-g): the heaviest suites commit under
+# 3 GiB (vertical-ad, animation). The ceiling leaves twice that and only has to stop a runaway test.
+DEFAULT_RAM_MIB = 6 * 1024
+E2E_RAM_MIB = 10 * 1024             # end-to-end runs (Blender, browsers on the GPU): not measured
 CTRL_C_GRACE_S = 5.0
 LEFTOVER_GRACE_S = 2.0
 SLOWEST = 20
@@ -268,11 +269,11 @@ def child_env(python: str | None = None) -> dict[str, str]:
     return env
 
 
-def ram_ceiling(option: int | None) -> int:
+def ram_ceiling(option: int | None, e2e: bool = False) -> int:
     if option is None:
         raw = os.environ.get(RAM_ENV, "").strip()
         if not raw:
-            return DEFAULT_RAM_MIB
+            return E2E_RAM_MIB if e2e else DEFAULT_RAM_MIB
         try:
             option = int(raw)
         except ValueError as error:
@@ -668,13 +669,14 @@ def lock_dir() -> Path:
 
 
 @contextmanager
-def machine_place(description: str, stage: str | None = None):
+def machine_place(description: str, stage: str | None = None, **need):
     """The machine scheduler's turn of the run (docs/index.html#fila-recursos). Always a long job: a
     test never passes ahead of a preview the user is waiting for. The ticket goes to the children
     (HELD_ENV), so a test that asks this same scheduler runs inside it instead of waiting for it. `stage`
-    keys the history, so the estimate is that of runs of the same suites."""
+    starts with the suite, which picks its row of `stages` in the table and keys its history; `need` is
+    machine_need's."""
     with scheduler.machine_turn(MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina",
-                                stage=stage) as turn:
+                                stage=stage, **need) as turn:
         yield turn.ticket
 
 
@@ -734,23 +736,43 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
 E2E_SWITCH = re.compile(r"CLIPFORGE_[A-Z0-9_]*E2E")        # the variables that turn end-to-end tests on
 
 
+def focused_files(plan: dict[str, list[str]], root: Path = ROOT) -> list[Path]:
+    """The pytest files named by the arguments of the plan."""
+    paths = [root / step.cwd / arg.partition("::")[0] for suite, args in plan.items() for step in SUITES[suite]
+             if step.kind == "pytest" for arg in focus(step, args, root)[0]]
+    return [p for p in paths if p.suffix == ".py" and p.is_file()]
+
+
+def dotnet_args(plan: dict[str, list[str]]) -> list[str]:
+    return [arg for suite, args in plan.items() if any(s.kind == "dotnet" for s in SUITES[suite]) for arg in args]
+
+
+def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
+    """Whether the run starts Blender, the GPU or a browser chain for real: an end-to-end switch on, an e2e
+    file or an end-to-end filter. Such a run takes the whole machine and the wider RAM ceiling."""
+    return any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()) \
+        or any("e2e" in p.name for p in focused_files(plan, root)) \
+        or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
+
+
 def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
-    """Whether a focused run will hold the machine for minutes (end-to-end switch on, a render or e2e file,
-    an end-to-end filter). It then queues as long, so the short runs pass ahead of it."""
-    if any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()):
-        return True
-    for suite, args in plan.items():
-        for step in SUITES[suite]:
-            if step.kind == "dotnet":
-                if any(word in arg for arg in args for word in ("E2E", "EndToEnd", "Category=Render")):
-                    return True
-            elif step.kind == "pytest":
-                for arg in focus(step, args, root)[0]:
-                    path = root / step.cwd / arg.partition("::")[0]
-                    if path.suffix == ".py" and path.is_file() and (
-                            "e2e" in path.name or "pytest.mark.render" in path.read_text(encoding="utf-8", errors="replace")):
-                        return True
-    return False
+    """Whether a focused run will take minutes (end to end, a file or filter of render tests). It then
+    queues as long, so the short runs pass ahead of it."""
+    return end_to_end(plan, root) \
+        or any("Category=Render" in arg for arg in dotnet_args(plan)) \
+        or any("pytest.mark.render" in p.read_text(encoding="utf-8", errors="replace") for p in focused_files(plan, root))
+
+
+def machine_need(plan: dict[str, list[str]], e2e: bool) -> dict:
+    """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it. Several
+    run one after the other: the largest peaks among them. End to end: the whole machine, GPU included."""
+    if e2e:
+        return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
+    if len(plan) == 1:
+        return {}
+    row = scheduler.load_table()[MACHINE_KIND]
+    rows = [{**row, **(row.get("stages") or {}).get(suite, {})} for suite in plan]
+    return {"declare": {key: max(r[key] for r in rows) for key in scheduler.DECLARE_KEYS}}
 
 
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool) -> None:
@@ -847,7 +869,8 @@ def main(argv: list[str] | None = None) -> int:
             if lost := missing_paths(plan):
                 raise UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
                                  "da pasta de testes dela)")
-        ram_mib = ram_ceiling(options.ram_mib)
+        e2e = end_to_end(plan)
+        ram_mib = ram_ceiling(options.ram_mib, e2e)
         kinds = {step.kind for s in plan for step in SUITES[s]}
         python = find_python() if "pytest" in kinds else None
         if python is None:
@@ -869,13 +892,14 @@ def main(argv: list[str] | None = None) -> int:
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     what = "--changed: " if options.changed else "--full: " if options.full else ""
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
-    stage = "--full" if options.full else "--changed" if options.changed else \
-        "+".join(plan) + (":focada" if args else "")          # one word: the scheduler's history key
+    # the first word is the suite (its row in the table); the whole label keys the history
+    mode = "focada" if args else "completa" if options.full else "rapida" if options.changed else ""
+    stage = f"{next(iter(plan)) if len(plan) == 1 else '+'.join(plan)} {mode}".strip()
     failed, results, deselected = 0, {}, 0
     try:
         short = (bool(args) or options.changed) and not renders_for_real(plan)
         with test_turn(description, focused=short) as ticket, \
-                machine_place(description, stage) as place:
+                machine_place(description, stage, **machine_need(plan, e2e)) as place:
             env = {**child_env(python_for_env), HELD_ENV: ticket, scheduler.HELD_ENV: place}
             with tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                 counter = Path(scratch) / "deselected"

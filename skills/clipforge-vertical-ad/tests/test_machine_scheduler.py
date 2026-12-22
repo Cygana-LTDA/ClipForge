@@ -205,7 +205,10 @@ def test_a_job_that_declares_more_ram_than_fits_waits_and_says_why(dirs, monkeyp
 
     def b_reason():
         for side in queue.glob("*.job.json"):
-            info = json.loads(side.read_text(encoding="utf-8"))
+            try:
+                info = json.loads(side.read_text(encoding="utf-8"))
+            except PermissionError:             # Windows: the sidecar is being replaced at this instant
+                continue
             if info.get("description") == "B" and info.get("waitReason"):
                 return info["waitReason"]
         return None

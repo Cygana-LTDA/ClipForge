@@ -163,23 +163,19 @@ public sealed class MachineSchedulerFixtureTests
     {
         var table = SchedulerSandbox.RealTable();
         var two = MachineProfile.SafeDefault with { CpuSlots = 2 };
-        // Since 18/12/2026 the rows of the API and of the render scripts are measured: a missing peak would put them
-        // back to the whole machine (rule 6). Only the rows declared below may wait for a measurement.
-        string[] unmeasured = ["test-suite"];
+        // Without its RAM or VRAM peak a row is the whole machine (rule 6): every row is measured.
         using (var versioned = System.Text.Json.JsonDocument.Parse(File.ReadAllText(table.Source!)))
         {
             foreach (var row in versioned.RootElement.GetProperty("jobs").EnumerateObject())
             {
                 Assert.False(row.Value.TryGetProperty("todo", out _), row.Name);
-                if (unmeasured.Contains(row.Name))
-                {
-                    Assert.Equal(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("ramMiB").ValueKind);
-                    continue;
-                }
                 Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("ramMiB").ValueKind);
                 Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("vramMiB").ValueKind);
             }
         }
+        // A test run takes one CPU slot and declares its suite's peaks (the first word of the stage).
+        Assert.True(table.ResolveNeed("test-suite", two, "core focada") is { CpuSlots: 1, Gpu: false, RamMiB: 455, WholeMachine: false });
+        Assert.True(table.ResolveNeed("test-suite", two, "--full") is { CpuSlots: 1, RamMiB: 2258, VramMiB: 418 });
         // Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026): one
         // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
         // whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
@@ -204,11 +200,9 @@ public sealed class MachineSchedulerFixtureTests
         Assert.True(voice is { CpuSlots: 1, Gpu: true, VramMiB: 9452, WholeMachine: false, Render: false });
         Assert.Equal(5, table.JobThreads("animation-render", two, 12));
         Assert.Equal(6, table.JobThreads("narration-kokoro", two, 12));
-        // Declared without a measured RAM peak: the whole machine until someone measures them.
+        // The RVM cut on the CPU (18/12/2026).
         Assert.True(table.ResolveNeed("matte", two) is
             { CpuSlots: 1, Gpu: false, RamMiB: 2711, VramMiB: 33, CpuPercent: 89, WholeMachine: false, Render: true });
-        foreach (var kind in unmeasured)
-            Assert.True(table.ResolveNeed(kind, two) is { CpuSlots: 2, Gpu: true, WholeMachine: true, Render: true }, kind);
         // The copy published next to the API is the versioned file (csproj Content link).
         var published = JobResourceTable.DefaultPath();
         Assert.Equal(Path.Combine(AppContext.BaseDirectory, "scheduling", "job-resources.json"), published);

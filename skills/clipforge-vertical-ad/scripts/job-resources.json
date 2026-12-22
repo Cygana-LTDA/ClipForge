@@ -134,16 +134,30 @@
       "source": "medido no desktop em 18/12/2026 com o RVM MobileNetV3 (frente anuncio-midia): 278 quadros em 60 s, 2.711 MiB de RAM, 33 MiB de VRAM, 89% de CPU em média (pico 100%). É o recorte v1; o v2 (quadro repetido reaproveitado) não foi medido"
     },
     "test-suite": {
-      "description": "Suítes e testes focados do scripts/run_tests.py (pytest, dotnet, node e npm, com o que os testes iniciam)",
-      "cpuSlots": "all",
+      "description": "Suítes e testes focados do scripts/run_tests.py (pytest, dotnet, node e npm, com o que os testes iniciam); a etapa é a suíte",
+      "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": null,
-      "vramMiB": null,
-      "cpuPercent": null,
+      "ramMiB": 2258,
+      "vramMiB": 418,
+      "cpuPercent": 50,
       "threads": null,
       "render": true,
       "estimate": null,
-      "source": "sem medição (fase G de docs/melhorias-skills-contexto.md): sem pico conta como máquina inteira. Medir com scheduler.py --measure -- python scripts/run_tests.py --measure <suíte>, com a máquina parada"
+      "stages": {
+        "scripts": {"cpuPercent": 9, "ramMiB": 153, "vramMiB": 0},
+        "vertical-ad": {"cpuPercent": 22, "ramMiB": 2258, "vramMiB": 418},
+        "scene3d": {"cpuPercent": 19, "ramMiB": 1358, "vramMiB": 0},
+        "worker": {"cpuPercent": 10, "ramMiB": 135, "vramMiB": 0},
+        "animation-composer": {"cpuPercent": 4, "ramMiB": 96, "vramMiB": 0},
+        "motion-composer": {"cpuPercent": 12, "ramMiB": 201, "vramMiB": 0},
+        "animation-benchmarks": {"cpuPercent": 7, "ramMiB": 91, "vramMiB": 0},
+        "core": {"cpuPercent": 17, "ramMiB": 455, "vramMiB": 0},
+        "api": {"cpuPercent": 16, "ramMiB": 1613, "vramMiB": 181},
+        "animation": {"cpuPercent": 50, "ramMiB": 1596, "vramMiB": 0},
+        "animation-render": {"cpuPercent": 23, "ramMiB": 393, "vramMiB": 0},
+        "frontend": {"cpuPercent": 18, "ramMiB": 599, "vramMiB": 0}
+      },
+      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. Uma execução focada declara a suíte inteira. Várias suítes numa rodada declaram os maiores picos entre elas, e uma execução de ponta a ponta (E2E) a máquina inteira"
     }
   }
 }

@@ -134,13 +134,16 @@ def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     # Since 18/12/2026 no row waits for a measurement: a `todo` would put the row back to the whole machine
     # (rule 6, still covered by the `unmeasured` row of the profiles.json fixture).
     assert [kind for kind, row in table.items() if row.get("todo")] == []
-    # Only these may wait for a measurement; without the RAM peak each one is the whole machine.
-    unmeasured = ["test-suite"]
-    assert sorted(kind for kind, row in table.items()
-                  if row.get("ramMiB") is None or row.get("vramMiB") is None) == unmeasured
-    for kind in unmeasured:
-        need = scheduler.resolve_need(kind, two, table)
-        assert need.whole and need.render and need.cpu_slots == 2, kind
+    # Without its RAM or VRAM peak a row is the whole machine: every row is measured (the suites since 22/12/2026).
+    assert [kind for kind, row in table.items() if row.get("ramMiB") is None or row.get("vramMiB") is None] == []
+    # A test run takes one CPU slot and declares its suite's peaks, so a small suite fits beside a render; the row
+    # is the worst suite, for a run whose stage names none.
+    row = table["test-suite"]
+    for key in ("ramMiB", "vramMiB", "cpuPercent"):
+        assert row[key] == max(s[key] for s in row["stages"].values()), key
+    core = scheduler.resolve_need("test-suite", two, table, stage="core focada")
+    assert (core.cpu_slots, core.gpu, core.ram_mib, core.whole) == (1, False, row["stages"]["core"]["ramMiB"], False)
+    assert scheduler.resolve_need("test-suite", two, table, stage="--full").ram_mib == row["ramMiB"]
     # Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026):
     # one CPU slot each, no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
     # whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
