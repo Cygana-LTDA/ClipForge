@@ -9,6 +9,7 @@ import { MEMBERS, TEAM_MOODS } from '../src/elements/character/team/manifest.ts'
 import { TEAM } from '../src/elements/character/team/paint.ts';
 import { bySentence, stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
 import { lens } from '../src/elements/character/team/space.ts';
+import { beside as besideRack, PERSON as ROOM_PERSON, personReach as roomReach, VIEWS as ROOM } from '../src/elements/scene/network-room/logic.ts';
 import { benchCamera, PERSON as BENCH_PERSON, personReach as benchReach, VIEWS_WITH_PERSON as BENCH } from '../src/elements/scene/repair-bench/logic.ts';
 import { BESIDE_PERSON, deskCamera, personReach } from '../src/elements/scene/support-desk/logic.ts';
 import { packageRoot } from './helpers/fixtures.ts';
@@ -109,4 +110,10 @@ test('Shiva Labs: the caption is off the hand and the body', () => {
   const bench = example('scene.repair-bench', 'repair-bench');
   const cues = { name: bench.cue('nameAtWord'), seat: bench.cue('seatAtWord'), screw: bench.cue('screwAtWord'), plug: bench.cue('plugAtWord'), spin: bench.cue('spinAtWord') };
   assertTeamOffCaption(bench, (frame) => ({ camera: benchCamera(BENCH.low, BENCH.top, frame, bench.frames), person: { layer: 'p', ...BENCH_PERSON, reach: benchReach(frame, cues) } }));
+});
+
+test('AtomX: the caption is off the hand and the body', () => {
+  const room = example('scene.network-room', 'network-room');
+  const cues = { plug: room.cue('plugAtWord'), link: room.cue('linkAtWord'), signal: room.cue('signalAtWord'), done: room.cue('doneAtWord'), tag: room.cue('tagAtWord') };
+  assertTeamOffCaption(room, (frame) => ({ camera: deskCamera(besideRack(ROOM.side), besideRack(ROOM.outlet), frame, room.frames), person: { layer: 'p', ...ROOM_PERSON, reach: roomReach(frame, cues) } }));
 });

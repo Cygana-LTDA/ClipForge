@@ -1,0 +1,82 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "atomx",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000021",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000021",
+      "transcriptContentHash": "ea270e0ada6b7f8c644ec5364059f5ace15483195ffeb55474a5423d3c99af50"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e00",
+      "name": "Sala técnica com o personagem da AtomX",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 267
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e01",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 0,
+          "props": {"surface": "gray", "pattern": "none"}
+        },
+        {
+          "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e02",
+          "element": {"id": "character.team", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 1,
+          "props": {
+            "who": "atomx",
+            "mood": "neutral",
+            "rim": "#DDDDDD",
+            "faces": "left",
+            "lines": [{"fromWord": 0, "toWord": 5}, {"fromWord": 6, "toWord": 18}, {"fromWord": 19, "toWord": 23}],
+            "moods": [{"atWord": 23, "mood": "smile"}]
+          }
+        },
+        {
+          "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e03",
+          "element": {"id": "scene.network-room", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 2,
+          "props": {"plugAtWord": 8, "linkAtWord": 10, "signalAtWord": 14, "doneAtWord": 18, "tagAtWord": 23, "person": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e02"}
+        },
+        {
+          "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e04",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 267,
+          "z": 3,
+          "props": {"text": "Mudou o [[layout?]]", "size": 124}
+        },
+        {
+          "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e05",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 200,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "problem", "x": 330, "y": 1100, "size": 46}
+        },
+        {
+          "id": "9e3d5bb3-4c1a-4e27-8b60-2f7a8c9d1e06",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 200,
+          "endFrame": 267,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "x": 330, "y": 1100, "size": 46}
+        }
+      ]
+    }
+  ]
+}

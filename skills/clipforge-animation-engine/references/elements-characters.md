@@ -69,8 +69,8 @@ da CPU (`willReadFrequently`), para o quadro se repetir. Tudo depende só da pos
 
 `character.team` é o personagem principal de cada marca do grupo, no mesmo lugar de cena que um cliente (`person`). São
 desenhos, e quem fala por eles é a marca. Exemplos: `team-demo.json` (os cinco, dos dois lados) e
-`support-desk-team-demo.json` (o da Pixel na mesa) e
-`repair-bench-team-demo.json` (o da Shiva Labs na bancada).
+os da marca na cena dela:
+`support-desk-team-demo.json` (Pixel), `repair-bench-team-demo.json` (Shiva Labs) e `network-room-team-demo.json` (AtomX).
 
 | `who` | Marca | Movimento | `rim` na superfície da marca |
 |---|---|---|---|
