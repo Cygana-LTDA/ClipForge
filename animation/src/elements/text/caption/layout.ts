@@ -80,6 +80,19 @@ export const BRAND_CAPTION_TWO_LINES_MAX = 48;
 /** The lint warns below 32 px. */
 export const BRAND_CAPTION_MIN = 32;
 
+/** The window of `window`: as wide as the brand caption and ending where AD_FREE_AREA ends, always with room for two lines. */
+export const WINDOW_CAPTION = { width: BRAND_CAPTION.width, height: 208, y: AD_FREE_AREA.bottom - 104, bar: 52, padding: 32, size: 56, lineHeight: 1.2 } as const;
+
+/** Lines and size of the words in the window: up to two lines, smaller only when they do not fit. */
+export function windowCaptionLines(face: TypeFace, words: readonly string[], maxSize: number): { size: number; lines: PlacedLine[] } {
+  const room = WINDOW_CAPTION.width - 2 * WINDOW_CAPTION.padding;
+  const tall = (WINDOW_CAPTION.height - WINDOW_CAPTION.bar - WINDOW_CAPTION.padding / 2) / WINDOW_CAPTION.lineHeight;
+  for (let size = Math.min(maxSize, Math.floor(tall)); ; size -= 1) {
+    const lines = placeWords(face, words, size, room);
+    if (size <= BRAND_CAPTION_MIN || (lines.length * size <= tall && lines.every((line) => line.width <= room))) return { size, lines };
+  }
+}
+
 /** Lines and size of a brand caption, from the measured advances of the title face: one line while it stays readable, then two. */
 export function brandCaptionLines(face: TypeFace, words: readonly string[], maxSize: number, pill: boolean): { size: number; lines: PlacedLine[] } {
   const width = (size: number) => BRAND_CAPTION.width - (pill ? 2 * BRAND_CAPTION.padding.x * size : 0);

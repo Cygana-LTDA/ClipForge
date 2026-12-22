@@ -6,6 +6,7 @@ import { activeChunk, captionChunks, chunkRules, type CaptionMode } from './chun
 import { CaptionView } from './CaptionView.tsx';
 import { KEYWORD_DEFAULT_COLOR } from './layout.ts';
 import { BrandCaption } from './BrandCaption.tsx';
+import { WindowCaption } from './WindowCaption.tsx';
 import type { CaptionFieldProps, CaptionProps, CaptionPropsV2 } from './manifest.ts';
 
 const CAPTION_MARK: TextMark = { prop: '/mode', place: '/y', role: 'caption' };
@@ -48,6 +49,7 @@ export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; pro
 /** text.caption v2. */
 export function CaptionV2({ props }: { props: CaptionPropsV2 }) {
   if (props.mode === 'phrase') return <BrandCaption props={props} words={4} />;
+  if (props.mode === 'window') return <WindowCaption props={props} />;
   if (props.mode === 'pill' && props.tone) return <BrandCaption props={props} words={3} tone={props.tone} />;
   return <ContainerCaption mode={props.mode} props={props} mark={CAPTION_MARK} />;
 }

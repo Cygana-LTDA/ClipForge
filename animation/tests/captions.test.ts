@@ -22,7 +22,7 @@ import {
   wordAnchor,
   wordsInWindow,
 } from '../src/elements/text/caption/chunks.ts';
-import { BRAND_CAPTION, brandCaptionLines, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize } from '../src/elements/text/caption/layout.ts';
+import { BRAND_CAPTION, brandCaptionLines, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize, WINDOW_CAPTION, windowCaptionLines } from '../src/elements/text/caption/layout.ts';
 import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y } from '../src/lint/math.ts';
 import { SELECTION_HANDLE, selectionGeometry, selectionReveal } from '../src/elements/text/selection-box/geometry.ts';
 import { chipEntrance, chipText, chipTranslateX } from '../src/elements/label/chip/chip.ts';
@@ -202,6 +202,21 @@ describe('brand caption (text.caption v2)', () => {
           // The line box holds the descender (line height 1.2, half of the rest above and half below).
           assert.ok(y - h / 2 >= AD_FREE_AREA.top && y + h / 2 <= AD_FREE_AREA.bottom, `${at}: ${y + h / 2}`);
         }
+      }
+    }
+  });
+
+  test('window: the words stay inside a window that never changes size, in the free area of an ad', () => {
+    const { width, height, y, bar, padding, lineHeight } = WINDOW_CAPTION;
+    assert.ok(BRAND_CAPTION.x - width / 2 >= AD_FREE_AREA.left && BRAND_CAPTION.x + width / 2 <= AD_FREE_AREA.right);
+    assert.ok(y - height / 2 >= AD_FREE_AREA.top && y + height / 2 <= AD_FREE_AREA.bottom);
+    for (const face of FACES) {
+      for (const words of blocks) {
+        const { size, lines } = windowCaptionLines(face, words, WINDOW_CAPTION.size);
+        const at = `${face.family} ${words.join(' ')}`;
+        assert.ok(size >= 32 && lines.length * size * lineHeight <= height - bar - padding / 2, `${at}: ${lines.length} linhas a ${size} px`);
+        assert.ok(lines.every((line) => line.width <= width - 2 * padding), at);
+        assert.equal(lines.flatMap((line) => line.words).length, words.length);
       }
     }
   });

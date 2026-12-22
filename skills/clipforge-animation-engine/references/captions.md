@@ -38,23 +38,27 @@ narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
 | `pill` | 2–5 palavras bold brancas; a palavra-chave ganha um pill (`accent`) com pop quando é dita | até 5 | y 1220 |
 | `minimal` | 1–2 palavras finas (300), minúsculas, sem caixa e sem sombra; palavra-chave amarela | até 2 | y 1250 |
 
-### Só na v2: `phrase` e a pílula por fase
+### Só na v2: `phrase`, `window` e a pílula por fase
 
 | Uso | Visual | Palavras por troca |
 |---|---|---|
 | `mode: "phrase"` | texto na cor `color`, sem caixa e sem destaque | até 4 |
 | `mode: "pill"` com `tone: "problem"` ou `"solution"` | o bloco inteiro na pílula da fase | até 3 |
+| `mode: "window"` | texto dentro de uma janela de desktop, com as `keywords` na cor de destaque do card | até 5 |
 
-Os dois usam a fonte e o peso de título da marca, até 64 px; o bloco que não cabe em uma linha de 44 px
+`phrase` e a pílula usam a fonte e o peso de título da marca, até 64 px; o bloco que não cabe em uma linha de 44 px
 vai para duas. A posição é a da **régua de anúncio** (x 120 a 780, centro em x 450 e y 1180), que fica livre
 em Reels, Meta Ads, TikTok e Shorts ao mesmo tempo. Os outros modos usam a régua orgânica do lint. `x`
-(centro, só nestes dois) e `y` ajustam; `x: 540` centra no quadro e só serve ao orgânico. As duas réguas:
+(centro, só nestes três) e `y` ajustam; `x: 540` centra no quadro e só serve ao orgânico. As duas réguas:
 `docs/index.html#animacao-legendas`.
 As cores da pílula vêm da superfície da cena (`caption` em `animation/src/brand/`), então `color`,
 `keywordColor` e `keywords` não valem com `tone`. O lint mede o texto contra a pílula; que a pílula se
 separe do fundo é conferido nos kits por teste. Os modos da v1 desenham igual na v2.
 
-`window` ainda não existe.
+A janela (`window`) tem sempre 660 × 208 px, centro em y 1144, e entra uma vez, com a primeira palavra: depois só as
+palavras mudam. Numa pausa ficam as últimas, para ela não aparecer vazia, e ela sai com a última. O texto
+vai a 56 px, em até duas linhas. `keywordColor` troca a cor das palavras-chave.
+Exemplo: `animation/examples/caption-window-demo.json`.
 
 **Posição.** As referências virais põem `punch`, `pill` e `minimal` em 69–78%
 da altura (y 1325–1500). O lint avisa legenda abaixo de y 1460

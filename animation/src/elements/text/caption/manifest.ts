@@ -71,27 +71,27 @@ export const captionEntry = defineEntry({
   },
 });
 
-export const CAPTION_MODES_V2 = [...CAPTION_MODES, 'phrase'] as const;
+export const CAPTION_MODES_V2 = [...CAPTION_MODES, 'phrase', 'window'] as const;
 export type CaptionTone = keyof BrandSurface['caption'];
 export const CAPTION_TONES: readonly CaptionTone[] = ['problem', 'solution'];
 
 /**
  * `text.caption` v2: v1 plus the brand captions, which take type and colors from the kit and from the
- * surface of the scene: `phrase`, and `tone`, which puts the whole block of `pill` in the pill of the
+ * surface of the scene: `phrase`, `window`, and `tone`, which puts the whole block of `pill` in the pill of the
  * phase. The v1 modes draw the same pixels as in v1.
  */
 export const captionEntryV2 = defineEntry({
   ...captionEntry,
   version: 2,
-  description: 'Legenda sincronizada às palavras da transcrição da narração: os modos da v1, a frase sem caixa da marca e a pílula por fase da história.',
+  description: 'Legenda sincronizada às palavras da transcrição da narração: os modos da v1, a frase sem caixa da marca, a janela e a pílula por fase da história.',
   props: {
     mode: { type: 'enum', required: false, default: 'pill', values: [...CAPTION_MODES_V2], label: 'Modo' },
     tone: { type: 'enum', required: false, values: [...CAPTION_TONES], label: 'Fase da história', description: 'Só no modo pill: o bloco inteiro fica na pílula do problema ou da solução, com as cores da superfície da cena. Com ela, color, keywordColor e keywords não valem.' },
     ...CAPTION_FIELDS,
-    maxWords: { ...CAPTION_FIELDS.maxWords, description: 'Máximo de palavras por bloco; sem valor, o padrão do modo (punch 1, progressive 4, pill 5, pill com fase 3, minimal 2, phrase 4).' },
-    y: { ...CAPTION_FIELDS.y, description: 'Centro do bloco da legenda em px; sem valor, o padrão do modo (progressive 370, punch e pill 1220, minimal 1250, phrase e pill com fase 1180).' },
-    x: { type: 'integer', required: false, min: 330, max: 750, label: 'Centro horizontal', description: 'Só em phrase e na pílula com fase, que ocupam 660 px. Sem valor, 450: a faixa livre também em anúncio (x 120 a 780). 540 centra no quadro e serve só ao orgânico.' },
-    size: { ...CAPTION_FIELDS.size, description: 'Sem valor, o padrão do modo. Em punch, phrase e na pílula com fase é o máximo: diminui até caber.' },
+    maxWords: { ...CAPTION_FIELDS.maxWords, description: 'Máximo de palavras por bloco; sem valor, o padrão do modo (punch 1, progressive 4, pill 5, pill com fase 3, minimal 2, phrase 4, window 5).' },
+    y: { ...CAPTION_FIELDS.y, description: 'Centro do bloco da legenda em px; sem valor, o padrão do modo (progressive 370, punch e pill 1220, minimal 1250, phrase e pill com fase 1180, window 1144).' },
+    x: { type: 'integer', required: false, min: 330, max: 750, label: 'Centro horizontal', description: 'Só em phrase, window e na pílula com fase, que ocupam 660 px. Sem valor, 450: a faixa livre também em anúncio (x 120 a 780). 540 centra no quadro e serve só ao orgânico.' },
+    size: { ...CAPTION_FIELDS.size, description: 'Sem valor, o padrão do modo. Em punch, phrase, window e na pílula com fase é o máximo: diminui até caber.' },
   },
 });
 

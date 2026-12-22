@@ -1,0 +1,65 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "cygana",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "63c558ae-def0-47ef-bd39-7efd9b80b567",
+      "name": "Janela no escuro",
+      "kind": "layers",
+      "timing": {"wordStart": 0, "wordEnd": 9},
+      "layers": [
+        {
+          "id": "d9296de5-2881-4e8e-9e00-a3c9ce83578b",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 101,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "c6c678a7-76a5-4c66-8b0d-970558ef58b7",
+          "element": {"id": "text.caption", "version": 2},
+          "startFrame": 0,
+          "endFrame": 101,
+          "z": 1,
+          "props": {"mode": "window", "keywords": [2, 3]}
+        }
+      ]
+    },
+    {
+      "id": "6b4fa112-723a-4c0e-a9e9-38a194057758",
+      "name": "Janela no claro",
+      "kind": "layers",
+      "timing": {"wordStart": 10, "wordEnd": 18},
+      "layers": [
+        {
+          "id": "960cda21-994e-4544-9c7e-ff4663c83cdd",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 149,
+          "z": 0,
+          "props": {"surface": "light"}
+        },
+        {
+          "id": "d8414167-0318-4406-91bb-415dc59a0f13",
+          "element": {"id": "text.caption", "version": 2},
+          "startFrame": 0,
+          "endFrame": 149,
+          "z": 1,
+          "props": {"mode": "window", "keywords": [13]}
+        }
+      ]
+    }
+  ]
+}
