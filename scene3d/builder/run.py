@@ -219,7 +219,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
             at = tuple(float(v) for v in p["at"])
         if "procedural" in p:
             kind = p["procedural"]
-            mesh = equipment.generate(kind, equipment.prop_key(seed, room.id, pid), _equipment_context(p, by_id, seed, room.id))
+            mesh = equipment.generate(kind, equipment.prop_key(seed, draw, pid), _equipment_context(p, by_id, seed, draw))
             chain = tuple(q for q in _ancestry(pid, by_id) if q in targets)
             own = {}
             if "screen" in p and profile["engine"] != "workbench":     # the Workbench draws no texture
