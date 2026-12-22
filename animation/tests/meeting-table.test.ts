@@ -10,9 +10,11 @@ import { hinged, leaf, onPlane, stone } from '../src/elements/scene/perspective/
 import { standing } from '../src/elements/scene/perspective/person.ts';
 import { slab } from '../src/elements/scene/perspective/solid.ts';
 import { ARMS, HALF, leafPlane } from '../src/elements/scene/objects/meeting.ts';
-import { beside, leafDegrees, meetingBodies, PERSON, VIEWS, type MeetingCues } from '../src/elements/scene/meeting-table/logic.ts';
+import { beside, LAYOUTS, leafDegrees, meetingBodies, PERSON, personReach, VIEWS, type Layout, type MeetingCues } from '../src/elements/scene/meeting-table/logic.ts';
 import { MEETING_VIEWS } from '../src/elements/scene/meeting-table/manifest.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
+import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
 
 const near = (a: readonly number[], b: readonly number[], by = 1e-6) => a.forEach((value, i) => assert.ok(Math.abs(value - b[i]) <= by, `[${a}] != [${b}]`));
 const box = (points: readonly V3[]) => [0, 1, 2].flatMap((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))]);
@@ -59,7 +61,7 @@ test('a solid of a table goes to a room at its size, place and height, and sees 
 const CUES: MeetingCues = { open: [3, 30, 52, 73], gather: 103, case: 123, owner: 160, start: 203, end: 221 };
 const FRAMES = 264;
 const LABEL = { text: 'caso aberto', done: 'caso resolvido', size: 47 };
-const bodiesAt = (frame: number, camera: Camera = VIEWS.wide, cues = CUES) => meetingBodies(lotus, camera, { frame, cues, label: LABEL, accent: lotus.colors.accent });
+const bodiesAt = (frame: number, camera: Camera = VIEWS.wide, cues = CUES, layout: Layout = LAYOUTS.alone) => meetingBodies(lotus, camera, { frame, cues, label: LABEL, accent: lotus.colors.accent, layout });
 const things = (bodies: readonly Body[]) => bodies.filter(({ id }) => id !== 'mesa' && !id.startsWith('aba'));
 const moves = MEETING_VIEWS.flatMap((from) => MEETING_VIEWS.map((to) => [from, to] as const));
 
@@ -136,23 +138,52 @@ test('table: the objects at rest are whole on the frame and off the title, and t
   }
 });
 
-test('table: with the camera of a character its place on the floor is free, on the frame and beside the caption', () => {
-  const wide = PERSON.height * 0.28;
+const demo = captioned('meeting-table-person-demo', 'meeting-table');
+const cameraWith = (from: keyof typeof VIEWS, to: keyof typeof VIEWS, frame: number) => beside(slowCamera(VIEWS[from], VIEWS[to], frame, FRAMES));
+
+test('table: with a character the table is whole between the title and its head, and its feet are free on the floor', () => {
   for (const [from, to] of moves) {
     for (let frame = 0; frame < FRAMES; frame += 12) {
-      const camera = beside(slowCamera(VIEWS[from], VIEWS[to], frame, FRAMES));
+      const camera = cameraWith(from, to, frame);
       const where = `${from} → ${to}, quadro ${frame}`;
       const { feet, scale } = standing(camera, { layer: 'p', ...PERSON });
-      const top = feet.y - PERSON.height * scale;
-      assert.ok(feet.x - wide * scale >= 20 && feet.x + wide * scale <= 500 && feet.y <= 1800, `${where}: pés em (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
-      // The waist is at the height of the caption (y 1400) or a little below, and the head hides nothing of an object but the cable.
-      assert.ok(top >= 1190 && top + PERSON.height * scale * 0.55 >= 1400, `${where}: topo em ${top.toFixed(0)}`);
+      const head = feet.y - PERSON.room * scale;
+      assert.ok(feet.x >= 150 && feet.x <= 400 && feet.y <= 1780, `${where}: pés em (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
+      const bodies = bodiesAt(frame, camera, CUES, LAYOUTS.person);
+      const seen = bodies.map((body) => sizeOnFrame(camera, body));
+      // Leaves and folder are never under the figure. An ear may pass a little of its place.
+      assert.ok(Math.max(...seen.map(({ bottom }) => bottom)) <= head + 12, `${where}: a mesa passa da cabeça`);
+      const resting = seen.filter((_, i) => frame >= CUES.owner || !['peça'].includes(bodies[i].id));
+      assert.ok(frame < CUES.owner || Math.min(...resting.map(({ top }) => top)) >= TITLE_BOTTOM, `${where}: um objeto sobe até o título`);
+      // The caption is at the belly: below the shoulders and above the belt.
+      assert.ok(head < 1400 - 0.3 * PERSON.room * scale && feet.y - 0.4 * PERSON.room * scale > 1400, `${where}: cintura longe da legenda`);
+      assert.ok(scaleAt(camera, [0, 100, 20]) * LABEL.size * LAYOUTS.person.scale >= 40);
     }
   }
   for (let frame = 0; frame < FRAMES; frame += 1) {
-    for (const body of bodiesAt(frame)) {
+    const camera = cameraWith('left', 'right', frame);
+    const all = bodiesAt(frame, camera, CUES, LAYOUTS.person);
+    bodyOrder(all, camera);
+    for (const body of all) assert.ok(sizeOnFrame(camera, body).bottom < 1355, `quadro ${frame}: ${body.id} passa por baixo da legenda`);
+    for (const body of all) {
       const [left, , , front] = box(pointsOf(body));
-      assert.ok(front < PERSON.y - 60 || left > PERSON.x + wide, `quadro ${frame}: ${body.id} no lugar do personagem`);
+      assert.ok(front < PERSON.y - 60 || left > PERSON.x + 160, `quadro ${frame}: ${body.id} no lugar do personagem`);
     }
   }
+});
+
+test('table: the hand goes to the folder and to the list on their words, one at a time, and never jumps', () => {
+  const amount = (frame: number, cues = CUES) => personReach(frame, cues).amount;
+  assert.deepEqual([0, CUES.case, CUES.case + 10, CUES.owner + 10, CUES.start, CUES.end, FRAMES].map((frame) => Math.round(amount(frame))), [0, 0, 1, 0, 1, 1, 0]);
+  for (const cues of [CUES, { ...CUES, start: CUES.case + 6, end: CUES.case + 8 }]) {
+    for (let frame = 1; frame < FRAMES; frame += 1) {
+      const [a, b] = [personReach(frame - 1, cues), personReach(frame, cues)];
+      assert.ok(Math.abs(a.amount - b.amount) < 0.3, `quadro ${frame}`);
+      if (a.at.join() !== b.at.join()) assert.ok(a.amount < 0.2 && b.amount === 0, `troca de alvo no quadro ${frame}, com a mão em ${a.amount.toFixed(2)}`);
+    }
+  }
+});
+
+test('table: the caption is free and off the hand, with any of the eight clients', () => {
+  for (const who of CLIENTS) assertHandOffCaption(demo, (frame) => ({ camera: cameraWith('left', 'right', frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } }), who);
 });

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.37.0 (2026-12-22, personagem na mesa da Lotus).** `scene.meeting-table` v2: um cliente da turma no chão, na frente da mesa, com a legenda ao lado; a mão vai à pasta e acompanha os itens (`references/elements-perspective.md`).
+
 - **0.36.1 (2026-12-22, sala da AtomX rearrumada para o personagem).** Em `scene.network-room` com `person`, o personagem fica à direita do rack, a bobina sai, o cabo sobe de trás do rack e a legenda vai para a parede, sem nada por baixo (`references/elements-perspective.md`). O exemplo passa ao `pen-sketch`. Em `scene.reception-counter`, passos no mesmo quadro não fazem mais um balão atravessar outro. Sem personagem, a sala não muda.
 
 - **0.36.0 (2026-12-22, personagens principais).** `character.team`: o personagem principal de cada marca, com seis estados e a fala, no mesmo lugar de cena que um cliente (`references/elements-characters.md`). A figura gira de verdade, então vira para os dois lados sem espelhar. Exemplos: `animation/examples/team-demo.json` e `animation/examples/support-desk-team-demo.json`.

@@ -55,6 +55,23 @@ export const meetingTableEntry = defineEntry({
   },
 });
 
+/**
+ * `scene.meeting-table` v2: v1 with a character standing on the floor (`person`), in front of the left corner of the
+ * table. Its hand goes to the folder and to the list. Without a person it draws the same pixels as v1.
+ */
+export const meetingTableEntryV2 = defineEntry({
+  ...meetingTableEntry,
+  version: 2,
+  props: {
+    ...meetingTableEntry.props,
+    person: { type: 'layerRef', required: false, label: 'Personagem', description: 'Id da camada do personagem (character.client), na mesma cena. A mesa decide o lugar, o tamanho e a sombra.' },
+  },
+});
+
+export interface MeetingTablePropsV2 extends MeetingTableProps {
+  person?: string;
+}
+
 export interface MeetingTableProps {
   label: string;
   doneLabel: string;

@@ -1,0 +1,126 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000015",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000015",
+      "transcriptContentHash": "ecc58ce6f16e30eff4cc47348d38de3894325ecb5593f7e00fd4d4145e4d7d79"
+    }
+  },
+  "scenes": [
+    {
+      "id": "20e24fac-82c1-5117-9a85-7da089ebfc63",
+      "name": "Mesa de encontro com personagem",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 264
+      },
+      "layers": [
+        {
+          "id": "19d8643c-b0a1-5ca5-88e8-84d90ce1584b",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 0,
+          "props": {
+            "surface": "folds",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "ffae139c-a790-530c-bea7-0cb166d80718",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 1,
+          "props": {
+            "who": "armadillo",
+            "mood": "worried",
+            "lines": [
+              {
+                "fromWord": 0,
+                "toWord": 4
+              }
+            ],
+            "moods": [
+              {
+                "atWord": 5,
+                "mood": "listening"
+              },
+              {
+                "atWord": 11,
+                "mood": "relieved"
+              }
+            ]
+          }
+        },
+        {
+          "id": "d0673047-adfd-57f5-afb4-b88ab6303534",
+          "element": {
+            "id": "scene.meeting-table",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 2,
+          "props": {
+            "person": "ffae139c-a790-530c-bea7-0cb166d80718",
+            "openAtWords": [
+              0,
+              1,
+              2,
+              4
+            ],
+            "gatherAtWord": 5,
+            "caseAtWord": 8,
+            "ownerAtWord": 11,
+            "startAtWord": 14,
+            "endAtWord": 16
+          }
+        },
+        {
+          "id": "ebb999c7-1bb2-5772-90e1-206ee4ec25d4",
+          "element": {
+            "id": "text.scene-title",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 3,
+          "props": {
+            "text": "Toda a sua T.I., [[um caso só]]",
+            "size": 94
+          }
+        },
+        {
+          "id": "b0459d7c-2734-5119-86c9-142c229486af",
+          "element": {
+            "id": "text.caption",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 264,
+          "z": 4,
+          "props": {
+            "mode": "pill",
+            "tone": "solution",
+            "x": 661,
+            "y": 1400,
+            "size": 46
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -6,15 +6,15 @@ import { fitSize } from '../../text/shared/glyphs.ts';
 import { FOLDER } from '../objects/meeting.ts';
 import { RoomStage } from '../perspective/RoomStage.tsx';
 import { deskCamera as slowCamera } from '../support-desk/logic.ts';
-import { LIGHT, meetingBodies, meetingFloor, VIEWS } from './logic.ts';
-import type { MeetingTableProps } from './manifest.ts';
+import { beside, LAYOUTS, LIGHT, meetingBodies, meetingFloor, PERSON, personReach, VIEWS } from './logic.ts';
+import type { MeetingTablePropsV2 } from './manifest.ts';
 
 function useCue(at: number, word: number | undefined): number {
   return useCues(1, word === undefined ? undefined : [word], 0, at)[0];
 }
 
-/** scene.meeting-table v1. */
-export function MeetingTable({ props }: { props: MeetingTableProps }) {
+/** scene.meeting-table v1 and v2: v1 has no `person`. */
+export function MeetingTable({ props }: { props: MeetingTablePropsV2 }) {
   const { frame, durationInFrames } = useFrameInfo();
   const brand = useBrand();
   const { ground } = useSurface();
@@ -31,6 +31,19 @@ export function MeetingTable({ props }: { props: MeetingTableProps }) {
   };
   // One size for both names: the letters do not jump when it changes.
   const label = { text: props.label, done: props.doneLabel, size: Math.min(...[props.label, props.doneLabel].map((text) => fitSize(face, text, FOLDER.label.w, 54))) };
-  const camera = slowCamera(VIEWS[props.cameraFrom], VIEWS[props.cameraTo], frame, durationInFrames);
-  return <RoomStage camera={camera} places={meetingFloor(ground)} bodies={meetingBodies(brand, camera, { frame, cues, label, accent })} light={LIGHT} background={ground} />;
+  const seen = slowCamera(VIEWS[props.cameraFrom], VIEWS[props.cameraTo], frame, durationInFrames);
+  const camera = props.person ? beside(seen) : seen;
+  const places = meetingFloor(ground);
+  return (
+    <RoomStage
+      camera={camera}
+      places={places}
+      bodies={meetingBodies(brand, camera, { frame, cues, label, accent, layout: props.person ? LAYOUTS.person : LAYOUTS.alone })}
+      light={LIGHT}
+      background={ground}
+      people={props.person ? [{ layer: props.person, ...PERSON, reach: personReach(frame, cues), light: LIGHT, shadow: places[0].shadow }] : []}
+    />
+  );
 }
+
+MeetingTable.hosts = (props: MeetingTablePropsV2) => (props.person ? [props.person] : []);

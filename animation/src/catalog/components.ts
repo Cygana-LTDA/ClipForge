@@ -167,7 +167,7 @@ import { repairBenchEntry, repairBenchEntryV2 } from '../elements/scene/repair-b
 import { RepairBench } from '../elements/scene/repair-bench/RepairBench.tsx';
 import { lightStudioEntry } from '../elements/scene/light-studio/manifest.ts';
 import { LightStudio } from '../elements/scene/light-studio/LightStudio.tsx';
-import { meetingTableEntry } from '../elements/scene/meeting-table/manifest.ts';
+import { meetingTableEntry, meetingTableEntryV2 } from '../elements/scene/meeting-table/manifest.ts';
 import { MeetingTable } from '../elements/scene/meeting-table/MeetingTable.tsx';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
@@ -290,6 +290,7 @@ export const components: ComponentRegistry = {
     [repairBenchEntryV2, RepairBench],
     [lightStudioEntry, LightStudio],
     [meetingTableEntry, MeetingTable],
+    [meetingTableEntryV2, MeetingTable],
     [particlesEntry, Particles],
     [supportDeskEntry, SupportDesk],
     [supportDeskEntryV2, SupportDesk],

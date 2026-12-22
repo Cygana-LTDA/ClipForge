@@ -122,11 +122,11 @@ const tick = (x: number, y: number, s: number): Mark => line([[x - s * 0.45, y +
 
 /**
  * The folder of the case, lying. `out` (0 to 1) of its page is out, with one line for each arm; `done` of them are ticked.
- * `middle` is the middle of the folder; `over`, what throws a shadow on its cover.
+ * `middle` is the middle of the folder; `over`, what throws a shadow on its cover. `scale` makes all of it bigger.
  */
-export function folder(middle: V3, turn: number, out: number, done: number, label: { text: string; size: number; prop: string }, accent: string, light: Light, over: readonly Body[]): Body {
+export function folder(middle: V3, turn: number, out: number, done: number, label: { text: string; size: number; prop: string }, accent: string, light: Light, over: readonly Body[], scale = 1): Body {
   const { w, d, tab, cover } = FOLDER;
-  const plane = moved(lying(middle), { x: 0, y: 0 }, 0, turn);
+  const plane = sized(moved(lying(middle), { x: 0, y: 0 }, 0, turn), scale);
   const at = moved(plane, { x: -w / 2, y: -d / 2 });
   const back = pts([[0, 0], [18, -tab], [160, -tab], [184, 0], [w, 0], [w, d], [0, d]]);
   const convex = [pts([[0, 0], [w, 0], [w, d], [0, d]]), pts([[0, 0], [18, -tab], [160, -tab], [184, 0]])];
@@ -139,6 +139,10 @@ export function folder(middle: V3, turn: number, out: number, done: number, labe
   const top = LAYERS.back + LAYERS.sheet;
   const lid = pts([[0, d - cover], [w, d - cover], [w, d], [0, d]]);
   const face = moved(at, { x: 0, y: 0 }, FOLDER_TOP);
+  // A shadow is measured in px of the world, on the same face at its own size.
+  const real = moved(moved(lying(middle), { x: 0, y: 0 }, 0, turn), { x: (-w / 2) * scale, y: (-d / 2) * scale }, FOLDER_TOP * scale);
+  const by = (points: readonly Pt[], k: number) => points.map(({ x, y }) => ({ x: x * k, y: y * k }));
+  const shade = shadowMarks(real, by(lid, scale), over, light, '#A8A8A8').map((mark) => (mark.kind === 'area' ? { ...mark, points: by(mark.points, 1 / scale) } : mark));
   return join(
     'pasta',
     prism(at, back, LAYERS.back, CARD, { convex }),
@@ -150,7 +154,7 @@ export function folder(middle: V3, turn: number, out: number, done: number, labe
       { kind: 'text', text: label.text, x: FOLDER.label.x, y: d - cover + 54 + label.size * 0.35, size: label.size, color: INK, prop: label.prop },
       rect(FOLDER.label.x, d - 88, 180, 12, '#8E8E8E', 5),
       rect(FOLDER.label.x, d - 60, 126, 12, '#8E8E8E', 5),
-      ...shadowMarks(face, lid, over, light, '#A8A8A8'),
+      ...shade,
     ] }] },
   );
 }

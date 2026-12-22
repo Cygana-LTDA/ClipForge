@@ -118,7 +118,7 @@ e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente
 Mesa em losango vista do alto, fechada por quatro abas. Cada aba se abre na sua palavra, na cor do braço, e o objeto dele chega
 da borda: notebook (Pixel), switch com cabo (AtomX), telas (Cygana) e cooler que gira (Shiva Labs). Eles se juntam, a pasta do
 caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a folha mostra quatro itens marcados. Exemplo:
-`animation/examples/meeting-table-demo.json`.
+`animation/examples/meeting-table-demo.json`; com personagem, `animation/examples/meeting-table-person-demo.json`.
 
 | Prop | O que faz |
 |---|---|
@@ -128,13 +128,14 @@ caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a fo
 | `openAtWords` | As quatro palavras em que as abas se abrem, na ordem Pixel, AtomX, Cygana e Shiva Labs. |
 | `gatherAt`, `caseAt`, `ownerAt`, `startAt`, `endAt` | Quadro de cada passo, nesta ordem. |
 | `gatherAtWord`, `caseAtWord`, `ownerAtWord`, `startAtWord`, `endAtWord` | O mesmo passo, na palavra da narração. |
+| `person` (v2) | Camada `character.client` da mesma cena, no chão, à esquerda e na frente da mesa. A mão vai à pasta e acompanha os itens. |
 
 - Ponha por baixo um `texture.brand-ground` com `surface: folds` e `pattern: none`: a legenda cruza várias cores e ganha
   contorno branco.
 - Dê 18 quadros ou mais entre uma aba e outra, e entre `case` e `owner`. Os quatro itens são marcados de `start` a `end`.
 - O IRISAC não tem aba: citado, entra pelo nome.
-- O lugar do personagem é `PERSON`, em `meeting-table/logic.ts`, no chão, à esquerda e na frente da mesa, com a câmera
-  `beside` e a legenda à direita dele em y 1400. A v1 ainda não o recebe.
+- Com `person`, a mesa sobe e a legenda vai em `x` 661, `y` 1400, `size` 46. Os oito clientes cabem sem cobrir as abas; em
+  chão preto, o tamanduá pede `rim`.
 
 ## Montar outra cena
 

@@ -31,6 +31,7 @@
 //   repair-bench-person examples/repair-bench-person-demo.json (a client on the bench: its place, shadow and hand)
 //   light-studio   examples/light-studio-demo.json (the light studio in perspective, with a synthetic narration)
 //   meeting-table  examples/meeting-table-demo.json (the meeting table in perspective, with a synthetic narration)
+//   meeting-table-person  examples/meeting-table-person-demo.json (the same table with a client in front of it)
 //   particles      examples/particles-demo.json (dust from a point, cleared)
 //   support-desk   examples/support-desk-demo.json (the support desk in perspective, with a synthetic narration)
 //   network-room   examples/network-room-demo.json (the server room in perspective, with a synthetic narration)
@@ -136,6 +137,7 @@ const SUITES: Record<string, Suite> = {
   'repair-bench-person': { frames: [0, 25, 34, 48, 62, 110, 159, 168, 180, 205, 240, 254], hashes: 'repair-bench-person.hashes.json', doc: 'repair-bench-person-demo.json' },
   'light-studio': { frames: [0, 20, 36, 48, 60, 70, 79, 83, 88, 100, 108, 111, 120, 146, 149, 155, 172, 206, 226, 230, 260], hashes: 'light-studio.hashes.json', doc: 'light-studio-demo.json' },
   'meeting-table': { frames: [0, 5, 9, 26, 34, 48, 58, 76, 82, 106, 118, 123, 150, 156, 160, 172, 204, 212, 221, 263], hashes: 'meeting-table.hashes.json', doc: 'meeting-table-demo.json' },
+  'meeting-table-person': { frames: [0, 20, 45, 80, 132, 170, 212, 250], hashes: 'meeting-table-person.hashes.json', doc: 'meeting-table-person-demo.json' },
   'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
   'support-desk': { frames: [0, 6, 12, 58, 62, 107, 112, 124, 126, 147, 168, 169, 200, 261], hashes: 'support-desk.hashes.json', doc: 'support-desk-demo.json' },
   'network-room': { frames: [0, 8, 24, 45, 66, 72, 109, 120, 143, 160, 175, 176, 226, 231, 266], hashes: 'network-room.hashes.json', doc: 'network-room-demo.json' },
