@@ -21,7 +21,7 @@ export const CAST: Record<ClientName, { look: Look<any>; size: number; tall: num
   gecko: { look: gecko, size: 0.86, tall: 330 },
   'pen-sketch': { look: penSketch, size: 1, tall: 376 },
   'pixel-person': { look: pixelPerson, size: 0.98, tall: 303 },
-  armadillo: { look: armadillo, size: 0.86, tall: 334 },
+  armadillo: { look: armadillo, size: 0.86, tall: 300 },
   multimeter: { look: multimeter, size: 0.94, tall: 289 },
   fuzzy: { look: fuzzy, size: 0.86, tall: 300 },
   anteater: { look: anteater, size: 1, tall: 330 },

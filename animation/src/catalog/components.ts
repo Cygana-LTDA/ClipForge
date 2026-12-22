@@ -173,7 +173,7 @@ import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
 import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
 import { SupportDesk, SupportDeskV3 } from '../elements/scene/support-desk/SupportDesk.tsx';
-import { clientEntry } from '../elements/character/client/manifest.ts';
+import { clientEntry, clientEntryV2 } from '../elements/character/client/manifest.ts';
 import { eyeEntry } from '../elements/character/eye/manifest.ts';
 import { Eye } from '../elements/character/eye/Eye.tsx';
 import { Client } from '../elements/character/client/Client.tsx';
@@ -299,6 +299,7 @@ export const components: ComponentRegistry = {
     [supportDeskEntryV2, SupportDesk],
     [supportDeskEntryV3, SupportDeskV3],
     [clientEntry, Client],
+    [clientEntryV2, Client],
     [teamEntry, Team],
     [eyeEntry, Eye],
     [networkRoomEntry, NetworkRoom],

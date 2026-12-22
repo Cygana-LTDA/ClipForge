@@ -39,13 +39,14 @@
           "id": "ffae139c-a790-530c-bea7-0cb166d80718",
           "element": {
             "id": "character.client",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 264,
           "z": 1,
           "props": {
             "who": "armadillo",
+            "rim": "fg",
             "mood": "worried",
             "lines": [
               {

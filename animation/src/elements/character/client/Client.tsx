@@ -9,7 +9,7 @@ import { frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame } from './
 import { StandingPlaceContext } from './place.ts';
 import { beatAt, moodTimeline, mouthAt } from './timeline.ts';
 
-/** character.client v1. */
+/** character.client v1 and v2: the versions differ only in who they offer. */
 export function Client({ props }: { props: ClientProps }) {
   const { frame, absoluteFrame, fps } = useFrameInfo();
   const words = useNarrationWords();

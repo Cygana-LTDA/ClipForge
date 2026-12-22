@@ -1,6 +1,10 @@
 /**
  * Armadillo of modelling clay: a real volume (a distance field walked by a fragment shader), finger marks that change on
  * every pose, twelve poses a second. It rolls into a ball when it gets worried.
+ *
+ * Grey skin, a round graphite shell on the back, small round ears and a thin snout, on purpose: the first drawing
+ * (`character.client` v1, orange, with a shell cap and tall ears) looked like Fuleco, the mascot of the 2014 World Cup,
+ * and the user had it replaced. Keep away from those three.
  */
 import { blinks, clamp, lerp } from './canvas.ts';
 import { look } from './look.ts';
@@ -35,9 +39,9 @@ vec2 mapa(vec3 p){
  vec3 q=BL(p);vec3 rb=mix(vec3(.55,.76,.50)*vec3(1./sqrt(uEsq),uEsq,1./sqrt(uEsq)),vec3(.72),uBola);
  float co=el(q-vec3(0.,0.,.06*vb),rb);
  // Shell with bands.
- float casc=el(q+vec3(0.,0.,.07*vb),rb*mix(vec3(1.13,1.07,1.14),vec3(1.1),uBola));
+ float casc=el(q+vec3(0.,-.12*vb,.22*vb),rb*mix(vec3(1.52,1.34,1.6),vec3(1.1),uBola));
  float fa=q.y*9.+q.z*2.2*vb;casc-=.045*sqrt(abs(sin(fa)));
- float corte=dot(q,normalize(vec3(0.,.12,1.)))-mix(.20,1.5,uBola);
+ float corte=dot(q,normalize(vec3(0.,.12,1.)))-mix(-.30,1.5,uBola);
  casc=max(casc,corte-.02);casc=max(casc,-(co-.0)+.0-.2);
  vec2 t=vec2(co,2.);t=S(t,vec2(casc,1.),.05);
  // Belt.
@@ -50,16 +54,16 @@ vec2 mapa(vec3 p){
  for(int i=0;i<2;i++){vec3 f=i==0?uPd:uPe;f=mix(f,uC,uBola*.8);vec3 a=hp+vec3(i==0?.24:-.24,0.,.05);
   float l=cap(p,a,f+vec3(0.,.16,0.),.2,.17);l=sm(l,el(p-f-vec3(.05,.1,.09),vec3(.19,.115,.25)),.1);t=S(t,vec2(l,2.),.08);
   for(int j=0;j<3;j++)t=U(t,vec2(el(p-f-vec3(.05+float(j-1)*.11,.055,.32),vec3(.048,.045,.07)),5.));}
- // Head.
+ // Head. The snout is longer than the ball is wide: it shortens on the way in.
  vec3 h=HL(p);float ce=el(h,vec3(.47,.41,.43));ce=sm(ce,el(h-vec3(0.,-.2,.2),vec3(.33,.21,.31)),.12);
- ce=sm(ce,cap(h,vec3(0.,.0,.3),vec3(0.,-.05,.88),.19,.095),.12);
+ ce=sm(ce,cap(h,vec3(0.,.0,.3),vec3(0.,-.10,1.12-.4*uBola),.20,.075),.12);
  float bo=boca(h.xy);if(h.z>.2)ce+=.05*smoothstep(.02,-.02,bo);
- float cp=max(el(h-vec3(0.,.03,-.05),vec3(.51,.45,.46)),-(dot(h,normalize(vec3(0.,.75,-.62)))-.13));cp-=.014*abs(sin(h.x*13.))*abs(sin(h.z*13.));
+ float cp=max(el(h-vec3(0.,.03,-.05),vec3(.30,.30,.30)),-(dot(h,normalize(vec3(0.,.75,-.62)))-.13));cp-=.014*abs(sin(h.x*13.))*abs(sin(h.z*13.));
  vec2 c=S(vec2(ce,2.),vec2(cp,1.),.04);
- for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 e=h-vec3(s*.30,.42,-.1);e.xy=R(s*.3)*e.xy;float o=el(e-vec3(0.,.2,0.),vec3(.145,.3,.075));o=max(o,-el(e-vec3(0.,.2,.085),vec3(.095,.22,.06)));c=S(c,vec2(o,1.),.06);
+ for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 e=h-vec3(s*.44,.24,-.12);e.xy=R(s*.9)*e.xy;float o=el(e-vec3(0.,.1,0.),vec3(.13,.16,.07));o=max(o,-el(e-vec3(0.,.1,.08),vec3(.08,.10,.05)));c=S(c,vec2(o,1.),.06);
   vec3 y=h-vec3(s*.2,.115,.345);c=U(c,vec2(length(y)-(uEx>.5&&uEx<1.5?.13:.125),4.));
   vec3 w=h-vec3(s*.21,uEx>.5&&uEx<1.5?.30:(uEx<.5&&s>0.?.31:.265),.40);float an=uEx<.5?-.12:uEx<1.5?-.15*s:uEx<2.5?-.05*s:-.2*s;w.xy=R(an)*w.xy;c=U(c,vec2(cap(w,vec3(-.09,0.,-.0),vec3(.09,0.,-.0),.032,.032),6.));}
- c=U(c,vec2(el(h-vec3(0.,-.03,.965),vec3(.11,.085,.075)),6.));
+ c=U(c,vec2(el(h-vec3(0.,-.09,1.19-.4*uBola),vec3(.08,.065,.06)),6.));
  c.x*=(1.-uBola*.55);
  t=S(t,c,.03);
  // Arms.
@@ -89,13 +93,13 @@ void main(){
   // Finger marks: other ones on every pose.
   vec3 g=vec3(no(p*9.+uSem*3.1),no(p*9.+40.+uSem*3.1),no(p*9.+80.+uSem*3.1))-.5;vec3 g2=vec3(no(p*34.+uSem),no(p*34.+9.),no(p*34.+21.))-.5;
   float am=m==4.?.0:1.;n=normalize(n+(g*.34+g2*.13)*am);
-  vec3 a=lin(vec3(.90,.72,.58));
-  if(m<1.5){vec3 q=BL(p);a=lin(vec3(.70,.42,.27));a=mix(a,a*.62,smoothstep(.35,.0,abs(sin(q.y*9.+q.z*2.2*(1.-uBola))))*step(p.y,uH.y-.38+uBola*3.));}
+  vec3 a=lin(vec3(.86,.74,.72));
+  if(m<1.5){vec3 q=BL(p);a=lin(vec3(.33,.31,.34));a=mix(a,a*2.6,smoothstep(.35,.0,abs(sin(q.y*9.+q.z*2.2*(1.-uBola))))*step(p.y,uH.y-.38+uBola*3.));}
   else if(m<2.5){vec3 hh=HL(p);if(hh.z>.2&&length(hh)<.95){float b=boca(hh.xy);if(b<0.&&hh.z<.62&&hh.z>.28){a=(uEx>.5&&uEx<1.5)||uEx>2.5?mix(lin(vec3(.18,.03,.05)),lin(vec3(.82,.25,.30)),smoothstep(-.235-.13*uAb,-.27-.16*uAb,hh.y)):lin(vec3(.25,.10,.08));if(uEx>2.5&&hh.y>-.265)a=vec3(.9);}
     a=mix(a,lin(vec3(.93,.58,.5)),.5*smoothstep(.13,.04,length((hh-vec3(.33,-.08,.3))*vec3(1.,1.3,1.))));}}
   else if(m<3.5)a=uG>.5?vec3(.05):lin(vec3(.745,.086,.133));
   else if(m<4.5){vec3 hh=HL(p);float s=sign(hh.x);vec3 y=normalize(hh-vec3(s*.2,.115,.345));bool fe=uEx>2.5||uPi>.5;
-    if(fe){a=lin(vec3(.90,.72,.58));float ar=abs(length(y.xy-vec2(.08,-.62))-.86);if(uEx<2.5)ar=abs(length(y.xy-vec2(.08,.7))-.8);if(ar<.17&&y.z>.0&&abs(y.x-.08)<.72)a=vec3(.01);}
+    if(fe){a=lin(vec3(.86,.74,.72));float ar=abs(length(y.xy-vec2(.08,-.62))-.86);if(uEx<2.5)ar=abs(length(y.xy-vec2(.08,.7))-.8);if(ar<.17&&y.z>.0&&abs(y.x-.08)<.72)a=vec3(.01);}
     else{a=vec3(.93);vec3 ol=normalize(uEx<.5?vec3(.22,-.05,1.):uEx<1.5?vec3(.05,.02,1.):uEx<2.5?vec3(.26,.04,1.):vec3(0.,0.,1.));float c=dot(y,ol);float li=uEx>.5&&uEx<1.5?.83:.80;if(c>li)a=vec3(.008);if(dot(y,normalize(ol+vec3(-.28,.34,0.)))>.978)a=vec3(1.);}}
   else if(m<5.5)a=lin(vec3(.95,.92,.86));
   else if(m<6.5)a=lin(vec3(.10,.08,.08));

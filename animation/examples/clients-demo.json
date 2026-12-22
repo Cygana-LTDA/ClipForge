@@ -83,7 +83,7 @@
         },
         {
           "id": "18e1eab7-ae12-4c1d-8b00-d530dc740d2e",
-          "element": {"id": "character.client", "version": 1},
+          "element": {"id": "character.client", "version": 2},
           "startFrame": 0,
           "endFrame": 262,
           "z": 4,
