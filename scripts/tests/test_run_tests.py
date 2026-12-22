@@ -416,3 +416,22 @@ def test_a_measured_run_does_not_wait_for_the_test_queue(tmp_path, monkeypatch):
     with run_tests.jq.fifo_turn(run_tests.lock_dir() / "queue", "outra execução", label="run_tests"):
         with run_tests.test_turn("medida", focused=True, poll=0.01) as ticket:
             assert ticket == ""
+
+
+def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatch):
+    for name in list(os.environ):
+        if run_tests.E2E_SWITCH.fullmatch(name):
+            monkeypatch.delenv(name)
+    tests = tmp_path / "scene3d" / "tests"
+    tests.mkdir(parents=True)
+    (tests / "test_e2e_room.py").write_text("def test_x(): pass\n", encoding="utf-8")
+    (tests / "test_plate.py").write_text("@pytest.mark.render\ndef test_x(): pass\n", encoding="utf-8")
+    (tests / "test_plan.py").write_text("def test_x(): pass\n", encoding="utf-8")
+    long_run = lambda suite, *args: run_tests.renders_for_real({suite: list(args)}, tmp_path)
+    assert not long_run("scene3d", "test_plan.py", "-k", "x")
+    assert long_run("scene3d", "test_plan.py", "scene3d/tests/test_e2e_room.py::test_x")
+    assert long_run("scene3d", "tests/test_plate.py")
+    assert long_run("api", "--filter", "FullyQualifiedName~AnimationLintEndToEnd")
+    assert not long_run("api", "--filter", "Category!=Render&FullyQualifiedName~Scheduler")
+    monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
+    assert long_run("scene3d", "test_plan.py")

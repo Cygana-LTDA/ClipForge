@@ -10,10 +10,12 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py --list                   suites and what each one runs
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
+                                                       (every suite in a row: measure_suites.py)
 
 What it guarantees (the agents used to make the computer unusable by testing together):
 - one run at a time on the machine: a FIFO queue with an OS lock, shared by every worktree; the lock
-  of a runner that dies is released by the system. Focused runs go before whole-suite runs that wait;
+  of a runner that dies is released by the system. Focused runs go before whole-suite runs that wait,
+  except those that render for real (end-to-end switch on, e2e or render file): they queue as long;
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
   fight for RAM; the test queue comes first, the machine second;
 - priority below normal for the whole process tree;
@@ -711,6 +713,28 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     return code
 
 
+E2E_SWITCH = re.compile(r"CLIPFORGE_[A-Z0-9_]*E2E")        # the variables that turn end-to-end tests on
+
+
+def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
+    """Whether a focused run will hold the machine for minutes (end-to-end switch on, a render or e2e file,
+    an end-to-end filter). It then queues as long, so the short runs pass ahead of it."""
+    if any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()):
+        return True
+    for suite, args in plan.items():
+        for step in SUITES[suite]:
+            if step.kind == "dotnet":
+                if any(word in arg for arg in args for word in ("E2E", "EndToEnd", "Category=Render")):
+                    return True
+            elif step.kind == "pytest":
+                for arg in focus(step, args, root)[0]:
+                    path = root / step.cwd / arg.partition("::")[0]
+                    if path.suffix == ".py" and path.is_file() and (
+                            "e2e" in path.name or "pytest.mark.render" in path.read_text(encoding="utf-8", errors="replace")):
+                        return True
+    return False
+
+
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
     failed = [s for s, code in results.items() if code]
@@ -826,7 +850,8 @@ def main(argv: list[str] | None = None) -> int:
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
     failed, results, deselected = 0, {}, 0
     try:
-        with test_turn(description, focused=bool(args) or options.changed) as ticket, \
+        short = (bool(args) or options.changed) and not renders_for_real(plan)
+        with test_turn(description, focused=short) as ticket, \
                 machine_place(description) as place:
             env = {**child_env(python_for_env), HELD_ENV: ticket, scheduler.HELD_ENV: place}
             with tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:

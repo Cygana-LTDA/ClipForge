@@ -14,7 +14,9 @@ import media_cache
 from test_layer_matte import FPS, _bar_matte
 from test_layers import _doc, _solid
 
-needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
+# Real FFmpeg over a rendered room: more than 10 s for the file (pytest.ini, the `render` rule).
+_skip = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
+needs_ffmpeg = lambda f: pytest.mark.render(_skip(f))
 
 
 def person(h=640, w=360, sole=600, feet=((140, 170), (195, 225)), lift=(0, 0)):
