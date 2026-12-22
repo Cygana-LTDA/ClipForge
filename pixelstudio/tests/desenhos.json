@@ -1,0 +1,285 @@
+{
+ "sala_aprovada": {
+  "lotus": "4e5536e10530d5be",
+  "pixel": "f357b50f9d653a1a",
+  "atomx": "56299570295e7285",
+  "shiva": "fcec6444dd624526",
+  "irisac": "4b5e49860f2f7e5a"
+ },
+ "sala_no_video": {
+  "lotus": "783d97cf23d71a8c",
+  "pixel": "369677685fa8ffb1",
+  "atomx": "278637bbb1b40dc0",
+  "shiva": "69ed4b2cfca34d20",
+  "irisac": "690fd261c86f954b"
+ },
+ "corpo": {
+  "lotus": [
+   "bdeaf0f3d7dc56f9",
+   "f23f90307b61f705",
+   "bceae87faa1a1df7",
+   "bd0701c898e9ac1e",
+   "adfa6b1412949162",
+   "d183937075024085"
+  ],
+  "pixel": [
+   "7e9a69baf6ed0eaa",
+   "60059b4e2960fb3b",
+   "e984e806650dda39",
+   "1eee636d98737e51",
+   "18133556007da334",
+   "df36e26a74f8582a"
+  ],
+  "atomx": [
+   "07dc28888e264fc7",
+   "1d5711b27e58edcd",
+   "22569e06cec08f36",
+   "ba2fe85cc05c0b0e",
+   "93f04fbbe9ed7225",
+   "1437c66c17aafff0"
+  ],
+  "shiva": [
+   "2f3dc32f6688ed72",
+   "2f6fb1fb0adcf39d",
+   "e0c60e109d282b0b",
+   "4dc81ead890cb199",
+   "488ecaa8e4394da3",
+   "7f817c0be39dcd15"
+  ],
+  "irisac": [
+   "55ac764d68c522ed",
+   "a9abd9049e935d9f",
+   "6898f64d76e3aa2c",
+   "dd203570ec0412da",
+   "32858e38d52e7a3e",
+   "644da533f4ccf79f"
+  ],
+  "lotus_b": [
+   "4d1df0c29b386ca3",
+   "348b30d0ae99ff7a",
+   "2e4ae3ba4028caad",
+   "167e03f256714460",
+   "a25bc0e5507aa60d",
+   "63ea4e1d095393d2"
+  ],
+  "padeira": [
+   "046f8b14751120c7",
+   "d90eba019c8ba0f4",
+   "21b8fd6de0ffcd46",
+   "bd40eb2ac2e0097a",
+   "3b1220b7ee37cab6",
+   "1bd8e73dccb30b0d"
+  ],
+  "fornecedor": [
+   "3f093ea11b88b0b6",
+   "d8f828f2833e76ac",
+   "1b4b213cfe8a7993",
+   "1b8cc33bb8d027b4",
+   "1e30a14b579add27",
+   "c2eb231789dbf8c2"
+  ],
+  "zelador": [
+   "842c811396f0397f",
+   "981d10758fd897f4",
+   "9893a5b637b94f0e",
+   "fc3728ff27f5b005",
+   "a53c9922d873fa63",
+   "e5228281fb282432"
+  ],
+  "dona_gato": [
+   "0b8233818e7ef658",
+   "7b0b1c7788f71b84",
+   "f8881fc92e1370eb",
+   "2c1e1812eff3b561",
+   "4aadeb5dc765b52f",
+   "6f5469d45216c032"
+  ],
+  "estoquista_a": [
+   "61ae9886e8ff1b94",
+   "a0743d85aca422c4",
+   "c25fb1d70a13e224",
+   "6c6d41d1096028b6",
+   "325b4de3120a9cd3",
+   "0d3c2d66fbe35624"
+  ],
+  "estoquista_b": [
+   "678fc4847d140aca",
+   "91adc11eb5ee4e7f",
+   "ecbe15a592a0d447",
+   "373f0018c1f4bf2f",
+   "a60a3ed13cf396dc",
+   "25fd5a8e72fb0bd4"
+  ],
+  "mae": [
+   "b0de67a504d4999a",
+   "9fbc7f992fcc9b88",
+   "921ad82c5a216ee9",
+   "e7ca1f27f5133771",
+   "6072def9c80fdb5a",
+   "106e22101215313e"
+  ],
+  "crianca": [
+   "a6ae46e71114d356",
+   "27e4bf3a71c96f9d",
+   "ab05e07111c55118",
+   "f474d032f7587440",
+   "c51d150bd6c361f8",
+   "ed08124417ada378"
+  ],
+  "florista": [
+   "06f699edb1e7e38a",
+   "7575c640e3403632",
+   "f107cb28e54dbf14",
+   "02d726b42b353702",
+   "4c700c88287fd998",
+   "82265fc7ed6c0489"
+  ],
+  "namorada": [
+   "47a2f36ceb611405",
+   "db77ab5dc33bdfc7",
+   "00ff865a04456e6e",
+   "a81088513d9d80e5",
+   "c4874140920fa6b1",
+   "6dab41940b11b45b"
+  ],
+  "encanador": [
+   "8a753031ad7517b9",
+   "2a89c6a420e6226d",
+   "83fbde28411dc8e3",
+   "1122fd4a871d8c71",
+   "54553489129e025d",
+   "33ce7bb7c15d58e0"
+  ],
+  "gato": [
+   "12631bc5e92eca5b",
+   "71fa8e83e9634b2c",
+   "7dd5e42bd377c672"
+  ]
+ },
+ "close": {
+  "atomx": [
+   "06b31377d117f481",
+   "3dc6e0712e791840",
+   "be75cdc0e9057464"
+  ],
+  "cliente_a": [
+   "d3482f5dfbc4f8d6",
+   "a47433c9def8375e",
+   "b32fdeade477d0b9"
+  ],
+  "cliente_b": [
+   "183183bcd662fbb3",
+   "ca9408c991d8c022",
+   "d26abdc278943e6d"
+  ],
+  "cliente_c": [
+   "8f8605fb74b07fc4",
+   "a0a2bd6f2ca883c2",
+   "200bfd17028e103d"
+  ],
+  "cliente_d": [
+   "2dffca4f90899b0e",
+   "7beb9e3574095032",
+   "7feb2f3fe69e9221"
+  ],
+  "cliente_e": [
+   "1006d772e3b9aa08",
+   "befefcd040fa2289",
+   "49bb458433891aab"
+  ],
+  "crianca": [
+   "4c4675f633546228",
+   "3a3448b34c04bc16",
+   "4ba8fa419a035501"
+  ],
+  "dona_gato": [
+   "2ded38f3b78526dc",
+   "5e0fa7e210f84291",
+   "170daa26e77811b3"
+  ],
+  "encanador": [
+   "49003a7331ec493d",
+   "cd246b9f5ef4a167",
+   "ffc0581a6a2f81c3"
+  ],
+  "estoquista_a": [
+   "d3482f5dfbc4f8d6",
+   "a47433c9def8375e",
+   "b32fdeade477d0b9"
+  ],
+  "estoquista_b": [
+   "2dffca4f90899b0e",
+   "7beb9e3574095032",
+   "7feb2f3fe69e9221"
+  ],
+  "florista": [
+   "183183bcd662fbb3",
+   "ca9408c991d8c022",
+   "d26abdc278943e6d"
+  ],
+  "fornecedor": [
+   "c80a0ac292e5639c",
+   "1ccbd1451931fd6a",
+   "ee80a6b03e106720"
+  ],
+  "fornecedor_bege": [
+   "ba4b8160e24b8781",
+   "3c29158d65c88387",
+   "907958c8d3281513"
+  ],
+  "fornecedor_verde": [
+   "b56bbeecc54edf57",
+   "873b913c7797eb2c",
+   "f7597d368cbb7cfa"
+  ],
+  "irisac": [
+   "2274afe5ceccc6b7",
+   "33b43a714cb2c2e4",
+   "ddadf8ff98d3c0b2"
+  ],
+  "lotus": [
+   "98f3855c08d230ea",
+   "490df6397d9cff27",
+   "1710b288f13ae085"
+  ],
+  "lotus_b": [
+   "8b87da416ca4067a",
+   "28abdfa137f19262",
+   "690c89f61b2ada1e"
+  ],
+  "mae": [
+   "1006d772e3b9aa08",
+   "befefcd040fa2289",
+   "49bb458433891aab"
+  ],
+  "namorada": [
+   "cba01eb4ba07758a",
+   "17d314f91719607f",
+   "c0f3a799ef503ccc"
+  ],
+  "padeira": [
+   "8f8605fb74b07fc4",
+   "a0a2bd6f2ca883c2",
+   "200bfd17028e103d"
+  ],
+  "pixel": [
+   "f4818b365331923d",
+   "da8f0b5e1d59f6a9",
+   "a390f3e808c0d34b"
+  ],
+  "shiva": [
+   "2c043e86e24f331b",
+   "fc127174785bca44",
+   "bf40aeb1508a47bc"
+  ],
+  "zelador": [
+   "293218a62910c9ee",
+   "1daabe0da93fd1f6",
+   "e194f7e856e8c980"
+  ],
+  "gato": [
+   "14f9eb0bbacdbf86",
+   "d195ca22f7c868aa"
+  ]
+ }
+}

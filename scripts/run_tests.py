@@ -22,6 +22,8 @@ What it guarantees (the agents used to make the computer unusable by testing tog
 - the tree runs inside a Windows Job Object with a RAM ceiling (--ram-mib, $CLIPFORGE_TEST_RAM_MIB,
   default DEFAULT_RAM_MIB, 0 = no ceiling). The ceiling is committed memory of all processes: an
   allocation above it fails inside the tests, and the runner says so;
+- no Docker: on Windows it spends RAM on a virtual machine, gives no reliable access to the AMD GPU, and
+  the tests check Windows paths;
 - nothing outlives the run: Ctrl+C, the end of a step or the death of the runner kill the whole tree
   (kill-on-job-close), including build servers, browsers and FFmpeg left behind by a test.
 
@@ -90,6 +92,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "scripts": (Step("pytest", "scripts/tests"),),
     "vertical-ad": (Step("pytest", "skills/clipforge-vertical-ad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
+    "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
@@ -127,6 +130,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/(?!render/)", {"animation": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
+    (r"pixelstudio/(?!.*\.md$)", {"pixelstudio": None}),
     (r"worker/", {"worker": None}),
     (r"skills/clipforge-vertical-ad/(?!.*\.md$)", {"vertical-ad": None}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),

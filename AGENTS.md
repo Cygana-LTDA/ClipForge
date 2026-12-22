@@ -13,6 +13,7 @@ the sections of `docs/index.html#conteudo`.
 - `animation`: animation engine (validator, frame runtime, templates, manifest); Node
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
+- `pixelstudio`: pixel-art studio in Python for story videos with characters (rooms, cast, camera, render).
 - `worker`: Python transcription and narration worker.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `radar`: Content Radar instructions and package model.
@@ -37,6 +38,7 @@ production workflow.
 | `#contratos` | every versioned contract with its current version |
 | `#motor-animacao` (and `#animacao-*`) | animation engine; narration voices in `#animacao-voz` |
 | `#cenario-3d` (and `#cenario-3d-*`) | Cenário 3D |
+| `#estudio-pixel` | pixel-art studio |
 | `#api` | local API |
 | `#dados`, `#configuracao`, `#decisoes` | persistence and recovery, configuration, trust limits |
 
@@ -136,6 +138,7 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 | Vertical ad from recorded footage | `clipforge-vertical-ad` |
 | 3D room in a vertical ad | `clipforge-scene3d` |
 | Narrated animation, theme to MP4 | `clipforge-animation-composer` |
+| Story video acted by characters, any channel | `clipforge-story-animation` |
 | Animation engine API, documents, templates | `clipforge-animation-engine` |
 | Re-measure the engine or voice benchmarks | `clipforge-animation-benchmarks` |
 | Video carousel (`/motion`) | `clipforge-motion-composer` |
@@ -172,6 +175,7 @@ not a full validation. Agents sharing a worktree pass their own paths. `dotnet b
   and the API test enabled by `CLIPFORGE_ANIMATION_E2E=1` (real browser and GPU).
 - Cenário 3D builder, profiles or render command: the Blender E2E tests in the
   `clipforge-scene3d` Skill (section «Para quem muda o módulo»).
+- `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
 - Add or update tests for behavior changes; never weaken an assertion to make a change pass.
 

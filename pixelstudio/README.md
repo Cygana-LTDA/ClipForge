@@ -1,0 +1,156 @@
+# Estúdio: como fazer um vídeo
+
+Histórias em pixel art para qualquer canal. Tudo em pixels de 180×320, 12 desenhos por segundo, entregue em 1080×1920 a 30 quadros. Só Python,
+numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcionam: `demo.py` (vídeo) e `exemplo_ambiente.py` (lugar novo).
+
+O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
+o que serve a todos. `novo.py` cria a pasta de uma história, `acervo.py` mostra o que já existe para reusar e `voz.py` mede e mistura as vozes.
+
+## Comandos
+
+Rode com o Python do `.venv` da raiz e `-X utf8`, na pasta do vídeo:
+
+```bash
+python video.py planos                   # onde cada plano começa e as falas dele; avisos que não dependem de desenho
+python video.py quadros                  # um quadro por plano, para aprovar antes de animar
+python video.py folha 3 8 n=24           # folha de 3 s a 8 s; passo=1 mostra todos os desenhos; zoom=2
+python video.py quadro 4.2               # um desenho grande
+python video.py previa 0 10              # mp4 pequeno de um trecho, sem trava
+python video.py confere                  # avisos
+python video.py final                    # mp4 1080×1920; também grava <nome>-tempos.json para a voz
+```
+
+- `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
+- Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
+- `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária).
+- **`quadros`** grava `<nome>-quadros.png` (ou `-1`, `-2`... de 9 em 9 planos): número do plano, começo, duração e a fala escrita embaixo, legível no
+  celular. `quadros 4 9` faz só os planos 4 a 9; `cols=2` aumenta tudo. O instante é escolhido sozinho (fala no meio, ação feita, longe da transição);
+  `Plano(chave=1.2)`, `chave='50%'` ou `chave='x-f03+.4'` escolhe à mão.
+
+### O que `confere` acusa
+Vídeo fora do `alvo`; fala que não aparece; expressão, ação ou lugar que não existe; cabeça cortada e gente quase toda fora do quadro; móvel sobre o rosto
+ou sobre quase todo o corpo; legenda, texto ou balão sobre rosto; letra que não cabe; câmera fora do lugar; mais de 2,5 s sem nada mexer.
+O que é de propósito se cala no próprio vídeo, para o aviso que sobra ser sempre problema:
+- `Ator(..., entra_em_cena=True)`: esta pessoa entra, sai ou aparece cortada;
+- `Plano(..., corte_ok=True)`: detalhe de pés, mãos, por cima do ombro;
+- `Plano(..., parado_ok=True)`: pausa.
+
+Ele não vê feiura, ritmo nem efeito próprio sobre rosto: olhe as folhas.
+
+## O arquivo do vídeo
+
+```python
+import sys; sys.path.insert(0, PASTA_DO_PIXELSTUDIO)      # o video.py criado por novo.py acha sozinho
+from estudio import *
+import cartelas, ambientes                 # ambientes.py = os seus lugares, na sua pasta
+v=Video('pixel', alvo=(35,50))             # lê pixel.falas.json da pasta do vídeo ou de ../roteiros
+v.plano('pixel', falas=['pixel-f01'], camera=dict(z=[(0,0),(-.01,.6)]),
+        atores=[Ator('zelador',pos=(-.3,3.4),expressao='preocupado'), Ator('pixel',pos=[(0,(2,3)),(1.5,(.6,3.2))])])
+if __name__=='__main__': v.main()
+```
+
+O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama `v`. Não chame um arquivo seu de `pecas.py`: é o nome da pasta de peças da base.
+
+### Canal
+`Video(marca, falas=None, nome=None, estilo=None, alvo=None)`.
+- `lotus`, `pixel`, `atomx`, `shiva` e `irisac` já têm cores e, menos a `lotus`, logotipo.
+- Qualquer outro canal: `Video('cafe', estilo=dict(cor='#2E9A8A'))`. `cor` basta; `bloco` (palavra atual), `sobre` (letra dela), `placa` e `letra` da legenda são opcionais. Sem `estilo`, sai um neutro.
+- `falas='arquivo.json'` (na pasta do vídeo) ou uma lista; sem isso, procura `<nome>.falas.json` e `<marca>.falas.json`.
+- `alvo=(mínimo, máximo)` em segundos: `planos` e `confere` avisam fora dele. Sem alvo, não opinam.
+
+### Tempo
+Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor), (quando, valor, 'curva'), ...]`.
+- `quando`: segundos do plano; negativo conta do fim (`-.01` = fim); `'50%'`; `'pixel-f03'` = começo da fala; `'pixel-f03.fim-.2'`.
+- Curvas: `suave` (padrão), `linear`, `entra`, `sai`, `forte`, `mola`, `corta`. A posição do `Ator` é linear.
+- Ação que troca por quadros-chave conta do instante da troca. `t0=` no `Ator` fixa o começo de TODAS as ações dele: `t0=-.5` já começa meio segundo adiantada.
+- Texto (ação, expressão, tela) troca no instante. Dicionários podem ter chaves animadas por dentro.
+- `falas=[...]` manda na duração: `antes` (.12) + falas com `pausa` (.15) + `folga` (.3). `dur=` junto vira mínimo. Mudou `dur_s` no JSON, tudo se ajusta.
+- A fala passa por cima do corte com `falas=['x-f08#1/2']` num plano e `['x-f08#2/2']` no seguinte (ou `'x-f08#0-.4'`, `'x-f08#.4-1'`): quebra entre palavras.
+- Quando a voz existir, ponha no JSON `dur_s` e, se tiver, `palavras: [[ini,fim],...]` (uma por palavra do texto). Legenda e boca seguem.
+
+### Câmera
+`camera=dict(x, y, z, giro, incl, f, cx, hz, mira, na_tela, treme)`; o que faltar vem da câmera aprovada da sala.
+- metros: x para a direita, y altura (1,63 = olho), z para dentro. `giro` + vira à direita, `incl` + olha para cima (graus).
+- Movimentos: travelling = x; aproximação = z; panorâmica = giro; grua = y com incl; perseguição = `mira='pixel', na_tela=(90,150)` (segue sem girar).
+- Pan mais limpo de todos: `cx` ou `hz` em pixels (o cenário corre inteiro, sem redesenhar).
+- Um movimento por plano, com começo e fim. Menos de 1 pixel por desenho parece tremor: mova mais ou deixe parado.
+- `f` maior = teleobjetiva; prefira chegar com z.
+
+### Atores: `Ator(quem, pos, acao, vista, expressao, olhar, objeto, y, espelho, visivel, escala, dz, **extra)`
+- `pos=(x,z)` com quadros-chave: entre lugares diferentes a pessoa anda sozinha, com o passo no ritmo do chão e a vista certa; acima de 1,9 m/s corre. Andar natural = 1 a 1,3 m/s.
+- `z` de 3 a 4,5 dá corpo inteiro; abaixo de 2,4 o corpo sai do quadro.
+- `acao` com quadros-chave reinicia a ação em cada troca e faz a passagem. Ações de uma vez param no fim. Lista em `GENTE.md`.
+- `vista`: `frente`, `lado` (olha para a ESQUERDA; `espelho=True` olha para a direita), `costas`, `3q_costas`.
+- Quem tem fala no plano mexe a boca e gesticula sozinho; piscar e respirar também são sozinhos.
+- Sentar: ponha a âncora no centro do assento, um dedo à frente (`z` menor .02) ou use `dz=-.1`. Subir: `acao='subir_escada'` com `y` animado.
+- Móvel na frente cobre o ator pela distância de verdade. Se ele some atrás da mesa, o `z` dele é maior que o dela.
+
+### Close: `Close(quem, vista, expressao, olhar, cabeca, x, y, fundo, **extra)`
+O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
+
+### Letra
+- Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
+- `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima. Letra escura em fundo claro: `contorno=False`.
+- `Balao('Corre!', alvo='pixel', ini, fim, tipo='fala'|'pensa'|'grito')`: alvo é nome de ator, ponto do mundo ou pixel.
+- `Sobre(desenho, pos=(col,lin))` com `cartelas.celular([(s,'eu'|'ele','texto')], titulo, cor)`, `cartelas.papel(titulo, '+ feito|- por fazer|linha', carimbo='APROVADO')`, `cartelas.recado(texto)`, `cartelas.tela_cheia('erro')`.
+
+### Efeitos, transições, tela dividida
+- `efeitos=[Efeito('chuva', forca=1.), Efeito('exclama','pixel',ini=1.2), Efeito('fumaca',em=(x,y,z))]`. Há: chuva (`so_fora`, `longe`), respingo, fumaca, poeira, particulas, faisca, linhas (`lado=True`), exclama (`texto='?'`), brilho, coracao, nota, zzz, gota, confete, feixe (`para=(col,lin)`), tremor, clarao, escuro, onda, sinal (`v=0..4`).
+- `entra=('iris',.5)` no plano que chega: corte (padrão), chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao. Poucas por vídeo: o corte seco é o normal.
+- `Plano(quadros=[Plano(...),Plano(...)], divisao='v'|'h'|'diag', falas=[...])`: de 2 a 3 quadros; em cada um, `centro=` escolhe a coluna (ou a linha, em 'h') que aparece.
+- `moldura='lembranca'` ou `'cinema'`.
+- Fecho: `v.plano(cartao_final('pixel', linha='...', entra=('iris',.6)))`. Canal sem logotipo: `cartao_final('cafe', nome='Café da Praça', fundo='#EFE7CB', cor='#26232B')`; a cor da letra é escolhida pelo fundo se faltar. A linha fica pelo menos 0,5 s inteira na tela. Dentro da cena, a peça `placa_marca` (também aceita `nome=`).
+- Efeito, moldura ou transição seus: `efeitos.EFEITOS['nome']=f` no arquivo do vídeo. O cache percebe quando a função muda.
+
+### Estado da cena: `estado={...}`
+Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(.6,1)], 'rack1':dict(cores={'led':'vermelho'}), 'van':dict(x=[(0,0),(2,-5)],roda=...), 'cabo':dict(v=[(0,0),(2,1)]), 'luz':.4, 'sol':0}`.
+- Por peça: `x y z giro incl tomba visivel tom luz cores tela v`. `luz` e `sol` soltos valem para a sala inteira.
+- Telas (`telas.py`): off, ligada, codigo, erro, azul, certo, barra, alerta, chamada, grafico, mensagens; as que crescem usam `v`.
+- Luz com forma de lanterna: `focos=[dict(p=(x,y,z),alvo=(x,y,z),ang=16,forca=.7)]`, com a sala escura (`luz=.3`).
+
+## As cinco salas
+
+| sala | peças com nome | x | z da câmera | cuidado ao virar |
+|---|---|---|---|---|
+| lotus | quadro estante mesa cadeira cadeira2 pasta caneca luminaria planta enfeite tapete aparador porta | -1,2 a 2,8 | até 6,0 | esquerda atrás da janela é parede lisa |
+| pixel | painel estante blocos mesa notebook hd cabo_hd caneca cadeira planta luminaria tapete porta | -1,5 a 1,5 | até 5,0 | direita é parede vermelha lisa |
+| atomx | rack1 rack2 cabo_vermelho plugue bobina escada carretel caixa_ferramentas placa planta_baixa luminaria bancada armario porta | -1,6 a 2,1 | até 5,8 | direita é parede lisa |
+| shiva | painel bancada notebook multimetro bandeja frasco luminaria gaveteiro prateleira banco estante porta | -1,9 a 1,4 | até 5,6 | direita é azulejo sem peças |
+| irisac | poltrona planta sino interfone planta_balcao relogio anel tapete balcao porta | -2,0 a 2,0 | até 6,0 | não passe de 30° à esquerda nem vire de costas: a parede é vazia |
+
+`giro` até uns 25° para cada lado fica bom em todas. Contraplano (`giro=180, z=3.2`) funciona em lotus, pixel, atomx e shiva. `confere` avisa se a câmera sai do lugar.
+
+## Lugar novo
+
+`@ambiente('nome')` sobre uma função que monta uma `Sala` e a devolve; `from salas import *` traz tudo. Interior: `S.comodo(esq,dir,fundo,teto,mat,mat_piso,tex_piso,vaos_fundo=...)`. Exterior: `exterior(S, rua=(z0,z1))` e `fachada(S,x,z,w,h,texto=,vaos=[...])` com `interior(...)` atrás dos vãos.
+- Tudo em metros; a frente das peças olha para a câmera; `giro=90` encosta na parede direita, `-90` na esquerda.
+- `S.amb` e `S.forca`: dia .33 e .56; interior .27 e .56; noite .15 e .20, mais luminárias.
+- Quadro ou placa na parede esquerda: `quadro(..., giro=-90, sombra=False)`. A luz da sala vem de fora dessa parede e a sombra cairia solta no piso.
+- Nome em tudo o que vai mexer: `with S.nome('caixa'): caixa_papelao(S,...)`.
+- Cor nova: `rampa('minha', '#escuro', ..., '#claro')` com 6 tons, dentro da função.
+- Olhe de três ângulos antes de filmar: `S.render(cam=S.cam0.mais(giro=15),estavel=True)`.
+
+### Peças (`moveis.py`; a linha de cada função diz os parâmetros)
+Técnica: cabo, cabo_marca, rack, bobina, escada, caixa_ferramentas, multimetro, frasco, roteador, wifi_teto, cone, gabinete, hd.
+Escritório: mesa_escritorio, mesa_redonda, cadeira_giratoria, notebook, monitor, teclado, telefone_fixo, celular, papeis, folha, caixa_papelao, bebedouro, estante_caixas, gaveteiro, prateleira, banco, poltrona, sofa, lixeira, extintor, impressora, ar_condicionado, relogio, quadro, placa_marca, balcao, porta_parede, porta_vidro, janela, janela_redonda, vaso_redondo, planta_redonda.
+Luz: luminaria_tubo, lampada_pendente, luminaria_pe, anel_luz. Uma fila acende com nomes `luz0`, `luz1`... e `estado={'luz1':dict(luz=[(.5,0),(.55,1)])}`.
+Rua: exterior, fachada, interior, reflexos, toldo, poste, arvore, banco_praca, guarda_corpo, poca, van, caminhao, carro, palete, caixa_dagua, antena.
+
+### Peça nova
+Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,z,larg,alt,prof,'rampa',tom,tex)` ou `S.cilindro(x,y,z,raio,alt,'rampa')` (y = base). `with S.junto():` tira o contorno entre partes. Na textura `t(q)`: `q.face` (frente, topo, dir, esq, tras, lado), `q.u q.v` em metros, `q.w q.h` tamanho da face, `q.fu q.fv` = um pixel naquele ponto (linha fina: `np.abs(q.v-.3)<q.fv`), `fx(q, máscara, 'rampa', nível 0 a 5)` para cor fixa, `letreiro(q, máscara, 'TEXTO', ('papel',5), alt=.2)`.
+
+## Armadilhas
+- Letra em placa só se lê com `alt*252/z >= 7` pixels, e quase de frente. Logotipo na cena: `placa_marca` avisa quando está pequena.
+- A `lotus` não tem símbolo em vetor no repositório: o fecho e a placa dela escrevem só o nome.
+- Câmera do alto (incl abaixo de -35): os personagens são recortes em pé e parecem deitar para trás. Use rápido ou sem gente.
+- Plantas, árvores e pessoas são recortes: sempre de frente para a câmera.
+- Não use `escala` em close nem aproxime além de 1,5× da distância original nas salas aprovadas: a textura mostra blocos.
+- Matrizes de `gente` e `rosto` são só para leitura: `.copy()` antes de pintar.
+- `Ator(cor=)` é tinta de luz sobre a pessoa, não a cor da camisa.
+- Só as ações de andar movem as pernas: em outra ação, mudar `pos` faz o corpo deslizar.
+- `Solto` muito perto da câmera engrossa o contorno: prefira `Sobre` com o desenho no tamanho certo.
+- Mudar qualquer `.py` desta pasta refaz o cache de todos os vídeos; mudar um arquivo de `pecas/` refaz só os vídeos que o importam. Ambientes e desenhos do vídeo ficam na pasta dele.
+- Mexeu na base? `python -m pytest pixelstudio/tests` (da raiz): as cinco salas, o elenco e os closes têm de sair iguais. Mudança que altere vídeo aprovado entra como opção desligada.
+
+## Velocidade
+44 s de vídeo com 15 planos: 55 s do zero, com 5 processos de uns 130 MB. Folha de 24 quadros: cerca de 6 s. Com 2 processos, um vídeo de 50 s do zero leva de 2 a 3 min.

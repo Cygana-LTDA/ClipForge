@@ -1,0 +1,180 @@
+"""O que já existe para reusar: personagens, lugares, objetos, ações e efeitos (acervo.json).
+  python acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS]
+  python acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--zoom N]
+T: personagem, lugar, objeto, acao, efeito. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
+A folha grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio."""
+import os,sys,json,argparse,unicodedata,textwrap
+A=os.path.dirname(os.path.abspath(__file__))
+if A not in sys.path: sys.path.insert(0,A)
+import numpy as np
+JSON=os.path.join(A,'acervo.json'); TIPOS=('personagem','lugar','objeto','acao','efeito')
+FUNDO,CELA,TINTA,FRACO,LINHA=[np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255 for h in ('#1B1D29','#5B6478','#F3ECD6','#A9A6A0','#3A3E50')]
+
+def itens(): return json.load(open(JSON,encoding='utf-8'))['itens']
+def donos(d): return d['canal'] if isinstance(d['canal'],list) else [d['canal']]
+def _liso(s): return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c))
+def filtra(tipo=None,canal=None,busca=None):
+    """Itens na ordem do JSON. canal: os dele e os livres. busca: todas as palavras, sem ligar para acento nem maiúscula, no id, no resumo ou no arquivo."""
+    P=_liso(busca or '').replace('_',' ').split(); R=[]
+    for d in itens():
+        if tipo and d['tipo']!=tipo: continue
+        if canal and not {canal,'livre'}&set(donos(d)): continue
+        t=_liso(' '.join((d['id'],d['resumo'],d['arquivo'],' '.join(d.get('acoes',[]) if isinstance(d.get('acoes'),list) else [])))).replace('_',' ')
+        if all(p in t for p in P): R.append(d)
+    return R
+def codigo(d): return d.get('codigo',d['id'])
+def modulo(d):
+    """O módulo Python em que o item mora."""
+    import importlib; return importlib.import_module(d['arquivo'][:-3].replace('/','.'))
+
+# desenho de cada item ------------------------------------------------------------------------------------------------------
+class Cenario:
+    """Uma sala neutra, montada uma vez, em que cada objeto entra e sai."""
+    def __init__(s):
+        import motor,moveis,salas; s.motor,s.salas=motor,salas; salas.sala('lotus')
+    def nova(s,d=None):
+        from motor import Sala,NOMES; import importlib
+        NOMES[:]=s.salas._BASE[0]; s.motor.PAL=s.salas._BASE[1].copy(); s.salas.moveis.rampas()
+        if d and d.get('cores'):
+            m,f=d['cores'].split('.'); f=getattr(importlib.import_module('pecas.'+m),f); f('pronta') if m=='padaria' else f()
+        s.salas.rampa('nev','#2E3346','#454C61','#5B6478','#727B8E','#8C95A4','#AAB1BA'); S=Sala(cx=90,horiz=130); S.amb,S.forca=.33,.42; return S
+    def fundo(s,S): S.comodo(esq=-4,dir=4,fundo=5,teto=5,mat='nev',mat_piso='nev',mat_teto='nev')
+def _args(d):
+    e=d.get('exemplo',{}); return e.get('args',[0,3]),e.get('kw',{}),e
+def _tupla(x): return tuple(_tupla(a) for a in x) if isinstance(x,list) else x
+def _objeto(d,larg,alt,C=[]):
+    """O móvel sozinho: mede o tamanho dele na tela, duas vezes, e aproxima a câmera até caber na cela."""
+    import inspect
+    a,k,e=_args(d); C or C.append(Cenario()); f=getattr(modulo(d),codigo(d))
+    if e.get('sem_imagem'): return None
+    G=inspect.signature(f); y=G.parameters.get('y'); dado=G.bind_partial(None,*(a if not e.get('folha') else [None,*a]),**k).arguments
+    if y is not None and 'y' not in dado and isinstance(y.default,float) and 0<y.default<1.2: k={**k,'y':0.}      # o que vive em cima da mesa aparece no chão
+    def monta(sala=False,peca=True):
+        S=C[0].nova(d); S.teto=S.fundo=5.
+        if sala: C[0].fundo(S)
+        if peca: f(S,*([_exemplo_folha()] if e.get('folha') else []),*_tupla(a),**k)
+        S.guarda_paleta(); return S
+    c=e.get('camera',{}); S=monta(); cam=S.cam0.com(**{**c,**({'hz':160} if 'y' in c else {})})
+    if d['id'] in ('exterior','interior'): return _reduz(S.render(cam=cam,estavel=True)[40:280],larg,alt)
+    q=.4
+    for _ in range(2):      # sem a sala em volta, para a sombra não contar
+        S=monta(); K=cam.com(f=cam.f*q) if _==0 else cam.com(f=cam.f*q,cx=90-q*(u-cam.cx),hz=160-q*(v-cam.hz)); I=S.render(cam=K,estavel=True); m=np.abs(I-monta(peca=False).render(cam=K,estavel=True)).max(-1)>.004
+        if not m.any(): return None
+        l=np.where(m.any(1))[0]; h=np.where(m.any(0))[0]; w=min((larg-8)/(h[-1]-h[0]+1),(alt-8)/(l[-1]-l[0]+1)); u=cam.cx+((h[0]+h[-1])/2-K.cx)/q; v=cam.hz+((l[0]+l[-1])/2-K.hz)/q; q=float(np.clip(q*w,.15,5.))
+    I=monta(True).render(cam=cam.com(f=cam.f*q,cx=90-q*(u-cam.cx),hz=160-q*(v-cam.hz)),estavel=True); return I[160-alt//2:160-alt//2+alt,90-larg//2:90-larg//2+larg]
+def _exemplo_folha():
+    from pecas import cartaz; return cartaz.documento(1.5)
+def _reduz(I,larg,alt,m=None):
+    """Encaixa a imagem na cela, por pixels inteiros, sem borrar."""
+    h,w=I.shape[:2]; q=max(h/alt,w/larg,1.); n,k=max(1,int(h/q)),max(1,int(w/q)); a,b=((np.arange(n)+.5)*h/n).astype(int),((np.arange(k)+.5)*w/k).astype(int); return I[a][:,b] if m is None else (I[a][:,b],m[a][:,b])
+def _solto(i,m,larg,alt):
+    """Desenho com máscara sobre a cor da cela."""
+    l=np.where(m.any(1))[0]; c=np.where(m.any(0))[0]; q=np.s_[l[0]:l[-1]+1,c[0]:c[-1]+1]; i,m=_reduz(i[q],larg-2,alt-2,m[q]); o=np.zeros((*m.shape,3),np.float32)+CELA; o[m]=i[m]; return o
+def _pessoa(d,larg,alt,**k): import gente; r=gente.desenha(codigo(d),**k); return _solto(r['img'],r['m'],larg,alt)
+def _acao(d,larg,alt):
+    import gente; n=codigo(d); modulo(d); a=gente.ACOES[n]; t=(a.get('dur') or 1.)*(.45 if a.get('repete') else .8); r=gente.desenha('florista',(d.get('vistas') or ['frente'])[0],n,t); return _solto(r['img'],r['m'],larg,alt)
+def _na_mao(d,larg,alt):
+    """O objeto na mão, de perto."""
+    import gente; r=gente.desenha('zelador','frente','segurar',.3,objeto=codigo(d),escala=1.6); M=list((r.get('maos') or {}).values()); x,y=(np.mean([p[0] for p in M]),np.mean([p[1] for p in M])) if M else (r['m'].shape[1]/2,r['m'].shape[0]/2)
+    o=np.zeros((alt,larg,3),np.float32)+CELA; h,w=r['m'].shape; Y,X=np.mgrid[0:alt,0:larg]; Y=Y+int(y)-alt//2-6; X=X+int(x)-larg//2; k=(Y>=0)&(Y<h)&(X>=0)&(X<w); k[k]=r['m'][Y[k],X[k]]; o[k]=r['img'][Y[k],X[k]]; return o
+def _chama(d,larg,alt):
+    f=getattr(modulo(d),codigo(d)); r=f(*_tupla(d['exemplo'].get('chama',[])))
+    if callable(r): r=r(3.)
+    if isinstance(r,tuple): return _solto(r[0],r[1],larg,alt)
+    return _reduz(r,larg-2,alt-2)
+def _lugar(d,larg,alt):
+    import salas
+    if d['arquivo'].startswith('pecas/'): modulo(d)
+    e=d.get('exemplo',{}); S=salas.sala(codigo(d)); I=S.render(cam=S.cam0.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
+_V=[]
+def _filme():
+    """Um plano neutro, de um ator, para mostrar os efeitos do jeito que o vídeo os desenha."""
+    import estudio; _V or _V.append(estudio.Video('lotus',falas=[],nome='acervo',pasta=A)); return _V[0]
+def _efeito(d,larg,alt):
+    import estudio,efeitos,salas
+    e=d.get('exemplo',{}); n=codigo(d); 
+    if e.get('sem_imagem'): return None
+    if d['id'].startswith('cartela_'): return _chama(d,larg,alt)
+    if d['arquivo'].startswith('pecas/'): modulo(d)
+    if '_acervo' not in salas.AMBIENTES:
+        def monta(): C=Cenario(); S=C.nova(); C.fundo(S); return S
+        salas.AMBIENTES['_acervo']=monta
+    v=_filme(); P=lambda quem,**k:estudio.Plano('_acervo',dur=1.5,atores=[estudio.Ator(quem,pos=(0,3.4),acao='segurar',objeto='lanterna')],camera=dict(z=1.1,y=1.35,hz=138),legenda=False,**k)
+    if d['id'].startswith('transicao_'): I=efeitos.TRANSICOES[n](_cena(v,P('florista')),_cena(v,P('padeira'),1.)*np.array([1.,.72,.6],np.float32),.4,np.array([.79,.19,.23],np.float32),5)
+    elif d['id'].startswith('moldura_'): I=_cena(v,P('florista',moldura=n))
+    else: I=_cena(v,P('florista',efeitos=[estudio.Efeito(n,em=None if n in ('chuva','respingo','linhas','tremor','clarao','particulas','confete') else (0,1.25,3.2) if n in('farelo','plim','feixe') else (.2,0,3.2) if n=='poeira' else 'florista',**e.get('kw',{}))]),.12 if n=='plim' else .9 if n in('clarao','confete') else .5)
+    return _reduz(I[20:300],larg,alt)
+def _cena(v,p,t=.5): p.monta({}); p.i=0; p.ini=0.; return v.cena(p,t)
+def desenho(d,larg,alt):
+    """Imagem do item para a cela (altura, largura, 3), ou None quando ele não tem figura própria."""
+    if d['tipo']=='personagem': return _pessoa(d,larg,alt,vista=d['vistas'][0],acao='sentado' if d['id']=='gato' else 'em_pe',t=.4)
+    if d['tipo']=='lugar': return _lugar(d,larg,alt)
+    if d['tipo']=='acao': return _acao(d,larg,alt)
+    if d['tipo']=='efeito': return _efeito(d,larg,alt)
+    return _na_mao(d,larg,alt) if d['id'].startswith('mao_') else _chama(d,larg,alt) if d['id'].startswith('desenho_') and 'codigo' in d else _objeto(d,larg,alt)
+
+# folha -----------------------------------------------------------------------------------------------------------------------
+CELAS=dict(personagem=(84,134),lugar=(90,160),objeto=(96,90),acao=(84,120),efeito=(90,140)); COLUNAS=12
+def _escreve(img,s,x,y,cor,neg=False):
+    import fonte
+    M=[]      # a fonte não tem sublinhado: ele entra como um traço embaixo da letra
+    for i,p in enumerate(s.split('_')):
+        if i: q=np.zeros((fonte.escreve('a').shape[0],6),bool); q[-3,1:5]=True; M.append(q)
+        if p: M.append(fonte.escreve(p,'p',neg))
+    m=np.concatenate(M,1); h,w=m.shape; w=min(w,img.shape[1]-x); img[y:y+h,x:x+w][m[:,:w]]=cor
+def _quebra(s,larg):
+    """Nome em até duas linhas, partindo no sublinhado."""
+    import fonte; L=['']
+    for p in s.replace('_','_ ').split():
+        if L[-1] and fonte.largura(L[-1]+p)>larg: L.append('')
+        L[-1]+=p
+    return L[:3]
+def folha(saida,tipo=None,canal=None,busca=None,zoom=None):
+    from io_ import write
+    saida=os.path.abspath(saida)
+    if os.path.exists(saida): raise SystemExit(f'{saida} já existe; escolha outro nome')
+    if os.path.commonpath([A,saida])==A if os.path.splitdrive(A)[0].lower()==os.path.splitdrive(saida)[0].lower() else False: raise SystemExit('a folha não fica dentro do estúdio; grave na pasta da história')
+    R=filtra(tipo,canal,busca)
+    if not R: raise SystemExit('nenhum item com esse filtro')
+    B=[]; larg=0; ruins=[]
+    for tp in TIPOS:
+        L=[d for d in R if d['tipo']==tp]; 
+        if not L: continue
+        w,h=CELAS[tp]; n=min(COLUNAS,len(L)); W=8+n*(w+8); H=20+-(-len(L)//COLUNAS)*(h+42); b=np.zeros((H,max(W,120),3),np.float32)+FUNDO; _escreve(b,f'{tp.upper()} ({len(L)})',8,4,TINTA,True); b[17:18,8:-8]=LINHA
+        for i,d in enumerate(L):
+            x,y=8+(i%COLUNAS)*(w+8),22+(i//COLUNAS)*(h+42); b[y:y+h,x:x+w]=CELA
+            try: I=desenho(d,w,h)
+            except Exception as e: I=None; ruins.append((d['tipo'],d['id'],f'{type(e).__name__}: {e}'))
+            if I is None: _escreve(b,'sem imagem',x+12,y+h//2-6,FRACO)
+            else: a,c=I.shape[:2]; b[y+(h-a if tp in('personagem','acao') else (h-a)//2):,x+(w-c)//2:][:a,:c]=I
+            for j,s in enumerate(_quebra(d['id'],w)): _escreve(b,s,x,y+h+2+j*11,TINTA)
+        B.append(b); larg=max(larg,b.shape[1])
+    o=np.concatenate([np.concatenate([b,np.zeros((b.shape[0],larg-b.shape[1],3),np.float32)+FUNDO],1) for b in B],0); z=zoom or (2 if o.shape[0]<=700 else 1)
+    os.makedirs(os.path.dirname(saida),exist_ok=True); write(saida,o,z); print(saida,len(R),'itens',f'{o.shape[1]*z}x{o.shape[0]*z}')
+    for r in ruins: print('NÃO DESENHOU:',*r)
+    return ruins
+def lista(tipo=None,canal=None,busca=None):
+    R=filtra(tipo,canal,busca)
+    if not R: print('nada no acervo com esse filtro'); return
+    n=max(len(d['id']) for d in R)
+    for tp in TIPOS:
+        L=[d for d in R if d['tipo']==tp]
+        if L: print(f'\n{tp} ({len(L)})')
+        for d in L:
+            x=''; ac=d.get('acoes')
+            if isinstance(ac,list): x+=' · ações: '+', '.join(ac)
+            if d.get('vistas') and tp!='personagem' or d['id']=='gato': x+=' · só de '+', '.join(d['vistas'])
+            print(f"  {d['id']:<{n}}  {'/'.join(donos(d)):<7} {d['resumo']} [{d['arquivo']}]{x}")
+def main(argv=None):
+    for f in (sys.stdout,sys.stderr):
+        if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')      # o console do Windows não conhece «−» nem todo acento
+    p=argparse.ArgumentParser(prog='acervo.py',description='O que já existe no estúdio para reusar.'); s=p.add_subparsers(dest='comando',required=True)
+    for n,h in (('listar','escreve o que existe'),('folha','imagem com cada item e o nome embaixo')):
+        q=s.add_parser(n,help=h,description=h)
+        if n=='folha': q.add_argument('saida',help='PNG a criar (não sobrescreve)')
+        q.add_argument('--tipo',choices=TIPOS); q.add_argument('--canal',help='dono: mostra os itens dele e os livres; «livre» mostra só os livres'); q.add_argument('--busca',help='palavras no nome, no resumo ou no arquivo')
+        if n=='folha': q.add_argument('--zoom',type=int,help='1 a 4; sem ele, escolhe pelo tamanho')
+    a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
+    if a.comando=='listar': lista(a.tipo,a.canal,a.busca); return 0
+    return 1 if folha(a.saida,a.tipo,a.canal,a.busca,a.zoom) else 0
+if __name__=='__main__': sys.exit(main())

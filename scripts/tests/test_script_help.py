@@ -107,7 +107,7 @@ def cited_options(markdown: str) -> list[tuple[int, str | None, str]]:
 @lru_cache(maxsize=None)
 def script_paths() -> dict[str, list[Path]]:
     paths: dict[str, list[Path]] = {}
-    for root in (SKILLS, REPO / "scripts", REPO / "worker", REPO / "animation"):
+    for root in (SKILLS, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
         for pattern in ("*.py", "*.cjs", "*.js"):
             for p in root.rglob(pattern):
                 if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts):

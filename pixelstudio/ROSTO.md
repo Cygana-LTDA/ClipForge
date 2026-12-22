@@ -1,0 +1,83 @@
+# rosto.py: closes dos personagens
+
+Desenho próprio na mesma grade de 180×320 (rosto com 60 a 75 px), sem aumentar a cabeça pequena.
+
+## Uso
+
+```python
+import rosto as R
+b = R.busto('lotus', vista='frente', boca=0, olhar=(0,0), piscar=0, expressao='confiante', cabeca=(0,0), t=t)
+# b['img'] 0..1 (h,w,3) · b['m'] máscara · b['ancora'] = (x,y) da base do pescoço dentro da img
+b = R.falar('lotus', 'Então agora é uma conversa só.', t, 2.4, expressao='confiante')   # boca, piscada e cabeça sozinhas
+b = R.busto('zelador', expressao='preocupado', piscar=R.pisca(t,'zelador'), t=t, **R.gesto('negar', t-1.2))
+```
+
+- Cole com a âncora, sem supor o tamanho: a tela é 180×272 com âncora (90,140); com `perto` maior que 1 ela muda.
+- Para um close, a âncora fica bem perto de y=205 a 225 na tela do vídeo. O corpo só existe até 132 px abaixo dela: se a âncora ficar acima de y=188, aparece o corte de baixo.
+- **As matrizes vêm da memória e são só para leitura.** Faça `.copy()` antes de pintar por cima.
+- O perfil (`vista='lado'`) olha para a ESQUERDA, como em `gente.py`; `espelho=True` vira para a direita. A luz continua vindo da esquerda da tela.
+- Com `perto=2.3`: âncora em x=94, y=225 (com `espelho=True`, x=86).
+- Só há duas vistas: `frente` e `lado`. O gato só tem frente.
+
+## Parâmetros
+
+| nome | valores |
+|---|---|
+| `quem` | `lotus pixel atomx shiva irisac lotus_b` · `padeira fornecedor fornecedor_verde fornecedor_bege zelador dona_gato estoquista_a estoquista_b mae crianca florista encanador namorada` · `gato` |
+| `expressao` | `neutro feliz preocupado surpreso bravo cansado confiante desconfiado` · `segurando_riso emocionado faroeste culpado` (o gato entende as oito primeiras; nas outras fica neutro) |
+| `boca` | 0 fechada, 1 entreaberta, 2 aberta, 3 O, 4 F/V. Queixo e barba acompanham |
+| `falando` | `True` faz a boca 0 fechar os lábios. Sem isso, o «feliz» parado mostra o sorriso com dentes. Use durante toda a fala (`falar` já usa) |
+| `olhar` | (x,y) de -1 a 1. x positivo = direita do rosto sem espelho; com `espelho=True` ele também inverte |
+| `piscar` | 0 aberto, 1 meio, 2 fechado |
+| `cabeca` | (dx,dy) em pixels; até uns 5 fica natural |
+| `cabelo` | (dx,dy) do cabelo, para ele chegar um desenho depois (`gesto` já devolve) |
+| `giro` | inclinação da cabeça em graus; até 6 fica natural |
+| `sobrancelha` | (esquerda,direita) em pixels; negativo sobe. `(0,-3)` é a sobrancelha da namorada |
+| `t` | respiração dos ombros |
+| `perto` | 1 = close; 2 a 2,4 = close dos olhos, REDESENHADO nesse tamanho (só de frente) |
+| `extras` | ver abaixo |
+
+`extras` aceita texto, lista ou dicionário: `'fone'` (pixel), `{'lupa':'baixa'}` ou `'alta'` (shiva), `'farinha'` (lotus), `'farelo'` (shiva), `{'suor':0..1}` e `{'lagrima':0..1}` (posição da gota), `{'vento':0..1}` (cabelo), `{'flor':n}` (flor da florista caída n px; `False` tira), `{'capuz':'baixo'}` (criança), `'paleto'` (florista), `'gravata'` (encanador).
+
+## Dentro do estúdio (`estudio.Close`)
+
+```python
+Close('zelador', expressao='preocupado', **R.gesto_close('negar', ini=.3))
+Close('estoquista_b', x=94, y=225, expressao='faroeste', perto=2.3, extras={'suor':[(0,0.),(1.5,1.)]})
+Close('florista', expressao=[(0,'feliz'),(.5,'surpreso')], extras={'paleto':1,'flor':[(0,0),(1.,14)]})
+Close('gato', y=205, expressao='surpreso')
+```
+
+`gesto_close` devolve `cabeca`, `cabelo` e `giro` como funções do tempo do plano. Prefira trocar `perto` entre planos a usar `escala` no close.
+
+## Fala e movimento (`rosto_fala.py`, tudo acessível por `rosto`)
+
+- `boca_da_fala(texto, t, dur)` → 0..4. Fecha em m, b, p; morde em f, v; arredonda em o, u; pausa na pontuação; termina fechada.
+- Quando a voz existir: `boca_da_fala(texto, t, dur, palavras=[('Então',0.0,0.31),...])`, com os tempos da transcrição da narração. O texto deixa de mandar no tempo.
+- Escreva números por extenso: algarismo vira pausa.
+- `gesto(nome, t)` → `cabeca`, `cabelo`, `giro`: `acenar negar inclinar susto murchar levantar_queixo olhar_volta espiar riso falar tremer`. `t` começa no gesto. `inclinar`, `murchar`, `levantar_queixo` e `espiar` ficam na pose final.
+- `pisca(t, semente)` → 0, 1, 2 em intervalos naturais e repetíveis.
+- Não some `gesto('falar')` com outro gesto: escolha um por instante.
+
+## Planos dos roteiros
+
+| plano | chamada |
+|---|---|
+| duelo, close dos olhos | `busto('estoquista_a', expressao='faroeste', perto=2.3)`; no outro, `extras={'suor':u}` com u de 0 a 1 |
+| sobrancelha da namorada | `expressao='desconfiado', sobrancelha=(0,-3)` |
+| encanador chorando | `expressao='emocionado', extras={'gravata':1,'lagrima':u}` |
+| sorriso da florista cai com a flor | `feliz` → `surpreso` com `extras={'flor':n}` crescendo |
+| culpa da criança | `expressao='culpado'` ou `preocupado` com `olhar=(-1,1)` |
+| lupa do examinador | `extras={'lupa':'baixa'}` → `'alta'` |
+
+## Velocidade e arquivos
+
+Média de 0,023 s por desenho novo (pior 0,09 s); repetido, 0,0001 s. A memória guarda 1024 bustos.
+`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `rosto_gente.py` (os seis), `rosto_lado.py` (perfil), `rosto_elenco.py` (apoio), `rosto_gato.py`, `rosto_fala.py`. `tests/test_desenho.py` guarda o hash de cada um.
+
+## Evite
+
+- `perto` entre 1,05 e 1,8: meio-termo sem ganho; use 1 ou 2 a 2,4.
+- Aproximar aumentando a imagem pronta: o pixel cresce e o estilo quebra. Aproxime pela posição, com corte seco, ou trocando `perto` entre planos.
+- Girar mais de 6° ou deslocar mais de 6 px: aparece a emenda do pescoço.
+- `feliz` com `boca=0` sem `falando=True` no meio de uma fala: o sorriso pisca entre as sílabas.

@@ -1,0 +1,4 @@
+[
+ {"id": "{{nome}}-f01", "quem": "zelador", "texto": "Cadê a luz?", "dur_estimada_s": 1.2, "intencao": "Exemplo: troque pelas falas do roteiro."},
+ {"id": "{{nome}}-f02", "quem": "florista", "texto": "Era só ligar aqui.", "dur_estimada_s": 1.4, "intencao": "Exemplo: calma, com meio sorriso."}
+]

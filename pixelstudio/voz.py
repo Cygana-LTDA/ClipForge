@@ -1,0 +1,192 @@
+"""As vozes no vídeo: mede cada fala gravada e mistura vozes, trilha e efeitos. Um áudio por fala, com o id no nome: <id>.wav.
+  python voz.py medir <pasta do vídeo> <pasta dos áudios> [--nome N]
+  python voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json]
+medir grava uma versão nova das falas (<nome>.falas-v2.json, -v3...), com dur_s e, se houver <id>.palavras.json ([[ini, fim], ...] em segundos do áudio), as
+palavras. O vídeo passa a usá-la: rode `video.py final` de novo antes de mixar. mixar usa o arquivo de tempos que o final grava ao lado do mp4.
+lista.json: [{"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"arquivo": "passo.wav", "plano": 4, "em": 0.3}, {"trilha_some": [20.1, 21.4]}]
+  arquivo é relativo à própria lista; com plano, em conta do começo do plano; trilha_some cala a música naquele trecho.
+Nada é sobrescrito."""
+import os,sys,re,json,argparse,subprocess,tempfile,math
+import numpy as np
+TAXA=48000; ALVO=-14.; PICO=-1.5      # LUFS e dBTP que as redes esperam
+BAIXA=dict(creationflags=0x4000) if os.name=='nt' else {}
+class Erro(Exception): pass
+def _roda(*c,entrada=None):
+    r=subprocess.run(c,input=entrada,stdin=subprocess.DEVNULL if entrada is None else None,stdout=subprocess.PIPE,stderr=subprocess.PIPE,**BAIXA)
+    if r.returncode: raise Erro(f'{c[0]} falhou: '+r.stderr.decode('utf-8','replace').strip()[-400:])
+    return r
+def _json(a):
+    try: return json.load(open(a,encoding='utf-8-sig'))
+    except (OSError,ValueError) as e: raise Erro(f'não consegui ler {a}: {e}')
+def _num(x): return isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x)
+def _s(x): return f'{x:.2f}'.replace('.',',')
+
+# falas -------------------------------------------------------------------------------------------------------------------------
+_VERSAO=re.compile(r'(.+)\.falas(?:-v(\d+))?\.json')
+def versoes(pasta):
+    """{nome: {versão: arquivo}} das falas de uma pasta."""
+    R={}
+    for a in os.listdir(pasta):
+        m=_VERSAO.fullmatch(a)
+        if m: R.setdefault(m[1],{})[int(m[2] or 1)]=os.path.join(pasta,a)
+    return R
+def falas_atual(pasta,nome):
+    """O arquivo de falas mais novo da história: o do roteiro ou a última versão medida."""
+    V=versoes(pasta).get(nome)
+    if not V: raise FileNotFoundError(f'não há {nome}.falas.json em {pasta}')
+    return V[max(V)]
+def _lista(d):
+    L=d.get('falas') if isinstance(d,dict) else d
+    if not isinstance(L,list) or not all(isinstance(f,dict) and isinstance(f.get('id'),str) and isinstance(f.get('texto'),str) for f in L): raise Erro('o arquivo de falas precisa ser uma lista com id e texto em cada uma')
+    if len({f['id'] for f in L})!=len(L): raise Erro('há id repetido no arquivo de falas')
+    return L
+
+# som ---------------------------------------------------------------------------------------------------------------------------
+def le_som(a,canais=1):
+    """Qualquer áudio que o FFmpeg abra, em 48 kHz: (amostras, canais)."""
+    x=np.frombuffer(_roda('ffmpeg','-v','error','-i',a,'-vn','-f','f32le','-ac',str(canais),'-ar',str(TAXA),'-').stdout,np.float32).reshape(-1,canais)
+    if not len(x) or not np.isfinite(x).all(): raise Erro(f'{a}: sem áudio que se possa ler')
+    return x
+def util(x):
+    """(início, fim) em amostras do trecho falado, sem o silêncio das pontas. O corte segue o volume da própria gravação e deixa uma folga, para não comer consoante fraca."""
+    p=TAXA//100; m=x.mean(1); n=-(-len(m)//p); q=np.sqrt((np.pad(m,(0,n*p-len(m))).reshape(n,p)**2).mean(1)); k=np.where(q>max(q.max()*.012,10**(-60/20)))[0]
+    if not len(k): return None
+    return max(0,(k[0]-3)*p),min(len(m),(k[-1]+1+6)*p)
+def _voz(pasta,i): a=os.path.join(pasta,i+'.wav'); return a if os.path.isfile(a) else None
+def _palavras(a,texto,ini,dur,total):
+    """Os tempos de um .palavras.json, contados do começo útil da fala. Dado torto é recusado, nunca consertado."""
+    P=_json(a); n=len(texto.split())
+    if not isinstance(P,list) or not all(isinstance(q,list) and len(q)==2 and all(map(_num,q)) for q in P): raise Erro(f'{a}: precisa ser [[ini, fim], ...] em segundos')
+    if len(P)!=n: raise Erro(f'{a}: tem {len(P)} palavras e a fala tem {n}')
+    if any(f<i for i,f in P) or any(b[0]<a_[0] for a_,b in zip(P,P[1:])) or P[0][0]<0 or P[-1][1]>total+.1: raise Erro(f'{a}: há tempo fora de ordem ou fora do áudio')
+    return [[round(min(max(t-ini,0.),dur),3) for t in q] for q in P]
+def medir(pasta,audios,nome=None):
+    """Grava a versão medida das falas e devolve o arquivo (ou o atual, se nada mudou)."""
+    pasta,audios=os.path.abspath(pasta),os.path.abspath(audios)
+    for d in (pasta,audios):
+        if not os.path.isdir(d): raise Erro(f'{d} não é uma pasta')
+    V=versoes(pasta)
+    if nome is None:
+        if len(V)!=1: raise Erro(f'há falas de {sorted(V)} em {pasta}; diga qual com --nome' if V else f'não há <nome>.falas.json em {pasta}')
+        nome=next(iter(V))
+    if nome not in V: raise Erro(f'não há {nome}.falas.json em {pasta}')
+    velho=V[nome][max(V[nome])]; D=_json(velho); L=_lista(D); falta=[]; mudou=False; soma=0.; ruins=[]
+    for f in L:
+        a=_voz(audios,f['id'])
+        if not a: falta.append(f['id']); continue
+        x=le_som(a); u=util(x)
+        if u is None: ruins.append(f'{f["id"]}: o áudio está em silêncio'); continue
+        ini,dur=u[0]/TAXA,round((u[1]-u[0])/TAXA,3); antes=f.get('dur_s') or f.get('dur_estimada_s'); w=os.path.join(audios,f['id']+'.palavras.json'); novo=dict(dur_s=dur)
+        if os.path.exists(w):
+            try: novo['palavras']=_palavras(w,f['texto'],ini,dur,len(x)/TAXA)
+            except Erro as e: ruins.append(str(e)); continue
+        elif 'palavras' in f and f.get('dur_s')!=dur: f.pop('palavras'); mudou=True; print(f'{f["id"]}: o áudio mudou e não há {f["id"]}.palavras.json; os tempos antigos das palavras saíram')
+        if any(f.get(k)!=q for k,q in novo.items()): mudou=True; f.update(novo)
+        if _num(antes): soma+=dur-antes
+        print(f'{f["id"]:<16} {_s(dur)} s'+(f' (era {_s(antes)})' if _num(antes) else '')+(' com palavras' if 'palavras' in novo else ''))
+    if ruins: raise Erro('nada foi gravado:\n- '+'\n- '.join(ruins))
+    if len(falta)==len(L): raise Erro(f'nenhum <id>.wav destas falas em {audios}; espero, por exemplo, {L[0]["id"]}.wav' if L else 'não há falas')
+    if falta: print('SEM ÁUDIO, ficou a duração de antes: '+', '.join(falta))
+    sobra=sorted(a for a in os.listdir(audios) if a.lower().endswith('.wav') and a[:-4] not in {f['id'] for f in L})
+    if sobra: print('áudio que não é de nenhuma fala: '+', '.join(sobra))
+    if not mudou: print(f'nada mudou; continua valendo {velho}'); return velho
+    antes=_duracao(pasta,nome); saida=os.path.join(pasta,f'{nome}.falas-v{max(V[nome])+1}.json')
+    with open(saida,'x',encoding='utf-8',newline='\n') as f: json.dump(D,f,ensure_ascii=False,indent=1); f.write('\n')
+    depois=_duracao(pasta,nome); print(f'gravei {saida}; edite esta versão daqui em diante')
+    if antes and depois and depois[1]==saida: d=depois[0]-antes[0]; print(f'o vídeo {"cresce" if d>=0 else "encurta"} {_s(abs(d))} s: de {_s(antes[0])} para {_s(depois[0])} s. Rode `video.py final` de novo.')
+    else: print(f'as falas somam {_s(abs(soma))} s a {"mais" if soma>=0 else "menos"}. '+('O video.py não lê a versão nova: use falas_atual(), como em modelos/video.py.' if antes else 'Não há video.py para medir o vídeo inteiro.'))
+    return saida
+def _duracao(pasta,nome):
+    """(duração do vídeo, arquivo de falas que ele leu), num processo à parte para sempre ler do zero; None sem video.py."""
+    a=os.path.join(pasta,'video.py')
+    if not os.path.exists(a): return None
+    c='''import sys,json; sys.path.insert(0,sys.argv[1]); import voz,render_; L=[]; f=voz.falas_atual
+def anota(p,n): L.append(f(p,n)); return L[-1]
+voz.falas_atual=anota; v=render_.carrega(sys.argv[2]).monta(); print("\\n"+json.dumps([v.dur,L[-1] if L else None]))'''
+    try: d,l=json.loads(_roda(sys.executable,'-X','utf8','-c',c,os.path.dirname(os.path.abspath(__file__)),os.path.abspath(a)).stdout.decode('utf-8').strip().split('\n')[-1])
+    except (Erro,ValueError) as e: print(f'não consegui medir o video.py: {str(e)[-300:]}'); return None
+    return d,l and os.path.join(pasta,os.path.basename(l))
+
+# mistura -----------------------------------------------------------------------------------------------------------------------
+def _db(x): return 10**(x/20)
+def _rms(x): p=TAXA//20; n=len(x)//p; q=(x[:n*p].reshape(n,-1)**2).mean(1) if n else (x**2).mean(keepdims=True); q=q[q>max(q.max()*1e-3,1e-10)]; return float(np.sqrt(q.mean())) if len(q) else 0.
+def _rampa(alvo,desce,sobe):
+    """Suaviza um ganho (um valor a cada 10 ms) e o estica para as amostras: desce em `desce` segundos, antes da fala, e sobe em `sobe`, depois dela."""
+    n=max(1,round(desce*100)); m=max(1,round(sobe*100)); g=alvo.copy()
+    for i in range(len(g)-2,-1,-1): g[i]=min(g[i],g[i+1]+1/n)
+    for i in range(1,len(g)): g[i]=min(g[i],g[i-1]+1/m)
+    return g
+def volume(a):
+    """(LUFS, dBTP) de um arquivo."""
+    t=_roda('ffmpeg','-hide_banner','-nostats','-i',a,'-map','0:a:0','-af','loudnorm=print_format=json','-f','null','-').stderr.decode('utf-8','replace'); d=json.loads(t[t.rindex('{'):t.rindex('}')+1]); return float(d['input_i']),float(d['input_tp'])
+def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None):
+    """Grava `saida` com a imagem de `video` intocada e o som misturado perto de -14 LUFS."""
+    saida=os.path.abspath(saida)
+    if os.path.exists(saida): raise Erro(f'{saida} já existe; escolha outro nome')
+    if not saida.lower().endswith('.mp4'): raise Erro('a saída precisa terminar em .mp4')
+    for a in [video,tempos]+[x for x in (trilha,efeitos) if x]:
+        if not os.path.isfile(a): raise Erro(f'não achei {a}')
+    T=_json(tempos)
+    if not isinstance(T,dict) or not _num(T.get('dur')) or not isinstance(T.get('falas'),list) or not all(isinstance(f,dict) and isinstance(f.get('id'),str) and _num(f.get('ini')) and _num(f.get('dur')) and f['ini']>=0 for f in T['falas']): raise Erro(f'{tempos} não é um arquivo de tempos do estúdio')
+    dv=float(_roda('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=duration','-of','csv=p=0',video).stdout.decode().strip().strip(',')); N=int(round(dv*TAXA)); avisos=[]
+    if abs(dv-T['dur'])>.15: raise Erro(f'o vídeo tem {_s(dv)} s e os tempos são de um de {_s(T["dur"])} s; use o arquivo gravado junto com este mp4')
+    falta=[f['id'] for f in T['falas'] if not _voz(audios,f['id'])]
+    if falta: raise Erro('falta o áudio de: '+', '.join(falta))
+    som=np.zeros((N,2),np.float32); fala=np.zeros(N//(TAXA//100)+1,bool); F=sorted(T['falas'],key=lambda f:f['ini'])
+    def poe(x,ini):
+        a=int(round(ini*TAXA)); x=x[:max(0,N-a)]; som[a:a+len(x)]+=x; return len(x)
+    for i,f in enumerate(F):
+        x=le_som(_voz(audios,f['id'])); u=util(x)
+        if u is None: raise Erro(f'{f["id"]}: o áudio está em silêncio')
+        x=x[u[0]:u[1]].copy(); k=min(240,len(x)//2); r=np.linspace(0,1,k)[:,None]; x[:k]*=r; x[len(x)-k:]*=r[::-1]; d=len(x)/TAXA      # 5 ms nas pontas: sem estalo
+        if abs(d-f['dur'])>.08: avisos.append(f'{f["id"]} dura {_s(d)} s e o vídeo foi feito com {_s(f["dur"])} s: rode medir e final de novo, ou a boca e a legenda ficam fora do tempo')
+        if f['ini']+d>dv+.02: avisos.append(f'{f["id"]} passa do fim do vídeo e foi cortada')
+        if i+1<len(F) and f['ini']+d>F[i+1]['ini']+.05: avisos.append(f'{f["id"]} entra por cima de {F[i+1]["id"]}')
+        poe(np.repeat(x,2,1),f['ini']); fala[int(f['ini']*100):int((f['ini']+d)*100)+1]=True
+    voz=_rms(som); E=_json(efeitos) if efeitos else []; cala=np.zeros(len(fala),bool); P={p.get('plano'):p for p in T.get('planos',[]) if isinstance(p,dict)}
+    if not isinstance(E,list): raise Erro(f'{efeitos}: precisa ser uma lista')
+    for e in E:
+        if isinstance(e,dict) and set(e)=={'trilha_some'} and isinstance(e['trilha_some'],list) and len(e['trilha_some'])==2 and all(map(_num,e['trilha_some'])) and 0<=e['trilha_some'][0]<e['trilha_some'][1]: a,b=e['trilha_some']; cala[int(a*100):int(b*100)]=True; continue
+        if not isinstance(e,dict) or set(e)-{'arquivo','em','volume_db','plano'} or not isinstance(e.get('arquivo'),str) or not _num(e.get('em')) or not _num(e.get('volume_db',0)) or ('plano' in e and e['plano'] not in P): raise Erro(f'efeito que não entendi: {json.dumps(e,ensure_ascii=False)}')
+        em=e['em']+(P[e['plano']]['ini'] if 'plano' in e else 0.); a=os.path.join(os.path.dirname(os.path.abspath(efeitos)),e['arquivo'])
+        if not 0<=em<dv: raise Erro(f'o efeito {e["arquivo"]} cai em {_s(em)} s, fora do vídeo')
+        if not os.path.isfile(a): raise Erro(f'não achei o efeito {a}')
+        poe(le_som(a,2)*_db(e.get('volume_db',0)),em)
+    if trilha:
+        m=le_som(trilha,2)
+        if len(m)<N: avisos.append(f'a trilha tem {_s(len(m)/TAXA)} s e foi repetida para cobrir o vídeo'); m=np.tile(m,(-(-N//len(m)),1))
+        m=m[:N].copy(); r=_rms(m)
+        if not r: raise Erro('a trilha está em silêncio')
+        if voz: m*=voz/r*_db(-9)      # sozinha, a trilha fica 9 dB abaixo da voz
+        g=_rampa(np.where(fala,0.,1.),.18,.45); g=_db(-12*(1-g))*_rampa(np.where(cala,0.,1.),.25,.4)      # debaixo da voz, mais 12 dB
+        g*=np.clip(np.minimum(np.arange(len(g))/20,(N/TAXA*100-np.arange(len(g)))/80),0,1); m*=np.interp(np.arange(N)/(TAXA/100),np.arange(len(g)),g).astype(np.float32)[:,None]; som+=m*_db(volume_trilha)
+    if not np.abs(som).max()>1e-5: raise Erro('não há som para misturar')
+    os.makedirs(os.path.dirname(os.path.abspath(saida)),exist_ok=True); parcial=saida[:-4]+'.parcial.mp4'
+    with tempfile.TemporaryDirectory() as tmp:
+        bruto,pronto=os.path.join(tmp,'bruto.wav'),os.path.join(tmp,'pronto.wav'); _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i','-','-c:a','pcm_f32le',bruto,entrada=som.tobytes()); g=ALVO-volume(bruto)[0]
+        if not math.isfinite(g): raise Erro('o som é baixo ou curto demais para medir o volume')
+        for _ in range(4):      # o limitador tira um pouco do volume: mede e corrige
+            _roda('ffmpeg','-v','error','-y','-i',bruto,'-af',f'volume={g:.3f}dB,aresample={TAXA*4},alimiter=limit={_db(PICO-.3):.4f}:level=false:attack=2:release=60,aresample={TAXA}','-c:a','pcm_f32le',pronto); i,_p=volume(pronto)
+            if abs(ALVO-i)<.3: break
+            g+=ALVO-i
+        try:
+            _roda('ffmpeg','-v','error','-y','-i',video,'-i',pronto,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',parcial); i,p=volume(parcial)
+            if os.path.exists(saida): raise Erro(f'{saida} apareceu enquanto eu misturava; escolha outro nome')
+            os.rename(parcial,saida)
+        finally:
+            if os.path.exists(parcial): os.remove(parcial)
+    if abs(i-ALVO)>1: avisos.append('o volume não chegou ao alvo: há pico muito acima do resto em alguma fala ou efeito')
+    print(f'{saida}  {_s(dv)} s, {len(F)} falas, {i:.1f} LUFS, pico {p:.1f} dBTP, imagem copiada sem recompressão'.replace(' -',' −')); [print('- '+a) for a in avisos]; return avisos
+def main(argv=None):
+    for f in (sys.stdout,sys.stderr):
+        if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')      # o console do Windows não conhece «−» nem todo acento
+    p=argparse.ArgumentParser(prog='voz.py',description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); s=p.add_subparsers(dest='comando',required=True)
+    q=s.add_parser('medir',help='mede cada fala e grava uma versão nova do .falas.json'); q.add_argument('pasta',help='pasta do vídeo'); q.add_argument('audios',help='pasta com <id>.wav e, se houver, <id>.palavras.json'); q.add_argument('--nome',help='qual história, se a pasta tiver falas de mais de uma')
+    q=s.add_parser('mixar',help='põe vozes, trilha e efeitos no vídeo, sem mexer na imagem'); q.add_argument('video'); q.add_argument('tempos',help='o -tempos.json gravado junto com o mp4'); q.add_argument('audios'); q.add_argument('saida',help='mp4 novo; não sobrescreve'); q.add_argument('--trilha',help='música; repete se for curta e abaixa embaixo da voz'); q.add_argument('--volume-trilha',type=float,default=0.,metavar='dB',help='mais (6) ou menos (-6) música que o padrão'); q.add_argument('--efeitos',metavar='lista.json',help='efeitos sonoros e pausas da trilha')
+    a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
+    try:
+        if a.comando=='medir': medir(a.pasta,a.audios,a.nome)
+        else: mixar(a.video,a.tempos,a.audios,a.saida,a.trilha,a.volume_trilha,a.efeitos)
+    except Erro as e: print(f'erro: {e}',file=sys.stderr); return 2
+    return 0
+if __name__=='__main__': sys.exit(main())

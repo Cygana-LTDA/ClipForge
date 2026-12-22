@@ -1,0 +1,123 @@
+"""acervo.py, novo.py e voz.py. O que desenha muito ou codifica vídeo inteiro leva a marca `render`."""
+import os,sys,re,json,inspect,subprocess,wave
+import numpy as np, pytest
+P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if P not in sys.path: sys.path.insert(0,P)
+import acervo,novo,voz
+
+# acervo ------------------------------------------------------------------------------------------------------------------------
+def _ids(tipo,arquivo=None,pref=''): return {acervo.codigo(d) for d in acervo.itens() if d['tipo']==tipo and (arquivo is None or d['arquivo']==arquivo) and d['id'].startswith(pref)}
+def _moveis(m):
+    """Funções públicas do módulo cujo primeiro argumento é a sala."""
+    return {n for n,f in vars(m).items() if inspect.isfunction(f) and f.__module__==m.__name__ and not n.startswith('_') and next(iter(inspect.signature(f).parameters),None)=='S'}
+def test_acervo_bem_formado():
+    I=acervo.itens(); chaves=[(d['tipo'],d['id']) for d in I]; assert len(chaves)==len(set(chaves))
+    for d in I:
+        assert d['tipo'] in acervo.TIPOS and re.fullmatch(r'[a-z0-9_]+',d['id']),d
+        assert 5<=len(d['resumo'])<=100 and '\n' not in d['resumo'],d
+        assert set(acervo.donos(d))<={'livre','lotus','pixel','atomx','shiva','irisac'} and acervo.donos(d),d
+        assert os.path.isfile(os.path.join(P,d['arquivo'])),d
+def test_acervo_personagens_e_acoes():
+    import gente,gente_elenco,pecas; pecas.todas()
+    assert _ids('personagem')==set(gente_elenco.ELENCO)|{'gato'}
+    assert _ids('acao')==set(gente.ACOES)
+    gato=next(d for d in acervo.itens() if d['id']=='gato' and d['tipo']=='personagem'); assert set(gato['acoes'])==set(gente.ACOES_GATO)
+    assert _ids('objeto',pref='mao_')==set(gente.OBJETOS)
+def test_acervo_lugares():
+    import pecas,salas; pecas.todas(); fora={n for n in salas.AMBIENTES if n.startswith('_') or n in('calcada',)}      # o exemplo e as salas de prova não são acervo
+    assert _ids('lugar')==set(salas.AMBIENTES)-fora-{n for n in salas.AMBIENTES if salas.AMBIENTES[n].__module__.split('.')[0] not in('pecas','salas') and not salas.AMBIENTES[n].__module__.startswith('sala_')}
+AJUDA=dict(motor=set(),galpao=set())      # função que recebe a sala mas não é móvel
+def test_acervo_objetos():
+    import motor,moveis,pecas; M={'moveis.py':moveis,'motor.py':motor,**{f'pecas/{n}.py':m for n,m in pecas.todas().items()}}
+    for a,m in M.items():
+        tem={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='objeto' and d['arquivo']==a and not d['id'].startswith(('mao_','desenho_')) or d['id']=='desenho_em' and d['arquivo']==a}
+        assert tem==_moveis(m)-AJUDA.get(m.__name__.split('.')[-1],set()),a
+    for d in acervo.itens():
+        if d['tipo']=='objeto' and not d['id'].startswith('mao_'): assert callable(getattr(acervo.modulo(d),acervo.codigo(d))),d
+def test_acervo_efeitos():
+    import efeitos,cartelas,pecas; pecas.todas(); E={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='efeito' and 'codigo' not in d}
+    assert E==set(efeitos.EFEITOS); assert _ids('efeito',pref='transicao_')==set(efeitos.TRANSICOES); assert _ids('efeito',pref='moldura_')==set(efeitos.MOLDURAS)
+    for n in _ids('efeito',pref='cartela_'): assert callable(getattr(cartelas,n))
+def test_acervo_filtros(capsys):
+    assert {d['id'] for d in acervo.filtra('personagem','canal_que_nao_existe')}.isdisjoint({'lotus','lotus_b','pixel','atomx','shiva','irisac'})
+    assert {'pixel','padeira'}<={d['id'] for d in acervo.filtra('personagem','pixel')} and 'lotus' not in {d['id'] for d in acervo.filtra('personagem','pixel')}
+    assert acervo.filtra(busca='PÃO')==acervo.filtra(busca='pao')!=[]
+    assert acervo.main(['listar','--tipo','lugar','--busca','padaria'])==0; assert 'padaria_pao' in capsys.readouterr().out
+def test_acervo_folha(tmp_path):
+    a=tmp_path/'f.png'; assert acervo.main(['folha',str(a),'--tipo','personagem','--canal','livre'])==0 and a.stat().st_size>2000
+    with pytest.raises(SystemExit): acervo.main(['folha',str(a),'--tipo','personagem'])                      # não sobrescreve
+    with pytest.raises(SystemExit): acervo.folha(os.path.join(P,'folha-de-teste.png'))                       # nem grava no estúdio
+    assert not os.path.exists(os.path.join(P,'folha-de-teste.png'))
+@pytest.mark.render
+def test_acervo_desenha_tudo(tmp_path): assert acervo.folha(str(tmp_path/'tudo.png'))==[]
+
+# novo --------------------------------------------------------------------------------------------------------------------------
+def _py(*a,**k): return subprocess.run([sys.executable,'-X','utf8',*map(str,a)],stdin=subprocess.DEVNULL,capture_output=True,text=True,encoding='utf-8',timeout=120,env={**os.environ,'PIXELSTUDIO':P,**k})
+@pytest.fixture
+def historia(tmp_path): d=tmp_path/'conto'; novo.cria(str(d),'conto','canal-novo'); return d
+def test_novo_cria_e_roda(historia):
+    assert {a.name for a in historia.iterdir()}=={'contexto.md','roteiro.md','conto.falas.json','reuso.md','ambientes.py','video.py','estudio_perto.py','relatorio.md'}
+    for a in historia.iterdir(): assert '{{' not in a.read_text('utf-8')
+    r=_py(historia/'video.py','planos'); assert r.returncode==0,r.stderr; assert 'conto-f02' in r.stdout and 'total' in r.stdout
+def test_novo_recusa(tmp_path,capsys):
+    d=tmp_path/'cheia'; d.mkdir(); (d/'meu.txt').write_text('x'); assert novo.main([str(d),'--nome','a','--canal','b'])==2; assert [a.name for a in d.iterdir()]==['meu.txt']
+    for n,c in (('Nome','b'),('a b','b'),('../a','b'),('a','Canal É')): assert novo.main([str(tmp_path/'z'),'--nome',n,'--canal',c])==2
+    assert not (tmp_path/'z').exists(); assert novo.main([os.path.join(P,'historia_x'),'--nome','a','--canal','b'])==2 and not os.path.exists(os.path.join(P,'historia_x'))
+def test_novo_acha_o_estudio_subindo(tmp_path):
+    (tmp_path/'pixelstudio').mkdir(); (tmp_path/'pixelstudio'/'estudio.py').write_text(''); d=tmp_path/'artifacts'/'h'; novo.cria(str(d),'h','c')
+    r=_py('-c','import sys; sys.path.insert(0,sys.argv[1]); import estudio_perto; print(estudio_perto.PIXELSTUDIO)',d,PIXELSTUDIO=''); assert os.path.samefile(r.stdout.strip(),tmp_path/'pixelstudio'),r.stderr
+def test_modelos_tabelas():
+    c=open(os.path.join(P,'modelos','contexto.md'),encoding='utf-8').read(); fim=c[c.index('## Aprovações'):]
+    assert '| Portão | Data | Pergunta | Resposta literal do usuário |' in fim and re.findall(r'^\| (roteiro|visual|vídeo mudo|vídeo final) \|',fim,re.M)==['roteiro','visual','vídeo mudo','vídeo final']
+    assert '| item | escolha (usar, adaptar, fazer novo) | id no acervo | motivo | trabalho (pequeno, médio, grande) |' in open(os.path.join(P,'modelos','reuso.md'),encoding='utf-8').read()
+@pytest.mark.render
+def test_novo_quadros(historia): r=_py(historia/'video.py','quadros','procs=2'); assert r.returncode==0,r.stderr; assert (historia/'conto-quadros.png').stat().st_size>5000
+
+# voz ---------------------------------------------------------------------------------------------------------------------------
+R=48000
+def tom(s,f,a=.3): return a*np.sin(2*np.pi*f*np.arange(int(s*R))/R)
+def nada(s): return np.zeros(int(s*R))
+def grava(a,x):
+    with wave.open(str(a),'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((np.clip(x,-1,1)*32767).astype('<i2').tobytes())
+def forca(x,f,a,b):
+    """Amplitude da frequência f entre a e b segundos."""
+    x=x[int(a*R):int(b*R),0]; return 2*abs(np.mean(x*np.exp(-2j*np.pi*f*np.arange(len(x))/R)))
+def test_medir_nova_versao(tmp_path,capsys):
+    v,a=tmp_path/'v',tmp_path/'a'; v.mkdir(); a.mkdir(); F=[dict(id='c-f01',quem='x',texto='um dois',dur_estimada_s=1.),dict(id='c-f02',quem='x',texto='três',dur_estimada_s=1.)]; velho=json.dumps(F); (v/'c.falas.json').write_text(velho)
+    grava(a/'c-f01.wav',np.r_[nada(.5),tom(1.5,220),nada(.8)]); (a/'c-f01.palavras.json').write_text('[[0.5,1.0],[1.1,2.0]]')
+    assert voz.main(['medir',str(v),str(a)])==0; s=capsys.readouterr().out; assert 'SEM ÁUDIO' in s and 'c-f02' in s
+    assert (v/'c.falas.json').read_text()==velho; N=json.loads((v/'c.falas-v2.json').read_text('utf-8')); assert 1.5<=N[0]['dur_s']<=1.65 and 'dur_s' not in N[1]
+    p=N[0]['palavras']; assert abs(p[0][0]-.03)<.03 and p[1][1]<=N[0]['dur_s'] and abs((p[1][0]-p[0][0])-.6)<.01
+    voz.medir(str(v),str(a)); assert not (v/'c.falas-v3.json').exists()                                        # nada mudou
+    grava(a/'c-f01.wav',tom(2.,220)); (a/'c-f01.palavras.json').unlink(); voz.medir(str(v),str(a)); N=json.loads((v/'c.falas-v3.json').read_text('utf-8')); assert 'palavras' not in N[0]      # tempo velho não vale para áudio novo
+    assert voz.falas_atual(str(v),'c').endswith('c.falas-v3.json')
+@pytest.mark.parametrize('p',['[[0,1]]','[[0.5,0.2],[1,2]]','[[1,2],[0.1,0.5]]','[["a",1],[1,2]]','[[0,1],[1,99]]','{}'])
+def test_medir_recusa_palavras_tortas(tmp_path,p):
+    (tmp_path/'c.falas.json').write_text(json.dumps([dict(id='c-f01',texto='um dois')])); grava(tmp_path/'c-f01.wav',tom(2.,220)); (tmp_path/'c-f01.palavras.json').write_text(p)
+    assert voz.main(['medir',str(tmp_path),str(tmp_path)])==2 and not (tmp_path/'c.falas-v2.json').exists()
+def test_medir_diz_quanto_cresce(historia,tmp_path,capsys,monkeypatch):
+    monkeypatch.setenv('PIXELSTUDIO',P); a=tmp_path/'a'; a.mkdir(); grava(a/'conto-f01.wav',np.r_[nada(.3),tom(2.2,220)]); assert voz.main(['medir',str(historia),str(a)])==0; s=capsys.readouterr().out; assert re.search(r'o vídeo cresce [01],\d\d s: de 6,\d\d para 7,\d\d s',s),s
+@pytest.fixture
+def pronto(tmp_path):
+    """Um mp4 mudo de 8 s, os tempos de duas falas e os áudios delas."""
+    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc=s=108x192:r=30:d=8','-c:v','libx264','-pix_fmt','yuv420p',str(tmp_path/'v.mp4')],check=True,stdin=subprocess.DEVNULL)
+    a=tmp_path/'a'; a.mkdir(); grava(a/'c-f01.wav',np.r_[nada(.5),tom(1.5,400),nada(.5)]); grava(a/'c-f02.wav',np.r_[nada(.2),tom(1.,700)]); d=[voz.util(voz.le_som(str(a/f'c-f0{i}.wav'))) for i in (1,2)]
+    (tmp_path/'t.json').write_text(json.dumps(dict(video='c',dur=8.,falas=[dict(id=f'c-f0{i+1}',quem='x',texto='x',ini=[1.,5.][i],dur=(q[1]-q[0])/R) for i,q in enumerate(d)],planos=[dict(plano=1,ini=0.,dur=4.),dict(plano=2,ini=4.,dur=4.)]))); grava(tmp_path/'m.wav',tom(3.,150)); grava(tmp_path/'e.wav',tom(.2,2000)); return tmp_path
+def _md5(a): return subprocess.run(['ffmpeg','-v','error','-i',str(a),'-map','0:v','-c','copy','-f','md5','-'],capture_output=True,stdin=subprocess.DEVNULL,check=True).stdout
+def test_mixar(pronto):
+    d=pronto; (d/'l.json').write_text(json.dumps([dict(arquivo='e.wav',plano=2,em=3.5),dict(trilha_some=[3.6,4.4])])); s=d/'s.mp4'
+    assert voz.mixar(str(d/'v.mp4'),str(d/'t.json'),str(d/'a'),str(s),str(d/'m.wav'),efeitos=str(d/'l.json'))==['a trilha tem 3,00 s e foi repetida para cobrir o vídeo']
+    assert _md5(s)==_md5(d/'v.mp4'); i,p=voz.volume(str(s)); assert abs(i+14)<1 and p<=-1
+    x=voz.le_som(str(s),2); assert abs(len(x)/R-8)<.06
+    assert forca(x,400,1.2,2.3)>20*forca(x,400,.1,.9) and forca(x,700,5.2,5.9)>20*forca(x,700,3,4.8) and forca(x,2000,7.5,7.7)>20*forca(x,2000,6.5,7.3)
+    livre,baixa,some=[forca(x,150,*q) for q in ((3.1,3.3),(1.3,2.3),(3.8,4.2))]; assert 3<livre/baixa<5.5 and some<livre*.03      # 12 dB embaixo da voz
+    assert [a.name for a in d.glob('*.parcial*')]==[]
+def test_mixar_recusa(pronto,capsys):
+    d=pronto; base=['mixar',str(d/'v.mp4'),str(d/'t.json'),str(d/'a')]; s=d/'s.mp4'; s.write_bytes(b'meu'); assert voz.main(base+[str(s)])==2 and s.read_bytes()==b'meu'
+    (d/'l.json').write_text('[{"arquivo":"../sumiu.wav","em":1}]'); assert voz.main(base+[str(d/'n.mp4'),'--efeitos',str(d/'l.json')])==2
+    (d/'a'/'c-f02.wav').unlink(); assert voz.main(base+[str(d/'n.mp4')])==2; assert 'c-f02' in capsys.readouterr().err; assert not (d/'n.mp4').exists()
+
+# privacidade ---------------------------------------------------------------------------------------------------------------------
+def test_sem_caminho_de_usuario():
+    A=[os.path.join(P,x) for x in ('acervo.py','acervo.json','novo.py','voz.py')]+[os.path.join(P,s,a) for s in ('modelos','pecas') for a in os.listdir(os.path.join(P,s)) if a.endswith(('.py','.md','.json'))]
+    for a in A: t=open(a,encoding='utf-8').read(); assert not re.search(r'\b[A-Za-z]:[\\/](?![\\/])|[\\/]Users[\\/]|/home/|OneDrive|artifacts/melhorias',t),a
