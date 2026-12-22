@@ -68,6 +68,7 @@ import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
 import { handoffEntry } from '../templates/flow/handoff/manifest.ts';
 import { personEntry } from '../elements/character/person/manifest.ts';
 import { counterEntry } from '../templates/cast/counter/manifest.ts';
+import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -140,5 +141,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   terminalEntry,
   menuCursorEntry,
   personEntry,
+  formulaBlockEntry,
   // scaffold:elements
 ];

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { generateBrandGuidesText } from '../scripts/build-manifest.ts';
 import { BRAND_GUIDE_CONTRACT, buildBrandGuides, type BrandGuideSource, type BrandGuidesFile } from '../src/brand/guide.ts';
 import { brandGuideSources } from '../src/brand/guides.ts';
+import { MATH_FONTS } from '../src/brand/math-fonts.ts';
 import { brands, pixel } from '../src/brand/index.ts';
 import { pixelGuide } from '../src/brand/pixel.guide.ts';
 import { templateEntries } from '../src/catalog/entries.ts';
@@ -31,7 +32,7 @@ describe('brand guides', () => {
       assert.equal(font.family, declared.family);
       assert.deepEqual(font.weight, declared.weight);
     }
-    assert.deepEqual(guide.fonts.map((f) => f.token), ['display', 'body', 'hand', 'mono']);
+    assert.deepEqual(guide.fonts.map((f) => f.token), ['display', 'body', 'hand', 'mono', ...MATH_FONTS.map((f) => f.token)]);
     assert.deepEqual(Object.fromEntries(guide.motion.map((m) => [m.token, m.value])), pixel.motion);
     for (const template of guide.templates) {
       for (const version of template.versions) {

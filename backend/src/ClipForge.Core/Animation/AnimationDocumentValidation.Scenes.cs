@@ -218,8 +218,23 @@ internal sealed partial class AnimationDocumentValidation
         // An unknown template suppresses prop validation for this scene.
         if (state.Template is { } template)
         {
-            state.Props = AnimationPropValidator.ValidateProps(props, template.Props, state.Path + "/props", environment, sink);
+            state.Props = ValidateEntryProps(props, template, state.Path + "/props");
         }
+    }
+
+    /// <summary>Props of a template or element: the manifest schema, then the rules the schema cannot express.</summary>
+    private JsonObject ValidateEntryProps(JsonElement props, AnimationCatalogEntry entry, string path)
+    {
+        var resolved = AnimationPropValidator.ValidateProps(props, entry.Props, path, environment, sink);
+        foreach (var hit in AnimationTex.Invalid(entry, resolved))
+        {
+            sink.Error(AnimationIssueCodes.PropsTexInvalid, path + hit.Pointer,
+                $"TeX recusado na posição {hit.Error.At + 1}: {hit.Error.Message}.",
+                actual: JsonValue.Create(hit.Tex),
+                hint: "A lista fechada de comandos está em docs/index.html#animacao-validacao.");
+        }
+
+        return resolved;
     }
 
     private void ReadLayersScene(JsonElement scene, SceneState state)
@@ -324,7 +339,7 @@ internal sealed partial class AnimationDocumentValidation
             reader.RequireObject(props, path + "/props", "props") &&
             state.Element is { } element)
         {
-            state.Props = AnimationPropValidator.ValidateProps(props, element.Props, path + "/props", environment, sink);
+            state.Props = ValidateEntryProps(props, element, path + "/props");
         }
 
         // The layer rule applies to endFrame − startFrame and does not depend on the scene duration.

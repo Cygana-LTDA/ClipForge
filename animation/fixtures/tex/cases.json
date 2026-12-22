@@ -1,0 +1,514 @@
+{
+  "description": "Gramática fechada de TeX (props.tex.invalid): as tabelas de comandos e os casos que o tex.ts e o AnimationTex em C# precisam reproduzir. \"at\" é o deslocamento, em unidades UTF-16, do primeiro trecho recusado.",
+  "maxDepth": 8,
+  "textCharacters": ".,:;!?()+-=/'áàâãéêíóôõúüçÁÀÂÃÉÊÍÓÔÕÚÜÇ",
+  "symbols": {
+    "ord": [
+      "alpha",
+      "beta",
+      "gamma",
+      "delta",
+      "epsilon",
+      "varepsilon",
+      "zeta",
+      "eta",
+      "theta",
+      "vartheta",
+      "iota",
+      "kappa",
+      "lambda",
+      "mu",
+      "nu",
+      "xi",
+      "pi",
+      "varpi",
+      "rho",
+      "varrho",
+      "sigma",
+      "varsigma",
+      "tau",
+      "upsilon",
+      "phi",
+      "varphi",
+      "chi",
+      "psi",
+      "omega",
+      "Gamma",
+      "Delta",
+      "Theta",
+      "Lambda",
+      "Xi",
+      "Pi",
+      "Sigma",
+      "Upsilon",
+      "Phi",
+      "Psi",
+      "Omega",
+      "infty",
+      "partial",
+      "nabla",
+      "hbar",
+      "ell",
+      "forall",
+      "exists",
+      "neg",
+      "emptyset",
+      "degree",
+      "prime",
+      "angle",
+      "triangle",
+      "Re",
+      "Im",
+      "%",
+      "$",
+      "#"
+    ],
+    "op": [
+      "sin",
+      "cos",
+      "tan",
+      "cot",
+      "sec",
+      "csc",
+      "arcsin",
+      "arccos",
+      "arctan",
+      "sinh",
+      "cosh",
+      "tanh",
+      "ln",
+      "log",
+      "exp",
+      "lim",
+      "max",
+      "min",
+      "det",
+      "gcd",
+      "sup",
+      "inf",
+      "sum",
+      "prod",
+      "int",
+      "iint",
+      "oint",
+      "bigcup",
+      "bigcap"
+    ],
+    "bin": [
+      "times",
+      "div",
+      "cdot",
+      "pm",
+      "mp",
+      "ast",
+      "circ",
+      "bullet",
+      "cup",
+      "cap",
+      "setminus",
+      "wedge",
+      "vee",
+      "oplus",
+      "otimes"
+    ],
+    "rel": [
+      "neq",
+      "ne",
+      "leq",
+      "le",
+      "geq",
+      "ge",
+      "leqslant",
+      "geqslant",
+      "approx",
+      "equiv",
+      "sim",
+      "simeq",
+      "cong",
+      "propto",
+      "ll",
+      "gg",
+      "in",
+      "notin",
+      "ni",
+      "subset",
+      "subseteq",
+      "supset",
+      "supseteq",
+      "to",
+      "rightarrow",
+      "leftarrow",
+      "leftrightarrow",
+      "Rightarrow",
+      "Leftarrow",
+      "Leftrightarrow",
+      "implies",
+      "iff",
+      "mapsto",
+      "rightleftharpoons",
+      "mid",
+      "parallel",
+      "perp",
+      "therefore",
+      "because"
+    ],
+    "open": [
+      "{",
+      "langle",
+      "lfloor",
+      "lceil",
+      "lvert"
+    ],
+    "close": [
+      "}",
+      "rangle",
+      "rfloor",
+      "rceil",
+      "rvert"
+    ],
+    "punct": [],
+    "inner": [
+      "ldots",
+      "cdots"
+    ]
+  },
+  "spaces": [
+    ",",
+    ":",
+    ";",
+    "!",
+    " ",
+    "quad",
+    "qquad"
+  ],
+  "oneArgument": [
+    "sqrt",
+    "mathrm",
+    "mathbf",
+    "vec",
+    "hat",
+    "bar",
+    "dot",
+    "ddot",
+    "tilde",
+    "overline",
+    "underline"
+  ],
+  "uppercaseArgument": [
+    "mathbb",
+    "mathcal"
+  ],
+  "textArgument": [
+    "text",
+    "operatorname"
+  ],
+  "twoArguments": [
+    "frac",
+    "dfrac",
+    "tfrac",
+    "binom"
+  ],
+  "delimiters": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "|",
+    ".",
+    "/",
+    "\\{",
+    "\\}",
+    "\\|",
+    "\\langle",
+    "\\rangle",
+    "\\lfloor",
+    "\\rfloor",
+    "\\lceil",
+    "\\rceil",
+    "\\lvert",
+    "\\rvert"
+  ],
+  "accepted": [
+    "E = mc^2",
+    "a^2 + b^2 = c^2",
+    "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+    "\\sqrt[3]{x}",
+    "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}",
+    "\\int_0^\\infty e^{-x^2}\\,dx",
+    "\\left(\\frac{a}{b}\\right)^2",
+    "f'(x)",
+    "f'^2_1",
+    "x_1^2",
+    "{}^{14}C",
+    "\\text{área} = \\pi r^2",
+    "\\text{ação: 3,5 (m/s)}",
+    "\\mathbb{R}^n",
+    "\\mathcal{L}",
+    "\\operatorname{sen}(x)",
+    "\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1",
+    "H_2O \\rightleftharpoons H^+ + OH^-",
+    "50\\% \\neq 0{,}05",
+    "\\left\\{ x \\mid x > 0 \\right.",
+    "\\left[ a, b \\right)",
+    "\\{ 1, 2, \\ldots \\}",
+    "\\vec{F} = m \\vec{a}",
+    "\\dfrac{\\partial f}{\\partial x}",
+    "\\binom{n}{k}",
+    "90^\\circ",
+    "x!",
+    "\\sqrt[n]{\\mathrm{kg}}",
+    "{{{{{{{{x}}}}}}}}",
+    "=",
+    "{}"
+  ],
+  "refused": [
+    {
+      "tex": "",
+      "at": 0
+    },
+    {
+      "tex": "   ",
+      "at": 0
+    },
+    {
+      "tex": "\\,",
+      "at": 0
+    },
+    {
+      "tex": "\\foo",
+      "at": 0
+    },
+    {
+      "tex": "x \\foo{y}",
+      "at": 2
+    },
+    {
+      "tex": "\\frac{a}",
+      "at": 8
+    },
+    {
+      "tex": "\\frac12",
+      "at": 5
+    },
+    {
+      "tex": "\\frac{a}{}",
+      "at": 8
+    },
+    {
+      "tex": "\\sqrt x",
+      "at": 6
+    },
+    {
+      "tex": "\\sqrt[]{x}",
+      "at": 5
+    },
+    {
+      "tex": "\\sqrt[3{x}",
+      "at": 5
+    },
+    {
+      "tex": "{a",
+      "at": 0
+    },
+    {
+      "tex": "a}",
+      "at": 1
+    },
+    {
+      "tex": "a^2^3",
+      "at": 3
+    },
+    {
+      "tex": "a_1_2",
+      "at": 3
+    },
+    {
+      "tex": "f''^2'",
+      "at": 5
+    },
+    {
+      "tex": "^2",
+      "at": 0
+    },
+    {
+      "tex": "_1",
+      "at": 0
+    },
+    {
+      "tex": "'x",
+      "at": 0
+    },
+    {
+      "tex": "x^",
+      "at": 2
+    },
+    {
+      "tex": "x^{}",
+      "at": 2
+    },
+    {
+      "tex": "x^\\frac{a}{b}",
+      "at": 2
+    },
+    {
+      "tex": "x^=",
+      "at": 2
+    },
+    {
+      "tex": "x^^2",
+      "at": 2
+    },
+    {
+      "tex": "\\left( x",
+      "at": 0
+    },
+    {
+      "tex": "x \\right)",
+      "at": 2
+    },
+    {
+      "tex": "\\left( \\right)",
+      "at": 0
+    },
+    {
+      "tex": "\\left x \\right)",
+      "at": 6
+    },
+    {
+      "tex": "\\left",
+      "at": 5
+    },
+    {
+      "tex": "\\right",
+      "at": 0
+    },
+    {
+      "tex": "\\text{a_b}",
+      "at": 7
+    },
+    {
+      "tex": "\\text{R$}",
+      "at": 7
+    },
+    {
+      "tex": "\\text{}",
+      "at": 5
+    },
+    {
+      "tex": "\\text{abc",
+      "at": 5
+    },
+    {
+      "tex": "\\text x",
+      "at": 6
+    },
+    {
+      "tex": "\\operatorname{são}",
+      "at": 15
+    },
+    {
+      "tex": "\\mathbb{r}",
+      "at": 8
+    },
+    {
+      "tex": "\\mathbb{R2}",
+      "at": 9
+    },
+    {
+      "tex": "\\mathcal{}",
+      "at": 8
+    },
+    {
+      "tex": "é",
+      "at": 0
+    },
+    {
+      "tex": "a & b",
+      "at": 2
+    },
+    {
+      "tex": "a ~ b",
+      "at": 2
+    },
+    {
+      "tex": "$x$",
+      "at": 0
+    },
+    {
+      "tex": "50%",
+      "at": 2
+    },
+    {
+      "tex": "#1",
+      "at": 0
+    },
+    {
+      "tex": "x\\",
+      "at": 1
+    },
+    {
+      "tex": "a \\\\ b",
+      "at": 2
+    },
+    {
+      "tex": "\\begin{matrix} a \\end{matrix}",
+      "at": 0
+    },
+    {
+      "tex": "\\def\\x{1}",
+      "at": 0
+    },
+    {
+      "tex": "\\htmlClass{a}{b}",
+      "at": 0
+    },
+    {
+      "tex": "\\href{https://exemplo.invalid}{x}",
+      "at": 0
+    },
+    {
+      "tex": "\\url{x}",
+      "at": 0
+    },
+    {
+      "tex": "\\includegraphics{x}",
+      "at": 0
+    },
+    {
+      "tex": "\\color{red} x",
+      "at": 0
+    },
+    {
+      "tex": "\\textcolor{red}{x}",
+      "at": 0
+    },
+    {
+      "tex": "\\newcommand{\\x}{1}",
+      "at": 0
+    },
+    {
+      "tex": "\\mathit{x}",
+      "at": 0
+    },
+    {
+      "tex": "{{{{{{{{{x}}}}}}}}}",
+      "at": 8
+    },
+    {
+      "tex": "a\tb",
+      "at": 1
+    },
+    {
+      "tex": "x \"y\"",
+      "at": 2
+    },
+    {
+      "tex": "😀",
+      "at": 0
+    },
+    {
+      "tex": "\\😀",
+      "at": 0
+    }
+  ]
+}

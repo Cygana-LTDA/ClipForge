@@ -1,4 +1,5 @@
 import type { BrandGuideSource } from './guide.ts';
+import { MATH_FONT_USES } from './math-fonts.ts';
 
 /**
  * Brand and motion guide of the Pixel kit. Every statement is grounded on a file
@@ -80,6 +81,7 @@ export const pixelGuide: BrandGuideSource = {
     { token: 'body', use: 'Exo 2 para texto corrido, legendas e rótulos.' },
     { token: 'hand', use: 'Caveat só na escrita à mão da Lousa dev e dos diagramas desenhados (padrão de dev-board.scene e diagram.*).' },
     { token: 'mono', use: 'JetBrains Mono em terminal, código, bits e chips (label.chip v2 e tech-stage.scene v2, com espaçamento de 0,04 em).' },
+    ...MATH_FONT_USES,
   ],
   motion: [
     {

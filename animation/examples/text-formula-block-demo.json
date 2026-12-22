@@ -1,0 +1,104 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "808ef0d1-9226-4244-b5e7-c8cab61b4918",
+      "name": "Termos em sequência",
+      "kind": "layers",
+      "timing": { "durationFrames": 100 },
+      "layers": [
+        {
+          "id": "ed7c4c79-0108-48c4-b7c0-7ed0495b2ef5",
+          "element": { "id": "basic.solid", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 0,
+          "props": { "color": "bg" }
+        },
+        {
+          "id": "36204f65-af7e-4d8b-9c5a-cde8a62295d2",
+          "element": { "id": "text.formula-block", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 1,
+          "props": {
+            "y": 720,
+            "size": 132,
+            "terms": [
+              { "tex": "a^2" },
+              { "tex": "+" },
+              { "tex": "b^2" },
+              { "tex": "=" },
+              { "tex": "c^2", "emphasisAt": 56 }
+            ]
+          }
+        },
+        {
+          "id": "36204f65-af7e-4d8b-9c5a-cde8a62295d3",
+          "element": { "id": "text.formula-block", "version": 1 },
+          "startFrame": 20,
+          "endFrame": 100,
+          "z": 1,
+          "props": {
+            "y": 1080,
+            "size": 66,
+            "color": "lightGray",
+            "terms": [
+              { "tex": "\\text{área}" },
+              { "tex": "= \\pi r^2" },
+              { "tex": "\\text{ação da força}", "newLine": true, "at": 40 },
+              { "tex": "\\vec{F} = m\\,\\vec{a}", "newLine": true }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "808ef0d1-9226-4244-b5e7-c8cab61b4919",
+      "name": "Frações, raízes e somas",
+      "kind": "layers",
+      "timing": { "durationFrames": 100 },
+      "layers": [
+        {
+          "id": "ed7c4c79-0108-48c4-b7c0-7ed0495b2ef6",
+          "element": { "id": "basic.solid", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 0,
+          "props": { "color": "fg" }
+        },
+        {
+          "id": "36204f65-af7e-4d8b-9c5a-cde8a62295d4",
+          "element": { "id": "text.formula-block", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 1,
+          "props": {
+            "y": 820,
+            "size": 66,
+            "lineGap": 90,
+            "color": "bg",
+            "staggerFrames": 8,
+            "emphasisColor": "accentDeep",
+            "terms": [
+              { "tex": "x =" },
+              { "tex": "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", "emphasisAt": 30, "emphasisEnd": 60 },
+              { "tex": "\\sum_{i=1}^{n} i", "newLine": true },
+              { "tex": "=" },
+              { "tex": "\\frac{n(n+1)}{2}" },
+              { "tex": "\\lim_{x \\to 0}", "newLine": true },
+              { "tex": "\\frac{\\sin x}{x}" },
+              { "tex": "= 1," },
+              { "tex": "\\; \\left( \\frac{a}{b} \\right)^2 \\in \\mathbb{R}" }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

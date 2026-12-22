@@ -1,0 +1,51 @@
+{
+  "document": "tex-formula.json",
+  "context": "../../context/templates.context.json",
+  "note": "Fórmulas dentro da gramática fechada de TeX; a composição guarda o TeX como foi escrito.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 60,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000001",
+            "props": {
+              "terms": [
+                {
+                  "tex": "E"
+                },
+                {
+                  "tex": "="
+                },
+                {
+                  "tex": "mc^2"
+                }
+              ]
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000002",
+            "props": {
+              "terms": [
+                {
+                  "tex": "x"
+                },
+                {
+                  "tex": "="
+                },
+                {
+                  "tex": "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

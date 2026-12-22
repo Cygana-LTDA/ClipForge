@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ResolvedComposition, ResolvedWord } from '../src/composition/types.ts';
 import { brands } from '../src/brand/index.ts';
+import { MATH_FONTS } from '../src/brand/math-fonts.ts';
 import { elementEntries, templateEntries } from '../src/catalog/entries.ts';
 import { generateManifestText } from '../scripts/build-manifest.ts';
 import { drawProgress, drawSequence, dashPattern, headOfLatest, MIN_STROKE, ramp, styleStrokes } from '../src/elements/diagram/draw.ts';
@@ -43,7 +44,7 @@ describe('brand fonts of the dev board (Caveat, JetBrains Mono)', () => {
   test('the pixel brand keeps display and body first and adds hand and mono', () => {
     assert.deepEqual(
       pixel.fonts.map((f) => f.token),
-      ['display', 'body', 'hand', 'mono'],
+      ['display', 'body', 'hand', 'mono', ...MATH_FONTS.map((f) => f.token)],
       'the API labels the contact sheet with Fonts.FirstOrDefault(): display must stay first',
     );
     assert.equal(pixel.fonts[2].family, 'Caveat');

@@ -1,3 +1,4 @@
+import { MATH_FONTS } from './math-fonts.ts';
 import type { Brand } from './types.ts';
 
 /**
@@ -82,6 +83,7 @@ export const pixel: Brand = {
       style: 'normal',
       license: 'SIL Open Font License 1.1',
     },
+    ...MATH_FONTS,
   ],
   motion: {
     enterFrames: 12,

@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.5.2"
+  version: "0.6.0"
 ---
 
 # Motor de animação do ClipForge
@@ -75,6 +75,8 @@ Referências desta Skill:
   de diagrama (traço, ícone, seta curva, árvore, fluxograma, tabela, bits,
   anotação à mão, lápis), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
   as fontes locais Caveat e JetBrains Mono (origem, versão, SHA-256, licença).
+- [`references/elements-formula.md`](references/elements-formula.md): fórmula em
+  TeX por termos (`text.formula-block`), o TeX aceito e as fontes do KaTeX.
 - [`references/template-flow-handoff.md`](references/template-flow-handoff.md):
   template "Empurra-empurra" (`flow.handoff` v1), um palco persistente com sete
   fases (bounce, fault, trace, mismatch, fix, merge, close) para mostrar quem

@@ -1,4 +1,5 @@
 import type { BrandGuideSource } from './guide.ts';
+import { MATH_FONT_USES } from './math-fonts.ts';
 
 /**
  * Brand and motion guide of the Lotus Squad kit (decision of 15/12/2026: own
@@ -74,6 +75,7 @@ export const lotusGuide: BrandGuideSource = {
     { token: 'body', use: 'Exo 2 Regular para texto corrido, chips de fala e legendas.' },
     { token: 'hand', use: 'Caveat: fora do estilo Lotus; não use em peças da Lotus (fica no kit só para templates que o leem por nome).' },
     { token: 'mono', use: 'JetBrains Mono em endereços, relógio e dados técnicos (o detalhe técnico que dá credibilidade).' },
+    ...MATH_FONT_USES,
   ],
   motion: [
     { token: 'enterFrames', use: 'Duração-padrão das entradas (mesmo valor da Pixel): entradas curtas, a leitura vem antes do efeito.' },

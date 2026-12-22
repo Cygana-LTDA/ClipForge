@@ -1,0 +1,28 @@
+{
+  "document": "tex-invalid.json",
+  "context": "../../context/templates.context.json",
+  "note": "props.tex.invalid: argumento faltando, comando fora da lista, dois expoentes e delimitador aberto. O caminho aponta para o termo; os termos válidos da mesma lista não geram erro.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.tex.invalid",
+      "path": "/scenes/0/layers/0/props/terms/1/tex"
+    },
+    {
+      "severity": "error",
+      "code": "props.tex.invalid",
+      "path": "/scenes/0/layers/0/props/terms/2/tex"
+    },
+    {
+      "severity": "error",
+      "code": "props.tex.invalid",
+      "path": "/scenes/0/layers/1/props/terms/0/tex"
+    },
+    {
+      "severity": "error",
+      "code": "props.tex.invalid",
+      "path": "/scenes/0/layers/2/props/terms/0/tex"
+    }
+  ]
+}

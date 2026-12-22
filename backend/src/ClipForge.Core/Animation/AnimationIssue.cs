@@ -111,6 +111,9 @@ public static class AnimationIssueCodes
     public const string PropsDataRefNotFound = "props.data_ref.not_found";
     public const string PropsListLength = "props.list.length";
 
+    /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>
+    public const string PropsTexInvalid = "props.tex.invalid";
+
     public const string DataXNotIncreasing = "data.x_not_increasing";
     public const string DataUnused = "data.unused";
 

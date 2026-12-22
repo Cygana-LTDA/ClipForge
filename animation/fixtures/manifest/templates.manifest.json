@@ -289,5 +289,47 @@
       }
     }
   ],
-  "elements": []
+  "elements": [
+    {
+      "id": "text.formula-block",
+      "version": 1,
+      "name": "Fórmula",
+      "description": "Só a prop que a regra de TeX lê.",
+      "category": "text",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "terms": {
+          "type": "list",
+          "required": true,
+          "min": 1,
+          "max": 24,
+          "of": {
+            "type": "object",
+            "fields": {
+              "tex": {
+                "type": "text",
+                "required": true,
+                "maxChars": 160,
+                "maxLines": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

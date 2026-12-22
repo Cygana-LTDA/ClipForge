@@ -1,5 +1,9 @@
 # Changelog
 
+- **0.6.0 (2026-12-21, fórmulas).** Elemento novo `text.formula-block` v1: TeX desenhado pelo KaTeX 0.19.1 (no bundle, sem rede), dividido em `terms[]` que entram em sequência e podem ser destacados (`references/elements-formula.md`).
+  - Os dois validadores recusam TeX fora de uma gramática fechada: código novo `props.tex.invalid`, com o caminho do termo. O contrato do documento e o do manifesto não mudam.
+  - As marcas ganham nove fontes locais `math.*` no fim da lista; nenhum elemento existente as usa e os quadros dourados não mudam.
+
 - **0.5.2 (2026-12-18, reestruturação das Skills).** Só Markdown. O título deixa de dizer «(F1)»; a seção «Limites da F1», que dizia que o lint de layout ainda não existia, que os assets não tinham rota e que a transcrição da narração chegaria na F4, vira «Limites atuais», de acordo com `references/lint.md`, a rota de assets e a transcrição automática. `description` mais curta (481 → ~330 caracteres) e o `docs/index.html` citado por âncora em `document-contract.md` e `package-and-templates.md`.
   - Sumário («Conteúdo:») no topo das references com mais de 100 linhas.
 

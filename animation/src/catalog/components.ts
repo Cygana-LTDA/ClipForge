@@ -123,6 +123,8 @@ import { personEntry } from '../elements/character/person/manifest.ts';
 import { Person } from '../elements/character/person/Person.tsx';
 import { counterEntry } from '../templates/cast/counter/manifest.ts';
 import { Counter } from '../templates/cast/counter/Counter.tsx';
+import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
+import { FormulaBlock } from '../elements/text/formula-block/FormulaBlock.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -203,6 +205,7 @@ export const components: ComponentRegistry = {
     [terminalEntry, Terminal],
     [menuCursorEntry, MenuCursor],
     [personEntry, Person],
+    [formulaBlockEntry, FormulaBlock],
     // scaffold:elements
   ]),
 };

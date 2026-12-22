@@ -61,6 +61,7 @@ import { countNewWords, resolveProps, validateProps, visibleTexts, type PropCont
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
+import { invalidTex, TEX_INVALID } from './tex.ts';
 import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
@@ -851,6 +852,19 @@ class DocumentValidator {
     };
   }
 
+  /** Props of a template or element: the manifest schema, then the rules the schema cannot express. */
+  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string): void {
+    if (propsNode === undefined) return;
+    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(), this.issues);
+    if (propsNode.kind !== 'object') return;
+    for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
+      this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
+        actual: hit.tex,
+        hint: 'A lista fechada de comandos está em docs/index.html#animacao-validacao.',
+      });
+    }
+  }
+
   private checkTemplateScene(
     scene: JsonObjectNode,
     path: string,
@@ -861,7 +875,7 @@ class DocumentValidator {
     const entry = this.lookupEntry(scene, 'template', path, this.templates);
     if (!entry) return undefined;
     const propsNode = scene.map.get('props');
-    if (propsNode !== undefined) validateProps(propsNode, entry.props, `${path}/props`, this.propContext(), this.issues);
+    this.checkEntryProps(entry, propsNode, path);
     if (duration !== null && written) {
       const isWords = 'wordStart' in written;
       this.checkDurationRule(entry, duration, {
@@ -935,7 +949,7 @@ class DocumentValidator {
         }
       }
       if (!entry) return;
-      if (propsNode !== undefined) validateProps(propsNode, entry.props, `${layerPath}/props`, this.propContext(), this.issues);
+      this.checkEntryProps(entry, propsNode, layerPath);
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,

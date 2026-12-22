@@ -26,6 +26,17 @@ do pacote e não entra no bundle.
 Natural Earth: "Made with Natural Earth. Free vector and raster map data @
 naturalearthdata.com." Os dados do Natural Earth estão em domínio público.
 
+## Fórmulas (`text.formula-block`)
+
+| Pacote | Versão | Licença | O que entra no bundle |
+|---|---|---|---|
+| katex | 0.19.1 | MIT | biblioteca e folha de estilo (gerada em `src/elements/text/formula-block/katex-css.ts`, sem as regras `@font-face`) |
+
+`commander` 15.1.0 (MIT, dependência do katex) só serve à linha de comando do
+pacote e não entra no bundle. As nove fontes KaTeX em `fonts/katex/` são os
+arquivos do pacote, sem alteração, sob a SIL Open Font License 1.1
+(`fonts/katex/OFL.txt`).
+
 ## d3-geo 3.1.2
 
 ```text
@@ -150,6 +161,32 @@ the Software without restriction, including without limitation the rights to
 use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
 of the Software, and to permit persons to whom the Software is furnished to do
 so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## katex 0.19.1
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2013-2020 Khan Academy and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
