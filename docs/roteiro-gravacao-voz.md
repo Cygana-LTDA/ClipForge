@@ -8,17 +8,17 @@ Atualizado em 21/12/2026. O texto é para ler em voz alta; `[x]` já está grava
 |---|---|
 | Sessão 1: silêncio da sala e âncora | Gravado |
 | Sessão 1: textos de referência, neutro e anúncio | Gravados. O neutro válido é a gravação 38 |
-| Sessão 1: estilo Neutro, 25 frases | Gravado |
-| Sessão 1: estilo Anúncio, 25 frases | Começado: gravações 30 a 37, em conferência |
+| Sessão 1: estilo Neutro, 25 frases | Gravado. A frase 07 saiu cortada no fim: vale regravar quando voltar |
+| Sessão 1: estilo Anúncio, 25 frases | 8 de 25 (01 a 08, gravações 30 a 37), uma leitura cada |
 | Sessão 2: Animado e Sério | Falta |
 | Sessão 3: Pergunta e Ênfase | Falta |
 | Respirações | Falta |
 
-A voz nova já está sendo testada com o que existe. O que falta entra depois, sem perder o que foi gravado.
+A voz nova vai ser comparada com a atual usando o que existe, assim que você conferir o texto das duas referências contra o áudio. O que falta entra depois, sem perder o que foi gravado.
 
 **Quando voltar a gravar, a ordem que mais ajuda:**
 
-1. O resto do estilo Anúncio, da Sessão 1.
+1. O resto do estilo Anúncio, da Sessão 1 (frases 09 a 25 e as leituras «um pouco mais forte»).
 2. Sessão 2. Cada estilo novo começa pelo **texto de referência** dele, que é o mais importante.
 3. Sessão 3 e as respirações.
 
@@ -109,21 +109,21 @@ Cada uma aparece em 3 frases, no começo, no meio e no fim.
 
 **5. Estilo Anúncio/CTA.** Direto e confiante, energia alta, sem voz de locutor de rádio.
 
-> As gravações 30 a 37 são daqui e estão em conferência. As caixas abaixo só são marcadas depois que cada frase é reconhecida pelo que foi dito.
+> Gravadas as frases 01 a 08, uma leitura cada. A leitura «um pouco mais forte» das frases 01, 02, 03, 06 e 07 ainda falta.
 
-- [ ] `amostras/anuncio/01.wav` Sua rede caindo toda hora? Chama a gente e resolva isso de vez.  
+- [x] `amostras/anuncio/01.wav` Sua rede caindo toda hora? Chama a gente e resolva isso de vez.  
   ↳ **de novo, um pouco mais forte:** `amostras/anuncio/01-forte.wav`
-- [ ] `amostras/anuncio/02.wav` Orçamento sem compromisso, direto no seu celular, ainda esta semana.  
+- [x] `amostras/anuncio/02.wav` Orçamento sem compromisso, direto no seu celular, ainda esta semana.  
   ↳ **de novo, um pouco mais forte:** `amostras/anuncio/02-forte.wav`
-- [ ] `amostras/anuncio/03.wav` Câmera instalada, imagem nítida e sua loja vigiada de qualquer lugar.  
+- [x] `amostras/anuncio/03.wav` Câmera instalada, imagem nítida e sua loja vigiada de qualquer lugar.  
   ↳ **de novo, um pouco mais forte:** `amostras/anuncio/03-forte.wav`
-- [ ] `teste/anuncio-04.wav` **[TESTE]** Organize seus cabos antes que eles organizem o seu prejuízo.
-- [ ] `amostras/anuncio/05.wav` Proteja os dados dos seus clientes com um <u>firewall</u> configurado do jeito certo.
-- [ ] `amostras/anuncio/06.wav` Atendemos comércio, escritório, escola e condomínio na cidade inteira.  
+- [x] `teste/anuncio-04.wav` **[TESTE]** Organize seus cabos antes que eles organizem o seu prejuízo.
+- [x] `amostras/anuncio/05.wav` Proteja os dados dos seus clientes com um <u>firewall</u> configurado do jeito certo.
+- [x] `amostras/anuncio/06.wav` Atendemos comércio, escritório, escola e condomínio na cidade inteira.  
   ↳ **de novo, um pouco mais forte:** `amostras/anuncio/06-forte.wav`
-- [ ] `amostras/anuncio/07.wav` Não espere a próxima queda para chamar quem entende do assunto.  
+- [x] `amostras/anuncio/07.wav` Não espere a próxima queda para chamar quem entende do assunto.  
   ↳ **de novo, um pouco mais forte:** `amostras/anuncio/07-forte.wav`
-- [ ] `amostras/anuncio/08.wav` Compare o que você usa, o que você paga e troque já o seu <u>link</u>.
+- [x] `amostras/anuncio/08.wav` Compare o que você usa, o que você paga e troque já o seu <u>link</u>.
 - [ ] `amostras/anuncio/09.wav` Agende agora a visita técnica e ganhe a revisão dos pontos de rede.  
   ↳ **de novo, um pouco mais forte:** `amostras/anuncio/09-forte.wav`
 - [ ] `amostras/anuncio/10.wav` Toque no botão abaixo e fale com a gente.
