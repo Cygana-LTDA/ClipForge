@@ -83,6 +83,27 @@ moldura da imagem, a luz abre, chega ao celular e ao chão, o cursor aperta o bo
 - O lugar do personagem é `PERSON`, em `light-studio/logic.ts`: no chão, à direita da folha, com espaço para os braços
   abertos. O chão ali só fica claro depois de `phone`. A v1 ainda não o recebe.
 
+## `scene.reception-counter` (IRISAC)
+
+Balcão em curva visto um pouco de cima, com a parte da esquerda mais baixa. Os canais chegam em balões, um de cada lado,
+e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente é respondido. Exemplo:
+`animation/examples/reception-counter-demo.json`.
+
+| Prop | O que faz |
+|---|---|
+| `channels` | De 1 a 4 conversas: `text` (até 10 letras) e `atWord` ou `at`, quando o texto aparece. Antes disso há três pontos. |
+| `signBefore`, `signAfter` | Os dois lados da placa, até 9 letras. |
+| `hello`, `answer` | Fala do cliente e da equipe no fim, até 8 letras. |
+| `cameraFrom`, `cameraTo` | `wide`, `front`, `side` ou `high`; `side` → `front` é o padrão. |
+| `gatherAt`, `ticketAt`, `openAt`, `replyAt` | Quadro de cada passo, nesta ordem. |
+| `gatherAtWord`, `ticketAtWord`, `openAtWord`, `replyAtWord` | O mesmo passo, na palavra da narração. |
+| `person` | Camada `character.client` da mesma cena, atrás da parte baixa e com a mão na campainha. Os balões vão para a esquerda. |
+
+- Ponha por baixo um `texture.brand-ground` com `surface: dark` e `pattern: none`. O rosa fica no balcão, nunca também na parede.
+- Título de até duas linhas, com tamanho 108 ou menor: abaixo de y 480 já é cena.
+- A primeira conversa chega à campainha em `gatherAt`; as outras, a cada 6 quadros. Dê uns 20 quadros até a senha.
+- Com `person`, a legenda fica na altura da cintura (`x` 680, `y` 1400, `size` 46) e o personagem pede `faces: left`.
+
 ## Montar outra cena
 
 O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z para cima a partir do tampo.
@@ -116,6 +137,8 @@ Para uma sala vista de frente, com parede e objetos em pé, use o palco de sala,
 | `join` | Junta peças num corpo, pintadas na ordem da lista. A ordem entre corpos é calculada. |
 | `shadowMarks` | Sombra de corpos em qualquer plano, como desenho dele: a do cabo curto no rack, por exemplo. |
 | `cable`, `strip` (`cable.ts`) | Cabo grosso com cotovelos, aceso até um ponto do caminho. |
+| `leaned`, `dome`, `bend` (`round.ts`) | Plano inclinado para trás, que mostra a espessura de baixo; cúpula; curva entre dois pontos. |
+| `casts` de um `Place` | Quais corpos fazem sombra nele. O que flutua longe da parede não faz. |
 | `pool` (`spotlight.ts`) | Contorno da luz de um refletor em qualquer plano, com borda dura. |
 | `inTwoStates` (`spotlight.ts`) | Face com dois desenhos: o do escuro e, recortado pela luz, o pronto. Só corta áreas: faça as linhas como áreas finas. |
 

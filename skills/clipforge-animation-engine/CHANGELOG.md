@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.31.0 (2026-12-22, balcão do IRISAC).** `scene.reception-counter`: conversas dos dois lados convergem para a campainha de um balcão em curva, com uma parte mais baixa. A base ganha formas redondas e planos inclinados (`references/elements-perspective.md`), e a legenda, a regra de trocar de tom entre frases (`references/captions.md`). Exemplo: `animation/examples/reception-counter-demo.json`.
+
 - **0.30.1 (2026-12-22, começo do estúdio de luz).** Em `scene.light-studio` o círculo atravessa a janela desde o quadro 0 e o rascunho se desenha à vista, com o cursor puxando a moldura da imagem. Passo novo: `drawAt` / `drawAtWord` (`references/elements-perspective.md`). A v1 mudou de desenho antes de qualquer peça usá-la.
 
 - **0.30.0 (2026-12-22, estúdio de luz da Cygana).** `scene.light-studio`: janela, celular e folha tracejados no escuro e prontos dentro de um círculo de luz; o cursor aperta o botão e um recado cola (`references/elements-perspective.md`). A base ganha a luz de borda dura (`pool`, `inTwoStates`). Exemplo: `animation/examples/light-studio-demo.json`.

@@ -94,6 +94,7 @@ import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { supportDeskEntry, supportDeskEntryV2 } from '../elements/scene/support-desk/manifest.ts';
 import { clientEntry } from '../elements/character/client/manifest.ts';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
+import { receptionCounterEntry } from '../elements/scene/reception-counter/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -196,5 +197,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   supportDeskEntryV2,
   clientEntry,
   networkRoomEntry,
+  receptionCounterEntry,
   // scaffold:elements
 ];

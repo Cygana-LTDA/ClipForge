@@ -24,6 +24,8 @@ export interface Place {
   marks: readonly Mark[];
   /** Color of the shadows on it. */
   shadow: string;
+  /** Which bodies throw one here; without it, all of them. */
+  casts?: (body: Body) => boolean;
 }
 
 const polygon = (points: readonly Pt[]) => `M${points.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}Z`;
@@ -91,9 +93,9 @@ export function RoomStage({ camera, places, bodies, light, background, people = 
     } else groups[groups.length - 1].bodies.push(body);
   }
   const drawn = (list: readonly Body[]) => list.map((body) => <BodyView key={body.id} camera={camera} body={body} />);
-  const room = places.map(({ plane, area, fill, marks, shadow }, i) => (
+  const room = places.map(({ plane, area, fill, marks, shadow, casts = () => true }, i) => (
     <g key={i}>
-      <Drawing camera={camera} plane={plane} marks={inSight(camera, plane, [{ kind: 'area', points: area, fill }, ...marks, ...shadowMarks(plane, area, bodies, light, shadow)])} face={face} fontFamily={fontFamily} />
+      <Drawing camera={camera} plane={plane} marks={inSight(camera, plane, [{ kind: 'area', points: area, fill }, ...marks, ...shadowMarks(plane, area, bodies.filter(casts), light, shadow)])} face={face} fontFamily={fontFamily} />
     </g>
   ));
   return (

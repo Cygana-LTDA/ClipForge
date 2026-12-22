@@ -108,7 +108,7 @@ testes.
 | feita | Shiva Labs | cooler com pás que giram, bateria, memória, base do notebook aberta, chave de fenda no suporte, bandeja, manta, etiqueta, calor | nada; o furo com fundo, a sombra de um sólido sobre outro e o tracejado (`relief.ts`, `dashes.ts`) servem às outras | 143 na base, 375 de objetos, 217 de cena (medido) |
 | feita | AtomX | rack, patch panel, switch, organizador, plugue, tomada, etiqueta, bobina | nada; a parede, o cabo e o sólido em pé servem às outras | 474 na base, 209 de objetos, 257 de cena (medido) |
 | feita | Cygana | janela, celular e folha de rascunho em dois estados (tracejado e pronto), recado, cursor | nada; a luz de borda dura (`spotlight.ts`) serve às outras; o palco sem mesa é o `RoomStage` | 79 na base, 236 de objetos, 249 de cena (medido) |
-| 4 | IRISAC | balcão em curva, balão em pé, campainha, placa, senha, relógio | sólido em pé (contorno de frente, com espessura para trás) e contorno côncavo, para a curva do balcão | 130 na base, 180 de objetos, 160 de cena |
+| feita | IRISAC | balcão em curva com parte baixa, balão, campainha, placa que vira, senha, relógio | nada; a cúpula, o plano inclinado e a sombra por plano servem às outras | 58 na base, 249 de objetos, 359 de cena (medido) |
 | 5 | Lotus | mesa em losango, quatro abas que dobram, peça facetada, pasta do caso e um objeto de cada braço | face que gira numa dobradiça e mesa em losango; os objetos dos braços já existirão | 150 na base, 100 de objetos, 180 de cena |
 
 A Lotus fica por último porque pega objetos emprestados das outras. Custo de render da mesa da Pixel: 38 a 47 ms por quadro

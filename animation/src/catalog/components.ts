@@ -175,6 +175,8 @@ import { clientEntry } from '../elements/character/client/manifest.ts';
 import { Client } from '../elements/character/client/Client.tsx';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
 import { NetworkRoom } from '../elements/scene/network-room/NetworkRoom.tsx';
+import { receptionCounterEntry } from '../elements/scene/reception-counter/manifest.ts';
+import { ReceptionCounter } from '../elements/scene/reception-counter/ReceptionCounter.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -285,6 +287,7 @@ export const components: ComponentRegistry = {
     [supportDeskEntryV2, SupportDesk],
     [clientEntry, Client],
     [networkRoomEntry, NetworkRoom],
+    [receptionCounterEntry, ReceptionCounter],
     // scaffold:elements
   ]),
 };
