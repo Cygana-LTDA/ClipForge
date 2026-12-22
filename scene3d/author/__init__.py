@@ -1,4 +1,4 @@
-"""Authoring of a scene document by the Skill clipforge-scene3d (F5, docs/index.html#cenario-3d-anuncio).
+"""Authoring of a scene document by the Skill clipforge-scene3d (F5, docs/index.html#cenario-3d-autoria).
 
 The document is data the agent writes (docs/index.html#cenario-3d-regras); these helpers keep it
 consistent so that the user never edits JSON by hand:
@@ -6,10 +6,10 @@ consistent so that the user never edits JSON by hand:
 - new_document: a first document from the edit.json (the time authority) and the kit starters
   (starters.py): rooms bound to takes, timing, look, camera and the person's place for every take
   with a recording;
-- add_event: a light event anchored to a WORD OF THE TAKE, found by its text in the take's `text`
-  (the index the ad's words.json will time), never a second typed by hand;
-- set_field: one change inside one room (or, explicitly, a global field), the unit of «comentário
-  vira revisão»;
+- ops.py: the edits by id (add, remove with cascade, move, rename, set, test), one by one or as a
+  batch that is a single revision; add_event anchors a light event to a WORD OF THE TAKE, found by
+  its text (the index the ad's words.json will time), never a second typed by hand;
+- set_layer: the person's layer in the edit.json, with the same revisions and difference;
 - attach: the scene as a `sources.<id>.kind "scene3d"` of the edit, each covered take showing its
   own place in the scene.
 
@@ -23,21 +23,18 @@ import copy
 import json
 import os
 import re
-import unicodedata
 from pathlib import Path
 
 from scene3d.validate import registry as R
 from scene3d.validate.document import SCHEMA, VERSION, validate_document
-from scene3d.validate.edit import EditError, load_edit, text_words
+from scene3d.validate.edit import EditError, load_edit
 from scene3d.validate.issues import ValidationFailed, loads_strict, read_text
 
 from . import starters
+from .ops import (AuthorError, add_event, apply_ops, format_room, list_room, room_index, set_field, take_text,
+                  word_index)
 
 ROOM_SPEC = re.compile(r"^(?P<id>[^:]+):(?P<kit>[^:]+):(?P<time>[^:]+)$")
-
-
-class AuthorError(ValueError):
-    pass
 
 
 def read_json(path: Path) -> dict:
@@ -121,122 +118,6 @@ def new_document(edit_path: Path, out_path: Path, *, brand: str, look: str, room
     return data
 
 
-# ---------------------------------------------------------------- rooms and events
-
-def room_index(data: dict, room_id: str) -> int:
-    for i, r in enumerate(data.get("rooms", [])):
-        if r.get("id") == room_id:
-            return i
-    raise AuthorError(f"a cena não tem a sala {room_id!r} (salas: {', '.join(r.get('id', '?') for r in data.get('rooms', []))})")
-
-
-def _norm(word: str) -> str:
-    w = unicodedata.normalize("NFKD", word)
-    w = "".join(c for c in w if not unicodedata.combining(c)).lower()
-    return re.sub(r"[^0-9a-z-]", "", w).strip("-")
-
-
-def word_index(text: str, word: str, nth: int | None = None) -> int:
-    """Index of `word` among the take text's tokens (the ad's words: adlib.align_text gives one timed word
-    per token), compared without case, accents or punctuation. Ambiguity is an error unless `nth`
-    (1-based) picks the occurrence: an event must never fall on a guessed word."""
-    tokens = text_words(text)
-    want = _norm(word)
-    hits = [i for i, t in enumerate(tokens) if _norm(t) == want]
-    listing = ", ".join(f"{i}:{t}" for i, t in enumerate(tokens))
-    if not hits:
-        raise AuthorError(f"a palavra {word!r} não está no texto do take ({listing})")
-    if nth is None:
-        if len(hits) > 1:
-            raise AuthorError(f"a palavra {word!r} aparece {len(hits)} vezes (índices {hits}); passe --nth")
-        return hits[0]
-    if not 1 <= nth <= len(hits):
-        raise AuthorError(f"--nth {nth}: a palavra {word!r} aparece {len(hits)} vez(es)")
-    return hits[nth - 1]
-
-
-def add_event(data: dict, doc_path: Path, room_id: str, do: str, *, target: str | None = None,
-              word: str | None = None, nth: int | None = None, at: float | None = None,
-              duration: float | None = None) -> dict:
-    """A copy of `data` with one more event in `room_id`: at a word of the room's take (by its text) or at
-    `at` seconds from the room start (only for a room without speech)."""
-    out = copy.deepcopy(data)
-    room = out["rooms"][room_index(out, room_id)]
-    if (word is None) == (at is None):
-        raise AuthorError("o evento precisa de --word (palavra do take) ou de --at (segundos, sala sem fala)")
-    if word is not None:
-        take = room.get("take")
-        if not take:
-            raise AuthorError(f"a sala {room_id!r} não tem take: use --at em segundos")
-        edit = load_edit((Path(doc_path).parent / out["timing"]["edit"]).resolve())
-        k = edit.take(take)
-        if k is None:
-            raise AuthorError(f"o edit não tem o take {take!r}")
-        text = next(t.get("text", "") for t in read_json(edit.path)["takes"] if t.get("id") == take)
-        anchor = {"take": take, "word": word_index(text, word, nth)}
-    else:
-        anchor = at
-    ev = {"at": anchor, "do": do}
-    if target is not None:
-        ev["target"] = target
-    if duration is not None:
-        ev["duration"] = duration
-    room.setdefault("events", []).append(ev)
-    return out
-
-
-# ---------------------------------------------------------------- set
-
-def _step(node, key: str):
-    """One JSON Pointer step; in a list of objects a non-numeric key names an element by id (props,
-    lights) or slot (cast)."""
-    if isinstance(node, list):
-        if key.isdigit():
-            return int(key)
-        for i, item in enumerate(node):
-            if isinstance(item, dict) and key in (item.get("id"), item.get("slot")):
-                return i
-        raise AuthorError(f"nenhum item com id ou slot {key!r}")
-    if isinstance(node, dict):
-        return key
-    raise AuthorError(f"{key!r}: o caminho atravessa um valor que não é objeto nem lista")
-
-
-def set_field(data: dict, pointer: str, value=None, *, room: str | None = None, remove: bool = False) -> dict:
-    """A copy of `data` with `pointer` (JSON Pointer, e.g. "/size" or "/props/mesa/at") set to `value`
-    or removed. With `room` the pointer is inside that room: the change stays in its take, which is
-    the rule of «comentário vira revisão». Without it the pointer is global (camera, look...): it
-    changes every take, so the CLI asks for --global explicitly."""
-    out = copy.deepcopy(data)
-    node = out["rooms"][room_index(out, room)] if room is not None else out
-    parts = [p.replace("~1", "/").replace("~0", "~") for p in pointer.strip("/").split("/") if p != ""]
-    if not parts:
-        raise AuthorError("o caminho não pode ser vazio")
-    if room is not None and parts[0] == "id":
-        raise AuthorError("o id da sala não muda por set (o histórico e as aprovações usam o id)")
-    if room is None and parts[0] == "rooms":
-        raise AuthorError("para mudar uma sala use --room <id>; o caminho fica dentro da sala")
-    for p in parts[:-1]:
-        k = _step(node, p)
-        try:
-            node = node[k]
-        except (KeyError, IndexError):
-            raise AuthorError(f"{pointer}: {p!r} não existe") from None
-    last = _step(node, parts[-1]) if isinstance(node, list) else parts[-1]
-    if remove:
-        try:
-            del node[last]
-        except (KeyError, IndexError):
-            raise AuthorError(f"{pointer}: nada a remover") from None
-    elif isinstance(node, list) and last == len(node):
-        node.append(value)
-    else:
-        if isinstance(node, list) and not 0 <= last < len(node):
-            raise AuthorError(f"{pointer}: índice fora da lista")
-        node[last] = value
-    return out
-
-
 # ---------------------------------------------------------------- attach to the ad
 
 def attach(doc_path: Path, edit_path: Path, *, source: str = "SALA", profile: str = "N6") -> tuple[dict, list[str]]:
@@ -273,6 +154,54 @@ def attach(doc_path: Path, edit_path: Path, *, source: str = "SALA", profile: st
     return edit, notes
 
 
+# ---------------------------------------------------------------- the person's layer in the edit
+
+LAYER_FIELDS = ("source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha")
+
+
+def set_layer(edit: dict, take_id: str, changes: dict, *, index: int | None = None, add: bool = False,
+              unset: tuple = ()) -> dict:
+    """A copy of the edit with one layer of a take (`takes[].layers`, clipforge.vertical-ad-edit v2)
+    changed, or added. Without `index` it is the person's layer: the only one with a matte (or the only
+    layer). Only the contract's own fields; the values are checked by the ad's validator (check_edit)."""
+    if edit.get("version") != 2:
+        raise AuthorError("takes[].layers existe só no edit v2 (migrate_edit.py gera a v2)")
+    unknown = sorted((set(changes) | set(unset)) - set(LAYER_FIELDS))
+    if unknown:
+        raise AuthorError(f"campo de camada desconhecido: {', '.join(unknown)} (existem: {', '.join(LAYER_FIELDS)})")
+    if not changes and not unset:
+        raise AuthorError("diga o que muda na camada")
+    if set(changes) & set(unset):
+        raise AuthorError("o mesmo campo em --unset e com valor novo")
+    out = copy.deepcopy(edit)
+    take = next((t for t in out.get("takes", []) if t.get("id") == take_id), None)
+    if take is None:
+        raise AuthorError(f"o edit não tem o take {take_id!r} (takes: {', '.join(str(t.get('id')) for t in out.get('takes', []))})")
+    layers = take.get("layers") or []
+    if add:
+        if index is not None or unset:
+            raise AuthorError("a camada nova entra no fim da lista: sem --index nem --unset")
+        if "source" not in changes:
+            raise AuthorError("camada nova precisa de source (uma fonte declarada em sources)")
+        take["layers"] = [*layers, {k: changes[k] for k in LAYER_FIELDS if k in changes}]
+        return out
+    if index is None:
+        hits = [i for i, ly in enumerate(layers) if "matte" in ly] or list(range(len(layers)))
+        if len(hits) != 1:
+            listing = "; ".join(f"{i}: {ly.get('source')}{' com matte' if 'matte' in ly else ''}" for i, ly in enumerate(layers))
+            raise AuthorError(f"o take {take_id} tem {len(hits)} camadas possíveis ({listing or 'nenhuma camada'}): "
+                              + ("escolha com --index" if hits else "crie uma com --add"))
+        index = hits[0]
+    if not 0 <= index < len(layers):
+        raise AuthorError(f"o take {take_id} tem {len(layers)} camada(s); --index {index} não existe")
+    for k in unset:
+        if k not in layers[index]:
+            raise AuthorError(f"a camada {index} do take {take_id} não tem {k!r}")
+        del layers[index][k]
+    layers[index].update(changes)
+    return out
+
+
 def check_edit(edit: dict, edit_path: Path) -> None:
     """The ad's own validator on the attached edit (adlib.load_edit), written to a temporary file next
     to the real one so relative paths resolve the same way."""
@@ -286,5 +215,6 @@ def check_edit(edit: dict, edit_path: Path) -> None:
         tmp.unlink(missing_ok=True)
 
 
-__all__ = ["AuthorError", "EditError", "add_event", "attach", "check_edit", "checked", "new_document", "parse_room",
-           "read_json", "set_field", "word_index"]
+__all__ = ["AuthorError", "EditError", "add_event", "apply_ops", "attach", "check_edit", "checked", "format_room",
+           "list_room", "new_document", "parse_room", "read_json", "room_index", "set_field", "set_layer", "take_text",
+           "word_index"]

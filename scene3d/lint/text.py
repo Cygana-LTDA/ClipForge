@@ -15,27 +15,17 @@ the box reaches the frame. Above registry.TEXT_MAX_GLYPH_PX the text may be read
 - other text (a printed warning, a fictional mark): warning of the N0 lint (`prop.text_legible`)
   for the user to judge.
 
-Positions follow the builder (scene3d/builder/run.build_room): a prop with `parent` hangs on its
-parent's slot through plan.child_transform, never through Blender parenting.
+The boxes come from boxes.py, which places every prop where the builder does.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from scene3d.builder import equipment, plan
 from scene3d.validate import registry as R
 
+from . import boxes
+from .boxes import Placement, corners
 from .projection import NEAR_M, camera_at, focal_px
-
-
-@dataclass
-class Placement:
-    index: int                  # position in the room's props[]
-    id: str
-    asset: object               # catalog.Asset
-    at: tuple                   # bottom centre, document axes
-    rotation: float
-    scale: float
 
 
 @dataclass
@@ -53,46 +43,9 @@ class TextRun:
 
 
 def placements(room_data: dict, library) -> list[Placement]:
-    """World placement of every catalog prop of a room (the procedural ones only carry their
-    children)."""
-    props = room_data.get("props", [])
-    by_id = {p.get("id", p.get("asset", p.get("procedural"))): p for p in props}
-    placed: dict = {}
-    out = []
-    for j, p in enumerate(props):
-        pid = p.get("id", p.get("asset", p.get("procedural")))
-        rot = float(p.get("rotation", 0.0))
-        scale = float(p.get("scale", 1.0))
-        if "parent" in p:
-            par_at, par_rot, par_scale = placed[p["parent"]]
-            parent = by_id[p["parent"]]
-            if "slot" not in p:
-                slot = (0.0, 0.0, 0.0)
-            elif "procedural" in parent:
-                child_size = (R.PROCEDURAL_PROPS[p["procedural"]]["size"] if "procedural" in p
-                              else library.get(p["asset"]).size)
-                slot = equipment.rack_slot_offset(child_size, int(p["slot"]))
-            else:
-                pa = library.get(parent["asset"])
-                slot = plan.slot_offset(pa.slot_first, pa.slot_step, int(p["slot"]))
-            at, rot = plan.child_transform(par_at, par_rot, par_scale, p.get("at", (0.0, 0.0, 0.0)), slot, rot)
-        else:
-            at = tuple(float(v) for v in p["at"])
-        placed[pid] = (at, rot, scale)
-        if "asset" in p:
-            out.append(Placement(j, pid, library.get(p["asset"]), at, rot, scale))
-    return out
-
-
-def corners(pl: Placement) -> list[tuple[float, float, float]]:
-    w, d, h = (v * pl.scale for v in pl.asset.size)
-    out = []
-    for x in (-w / 2, w / 2):
-        for z in (-d / 2, d / 2):
-            for y in (0.0, h):
-                r = plan.rotate_y((x, y, z), pl.rotation)
-                out.append((pl.at[0] + r[0], pl.at[1] + r[1], pl.at[2] + r[2]))
-    return out
+    """World placement of every catalog prop of a room (the procedural ones carry no third-party text
+    by construction, scene3d/builder/equipment.py)."""
+    return [pl for pl in boxes.placements(room_data, library) if pl.asset is not None]
 
 
 def glyph_px(cam, pts, glyph_m: float, width: int, height: int) -> float | None:

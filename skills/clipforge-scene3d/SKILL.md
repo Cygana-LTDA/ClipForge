@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.0.5"
+  version: "1.1.0"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -19,8 +19,8 @@ em `#cenario-3d-render`; a pessoa, em `#cenario-3d-pessoa`; a escada, em
 Referências desta Skill:
 
 - [`references/documento.md`](references/documento.md): o documento de cena
-  pelos comandos `scene3d.author` (salas iniciais, eventos presos à palavra,
-  ajuste por sala, revisões e diferença) e os limites de memória e de licença.
+  pelos comandos `scene3d.author` (salas iniciais, objetos e luzes por id, eventos
+  presos à palavra, lote, camada da pessoa, revisões e diferença) e os limites de memória e de licença.
 - [`references/escada.md`](references/escada.md): a escada de prévias N0–N7,
   o que olhar em cada nível, as checagens automáticas e os dois portões.
 - [`references/integracao.md`](references/integracao.md): a sala no `edit.json`
@@ -37,14 +37,14 @@ Referências desta Skill:
   aprovar o roteiro (a fala de cada take e o que cada sala mostra). Aprovação é
   uma mensagem dele; silêncio ou «pode seguir» de outro agente não contam.
 - **O usuário nunca edita o JSON.** O documento sai dos comandos
-  `python -m scene3d.author` (`new`, `event`, `set`, `attach`). Cada comando
-  valida antes de gravar, guarda a versão anterior em `revisoes/` e mostra a
+  `python -m scene3d.author` (`ls`, `new`, `prop`, `light`, `event`, `set`, `apply`,
+  `layer`, `attach`). Cada comando valida antes de gravar, guarda a versão anterior em `revisoes/` e mostra a
   diferença. Erro do validador é corrigido no pedido, nunca contornado.
 - **O tempo vem do `edit.json`.** A sala dura o take; o evento cai numa palavra
   do take (`event --word`), nunca num segundo digitado. O `words.json` do build
   do anúncio, que vem da transcrição, dá o tempo das palavras.
 - **Comentário vira revisão.** «Take 2, quadro 3: a mesa mais para a esquerda»
-  muda só a sala daquele take (`set --room`), grava uma revisão nova e mostra a
+  muda só a sala daquele take (`prop move --room`), grava uma revisão nova e mostra a
   diferença. Se o comentário mexe na fala ou no corte, a mudança vai para o
   `edit.json`, que é a autoridade de tempo.
 - **Aprovação só com a frase literal do usuário.** Registre com
@@ -143,8 +143,9 @@ custo de cada nível: [`references/escada.md`](references/escada.md).
 
 ### 6. Ajuste por sala
 
-Cada comentário do usuário vira um `set` (ou `event`) numa sala, com a
-diferença mostrada; refaça só o nível e o take tocados (o cache refaz só a sala
+Cada comentário do usuário vira uma mudança numa sala (`prop`, `light`, `event`,
+`set`, ou `apply` para várias numa revisão só), com a diferença mostrada; comece
+pelo `ls`, que mostra o id de tudo; refaça só o nível e o take tocados (o cache refaz só a sala
 que mudou). A partir da 2ª rodada, as pranchas vêm com antes e depois
 (`--before`).
 

@@ -4,8 +4,11 @@ Conteúdo:
 
 - [Comandos](#comandos)
 - [`new`: o primeiro documento](#new-o-primeiro-documento)
+- [`ls`, `prop` e `light`: a sala pelo id](#ls-prop-e-light-a-sala-pelo-id)
 - [`event`: luz na palavra certa](#event-luz-na-palavra-certa)
 - [`set`: comentário vira revisão](#set-comentário-vira-revisão)
+- [`apply`: várias mudanças numa revisão](#apply-várias-mudanças-numa-revisão)
+- [`layer`: a camada da pessoa no anúncio](#layer-a-camada-da-pessoa-no-anúncio)
 - [Limites](#limites)
 
 O documento (`clipforge.scene3d-document` v1) é dado, nunca código. O contrato
@@ -17,13 +20,18 @@ arquivo. Aqui fica o jeito de escrever sem editar JSON à mão.
 | Comando | Para quê |
 |---|---|
 | `new` | Primeiro documento: salas presas aos takes do `edit.json`, `timing`, visual, câmera e o lugar da pessoa em cada take com gravação. |
-| `event` | Evento de luz preso a uma palavra do take (`--word`), ou a segundos do início numa sala sem fala (`--at`). |
+| `ls` | O que existe na sala: id, posição, tamanho e quem aponta para cada objeto, luz e evento. |
+| `prop add\|move\|remove\|rename` | Um objeto da sala, pelo id. |
+| `light add\|move\|remove\|rename` | Uma luz da sala, pelo id. |
+| `event` | Evento de luz preso a uma palavra do take (`--word`), ou a segundos do início numa sala sem fala (`--at`); `event remove` tira um. |
 | `set` | Uma mudança dentro de uma sala (`--room`), ou num campo global (`--global`: câmera, visual, marca). |
-| `diff` | Diferença entre duas revisões, com as salas, as props e as luzes pelo id. |
+| `apply` | Várias operações por id numa revisão só, tudo ou nada. |
+| `layer` | A camada da pessoa no `edit.json` (escala, posição, recorte), com revisão e diferença. |
+| `diff` | Diferença entre duas revisões, com as salas, os objetos, as luzes e os eventos pelo nome. |
 | `revisions` | Lista as revisões guardadas de um documento. |
 | `attach` | Põe a cena no `edit.json` do anúncio como fonte `scene3d` ([integracao.md](integracao.md)). |
 
-Todos validam o resultado com o validador do módulo (`scene3d/validate`) antes de
+`python -m scene3d.author <comando> --help` explica cada opção. Todos validam o resultado com o validador do módulo (`scene3d/validate`) antes de
 gravar. Com erro, nada é gravado, e a saída traz o código, o caminho JSON e a
 mensagem do validador (código de saída 2). Os avisos aparecem depois da
 diferença e nunca são escondidos.
@@ -31,7 +39,7 @@ diferença e nunca são escondidos.
 Cada gravação guarda o conteúdo anterior, sem mudar, em
 `<pasta>/revisoes/<nome>.rNNN.json`, numerado em ordem e nunca sobrescrito. O
 arquivo atual é sempre a revisão mais nova. Vale também para o `edit.json`
-quando o `attach` muda.
+quando o `attach` ou o `layer` muda.
 
 ## `new`: o primeiro documento
 
@@ -51,7 +59,7 @@ quando o `attach` muda.
 - `--rig static` (padrão) ou `dolly-lateral` (o deslize com pilastra que esconde
   o corte entre salas).
 - Sem `--replace`, o `new` não substitui um documento que já existe; ajuste com
-  `set` e `event`.
+  os outros comandos.
 
 **Salas iniciais** (`scene3d/author/starters.py`, revisadas no Git): a
 `sala-servidor` é a sala do rack do piloto (o rack aberto e os equipamentos
@@ -60,6 +68,25 @@ escritório do teste do deslize da F3, ambas já calibradas na RX. Elas só poup
 digitação: cada valor é um campo comum do documento e passa pelo validador.
 Kit, visual, preset de luz e ação de evento novos são mudança de código
 (`scene3d/validate/registry.py` e o construtor), nunca do documento.
+
+## `ls`, `prop` e `light`: a sala pelo id
+
+```powershell
+& $py -m scene3d.author ls --document cena/scene.json --room bancada
+& $py -m scene3d.author prop add --document cena/scene.json --room bancada --id roteador `
+    --asset wifi_router_01 --at "[0.3, 0.97, -1.1]" --rotation 15
+& $py -m scene3d.author prop move --document cena/scene.json --room bancada --id mesa --by "[-0.2, 0, 0]"
+& $py -m scene3d.author prop remove --document cena/scene.json --room rack --id rack --cascade
+```
+
+- O `add` pede um id novo e único. `--parent` pendura o objeto em outro (com `--slot`, na
+  prateleira ou na U do rack), e `--at` passa a ser o deslocamento a partir dele.
+- O `remove` recusa quando outro objeto está pendurado nele ou um evento aponta para ele, e
+  lista o que mais sairia. Com `--cascade` sai tudo junto, e cada item aparece na diferença:
+  mostre ao usuário.
+- O `rename` leva os filhos e os eventos. Num equipamento por código ele **muda os pixels**
+  (a semente dos cabos, LEDs e etiquetas usa o id): só renomeie se precisar.
+- Um objeto sem id responde pelo nome do asset, do tipo ou do preset.
 
 ## `event`: luz na palavra certa
 
@@ -96,6 +123,38 @@ palavra, e o tempo vem do `words.json` do build do anúncio (a transcrição). A
 
 Se o comentário mexe na fala, no corte ou na duração, a mudança vai para o
 `edit.json` (Skill do anúncio), e a sala acompanha o take.
+
+## `apply`: várias mudanças numa revisão
+
+```powershell
+& $py -m scene3d.author apply --document cena/scene.json --room rack --ops noite.ops.json
+```
+
+```json
+[
+  {"op": "test", "path": "lights/teto-fluorescente/preset", "value": "teto-fluorescente"},
+  {"op": "set", "path": "lights/teto-fluorescente/preset", "value": "luz-pratica-teto"},
+  {"op": "remove", "prop": "carrinho", "cascade": true},
+  {"op": "add", "event": {"do": "off", "target": "teto-rack", "word": "para"}},
+  {"op": "set", "global": true, "path": "look/preset", "value": "escritorio-noite"}
+]
+```
+
+Tudo ou nada: a validação roda uma vez, no fim. O `test` recusa o lote se a sala não estiver
+como ele supõe (`value`, ou `exists: true|false`). As operações são as dos comandos por id
+(`add`, `remove`, `move`, `rename`, `set`, `unset`); `apply --help` mostra uma de cada, e o
+contrato está em `docs/index.html#cenario-3d-operacoes`.
+
+## `layer`: a camada da pessoa no anúncio
+
+```powershell
+& $py -m scene3d.author layer --edit edit.json --take R1 --scale 0.505 --x 113 --y 740
+```
+
+Muda só campos que o `edit.json` v2 já tem (`takes[].layers`), pela única camada com recorte do
+take; com mais de uma, escolha com `--index`. O validador do anúncio confere antes de gravar.
+A sombra da pessoa na sala segue a camada, então a sala daquele take é refeita e a aprovação
+dela cai.
 
 ## Limites
 

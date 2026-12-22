@@ -16,7 +16,7 @@ com a RX 9060 XT.
 | `render/` | Comando de render: valida, monta o input, entra na fila do `render_lock.py`, chama o Blender, grava PNG (N1, N3, N4) ou MP4 por take (N2, N5, N6, N7) com hash, cache e comparação de determinismo; o N2 leva o áudio dos takes e toda saída em MP4 passa pela regra de flash. |
 | `lint/` | Projeção da câmera (focal equivalente de 35 mm na diagonal), caminho do deslize e cobertura da pilastra (`dolly.py`), regra de flash portada do motor de animação (`flash.py`) e lint geométrico N0 em todos os quadros. |
 | `preview/` | Escolha determinística dos quadros das pranchas, com o motivo de cada quadro. |
-| `author/` | Comandos de autoria da Skill `clipforge-scene3d` (F5): `new`, `event`, `set`, `diff`, `revisions` e `attach`, com validação antes de gravar, revisões em `revisoes/` e salas iniciais dos kits (`starters.py`). |
+| `author/` | Comandos de autoria da Skill `clipforge-scene3d` (F5): `new`, `ls`, `prop`, `light`, `event`, `set`, `apply`, `layer`, `diff`, `revisions` e `attach`, com edição por id (`ops.py`), validação antes de gravar, revisões em `revisoes/` e salas iniciais dos kits (`starters.py`). |
 | `fixtures/` | Documentos e inputs válidos e inválidos (um por regra), `edit.json` e `words.json` fictícios, catálogo de teste e casos das pranchas. Veja `fixtures/README.md`. |
 | `tests/` | pytest. O render real fica atrás de `CLIPFORGE_SCENE3D_E2E=1`. |
 
@@ -64,6 +64,10 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.author event --document cena/scene.json --room rack --do flicker `
     --target teto-fluorescente --word esbarra
 & .venv/Scripts/python.exe -m scene3d.author set --document cena/scene.json --room rack --path props/mesa/at --value "[0.7, 0, -2.88]"
+& .venv/Scripts/python.exe -m scene3d.author ls --document cena/scene.json --room rack
+& .venv/Scripts/python.exe -m scene3d.author prop remove --document cena/scene.json --room rack --id rack --cascade
+& .venv/Scripts/python.exe -m scene3d.author apply --document cena/scene.json --room rack --ops lote.ops.json
+& .venv/Scripts/python.exe -m scene3d.author layer --edit edit.json --take R1 --scale 0.505 --x 113 --y 740
 & .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
 & .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
 

@@ -17,6 +17,8 @@ import shutil
 import uuid
 from pathlib import Path
 
+from .ops import event_label, item_id
+
 REVISION_DIR = "revisoes"
 _REV = re.compile(r"\.r(\d{3,})\.json$")
 
@@ -70,13 +72,12 @@ def write_revision(path: Path, data: dict) -> Path | None:
 
 # ---------------------------------------------------------------- difference
 
-def _label(parent_key: str, i: int, item) -> str:
-    """List items of rooms, props, lights and takes are named by their id (cast by slot)."""
-    if isinstance(item, dict):
-        for k in ("id", "slot"):
-            if isinstance(item.get(k), str):
-                return item[k]
-    return str(i)
+def _label(i: int, item: dict) -> str:
+    """List items are named by their id (ops.item_id: a prop without `id` by its asset, cast by slot)
+    and events by what they do, so removing one never shows the next ones as changed."""
+    if "do" in item:
+        return event_label(item)
+    return item_id(item) or str(i)
 
 
 def diff(a, b, path: str = "") -> list[tuple[str, str, object, object]]:
@@ -93,8 +94,8 @@ def diff(a, b, path: str = "") -> list[tuple[str, str, object, object]]:
                 out += diff(a[k], b[k], p)
         return out
     if isinstance(a, list) and isinstance(b, list) and a and b and all(isinstance(x, dict) for x in a + b):
-        la = {_label(path, i, x): x for i, x in enumerate(a)}
-        lb = {_label(path, i, x): x for i, x in enumerate(b)}
+        la = {_label(i, x): x for i, x in enumerate(a)}
+        lb = {_label(i, x): x for i, x in enumerate(b)}
         if len(la) == len(a) and len(lb) == len(b):
             for k in list(la) + [k for k in lb if k not in la]:
                 p = f"{path}/{k}"

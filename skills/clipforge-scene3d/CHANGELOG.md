@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 (2026-12-21)
+
+- `scene3d.author` edita a sala pelo id: `ls`, `prop` e `light` (`add`, `move`, `remove` com
+  `--cascade`, `rename`), `event remove`, `apply` (lote numa revisão só, com `test`) e `layer`
+  (a camada da pessoa no `edit.json`). `--help` completo em todos os comandos
+  (`references/documento.md`).
+
 ## 1.0.5 (2026-12-19)
 
 - O Workbench e o EEVEE declaram ao agendador a RAM e a VRAM da sala que renderizam
