@@ -244,6 +244,7 @@ class Tema:
     cinza: str = "#AAAAAA"
     grafite: str = "#272727"
     brilho: str = "#BE1622"        # cor do brilho do fundo
+    curvas: bool = False           # curvas no lugar da grade do fundo (manual do IRISAC)
 
     @property
     def fonte_titulo(self) -> dict:
@@ -252,7 +253,8 @@ class Tema:
 
 TEMA_ECOSSISTEMA = Tema()
 TEMA_IRISAC = Tema(fonte="Urbanist", peso_titulo=700, peso_texto=600, destaque="#F07A8D", acao="#DA4A61",
-                   brilho="#DA4A61", texto="#D6D6DA", cinza="#A3A3A8", grafite="#131314")
+                   brilho="#DA4A61", texto="#D6D6DA", cinza="#A3A3A8", grafite="#131314",
+                   curvas=True)
 # Só cores do manual do IRISAC, nunca o vermelho nem os cinzas da Lotus: Cinza 200 no texto,
 # Cinza 400 no rodapé e Grafite IRISAC (manual 2027, Neutros e apoio; correção de 21/12/2026).
 TEMAS = {"Shiva": TEMA_ECOSSISTEMA, "Irisac": TEMA_IRISAC, "Pixel": TEMA_ECOSSISTEMA,
@@ -942,13 +944,14 @@ def _copiar_script(pastas: Pastas, script: Path | None) -> None:
 
 
 def garantir_fundo(pastas: Pastas, nome_fmt: str, f: dict, cor_brilho: str | None) -> Path:
-    """Gera `scripts\\fundo-<fmt>.png` com o brilho na cor da marca se ainda não existir."""
+    """Gera `scripts\\fundo-<fmt>.png` com o brilho na cor da marca se ainda não existir. O PNG de um
+    carrossel que já existe nunca é refeito: peça aprovada não muda quando o padrão muda."""
     p = pastas.fundo(nome_fmt)
     if not p.exists():
         if str(SCRIPTS_DIR) not in sys.path:
             sys.path.insert(0, str(SCRIPTS_DIR))
         import fundo_marca
-        fundo_marca.gerar(p, f["W"], f["H"], cor_brilho or TEMA.brilho, base=TEMA.fundo)
+        fundo_marca.gerar(p, f["W"], f["H"], cor_brilho or TEMA.brilho, base=TEMA.fundo, curvas=TEMA.curvas)
         print("fundo gerado", p)
     return p
 

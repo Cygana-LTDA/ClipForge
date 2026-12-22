@@ -17,7 +17,7 @@ Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e 
 
 1. **Script do carrossel.** Copie `scripts/exemplo_carrossel.py` (o «Dicionário do técnico» da Shiva Labs reduzido a 5 cards) e troque `BRACO`, `TITULO`, `CARDS`, as mídias do kit, o tema e os textos de `build()`. Para conferir a tabela de tempos sem abrir a API, rode `python <carrossel>.py tempos`.
 2. **Pasta de entrega.** `executar()` chama `pasta_entrega(BRACO, TITULO)` e cria `<Clips>\Prontos\<pasta do braço>\<Prefixo> - <Título> (carrossel motion)`. O script do carrossel é copiado para `scripts\`.
-3. **Fundo.** Sem `scripts\fundo-<fmt>.png`, o `create` gera o fundo da marca com `fundo_marca.py` na cor `cor_brilho`. Para gerar à mão: `python fundo_marca.py --saida fundo-9x16.png --largura 1080 --altura 1920 --cor "#BE1622"`.
+3. **Fundo.** Sem `scripts\fundo-<fmt>.png`, o `create` gera o fundo da marca com `fundo_marca.py` na cor `cor_brilho`. Para gerar à mão: `python fundo_marca.py --saida fundo-9x16.png --largura 1080 --altura 1920 --cor "#BE1622"`. No IRISAC, `--cor "#DA4A61" --curvas` troca a grade pelas curvas do manual (`TEMA_IRISAC` já pede). Um `fundo-<fmt>.png` que já existe nunca é refeito.
 4. **Trilha.** A tabela de tempos termina com o comando da trilha, com a duração, a virada (primeiro corte seco depois da capa) e os cortes secos. O `--cuts` escolhe o BPM em que todos os cortes caem na batida, e o `--hit-at` põe um acento no corte do fecho:
 
    ```
@@ -35,7 +35,7 @@ Um card mais curto que a fórmula faz o `create` e o `revise` pararem. Use `--ac
 
 Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de trabalho:
 
-1. **Manual.** Leia o manual do braço (`Downloads\Manual\Manual da Marca - <Braço>.pdf`) e anote a versão preferencial do logotipo para fundo escuro. Na AtomX, é a «toda vermelha», e `logo_toda_vermelha()` gera o SVG a partir do kit.
+1. **Manual.** Leia o manual do braço (`Manual da Marca - <Braço>.pdf`, guardado pelo usuário fora do repositório) e anote a versão preferencial do logotipo para fundo escuro. Na AtomX, é a «toda vermelha», e `logo_toda_vermelha()` gera o SVG a partir do kit.
 2. **Ilustrações.** Faça uma função por card que devolve `(svg, 660, altura)`:
    - 240 px de altura na capa e no fecho, 380 px nos itens e na virada;
    - use as primitivas de `ilustracao.py` e só a paleta do manual; outra cor só quando a cor é o assunto;

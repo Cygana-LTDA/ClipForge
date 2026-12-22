@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 (2026-12-21)
+
+- Fundo do IRISAC com curvas finas que se cruzam no lugar da grade, em branco a 7 % (`fundo_marca.py --curvas`, ligado por `TEMA_IRISAC`). O fundo dos outros braços sai igual, byte a byte, e o PNG de um carrossel que já existe nunca é refeito.
+- `references/padrao-lotus.md` ganha a exceção do IRISAC: estrela no lugar do traço, título em Bold 700, rosas próprios, curvas e logotipo branco.
+- Os manuais passam a ser citados pelo nome do arquivo, sem caminho da máquina.
+
 ## 1.5.1 (2026-12-21)
 
 - `TEMA_IRISAC` usa os cinzas do manual do IRISAC (texto `#D6D6DA`, rodapé `#A3A3A8`, grafite `#131314`) no lugar dos da Lotus. Pedido do usuário: corrigir tudo que desvia do manual da marca. Teste em `tests/test_motion_base.py::test_tema_irisac`.

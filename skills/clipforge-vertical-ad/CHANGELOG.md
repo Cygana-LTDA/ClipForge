@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.10.2 — textos dos kits (21/12/2026).** Contraste de `#EB7B88` sobre `#0A0A0A` corrigido para 7,3:1 (branco: 2,7:1) em AtomX e Shiva Labs. Manuais citados pelo nome do arquivo, sem caminho da máquina. Nenhuma cor mudou.
+
 - **1.10.1 — sobras da revisão (21/12/2026).**
   - `review.py` lê a gravação da página (`.scroll.json`) da pasta antiga do cache quando ela não está na nova (`pagetext.load_pages`). Só lê; quem grava continua sendo o build.
   - `safearea.py` usa a mesma mensagem dos outros scripts quando faltam os módulos do renderer.

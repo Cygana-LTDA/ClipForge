@@ -261,6 +261,32 @@ def test_tema_irisac():
     assert mb.tema_do_braco("irisac") is mb.TEMA_IRISAC and mb.tema_do_braco("Shiva Labs") is mb.TEMA_ECOSSISTEMA
 
 
+def test_fundo_do_irisac_troca_a_grade_por_curvas(tmp_path):
+    import hashlib
+    import fundo_marca as fm
+    padrao = fm.desenhar(1080, 1350)
+    assert hashlib.sha256(padrao.tobytes()).hexdigest()[:16] == "a8536ecb74097b80"      # peça aprovada não muda de pixel
+    curvas = fm.desenhar(1080, 1350, "#0A0A0A", curvas=True)                    # sem brilho: só as linhas
+    luz = curvas[..., 0].astype(int) - 0x0A
+    assert 0.06 * 245 <= luz.max() <= 0.08 * 245                                # 6 a 8 % de branco, também no cruzamento
+    assert (luz[:, 72] > 0).mean() < 0.1 and (luz > 0).mean() < 0.02            # nenhuma coluna de grade
+    assert (curvas == curvas[::-1]).all() and (curvas == curvas[:, ::-1]).all()
+
+
+def test_garantir_fundo_segue_o_tema_e_nao_refaz_o_que_existe(monkeypatch):
+    import fundo_marca as fm
+    pedidos = []
+    monkeypatch.setattr(fm, "gerar", lambda p, *a, **k: pedidos.append(k["curvas"]) or p.write_bytes(b"png"))
+    p = mb.Pastas.de("IRISAC", "Fila")
+    f = dict(F, H=1350)
+    mb.definir_tema(mb.TEMA_IRISAC)
+    mb.garantir_fundo(p, "4x5", f, None)
+    mb.garantir_fundo(p, "4x5", f, None)
+    mb.definir_tema(mb.TEMA_ECOSSISTEMA)
+    mb.garantir_fundo(p, "9x16", F, None)
+    assert pedidos == [True, False]
+
+
 def test_documento_e_limites():
     c = mb.cena("C", 90, "slide", [mb.text("T", 0, 90, 0, 0, 10, 10, "x")])
     assert c["transitionFrames"] == mb.SLIDE and mb.cena("D", 90, "cut", [])["transitionFrames"] == 0

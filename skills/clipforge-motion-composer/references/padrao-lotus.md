@@ -4,7 +4,7 @@ Vale para todo carrossel novo da Lotus Squad e dos braços (Pixel, Cygana, AtomX
 
 1. **Ilustração em todo card.** Card só com texto não serve. Capa, itens, virada e fecho levam um desenho do assunto do card, e não só do tema principal. O desenho é feito em HTML/SVG com `scripts/ilustracao.py`, sai em PNG pelo Chrome headless e fica num card translúcido do manual. Nos itens, o número vai para a linha do sobretítulo (`cabecalho_item`) e a ilustração ocupa a zona de conteúdo.
 2. **Prévia antes do render.** Mande ao usuário a prancha das ilustrações (`ilustracao.prancha`) e a prancha de quadros do `create`. Só renderize depois da aprovação.
-3. **Manual da marca do braço.** Leia o PDF em `Downloads\Manual\` e aplique tudo o que o motor faz:
+3. **Manual da marca do braço.** Leia o PDF `Manual da Marca - <Braço>.pdf` (o usuário guarda os manuais fora do repositório; se não achar, peça a ele) e aplique tudo o que o motor faz:
    - logotipo na versão preferencial para fundo escuro;
    - sobretítulo com traço e caixa alta espaçada;
    - títulos em SemiBold;
@@ -14,6 +14,14 @@ Vale para todo carrossel novo da Lotus Squad e dos braços (Pixel, Cygana, AtomX
    - fundo com grade e brilho.
 
    Só o degradê de título fica de fora.
+
+   **Exceção: IRISAC.** O manual dele não usa o vermelho, os cinzas nem a grade da Lotus. Use `TEMA_IRISAC` e troque:
+   - sobretítulo marcado pela estrela de quatro pontas do logotipo, sem o traço (o helper `overline` ainda desenha o traço: monte o sobretítulo com `text` e a estrela com `image`);
+   - títulos em Urbanist Bold 700, com a palavra-chave em `#F07A8D`;
+   - pílula de ação em `#DA4A61`, com branco só em título ou botão; com texto menor, `#C63651`;
+   - fundo com curvas finas que se cruzam no lugar da grade (o `create` já gera assim) e o brilho rosa longe do texto;
+   - cantos dos cards de 10 a 22 px;
+   - logotipo vertical branco no fundo escuro.
 4. **Trilha com energia, do Banco de Músicas.** Nada de música de fundo apagada («música de elevador»). Com `scripts/trilha_banco.py`, mande ao usuário de 3 a 5 prévias já cortadas, com o drop no corte da virada e o volume final, e espere a escolha. Depois ajuste a virada para o fecho cair na batida (`quadros_virada`).
 5. **Faixas animadas não repetem o card.** Ticker e sobretítulo trazem informação nova, sem repetir o título.
 6. **Entrega** em `Clips\Prontos\<Braço>\<Braço> - <Título> (carrossel motion)\`, nunca em `Clips\Testes` ([scripts.md](scripts.md#pasta-de-entrega)).

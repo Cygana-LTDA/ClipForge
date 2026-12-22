@@ -7,9 +7,11 @@ variável sem diferença de maiúsculas), e o resultado é o mesmo em qualquer m
 O brilho segue o PathGradientBrush do script antigo: alfa = `alfa` × curva(posição), em que a posição vai
 de 0 na borda do círculo a 1 no centro e a curva é a do Blend (0; 0,04; 0,12; 0,25; 0,42; 0,62; 0,85; 1).
 A grade é uma linha de 1 px a cada 72 px em branco com alfa 8 de 255 (cerca de 3 %).
+Com `curvas` (IRISAC), curvas finas que se cruzam, em branco a 7 %, entram no lugar da grade, como manda o
+manual do IRISAC (branco de 6 a 8 %). Sem a opção, o fundo sai igual ao de antes, byte a byte.
 
     python fundo_marca.py --saida fundo-9x16.png --largura 1080 --altura 1920 --cor "#BE1622"
-           [--centro 1080,1920] [--raio 900] [--alfa 80] [--base "#0A0A0A"]
+           [--centro 1080,1920] [--raio 900] [--alfa 80] [--base "#0A0A0A"] [--curvas]
 """
 from __future__ import annotations
 
@@ -25,6 +27,8 @@ from motion_base import cor as _cor, salvar_png  # noqa: E402
 POSICOES = (0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1)
 FATORES = (0, 0.04, 0.12, 0.25, 0.42, 0.62, 0.85, 1)
 GRADE, ALFA_GRADE = 72, 8
+ALFA_CURVAS = 18                     # 7 % de 255: o manual do IRISAC pede de 6 a 8 %
+CURVAS, PASSO_CURVAS, TRACO_CURVAS = 3, 44, 2.0
 
 
 def _rgb(hexa: str) -> np.ndarray:
@@ -32,10 +36,27 @@ def _rgb(hexa: str) -> np.ndarray:
     return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 
 
+def _curvas(largura: int, altura: int) -> np.ndarray:
+    """Cobertura (0 a 1) de dois feixes de curvas espelhados que se cruzam nas laterais e abrem uma íris
+    no meio. Onde duas se cruzam vale a maior, para o branco nunca passar do alfa pedido."""
+    x = np.arange(largura) + 0.5
+    y = (np.arange(altura) + 0.5)[:, None]
+    fase = np.pi * (x - largura / 2) / (0.84 * largura)
+    c = np.zeros((altura, largura))
+    for i in range(CURVAS):
+        amplitude = 0.27 * altura - i * PASSO_CURVAS
+        inclinacao = np.hypot(1, amplitude * np.pi / (0.84 * largura) * np.sin(fase))
+        for lado in (-1, 1):
+            distancia = np.abs(y - (altura / 2 + lado * amplitude * np.cos(fase))) / inclinacao
+            c = np.maximum(c, np.clip(TRACO_CURVAS / 2 + 0.5 - distancia, 0, 1))
+    return c
+
+
 def desenhar(largura: int = 1080, altura: int = 1350, cor: str = "#BE1622", centro: tuple[float, float] | None = None,
              raio: float = 900, alfa: int = 80, base: str = "#0A0A0A", grade: int = GRADE,
-             alfa_grade: int = ALFA_GRADE) -> np.ndarray:
-    """Matriz (altura, largura, 3) uint8 do fundo. Centro do brilho padrão: canto inferior direito."""
+             alfa_grade: int = ALFA_GRADE, curvas: bool = False) -> np.ndarray:
+    """Matriz (altura, largura, 3) uint8 do fundo. Centro do brilho padrão: canto inferior direito.
+    `curvas` troca a grade pelas curvas do IRISAC."""
     if largura < 1 or altura < 1 or raio <= 0 or not 0 <= alfa <= 255:
         raise ValueError("largura, altura e raio positivos; alfa de 0 a 255")
     gx, gy = centro if centro is not None else (largura, altura)
@@ -44,7 +65,10 @@ def desenhar(largura: int = 1080, altura: int = 1350, cor: str = "#BE1622", cent
     pos = np.clip(1 - r / raio, 0, 1)
     a = np.interp(pos, POSICOES, FATORES) * (alfa / 255)
     img = _rgb(base)[None, None, :] * (1 - a[..., None]) + _rgb(cor)[None, None, :] * a[..., None]
-    if grade and alfa_grade:
+    if curvas:
+        a = _curvas(largura, altura)[..., None] * (ALFA_CURVAS / 255)
+        img = img * (1 - a) + 255 * a
+    elif grade and alfa_grade:
         g = alfa_grade / 255
         linhas = np.zeros((altura, largura), bool)
         linhas[:, grade::grade] = True
@@ -70,10 +94,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--raio", type=float, default=900)
     ap.add_argument("--alfa", type=int, default=80, help="alfa do centro do brilho, 0 a 255")
     ap.add_argument("--base", default="#0A0A0A")
+    ap.add_argument("--curvas", action="store_true", help="curvas finas no lugar da grade (IRISAC)")
     a = ap.parse_args(argv)
     centro = tuple(float(v) for v in a.centro.split(",")) if a.centro else None
     try:
-        p = gerar(Path(a.saida), a.largura, a.altura, a.cor, centro=centro, raio=a.raio, alfa=a.alfa, base=a.base)
+        p = gerar(Path(a.saida), a.largura, a.altura, a.cor, centro=centro, raio=a.raio, alfa=a.alfa, base=a.base,
+                   curvas=a.curvas)
     except ValueError as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2

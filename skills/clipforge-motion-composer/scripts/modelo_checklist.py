@@ -14,7 +14,7 @@ TITULO, KIT, CARDS, ITENS, os textos e as ilustrações, e siga a ordem (detalhe
 Manual da AtomX (2027) aplicado: logotipo «toda vermelha · fundo escuro» (a versão preferencial), sobretítulo com
 traço e caixa alta espaçada, títulos em Exo 2 SemiBold, pílula de ação vermelha, pílula secundária com contorno
 branco a 25 % no número do item, card translúcido na assinatura, fundo com grade e brilho vermelho. O degradê de
-título fica de fora (o motor não faz degradê). Leia o manual do braço em `Downloads\\Manual\\` antes de trocar de marca.
+título fica de fora (o motor não faz degradê). Leia o manual do braço (PDF do usuário) antes de trocar de marca.
 Rode com o Python do .venv do ClipForge.
 """
 import os
