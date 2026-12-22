@@ -78,8 +78,9 @@ quando o `attach` ou o `layer` muda.
   os outros comandos.
 
 **Salas-base** (`scene3d/rooms/*.room.json`, revisadas no Git; formato em
-`docs/index.html#cenario-3d-salas-base`): `author rooms` lista as que existem, com
-lugares e variantes. Sem variante, `rack:sala-servidor:R1` basta; com elas:
+`docs/index.html#cenario-3d-salas-base`): com o roteiro na mão, `author kits --brand MARCA`
+mostra para que cena cada uma serve, o que cabe e o que aparece ao fundo; escolha por ali.
+`author rooms` confere os arquivos. Sem variante, `rack:sala-servidor:R1` basta; com elas:
 
 ```powershell
 & $py -m scene3d.author new --edit edit.json --out cena/scene.json --brand shiva-labs `
@@ -94,6 +95,13 @@ A `sala-servidor` é a sala do rack do piloto (o rack aberto e os equipamentos
 desenhados por código, os «props procedurais») e a `escritorio-pequeno` é o
 escritório do teste do deslize da F3, ambas já calibradas na RX. Elas só poupam
 digitação: cada valor é um campo comum do documento e passa pelo validador.
+A `bancada-tecnica` é a da Shiva Labs (`--variant bancada=fundo` ou `bancada=lado`,
+`--hero destaque=OBJETO`). O usuário ainda não a aprovou: mostre a prancha antes de contar com ela.
+
+Ao escrever uma sala-base, diga o lugar dos objetos por regra (`position`: `against_wall`,
+`on_surface`, `facing`, `clear_of_mark`; `docs/index.html#cenario-3d-regras-posicao`): o que
+atravessa outro objeto, a parede ou a pessoa vira erro ali, e não um aviso no N0. Dê a ela um
+`seed`, para a bagunça do kit ser a mesma em toda cena, e o `about`, que o `author kits` lista.
 Kit, visual, preset de luz e ação de evento novos são mudança de código
 (`scene3d/validate/registry.py` e o construtor), nunca do documento.
 

@@ -11,8 +11,11 @@ import pytest
 
 from scene3d import author, rooms
 from scene3d.author import __main__ as cli
-from scene3d.author import revisions
+from scene3d.author import revisions, starters
 from scene3d.author.ops import AuthorError
+from scene3d.builder import plan
+from scene3d.library.catalog import load_library
+from scene3d.lint import boxes, collision
 from scene3d.validate.document import validate_document
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
@@ -199,3 +202,69 @@ def test_the_rooms_command_lists_what_can_be_chosen(ws, capsys):
     bad = ws / f"ruim{rooms.SUFFIX}"
     bad.write_text("{}", encoding="utf-8")
     assert cli.main(["rooms", "--file", str(bad)]) == 2
+
+
+# ---------------------------------------------------------------- the technical bench
+
+BENCH_OPTIONS = ("fundo", "lado")
+
+
+def _bench(option: str, heroes: dict | None = None) -> tuple[dict, list]:
+    return rooms.resolve(rooms.load("bancada-tecnica"), {"bancada": option}, heroes)
+
+
+def _bench_scene(tmp_path, option: str, heroes=()):
+    shutil.copyfile(FIX / "edit" / "edit.json", tmp_path / "edit.json")
+    data, _ = author.compose_document(tmp_path / "edit.json", tmp_path / "scene.json", brand="shiva-labs", look="escritorio-dia",
+                                      rooms=["oficina:@bancada-tecnica:R1"], cast={"R1": "pessoa"},
+                                      variants=[f"bancada={option}"], heroes=heroes)
+    result = validate_document(data, doc_path=tmp_path / "scene.json")
+    assert result.valid, [i.line() for i in result.issues]
+    return result.resolved
+
+
+@pytest.mark.parametrize("option", BENCH_OPTIONS)
+def test_the_bench_has_no_box_warning_and_no_rule_reaches_the_document(tmp_path, option):
+    scene = _bench_scene(tmp_path, option, ["destaque=ceramic_vase_01"])
+    room = scene.rooms[0]
+    assert "position" not in json.dumps(room.data)
+    assert [(f.code, f.prop, f.detail) for f in collision.room_findings(scene, room)] == []
+
+
+def test_what_is_on_the_bench_goes_with_it_to_the_other_wall():
+    on_bench = [{p["id"]: p["at"] for p in _bench(o)[0]["props"] if p.get("parent") == "bancada"} for o in BENCH_OPTIONS]
+    assert on_bench[0] == on_bench[1] and {"gabinete", "lupa", "manta"} <= set(on_bench[0])
+
+
+@pytest.mark.parametrize("option", BENCH_OPTIONS)
+def test_the_clutter_of_the_kit_stays_off_the_tools(option):
+    """The kit hangs its cork board where the draw says, without looking at what hangs above the floor. The
+    room's `seed` was chosen so that it misses the panel with the look seed every new document gets (starters.SEED)."""
+    room, mark = _bench(option)
+    library = load_library()
+    pls = {p.id: p for p in boxes.placements(room, library)}
+    feet = [plan.footprint(p["at"], boxes.prop_size(p, library), float(p.get("rotation", 0.0)), 1.0)
+            for p in room["props"] if "parent" not in p]
+    feet.append((mark[0] - 0.45, mark[2] - 0.45, mark[0] + 0.45, mark[2] + 0.45))
+    layout = plan.wear_layout(rooms.load("bancada-tecnica").data["kit"], room["size"], feet, starters.SEED, plan.draw_key(room, "qualquer-id"))
+    x0 = min(c[0] for c in boxes.corners(pls["painel"]))
+    if option == "fundo":
+        assert layout["board"]["x"] + 0.45 < x0
+    else:       # the panel is on the side wall: the board only has to miss the case at the end of the bench
+        assert layout["board"]["x"] + 0.45 < min(c[0] for c in boxes.corners(pls["gabinete"]))
+
+
+def test_a_room_with_a_seed_keeps_its_clutter_under_any_name(tmp_path):
+    room = _bench_scene(tmp_path, "fundo").rooms[0].data
+    assert plan.draw_key(room, "a") == plan.draw_key(room, "b") == str(rooms.load("bancada-tecnica").data["seed"])
+
+
+def test_the_table_of_kits(capsys):
+    assert cli.main(["kits", "--json", "--brand", "shiva-labs"]) == 0
+    entries = {e["id"]: e for e in json.loads(capsys.readouterr().out)}
+    assert entries["bancada-tecnica"]["variants"] == {"bancada": list(BENCH_OPTIONS)}
+    assert entries["bancada-tecnica"]["places"] == ["destaque"]
+    assert set(entries["bancada-tecnica"]["about"]) == {"scenes", "fits", "background"}
+    assert cli.main(["kits", "--brand", "pixel"]) == 0
+    out = capsys.readouterr().out
+    assert "@sala-servidor" in out and "bancada-tecnica" not in out        # a room of another brand is not offered

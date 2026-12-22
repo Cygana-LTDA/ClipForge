@@ -40,7 +40,8 @@ def test_every_starter_is_a_valid_room(tmp_path):
     """Each kit's base room, alone and in the dolly, validates against the fixture edit (registry + catalog)."""
     shutil.copyfile(FIX / "edit" / "edit.json", tmp_path / "edit.json")
     for kit in rooms.names():
-        data = author.new_document(tmp_path / "edit.json", tmp_path / "scene.json", brand="pixel",
+        brand = rooms.load(kit).data.get("brand", "pixel")          # a room of one brand only serves it
+        data = author.new_document(tmp_path / "edit.json", tmp_path / "scene.json", brand=brand,
                                    look="escritorio-dia", rooms=[f"sala:{kit}:R1"], cast={"R1": "leon"})
         res = validate_document(data, doc_path=tmp_path / "scene.json")
         assert res.valid, [i.line() for i in res.issues]

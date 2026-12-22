@@ -2,7 +2,8 @@
 
   ls         lista cada objeto, luz e evento da sala, com id, posição, tamanho e quem aponta para ele
   new        primeiro documento, a partir do edit.json e das salas-base
-  rooms      salas-base que o new copia, com lugares e variantes
+  kits       tabela para escolher a sala pelo roteiro: para que cena serve, o que cabe, o que aparece ao fundo
+  rooms      confere as salas-base que o new copia, com lugares e variantes
   prop       add | move | remove | rename de um objeto, pelo id
   light      add | move | remove | rename de uma luz, pelo id
   event      add (padrão) | remove de um evento de luz, preso a uma PALAVRA do take
@@ -116,6 +117,10 @@ def _parser() -> argparse.ArgumentParser:
 
     rb = command(sub, "rooms", "Lista e confere as salas-base (scene3d/rooms), com lugares e variantes.")
     rb.add_argument("--file", type=Path, metavar="SALA.room.json", help="confere só este arquivo")
+
+    kt = command(sub, "kits", "Tabela das salas-base para escolher pelo roteiro: cenas, o que cabe e o que aparece ao fundo.")
+    kt.add_argument("--brand", metavar="MARCA", help="só as salas que servem a esta marca")
+    kt.add_argument("--json", action="store_true", help="saída em JSON")
 
     for kind, noun, article in (("prop", "objeto", "um objeto"), ("light", "luz", "uma luz")):
         verbs = command(sub, kind, f"Põe, move, tira ou renomeia {article} de uma sala, pelo id."
@@ -304,6 +309,10 @@ def _run(args) -> None:
             print(f"origem: {format_origin(o)}")
     elif args.cmd == "rooms":
         _rooms(args.file)
+    elif args.cmd == "kits":
+        from scene3d import rooms
+        entries = [e for e in rooms.table() if args.brand is None or e["brand"] in (None, args.brand)]
+        print(json.dumps(entries, ensure_ascii=False, indent=1) if args.json else "\n".join(rooms.format_table(entries)))
     elif args.cmd in ("prop", "light", "event", "set", "apply"):
         before = read_json(args.document)
         ops = loads_strict(read_text(args.ops)) if args.cmd == "apply" else _ops_of(args)

@@ -16,6 +16,13 @@
   {"name": "variant-changes-the-kit", "ops": {"/variants/periodo/noite/0": {"op": "set", "path": "kit", "value": "sala-servidor"}}, "errors": [["variant.operation", "/variants/periodo/noite"]]},
   {"name": "variant-by-position", "ops": {"/variants/periodo/noite/0/path": "lights/0/preset"}, "errors": [["variant.operation", "/variants/periodo/noite"]]},
   {"name": "variant-makes-the-room-invalid", "ops": {"/variants/periodo/noite/0/value": "vela"}, "errors": [["variant.room_invalid", "/variants/periodo/noite"]]},
-  {"name": "variant-not-a-list", "ops": {"/variants/periodo/noite": {}}, "errors": [["type.invalid", "/variants/periodo/noite"]]}
+  {"name": "variant-not-a-list", "ops": {"/variants/periodo/noite": {}}, "errors": [["type.invalid", "/variants/periodo/noite"]]},
+  {"name": "seed-null-like", "ops": {"/seed": "7"}, "errors": [["type.invalid", "/seed"]]},
+  {"name": "about-incomplete", "ops": {"/about": {"scenes": ["conserto"], "fits": []}}, "errors": [["type.invalid", "/about/fits"], ["field.required", "/about/background"]]},
+  {"name": "rule-with-a-position-too", "ops": {"/props/1/position": {"against_wall": "back", "along": -1.4}}, "errors": [["position.conflict", "/props/1/position"]]},
+  {"name": "rule-on-a-missing-prop", "ops": {"/props/1": {"id": "caixa", "asset": "cardboard_box_01", "position": {"on_surface": "armario"}}}, "errors": [["position.ref_unknown", "/props/1/position/on_surface"]]},
+  {"name": "rule-into-another-prop", "ops": {"/props/1": {"id": "caixa", "asset": "cardboard_box_01", "position": {"against_wall": "back", "along": 0.4}}}, "errors": [["position.overlap", "/props/1/position"]]},
+  {"name": "place-off-its-surface", "ops": {"/places/destaque": {"position": {"on_surface": "mesa", "height": 0.788, "offset": [1.4, 0.0]}}}, "errors": [["position.off_surface", "/places/destaque/position"]]},
+  {"name": "variant-puts-a-rule-out-of-the-room", "ops": {"/variants/periodo/noite/0": {"op": "add", "prop": {"id": "bancada", "procedural": "bancada", "position": {"against_wall": "left", "along": -0.2}}}, "/variants/periodo/noite/1": {"op": "set", "path": "props/bancada/position", "value": {"against_wall": "back", "along": -1.8}}}, "errors": [["variant.room_invalid", "/variants/periodo/noite"]]}
  ]
 }

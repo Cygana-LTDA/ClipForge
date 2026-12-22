@@ -8,6 +8,11 @@ v1, so changing a base later changes no existing scene, and its approvals keep h
 A variant is a list of the operations of scene3d/author/ops.py. Options of different sets are applied in
 the alphabetical order of the set names, whatever order the file or the command line uses, and two
 chosen options that touch the same thing are an error: the result never depends on who came last.
+
+A prop, a light or a place may say where it goes by a rule (`position`, positions.py) instead of numbers;
+the rules run after the variants and the objects of the places, so what sits on a bench follows it to
+another wall. `seed` fixes what the builder draws at random (`rooms[].seed`), so the clutter of the kit
+is the one that was looked at, in every scene, whatever the room is called there.
 """
 from __future__ import annotations
 
@@ -25,14 +30,20 @@ from scene3d.validate.edit import EditInfo, EditTake
 from scene3d.validate.issues import (Issue, Issues, StrictJsonError, ValidationFailed, loads_strict, pointer,
                                      read_text)
 
+from . import positions
+
 SCHEMA, VERSION = "clipforge.scene3d-room", 1
 ROOMS_DIR = Path(__file__).resolve().parent
 SUFFIX = ".room.json"
 
-_TOP = {"schema", "version", "id", "brand", "note", "kit", "size", "surfaces", "props", "lights", "mark", "places",
+_TOP = {"schema", "version", "id", "brand", "note", "about", "kit", "seed", "size", "surfaces", "props", "lights", "mark", "places",
         "variants"}
 _REQUIRED = {"schema", "version", "id", "kit", "size", "surfaces", "mark"}
-_PLACE = {"at", "rotation", "scale", "parent", "slot"}
+# The labels of the table of kits (`scene3d.author kits`): short sentences for whoever reads the script and
+# picks the room. They never reach the document.
+_ABOUT = {"scenes": "cenas", "fits": "cabe", "background": "ao fundo"}
+_ABOUT_MAX = 160
+_PLACE = {"at", "rotation", "scale", "parent", "slot", "position"}
 # What a variant works on: the room itself. The kit is what the base IS, and take, cast and events
 # belong to the piece.
 _ROOM_KEYS = ("size", "surfaces", "props", "lights", "mark")
@@ -95,8 +106,10 @@ def _touched(op: dict, room: dict) -> tuple[set, set]:
     if verb == "remove":
         props, _ = dependents(room, kind, item)
         return {whole, *(("props", p) for p in props)}, set()
-    parent = op[kind].get("parent")
-    return {whole}, {("props", parent, "id")} if parent else set()       # it needs the parent to exist, not to stay put
+    rule = op[kind].get("position")
+    needs = [op[kind].get("parent")] + ([rule.get(k) for k in ("on_surface", "facing")] if isinstance(rule, dict) else [])
+    # it needs them to exist, not to stay put
+    return {whole}, {("props", n, "id") for n in needs if isinstance(n, str) and n != "mark"}
 
 
 def _overlap(a: set, b: set) -> tuple | None:
@@ -147,6 +160,14 @@ def _apply(room: dict, ops: list) -> dict:
     return apply_room_ops(room, ops)[0]
 
 
+def _positioned(room: dict, library=None) -> dict:
+    """The room with every `position` turned into numbers; a room without rules is not touched."""
+    if not positions.has_rules(room):
+        return room
+    from scene3d.library.catalog import load_library
+    return positions.resolve(room, library or load_library())
+
+
 def _bare(data: dict) -> dict:
     return copy.deepcopy({k: data[k] for k in _ROOM_KEYS if k in data})
 
@@ -174,7 +195,13 @@ def resolve(base: RoomBase, chosen: dict[str, str] | None = None, heroes: dict[s
             raise AuthorError(f"a sala-base {base.id} não tem o lugar {place!r} (tem: {', '.join(base.places) or 'nenhum'})")
         kind = "procedural" if what in R.PROCEDURAL_PROPS else "asset"
         room = _apply(room, [{"op": "add", "prop": {"id": place, kind: what, **copy.deepcopy(base.places[place])}}])
+    try:
+        room = _positioned(room)
+    except positions.PositionError as e:
+        raise AuthorError(f"{base.id}: {e}") from None
     mark = room.pop("mark")
+    if "seed" in base.data:
+        room = {"seed": base.data["seed"], **room}
     return room, mark
 
 
@@ -189,7 +216,7 @@ def _probe(data: dict, room: dict, library) -> list[Issue]:
     doc = {"schema": document.SCHEMA, "version": document.VERSION, "brand": data.get("brand", R.BRANDS[0]),
            "frame": dict(R.FRAME), "timing": {"edit": "edit.json"}, "look": {"preset": next(iter(R.LOOKS)), "seed": 0},
            "camera": camera("static"),
-           "rooms": [{"id": "sala", "kit": data["kit"], "take": "T1", **room,
+           "rooms": [{"id": "sala", "kit": data["kit"], "take": "T1", **{k: data[k] for k in ("seed",) if k in data}, **room,
                       "cast": [{"slot": "pessoa", "take": "T1", "mode": "layer", "mark": mark}]}]}
     edit = EditInfo(path=Path("edit.json"), fps=R.FRAME["fps"], intro_frames=0,
                     takes=[EditTake(id="T1", index=0, frames=90, audio="mute", words=[])])
@@ -238,21 +265,73 @@ def validate(data, library=None) -> list[Issue]:
         iss.error("ref.brand_unknown", "/brand", f"{data['brand']!r} não é um de: {', '.join(R.BRANDS)}")
     if "note" in data and not isinstance(data["note"], str):
         iss.error("type.invalid", "/note", "precisa ser texto")
-    for k in ("places", "variants"):
+    for k in ("places", "variants", "about"):
         if k in data and not isinstance(data[k], dict):
             iss.error("type.invalid", pointer(k), "precisa ser objeto")
+        elif k == "about" and k in data:
+            _check_about(data[k], iss)
     if not iss.ok:
         return iss.items
-    base = _probe(data, _bare(data), library)
+    try:
+        room = _positioned(_bare(data), library)
+    except positions.PositionError as e:
+        iss.error(e.code, e.where, str(e))
+        return iss.items
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        # a prop too broken to place: the scene validator names the fault, without the rules
+        room = {**_bare(data), "props": [{k: v for k, v in p.items() if k != "position"} if isinstance(p, dict) else p
+                                         for p in data.get("props", [])]}
+        iss.error("position.unresolved", "/props", f"as regras de posição não puderam ser resolvidas: {e!r}")
+    base = _probe(data, room, library)
     iss.items += base
     if any(i.severity == "error" for i in base):
         return iss.items                     # every variant would repeat the same errors
-    _check_places(data, iss)
+    _check_places(data, library, iss)
     _check_variants(data, {i.trio() for i in base}, library, iss)
     return iss.items
 
 
-def _check_places(data: dict, iss: Issues) -> None:
+def _check_about(about: dict, iss: Issues) -> None:
+    for k in about:
+        if k not in _ABOUT:
+            iss.error("field.unknown", pointer("about", k), f"campo desconhecido {k!r}")
+    for k in _ABOUT:
+        lines = about.get(k)
+        if k not in about:
+            iss.error("field.required", pointer("about", k), f"campo obrigatório {k!r}")
+        elif not (isinstance(lines, list) and lines and all(isinstance(t, str) and 0 < len(t.strip()) and len(t) <= _ABOUT_MAX
+                                                            for t in lines)):
+            iss.error("type.invalid", pointer("about", k), f"lista não vazia de textos de até {_ABOUT_MAX} letras")
+
+
+def table() -> list[dict]:
+    """The table of kits: one entry per base room, with what `new` takes and the room's own labels. An
+    invalid room is ValidationFailed (load), so the table never offers what `new` would refuse."""
+    out = []
+    for name in names():
+        data = load(name).data
+        out.append({"id": name, "brand": data.get("brand"), "size": data["size"], "about": data.get("about"),
+                    "places": sorted(data.get("places", {})),
+                    "variants": {s: list(options) for s, options in data.get("variants", {}).items()}})
+    return out
+
+
+def format_table(entries: list[dict]) -> list[str]:
+    lines = []
+    for e in entries:
+        lines.append(f"@{e['id']}: " + (f"marca {e['brand']}" if e["brand"] else "qualquer marca")
+                     + ", {:g} x {:g} x {:g} m".format(*e["size"]))
+        for k, label in _ABOUT.items():
+            if e["about"]:
+                lines.append(f"  {label}: " + "; ".join(e["about"][k]))
+        if not e["about"]:
+            lines.append("  sem etiquetas: veja a nota no arquivo da sala")
+        lines += [f"  --variant {s}=" + "|".join(options) for s, options in e["variants"].items()]
+        lines += [f"  --hero {place}=OBJETO" for place in e["places"]]
+    return lines
+
+
+def _check_places(data: dict, library, iss: Issues) -> None:
     used = {item_id(p) for p in data.get("props", [])}
     for name, place in data.get("places", {}).items():
         p = pointer("places", name)
@@ -266,6 +345,15 @@ def _check_places(data: dict, iss: Issues) -> None:
         for k in place:
             if k not in _PLACE:
                 iss.error("field.unknown", p + pointer(k), f"campo desconhecido {k!r}")
+        if "position" in place:
+            # tried with the smallest box there is: the object of the piece is only known later
+            hero = {"id": name, "procedural": "caixa", "dims": R.PROCEDURAL_PROPS["caixa"]["dims"]["min"],
+                    **{k: v for k, v in place.items() if k != "scale"}}
+            try:
+                _positioned({**_bare(data), "props": [*data.get("props", []), hero]}, library)
+            except positions.PositionError as e:
+                iss.error(e.code, p + "/position", str(e))
+            continue
         if "at" not in place and "parent" not in place:
             iss.error("field.required", p + "/at", "lugar sem parent precisa de 'at'")
         at = place.get("at", [0, 0, 0])
@@ -304,6 +392,11 @@ def _check_variants(data: dict, known: set, library, iss: Issues) -> None:
                 continue
             if "mark" not in room:
                 iss.error("variant.room_invalid", q, "a variante tira a marca da pessoa")
+                continue
+            try:
+                room = _positioned(room, library)
+            except (AttributeError, KeyError, TypeError, ValueError) as e:      # PositionError included
+                iss.error("variant.room_invalid", q, str(e))
                 continue
             for i in _probe(data, room, library):
                 if i.trio() in known:

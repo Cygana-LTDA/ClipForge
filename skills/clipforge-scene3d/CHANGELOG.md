@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0 (2026-12-22)
+
+- `author kits` mostra a tabela das salas-base: para que cena serve, o que cabe e o que aparece ao fundo.
+- Sala nova `bancada-tecnica` (Shiva Labs), com `--variant bancada=fundo` ou `bancada=lado`. Espera a aprovação do usuário.
+- Sala-base com regras de posição (`position`) e `seed` (`docs/index.html#cenario-3d-regras-posicao`). O documento
+  ganha o `rooms[].seed` opcional; sem ele, hash e pixels não mudam.
+- Quatro objetos por código e a luz `luz-de-lupa`. Construtor 0.6.0; nenhuma sala de antes muda de pixel.
+
 ## 1.14.0 (2026-12-22)
 
 - `props[].front: true` põe um móvel fechado do chão (`balcao`, `caixa`) na frente da pessoa em camada: o render
