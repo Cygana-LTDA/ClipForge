@@ -55,6 +55,12 @@ SPAWNER = """
 """
 
 
+def own_root(tmp_path: Path) -> None:
+    """A test file of its own, outside the repository: without an ini, pytest would take a folder
+    far above the temp one as its root and try to collect it."""
+    script(tmp_path, "pytest.ini", "[pytest]\nmarkers =\n    render: x\n")
+
+
 def pids_from(path: Path) -> list[int]:
     wait_for(lambda: path.exists() and len(path.read_text().split()) == 2, "os pids do filho e do neto")
     return [int(p) for p in path.read_text().split()]
@@ -266,6 +272,7 @@ def test_the_ram_ceiling_refuses_the_allocation_and_says_so(tmp_path, capsys):
 
 
 def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatch, capfd):
+    own_root(tmp_path)
     case = script(tmp_path, "test_sample.py", """
         import os
         def test_env():
@@ -278,3 +285,90 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     out = capfd.readouterr().out
     assert "amostra: ok" in out and "teste(s)" in out
     assert (report / "amostra.json").is_file() and (report / "amostra-0.xml").is_file()
+
+
+# --- two levels: --changed and --full -----------------------------------------------------------
+
+@pytest.mark.parametrize("files, expected", [
+    (["backend/src/ClipForge.Core/Editing/X.cs"], {"core": [], "api": []}),
+    (["animation/render/lib/a.mjs"], {"animation-render": []}),
+    (["animation/src/a.ts"], {"animation": []}),
+    (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
+    (["scripts/check_skills.py"], {"scripts": []}),
+    (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
+    # a contract shared by Python and C# runs on both sides
+    (["skills/clipforge-vertical-ad/scripts/job-resources.json"],
+     {"scripts": [], "vertical-ad": [], "api": run_tests.SCHEDULER_FILTER}),
+    (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
+     {"vertical-ad": run_tests.SCHEDULER_TESTS, "api": []}),
+    (["README.md"], {}),
+])
+def test_changed_files_choose_their_suites(files, expected):
+    plan, unmapped = run_tests.plan_changed(files)
+    assert plan == expected
+    assert unmapped == (files if not expected else [])
+
+
+def test_two_contract_filters_of_one_project_are_joined():
+    plan, _ = run_tests.plan_changed(["animation/fixtures/a.json", "skills/clipforge-vertical-ad/scripts/adlib.py"])
+    assert plan["core"] == ["--filter", "FullyQualifiedName~Animation|FullyQualifiedName~VerticalAdEdit"]
+
+
+def test_the_quick_level_leaves_the_render_tests_out_of_both_runners():
+    pytest_step, dotnet_step = run_tests.SUITES["scripts"][0], run_tests.SUITES["api"][0]
+    assert run_tests.quick_args(pytest_step, ["a.py"]) == ["a.py", "-m", "not render"]
+    assert run_tests.quick_args(dotnet_step, []) == ["--filter", "Category!=Render"]
+    assert run_tests.quick_args(dotnet_step, ["--filter", "A|B"]) == ["--filter", "(A|B)&Category!=Render"]
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                   capture_output=True)
+
+
+def test_changed_reads_git_status_and_falls_back_to_the_branch(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    (repo / "a.py").write_text("1\n", encoding="utf-8")
+    (repo / "b.py").write_text("1\n" * 20, encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "x")
+    git(repo, "checkout", "-b", "work")
+    (repo / "a.py").write_text("2\n", encoding="utf-8")
+    git(repo, "mv", "b.py", "c.py")
+    (repo / "pasta nova").mkdir()
+    (repo / "pasta nova" / "d.py").write_text("x", encoding="utf-8")
+    files, origin = run_tests.changed_files(None, repo)
+    assert files == ["a.py", "b.py", "c.py", "pasta nova/d.py"] and origin == "arquivos não commitados"
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "y")
+    files, origin = run_tests.changed_files(None, repo)
+    assert files == ["a.py", "c.py", "pasta nova/d.py"] and "desde o main" in origin
+
+
+def test_changed_and_full_do_not_mix_with_other_selections():
+    assert run_tests.main(["--changed", "--full"]) == 2
+    assert run_tests.main(["--full", "scripts"]) == 2
+    assert run_tests.main(["--changed", "--", "-k", "x"]) == 2
+    assert run_tests.main(["scripts", "--base", "main"]) == 2
+
+
+def test_the_quick_run_says_how_many_render_tests_it_left_out(tmp_path, monkeypatch, capfd):
+    own_root(tmp_path)
+    case = script(tmp_path, "test_sample.py", """
+        import pytest
+        def test_fast():
+            pass
+        @pytest.mark.render
+        def test_slow():
+            raise AssertionError("um teste de render rodou na validação rápida")
+    """)
+    monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),),
+                                              "outra": (run_tests.Step("pytest", str(case)),)})
+    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    assert run_tests.main(["--changed", "mudou/a.py"]) == 0
+    out = capfd.readouterr().out
+    assert "1 passed, 1 deselected" in out and "1 teste(s) do pytest" in out
+    assert "validação RÁPIDA" in out and "não rodaram: outra" in out

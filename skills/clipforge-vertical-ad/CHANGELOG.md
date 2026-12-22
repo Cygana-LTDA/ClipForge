@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.11 — validação em dois níveis (2026-12-21).** `references/fila-da-maquina.md`: ao terminar uma mudança, `run_tests.py --changed` (sem os testes de render); `--full` é de quem coordena.
+
 - **1.7.10 — `--measure` sozinho na máquina (2026-12-21).** `scheduler.py --measure` prende o `heavy-measure.lock` (protocolo do `measure_lock.py` dos benchmarks), espera até nada do agendador estar rodando e imprime também a CPU e a RAM que já estavam em uso. Quem mede não precisa mais de um envoltório.
 
 - **1.7.9 — worktrees, acentos e testes (2026-12-21).** `references/fila-da-maquina.md` ganha «Worktrees e ambiente» (Python e Node numa worktree, `scripts/run_tests.py`, UTF-8, máquina ocupada com a fila vazia, números datados). `scheduler.py --status`, `render_lock.py --status` e `whisper_lock.py --status` escrevem UTF-8 mesmo num pipe cp1252 do Windows.

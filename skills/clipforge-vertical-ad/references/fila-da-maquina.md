@@ -68,8 +68,9 @@ Vale para qualquer agente, em qualquer Skill.
   baixa pacotes e só roda com o OK do usuário. Não crie junção de `node_modules`: uma limpeza
   recursiva a segue até a checkout principal.
 - **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: um pedido por vez na máquina,
-  abaixo do normal e com teto de RAM (`--list`, `--status`). Pytest ou `dotnet test` chamados
-  direto ficam fora da fila.
+  abaixo do normal e com teto de RAM (`--list`, `--status`). Ao terminar uma mudança,
+  `--changed <caminhos seus>` roda as suítes do que você mexeu, sem os testes de render;
+  `--full` é de quem coordena. Pytest ou `dotnet test` chamados direto ficam fora da fila.
 - **Acentos.** O `--status` do `scheduler.py`, do `render_lock.py` e do `whisper_lock.py` sai em
   UTF-8. Para os outros scripts num pipe ou no Git Bash, defina `PYTHONUTF8=1`
   (`export PYTHONUTF8=1` ou `$env:PYTHONUTF8 = '1'`).

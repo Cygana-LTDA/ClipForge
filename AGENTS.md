@@ -16,7 +16,7 @@ the sections of `docs/index.html#conteudo`.
 - `worker`: Python transcription and narration worker.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `radar`: Content Radar instructions and package model.
-- `scripts`: setup, startup and `check_skills.py`.
+- `scripts`: setup, startup, `run_tests.py` and `check_skills.py`.
 - `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items.
 - `voices/`: the user's voice references (gitignored except its README).
 
@@ -150,18 +150,18 @@ Skill gets a row here. Archived Skills live in `skills/_arquivadas/`.
 
 ## Validation
 
-Run focused tests while iterating. Before finishing changes to contracts, persistence,
-media processing or production workflows, run the relevant full suite:
+Run tests only through `python scripts/run_tests.py` (one run at a time on the machine, low
+priority, RAM ceiling; it finds the `.venv`, also from a worktree). Two levels:
 
 ```powershell
-dotnet build ClipForge.slnx
-dotnet test ClipForge.slnx --no-build
-Push-Location frontend; npm run build; npm run lint; Pop-Location
-& .venv/Scripts/python.exe -m pytest worker/tests
-& .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
-& .venv/Scripts/python.exe -m pytest scene3d
-& .venv/Scripts/python.exe -m pytest scripts/tests
+python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused
+python scripts/run_tests.py --changed              # every agent: the suites of what changed
+python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating
 ```
+
+`--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
+not a full validation. Agents sharing a worktree pass their own paths. `dotnet build -m:2` before
+`--full` if the solution must compile as a whole.
 
 - `animation/` or its contracts: in `animation`, `npm run build`, `npm test` and
   `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the

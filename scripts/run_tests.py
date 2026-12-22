@@ -3,6 +3,10 @@
 usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py SUITE [SUITE ...]        the whole suite(s), one at a time
   python scripts/run_tests.py SUITE -- ARGS...         focused: paths, -k, --filter... for that suite
+  python scripts/run_tests.py --changed [PATH ...]     quick: the suites of what changed, without
+                                                       the render tests (every agent's default)
+  python scripts/run_tests.py --full                   every suite, render tests too (whoever
+                                                       coordinates, once, before integrating)
   python scripts/run_tests.py --list                   suites and what each one runs
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
@@ -17,6 +21,12 @@ What it guarantees (the agents used to make the computer unusable by testing tog
 - nothing outlives the run: Ctrl+C, the end of a step or the death of the runner kill the whole tree
   (kill-on-job-close), including build servers, browsers and FFmpeg left behind by a test.
 
+Two levels of validation. --changed looks at `git status` (plus `git diff REF...HEAD` with --base,
+or the branch against main when nothing is uncommitted; or the PATHs given) and runs the suites of
+those files (CHANGE_RULES), with both sides of a shared contract, leaving out the tests marked
+`render` (pytest) or [Trait("Category", "Render")] (xUnit): those that start FFmpeg, a browser or
+Blender for real. It ends saying how many it left out and which suites did not run.
+
 Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv of the main checkout
 (a worktree has none of its own).
 """
@@ -25,10 +35,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
@@ -83,6 +95,124 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "animation-render": (Step("node", "test/unit/*.test.mjs", "animation/render"),),
     "frontend": (Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
 }
+
+
+# --- two levels (docs/index.html#fila-recursos, «Suítes de teste») ------------------------------
+
+RENDER_TRAIT = '[Trait("Category", "Render")]'
+NOT_RENDER_DOTNET = "Category!=Render"
+DESELECTED_ENV = "CLIPFORGE_TEST_DESELECTED"
+SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler"]
+SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py"]
+
+# (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
+# Every matching rule applies.
+CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
+    (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
+    (r"backend/src/ClipForge\.Api/", {"api": None}),
+    (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
+    (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
+    (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
+    (r"frontend/", {"frontend": None}),
+    (r"animation/render/", {"animation-render": None}),
+    (r"animation/(?!render/)", {"animation": None}),
+    (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
+    (r"scene3d/", {"scene3d": None}),
+    (r"worker/", {"worker": None}),
+    (r"skills/clipforge-vertical-ad/(?!.*\.md$)", {"vertical-ad": None}),
+    (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
+    (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
+    (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
+    (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
+    # contracts shared by Python and C#: both sides, even in the quick level
+    (r"skills/clipforge-vertical-ad/(scripts/(scheduler|jobqueue)\.py|scripts/job-resources\.json|tests/fixtures/scheduler/)",
+     {"api": SCHEDULER_FILTER}),
+    (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/(Machine)?Scheduler)",
+     {"vertical-ad": SCHEDULER_TESTS}),
+    (r"skills/clipforge-vertical-ad/(scripts/adlib\.py|tests/fixtures/edit-v2/)",
+     {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
+    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
+    # the Skill checker reads these
+    (r"(skills/|scripts/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),
+]
+
+
+def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+    """({suite: focused args, [] = the whole suite}, files no rule covers)."""
+    wanted: dict[str, list[list[str] | None]] = {}
+    unmapped = []
+    for name in files:
+        path = name.replace("\\", "/")
+        matched = False
+        for pattern, suites in CHANGE_RULES:
+            if re.match(pattern, path):
+                matched = True
+                for suite, args in suites.items():
+                    wanted.setdefault(suite, []).append(args)
+        if not matched:
+            unmapped.append(path)
+    plan = {}
+    for suite in SUITES:                        # the order of SUITES
+        if suite not in wanted:
+            continue
+        focused = wanted[suite]
+        if any(args is None for args in focused):
+            plan[suite] = []
+        elif focused[0][0] == "--filter":       # several contract filters of one dotnet project
+            expressions = dict.fromkeys(args[1] for args in focused)
+            plan[suite] = ["--filter", "|".join(expressions)]
+        else:
+            plan[suite] = list(dict.fromkeys(a for args in focused for a in args))
+    return plan, unmapped
+
+
+def git_lines(root: Path, *args: str) -> list[str]:
+    out = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True).stdout
+    return [part for part in out.decode("utf-8", "replace").split("\0") if part]
+
+
+def changed_files(base: str | None, root: Path = ROOT) -> tuple[list[str], str]:
+    """(files, where they came from): what is not committed; with `base`, also what the commits since
+    it changed; with nothing uncommitted and no base, what the branch changed against main."""
+    try:
+        files, entries = [], iter(git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
+        for entry in entries:
+            files.append(entry[3:])
+            if entry[0] in "RC":
+                files.append(next(entries))             # the old name of a rename
+        origin = "arquivos não commitados"
+        if base is None and not files:
+            base = git_lines(root, "merge-base", "main", "HEAD")[0].strip()
+            origin = "commits do ramo desde o main"
+        elif base is not None:
+            origin += f" e commits desde {base}"
+        if base is not None:
+            files += git_lines(root, "diff", "--name-only", "-z", f"{base}...HEAD")
+    except (OSError, subprocess.CalledProcessError, IndexError) as error:
+        raise UsageError(f"não consegui ler o que mudou pelo git ({error}): diga os caminhos depois de --changed") from error
+    return sorted(set(files)), origin
+
+
+def quick_args(step: Step, args: list[str]) -> list[str]:
+    """The step's arguments without the render tests."""
+    if step.kind == "pytest":
+        return [*args, "-m", "not render"]
+    if step.kind == "dotnet":
+        if "--filter" in args:
+            at = args.index("--filter") + 1
+            return [*args[:at], f"({args[at]})&{NOT_RENDER_DOTNET}", *args[at + 1:]]
+        return [*args, "--filter", NOT_RENDER_DOTNET]
+    return args
+
+
+def dotnet_render_marks(suite: str, root: Path = ROOT) -> int:
+    total = 0
+    for step in SUITES[suite]:
+        if step.kind == "dotnet":
+            folder = (root / step.target).parent
+            total += sum(f.read_text(encoding="utf-8-sig", errors="replace").count(RENDER_TRAIT)
+                         for f in folder.rglob("*.cs") if not {"bin", "obj"} & set(f.relative_to(folder).parts))
+    return total
 
 
 class UsageError(Exception):
@@ -528,7 +658,7 @@ def test_turn(description: str, focused: bool, directory: Path | None = None, po
 
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
-              report_dir: Path | None, root: Path = ROOT) -> int:
+              report_dir: Path | None, root: Path = ROOT, quick: bool = False) -> int:
     peaks = Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -538,9 +668,17 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             say(f"{name}: execução focada, pulei «{step.kind} {step.target}»")
             continue
         report = report_dir / report_name(name, index, step) if report_dir and step.kind != "npm" else None
-        cmd = command_for(step, args if step.tests else [], python, report, root)
+        step_args = args if step.tests else []
+        if quick and step.tests:
+            step_args = quick_args(step, step_args)
+        cmd = command_for(step, step_args, python, report, root)
+        if quick and step.kind == "pytest":
+            cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
         code = run_process(cmd, root / step.cwd, env, ram_mib, peaks, sample=report_dir is not None)
+        if quick and step.kind == "pytest" and code == 5:
+            say(f"{name}: nenhum teste rápido nesta seleção")
+            code = 0
         if report is not None and report.exists():
             reports.append(report)
         if code:
@@ -553,10 +691,32 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     return code
 
 
+def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool) -> None:
+    """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
+    failed = [s for s, code in results.items() if code]
+    say(f"{'FALHARAM: ' + ', '.join(failed) if failed else 'tudo ok'} "
+        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') for s in results)})")
+    if not quick:
+        say("validação completa das suítes. Os testes ligados por variável de ambiente (E2E com navegador, "
+            "Blender ou GPU) continuam à parte")
+        return
+    marks = sum(dotnet_render_marks(s) for s in plan)
+    say(f"validação RÁPIDA, não é a completa. Pulados por serem de render (FFmpeg, navegador ou Blender de "
+        f"verdade): {deselected} teste(s) do pytest e {marks} marca(s) «Category=Render» do .NET")
+    missing = [s for s in SUITES if s not in plan]
+    if missing:
+        say(f"suítes que não rodaram: {', '.join(missing)}. Antes de integrar, quem coordena roda --full")
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Roda uma suíte por vez, em prioridade baixa e com teto de RAM.",
                                  epilog="O que vier depois de «--» vai para o pytest, o dotnet test ou o node --test da suíte.")
-    ap.add_argument("suites", nargs="*", metavar="SUITE", help=f"uma ou mais de: {', '.join(SUITES)}")
+    ap.add_argument("suites", nargs="*", metavar="SUITE",
+                    help=f"uma ou mais de: {', '.join(SUITES)} (com --changed: caminhos mexidos)")
+    ap.add_argument("--changed", action="store_true",
+                    help="validação rápida: as suítes do que mudou (git), sem os testes marcados render")
+    ap.add_argument("--base", metavar="REF", help="com --changed: inclui o que os commits desde REF mudaram")
+    ap.add_argument("--full", action="store_true", help="validação completa: todas as suítes, com os testes de render")
     ap.add_argument("--list", action="store_true", help="mostra as suítes e o que cada uma roda")
     ap.add_argument("--status", action="store_true", help="mostra quem está testando e quem espera")
     ap.add_argument("--ram-mib", type=int, metavar="MIB",
@@ -588,16 +748,40 @@ def main(argv: list[str] | None = None) -> int:
     if options.status:
         return jq.status(lock_dir() / "queue", "suítes de teste")
     try:
-        unknown = [s for s in options.suites if s not in SUITES]
-        if unknown or not options.suites:
-            raise UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
-                             + f"Suítes: {', '.join(SUITES)}")
-        if args and len(options.suites) > 1:
-            raise UsageError("argumentos depois de «--» valem para uma suíte só")
-        if args and not any(step.tests for step in SUITES[options.suites[0]]):
-            raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
+        if options.changed and options.full:
+            raise UsageError("escolha --changed ou --full")
+        if options.base and not options.changed:
+            raise UsageError("--base só vale com --changed")
+        if (options.changed or options.full) and args:
+            raise UsageError("«--» não vale com --changed nem com --full")
+        if options.full and options.suites:
+            raise UsageError("--full roda todas as suítes: não diga quais")
+        if options.changed:
+            if options.suites:
+                files, origin = [p.replace("\\", "/") for p in options.suites], "caminhos informados"
+            else:
+                files, origin = changed_files(options.base)
+            plan, unmapped = plan_changed(files)
+            say(f"{len(files)} arquivo(s) ({origin}): "
+                + (", ".join(f"{s}{' (só o contrato)' if a else ''}" for s, a in plan.items()) or "nenhuma suíte"))
+            if unmapped:
+                say(f"sem suíte: {', '.join(unmapped[:8])}{f' e mais {len(unmapped) - 8}' if len(unmapped) > 8 else ''}")
+            if not plan:
+                return 0
+        elif options.full:
+            plan = {name: [] for name in SUITES}
+        else:
+            unknown = [s for s in options.suites if s not in SUITES]
+            if unknown or not options.suites:
+                raise UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
+                                 + f"Suítes: {', '.join(SUITES)}")
+            if args and len(options.suites) > 1:
+                raise UsageError("argumentos depois de «--» valem para uma suíte só")
+            if args and not any(step.tests for step in SUITES[options.suites[0]]):
+                raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
+            plan = {name: args for name in options.suites}
         ram_mib = ram_ceiling(options.ram_mib)
-        kinds = {step.kind for s in options.suites for step in SUITES[s]}
+        kinds = {step.kind for s in plan for step in SUITES[s]}
         python = find_python() if "pytest" in kinds else None
         if python is None:
             try:
@@ -616,17 +800,28 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
-    description = f"{' '.join(options.suites)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
-    failed = 0
+    what = "--changed: " if options.changed else "--full: " if options.full else ""
+    description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
+    failed, results, deselected = 0, {}, 0
     try:
-        with test_turn(description, focused=bool(args)) as ticket:
+        with test_turn(description, focused=bool(args) or options.changed) as ticket:
             env = {**child_env(python_for_env), HELD_ENV: ticket}
-            for name in options.suites:
-                code = run_suite(name, args, python, ram_mib, env, report_dir)
-                failed = failed or code
+            with tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
+                counter = Path(scratch) / "deselected"
+                if options.changed:
+                    env[DESELECTED_ENV] = str(counter)
+                    env["PYTHONPATH"] = os.pathsep.join(
+                        p for p in [str(ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
+                for name, focused in plan.items():
+                    results[name] = run_suite(name, focused, python, ram_mib, env, report_dir, quick=options.changed)
+                    failed = failed or results[name]
+                if counter.exists():
+                    deselected = sum(int(line) for line in counter.read_text().split())
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
         return 130
+    if options.changed or options.full:
+        summarize(results, plan, deselected, quick=options.changed)
     return failed
 
 
