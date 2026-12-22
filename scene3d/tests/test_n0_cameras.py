@@ -48,6 +48,21 @@ def test_a_layer_person_on_a_move_is_a_warning(lint, camera):
     assert not any(f.code == "cast.layer_on_dolly" for f in report.findings)
 
 
+def test_the_floor_running_under_the_feet_is_a_warning(lint):
+    def slides(**change):
+        return [f for f in lint({**ORBIT, **change})[1].findings if f.code == "cast.feet_slide"]
+    res, _ = lint(ORBIT)
+    marks = [p["mark"] for r in res.resolved.rooms for p in r.data.get("cast", []) if p["mode"] == "layer"]
+    x, _, z = marks[0]
+    far = {"distance": 3.0, "x": x, "angle": 12}
+    assert moves.feet_seen({**ORBIT, **far, "pivot": z}, marks[0], 60)
+    assert not slides(**far, pivot=z)
+    assert slides(**far, pivot=z - 1.0)
+    # close to the lens the feet are below the picture: nothing to see
+    assert not moves.feet_seen({**ORBIT, "pivot": z - 1.0, "focal": 50}, marks[0], 60)
+    assert not slides(pivot=z - 1.0, focal=50)
+
+
 def test_a_fast_move_is_a_warning_and_a_slow_one_is_not(lint):
     def fast(camera):
         return [f for f in lint(camera)[1].findings if f.code == "camera.speed_high"]

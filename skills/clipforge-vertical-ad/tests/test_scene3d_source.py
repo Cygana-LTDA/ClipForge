@@ -194,6 +194,7 @@ def test_build_renders_the_scene_once_and_keeps_an_unchanged_video(tmp_path, mon
     (lambda m: m.update(sha256="0" * 64), None, "does not match the SHA-256"),
     (lambda m: m["profile"].update(range=[0, 30]), None, "does not describe"),
     (lambda m: m.update(schema="x"), None, "does not describe"),
+    (lambda m: m.update(cleanPlate=True), None, "prancha limpa"),
     (None, 45, "has 45 frames, expected 60"),
 ])
 def test_the_render_output_is_checked_before_it_is_used(tmp_path, monkeypatch, mangle, frames, msg):

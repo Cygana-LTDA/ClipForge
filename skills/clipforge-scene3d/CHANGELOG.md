@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.1 (2026-12-22)
+
+- N0: aviso `cast.feet_slide` na órbita, quando os pés aparecem e o chão corre mais de 12 px sob eles.
+- O build do anúncio recusa a prancha limpa (`--clean-plate`) como fonte.
+- E2E: a lista tem todos os arquivos (faltavam a tela viva e o cancelamento) e roda pelo `run_tests.py`.
+
 ## 1.16.0 (2026-12-22)
 
 - `cast[].relight: true` faz a pessoa em camada acompanhar os eventos de luz: escura e visível com pouca luz,

@@ -225,6 +225,10 @@ PILLAR_MARGIN_PX = 8
 # 12 px/frame crosses the frame width in 3 s. A planning number for the user to judge, not a
 # measurement.
 DOLLY_SPEED_WARN_PX = 12.0
+# Lint warning (cast.feet_slide): how far the floor may run under a person in layer mode during an orbit
+# (moves.feet_slide_px). In the proof with the cut-out dummy the feet looked planted at 5.5 px (mark 0.1 m
+# off the axis); 0.2 m off already slides 23 px.
+FEET_SLIDE_WARN_PX = 12.0
 # Visible text of catalog models (scene3d.lint.text, docs/index.html#cenario-3d-catalogo): the
 # largest glyph of a model's text (catalog `text.glyph`) projected at the nearest corner of its box,
 # in px of the 1080x1920 frame. Above this a third-party brand is an error of the validator and

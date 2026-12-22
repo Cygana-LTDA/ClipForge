@@ -1082,6 +1082,8 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
                 or prof.get("range") != [0, end] or Path(str(manifest.get("mp4"))).resolve() != mp4.resolve()):
             raise RuntimeError(f"sources.{sid}: the scene3d manifest {mp4.with_suffix('.json')} does not describe "
                                f"profile {s.scene3d['profile']} frames 0-{end}")
+        if manifest.get("cleanPlate"):       # the room without the person's shadow and card: a working image
+            raise RuntimeError(f"sources.{sid}: {mp4} é uma prancha limpa (--clean-plate), nunca fonte do anúncio")
         digest = hashlib.sha256(mp4.read_bytes()).hexdigest()
         if digest != manifest.get("sha256"):
             raise RuntimeError(f"sources.{sid}: {mp4} does not match the SHA-256 of its manifest")

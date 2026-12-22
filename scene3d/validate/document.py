@@ -25,7 +25,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath, PurePosixPath
 
-from scene3d.library.catalog import Library, LibraryError, load_library
+from scene3d.library.catalog import Library, LibraryError, license_message, load_library
 from . import front, moves, parametric, screen
 from . import registry as R
 from .edit import EditError, EditInfo, load_edit
@@ -451,9 +451,7 @@ def _asset_ref(c: _Checker, library: Library, aid, path: str, kind: str | tuple)
         c.iss.error("asset.kind_mismatch", path, f"{aid!r} é {asset.kind}; aqui vale {' ou '.join(kinds)}")
         return None
     if not asset.license_accepted:
-        c.iss.error("asset.license_not_accepted", path,
-                    f"{aid!r} tem licença {asset.license_id}; por decisão do usuário, só CC0 e CC BY "
-                    "(com o crédito na descrição do post)")
+        c.iss.error("asset.license_not_accepted", path, license_message(aid, asset.license_id))
         return None
     return aid
 

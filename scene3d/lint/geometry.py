@@ -157,6 +157,8 @@ MESSAGES = {
                             "(o cartão, que passa atrás dela, é da F4)"),
     "cast.layer_on_move": "a pessoa em camada fica parada enquanto a sala se move atrás dela, e não projeta sombra; "
                           "na órbita, ponha o eixo na marca dela, senão o chão corre sob os pés",
+    "cast.feet_slide": "o chão corre sob os pés da pessoa: ponha o eixo da órbita na marca dela (pivot no z da marca, "
+                       "x no x dela)",
     "flash.too_many": "mais de 3 flashes em 1 s pelos eventos de luz (WCAG 2.3.1)",
     "flash.screen": "o vídeo da tela pisca mais de 3 vezes em 1 s numa área que conta (WCAG 2.3.1)",
     "prop.text_legible": "o texto impresso no objeto pode ficar legível perto da câmera",
@@ -317,6 +319,12 @@ def _lint_move(scene: ResolvedScene, report: LintReport) -> None:
             if person.get("mode") == "layer":
                 report.findings.append(Finding("cast.layer_on_move", room.id, room.take, person["slot"],
                                                room.start_frame, room.end_frame - 1))
+                slide = moves.feet_slide_px(camera, person["mark"], room.frames)
+                if camera["rig"] == "orbit" and slide > R.FEET_SLIDE_WARN_PX and moves.feet_seen(
+                        camera, person["mark"], room.frames):
+                    report.findings.append(Finding("cast.feet_slide", room.id, room.take, person["slot"],
+                                                   room.start_frame, room.end_frame - 1, int(math.ceil(slide)),
+                                                   f"{slide:.0f} px durante a sala (aviso acima de {R.FEET_SLIDE_WARN_PX:g})"))
 
 
 def predicted_luminance(scene: ResolvedScene, room, words: dict | None) -> list[float] | None:

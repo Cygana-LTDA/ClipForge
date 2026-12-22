@@ -124,6 +124,13 @@ def feet_slide_px(camera: dict, mark, frames: int, width: int = 1080, height: in
     return max(math.dist(a, b) for a in (seen[0], seen[frames // 2], seen[-1]) for b in seen)
 
 
+def feet_seen(camera: dict, mark, frames: int, width: int = 1080, height: int = 1920) -> bool:
+    """Whether the floor point of the mark is inside the picture in some frame: with the feet out of it
+    there is no contact with the floor to look wrong."""
+    return any(0 <= u <= width and 0 <= v <= height and depth > NEAR_M
+               for u, v, depth in (camera_of(camera, k, frames).project(tuple(mark), width, height) for k in range(frames)))
+
+
 # ---------------------------------------------------------------- validation
 
 

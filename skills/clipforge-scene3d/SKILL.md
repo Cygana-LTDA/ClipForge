@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.16.0"
+  version: "1.16.1"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -218,13 +218,11 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
 
   ```powershell
   $env:CLIPFORGE_SCENE3D_E2E = "1"
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_budget_room.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_person.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_front.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_relight.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
-  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
+  foreach ($t in "test_e2e_render", "test_budget_room", "test_screen", "test_e2e_person", "test_e2e_front",
+                 "test_e2e_relight", "test_e2e_dolly", "test_e2e_cancel", "test_e2e_handover", "test_e2e_pilot",
+                 "test_e2e_skill") {
+    & .venv/Scripts/python.exe scripts/run_tests.py scene3d -- "scene3d/tests/$t.py" -s
+  }
   ```
+
+  Um arquivo por vez: cada rodada segura a máquina inteira. O piloto e a Skill passam de 15 min cada.
