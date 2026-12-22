@@ -42,6 +42,7 @@
 //   clients        examples/clients-demo.json (the eight clients of character.client, one state per frame)
 //   team           examples/team-demo.json (the five main characters of character.team, both sides, with and without the tool)
 //   support-desk-team   examples/support-desk-team-demo.json (the main character of Pixel on its desk)
+//   repair-bench-team  examples/repair-bench-team-demo.json (the main character of Shiva Labs on its bench)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
@@ -141,7 +142,7 @@ const SUITES: Record<string, Suite> = {
   'light-studio-person': { frames: [0, 20, 58, 84, 112, 152, 176, 205, 216, 227, 233, 255], hashes: 'light-studio-person.hashes.json', doc: 'light-studio-person-demo.json' },
   'eye': { frames: [0, 28, 50, 72, 95, 112, 160, 176, 215], hashes: 'eye.hashes.json', doc: 'eye-demo.json' },
   'meeting-table': { frames: [0, 5, 9, 26, 34, 48, 58, 76, 82, 106, 118, 123, 150, 156, 160, 172, 204, 212, 221, 263], hashes: 'meeting-table.hashes.json', doc: 'meeting-table-demo.json' },
-  'meeting-table-person': { frames: [0, 20, 45, 80, 132, 170, 212, 250], hashes: 'meeting-table-person.hashes.json', doc: 'meeting-table-person-demo.json' },
+  'meeting-table-person': { frames: [0, 20, 45, 80, 98, 132, 170, 212, 250], hashes: 'meeting-table-person.hashes.json', doc: 'meeting-table-person-demo.json' },
   'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
   'support-desk': { frames: [0, 6, 12, 58, 62, 107, 112, 124, 126, 147, 168, 169, 200, 261], hashes: 'support-desk.hashes.json', doc: 'support-desk-demo.json' },
   'network-room': { frames: [0, 8, 24, 45, 66, 72, 109, 120, 143, 160, 175, 176, 226, 231, 266], hashes: 'network-room.hashes.json', doc: 'network-room-demo.json' },
@@ -150,6 +151,7 @@ const SUITES: Record<string, Suite> = {
   'clients': { frames: [0, 40, 86, 118], hashes: 'clients.hashes.json', doc: 'clients-demo.json' },
   'team': { frames: [0, 40, 62, 72, 100, 126, 160], hashes: 'team.hashes.json', doc: 'team-demo.json' },
   'support-desk-team': { frames: [0, 20, 62, 107, 150, 172, 200, 261], hashes: 'support-desk-team.hashes.json', doc: 'support-desk-team-demo.json' },
+  'repair-bench-team': { frames: [0, 48, 110, 159, 205, 254], hashes: 'repair-bench-team.hashes.json', doc: 'repair-bench-team-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)

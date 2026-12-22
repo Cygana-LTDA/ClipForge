@@ -1,0 +1,72 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "shiva-labs",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000011",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000011",
+      "transcriptContentHash": "a3dbc4afef9b9528a95699f26cd1b9208591bae7b07be32668671eced6e32164"
+    }
+  },
+  "scenes": [
+    {
+      "id": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e00",
+      "name": "Bancada de reparo com o personagem da Shiva Labs",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 255
+      },
+      "layers": [
+        {
+          "id": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e01",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 0,
+          "props": {"surface": "light", "pattern": "none"}
+        },
+        {
+          "id": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e02",
+          "element": {"id": "character.team", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 1,
+          "props": {
+            "who": "shiva",
+            "mood": "focused",
+            "lines": [{"fromWord": 0, "toWord": 17}, {"fromWord": 19, "toWord": 21}],
+            "moods": [{"atWord": 18, "mood": "discovery"}, {"atWord": 21, "mood": "smile"}]
+          }
+        },
+        {
+          "id": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e03",
+          "element": {"id": "scene.repair-bench", "version": 2},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 2,
+          "props": {"person": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e02", "nameAtWord": 4, "seatAtWord": 6, "screwAtWord": 12, "plugAtWord": 15, "spinAtWord": 18}
+        },
+        {
+          "id": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e04",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 3,
+          "props": {"text": "Você sabe o nome [[dessa peça?]]", "size": 94}
+        },
+        {
+          "id": "9e3d5bb1-4c1a-4e27-8b60-2f7a8c9d1e05",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "x": 676, "y": 1400, "size": 46}
+        }
+      ]
+    }
+  ]
+}

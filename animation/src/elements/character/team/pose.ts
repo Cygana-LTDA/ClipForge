@@ -68,8 +68,11 @@ const STRETCH = 1.12;
 /** Depth of a hand that reaches, ahead of the trunk: the arm crosses nothing. */
 const AHEAD = 46;
 
-/** The arm that takes the hand to a point of the drawing. A point too far is shown with the finger, not touched. */
-function reaching(look: MemberLook, side: 1 | -1, target: Pt, stance: Pick<Stance, 'turn' | 'lean' | 'breath'>): { arm: ArmPose; far: number } {
+/** From the hand to the tip of its index, units. */
+const FINGER = 34;
+
+/** The arm that takes the tip of the index to a point of the drawing. A point too far is shown, not touched. */
+function reaching(look: MemberLook, side: 1 | -1, target: Pt, stance: Pick<Stance, 'turn' | 'lean' | 'breath'>): ArmPose {
   const bone = trunkBone(look, stance);
   const [sx, sy] = look.shoulders;
   const shoulder: V3 = [side * sx, sy, 0];
@@ -83,12 +86,10 @@ function reaching(look: MemberLook, side: 1 | -1, target: Pt, stance: Pick<Stanc
     p = [p[0] + (target.x - x) / k / Math.max(0.5, Math.cos(stance.turn * RAD)), p[1] + (target.y - y) / k, AHEAD];
   }
   const way = minus(p, shoulder);
-  const most = upper + lower - 1;
-  const far = length(way) / most;
-  const cut = Math.min(1, 1 / far);
+  const cut = Math.min(upper + lower - 1, Math.max(0, length(way) - FINGER)) / (length(way) || 1);
   const end: V3 = [shoulder[0] + way[0] * cut, shoulder[1] + way[1] * cut, shoulder[2] + way[2] * cut];
   const [[x0, y0], [x1, y1]] = [lens(bone(shoulder)), lens(bone(end))];
-  return { arm: { elbow: elbowOf(shoulder, end, upper, lower, side), hand: end, shape: far > 1.05 ? 'point' : 'closed', angle: Math.atan2(y1 - y0, x1 - x0) / RAD }, far };
+  return { elbow: elbowOf(shoulder, end, upper, lower, side), hand: end, shape: 'point', angle: Math.atan2(y1 - y0, x1 - x0) / RAD };
 }
 
 export function stanceOf(look: MemberLook, { moods, frame, fps, mouth, beat, left, tool, reach }: TeamMoment): Stance {
@@ -128,7 +129,7 @@ export function stanceOf(look: MemberLook, { moods, frame, fps, mouth, beat, lef
     // Everything was thought facing right; the target comes to the same side.
     const goal = { x: reach.x * facing, y: reach.y };
     const free = far.tool ? 'near' : 'far';
-    const { arm: one } = reaching(look, free === 'far' ? 1 : -1, goal, { turn: TURN.body, lean, breath });
+    const one = reaching(look, free === 'far' ? 1 : -1, goal, { turn: TURN.body, lean, breath });
     const rest = free === 'far' ? far : near;
     const blend = (p: V3, q: V3): V3 => [lerp(p[0], q[0], amount), lerp(p[1], q[1], amount), lerp(p[2], q[2], amount)];
     const [angle] = [armBetween([0, 0, 0, 0, 0, 0, rest.angle ?? 0], [0, 0, 0, 0, 0, 0, one.angle ?? 0], [amount, amount], 0)[6]];

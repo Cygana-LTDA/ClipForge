@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.38.1 (2026-12-22, personagem principal na bancada).** Em `character.team`, a ponta do indicador toca o ponto (antes era a mão fechada) e o sorriso do IRISAC levanta a mão do lado de cá, sem cobrir o que está na frente dele (`references/elements-characters.md`). O teste da legenda confere também o corpo. Exemplo: `animation/examples/repair-bench-team-demo.json`.
+
 - **0.38.0 (2026-12-22, olho da Cygana).** `character.eye`: o olho do símbolo só em linhas, com dois braços, poses e falas nas palavras (`references/elements-characters.md`). `scene.light-studio` v2 o recebe em `person`: ele pega o recado num bloco no chão e cola na janela (`references/elements-perspective.md`).
 
 - **0.37.0 (2026-12-22, personagem na mesa da Lotus).** `scene.meeting-table` v2: um cliente da turma no chão, na frente da mesa, com a legenda ao lado; a mão vai à pasta e acompanha os itens (`references/elements-perspective.md`).

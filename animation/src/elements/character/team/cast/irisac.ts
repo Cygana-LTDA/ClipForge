@@ -6,7 +6,8 @@ import { CLOTH, JAW, JAW_PLANE, WAYS, WIDE } from './kit.ts';
 
 const { gray, metal, rose, white } = CLOTH;
 const rest: ArmPose = { elbow: [-92, -188, -6], hand: [-58, -150, 22], shape: 'hidden' };
-const wave: ArmPose = { elbow: [104, -188, 34], hand: [104, -226, 112], shape: 'open', angle: -68 };
+const hip: ArmPose = { elbow: [96, -188, 10], hand: [64, -146, 44], shape: 'loose', angle: 118 };
+const wave: ArmPose = { elbow: [-104, -188, 34], hand: [-104, -226, 112], shape: 'open', angle: -112 };
 
 export const irisac: MemberLook = {
   taller: 4,
@@ -38,12 +39,12 @@ export const irisac: MemberLook = {
   sleeve: { color: '#2E2E35', dark: '#222227', covers: 0.84, cuff: '#565661', width: [20, 16, 10] },
   onHand: [(c) => { fill(c, 'M-9 -7L6 -8L9 -1L5 7L-8 8Z', '#5A3A28'); line(c, 'M-6 -5L0 0L-6 6M3 -6L-1 0L4 5', '#C08860', 1.8); }],
   poses: {
-    neutral: { shift: 2, tilt: 3, near: rest, far: { elbow: [96, -188, 10], hand: [64, -146, 44], shape: 'loose', angle: 118 } },
-    smile: { shift: -2, tilt: 5, near: rest, far: wave },
+    neutral: { shift: 2, tilt: 3, near: rest, far: hip },
+    smile: { shift: -2, tilt: 5, near: wave, far: hip },
     doubt: { shift: 3, tilt: 8, near: { elbow: [-90, -192, 40], hand: [-44, -238, 102], shape: 'closed', angle: -68 }, far: { elbow: [90, -186, 16], hand: [6, -176, 78], shape: 'closed', angle: -172 } },
     discovery: { shift: 1, tilt: -4, nod: -0.05, near: { elbow: [-102, -200, 24], hand: [-118, -244, 88], shape: 'open', angle: -108 }, far: { elbow: [104, -200, 24], hand: [118, -244, 88], shape: 'open', angle: -72 } },
     focused: { shift: 4, tilt: 5, nod: 0.05, near: { elbow: [-92, -188, 24], hand: [-40, -186, 100], shape: 'flat', angle: -8 }, far: { elbow: [90, -186, 24], hand: [40, -184, 96], shape: 'flat', angle: -172 } },
-    listening: { shift: 6, tilt: 8, nod: 0.02, turn: 6, near: rest, far: { elbow: [96, -188, 10], hand: [64, -146, 44], shape: 'loose', angle: 118 } },
+    listening: { shift: 6, tilt: 8, nod: 0.02, turn: 6, near: rest, far: hip },
     talking: { shift: 2, tilt: 2, near: { elbow: [-98, -192, 28], hand: [-78, -204, 108], shape: 'open', angle: -44 }, far: { elbow: [98, -192, 28], hand: [92, -208, 104], shape: 'open', angle: -76 } },
   },
   carries: { far: { elbow: [92, -188, 18], hand: [24, -176, 80], shape: 'flat', angle: 0, tool: 'bell' } },

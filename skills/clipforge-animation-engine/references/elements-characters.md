@@ -10,11 +10,17 @@ de rodas no balcão do IRISAC) e `network-room-person-demo.json` (a pessoa desen
 | `gecko` | Lagartixa elástica | Em fundo vermelho, `graphite`. |
 | `pen-sketch` | Pessoa desenhada a caneta | Já vem com recorte de papel branco. |
 | `pixel-person` | Pessoa de pixel, em cadeira de rodas | A cadeira faz parte dela; nunca é o problema nem a piada. |
-| `armadillo` | Tatu de massinha, enrola quando se preocupa | Precisa de WebGL. Não pinte o casco de azul. |
+| `armadillo` | Tatu de massinha, casco grafite; enrola quando se preocupa | Só na v2. Precisa de WebGL. Em fundo escuro, `rim: fg`. Não volte ao casco laranja ou azul, ao capacete nem às orelhas altas: lembram o Fuleco. |
 | `multimeter` | Multímetro vivo | O visor nunca mostra número. |
 | `fuzzy` | Bicho de fios | Nunca chame de sujeira. |
 | `anteater` | Tamanduá de xilogravura | Em fundo escuro, use `rim`. |
 | `penguin` | O pinguim do Linux | Crédito obrigatório, abaixo. |
+
+Use a v2. A v1 desenha os mesmos sete e recusa `armadillo`: o tatu dela lembrava o Fuleco, e o usuário mandou trocar.
+Um documento antigo com ele passa a ser recusado em `/props/who`; mude a versão da camada para 2.
+
+A luz de borda vem da esquerda. Na sala da AtomX, com o tatu virado para a esquerda, ela não alcança o casco, que some na
+parede: prefira outro cliente ali. Em fundo claro ele não precisa de `rim`.
 
 | Prop | O que faz |
 |---|---|
@@ -63,7 +69,8 @@ da CPU (`willReadFrequently`), para o quadro se repetir. Tudo depende só da pos
 
 `character.team` é o personagem principal de cada marca do grupo, no mesmo lugar de cena que um cliente (`person`). São
 desenhos, e quem fala por eles é a marca. Exemplos: `team-demo.json` (os cinco, dos dois lados) e
-`support-desk-team-demo.json` (o da Pixel na mesa).
+`support-desk-team-demo.json` (o da Pixel na mesa) e
+`repair-bench-team-demo.json` (o da Shiva Labs na bancada).
 
 | `who` | Marca | Movimento | `rim` na superfície da marca |
 |---|---|---|---|
@@ -81,8 +88,9 @@ desenhos, e quem fala por eles é a marca. Exemplos: `team-demo.json` (os cinco,
 | `light` | `left`, a luz das cenas em perspectiva, ou `right`. |
 
 - **Vira de verdade.** A figura é feita de volumes que giram: `faces: left` mostra o outro lado dela, sem espelhar.
-- **Mão que alcança.** Com o ponto ao alcance do braço, a mão fecha nele. Longe demais, ela aponta.
-- **Legenda.** Vale o lugar que a cena dá; ao lado da cintura, só em post.
+- **Mão que alcança.** Com o ponto ao alcance do braço, a ponta do indicador toca nele. Longe demais, ela aponta.
+- **Legenda.** Vale o lugar que a cena dá; ao lado da cintura, só em post. `assertTeamOffCaption`
+  (`animation/tests/helpers/person-caption.ts`) confere a mão e o corpo em todos os quadros.
 - **Desenho.** Um arquivo por personagem em `animation/src/elements/character/team/cast/`: volumes, roupa e poses, todas
   viradas para a direita. O rosto é o aprovado pelo usuário: não redesenhe. Na mão que aponta, o polegar fica dobrado; para
   fora, o indicador parece o dedo do meio.

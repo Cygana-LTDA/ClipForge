@@ -4,17 +4,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pixel } from '../src/brand/pixel.ts';
-import { beatAt, moodTimeline } from '../src/elements/character/client/timeline.ts';
 import { trunkBone } from '../src/elements/character/team/figure.ts';
-import { linesOf, MEMBERS, TEAM_MOODS, type TeamProps } from '../src/elements/character/team/manifest.ts';
-import { handsOnFrame, scaleOf, TEAM } from '../src/elements/character/team/paint.ts';
+import { MEMBERS, TEAM_MOODS } from '../src/elements/character/team/manifest.ts';
+import { TEAM } from '../src/elements/character/team/paint.ts';
 import { stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
 import { lens } from '../src/elements/character/team/space.ts';
-import { project } from '../src/elements/scene/perspective/camera.ts';
-import { standing } from '../src/elements/scene/perspective/person.ts';
+import { benchCamera, PERSON as BENCH_PERSON, personReach as benchReach, VIEWS_WITH_PERSON as BENCH } from '../src/elements/scene/repair-bench/logic.ts';
 import { BESIDE_PERSON, deskCamera, personReach } from '../src/elements/scene/support-desk/logic.ts';
 import { packageRoot } from './helpers/fixtures.ts';
-import { captioned } from './helpers/person-caption.ts';
+import { assertTeamOffCaption, captioned } from './helpers/person-caption.ts';
 
 const moment = (frame: number, extra: Partial<TeamMoment> = {}): TeamMoment => ({ moods: [{ at: 0, mood: 'doubt' }, { at: 30, mood: 'smile' }], frame, fps: 30, mouth: 0, beat: 0, left: false, tool: false, ...extra });
 const near = (a: readonly number[], b: readonly number[], by = 1e-9) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= by, `[${a}] != [${b}]`));
@@ -53,15 +51,16 @@ for (const who of MEMBERS) {
     near(left.right.hand, [-right.left.hand[0], right.left.hand[1], right.left.hand[2]]);
   });
 
-  test(`${who}: the hand touches a point in reach and shows the way to a far one, on both sides`, () => {
+  test(`${who}: the index touches a point in reach and shows the way to a far one, on both sides`, () => {
     for (const left of [false, true]) {
       const side = left ? -1 : 1;
       const [x, y] = [side * (look.shoulders[0] + 70), look.shoulders[1] - 40];
       const close = stanceOf(look, moment(0, { left, reach: { x, y, amount: 1 } }));
       const arm = left ? close.left : close.right;
-      const [px, py] = lens(trunkBone(look, close)(arm.hand));
-      near([px, py], [x, y], 0.5);
-      assert.equal(arm.shape, 'closed');
+      assert.equal(arm.shape, 'point');
+      const tip = lens(trunkBone(look, close)(arm.hand));
+      const angle = (arm.angle! * Math.PI) / 180;
+      near([tip[0] + Math.cos(angle) * 34, tip[1] + Math.sin(angle) * 34], [x, y], 5);
       const still = stanceOf(look, moment(0, { left }));
       assert.deepEqual(left ? close.right : close.left, left ? still.right : still.left, 'a outra mão não se mexe');
       const far = stanceOf(look, moment(0, { left, reach: { x: side * 900, y, amount: 1 } }));
@@ -76,30 +75,23 @@ for (const who of MEMBERS) {
   });
 }
 
-test('the main character of Pixel stands on its desk in the room the scene gives, with both hands off the caption', () => {
-  const { words, pills, frames } = captioned('support-desk-team-demo', 'support-desk');
-  const { scenes } = JSON.parse(readFileSync(join(packageRoot, 'examples', 'support-desk-team-demo.json'), 'utf8')) as { scenes: { layers: { element: { id: string }; props: Record<string, never> }[] }[] };
-  const propsOf = <T>(id: string) => scenes[0].layers.find(({ element }) => element.id === id)!.props as unknown as T;
-  const team = propsOf<TeamProps>('character.team');
-  const desk = propsOf<Record<'plugAtWord' | 'filesAtWord' | 'testAtWord' | 'doneAtWord', number>>('scene.support-desk');
-  const word = (index: number) => words.find((candidate) => candidate.index === index)!;
-  const start = (index: number) => word(index).startFrame;
-  const cues = { plug: start(desk.plugAtWord), files: start(desk.filesAtWord), test: start(desk.testAtWord), done: start(desk.doneAtWord) };
-  const lines = linesOf(team);
-  const moods = moodTimeline([{ at: 0, mood: team.mood ?? 'neutral' }, ...team.moods!.map(({ atWord, mood }) => ({ at: start(atWord), mood }))], lines.map(({ from, to }) => ({ start: start(from), end: word(to).endFrame })));
+/** The cues of a scene, from the words of the example. */
+function example(scene: string, name: string) {
+  const read = captioned(`${name}-team-demo`, name);
+  const { scenes } = JSON.parse(readFileSync(join(packageRoot, 'examples', `${name}-team-demo.json`), 'utf8')) as { scenes: { layers: { element: { id: string }; props: Record<string, number> }[] }[] };
+  const props = scenes[0].layers.find(({ element }) => element.id === scene)!.props;
+  return { ...read, cue: (prop: string) => read.words.find(({ index }) => index === props[prop])!.startFrame };
+}
+
+test('Pixel: the caption is off the hand and the body', () => {
+  const desk = example('scene.support-desk', 'support-desk');
+  const cues = { plug: desk.cue('plugAtWord'), files: desk.cue('filesAtWord'), test: desk.cue('testAtWord'), done: desk.cue('doneAtWord') };
   const { views, person } = BESIDE_PERSON[3];
-  for (let frame = 0; frame < frames; frame += 1) {
-    const camera = deskCamera(views.left, views.right, frame, frames);
-    const { feet, scale } = standing(camera, { layer: 'p', ...person });
-    const size = scaleOf(team.who, person.height * scale, person.room * scale);
-    assert.ok(TEAM[team.who].tall * size <= person.room * scale + 1e-6);
-    const reach = personReach(pixel, frame, cues);
-    const goal = project(camera, reach.at);
-    const at = { x: (goal.x - feet.x) / size, y: (goal.y - feet.y) / size, amount: reach.amount };
-    const hands = handsOnFrame(team.who, { moods, frame, fps: 30, mouth: 0, beat: beatAt(words, lines, frame), left: false, tool: false, reach: at }, { ...feet, scale: size, light: -1 });
-    for (const pill of pills.filter(({ from, until }) => frame >= from && frame < until)) for (const hand of hands) {
-      const off = Math.hypot(Math.max(pill.left - hand.x, 0, hand.x - pill.right), Math.max(pill.top - hand.y, 0, hand.y - pill.bottom));
-      assert.ok(off >= 36, `quadro ${frame}: a mão fica a ${off.toFixed(0)} px de «${pill.text}»`);
-    }
-  }
+  assertTeamOffCaption(desk, (frame) => ({ camera: deskCamera(views.left, views.right, frame, desk.frames), person: { layer: 'p', ...person, reach: personReach(pixel, frame, cues) } }));
+});
+
+test('Shiva Labs: the caption is off the hand and the body', () => {
+  const bench = example('scene.repair-bench', 'repair-bench');
+  const cues = { name: bench.cue('nameAtWord'), seat: bench.cue('seatAtWord'), screw: bench.cue('screwAtWord'), plug: bench.cue('plugAtWord'), spin: bench.cue('spinAtWord') };
+  assertTeamOffCaption(bench, (frame) => ({ camera: benchCamera(BENCH.low, BENCH.top, frame, bench.frames), person: { layer: 'p', ...BENCH_PERSON, reach: benchReach(frame, cues) } }));
 });
