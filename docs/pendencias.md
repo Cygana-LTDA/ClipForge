@@ -221,7 +221,8 @@ Plano e sobras: `docs/melhorias-motor-animacao.md`. Valores por marca:
 16. **Os personagens principais.** Desenhos vistos em 22/12: «Ficou legal.» Seguem com profundidade e luz de borda.
     Falta dizer nomes, mania, frase e voz de cada um.
 17. **Aceite das pessoas retratadas**, para o desenho e para as falas, antes de publicar.
-18. **Onde guardar os desenhos.** O repositório é público. Até ele decidir, ficam fora do Git.
+18. **Repositório privado.** O usuário quer privado; só quem administra a organização no GitHub consegue trocar. Os
+    desenhos podem ir ao Git mesmo antes disso (22/12); fotos e nomes, não.
 
 ## Skills e contexto dos agentes
 
