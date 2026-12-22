@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.8.2 — bruto 4K60 de celular (2026-12-21, fase I do plano de Produção).** `tests/raw4k60.py` gera um bruto sintético 4K60 HEVC 10 bits HLG, girado e com quadros variáveis; `tests/test_raw_4k60.py` (lento, só com `CLIPFORGE_VA_RAW4K60`) o passa pelo `ingest.py`, pelas amostras do `face.py` e pela etapa `base`, e confere giro, tamanho e cores do tonemap. Nenhum script precisou mudar. Tempos e memória em `references/pre-requisitos.md`.
+
 - **1.8.1 — prévia com o fim das cenas e aviso do que ficou de fora (2026-12-21).** `preview.py`: o último quadro completo de cada card entra nos quadros padrão, lido dos `rects.json` (vale também para card escrito à mão). A prioridade passa a ser capa, inícios de trecho, tela final, fim das cenas, último quadro e glitch; quando o `--sample` não dá para todos, o terminal e o `leftOut` do `preview.json` dizem quais ficaram de fora e o `--sample` mínimo.
 
 - **1.8.0 — cenas: fluxo de ar, termômetro que desce e `slot` (2026-12-21).**
