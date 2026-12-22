@@ -113,14 +113,8 @@ def decode(path: Path, ffmpeg: str = "ffmpeg") -> np.ndarray:
 
 
 def queue_environment() -> dict:
-    """Ambiente do Whisper: modelo do cache local e a mesma fila de todas as checkouts da máquina."""
-    environment = {**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"}
-    pointer = REPO / ".git"
-    if "CLIPFORGE_WHISPER_LOCK_DIR" not in environment and pointer.is_file():
-        # Worktree: `.git` aponta para <principal>/.git/worktrees/<nome>.
-        git_dir = Path(pointer.read_text(encoding="utf-8").partition("gitdir:")[2].strip())
-        environment["CLIPFORGE_WHISPER_LOCK_DIR"] = str(git_dir.parents[2] / "artifacts" / "vertical-ad" / "_whisper-lock")
-    return environment
+    """Ambiente do Whisper: só o modelo do cache local. A fila é a do whisper_lock.py, uma só por clone."""
+    return {**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"}
 
 
 def whisper_batch(paths: list[Path], model: str = "small", language: str = "pt", cpu_threads: int = 10) -> dict:
