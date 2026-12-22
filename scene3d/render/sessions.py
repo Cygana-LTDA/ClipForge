@@ -29,28 +29,30 @@ def estimate_seconds(engine: str, frames: int) -> float:
     return frames * R.REGIME_SECONDS_PER_FRAME[engine]
 
 
-def session_estimate_seconds(engine: str, frames: list[int]) -> float:
-    """F0 forecast of a long render's sessions (`frames`: frames of each session): regime seconds
-    per frame plus the fixed cost of opening Blender, per session. The queue's estimate before the
-    first session ends (F3.5); after it, the time measured in this run replaces it."""
-    return sum(estimate_seconds(engine, n) + R.SESSION_OPEN_SECONDS[engine] for n in frames)
+def room_frames(group: list[dict]) -> dict[str, int]:
+    """{room: frames} of one session, what render/timings.py forecasts. The forecast is the queue's
+    estimate before the first session ends (F3.5); after it, the time measured in this run replaces it."""
+    return {c["room"]: c["range"][1] - c["range"][0] for c in group}
 
 
-def group_sessions(chunks: list[dict], engine: str) -> list[list[dict]]:
+def group_sessions(chunks: list[dict], engine: str, frame_seconds=None) -> list[list[dict]]:
     """Chunks to render (scene order, each with "range": [first, end)) -> sessions. Only chunks
     whose ranges touch join (a cached take between two others splits them: a session renders one
-    contiguous range of the scene)."""
+    contiguous range of the scene). `frame_seconds(room)` gives the measured time of the room
+    (render/timings.py), F0's table without it. The limit stays on F0's fixed cost: a room slow to
+    open must not lengthen the sessions a waiting preview has to sit through."""
     limit = R.SESSION_MIN_WORK_FACTOR * R.SESSION_OPEN_SECONDS[engine]
     groups: list[list[dict]] = []
     work = 0.0
     for c in chunks:
         n = c["range"][1] - c["range"][0]
+        cost = n * frame_seconds(c["room"]) if frame_seconds else estimate_seconds(engine, n)
         if groups and groups[-1][-1]["range"][1] == c["range"][0] and work < limit:
             groups[-1].append(c)
-            work += estimate_seconds(engine, n)
+            work += cost
             continue
         groups.append([c])
-        work = estimate_seconds(engine, n)
+        work = cost
     return groups
 
 

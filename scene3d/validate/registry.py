@@ -368,8 +368,10 @@ PROFILES = {
 ENGINES = ("workbench", "eevee", "cycles")
 # Per-frame seconds of each engine measured in F0 (regime) and a fixed cost per Blender session;
 # the render command's process timeout is TIMEOUT_FACTOR times their sum (docs/index.html#cenario-3d-memoria,
-# safeguard 4: a hung Blender is an error, never a silent quality drop).
-SECONDS_PER_FRAME = {"workbench": 0.05, "eevee": 0.7, "cycles": 6.2}
+# safeguard 4: a hung Blender is an error, never a silent quality drop). EEVEE's number is not F0's (0.7):
+# the room at the budget limit (fixtures/e2e/sala-orcamento.json) took 2.34 s per N6 frame on 21/12/2026,
+# with the machine busy, too close to 6 x 0.7 s. In Cycles the same room took 10.7 s, far from 6 x 6.2 s.
+SECONDS_PER_FRAME = {"workbench": 0.05, "eevee": 2.4, "cycles": 6.2}
 SESSION_SECONDS = 15.0
 TIMEOUT_FACTOR = 6.0
 # Long renders in pieces (F3, docs/index.html#fila-recursos). The cache stays one
@@ -386,6 +388,8 @@ TIMEOUT_FACTOR = 6.0
 # EEVEE (N6) a join only happens below 25 s of work (2.8 s of take) and adds at most one take to a
 # preview's wait, while a lower factor would raise the fixed cost of short takes past 10% to save
 # a few seconds. Workbench (N2) is a preview (one short turn), so its factor never meets the queue.
+# These are the first guess only: the times measured on the machine (render/timings.py) replace the
+# regime of a kind of room already rendered; the limit of a session stays on the fixed cost below.
 SESSION_OPEN_SECONDS = {"workbench": 2.1, "eevee": 2.5, "cycles": 3.5}
 REGIME_SECONDS_PER_FRAME = {"workbench": 0.041, "eevee": 0.30, "cycles": 6.12}
 SESSION_MIN_WORK_FACTOR = 10.0

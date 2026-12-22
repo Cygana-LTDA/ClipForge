@@ -36,6 +36,7 @@ import os
 import shutil
 import time
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,6 +53,7 @@ from scene3d.validate.resolve import frame_cache_key, profile_for_key
 from . import audio, encode, flashcheck, images, queue, screens
 from . import sessions as sessions_mod
 from .blender import Blender, BlenderError
+from .timings import Timings
 from .tools import cache_root
 
 RESULT_SCHEMA = "clipforge.scene3d-render-result"
@@ -121,9 +123,10 @@ def _copy_atomic(src: Path, dst: Path) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def timeout_for(engine: str, frames: int) -> float:
-    """Process timeout of one Blender session (registry.SECONDS_PER_FRAME etc.)."""
-    return (R.SESSION_SECONDS + frames * R.SECONDS_PER_FRAME[engine]) * R.TIMEOUT_FACTOR
+def timeout_for(engine: str, frames: int, forecast: float = 0.0) -> float:
+    """Process timeout of one Blender session (registry.SECONDS_PER_FRAME etc.). `forecast`, measured
+    on this machine (render/timings.py), only raises it: a room slower than F0's is not a hung Blender."""
+    return max(R.SESSION_SECONDS + frames * R.SECONDS_PER_FRAME[engine], forecast) * R.TIMEOUT_FACTOR
 
 
 def chunk_key(take_hash: str, profile: dict, first_in_take: int, end_in_take: int, encoder: str, klass: str) -> str:
@@ -189,7 +192,8 @@ def _cached(entry_png: Path, entry_json: Path) -> dict | None:
 # ---------------------------------------------------------------- one Blender session
 
 
-def run_unit(data: dict, unit_profile: dict, blender: Blender, work: Path, timeout: float | None, log) -> tuple[list, dict]:
+def run_unit(data: dict, unit_profile: dict, blender: Blender, work: Path, timeout: float | None, log,
+             forecast: float = 0.0) -> tuple[list, dict]:
     """One builder session for `unit_profile` (frames or range narrowed from the input's). Returns
     (frames, result): the rendered frames [{"frame", "room", "path", "pixelSha256", "seconds"}],
     checked against what was asked (the builder's output is untrusted), and its result.json."""
@@ -204,7 +208,7 @@ def run_unit(data: dict, unit_profile: dict, blender: Blender, work: Path, timeo
     _write_json_atomic(input_path, unit)
     expected = list(unit_profile["frames"]) if "frames" in unit_profile else list(range(*unit_profile["range"]))
     engine = unit_profile["engine"]
-    limit = timeout if timeout is not None else timeout_for(engine, len(expected))
+    limit = timeout if timeout is not None else timeout_for(engine, len(expected), forecast)
     t0 = time.monotonic()
 
     def on_event(ev):
@@ -237,7 +241,8 @@ def run_unit(data: dict, unit_profile: dict, blender: Blender, work: Path, timeo
         iw, ih, _ = image_info(path)
         if (iw, ih) != (w, h):
             raise RenderError("builder.frame_size", f"quadro {f['frame']} tem {iw}x{ih}; o perfil pede {w}x{h}")
-        out.append({"frame": f["frame"], "room": f.get("room"), "path": path, "seconds": f.get("seconds")})
+        out.append({"frame": f["frame"], "room": f.get("room"), "path": path, "seconds": f.get("seconds"),
+                    "blackout": f.get("blackout") is True})
     if "range" in unit_profile:
         hashes = images.sequence_pixel_hashes(work / "frames", expected[0], len(expected), w, h)
     else:
@@ -361,6 +366,13 @@ def _declare(prof: dict, budgets: dict, rooms: list[str], log) -> dict | None:
     return declare
 
 
+def _forecast(times: Timings, sessions: list[dict], log) -> float:
+    """Forecast of the Blender sessions of this run ({room: frames} each), logged with its source."""
+    total = sum(times.session_seconds(s) for s in sessions)
+    log(f"  previsão: {total:.0f} s de render ({times.source({room for s in sessions for room in s})})")
+    return total
+
+
 def _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets: dict | None = None) -> dict:
     prof = data["profile"]
     rooms = {r["id"]: r for r in data["rooms"]}
@@ -379,9 +391,14 @@ def _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets: 
         unit_profile = {**prof, "frames": missing}
         log(f"{prof['id']}: {len(missing)} quadro(s) a renderizar, {len(have)} no cache")
         declare = _declare(prof, budgets or {}, [room for sf, room, _ in plan_items if sf in missing], log)
+        times = Timings(cache, prof, budgets or {})
+        counts = Counter(room for sf, room, _ in plan_items if sf in missing)
+        forecast = _forecast(times, [counts], log)
         with queue.short_turn(f"scene3d {prof['id']} {Path(data['document']['path']).stem}", queue.kind_for(prof),
                               req.queue, declare=declare):
-            frames, session = run_unit(data, unit_profile, blender, run_dir, req.timeout, log)
+            t0 = time.monotonic()
+            frames, session = run_unit(data, unit_profile, blender, run_dir, req.timeout, log, forecast)
+            times.record(frames, time.monotonic() - t0)
         for f in frames:
             meta = {"key": keys[f["frame"]], "sha256": images.file_hash(f["path"]), "pixelSha256": f["pixelSha256"],
                     "profile": prof["id"], "frame": f["frame"], "room": f["room"]}
@@ -442,7 +459,8 @@ def _render_range(req, data, stem, out, run_dir, cache, blender, log, budgets: d
     todo = [c for c in chunks if c["meta"] is None]
     # F3: one Blender session may render several consecutive takes (render/sessions.py); the cache
     # stays one chunk per take, so a changed room still re-renders only its own take
-    groups = sessions_mod.group_sessions(todo, prof["engine"])
+    times = Timings(cache, prof, budgets or {})
+    groups = sessions_mod.group_sessions(todo, prof["engine"], times.frame_seconds)
     log(f"{prof['id']}: {len(chunks)} pedaço(s) por take, {len(chunks) - len(todo)} no cache, "
         f"{len(groups)} sessão(ões) do Blender, encoder {encoder}")
     desc = f"scene3d {prof['id']} {Path(data['document']['path']).stem}"
@@ -451,16 +469,20 @@ def _render_range(req, data, stem, out, run_dir, cache, blender, log, budgets: d
     # F3.5: the seat between sessions carries the remaining time, weighed by each session's frames
     frames = [g[-1]["range"][1] - g[0]["range"][0] for g in groups]
     declare = _declare(prof, budgets or {}, [c["room"] for c in todo], log) if todo else None
+    counts = [sessions_mod.room_frames(g) for g in groups]
+    estimate = _forecast(times, counts, log) if groups else 0.0
     turns = queue.LongTurns(desc, len(groups), queue.kind_for(prof), enabled=req.queue and long, frames=frames,
-                            estimate_s=sessions_mod.session_estimate_seconds(prof["engine"], frames), declare=declare)
+                            estimate_s=estimate, declare=declare)
     short = queue.short_turn(desc, queue.kind_for(prof), req.queue and not long and bool(todo), declare=declare)
     try:
         with short:
-            for group in groups:
+            for group, count in zip(groups, counts):
                 with turns.chunk(sessions_mod.session_name(group)):
                     work = run_dir / group[0]["key"][:16]
                     span = [group[0]["range"][0], group[-1]["range"][1]]
-                    frames, session = run_unit(data, {**prof, "range": span}, blender, work, req.timeout, log)
+                    t_session = time.monotonic()
+                    frames, session = run_unit(data, {**prof, "range": span}, blender, work, req.timeout, log,
+                                               times.session_seconds(count))
                     sessions.append(_session_facts(session))
                     by_frame = {f["frame"]: f for f in frames}
                     for c in group:
@@ -473,6 +495,7 @@ def _render_range(req, data, stem, out, run_dir, cache, blender, log, budgets: d
                                      "frames": [{"frame": k, "pixelSha256": by_frame[k]["pixelSha256"]}
                                                 for k in range(*c["range"])]}
                         _write_json_atomic(c["mp4"].with_suffix(".json"), c["meta"])
+                    times.record(frames, time.monotonic() - t_session)
                     shutil.rmtree(work, ignore_errors=True)
     finally:
         turns.close()

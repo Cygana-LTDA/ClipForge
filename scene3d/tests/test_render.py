@@ -335,6 +335,10 @@ def test_probe_mismatches():
 def test_timeouts_follow_f0_numbers():
     assert pipeline.timeout_for("cycles", 240) == pytest.approx((R.SESSION_SECONDS + 240 * 6.2) * R.TIMEOUT_FACTOR)
     assert pipeline.timeout_for("workbench", 6) < 120
+    # a measured forecast only raises the limit: a slow room is not a hung Blender, and a few fast
+    # rows never shorten F0's
+    assert pipeline.timeout_for("cycles", 240, 3000.0) == pytest.approx(3000.0 * R.TIMEOUT_FACTOR)
+    assert pipeline.timeout_for("cycles", 240, 1.0) == pipeline.timeout_for("cycles", 240)
 
 
 def test_chunk_key():

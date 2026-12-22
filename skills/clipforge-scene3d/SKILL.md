@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.10.0"
+  version: "1.11.0"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -189,7 +189,8 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   e o cache por take só é honesto por causa dessa regra: não a afrouxe sem medir de novo
   (`docs/index.html#cenario-3d-pilastra`).
 - **Sessões e cache.** O cache continua um pedaço MP4 por take; uma sessão do Blender pode
-  renderizar vários takes seguidos que faltam (`scene3d/render/sessions.py`, custos da F0),
+  renderizar vários takes seguidos que faltam (`scene3d/render/sessions.py`, com os tempos
+  medidos na máquina, `docs/index.html#cenario-3d-tempos`),
   e a vez longa da fila é pedida uma vez por sessão. Render longo (N6, N7) troca a vez
   entre sessões (F3.5, `BuildTurns`): nunca interrompe uma sessão e cede no máximo 3 vezes
   seguidas (`docs/index.html#fila-recursos`).
@@ -218,6 +219,7 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   ```powershell
   $env:CLIPFORGE_SCENE3D_E2E = "1"
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
+  & .venv/Scripts/python.exe -m pytest scene3d/tests/test_budget_room.py -s
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_person.py -s
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
   & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s

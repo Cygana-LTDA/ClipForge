@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0 (2026-12-21)
+
+- A previsão de tempo do render usa o que a máquina já mediu para salas parecidas
+  (`docs/index.html#cenario-3d-tempos`); a tabela da F0 vale só na primeira vez.
+- Fixture `e2e/sala-orcamento.json`, perto do limite do orçamento, com teste E2E próprio.
+
 ## 1.10.0 (2026-12-21)
 
 - O documento aceita `dims` e `surface` (`balcao`, `bancada`, `caixa`; `prop add --dims --surface`) e
