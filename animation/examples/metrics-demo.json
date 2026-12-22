@@ -1,0 +1,205 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "atomx",
+  "data": [
+    {
+      "id": "cameras",
+      "label": "Câmeras do exemplo",
+      "points": [[1, 0], [2, 32]],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-21",
+        "title": "Projeto de exemplo, sem cliente real"
+      }
+    },
+    {
+      "id": "pontos",
+      "label": "Pontos por ambiente",
+      "unit": "pontos",
+      "points": [[1, 24], [2, 16], [3, 8]],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-21",
+        "title": "Projeto de exemplo, sem cliente real"
+      }
+    },
+    {
+      "id": "temperatura",
+      "label": "Temperatura do exemplo",
+      "unit": "°C",
+      "points": [[1, 95], [2, 62]],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-21",
+        "title": "Notebook de exemplo, sem cliente real"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "b6d95880-664d-45dc-a4e0-3618fd35c191",
+      "name": "Contador",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "7915b2a6-889b-45c1-9436-7720d7dd09b2",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "6b5ed06f-084d-4d36-9846-ea3a0e08ccf0",
+          "element": {"id": "data.counter-metric", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"dataRef": "cameras", "label": "no mesmo projeto", "unit": "câmeras"}
+        },
+        {
+          "id": "9b4fe51c-592b-4898-9861-56da3d1646e7",
+          "element": {"id": "label.source-footnote", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 9,
+          "props": {"text": "Situação ilustrativa", "top": 1330, "size": 32}
+        }
+      ]
+    },
+    {
+      "id": "b99090b7-2d9f-4a9d-89cd-8c6a8497590c",
+      "name": "Barras",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "2a406f9b-75e3-4813-8db1-a78e56754325",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "3ec45627-8114-48e8-9584-2763e93dd176",
+          "element": {"id": "data.bar-reveal", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {"dataRef": "pontos", "labels": ["Escritório", "Depósito", "Recepção"], "emphasis": 0}
+        },
+        {
+          "id": "fcd30e31-e2ee-4c31-bcfb-cb675a807576",
+          "element": {"id": "label.source-footnote", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 9,
+          "props": {"text": "Situação ilustrativa", "top": 1330, "size": 32}
+        }
+      ]
+    },
+    {
+      "id": "83341ad1-c532-49bb-a159-f541f2af87d5",
+      "name": "Cards",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "9d37cdee-26c6-4f7a-9334-03a2da61de69",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "c5fa2f6e-6a20-4ec9-a66d-28c74708d986",
+          "element": {"id": "data.stat-card", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {
+            "items": [
+              {"dataRef": "temperatura", "point": 0, "label": "antes da limpeza"},
+              {"dataRef": "temperatura", "point": 1, "label": "depois da limpeza"}
+            ],
+            "emphasis": 1
+          }
+        },
+        {
+          "id": "b5f46906-9815-4425-bbf2-aafbc605c25d",
+          "element": {"id": "label.source-footnote", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 9,
+          "props": {"text": "Situação ilustrativa", "top": 1330, "size": 32}
+        }
+      ]
+    },
+    {
+      "id": "5ec840ae-8a76-49da-a354-1f69f5078104",
+      "name": "Anel",
+      "kind": "layers",
+      "timing": {"durationFrames": 150},
+      "layers": [
+        {
+          "id": "bc285c26-f232-4730-8926-9c1147fb7bf6",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "2f94da9a-c88e-469e-8a32-40ca8437fe2c",
+          "element": {"id": "data.progress-ring", "version": 1},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 1,
+          "props": {"items": ["Rede", "Câmeras", "Energia", "Acesso"], "shape": "arcs"}
+        }
+      ]
+    },
+    {
+      "id": "d10fcc71-a8a5-40d6-9cc9-198a43d704a7",
+      "name": "Etapas",
+      "kind": "layers",
+      "timing": {"durationFrames": 190},
+      "layers": [
+        {
+          "id": "84ed87c3-c1ae-40d0-9f85-f1f32133cf73",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 190,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "1c27a72a-db61-4cf0-a26c-8d562d90b867",
+          "element": {"id": "data.timeline-scroll", "version": 1},
+          "startFrame": 0,
+          "endFrame": 190,
+          "z": 1,
+          "props": {
+            "items": [
+              {"title": "Visita", "text": "A gente olha o local antes"},
+              {"title": "Projeto", "text": "Cada ponto no lugar certo"},
+              {"title": "Instalação", "text": "Cabo identificado nas duas pontas"},
+              {"title": "Teste", "text": "Tudo ligado e conferido"}
+            ],
+            "hold": 40
+          }
+        }
+      ]
+    }
+  ]
+}

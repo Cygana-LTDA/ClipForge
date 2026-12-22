@@ -81,6 +81,11 @@ import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
 import { splitScreenEntry } from '../elements/layout/split-screen/manifest.ts';
+import { counterMetricEntry } from '../elements/data/counter-metric/manifest.ts';
+import { statCardEntry } from '../elements/data/stat-card/manifest.ts';
+import { progressRingEntry } from '../elements/data/progress-ring/manifest.ts';
+import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
+import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -168,5 +173,10 @@ export const elementEntries: readonly CatalogEntry[] = [
   zoomPulseEntry,
   windowFrameEntry,
   splitScreenEntry,
+  counterMetricEntry,
+  statCardEntry,
+  progressRingEntry,
+  barRevealEntry,
+  timelineScrollEntry,
   // scaffold:elements
 ];

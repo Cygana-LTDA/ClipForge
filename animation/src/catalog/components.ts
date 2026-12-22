@@ -149,6 +149,16 @@ import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
 import { WindowFrame } from '../elements/ui/window-frame/WindowFrame.tsx';
 import { splitScreenEntry } from '../elements/layout/split-screen/manifest.ts';
 import { SplitScreen } from '../elements/layout/split-screen/SplitScreen.tsx';
+import { counterMetricEntry } from '../elements/data/counter-metric/manifest.ts';
+import { CounterMetric } from '../elements/data/counter-metric/CounterMetric.tsx';
+import { statCardEntry } from '../elements/data/stat-card/manifest.ts';
+import { StatCard } from '../elements/data/stat-card/StatCard.tsx';
+import { progressRingEntry } from '../elements/data/progress-ring/manifest.ts';
+import { ProgressRing } from '../elements/data/progress-ring/ProgressRing.tsx';
+import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
+import { BarReveal } from '../elements/data/bar-reveal/BarReveal.tsx';
+import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
+import { TimelineScroll } from '../elements/data/timeline-scroll/TimelineScroll.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -244,6 +254,11 @@ export const components: ComponentRegistry = {
     [zoomPulseEntry, ZoomPulse],
     [windowFrameEntry, WindowFrame],
     [splitScreenEntry, SplitScreen],
+    [counterMetricEntry, CounterMetric],
+    [statCardEntry, StatCard],
+    [progressRingEntry, ProgressRing],
+    [barRevealEntry, BarReveal],
+    [timelineScrollEntry, TimelineScroll],
     // scaffold:elements
   ]),
 };

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.17.0 (2026-12-21, números, listas e etapas).** Novos `data.counter-metric`, `data.stat-card`, `data.bar-reveal`, `data.progress-ring` e `data.timeline-scroll` (`references/elements-metrics.md`). Exemplo: `animation/examples/metrics-demo.json`.
+
 - **0.16.0 (2026-12-21, janela e tela dividida).** Novos `ui.window-frame` e `layout.split-screen`, que apontam outra camada da cena por id (`references/elements-frames.md`). Exemplo: `animation/examples/frames-demo.json`.
 
 - **0.15.0 (2026-12-21, revelação e pulso sobre outra camada).** Novos `motion.clip-wipe` e `motion.zoom-pulse`, que apontam outra camada da cena por id (`references/elements-frames.md`). Exemplo: `animation/examples/reveal-demo.json`.
