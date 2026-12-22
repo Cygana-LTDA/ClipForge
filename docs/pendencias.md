@@ -296,11 +296,26 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 29. As cores e regras da marca estão em três lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
 
+### Cenas com personagem
+
+31. Não há comando para ver os oito clientes numa mesma cena. Escolher quem cabe na sala da AtomX pediu uma imagem de
+    cada um, feita à mão. Ainda sem linha no plano.
+32. O teste que confere a mão longe da legenda não confere o resto do corpo nem os objetos: uma legenda em cima do corpo
+    passou, e só o olho pegou. Ainda sem linha no plano.
+33. A legenda não aceita um bloco mais curto: pedir duas palavras ainda junta três. Para partir uma frase, foi preciso
+    abrir outra camada de legenda. Ainda sem linha no plano.
+34. Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra isso. O balcão do
+    IRISAC foi gravado assim. Falta avisar quais testes rodar ao criar um exemplo. Ainda sem linha no plano.
+
 ### Anúncio com personagem
 
 35. Nada avisa quando um personagem não cabe na área livre do anúncio. Na mesa da Pixel, o tatu, o multímetro, o peludo e o
     pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
 36. A etiqueta «BACKUP» do HD da Pixel sai com 31 px no post e 29 px no anúncio. O recomendado é 32. (MOT S40)
+37. Recompilar o motor enquanto outro agente renderiza pode derrubar o render, porque a pasta compilada é a mesma para
+    todos. Causa provável de uma falha em 22/12, sem mensagem guardada. Ainda sem linha no plano.
+38. A audição da voz descarta fala boa quando o Whisper a escreve de outro jeito, como «9h30» no lugar de «nove e meia».
+    O comando precisa aceitar a lista de grafias equivalentes, que a medição já aceita. Ainda sem linha no plano.
 
 ## Repositório
 
