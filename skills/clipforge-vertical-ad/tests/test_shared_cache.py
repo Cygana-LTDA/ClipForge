@@ -75,6 +75,43 @@ def reuse(work: Path, section: str = "words") -> dict:
 
 # ------------------------------------------------------------------ words and take audio
 
+CAPTION_CHANGES = {
+    "caixa": ({"R1": "OI TUDO"}, {}, "OI TUDO"),
+    "pontuação": ({"R1": "Oi, tudo?"}, {}, "Oi, tudo?"),
+    "acento e grafia": ({"R1": "Oí tudu"}, {}, "Oí tudu"),
+    "quebra e destaque": ({"R1": "*Oi|tudo"}, {}, "Oi"),
+    "caixa da legenda": ({}, {"captions": {"style": {"box": {"opacity": 0.6}}, "maxWords": 2}}, "Oi tudo"),
+}
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("change", CAPTION_CHANGES)
+def test_caption_changes_never_ask_for_whisper(change, tmp_path, monkeypatch):
+    """Caption text and style are not in the words key: only the raw, the interval, the hotwords and
+    the language are. A change of case or punctuation once looked like a Whisper request."""
+    texts, extra, first_group = CAPTION_CHANGES[change]
+    make_raw(tmp_path / "raw.mp4")
+    whisper = FakeWhisper(monkeypatch, [{"text": "oi", "start": 0.05, "end": 0.2, "p": 1.0}, {"text": "tudo", "start": 0.25, "end": 0.5, "p": 1.0}])
+    words_stage(write_edit(tmp_path), tmp_path / "work")
+    assert whisper.calls == 3
+    edit = write_edit(tmp_path, takes=[{**t, "text": texts.get(t["id"], t["text"])} for t in TAKES], **extra)
+    assert build.missing_words(adlib.load_edit(edit), tmp_path / "work" / "cache") == []      # what build.py --plan prints
+    words_stage(edit, tmp_path / "work", cache_only=True)
+    assert whisper.calls == 3
+    caps = json.loads((tmp_path / "work" / "captions.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
+    assert " ".join(w[0] for w in caps[0]["w"]) == first_group
+
+
+@needs_ffmpeg
+def test_hotwords_and_bounds_do_ask_for_whisper(tmp_path, monkeypatch):
+    make_raw(tmp_path / "raw.mp4")
+    FakeWhisper(monkeypatch)
+    words_stage(write_edit(tmp_path), tmp_path / "work")
+    cache = tmp_path / "work" / "cache"
+    assert build.missing_words(adlib.load_edit(write_edit(tmp_path, hotwords="Pixel")), cache) == ["R1", "R2", "R3"]
+    moved = [{**TAKES[0], "end": 0.9}, *TAKES[1:]]
+    assert build.missing_words(adlib.load_edit(write_edit(tmp_path, takes=moved)), cache) == ["R1"]
+
 @needs_ffmpeg
 def test_second_work_folder_reuses_words_and_audio_and_logs_it(tmp_path, monkeypatch, capsys):
     make_raw(tmp_path / "raw.mp4")
