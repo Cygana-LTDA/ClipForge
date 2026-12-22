@@ -5,9 +5,10 @@ import { between, eye, project, scaleAt, type Camera, type V3 } from '../src/ele
 import { roundedRect } from '../src/elements/scene/perspective/marks.ts';
 import { cylinder, drawingOrder, place, shadows, sides, slab, type Solid, type Tones } from '../src/elements/scene/perspective/solid.ts';
 import { DRIVE, LAPTOP } from '../src/elements/scene/objects/office.ts';
-import { deskCamera, deskSolids, TABLE, VIEWS } from '../src/elements/scene/support-desk/logic.ts';
+import { deskCamera, deskSolids, PERSON, personReach, TABLE, VIEWS, VIEWS_WITH_PERSON } from '../src/elements/scene/support-desk/logic.ts';
 import { DESK_VIEWS } from '../src/elements/scene/support-desk/manifest.ts';
 import { pixel } from '../src/brand/pixel.ts';
+import { footprint, standing } from '../src/elements/scene/perspective/person.ts';
 
 const camera: Camera = { target: { x: 0, y: 0 }, screen: { x: 540, y: 960 }, distance: 1700, focal: 1700, pitch: 50, yaw: 20 };
 const tones: Tones = { top: '#ffffff', light: '#dddddd', mid: '#888888', dark: '#222222' };
@@ -113,6 +114,31 @@ test('desk: the label is readable and the drive and the screen are whole and ove
         const p = project(at, corner);
         assert.ok(p.x >= 8 && p.x <= 1072 && p.y >= 560 && p.y <= CAPTION_TOP, `${from} → ${to}, quadro ${frame}: (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
       }
+    }
+  }
+});
+
+test('desk with a person: nothing goes through it in any view, and it stands below the drive and left of the caption', () => {
+  const person = { layer: 'p', ...PERSON };
+  for (const view of DESK_VIEWS) {
+    for (let frame = 0; frame < FRAMES; frame += 2) {
+      const at = VIEWS_WITH_PERSON[view];
+      drawingOrder([...deskSolids(pixel, frame, CUES, LABEL, '#BE1622', true), footprint(at, person)], at);
+    }
+    const { feet, scale } = standing(VIEWS_WITH_PERSON[view], person);
+    assert.ok(feet.x > 150 && feet.x < 330 && feet.y > 1480 && feet.y < 1840, `${view}: (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
+    assert.ok(feet.y - PERSON.height * scale > 560, `${view}: a cabeça entra no título`);
+  }
+});
+
+test('desk with a person: the hand never jumps and does one thing at a time', () => {
+  for (const cues of [CUES, { plug: 24, files: 30, test: 34, done: 60 }]) {
+    let before = personReach(pixel, 0, cues);
+    for (let frame = 1; frame < FRAMES; frame += 1) {
+      const now = personReach(pixel, frame, cues);
+      assert.ok(Math.abs(now.amount - before.amount) < 0.3, `quadro ${frame}`);
+      if (now.at[1] !== before.at[1]) assert.ok(now.amount < 0.01 && before.amount < 0.2, `quadro ${frame}: troca de alvo com a mão no meio do caminho`);
+      before = now;
     }
   }
 });

@@ -35,6 +35,25 @@ export const supportDeskEntry = defineEntry({
   },
 });
 
+/**
+ * `scene.support-desk` v2: v1 with a character standing on the desk (`person`), in front of the drive. The keyboard and
+ * the mouse give their place to it, and the hand goes to the drive and to the screen on the words of the test. Without
+ * a person it draws the same pixels as v1.
+ */
+export const supportDeskEntryV2 = defineEntry({
+  ...supportDeskEntry,
+  version: 2,
+  description: 'Mesa em perspectiva com HD, notebook e papéis, e um personagem de pé no tampo. O cabo encaixa, um arquivo é testado e abre, enquanto a câmera se move devagar.',
+  props: {
+    ...supportDeskEntry.props,
+    person: { type: 'layerRef', required: false, label: 'Personagem', description: 'Id da camada do personagem (character.client), na mesma cena. A mesa decide o lugar, o tamanho e a sombra.' },
+  },
+});
+
+export interface SupportDeskPropsV2 extends SupportDeskProps {
+  person?: string;
+}
+
 export interface SupportDeskProps {
   label: string;
   cameraFrom: (typeof DESK_VIEWS)[number];

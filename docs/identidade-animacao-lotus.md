@@ -270,7 +270,7 @@ movimento de cada câmera, na tabela, são [P]. A mesa da Pixel está no motor
 - **IRISAC fora da mesa da Lotus [P]:** as quatro abas são os braços da mesma família visual. Citado, ele entra pelo nome.
 - **Tela real do IRISAC:** só em gravação, com «Demonstração • dados fictícios».
 - **Para não misturar:** tela é da Cygana, balão é do IRISAC. Na AtomX o cabo faz cotovelo; na Pixel é curto e reto, entre
-  dois aparelhos. Notebook na Pixel é inteiro e ligado; na Shiva, sem a tampa e em diagonal.
+  dois aparelhos. Notebook na Pixel é inteiro e ligado; na Shiva, aberto para conserto e em diagonal.
 
 ### Contraste nas superfícies [C]
 

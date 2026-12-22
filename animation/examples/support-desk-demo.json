@@ -45,7 +45,7 @@
         },
         {
           "id": "90e1b71a-3aca-436b-9a1a-aec7cffadd33",
-          "element": {"id": "text.caption", "version": 2},
+          "element": {"id": "text.caption", "version": 3},
           "startFrame": 0,
           "endFrame": 169,
           "z": 3,
@@ -53,7 +53,7 @@
         },
         {
           "id": "cfc5375b-a41e-4aad-b518-a264afa1a565",
-          "element": {"id": "text.caption", "version": 2},
+          "element": {"id": "text.caption", "version": 3},
           "startFrame": 169,
           "endFrame": 262,
           "z": 3,

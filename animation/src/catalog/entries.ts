@@ -89,7 +89,8 @@ import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.t
 import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts';
 import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
-import { supportDeskEntry } from '../elements/scene/support-desk/manifest.ts';
+import { supportDeskEntry, supportDeskEntryV2 } from '../elements/scene/support-desk/manifest.ts';
+import { clientEntry } from '../elements/character/client/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -187,5 +188,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   titlePopEntry,
   particlesEntry,
   supportDeskEntry,
+  supportDeskEntryV2,
+  clientEntry,
   // scaffold:elements
 ];

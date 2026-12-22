@@ -1,0 +1,41 @@
+# Personagens
+
+`character.client` é a turma de clientes: oito personagens, cada um com desenho, traço e ritmo próprios. A mistura de
+estilos é de propósito; não uniformize. Exemplos: `animation/examples/clients-demo.json` (os oito) e
+`animation/examples/support-desk-person-demo.json` (a lagartixa na mesa da Pixel).
+
+| `who` | Quem é | Cuidado |
+|---|---|---|
+| `gecko` | Lagartixa elástica | Em fundo vermelho, `graphite`. |
+| `pen-sketch` | Pessoa desenhada a caneta | Já vem com recorte de papel branco. |
+| `pixel-person` | Pessoa de pixel, em cadeira de rodas | A cadeira faz parte dela; nunca é o problema nem a piada. |
+| `armadillo` | Tatu de massinha, enrola quando se preocupa | Precisa de WebGL. Não pinte o casco de azul. |
+| `multimeter` | Multímetro vivo | O visor nunca mostra número. |
+| `fuzzy` | Bicho de fios | Nunca chame de sujeira. |
+| `anteater` | Tamanduá de xilogravura | Em fundo escuro, use `rim`. |
+| `penguin` | O pinguim do Linux | Crédito obrigatório, abaixo. |
+
+| Prop | O que faz |
+|---|---|
+| `mood` | Como começa: `worried`, `listening` ou `relieved`. O quadro 0 já é a pose pronta. |
+| `lines` | Trechos que ele fala: primeira e última palavra. A boca abre uma vez por sílaba e fecha entre as palavras; a mão marca o começo de cada uma. |
+| `moods` | Troca de estado numa palavra. A fala tem prioridade. |
+| `rim`, `graphite` | Luz de borda, e vermelho trocado por grafite para fundo vermelho. |
+| `x`, `y`, `height`, `faces`, `shadow` | Lugar, altura do mais alto da turma, lado e sombra. Hospedado, valem o lugar e a altura da cena. |
+
+## Crédito do pinguim
+
+Toda peça com `penguin` leva na descrição: **«Tux, por Larry Ewing e The GIMP»**. É a condição de uso da imagem.
+Se o texto ou a fala citar Linux, escreva Linux® na primeira vez e acrescente: «Linux® é marca registrada de Linus
+Torvalds nos Estados Unidos e em outros países.» Não dê a entender apoio do projeto Linux nem batize serviço com a palavra.
+
+## Dentro de uma cena em perspectiva
+
+Ponha o personagem como camada comum e passe o id dela na prop `person` da cena: a cena decide o lugar, o tamanho, a sombra
+e para onde a mão vai. Como dar esse lugar numa cena nova: [`elements-perspective.md`](elements-perspective.md#personagem-na-cena).
+
+## Mudar o desenho
+
+Cada personagem é um arquivo em `animation/src/elements/character/client/cast/`, com as quatro poses (`worried`, `talking`,
+`listening`, `relieved`) e a função que desenha num palco de 400 × 480, chão em y 440, virado para a direita. O canvas é o
+da CPU (`willReadFrequently`), para o quadro se repetir. Tudo depende só da pose e do tempo da camada.

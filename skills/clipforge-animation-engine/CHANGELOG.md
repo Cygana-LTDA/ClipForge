@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.27.0 (2026-12-22, personagem na mesa).** `character.client`: a turma de oito clientes, com boca, mão e estado seguindo as palavras da narração (`references/elements-characters.md`). `scene.support-desk` v2 recebe um personagem de pé na mesa, e a base das cenas em perspectiva ganha o lugar dele: ordem com os objetos, sombra da silhueta e mão que alcança (`references/elements-perspective.md`). Toda peça com o pinguim leva o crédito do autor. O exemplo da mesa passa para `text.caption` v3.
+
 - **0.26.0 (2026-12-22, render de cenas em perspectiva).** Peça com mais de uma cena que declara `constraints.perspective` é cortada em um trecho por cena, cada um num navegador novo, para o render duplo repetir na GPU (`plan.cuts`, `references/renderer-cli.md`). Sem o campo, plano e entrada do renderer não mudam.
 
 - **0.25.0 (2026-12-22, legenda por sentido).** `text.caption` v3: os blocos fecham um sentido em vez de encher por contagem, em pt-BR e inglês, sem terminar em artigo, preposição ou conjunção quando há outro corte (`references/captions.md`). Props e desenho da v2; v1 e v2 não mudaram. O aviso de legenda coberta por transição passa a usar os blocos que cada modo desenha de verdade.

@@ -4,6 +4,9 @@ Uma mesa com objetos sólidos vista por uma câmera, para os ambientes das marca
 ([`docs/identidade-animacao-lotus.md`](../../../docs/identidade-animacao-lotus.md#ambientes)). O código está em
 `animation/src/elements/scene/`: `perspective/` é a base, `objects/` os objetos por ofício e cada cena tem a sua pasta.
 
+Conteúdo: uma seção por cena pronta, [Montar outra cena](#montar-outra-cena),
+[Personagem na cena](#personagem-na-cena) e as regras no fim.
+
 ## `scene.support-desk` (Pixel)
 
 HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquivos aparecem, um é testado e abre. Exemplo:
@@ -20,6 +23,9 @@ HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquiv
   acharem as cores certas.
 - O chão da cena é a cor da superfície: `accent` é a mesa vermelha.
 - Título de até duas linhas no topo; a legenda passa entre o notebook e o teclado, sem texto por baixo.
+- Na v2, `person` recebe a camada de um personagem (`character.client`), que fica de pé na mesa, abaixo do HD. A mão leva o
+  cabo até o HD e depois mostra a tela, dos arquivos até abrir. O teclado e o mouse saem e a câmera gira menos. Exemplo:
+  `animation/examples/support-desk-person-demo.json`, com a legenda à direita do rosto (`x` 712, `y` 1262, `size` 48).
 
 ## Montar outra cena
 
@@ -39,6 +45,27 @@ O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z 
 | `project`, `scaleAt` | Onde um ponto cai no quadro e com que tamanho. |
 
 O palco faz sozinho o chão, a mesa, as emendas, a sombra dura e a ordem de quem cobre quem.
+
+### Personagem na cena
+
+Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os objetos:
+
+```tsx
+<Stage camera={camera} table={table} solids={solids} people={[{ layer: props.person, x: -190, y: 915, height: 760, reach }]} />
+```
+
+| Campo | O que é |
+|---|---|
+| `layer` | Id da camada, de uma prop `layerRef`. O componente também a devolve em `hosts`. |
+| `x`, `y`, `z` | Ponto entre os pés, no mundo. `z` é o que está sob eles, de 0 (tampo) para cima. |
+| `height` | Altura do mais alto da turma, em px do mundo; os outros guardam a proporção. |
+| `reach` | `{ at, amount }`: ponto do mundo aonde a mão da frente vai e quanto do caminho já andou (0 a 1). Longe demais, ela aponta. |
+
+- **Ordem:** ele conta como um prisma fino, virado para a câmera, com 0,56 da altura de largura. O que está mais perto passa na
+  frente. Um objeto dentro dele faz o quadro falhar.
+- **Sombra:** a silhueta deitada no tampo, na luz da cena. Ela segue o braço e gira com a mesa.
+- **Câmera:** o que está perto anda mais na tela. Com personagem, gire até uns 6° para cada lado e aproxime dele o `target`.
+- Uma coisa por vez na mão: ela volta antes de ir ao próximo objeto.
 
 **Regras**
 

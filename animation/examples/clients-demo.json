@@ -1,0 +1,177 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000004",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000004",
+      "transcriptContentHash": "f486fe99a5981d0bf7371ce3740b93a702ecf4178c50d86db4f40f6c20a618f5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "0716c4c1-6989-48b8-bf46-b9cfd143b76f",
+      "name": "Turma de clientes",
+      "kind": "layers",
+      "timing": {"durationFrames": 262},
+      "layers": [
+        {
+          "id": "2af05914-0792-41c7-bd97-a663277198c5",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 0,
+          "props": {"surface": "accent", "pattern": "none"}
+        },
+        {
+          "id": "5b0f87ae-c8a8-4335-9028-a7de5438b9fd",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 1,
+          "props": {
+            "who": "gecko",
+            "mood": "worried",
+            "x": 220,
+            "y": 940,
+            "height": 760,
+            "graphite": true,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "0b84cca6-8573-438d-9987-fc8698cb7d5c",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 2,
+          "props": {
+            "who": "pen-sketch",
+            "mood": "worried",
+            "x": 480,
+            "y": 940,
+            "height": 760,
+            "graphite": false,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "197b2cef-cb80-470a-9b7b-47aa5eafae71",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 3,
+          "props": {
+            "who": "pixel-person",
+            "mood": "worried",
+            "x": 700,
+            "y": 940,
+            "height": 760,
+            "graphite": true,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "18e1eab7-ae12-4c1d-8b00-d530dc740d2e",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 4,
+          "props": {
+            "who": "armadillo",
+            "mood": "worried",
+            "x": 880,
+            "y": 940,
+            "height": 760,
+            "graphite": true,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "e09a4d7a-032e-4e6f-8abe-b25d2f016469",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 5,
+          "props": {
+            "who": "multimeter",
+            "mood": "worried",
+            "x": 220,
+            "y": 1800,
+            "height": 760,
+            "graphite": true,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "8892feb4-24b9-4cd1-b6c8-b61671cfb3bb",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 6,
+          "props": {
+            "who": "fuzzy",
+            "mood": "worried",
+            "x": 480,
+            "y": 1800,
+            "height": 760,
+            "graphite": true,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "4b206622-6f38-4b13-b1b0-8447000b794d",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 7,
+          "props": {
+            "who": "anteater",
+            "mood": "worried",
+            "x": 700,
+            "y": 1800,
+            "height": 760,
+            "graphite": false,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "258c049e-48fb-4d6f-9927-e4a2bf88634c",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 8,
+          "props": {
+            "who": "penguin",
+            "mood": "worried",
+            "x": 880,
+            "y": 1800,
+            "height": 760,
+            "graphite": false,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 8, "mood": "relieved"}]
+          }
+        }
+      ]
+    }
+  ]
+}
