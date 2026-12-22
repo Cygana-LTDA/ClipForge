@@ -109,6 +109,11 @@ def kelvin_rgb(kelvin: float) -> tuple[float, float, float]:
 # ---------------------------------------------------------------- light events
 
 
+def mask_name(room_id: str) -> str:
+    """File of a room's occlusion mask (builder/mask.py) in the session's folder."""
+    return f"mask-{room_id}.png"
+
+
 def seeded(*parts) -> random.Random:
     """random.Random seeded from a stable hash of `parts` (never Python's salted hash())."""
     digest = hashlib.sha256("\x1f".join(str(p) for p in parts).encode("utf-8")).digest()

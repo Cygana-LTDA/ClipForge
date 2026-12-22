@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scene3d.builder import looks, plan
-from scene3d.validate import moves
+from scene3d.validate import front, moves
 from scene3d.validate import registry as R
 from scene3d.validate.document import ResolvedScene
 
@@ -57,6 +57,9 @@ MARGIN = 12
 CAPTION_X = (120, 960)
 CAPTION_LINE = 1.3       # line box height / font size (pill and outline included)
 
+# Strip of the front counter's top above which the body behind it gives the cut away. The proof of 19/12/2026
+# (0.74 m of top, lens at 1.35 m) left 85 px of trousers and read as wrong; a 0.5 m top seen from 1.2 m leaves 30.
+TOP_STRIP_WARN_PX = 40
 _ZONES = None
 
 
@@ -147,6 +150,9 @@ MESSAGES = {
     "person.head_unsafe": "cabeça ou pescoço na área coberta",
     "caption.over_head": "a legenda encosta na cabeça ou no pescoço",
     "camera.speed_high": "a câmera anda rápido atrás da legenda e pode atrapalhar a leitura",
+    "person.top_strip": ("o corpo aparece por cima do tampo do móvel da frente, entre a borda de trás e a da frente: "
+                         "use tampo mais raso (0,40 a 0,60 m), câmera mais baixa (1,0 a 1,2 m) ou, na gravação, uma "
+                         "mesa coberta com o pano do fundo, 1 a 2 cm mais alta que o tampo"),
     "cast.layer_on_dolly": ("a pessoa em camada não tem paralaxe no deslize e fica na frente da pilastra "
                             "(o cartão, que passa atrás dela, é da F4)"),
     "cast.layer_on_move": "a pessoa em camada fica parada enquanto a sala se move atrás dela, e não projeta sombra; "
@@ -193,6 +199,7 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
     _lint_flash(scene, words, report)
     _lint_text(scene, paths, report)
     _lint_boxes(scene, paths, report)
+    _lint_front(scene, report)
     for room in scene.rooms:
         cast = room.data.get("cast", [])
         if not cast:
@@ -367,6 +374,20 @@ def _lint_boxes(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
         report.checks.append((f"sala {room.id}: caixas dos objetos", "aviso" if found else "ok",
                               f"{len(room.data['props'])} objeto(s) contra as paredes, entre si, com a pessoa e com o quadro"
                               + (f"; cortados pela borda: {', '.join(cut)}" if cut else "")))
+
+
+def _lint_front(scene: ResolvedScene, report: LintReport) -> None:
+    """The strip of top where the body behind the counter stays visible (validate/front.py): a limit of
+    the method that only the furniture, the camera or the recording can make smaller."""
+    for room in scene.rooms:
+        for pid, slot, px, depth in front.top_strip(scene, room):
+            wide = px > TOP_STRIP_WARN_PX
+            detail = f"{px:.0f} px de {pid!r}, tampo de {depth:.2f} m".replace(".", ",")
+            if wide:
+                report.findings.append(Finding("person.top_strip", room.id, room.take, slot, room.start_frame,
+                                               room.end_frame - 1, int(round(px)), detail))
+            report.checks.append((f"sala {room.id}, {slot}: faixa do tampo", "aviso" if wide else "ok",
+                                  detail + f" (aviso acima de {TOP_STRIP_WARN_PX} px)"))
 
 
 def _lint_flash(scene: ResolvedScene, words: dict | None, report: LintReport) -> None:

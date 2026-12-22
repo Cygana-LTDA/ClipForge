@@ -49,6 +49,7 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N6 --takes R2 --out <pasta>
 # a sala sem a sombra da pessoa (nunca para entrega nem aprovação)
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N3 --frames 0 --clean-plate --out <pasta>
+# com props[].front na cena, o render grava também <cena>-<perfil>-mascara-<sala>.png (N3 em diante)
 # animatic N2 sem som (quando os brutos do anúncio não estão nesta máquina)
 & .venv/Scripts/python.exe -m scene3d.render --document cena/scene.json --profile N2 --no-audio --out <pasta>
 & .venv/Scripts/python.exe -m scene3d.render compare <a>.json <b>.json   # determinismo

@@ -40,7 +40,8 @@ VERSION = 1
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 _TOP = {"schema", "version", "document", "edit", "words", "library", "profile", "seed", "blender", "builder",
-        "fps", "totalFrames", "sceneStartFrame", "takes", "rooms", "assets", "output", "people", "screens"}
+        "fps", "totalFrames", "sceneStartFrame", "takes", "rooms", "assets", "output", "people", "screens",
+        "masks"}
 # `people` (F2, optional and additive: an input without it reads as in F1): the filmed person of a
 # cast entry that has a recording, {"room", "slot", "mode", "material", "sequence"}. `material` is
 # what of the recording decides pixels (scene3d/person/footage.material) and enters the room's
@@ -48,7 +49,9 @@ _TOP = {"schema", "version", "document", "edit", "words", "library", "profile", 
 # `screens` (optional and additive too): one entry per prop with a live screen, {"room", "prop",
 # "material", "sequence"}: `material` (scene3d/render/screens.materials) enters the take hash and
 # `sequence` is the `clipforge.scene3d-screen` manifest of the PNGs the builder loads.
-_TOP_REQUIRED = _TOP - {"words", "people", "screens"}
+# `masks` (optional, additive): ids of the rooms whose occlusion mask (props[].front, builder/mask.py) this
+# session draws besides its frames. The render command asks for them in a Workbench session of their own.
+_TOP_REQUIRED = _TOP - {"words", "people", "screens", "masks"}
 _SCREEN = {"room", "prop", "material", "sequence"}
 _SCREEN_MATERIAL = {"prop", "video", "start", "end", "frames", "size"}
 _PERSON = {"room", "slot", "mode", "material", "sequence"}
@@ -396,6 +399,17 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                               f"{pid}: no máximo {spec['maxFrames']} quadros ({spec['maxFrames'] / R.FRAME['fps']:.0f} s)")
     elif "profile" in data:
         iss.error("type.invalid", "/profile", "precisa ser objeto")
+
+    if "masks" in data:
+        masks = data["masks"]
+        if not (isinstance(masks, list) and masks and all(isinstance(m, str) for m in masks) and len(set(masks)) == len(masks)):
+            iss.error("type.invalid", "/masks", "lista não vazia de ids de sala, sem repetição (sem máscara, omita o campo)")
+        else:
+            for i, m in enumerate(masks):
+                if m not in room_frames:
+                    iss.error("ref.room_unknown", pointer("masks", i), f"{m!r} não é uma sala de rooms[]")
+        if isinstance(prof, dict) and prof.get("engine") != "workbench":
+            iss.error("value.invalid", "/masks", "a máscara sai de uma sessão do Workbench, separada do render da sala")
 
     # assets
     assets = data.get("assets")

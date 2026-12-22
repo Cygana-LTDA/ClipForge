@@ -50,7 +50,7 @@ from scene3d.validate.issues import ValidationFailed, canonical_json, loads_stri
 from scene3d.validate.render_input import build_render_input, validate_render_input
 from scene3d.validate.resolve import frame_cache_key, profile_for_key
 
-from . import audio, encode, flashcheck, images, queue, screens
+from . import audio, encode, flashcheck, images, masks, queue, screens
 from . import sessions as sessions_mod
 from .blender import Blender, BlenderError
 from .timings import Timings
@@ -302,6 +302,7 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     cache = cache_root() if req.cache else None
     t0 = time.monotonic()
     try:
+        mask_files = _render_masks(data, doc, stem, out, run_dir, cache, blender, log, req, budgets)
         if spec["select"] == "frames":
             body = _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets)
         else:
@@ -318,6 +319,8 @@ def render(req: Request, blender: Blender | None = None) -> dict:
                 "seconds": round(time.monotonic() - t0, 3), **body}
     if req.clean_plate:
         manifest["cleanPlate"] = True        # additive: absent in every other render
+    if mask_files:
+        manifest["masks"] = mask_files       # additive: only a scene with props[].front has it
     _note_credits(req, data, manifest, out / f"{stem}.creditos.txt", log)
     _write_json_atomic(out / f"{stem}.json", manifest)
     return manifest
@@ -374,6 +377,50 @@ def _forecast(times: Timings, sessions: list[dict], log) -> float:
     total = sum(times.session_seconds(s) for s in sessions)
     log(f"  previsão: {total:.0f} s de render ({times.source({room for s in sessions for room in s})})")
     return total
+
+
+def _render_masks(data: dict, doc: Path, stem: str, out: Path, run_dir: Path, cache: Path | None, blender, log,
+                  req: Request, budgets: dict) -> list[dict]:
+    """The occlusion masks of the rooms this run shows (render/masks.py), before the room itself: a mask
+    that fails must not cost a long render first."""
+    if data["profile"]["id"] not in masks.PROFILES or req.clean_plate:
+        return []
+    shown = masks.rendered_rooms(data)
+    wanted = [r for r in masks.rooms_with_front(loads_strict(read_text(doc))) if r in shown]
+    rooms = {r["id"]: r for r in data["rooms"]}
+    folder = (cache / "masks") if cache is not None else (run_dir / "masks")
+    have = {}
+    for rid in wanted:
+        png = folder / f"{masks.key(rooms[rid]['takeHash'])}.png"
+        have[rid] = (png, _cached(png, png.with_suffix(".json")) if cache is not None else None)
+    missing = [rid for rid, (_, meta) in have.items() if meta is None]
+    if missing:
+        unit = masks.session_input(data, missing)
+        log(f"máscara do móvel da frente: {', '.join(missing)}")
+        work = run_dir / "mask-session"
+        with queue.short_turn(f"scene3d máscara {doc.stem}", queue.kind_for(unit["profile"]), req.queue,
+                              declare=_declare(unit["profile"], budgets, missing, log)):
+            run_unit(unit, unit["profile"], blender, work, req.timeout, log)
+        for rid in missing:
+            made = work / "frames" / plan.mask_name(rid)
+            try:
+                share = masks.check(made, rid)
+            except masks.MaskError as e:
+                raise RenderError(e.code, str(e)) from None
+            png = have[rid][0]
+            _copy_atomic(made, png)
+            meta = {"key": png.stem, "sha256": images.file_hash(png), "room": rid, "share": round(share, 4)}
+            _write_json_atomic(png.with_suffix(".json"), meta)
+            have[rid] = (png, meta)
+        shutil.rmtree(work, ignore_errors=True)
+    out_list = []
+    for rid in wanted:
+        png, meta = have[rid]
+        dst = out / f"{stem}-mascara-{rid}.png"
+        _copy_atomic(png, dst)
+        out_list.append({"room": rid, "take": rooms[rid]["take"], "file": str(dst), "key": meta["key"],
+                         "sha256": meta["sha256"], "share": meta["share"], "cached": rid not in missing})
+    return out_list
 
 
 def _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets: dict | None = None) -> dict:

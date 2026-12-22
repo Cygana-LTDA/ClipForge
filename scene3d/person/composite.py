@@ -115,10 +115,20 @@ def with_contact(base: np.ndarray, alpha: np.ndarray, x: int, y: int, contact: d
     return np.clip(base.astype(np.float32) * (1 - _grow(dark, (H, W)))[..., None] + 0.5, 0, 255).astype(np.uint8)
 
 
-def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, contact: dict | None = None) -> np.ndarray:
-    """`contact`: contact_of() of the person, None = no contact shadow."""
+def behind(room: np.ndarray, composed: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """The room's own pixels back over the composition where the occlusion mask (render/masks.py, float
+    (H, W) of this size) is white: the ad's `maskedmerge`. The room without the contact shadow, which is on
+    the floor behind the furniture."""
+    m = mask[..., None]
+    return np.clip(composed * (1 - m) + room * m + 0.5, 0, 255).astype(np.uint8)
+
+
+def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, contact: dict | None = None,
+              mask: np.ndarray | None = None) -> np.ndarray:
+    """`contact`: contact_of() of the person, None = no contact shadow; `mask`: the furniture in front of her."""
     W = base.shape[1]
     frames = frames if frames is not None else person_frames(f, [k], W)
     rgb, a = frames[k]
     x, y, _, _ = scaled_rect(f, W)
-    return over(with_contact(base, a, x, y, contact) if contact else base, rgb, a, x, y)
+    out = over(with_contact(base, a, x, y, contact) if contact else base, rgb, a, x, y)
+    return out if mask is None else behind(base, out, mask)

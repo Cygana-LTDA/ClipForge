@@ -29,7 +29,7 @@ from scene3d.library.catalog import load_library
 from scene3d.lint import dolly
 from scene3d.validate import registry as R
 from scene3d.validate.document import validate_file
-from scene3d.validate import moves
+from scene3d.validate import front, moves
 from scene3d.validate.edit import load_edit, load_words
 from scene3d.validate.issues import StrictJsonError, loads_strict, read_text
 from scene3d.validate.render_input import validate_render_input
@@ -37,7 +37,7 @@ from scene3d.validate.resolve import take_hash
 from scene3d.validate.parametric import prop_size
 from scene3d.validate.screen import screens_of
 
-from . import assets, camera, engines, equipment, impl, kits, lights, looks, pillar, plan, procedural
+from . import assets, camera, engines, equipment, impl, kits, lights, looks, mask, pillar, plan, procedural
 from . import screen as live_screen
 
 GPU_NAME_ENV = "CLIPFORGE_SCENE3D_GPU_NAME"
@@ -190,6 +190,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     # (plan.child_transform; a rack slot puts the unit's ears on the rack's rails)
     models = assets.Models(collection)
     placed: dict = {}
+    roots: dict = {}
     facts["props"] = []
     room_in = next(r for r in data["rooms"] if r["id"] == room.id)
     _, black = plan.light_levels([e for e in room_in["events"] if e["do"] in plan.FRAME_ACTIONS], [],
@@ -245,6 +246,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
         root.location = plan.to_blender(at)
         root.rotation_euler = (0.0, 0.0, math.radians(rot))
         placed[pid] = (at, rot, scale)
+        roots[pid] = root
     facts["importedSizes"] = {aid: [round(v, 4) for v in m[1]] for aid, m in models.loaded.items()}
 
     # look and lights
@@ -254,6 +256,7 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
     rig = Rig()
     rig.leds = bank
     rig.screens = live
+    rig.roots = roots
     # an event on a procedural prop with LEDs reaches them through the light rig (LedGroup)
     for pid, q in by_id.items():
         if "procedural" in q and R.PROCEDURAL_PROPS[q["procedural"]]["leds"] and pid in targets:
@@ -278,9 +281,10 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
 
 class Rig(dict):
     """{light or LED-prop id: object with set_level(level)} plus the room's LED bank (`leds`) and its
-    live screens (`screens`, builder/screen.py)."""
+    live screens (`screens`, builder/screen.py) and the root object of each prop (`roots`)."""
     leds = None
     screens = ()
+    roots: dict = {}
 
 
 def _prop_id(p: dict) -> str:
@@ -420,6 +424,9 @@ def main(input_path: str) -> int:
             emit({"event": "room", "room": room.id, "buildSeconds": facts["buildSeconds"]})
             render_frames(data, item, rig, rooms_in[room.id], out, result["frames"],
                           before=frame_setup(data, scene, room, rig))
+            if room.id in data.get("masks", []):
+                facts["mask"] = {"file": plan.mask_name(room.id), **mask.render(
+                    bpy.context.scene, rig.roots, front.front_props(room.data), out / plan.mask_name(room.id))}
             result["rooms"].append(facts)
         result["gpu"] = engines.gpu_platform()
         result["ok"] = True

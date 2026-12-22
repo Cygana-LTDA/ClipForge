@@ -18,7 +18,7 @@ from scene3d.person import adlink, composite, fit, media, stance
 from scene3d.person.footage import cast_footage
 from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
-from scene3d.render import pipeline
+from scene3d.render import masks, pipeline
 from scene3d.render.tools import ffmpeg_path
 from scene3d.validate import registry as R
 from scene3d.validate.document import validate_file
@@ -115,6 +115,9 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         frames = media.decode_indices(Path(manifest["mp4"]), [f - manifest["profile"]["range"][0] for f in wanted])
         frames = {f + manifest["profile"]["range"][0]: v for f, v in frames.items()}
     W = spec["width"]
+    # the furniture in front of the person (props[].front): the levels from N3 on have its mask
+    front = {rid: (masks.read(p, (W, spec["height"])), masks.read(p, (360, 640)))
+             for rid, p in masks.of_manifest(manifest).items()}
     people = {cf.room: cf for cf in cast_footage(scene, matte) if cf.mode == "layer"}
     unsafe = _unsafe(scene)
     by_room = {r.id: r for r in scene.rooms}
@@ -132,20 +135,27 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         if cf is not None and cf.footage is not None:
             f = cf.footage
             alphas = composite.output_alpha(f, list(range(room.frames)), (360, 640))
+            planned = fit.planned(scene.data["camera"], cf)
+            feet_hidden = room.id in front and feet_check.hidden(front[room.id][1], planned)
+            if room.id in front:                         # what the counter covers is no head, neck or foot
+                alphas = {k: a * (1 - front[room.id][1]) for k, a in alphas.items()}
             entry["person"] = {"fgr": str(f.fgr), "pha": str(f.pha), "origin": f.origin}
             body = fit.body_height(scene.data["camera"], cf)
             entry["captionFace"] = cap_check.caption_face(alphas, band, 360 / 1080, body) if band else None
             entry["heads"] = {k: cap_check.head_neck(a, 360 / 1080, body) for k, a in alphas.items()}
             entry["contact"] = composite.contact_of(scene, cf)
             followed, note = None, None
-            if entry["contact"] and scene.data["camera"]["rig"] == "static":
+            if entry["contact"] and not feet_hidden and scene.data["camera"]["rig"] == "static":
                 followed, note = stance.follow(f, scene.data["camera"], cf.mark)
             entry["feetShadow"] = feet_check.feet_shadow(
-                alphas, fit.planned(scene.data["camera"], cf), cf.height, entry["contact"], composite.visible_floor(f, 640),
+                alphas, None if feet_hidden else planned, cf.height, entry["contact"], composite.visible_floor(f, 640),
                 stance.start_rows(followed, scene.data["camera"], cf.mark) if followed else None)
             if note:
                 entry["feetShadow"]["flags"].append(note)
-            entry["matteEdge"] = matte_check.edge_report(f, full_body=fit.feet_expected(scene.data["camera"], cf))
+            if feet_hidden:
+                entry["feetShadow"]["hidden"] = True
+            entry["matteEdge"] = matte_check.edge_report(
+                f, full_body=not feet_hidden and fit.feet_expected(scene.data["camera"], cf))
         elif cf is not None:
             entry["personMissing"] = cf.reason
         take_checks[room.id] = entry
@@ -157,7 +167,8 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         cf = people.get(room.id)
         img = base
         if cf is not None and cf.footage is not None:
-            img = composite.composite(base, cf.footage, k, contact=take_checks[room.id]["contact"])
+            img = composite.composite(base, cf.footage, k, contact=take_checks[room.id]["contact"],
+                                      mask=front[room.id][0] if room.id in front else None)
         composed[fr] = img
         media.write_png(tiles_dir / f"f{fr:06d}.png", img)
     # per-frame checks and the labelled tiles
@@ -175,6 +186,8 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         hit = next((h for h in (tc.get("captionFace") or {}).get("hits", []) if h["frame"] == k), None)
         if hit:
             small = composite.output_alpha(people[room.id].footage, [k], (360, 640))[k]
+            if room.id in front:
+                small = small * (1 - front[room.id][1])
             hit["detector"] = cap_check.face_opinion(draw.resize(composed[fr], 360, 640), small, tc["band"])
             seen = hit["detector"]
             flags.append(f"legenda × cabeça: {'~' if hit['estimated'] else ''}{hit['px']} px"
@@ -240,6 +253,7 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
     travels without its board."""
     W, H = manifest["profile"]["width"], manifest["profile"]["height"]
     first, n = manifest["profile"]["range"][0], manifest["frames"]
+    front = {rid: masks.read(p, (W, H)) for rid, p in masks.of_manifest(manifest).items()}
     dest = dest.with_name(f"{dest.stem}-composicao-aproximada.mp4")
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f".{dest.stem}.part.mp4")
@@ -261,7 +275,8 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
                 ks = [f - room.start_frame for f in range(s, e)]
                 layer = composite.person_frames(cf.footage, ks, W) if cf is not None and cf.footage is not None else None
                 for k, img in zip(ks, base):
-                    enc.stdin.write((composite.composite(img, cf.footage, k, layer, contact) if layer else img).tobytes())
+                    enc.stdin.write((composite.composite(img, cf.footage, k, layer, contact, front.get(room.id))
+                                     if layer else img).tobytes())
         _, err = enc.communicate()
     except BaseException:
         enc.kill()
@@ -289,6 +304,7 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
     inputs = ["-i", manifest["mp4"]]
     graph = []
     last = "[0:v]"
+    front = masks.of_manifest(manifest)
     first = manifest["profile"]["range"][0]
     i = 1
     for room in scene.rooms:
@@ -313,6 +329,15 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
         graph.append(f"{last}[p{i}]overlay=x={x}:y={y}:eof_action=pass[v{i}]")
         last = f"[v{i}]"
         i += 2
+        if room.id in front:
+            # the room itself, cut by the mask, over the person of this take
+            inputs += ["-loop", "1", "-framerate", str(scene.fps), "-t", f"{manifest['frames'] / scene.fps:.6f}",
+                       "-i", str(front[room.id])]
+            graph.append(f"[0:v]format=rgb24[r{i}];[{i}:v]scale={W}:{H}:flags=area,format=gray[m{i}];"
+                         f"[r{i}][m{i}]alphamerge[f{i}];"
+                         f"{last}[f{i}]overlay=0:0:enable='between(n,{a - first},{b - first - 1})'[v{i}]")
+            last = f"[v{i}]"
+            i += 1
     inputs += ["-i", str(tmp)]
     graph.append(f"{last}[{i}:v]overlay=0:0,format=yuv420p[out]")
     run = subprocess.run([ffmpeg_path(), "-hide_banner", "-nostdin", "-v", "error", "-y", *inputs, "-filter_complex",

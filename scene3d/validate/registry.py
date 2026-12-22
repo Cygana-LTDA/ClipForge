@@ -27,7 +27,8 @@ BLENDER_VERSION = "5.2.6"
 # (push-in, orbit), the live screen (`props[].screen`) and the parametric props (balcao, bancada, caixa).
 # 0.4.1: with cast[].contactShadow, the shadow plane follows the soles (people[].material.follow); without
 # it the pixels are those of 0.4.0.
-BUILDER_VERSION = "0.4.1"
+# 0.5.0: the occlusion mask of props[].front (builder/mask.py); the rooms keep the pixels of 0.4.1.
+BUILDER_VERSION = "0.5.0"
 
 # ---------------------------------------------------------------- frame
 

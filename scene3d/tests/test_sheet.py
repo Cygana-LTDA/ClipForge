@@ -50,3 +50,15 @@ def test_moving_camera_has_no_phone_numbers(context):
                         library=context["library"])
     s = sheet.build_sheet(res.resolved)
     assert s["takes"][0]["camera"]["height"] == 1.35
+
+
+def test_a_front_counter_asks_for_a_covered_table(context):
+    from .test_front import COUNTER, _doc
+    from scene3d.validate.document import validate_document
+    res = validate_document(_doc(COUNTER), edit=context["edit"], library=context["library"])
+    s = sheet.build_sheet(res.resolved)
+    assert s["takes"][0]["front"][0]["top"] == 0.97
+    md = sheet.to_markdown(s)
+    assert "0,98 m a 0,99 m do chão" in md and "Móvel na frente da pessoa (balcao)" in md
+    plain = sheet.build_sheet(validate_document(_doc(), edit=context["edit"], library=context["library"]).resolved)
+    assert "Móvel na frente" not in sheet.to_markdown(plain)

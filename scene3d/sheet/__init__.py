@@ -26,6 +26,8 @@ from scene3d.builder.looks import LOOKS
 from scene3d.builder.plan import PRESET_WATTS
 from scene3d.lint.geometry import lint_scene
 from scene3d.person import placement
+from scene3d.lint import boxes
+from scene3d.validate.front import front_props, top_strip
 from scene3d.validate import registry as R
 from scene3d.validate.issues import loads_strict, read_text
 
@@ -133,10 +135,21 @@ def build_sheet(scene, *, provisional: bool = False) -> dict:
             entry["otherLights"] = [light.get("id", light["preset"]) for light in rd.get("lights", [])
                                     if kl and light.get("id", light["preset"]) != kl["id"]]
             entry["height"] = height
+            entry["front"] = _front(scene, room, person["slot"])
             entry["lint"] = [f"{f.code}: quadros {f.first}-{f.last}" + (f" ({f.detail})" if f.detail else "")
                              for f in report.findings if f.room == room.id and f.slot == person["slot"]]
             out["takes"].append(entry)
     return out
+
+
+def _front(scene, room, slot: str) -> list[dict]:
+    """The furniture this person stands behind (props[].front): its top above the floor and the strip of top
+    where her body stays visible (validate/front.py)."""
+    if not front_props(room.data):
+        return []
+    top = {pl.id: pl.top for pl in boxes.placements(room.data, scene.library)}
+    return [{"id": pid, "top": round(top[pid], 2), "depth": round(depth, 2), "stripPx": round(px)}
+            for pid, who, px, depth in top_strip(scene, room) if who == slot]
 
 
 def _items(t: dict, provisional: bool) -> list[tuple[str, list[str]]]:
@@ -171,6 +184,15 @@ def _items(t: dict, provisional: bool) -> list[tuple[str, list[str]]]:
             f"No quadro de 1080×1920: topo da cabeça em y ≈ {fr['topV']:.0f} px ({fr['topV'] / 19.2:.0f}% da altura), "
             f"pés em y ≈ {fr['feetV']:.0f} px; {body}.",
             "Não saia da marca nem passe da borda do quadro com as mãos: a mão cortada pela borda vira linha reta no recorte.",
+        ]))
+    for f in t.get("front") or []:
+        sec.append((f"Móvel na frente da pessoa ({f['id']})", [
+            f"Na cena há um móvel com o tampo a {_fmt(f['top'])} do chão, entre a pessoa e a câmera.",
+            f"Grave atrás de uma mesa coberta com o mesmo pano do fundo, com o tampo de {_fmt(f['top'] + 0.01)} a "
+            f"{_fmt(f['top'] + 0.02)} do chão (1 a 2 cm mais alta que a da cena): ela esconde o quadril e dá apoio às mãos.",
+            f"Sem a mesa, a roupa entre as mãos e a borda do móvel aparece por cima do tampo ({f['stripPx']} px do quadro).",
+            "Câmera de 1,0 a 1,2 m do chão e tampo raso (0,40 a 0,60 m) diminuem essa faixa.",
+            "Mãos por cima do tampo, sem descer pela frente dele: abaixo da borda da frente elas somem.",
         ]))
     sec.append(("Fundo (para o recorte)", [
         "Parede lisa, sem objetos, quadros ou portas atrás, a 1 m ou mais da pessoa.",

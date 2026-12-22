@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath, PurePosixPath
 
 from scene3d.library.catalog import Library, LibraryError, load_library
-from . import moves, parametric, screen
+from . import front, moves, parametric, screen
 from . import registry as R
 from .edit import EditError, EditInfo, load_edit
 from .issues import Issues, StrictJsonError, loads_strict, pointer, read_text
@@ -38,7 +38,8 @@ _TOP = {"schema", "version", "brand", "title", "frame", "timing", "look", "camer
 _TOP_REQUIRED = {"schema", "version", "brand", "frame", "timing", "look", "camera", "rooms"}
 _ROOM = {"id", "kit", "seed", "size", "take", "duration", "surfaces", "props", "lights", "events", "cast"}
 _ROOM_REQUIRED = {"id", "kit", "size"}
-_PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot", "screen", "dims", "surface"}
+_PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot", "screen", "dims", "surface",
+         "front"}
 _LIGHT = {"id", "preset", "at"}
 _EVENT = {"at", "do", "target", "duration"}
 _CAST = {"slot", "take", "mode", "mark", "height", "contactShadow"}
@@ -357,6 +358,8 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
         return DocumentResult(iss.items, None)
     if not _check_brand_text(iss, scene):
         return DocumentResult(iss.items, None)
+    if not front.check_scene(iss, scene):
+        return DocumentResult(iss.items, None)
     _warn_boxes(iss, scene)
     return DocumentResult(iss.items, scene)
 
@@ -550,6 +553,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
         surface = parametric.check(c, prop, kind, pp, lambda v, path: _asset_ref(c, library, v, path, "material"))
         if surface and surface not in assets:
             assets.append(surface)
+        front.check(c, prop, kind, a, pp)
         pid = prop.get("id", prop.get("asset", prop.get("procedural")))
         if "id" in prop and (not isinstance(pid, str) or not ASSET_RE.match(pid)):
             iss.error("id.invalid", pp + "/id", "id de objeto inválido")

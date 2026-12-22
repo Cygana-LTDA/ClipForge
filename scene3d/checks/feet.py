@@ -32,6 +32,17 @@ def _runs(ks: list[int]) -> list[list[int]]:
     return [r for r in out if r[1] - r[0] + 1 >= MIN_RUN]
 
 
+def hidden(mask: np.ndarray, fig: dict | None) -> bool:
+    """True when the furniture of props[].front covers the place of the feet (`mask` of render/masks.py, any
+    scale): there is no sole and no shadow start to compare."""
+    if fig is None:
+        return False
+    h, w = mask.shape
+    v, u = (int(np.clip(fig[k] * n / full, 0, n - 1)) for k, n, full in (
+        ("feetV", h, R.FRAME["height"]), ("centerU", w, R.FRAME["width"])))
+    return bool(mask[v, u] > 0.5)
+
+
 def feet_shadow(alphas: dict[int, np.ndarray], fig: dict | None, height: float | None, contact: dict | None,
                 floor: int | None = None, starts=None) -> dict:
     """`alphas` {frame of the take: alpha (h, w) of the person on the output frame, any scale}; `fig` the

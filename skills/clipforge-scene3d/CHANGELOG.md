@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0 (2026-12-22)
+
+- `props[].front: true` põe um móvel fechado do chão (`balcao`, `caixa`) na frente da pessoa em camada: o render
+  grava uma máscara por take, do N3 em diante, e o anúncio, as pranchas e o vídeo limpo repõem a sala por cima
+  dela (`docs/index.html#cenario-3d-frente`). Só para cenas novas: sem o campo, hash e pixels não mudam.
+- N0: avisos `person.top_strip` (faixa do tampo) e `prop.front_hides_head`. A ficha pede a mesa coberta na gravação.
+- Construtor 0.5.0 (a máscara; nenhuma sala muda de pixel).
+
 ## 1.13.1 (2026-12-22)
 
 - Aviso novo quando a sombra da sala passa a seguir uma sola mais alta que um sapato: confira se o recorte

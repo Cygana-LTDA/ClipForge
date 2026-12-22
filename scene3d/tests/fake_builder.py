@@ -54,6 +54,15 @@ def main() -> int:
         png(out / f"f{f:06d}.png", prof["width"], prof["height"], (f % 256, shade, 128))
         frames.append({"frame": f, "room": room["id"], "seconds": 0.01, "file": f"f{f:06d}.png"})
         print("SCENE3D " + json.dumps({"event": "frame", "frame": f, "room": room["id"], "seconds": 0.01}), flush=True)
+    for rid in data.get("masks", []):            # a white lower third, like a counter (FAKE_BUILDER_MODE=empty-mask: none)
+        w, h = 1080, 1920
+        rows = b"".join(b"\x00" + bytes([255 if y >= 1280 and mode != "empty-mask" else 0]) * w for y in range(h))
+
+        def part(kind, body):
+            return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        (out / f"mask-{rid}.png").write_bytes(
+            b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(rows, 1)) + part(b"IEND", b""))
     (out / "result.json").write_text(json.dumps({"ok": True, "frames": frames, "rooms": [], "gpu": {}}),
                                      encoding="utf-8")
     return 0

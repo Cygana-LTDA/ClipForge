@@ -44,6 +44,9 @@ Em cada nível, antes de mostrar:
    - caixas dos objetos (`prop.box_out_of_room`, `prop.overlap`, `prop.person_overlap`,
      `prop.hides_person`, `prop.out_of_frame`; `docs/index.html#cenario-3d-caixas`): são avisos,
      porque a caixa não é o objeto. Conserte com `prop move`, ou diga por que fica;
+   - móvel na frente da pessoa (`props[].front`): `person.top_strip` (a faixa do tampo em que o
+     quadril aparece) e `prop.front_hides_head`. A máscara só existe do N3 em diante: no N1 e no N2
+     a pessoa ainda sai na frente do móvel. Na prancha do N3, olhe a borda da frente do tampo e as mãos;
    - texto impresso dos modelos (`prop.text_legible`): gire o lado do texto ou afaste o objeto;
    - contraste da legenda, exposição, histograma, quadro preto, regra de flash
      e trecho parado;

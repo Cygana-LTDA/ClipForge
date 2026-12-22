@@ -89,6 +89,7 @@ import adlib
 import capgroups
 import contact_shadow
 import media_cache
+import scene_mask
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
@@ -1659,16 +1660,22 @@ def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[L
     return plans
 
 
-def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[LayerPlan], redact_vf: str) -> str:
+def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[LayerPlan], redact_vf: str,
+                  front: "scene_mask.SceneMask | None" = None) -> str:
     """-filter_complex of a plate with layers: [0:v] through `pre` (and the freeze loop), each layer
-    overlaid at its x, y, then `post` and takes[].redact; the result is [v]."""
+    overlaid at its x, y, then `post` and takes[].redact; the result is [v]. `front`: the room's own
+    furniture goes back over the last cut-out person, under any plain layer above her; its mask is the input
+    after the layers'."""
     pre, post = take_filter_parts(ed, k, tonemap)
-    graph = [f"[0:v]{','.join(pre)}{',loop=loop=-1:size=1:start=0' if k.video_freeze else ''},setpts=PTS-STARTPTS[b0]"]
+    graph = [f"[0:v]{','.join(pre)}{',loop=loop=-1:size=1:start=0' if k.video_freeze else ''},setpts=PTS-STARTPTS{',split[b0][room]' if front else '[b0]'}"]
+    person = max((j for j, p in enumerate(plans) if p.matte), default=None) if front else None
     for j, p in enumerate(plans):
         graph.append(p.chain())
         if p.contact:                     # on the floor of the room, under the person
             graph.append(f"{p.contact_chain()};[b{j}][S{p.i}]overlay=x=0:y=0:format=yuv444[bs{j}]")
-        graph.append(f"[b{'s' if p.contact else ''}{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[b{j + 1}]")
+        graph.append(f"[b{'s' if p.contact else ''}{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[{'p' if j == person else 'b'}{j + 1}]")
+        if j == person:
+            graph.append(scene_mask.merge_chain(f"p{j + 1}", "room", 1 + sum(p.inputs.count("-i") for p in plans), f"b{j + 1}"))
     tail = f"[b{len(plans)}]format=yuv420p,{','.join(post)}"
     graph.append(f"{tail},{redact_vf}[v]" if redact_vf else f"{tail}[v]")
     return ";".join(graph)
@@ -1871,6 +1878,7 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                      + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
                      + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
                      + ([{"contact": [contact_shadow.VERSION, contacts]}] if any(contacts := take_contact_shadows(ed, k)) else [])
+                     + ([{"front": front.identity()}] if (front := scene_mask.take_mask(ed, k)) else [])
                      for k in ed.takes])
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
     return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
@@ -2022,11 +2030,13 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
                 "-vf", f"{vf},{redact_vf}" if redact_vf and not ramp else vf,
                 "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         plans = layer_plans(ed, k, k.frames + lf, lf) if k.layers else []
+        front = scene_mask.take_mask(ed, k) if plans else None
         if plans:
             # takes[].layers: one filter_complex with the take's image and the layer inputs (the
             # ramp is refused at load). Without layers the arguments are the ones above, unchanged.
-            graph = layered_graph(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)), plans, redact_vf)
+            graph = layered_graph(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)), plans, redact_vf, front)
             args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
+                    *(front.inputs(ed.fps) if front else []),
                     "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
                     "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
@@ -2038,12 +2048,15 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             key_args += [LAYER_PLATE_VERSION, [p.identity(k) for p in plans]]
             if any(p.contact for p in plans):        # only when on: the keys of every other plate are unchanged
                 key_args += [[p.contact_identity() for p in plans if p.contact]]
+            if front:
+                key_args += [front.identity()]
 
-        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf, plans=plans):
+        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf, plans=plans,
+                   front=front):
             if ramp:
                 ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst, post_vf=redact_vf)
             elif plans:
-                files = {}
+                files = {scene_mask.TOKEN: str(front.file())} if front else {}
                 for p in plans:
                     files.update(p.resolve())
                 adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], str(dst)])

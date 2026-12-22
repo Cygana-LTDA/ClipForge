@@ -8,7 +8,8 @@ The validator checks the point a prop stands on; here its whole box (boxes.py) i
 - prop.overlap: two boxes go into each other;
 - prop.person_overlap: a box stands where the person does (a cylinder on the floor mark);
 - prop.hides_person: a box is between the camera and the person's head. In layer mode the ad
-  composes the person over the room, so she would show in front of an object that is nearer;
+  composes the person over the room, so she would show in front of an object that is nearer. A prop
+  with `front` (validate/front.py) does cover her: over the head that is prop.front_hides_head;
 - prop.out_of_frame: the box is in no frame of the take, so nobody sees the prop (its shadow and what
   it reflects may still show). A box only cut by the edge is no warning: frame_view tells the two
   apart, and the N0 lists the cut ones. What hangs on a prop that is out (`parent`) is not repeated.
@@ -33,6 +34,7 @@ from dataclasses import dataclass
 
 from scene3d.builder import plan
 from scene3d.validate import registry as R
+from scene3d.validate.front import front_props
 
 from . import boxes, dolly
 from .projection import NEAR_M, camera_at
@@ -60,6 +62,7 @@ MESSAGES = {
     "prop.overlap": "a caixa do objeto cruza a de outro",
     "prop.person_overlap": "o objeto ocupa o lugar da pessoa",
     "prop.out_of_frame": "o objeto não aparece em nenhum quadro do take",
+    "prop.front_hides_head": "o móvel da frente (front) cobre a cabeça da pessoa",
     "prop.hides_person": ("o objeto fica entre a câmera e a cabeça da pessoa, e em camada ela sai na frente dele"),
 }
 _EDGES = [(i, j) for i in range(8) for j in range(i + 1, 8) if bin(i ^ j).count("1") == 1]
@@ -247,6 +250,7 @@ def room_findings(scene, room, paths: dict | None = None) -> list[BoxFinding]:
     pls = boxes.placements(room.data, scene.library)
     by_id = {pl.id: pl for pl in pls}
     cams = room_cameras(scene, room, paths)
+    front = front_props(room.data)
     start, end = room.start_frame, room.end_frame - 1
     views = room_views(room.data, scene.library, cams)
     out = []
@@ -280,6 +284,6 @@ def room_findings(scene, room, paths: dict | None = None) -> list[BoxFinding]:
             head = _head_points(mark, height)
             seen = [(a, b) for cam, a, b in cams if any(_blocks(pl, cam.position, p) for p in head)]
             if seen:
-                add("prop.hides_person", pl, f"cabeça de {person['slot']!r}",
+                add("prop.front_hides_head" if pl.id in front else "prop.hides_person", pl, f"cabeça de {person['slot']!r}",
                     start + seen[0][0], start + seen[-1][1], other=person["slot"])
     return out

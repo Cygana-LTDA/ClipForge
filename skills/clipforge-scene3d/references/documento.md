@@ -68,6 +68,12 @@ quando o `attach` ou o `layer` muda.
 - Móvel na medida exata: `balcao`, `bancada` e `caixa` com `dims` em metros e
   `surface`, um material do catálogo, sem esticar a textura
   (`docs/index.html#cenario-3d-parametricos`).
+- Pessoa atrás de um balcão: ponha o móvel entre a marca e a câmera e marque-o com
+  `author set --room SALA --path props/<id>/front --value true`. Vale para `balcao` e `caixa` no
+  chão, com câmera parada; a `bancada` é vazada e o validador a recusa, como os modelos do catálogo.
+  O que tem `parent` no móvel cobre a pessoa junto; `front: false` num filho (um papel sob as mãos)
+  o deixa atrás dela. Tampo de 0,40 a 0,60 m e câmera de 1,0 a 1,2 m deixam a faixa do tampo
+  pequena (`docs/index.html#cenario-3d-frente`).
 - Sem `--replace`, o `new` não substitui um documento que já existe; ajuste com
   os outros comandos.
 

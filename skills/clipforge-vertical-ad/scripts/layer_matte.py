@@ -23,6 +23,7 @@ import numpy as np
 
 import adlib
 import media_cache
+import scene_mask
 
 
 def _lead_frames(ed, k) -> int:
@@ -124,6 +125,12 @@ def provider(ed, k, work, frames, size) -> dict | None:
     if not rel:
         return None
     X, Y = output_grid(k, size)
+    # what the room's own furniture covers is no head for a caption to stay away from
+    front = scene_mask.take_mask(ed, k)
+    shown = None
+    if front and front.path is not None and front.path.is_file():
+        cover = scene_mask.read(front.path)
+        shown = 1 - cover[np.ix_(np.clip(Y.astype(int), 0, 1919), np.clip(X.astype(int), 0, 1079))]
     out: dict[int, np.ndarray] = {}
     missing = []
     for i, _ in layers:
@@ -141,6 +148,8 @@ def provider(ed, k, work, frames, size) -> dict | None:
             if j not in got:
                 continue
             a = place(shaped_alpha(got[j], plan.layer, edges), plan, X, Y)
+            if shown is not None:
+                a = a * shown
             out[f] = a if f not in out else np.maximum(out[f], a)
     if missing and not out:
         adlib.log(f"legenda × rosto: {k.id} tem camada recortada sem recorte pronto "
