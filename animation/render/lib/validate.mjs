@@ -309,20 +309,23 @@ function overlay(issues, input, durationFrames) {
 
 function plan(issues, input, durationFrames, range = null) {
   const value = input.plan;
-  if (!closed(issues, value, '$.plan', ['workers', 'chunkFrames', 'chunks'])) return;
+  if (!closed(issues, value, '$.plan', ['workers', 'chunkFrames', 'chunks'], ['cuts'])) return;
   if (STILL_PROFILES.includes(input.profile)) {
     exact(issues, value.workers, '$.plan.workers', 1, ' no perfil ' + input.profile);
     exact(issues, value.chunkFrames, '$.plan.chunkFrames', null, ' no perfil ' + input.profile);
+    if ('cuts' in value) issues.add('$.plan.cuts', 'não existe no perfil ' + input.profile);
     if (!Array.isArray(value.chunks) || value.chunks.length !== 0) issues.add('$.plan.chunks', 'precisa ser lista vazia no perfil ' + input.profile + '; recebido ' + describe(value.chunks));
     return;
   }
   if (durationFrames === null) return; // already reported on the composition
+  const scenes = input.composition.scenes;
+  const starts = Array.isArray(scenes) ? scenes.map(scene => scene?.startFrame) : [];
   if (input.profile === 'overlay') {
     if (range === null) return; // already reported on $.overlay
-    for (const issue of videoPlanIssues(value, range.endFrame, '$.plan', range.startFrame)) issues.add(issue.path, issue.message);
+    for (const issue of videoPlanIssues(value, range.endFrame, '$.plan', range.startFrame, starts)) issues.add(issue.path, issue.message);
     return;
   }
-  for (const issue of videoPlanIssues(value, durationFrames)) issues.add(issue.path, issue.message);
+  for (const issue of videoPlanIssues(value, durationFrames, '$.plan', 0, starts)) issues.add(issue.path, issue.message);
 }
 
 function frames(issues, input, durationFrames) {

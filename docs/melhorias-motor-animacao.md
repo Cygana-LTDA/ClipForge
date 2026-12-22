@@ -61,8 +61,9 @@ regras estão em `docs/index.html#motor-animacao` (e nas `#animacao-*`); os valo
   `fade` pode ter até 20 pixels com diferença de até 8 níveis; o teste aceita isso.
 - **Perspectiva não repete bit a bit na GPU.** Com mais de uma cena em perspectiva na mesma página do
   navegador, de 0 a 125 de 300 quadros mudaram entre renders. Não se vê (73,7 dB no pior quadro
-  capturado), mas a regra de render duplo falha. Repete com a cena isométrica, com uma cena em
-  perspectiva por trecho e com render por software. O mecanismo dentro da GPU não foi provado.
+  capturado), mas a regra de render duplo falha. Repete com a cena isométrica, com render por software e
+  com uma cena em perspectiva por trecho, cada um num navegador novo, que é o que o render faz quando
+  o elemento declara `constraints.perspective`. O mecanismo dentro da GPU não foi provado.
   `preserve-3d` também não serve: muda conforme a ordem dos quadros.
 
 ## Fases não feitas

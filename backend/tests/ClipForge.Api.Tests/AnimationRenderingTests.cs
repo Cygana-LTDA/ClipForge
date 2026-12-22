@@ -50,6 +50,46 @@ public sealed class AnimationRenderingTests
         Assert.Equal(1, input["plan"]!["workers"]!.GetValue<int>());
     }
 
+    /// <summary>The manifest of the revision decides the cuts, in the video and in the overlay range; without a declaration nothing changes.</summary>
+    [Fact]
+    public async Task Scenes_in_perspective_get_their_own_page_in_the_plan()
+    {
+        using var sandbox = new AnimationSandbox();
+        var (project, saved) = await sandbox.SavedAsync(60);
+        var plain = await sandbox.Store.LoadValidatedAsync(project.Id, saved.Id, default);
+        var scene = plain.Composition.Scenes[0];
+        plain = plain with
+        {
+            Composition = plain.Composition with
+            {
+                DurationFrames = 180,
+                Scenes = [scene, scene with { StartFrame = 60, EndFrame = 120 }, scene with { StartFrame = 120, EndFrame = 180 }],
+            },
+        };
+        AnimationCatalogEntry Declare(AnimationCatalogEntry entry) => entry with { Constraints = entry.Constraints with { Perspective = true } };
+        var snapshot = plain.Context.Manifest;
+        var declared = plain with
+        {
+            Context = plain.Context with
+            {
+                Manifest = snapshot with
+                {
+                    Manifest = snapshot.Manifest with { Templates = snapshot.Manifest.Templates.Select(Declare).ToArray(), Elements = snapshot.Manifest.Elements.Select(Declare).ToArray() },
+                },
+            },
+        };
+        var environment = await sandbox.Tools.ResolveAsync(default);
+        AnimationRenderPlan Plan(AnimationValidatedRevision revision, string profile, AnimationRenderOverlay? overlay = null) =>
+            sandbox.Renderer.BuildInput(null, revision, profile, environment, Path.Combine(sandbox.Folder, "w"), null, null, null, overlay).Plan;
+
+        Assert.Null(Plan(plain, AnimationRenderProfiles.Draft).Cuts);
+        Assert.Single(Plan(plain, AnimationRenderProfiles.Draft).Chunks);
+        Assert.Equal([(0, 60), (60, 120), (120, 180)], Plan(declared, AnimationRenderProfiles.Delivery).Chunks.Select(chunk => (chunk.StartFrame, chunk.EndFrame)));
+        var range = Plan(declared, AnimationRenderProfiles.Overlay, new(70, 150));
+        Assert.Equal([120], range.Cuts!);
+        Assert.Equal([(70, 120), (120, 150)], range.Chunks.Select(chunk => (chunk.StartFrame, chunk.EndFrame)));
+    }
+
     [Fact]
     public async Task The_same_revision_and_profile_reuse_the_job_until_it_fails_or_loses_its_output()
     {

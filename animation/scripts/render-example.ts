@@ -35,9 +35,9 @@ async function main(): Promise<number> {
   // Deliveries and reviews never overwrite: a new render gets a new name.
   if (existsSync(outPath)) throw new ExampleError(`já existe: ${outPath}`);
   const brand = option('--brand');
-  const { composition, scratch, workDir, base } = prepareExample(resolve(process.cwd(), target), { software: args.includes('--software'), brand });
+  const { composition, scratch, workDir, base, perspectiveScenes } = prepareExample(resolve(process.cwd(), target), { software: args.includes('--software'), brand });
   try {
-    const { expectedPlan } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'plan.mjs')).href);
+    const { expectedPlan, perspectiveCuts } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'plan.mjs')).href);
     const finalPath = join(scratch, 'animation.mp4');
     const input = {
       ...base,
@@ -45,7 +45,7 @@ async function main(): Promise<number> {
       jobId: 'f6000000-0000-4000-8000-0000000000e2',
       allowedRoots: base.allowedRoots,
       capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
-      plan: expectedPlan(composition.durationFrames),
+      plan: expectedPlan(composition.durationFrames, { cuts: perspectiveCuts(perspectiveScenes, composition.durationFrames) }),
       encoder: { preference: ['h264_amf', 'libx264'] },
       audio: null,
       output: { partialPath: join(workDir, 'partial.mp4'), finalPath, frameHashesPath: join(workDir, 'frame-hashes.json') },

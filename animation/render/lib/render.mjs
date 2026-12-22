@@ -180,6 +180,24 @@ export async function openRuntimePage(input, browser, method, where) {
   return { page, session, state };
 }
 
+// The browser a worker uses for its chunk `position`. A plan cut by scenes in perspective gives each chunk a fresh one:
+// a page repeats its captures only when nothing else in perspective ran before it, and the GPU process keeps state from
+// the pages it already closed (docs/index.html#animacao-determinismo). Other plans keep one browser per worker.
+async function browserForChunk(input, job, started, worker, position, chunk, options) {
+  if (position === 0 || !input.plan.cuts) return started.browsers[worker];
+  const old = started.browsers[worker];
+  options.cleanup.forgetBrowser(old);
+  await old.close().catch(() => old.process()?.kill('SIGKILL'));
+  const fresh = await startBrowsers(input, { ...job, privateDir: path.join(job.privateDir, 'chunk-' + chunk.index) }, 1, options);
+  started.browsers[worker] = fresh.browsers[0];
+  // The cleanup of an aborted render may have run while this one was starting.
+  if (options.ctx.aborted) await fresh.browsers[0].close().catch(() => fresh.browsers[0].process()?.kill('SIGKILL'));
+  if (fresh.method !== started.method) {
+    throw new RenderError('render.capture_failed', 'O navegador do chunk ' + chunk.index + ' captura por ' + fresh.method + '; os anteriores, por ' + started.method + '.', { detail: { worker, chunk: chunk.index } });
+  }
+  return fresh.browsers[0];
+}
+
 export function startWatchdog(activity, abortWith) {
   const timer = setInterval(() => {
     const time = Date.now();
@@ -217,8 +235,10 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
   const stopWatchdog = startWatchdog(activity, abortWith);
 
   const runWorker = async worker => {
-    const browser = started.browsers[worker];
-    for (const chunk of chunksForWorker(plan, worker)) {
+    for (const [position, chunk] of chunksForWorker(plan, worker).entries()) {
+      if (ctx.aborted) return;
+      const browser = await browserForChunk(input, job, started, worker, position, chunk, { cleanup, protocol, ctx, forceFallback });
+      activity[worker] = now();
       if (ctx.aborted) return;
       const where = { chunk: chunk.index };
       const { page, session, state } = await openRuntimePage(input, browser, started.method, where);
@@ -351,8 +371,10 @@ async function renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, fo
   const stopWatchdog = startWatchdog(activity, abortWith);
 
   const runWorker = async worker => {
-    const browser = started.browsers[worker];
-    for (const chunk of chunksForWorker(plan, worker)) {
+    for (const [position, chunk] of chunksForWorker(plan, worker).entries()) {
+      if (ctx.aborted) return;
+      const browser = await browserForChunk(input, job, started, worker, position, chunk, { cleanup, protocol, ctx, forceFallback });
+      activity[worker] = now();
       if (ctx.aborted) return;
       const { page, session, state } = await openRuntimePage(input, browser, started.method, { chunk: chunk.index });
       activity[worker] = now();

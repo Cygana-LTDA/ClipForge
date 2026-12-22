@@ -176,7 +176,7 @@ antialiasing muda com o quadro desenhado antes. O que já quebrou:
 | Diferença de ±2 níveis na sombra de texto sobre B-roll em movimento | `text-shadow` translúcido sobre fundo que mexe | Camada própria para a legenda (`willChange: 'transform'`, `TemplateCaptionView`); nada de `text-shadow` borrado sobre B-roll. |
 | Hash instável ao escurecer ou revelar texto | `opacity` de grupo ou cor `rgba` em texto ao lado de outra sombra translúcida | Escureça por cor **opaca** (`shade()` do keyword-pill) em vez de alfa; anime posição/escala, não opacidade de texto. |
 | SVG transformado rasteriza diferente | `transform` em SVG | Calcule a geometria já transformada (trigonometria) e desenhe os pontos. |
-| Perspectiva (`matrix3d`, `perspective`) varia na GPU de um render para outro | mais de uma cena em perspectiva no mesmo trecho do plano | Projete em isométrico (transformação afim) ou calcule os pontos e desenhe sem `transform`. Por software a perspectiva repete. Medidas: `docs/index.html#animacao-determinismo`. |
+| Perspectiva (`matrix3d`, `perspective`) varia na GPU de um render para outro | mais de uma cena em perspectiva no mesmo trecho do plano | Declare `constraints.perspective: true`: cada cena que usa o elemento ganha uma página própria no render. Sem declarar, projete em isométrico (transformação afim) ou calcule os pontos e desenhe sem `transform`; `tests/perspective.test.ts` acusa quem não declara. Por software a perspectiva repete. Medidas: `docs/index.html#animacao-determinismo`. |
 | Progresso de traço dependente do quadro anterior | `stroke-dashoffset`/transição CSS | Trunque a polilinha por comprimento, função pura do quadro (`diagram/draw.ts`). |
 
 Se o golden acusar `FALHA determinismo` no seu template, o culpado quase sempre

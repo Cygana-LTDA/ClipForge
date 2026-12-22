@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.26.0 (2026-12-22, render de cenas em perspectiva).** Peça com mais de uma cena que declara `constraints.perspective` é cortada em um trecho por cena, cada um num navegador novo, para o render duplo repetir na GPU (`plan.cuts`, `references/renderer-cli.md`). Sem o campo, plano e entrada do renderer não mudam.
+
 - **0.25.0 (2026-12-22, legenda por sentido).** `text.caption` v3: os blocos fecham um sentido em vez de encher por contagem, em pt-BR e inglês, sem terminar em artigo, preposição ou conjunção quando há outro corte (`references/captions.md`). Props e desenho da v2; v1 e v2 não mudaram. O aviso de legenda coberta por transição passa a usar os blocos que cada modo desenha de verdade.
 
 - **0.24.0 (2026-12-22, traço inclinado e camadas em círculo).** O lint mede a espessura de borda e de traço SVG de um elemento inclinado pelos cantos reais dele (`references/lint.md`): um traço que passava pode ser acusado, e o contrário. A validação recusa camadas que se hospedam em círculo enquanto estão na tela juntas (`props.layer_ref.cycle`); antes só o render falhava.

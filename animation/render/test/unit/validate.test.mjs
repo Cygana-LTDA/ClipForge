@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { expectedPlan } from '../../lib/plan.mjs';
 import { validateRenderInput } from '../../lib/validate.mjs';
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'render-input');
@@ -231,6 +232,20 @@ test('plano com chunks a menos ou workers demais', () => {
   const workers = load('delivery');
   workers.plan.workers = 2;
   assertIssue(workers, '$.plan.workers', 'número de chunks');
+});
+
+test('plano cortado por cena em perspectiva: só em início de cena e só nos perfis de vídeo', () => {
+  const input = load('draft');
+  input.plan = expectedPlan(3000, { cuts: [1500] });
+  assert.deepEqual(issuesOf(input), []);
+  input.plan = expectedPlan(3000, { cuts: [1400] });
+  assertIssue(input, '$.plan.cuts[0]', 'inicial de uma cena');
+  const overlay = load('overlay');
+  overlay.plan = expectedPlan(120, { startFrame: 30, cuts: [60] });
+  assertIssue(overlay, '$.plan.cuts[0]', 'inicial de uma cena');
+  const frame = load('frame');
+  frame.plan.cuts = [];
+  assertIssue(frame, '$.plan.cuts', 'não existe no perfil');
 });
 
 test('plano válido com outro tamanho de chunk', () => {

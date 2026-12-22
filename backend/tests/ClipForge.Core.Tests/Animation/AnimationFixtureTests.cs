@@ -121,6 +121,57 @@ public sealed class AnimationFixtureTests
         Assert.Equal(CaptureFrom(root.GetProperty("capture")), AnimationRenderCapture.ForProfile(root.GetProperty("profile").GetString()!));
     }
 
+    /// <summary>Plans cut by scenes in perspective, shared with animation/render/test/unit/plan.test.mjs.</summary>
+    [Fact]
+    public void Render_plan_matches_the_shared_cases()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("render-plan", "cases.json")));
+        foreach (var item in fixture.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            var start = item.GetProperty("startFrame").GetInt32();
+            var end = item.GetProperty("endFrame").GetInt32();
+            var cuts = AnimationRenderPlan.PerspectiveCuts(item.GetProperty("scenes").EnumerateArray().Select(scene => (
+                scene.GetProperty("startFrame").GetInt32(), scene.GetProperty("endFrame").GetInt32(), scene.GetProperty("perspective").GetBoolean())), start, end);
+            var plan = start == 0 ? AnimationRenderPlan.ForVideo(end, cuts) : AnimationRenderPlan.ForRange(start, end, cuts);
+            Assert.True(new PlanComparer().Equals(PlanFrom(item.GetProperty("expected")), plan), item.GetProperty("name").GetString());
+        }
+
+        Assert.Throws<ArgumentException>(() => AnimationRenderPlan.ForVideo(300, [100, 100]));
+        Assert.Throws<ArgumentException>(() => AnimationRenderPlan.ForVideo(300, [300]));
+    }
+
+    /// <summary>
+    /// The declaration reaches the input: a scene whose entry has <c>constraints.perspective</c> cuts the plan, and the
+    /// field comes between <c>chunkFrames</c> and <c>chunks</c>. Without it the bytes are the ones of the fixture.
+    /// </summary>
+    [Fact]
+    public void Perspective_declared_in_the_manifest_cuts_the_plan()
+    {
+        using var draft = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("render-input", "draft.json")));
+        var root = draft.RootElement;
+        var first = new AnimationEntryReference("basic.first", 1);
+        var second = new AnimationEntryReference("basic.second", 1);
+        AnimationCompositionScene Scene(int start, AnimationEntryReference entry, bool layer) => new("s" + start, "", "", start, start + 100, 100, new(100, null, null),
+            new(AnimationTransition.Cut), layer ? null : entry, null, layer ? [new("l", entry, 0, 100, 0, [])] : null);
+        AnimationComposition composition = new("", 2, null, "", "", 1080, 1920, 30, 300, "pixel", null, null, [],
+            [Scene(0, first, false), Scene(100, second, true), Scene(200, first, false)]);
+        AnimationCatalogEntry Entry(AnimationEntryReference reference, bool perspective) =>
+            new(reference.Id, 1, "", "", "", new(AnimationDurationRule.Range), new([], false, false, perspective), null!);
+        IReadOnlyList<int> Cuts(bool template, bool element) => AnimationRenderPlan.PerspectiveCuts(composition,
+            new("", 1, null!, 1, [], [Entry(first, template)], [Entry(second, element)], ""), 0, 300);
+        Assert.Empty(Cuts(false, false));
+        Assert.Empty(Cuts(false, true));
+        Assert.Equal([200], Cuts(true, false));
+        Assert.Equal([100, 200], Cuts(true, true));
+
+        var input = RenderInputFrom(root, composition);
+        string Plan(AnimationRenderPlan plan) => JsonDocument.Parse(AnimationCanonicalJson.SerializeToUtf8(input with { Plan = plan })).RootElement.GetProperty("plan").GetRawText();
+        Assert.Equal("""{"workers":3,"chunkFrames":300,"cuts":[100,200],"chunks":[{"index":0,"startFrame":0,"endFrame":100,"worker":0},{"index":1,"startFrame":100,"endFrame":200,"worker":1},{"index":2,"startFrame":200,"endFrame":300,"worker":2}]}""",
+            Plan(AnimationRenderPlan.ForVideo(300, Cuts(true, true))));
+        Assert.Equal("""{"workers":1,"chunkFrames":300,"chunks":[{"index":0,"startFrame":0,"endFrame":300,"worker":0}]}""",
+            Plan(AnimationRenderPlan.ForVideo(300, Cuts(false, false))));
+    }
+
     private static void AssertIssues(JsonElement expectedRoot, IReadOnlyList<AnimationIssue> actual)
     {
         var expected = expectedRoot.GetProperty("issues").EnumerateArray()
@@ -273,7 +324,10 @@ public sealed class AnimationFixtureTests
         return new(plan.GetProperty("workers").GetInt32(), chunkFrames.ValueKind == JsonValueKind.Null ? null : chunkFrames.GetInt32(),
             plan.GetProperty("chunks").EnumerateArray().Select(chunk => new AnimationRenderChunk(
                 chunk.GetProperty("index").GetInt32(), chunk.GetProperty("startFrame").GetInt32(),
-                chunk.GetProperty("endFrame").GetInt32(), chunk.GetProperty("worker").GetInt32())).ToArray());
+                chunk.GetProperty("endFrame").GetInt32(), chunk.GetProperty("worker").GetInt32())).ToArray())
+        {
+            Cuts = plan.TryGetProperty("cuts", out var cuts) ? cuts.EnumerateArray().Select(cut => cut.GetInt32()).ToArray() : null,
+        };
     }
 
     private static string? NullableString(JsonElement element) => element.ValueKind == JsonValueKind.Null ? null : element.GetString();
@@ -283,7 +337,7 @@ public sealed class AnimationFixtureTests
     private sealed class PlanComparer : IEqualityComparer<AnimationRenderPlan>
     {
         public bool Equals(AnimationRenderPlan? x, AnimationRenderPlan? y) =>
-            x is not null && y is not null && x.Workers == y.Workers && x.ChunkFrames == y.ChunkFrames && x.Chunks.SequenceEqual(y.Chunks);
+            x is not null && y is not null && x.Workers == y.Workers && x.ChunkFrames == y.ChunkFrames && (x.Cuts ?? []).SequenceEqual(y.Cuts ?? []) && x.Chunks.SequenceEqual(y.Chunks);
 
         public int GetHashCode(AnimationRenderPlan obj) => obj.Workers;
     }

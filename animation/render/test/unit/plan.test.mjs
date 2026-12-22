@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { chunkFileName, chunksForWorker, expectedPlan, videoPlanIssues } from '../../lib/plan.mjs';
+import { chunkFileName, chunksForWorker, expectedPlan, perspectiveCuts, videoPlanIssues } from '../../lib/plan.mjs';
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'render-input');
 const load = name => JSON.parse(readFileSync(path.join(FIXTURES, name + '.json'), 'utf8'));
@@ -66,4 +66,27 @@ test('plano do overlay desloca os chunks para o trecho', () => {
   assert.deepEqual(plan.chunks.map(chunk => [chunk.startFrame, chunk.endFrame, chunk.worker]), [[100, 400, 0], [400, 700, 1], [700, 1000, 2]]);
   assert.deepEqual(videoPlanIssues(plan, 1000, '$.plan', 100), []);
   assert.ok(videoPlanIssues(expectedPlan(1000), 1000, '$.plan', 100).length > 0);
+});
+
+// Shared with ClipForge.Core (AnimationFixtureTests): the plan the API writes is the one the renderer expects.
+test('cenas em perspectiva: uma página por cena a partir da segunda (fixtures/render-plan)', () => {
+  const { cases } = JSON.parse(readFileSync(path.join(FIXTURES, '..', 'render-plan', 'cases.json'), 'utf8'));
+  for (const { name, startFrame, endFrame, scenes, expected } of cases) {
+    const cuts = perspectiveCuts(scenes, endFrame, startFrame);
+    const plan = expectedPlan(endFrame, { startFrame, cuts });
+    assert.deepEqual(plan, expected, name);
+    assert.equal('cuts' in plan, cuts.length > 0, name);
+    assert.deepEqual(videoPlanIssues(plan, endFrame, '$.plan', startFrame, scenes.map(scene => scene.startFrame)), [], name);
+  }
+});
+
+test('cortes incoerentes apontam o campo', () => {
+  const issues = (cuts, starts) => videoPlanIssues({ ...expectedPlan(900), cuts }, 900, '$.plan', 0, starts).map(issue => issue.path);
+  assert.deepEqual(issues([]), ['$.plan.cuts']);
+  assert.deepEqual(issues([0]), ['$.plan.cuts[0]']);
+  assert.deepEqual(issues([300, 300]), ['$.plan.cuts[1]']);
+  assert.deepEqual(issues([900]), ['$.plan.cuts[0]']);
+  assert.deepEqual(issues([100], [0, 90]), ['$.plan.cuts[0]']);
+  // Declared cuts the chunks do not follow.
+  assert.deepEqual(issues([100], [0, 100]), ['$.plan.chunks']);
 });

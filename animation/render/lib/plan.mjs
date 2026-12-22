@@ -10,6 +10,13 @@
 // function of the plan alone, which is what lets two renders of the same
 // revision produce byte-identical captures. A dynamic work queue would break
 // that guarantee.
+//
+// `cuts` (optional, absent when empty) are the frames where a new page must
+// start: each scene in perspective after the first one of the piece. On the GPU
+// a page that draws a second perspective scene does not repeat its captures.
+// The chunks then follow the geometry above inside each part between cuts, with
+// index and worker counted over the whole plan. Twin of AnimationRenderPlan in
+// ClipForge.Core; fixtures/render-plan/cases.json runs on both.
 
 export const DEFAULT_CHUNK_FRAMES = 300;
 export const DEFAULT_MAX_WORKERS = 5;
@@ -20,28 +27,44 @@ export const DEFAULT_MAX_WORKERS = 5;
 export const MAX_WORKERS = 16;
 export const MAX_CHUNK_FRAMES = 5400;
 
-// `endFrame` is the exclusive end (durationFrames for a whole document).
-export function expectedPlan(endFrame, { chunkFrames = DEFAULT_CHUNK_FRAMES, maxWorkers = DEFAULT_MAX_WORKERS, startFrame = 0 } = {}) {
-  const count = Math.ceil((endFrame - startFrame) / chunkFrames);
-  const workers = Math.min(maxWorkers, count);
-  const chunks = [];
-  for (let index = 0; index < count; index++) {
-    chunks.push({
-      index,
-      startFrame: startFrame + index * chunkFrames,
-      endFrame: Math.min(startFrame + (index + 1) * chunkFrames, endFrame),
-      worker: index % workers,
-    });
-  }
-  return { workers, chunkFrames, chunks };
+// Cuts of the scenes a plan of [startFrame, endFrame) draws. `scenes` have
+// { startFrame, endFrame, perspective }, in document order.
+export function perspectiveCuts(scenes, endFrame, startFrame = 0) {
+  const drawn = scenes.filter(scene => scene.perspective && scene.startFrame < endFrame && scene.endFrame > startFrame);
+  return drawn.slice(1).map(scene => scene.startFrame);
 }
 
-// Issues for a video plan ({workers, chunkFrames, chunks}); [] when valid.
+// `endFrame` is the exclusive end (durationFrames for a whole document).
+export function expectedPlan(endFrame, { chunkFrames = DEFAULT_CHUNK_FRAMES, maxWorkers = DEFAULT_MAX_WORKERS, startFrame = 0, cuts = [] } = {}) {
+  const ranges = [];
+  const bounds = [startFrame, ...cuts, endFrame];
+  for (let part = 0; part + 1 < bounds.length; part++) {
+    for (let start = bounds[part]; start < bounds[part + 1]; start += chunkFrames) ranges.push([start, Math.min(start + chunkFrames, bounds[part + 1])]);
+  }
+  const workers = Math.min(maxWorkers, ranges.length);
+  const chunks = ranges.map(([start, end], index) => ({ index, startFrame: start, endFrame: end, worker: index % workers }));
+  return { workers, chunkFrames, ...(cuts.length > 0 ? { cuts } : {}), chunks };
+}
+
+// `cuts` out of order, outside the range or away from a scene start.
+function cutIssues(cuts, startFrame, endFrame, sceneStarts, at) {
+  if (!Array.isArray(cuts) || cuts.length === 0) return [{ path: at, message: 'precisa ser lista não vazia; sem corte, omita o campo' }];
+  const issues = [];
+  cuts.forEach((cut, position) => {
+    const after = position === 0 ? startFrame : cuts[position - 1];
+    if (!Number.isInteger(cut) || !(cut > after) || cut >= endFrame) issues.push({ path: at + '[' + position + ']', message: 'precisa ser inteiro maior que ' + after + ' e menor que ' + endFrame + ', em ordem crescente' });
+    else if (sceneStarts && !sceneStarts.includes(cut)) issues.push({ path: at + '[' + position + ']', message: 'precisa ser o quadro inicial de uma cena; recebido ' + cut });
+  });
+  return issues;
+}
+
+// Issues for a video plan ({workers, chunkFrames, cuts?, chunks}); [] when valid.
 // `at` is the JSON path prefix used in messages.
 // `startFrame` shifts the expected chunks for the overlay range (0 otherwise).
-export function videoPlanIssues(plan, durationFrames, at = '$.plan', startFrame = 0) {
+// `sceneStarts` are the frames a cut may use.
+export function videoPlanIssues(plan, durationFrames, at = '$.plan', startFrame = 0, sceneStarts = null) {
   const issues = [];
-  const { workers, chunkFrames, chunks } = plan;
+  const { workers, chunkFrames, chunks, cuts = [] } = plan;
   if (!Number.isInteger(chunkFrames) || chunkFrames < 1 || chunkFrames > MAX_CHUNK_FRAMES) {
     issues.push({ path: at + '.chunkFrames', message: 'precisa ser inteiro de 1 a ' + MAX_CHUNK_FRAMES + ' (a API usa ' + DEFAULT_CHUNK_FRAMES + ')' });
     return issues;
@@ -54,9 +77,13 @@ export function videoPlanIssues(plan, durationFrames, at = '$.plan', startFrame 
     issues.push({ path: at + '.workers', message: 'precisa ser inteiro de 1 a min(' + MAX_WORKERS + ', número de chunks = ' + chunks.length + ')' });
     return issues;
   }
-  const expected = expectedPlan(durationFrames, { chunkFrames, maxWorkers: workers, startFrame });
+  if ('cuts' in plan) {
+    issues.push(...cutIssues(cuts, startFrame, durationFrames, sceneStarts, at + '.cuts'));
+    if (issues.length > 0) return issues;
+  }
+  const expected = expectedPlan(durationFrames, { chunkFrames, maxWorkers: workers, startFrame, cuts });
   if (chunks.length !== expected.chunks.length) {
-    issues.push({ path: at + '.chunks', message: 'esperados ' + expected.chunks.length + ' chunks de ' + chunkFrames + ' quadros para durationFrames ' + durationFrames + '; recebidos ' + chunks.length });
+    issues.push({ path: at + '.chunks', message: 'esperados ' + expected.chunks.length + ' chunks de ' + chunkFrames + ' quadros até o quadro ' + durationFrames + '; recebidos ' + chunks.length });
     return issues;
   }
   chunks.forEach((chunk, position) => {

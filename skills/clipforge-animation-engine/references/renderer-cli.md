@@ -80,7 +80,7 @@ ausência. Caminhos absolutos com letra de unidade.
 | `allowedRoots[]` | Únicas pastas que a página pode ler. Nunca a raiz de uma unidade, nem uma pasta que contenha `workDir` ou esteja dentro dele. |
 | `workDir` | Pasta existente e **vazia**. Tudo o que o renderer grava fica nela; `workDir/chunks` e `workDir/.renderer` são reservadas. |
 | `capture` | Valores fixos por perfil: JPEG 92 com `deviceScaleFactor` 0.6666667 (draft) ou 1 (delivery); PNG sem qualidade no `frame`. `method` sempre `beginFrame`. |
-| `plan` | Chunk `k` = `[chunkFrames·k, min(chunkFrames·(k+1), durationFrames))`, worker `k mod workers`. A API usa 300 quadros e `min(5, chunks)` workers. No `frame`: `{ workers: 1, chunkFrames: null, chunks: [] }`. |
+| `plan` | Chunk `k` = `[chunkFrames·k, min(chunkFrames·(k+1), durationFrames))`, worker `k mod workers`. A API usa 300 quadros e `min(5, chunks)` workers. Com mais de uma cena em perspectiva há também `cuts[]`, os inícios de cena em que outro chunk começa (a conta recomeça ali e cada chunk abre um navegador novo); não escreva o campo vazio. No `frame`: `{ workers: 1, chunkFrames: null, chunks: [] }`. |
 | `frames[]` | Só no `frame` (1 a 32 quadros crescentes) e no `lint` (as amostras de layout que a API calculou, até `durationFrames`). |
 | `overlay` | Só na v3 e só no `overlay`: `{ startFrame, endFrame }`, trecho não vazio dentro de `durationFrames`; o plano é o de 300 quadros deslocado para o trecho. |
 | `encoder.preference` | `["h264_amf", "libx264"]` ou `["libx264"]`; `null` no `frame` e no `overlay`. |

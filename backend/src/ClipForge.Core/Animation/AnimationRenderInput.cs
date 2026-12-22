@@ -132,22 +132,21 @@ public sealed record AnimationRenderPlan(int Workers, int? ChunkFrames, IReadOnl
     public const int MaxWorkers = 5;
 
     /// <summary>
-    /// Chunks <c>[300k, min(300(k+1), durationFrames))</c>, <c>workers = min(5, chunks)</c> and
-    /// chunk <c>k</c> on worker <c>k mod workers</c>.
+    /// Frames where a new page must start: each scene in perspective after the first one of the piece
+    /// (<see cref="PerspectiveCuts(AnimationComposition, AnimationManifest, int, int)"/>). Null when there is none, and then
+    /// the input does not carry the field.
     /// </summary>
-    public static AnimationRenderPlan ForVideo(int durationFrames)
+    public IReadOnlyList<int>? Cuts { get; init; }
+
+    /// <summary>
+    /// Chunks <c>[300k, min(300(k+1), durationFrames))</c>, <c>workers = min(5, chunks)</c> and
+    /// chunk <c>k</c> on worker <c>k mod workers</c>. With <paramref name="cuts"/>, the same geometry inside each part
+    /// between cuts, with <c>k</c> counted over the whole plan.
+    /// </summary>
+    public static AnimationRenderPlan ForVideo(int durationFrames, IReadOnlyList<int>? cuts = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(durationFrames, 1);
-        var count = (durationFrames + DefaultChunkFrames - 1) / DefaultChunkFrames;
-        var workers = Math.Min(MaxWorkers, count);
-        var chunks = Enumerable.Range(0, count)
-            .Select(index => new AnimationRenderChunk(
-                index,
-                index * DefaultChunkFrames,
-                Math.Min((index + 1) * DefaultChunkFrames, durationFrames),
-                index % workers))
-            .ToArray();
-        return new(workers, DefaultChunkFrames, chunks);
+        return ForRange(0, durationFrames, cuts);
     }
 
     /// <summary>
@@ -155,20 +154,47 @@ public sealed record AnimationRenderPlan(int Workers, int? ChunkFrames, IReadOnl
     /// <c>workers = min(5, chunks)</c> and chunk <c>k</c> on worker <c>k mod workers</c>. Every chunk starts on a fresh
     /// page, so the frames of a range are a function of the range and not of the rest of the document.
     /// </summary>
-    public static AnimationRenderPlan ForRange(int startFrame, int endFrame)
+    public static AnimationRenderPlan ForRange(int startFrame, int endFrame, IReadOnlyList<int>? cuts = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(startFrame);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(endFrame, startFrame);
-        var count = (endFrame - startFrame + DefaultChunkFrames - 1) / DefaultChunkFrames;
-        var workers = Math.Min(MaxWorkers, count);
-        var chunks = Enumerable.Range(0, count)
-            .Select(index => new AnimationRenderChunk(
-                index,
-                startFrame + index * DefaultChunkFrames,
-                Math.Min(startFrame + (index + 1) * DefaultChunkFrames, endFrame),
-                index % workers))
-            .ToArray();
-        return new(workers, DefaultChunkFrames, chunks);
+        int[] bounds = [startFrame, .. cuts ?? [], endFrame];
+        var ranges = new List<(int Start, int End)>();
+        for (var part = 0; part + 1 < bounds.Length; part++)
+        {
+            if (bounds[part + 1] <= bounds[part])
+                throw new ArgumentException("Os cortes precisam ser crescentes e ficar dentro do trecho.", nameof(cuts));
+            for (var start = bounds[part]; start < bounds[part + 1]; start += DefaultChunkFrames)
+                ranges.Add((start, Math.Min(start + DefaultChunkFrames, bounds[part + 1])));
+        }
+
+        var workers = Math.Min(MaxWorkers, ranges.Count);
+        return new(workers, DefaultChunkFrames,
+            ranges.Select((range, index) => new AnimationRenderChunk(index, range.Start, range.End, index % workers)).ToArray())
+        {
+            Cuts = cuts is { Count: > 0 } ? cuts : null,
+        };
+    }
+
+    /// <summary>
+    /// The cuts of [<paramref name="startFrame"/>, <paramref name="endFrame"/>): on the GPU a page that draws a second
+    /// scene in perspective does not repeat its captures (docs/index.html#animacao-determinismo), so each one after the
+    /// first opens a page. Twin of <c>perspectiveCuts</c> in animation/render/lib/plan.mjs, tested by
+    /// animation/fixtures/render-plan/cases.json.
+    /// </summary>
+    public static IReadOnlyList<int> PerspectiveCuts(IEnumerable<(int StartFrame, int EndFrame, bool Perspective)> scenes,
+        int startFrame, int endFrame) =>
+        scenes.Where(scene => scene.Perspective && scene.StartFrame < endFrame && scene.EndFrame > startFrame)
+            .Skip(1).Select(scene => scene.StartFrame).ToArray();
+
+    /// <summary>A scene is in perspective when its template or one of its layers declares <c>constraints.perspective</c>.</summary>
+    public static IReadOnlyList<int> PerspectiveCuts(AnimationComposition composition, AnimationManifest manifest, int startFrame, int endFrame)
+    {
+        static bool Declares(IReadOnlyList<AnimationCatalogEntry> entries, AnimationEntryReference reference) =>
+            entries.Any(entry => entry.Id == reference.Id && entry.Version == reference.Version && entry.Constraints.Perspective);
+        return PerspectiveCuts(composition.Scenes.Select(scene => (scene.StartFrame, scene.EndFrame,
+            (scene.Template is { } template && Declares(manifest.Templates, template)) ||
+            (scene.Layers ?? []).Any(layer => Declares(manifest.Elements, layer.Element)))), startFrame, endFrame);
     }
 
     /// <summary>The <c>frame</c> profile: one worker, no chunk size and no chunks.</summary>

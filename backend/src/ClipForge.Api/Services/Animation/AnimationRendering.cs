@@ -549,8 +549,10 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             work,
             AnimationRenderCapture.ForProfile(profile),
             isFrame ? AnimationRenderPlan.ForFrames()
-                : overlay is not null ? AnimationRenderPlan.ForRange(overlay.StartFrame, overlay.EndFrame)
-                : AnimationRenderPlan.ForVideo(composition.DurationFrames),
+                : overlay is not null ? AnimationRenderPlan.ForRange(overlay.StartFrame, overlay.EndFrame,
+                    AnimationRenderPlan.PerspectiveCuts(composition, revision.Context.Manifest.Manifest, overlay.StartFrame, overlay.EndFrame))
+                : AnimationRenderPlan.ForVideo(composition.DurationFrames,
+                    AnimationRenderPlan.PerspectiveCuts(composition, revision.Context.Manifest.Manifest, 0, composition.DurationFrames)),
             isFrame ? frames : null,
             // The overlay packs the PNG captures without re-encoding: no H.264 encoder.
             isFrame || overlay is not null ? null : new AnimationRenderEncoder(environment.EncoderPreference),

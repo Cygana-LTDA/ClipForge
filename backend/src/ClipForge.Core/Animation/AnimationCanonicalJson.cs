@@ -461,6 +461,18 @@ public static class AnimationCanonicalJson
             w.Null();
         }
 
+        // Only a plan cut by scenes in perspective has the field: the other inputs keep their bytes.
+        if (input.Plan.Cuts is { } cuts)
+        {
+            w.Name("cuts").BeginArray();
+            foreach (var cut in cuts)
+            {
+                w.Int(cut);
+            }
+
+            w.EndArray();
+        }
+
         w.Name("chunks").BeginArray();
         foreach (var chunk in input.Plan.Chunks)
         {

@@ -32,6 +32,8 @@ export interface PreparedExample {
   scratch: string;
   workDir: string;
   gpuMode: 'gpu' | 'software';
+  /** The scenes as the chunk plan reads them (`perspectiveCuts` in render/lib/plan.mjs). */
+  perspectiveScenes: { startFrame: number; endFrame: number; perspective: boolean }[];
   /** Fields every profile shares; the caller adds profile, capture, plan, encoder, audio and output. */
   base: Record<string, unknown>;
 }
@@ -95,8 +97,16 @@ export function prepareExample(documentPath: string, options: { software: boolea
     assets.push({ assetId: asset.assetId, kind: asset.kind, path, sha256: sha256(readFileSync(path)) });
   }
 
+  const inPerspective = new Set([...manifest.templates, ...manifest.elements].filter((entry) => entry.constraints.perspective).map((entry) => `${entry.id}@${entry.version}`));
+  const perspectiveScenes = composition.scenes.map((scene) => ({
+    startFrame: scene.startFrame,
+    endFrame: scene.endFrame,
+    perspective: ('layers' in scene && scene.layers ? scene.layers.map((layer) => layer.element) : [scene.template!]).some((entry) => inPerspective.has(`${entry.id}@${entry.version}`)),
+  }));
+
   return {
     composition,
+    perspectiveScenes,
     scratch,
     workDir,
     gpuMode: gpu.mode,
