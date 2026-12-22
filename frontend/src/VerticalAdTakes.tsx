@@ -50,7 +50,7 @@ export default function VerticalAdTakes({ ad }: { ad: VerticalAdDetail }) {
           <th scope="row">{source.id}</th>
           <td><code className="va-path">{source.file}</code></td>
           <td>{source.verified === false
-            ? <span className="va-flag" data-on="false" title={source.unverifiedReason ?? undefined}>Não verificado{source.unverifiedReason ? `: ${source.unverifiedReason}` : ''}</span>
+            ? <span className="va-flag" data-on="warn" title={source.unverifiedReason ?? undefined}>Não verificado{source.unverifiedReason ? `: ${source.unverifiedReason}` : ''}</span>
             : <span className="va-flag" data-on={source.exists}>{source.exists ? 'Encontrado' : 'Arquivo ausente'}</span>}</td>
           <td>{ad.takes.filter(take => sourceOf(take)?.id === source.id).map(take => take.id).join(', ') || '—'}</td>
         </tr>)}</tbody>
@@ -64,7 +64,7 @@ export default function VerticalAdTakes({ ad }: { ad: VerticalAdDetail }) {
           const source = sourceOf(take)
           return <tr key={take.id}>
             <th scope="row">{take.id}</th>
-            <td>{source ? <>{source.id}{!source.exists && <span className="va-flag va-block" data-on="false">{source.verified === false ? 'não verificado' : 'ausente'}</span>}</> : take.source ?? '—'}</td>
+            <td>{source ? <>{source.id}{!source.exists && <span className="va-flag va-block" data-on={source.verified === false ? 'warn' : 'false'}>{source.verified === false ? 'não verificado' : 'ausente'}</span>}</> : take.source ?? '—'}</td>
             <td className="va-num">{seconds(take.start)}</td><td className="va-num">{seconds(take.end)}</td>
             <td className="va-num">{seconds(take.end - take.start)}</td>
             <td className="va-num">{take.out != null && take.outEnd != null ? `${seconds(take.out)} → ${seconds(take.outEnd)}` : '—'}</td>

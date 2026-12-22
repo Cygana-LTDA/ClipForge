@@ -1,4 +1,5 @@
 import { ProductionApiError } from './productionApi'
+import { withStripAddresses } from './verticalAdSpeakers'
 
 // Vertical ads are rendered by the `clipforge-vertical-ad` Skill. The app only reads the Skill
 // workspaces through the local API, records listening decisions and queues "apply music" jobs.
@@ -188,7 +189,7 @@ export function readVerticalAd(slug: string, signal?: AbortSignal) { return requ
 
 /** Returns `null` when the workspace has no `speakers.json` (404). */
 export async function readSpeakerMap(slug: string, signal?: AbortSignal) {
-  try { return await request<SpeakerMap>(`${workspace(slug)}/speakers`, { signal }) }
+  try { return withStripAddresses(await request<SpeakerMap>(`${workspace(slug)}/speakers`, { signal }), api) }
   catch (error) { if (isNotFound(error)) return null; throw error }
 }
 
