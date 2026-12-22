@@ -59,12 +59,16 @@ public sealed class EditingSequenceTests : IAsyncLifetime
             db.TranscriptRevisions.Add(new() { Id = transcriptId, ProjectId = projectId, IsCurrent = true, IsWordAnalysisCompatible = true,
                 SourceFingerprint = sourceHash, ContentHash = transcriptHash, JsonPath = transcriptPath, DurationSeconds = 1.2, WordCount = 3 });
             db.Clips.Add(new() { Id = clipId, ProjectId = projectId, Title = "Histórico", StartSeconds = .11, EndSeconds = .81, SubtitlesEnabled = true });
-            db.EditRevisions.Add(new() { Id = originalEditId, ClipId = clipId, RevisionNumber = 1, DocumentJson = editJson });
             var runId = Guid.NewGuid();
             db.AnalysisRuns.Add(new() { Id = runId, ProjectId = projectId, TranscriptRevisionId = transcriptId });
             db.ClipCandidates.Add(new() { Id = candidateId, AnalysisRunId = runId, TranscriptRevisionId = transcriptId,
                 PromotedClipId = clipId, StartWordIndex = 0, EndWordIndex = 0 });
             await db.SaveChangesAsync();
+            // Written as SQL: today's model has columns (Client) that this old schema does not.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO EditRevisions (Id, ClipId, RevisionNumber, DocumentSchemaVersion, DocumentJson, CreatedAt)
+                VALUES ({originalEditId}, {clipId}, 1, 1, {editJson}, {DateTimeOffset.UtcNow})
+                """);
             await db.Clips.ExecuteUpdateAsync(change => change.SetProperty(c => c.CurrentEditRevisionId, originalEditId));
             await db.GetService<IMigrator>().MigrateAsync("20261205200707_AddEditingSequences");
         }
