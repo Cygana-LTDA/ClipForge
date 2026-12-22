@@ -24,7 +24,7 @@ BLENDER_VERSION = "5.2.6"
 # 0.3.0: procedural props (equipment modelled by code, PROCEDURAL_PROPS) and their LEDs.
 # 0.4.0: the shadow-only person plane stays out of the Workbench (it drew as a grey panel),
 # and the parts of a glTF (`nodes`, `exclude`) are found by the node's exact name; the moving rigs
-# (push-in, orbit) and the live screen (`props[].screen`).
+# (push-in, orbit), the live screen (`props[].screen`) and the parametric props (balcao, bancada, caixa).
 BUILDER_VERSION = "0.4.0"
 
 # ---------------------------------------------------------------- frame
@@ -73,7 +73,9 @@ SURFACES = ("floor", "walls", "ceiling")
 # - leds: the prop has LEDs, so an event may target its id (off / on / flicker, which also act on
 #   the LEDs of the units mounted in it);
 # - screen: the prop has a screen that may show a video (`props[].screen`, validate/screen.py): the
-#   visible [width, height] and the centre of its face in the prop's own document axes, facing +z.
+#   visible [width, height] and the centre of its face in the prop's own document axes, facing +z;
+# - dims: the prop takes its size from the document (`props[].dims`, inside this range) and its main
+#   material from the catalog (`props[].surface`). The geometry is drawn at that size, never stretched.
 PROCEDURAL_PROPS = {
     "rack-19": {"size": [0.6, 0.8, 2.0], "triangles": 1_900, "mount": "floor", "slots": 42, "leds": True,
                 "label": "rack 19\" de 42U, porta perfurada fechada"},
@@ -104,6 +106,14 @@ PROCEDURAL_PROPS = {
                          "label": "carrinho com monitor (terminal fictício) e teclado"},
     "caixa-aberta": {"size": [0.45, 0.35, 0.3], "triangles": 950, "mount": "floor", "leds": False,
                      "label": "caixa de papelão aberta"},
+    # Parametric: `size` is the default of the prop's `dims`, `triangles` holds at any size of the range
+    # (validate/parametric.py).
+    "balcao": {"size": [2.0, 0.6, 0.97], "dims": {"min": [0.6, 0.35, 0.7], "max": [4.0, 1.2, 1.3]}, "triangles": 440,
+               "mount": "floor", "leds": False, "label": "balcão de atendimento fechado, com rodapé"},
+    "bancada": {"size": [1.5, 0.7, 0.9], "dims": {"min": [0.6, 0.4, 0.5], "max": [3.5, 1.2, 1.2]}, "triangles": 720,
+                "mount": "floor", "leds": False, "label": "bancada de trabalho com pés de aço e prateleira"},
+    "caixa": {"size": [0.4, 0.3, 0.3], "dims": {"min": [0.08, 0.08, 0.04], "max": [1.5, 1.5, 1.5]}, "triangles": 60,
+              "mount": "floor", "leds": False, "label": "caixa de papelão fechada, ou bloco do material de `surface`"},
 }
 PROCEDURAL_MOUNTS = ("floor", "rack", "rack-cabling")
 

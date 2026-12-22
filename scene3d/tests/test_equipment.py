@@ -19,6 +19,8 @@ FULL_RACK = {"doorOpen": True,
 
 
 def _context(kind):
+    if "dims" in R.PROCEDURAL_PROPS[kind]:        # parametric: the budget holds at the largest size
+        return {"dims": R.PROCEDURAL_PROPS[kind]["dims"]["max"]}
     return FULL_RACK if kind == "cabos-rack" else {}
 
 

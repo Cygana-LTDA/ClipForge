@@ -3,7 +3,8 @@ the LED bank of the room.
 
 The geometry comes whole from builder/equipment.py (pure Python, counted by the tests); this module
 adds nothing to it, so the triangles Blender measures are the ones the registry budget promised.
-Every material is shader nodes (no image, no texture memory). The worn look of section 9 ("cara
+Every material is shader nodes (no image, no texture memory), except the catalog material of a
+parametric prop's `surface`. The worn look of section 9 ("cara
 de maquete") is in the shaders: dust settles on the upward faces of paint and plastic, a little
 roughness noise breaks the flat CG sheen, and the floor dust of materials.add_wear stays the
 kit's.
@@ -169,6 +170,25 @@ def _screen(name: str, rows: int, cols: int, strength: float, color, accent):
     return mat
 
 
+def _laminate(name: str, color, seed: int, roughness: float):
+    """Wood-pattern laminate: long grain along the UV u (metres), broken by a slower figure."""
+    mat, nt, bsdf = M._new(name)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+
+    def grain(su, sv, scale, detail, w):
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (su, sv, 1.0)
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+        return M._noise(nt, mp.outputs["Vector"], scale, detail, w)
+    fine = M._map_range(nt, grain(1.5, 60.0, 2.2, 6.0, seed * 0.29 + 71.0), 0.3, 0.7, 0.72, 1.18)
+    figure = M._map_range(nt, grain(0.6, 7.0, 1.6, 4.0, seed * 0.29 + 83.0), 0.3, 0.7, 0.82, 1.12)
+    shade = M._math(nt, "MULTIPLY", fine, figure)
+    nt.links.new(M._mix(nt, "MULTIPLY", 1.0, tuple(color), M._vec_from_value(nt, shade)), bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = roughness
+    _dust(mat, seed, 0.12)
+    return mat
+
+
 SPECS = {
     # key: (builder, args) - colours linear RGB
     "rack-paint": ("painted", (0.016, 0.017, 0.019), 0.55),
@@ -194,6 +214,13 @@ SPECS = {
     "caster": ("plain", (0.02, 0.02, 0.02), 0.6),
     "led-off": ("plain", (0.05, 0.06, 0.05), 0.3),
     "cardboard": ("cardboard",),
+    # parametric furniture; the surface-* keys only without a `surface` in the document
+    "surface-top": ("laminate", (0.3, 0.19, 0.105), 0.42),
+    "surface-panel": ("laminate", (0.3, 0.19, 0.105), 0.48),
+    "surface-block": ("painted", (0.5, 0.5, 0.48), 0.5),
+    "counter-body": ("painted", (0.05, 0.05, 0.053), 0.55),
+    "counter-kick": ("painted", (0.02, 0.02, 0.021), 0.5),
+    "bench-steel": ("painted", (0.09, 0.1, 0.11), 0.42),
     "perforated": ("perforated", (0.018, 0.019, 0.021)),
     "vent": ("vent", (0.03, 0.032, 0.035)),
     "rail": ("metal", (0.55, 0.56, 0.56), 0.35),
@@ -235,6 +262,8 @@ class Materials:
             mat = M.plain(name, spec[1], spec[2])
         elif kind == "paper":
             mat = M.speckled(name, spec[1], self.seed, spec[2], 120.0, 0.06)
+        elif kind == "laminate":
+            mat = _laminate(name, spec[1], self.seed, spec[2])
         elif kind == "metal":
             mat = M.metal(name, spec[1], spec[2], self.seed)
         elif kind == "cable":
@@ -316,10 +345,22 @@ class LedGroup:
         self.bank.apply()
 
 
+def surface_material(name: str, catalog_mat, seed: int):
+    """A parametric prop's copy of a catalog material: the UVs already come in repeats of the texture
+    (build()), so the material's own mapping stays at 1, and dust settles on the top."""
+    from .kits import _set_mapping_scale
+    mat = catalog_mat.copy()
+    mat.name = name
+    _set_mapping_scale(mat, 1.0)
+    _dust(mat, seed, 0.15)
+    return mat
+
+
 def build(ctx, name: str, mesh: "E.Mesh", mats: Materials, bank: LedBank, chain: tuple, own: dict | None = None):
     """A Blender object with `mesh` (equipment local axes), its materials and LED attribute. `own`
-    ({key: material}) takes the place of the shared material of that key on this prop only: the
-    video of a live screen (builder/screen.py)."""
+    ({key: (material, tile or None)}) takes the place of the shared material of that key on this prop
+    only: the video of a live screen (builder/screen.py) and the catalog material of `surface`, whose
+    `tile` (metres per repeat) turns the UVs, in metres, into repeats of the texture."""
     own = own or {}
     me = bpy.data.meshes.new(name)
     me.from_pydata(mesh.verts, [], mesh.faces)
@@ -328,12 +369,13 @@ def build(ctx, name: str, mesh: "E.Mesh", mats: Materials, bank: LedBank, chain:
         if k.startswith("led:"):
             me.materials.append(bank.material(k[4:], chain))
         else:
-            me.materials.append(own.get(k) or mats.get(k))
+            me.materials.append(own[k][0] if k in own else mats.get(k))
     index = {k: i for i, k in enumerate(keys)}
     me.polygons.foreach_set("material_index", [index[k] for k in mesh.mats])
     me.polygons.foreach_set("use_smooth", mesh.smooth)
     uv = me.uv_layers.new(name="UVMap")
-    flat = [c for face_uv in mesh.uvs for p in face_uv for c in p]
+    tiles = {k: tile for k, (_, tile) in own.items() if tile}
+    flat = [c / tiles.get(mat, 1.0) for face_uv, mat in zip(mesh.uvs, mesh.mats) for p in face_uv for c in p]
     uv.data.foreach_set("uv", flat)
     if mesh.led_colors:
         attr = me.color_attributes.new("led_color", "FLOAT_COLOR", "FACE")

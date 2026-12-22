@@ -63,6 +63,9 @@ quando o `attach` ou o `layer` muda.
 - Vídeo na tela do `carrinho-monitor`: `props[].screen` com `video`, `start`,
   `end` e `brightness`, **só com dados fictícios**
   (`docs/index.html#cenario-3d-tela`).
+- Móvel na medida exata: `balcao`, `bancada` e `caixa` com `dims` em metros e
+  `surface`, um material do catálogo, sem esticar a textura
+  (`docs/index.html#cenario-3d-parametricos`).
 - Sem `--replace`, o `new` não substitui um documento que já existe; ajuste com
   os outros comandos.
 

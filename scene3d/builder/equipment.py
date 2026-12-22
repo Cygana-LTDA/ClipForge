@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import math
 
+from scene3d.validate import registry as R
+
 from . import plan
 
 U = 0.04445                     # one rack unit (1.75 in)
@@ -885,8 +887,138 @@ def open_box(key) -> Mesh:
     return m
 
 
+# ---------------------------------------------------------------- parametric furniture
+
+# Material keys the catalog material of `props[].surface` takes over (builder/run.py). Their UVs are in
+# metres, and procedural.build divides them by the material's `tile`, so nothing stretches at any size.
+SURFACE_KEYS = ("surface-top", "surface-panel", "surface-block")
+
+
+def bevel_box(m: Mesh, center, size, mat: str, bevel: float = 0.003, uv_offset=(0.0, 0.0)) -> None:
+    """Box with every edge chamfered (44 triangles): the thin highlight along the edges is what tells
+    furniture from a scale model. `uv_offset` in metres keeps two pieces of the same material from
+    showing the same knots."""
+    half = [s / 2 for s in size]
+    b = min(bevel, *(h * 0.45 for h in half))
+    # each corner has three points, one on each face: the one on the face of axis k is pulled in on the others
+    idx = {}
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                s = (sx, sy, sz)
+                for k in range(3):
+                    p = tuple(center[a] + s[a] * (half[a] - (0.0 if a == k else b)) for a in range(3))
+                    idx[(s, k)] = p
+
+    def face(pts):
+        n = _cross(_sub(pts[1], pts[0]), _sub(pts[2], pts[0]))
+        mid = tuple(sum(p[a] for p in pts) / len(pts) for a in range(3))
+        if _dot(n, _sub(mid, center)) < 0:
+            pts = pts[::-1]
+        m.face(pts, mat, [(u + uv_offset[0], v + uv_offset[1]) for u, v in _planar_uv(pts)])
+
+    for k in range(3):
+        i, j = [a for a in range(3) if a != k]
+        for sk in (-1, 1):
+            def s_of(si, sj):
+                s = [0, 0, 0]
+                s[i], s[j], s[k] = si, sj, sk
+                return tuple(s)
+            face([idx[(s_of(*c), k)] for c in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    for k in range(3):                      # the 4 edges parallel to axis k
+        i, j = [a for a in range(3) if a != k]
+        for si in (-1, 1):
+            for sj in (-1, 1):
+                ends = []
+                for sk in (-1, 1):
+                    s = [0, 0, 0]
+                    s[i], s[j], s[k] = si, sj, sk
+                    ends.append(tuple(s))
+                face([idx[(ends[0], i)], idx[(ends[1], i)], idx[(ends[1], j)], idx[(ends[0], j)]])
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                face([idx[((sx, sy, sz), k)] for k in range(3)])
+
+
+def counter(key, dims) -> Mesh:
+    """Closed service counter: top with an overhang, front in panels with a gap between them, end panels
+    and a recessed dark baseboard. The front (the customer's side) faces +z of the document."""
+    rng = plan.seeded("counter", *key)
+    m = Mesh()
+    w, d, h = dims
+    top, kick, out, gap, sheet = 0.04, 0.09, 0.02, 0.004, 0.018
+
+    def grain():
+        return rng.uniform(0.0, 2.0), rng.uniform(0.0, 2.0)
+    bevel_box(m, (0, 0, h - top / 2), (w, d, top), "surface-top", 0.004, grain())
+    body_w, body_d, body_h = w - 2 * (out + sheet), d - 2 * out - sheet, h - top - kick
+    y0 = -d / 2 + out + sheet                               # front of the body, behind the panels
+    zc = kick + body_h / 2
+    box(m, (0, y0 + body_d / 2, zc), (body_w, body_d, body_h), "counter-body", skip=("top",))
+    box(m, (0, y0 + 0.05 + (body_d - 0.05) / 2, kick / 2), (body_w - 0.02, body_d - 0.05, kick), "counter-kick",
+        skip=("top", "bottom"))
+    for sx in (-1, 1):
+        bevel_box(m, (sx * (body_w + sheet) / 2, y0 + body_d / 2, zc), (sheet, body_d, body_h), "surface-panel",
+                  0.0015, grain())
+    n = max(1, min(6, round(w / 0.62)))
+    full = body_w + 2 * sheet
+    pw = (full - (n - 1) * gap) / n
+    for i in range(n):
+        bevel_box(m, (-full / 2 + pw / 2 + i * (pw + gap), y0 - sheet / 2, zc), (pw, sheet, body_h - gap),
+                  "surface-panel", 0.0015, grain())
+    return m
+
+
+def workbench(key, dims) -> Mesh:
+    """Workbench: thick top, square steel legs on levelling feet, an apron under the top and a steel
+    shelf near the floor. Above 2 m wide it has legs in the middle."""
+    rng = plan.seeded("workbench", *key)
+    m = Mesh()
+    w, d, h = dims
+    top, leg, foot, apron = 0.045, 0.045, 0.025, 0.06
+    bevel_box(m, (0, 0, h - top / 2), (w, d, top), "surface-top", 0.004, (rng.uniform(0.0, 2.0), rng.uniform(0.0, 2.0)))
+    lx, ly = w / 2 - 0.05 - leg / 2, d / 2 - 0.04 - leg / 2
+    xs = (-lx, lx) if w <= 2.0 else (-lx, 0.0, lx)
+    under = h - top
+    for x in xs:
+        for y in (-ly, ly):
+            bevel_box(m, (x, y, foot + (under - foot) / 2), (leg, leg, under - foot), "bench-steel", 0.003)
+            cylinder(m, (x, y, foot / 2), 0.018, foot, "rubber", sides=8)
+    for y in (-ly, ly):
+        bevel_box(m, (0, y, under - apron / 2 - 0.002), (2 * lx - leg, 0.03, apron), "bench-steel", 0.002)
+    for x in (-lx, lx):
+        bevel_box(m, (x, 0, under - apron / 2 - 0.002), (0.03, 2 * ly - leg, apron), "bench-steel", 0.002)
+    shelf = min(0.18, h * 0.3)
+    bevel_box(m, (0, 0, shelf), (2 * lx - leg - 0.002, 2 * ly + leg, 0.025), "bench-steel", 0.003)
+    return m
+
+
+def closed_box(key, dims, surfaced: bool) -> Mesh:
+    """Closed cardboard box with its seam, packing tape and a blank label. With a `surface`, a plain
+    block of that material (a plinth, a platform, a package)."""
+    m = Mesh()
+    w, d, h = dims
+    if surfaced:
+        bevel_box(m, (0, 0, h / 2), (w, d, h), "surface-block", 0.004)
+        return m
+    rng = plan.seeded("closed-box", *key)
+    bevel_box(m, (0, 0, h / 2), (w, d, h), "cardboard", 0.0025)
+    e = 0.0006
+    tape = min(0.05, d * 0.3)
+    tail = min(0.07, h * 0.4)
+    rect(m, (0, 0, h + e), w - 0.005, 0.003, "ink", "top")                    # the seam of the flaps
+    rect(m, (0, 0, h + 2 * e), w - 0.005, tape, "packing-tape", "top")
+    for side, sx in (("left", -1), ("right", 1)):
+        rect(m, (sx * (w / 2 + e), 0, h - 0.0025 - tail / 2), tape, tail, "packing-tape", side)
+    lw, lh = min(0.1, w * 0.4), min(0.07, h * 0.4)
+    rect(m, (rng.uniform(-0.2, 0.2) * w, -d / 2 - e, h * rng.uniform(0.5, 0.65)), lw, lh, "label")
+    return m
+
+
 # registry.PROCEDURAL_PROPS -> generator(key, context). `context` carries what a prop needs from
-# the document besides its own key: the rack's door state for the cabling, the units mounted in it.
+# the document besides its own key: the rack's door state for the cabling, the units mounted in it, the
+# `dims` of a parametric prop and whether it has a `surface`.
 GENERATORS = {
     "rack-19": lambda key, ctx: rack(key, False),
     "rack-19-aberto": lambda key, ctx: rack(key, True),
@@ -902,6 +1034,10 @@ GENERATORS = {
     "cabos-chao": lambda key, ctx: floor_cables(key),
     "carrinho-monitor": lambda key, ctx: crash_cart(key),
     "caixa-aberta": lambda key, ctx: open_box(key),
+    "balcao": lambda key, ctx: counter(key, ctx.get("dims") or R.PROCEDURAL_PROPS["balcao"]["size"]),
+    "bancada": lambda key, ctx: workbench(key, ctx.get("dims") or R.PROCEDURAL_PROPS["bancada"]["size"]),
+    "caixa": lambda key, ctx: closed_box(key, ctx.get("dims") or R.PROCEDURAL_PROPS["caixa"]["size"],
+                                         bool(ctx.get("surface"))),
 }
 
 

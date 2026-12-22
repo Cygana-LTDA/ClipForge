@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 (2026-12-21)
+
+- Móveis por código na medida pedida: `balcao`, `bancada` e `caixa`, com `props[].dims` e
+  `props[].surface` (`docs/index.html#cenario-3d-parametricos`).
+
 ## 1.6.0 (2026-12-21)
 
 - Aproximação lenta e órbita curta (`push-in`, `orbit`), com a posição de cada quadro calculada em Python

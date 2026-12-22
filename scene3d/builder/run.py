@@ -34,6 +34,7 @@ from scene3d.validate.edit import load_edit, load_words
 from scene3d.validate.issues import StrictJsonError, loads_strict, read_text
 from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import take_hash
+from scene3d.validate.parametric import prop_size
 from scene3d.validate.screen import screens_of
 
 from . import assets, camera, engines, equipment, impl, kits, lights, looks, pillar, plan, procedural
@@ -134,7 +135,7 @@ def _footprints(room, library) -> list:
     for p in room.data.get("props", []):
         if "parent" in p:
             continue
-        size = R.PROCEDURAL_PROPS[p["procedural"]]["size"] if "procedural" in p else library.get(p["asset"]).size
+        size = prop_size(p) if "procedural" in p else library.get(p["asset"]).size
         out.append(plan.footprint(p["at"], size, float(p.get("rotation", 0.0)), float(p.get("scale", 1.0))))
     for person in room.data.get("cast", []):
         x, _, z = person["mark"]
@@ -169,14 +170,20 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
 
     # surfaces: catalog materials (copied per surface inside kits.shell)
     loaded_mats: dict = {}
-    surfaces = {}
-    for s, aid in rd.get("surfaces", {}).items():
+
+    def catalog_material(aid):
         if aid not in loaded_mats:
             loaded_mats[aid] = assets.load_material(library.get(aid), asset_entries[aid])
-        surfaces[s] = (loaded_mats[aid], library.get(aid).tile)
+        return loaded_mats[aid]
+    surfaces = {s: (catalog_material(aid), library.get(aid).tile) for s, aid in rd.get("surfaces", {}).items()}
     facts["kit"] = kits.KITS[rd["kit"]](ctx, surfaces)
+    # `surface` of the parametric props: one copy per material, with its own dust and without the wear of
+    # the room's surfaces (which reads the distance to the walls)
+    prop_mats = {}
+    for aid in dict.fromkeys(q["surface"] for q in rd.get("props", []) if "surface" in q):
+        prop_mats[aid] = procedural.surface_material(f"{room.id}-surface-{aid}", catalog_material(aid), seed)
     for m in loaded_mats.values():
-        bpy.data.materials.remove(m)       # only the per-surface copies render
+        bpy.data.materials.remove(m)       # only the copies render
 
     # props: catalog models and procedural equipment, children placed from their parent
     # (plan.child_transform; a rack slot puts the unit's ears on the rack's rails)
@@ -217,7 +224,9 @@ def build_room(data: dict, scene, library, room, asset_entries: dict, gpu_name: 
             if "screen" in p and profile["engine"] != "workbench":     # the Workbench draws no texture
                 live.append(live_screen.LiveScreen(f"{room.id}-{pid}-screen", screens[pid], float(
                     p["screen"].get("brightness", R.SCREEN["brightness"]))))
-                own["screen"] = live[-1].material
+                own["screen"] = (live[-1].material, None)
+            if "surface" in p:
+                own.update({k: (prop_mats[p["surface"]], library.get(p["surface"]).tile) for k in equipment.SURFACE_KEYS})
             root = procedural.build(ctx, f"prop-{j}-{pid}", mesh, eq_mats, bank, chain, own)
             root.scale = (scale,) * 3
             root.data.calc_loop_triangles()
@@ -287,7 +296,10 @@ def _ancestry(pid: str, by_id: dict) -> list[str]:
 
 def _equipment_context(p: dict, by_id: dict, seed: int, room_id: str) -> dict:
     """What a procedural prop reads from the document besides its own key: the rack cabling gets the
-    units mounted in its rack (kind, slot, key) and whether the rack's door is open."""
+    units mounted in its rack (kind, slot, key) and whether the rack's door is open; a parametric prop,
+    its size and whether a catalog material covers it."""
+    if "dims" in R.PROCEDURAL_PROPS[p["procedural"]]:
+        return {"dims": prop_size(p), "surface": "surface" in p}
     if p["procedural"] != "cabos-rack":
         return {}
     rack_id = p["parent"]
