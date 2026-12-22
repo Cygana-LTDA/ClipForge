@@ -10,6 +10,9 @@ ratio of display values against the room with every light on: a mid tone of the 
 same tone of the room does. Per channel, so a room left with a blue screen turns her blue.
 
 It runs after the frames of the session, on a room nobody renders again.
+
+The EEVEE Light Probe Volume was left out: its bake is static, so it cannot follow the light
+events, and Python cannot read the result back.
 """
 from __future__ import annotations
 

@@ -101,7 +101,7 @@ desenhados por código, os «props procedurais») e a `escritorio-pequeno` é o
 escritório do teste do deslize da F3, ambas já calibradas na RX. Elas só poupam
 digitação: cada valor é um campo comum do documento e passa pelo validador.
 A `bancada-tecnica` é a da Shiva Labs (`--variant bancada=fundo` ou `bancada=lado`,
-`--hero destaque=OBJETO`). O usuário ainda não a aprovou: mostre a prancha antes de contar com ela.
+`--hero destaque=OBJETO`). Aprovada em 22/12/2026, com as duas variantes.
 
 Ao escrever uma sala-base, diga o lugar dos objetos por regra (`position`: `against_wall`,
 `on_surface`, `facing`, `clear_of_mark`; `docs/index.html#cenario-3d-regras-posicao`): o que
@@ -203,9 +203,11 @@ mede o recorte e põe os pés na marca, com a altura do `cast[]`. Rode quando o 
 
 ## Limites
 
+- **Cena nova só com CC0 ou objeto próprio.** Decisão do usuário (22/12/2026): asset pago ou CC BY serve só de
+  referência para desenhar um nosso, sem copiar malha, textura ou marca. O resto deste item vale para cenas antigas.
 - **Licença.** Só assets do catálogo com licença aceita: CC0 (Poly Haven e
   ambientCG) e, desde 19/12/2026, CC BY 4.0 ou 3.0 com o crédito (`attribution`)
-  no catálogo, que vai na descrição do post. CC BY-SA (ainda em aberto), «uso
+  no catálogo, que vai na descrição do post. CC BY-SA, «uso
   editorial», NC e ND estão fora. O título de um modelo pode mentir («[CC0]» com
   licença CC BY): vale o campo oficial, que o catálogo grava. Asset novo pede
   download explícito com o OK do usuário. Os do Sketchfab (os balcões, por exemplo)

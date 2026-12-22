@@ -110,8 +110,9 @@ encerrar o render à força.
 
 Os assets ficam em `%USERPROFILE%\.cache\clipforge\scene3d-assets\` (ou
 `CLIPFORGE_SCENE3D_ASSETS`), fora do repositório. Só entra asset com licença
-aceita: por decisão do usuário, CC0 e, desde 19/12/2026, CC BY com o crédito na
-descrição do post (`library/catalog.py`). `python -m scene3d.library credits <documento>
+aceita: CC0 e, nas cenas antigas, CC BY com o crédito na descrição do post
+(`library/catalog.py`). Em cena nova, por decisão do usuário, asset pago ou CC BY é só
+referência para um objeto próprio. `python -m scene3d.library credits <documento>
 --out creditos.txt` mostra e grava esse crédito; o render e o build do anúncio também o
 gravam ao lado da saída (`library/credits.py`).
 

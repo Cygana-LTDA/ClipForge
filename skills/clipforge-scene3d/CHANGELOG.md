@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.1 (2026-12-22)
+
+- Cena nova usa só CC0 ou objeto próprio: asset pago ou CC BY vira referência. O validador não mudou, para as cenas
+  antigas continuarem valendo.
+- Aprovados pelo usuário: a sala `bancada-tecnica`, a pessoa atrás do balcão, os móveis por código, a tela com vídeo, a
+  órbita, a aproximação e o brilho da pessoa com pouca luz. A sombra nos pés continua desligada por padrão.
+
 ## 1.17.0 (2026-12-22)
 
 - `push-in` aberto: a pessoa em camada, a sombra de contato e a sombra dela na sala acompanham a aproximação
