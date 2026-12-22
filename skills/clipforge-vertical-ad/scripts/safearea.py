@@ -58,7 +58,7 @@ def load_rects(ed, work: Path, rv: Path, warnings: list, renderer: Path | None =
         warnings.append("áreas seguras e ritmo não medidos: falta overlay/ (rode --stages words,overlay)")
         return None
     if not adlib.renderer_ready(renderer):
-        warnings.append(f"áreas seguras e ritmo não medidos: rode npm install --prefix \"{renderer}\"")
+        warnings.append(f"áreas seguras e ritmo não medidos: {adlib.renderer_missing(renderer)}")
         return None
     rv.mkdir(parents=True, exist_ok=True)
     out = rv / "rects.json"
@@ -208,7 +208,7 @@ def capfit_measure(html: Path, scratch: Path, renderer: Path | None = None):
         if not items:
             return []
         if not adlib.renderer_ready(renderer):
-            raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
+            raise RuntimeError(adlib.renderer_missing(renderer))
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
             src, dst = Path(tmp) / "groups.json", Path(tmp) / "boxes.json"

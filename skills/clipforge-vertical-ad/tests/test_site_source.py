@@ -185,6 +185,21 @@ def test_a_site_asks_for_the_renderer_modules_before_recording(tmp_path, monkeyp
     assert asked == ["renderer"]
 
 
+def test_the_review_reads_a_page_recorded_in_the_old_cache_folder(tmp_path, monkeypatch):
+    media_cache.set_root(None)
+    monkeypatch.delenv(media_cache.ENV, raising=False)
+    monkeypatch.setattr(media_cache, "DEFAULT_DIR", tmp_path / "home")
+    monkeypatch.setattr(media_cache, "legacy_checkouts", lambda: [tmp_path / "principal"])
+    monkeypatch.setattr(media_cache, "_legacy", None)
+    ed = adlib.load_edit(_edit(tmp_path))
+    old = tmp_path / "principal" / media_cache.LEGACY_SUBDIR / "site"
+    old.mkdir(parents=True)
+    (old / (ed.sources["W"].path.stem + ".scroll.json")).write_text('{"schema": "clipforge.site-scroll"}', encoding="utf-8")
+    monkeypatch.setattr(media_cache, "_legacy", None)
+    assert pagetext.load_pages(ed)["W"] == {"schema": "clipforge.site-scroll"}
+    assert not (tmp_path / "home" / "site").exists()                     # only read
+
+
 @needs_browser[0]
 @needs_browser[1]
 @needs_browser[2]

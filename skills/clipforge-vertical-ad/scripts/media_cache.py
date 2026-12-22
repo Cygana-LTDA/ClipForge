@@ -15,6 +15,7 @@ folders are still READ (legacy_roots, entry), never written:
   pcm/<cid16>/<key>.wav                  mono PCM of one take interval (16 kHz words, 48 kHz audio)
   plates/<cid16>/<key>.mp4               encoded take plate (key = exact FFmpeg arguments)
   mattes/<cid16>/<key>.{fgr.mp4,pha.mp4,json}  cut-out of a take interval (matte.py)
+  shadows/<cid16>/<key>.mkv              contact shadow of a cut-out person over a 3D room (build.LayerPlan)
   review/<k2>/<key>.json                 review.py recognition of one verified take clip
 
 <cid16> is the first 16 hex digits of the source content id: it only groups the entries of one

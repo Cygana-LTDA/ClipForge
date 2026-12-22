@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.10.1 — sobras da revisão (21/12/2026).**
+  - `review.py` lê a gravação da página (`.scroll.json`) da pasta antiga do cache quando ela não está na nova (`pagetext.load_pages`). Só lê; quem grava continua sendo o build.
+  - `safearea.py` usa a mesma mensagem dos outros scripts quando faltam os módulos do renderer.
+  - Docstrings de `matte.py` e `media_cache.py` atualizadas (vez do recorte e pasta `shadows/`).
+
 - **1.10.0 — sombra de contato da pessoa na sala 3D (2026-12-21).**
   - `scripts/contact_shadow.py`: função pura (numpy) que tira do alfa a linha das solas, uma mancha curta sob cada pé e uma faixa achatada dos pés na direção pedida. Pé levantado, pés fora do quadro ou cortados pela gravação não têm sombra.
   - A etapa `base` põe essa sombra entre a sala e a pessoa quando o documento de cena pede (`cast[].contactShadow`: `true` ou `{strength, direction}`). Sem o campo, a placa, a chave de cache e o recibo são os mesmos.

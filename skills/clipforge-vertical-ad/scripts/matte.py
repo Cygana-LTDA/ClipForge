@@ -660,8 +660,8 @@ def _cuts(text: str):
 
 def _machine_turn(src: str, start: float, frames: int, request: dict):
     """The machine turn of a loose matte (the network fills the CPU for minutes); none when the cache
-    already answers. Only the command line asks for it: inside a build the matte runs in the turn the
-    build holds."""
+    already answers. Only the command line asks for it here: build.py runs the matte in the turn of its
+    `base` stage or, before a 3D room renders, asks for a `matte` turn itself (build._matte_turn)."""
     cid, key, _ = matte_key(src, start, frames, **request)
     if cached_matte(cid, key):
         return contextlib.nullcontext()

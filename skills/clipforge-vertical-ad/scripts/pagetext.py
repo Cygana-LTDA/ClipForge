@@ -19,6 +19,7 @@ import math
 from pathlib import Path
 
 import adlib
+import media_cache
 
 SCHEMA = "clipforge.site-scroll"
 CHECKED_ROLES = ("ui", "cta")   # captions and data-safe="decor" (outlines drawn around the text) stay out
@@ -35,6 +36,9 @@ def load_pages(ed: adlib.Edit) -> dict:
         # sources.<id>.kind "site": its scroll.json is the page of that source, without an overlay.data entry
         if getattr(s, "kind", None) == "site" and sid not in declared:
             p = s.path.with_name(s.path.stem + ".scroll.json")
+            if not p.is_file():
+                # review.py of a work folder built before the cache moved: read the old folder, as media_cache does
+                p = media_cache.lookup(Path("site") / p.name)
             if not p.is_file():
                 if not any(k.video_source == sid for k in ed.takes):
                     continue
