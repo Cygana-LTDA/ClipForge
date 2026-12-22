@@ -165,7 +165,7 @@ import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { TitlePop } from '../elements/text/title-pop/TitlePop.tsx';
 import { repairBenchEntry, repairBenchEntryV2 } from '../elements/scene/repair-bench/manifest.ts';
 import { RepairBench } from '../elements/scene/repair-bench/RepairBench.tsx';
-import { lightStudioEntry } from '../elements/scene/light-studio/manifest.ts';
+import { lightStudioEntry, lightStudioEntryV2 } from '../elements/scene/light-studio/manifest.ts';
 import { LightStudio } from '../elements/scene/light-studio/LightStudio.tsx';
 import { meetingTableEntry, meetingTableEntryV2 } from '../elements/scene/meeting-table/manifest.ts';
 import { MeetingTable } from '../elements/scene/meeting-table/MeetingTable.tsx';
@@ -174,6 +174,8 @@ import { Particles } from '../elements/texture/particles/Particles.tsx';
 import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
 import { SupportDesk, SupportDeskV3 } from '../elements/scene/support-desk/SupportDesk.tsx';
 import { clientEntry } from '../elements/character/client/manifest.ts';
+import { eyeEntry } from '../elements/character/eye/manifest.ts';
+import { Eye } from '../elements/character/eye/Eye.tsx';
 import { Client } from '../elements/character/client/Client.tsx';
 import { teamEntry } from '../elements/character/team/manifest.ts';
 import { Team } from '../elements/character/team/Team.tsx';
@@ -289,6 +291,7 @@ export const components: ComponentRegistry = {
     [repairBenchEntry, RepairBench],
     [repairBenchEntryV2, RepairBench],
     [lightStudioEntry, LightStudio],
+    [lightStudioEntryV2, LightStudio],
     [meetingTableEntry, MeetingTable],
     [meetingTableEntryV2, MeetingTable],
     [particlesEntry, Particles],
@@ -297,6 +300,7 @@ export const components: ComponentRegistry = {
     [supportDeskEntryV3, SupportDeskV3],
     [clientEntry, Client],
     [teamEntry, Team],
+    [eyeEntry, Eye],
     [networkRoomEntry, NetworkRoom],
     [receptionCounterEntry, ReceptionCounter],
     // scaffold:elements

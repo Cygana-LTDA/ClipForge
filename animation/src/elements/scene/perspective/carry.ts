@@ -10,6 +10,18 @@ export function sized({ o, u, v, n }: Plane, scale: number): Plane {
   return { o, u: by(u), v: by(v), n: by(n) };
 }
 
+const unit = (a: V3): V3 => a.map((value) => value / Math.hypot(...a)) as unknown as V3;
+
+/** A plane on the way from one to the other, for something carried from place to place: its sides stay square. */
+export function between(from: Plane, to: Plane, t: number): Plane {
+  const at = (key: keyof Plane) => from[key].map((value, i) => value + (to[key][i] - value) * t) as unknown as V3;
+  const u = unit(at('u'));
+  const down = at('v');
+  const off = down.reduce((sum, value, i) => sum + value * u[i], 0);
+  const v = unit(down.map((value, i) => value - off * u[i]) as unknown as V3);
+  return { o: at('o'), u, v, n: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] };
+}
+
 export interface Spot {
   x: number;
   y: number;

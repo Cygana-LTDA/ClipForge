@@ -24,6 +24,24 @@ de rodas no balcão do IRISAC) e `network-room-person-demo.json` (a pessoa desen
 | `rim`, `graphite` | Luz de borda, e vermelho trocado por grafite para fundo vermelho. |
 | `x`, `y`, `height`, `faces`, `shadow` | Lugar, altura do mais alto da turma, lado e sombra. Hospedado, valem o lugar e a altura da cena. |
 
+## O olho da Cygana (`character.eye`)
+
+O personagem da Cygana, não um cliente: o olho do símbolo só em linhas, com dois braços, flutuando sobre a sombra. Exemplos:
+`animation/examples/eye-demo.json` (as poses) e `animation/examples/light-studio-person-demo.json` (na cena).
+
+| Prop | O que faz |
+|---|---|
+| `pose` | Como começa: `neutral`, `listening`, `explaining`, `pointing`, `doubt`, `discovery`, `satisfied`, `drawing` ou `tired`. |
+| `poses` | Troca de pose numa palavra. |
+| `lines` | Trechos que ele fala. Sem boca: o anel cresce e as mãos marcam as palavras. Com `pose`, a da fala tem prioridade. |
+| `color`, `rim` | Cor da linha e luz de borda. |
+| `x`, `y`, `height`, `faces`, `shadow` | Lugar, altura do chão aos cílios, lado e sombra. Hospedado, valem o lugar e a altura da cena. |
+
+- O desenho foi aprovado pelo usuário em 22/12/2026 e não muda: centro vazado, nada branco dentro, sem pernas. Ele não
+  substitui o logotipo.
+- Em fundo escuro, use `rim: accentHi`: o vermelho sozinho fica perto de 3:1 no preto.
+- Com `reach` da cena, ele voa até o que está longe e encosta com a ponta do dedo.
+
 ## Crédito do pinguim
 
 Toda peça com `penguin` leva na descrição: **«Tux, por Larry Ewing e The GIMP»**. É a condição de uso da imagem.

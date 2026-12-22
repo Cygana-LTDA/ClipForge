@@ -3,13 +3,14 @@ import type { BrandMove } from '../../../brand/gesture.ts';
 import { cubicBezier, Easing } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import type { Pt } from '../../diagram/path.ts';
-import { browser, DRAG, cursor, leaning, note, phone, sheet, SHEET, WINDOW, type ButtonState } from '../objects/studio.ts';
-import { facing, lying, moved, shadowMarks, swung, type Body, type Light, type Plane } from '../perspective/body.ts';
+import { browser, DRAG, cursor, leaning, NOTE, note, PAD, pad, phone, sheet, SHEET, WINDOW, type ButtonState } from '../objects/studio.ts';
+import { facing, lying, moved, on, shadowMarks, swung, type Body, type Light, type Plane } from '../perspective/body.ts';
 import type { Camera, V3 } from '../perspective/camera.ts';
+import { between, sized } from '../perspective/carry.ts';
 import { circle, rect, times } from '../perspective/marks.ts';
 import type { Place } from '../perspective/RoomStage.tsx';
 import { mix } from '../perspective/solid.ts';
-import { within, type Lamp } from '../perspective/spotlight.ts';
+import { isLit, within, type Lamp } from '../perspective/spotlight.ts';
 import type { STUDIO_VIEWS } from './manifest.ts';
 
 export const FLOOR = -480;
@@ -26,8 +27,21 @@ export const VIEWS: Record<(typeof STUDIO_VIEWS)[number], Camera> = {
   right: { ...SEEN_AT, distance: 2440, pitch: 81, yaw: 4 },
 };
 
-/** Feet and height of a character: in the light, right of the sheet and below the caption, with nothing in front. */
-export const PERSON = { x: 150, y: 880, z: FLOOR, height: 280 } as const;
+/** With a character everything goes up, so it floats over the caption and off the button. */
+export const beside = (camera: Camera): Camera => ({ ...camera, screen: { x: 540, y: 772 }, distance: camera.distance * 0.4 + 1560, yaw: camera.yaw * 0.6 });
+/** Point of the floor below a character, and its height: in front of the window, on the left, between the screens and the caption. */
+export const PERSON = { x: -190, y: 590, z: FLOOR, height: 400 } as const;
+
+/** What changes place with a character: the sheet goes below the caption, there is a pad of notes on the floor, and more of the floor is lit. */
+export interface Layout {
+  sheet: Plane;
+  pad?: Plane;
+  lit: number;
+}
+export const LAYOUTS: { alone: Layout; person: Layout } = {
+  alone: { sheet: SHEET_AT, lit: 640 },
+  person: { sheet: sized(leaning([-30, 1345, FLOOR], SHEET.h * 0.8, 70, 10), 0.8), pad: leaning([214, 420, FLOOR], NOTE.h, 24, 14), lit: 960 },
+};
 
 const LAMP: V3 = [-300, 2400, 760];
 /** Where the light looks at and how open it is: a small circle that goes over the window and back, the whole window, everything on the stage. */
@@ -37,7 +51,7 @@ const LIGHTS = {
   stage: { to: [-40, 200, -140], half: 30 },
 } as const;
 /** The circle on the floor opens with the light: first around the foot of the window, then around all of the stage. */
-const CIRCLE = { x: -20, y: [90, 370], r: [330, 640] } as const;
+const CIRCLE = { x: -20, y: [90, 370], r: 330 } as const;
 /** The way of the shadows, on the floor and on the face of a screen. */
 export const ON_FLOOR: Light = [0.3, -0.6, -1];
 const ON_FACE: Light = [0.35, -1, -0.6];
@@ -108,7 +122,7 @@ export function cursorAt(frame: number, { draw, click, note: noteAt }: StudioCue
   return { x: from[1].x + (to[1].x - from[1].x) * t, y: from[1].y + (to[1].y - from[1].y) * t + Math.sin(frame / 13) * 9 * loose * (1 - held) };
 }
 
-export function studioBodies(move: Move, frame: number, cues: StudioCues, label: { text: string; size: number }, colors: { accent: string; note: string }): Body[] {
+export function studioBodies(move: Move, frame: number, cues: StudioCues, label: { text: string; size: number }, colors: { accent: string; note: string }, layout: Layout = LAYOUTS.alone): Body[] {
   const front = moved(WINDOW_AT, { x: 0, y: 0 }, WINDOW.d);
   const released = cues.click + PRESS.hold;
   const presses = interpolate(frame, [cues.click - PRESS.down, cues.click, released, released + PRESS.up], [0, 1, 1, 0], { easing: Easing.inOut(Easing.sine) });
@@ -117,9 +131,32 @@ export function studioBodies(move: Move, frame: number, cues: StudioCues, label:
 
   // The note comes from in front of the window and sticks on its word.
   const far = 1 - cubicBezier(...move.motion.enterCurve)(progress(frame, cues.note - LANDS, LANDS + 1));
-  const paper = frame <= cues.note - LANDS ? [] : [note(front, { x: STUCK.x - 110 * far, y: STUCK.y - 50 * far }, 1 + 260 * far, -5 - 14 * far, { ...label, prop: '/label' }, colors.note)];
+  const flying = frame <= cues.note - LANDS ? [] : [note(front, { x: STUCK.x - 110 * far, y: STUCK.y - 50 * far }, 1 + 260 * far, -5 - 14 * far, { ...label, prop: '/label' }, colors.note)];
   const light = { lamp: lampAt(move, frame, cues), light: ON_FACE };
-  return [...browser(WINDOW_AT, FLOOR, { ...light, over: [arrow, ...paper] }, frame - cues.draw, state, colors.accent), arrow, ...paper, ...phone(PHONE_AT, FLOOR, light, frame - cues.draw, frame >= released + FOLLOWS, colors.accent), sheet(SHEET_AT, light, colors.accent)];
+  // With a character, its hand takes the note from the pad.
+  // In the dark there is only the pad: the note is seen, and read, when the light gets there.
+  const paper = layout.pad ? (isLit(light.lamp, layout.pad, NOTE.w, NOTE.h) || frame > cues.note + HAND.takes ? [note(notePlane(frame, cues, layout.pad), { x: 0, y: 0 }, 0, 0, { ...label, prop: '/label' }, colors.note)] : []) : flying;
+  const pads = layout.pad ? [pad(layout.pad, light, colors.note)] : [];
+  return [...browser(WINDOW_AT, FLOOR, { ...light, over: [arrow, ...paper] }, frame - cues.draw, state, colors.accent), arrow, ...paper, ...phone(PHONE_AT, FLOOR, light, frame - cues.draw, frame >= released + FOLLOWS, colors.accent), ...pads, sheet(layout.sheet, light, colors.accent)];
+}
+
+/** Frames around the word of the note: the hand leaves for the pad, is on it, takes the note, holds it on the window, and is back. */
+const HAND = { goes: -26, there: -16, takes: -14, holds: 9, back: 23 } as const;
+/** Where the finger is on the note: its lower left corner, off the word. */
+const FINGER: Pt = { x: 40, y: NOTE.h - 26 };
+
+/** The note on the pad, on its way to the window, and stuck to it on its word. */
+export function notePlane(frame: number, { note: at }: StudioCues, from: Plane): Plane {
+  const [start, end] = [moved(from, { x: 0, y: 0 }, PAD.d + 1), moved(moved(WINDOW_AT, { x: 0, y: 0 }, WINDOW.d), STUCK, 1, -5)];
+  const t = Easing.inOut(Easing.sine)(progress(frame, at + HAND.takes, -HAND.takes));
+  // Off the pad at once and far from the screens until the end: the phone is on the way.
+  return moved(between(start, end, t), { x: 0, y: 0 }, 170 * Math.sin(Math.PI * t) ** 0.6);
+}
+
+/** The hand of the character goes to the pad, takes the note to the window and holds it there for a moment. */
+export function personReach(frame: number, cues: StudioCues, from: Plane): { at: V3; amount: number } {
+  const amount = interpolate(frame, [HAND.goes, HAND.there, HAND.holds, HAND.back].map((by) => cues.note + by), [0, 1, 1, 0], { easing: Easing.inOut(Easing.sine) });
+  return { at: on(notePlane(frame, cues, from), FINGER, NOTE.d), amount };
 }
 
 const HALF = 2400;
@@ -129,17 +166,20 @@ const TILE = 300;
 /** The window is between these and the floor: their shadow falls on it. */
 const ON_WINDOW = ['cursor', 'recado'];
 
+/** The tone of a shadow on the floor. */
+export const unlitFloor = (ground: string) => mix(ground, '#FFFFFF', 0.05);
+
 /** The floor of the stage: almost black, and light where the circle is. A shadow is as dark as a floor without light. */
-export function studioFloor(move: Move, frame: number, cues: StudioCues, bodies: readonly Body[], colors: { ground: string; lit: string; seam: string }): Place[] {
+export function studioFloor(move: Move, frame: number, cues: StudioCues, bodies: readonly Body[], colors: { ground: string; lit: string; seam: string }, { lit: wide }: Layout = LAYOUTS.alone): Place[] {
   const { ground, lit, seam } = colors;
   const plane = lying([0, 0, FLOOR]);
   const floor = mix(ground, '#FFFFFF', 0.1);
   const area = [[-HALF, BACK], [HALF, BACK], [HALF, FRONT], [-HALF, FRONT]].map(([x, y]) => ({ x, y }));
   const seams = (color: string) => [...times((HALF * 2) / TILE + 1, (i) => rect(-HALF + i * TILE, BACK, 7, FRONT - BACK, color)), ...times(9, (i) => rect(-HALF, BACK + i * TILE, HALF * 2, 7, color))];
   const { opens, spreads } = openings(move, frame, cues);
-  const pool = circle(CIRCLE.x, CIRCLE.y[0] + (CIRCLE.y[1] - CIRCLE.y[0]) * spreads, CIRCLE.r[0] * opens + (CIRCLE.r[1] - CIRCLE.r[0]) * spreads, 120);
+  const pool = circle(CIRCLE.x, CIRCLE.y[0] + (CIRCLE.y[1] - CIRCLE.y[0]) * spreads, CIRCLE.r * opens + (wide - CIRCLE.r) * spreads, 120);
   const light = within(opens > 0 ? pool : [], [{ kind: 'area', points: area, fill: lit }, ...seams(seam)]);
-  const shadows = shadowMarks(plane, area, bodies.filter(({ id }) => !ON_WINDOW.includes(id)), ON_FLOOR, mix(ground, '#FFFFFF', 0.05));
+  const shadows = shadowMarks(plane, area, bodies.filter(({ id }) => !ON_WINDOW.includes(id)), ON_FLOOR, unlitFloor(ground));
   // The stage would throw the shadow of every body: the ones of this floor are chosen here.
   return [{ plane, area, fill: floor, shadow: 'none', marks: [...seams(mix(ground, '#FFFFFF', 0.17)), ...light, ...shadows] }];
 }

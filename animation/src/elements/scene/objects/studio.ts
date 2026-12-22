@@ -222,6 +222,16 @@ export function note(plane: Plane, corner: Pt, out: number, degrees: number, lab
   return join('recado', prism(at, outline, d, paper), { hulls: [], paint: [{ kind: 'marks', plane: moved(at, { x: 0, y: 0 }, d), marks }] });
 }
 
+/** The pad the note is taken from: the same paper, thicker. In the dark it is a gray of the same pink. */
+export const PAD = { d: 26 } as const;
+export function pad(plane: Plane, light: Lit, color: string): Body {
+  const { w, h } = NOTE;
+  const lit = isLit(light.lamp, moved(plane, { x: 0, y: 0 }, PAD.d), w, h);
+  const [front, side] = lit ? [color, mix(color, WHITE, 0.45)] : [mix(color, INK, 0.72), mix(color, INK, 0.62)];
+  const body = prism(plane, pts([[0, 0], [w, 0], [w, h], [0, h]]), PAD.d, { front, up: side, left: side, right: mix(front, INK, 0.3), down: mix(front, INK, 0.5) });
+  return join('bloco', body, { hulls: [], paint: [{ kind: 'marks', plane: moved(plane, { x: 0, y: 0 }, PAD.d), marks: [rect(0, 0, w, 26, mix(front, INK, 0.14)), ...[74, 104, 134].map((y, i) => rect(24, y, i === 2 ? 96 : 184, 6, mix(front, INK, 0.22), 3))] }] });
+}
+
 export const CURSOR = { size: 1.16, d: 16 } as const;
 
 /** Pointer in front of a face: its tip is at a point of the face, `out` px from it. */

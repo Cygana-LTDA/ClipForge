@@ -74,7 +74,8 @@ tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a e
 
 Palco escuro, sem mesa, com uma janela e um celular em pé e uma folha de rascunho no chão. O círculo de luz atravessa a
 janela vazia desde o quadro 0 e mostra a tela pronta dentro dele. O rascunho se desenha em tracejado, com o cursor puxando a
-moldura da imagem, a luz abre, chega ao celular e ao chão, o cursor aperta o botão e o recado cola. Exemplo: `animation/examples/light-studio-demo.json`.
+moldura da imagem, a luz abre, chega ao celular e ao chão, o cursor aperta o botão e o recado cola. Exemplo: `animation/examples/light-studio-demo.json`;
+com personagem, `animation/examples/light-studio-person-demo.json`.
 
 | Prop | O que faz |
 |---|---|
@@ -82,13 +83,15 @@ moldura da imagem, a luz abre, chega ao celular e ao chão, o cursor aperta o bo
 | `cameraFrom`, `cameraTo` | `wide`, `near`, `left` ou `right`; `left` → `near` é o padrão. |
 | `drawAt`, `readyAt`, `phoneAt`, `clickAt`, `noteAt` | Quadro de cada passo, nesta ordem. |
 | `drawAtWord`, `readyAtWord`, `phoneAtWord`, `clickAtWord`, `noteAtWord` | O mesmo passo, na palavra da narração. |
+| `person` (v2) | Camada `character.eye` da mesma cena. O olho flutua na frente da janela, pega o recado num bloco no chão e cola. |
 
 - Ponha por baixo um `texture.brand-ground` com `surface: dark` e `pattern: none`.
 - O rascunho leva 35 quadros para se desenhar: dê isso entre `draw` e `ready`.
 - A janela fica toda pronta até 12 quadros depois de `ready`, e o celular até 12 depois de `phone`.
 - Com 70 quadros ou mais entre `click` e `note`, o cursor procura o que falta na imagem antes do recado.
-- O lugar do personagem é `PERSON`, em `light-studio/logic.ts`: no chão, à direita da folha, com espaço para os braços
-  abertos. O chão ali só fica claro depois de `phone`. A v1 ainda não o recebe.
+- Com `person`, a legenda vai embaixo do olho, em `x` 475, `y` 1400, `size` 46, e a folha desce para depois dela. O olho é
+  mais largo que alto: não sobra lugar ao lado da cintura.
+- Com `person`, a mão sai para o bloco 26 quadros antes de `note`: não ponha outro gesto da mão direita ali.
 
 ## `scene.reception-counter` (IRISAC)
 
@@ -175,6 +178,7 @@ Para uma sala vista de frente, com parede e objetos em pé, use o palco de sala,
 | `hinged`, `leaf` (`hinge.ts`) | Aba que gira de 0 a 180° numa dobradiça, com uma cor em cada face. |
 | `stone` (`hinge.ts`) | Pedra convexa de faces planas, cada face num tom só. |
 | `carried`, `sized` (`carry.ts`) | Objeto do palco de mesa (`Solid`) no palco de sala, em outro tamanho; e um plano com px menores, para um objeto que já é `Body`. |
+| `between` (`carry.ts`) | Plano no caminho entre dois outros, para um papel que alguém leva de um lugar a outro. |
 | `pool` (`spotlight.ts`) | Contorno da luz de um refletor em qualquer plano, com borda dura. |
 | `inTwoStates` (`spotlight.ts`) | Face com dois desenhos: o do escuro e, recortado pela luz, o pronto. Só corta áreas: faça as linhas como áreas finas. |
 

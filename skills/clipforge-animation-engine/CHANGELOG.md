@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.38.0 (2026-12-22, olho da Cygana).** `character.eye`: o olho do símbolo só em linhas, com dois braços, poses e falas nas palavras (`references/elements-characters.md`). `scene.light-studio` v2 o recebe em `person`: ele pega o recado num bloco no chão e cola na janela (`references/elements-perspective.md`).
+
 - **0.37.0 (2026-12-22, personagem na mesa da Lotus).** `scene.meeting-table` v2: um cliente da turma no chão, na frente da mesa, com a legenda ao lado; a mão vai à pasta e acompanha os itens (`references/elements-perspective.md`).
 
 - **0.36.1 (2026-12-22, sala da AtomX rearrumada para o personagem).** Em `scene.network-room` com `person`, o personagem fica à direita do rack, a bobina sai, o cabo sobe de trás do rack e a legenda vai para a parede, sem nada por baixo (`references/elements-perspective.md`). O exemplo passa ao `pen-sketch`. Em `scene.reception-counter`, passos no mesmo quadro não fazem mais um balão atravessar outro. Sem personagem, a sala não muda.
