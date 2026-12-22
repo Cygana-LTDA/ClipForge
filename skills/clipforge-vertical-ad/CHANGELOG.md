@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **1.7.12 — áudio idêntico entre dois builds e medida do determinismo dos quadros (2026-12-21).**
+  - `build.py`: as três entradas da mixagem são completadas e cortadas no fim exato da voz antes do `amix`, e o `mix.wav` sai sempre com esse tamanho; o `mux_delivery` corta ou completa o áudio na duração exata da imagem, sem `-shortest`. Com entradas do mesmo tamanho, o PCM é idêntico ao de antes. `tests/test_determinism.py` compara o PCM de dois builds nos três finais de trilha.
+  - `scripts/frame_determinism.py` (com `renderer/determinism.cjs`) renderiza os mesmos quadros duas vezes em até três configurações de navegador e compara. O `frames.js` não mudou (`references/build-e-previas.md`, «Determinismo»).
+
 - **1.7.11 — validação em dois níveis (2026-12-21).** `references/fila-da-maquina.md`: ao terminar uma mudança, `run_tests.py --changed` (sem os testes de render); `--full` é de quem coordena.
 
 - **1.7.10 — `--measure` sozinho na máquina (2026-12-21).** `scheduler.py --measure` prende o `heavy-measure.lock` (protocolo do `measure_lock.py` dos benchmarks), espera até nada do agendador estar rodando e imprime também a CPU e a RAM que já estavam em uso. Quem mede não precisa mais de um envoltório.

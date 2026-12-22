@@ -77,6 +77,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 
 import adlib
@@ -1893,18 +1894,38 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         receipt.save()
 
 
-def voice_music_filter(mix: dict) -> str:
+def voice_music_filter(mix: dict, inputs: tuple[str, str] = ("[0]", "[1]")) -> str:
     """The voice and ducked-music buses of mix_filter, labelled [v1] (voice, stereo) and [duck]
     (music after the sidechain). review.py renders them apart to measure how far the music sits
     under the voice; loudnorm's second pass is linear, so that gap is the one of the delivery."""
-    return (f"[0]pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];[1]volume={mix['musicDb']}dB[mus];"
+    return (f"{inputs[0]}pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];{inputs[1]}volume={mix['musicDb']}dB[mus];"
             f"[mus][vsc]sidechaincompress=threshold={mix['duckThreshold']}:ratio={mix['duckRatio']}:attack=25:release=400:knee=6[duck]")
 
 
-def mix_filter(mix: dict) -> str:
+def mix_filter(mix: dict, samples: int | None = None) -> str:
     """Mix graph: voice (mono -> stereo) + music ducked by the voice + sfx. Inputs: 0 = voice,
-    1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings)."""
-    return voice_music_filter(mix) + f";[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0"
+    1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings).
+
+    `samples`: pad and cut the three inputs to exactly that many samples. amix and
+    sidechaincompress work on what each input delivered so far, so inputs that end at different
+    points leave the tail of the mix (and its length) to the order in which FFmpeg sees the ends."""
+    names, fixed = ["[0]", "[1]", "[2]"], ""
+    if samples is not None:
+        names = ["[voice]", "[music]", "[effects]"]
+        fixed = "".join(f"[{i}]{fixed_length(samples)}{name};" for i, name in enumerate(names))
+    return (fixed + voice_music_filter(mix, (names[0], names[1])) +
+            f";{names[2]}volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
+
+
+def fixed_length(samples: int) -> str:
+    """Audio filter: silence up to `samples`, nothing after it."""
+    return f"apad=whole_len={samples},atrim=end_sample={samples}"
+
+
+def wav_samples(path: Path) -> int:
+    """Samples per channel of a PCM WAV (its stream duration in 1/sample_rate units)."""
+    s = next(x for x in adlib.ffprobe_json(str(path))["streams"] if x.get("codec_type") == "audio")
+    return round(float(Fraction(int(s["duration_ts"])) * Fraction(s["time_base"]) * int(s["sample_rate"])))
 
 
 def _measure(cmd: list[str]) -> subprocess.CompletedProcess:
@@ -1919,14 +1940,17 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     loudnorm (pass 1 measures, pass 2 applies linearly) to mix["lufs"] / mix["truePeak"].
 
     The single implementation for build.stage_audio and music.py apply: a remix with a new track
-    must sound like a fresh build with the same parameters, so the graph lives only here.
+    must sound like a fresh build with the same parameters, so the graph lives only here. The mix
+    has exactly the length of `voice` (cut at the video's total by stage_audio), and the same
+    inputs always give the same samples (tests/test_determinism.py).
     `mix` is completed with MIX_DEFAULTS. `run(cmd)` executes both FFmpeg passes and must return
     an object with text `.stderr` and raise on failure (music.py passes its cancellable runner);
     by default pass 1 uses subprocess.run and pass 2 adlib.run. `on_measured()` is called between
     the passes (progress reporting)."""
     mix = mix_settings({"mix": mix})
     lufs, tp = float(mix["lufs"]), float(mix["truePeak"])
-    fc = mix_filter(mix)
+    samples = wav_samples(voice)
+    fc = mix_filter(mix, samples)
     ins = ["-i", str(voice), "-i", str(music), "-i", str(sfx)]
     r = (run or _measure)(["ffmpeg", "-hide_banner", *ins, "-filter_complex", f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json", "-f", "null", "-"])
     j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
@@ -1934,7 +1958,7 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
         on_measured()
     (run or adlib.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
                         f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
-                        f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000",
+                        f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000,{fixed_length(samples)}",
                         "-c:a", "pcm_s16le", str(out)])
     return out
 
@@ -2239,12 +2263,16 @@ def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, st
 
 def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
     """Delivered MP4 = the stems video copied as is + the mix as AAC 256k/48 kHz. No frame is
-    re-encoded, so a new mix (music.py) cannot shift or alter the picture."""
+    re-encoded, so a new mix (music.py) cannot shift or alter the picture. The audio is padded or
+    cut to the exact length of the picture: a mix a few samples short of it (ed.total rounded to 4
+    decimals, e.g. 1153 frames = 38.43333 s -> 38.4333 s) made -shortest drop the last 2 frames, and
+    an endless apad under -shortest left the last AAC packets to the muxer's timing."""
     out.parent.mkdir(parents=True, exist_ok=True)
+    v = next(s for s in adlib.ffprobe_json(str(video))["streams"] if s.get("codec_type") == "video")
+    samples = round(float(Fraction(int(v["duration_ts"])) * Fraction(v["time_base"]) * 48000))
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
-               "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)])
-    # apad: a mix a few samples short of the picture (ed.total rounded to 4 decimals, e.g. 1153 frames
-    # = 38.43333 s -> 38.4333 s) made -shortest drop the last 2 frames; padded audio ends with the video.
+               "-c:v", "copy", "-af", f"aresample=48000,{fixed_length(samples)}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
+               "-movflags", "+faststart", str(out)])
     return out
 
 
