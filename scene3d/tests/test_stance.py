@@ -69,6 +69,22 @@ def test_the_value_never_trembles_nor_jumps(case):
         assert "segura o último valor bom" in note
 
 
+def test_a_shoe_lost_for_long_is_reported_when_the_shadow_follows_the_wrong_sole():
+    """The matte loses the shoe for 60 frames: after the hold, the shadow goes up to the ankle, and says so."""
+    lost = np.zeros(N)
+    lost[80:140] = 60
+    followed, note = _follow(lost)
+    assert _starts(followed)[125] < FIG["feetV"] - 50 and "confira se o recorte perdeu o sapato" in note
+    step = np.zeros(N)
+    step[100:] = 37                                                    # a real change of the standing foot
+    short = np.zeros(N)
+    short[100:112] = 60
+    forward = np.zeros(N)
+    forward[80:] = -60                                                 # the sole comes down on the image
+    for rise in (step, short, forward):
+        assert "sapato" not in (_follow(rise)[1] or "")
+
+
 def test_without_reliable_feet_the_shadow_stays_on_the_mark():
     for followed, note in (_follow(0, lost=range(90, N)), _follow(150)):
         assert followed is None and note.startswith("a sombra da sala fica na marca")

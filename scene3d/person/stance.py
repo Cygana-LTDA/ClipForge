@@ -35,6 +35,9 @@ MIN_SHARE = 0.6                 # of the take with a reliable sole
 MAX_FROM_MARK_M = 0.40          # farther than this the layer was not fitted, or she left the mark
 AIRBORNE = 0.90                 # (sole - horizon) / height under this share of the take's median: feet in the air
 MIN_HELD = 3                    # frames held in a row worth a warning
+# A sole that came up on the image and was only accepted after this many held frames rose by a shoe or more (SLACK +
+# RATE * 15 = 5% of the body): a wide step, or a shoe the matte lost for good. Rows alone cannot tell which: warn.
+LOST_SHOE = 15
 # [height above the floor, distance behind the toes] in metres, measured by eye on the N4 of 21/12/2026
 PROFILE = ((0.0, 0.12), (0.45, 0.12), (0.85, 0.03))
 
@@ -65,18 +68,21 @@ def _soles(f: Footage) -> tuple[np.ndarray, np.ndarray]:
     return _MEMO[key]
 
 
-def _hold(rows: np.ndarray, good: np.ndarray, body: float) -> tuple[np.ndarray, np.ndarray]:
-    """(rows with the last good value where the sole is not reliable, which frames were held)."""
-    out, held = rows.copy(), np.ones(len(rows), bool)
+def _hold(rows: np.ndarray, good: np.ndarray, body: float) -> tuple[np.ndarray, np.ndarray, list[int]]:
+    """(rows with the last good value where the sole is not reliable, which frames were held, frames where a sole a
+    shoe higher was accepted: LOST_SHOE)."""
+    out, held, risen = rows.copy(), np.ones(len(rows), bool), []
     last, since = float(np.median(rows[good][:MEDIAN])), 1
     for k in range(len(rows)):
         off, recent = abs(rows[k] - last), rows[max(0, k - STILL + 1):k + 1]
         rests = len(recent) == STILL and good[k - STILL + 1:k + 1].all() and np.ptp(recent) <= body * SLACK
         if good[k] and (off <= body * SLACK or rests and off <= body * (SLACK + RATE * since)):
+            if since > LOST_SHOE and last - rows[k] > body * (SLACK + RATE * LOST_SHOE):
+                risen.append(k)
             last, since, held[k] = float(rows[k]), 1, False
         else:
             out[k], since = last, since + 1
-    return out, held
+    return out, held, risen
 
 
 def _smooth(v: np.ndarray) -> np.ndarray:
@@ -132,12 +138,18 @@ def follow(f: Footage, camera: dict, mark, soles=None) -> tuple[dict | None, str
     if good.mean() < MIN_SHARE:
         return None, STAYS + "os pés ficam fora do chão em boa parte do take"
     body = np.nanmedian(height) if (~np.isnan(height)).any() else placement.figure(camera, mark, 1.75)["pixelHeight"]
-    kept, held = _hold(rows, good, float(body))
+    kept, held, risen = _hold(rows, good, float(body))
     depth = _floor_depth(cam, _smooth(kept), float(mark[1]))
     far = float(np.max(np.abs(depth - d0)))
     if not far <= MAX_FROM_MARK_M:
         return None, STAYS + (f"a sola chega a {far:.2f} m da marca".replace(".", ",") if np.isfinite(far)
                               else "a sola fica acima do horizonte")
+    notes = []
+    if _runs(held):
+        notes.append(f"sem sola confiável nos quadros {_runs(held)} do take: a sombra da sala segura o último valor bom")
+    if risen:
+        notes.append(f"a partir do quadro {', '.join(map(str, risen))} do take a sola aparece mais alta que um sapato e a "
+                     "sombra da sala passa a seguir essa altura: confira se o recorte perdeu o sapato")
     d = float(np.median(depth))
     sole = float(np.median(rows[good]))
     sheet = {}
@@ -150,6 +162,4 @@ def follow(f: Footage, camera: dict, mark, soles=None) -> tuple[dict | None, str
     if points[-1][0] < 1:
         points.append((1.0, points[-1][1]))
     return {"eye": [round(float(c), 6) for c in cam.position], "rows": [list(p) for p in points],
-            "scale": [round(float(x) / d0, 5) for x in depth]}, (
-                f"sem sola confiável nos quadros {_runs(held)} do take: a sombra da sala segura o último valor bom"
-                if _runs(held) else None)
+            "scale": [round(float(x) / d0, 5) for x in depth]}, "; ".join(notes) or None

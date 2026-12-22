@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.1 (2026-12-22)
+
+- Aviso novo quando a sombra da sala passa a seguir uma sola mais alta que um sapato: confira se o recorte
+  perdeu o sapato (`docs/index.html#cenario-3d-sombra-contato`). Nenhum pixel muda.
+
 ## 1.13.0 (2026-12-21)
 
 - `orbit` aberto depois da prova com pessoa e tela viva: o eixo fica na marca da pessoa. `push-in` segue
