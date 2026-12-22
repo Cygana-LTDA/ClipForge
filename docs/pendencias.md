@@ -218,13 +218,12 @@ Plano e sobras: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ### Personagens
 
-16. **Os personagens principais.** À espera da resposta: forma chapada, com volume ou profundidade
-    (indicação); luz de borda (indicação) ou contorno; se dá para reconhecer cada um; nomes, mania, frase
-    e voz de cada um.
+16. **Os personagens principais.** Desenhos vistos em 22/12: «Ficou legal.» Seguem com profundidade e luz de borda.
+    Falta dizer nomes, mania, frase e voz de cada um.
 17. **Aceite das pessoas retratadas**, para o desenho e para as falas, antes de publicar.
 18. **Onde guardar os desenhos.** O repositório é público. Até ele decidir, ficam fora do Git.
-19. **Olho da Cygana:** versão A, B ou C (indicação).
-20. **Turma de clientes:** aprovar os oito, os nomes e o multímetro como ajudante, não cliente.
+19. **Olho da Cygana.** À espera da resposta sobre a terceira versão: só as linhas do símbolo, sem branco e sem
+    pernas, com os dois braços.
 
 ## Skills e contexto dos agentes
 
