@@ -76,6 +76,7 @@ public sealed class MachineScheduler
     public const string Source = "api";
     private static long _sequence = -1;
     private static readonly TimeSpan MeasureLockStale = TimeSpan.FromHours(3);
+    private static readonly TimeSpan MeasurePidSlack = TimeSpan.FromSeconds(60);
     private const int HistoryKeep = 20;
     private const int HistoryTailBytes = 512 * 1024;
     private readonly ILogger? _logger;
@@ -151,7 +152,9 @@ public sealed class MachineScheduler
                 var mine = jobs.FirstOrDefault(job => job.Name == name) ?? new MachineJob(me, info.ToInfo());
                 var fifo = !TicketQueue.ShortsFirst(_queue);
                 string? reason;
-                var holder = ReadMeasureLockHolder();
+                var (holder, measured) = ReadMeasureLock();
+                if (measured is { } root)
+                    jobs = InMeasuredTree(jobs, name, root);
                 var old = holder is null ? OldCopyBlockers(name) : new List<QueueTicket>();
                 if (holder is not null)
                     reason = $"medição pesada em curso ({holder.Owner}, desde {holder.Since}): nenhum trabalho novo começa";
@@ -294,10 +297,14 @@ public sealed class MachineScheduler
             var baseline = Math.Max(measured ?? 0.0, reserved);
             if (baseline + declared < limit) continue;
             var missing = baseline + declared - limit;
-            reasons.Add(name == "CPU"
-                ? $"CPU: {SchedulerFormat.Fixed(baseline, 0)}% em uso, faltam {SchedulerFormat.Fixed(missing, 0)} pontos (limite {pct}%, " +
-                  $"este trabalho declara {SchedulerFormat.Fixed(declared, 0)}%)"
-                : $"{name}: {Gb(baseline)} de {Gb(whole)} em uso, faltam {Gb(missing)} (limite {pct}%, este trabalho declara {Gb(declared)})");
+            string Show(double value) => name == "CPU" ? $"{SchedulerFormat.Fixed(value, 0)}%" : Gb(value);
+            var of = name == "CPU" ? "" : $" de {Gb(whole)}";
+            // the larger of the two counts, and the reason says which: a declaration is not use
+            var how = reserved > (measured ?? 0.0)
+                ? "reservados pelos trabalhos em curso (" + (measured is { } seen ? $"medidos: {Show(seen)}" : "sem medição") + ")"
+                : "em uso";
+            var lack = name == "CPU" ? $"{SchedulerFormat.Fixed(missing, 0)} pontos" : Gb(missing);
+            reasons.Add($"{name}: {Show(baseline)}{of} {how}, faltam {lack} (limite {pct}%, este trabalho declara {Show(declared)})");
         }
         return (reasons.Count == 0, reasons);
     }
@@ -471,41 +478,83 @@ public sealed class MachineScheduler
     private void Say(string message) => _logger?.LogInformation("Agendador da máquina: {Message}", message);
 
     /// <summary>The heavy-measure.lock holder that blocks new jobs, or null: absent, stale (3 h by <c>startedAt</c> or
-    /// <c>timestamp</c>, the measure_lock.py rule; never deleted here), or held by this process or an ancestor (the
-    /// measurement itself runs jobs). An unreadable lock still blocks.</summary>
-    public MeasureLockHolder? ReadMeasureLockHolder()
+    /// <c>timestamp</c>, the measure_lock.py rule; never deleted here), its process gone, or held by this process or an
+    /// ancestor (the measurement itself runs jobs). An unreadable lock still blocks.</summary>
+    public MeasureLockHolder? ReadMeasureLockHolder() => ReadMeasureLock().Holder;
+
+    /// <summary>A measured job only queues behind the running ones and those of its own measurement: whoever waits
+    /// outside it starts when the measurement ends, so letting it go first would leave both waiting for ever
+    /// (<c>scheduler.measuring_tree</c>).</summary>
+    private static List<MachineJob> InMeasuredTree(List<MachineJob> jobs, string mine, int root) =>
+        jobs.Where(job => job.Name == mine || job.State == MachineJob.Running
+            || (int.TryParse(job.Ticket.Pid, out var pid) && (pid == root || ProcessAncestry.Of(pid).Contains(root))))
+            .ToList();
+
+    /// <summary>Who blocks new jobs, and the pid of the measurement this process runs inside, when it does.</summary>
+    private (MeasureLockHolder? Holder, int? MeasuredRoot) ReadMeasureLock()
     {
         byte[] bytes;
         try
         {
             bytes = File.ReadAllBytes(MeasureLockPath);
         }
-        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return Scheduling.MeasureLockHolder.Unknown; }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return (null, null); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return (UnknownHolder(), null); }
         Dictionary<string, JsonElement> holder;
         try
         {
             // Python reads it with read_text("utf-8") and json.loads: a BOM or invalid UTF-8 is unreadable there too.
             var text = new UTF8Encoding(false, true).GetString(bytes);
             using var document = JsonDocument.Parse(text);
-            if (document.RootElement.ValueKind != JsonValueKind.Object) return Scheduling.MeasureLockHolder.Unknown;
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return (UnknownHolder(), null);
             holder = SchedulerFormat.Members(document.RootElement.Clone());
         }
         catch (Exception error) when (error is JsonException or DecoderFallbackException or ArgumentException)
         {
-            return Scheduling.MeasureLockHolder.Unknown;
+            return (UnknownHolder(), null);
         }
         string? Text(string key) => holder.TryGetValue(key, out var value) && !SchedulerFormat.IsNull(value)
             ? value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText()
             : null;
         var stamp = Nonempty(Text("startedAt")) ?? Nonempty(Text("timestamp"));
-        if (stamp is not null && DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var since)
-            && DateTimeOffset.UtcNow - since > MeasureLockStale)
-            return null;
+        DateTimeOffset? written = stamp is not null
+            && DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var since) ? since : null;
+        if (DateTimeOffset.UtcNow - written > MeasureLockStale)
+            return (null, null);
         if (holder.TryGetValue("pid", out var pidElement) && SchedulerFormat.IsInteger(pidElement, out var pid)
-            && (pid == Environment.ProcessId || ProcessAncestry.Of(Environment.ProcessId).Contains((int)Math.Clamp(pid, 0, int.MaxValue))))
-            return null;
-        return new MeasureLockHolder(Text("owner") ?? "?", stamp ?? "?");
+            && pid is > 0 and <= int.MaxValue)
+        {
+            var owner = (int)pid;
+            if (OwnerGone(owner, written))
+                return (null, null);
+            if (owner == Environment.ProcessId || ProcessAncestry.Of(Environment.ProcessId).Contains(owner))
+                return (null, owner);
+        }
+        return (new MeasureLockHolder(Text("owner") ?? "?", stamp ?? "?"), null);
+    }
+
+    /// <summary>An unreadable lock blocks until the file is stale: one left half written by a shutdown does not
+    /// hold the queue for ever.</summary>
+    private MeasureLockHolder? UnknownHolder()
+    {
+        var written = File.GetLastWriteTimeUtc(MeasureLockPath);
+        return written.Year > 1601 && DateTime.UtcNow - written > MeasureLockStale ? null : Scheduling.MeasureLockHolder.Unknown;
+    }
+
+    /// <summary>The process that wrote the lock is not there any more: no process has its pid, or the one that has it
+    /// was created after the lock was written (a reused pid). In doubt, false: a living owner is never released
+    /// (<c>scheduler._holder_gone</c>).</summary>
+    private static bool OwnerGone(int pid, DateTimeOffset? written)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            if (process.HasExited) return true;
+            return written is { } stamp && process.StartTime.ToUniversalTime() > stamp.UtcDateTime + MeasurePidSlack;
+        }
+        catch (ArgumentException) { return true; }               // no process has this pid
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception
+            or NotSupportedException) { return false; }
     }
 
     private static string? Nonempty(string? value) => string.IsNullOrEmpty(value) ? null : value;

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **1.11.2 — a fila não trava sozinha (21/12/2026).**
+  - O comando do `--measure` não entra atrás de quem espera a trava de medição (máquina, Whisper, testes). A trava de um processo que morreu, inclusive no desligamento, é ignorada e removida; uma ilegível vale 3 h; o `--measure` solta a trava por 90 s quando a fila não fica quieta em 15 min.
+  - A fila do Whisper é a do checkout principal também numa worktree.
+  - O motivo da espera diz «reservados» quando o que conta é a declaração dos trabalhos em curso, e o `--status` marca o trabalho atrasado como «avançando» ou «sem sinal de CPU».
+  - `scheduler.holding_turn()`; linha `matte` medida (MobileNetV3) e etapa `base` com o pico do bruto 4K60 HDR.
+  - Marca `render`: arquivo com FFmpeg, navegador ou Blender que leva mais de 10 s.
+
 - **1.11.1 — referência de estilo sem caminho de máquina (21/12/2026).**
 
 - **1.11.0 — sombra de contato por pé e sombra da sala que segue os pés (21/12/2026).**

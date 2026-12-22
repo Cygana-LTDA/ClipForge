@@ -931,8 +931,7 @@ def _matte_turn(plan: "LayerPlan", what: str):
     import matte as mattelib
     import scheduler
     cid, key, _ = plan.matte_key()
-    held = scheduler._held_stack() or scheduler._held_from_env(scheduler.scheduler_dir() / "queue")
-    if held or mattelib.cached_matte(cid, key):
+    if scheduler.holding_turn() or mattelib.cached_matte(cid, key):
         return contextlib.nullcontext()
     return render_turn(what, kind=mattelib.JOB_KIND)
 

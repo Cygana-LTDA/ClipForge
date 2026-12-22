@@ -32,7 +32,7 @@
       "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 30, "wholeMachine": false, "render": false},
       "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 8000, "vramMiB": 0, "cpuPercent": 30, "wholeMachine": false, "render": false}],
       "usage": {"cpuPercent": 30, "ramUsedMiB": 6000, "ramTotalMiB": 16384, "vramUsedMiB": 1000, "vramTotalMiB": 8000},
-      "expect": {"fits": false, "reasonsContain": ["RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB (limite 85%, este trabalho declara 7,8 GB)"]}
+      "expect": {"fits": false, "reasonsContain": ["RAM: 7,8 GB de 16,0 GB reservados pelos trabalhos em curso (medidos: 5,9 GB), faltam 2,0 GB (limite 85%, este trabalho declara 7,8 GB)"]}
     },
     {
       "name": "reserved counts while a job that just started has not reached its peak",
@@ -40,7 +40,7 @@
       "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 1000, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false},
       "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 1000, "vramMiB": 0, "cpuPercent": 50, "wholeMachine": false, "render": false}],
       "usage": {"cpuPercent": 5, "ramUsedMiB": 4000, "ramTotalMiB": 16384, "vramUsedMiB": 500, "vramTotalMiB": 8000},
-      "expect": {"fits": false, "reasonsContain": ["CPU: 50% em uso, faltam 15 pontos (limite 85%, este trabalho declara 50%)"]}
+      "expect": {"fits": false, "reasonsContain": ["CPU: 50% reservados pelos trabalhos em curso (medidos: 5%), faltam 15 pontos (limite 85%, este trabalho declara 50%)"]}
     },
     {
       "name": "a GPU preview beside a CPU build fits when the declarations allow it",
@@ -80,7 +80,7 @@
       "need": {"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 25, "wholeMachine": false, "render": false},
       "running": [{"cpuSlots": 1, "gpu": false, "ramMiB": 500, "vramMiB": 0, "cpuPercent": 40, "wholeMachine": false, "render": false}],
       "usage": {"cpuPercent": 38, "ramUsedMiB": 4000, "ramTotalMiB": 16384, "vramUsedMiB": 500, "vramTotalMiB": 8000},
-      "expect": {"fits": false, "reasonsContain": ["CPU: 40% em uso, faltam 5 pontos (limite 60%, este trabalho declara 25%)"]}
+      "expect": {"fits": false, "reasonsContain": ["CPU: 40% reservados pelos trabalhos em curso (medidos: 38%), faltam 5 pontos (limite 60%, este trabalho declara 25%)"]}
     }
   ]
 }

@@ -135,7 +135,7 @@ def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     # (rule 6, still covered by the `unmeasured` row of the profiles.json fixture).
     assert [kind for kind, row in table.items() if row.get("todo")] == []
     # Only these may wait for a measurement; without the RAM peak each one is the whole machine.
-    unmeasured = ["matte", "test-suite"]
+    unmeasured = ["test-suite"]
     assert sorted(kind for kind, row in table.items()
                   if row.get("ramMiB") is None or row.get("vramMiB") is None) == unmeasured
     for kind in unmeasured:
@@ -144,7 +144,7 @@ def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     # Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026):
     # one CPU slot each, no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
     # whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
-    for kind, ram, vram, cpu, render in (("vertical-ad-render", 1643, 614, 85, True), ("whisper-api", 1050, 0, 84, False),
+    for kind, ram, vram, cpu, render in (("vertical-ad-render", 1643, 614, 86, True), ("whisper-api", 1050, 0, 84, False),
                                          ("whisper-script", 1586, 0, 44, False), ("api-ffmpeg-render", 1830, 200, 32, True)):
         need = scheduler.resolve_need(kind, two, table)
         assert need.to_json() == {"cpuSlots": 1, "gpu": False, "ramMiB": ram, "vramMiB": vram, "cpuPercent": cpu,
@@ -157,7 +157,10 @@ def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     # The build's turns declare their stage (measured 18 and 19/12/2026): base and compose fill the CPU, frames
     # does not, so a preview fits beside the build's frames.
     stage = {s: scheduler.resolve_need("vertical-ad-render", two, table, stage=s) for s in ("base", "frames", "compose")}
-    assert (stage["base"].cpu_percent, stage["base"].ram_mib) == (81, 1242)
+    assert (stage["base"].cpu_percent, stage["base"].ram_mib) == (86, 1439)
+    matte = scheduler.resolve_need("matte", two, table)                              # RVM on the CPU, 18/12/2026
+    assert (matte.cpu_slots, matte.gpu, matte.ram_mib, matte.vram_mib, matte.cpu_percent, matte.whole) \
+        == (1, False, 2711, 33, 89, False)
     assert (stage["frames"].cpu_percent, stage["frames"].ram_mib, stage["frames"].vram_mib) == (15, 1643, 614)
     assert (stage["compose"].cpu_percent, stage["compose"].ram_mib) == (85, 1254)
     row = table["vertical-ad-render"]
@@ -273,11 +276,20 @@ def _iso(epoch):
     return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(epoch))
 
 
-def test_heavy_measure_lock_blocks_unless_stale_or_ours(tmp_path, monkeypatch):
+@pytest.fixture
+def living():
+    """A process of its own (not an ancestor of the tests): the holder of a lock must exist to block."""
+    process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    yield process
+    process.kill()
+    process.wait()
+
+
+def test_heavy_measure_lock_blocks_unless_stale_or_ours(tmp_path, monkeypatch, living):
     lock = tmp_path / "heavy-measure.lock"
     monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
     assert scheduler.measure_lock_holder() is None
-    lock.write_text(json.dumps({"owner": "scene3d-f0", "pid": 999999, "startedAt": _iso(time.time() - 60)}))
+    lock.write_text(json.dumps({"owner": "scene3d-f0", "pid": living.pid, "startedAt": _iso(time.time())}))
     assert scheduler.measure_lock_holder()["owner"] == "scene3d-f0"
     lock.write_text(json.dumps({"owner": "x", "pid": 999999, "startedAt": _iso(time.time() - 4 * 3600)}))
     assert scheduler.measure_lock_holder() is None                     # stale: never deleted, no longer blocks
@@ -285,7 +297,27 @@ def test_heavy_measure_lock_blocks_unless_stale_or_ours(tmp_path, monkeypatch):
     lock.write_text(json.dumps({"owner": "me", "pid": os.getpid(), "startedAt": _iso(time.time())}))
     assert scheduler.measure_lock_holder() is None                     # the measurement itself runs jobs
     lock.write_text("{half")
-    assert scheduler.measure_lock_holder() == {"owner": "desconhecido"}
+    assert scheduler.measure_lock_holder()["owner"] == "desconhecido"     # a fresh half-written one blocks
+
+
+def test_the_measure_lock_of_a_process_that_is_gone_does_not_block(tmp_path, monkeypatch, living):
+    lock = tmp_path / "heavy-measure.lock"
+    monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
+
+    def hold(pid, started=0.0):
+        lock.write_text(json.dumps({"owner": "x", "pid": pid, "startedAt": _iso(time.time() + started)}))
+
+    hold(living.pid)
+    assert scheduler.measure_lock_holder()["owner"] == "x"
+    hold(living.pid, started=-600)                                    # written before that process existed
+    assert scheduler.measure_lock_holder() is None                    # its pid was reused
+    living.kill()
+    living.wait()
+    hold(living.pid)
+    assert scheduler.measure_lock_holder() is None
+    hold("?")                                                         # nothing to check: the holder stands
+    assert scheduler.measure_lock_holder()["owner"] == "x"
+    assert lock.exists()
 
 
 def test_overlaps_in_the_history():

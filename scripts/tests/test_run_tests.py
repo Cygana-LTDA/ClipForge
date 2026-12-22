@@ -2,6 +2,7 @@
 nothing behind and a RAM ceiling. The process tests start small Python children only."""
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -396,3 +397,13 @@ def test_a_run_holds_the_machine_and_hands_its_ticket_to_the_tests(tmp_path, mon
     monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
     assert run_tests.main(["amostra"]) == 0, capfd.readouterr()
     assert not list((Path(os.environ["CLIPFORGE_SCHEDULER_DIR"]) / "queue").glob("*.ticket"))
+
+
+def test_a_measured_run_does_not_wait_for_the_test_queue(tmp_path, monkeypatch):
+    """scheduler.py --measure holds the machine: a run that holds the test queue may be waiting for it."""
+    lock = Path(os.environ["CLIPFORGE_HEAVY_MEASURE_LOCK"])
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(json.dumps({"owner": "scheduler-measure", "pid": os.getpid()}), encoding="utf-8")
+    with run_tests.jq.fifo_turn(run_tests.lock_dir() / "queue", "outra execução", label="run_tests"):
+        with run_tests.test_turn("medida", focused=True, poll=0.01) as ticket:
+            assert ticket == ""

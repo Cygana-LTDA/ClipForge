@@ -29,7 +29,8 @@ command gets both tickets ($CLIPFORGE_WHISPER_LOCK_HELD and $CLIPFORGE_SCHEDULER
 own turns of either queue inside the parent's (jobqueue «Re-entry», scheduler «Re-entry»).
 
 Lock dir: --lock-dir, else $CLIPFORGE_WHISPER_LOCK_DIR, else `artifacts/vertical-ad/_whisper-lock`
-in the repository (git-ignored). Every caller on the machine must use the same directory.
+of the MAIN checkout (git-ignored), from a worktree too: one queue per clone, the folder older
+copies of this script in the main checkout already use. Every caller must use the same directory.
 """
 from __future__ import annotations
 
@@ -38,6 +39,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -52,7 +54,24 @@ from jobqueue import (  # noqa: F401
 )
 
 REPO = Path(__file__).resolve().parents[3]
-DEFAULT_DIR = REPO / "artifacts" / "vertical-ad" / "_whisper-lock"
+
+
+def main_checkout(repo: Path) -> Path:
+    """The main checkout when `repo` is a git worktree (its `.git` is a file that points into the main
+    `.git`), else `repo`. Read from the files, with no git process."""
+    pointer = repo / ".git"
+    try:
+        text = pointer.read_text(encoding="utf-8").strip() if pointer.is_file() else ""
+        if not text.startswith("gitdir:"):
+            return repo
+        git_dir = repo / text.removeprefix("gitdir:").strip()
+        common = (git_dir / (git_dir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    except (OSError, ValueError):               # a submodule has no commondir
+        return repo
+    return common.parent if common.name == ".git" else repo
+
+
+DEFAULT_DIR = main_checkout(REPO) / "artifacts" / "vertical-ad" / "_whisper-lock"
 MACHINE_KIND = "whisper-script"
 
 
@@ -61,12 +80,33 @@ def lock_dir(arg: str | None) -> Path:
 
 
 @contextmanager
+def _queue_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
+                priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
+                replaces: tuple | None = None):
+    """The turn of the Whisper queue. None inside a measurement (scheduler.measuring_tree): whoever
+    holds the Whisper turn there may be waiting for the machine, that is, for this measurement to end.
+    The machine slot still serializes the measured command's own jobs."""
+    if scheduler.measuring_tree() is None:
+        with jobqueue.fifo_turn(queue, command, poll, label, priority, seniority_ns, report_every, replaces) as turn:
+            yield turn
+        return
+    if replaces is not None:
+        jobqueue.release(queue, *replaces)
+    turn = jobqueue.Turn("", priority, seniority_ns or time.time_ns(), held=True)
+    ran = time.monotonic()
+    try:
+        yield turn
+    finally:
+        turn.run_s = time.monotonic() - ran
+
+
+@contextmanager
 def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
               priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
               replaces: tuple | None = None):
     """The Whisper queue turn of jobqueue.fifo_turn (same arguments, same Turn), then a CPU slot of
     the machine scheduler, held until the block exits (module docstring for the order)."""
-    with jobqueue.fifo_turn(queue, command, poll, label, priority, seniority_ns, report_every, replaces) as turn:
+    with _queue_turn(queue, command, poll, label, priority, seniority_ns, report_every, replaces) as turn:
         with scheduler.machine_turn(MACHINE_KIND, command, priority=priority, poll=poll, label=label,
                                     nested=True, report_every=report_every):
             yield turn
@@ -74,7 +114,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--lock-dir", help="shared lock folder (default: artifacts/vertical-ad/_whisper-lock)")
+    ap.add_argument("--lock-dir", help=f"shared lock folder (default: {DEFAULT_DIR})")
     ap.add_argument("--poll", type=float, default=2.0, help="seconds between queue checks")
     ap.add_argument("--status", action="store_true", help="list the queue and exit")
     ap.add_argument("--log", help="queue progress to `stdout` or appended to this file instead of stderr "
@@ -96,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd[0] = str(Path(cmd[0]).resolve()) if Path(cmd[0]).exists() else (shutil.which(cmd[0]) or cmd[0])
 
     try:
-        with jobqueue.fifo_turn(queue, subprocess.list2cmdline(cmd), args.poll) as turn:
+        with _queue_turn(queue, subprocess.list2cmdline(cmd), args.poll) as turn:
             with scheduler.machine_turn(MACHINE_KIND, subprocess.list2cmdline(cmd), poll=args.poll,
                                         label="whisper_lock", nested=True) as machine:
                 # the command (ingest.py, or a build that queues by itself) runs inside both turns

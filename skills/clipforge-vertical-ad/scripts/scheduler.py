@@ -142,6 +142,7 @@ HELD_ENV = "CLIPFORGE_SCHEDULER_HELD"
 MEASURE_LOCK_ENV = "CLIPFORGE_HEAVY_MEASURE_LOCK"
 LABEL_ENV = "CLIPFORGE_JOB_LABEL"         # who owns a job (an agent's session, an acceptance round): display only
 MEASURE_LOCK_STALE_S = 3 * 60 * 60
+MEASURE_PID_SLACK_S = 60.0              # a lock older than its owner's process by more than this: pid reused
 TABLE_PATH = Path(__file__).with_name("job-resources.json")
 HISTORY_KEEP = 20                       # durations used for an estimate
 PRIORITY_CLASSES = ("belowNormal", "normal")
@@ -481,12 +482,17 @@ def admission(need: Need, running: list[Need], usage: Usage, profile: MachinePro
         if base + declared < limit:
             continue
         missing = base + declared - limit
-        if name == "CPU":
-            reasons.append(f"CPU: {base:.0f}% em uso, faltam {missing:.0f} pontos (limite {pct:g}%, "
-                           f"este trabalho declara {declared:.0f}%)")
+        show = (lambda v: f"{v:.0f}%") if name == "CPU" else _gb
+        of = "" if name == "CPU" else f" de {_gb(total)}"
+        # the larger of the two counts, and the reason says which: a declaration is not use
+        if reserved > (measured or 0.0):
+            how = "reservados pelos trabalhos em curso (" + \
+                  ("sem medição" if measured is None else f"medidos: {show(measured)}") + ")"
         else:
-            reasons.append(f"{name}: {_gb(base)} de {_gb(total)} em uso, faltam {_gb(missing)} "
-                           f"(limite {pct:g}%, este trabalho declara {_gb(declared)})")
+            how = "em uso"
+        lack = f"{missing:.0f} pontos" if name == "CPU" else _gb(missing)
+        reasons.append(f"{name}: {show(base)}{of} {how}, faltam {lack} (limite {pct:g}%, "
+                       f"este trabalho declara {show(declared)})")
     return not reasons, reasons
 
 
@@ -630,20 +636,29 @@ def old_copy_blockers(render_queue: Path, my_name: str, label: str = "agendador"
 
 
 def _read_measure_lock() -> dict | None:
-    """The content of heavy-measure.lock, None when absent; unreadable counts as an unknown holder."""
+    """The content of heavy-measure.lock, None when absent; unreadable counts as an unknown holder, dated
+    by the file so that one left half written by a shutdown goes stale like any other."""
     try:
         text = measure_lock_path().read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
-    except OSError:
-        return {"owner": "desconhecido"}
+    except (OSError, UnicodeDecodeError):
+        return _unknown_holder()
     try:
         holder = json.loads(text)
         if not isinstance(holder, dict):
             raise ValueError
     except ValueError:
-        return {"owner": "desconhecido"}
+        return _unknown_holder()
     return holder
+
+
+def _unknown_holder() -> dict:
+    try:
+        written = datetime.fromtimestamp(measure_lock_path().stat().st_mtime, timezone.utc)
+    except OSError:
+        return {"owner": "desconhecido"}
+    return {"owner": "desconhecido", "startedAt": written.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
 def _own_holder(holder: dict) -> bool:
@@ -651,20 +666,94 @@ def _own_holder(holder: dict) -> bool:
     return isinstance(pid, int) and (pid == os.getpid() or pid in jq.ancestors(os.getpid(), jq._parent_pids()))
 
 
-def measure_lock_holder() -> dict | None:
-    """The heavy-measure.lock holder that blocks new jobs, or None (absent, stale, or held by this
-    process or an ancestor). An unreadable lock still blocks, as in measure_lock.py."""
+def _lock_started(holder: dict) -> float | None:
+    try:
+        stamp = holder.get("startedAt") or holder.get("timestamp")
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _process_state(pid: int) -> tuple[bool, float | None]:
+    """(running, when it was created, epoch seconds or None)."""
+    return _process_times(pid)[:2]
+
+
+def _process_times(pid: int) -> tuple[bool, float | None, float | None]:
+    """(running, when it was created in epoch seconds, CPU seconds used); None for what cannot be asked
+    (another user's process, another system), which counts as running."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = k32.OpenProcess(0x1000, False, pid)            # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() != 87, None, None    # ERROR_INVALID_PARAMETER: no such process
+        try:
+            code = wintypes.DWORD()
+            if k32.GetExitCodeProcess(handle, ctypes.byref(code)) and code.value != 259:       # STILL_ACTIVE
+                return False, None, None
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not k32.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+                return True, None, None
+            created, _, kernel, user = ((t.dwHighDateTime << 32 | t.dwLowDateTime) / 1e7 for t in times)
+            return True, created - 11644473600, kernel + user
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False, None, None
+    except OSError:
+        pass
+    return True, None, None
+
+
+def _holder_gone(holder: dict) -> bool:
+    """The process that wrote the lock is not there any more: no process has its pid, or the one that
+    has it was created after the lock was written (a reused pid). Every writer of the lock puts the pid
+    of the process that keeps it. In doubt, False: a living owner is never released."""
+    pid = holder.get("pid")
+    if not isinstance(pid, int) or isinstance(pid, bool) or not 0 < pid <= 0xFFFFFFFF:
+        return False
+    running, created = _process_state(pid)
+    if not running:
+        return True
+    started = _lock_started(holder)
+    return created is not None and started is not None and created > started + MEASURE_PID_SLACK_S
+
+
+def _standing_holder() -> dict | None:
+    """The holder of a lock that still stands: there, not older than 3 h and with its process alive."""
     holder = _read_measure_lock()
     if holder is None:
         return None
-    stamp = holder.get("startedAt") or holder.get("timestamp")
-    try:
-        started = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
-        if time.time() - started > MEASURE_LOCK_STALE_S:
-            return None                       # stale: reported by measure_lock.py, never deleted here
-    except ValueError:
-        pass
-    return None if _own_holder(holder) else holder
+    started = _lock_started(holder)
+    if started is not None and time.time() - started > MEASURE_LOCK_STALE_S:
+        return None                           # stale: reported by measure_lock.py, never deleted here
+    return None if _holder_gone(holder) else holder
+
+
+def measure_lock_holder() -> dict | None:
+    """The heavy-measure.lock holder that blocks new jobs, or None (absent, stale, its process gone, or
+    held by this process or an ancestor). An unreadable lock still blocks, as in measure_lock.py."""
+    holder = _standing_holder()
+    return None if holder is None or _own_holder(holder) else holder
+
+
+def measuring_tree() -> int | None:
+    """The pid that holds heavy-measure.lock when this process is it or one of its descendants (the
+    command of `--measure`, or of a benchmark around it), else None. Inside it, a job never waits for
+    one that is outside: that one only starts when the measurement ends, and they would wait for each
+    other for ever. The same goes for the Whisper queue (whisper_lock.py) and the test queue
+    (scripts/run_tests.py)."""
+    holder = _standing_holder()
+    return holder["pid"] if holder is not None and _own_holder(holder) else None
 
 
 # --------------------------------------------------------------------------- slots
@@ -930,6 +1019,13 @@ def _held_from_env(queue: Path) -> MachineTurn | None:
                        slots=list(info.get("slots") or []))
 
 
+def holding_turn(directory: Path | None = None) -> bool:
+    """Whether this thread, or the command around this process (HELD_ENV), already has a turn of the
+    machine. A job that declares more than that turn holds must not ask from inside it: it would wait
+    for that very turn to end (build.py, the matte made before a room)."""
+    return bool(_held_stack()) or _held_from_env(scheduler_dir(directory) / "queue") is not None
+
+
 def _remainder(need: Need, held: MachineTurn) -> Need | None:
     """What the job still needs beyond the parent's slots, or None when they cover it."""
     cpu_held = sum(1 for s in held.slots if s.startswith("cpu-"))
@@ -1128,6 +1224,15 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             looks += 1
             jobs = live_jobs(queue, label)
             me = next((j for j in jobs if j.name == name), Job(me_t, info))
+            raw = _read_measure_lock()
+            if raw is not None and _holder_gone(raw):   # left by a killed process or a shutdown
+                _reclaim_measure_lock(measure_lock_path(), raw)
+            root = measuring_tree()
+            if root is not None:            # measured: whoever waits outside the measurement cannot go first
+                parents = jq._parent_pids()
+                jobs = [j for j in jobs if j.name == name or j.state == "running"
+                        or j.ticket.pid == str(root) or (j.ticket.pid.isdigit()
+                                                         and root in jq.ancestors(int(j.ticket.pid), parents))]
             fifo = not jq.shorts_first(queue)
             reason, ahead = None, []
             holder = measure_lock_holder()
@@ -1243,6 +1348,39 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
 
 # --------------------------------------------------------------------------- status
 
+# A running job far past its estimate is told apart by sign of life, so nobody stops one that is working.
+LATE_FACTOR, LATE_MARGIN_S = 2.0, 60.0
+ALIVE_CPU_SHARE = 0.05          # of one core, over the sample window, in the job's process tree
+
+
+def _is_late(job: Job, now_ns: int) -> bool:
+    started = (job.info or {}).get("startedNs")
+    if job.state != "running" or job.estimate_s is None or not _is_number(started):
+        return False
+    elapsed = (now_ns - started) / 1e9
+    return elapsed > LATE_FACTOR * job.estimate_s and elapsed - job.estimate_s > LATE_MARGIN_S
+
+
+def _tree_cpu(pid: int) -> dict[int, float]:
+    """{pid: CPU seconds} of a process and its descendants, those that can be asked."""
+    parents = jq._parent_pids()
+    tree = [pid] + [p for p in parents if pid in jq.ancestors(p, parents)]
+    return {p: cpu for p in tree for running, _, cpu in [_process_times(p)] if running and cpu is not None}
+
+
+def _signs_of_life(jobs: list[Job], window: float = 1.0) -> dict[str, bool | None]:
+    """{job name: its tree used CPU, or started a process, during the window}; None when nothing could be read."""
+    pids = {j.name: int(j.ticket.pid) for j in jobs if j.ticket.pid.isdigit()}
+    before = {name: _tree_cpu(pid) for name, pid in pids.items()}
+    time.sleep(window)
+    out: dict[str, bool | None] = {}
+    for name, pid in pids.items():
+        after = _tree_cpu(pid)
+        out[name] = None if not after else any(
+            p not in before[name] or cpu - before[name][p] >= ALIVE_CPU_SHARE * window for p, cpu in after.items())
+    return out
+
+
 def status(directory: Path | None = None, render_dir: Path | None = None, out=None, sample: bool = True) -> int:
     if out is None:                    # a command line (this one, or render_lock.py --status)
         jq.utf8_stdio()
@@ -1287,10 +1425,15 @@ def status(directory: Path | None = None, render_dir: Path | None = None, out=No
         say("fila vazia")
     now = time.time_ns()
     ordered = sorted(jobs, key=lambda j: (j.state != "running", machine_key(j, fifo)))
+    late = [j for j in ordered if _is_late(j, now)]
+    alive = _signs_of_life(late) if late else {}
     for i, j in enumerate(ordered):
         info = j.info or {}
         state = {"running": "rodando", "seat": "assento", "waiting": "na fila"}[j.state]
         est = f", restam ~{j.estimate_s:.0f} s" if j.estimate_s is not None else ""
+        if j.name in alive:
+            est = f", atrasado (estimativa ~{j.estimate_s:.0f} s)" + {
+                True: ", avançando", False: ", sem sinal de CPU: confira antes de encerrar", None: ""}[alive[j.name]]
         pcs = info.get("pieces") if isinstance(info.get("pieces"), dict) else None
         if pcs:
             est += (f", {pcs.get('done', 0)} de {(pcs.get('done') or 0) + (pcs.get('left') or 0)} pedaço(s) prontos, "
@@ -1358,12 +1501,23 @@ def status_data(directory: Path | None = None, render_dir: Path | None = None, s
 MEASURE_OWNER = "scheduler-measure"
 
 
+def _reclaim_measure_lock(path: Path, holder: dict) -> bool:
+    """Remove the lock of a holder that is gone. One reclaimer at a time (an OS lock beside it) and only
+    while the file is still that holder's, so a lock someone just took is never removed."""
+    with open(path.with_name(path.name + ".reclaim"), "a+b") as guard:      # closing releases it
+        if not jq._try_lock(guard) or _read_measure_lock() != holder or not _holder_gone(holder):
+            return False
+        _try_delete(path, attempts=50)
+        return True
+
+
 @contextmanager
 def measurement_lock(poll: float = 5.0):
     """Hold heavy-measure.lock while measuring, with the protocol of the benchmarks' measure_lock.py:
-    exclusive create of {owner, pid, startedAt}, released only while still ours, and a stale lock is
-    reported, never deleted (its owner may still be inside a long measurement). Inside a process
-    that already holds it (a benchmark around this one), nothing is taken."""
+    exclusive create of {owner, pid, startedAt}, released only while still ours. A stale lock of a
+    living process is reported, never deleted (it may still be inside a long measurement); the lock of
+    a process that no longer exists is removed. Inside a process that already holds it (a benchmark
+    around this one), nothing is taken."""
     path = measure_lock_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     started = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -1379,6 +1533,10 @@ def measurement_lock(poll: float = 5.0):
             if _own_holder(holder):
                 yield holder
                 return
+            if _holder_gone(holder) and _reclaim_measure_lock(path, holder):
+                _say(f"[medição] a trava era de um processo que não existe mais ({holder.get('owner', '?')}, "
+                     f"pid {holder.get('pid')}): removida")
+                continue
             message = (f"[medição] trava ocupada por {holder.get('owner', '?')} (pid {holder.get('pid', '?')}, desde "
                        f"{holder.get('startedAt') or holder.get('timestamp') or '?'})")
             if measure_lock_holder() is None:
@@ -1417,10 +1575,19 @@ def running_now(directory: Path | None = None, render_dir: Path | None = None) -
     return out
 
 
-def wait_quiet(poll: float = 2.0) -> None:
+# A job that is running may itself be waiting for the heavy-measure lock (the golden and integration
+# tests of the engine take it inside a scheduler turn): holding it until the queue is quiet would then
+# never end. So the lock is let go after this long, for more than the 30 s poll of those who wait.
+MEASURE_QUIET_LIMIT_S = 15 * 60.0
+MEASURE_BACKOFF_S = 90.0
+
+
+def wait_quiet(poll: float = 2.0, limit: float | None = None) -> bool:
     """Wait for two looks in a row with nothing running: a job that passed the lock check just
-    before the lock was taken shows up in the second one. Nothing new starts meanwhile."""
+    before the lock was taken shows up in the second one. Nothing new starts meanwhile.
+    False when `limit` seconds were not enough."""
     quiet, last = 0, None
+    deadline = None if limit is None else time.monotonic() + limit
     while quiet < 2:
         busy = running_now()
         quiet = 0 if busy else quiet + 1
@@ -1428,16 +1595,26 @@ def wait_quiet(poll: float = 2.0) -> None:
             _say(f"[medição] esperando a máquina ficar quieta: {'; '.join(busy)}")
         last = busy
         if quiet < 2:
+            if deadline is not None and time.monotonic() >= deadline:
+                return False
             time.sleep(poll)
+    return True
 
 def measure(cmd: list[str], every: float = 0.5, out=None, poll: float = 2.0) -> int:
     """Run `cmd` alone (measurement_lock, wait_quiet) and print the peaks a table row needs: RAM of
     the process tree, machine CPU, VRAM of the RX above the level before the start, and the load
     that was already there, to tell a quiet machine from a busy one. The command's own scheduler
-    turns start, because the lock is held by their ancestor."""
-    with measurement_lock(poll):
-        wait_quiet(poll)
-        return _measure(cmd, every, out)
+    turns start, because the lock is held by their ancestor. A queue that does not get quiet in
+    MEASURE_QUIET_LIMIT_S gets the lock back for a while, then it is taken again."""
+    while True:
+        with measurement_lock(poll) as held:
+            # a lock of whoever runs this process cannot be let go from here: wait with it
+            ours = held.get("owner") == MEASURE_OWNER and held.get("pid") == os.getpid()
+            if wait_quiet(poll, MEASURE_QUIET_LIMIT_S if ours else None):
+                return _measure(cmd, every, out)
+        _say(f"[medição] a fila não ficou quieta em {MEASURE_QUIET_LIMIT_S / 60:.0f} min: solto a trava por "
+             f"{MEASURE_BACKOFF_S:.0f} s (um trabalho em curso pode estar esperando por ela) e tento de novo")
+        time.sleep(MEASURE_BACKOFF_S)
 
 
 def _measure(cmd: list[str], every: float, out) -> int:

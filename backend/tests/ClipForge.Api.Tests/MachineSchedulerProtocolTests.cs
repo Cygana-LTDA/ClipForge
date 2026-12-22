@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -127,6 +128,13 @@ public sealed class MachineSchedulerProtocolTests
         Assert.False(kept.LowerProcessPriority);
     }
 
+    /// <summary>A process of its own (not an ancestor of the tests) that lives until killed or disposed.</summary>
+    private static Process LivingProcess() => Process.Start(new ProcessStartInfo(
+        OperatingSystem.IsWindows() ? "cmd.exe" : "cat", OperatingSystem.IsWindows() ? "/q /k" : "")
+    {
+        RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true,
+    })!;
+
     [Fact]
     public async Task The_heavy_measure_lock_holds_new_jobs_until_it_goes()
     {
@@ -134,9 +142,10 @@ public sealed class MachineSchedulerProtocolTests
         var scheduler = sandbox.Create();
         Assert.Null(scheduler.ReadMeasureLockHolder());
         Directory.CreateDirectory(Path.GetDirectoryName(sandbox.MeasureLockPath)!);
+        using var other = LivingProcess();
         File.WriteAllText(sandbox.MeasureLockPath, JsonSerializer.Serialize(new
         {
-            owner = "scene3d-f0", pid = 999999, startedAt = DateTime.UtcNow.AddMinutes(-1).ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+            owner = "scene3d-f0", pid = other.Id, startedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
         }));
         var waiting = scheduler.AcquireAsync(new MachineRequest("one", "espera a medição"), default);
         var reason = await SchedulerSandbox.WaitForAsync(() => sandbox.WaitReason("one"), "a espera da medição");
@@ -161,6 +170,21 @@ public sealed class MachineSchedulerProtocolTests
         Assert.Null(scheduler.ReadMeasureLockHolder());
         File.WriteAllText(sandbox.MeasureLockPath, "{half");
         Assert.Equal("desconhecido", scheduler.ReadMeasureLockHolder()?.Owner);
+        File.SetLastWriteTimeUtc(sandbox.MeasureLockPath, DateTime.UtcNow.AddHours(-4));   // left by a shutdown
+        Assert.Null(scheduler.ReadMeasureLockHolder());
+
+        // A holder that no longer exists does not block, nor does its pid reused by a later process.
+        void Hold(int pid, DateTime startedAt) => File.WriteAllText(sandbox.MeasureLockPath, JsonSerializer.Serialize(
+            new { owner = "gone", pid, startedAt = startedAt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") }));
+        Hold(other.Id, DateTime.UtcNow);
+        Assert.Equal("gone", scheduler.ReadMeasureLockHolder()?.Owner);
+        Hold(other.Id, DateTime.UtcNow.AddMinutes(-10));
+        Assert.Null(scheduler.ReadMeasureLockHolder());
+        other.Kill();
+        other.WaitForExit();
+        Hold(other.Id, DateTime.UtcNow);
+        Assert.Null(scheduler.ReadMeasureLockHolder());
+        Assert.True(File.Exists(sandbox.MeasureLockPath));
     }
 
     [Fact]
@@ -172,7 +196,8 @@ public sealed class MachineSchedulerProtocolTests
         var first = await scheduler.AcquireAsync(new MachineRequest("big-ram", "primeiro"), default);   // alone: fits
         var second = scheduler.AcquireAsync(new MachineRequest("big-ram", "segundo"), default);
         var reason = await SchedulerSandbox.WaitForAsync(() => sandbox.WaitReason("big-ram"), "a espera por RAM");
-        Assert.Equal("RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB (limite 85%, este trabalho declara 7,8 GB)", reason);
+        Assert.Equal("RAM: 7,8 GB de 16,0 GB reservados pelos trabalhos em curso (medidos: 5,9 GB), faltam 2,0 GB " +
+            "(limite 85%, este trabalho declara 7,8 GB)", reason);
         await Task.Delay(200);
         Assert.False(second.IsCompleted);
         first.Dispose();

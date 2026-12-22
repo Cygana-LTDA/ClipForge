@@ -8,12 +8,12 @@
       "gpu": false,
       "ramMiB": 1643,
       "vramMiB": 614,
-      "cpuPercent": 85,
+      "cpuPercent": 86,
       "threads": null,
       "render": true,
       "estimate": null,
       "stages": {
-        "base": {"cpuPercent": 81, "ramMiB": 1242, "vramMiB": 85, "source": "pior das duas medições: 18/12 (1.242 MiB, 81%, 53 s) e 19/12 no piloto (970 MiB, 58%, pico 98%, 85 MiB de VRAM, 7 s)"},
+        "base": {"cpuPercent": 86, "ramMiB": 1439, "vramMiB": 85, "source": "pior das três medições: 18/12 (1.242 MiB, 81%, 53 s), 19/12 no piloto (970 MiB, 58%, pico 98%, 85 MiB de VRAM, 7 s) e 21/12 com bruto sintético 4K60 HEVC 10 bits HLG (tests/test_raw_4k60.py, frente anuncio-midia: 1.439 MiB com o pytest em volta, 86%)"},
         "frames": {"cpuPercent": 15, "ramMiB": 1643, "vramMiB": 614, "source": "pior das duas medições: 18/12 (1.426 a 1.530 MiB, 614 MiB de VRAM do Chrome, 8%, pico 75%, 670 s) e 19/12 no piloto (1.643 MiB, 97 MiB de VRAM, 15% com ~7% de fundo da máquina, pico 82%, 197 s)"},
         "compose": {"cpuPercent": 85, "ramMiB": 1254, "vramMiB": 78, "source": "pior das duas medições: 18/12 (1.248 MiB, 85%, pico 100%, 20 s) e 19/12 no piloto (1.254 MiB, 77%, pico 100%, 78 MiB de VRAM, 13 s)"}
       },
@@ -122,16 +122,16 @@
       "source": "skills/clipforge-scene3d/references/benchmarks.md (F0, 16/12/2026): pico no limite do orçamento por sala aprovado (64 equivalentes 2k e 4 M de triângulos), não o da sala de teste; o Blender usa ~1,2 núcleo de 12 threads no render; Cycles HIP 1080 com 64 amostras e OIDN a 6,1 s/quadro mais ~3,5 s fixos; sala de teste: 1,6 GiB de RAM e 3,2 GiB de VRAM, com HIP_VISIBLE_DEVICES=0"
     },
     "matte": {
-      "description": "Recorte da pessoa (matte.py, RVM na CPU) pedido pela linha de comando; dentro do build vale a vez do build",
-      "cpuSlots": "all",
+      "description": "Recorte da pessoa (matte.py, RVM na CPU): pede a própria vez na linha de comando e no recorte que o build faz antes da sala; dentro de um turno que o processo já segura (etapa base), vale esse turno",
+      "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": null,
-      "vramMiB": 0,
-      "cpuPercent": null,
+      "ramMiB": 2711,
+      "vramMiB": 33,
+      "cpuPercent": 89,
       "threads": null,
       "render": true,
       "estimate": null,
-      "source": "sem medição: sem o pico de RAM conta como máquina inteira. Medir com scheduler.py --measure -- python matte.py (bruto sintético, pasta --out nova) com a máquina parada"
+      "source": "medido no desktop em 18/12/2026 com o RVM MobileNetV3 (frente anuncio-midia): 278 quadros em 60 s, 2.711 MiB de RAM, 33 MiB de VRAM, 89% de CPU em média (pico 100%). É o recorte v1; o v2 (quadro repetido reaproveitado) não foi medido"
     },
     "test-suite": {
       "description": "Suítes e testes focados do scripts/run_tests.py (pytest, dotnet, node e npm, com o que os testes iniciam)",

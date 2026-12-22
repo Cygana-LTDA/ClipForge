@@ -26,8 +26,8 @@ What it guarantees (the agents used to make the computer unusable by testing tog
 Two levels of validation. --changed looks at `git status` (plus `git diff REF...HEAD` with --base,
 or the branch against main when nothing is uncommitted; or the PATHs given) and runs the suites of
 those files (CHANGE_RULES), with both sides of a shared contract, leaving out the tests marked
-`render` (pytest) or [Trait("Category", "Render")] (xUnit): those that start FFmpeg, a browser or
-Blender for real. It ends saying how many it left out and which suites did not run.
+`render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
+Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
 
 Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv of the main checkout
 (a worktree has none of its own).
@@ -662,6 +662,11 @@ def test_turn(description: str, focused: bool, directory: Path | None = None, po
     """One test run at a time on the machine. A run started by a test of a run that holds the turn
     goes on inside it (it would wait for its own parent for ever)."""
     queue = (directory or lock_dir()) / "queue"
+    if scheduler.measuring_tree() is not None:
+        # measured (scheduler.py --measure): a run that holds this queue may be waiting for the machine,
+        # that is, for this measurement to end
+        yield ""
+        return
     held = os.environ.get(HELD_ENV, "").strip()
     if held and jq._TICKET_RE.match(held) and (queue / held).is_file() and not jq._is_stale(queue / held, time.time_ns()):
         yield held

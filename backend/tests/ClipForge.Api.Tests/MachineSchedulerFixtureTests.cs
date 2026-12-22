@@ -165,7 +165,7 @@ public sealed class MachineSchedulerFixtureTests
         var two = MachineProfile.SafeDefault with { CpuSlots = 2 };
         // Since 18/12/2026 the rows of the API and of the render scripts are measured: a missing peak would put them
         // back to the whole machine (rule 6). Only the rows declared below may wait for a measurement.
-        string[] unmeasured = ["matte", "test-suite"];
+        string[] unmeasured = ["test-suite"];
         using (var versioned = System.Text.Json.JsonDocument.Parse(File.ReadAllText(table.Source!)))
         {
             foreach (var row in versioned.RootElement.GetProperty("jobs").EnumerateObject())
@@ -184,10 +184,10 @@ public sealed class MachineSchedulerFixtureTests
         // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
         // whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
         Assert.True(table.ResolveNeed("vertical-ad-render", two) is
-            { CpuSlots: 1, Gpu: false, RamMiB: 1643, VramMiB: 614, CpuPercent: 85, WholeMachine: false, Render: true });
+            { CpuSlots: 1, Gpu: false, RamMiB: 1643, VramMiB: 614, CpuPercent: 86, WholeMachine: false, Render: true });
         // Each turn of the build declares its stage (v2 `stages`, measured 18 and 19/12/2026): frames does not fill the CPU.
         Assert.True(table.ResolveNeed("vertical-ad-render", two, "frames") is { CpuPercent: 15, RamMiB: 1643, VramMiB: 614 });
-        Assert.True(table.ResolveNeed("vertical-ad-render", two, "base") is { CpuPercent: 81, RamMiB: 1242, VramMiB: 85 });
+        Assert.True(table.ResolveNeed("vertical-ad-render", two, "base") is { CpuPercent: 86, RamMiB: 1439, VramMiB: 85 });
         Assert.True(table.ResolveNeed("vertical-ad-render", two, "compose") is { CpuPercent: 85, RamMiB: 1254, VramMiB: 78 });
         Assert.True(table.ResolveNeed("whisper-api", two) is
             { CpuSlots: 1, Gpu: false, RamMiB: 1050, VramMiB: 0, CpuPercent: 84, WholeMachine: false, Render: false });
@@ -205,6 +205,8 @@ public sealed class MachineSchedulerFixtureTests
         Assert.Equal(5, table.JobThreads("animation-render", two, 12));
         Assert.Equal(6, table.JobThreads("narration-kokoro", two, 12));
         // Declared without a measured RAM peak: the whole machine until someone measures them.
+        Assert.True(table.ResolveNeed("matte", two) is
+            { CpuSlots: 1, Gpu: false, RamMiB: 2711, VramMiB: 33, CpuPercent: 89, WholeMachine: false, Render: true });
         foreach (var kind in unmeasured)
             Assert.True(table.ResolveNeed(kind, two) is { CpuSlots: 2, Gpu: true, WholeMachine: true, Render: true }, kind);
         // The copy published next to the API is the versioned file (csproj Content link).

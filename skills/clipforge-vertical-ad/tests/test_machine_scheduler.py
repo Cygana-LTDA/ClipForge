@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -209,7 +210,7 @@ def test_a_job_that_declares_more_ram_than_fits_waits_and_says_why(dirs, monkeyp
                 return info["waitReason"]
         return None
     _wait(lambda: b_reason() is not None, what="B wait reason")
-    assert b_reason().startswith("RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB")
+    assert b_reason().startswith("RAM: 7,8 GB de 16,0 GB reservados pelos trabalhos em curso (medidos: 5,9 GB), faltam 2,0 GB")
     assert not _started(dirs, "B")                                      # a free CPU slot is not enough
     scheduler.status(dirs["machine"], dirs["render"], sample=True)
     out = capsys.readouterr().out
@@ -233,7 +234,7 @@ def test_a_job_that_declares_more_ram_than_fits_waits_and_says_why(dirs, monkeyp
     hist = scheduler.read_history(dirs["machine"])
     start_a, start_b = ([r for r in hist if r["event"] == "start" and r["description"] == t][0] for t in "AB")
     assert start_a["waitReason"] is None and start_a["waitReasons"] == [] and "label" not in start_a
-    assert start_b["waitReason"].startswith("RAM: 7,8 GB de 16,0 GB em uso, faltam 2,0 GB")
+    assert start_b["waitReason"].startswith("RAM: 7,8 GB de 16,0 GB reservados pelos trabalhos em curso (medidos: 5,9 GB), faltam 2,0 GB")
     assert any(r.startswith("RAM:") for r in start_b["waitReasons"]) and start_b["need"]["ramMiB"] == 8000
     assert start_b["label"] == "aceite 2, rodada 1"
     assert [r.get("label") for r in hist if r["event"] == "end" and r.get("ticket") == start_b["ticket"]] \
@@ -260,9 +261,18 @@ def test_mixed_queue_with_both_frozen_copies_keeps_order_and_exclusivity(dirs):
     assert "cópia antiga do script" in errs["N1"]
 
 
-def test_the_heavy_measure_lock_holds_new_jobs(dirs, monkeypatch):
+@pytest.fixture
+def living():
+    """A process of its own (not an ancestor of the tests): the holder of a lock must exist to block."""
+    process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
+    yield process
+    process.kill()
+    process.wait()
+
+
+def test_the_heavy_measure_lock_holds_new_jobs(dirs, monkeypatch, living):
     lock = dirs["machine"].parent / "heavy-measure.lock"
-    lock.write_text(json.dumps({"owner": "scene3d-f0", "pid": 999999,
+    lock.write_text(json.dumps({"owner": "scene3d-f0", "pid": living.pid,
                                 "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}))
     monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
     p = _job(dirs, "A", need=CPU)
@@ -338,9 +348,9 @@ def test_measure_holds_the_lock_waits_for_the_running_job_and_releases(dirs, mon
     assert not lock.exists()
 
 
-def test_measure_waits_for_another_measurement_and_leaves_its_lock_alone(dirs, monkeypatch):
+def test_measure_waits_for_another_measurement_and_leaves_its_lock_alone(dirs, monkeypatch, living):
     lock = _measure_env(dirs, monkeypatch)
-    other = json.dumps({"owner": "voice", "pid": 999999,
+    other = json.dumps({"owner": "voice", "pid": living.pid,
                         "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())})
     lock.write_text(other)
     looks = []
@@ -360,3 +370,152 @@ def test_measure_inside_a_benchmark_that_holds_the_lock_keeps_it(dirs, monkeypat
     with scheduler.measurement_lock(poll=0.01) as holder:
         assert holder["owner"] == "voice"
     assert lock.exists()
+
+
+def test_measure_removes_the_lock_of_a_measurement_that_died(dirs, monkeypatch, living):
+    lock = _measure_env(dirs, monkeypatch)
+    lock.write_text(json.dumps({"owner": "scheduler-measure", "pid": living.pid,
+                                "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}))
+    living.kill()                                        # killed by a timeout: nobody removed its lock
+    living.wait()
+    monkeypatch.setattr(scheduler.time, "sleep", lambda _: pytest.fail("esperou uma trava órfã"))
+    with scheduler.measurement_lock(poll=0.01) as mine:
+        assert mine["pid"] == os.getpid() and json.loads(lock.read_text())["pid"] == os.getpid()
+    assert not lock.exists()
+
+
+# The measured command: it waits until another job is already in the queue, then asks for its own turn.
+MEASURED = (
+    "import sys, time, pathlib; sys.path.insert(0, sys.argv[1]); import {module}\n"
+    "while not pathlib.Path(sys.argv[2]).exists():\n"
+    "    time.sleep(0.02)\n"
+    "{body}"
+)
+OWN_TURN = "with render_lock.render_turn('medido', poll=0.05):\n    print('rodei', flush=True)\n"
+OWN_WHISPER = ("with whisper_lock.fifo_turn(pathlib.Path(sys.argv[3]), 'medido', poll=0.05) as turn:\n"
+               "    print('rodei', turn.held, flush=True)\n")
+
+
+def _measured(lock_flag: Path, module: str, body: str, *args: str):
+    code = MEASURED.format(module=module, body=body)
+    return subprocess.Popen(
+        [sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c", code, str(SCRIPTS),
+         str(lock_flag), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+
+def _end(*processes):
+    for p in processes:
+        if p is not None and p.poll() is None:
+            p.kill()
+            p.wait()
+
+
+def test_a_measured_command_does_not_queue_behind_who_waits_for_the_measurement(dirs, monkeypatch, tmp_path):
+    lock = _measure_env(dirs, monkeypatch)
+    flag = tmp_path / "go"
+    measured = outsider = None
+    try:
+        measured = _measured(flag, "render_lock", OWN_TURN)
+        _wait(lock.exists, what="a trava de medição")
+        outsider = _job(dirs, "fora", need=CPU)              # arrives first, waits for the measurement
+        _render_tickets(dirs, 1)
+        flag.touch()
+        out, err = measured.communicate(timeout=60)
+        assert measured.returncode == 0, err.decode("utf-8", "replace")
+        assert "rodei" in out.decode("utf-8")
+        _finish({"fora": outsider})
+        assert _ended(dirs, "fora")
+    finally:
+        _end(measured, outsider)
+
+
+def test_a_measured_whisper_job_does_not_wait_for_a_holder_that_waits_for_the_measurement(dirs, monkeypatch,
+                                                                                         tmp_path):
+    lock = _measure_env(dirs, monkeypatch)
+    flag, whisper = tmp_path / "go", tmp_path / "whisper"
+    measured = holder = None
+    try:
+        measured = _measured(flag, "whisper_lock", OWN_WHISPER, str(whisper / "queue"))
+        _wait(lock.exists, what="a trava de medição")
+        # outside: takes the Whisper turn and then waits for the machine, held by the measurement
+        holder = subprocess.Popen(
+            [sys.executable, str(SCRIPTS / "whisper_lock.py"), "--lock-dir", str(whisper), "--poll", "0.05", "--",
+             sys.executable, "-c", "print('fora')"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        _wait(lambda: list((whisper / "queue").glob("*.ticket")), what="o ticket do Whisper de fora")
+        flag.touch()
+        out, err = measured.communicate(timeout=60)
+        assert measured.returncode == 0, err.decode("utf-8", "replace")
+        assert "rodei True" in out.decode("utf-8")
+        out, err = holder.communicate(timeout=60)
+        assert holder.returncode == 0, err.decode("utf-8", "replace")
+    finally:
+        _end(measured, holder)
+
+
+def test_holding_turn_sees_the_turn_of_this_thread_and_of_the_command_around(dirs, monkeypatch):
+    monkeypatch.delenv(scheduler.HELD_ENV, raising=False)
+    assert not scheduler.holding_turn()
+    with scheduler.machine_turn("whisper-script", "fora", poll=0.05) as turn:
+        assert scheduler.holding_turn()
+        ticket = turn.ticket
+        monkeypatch.setenv(scheduler.HELD_ENV, ticket)               # what a child process receives
+        monkeypatch.setattr(scheduler, "_held_stack", lambda: [])
+        assert scheduler.holding_turn()
+    assert not scheduler.holding_turn()                              # the ticket is gone
+
+
+def test_any_job_removes_the_lock_of_a_process_that_is_gone(dirs, monkeypatch):
+    lock = scheduler.measure_lock_path()
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(json.dumps({"owner": "voice", "pid": 999999,
+                                "startedAt": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
+    monkeypatch.setattr(scheduler, "_process_state", lambda pid: (False, None))
+    with scheduler.machine_turn("whisper-script", "depois do desligamento", poll=0.05):
+        assert not lock.exists()
+
+
+def test_a_half_written_lock_goes_stale_by_the_date_of_the_file(dirs):
+    lock = scheduler.measure_lock_path()
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_bytes(b"")
+    assert scheduler.measure_lock_holder() is not None
+    old = time.time() - scheduler.MEASURE_LOCK_STALE_S - 60
+    os.utime(lock, (old, old))
+    assert scheduler.measure_lock_holder() is None
+
+
+def test_measure_lets_the_lock_go_when_the_queue_does_not_get_quiet(dirs, monkeypatch):
+    seen = []
+
+    def quiet(poll, limit=None):
+        seen.append((scheduler.measure_lock_path().exists(), limit))
+        return len(seen) > 1
+
+    monkeypatch.setattr(scheduler, "wait_quiet", quiet)
+    monkeypatch.setattr(scheduler, "_measure", lambda cmd, every, out: 0)
+    monkeypatch.setattr(scheduler.time, "sleep", lambda s: seen.append((scheduler.measure_lock_path().exists(), s)))
+    assert scheduler.measure(["x"]) == 0
+    assert seen == [(True, scheduler.MEASURE_QUIET_LIMIT_S), (False, scheduler.MEASURE_BACKOFF_S),
+                    (True, scheduler.MEASURE_QUIET_LIMIT_S)]
+    assert not scheduler.measure_lock_path().exists()
+
+
+def test_a_late_job_is_told_apart_by_sign_of_life(dirs, living, capsys, monkeypatch):
+    busy = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    try:
+        time.sleep(1.0)                                              # a venv python is a launcher: let the child start
+        jobs = [type("J", (), {"name": n, "ticket": type("T", (), {"pid": str(p.pid)})})() for n, p in
+                (("busy", busy), ("idle", living))]
+        assert scheduler._signs_of_life(jobs) == {"busy": True, "idle": False}
+    finally:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(busy.pid)], capture_output=True) if os.name == "nt" else None
+        busy.kill()
+        busy.wait()
+    monkeypatch.setattr(scheduler, "_is_late", lambda job, now: True)
+    monkeypatch.setattr(scheduler, "_signs_of_life", lambda jobs: {j.name: False for j in jobs})
+    with scheduler.machine_turn("whisper-script", "demorado", poll=0.05, estimate_s=15):
+        capsys.readouterr()
+        scheduler.status(dirs["machine"], dirs["render"], sample=False)
+    assert "atrasado (estimativa ~15 s), sem sinal de CPU" in capsys.readouterr().out

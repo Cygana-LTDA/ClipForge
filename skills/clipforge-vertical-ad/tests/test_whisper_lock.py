@@ -71,3 +71,28 @@ def test_exit_code_is_forwarded(tmp_path):
     rc = subprocess.call([sys.executable, str(SCRIPT), "--lock-dir", str(tmp_path), "--",
                           sys.executable, "-c", "raise SystemExit(7)"])
     assert rc == 7
+
+
+def test_a_worktree_uses_the_queue_of_the_main_checkout(tmp_path, monkeypatch):
+    """Two checkouts must not run Whisper side by side, each with a queue of its own."""
+    main = tmp_path / "main"
+    git_dir = main / ".git" / "worktrees" / "w"
+    git_dir.mkdir(parents=True)
+    (git_dir / "commondir").write_text("../..\n", encoding="utf-8")
+    worktree = tmp_path / "main" / ".claude" / "worktrees" / "w"
+    worktree.mkdir(parents=True)
+    (worktree / ".git").write_text(f"gitdir: {git_dir.as_posix()}\n", encoding="utf-8")
+    assert whisper_lock.main_checkout(worktree) == main.resolve()
+    assert whisper_lock.main_checkout(main) == main                          # `.git` is a folder
+    assert whisper_lock.main_checkout(tmp_path) == tmp_path                  # no git at all
+    submodule = tmp_path / "sub"
+    submodule.mkdir()
+    (submodule / ".git").write_text("gitdir: ../main/.git\n", encoding="utf-8")
+    assert whisper_lock.main_checkout(submodule) == submodule
+
+    monkeypatch.delenv("CLIPFORGE_WHISPER_LOCK_DIR", raising=False)
+    default = whisper_lock.main_checkout(whisper_lock.REPO) / "artifacts" / "vertical-ad" / "_whisper-lock"
+    assert whisper_lock.lock_dir(None) == whisper_lock.DEFAULT_DIR == default
+    monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path / "other"))
+    assert whisper_lock.lock_dir(None) == tmp_path / "other"
+    assert whisper_lock.lock_dir(str(tmp_path / "arg")) == tmp_path / "arg"
