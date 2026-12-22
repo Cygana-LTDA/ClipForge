@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -12,7 +13,6 @@ from scene3d.lint import flash
 from scene3d.lint.projection import camera_at
 from scene3d.render import screens
 from scene3d.render.tools import ffmpeg_path
-from scene3d.validate import document
 from scene3d.validate import registry as R
 from scene3d.validate.document import _Checker, validate_file
 from scene3d.validate.edit import load_edit
@@ -22,7 +22,6 @@ from scene3d.validate.screen import check, frame_size
 
 from .conftest import FIXTURES, load_json
 
-hooked = pytest.mark.skipif("screen" not in document._PROP, reason="props[].screen ainda não está em document._PROP")
 CART = "carrinho-monitor"
 
 
@@ -109,7 +108,6 @@ def _resolved(path, context):
     return res.resolved
 
 
-@hooked
 def test_hash_reads_the_video_and_not_its_name(piece, context, tmp_path):
     def h(change=None):
         path = piece(change)
@@ -130,7 +128,6 @@ def test_hash_reads_the_video_and_not_its_name(piece, context, tmp_path):
         h(lambda p, d: p["screen"].update(video="c.mp4"))
 
 
-@hooked
 def test_render_input_carries_the_sequence(piece, context, tmp_path):
     path = piece()
     kw = dict(output_dir=tmp_path / "out", frames=[0], words_path=context["words_path"], library=context["library"],
@@ -147,7 +144,6 @@ def test_render_input_carries_the_sequence(piece, context, tmp_path):
         assert [i.path for i in validate_render_input(bad)] == [where]
 
 
-@hooked
 def test_flash_forecast(piece, context, tmp_path):
     """A blinking video breaks the rule only when the screen is big enough in the frame."""
     _video(tmp_path / "a.mp4", "color=white:size=320x180:rate=30:duration=4,geq=lum='if(lt(mod(N,6),3),235,16)':cb=128:cr=128")
@@ -165,10 +161,10 @@ def test_flash_forecast(piece, context, tmp_path):
 
 
 @pytest.mark.skipif(os.environ.get("CLIPFORGE_SCENE3D_E2E") != "1", reason="render real: CLIPFORGE_SCENE3D_E2E=1")
-@hooked
 def test_e2e_the_video_advances(piece, tmp_path):
-    """EEVEE: two frames of the room differ by the video alone, and a repeated render does not."""
-    from scene3d.render import pipeline
+    """EEVEE: two frames of the room differ by the video alone, and stop differing when it ends (within the
+    tolerance of the engine, which does not repeat bit for bit: registry.FRAME_TOLERANCE)."""
+    from scene3d.render import images, pipeline
     doc = load_json(FIXTURES / "e2e" / "sala-servidor.json")
     doc["timing"]["edit"] = "edit.json"
     doc["rooms"][0]["events"] = []
@@ -177,6 +173,7 @@ def test_e2e_the_video_advances(piece, tmp_path):
     path.write_text(json.dumps(doc), encoding="utf-8")
     r = pipeline.render(pipeline.Request(document=path, profile="N3", out_dir=tmp_path / "out", frames=[0, 15, 60, 70],
                                          words=FIXTURES / "edit" / "words.json", cache=False, log=None))
-    a, b, c, d = [f["pixelSha256"] for f in r["frames"]]
-    assert a != b, "o vídeo anda"
-    assert c == d, "o vídeo de 1 s acabou: o último quadro fica"
+    a, b, c, d = [Path(f["file"]) for f in r["frames"]]
+    moving, held = images.compare(a, b, "tolerance"), images.compare(c, d, "tolerance")
+    assert not moving["ok"] and moving["maxLevel"] > 50, "o vídeo anda"
+    assert held["ok"], "o vídeo de 1 s acabou: o último quadro fica"
