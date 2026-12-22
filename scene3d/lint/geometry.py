@@ -149,7 +149,8 @@ MESSAGES = {
     "camera.speed_high": "a câmera anda rápido atrás da legenda e pode atrapalhar a leitura",
     "cast.layer_on_dolly": ("a pessoa em camada não tem paralaxe no deslize e fica na frente da pilastra "
                             "(o cartão, que passa atrás dela, é da F4)"),
-    "cast.layer_on_move": "a pessoa em camada fica parada enquanto a sala se move atrás dela, e não projeta sombra",
+    "cast.layer_on_move": "a pessoa em camada fica parada enquanto a sala se move atrás dela, e não projeta sombra; "
+                          "na órbita, ponha o eixo na marca dela, senão o chão corre sob os pés",
     "flash.too_many": "mais de 3 flashes em 1 s pelos eventos de luz (WCAG 2.3.1)",
     "flash.screen": "o vídeo da tela pisca mais de 3 vezes em 1 s numa área que conta (WCAG 2.3.1)",
     "prop.text_legible": "o texto impresso no objeto pode ficar legível perto da câmera",
