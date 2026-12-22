@@ -1,7 +1,7 @@
 /** The figure of a client at a moment, cut out on its own canvas (docs/identidade-animacao-lotus.md, «Lugar do personagem»). */
 import { anteater } from './cast/anteater.ts';
 import { armadillo } from './cast/armadillo.ts';
-import { canvas, clamp, lerp, type Ctx } from './cast/canvas.ts';
+import { clamp, lerp, type Ctx } from './cast/canvas.ts';
 import { fuzzy } from './cast/fuzzy.ts';
 import { gecko } from './cast/gecko.ts';
 import type { Look, Pose } from './cast/look.ts';
@@ -10,6 +10,7 @@ import { penSketch } from './cast/pen-sketch.ts';
 import { penguin } from './cast/penguin.ts';
 import { pixelPerson } from './cast/pixel-person.ts';
 import type { Pt } from '../../diagram/path.ts';
+import { laidFrame, paintLaid, sheets, silhouette, type Laid } from './cutout.ts';
 import type { ClientName } from './manifest.ts';
 import type { ClientMood, MoodChange } from './timeline.ts';
 
@@ -90,16 +91,7 @@ export function poseOf(look: Look<any>, { moods, frame, fps, mouth, beat, reach,
 /** How far the hand goes up at the start of a word, units. */
 const HAND_BEAT = 9;
 
-const layers = new Map<string, Ctx>();
-/** Canvases that live as long as the page; sized only when the size changes, and always cleared. */
-function sheet(name: string, width: number, height: number): Ctx {
-  let c = layers.get(name);
-  if (!c) layers.set(name, (c = canvas(width, height)));
-  if (c.canvas.width !== width || c.canvas.height !== height) [c.canvas.width, c.canvas.height] = [width, height];
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, width, height);
-  return c;
-}
+const { sheet, kept } = sheets();
 
 export interface Place {
   /** Point of the floor under the middle of the figure, px of the frame. */
@@ -130,14 +122,7 @@ export function frameOf({ x, y, scale, left }: Place) {
 }
 
 /** Box of the shadow on the frame: the figure laid on the floor. */
-export function shadowFrame(place: Place, { right, up }: { right: Pt; up: Pt }) {
-  const { width, height, left, top } = frameOf(place);
-  const xs = [left - place.x, left + width - place.x];
-  const ys = [place.y - top, place.y - (top + height)];
-  const corners = xs.flatMap((dx) => ys.map((h) => ({ x: place.x + right.x * dx + up.x * h, y: place.y + right.y * dx + up.y * h })));
-  const [x0, y0] = [Math.floor(Math.min(...corners.map((c) => c.x))), Math.floor(Math.min(...corners.map((c) => c.y)))];
-  return { left: x0, top: y0, width: Math.ceil(Math.max(...corners.map((c) => c.x))) - x0, height: Math.ceil(Math.max(...corners.map((c) => c.y))) - y0 };
-}
+export const shadowFrame = (place: Place, laid: Laid) => laidFrame(frameOf(place), place, laid);
 
 let drawn: { who: ClientName; key: string } | undefined;
 /** The figure alone. The shadow and the figure of one frame are the same drawing, made once. */
@@ -146,7 +131,7 @@ function drawFigure(who: ClientName, moment: Moment, place: Place): Ctx {
   const { x, y, scale, left } = place;
   const box = frameOf(place);
   const key = JSON.stringify([moment, x, y, scale, left]);
-  if (drawn?.who === who && drawn.key === key) return layers.get('figure')!;
+  if (drawn?.who === who && drawn.key === key) return kept('figure');
   const figure = sheet('figure', box.width, box.height);
   // The stage drawing faces right; the fraction of a pixel of the place stays inside the drawing.
   figure.setTransform(left ? -scale : scale, 0, 0, scale, x - box.left + (left ? 1 : -1) * STAGE.middle * scale, y - box.top - STAGE.floor * scale);
@@ -156,20 +141,9 @@ function drawFigure(who: ClientName, moment: Moment, place: Place): Ctx {
 }
 
 /** The silhouette in one color, laid on the floor by the light of the scene. */
-export function paintShadow(target: Ctx, who: ClientName, moment: Moment, place: Place, shadow: { right: Pt; up: Pt; color: string }) {
+export function paintShadow(target: Ctx, who: ClientName, moment: Moment, place: Place, shadow: Laid & { color: string }) {
   const box = frameOf(place);
-  const out = shadowFrame(place, shadow);
-  const c = sheet('flat', box.width, box.height);
-  c.drawImage(drawFigure(who, moment, place).canvas, 0, 0);
-  c.globalCompositeOperation = 'source-in';
-  c.fillStyle = shadow.color;
-  c.fillRect(0, 0, box.width, box.height);
-  c.globalCompositeOperation = 'source-over';
-  target.setTransform(1, 0, 0, 1, 0, 0);
-  target.clearRect(0, 0, out.width, out.height);
-  const { right, up } = shadow;
-  target.setTransform(right.x, right.y, -up.x, -up.y, place.x - out.left, place.y - out.top);
-  target.drawImage(c.canvas, box.left - place.x, box.top - place.y);
+  paintLaid(target, silhouette(sheet('flat', box.width, box.height), drawFigure(who, moment, place), shadow.color), box, place, shadow);
 }
 
 export function paint(target: Ctx, who: ClientName, moment: Moment, place: Place) {
@@ -179,13 +153,8 @@ export function paint(target: Ctx, who: ClientName, moment: Moment, place: Place
   const figure = drawFigure(who, moment, place);
 
   const behind = (color: string, offsets: readonly (readonly [number, number])[]) => {
-    const c = sheet('behind', box.width, box.height);
-    for (const [dx, dy] of offsets) c.drawImage(figure.canvas, dx * scale, dy * scale);
-    c.globalCompositeOperation = 'source-in';
-    c.fillStyle = color;
-    c.fillRect(0, 0, box.width, box.height);
-    c.globalCompositeOperation = 'source-over';
-    target.drawImage(c.canvas, 0, 0);
+    const flat = silhouette(sheet('behind', box.width, box.height), figure, color, offsets.map(([dx, dy]) => [dx * scale, dy * scale] as const));
+    target.drawImage(flat.canvas, 0, 0);
   };
   target.setTransform(1, 0, 0, 1, 0, 0);
   target.clearRect(0, 0, box.width, box.height);
