@@ -5,13 +5,16 @@ edit of the same raws (Cygana Parte 1 and Curto, 07/12) re-transcribed everythin
 plus the Whisper queue) and the user copied 259 MB of cache by hand (Cygana v002, 08/12). Here the
 key is the source CONTENT, so any work folder, a copied or renamed raw and a hook all hit.
 
-Layout under root() (default `artifacts/vertical-ad/_cache/` of the repository, git-ignored;
-`CLIPFORGE_VA_CACHE_DIR` or build.py `--cache-dir` override it):
+Layout under root() (default `~/.cache/clipforge/vertical-ad/`, outside the checkout, so
+every git worktree of the machine shares it; `CLIPFORGE_VA_CACHE_DIR` or build.py `--cache-dir`
+override it). Until 12/2026 the default was `artifacts/vertical-ad/_cache/` of each checkout: those
+folders are still READ (legacy_roots, entry), never written:
 
   index/<sha256 of the file stat>.json   memoized content id of a source (see source_id)
   words/<cid16>/<key>.json               Whisper words of one take interval, with its metadata
   pcm/<cid16>/<key>.wav                  mono PCM of one take interval (16 kHz words, 48 kHz audio)
   plates/<cid16>/<key>.mp4               encoded take plate (key = exact FFmpeg arguments)
+  mattes/<cid16>/<key>.{fgr.mp4,pha.mp4,json}  cut-out of a take interval (matte.py)
   review/<k2>/<key>.json                 review.py recognition of one verified take clip
 
 <cid16> is the first 16 hex digits of the source content id: it only groups the entries of one
@@ -42,13 +45,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-DEFAULT_DIR = REPO / "artifacts" / "vertical-ad" / "_cache"
+DEFAULT_DIR = Path.home() / ".cache" / "clipforge" / "vertical-ad"
+LEGACY_SUBDIR = Path("artifacts") / "vertical-ad" / "_cache"      # inside a checkout, before 12/2026
 ENV = "CLIPFORGE_VA_CACHE_DIR"
 HASH_CHUNK = 8 << 20
 HASH_LOG_BYTES = 256 << 20          # say so when identifying a source takes more than a blink
 
 _override: Path | None = None
 _ids: dict[tuple, str] = {}         # in-process memo: stat tuple -> content id
+_legacy: list[Path] | None = None   # legacy_roots() of the default root, looked up once per process
 _read_only = False                  # build.py --plan: look entries up, never write the index
 
 
@@ -63,6 +68,37 @@ def root() -> Path:
         return _override
     env = os.environ.get(ENV)
     return Path(env).resolve() if env else DEFAULT_DIR
+
+
+def legacy_checkouts() -> list[Path]:
+    """This checkout and, in a git worktree, the main one: where the old default folders may be."""
+    import adlib                          # imported late: adlib imports this module inside functions
+    main = adlib._main_checkout(REPO)
+    return [REPO, *([main] if main is not None and main != REPO else [])]
+
+
+def legacy_roots() -> list[Path]:
+    """Old default cache folders that exist, read-only. Empty with an explicit root (--cache-dir or
+    the environment): whoever picks a folder gets exactly that folder (an empty one is a build
+    without cache, and the tests must not see the machine's entries)."""
+    global _legacy
+    if _override is not None or os.environ.get(ENV):
+        return []
+    if _legacy is None:
+        _legacy = [d for c in legacy_checkouts() if (d := c / LEGACY_SUBDIR).is_dir()]
+    return _legacy
+
+
+def lookup(rel: str | os.PathLike) -> Path:
+    """Path of the entry `rel` (relative to root()): the one under root(), unless only an old default
+    folder has it. Callers read it with has_file() and publish to it only when it is missing, and a
+    missing entry always resolves under root(), so nothing is ever created in an old folder."""
+    path = root() / rel
+    if not has_file(path):
+        for old in legacy_roots():
+            if has_file(old / rel):
+                return old / rel
+    return path
 
 
 # ------------------------------------------------------------------ source content identity
@@ -137,7 +173,7 @@ def source_id(path: str | os.PathLike) -> str:
         before = _stat_identity(path)
         if before in _ids:
             return _ids[before]
-        index = root() / "index" / (hashlib.sha256(json.dumps(before).encode("utf-8")).hexdigest() + ".json")
+        index = lookup(Path("index") / (hashlib.sha256(json.dumps(before).encode("utf-8")).hexdigest() + ".json"))
         try:
             doc = json.loads(index.read_text(encoding="utf-8"))
             if doc.get("stat") == list(before) and isinstance(doc.get("sha256"), str):
@@ -178,7 +214,12 @@ def read_only():
 # ------------------------------------------------------------------ entries
 
 def entry(kind: str, cid: str, key: str, suffix: str) -> Path:
-    return root() / kind / cid.split(":", 1)[-1][:16] / f"{key}{suffix}"
+    return lookup(Path(kind) / cid.split(":", 1)[-1][:16] / f"{key}{suffix}")
+
+
+def source_folders(kind: str, cid: str) -> list[Path]:
+    """Folders that may hold the `kind` entries of one source content (root first, then the old ones)."""
+    return [r / kind / cid.split(":", 1)[-1][:16] for r in (root(), *legacy_roots())]
 
 
 def temp_for(dest: Path) -> Path:
@@ -273,9 +314,8 @@ def words_miss_reason(cid: str, start: str, duration: str) -> str:
     if cid not in known:
         # Snapshot at the first miss of the stage: reasons compare with the cache as the stage found
         # it, not with the takes it has just transcribed ("fonte nova" for every take of a new raw).
-        folder = root() / "words" / cid.split(":", 1)[-1][:16]
         metas = []
-        for p in folder.glob("*.json") if folder.is_dir() else ():
+        for p in (p for folder in source_folders("words", cid) if folder.is_dir() for p in folder.glob("*.json")):
             try:
                 doc = json.loads(p.read_text(encoding="utf-8"))
             except (OSError, UnicodeError, ValueError):
@@ -303,8 +343,7 @@ def words_miss_reason(cid: str, start: str, duration: str) -> str:
 
 
 def has_entries(kind: str, cid: str) -> bool:
-    folder = root() / kind / cid.split(":", 1)[-1][:16]
-    return folder.is_dir() and any(folder.iterdir())
+    return any(folder.is_dir() and any(folder.iterdir()) for folder in source_folders(kind, cid))
 
 
 # ------------------------------------------------------------------ reuse report

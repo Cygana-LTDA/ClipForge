@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.7.8 — recorte: lugar da máquina, modelo conferido e quadro repetido (2026-12-21, fase I do plano do Cenário 3D).**
+  - O modelo RVM e o cache compartilhado saem da checkout: `%USERPROFILE%\.cache\clipforge\rvm\` e `...\vertical-ad\`. As pastas antigas só são lidas; `CLIPFORGE_RVM_MODEL`, `CLIPFORGE_VA_CACHE_DIR` e `--cache-dir` valem como antes.
+  - `matte.py`: SHA-256 do modelo conferido a cada uso (`MODELS`; `--allow-unknown-model` só para teste), `--start` e `--end` opcionais, quadro repetido reaproveita a saída anterior (`matte-v2`), `--preview`, `--compare`, `--renew` e vaga do agendador no comando avulso. `matte.json` ganha `matteVersion`, `fpsConversion`, `duplicatedFrames` e `networkFrames`.
+  - Um recorte `"auto"` pronto na `matte-v1` continua valendo para o mesmo pedido: peça aprovada não muda.
+
 - **1.7.7 — fonte `site` em worktree e erro que explica (2026-12-21).** A gravação da fonte `site` passa pelo mesmo `adlib.renderer_ready` do build, da prévia e do `safearea.py`: numa worktree sem `node_modules` usa o da checkout principal. Quando faltam os módulos, o erro diz por que a checkout principal não serve e o comando, que só roda com o OK do usuário. Os comentários de `build.py`, `adlib.py` e `site.cjs` citam as seções que existem hoje em `references/edit-json-fontes.md`.
 
 - **1.7.6 — `--help` completo e conferido (2026-12-21).** `build.py`, `preview.py`, `review.py` e `ingest.py` descrevem todos os argumentos no `--help`, e as references apontam para ele no lugar das listas de opções. `scripts/tests/test_script_help.py` lê o código dos scripts: argumento novo sem `help=` falha, e toda `--opção` citada ao lado de um script no `SKILL.md` ou nas references precisa existir nele. Nenhuma opção mudou.

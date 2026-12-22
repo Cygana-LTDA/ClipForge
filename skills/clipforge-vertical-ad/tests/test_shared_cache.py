@@ -2,7 +2,7 @@
 report, the review recognition cache and the cache-only words path of preview.py.
 
 Synthetic media only (ffmpeg lavfi), Whisper always mocked, and the shared cache is the empty
-per-test folder of conftest.py (never the machine's artifacts/vertical-ad/_cache)."""
+per-test folder of conftest.py (never the machine's cache)."""
 import json
 import os
 import shutil
@@ -250,7 +250,7 @@ def test_cache_only_words_refuse_whisper(tmp_path, monkeypatch, capsys):
 def test_cache_dir_option_and_environment(tmp_path, monkeypatch):
     monkeypatch.delenv(media_cache.ENV)
     assert media_cache.root() == media_cache.DEFAULT_DIR
-    assert media_cache.DEFAULT_DIR.relative_to(media_cache.REPO).as_posix() == "artifacts/vertical-ad/_cache"
+    assert media_cache.DEFAULT_DIR.relative_to(Path.home()).as_posix() == ".cache/clipforge/vertical-ad"
     monkeypatch.setenv(media_cache.ENV, str(tmp_path / "env"))
     assert media_cache.root() == (tmp_path / "env").resolve()
     media_cache.set_root(tmp_path / "cli")
@@ -259,10 +259,38 @@ def test_cache_dir_option_and_environment(tmp_path, monkeypatch):
     assert media_cache.root() == (tmp_path / "env").resolve()
 
 
-def test_git_ignores_the_default_cache_folder():
+def test_old_checkout_cache_is_only_read_and_only_behind_the_default_root(tmp_path, monkeypatch):
+    # until 12/2026 the default cache was inside each checkout: its entries still answer, new ones never go there
+    monkeypatch.delenv(media_cache.ENV)
+    monkeypatch.setattr(media_cache, "DEFAULT_DIR", tmp_path / "home")
+    checkouts = [tmp_path / "worktree", tmp_path / "principal"]
+    monkeypatch.setattr(media_cache, "legacy_checkouts", lambda: checkouts)
+    cid = "sha256:" + "ab" * 32
+    old = checkouts[1] / media_cache.LEGACY_SUBDIR
+    (old / "plates" / ("ab" * 8)).mkdir(parents=True)
+    (old / "plates" / ("ab" * 8) / "k1.mp4").write_bytes(b"placa antiga")
+    monkeypatch.setattr(media_cache, "_legacy", None)
+    assert media_cache.legacy_roots() == [old]
+    assert media_cache.entry("plates", cid, "k1", ".mp4").parent.parent.parent == old
+    assert media_cache.has_entries("plates", cid)
+    new = media_cache.entry("plates", cid, "k2", ".mp4")
+    assert new == tmp_path / "home" / "plates" / ("ab" * 8) / "k2.mp4"
+    tmp = media_cache.temp_for(new)
+    tmp.write_bytes(b"placa nova")
+    media_cache.publish(tmp, new)
+    assert [p.name for p in old.rglob("*.mp4")] == ["k1.mp4"]
+    # the entry of the current root wins, and an explicit root never looks at the old folders
+    own = tmp_path / "home" / "plates" / ("ab" * 8) / "k1.mp4"
+    own.write_bytes(b"refeita")
+    assert media_cache.entry("plates", cid, "k1", ".mp4") == own
+    monkeypatch.setenv(media_cache.ENV, str(tmp_path / "env"))
+    assert media_cache.legacy_roots() == [] and not media_cache.has_entries("plates", cid)
+
+
+def test_git_ignores_the_old_cache_folder():
     if not shutil.which("git"):
         pytest.skip("needs git")
-    r = subprocess.run(["git", "check-ignore", "-q", str(media_cache.DEFAULT_DIR / "words" / "x.json")],
+    r = subprocess.run(["git", "check-ignore", "-q", str(media_cache.REPO / media_cache.LEGACY_SUBDIR / "words" / "x.json")],
                        cwd=media_cache.REPO, capture_output=True)
     if r.returncode == 128:
         pytest.skip("not a git checkout")

@@ -123,7 +123,7 @@ def _real_model():
 
 @needs_ffmpeg
 @needs_browser
-@pytest.mark.skipif(_real_model() is None, reason="modelo RVM ausente (CLIPFORGE_RVM_MODEL ou artifacts/vertical-ad/_models/rvm)")
+@pytest.mark.skipif(_real_model() is None, reason="modelo RVM ausente (CLIPFORGE_RVM_MODEL ou ~/.cache/clipforge/rvm)")
 def test_cutout_runs_matte_still_and_draws_over_the_background(tmp_path):
     photo = tmp_path / "foto.png"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x305070:s=540x960", "-vf",

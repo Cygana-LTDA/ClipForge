@@ -1,8 +1,8 @@
 """Which cut-out recording belongs to each cast entry, and the data of it that decides pixels.
 
 A cast entry (`rooms[].cast[]` of the scene document) points at the take of its room. The person's
-image lives in the ad's edit.json as that take's `layers[]` entry with a `matte` (edit-json.md,
-«Camadas»): a matte.py --out folder, or `"auto"` (the ad's shared cache). The layer geometry is
+image lives in the ad's edit.json as that take's `layers[]` entry with a `matte` (references/
+edit-json-fontes.md of the clipforge-vertical-ad Skill, «Camadas (`layers`)»): a matte.py --out folder, or `"auto"` (the ad's shared cache). The layer geometry is
 read through build.layer_plans (scene3d/person/adlink.py), exactly as the ad composes it:
 
 - `shown` and (x, y): the composed rectangle in output pixels;
@@ -10,15 +10,17 @@ read through build.layer_plans (scene3d/person/adlink.py), exactly as the ad com
   the first take (its plate starts before the take) and `pad` the frames the layer holds still
   before its file starts (build.LayerPlan: tpad clone);
 - `alpha`: the layer's levels [lo, hi], applied to the alpha the same way (lut).
-The `feather` mask is left out on purpose: it only softens the edges where the person leaves the
-phone's frame, and the shadow of those edges is not worth a second copy of the ad's mask code.
+The `feather` mask does not enter the render on purpose: it only softens the edges where the person
+leaves the phone's frame, and the shadow of those edges is not worth a second copy of the ad's mask
+code. Its px per edge are kept in the footage only for the matte check (scene3d/checks/matte.py).
 
 Mapping cast -> layer: the take's layers WITH a matte, in order, are the cast entries of the room
 bound to that take, in order (one person per layer). An override (`--matte R1=<folder>`) replaces
 the matte of the first such layer of that take, for a matte made outside the edit.
 
 Nothing here runs the RVM: an `"auto"` layer is found only when the ad already left its matte in
-the shared cache (like the ad's capface/layer_matte). Without footage the layer mode renders the
+the shared cache (like the ad's capface/layer_matte); when there is none, the reason names the mattes
+of the same interval made with another model. Without footage the layer mode renders the
 room without the shadow (and says so); the card mode cannot render and the caller refuses it.
 """
 from __future__ import annotations
@@ -63,6 +65,7 @@ class Footage:
     y: int
     alpha: tuple[int, int] | None
     origin: str                    # "folder", "cache" or "override"
+    feather: dict | None = None    # px per edge of the matte frame (build.feather_edges); not in material()
 
     def index(self, k: int) -> int:
         """Matte frame shown at room frame k (0 = the first frame of the take)."""
@@ -85,6 +88,11 @@ class CastFootage:
 def _lead_frames(ed, k) -> int:
     first = ed.takes[0] if ed.takes else None
     return int(round(ed.lead * ed.fps)) if first is not None and first.id == k.id else 0
+
+
+def _with_hint(reason: str, matte, plan) -> str:
+    hint = matte.other_mattes_hint(plan.src, plan.seek, plan.frames, plan.fps)
+    return f"{reason}; {hint}" if hint else reason
 
 
 def take_footage(edit_path: Path, take_id: str, override: Path | None = None) -> tuple[list[Footage], list[str], str | None]:
@@ -134,19 +142,24 @@ def take_footage(edit_path: Path, take_id: str, override: Path | None = None) ->
         else:
             try:
                 _, key = p.identity(k)
+            except matte.ModelUnknown as e:
+                missing.append(f"layers[{i}]: {e}")
+                continue
             except matte.ModelMissing:
-                missing.append(f"layers[{i}]: modelo do RVM ausente e sem recorte pronto")
+                missing.append(_with_hint(f"layers[{i}]: modelo do RVM ausente e sem recorte pronto", matte, p))
                 continue
             hit = matte.cached_matte(media_cache.source_id(p.src), key)
             if not hit:
-                missing.append(f"layers[{i}]: \"auto\" sem recorte no cache (rode o build do anúncio ou passe --matte)")
+                missing.append(_with_hint(f"layers[{i}]: \"auto\" sem recorte no cache (rode o build do anúncio ou "
+                                          "passe --matte)", matte, p))
                 continue
             fgr, pha, base = Path(hit["fgr"]), Path(hit["pha"]), 0
         lv = p.layer.get("alpha")
         out.append(Footage(take=take_id, layer=i, fgr=fgr, pha=pha, base=base, pad=int(p.pad), lead=lead,
                            frames=int(k.frames), size=(int(p.size[0]), int(p.size[1])),
                            shown=(int(p.shown[0]), int(p.shown[1])), x=int(p.layer["x"]), y=int(p.layer["y"]),
-                           alpha=(int(lv[0]), int(lv[1])) if lv else None, origin=origin[i]))
+                           alpha=(int(lv[0]), int(lv[1])) if lv else None, origin=origin[i],
+                           feather=build.feather_edges(p.layer, p.size, p.shown)))
     return out, notes, ("; ".join(missing) if missing and not out else None)
 
 

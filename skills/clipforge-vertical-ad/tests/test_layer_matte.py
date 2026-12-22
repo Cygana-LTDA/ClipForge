@@ -127,7 +127,7 @@ def test_auto_matte_is_read_only_from_the_cache(tmp_path, monkeypatch):
         return {"pha": tmp_path / "m" / "pha.mp4", "info": {}} if key == want else None
     monkeypatch.setattr(matte, "cached_matte", cached)
     got = capface.take_matte(ed, k, tmp_path, [f0], (360, 640))
-    assert seen == [want]
+    assert set(seen) == {want}                 # the plate's own request, never another matte
     # the auto matte starts at the plate's first frame (seek 0.2 s with the 0.1 s lead): frame 0 + lf
     assert abs(_width(got[f0][400]) - (30 + (100 + 20 * lf) * 0.5) / 3) <= 1
 

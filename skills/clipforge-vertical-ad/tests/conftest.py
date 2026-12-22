@@ -13,10 +13,12 @@ if str(SCRIPTS) not in sys.path:
 @pytest.fixture(autouse=True)
 def _isolated_machine_state(tmp_path_factory, monkeypatch):
     """Every test gets its own empty shared cache (media_cache.py) and its own render and Whisper
-    queues: a test must never read or fill the machine's artifacts/vertical-ad/_cache, see entries
+    queues: a test must never read or fill the machine's cache (~/.cache/clipforge/vertical-ad), see entries
     of another test, or wait behind (or block) a real render running on this machine."""
     import media_cache
     monkeypatch.setenv(media_cache.ENV, str(tmp_path_factory.mktemp("va-cache")))
+    # The fake RVM models of the tests are not in matte.MODELS; the tests of the check itself unset this.
+    monkeypatch.setenv("CLIPFORGE_RVM_ALLOW_UNKNOWN", "1")
     monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path_factory.mktemp("render-lock")))
     monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path_factory.mktemp("whisper-lock")))
     # The machine scheduler (scheduler.py): a private folder without machine.json (the safe default of

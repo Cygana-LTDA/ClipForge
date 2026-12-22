@@ -1,5 +1,6 @@
 """The first-gate checks: exposure and black frame, flashes and static stretches, caption × head
 by the person's alpha (never by skin colour) and the matte edge at full resolution."""
+import json
 import shutil
 import subprocess
 
@@ -86,7 +87,7 @@ def test_matte_frame_metrics():
     a[50:150, 29] = 100
     m = matte.frame_metrics(a)
     assert m["area"] == 4000 and 0 < m["soft"] < 1 and m["inside"] == 0
-    assert m["border"] == {"left": False, "right": False, "top": False}
+    assert m["border"] == {"left": False, "right": False, "top": False, "bottom": False}
     a[:, 0] = 255
     assert matte.frame_metrics(a)["border"]["left"]
 
@@ -108,6 +109,79 @@ def test_matte_edge_report(tmp_path):
     rep = matte.edge_report(f)
     assert rep["frames"] == 12 and rep["areaJumpP95"] > matte.LIMITS["areaJumpP95"]
     assert any("pulando" in x for x in rep["flags"])
+
+
+def _matte_folder(folder, figure, frames=6, size=(72, 128)):
+    """A matte.py --out folder with the same alpha in every frame."""
+    w, h = size
+    folder.mkdir(parents=True)
+    a = np.zeros((h, w), np.uint8)
+    y0, y1, x0, x1 = figure
+    a[y0:y1, x0:x1] = 255
+    for name in ("fgr.mp4", "pha.mp4"):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}", "-r", "30",
+                        "-i", "-", "-c:v", "libx264", "-crf", "0", "-pix_fmt", "gray", str(folder / name)],
+                       input=a.tobytes() * frames, check=True)
+    (folder / "matte.json").write_text(json.dumps({"start": 0.0, "frames": frames, "fps": 30, "model": "m.onnx"}),
+                                       encoding="utf-8")
+    return folder
+
+
+@needs_ffmpeg
+def test_matte_folder_command(tmp_path, capsys):
+    # the figure touches the left and the bottom edge of the recording
+    folder = _matte_folder(tmp_path / "r1", (30, 128, 0, 40))
+    assert matte.main([str(folder), "--json"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["frames"] == 6 and rep["model"] == "m.onnx"
+    assert rep["borderFrames"] == {"left": 6, "right": 0, "top": 0, "bottom": 6}
+    # a waist-up shot leaves by the bottom by design; full body it is the feet that are missing
+    assert len(rep["flags"]) == 1 and "esquerda" in rep["flags"][0]
+    assert matte.main([str(folder), "--full-body"]) == 0
+    assert "os pés saíram do quadro" in capsys.readouterr().out
+    assert matte.main([str(tmp_path / "nada")]) == 2
+
+
+@needs_ffmpeg
+def test_matte_folder_reads_the_feather_of_the_layer(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from scene3d.person import adlink
+    folder = _matte_folder(tmp_path / "r1", (30, 100, 0, 40))
+    layer = {"matte": str(folder), "scale": 1.0, "x": 0, "y": 0, "feather": {"left": 20, "right": 0, "top": 0, "bottom": 0}}
+    take = SimpleNamespace(layers=[{"matte": None}, layer])
+    def find(name):
+        if name != "R1":
+            raise KeyError(name)
+        return take
+    monkeypatch.setattr(adlink.adlib(), "load_edit", lambda p: SimpleNamespace(take=find))
+    ask = [str(folder), "--edit", str(tmp_path / "edit.json"), "--json", "--take"]
+    assert matte.main([*ask, "R1"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["borderFrames"]["left"] == 6 and rep["featheredEdges"] == ["left"] and rep["flags"] == []
+    assert matte.main([*ask, "R9"]) == 2
+    assert matte.main([*ask, "R1", "--layer", "0"]) == 2
+
+
+@needs_ffmpeg
+def test_missing_auto_matte_names_the_ones_of_another_model(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from scene3d.person import adlink, footage
+    lib, cache = adlink.matte(), adlink.media_cache()
+    monkeypatch.setenv("CLIPFORGE_VA_CACHE_DIR", str(tmp_path / "cache"))
+    src = tmp_path / "bruto.mp4"
+    src.write_bytes(b"bruto")
+    plan = SimpleNamespace(src=src, seek=1.0, frames=30, fps=30)
+    assert footage._with_hint("sem recorte", lib, plan) == "sem recorte"
+    cid = cache.source_id(src)
+    paths = lib._entry_paths(cid, "k")
+    paths["fgr"].parent.mkdir(parents=True)
+    for k in ("fgr", "pha"):
+        paths[k].write_bytes(b"x")
+    paths["json"].write_text(json.dumps({"sourceId": cid, "start": 0.5, "frames": 60, "fps": 30, "ratio": 0.25,
+                                         "model": "rvm_resnet50_fp32.onnx"}), encoding="utf-8")
+    assert "rvm_resnet50_fp32.onnx" in footage._with_hint("sem recorte", lib, plan)
 
 
 def test_light_events_and_frame_limit():
