@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import coverage, evaluate, prepare, script_gen
+from . import blind, coverage, evaluate, prepare, script_gen
 from ._paths import VOICES
 
 
@@ -70,6 +70,19 @@ def _compare(args) -> int:
     return 0
 
 
+def _blind_make(args) -> int:
+    reports = [evaluate.load_report(path) for path in args.reports]
+    print(json.dumps(blind.make(reports, args.output, per_sentence=args.per_sentence), ensure_ascii=False, indent=2))
+    return 0
+
+
+def _blind_join(args) -> int:
+    result = blind.join(args.key, args.scores, baseline=args.baseline, margin=args.similarity_margin)
+    print(blind.markdown(result))
+    print(result["path"])
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="voicebase", description="Base de referência da voz clonada.")
     commands = root.add_subparsers(dest="command", required=True)
@@ -112,6 +125,18 @@ def parser() -> argparse.ArgumentParser:
     table = commands.add_parser("compare", help="tabela de relatórios comparáveis")
     table.add_argument("reports", nargs="+", type=Path)
     table.set_defaults(run=_compare)
+    panel = commands.add_parser("blind", help="audição às cegas").add_subparsers(dest="action", required=True)
+    make = panel.add_parser("make", help="monta o painel a partir dos relatórios")
+    make.add_argument("reports", nargs="+", type=Path)
+    make.add_argument("--output", type=Path, default=VOICES / "avaliacao" / "cegas")
+    make.add_argument("--per-sentence", type=int, default=1, help="falas de cada candidata por frase")
+    make.set_defaults(run=_blind_make)
+    join = panel.add_parser("join", help="junta as notas ao relatório")
+    join.add_argument("--key", type=Path, required=True)
+    join.add_argument("--baseline", default="atual")
+    join.add_argument("--similarity-margin", type=float, default=blind.SIMILARITY_MARGIN)
+    join.add_argument("scores", nargs="+", type=Path)
+    join.set_defaults(run=_blind_join)
     return root
 
 

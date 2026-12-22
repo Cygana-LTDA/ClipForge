@@ -36,6 +36,9 @@ voices/
     amostras/        <estilo>/<nn>.wav e <nn>-forte.wav
     teste/           <estilo>-<nn>.wav (e -2.wav): reservadas, nunca viram referência
     respiracoes/     <nn>.wav
+    manifesto.json   SHA-256, níveis, avisos, cópias e revisão do texto (voicebase prepare e review)
+    preparado/       <variante>/...: cópias 24 kHz cortadas por regra
+    avaliacao/       <data>-<candidata>/: relatórios da medição; cegas/: painéis de audição e chaves
 ```
 
 Os originais são WAV de 48 kHz, 24 bits, mono, sem processamento, e não são

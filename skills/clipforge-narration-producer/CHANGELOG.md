@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.6.0 (2026-12-21, audição às cegas).** `references/voice-base.md`: `voicebase blind make` e `join`, com a regra de escolha; recomendação, nunca aprovação. `actor.skillVersion=1.6.0`.
+
 - **1.5.0 (2026-12-21, medição da referência).** `references/voice-base.md`: `voicebase evaluate` (gera pela API, mede WER, ritmo, inspiração e começos copiados) e `compare`. `actor.skillVersion=1.5.0`.
 
 - **1.4.0 (2026-12-21, preparo da base de voz).** `references/voice-base.md`: `voicebase prepare` (conferência dos originais e cópias em 24 kHz) e `review`, só com as palavras do usuário. `actor.skillVersion=1.4.0`.

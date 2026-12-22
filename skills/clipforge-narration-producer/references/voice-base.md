@@ -51,3 +51,16 @@ Variar um fator por vez para as hipóteses em aberto: fim com silêncio × corte
 errada (cópia do par, `.txt` alterado, `--experimental`); referência de 15 s × 25 s; `--cfg 1.7` × `2.0`
 (a API também precisa de `Narration__Gpu__VoxCpm__CfgValue`). A similaridade de locutor fica
 «modelo não autorizado»: nenhum verificador é baixado sem o usuário pedir.
+
+## Audição e escolha
+
+1. `blind make <relatorio.json>...` (a `atual` entre eles) monta `avaliacao/cegas/<painel>/ouvir/`
+   (nomes aleatórios, `index.html` e `notas.csv`) e a `chave/` à parte. Entregue **só** a pasta
+   `ouvir/`; quem ouve não recebe os relatórios.
+2. O usuário (e, se ele quiser, outros nativos de pt-BR) dá notas de 1 a 5 e salva o CSV. Não
+   preencha nota por ninguém.
+3. `blind join --key <chave.json> <notas.csv>...` recomenda por estilo a melhor nota que não piora
+   WER, inspiração nem começos copiados em relação à `atual` (empate fica com a `atual`).
+4. Apresente a tabela e pergunte. O resultado nunca é uma aprovação: trocar a referência da voz é
+   decisão do usuário, registrada só com as palavras dele, e muda o perfil de voz (narrações antigas
+   continuam com a voz antiga).
