@@ -5,19 +5,29 @@ estilo: escolher e aprovar uma voz é do usuário, e este módulo não registra 
 """
 from __future__ import annotations
 
+import base64
 import csv
 import datetime as dt
 import html
+import io
 import json
 import random
 import secrets
 import shutil
 import statistics
+import wave
 from pathlib import Path
 
-from . import evaluate, manifest
+import numpy as np
+
+from . import analysis, evaluate, manifest
 
 KEY_FORMAT = "clipforge.voice-blind-key"
+PAIRS_FORMAT = "clipforge.voice-blind-pairs-key"
+PAIR_LIMIT = 8
+# Os dois lados de um par saem no mesmo nível de fala: o mais alto não pode ganhar só por ser mais alto.
+PAIR_SPEECH_DBFS = -20.0
+PAIR_PEAK_DBFS = -1.0
 VERSION = 1
 COLUMNS = ["clipe", "nota", "ouvinte", "nativo", "comentario"]
 # Critério de adoção de um modelo em docs/index.html#animacao-voz; para a escolha de referência é informativo.
@@ -236,3 +246,143 @@ def markdown(result: dict) -> str:
                          f"{', '.join(item['rejectedBecause']) or '-'} |")
         lines.append("")
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- pares A/B
+
+def _fault(take: dict) -> str | None:
+    """Por que a fala não vai para a audição. «Palavra» é o que o Whisper ouviu, que também erra."""
+    if take["wordErrors"]:
+        return "palavra"
+    samples = analysis.read_recording(Path(take["wav"])).samples
+    if take.get("paceOutOfRange") or np.max(np.abs(samples)) >= 0.999:
+        return "artefato"
+    return None
+
+
+def _equalized(first: dict, second: dict) -> list[str]:
+    """As duas falas no mesmo nível, em `data:` WAV de 16 bits."""
+    clips = []
+    for take in (first, second):
+        recording = analysis.read_recording(Path(take["wav"]))
+        level = analysis.speech_level_dbfs(recording.samples, recording.rate)
+        peak = analysis.dbfs(float(np.max(np.abs(recording.samples))))
+        clips.append((recording, level, level + PAIR_PEAK_DBFS - peak))
+    target = min(PAIR_SPEECH_DBFS, *(ceiling for _, _, ceiling in clips))
+    uris = []
+    for recording, level, _ in clips:
+        samples = recording.samples.astype(np.float64) * 10 ** ((target - level) / 20)
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(recording.rate)
+            out.writeframes(np.rint(np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+        uris.append("data:audio/wav;base64," + base64.b64encode(buffer.getvalue()).decode("ascii"))
+    return uris
+
+
+def pairs(baseline: dict, by_style: dict[str, dict], output: Path, *, limit: int = PAIR_LIMIT,
+          rng: random.Random | None = None) -> dict:
+    """Audição curta: a voz de hoje contra a nova, um par por frase de teste, na mesma semente.
+
+    Cada estilo compara a referência nova daquele estilo. Fala com palavra errada ou artefato não entra,
+    dos dois lados, e a contagem vai para a chave.
+    """
+    rng = rng or secrets.SystemRandom()
+    reports = [baseline, *by_style.values()]
+    evaluate.compare(reports)
+    base_label = baseline["candidate"]["label"]
+    if any(report["candidate"]["label"] == base_label for report in by_style.values()):
+        raise ValueError("A candidata nova precisa de um nome diferente do da voz atual")
+    discarded = {report["candidate"]["label"]: {"palavra": 0, "artefato": 0} for report in reports}
+    by_key, faults = {}, {}
+    for report in reports:
+        label = report["candidate"]["label"]
+        for take in report["takes"]:
+            by_key[label, take["sentenceId"], take["seed"]] = take
+    queues = {}
+    for style, report in by_style.items():
+        label = report["candidate"]["label"]
+        sentences = sorted({t["sentenceId"] for t in baseline["takes"] if t["style"] == style})
+        if not sentences:
+            raise ValueError(f"Os relatórios não têm frases de teste do estilo «{style}»")
+        queue = []
+        for index, sentence in enumerate(sentences):
+            good = {}
+            for name in (base_label, label):
+                for seed in baseline["seeds"]:
+                    take = by_key.get((name, sentence, seed))
+                    if take is None:
+                        raise ValueError(f"Falta a fala {sentence}, semente {seed}, da candidata «{name}»")
+                    if (name, sentence, seed) not in faults:
+                        faults[name, sentence, seed] = _fault(take)
+                        if faults[name, sentence, seed]:
+                            discarded[name][faults[name, sentence, seed]] += 1
+                    if not faults[name, sentence, seed]:
+                        good.setdefault(name, []).append(seed)
+            common = sorted(set(good.get(base_label, [])) & set(good.get(label, [])))
+            if common:
+                queue.append((style, sentence, label, common[index % len(common)]))
+        queues[style] = queue
+    chosen = []
+    while len(chosen) < limit and any(queues.values()):
+        for queue in queues.values():
+            if queue and len(chosen) < limit:
+                chosen.append(queue.pop(0))
+    if not chosen:
+        raise ValueError(f"Nenhuma frase ficou com uma fala boa dos dois lados (descartadas: {discarded})")
+    rng.shuffle(chosen)
+
+    panel = dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + f"{rng.randrange(1 << 16):04x}"
+    listen, key_folder = Path(output) / panel / "ouvir", Path(output) / panel / "chave"
+    listen.mkdir(parents=True)
+    key_folder.mkdir()
+    blocks, answers = [], []
+    for number, (style, sentence, label, seed) in enumerate(chosen, 1):
+        sides = [base_label, label]
+        rng.shuffle(sides)
+        takes = [by_key[name, sentence, seed] for name in sides]
+        uris = _equalized(*takes)
+        players = "".join(f'<div class="side"><b>{letter}</b> <audio controls preload="auto" src="{uri}"></audio></div>'
+                          for letter, uri in zip("AB", uris))
+        choices = "".join(f'<label><input type="radio" name="p{number}" value="{value}"> {text}</label> '
+                          for value, text in (("A", "A é melhor"), ("B", "B é melhor"), ("=", "tanto faz")))
+        blocks.append(f'<section><h2>Par {number}</h2><p>{html.escape(takes[0]["expected"])}</p>{players}'
+                      f"<p>{choices}</p></section>")
+        answers.append({"number": number, "style": style, "sentenceId": sentence, "seed": seed,
+                        "A": sides[0], "B": sides[1]})
+    (listen / "index.html").write_text(_pairs_page("".join(blocks), len(chosen)), encoding="utf-8")
+    manifest.write_json(key_folder / "chave.json", {
+        "format": PAIRS_FORMAT, "version": VERSION, "panel": panel, "pairs": answers, "discarded": discarded,
+        "reports": reports})
+    return {"panel": panel, "page": str(listen / "index.html"), "key": str(key_folder / "chave.json"),
+            "pairs": len(chosen), "discarded": discarded}
+
+
+def _pairs_page(blocks: str, count: int) -> str:
+    script = """
+const out = document.getElementById('answers');
+const update = () => {
+  out.value = Array.from({length: COUNT}, (_, i) => {
+    const picked = document.querySelector(`input[name="p${i + 1}"]:checked`);
+    return (i + 1) + (picked ? picked.value : '?');
+  }).join(' ');
+};
+document.addEventListener('change', update);
+// Um áudio de cada vez.
+document.addEventListener('play', event => document.querySelectorAll('audio').forEach(
+  other => { if (other !== event.target) other.pause(); }), true);
+document.getElementById('copy').onclick = () => { out.select(); document.execCommand('copy'); };
+update();
+""".replace("COUNT", str(count))
+    return ('<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Qual voz é melhor?</title>'
+            "<style>body{font:18px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}"
+            "section{border-top:1px solid #ccc;padding:8px 0}.side{display:flex;align-items:center;gap:12px;margin:6px 0}"
+            "audio{flex:1}label{margin-right:16px}textarea{width:100%;font:18px monospace}button{font:inherit;padding:6px 16px}"
+            "</style></head><body><h1>Qual voz é melhor?</h1>"
+            f"<p>{count} pares. Em cada um, as duas leem a mesma frase, no mesmo volume. Ouça A e B e marque. "
+            "Use fone, se puder. No fim, copie a linha de respostas e me mande.</p>"
+            f'{blocks}<h2>Respostas</h2><textarea id="answers" rows="2" readonly></textarea>'
+            f'<p><button id="copy" type="button">Copiar respostas</button></p><script>{script}</script></body></html>\n')

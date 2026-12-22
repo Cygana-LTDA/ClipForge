@@ -115,7 +115,9 @@ def candidate(label: str, wav: Path, text_file: Path | None, base: Path, test_te
     if any(metrics.tokens(test) == words for test in test_texts):
         raise ValueError("Frase do conjunto de teste não pode ser referência")
     in_manifest = False
-    for relative, entry in manifest.load(Path(base))["files"].items():
+    # Vale a base pedida e qualquer outra que contenha o arquivo: apontar a base errada não dispensa a revisão.
+    bases = [Path(base).resolve(), *(folder for folder in wav.parents if (folder / manifest.FILE_NAME).is_file())]
+    for relative, entry in (pair for folder in dict.fromkeys(bases) for pair in manifest.load(folder)["files"].items()):
         if entry.get("sha256") == sha or any(copy["sha256"] == sha for copy in entry.get("copies", [])):
             if entry.get("role") == "teste":
                 raise ValueError(f"Gravação reservada para teste não pode ser referência: {relative}")

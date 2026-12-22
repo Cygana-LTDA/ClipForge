@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.9.0 (2026-12-21, audição curta e trava da revisão).** `references/voice-base.md`: `voicebase blind pairs` (até 8 pares A/B numa página) e `evaluate` recusa gravação sem texto revisado em qualquer `--base`. `actor.skillVersion=1.9.0`.
+
 - **1.8.0 (2026-12-21, rodadas de gravação somadas).** `references/voice-base.md`: cada rodada do `voicebase import` recebe só os arquivos novos, a regravação guarda a anterior, `--assign` para o que o usuário indicar e dúvida entre leitura normal e forte. `actor.skillVersion=1.8.0`.
 
 - **1.7.0 (2026-12-21, importação de gravações comuns).** `references/voice-base.md`: `voicebase import` casa arquivos numerados com o roteiro pelo Whisper, aplica ganho linear e relata o que serve; só pede regravação pelo que o áudio prova. `actor.skillVersion=1.7.0`.

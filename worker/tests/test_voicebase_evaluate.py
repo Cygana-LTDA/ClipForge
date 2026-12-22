@@ -205,6 +205,9 @@ def test_test_sentences_and_unreviewed_copies_are_refused(tmp_path):
     with pytest.raises(ValueError, match="revisado"):
         evaluate.candidate("x", path, None, tmp_path, texts)
     assert evaluate.candidate("x", path, None, tmp_path, texts, experimental=True)["experimental"]
+    # Apontar outra base não dispensa a revisão: o manifesto que contém o arquivo continua valendo.
+    with pytest.raises(ValueError, match="revisado"):
+        evaluate.candidate("x", path, None, tmp_path / "outra-base", texts)
 
 
 def test_reports_with_different_rules_do_not_share_a_table(tmp_path):

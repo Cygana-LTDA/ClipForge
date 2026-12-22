@@ -5,6 +5,9 @@ métricas em `docs/index.html#animacao-voz`. Todos os comandos rodam da raiz do 
 venv do projeto (`.venv\Scripts\python.exe -m worker.narration.voicebase ...`) e são locais: nunca
 copie, mova, apague, faça commit ou push de nada de `voices/`.
 
+Conteúdo: [Gravação](#gravação) · [Gravador comum](#gravações-feitas-com-um-gravador-comum) ·
+[Preparo](#preparo) · [Medição](#medição-de-uma-candidata) · [Audição e escolha](#audição-e-escolha)
+
 ## Gravação
 
 1. O texto do roteiro vem de uma fonte de frases (JSON `clipforge.voice-recording-script` v1) que
@@ -63,7 +66,9 @@ a voz de hoje: meça-a como `atual`, é a linha de base). Gera pela API e pela f
 1. **Roteiro de teste, uma vez:** numa produção própria para a avaliação (pt-BR), importe
    `roteiro/avaliacao-documento.json` como `document` de um `clipforge.script-import` v2. A aprovação é do
    usuário.
-2. `evaluate --reference <wav> --label <nome> --project <id>` sem `--apply` mostra o plano e as
+2. A revisão do texto vem antes: `evaluate` recusa gravação da base sem `review`, em qualquer `--base`.
+   Não contorne com `--experimental`, cópia do arquivo ou outro gerador: peça a revisão ao usuário.
+   `evaluate --reference <wav> --label <nome> --project <id>` sem `--apply` mostra o plano e as
    variáveis `Narration__Gpu__...` com que a API precisa ser iniciada para essa candidata.
 3. Com a API iniciada assim, repita com `--apply` (usa a GPU: 20 frases por 3 sementes). O comando
    recusa começar se o hash da voz no catálogo não for o da candidata. Interrompeu: `--resume <pasta>`
@@ -78,6 +83,18 @@ errada (cópia do par, `.txt` alterado, `--experimental`); referência de 15 s �
 «modelo não autorizado»: nenhum verificador é baixado sem o usuário pedir.
 
 ## Audição e escolha
+
+Audição curta, quando o usuário só quer dizer qual soa melhor:
+
+```powershell
+& .venv\Scripts\python.exe -m worker.narration.voicebase blind pairs --baseline <atual>\relatorio.json `
+  --style neutro=<neutro>\relatorio.json --style anuncio=<anuncio>\relatorio.json --open
+```
+
+Até 8 pares na página `ouvir/index.html` (entregue só ela; a `chave/` fica). Diga quantas falas foram
+descartadas de cada lado. «Palavra errada» é o que o Whisper ouviu, que também erra.
+
+Audição com notas, para escolher a referência por estilo:
 
 1. `blind make <relatorio.json>...` (a `atual` entre eles) monta `avaliacao/cegas/<painel>/ouvir/`
    (nomes aleatórios, `index.html` e `notas.csv`) e a `chave/` à parte. Entregue **só** a pasta

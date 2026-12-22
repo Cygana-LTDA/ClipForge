@@ -1,10 +1,16 @@
 """Audição às cegas: nomes aleatórios, chave à parte, junção das notas e regra de escolha."""
+import base64
 import csv
+import io
 import json
+import re
+import wave
+from pathlib import Path
 
+import numpy as np
 import pytest
 
-from voicebase_audio import silence, speech, take, write
+from voicebase_audio import analysis, silence, speech, take, write
 from worker.narration.voicebase import blind, manifest
 
 STYLES = {"neutro-05": "neutro", "serio-02": "serio"}
@@ -105,3 +111,45 @@ def test_scores_from_another_panel_or_out_of_range_are_refused(tmp_path):
 def test_one_candidate_is_not_a_blind_test(tmp_path):
     with pytest.raises(ValueError):
         blind.make([report(tmp_path, "atual")], tmp_path / "cegas")
+
+
+def pair_report(tmp_path, label, level, *, wrong=()):
+    takes = []
+    for index, sentence in enumerate(["neutro-05", "neutro-11", "neutro-22", "neutro-24", "anuncio-04", "anuncio-13",
+                                      "anuncio-23"]):
+        for seed in (1000, 2000, 3000):
+            wav = write(tmp_path / "pares" / label / f"{sentence}-{seed}.wav",
+                        take(silence(0.05), speech(0.4, dbfs=level, seed=index + seed % 7), silence(0.05)))
+            takes.append({"sentenceId": sentence, "style": sentence.split("-")[0], "seed": seed,
+                          "expected": f"Frase {sentence}.", "wav": str(wav),
+                          "wordErrors": 1 if (sentence, seed) in wrong or (sentence, None) in wrong else 0})
+    return {**report(tmp_path, label), "takes": takes}
+
+
+def test_short_listening_pairs_are_level_matched_hidden_and_skip_bad_takes(tmp_path):
+    current = pair_report(tmp_path, "atual", -14.0, wrong={("anuncio-23", None)})
+    neutral = pair_report(tmp_path, "nova-neutro", -26.0, wrong={("neutro-05", 1000)})
+    ad = pair_report(tmp_path, "nova-anuncio", -23.0)
+    made = blind.pairs(current, {"neutro": neutral, "anuncio": ad}, tmp_path / "curta")
+    assert made["pairs"] == 6  # 4 neutras e 2 de anúncio: a 3ª ficou sem fala boa na voz atual
+    assert made["discarded"]["atual"]["palavra"] == 3 and made["discarded"]["nova-neutro"]["palavra"] == 1
+    page = Path(made["page"]).read_text(encoding="utf-8")
+    assert "nova-neutro" not in page and "atual" not in page and str(tmp_path) not in page
+    levels = []
+    for uri in re.findall(r'src="data:audio/wav;base64,([^"]+)"', page):
+        with wave.open(io.BytesIO(base64.b64decode(uri))) as audio:
+            samples = np.frombuffer(audio.readframes(audio.getnframes()), "<i2").astype(np.float32) / 32767
+        levels.append(analysis.speech_level_dbfs(samples, 48_000))
+    assert len(levels) == 12
+    assert all(abs(levels[i] - levels[i + 1]) < 0.3 for i in range(0, 12, 2))
+    key = json.loads(Path(made["key"]).read_text(encoding="utf-8"))
+    assert {pair["A"] for pair in key["pairs"]} <= {"atual", "nova-neutro", "nova-anuncio"}
+    assert all("atual" in (pair["A"], pair["B"]) for pair in key["pairs"])
+    assert Path(made["key"]).parent != Path(made["page"]).parent
+
+
+def test_short_listening_respects_the_limit_and_keeps_both_styles(tmp_path):
+    reports = [pair_report(tmp_path, name, -20.0) for name in ("atual", "nova-neutro", "nova-anuncio")]
+    made = blind.pairs(reports[0], {"neutro": reports[1], "anuncio": reports[2]}, tmp_path / "curta", limit=4)
+    key = json.loads(Path(made["key"]).read_text(encoding="utf-8"))
+    assert made["pairs"] == 4 and sorted(pair["style"] for pair in key["pairs"]) == ["anuncio"] * 2 + ["neutro"] * 2

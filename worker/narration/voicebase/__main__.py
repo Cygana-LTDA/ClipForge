@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import webbrowser
 from pathlib import Path
 
 from . import blind, coverage, evaluate, importer, prepare, script_gen
@@ -73,6 +74,20 @@ def _compare(args) -> int:
 def _blind_make(args) -> int:
     reports = [evaluate.load_report(path) for path in args.reports]
     print(json.dumps(blind.make(reports, args.output, per_sentence=args.per_sentence), ensure_ascii=False, indent=2))
+    return 0
+
+
+def _blind_pairs(args) -> int:
+    by_style = {}
+    for pair in args.style:
+        style, separator, path = pair.partition("=")
+        if not separator:
+            raise ValueError(f"--style espera <estilo>=<relatorio.json>: {pair}")
+        by_style[style] = evaluate.load_report(Path(path))
+    made = blind.pairs(evaluate.load_report(args.baseline), by_style, args.output, limit=args.limit)
+    print(json.dumps(made, ensure_ascii=False, indent=2))
+    if args.open:
+        webbrowser.open(Path(made["page"]).resolve().as_uri())
     return 0
 
 
@@ -156,6 +171,14 @@ def parser() -> argparse.ArgumentParser:
     make.add_argument("--output", type=Path, default=VOICES / "avaliacao" / "cegas")
     make.add_argument("--per-sentence", type=int, default=1, help="falas de cada candidata por frase")
     make.set_defaults(run=_blind_make)
+    short = panel.add_parser("pairs", help="audição curta A/B: voz atual contra a nova, áudio embutido")
+    short.add_argument("--baseline", type=Path, required=True, help="relatorio.json da voz atual")
+    short.add_argument("--style", action="append", required=True, metavar="ESTILO=RELATORIO",
+                       help="relatório da referência nova daquele estilo, ex.: neutro=.../relatorio.json")
+    short.add_argument("--output", type=Path, default=VOICES / "avaliacao" / "cegas")
+    short.add_argument("--limit", type=int, default=blind.PAIR_LIMIT)
+    short.add_argument("--open", action="store_true", help="abre a página no navegador")
+    short.set_defaults(run=_blind_pairs)
     join = panel.add_parser("join", help="junta as notas ao relatório")
     join.add_argument("--key", type=Path, required=True)
     join.add_argument("--baseline", default="atual")
