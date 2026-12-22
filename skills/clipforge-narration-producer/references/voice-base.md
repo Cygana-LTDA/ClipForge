@@ -16,3 +16,16 @@ copie, mova, apague, faça commit ou push de nada de `voices/`.
    coloca arquivos em `voices/` é o usuário, salvo pedido explícito.
 3. Quem grava é o usuário. Estrutura de pastas em `voices/README.md`. Não grave, gere nem substitua
    áudio em nome dele.
+
+## Preparo
+
+1. `prepare` (base padrão `voices/pt-BR`) confere cada original e gera cópias novas em
+   `preparado/<variante>/`; repetir reaproveita. Sai com erro quando há arquivo com formato,
+   clipping ou texto em falta. Relate os erros e avisos ao usuário: regravar é com ele.
+2. Variantes de fim, para o teste da medição: `--tail-mode silencio` (padrão, 300 ms),
+   `--tail-mode seco`, `--tail-ms`, `--head-ms`, `--keep-final-breath`.
+3. `--whisper` rascunha o texto que faltar e confere as referências com o Whisper (`small`, `pt`)
+   pela fila da máquina. O Whisper erra: discordância é para o usuário ouvir, não para corrigir o texto.
+4. O texto fica «para-revisar» até o usuário conferir, palavra por palavra, contra o áudio. Só então
+   `review --user-words "<o que ele disse, literalmente>" referencias/neutro-v1.wav ...`. Nunca rode
+   `review` sem essa fala do usuário. Mudar o `.txt` ou regravar o áudio volta para «para-revisar».
