@@ -408,4 +408,4 @@ Peça de demonstração sugerida por marca, 10 a 15 s cada: Lotus, trajetória; 
 | Anúncio com apresentador | Logotipo com glitch no momento da marca | Manual proíbe efeito no logotipo; padrão aprovado em vídeo [D] | Fica no anúncio; não entra no motor |
 | Anúncio com apresentador | Título em Exo 2 800 | SemiBold 600 [M] | Usuário decide se unifica |
 | `padrao-lotus.md` (carrossel) | Inclui o IRISAC em traço, pílula vermelha e grade | Estrela, rosa e curvas [M] | Abrir exceção para o IRISAC |
-| Kits e notas | Rosa com preto: 7,6 num kit, 7,3 nos outros | 7,28 calculado [C] | Usar 7,3 |
+| Kits do anúncio | Rosa com preto: 7,6 em AtomX e Shiva Labs, 7,3 em Cygana e Pixel | 7,28 calculado [C] | Usar 7,3 |
