@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.9.2 — recorte da sala na fila da máquina e gravações do cache antigo reaproveitadas (2026-12-21).**
+  - O recorte automático feito antes do render da sala (`matte: "auto"`) pede a própria vez ao agendador (tipo `matte`). Com o recorte em cache, ou dentro de uma vez que o processo já tem, não entra na fila: esperaria a si mesmo.
+  - Vídeo de fonte `site` ou `scene3d` que só existe na pasta antiga do cache é ligado na pasta atual antes de gravar de novo; a antiga nunca é escrita. Com o cache padrão, o render da sala também lê os recortes da pasta antiga.
+  - `build.py --help` e a docstring citam a pasta atual do cache.
+
 - **1.9.1 — commit na worktree compartilhada (2026-12-21).** `scripts/commit_paths.py` commita só os arquivos e os trechos de um agente, por índice privado (`references/fila-da-maquina.md`, «Worktrees e ambiente»).
 
 - **1.9.0 — `captions.json` e palavra de ligação que não fica solta (2026-12-21).**

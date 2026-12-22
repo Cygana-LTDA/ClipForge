@@ -32,7 +32,7 @@ output timeline in DIR/preview/range-<a>-<b>.mp4: words/overlay/audio run as usu
 compose render just the interval (see the range preview section). It never writes the delivery.
 
 Shared cache (media_cache.py): Whisper words, take audio (16 and 48 kHz) and take plates live in
-one machine-local cache shared by every work folder, `artifacts/vertical-ad/_cache/` (override:
+one machine-local cache shared by every work folder, `~/.cache/clipforge/vertical-ad/` (override:
 --cache-dir or $CLIPFORGE_VA_CACHE_DIR). Keys are the source CONTENT (full SHA-256, memoized per
 file version), the take interval and the processing settings, so a sibling edit of the same raws,
 a hook or a copied/renamed raw reuse them; a modified raw misses. Entries of the old per-folder
@@ -65,6 +65,7 @@ Reusable helpers for other scripts (music.py remixes audio without re-rendering 
 """
 import argparse
 import bisect
+import contextlib
 import hashlib
 import json
 import math
@@ -86,7 +87,7 @@ import media_cache
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
-from render_lock import LONG, SHORT, BuildTurns
+from render_lock import LONG, SHORT, BuildTurns, render_turn
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 RENDER_STAGES = {"base", "frames", "compose"}
@@ -700,6 +701,21 @@ def site_spec(ed: adlib.Edit, sid: str) -> dict:
     return {**s.site, "out": s.path.name, "duration": duration, "fps": ed.fps, "overwrite": True}
 
 
+def adopt_old_video(video: Path, *beside: str) -> None:
+    """A site or room video is looked for only under media_cache.root() (its path is also where the
+    build writes it), but it may still be in the old cache folder of a checkout. Link it, and the files
+    `beside` it (suffixes that replace .mp4), into the current root, so a site is not recorded again
+    from a page that may have changed since. The old folder is never written: every writer of these
+    files renames a new file over the link."""
+    if media_cache.has_file(video):
+        return
+    names = [video.name, *(video.stem + x for x in beside)]
+    old = [media_cache.lookup(Path(video.parent.name) / n) for n in names]
+    if all(media_cache.has_file(p) for p in old):
+        for p, n in zip(reversed(old), reversed(names)):       # the video last: it is what marks the entry
+            media_cache.adopt(p, video.with_name(n))
+
+
 def ensure_sites(ed: adlib.Edit) -> None:
     """sources.<id>.kind "site": records every site the takes show with renderer/site.cjs into the
     shared media cache (adlib.site_video_path), before the stages that read it (base cuts the plate
@@ -714,6 +730,7 @@ def ensure_sites(ed: adlib.Edit) -> None:
         if not adlib.renderer_ready(renderer):
             raise RuntimeError(f"sources.{sid}: {adlib.renderer_missing(renderer)}")
         s.path.parent.mkdir(parents=True, exist_ok=True)
+        adopt_old_video(s.path, ".scroll.json")
         spec_file = s.path.with_suffix(".spec.json")
         tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(site_spec(ed, sid), ensure_ascii=False, indent=1), encoding="utf-8")
@@ -746,10 +763,11 @@ def site_status(ed: adlib.Edit) -> list[dict]:
     for sid, s in ed.sources.items():
         if s.kind != "site" or not site_uses(ed, sid):
             continue
-        spec, sj = site_spec(ed, sid), site_scroll_json(s.path)
-        item = {"source": sid, "status": "record", "file": str(s.path)}
+        video = s.path if s.path.is_file() else media_cache.lookup(Path("site") / s.path.name)   # adopt_old_video
+        spec, sj = site_spec(ed, sid), site_scroll_json(video)
+        item = {"source": sid, "status": "record", "file": str(video)}
         out.append(item)
-        if not (s.path.is_file() and sj.is_file()) or s.path.with_name(s.path.name + ".part").exists():
+        if not (video.is_file() and sj.is_file()) or s.path.with_name(s.path.name + ".part").exists():
             item["why"] = "rolagem ainda não gravada"
             continue
         try:
@@ -768,7 +786,7 @@ def site_status(ed: adlib.Edit) -> list[dict]:
                 return True
         if r.returncode != 0 or doc.get("specHash") != r.stdout.strip():
             item["why"] = "spec ou duração mudou"
-        elif doc.get("frames") != round(spec["duration"] * spec["fps"]) or (doc.get("video") or {}).get("bytes") != s.path.stat().st_size:
+        elif doc.get("frames") != round(spec["duration"] * spec["fps"]) or (doc.get("video") or {}).get("bytes") != video.stat().st_size:
             item["why"] = "vídeo incompleto ou de outra duração"
         elif any(changed(p, h) for p, h in (doc.get("files") or {}).items()):
             item["why"] = "arquivo local da página mudou"
@@ -901,6 +919,21 @@ def scene3d_command(ed: adlib.Edit, sid: str, end: int, words: Path | None) -> l
     return cmd
 
 
+def _matte_turn(plan: "LayerPlan", what: str):
+    """The machine turn of a matte made outside the build's render stages; none when the cache answers.
+
+    Also none inside a turn this process (or whisper_lock.py, its parent) already holds: the matte's
+    row asks for every slot and counts as the whole machine, so asking for the slots the held turn
+    lacks would wait for that very turn to end. It then runs in the held turn, as in stage_base."""
+    import matte as mattelib
+    import scheduler
+    cid, key, _ = plan.matte_key()
+    held = scheduler._held_stack() or scheduler._held_from_env(scheduler.scheduler_dir() / "queue")
+    if held or mattelib.cached_matte(cid, key):
+        return contextlib.nullcontext()
+    return render_turn(what, kind=mattelib.JOB_KIND)
+
+
 def _scene3d_auto_mattes(ed: adlib.Edit, sid: str, scene) -> None:
     """An "auto" layer matte (matte.py, the shared cache base uses) of a take the scene covers is made
     before the room renders: the room casts the person's shadow from that alpha (scene3d/person), so
@@ -913,7 +946,8 @@ def _scene3d_auto_mattes(ed: adlib.Edit, sid: str, scene) -> None:
         for plan in layer_plans(ed, k, k.frames + lf, lf):
             if plan.matte == "auto":
                 adlib.log(f"take {k.id}: recorte automático antes do render da sala {sid}")
-                plan.resolve()
+                with _matte_turn(plan, f"recorte do take {k.id} para a sala {sid}: {ed.path.parent.name}"):
+                    plan.resolve()
 
 
 def _run_scene3d(cmd: list[str], env: dict) -> None:
@@ -975,7 +1009,12 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
                 _scene3d_auto_mattes(v, sid, scene)
         cmd = scene3d_command(ed, sid, end, words if words is not None and words.is_file() else None)
         adlib.log(f"source {sid}: cena {s.scene3d['document'].name}, perfil {s.scene3d['profile']}, quadros 0-{end}")
-        env = {**os.environ, media_cache.ENV: str(media_cache.root())}
+        adopt_old_video(s.path)
+        env = dict(os.environ)
+        if media_cache.root() != media_cache.DEFAULT_DIR:
+            # only an explicit folder is passed on: naming the default one would turn off the old cache
+            # folders in the render (media_cache.legacy_roots), and the room would miss an old matte
+            env[media_cache.ENV] = str(media_cache.root())
         _run_scene3d(cmd, env)
         stem = f"{s.scene3d['document'].stem}-{s.scene3d['profile']}" + ("" if end == scene.total_frames else f"-0-{end}")
         mp4 = scene3d_render_dir(s) / f"{stem}.mp4"
@@ -1443,10 +1482,13 @@ class LayerPlan:
             return ["source", media_cache.source_id(self.src)]
         if self.folder:
             return ["folder", media_cache.source_id(self.folder["fgr"]), media_cache.source_id(self.folder["pha"])]
+        return ["auto", self.matte_key()[1]]
+
+    def matte_key(self) -> tuple:
+        """matte.matte_key of an "auto" layer: the request resolve() makes."""
         import matte as mattelib
-        _, key, _ = mattelib.matte_key(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
-                                       warmup=self.layer["warmup"])
-        return ["auto", key]
+        return mattelib.matte_key(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
+                                  warmup=self.layer["warmup"])
 
     def resolve(self) -> dict:
         if not self.matte:
@@ -2956,7 +2998,7 @@ def main():
     ap.add_argument("--cover-output", help="cover PNG; overrides edit.json cover.output")
     ap.add_argument("--hook", help="versions to build: main and/or hook ids, comma-separated (default: main + every hook)")
     ap.add_argument("--cache-dir", help="shared cache of words, take audio and plates (default: $CLIPFORGE_VA_CACHE_DIR, "
-                                        "else artifacts/vertical-ad/_cache); an empty folder gives a build without cache")
+                                        "else ~/.cache/clipforge/vertical-ad); an empty folder gives a build without cache")
     ap.add_argument("--no-whisper", action="store_true",
                     help="words stage from cached words only: fails listing the takes that need Whisper, never loads it")
     ap.add_argument("--allow-synthetic-words", action="store_true",
