@@ -652,10 +652,14 @@ def ensure_sites(ed: adlib.Edit) -> None:
     shared media cache (adlib.site_video_path), before the stages that read it (base cuts the plate
     from the video, overlay hands its scroll.json to the page). site.cjs skips a recording whose spec,
     duration and local files did not change; another build recording it is waited for."""
-    site_js = adlib.SKILL_DIR / "renderer" / "site.cjs"
+    renderer = adlib.SKILL_DIR / "renderer"
+    site_js = renderer / "site.cjs"
     for sid, s in ed.sources.items():
         if s.kind != "site" or not site_uses(ed, sid):
             continue
+        # sets NODE_PATH in a git worktree, for the node children below (`hash`, in site_status, loads no module)
+        if not adlib.renderer_ready(renderer):
+            raise RuntimeError(f"sources.{sid}: {adlib.renderer_missing(renderer)}")
         s.path.parent.mkdir(parents=True, exist_ok=True)
         spec_file = s.path.with_suffix(".spec.json")
         tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
@@ -722,10 +726,10 @@ def site_status(ed: adlib.Edit) -> list[dict]:
 
 # ------------------------------------------------------------------ scene3d sources
 
-# sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio; references/edit-json.md
-# «Fonte scene3d»): a room the build renders with `python -m scene3d.render` before the first render stage
-# of a run (base, frames, compose or the --range render; base is the one that reads the picture). The
-# room video serves the main edit and every hook (scene3d_versions). The source video starts at frame 0
+# sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio;
+# references/edit-json-fontes.md «Fonte scene3d»): a room the build renders with `python -m
+# scene3d.render` before the first render stage of a run (base, frames, compose or the --range render;
+# base is the one that reads the picture). The room video serves the main edit and every hook (scene3d_versions). The source video starts at frame 0
 # of the scene (the start of its first covered take) and runs to the last frame a take of any version
 # shows, so picture.start keeps its meaning of "seconds of the source". The Cenário 3D renders and caches
 # one chunk per take (take hash + profile + versions): asking it again on every build is cheap when
@@ -2088,7 +2092,7 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = 
         adlib.log(f"frames: {ed.total_frames} quadros de interface reaproveitados")
         return
     if not adlib.renderer_ready(renderer):
-        raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
+        raise RuntimeError(adlib.renderer_missing(renderer))
     receipt.invalidate()
     adlib.log(f"frames: renderizando {ed.total_frames} quadros de interface")
     dependencies.parent.mkdir(parents=True, exist_ok=True)
@@ -2795,7 +2799,7 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
         return ov
     renderer = adlib.SKILL_DIR / "renderer"
     if not adlib.renderer_ready(renderer):
-        raise RuntimeError(f"run once: npm install --prefix \"{renderer}\"")
+        raise RuntimeError(adlib.renderer_missing(renderer))
     adlib.log(f"range: renderizando {len(names)} quadros de interface")
     subprocess.run(["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov),
                     "--fps", str(ed.fps), "--from", str(f0), "--to", str(f1 - 1),

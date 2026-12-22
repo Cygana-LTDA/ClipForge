@@ -174,6 +174,17 @@ def test_edits_without_site_sources_keep_their_colour_report(tmp_path, monkeypat
     assert report["color"] == out
 
 
+def test_a_site_asks_for_the_renderer_modules_before_recording(tmp_path, monkeypatch):
+    """Worktrees have no node_modules: renderer_ready points `node site.cjs` at the main checkout's."""
+    ed = adlib.load_edit(_edit(tmp_path))
+    asked = []
+    monkeypatch.setattr(adlib, "renderer_ready", lambda r: asked.append(r.name) or False)
+    monkeypatch.setattr(build.subprocess, "run", lambda *a, **k: pytest.fail("node ran without its modules"))
+    with pytest.raises(RuntimeError, match="sources.W: faltam os módulos .* npm install"):
+        build.ensure_sites(ed)
+    assert asked == ["renderer"]
+
+
 @needs_browser[0]
 @needs_browser[1]
 @needs_browser[2]

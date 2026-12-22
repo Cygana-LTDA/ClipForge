@@ -157,6 +157,17 @@ def renderer_ready(renderer: Path) -> bool:
     return True
 
 
+def renderer_missing(renderer: Path) -> str:
+    """The message of a build that cannot load the renderer's modules: what is missing and the command,
+    which the agent only runs with the user's OK (npm install downloads puppeteer-core)."""
+    main = _main_checkout(renderer.resolve())
+    why = f"faltam os módulos do renderizador em {renderer / 'node_modules'}"
+    if main is not None:
+        why += (f"; esta é uma worktree e a checkout principal ({main}) não serve: não tem node_modules ou o "
+                "package-lock.json dela é diferente do daqui")
+    return f"{why}. Com o OK do usuário (baixa o puppeteer-core), rode uma vez: npm install --prefix \"{renderer}\""
+
+
 def _worktree_root(start: Path) -> Path:
     for root in [start.resolve(), *start.resolve().parents]:
         if (root / ".git").exists():
@@ -775,7 +786,7 @@ def _site_url(url: str, ed_dir: Path) -> str:
 
 def validate_site_source(sid: str, s: dict, ed_dir: Path) -> dict:
     """sources.<id> with "kind": "site": a page renderer/site.cjs records scrolling (the same rules as
-    its spec, references/edit-json.md). Returns the site.cjs spec fields, url resolved."""
+    its spec, references/edit-json-fontes.md «Fonte site»). Returns the site.cjs spec fields, url resolved."""
     where = f"edit.json sources.{sid}"
     unknown = sorted(set(s) - set(SITE_KEYS))
     if unknown:
@@ -849,7 +860,7 @@ def site_video_path(spec: dict) -> Path:
     return media_cache.root() / "site" / f"{key}.mp4"
 
 
-# sources.<id>.kind "scene3d" (SOURCE_KINDS; F5 of the Cenário 3D, references/edit-json.md «Fonte scene3d»).
+# sources.<id>.kind "scene3d" (SOURCE_KINDS; F5 of the Cenário 3D, references/edit-json-fontes.md «Fonte scene3d»).
 # Only the range profiles of the preview ladder that give the whole room as a video: N2 animatic, N6 draft
 # and N7 delivery (the N7 render refuses to run without the user's piece approval, scene3d/approval). N5 is
 # a 1-2 s segment of at most 60 frames and cannot cover a take; the frame profiles (N1, N3, N4) are PNGs.

@@ -11,7 +11,7 @@
 //   node skills/clipforge-vertical-ad/renderer/site.cjs hash <spec.json>
 //   node skills/clipforge-vertical-ad/renderer/site.cjs wait <file> [--timeout 600]
 //
-// map: the page measured STILL (references/edit-json.md, «Site em tela cheia»): prefers-reduced-motion,
+// map: the page measured STILL (references/edit-json-fontes.md «React de site»): prefers-reduced-motion,
 //   animations and transitions cut to their end state, the whole page scrolled once (reveals on scroll
 //   fire, lazy images load) before measuring. Prints {height, max, header, fixed, heads, targets[, text,
 //   textFixed]}: y of the h1-h4/footer, boxes of the --select/--find targets, the height of the

@@ -41,6 +41,8 @@ def test_a_different_lock_or_no_modules_in_the_main_checkout_is_not_ready(tmp_pa
     _, _, wt_r = _layout(tmp_path / "b", modules=False)
     assert not adlib.renderer_ready(wt_r)
     assert "NODE_PATH" not in os.environ
+    message = adlib.renderer_missing(wt_r)             # why, and the command that needs the user's OK
+    assert "worktree" in message and f'npm install --prefix "{wt_r}"' in message
 
 
 def test_the_main_checkout_and_its_own_modules(tmp_path, monkeypatch):

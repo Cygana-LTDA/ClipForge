@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.7 — fonte `site` em worktree e erro que explica (2026-12-21).** A gravação da fonte `site` passa pelo mesmo `adlib.renderer_ready` do build, da prévia e do `safearea.py`: numa worktree sem `node_modules` usa o da checkout principal. Quando faltam os módulos, o erro diz por que a checkout principal não serve e o comando, que só roda com o OK do usuário. Os comentários de `build.py`, `adlib.py` e `site.cjs` citam as seções que existem hoje em `references/edit-json-fontes.md`.
+
 - **1.7.6 — `--help` completo e conferido (2026-12-21).** `build.py`, `preview.py`, `review.py` e `ingest.py` descrevem todos os argumentos no `--help`, e as references apontam para ele no lugar das listas de opções. `scripts/tests/test_script_help.py` lê o código dos scripts: argumento novo sem `help=` falha, e toda `--opção` citada ao lado de um script no `SKILL.md` ou nas references precisa existir nele. Nenhuma opção mudou.
 
 - **1.7.5 — declaração por etapa e fila mais legível (2026-12-19, decisão do usuário «Manter 2 e corrigir»: `cpuSlots` 2 no desktop e declarações corrigidas).**
