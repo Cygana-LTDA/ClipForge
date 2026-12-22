@@ -98,7 +98,8 @@ SUITES: dict[str, tuple[Step, ...]] = {
                   Step("node", "tests/**/*.test.ts", "animation"),
                   Step("npm", "lint:determinism", "animation", tests=False)),
     "animation-render": (Step("node", "test/unit/*.test.mjs", "animation/render"),),
-    "frontend": (Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
+    "frontend": (Step("node", "tests/**/*.test.ts", "frontend"),       # what its `npm test` runs
+                 Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
 }
 
 

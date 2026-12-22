@@ -127,11 +127,20 @@ def test_measure_asks_each_runner_for_per_test_times(tmp_path):
     assert "trx;LogFileName=r.trx" in run_tests.command_for(run_tests.SUITES["core"][0], [], None, tmp_path / "r.trx")
 
 
-def test_usage_errors_do_not_start_anything(capsys):
+def test_the_frontend_suite_runs_its_tests_before_the_build():
+    steps = run_tests.SUITES["frontend"]
+    assert [(s.kind, s.target, s.tests) for s in steps] == [
+        ("node", "tests/**/*.test.ts", True), ("npm", "build", False), ("npm", "lint", False)]
+    scripts = json.loads((run_tests.ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["scripts"]
+    assert scripts["test"] == f'node --test "{steps[0].target}"'          # the two stay the same command
+
+
+def test_usage_errors_do_not_start_anything(capsys, monkeypatch):
+    monkeypatch.setitem(run_tests.SUITES, "so-build", (run_tests.Step("npm", "build", "frontend", tests=False),))
     assert run_tests.main([]) == 2
     assert run_tests.main(["nada"]) == 2
     assert run_tests.main(["core", "api", "--", "--filter", "x"]) == 2
-    assert run_tests.main(["frontend", "--", "x"]) == 2
+    assert run_tests.main(["so-build", "--", "x"]) == 2
     assert run_tests.main(["scripts", "--ram-mib", "-1"]) == 2
     assert "suíte desconhecida: nada" in capsys.readouterr().out
 
