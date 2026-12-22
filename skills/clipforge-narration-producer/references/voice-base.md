@@ -26,8 +26,13 @@ Quando o usuário grava tudo com o Gravador do Windows (`Gravando (n).m4a`), sem
   --output artifacts\<tarefa>\voz-sessao1 --script <roteiro.json> --files "Gravando.m4a" "Gravando (2).m4a"
 ```
 
-- A pasta de origem é só leitura. Passe `--files` com a lista fechada quando ele ainda estiver gravando;
-  o que chegar depois entra na rodada seguinte, com a mesma `--output` (o Whisper só roda nos novos).
+- A pasta de origem é só leitura. Passe `--files` com a lista fechada quando ele ainda estiver gravando.
+- As rodadas se somam: na seguinte, passe só os arquivos novos, com a mesma `--output`. O que já casou
+  fica; uma regravação utilizável toma o lugar e a anterior vai para `anteriores/`.
+- Quando o usuário disser qual arquivo é qual («a 38 é a nova referência neutra»), use
+  `--assign "Gravando (38).m4a=referencias/neutro-v1.wav"`. Não use `--assign` por palpite seu.
+- Leitura «um pouco mais forte» tem o mesmo texto da normal: o relatório separa pela ordem, confere pela
+  energia e diz quando há dúvida. Repasse a dúvida, não a resolva.
 - Quem casa arquivo e frase é o Whisper (`small`, `pt`, uma carga, pela fila), com a ordem como desempate.
 - A saída tem o desenho de `voices/pt-BR` (`prepare --base <saída>` roda nela), com
   `relatorio-importacao.md`: serve, serve com ressalva ou regravar, por arquivo. Cópia alterada por fora

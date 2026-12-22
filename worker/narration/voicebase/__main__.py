@@ -84,8 +84,15 @@ def _blind_join(args) -> int:
 
 
 def _import(args) -> int:
+    assignments = {}
+    for pair in args.assign:
+        name, separator, relative = pair.partition("=")
+        if not separator:
+            raise ValueError(f"--assign espera <arquivo>=<caminho do roteiro>: {pair}")
+        assignments[name] = relative
     report = importer.import_recordings(args.source, args.output, args.script or VOICES / "roteiro" / "roteiro.json",
-                                        files=args.files, current_reference=args.current_reference)
+                                        files=args.files, assignments=assignments,
+                                        current_reference=args.current_reference)
     print(importer.markdown(report))
     print(args.output / "relatorio-importacao.md")
     return 0
@@ -106,6 +113,8 @@ def parser() -> argparse.ArgumentParser:
     bring.add_argument("--output", type=Path, required=True, help="pasta com o desenho de voices/pt-BR")
     bring.add_argument("--script", type=Path, help="roteiro.json (padrão: voices/pt-BR/roteiro/roteiro.json)")
     bring.add_argument("--files", nargs="+", help="lista fixa de nomes (padrão: tudo o que há agora)")
+    bring.add_argument("--assign", action="append", default=[], metavar="ARQUIVO=CAMINHO",
+                       help="gravação que o usuário indicou para uma vaga, ex.: \"Gravando (38).m4a=referencias/neutro-v1.wav\"")
     bring.add_argument("--current-reference", type=Path, default=VOICES / "clone-reference.24k.wav",
                        help="referência atual, para comparar o efeito do filtro de ruído")
     bring.set_defaults(run=_import)

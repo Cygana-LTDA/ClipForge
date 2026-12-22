@@ -197,3 +197,74 @@ def test_a_skipped_sentence_is_listed_as_missing(tmp_path):
     report, _, _ = run(tmp_path, [(quiet(), FIRST), (quiet(seed=4), THIRD)])
     assert "amostras/neutro/02.wav" in report["skipped"]
     assert "amostras/neutro/04.wav" not in report["skipped"]
+
+
+# No roteiro sintético, as frases 09 e 10 de cada estilo são as que se leem também mais forte.
+AD_PHRASE = TEXT["amostras/anuncio/09.wav"]
+AD_NEXT = TEXT["amostras/anuncio/10.wav"]
+
+
+def next_round(tmp_path, number, recordings, **extra):
+    """Arquivos novos na mesma pasta de origem, numerados a partir de `number`, na mesma saída."""
+    source, heard, names = tmp_path / "gravacoes", {}, []
+    for offset, (samples, text) in enumerate(recordings):
+        name = f"Gravando ({number + offset}).wav"
+        write(source / name, samples, bits=16)
+        heard[name] = text
+        names.append(name)
+
+    def transcriber(paths):
+        return {str(path): {"words": [{"text": word} for word in heard[path.name].split()]} for path in paths}
+
+    report = importer.import_recordings(source, tmp_path / "saida", tmp_path / "roteiro.json", files=names,
+                                        transcriber=transcriber, **extra)
+    return report, {row["path"]: row for row in report["recordings"]}
+
+
+def test_a_new_round_adds_to_the_output_and_keeps_the_replaced_take(tmp_path):
+    run(tmp_path, [(quiet(14.0), NEUTRAL), (quiet(seed=2), FIRST)])
+    output = tmp_path / "saida"
+    old = (output / "referencias/neutro-v1.wav").read_bytes()
+    kept = (output / "amostras/neutro/01.wav").read_bytes()
+    report, rows = next_round(tmp_path, 3, [(quiet(seed=3), AD_PHRASE), (quiet(14.0, seed=4), NEUTRAL)],
+                              assignments={"Gravando (4).wav": "referencias/neutro-v1.wav"})
+    assert (output / "amostras/neutro/01.wav").read_bytes() == kept
+    assert set(rows) == {"referencias/neutro-v1.wav", "amostras/neutro/01.wav", "amostras/anuncio/09.wav"}
+    reference = rows["referencias/neutro-v1.wav"]
+    assert reference["file"] == "Gravando (4).wav" and reference["explicit"]
+    retired = reference["previousTakes"][0]
+    assert retired["file"] == "Gravando.wav" and (output / retired["path"]).read_bytes() == old
+    assert len(report["files"]) == 4 and report["unmatched"] == []
+    assert "guardada em" in importer.markdown(report)
+    # A guardada não entra no preparo.
+    assert not any("anteriores" in path for path, _ in prepare.originals(output))
+
+    # Repetir a rodada antiga não desfaz a indicação nem duplica a tentativa anterior.
+    _, rows = next_round(tmp_path, 1, [(quiet(14.0), NEUTRAL)])
+    assert rows["referencias/neutro-v1.wav"]["file"] == "Gravando (4).wav"
+    assert len(manifest.load(output)["files"]["referencias/neutro-v1.wav"]["previous"]) == 1
+
+
+def test_an_unnamed_new_take_replaces_only_when_it_is_usable(tmp_path):
+    run(tmp_path, [(quiet(seed=2), FIRST)])
+    _, rows = next_round(tmp_path, 2, [(cut_at_end(), FIRST)])
+    assert rows["amostras/neutro/01.wav"]["file"] == "Gravando.wav"
+    assert rows["amostras/neutro/01.wav"]["unusedTakes"] == ["Gravando (2).wav"]
+    _, rows = next_round(tmp_path, 3, [(quiet(seed=7), FIRST)])
+    assert rows["amostras/neutro/01.wav"]["file"] == "Gravando (3).wav"
+
+
+def loud(level, seed):
+    return take(silence(0.5), speech(2.0, dbfs=level, seed=seed), silence(0.5))
+
+
+@pytest.mark.parametrize("second, doubt", [(-25.0, None), (-31.0, "mesma força"), (-37.0, "trocadas")])
+def test_normal_and_strong_readings_split_by_order_and_checked_by_energy(tmp_path, second, doubt):
+    _, rows, _ = run(tmp_path, [(loud(-31.0, 2), AD_PHRASE), (loud(second, 3), AD_PHRASE), (loud(-31.0, 4), AD_NEXT)])
+    normal, strong = rows["amostras/anuncio/09.wav"], rows["amostras/anuncio/09-forte.wav"]
+    assert (normal["file"], strong["file"]) == ("Gravando.wav", "Gravando (2).wav")
+    assert "amostras/anuncio/10-forte.wav" not in rows
+    if doubt is None:
+        assert normal["strengthDoubt"] is None and strong["verdict"] == "serve"
+    else:
+        assert doubt in normal["strengthDoubt"] and strong["verdict"] == "ressalva"

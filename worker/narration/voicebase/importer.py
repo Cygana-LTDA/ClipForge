@@ -10,6 +10,10 @@ com perdas continua com perdas; isso fica registrado no manifesto. A saída tem 
 
 Só pede regravação o que o áudio prova: som cortado na borda do arquivo ou fala que não é a frase pedida
 (essa não casa e aparece como frase que falta). Diferença de transcrição sozinha não prova erro de leitura.
+
+As rodadas se somam: cada uma recebe só os arquivos novos, e o que já casou fica. Uma gravação nova da mesma
+frase toma o lugar da anterior, que vai para `anteriores/`; a indicada pelo usuário (`assignments`) só sai
+por outra indicação.
 """
 from __future__ import annotations
 
@@ -54,6 +58,11 @@ RECORDER_DEAD_SECONDS = 0.05
 NEAR_EDGE_SECONDS = 0.05
 DIGITAL_SILENCE_DBFS = -85.0
 REFERENCE_SHORT_SECONDS = 12.0
+# Leitura normal e «um pouco mais forte» têm o mesmo texto: a ordem separa e a energia confere.
+STRONG_STEP_DB = 1.5
+LONE_STRONG_DB = 3.0
+# Vaga já preenchida em rodada anterior perde o empate para uma vazia.
+FILLED_PENALTY = 0.02
 
 Transcriber = Callable[[list[Path]], dict]
 
@@ -151,7 +160,8 @@ def _fit(take: dict, item: tuple[str, str | None]) -> float:
     return value if value >= MATCH else 0.0
 
 
-def assign(takes: list[dict], items: list[tuple[str, str | None]]) -> list[int | None]:
+def assign(takes: list[dict], items: list[tuple[str, str | None]],
+           filled: frozenset[int] = frozenset()) -> list[int | None]:
     """Item de cada gravação (ou None). Alinhamento em ordem, que aceita pular frase, sobrar gravação e
     repetir a mesma frase; depois, o que sobrou e é claro entra fora de ordem."""
     fits = [[_fit(take, item) for item in items] for take in takes]
@@ -160,6 +170,7 @@ def assign(takes: list[dict], items: list[tuple[str, str | None]]) -> list[int |
         top = max(row, default=0.0)
         if top >= SURE:
             row[:] = [value if value >= top - CLOSE else 0.0 for value in row]
+        row[:] = [value - FILLED_PENALTY if value and index in filled else value for index, value in enumerate(row)]
     count, size = len(takes), len(items)
     best = np.full((count + 1, size + 1), -np.inf)
     best[0, 0] = 0.0
@@ -337,17 +348,82 @@ def judge(path: str, text: str | None, take: dict) -> tuple[str, list[str]]:
     return ("regravar", redo + care) if redo else ("ressalva", care) if care else ("serve", [])
 
 
+# ---------------------------------------------------------------- normal e forte
+
+def strong_pairs(items: list[tuple[str, str | None]]) -> list[tuple[str, str]]:
+    paths = {path for path, _ in items}
+    return [(path, f"{path[:-4]}-forte.wav") for path, _ in items if f"{path[:-4]}-forte.wav" in paths]
+
+
+def strength_doubts(rows: dict[str, dict], pairs: list[tuple[str, str]]) -> dict[str, str]:
+    """Só levanta dúvida; nunca troca as leituras de lugar."""
+    doubts: dict[str, str] = {}
+    for normal, strong in pairs:
+        if normal in rows and strong in rows:
+            step = rows[strong]["speechDbfs"] - rows[normal]["speechDbfs"]
+            if step < -STRONG_STEP_DB:
+                doubts[normal] = doubts[strong] = ("a leitura tomada como normal saiu mais forte que a outra: "
+                                                   "confira se estão trocadas")
+            elif step < STRONG_STEP_DB:
+                doubts[normal] = doubts[strong] = ("as duas leituras saíram com a mesma força: confira qual é a "
+                                                   "normal e qual é a mais forte")
+            continue
+        # Uma leitura só: comparada às outras leituras normais do mesmo estilo.
+        for path in (normal, strong):
+            if path not in rows:
+                continue
+            others = [row["speechDbfs"] for other, row in rows.items()
+                      if other != path and row["text"] and other.rsplit("/", 1)[0] == path.rsplit("/", 1)[0]
+                      and not other.endswith("-forte.wav")]
+            if len(others) >= 3 and rows[path]["speechDbfs"] > statistics.median(others) + LONE_STRONG_DB:
+                doubts[path] = "saiu bem mais forte que as outras: confira se é a leitura «um pouco mais forte»"
+    return doubts
+
+
 # ---------------------------------------------------------------- importação
 
+def _replaces(entry: dict, take: dict, verdict: str) -> bool:
+    """Se a gravação `take` toma o lugar da que já está na vaga."""
+    if take.get("explicit"):
+        return True
+    if entry["import"].get("explicit"):
+        return False
+    # Repetir uma rodada antiga não desfaz a regravação que veio depois.
+    if take["sha256"] in (item["source"]["sha256"] for item in entry.get("previous", [])):
+        return False
+    return verdict != "regravar" or entry["import"].get("verdict") == "regravar"
+
+
+def _retire(output: Path, relative: str, entry: dict) -> dict:
+    """Guarda a gravação substituída, com o texto dela, fora das pastas que o preparo lê."""
+    source = entry["source"]
+    slug = re.sub(r"[^0-9a-z]+", "-", Path(source["file"]).stem.casefold()).strip("-")
+    kept = f"anteriores/{relative[:-4]}--{slug}-{source['sha256'][:8]}.wav"
+    (output / kept).parent.mkdir(parents=True, exist_ok=True)
+    os.replace(output / relative, output / kept)
+    text_path = (output / relative).with_suffix(".txt")
+    if text_path.exists():
+        os.replace(text_path, (output / kept).with_suffix(".txt"))
+    return {"path": kept, "sha256": entry["sha256"], "source": source, "import": entry["import"]}
+
+
 def import_recordings(source: Path, output: Path, script_path: Path, *, files: list[str] | None = None,
-                      current_reference: Path | None = None, transcriber: Transcriber = whisper_batch,
-                      ffmpeg: str = "ffmpeg", ffprobe: str = "ffprobe") -> dict:
-    """Repetível: cada rodada casa de novo a lista inteira; só o Whisper das gravações novas roda."""
+                      assignments: dict[str, str] | None = None, current_reference: Path | None = None,
+                      transcriber: Transcriber = whisper_batch, ffmpeg: str = "ffmpeg",
+                      ffprobe: str = "ffprobe") -> dict:
+    """Soma uma rodada à saída. `assignments` é {arquivo de origem: caminho do roteiro} dito pelo usuário."""
     output, script = Path(output), script_gen.load(script_path)
     items = script_gen.session_sequence(script)
+    position = {path: index for index, (path, _) in enumerate(items)}
     found = sources(source, files)
-    cache_path = output / "transcricoes.json"
+    assignments = assignments or {}
+    names = {path.name for path in found}
+    for name, relative in assignments.items():
+        if name not in names or relative not in position:
+            raise ValueError(f"Indicação fora da lista ou do roteiro: {name} = {relative}")
+    cache_path, report_path = output / "transcricoes.json", output / "relatorio-importacao.json"
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+    previous = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
     takes, unreadable = [], []
     for path in found:
         try:
@@ -368,37 +444,60 @@ def import_recordings(source: Path, output: Path, script_path: Path, *, files: l
     for take in takes:
         take["heard"] = " ".join(word["text"] for word in cache.get(take["sha256"], []))
         take["cut"] = bool(take.get("cutStart") or take.get("cutEnd"))
+        take["explicit"] = take["file"] in assignments
     output.mkdir(parents=True, exist_ok=True)
     manifest.write_json(cache_path, cache)
 
-    matches = assign(takes, items)
+    document = manifest.load(output)
+    current_shas = {take["sha256"] for take in takes}
+    filled = frozenset(position[relative] for relative, entry in document["files"].items()
+                       if relative in position and "source" in entry
+                       and entry["source"]["sha256"] not in current_shas)
+    free = [take for take in takes if not take["explicit"]]
+    matches = dict(zip((take["file"] for take in free), assign(free, items, filled)))
+    matches |= {name: position[relative] for name, relative in assignments.items()}
     chosen: dict[int, list[dict]] = {}
-    for take, item in zip(takes, matches):
+    for take in takes:
+        item = matches.get(take["file"])
         if item is not None:
-            take["fit"] = _fit(take, items[item])
+            text = items[item][1]
+            # A indicada vale mesmo que o Whisper entenda pouco: a dúvida vai para o veredito.
+            take["fit"] = similarity(text, take["heard"]) if take["explicit"] and text else _fit(take, items[item])
             chosen.setdefault(item, []).append(take)
 
     current = None
     if current_reference and Path(current_reference).is_file():
         current = gate_stats(decode(current_reference, ffmpeg), RATE)
-    spoken = {index: pick(candidates) for index, candidates in chosen.items()}
+    spoken = {index: next((take for take in candidates if take["explicit"]), None) or pick(candidates)
+              for index, candidates in chosen.items()}
     gains = [gain_for(take["speechDbfs"], take["peakDbfs"]) for index, take in spoken.items() if items[index][1]]
     # Ruído de sala e respirações levam o ganho típico da fala: o ruído que o `prepare` mede é o que as frases têm.
     session_gain = round(statistics.median(gains), 1) if gains else 0.0
-    document = manifest.load(output)
-    rows, refused = [], []
+    rows = {row["path"]: row for row in previous.get("recordings", [])}
+    refused = []
     for index in sorted(spoken):
         relative, text = items[index]
         take = spoken[index]
         take["gainDb"] = gain_for(take["speechDbfs"], take["peakDbfs"]) if text else min(session_gain, round(
             PEAK_CEILING_DBFS - take["peakDbfs"], 1))
         verdict, reasons = judge(relative, text, take)
+        unused = [other["file"] for other in chosen[index] if other is not take]
         target = output / relative
         entry = document["files"].get(relative)
         if target.exists() and (entry is None or "source" not in entry
                                 or manifest.sha256_file(target) != entry.get("sha256")):
             refused.append(relative)
             continue
+        retired = list(entry.get("previous", [])) if entry else []
+        if entry and "source" in entry and entry["source"]["sha256"] != take["sha256"]:
+            if not _replaces(entry, take, verdict):
+                if relative in rows:
+                    rows[relative]["unusedTakes"] = sorted({*rows[relative]["unusedTakes"], take["file"], *unused})
+                continue
+            if target.exists():
+                retired.append(_retire(output, relative, entry))
+            entry = None
+        explicit = take["explicit"] or bool(entry and entry["import"].get("explicit"))
         samples, added_start, added_end = render(decode(take["path"], ffmpeg), take["gainDb"],
                                                  take.get("leadSeconds", EDGE_SILENCE_SECONDS),
                                                  take.get("tailSeconds", EDGE_SILENCE_SECONDS))
@@ -412,7 +511,9 @@ def import_recordings(source: Path, output: Path, script_path: Path, *, files: l
         entry["source"] = {"file": take["file"], "sha256": take["sha256"], **take["origin"]}
         entry["import"] = {"gainDb": take["gainDb"], "addedStartSeconds": added_start, "addedEndSeconds": added_end,
                            "heard": take["heard"], "match": round(take["fit"], 3), "verdict": verdict,
-                           "gate": take.get("gate")}
+                           "gate": take.get("gate"), "explicit": explicit}
+        if retired:
+            entry["previous"] = retired
         entry["textSource"] = "roteiro"
         document["files"][relative] = entry
         if text:
@@ -420,26 +521,41 @@ def import_recordings(source: Path, output: Path, script_path: Path, *, files: l
             text_path = target.with_suffix(".txt")
             if not text_path.exists():
                 text_path.write_text(text.strip() + "\n", encoding="utf-8")
-        rows.append({"path": relative, "file": take["file"], "text": text, "heard": take["heard"], "verdict": verdict,
-                     "reasons": reasons, "seconds": take["seconds"], "speechDbfs": take["speechDbfs"],
-                     "peakDbfs": take["peakDbfs"], "gainDb": take["gainDb"], "gate": take.get("gate"),
-                     "match": round(take["fit"], 3),
-                     "unusedTakes": [other["file"] for other in chosen[index] if other is not take]})
+        rows[relative] = {
+            "path": relative, "file": take["file"], "text": text, "heard": take["heard"], "verdict": verdict,
+            "reasons": reasons, "seconds": take["seconds"], "speechDbfs": take["speechDbfs"],
+            "peakDbfs": take["peakDbfs"], "gainDb": take["gainDb"], "gate": take.get("gate"),
+            "match": round(take["fit"], 3), "explicit": explicit, "unusedTakes": unused,
+            "previousTakes": [{"file": item["source"]["file"], "path": item["path"]} for item in retired]}
     manifest.save(output, document)
 
-    last = max(spoken, default=-1)
+    ordered = [rows[path] for path, _ in items if path in rows]
+    doubts = strength_doubts({row["path"]: row for row in ordered if row["speechDbfs"] is not None},
+                             strong_pairs(items))
+    for row in ordered:
+        # Recalculada a cada rodada: a outra leitura do par pode ter chegado agora.
+        row["strengthDoubt"] = doubts.get(row["path"])
+        if row["verdict"] != "regravar":
+            row["verdict"] = "ressalva" if row["reasons"] or row["strengthDoubt"] else "serve"
+
+    every = list(dict.fromkeys([*previous.get("files", []), *(path.name for path in found)]))
+    used = {row["file"] for row in ordered} | {name for row in ordered for name in row["unusedTakes"]} \
+        | {item["file"] for row in ordered for item in row.get("previousTakes", [])}
+    unmatched = {item["file"]: item for item in previous.get("unmatched", [])}
+    unmatched |= {take["file"]: {"file": take["file"], "heard": take["heard"], "seconds": take["seconds"]}
+                  for take in takes if matches.get(take["file"]) is None}
+    last = max((position[row["path"]] for row in ordered), default=-1)
     report = {
         "format": "clipforge.voice-import-report", "version": 1,
         "createdAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "sourceFolder": str(source), "files": [path.name for path in found], "unreadable": unreadable,
-        "recordings": rows,
-        "unmatched": [{"file": take["file"], "heard": take["heard"], "seconds": take["seconds"]}
-                      for take, item in zip(takes, matches) if item is None],
+        "sourceFolder": str(source), "files": every, "unreadable": unreadable,
+        "recordings": ordered,
+        "unmatched": [item for name, item in unmatched.items() if name not in used],
         # Só o que ficou para trás: o que vem depois da última gravação ainda não foi lido.
-        "skipped": [path for index, (path, _) in enumerate(items[:last + 1]) if index not in spoken],
+        "skipped": [path for index, (path, _) in enumerate(items[:last + 1]) if path not in rows],
         "refused": refused, "currentReferenceGate": current,
     }
-    manifest.write_json(output / "relatorio-importacao.json", report)
+    manifest.write_json(report_path, report)
     (output / "relatorio-importacao.md").write_text(markdown(report), encoding="utf-8")
     return report
 
@@ -448,7 +564,7 @@ def markdown(report: dict) -> str:
     rows = report["recordings"]
     total = {verdict: sum(row["verdict"] == verdict for row in rows) for verdict in ("serve", "ressalva", "regravar")}
     lines = ["# Importação das gravações", "",
-             f"{len(report['files'])} arquivos lidos; {len(rows)} casados com o roteiro: **{total['serve']} servem, "
+             f"{len(report['files'])} arquivos lidos; {len(rows)} no lugar do roteiro: **{total['serve']} servem, "
              f"{total['ressalva']} servem com ressalva, {total['regravar']} para regravar**.", ""]
 
     def section(title: str, verdict: str) -> None:
@@ -459,6 +575,8 @@ def markdown(report: dict) -> str:
         for row in chosen:
             lines.append(f"- `{row['path']}` (era «{row['file']}»)" + (f": {row['text']}" if row["text"] else ""))
             lines.extend(f"  - {reason}" for reason in row["reasons"])
+            if row.get("strengthDoubt"):
+                lines.append(f"  - {row['strengthDoubt']}")
         lines.append("")
 
     section("Regravar", "regravar")
@@ -473,11 +591,16 @@ def markdown(report: dict) -> str:
         lines.extend(["## Gravações que não casaram com frase nenhuma", "",
                       *[f"- «{item['file']}» ({item['seconds']:.0f} s): {item['heard'] or 'sem fala'}"
                         for item in report["unmatched"]], ""])
-    repeated = [row for row in rows if row["unusedTakes"]]
+    repeated = [row for row in rows if row["unusedTakes"] or row.get("previousTakes")]
     if repeated:
-        lines.extend(["## Repetições", "",
-                      *[f"- `{row['path']}`: usei «{row['file']}»; ficaram de fora {', '.join(row['unusedTakes'])}"
-                        for row in repeated], ""])
+        lines.extend(["## Repetições e tentativas anteriores", ""])
+        for row in repeated:
+            notes = [f"usei «{row['file']}»" + (" (indicada por você)" if row.get("explicit") else "")]
+            notes += [f"«{item['file']}» guardada em `{item['path']}`" for item in row.get("previousTakes", [])]
+            if row["unusedTakes"]:
+                notes.append(f"ficaram de fora {', '.join(row['unusedTakes'])}")
+            lines.append(f"- `{row['path']}`: {'; '.join(notes)}")
+        lines.append("")
     gates = [row["gate"] for row in rows if row["gate"] and row["text"]]
     if gates:
         def mean(key: str) -> float:
