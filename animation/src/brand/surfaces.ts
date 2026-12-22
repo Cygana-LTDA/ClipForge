@@ -3,10 +3,13 @@
  * by its ground layer (`surface` of texture.brand-ground); without one it is `dark`, the ground every
  * piece had before surfaces existed.
  */
-import type { Brand, BrandSurface, SurfaceName } from './types.ts';
+import type { Brand, BrandSurface, CaptionPair, SurfaceName } from './types.ts';
 
-/** The dark ground of the manuals. The kit only says how strong its texture and its glow are. */
-export function darkSurface(light: { texture: number; glow: number; topLight?: number }): BrandSurface {
+/**
+ * The dark ground of the manuals. The kit only says how strong its texture and its glow are, and the fill
+ * of the solution caption when white does not read on its accent.
+ */
+export function darkSurface(light: { texture: number; glow: number; topLight?: number; solution?: string }): BrandSurface {
   return {
     ground: 'bg',
     ink: 'fg',
@@ -16,6 +19,8 @@ export function darkSurface(light: { texture: number; glow: number; topLight?: n
     track: 'gray600',
     card: { fill: 'graphite', borderColor: 'fg', borderAlpha: 0.1 },
     block: { fill: 'facet', ink: 'fg' },
+    // Decision of 21/12/2026 (docs/identidade-animacao-lotus.md, "Texto cinético e legenda").
+    caption: { problem: { fill: 'accentHi', ink: 'bg' }, solution: { fill: light.solution ?? 'accent', ink: 'fg' } },
     texture: { color: 'fg', alpha: light.texture },
     glow: { color: 'accent', alpha: light.glow },
     topLight: light.topLight ?? 0,
@@ -35,7 +40,7 @@ const NEUTRALS = ['bg', 'fg', 'lightGray', 'muted', 'gray600', 'graphite', 'acce
  * one by one (`muted` and `lightGray` are different grays there), so nothing published changes.
  */
 export function resolveSurface(brand: Brand, name: SurfaceName): ResolvedSurface {
-  const surface = brand.surfaces[name];
+  const surface = Object.hasOwn(brand.surfaces, name) ? brand.surfaces[name] : undefined;
   if (!surface) {
     throw new Error(`runtime.render_failed: a marca ${brand.id} não tem a superfície "${name}"; o kit tem ${Object.keys(brand.surfaces).join(', ')}`);
   }
@@ -44,6 +49,11 @@ export function resolveSurface(brand: Brand, name: SurfaceName): ResolvedSurface
     if (color === undefined) throw new Error(`runtime.render_failed: token de cor "${value}" fora da marca`);
     return color;
   };
+  const pair = (value: CaptionPair): CaptionPair => ({
+    fill: hex(value.fill),
+    ink: hex(value.ink),
+    ...(value.ring && { ring: { ...value.ring, color: hex(value.ring.color) } }),
+  });
   const resolved = {
     ...surface,
     ground: hex(surface.ground),
@@ -54,6 +64,7 @@ export function resolveSurface(brand: Brand, name: SurfaceName): ResolvedSurface
     track: hex(surface.track),
     card: { ...surface.card, fill: hex(surface.card.fill), borderColor: hex(surface.card.borderColor) },
     block: { fill: hex(surface.block.fill), ink: hex(surface.block.ink) },
+    caption: { problem: pair(surface.caption.problem), solution: pair(surface.caption.solution) },
     texture: { ...surface.texture, color: hex(surface.texture.color) },
     glow: { ...surface.glow, color: hex(surface.glow.color) },
   };

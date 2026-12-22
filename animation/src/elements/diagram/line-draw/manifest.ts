@@ -37,6 +37,28 @@ export const lineDrawEntry = defineEntry({
   props: LINE_DRAW_FIELDS,
 });
 
+/**
+ * `diagram.line-draw` v2: a line thick enough to be an object (a cable, a ribbon), with an outline that
+ * keeps it readable on a ground of similar brightness. The dev board keeps the v1 fields.
+ */
+export const lineDrawEntryV2 = defineEntry({
+  ...lineDrawEntry,
+  version: 2,
+  name: 'Traço grosso que se desenha',
+  description: 'Como a v1, com espessura até 60 px e contorno opcional, para cabo e fita.',
+  props: {
+    ...LINE_DRAW_FIELDS,
+    strokeWidth: { type: 'integer', required: false, default: 26, min: 3, max: 60, label: 'Espessura do traço' },
+    outlineWidth: { type: 'integer', required: false, default: 0, min: 0, max: 20, label: 'Contorno (px)', description: 'Quanto o contorno passa de cada lado do traço. 0: sem contorno.' },
+    outlineColor: { type: 'color', required: false, default: 'fg', label: 'Cor do contorno' },
+  },
+});
+
+export interface LineDrawPropsV2 extends LineDrawProps {
+  outlineWidth: number;
+  outlineColor: string;
+}
+
 export interface LineDrawProps {
   points: { x: number; y: number }[];
   color: string;

@@ -25,6 +25,7 @@ const LIGHT: BrandSurface = {
   track: '#AAAAAA',
   card: { fill: '#FFFFFF', borderColor: '#0A0A0A', borderAlpha: 0.2 },
   block: { fill: '#BE1622', ink: '#FFFFFF' },
+  caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: '#BE1622', ink: '#FFFFFF', ring: { color: '#FFFFFF', width: 4 } } },
   texture: { color: '#0A0A0A', alpha: 0.05 },
   glow: { color: '#FFFFFF', alpha: 0.4 },
   topLight: 0,
@@ -43,6 +44,10 @@ describe('surfaces of the kits', () => {
           assert.ok(ratio(s.accent, on) >= 4.5, `${at}: destaque`);
         }
         assert.ok(ratio(s.block.ink, s.block.fill) >= 4.5, `${at}: bloco`);
+        for (const [tone, pair] of Object.entries(s.caption)) {
+          assert.ok(ratio(pair.ink, pair.fill) >= 4.5, `${at}: legenda ${tone}`);
+          assert.ok(pair.ring || ratio(pair.fill, s.ground) >= 3, `${at}: a pílula ${tone} se separa do fundo`);
+        }
       }
     }
   });
@@ -96,6 +101,29 @@ describe('the ground layer decides for the scene', () => {
     assert.ok(html.includes(`background:${LIGHT.block.fill};color:${LIGHT.block.ink}`), 'the pill too');
     // Each scene has its own: nothing leaks from one document to the next.
     assert.ok(render.renderFrame(demo, 60).includes('color:#FFFFFF'));
+  });
+
+  test('a surface may have any name, and an inherited key is not one', () => {
+    kit.surfaces.gray = LIGHT;
+    assert.ok(render.renderFrame(on('gray'), 60).includes(`background:${LIGHT.ground}`));
+    delete kit.surfaces.gray;
+    assert.throws(() => render.renderFrame(on('constructor'), 60), /não tem a superfície "constructor"/);
+  });
+
+  test('the phase caption takes the pair, and the ring, of the surface', () => {
+    const captions = validateExample(JSON.parse(generateManifestText()) as AnimationManifest, 'caption-brand-demo.json').composition!;
+    const irisac = render.brands.find((brand) => brand.id === 'irisac')!;
+    // Frame 20 is in the problem scene and frame 80 in the solution one.
+    assert.match(render.renderFrame(captions, 20), /color:#0A0A0A;background:#F07A8D/);
+    assert.match(render.renderFrame(captions, 80), /color:#FFFFFF;background:#C63651/);
+    assert.doesNotMatch(render.renderFrame(captions, 150), /background:#(F07A8D|C63651)/, 'phrase has no pill');
+    const dark = irisac.surfaces.dark;
+    irisac.surfaces.dark = { ...dark, caption: LIGHT.caption };
+    try {
+      assert.match(render.renderFrame(captions, 80), /background:#BE1622[^>]*box-shadow:0 0 0 4px #FFFFFF/);
+    } finally {
+      irisac.surfaces.dark = dark;
+    }
   });
 
   test('a logo version the kit does not have fails instead of drawing the one of another ground', () => {

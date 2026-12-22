@@ -5,7 +5,10 @@ import { useNarrationWords } from '../../../runtime/words.tsx';
 import { activeChunk, captionChunks, chunkRules, type CaptionMode } from './chunks.ts';
 import { CaptionView } from './CaptionView.tsx';
 import { KEYWORD_DEFAULT_COLOR } from './layout.ts';
-import type { CaptionFieldProps, CaptionProps } from './manifest.ts';
+import { BrandCaption } from './BrandCaption.tsx';
+import type { CaptionFieldProps, CaptionProps, CaptionPropsV2 } from './manifest.ts';
+
+const CAPTION_MARK: TextMark = { prop: '/mode', place: '/y', role: 'caption' };
 
 /**
  * Caption of the current container (scene for a template, layer for an
@@ -39,7 +42,14 @@ export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; pro
   );
 }
 
+/** text.caption v2. */
+export function CaptionV2({ props }: { props: CaptionPropsV2 }) {
+  if (props.mode === 'phrase') return <BrandCaption props={props} words={4} />;
+  if (props.mode === 'pill' && props.tone) return <BrandCaption props={props} words={3} tone={props.tone} />;
+  return <ContainerCaption mode={props.mode} props={props} mark={CAPTION_MARK} />;
+}
+
 /** text.caption v1. */
 export function Caption({ props }: { props: CaptionProps }) {
-  return <ContainerCaption mode={props.mode} props={props} mark={{ prop: '/mode', place: '/y', role: 'caption' }} />;
+  return <ContainerCaption mode={props.mode} props={props} mark={CAPTION_MARK} />;
 }

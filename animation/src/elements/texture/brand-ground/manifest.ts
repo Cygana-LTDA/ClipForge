@@ -1,10 +1,11 @@
+import { brands } from '../../../brand/index.ts';
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-
 import type { GlowCorner, GroundPattern, SurfaceName } from '../../../brand/types.ts';
 
 /** `brand` follows the kit; the others are the keys of patterns.ts. A new texture needs `version: 2`. */
 export const GROUND_PATTERNS: readonly ('brand' | GroundPattern)[] = ['brand', 'grid', 'paths', 'curves', 'none'];
-export const GROUND_SURFACES: readonly SurfaceName[] = ['dark', 'light', 'accent'];
+/** Every ground some kit has: a new one in a kit is offered here by itself. */
+export const GROUND_SURFACES: readonly SurfaceName[] = [...new Set(['dark', 'light', 'accent', ...brands.flatMap((brand) => Object.keys(brand.surfaces))])];
 export const GROUND_CORNERS: readonly ('brand' | 'none' | GlowCorner)[] = ['brand', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'none'];
 
 /**

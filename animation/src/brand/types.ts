@@ -78,8 +78,18 @@ export interface BrandLook {
   ground: { pattern: GroundPattern; glow: { corner: GlowCorner; radius: number } };
 }
 
-/** Grounds a scene can ask for. `dark` exists in every kit and is the default; a kit may have the others. */
-export type SurfaceName = 'dark' | 'light' | 'accent';
+/**
+ * Grounds a scene can ask for, by the name the kit gives them (`light`, `accent`, `gray`…). `dark` exists
+ * in every kit and is the default. The list is open: a new ground is a key in `surfaces` of one kit.
+ */
+export type SurfaceName = string;
+
+/** Filled caption: what is written, on what. `ring` separates it from a ground made of many colors. */
+export interface CaptionPair {
+  fill: string;
+  ink: string;
+  ring?: { color: string; width: number };
+}
 
 /**
  * Colors that belong together on one ground. An element never assumes a dark ground: it asks for a role
@@ -100,6 +110,8 @@ export interface BrandSurface {
   card: { fill: string; borderColor: string; borderAlpha: number };
   /** Full block, pill and marker band, and what is written on them. */
   block: { fill: string; ink: string };
+  /** Caption pill by phase of the story (`tone` of text.caption v2). */
+  caption: { problem: CaptionPair; solution: CaptionPair };
   /** Lines of the ground's pattern. */
   texture: { color: string; alpha: number };
   glow: { color: string; alpha: number };
@@ -120,5 +132,5 @@ export interface Brand {
   motion: BrandMotion;
   gesture: BrandGesture;
   look: BrandLook;
-  surfaces: { dark: BrandSurface } & Partial<Record<SurfaceName, BrandSurface>>;
+  surfaces: { dark: BrandSurface } & { [name: SurfaceName]: BrandSurface };
 }

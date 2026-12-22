@@ -1,5 +1,9 @@
 # Changelog
 
+- **0.11.0 (2026-12-21, superfície com nome livre, legenda por fase e traço grosso).** O kit pode ter superfícies com qualquer nome, e cada uma traz a pílula da legenda no problema e na solução (`caption`).
+  - `text.caption` v2: modo `phrase` e a prop `tone` no modo `pill` (`references/captions.md`). A v1 não muda.
+  - `diagram.line-draw` v2: até 60 px e contorno (`references/elements-diagram.md`). A v1 não muda.
+
 - **0.10.0 (2026-12-21, texto cinético).** Elementos novos `text.word-rotate`, `text.kinetic-word-stack`, `text.char-scramble`, `text.per-letter-scatter` e `text.marker-highlight`, todos v1 (`references/elements-kinetic-text.md`). O tamanho sai de uma tabela de larguras medida na fonte de cada kit (`node scripts/build-glyph-advances.ts`).
 
 - **0.9.1 (2026-12-21, texto em Lottie).** Aviso novo do lint `lint.lottie.text_unmeasured`: o Lottie tem camada de texto, que o lint não mede (`references/lint.md`).

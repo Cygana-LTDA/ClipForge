@@ -1,0 +1,134 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "irisac",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "daf2df7e-56e4-45fb-9159-5533acb72ad7",
+      "name": "Pílula do problema",
+      "kind": "layers",
+      "timing": {"wordStart": 0, "wordEnd": 4},
+      "layers": [
+        {
+          "id": "3e1cbcde-b766-42fe-ace3-410769692d2f",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "8d2c0b45-a4e7-446a-a65a-ef4ad362c1d7",
+          "element": {"id": "text.caption", "version": 2},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {"mode": "pill", "tone": "problem"}
+        }
+      ]
+    },
+    {
+      "id": "e005105b-68bb-4c82-bbee-fc954cbe4510",
+      "name": "Pílula da solução",
+      "kind": "layers",
+      "timing": {"wordStart": 5, "wordEnd": 9},
+      "layers": [
+        {
+          "id": "420959fd-6e74-4da5-919d-167e8246b633",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 56,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "2ee53cc7-9b6c-4ac7-8751-9876dca07cf7",
+          "element": {"id": "text.caption", "version": 2},
+          "startFrame": 0,
+          "endFrame": 56,
+          "z": 1,
+          "props": {"mode": "pill", "tone": "solution"}
+        }
+      ]
+    },
+    {
+      "id": "20e43ad7-5073-44e0-9a3c-4b6c0514a80b",
+      "name": "Frase sem caixa",
+      "kind": "layers",
+      "timing": {"wordStart": 10, "wordEnd": 18},
+      "layers": [
+        {
+          "id": "c67f1ad4-6687-4ff7-88c4-6711a5c58b11",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 149,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "784ef7fe-171d-4a8a-ac96-f33f7338b544",
+          "element": {"id": "text.caption", "version": 2},
+          "startFrame": 0,
+          "endFrame": 149,
+          "z": 1,
+          "props": {"mode": "phrase"}
+        }
+      ]
+    },
+    {
+      "id": "598582b7-cf29-4bf1-9000-759c856af338",
+      "name": "Fita com contorno",
+      "kind": "layers",
+      "timing": {"durationFrames": 45},
+      "layers": [
+        {
+          "id": "edaa9a61-0e9a-45fc-a425-b1e12919f96a",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7a1c7992-bbec-4e7c-8ecc-40fc2ce693c7",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "points": [{"x": 120, "y": 500}, {"x": 420, "y": 500}, {"x": 640, "y": 720}, {"x": 640, "y": 1040}],
+            "color": "accent",
+            "outlineWidth": 7,
+            "drawFrames": 24
+          }
+        },
+        {
+          "id": "dea52338-1763-4eb4-97c0-cd8255835787",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "points": [{"x": 120, "y": 1160}, {"x": 820, "y": 1160}],
+            "color": "accent",
+            "strokeWidth": 14,
+            "outlineWidth": 5,
+            "style": "dashed",
+            "arrow": "end",
+            "drawFrames": 24
+          }
+        }
+      ]
+    }
+  ]
+}

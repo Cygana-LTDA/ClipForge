@@ -58,3 +58,14 @@ export const KEYWORD_DEFAULT_COLOR: Record<CaptionMode, string> = {
   pill: 'accent',
   progressive: 'accent',
 };
+
+/** Smallest size a brand caption shrinks to; past it, the block takes a second line. */
+export const BRAND_CAPTION_MIN_SIZE = 44;
+/** Average advance of a lowercase letter of the kits' title weights, in em, rounded up. */
+const BRAND_EM_PER_CHAR = 0.58;
+
+/** Font size of a brand caption (text.caption v2) that keeps the text in one line of CAPTION_WIDTH. */
+export function brandCaptionSize(text: string, maxSize: number, paddingEm: number): number {
+  const fit = Math.floor(CAPTION_WIDTH / ([...text].length * BRAND_EM_PER_CHAR + 2 * paddingEm));
+  return Math.max(Math.min(BRAND_CAPTION_MIN_SIZE, maxSize), Math.min(maxSize, fit));
+}

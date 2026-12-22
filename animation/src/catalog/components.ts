@@ -31,7 +31,7 @@ import { DataSoundMetric, DataSoundMetricV2 } from '../templates/data-sound/metr
 import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence, DataSoundSequenceV2 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -39,7 +39,7 @@ import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
 import { reactionMascotEntry } from '../elements/ui/reaction-mascot/manifest.ts';
 import { specTableEntry } from '../elements/ui/spec-table/manifest.ts';
 import { techStageEntry, techStageEntryV2 } from '../templates/tech-stage/manifest.ts';
-import { Caption } from '../elements/text/caption/Caption.tsx';
+import { Caption, CaptionV2 } from '../elements/text/caption/Caption.tsx';
 import { SelectionBox } from '../elements/text/selection-box/SelectionBox.tsx';
 import { Chip, ChipV2 } from '../elements/label/chip/Chip.tsx';
 import { LeaderLine } from '../elements/label/leader-line/LeaderLine.tsx';
@@ -103,8 +103,8 @@ import { handAnnotationEntry } from '../elements/diagram/hand-annotation/manifes
 import { HandAnnotation } from '../elements/diagram/hand-annotation/HandAnnotation.tsx';
 import { iconDrawEntry } from '../elements/diagram/icon-draw/manifest.ts';
 import { IconDraw } from '../elements/diagram/icon-draw/IconDraw.tsx';
-import { lineDrawEntry } from '../elements/diagram/line-draw/manifest.ts';
-import { LineDraw } from '../elements/diagram/line-draw/LineDraw.tsx';
+import { lineDrawEntry, lineDrawEntryV2 } from '../elements/diagram/line-draw/manifest.ts';
+import { LineDraw, LineDrawV2 } from '../elements/diagram/line-draw/LineDraw.tsx';
 import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
 import { PenCursor } from '../elements/diagram/pen-cursor/PenCursor.tsx';
 import { tableDrawEntry } from '../elements/diagram/table-draw/manifest.ts';
@@ -182,6 +182,7 @@ export const components: ComponentRegistry = {
     [sourceFootnoteEntry, SourceFootnote],
     [grainEntry, Grain],
     [captionEntry, Caption],
+    [captionEntryV2, CaptionV2],
     [selectionBoxEntry, SelectionBox],
     [chipEntry, Chip],
     [chipEntryV2, ChipV2],
@@ -206,6 +207,7 @@ export const components: ComponentRegistry = {
     [territoryMorphEntry, TerritoryMorph],
     // F5 dev board: diagram, typewriter, terminal and menu elements.
     [lineDrawEntry, LineDraw],
+    [lineDrawEntryV2, LineDrawV2],
     [iconDrawEntry, IconDraw],
     [curvedArrowEntry, CurvedArrow],
     [treeEntry, Tree],

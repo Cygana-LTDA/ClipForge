@@ -105,6 +105,10 @@ Polilinha que se desenha do primeiro ao último ponto. Props: `points`
 `hand`, `seed`, `drawFrames` (24). Não existe equivalente: `label.leader-line`
 é uma linha-guia reta de rótulo e `data.line-chart` é um gráfico.
 
+**v2:** `strokeWidth` vai de 3 a 60 (padrão 26) e ganha contorno: `outlineWidth` (0 a 20 px de cada lado,
+0 é sem contorno) e `outlineColor` (`fg`). É o traço de cabo e de fita: o contorno separa um traço de cor
+parecida com a do fundo. Vale também para tracejado e seta. A lousa continua com os campos da v1.
+
 ## `diagram.icon-draw` v1
 
 Ícone de traço do próprio motor, desenhado linha a linha (não estava na lista

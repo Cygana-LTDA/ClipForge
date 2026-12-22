@@ -22,7 +22,7 @@ import {
   wordAnchor,
   wordsInWindow,
 } from '../src/elements/text/caption/chunks.ts';
-import { CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize } from '../src/elements/text/caption/layout.ts';
+import { BRAND_CAPTION_MIN_SIZE, brandCaptionSize, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize } from '../src/elements/text/caption/layout.ts';
 import { CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y } from '../src/lint/math.ts';
 import { SELECTION_HANDLE, selectionGeometry, selectionReveal } from '../src/elements/text/selection-box/geometry.ts';
 import { chipEntrance, chipText, chipTranslateX } from '../src/elements/label/chip/chip.ts';
@@ -180,6 +180,16 @@ describe('caption: chunking', () => {
       const s = CAPTION_MODE_STYLE[mode];
       assert.ok(s.y + (s.size * 1.25) / 2 <= CAPTION_LIMIT_Y, mode);
     }
+  });
+});
+
+describe('brand caption (text.caption v2)', () => {
+  test('keeps the asked size while the line fits, shrinks to fit, and stops at the floor', () => {
+    assert.equal(brandCaptionSize('Um parceiro só', 64, 0.5), 64);
+    const long = brandCaptionSize('responsável pelo atendimento', 64, 0.5);
+    assert.ok(long < 64 && long >= BRAND_CAPTION_MIN_SIZE, String(long));
+    assert.equal(brandCaptionSize('funcionamento extraordinariamente simplificado', 64, 0.5), BRAND_CAPTION_MIN_SIZE);
+    assert.equal(brandCaptionSize('funcionamento extraordinariamente simplificado', 30, 0.5), 30, 'an asked size below the floor is kept');
   });
 });
 

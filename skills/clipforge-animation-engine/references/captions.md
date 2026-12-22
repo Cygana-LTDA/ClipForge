@@ -38,7 +38,19 @@ narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
 | `pill` | 2–5 palavras bold brancas; a palavra-chave ganha um pill (`accent`) com pop quando é dita | até 5 | y 1220 |
 | `minimal` | 1–2 palavras finas (300), minúsculas, sem caixa e sem sombra; palavra-chave amarela | até 2 | y 1250 |
 
-`phrase` e `window` ficam para depois (§8.1).
+### Só na v2: `phrase` e a pílula por fase
+
+| Uso | Visual | Palavras por troca |
+|---|---|---|
+| `mode: "phrase"` | texto na cor `color`, sem caixa e sem destaque | até 4 |
+| `mode: "pill"` com `tone: "problem"` ou `"solution"` | o bloco inteiro na pílula da fase | até 3 |
+
+Os dois usam a fonte e o peso de título da marca, 64 px (diminui até 44 e depois quebra a linha), y 1220.
+As cores da pílula vêm da superfície da cena (`caption` em `animation/src/brand/`), então `color`,
+`keywordColor` e `keywords` não valem com `tone`. O lint mede o texto contra a pílula; que a pílula se
+separe do fundo é conferido nos kits por teste. Os modos da v1 desenham igual na v2.
+
+`window` ainda não existe.
 
 **Posição.** As referências virais põem `punch`, `pill` e `minimal` em 69–78%
 da altura (y 1325–1500). O lint avisa legenda abaixo de y 1460

@@ -29,7 +29,7 @@ import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
 import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -58,7 +58,7 @@ import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
 import { flowchartEntry } from '../elements/diagram/flowchart/manifest.ts';
 import { handAnnotationEntry } from '../elements/diagram/hand-annotation/manifest.ts';
 import { iconDrawEntry } from '../elements/diagram/icon-draw/manifest.ts';
-import { lineDrawEntry } from '../elements/diagram/line-draw/manifest.ts';
+import { lineDrawEntry, lineDrawEntryV2 } from '../elements/diagram/line-draw/manifest.ts';
 import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
 import { tableDrawEntry } from '../elements/diagram/table-draw/manifest.ts';
 import { treeEntry } from '../elements/diagram/tree/manifest.ts';
@@ -111,6 +111,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   sourceFootnoteEntry,
   grainEntry,
   captionEntry,
+  captionEntryV2,
   selectionBoxEntry,
   chipEntry,
   chipEntryV2,
@@ -135,6 +136,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   territoryMorphEntry,
   // F5 dev board (Lousa dev): diagram, typewriter, terminal and menu elements.
   lineDrawEntry,
+  lineDrawEntryV2,
   iconDrawEntry,
   curvedArrowEntry,
   treeEntry,

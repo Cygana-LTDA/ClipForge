@@ -17,6 +17,7 @@
 //   sign-off       examples/sign-off-demo.json (texture.brand-ground with lit cells, brand.sign-off)
 //   media-lottie   examples/media-lottie-demo.json  (Lottie in a box: hold, loop, speed, matte, mask, glyph text)
 //   kinetic-text   examples/kinetic-text-demo.json (word rotate, word stack, char scramble, letter scatter, marker highlight)
+//   caption-brand  examples/caption-brand-demo.json (text.caption v2: phase pills and phrase; diagram.line-draw v2 with outline)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -96,6 +97,7 @@ const SUITES: Record<string, Suite> = {
   'sign-off': { frames: [0, 10, 24, 29, 30, 36, 38, 40, 44, 60, 89], hashes: 'sign-off.hashes.json', doc: 'sign-off-demo.json' },
   'media-lottie': { frames: [0, 6, 14, 19, 23, 27, 32, 50, 74, 75, 83, 90, 119, 120, 149, 150, 157, 165, 180, 209], hashes: 'media-lottie.hashes.json', doc: 'media-lottie-demo.json' },
   'kinetic-text': { frames: [0, 29, 30, 32, 35, 90, 94, 119, 120, 124, 132, 150, 176, 179, 180, 184, 190, 200, 254, 255, 262, 275, 314, 315, 328, 334, 345, 374], hashes: 'kinetic-text.hashes.json', doc: 'kinetic-text-demo.json' },
+  'caption-brand': { frames: [0, 3, 20, 44, 45, 60, 80, 100, 101, 120, 150, 200, 249, 250, 258, 266, 274, 294], hashes: 'caption-brand.hashes.json', doc: 'caption-brand-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

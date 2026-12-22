@@ -61,5 +61,5 @@ export const irisac: Brand = {
     pill: { radius: 999 },
     ground: { pattern: 'curves', glow: { corner: 'top-right', radius: 900 } },
   },
-  surfaces: { dark: darkSurface({ texture: 0.07, glow: 0.24 }) },
+  surfaces: { dark: darkSurface({ texture: 0.07, glow: 0.24, solution: 'accentDeep' }) },
 };

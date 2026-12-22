@@ -30,7 +30,7 @@ percurso ou mola**: trocar a marca do documento troca o movimento da peça intei
 ## Superfícies
 
 Uma superfície é um fundo do kit com as cores que se leem nele: tinta, tinta secundária, destaque,
-contorno, trilho, card, bloco cheio, linhas da textura, brilho e versão do logotipo. A cena tem uma: a
+contorno, trilho, card, bloco cheio, pílula da legenda por fase, linhas da textura, brilho e versão do logotipo. A cena tem uma: a
 da camada `texture.brand-ground` que está por cima (`surface`). Sem fundo da marca, vale `dark`.
 
 - `dark` existe em toda marca. `light` e `accent` só valem na marca cujo kit as traz; pedir a que falta
