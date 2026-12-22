@@ -103,7 +103,9 @@ public sealed class NarrativeRenderer(AppPaths paths, IExternalProcessRunner pro
             return (destination, true);
         }
 
-        var work = Directory.CreateDirectory(Path.Combine(attempt, key)).FullName;
+        // Part of the key is enough inside one attempt, and it keeps the folder short: FFmpeg's drawtext opens the font through
+        // FreeType, which stops at 260 characters on Windows; the filter then falls back to fontconfig and crashes.
+        var work = Directory.CreateDirectory(Path.Combine(attempt, key[..12])).FullName;
         await verification.VerifyNarrationAsync(scene, ct);
         await CompileAsync(processes, scene, font, work, ct);
         var video = Path.Combine(work, SceneVideo);

@@ -83,6 +83,17 @@ public sealed class NarrativeRendererTests
         Assert.Equal(resumed.Sha256, (await InputAsync(resumed.AbsolutePath)).Sha256);
     }
 
+    /// <summary>FFmpeg crashed without an error line when the caption font fell past 260 characters.</summary>
+    [Fact]
+    public async Task A_deep_data_folder_still_renders_the_captions()
+    {
+        using var sandbox = new Sandbox(rootLength: 140);
+        Assert.Equal(140, sandbox.Paths.Root.Length);
+        var request = await sandbox.PrepareAsync();
+        var result = await sandbox.Open().RenderAsync(request with { Mode = "preview" }, NoProgress, default);
+        Assert.Equal(request.Scenes.Sum(scene => scene.FrameCount), result.DurationFrames);
+    }
+
     private static async Task<TimelineRenderInput> InputAsync(string path)
     {
         await using var stream = File.OpenRead(path);
@@ -104,12 +115,12 @@ public sealed class NarrativeRendererTests
         return Math.Sqrt(real * real + imaginary * imaginary);
     }
 
-    private sealed class Sandbox : IDisposable
+    private sealed class Sandbox(int rootLength = 0) : IDisposable
     {
         private readonly string sandbox = Path.Combine(Path.GetTempPath(), $"clipforge-render-{Guid.NewGuid():N}");
         private readonly ProcessRunner runner = new(NullLogger<ProcessRunner>.Instance);
         private readonly IConfiguration config = new ConfigurationBuilder().Build();
-        public AppPaths Paths => paths ??= new AppPaths(Path.Combine(sandbox, "data"));
+        public AppPaths Paths => paths ??= new AppPaths(Path.Combine(sandbox, "data".PadRight(Math.Max(4, rootLength - sandbox.Length - 1), 'a')));
         private AppPaths? paths;
         public NarrativeRenderer Open() => new(Paths, runner, config);
 

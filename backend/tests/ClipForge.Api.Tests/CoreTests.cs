@@ -1209,6 +1209,13 @@ public sealed class MediaIntegrationTests
 
     [Fact]
     public async Task Ffmpeg_errors_are_reported() => await Assert.ThrowsAsync<ProcessFailedException>(() => _runner.RunAsync("ffmpeg", ["-v", "error", "-i", "arquivo-que-nao-existe.mp4", "-f", "null", "-"], default));
+
+    [Theory]
+    [InlineData(1, "código 1)")]
+    [InlineData(-1, "código -1)")]
+    [InlineData(unchecked((int)0xC0000005), "código 0xC0000005)")]
+    public void A_process_that_dies_without_an_error_line_still_says_how_it_ended(int code, string expected) =>
+        Assert.Contains(expected, new ProcessFailedException("ffmpeg", new(code, "", "")).Message);
 }
 
 file sealed class StubProcessRunner(

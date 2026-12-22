@@ -123,9 +123,12 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
     }
 }
 public sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);
-public sealed class ProcessFailedException(string executable, ProcessResult result) : Exception($"{executable} falhou: {LastLines(result.StandardError)}")
+public sealed class ProcessFailedException(string executable, ProcessResult result) : Exception($"{executable} falhou (código {ExitCodeText(result.ExitCode)}): {LastLines(result.StandardError)}")
 {
     public ProcessResult Result { get; } = result;
+    // A process that crashes or is killed writes no error line: the code is then the only clue. Windows reports a crash as
+    // an NTSTATUS (0xC0000005 is an access violation), readable only in hexadecimal.
+    private static string ExitCodeText(int code) => code < -1 ? $"0x{code:X8}" : code.ToString(System.Globalization.CultureInfo.InvariantCulture);
     private static string LastLines(string text) => string.Join(Environment.NewLine, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(8));
 }
 
