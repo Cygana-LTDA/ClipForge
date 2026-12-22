@@ -9,7 +9,7 @@ import pytest
 
 import voicebase_fixtures as fixtures
 from voicebase_audio import RATE, analysis, silence, speech, take, write
-from worker.narration.voicebase import importer, manifest, prepare
+from worker.narration.voicebase import evaluate, importer, manifest, prepare
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                 reason="FFmpeg não está no PATH")
@@ -243,6 +243,28 @@ def test_a_new_round_adds_to_the_output_and_keeps_the_replaced_take(tmp_path):
     _, rows = next_round(tmp_path, 1, [(quiet(14.0), NEUTRAL)])
     assert rows["referencias/neutro-v1.wav"]["file"] == "Gravando (4).wav"
     assert len(manifest.load(output)["files"]["referencias/neutro-v1.wav"]["previous"]) == 1
+
+
+def test_replacing_a_take_takes_its_prepared_copies_along(tmp_path):
+    run(tmp_path, [(quiet(14.0), NEUTRAL)])
+    output = tmp_path / "saida"
+    prepare.prepare(output)
+    canonical = output / "preparado/silencio-300/referencias/neutro-v1.wav"
+    old_copy = canonical.read_bytes()
+    next_round(tmp_path, 2, [(quiet(14.0, seed=4), NEUTRAL)])
+    assert not canonical.exists()
+    prepare.prepare(output)
+    assert canonical.is_file() and canonical.read_bytes() != old_copy
+    moved = manifest.load(output)["files"]["referencias/neutro-v1.wav"]["previous"][0]["copies"][0]["path"]
+    assert moved.startswith("anteriores/") and (output / moved).read_bytes() == old_copy
+    for wav, message in ((output / moved, "substituída"), (canonical, "revisado")):
+        with pytest.raises(ValueError, match=message):
+            evaluate.candidate("x", wav, None, tmp_path / "qualquer", ["outra frase"])
+    # Cópia que o manifesto não conhece também não é medida.
+    stray = write(output / "preparado/silencio-300/referencias/neutro-v1~2.wav", quiet(seed=9), bits=16)
+    stray.with_suffix(".txt").write_text(NEUTRAL, encoding="utf-8")
+    with pytest.raises(ValueError, match="manifesto"):
+        evaluate.candidate("x", stray, None, output, ["outra frase"])
 
 
 def test_an_unnamed_new_take_replaces_only_when_it_is_usable(tmp_path):

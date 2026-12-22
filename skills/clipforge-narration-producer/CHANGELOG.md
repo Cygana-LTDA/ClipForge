@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.9.1 (2026-12-21, cópia antiga de referência regravada).** A regravação leva junto as cópias preparadas para `anteriores/`, e o `evaluate` recusa cópia substituída ou fora do manifesto da base. `actor.skillVersion=1.9.1`.
+
 - **1.9.0 (2026-12-21, audição curta e trava da revisão).** `references/voice-base.md`: `voicebase blind pairs` (até 8 pares A/B numa página) e `evaluate` recusa gravação sem texto revisado em qualquer `--base`. `actor.skillVersion=1.9.0`.
 
 - **1.8.0 (2026-12-21, rodadas de gravação somadas).** `references/voice-base.md`: cada rodada do `voicebase import` recebe só os arquivos novos, a regravação guarda a anterior, `--assign` para o que o usuário indicar e dúvida entre leitura normal e forte. `actor.skillVersion=1.8.0`.

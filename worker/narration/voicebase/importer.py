@@ -404,7 +404,17 @@ def _retire(output: Path, relative: str, entry: dict) -> dict:
     text_path = (output / relative).with_suffix(".txt")
     if text_path.exists():
         os.replace(text_path, (output / kept).with_suffix(".txt"))
-    return {"path": kept, "sha256": entry["sha256"], "source": source, "import": entry["import"]}
+    # As cópias preparadas saem junto: no nome de sempre, a antiga seria medida no lugar da nova.
+    copies = []
+    for copy in entry.get("copies", []):
+        path = output / copy["path"]
+        if path.is_file() and manifest.sha256_file(path) == copy["sha256"]:
+            moved = f"{kept[:-4]}.{copy['variant']}.wav"
+            os.replace(path, output / moved)
+            if path.with_suffix(".txt").exists():
+                os.replace(path.with_suffix(".txt"), (output / moved).with_suffix(".txt"))
+            copies.append({**copy, "path": moved})
+    return {"path": kept, "sha256": entry["sha256"], "source": source, "import": entry["import"], "copies": copies}
 
 
 def import_recordings(source: Path, output: Path, script_path: Path, *, files: list[str] | None = None,

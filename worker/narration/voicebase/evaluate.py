@@ -25,6 +25,7 @@ from typing import Callable
 
 from . import analysis, manifest, metrics, script_gen
 from ._paths import REPO
+from .prepare import ROLES
 
 REPORT_FORMAT = "clipforge.voice-evaluation"
 REPORT_VERSION = 1
@@ -116,14 +117,23 @@ def candidate(label: str, wav: Path, text_file: Path | None, base: Path, test_te
         raise ValueError("Frase do conjunto de teste não pode ser referência")
     in_manifest = False
     # Vale a base pedida e qualquer outra que contenha o arquivo: apontar a base errada não dispensa a revisão.
-    bases = [Path(base).resolve(), *(folder for folder in wav.parents if (folder / manifest.FILE_NAME).is_file())]
+    containing = [folder for folder in wav.parents if (folder / manifest.FILE_NAME).is_file()]
+    bases = [Path(base).resolve(), *containing]
     for relative, entry in (pair for folder in dict.fromkeys(bases) for pair in manifest.load(folder)["files"].items()):
+        retired = [item for old in entry.get("previous", []) for item in (old, *old.get("copies", []))]
+        if not experimental and any(item["sha256"] == sha for item in retired):
+            raise ValueError(f"Essa é uma gravação substituída de {relative}: use a atual")
         if entry.get("sha256") == sha or any(copy["sha256"] == sha for copy in entry.get("copies", [])):
             if entry.get("role") == "teste":
                 raise ValueError(f"Gravação reservada para teste não pode ser referência: {relative}")
             in_manifest = True
             if not experimental and manifest.text_status(entry, text) != manifest.TEXT_REVIEWED:
                 raise ValueError(f"O texto de {relative} ainda não foi revisado pelo usuário (voicebase review)")
+    # Dentro de uma base, só se mede o que o manifesto conhece (cópia velha ou mexida fica de fora). A voz de
+    # hoje, na raiz de `voices/pt-BR`, não é parte da base.
+    if not experimental and not in_manifest and any(
+            wav.relative_to(folder).parts[0] in ("preparado", "anteriores", *ROLES) for folder in containing):
+        raise ValueError(f"{wav.name} não está no manifesto desta base (cópia antiga ou alterada): rode prepare")
     return {"label": label, "wav": str(wav), "referenceSha256": sha, "referenceText": text,
             "referenceSeconds": round(analysis.read_recording(wav).seconds, 3), "cfgValue": cfg,
             "inferenceTimesteps": int(steps), "inManifest": in_manifest, "experimental": experimental,
