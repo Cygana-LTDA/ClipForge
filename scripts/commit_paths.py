@@ -94,12 +94,15 @@ def list_hunks(root: Path, path: str) -> int:
     return 0
 
 
-def stage_hunks(root: Path, env: dict, head: str, path: str, pattern: str) -> str:
+def stage_hunks(root: Path, env: dict, head: str, path: str, patterns: list[str]) -> str:
+    """The hunks of `path` that match any of `patterns`; each pattern must find one (a typo would leave
+    a hunk out in silence)."""
     found = hunks(root, head, path)
-    wanted = re.compile(pattern)
-    chosen = [h for h in found if any(wanted.search(shown(line)) for line in h[2] + h[3])]
-    if not chosen:
-        raise Refused(f"nenhum trecho de {path} casa com {pattern!r} (veja --list {path})")
+    matching = {p: [h for h in found if any(re.search(p, shown(line)) for line in h[2] + h[3])] for p in patterns}
+    for pattern, hit in matching.items():
+        if not hit:
+            raise Refused(f"nenhum trecho de {path} casa com {pattern!r} (veja --list {path})")
+    chosen = [h for h in found if any(h in hit for hit in matching.values())]
     entry = text(root, "ls-tree", head, "--", path)
     if not entry:
         raise Refused(f"{path} é novo: passe o caminho inteiro, sem --take")
@@ -137,7 +140,10 @@ def commit(root: Path, message: Path, files: list[str], takes: list[list[str]], 
             git(root, "read-tree", head, env=env)
             if files:
                 git(root, "add", "-A", "--", *files, env=env)
-            notes = [stage_hunks(root, env, head, path, pattern) for path, pattern in takes]
+            wanted: dict[str, list[str]] = {}            # one blob per file: its patterns together
+            for path, pattern in takes:
+                wanted.setdefault(path, []).append(pattern)
+            notes = [stage_hunks(root, env, head, path, patterns) for path, patterns in wanted.items()]
             for patch in patches:
                 git(root, "apply", "--cached", "--whitespace=nowarn", str(patch), env=env)
             paths = text(root, "diff", "--cached", "--name-only", "--no-renames", head, env=env).splitlines()
@@ -170,7 +176,8 @@ def parser() -> argparse.ArgumentParser:
     message.add_argument("-m", "--message", help="mensagem do commit")
     message.add_argument("-F", "--message-file", type=Path, help="arquivo UTF-8 com a mensagem do commit")
     ap.add_argument("--take", nargs=2, action="append", default=[], metavar=("ARQUIVO", "REGEX"),
-                    help="de um arquivo compartilhado, só os trechos com uma linha mudada que casa com REGEX")
+                    help="de um arquivo compartilhado, só os trechos com uma linha mudada que casa com REGEX "
+                         "(repetido no mesmo arquivo, somam)")
     ap.add_argument("--patch", type=Path, action="append", default=[], help="patch feito contra o HEAD que entra junto")
     ap.add_argument("--list", metavar="ARQUIVO", help="numera os trechos mudados de um arquivo e sai")
     ap.add_argument("--dry-run", action="store_true", help="mostra o que entraria, sem commitar")

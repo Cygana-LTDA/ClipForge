@@ -295,7 +295,7 @@ def focus(step: Step, args: list[str], root: Path = ROOT) -> tuple[list[str], bo
     base = root / step.cwd
     bases = [root, base]
     if step.kind == "pytest":
-        bases.append(base / step.target)
+        bases += [base / step.target, base / step.target / "tests"]
     elif step.kind == "node":
         bases.append(base / step.target.split("*", 1)[0])
     out, targeted, value_next = [], False, False
@@ -306,9 +306,25 @@ def focus(step: Step, args: list[str], root: Path = ROOT) -> tuple[list[str], bo
             if found is not None:
                 arg = os.path.relpath(found, base).replace("\\", "/") + sep + tail
                 targeted = True
-        value_next = arg in _VALUE_OPTIONS
+        value_next = arg in _VALUE_OPTIONS and (step.kind == "dotnet" or arg != "-s")   # -s is a flag there
         out.append(arg)
     return out, targeted
+
+
+def missing_paths(plan: dict[str, list[str]], root: Path = ROOT) -> list[str]:
+    """Focused arguments that name a test file that is not there: said before waiting for the queue."""
+    missing = []
+    for suite, args in plan.items():
+        steps = [s for s in SUITES[suite] if s.tests and s.kind in ("pytest", "node")]
+        value_next = False
+        for arg in args if steps else []:
+            head = arg.partition("::")[0]
+            is_path = (not value_next and not head.startswith("-") and not any(c in head for c in "*?[")
+                       and (head.endswith((".py", ".ts", ".mjs", ".js")) or "::" in arg))
+            value_next = arg in _VALUE_OPTIONS and arg != "-s"
+            if is_path and not any(focus(step, [arg], root)[1] for step in steps):
+                missing.append(arg)
+    return missing
 
 
 def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
@@ -652,11 +668,13 @@ def lock_dir() -> Path:
 
 
 @contextmanager
-def machine_place(description: str):
+def machine_place(description: str, stage: str | None = None):
     """The machine scheduler's turn of the run (docs/index.html#fila-recursos). Always a long job: a
     test never passes ahead of a preview the user is waiting for. The ticket goes to the children
-    (HELD_ENV), so a test that asks this same scheduler runs inside it instead of waiting for it."""
-    with scheduler.machine_turn(MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina") as turn:
+    (HELD_ENV), so a test that asks this same scheduler runs inside it instead of waiting for it. `stage`
+    keys the history, so the estimate is that of runs of the same suites."""
+    with scheduler.machine_turn(MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina",
+                                stage=stage) as turn:
         yield turn.ticket
 
 
@@ -826,6 +844,9 @@ def main(argv: list[str] | None = None) -> int:
             if args and not any(step.tests for step in SUITES[options.suites[0]]):
                 raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
             plan = {name: args for name in options.suites}
+            if lost := missing_paths(plan):
+                raise UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
+                                 "da pasta de testes dela)")
         ram_mib = ram_ceiling(options.ram_mib)
         kinds = {step.kind for s in plan for step in SUITES[s]}
         python = find_python() if "pytest" in kinds else None
@@ -848,11 +869,13 @@ def main(argv: list[str] | None = None) -> int:
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     what = "--changed: " if options.changed else "--full: " if options.full else ""
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
+    stage = "--full" if options.full else "--changed" if options.changed else \
+        "+".join(plan) + (":focada" if args else "")          # one word: the scheduler's history key
     failed, results, deselected = 0, {}, 0
     try:
         short = (bool(args) or options.changed) and not renders_for_real(plan)
         with test_turn(description, focused=short) as ticket, \
-                machine_place(description) as place:
+                machine_place(description, stage) as place:
             env = {**child_env(python_for_env), HELD_ENV: ticket, scheduler.HELD_ENV: place}
             with tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                 counter = Path(scratch) / "deselected"

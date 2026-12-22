@@ -435,3 +435,13 @@ def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatc
     assert not long_run("api", "--filter", "Category!=Render&FullyQualifiedName~Scheduler")
     monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
     assert long_run("scene3d", "test_plan.py")
+
+
+def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, monkeypatch):
+    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    assert run_tests.main(["scripts", "--", "nao_existe.py", "-k", "x"]) == 2
+    assert "não existe: nao_existe.py" in capsys.readouterr().out
+    # a file of the suite's tests folder, written without it, is found; an option's value is not a path
+    assert run_tests.missing_paths({"scene3d": ["test_document.py::test_x", "-s", "-k", "a.py"]}) == []
+    assert run_tests.missing_paths({"scene3d": ["-s", "nada.py"]}) == ["nada.py"]
+    assert run_tests.missing_paths({"animation-benchmarks": ["test_measure_lock.py"], "api": ["--filter", "A.ts"]}) == []

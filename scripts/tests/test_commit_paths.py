@@ -129,3 +129,18 @@ def test_list_numbers_the_hunks(repo, capsys):
     assert commit_paths.main(["--list", "doc.html"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert len(out) == 3 and out[0].startswith("1. ") and "minha frase nova" in out[0]
+
+
+def test_two_takes_of_one_file_add_up(repo, capsys):
+    shared_edit(repo)
+    assert commit_paths.main(["-m", "x", "--take", "doc.html", "frase nova", "--take", "doc.html", "minha 9"]) == 0, \
+        capsys.readouterr()
+    assert committed(repo, "doc.html") == [*DOC[:2], "minha frase nova", *DOC[2:8], "minha 9 ção", DOC[9]]
+    assert "2 trecho(s) entram, 1 ficam de fora" in capsys.readouterr().out
+
+
+def test_a_take_that_matches_nothing_refuses_even_beside_one_that_does(repo, capsys):
+    shared_edit(repo)
+    head = git(repo, "rev-parse", "HEAD")
+    assert commit_paths.main(["-m", "x", "--take", "doc.html", "frase nova", "--take", "doc.html", "não existe"]) == 2
+    assert "não existe" in capsys.readouterr().err and git(repo, "rev-parse", "HEAD") == head
