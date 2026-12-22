@@ -1,0 +1,23 @@
+{
+  "document": "retired-character-entries.json",
+  "context": "../../context/default.context.json",
+  "note": "Entradas retiradas por ordem do usuário (21/12/2026): o documento antigo falha no caminho de cada uma e o resto continua sendo conferido.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "template.not_found",
+      "path": "/scenes/1/template/id"
+    },
+    {
+      "severity": "error",
+      "code": "element.not_found",
+      "path": "/scenes/2/layers/0/element/id"
+    },
+    {
+      "severity": "error",
+      "code": "props.required",
+      "path": "/scenes/3/props/title"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 name: clipforge-animation-composer
 description: Conduz uma animação narrada do motor do ClipForge do tema ao MP4: narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Compor uma animação narrada no ClipForge

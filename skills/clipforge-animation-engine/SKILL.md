@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 # Motor de animação do ClipForge
@@ -88,12 +88,6 @@ Referências desta Skill:
   template "Empurra-empurra" (`flow.handoff` v1), um palco persistente com sete
   fases (bounce, fault, trace, mismatch, fix, merge, close) para mostrar quem
   empurra o problema para quem, com os ícones register, router e printer.
-- [`references/elements-character.md`](references/elements-character.md):
-  personagens 2.5D (elemento `character.person` com rig, 15 ações, expressões
-  e boca nas palavras da transcrição; template `cast.counter`, o balcão em
-  perspectiva com câmera 3D, planos com paralaxe e foco). O roteiro desse
-  formato está na Skill `clipforge-animation-composer`
-  (`references/character-script.md`).
 - [`references/overlay.md`](references/overlay.md): modo overlay, um trecho
   renderizado com alpha e sem áudio que a sequência de edição compõe sobre o
   vídeo (`put-graphics`), com os códigos `overlay.*` e `sequence.graphics.*`.

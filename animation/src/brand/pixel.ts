@@ -5,7 +5,7 @@ import type { Brand } from './types.ts';
  * Pixel brand, from the brand kit of the vertical-ad Skill
  * (skills/clipforge-vertical-ad/brands/pixel/brand.json). Colors are the
  * manual's swatches; accentDeep/accentLight are the kit's documented
- * derivations, kept as published (cast.counter and character.person read them);
+ * derivations, kept as published (approved pieces and documents may name them);
  * a new piece uses `facet` and `accentHi`, the manual's swatches. Exo 2 is the manual's typeface (SIL OFL 1.1, OFL.txt next to
  * the file); the variable file covers weights 100-900.
  */

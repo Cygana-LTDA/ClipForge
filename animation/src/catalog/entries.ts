@@ -66,8 +66,6 @@ import { typewriterEntry } from '../elements/text/typewriter/manifest.ts';
 import { menuCursorEntry } from '../elements/ui/menu-cursor/manifest.ts';
 import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
 import { handoffEntry } from '../templates/flow/handoff/manifest.ts';
-import { personEntry } from '../elements/character/person/manifest.ts';
-import { counterEntry } from '../templates/cast/counter/manifest.ts';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
 import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
@@ -93,7 +91,6 @@ export const templateEntries: readonly CatalogEntry[] = [
   mapsTimelineEntry,
   devBoardEntry,
   handoffEntry,
-  counterEntry,
   // scaffold:templates
 ];
 
@@ -144,7 +141,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   typewriterEntry,
   terminalEntry,
   menuCursorEntry,
-  personEntry,
   formulaBlockEntry,
   blockEntry,
   brandGroundEntry,

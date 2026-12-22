@@ -1,5 +1,8 @@
 # Changelog
 
+- **0.8.1 (2026-12-21, personagens retirados).** Por ordem do usuário, saem o elemento `character.person` v1, o template `cast.counter` v1, os exemplos, os testes, as suítes douradas `character-person` e `cast-counter` e `references/elements-character.md`.
+  - Documento salvo que os cite não renderiza mais: a validação responde `element.not_found` ou `template.not_found` no caminho da entrada e confere o resto (fixture `retired-character-entries`). Os ids não voltam com outro desenho.
+
 - **0.8.0 (2026-12-21, Lottie).** Asset novo do tipo `lottie` e elemento `media.lottie` v1: uma animação Lottie do projeto numa caixa sem fundo, desenhada pelo `lottie-web` 5.13.0 (player SVG sem expressões, no bundle), com velocidade, início e repetição. Referência nova `elements-lottie.md`.
   - Só em documento v2; num documento v1 o asset dá `props.asset.kind_not_allowed`.
   - A importação aceita `.json` até 2 MiB e recusa expressão, efeito, imagem externa e fonte não embutida, com `issues` (código e caminho dentro do arquivo). O renderer confere de novo: `render.lottie_invalid` (saída 2) e `render.validator_unavailable` (saída 3).

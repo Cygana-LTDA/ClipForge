@@ -1,0 +1,74 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Abertura",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Balcão",
+      "kind": "template",
+      "template": {
+        "id": "cast.counter",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "time": "18:05"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Personagem",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a0000000-0000-4000-8000-000000000103",
+          "element": {
+            "id": "character.person",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "name": "Fecho",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {}
+    }
+  ]
+}

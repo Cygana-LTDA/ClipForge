@@ -119,10 +119,6 @@ import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
 import { Terminal } from '../elements/ui/terminal/Terminal.tsx';
 import { handoffEntry } from '../templates/flow/handoff/manifest.ts';
 import { Handoff } from '../templates/flow/handoff/Handoff.tsx';
-import { personEntry } from '../elements/character/person/manifest.ts';
-import { Person } from '../elements/character/person/Person.tsx';
-import { counterEntry } from '../templates/cast/counter/manifest.ts';
-import { Counter } from '../templates/cast/counter/Counter.tsx';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { FormulaBlock } from '../elements/text/formula-block/FormulaBlock.tsx';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
@@ -162,7 +158,6 @@ export const components: ComponentRegistry = {
     // F5 dev board (Lousa dev).
     [devBoardEntry, DevBoard],
     [handoffEntry, Handoff],
-    [counterEntry, Counter],
     // scaffold:templates
   ]),
   elements: register([
@@ -212,7 +207,6 @@ export const components: ComponentRegistry = {
     [typewriterEntry, Typewriter],
     [terminalEntry, Terminal],
     [menuCursorEntry, MenuCursor],
-    [personEntry, Person],
     [formulaBlockEntry, FormulaBlock],
     [blockEntry, Block],
     [brandGroundEntry, BrandGround],

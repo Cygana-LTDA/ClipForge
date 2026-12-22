@@ -41,7 +41,6 @@ describe('manifest generation', () => {
       manifest.templates.map((t) => `${t.id}@${t.version}`),
       [
         'basic.title-card@1',
-        'cast.counter@1',
         'curiosity.scene@1',
         'data-sound.metric@1',
         'data-sound.metric@2',
@@ -60,6 +59,12 @@ describe('manifest generation', () => {
         'tech-stage.scene@2',
       ],
     );
+  });
+
+  test('the entries the user retired stay out, and nothing takes their ids', () => {
+    // docs/index.html#animacao-catalogo; the shared fixture documents/invalid/retired-character-entries shows what an old document gets.
+    const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
+    assert.deepEqual([...manifest.templates, ...manifest.elements].filter((entry) => ['cast.counter', 'character.person'].includes(entry.id)), []);
   });
 
   test('brand fonts point to real files with the declared SHA-256', () => {

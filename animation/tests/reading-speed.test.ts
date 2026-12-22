@@ -3,11 +3,15 @@
 // The shared fixture documents/valid/reading-speed-persistent-text runs the same rule in C# and TypeScript;
 // these tests pin the helper and the effect on the real examples (persistent stages and maps).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
 import { generateManifestText } from '../scripts/build-manifest.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
 import { countNewWords, countWords, visibleTexts } from '../src/validate/props.ts';
-import { validateExample } from './helpers/example-context.ts';
+import { validateDocument } from '../src/validate/document.ts';
+import { exampleContext, validateExample } from './helpers/example-context.ts';
+import { packageRoot } from './helpers/fixtures.ts';
 
 let manifest: AnimationManifest;
 
@@ -53,9 +57,15 @@ describe('text.reading_speed: only new text counts', () => {
     assert.deepEqual(readingWarnings('flow-handoff-demo.json'), ['/scenes/0/props']);
   });
 
-  test('cast.counter demo: the fixed supplier labels do not warn again', () => {
-    // Before: /scenes/1/props (10.54 words per second).
-    assert.deepEqual(readingWarnings('cast-counter-demo.json'), []);
+  test('tech-stage.scene: the fixed labels of the stage warn when they appear and not again', () => {
+    const demo = JSON.parse(readFileSync(join(packageRoot, 'examples', 'tech-stage-demo.json'), 'utf8'));
+    const stage = demo.scenes[2];
+    // The same stage three times, each too short for its words; the last one changes a single label.
+    const scene = (n: number, props: unknown) => ({ ...stage, name: `Palco ${n}`, id: `a0000000-0000-4000-8000-00000000000${n}`, timing: { durationFrames: 30 }, props });
+    const document = { ...demo, audio: undefined, scenes: [scene(1, stage.props), scene(2, stage.props), scene(3, { ...stage.props, footnote: 'Outra nota.' })] };
+    const result = validateDocument(JSON.stringify(document), exampleContext(manifest));
+    assert.deepEqual(result.issues.filter((issue) => issue.severity === 'error'), []);
+    assert.deepEqual(result.issues.filter((issue) => issue.code === 'text.reading_speed').map((issue) => issue.path), ['/scenes/0/props']);
   });
 
   test('maps.timeline demo: country codes repeated across keyframes and focus count once', () => {

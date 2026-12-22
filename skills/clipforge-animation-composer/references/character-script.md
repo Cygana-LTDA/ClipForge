@@ -13,23 +13,19 @@ Conteúdo:
 - [9. Tabela por cena](#9-tabela-por-cena)
 - [10. Para outros formatos com personagens](#10-para-outros-formatos-com-personagens)
 
-Use este formato quando a história é **encenada por personagens** (o estilo
-2.5D de `character.person` e `cast.counter`, ver
-[`elements-character.md`](../../clipforge-animation-engine/references/elements-character.md)),
-e não só narrada sobre diagramas, dados ou B-roll. Ele complementa o
+Use este formato quando a história é **encenada por personagens**, e não só
+narrada sobre diagramas, dados ou B-roll. O catálogo do motor não tem elemento
+de personagem: confira o manifesto antes de escrever para este formato e, sem
+um personagem lá, avise o usuário que a peça depende de um. O formato
+complementa o
 [método de narrativa](narrative-method.md): a estrutura continua a mesma
 (gancho com conflito, escalada, ação que gera a solução, solução que alivia o
 conflito, fecho), e o roteiro ganha o que o motor precisa para encenar.
 
-Referência aprovada pelo usuário em 15/12/2026: o protótipo das cenas 01–05 da
-peça Lotus Squad 01 (`artifacts/animation-f6/lotus-characters/`, na máquina
-que fez a peça).
-
 ## 1. Elenco fixo, no topo do roteiro
 
 - Cada personagem: **papel** (dono, cliente, fornecedor, técnico), **visual**
-  (preset de `look` ou a descrição de um novo: roupa, acessório marcante como
-  boné ou crachá) e **rótulo** quando a peça precisa nomear o papel
+  (roupa, acessório marcante como boné ou crachá) e **rótulo** quando a peça precisa nomear o papel
   («INTERNET»).
 - De 2 a 4 personagens com fala, mais figurantes. Mais que isso, no celular,
   ninguém acompanha.
@@ -39,7 +35,7 @@ que fez a peça).
 ## 2. Cenário e objetos que importam
 
 - Um lugar só por peça sempre que possível: cada cenário novo é trabalho novo
-  no motor. No `cast.counter`, o balcão com o caixa.
+  no motor.
 - Liste os objetos que a história usa (caixa, relógio, fila, telefone,
   roteador) e em que cena um objeto muda de estado («parado» → «funcionando»).
 
@@ -58,17 +54,9 @@ O tempo nunca vem em segundos: cada gesto é ancorado numa **palavra da fala**
 palavra no índice da transcrição da narração, que é a autoridade temporal
 ([`narration.md`](narration.md)).
 
-Repertório atual do `character.person` v1:
-
-- **Ações:** `idle`, `talk`, `point`, `shrug`, `phone`, `check-watch`,
-  `facepalm`, `arms-crossed`, `hands-hips`, `tap-foot`, `recoil`,
-  `thumbs-up`, `thumb`, `fist`, `palm`, `open`, `look-phone`, `sigh`, `walk`
-  (e as entradas `walk-left`/`walk-right`).
-- **Expressões:** `neutral`, `annoyed`, `worried`, `smug`, `surprised`,
-  `tired`, `happy`.
-
-Ação fora da lista é trabalho novo no motor (nova versão do elemento, com
-teste e golden): marque-a no roteiro como **nova** para o usuário decidir.
+As ações e expressões possíveis são as do elemento no manifesto. Ação fora da
+lista é trabalho novo no motor (nova versão do elemento, com teste e golden):
+marque-a no roteiro como **nova** para o usuário decidir.
 
 ## 5. Quem fala e o que vai no balão
 
@@ -89,9 +77,8 @@ teste e golden): marque-a no roteiro como **nova** para o usuário decidir.
 ## 7. Continuidade entre cortes
 
 Escreva o que **persiste** de uma cena para a outra: hora do relógio, tamanho
-da fila, quem está irritado, posição da câmera. No `cast.counter`, o
-`camera.from`, o `queue.from` e o `clock.from` de uma cena repetem o `to` da
-anterior; sem isso a fila de 7 pessoas da cena 5 some na 6.
+da fila, quem está irritado, posição da câmera. O estado inicial de uma cena
+repete o final da anterior; sem isso a fila de 7 pessoas da cena 5 some na 6.
 
 ## 8. Texto na tela separado da fala
 
@@ -106,7 +93,7 @@ Acrescente estas colunas à tabela do [método](narrative-method.md#3-formato-do
 
 | Cena | Batida | Narração / fala | Quem fala | Plano | Personagens e ações (palavra-âncora) | Expressões | Balão | Texto na tela | Estado que continua |
 |---|---|---|---|---|---|---|---|---|---|
-| 03 | Escalada | «O sistema diz que é o computador.» | Sistema | médio: Sistema e Técnico | Sistema aponta para o Técnico em *computador*; o Técnico recua | Sistema `smug`, Técnico `surprised` | «É o computador.» | pílula «computador» | relógio 18:05, fila 2 |
+| 03 | Escalada | «O sistema diz que é o computador.» | Sistema | médio: Sistema e Técnico | Sistema aponta para o Técnico em *computador*; o Técnico recua | Sistema convencido, Técnico surpreso | «É o computador.» | pílula «computador» | relógio 18:05, fila 2 |
 
 ## 10. Para outros formatos com personagens
 
@@ -115,6 +102,5 @@ Acrescente estas colunas à tabela do [método](narrative-method.md#3-formato-do
 - O conflito **encenado entre personagens**, não só narrado.
 - A solução como uma ação visível que alivia o corpo de todos (a fila anda, os
   ombros descem, um sorriso).
-- Se o palco ou o elenco não cabem no `cast.counter`, siga
-  [`new-template.md`](../../clipforge-animation-engine/references/new-template.md)
-  e reaproveite o `character.person` em vez de desenhar outro boneco.
+- Palco ou personagem novo segue
+  [`new-template.md`](../../clipforge-animation-engine/references/new-template.md).

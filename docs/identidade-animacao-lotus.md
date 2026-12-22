@@ -316,7 +316,7 @@ cinzas da Lotus. Nome em caixa alta e no masculino. [M]
 2. **Kits `cygana`, `atomx`, `shiva-labs` e `irisac`**, com guia, a partir dos `brand.json`. Não publique `data.*` neles:
    um template de dados que peça esses tokens falha de forma clara.
 3. **Pixel e Lotus sem mudar peça aprovada.** `accentDeep`, `accentLight` e `problem` têm valores fora do manual, mas
-   `cast.counter` e `character.person` leem `accentDeep`. Mantenha os três e acrescente `facet` (`#AC151F`) e
+   peças aprovadas e documentos já salvos podem usá-los. Mantenha os três e acrescente `facet` (`#AC151F`) e
    `problemInk`; peça nova usa `facet` e `accentHi`. Separe `lotus.motion` de `pixel.motion`.
 4. **Fundo da marca** (`texture.brand-ground`, novo): `pattern` `grid`, `paths` ou `curves`; brilho com canto, raio, alfa e
    deriva. Substitui o PNG de fundo e o `MeshGradient`, que nenhum manual comporta.

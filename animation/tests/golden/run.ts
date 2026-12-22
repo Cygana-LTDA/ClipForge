@@ -12,8 +12,6 @@
 //   maps-timeline  examples/maps-timeline-demo.json   (F5, "Mapas" territory timeline, territory-morph)
 //   dev-board      examples/dev-board-demo.json       (F5, "Lousa dev": diagram, typewriter, terminal and menu elements)
 //   flow-handoff   examples/flow-handoff-demo.json   (F6, «Empurra-empurra»: one stage, seven phases, lotus kit)
-//   character-person examples/character-person-demo.json (F6, character rig: four people, actions, walk-in)
-//   cast-counter   examples/cast-counter-demo.json   (F6, «Empurra-empurra» with characters: 3D shop, camera shots)
 //   text-formula-block examples/text-formula-block-demo.json  (terms in sequence, highlight, fractions, roots, sums; KaTeX fonts)
 //   gesture-<brand> examples/gesture-demo.json (three gray blocks in each kit: basic.block and the brand gestures)
 //   sign-off       examples/sign-off-demo.json (texture.brand-ground with lit cells, brand.sign-off)
@@ -92,8 +90,6 @@ const SUITES: Record<string, Suite> = {
   'maps-timeline': { frames: [0, 30, 60, 66, 72, 119, 180, 300, 360, 420, 479, 480, 520, 560, 599], hashes: 'maps-timeline.hashes.json', doc: 'maps-timeline-demo.json' },
   'dev-board': { frames: [0, 20, 40, 62, 90, 125, 160, 200, 240, 300, 330, 360, 430, 470, 520, 590, 640, 700, 780, 830, 860, 880, 900, 925, 940, 999], hashes: 'dev-board.hashes.json', doc: 'dev-board-demo.json' },
   'flow-handoff': { frames: [0, 40, 74, 75, 110, 194, 195, 240, 284, 285, 320, 374, 375, 420, 474, 475, 530, 574, 575, 620, 664, 665, 720, 774, 775, 800, 834], hashes: 'flow-handoff.hashes.json', doc: 'flow-handoff-demo.json' },
-  'character-person': { frames: [0, 10, 30, 36, 45, 60, 70, 89], hashes: 'character-person.hashes.json', doc: 'character-person-demo.json' },
-  'cast-counter': { frames: [0, 30, 60, 85, 86, 100, 122, 123, 140, 165, 166, 200, 248, 249, 250, 290, 330], hashes: 'cast-counter.hashes.json', doc: 'cast-counter-demo.json' },
   'text-formula-block': { frames: [0, 6, 13, 30, 58, 64, 99, 100, 112, 133, 150, 165, 199], hashes: 'text-formula-block.hashes.json', doc: 'text-formula-block-demo.json' },
   ...Object.fromEntries(brands.map((brand) => [`gesture-${brand.id}`, { frames: [0, 2, 5, 9, 14, 24, 60, 66, 71, 74], hashes: `gesture-${brand.id}.hashes.json`, doc: 'gesture-demo.json', brand: brand.id }])),
   'sign-off': { frames: [0, 10, 24, 29, 30, 36, 38, 40, 44, 60, 89], hashes: 'sign-off.hashes.json', doc: 'sign-off-demo.json' },

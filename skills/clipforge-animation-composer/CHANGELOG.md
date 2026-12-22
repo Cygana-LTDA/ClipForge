@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.2.2 (2026-12-21, personagens retirados).** `references/character-script.md` deixa de citar `character.person` e `cast.counter`, que saíram do motor por ordem do usuário; o formato de roteiro continua, sem repertório fixo de ações.
+
 - **0.2.1 (2026-12-18, reestruturação das Skills).** Só Markdown: `description` mais curta (589 → ~320 caracteres) e os links para «Formato do `narrative.json`» com a âncora certa (`#3-formato-do-narrativejson`).
   - Sumário («Conteúdo:») no topo das references com mais de 100 linhas.
 
