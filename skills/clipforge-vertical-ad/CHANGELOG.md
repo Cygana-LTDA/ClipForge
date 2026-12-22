@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.9.1 — commit na worktree compartilhada (2026-12-21).** `scripts/commit_paths.py` commita só os arquivos e os trechos de um agente, por índice privado (`references/fila-da-maquina.md`, «Worktrees e ambiente»).
+
 - **1.9.0 — `captions.json` e palavra de ligação que não fica solta (2026-12-21).**
   - A etapa `words` grava também `captions.json` (`clipforge.vertical-ad-captions` v1): os grupos de legenda com o trecho, o tempo, o índice de cada palavra e as palavras-chave, para pranchas e checagens não repetirem a regra. `scripts/capgroups.py` agrupa, valida e lê.
   - `captions.joinShort` (opcional, desligado sem o campo): artigo, preposição ou conjunção de uma ou duas letras não fecha um grupo nem fica sozinho; vai para o vizinho, com teto de `maxWords` + 1. Ligue nos vídeos novos.

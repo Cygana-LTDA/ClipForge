@@ -76,6 +76,8 @@ compatibility path and that section.
 - Inspect `git status` before editing. Existing changes and untracked files belong to the
   user: never discard, overwrite, reformat, stage or commit them.
 - Stage and commit only the current task's files, and commit only when asked.
+- In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
+  (private index; only your files and your hunks of shared files).
 
 ## Downloads, models and approvals
 

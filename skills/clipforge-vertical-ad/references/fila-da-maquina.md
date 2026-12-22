@@ -81,5 +81,10 @@ Vale para qualquer agente, em qualquer Skill.
   um render lento, veja o «uso medido» do `render_lock.py --status` e o `run_tests.py --status`,
   e anote a carga junto do número. Para medir um trabalho, `scheduler.py --measure -- <comando>`
   prende o `heavy-measure.lock`, espera a fila ficar quieta e imprime os picos e a carga de base.
+- **Commit com outros agentes na mesma worktree.** `python scripts/commit_paths.py -m "..."
+  <seus arquivos> --take <arquivo compartilhado> "<regex dos seus trechos>"` monta o commit num
+  índice privado a partir do HEAD: o que outro agente deixou no índice ou na árvore não entra, e
+  o HEAD só anda se ninguém commitou no meio. `--list <arquivo>` mostra os trechos, `--dry-run` o
+  que entraria, e `--patch` recebe um patch quando dois agentes mexeram em linhas vizinhas.
 - **Números datados.** Todo número medido que entra numa Skill diz quando e onde
   («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu.
