@@ -67,7 +67,7 @@ public sealed record MachineSchedulerOptions
 /// another one, so there is no impasse.</para>
 /// <para>Deviations from the Python side, all on purpose: the machine profile is read once at construction (the API's
 /// internal slot count is derived from it at startup, so a changed machine.json needs a restart); there is no
-/// re-entry ($CLIPFORGE_SCHEDULER_HELD) because no API process runs inside another job's turn; the API process never
+/// re-entry by $CLIPFORGE_SCHEDULER_HELD, only by ancestry (an API started by a script that holds a turn); the API process never
 /// lowers its own priority (see <see cref="JobProcessPriority"/>); "an ancestor holds the measurement lock" is checked
 /// on the process tree as Python does.</para>
 /// </remarks>
@@ -149,6 +149,15 @@ public sealed class MachineScheduler
             {
                 ct.ThrowIfCancellationRequested();
                 jobs = LiveJobs();
+                if (InsideAncestorTurn(jobs))
+                {
+                    // Runs inside the turn of the script this process descends from: no queue, lock check nor
+                    // slots (queueing behind it would wait for ever, the script waits for this process).
+                    shared = FileLocks.OpenForLock(Path.Combine(RenderLockDirectory, "active.lock"));
+                    if (FileLocks.TryLockShared(shared)) { slots = new SlotSet(); break; }
+                    shared.Dispose();
+                    shared = null;
+                }
                 var mine = jobs.FirstOrDefault(job => job.Name == name) ?? new MachineJob(me, info.ToInfo());
                 var fifo = !TicketQueue.ShortsFirst(_queue);
                 string? reason;
@@ -482,6 +491,21 @@ public sealed class MachineScheduler
     /// ancestor (the measurement itself runs jobs). An unreadable lock still blocks.</summary>
     public MeasureLockHolder? ReadMeasureLockHolder() => ReadMeasureLock().Holder;
 
+    /// <summary>A running turn of a script this process descends from (<c>scheduler._held_from_ancestor</c>): run_tests
+    /// around an end-to-end test that starts the API. A turn of an API process never counts.</summary>
+    private static bool InsideAncestorTurn(List<MachineJob> jobs)
+    {
+        IReadOnlyList<int>? up = null;
+        foreach (var job in jobs)
+        {
+            if (job.State != MachineJob.Running || job.Info?.Source != "python" || !int.TryParse(job.Ticket.Pid, out var pid))
+                continue;
+            up ??= ProcessAncestry.Verified(Environment.ProcessId);
+            if (up.Contains(pid)) return true;
+        }
+        return false;
+    }
+
     /// <summary>A measured job only queues behind the running ones and those of its own measurement: whoever waits
     /// outside it starts when the measurement ends, so letting it go first would leave both waiting for ever
     /// (<c>scheduler.measuring_tree</c>).</summary>
@@ -796,6 +820,32 @@ internal static class ProcessAncestry
             pid = parent;
         }
         return chain;
+    }
+
+    /// <summary><see cref="Of"/> cut where a parent was created after its child: the system gave the pid of a gone
+    /// parent to a newer process. What cannot be asked ends the chain too.</summary>
+    public static IReadOnlyList<int> Verified(int pid)
+    {
+        var chain = new List<int>();
+        if (Born(pid) is not { } born) return chain;
+        foreach (var parent in Of(pid))
+        {
+            if (Born(parent) is not { } before || before > born) break;
+            chain.Add(parent);
+            born = before;
+        }
+        return chain;
+    }
+
+    private static DateTime? Born(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.StartTime.ToUniversalTime();
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException
+            or System.ComponentModel.Win32Exception or NotSupportedException) { return null; }
     }
 
     private static Dictionary<int, int> ParentPids()

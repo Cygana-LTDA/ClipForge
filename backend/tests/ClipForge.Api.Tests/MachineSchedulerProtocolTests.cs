@@ -204,6 +204,41 @@ public sealed class MachineSchedulerProtocolTests
         (await second.WaitAsync(Wait)).Dispose();
     }
 
+    [Theory]
+    [InlineData("python", true)]   // run_tests around an end-to-end test that starts the API
+    [InlineData("api", false)]     // the API's own turns cover no other job
+    public async Task A_turn_of_an_ancestor_script_covers_the_job(string source, bool covered)
+    {
+        using var sandbox = new SchedulerSandbox();
+        Directory.CreateDirectory(sandbox.Queue);
+        var parent = ProcessAncestry.Verified(Environment.ProcessId)[0];         // a real, older parent of the test host
+        var now = (DateTime.UtcNow.Ticks - DateTime.UnixEpoch.Ticks) * 100;
+        var stem = $"{now:D20}-{parent}-long-{now:D20}-0";
+        File.WriteAllText(Path.Combine(sandbox.Queue, stem + ".job.json"), JsonSerializer.Serialize(new
+        {
+            schema = "clipforge.scheduler-ticket", version = 1, kind = "big-ram", state = "running", source,
+            need = new { cpuSlots = 1, gpu = false, ramMiB = 8000, vramMiB = 0, cpuPercent = 30, wholeMachine = false, render = false },
+        }));
+        using var ticket = FileLocks.OpenForLock(Path.Combine(sandbox.Queue, stem + ".ticket"));
+        Assert.True(FileLocks.TryLockExclusive(ticket));                          // the holder is alive
+        var usage = new FixedUsageReader(new Usage(CpuPercent: 10, RamUsedMiB: 6000, RamTotalMiB: 16384));
+        var scheduler = sandbox.Create(MachineProfile.SafeDefault with { CpuSlots = 2 }, usage: usage);
+        using var cancel = new CancellationTokenSource();
+        var job = scheduler.AcquireAsync(new MachineRequest("big-ram", "filho"), cancel.Token);
+        if (covered)
+        {
+            using var lease = await job.WaitAsync(Wait);
+            Assert.Empty(lease.Slots);
+        }
+        else
+        {
+            await SchedulerSandbox.WaitForAsync(() => sandbox.WaitReason("big-ram"), "a espera");
+            Assert.False(job.IsCompleted);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => job);
+        }
+    }
+
     [Fact]
     public async Task Stale_tickets_orphan_sidecars_and_orphan_markers_are_removed()
     {
