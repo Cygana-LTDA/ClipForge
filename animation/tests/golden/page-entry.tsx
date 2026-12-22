@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import type { ResolvedComposition } from '../../src/composition/types.ts';
 import { brands } from '../../src/brand/index.ts';
 import { components } from '../../src/catalog/components.ts';
+import { createLottieAdapter } from '../../src/runtime/adapters.ts';
 import { Composition } from '../../src/runtime/composition.tsx';
 import type { RenderEnvironment } from '../../src/runtime/environment.tsx';
 
@@ -45,6 +46,7 @@ const environment = { colors: brand.colors, fonts: Object.fromEntries(boot.fonts
 const container = document.getElementById('root');
 if (!container) throw new Error('#root ausente');
 const root = createRoot(container);
+const lottie = createLottieAdapter();
 
 async function loadFont(): Promise<void> {
   for (const font of boot.fonts) {
@@ -116,6 +118,8 @@ window.__review = {
       await liveFrames(4);
     }
     await Promise.all(images.map((img) => img.decode()));
+    // Like the runtime (browser.tsx): the images embedded in a Lottie are SVG <image>, outside document.images.
+    await lottie.seek(frame);
     if (order === 'decode-first') container.style.visibility = '';
     document.documentElement.getBoundingClientRect();
   },

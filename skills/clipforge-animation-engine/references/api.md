@@ -26,9 +26,9 @@ Todo erro tem o mesmo corpo:
 | 413 | `animation.document_too_large` | Corpo acima de 4 MiB (o contrato admite até 2 MiB; acima disso o Core responde `json.invalid`). |
 | 422 | `animation.document_invalid` | O Core recusou o documento. `issues` é a lista do Core sem alteração. |
 | 422 | `animation.lint_blocking` | Render `delivery` recusado: o lint de layout da revisão tem erros. Traz `errors`, `warnings` e `issues` (veja [`lint.md`](lint.md)); nenhum job foi criado. |
-| 413 | `animation.asset_too_large` | Asset acima de 2 GiB. |
-| 415 | `animation.asset_unsupported` | Extensão de `fileName` fora da lista de imagem, vídeo e áudio. |
-| 422 | `animation.asset_invalid` | Conteúdo vazio ou que não é do tipo da extensão (imagem sem bytes de JPEG/PNG/WebP; vídeo ou áudio sem a faixa no ffprobe). |
+| 413 | `animation.asset_too_large` | Asset acima de 2 GiB (Lottie: 2 MiB). |
+| 415 | `animation.asset_unsupported` | Extensão de `fileName` fora da lista de imagem, vídeo, áudio e Lottie. |
+| 422 | `animation.asset_invalid` | Conteúdo vazio ou que não é do tipo da extensão (imagem sem bytes de JPEG/PNG/WebP; vídeo ou áudio sem a faixa no ffprobe). Num Lottie recusado, `issues` traz `code` e `path` dentro do arquivo ([`elements-lottie.md`](elements-lottie.md)). |
 | 422 | `animation.video_frames_limit` | Os vídeos da composição pedem mais de 10 800 quadros extraídos (render ou Player); nenhum job foi criado. |
 | 422 | `animation.video_start_after_end` | `startSeconds` depois do fim do vídeo (`assetId` no corpo). |
 | 500 | `animation.video_frames_failed` | O FFmpeg saiu sem erro mas não produziu os quadros que a composição mostra. |
@@ -115,14 +115,14 @@ nenhum asset existe e toda prop `asset` dá `props.asset.not_found`.
 | `GET /projects/{id}/assets` | — | Assets do projeto, do mais antigo ao mais novo. |
 | `GET /projects/{id}/assets/{asset}` | — | Um asset. |
 | `GET /projects/{id}/assets/{asset}/content` | — | O arquivo (com Range). |
-| `POST /projects/{id}/player-assets` | documento cru | `{ assets: { "<assetId>": { kind, url, frames } }, extractedFrames }`: os assets do boot do Player para esse documento (salvo ou não; 422 se não valida com o contexto do projeto). |
+| `POST /projects/{id}/player-assets` | documento cru | `{ assets: { "<assetId>": { kind, url, frames, data } }, extractedFrames }` (`data`: a animação, só em Lottie): os assets do boot do Player para esse documento (salvo ou não; 422 se não valida com o contexto do projeto). |
 | `GET /projects/{id}/assets/{asset}/frames/f-000123.jpg` | — | Um quadro extraído (nome exato `f-` + 6 dígitos + `.jpg`; 404 se ainda não foi extraído). |
 
-Um asset tem `assetId`, `projectId`, `kind` (`image`, `video` ou `audio`, pela
+Um asset tem `assetId`, `projectId`, `kind` (`image`, `video`, `audio` ou `lottie`, pela
 extensão: `.jpg`, `.jpeg`, `.png`, `.webp`; `.mp4`, `.mov`, `.m4v`, `.webm`,
-`.mkv`; `.wav`, `.mp3`, `.m4a`, `.flac`, `.ogg`), `fileName`, `mediaType`,
+`.mkv`; `.wav`, `.mp3`, `.m4a`, `.flac`, `.ogg`; `.json`), `fileName`, `mediaType`,
 `bytes`, `sha256`, `createdAt`, `video` (`width`, `height`, `durationSeconds`, só
-em vídeo) e `url` (a rota do conteúdo). Os bytes nunca mudam depois da
+em vídeo), `lottie` (`width`, `height`, `frameRate`, `frames`, só em Lottie) e `url` (a rota do conteúdo). Os bytes nunca mudam depois da
 importação; use o `assetId` nas props `asset`.
 
 `player-assets` extrai com o FFmpeg, na hora, os quadros de vídeo que o

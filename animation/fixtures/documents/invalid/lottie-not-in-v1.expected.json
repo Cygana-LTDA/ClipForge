@@ -1,0 +1,18 @@
+{
+  "document": "lottie-not-in-v1.json",
+  "context": "../../context/templates.context.json",
+  "note": "O tipo lottie entrou na v2: a v1 continua como era. A segunda camada usa uma imagem na prop de Lottie, erro em qualquer versão.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.asset.kind_not_allowed",
+      "path": "/scenes/0/layers/0/props/asset"
+    },
+    {
+      "severity": "error",
+      "code": "props.asset.kind_not_allowed",
+      "path": "/scenes/0/layers/1/props/asset"
+    }
+  ]
+}

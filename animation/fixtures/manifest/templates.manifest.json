@@ -330,6 +330,37 @@
           }
         }
       }
+    },
+    {
+      "id": "media.lottie",
+      "version": 1,
+      "name": "Lottie",
+      "description": "Só a prop do asset, para a regra da versão do documento.",
+      "category": "media",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "asset": {
+          "type": "asset",
+          "required": true,
+          "kinds": [
+            "lottie"
+          ]
+        }
+      }
     }
   ]
 }

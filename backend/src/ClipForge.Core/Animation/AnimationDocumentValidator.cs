@@ -139,6 +139,7 @@ internal sealed partial class AnimationDocumentValidation
                 .GroupBy(asset => asset.AssetId)
                 .ToDictionary(group => group.Key, group => group.First().Kind),
             DataIds = dataIds,
+            DocumentVersion = documentVersion,
         };
 
         ReadScenes(root);

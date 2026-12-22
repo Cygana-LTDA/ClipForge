@@ -36,6 +36,8 @@ const EXIT_BY_CODE = new Map([
   // browser starts.
   ['render.video_frames_limit', EXIT_INPUT],
   ['render.video_start_after_end', EXIT_INPUT],
+  // A Lottie asset outside what the player draws (lib/lottie.mjs); `detail.issues` has the code and the pointer.
+  ['render.lottie_invalid', EXIT_INPUT],
   ['render.browser_missing', EXIT_ENVIRONMENT],
   ['render.browser_mismatch', EXIT_ENVIRONMENT],
   ['render.gpu_unexpected', EXIT_ENVIRONMENT],
@@ -44,6 +46,8 @@ const EXIT_BY_CODE = new Map([
   ['render.bundle_mismatch', EXIT_ENVIRONMENT],
   // Lint profile only: the Node running the renderer cannot load the TypeScript analyzers (animation/src/lint).
   ['render.lint_unavailable', EXIT_ENVIRONMENT],
+  // Only with a Lottie asset: the same limit of Node, for animation/src/validate/lottie.ts.
+  ['render.validator_unavailable', EXIT_ENVIRONMENT],
 ]);
 
 export const ERROR_CODES = [...EXIT_BY_CODE.keys()];

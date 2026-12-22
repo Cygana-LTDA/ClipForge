@@ -8,8 +8,8 @@ import { packageRoot } from './fixtures.ts';
 
 export interface ExampleAsset {
   assetId: string;
-  kind: 'image' | 'video';
-  /** File name inside examples/assets (images) or in the folder given to `buildExampleVideo`. */
+  kind: 'image' | 'video' | 'lottie';
+  /** File name inside examples/assets (images and Lottie) or in the folder given to `buildExampleVideo`. */
   file: string;
 }
 
@@ -24,7 +24,7 @@ export function exampleAssetContext(): { assetId: string; kind: string }[] {
   return exampleAssets().map((asset) => ({ assetId: asset.assetId, kind: asset.kind }));
 }
 
-/** Absolute path of an image asset of the examples. */
+/** Absolute path of a committed asset of the examples (every kind but the video). */
 export function exampleImagePath(asset: ExampleAsset): string {
   return join(ASSETS_DIR, asset.file);
 }

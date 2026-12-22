@@ -20,6 +20,7 @@ import { checkGpu } from './gpu.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
 import { chunkFileName, chunksForWorker } from './plan.mjs';
 import { ProgressCounter } from './protocol.mjs';
+import { withLottieData } from './lottie.mjs';
 import { PINNED_BROWSER_VERSION } from './preflight.mjs';
 import { withVideoFrames } from './video-frames.mjs';
 
@@ -41,6 +42,7 @@ export async function render(input, { protocol, cleanup, signal, forceFallback =
   try {
     const job = prepare(input, cleanup);
     // Video assets become pre-extracted frames before any browser starts (lib/video-frames.mjs); no video, no change.
+    input = await withLottieData(input);
     input = await withVideoFrames(input, { dir: path.join(job.privateDir, 'video-frames'), cleanup });
     if (input.profile === 'lint') {
       // Loaded on demand: the lint analyzers are TypeScript modules (lib/lint.mjs).

@@ -114,6 +114,17 @@ public static class AnimationIssueCodes
     /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>
     public const string PropsTexInvalid = "props.tex.invalid";
 
+    // Issues of a Lottie file (AnimationLottie), with the pointer inside that file: import refusal, never a document issue.
+    public const string LottieStructureInvalid = "lottie.structure_invalid";
+    public const string LottieVersionUnsupported = "lottie.version_unsupported";
+    public const string LottieRangeInvalid = "lottie.range_invalid";
+    public const string LottieExpression = "lottie.expression";
+    public const string LottieFeatureUnsupported = "lottie.feature_unsupported";
+    public const string LottieImageExternal = "lottie.image_external";
+    public const string LottieFontNotEmbedded = "lottie.font_not_embedded";
+    public const string LottieReferenceInvalid = "lottie.reference_invalid";
+    public const string LottieLimitExceeded = "lottie.limit_exceeded";
+
     public const string DataXNotIncreasing = "data.x_not_increasing";
     public const string DataUnused = "data.unused";
 

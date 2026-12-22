@@ -20,6 +20,8 @@ import {
 } from './issues.ts';
 
 export interface PropContext {
+  /** Version of the document, or null for a manifest default. Assets of kind `lottie` came with v2. */
+  documentVersion: number | null;
   /** Color tokens of the document's brand; null when the brand is unknown (token check suppressed). */
   brandColors: ReadonlySet<string> | null;
   /** Project assets by lowercase id -> kind; null means "no asset can be referenced" (manifest defaults). */
@@ -219,6 +221,11 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
           expected: schema.kinds,
           actual: kind,
         });
+      } else if (kind === 'lottie' && ctx.documentVersion === 1) {
+        issues.error('props.asset.kind_not_allowed', path, 'Um asset do tipo lottie exige o documento na versão 2.', {
+          actual: kind,
+          hint: 'Mude version para 2: os demais campos continuam iguais.',
+        });
       }
       return;
     }
@@ -383,8 +390,7 @@ export function visibleTexts(props: Record<string, unknown>, schemas: Record<str
  * Words the viewer reads for the first time, for `text.reading_speed` (user decision of 17/12/2026). A text
  * value identical (same string) to one already on screen in the previous scene does not count, and a value
  * repeated inside the same props counts once. That keeps a persistent stage from warning: the node labels of
- * `flow.handoff` and the suppliers of `cast.counter` travel unchanged from scene to scene, and the country codes
- * of a map repeat across keyframes, focus and scenes; none of that is new reading. Whole values are compared,
+ * `flow.handoff` travel unchanged from scene to scene, and the country codes of a map repeat across keyframes, focus and scenes; none of that is new reading. Whole values are compared,
  * not words, so a title that changes one word counts in full. Only the warning changes: validity, the
  * composition and the pixels do not. MIRRORS `AnimationPropValidator.CountNewWords` (C#); the shared fixture
  * `reading-speed-persistent-text` keeps both in step.

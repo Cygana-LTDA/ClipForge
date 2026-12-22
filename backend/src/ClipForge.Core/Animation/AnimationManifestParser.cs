@@ -837,10 +837,10 @@ public static class AnimationManifestParser
                     values = ConstraintStrings(element, path, "values", 1, 64);
                     break;
                 case AnimationPropSchema.Asset:
-                    kinds = ConstraintStrings(element, path, "kinds", 1, 3);
+                    kinds = ConstraintStrings(element, path, "kinds", 1, AnimationPropSchema.AssetKinds.Count);
                     if (kinds is not null && kinds.Any(kind => !AnimationPropSchema.AssetKinds.Contains(kind)))
                     {
-                        SchemaError(path + "/kinds", "kinds só aceita image, video e audio.");
+                        SchemaError(path + "/kinds", "kinds só aceita image, video, audio e lottie.");
                     }
 
                     break;

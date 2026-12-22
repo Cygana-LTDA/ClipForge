@@ -3,10 +3,10 @@
  *
  * Own primitives (useFrame + time/) are positioned by the React commit itself.
  * Adapters cover animation systems that have their own clock and must be
- * frozen and placed at the frame instead. F1 ships the WAAPI adapter; a Lottie
- * adapter (goToAndStop(frame, true)) comes with LottieLayer in F5.
+ * frozen and placed at the frame instead: CSS/Web Animations and Lottie.
  */
 
+import { mountedLottiePlayers } from './lottie-player.ts';
 import type { SeekableAdapter } from './seek.ts';
 
 /** Attribute the Composition puts on each scene and layer wrapper. */
@@ -35,6 +35,22 @@ export function createWaapiAdapter(doc: Document, fps: number): SeekableAdapter 
         const local = host ? Number(host.getAttribute(LOCAL_FRAME_ATTRIBUTE)) : frame;
         animation.currentTime = (local * 1000) / fps;
       }
+    },
+  };
+}
+
+/**
+ * Lottie (`media.lottie`): the element places its player in a layout effect, with the frame, speed and loop of its
+ * props, so the commit already shows the right frame wherever a <Composition> is mounted (Studio Player included).
+ * What the commit cannot do is wait: this adapter confirms that every mounted player drew the frame it was asked and
+ * decodes the images embedded in the animation before the capture.
+ */
+export function createLottieAdapter(): SeekableAdapter {
+  return {
+    name: 'lottie',
+    seek() {
+      const players = [...mountedLottiePlayers()];
+      if (players.length > 0) return Promise.all(players.map((player) => player.settle())).then(() => undefined);
     },
   };
 }

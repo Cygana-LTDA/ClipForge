@@ -27,6 +27,7 @@ e atualize as fixtures e os dois validadores juntos.
 | `imports/` | Importações `clipforge.animation-import` v1 (F6, `docs/index.html#animacao-intercambio`): `valid/` e `invalid/` com `*.import.json` e `*.expected.json` (`import`, `expectation`, `context`, `valid`, `issues`). `expectation.json` e `expectation-empty.json` são o estado do projeto que o harness compara com `basis` (formato do harness: `projectId`, `currentRevisionId`, `manifestSha256` = SHA-256 de `manifest/animation.manifest.json`). O harness faz o que a API faz: lê o envelope; se ele vale, confere o `basis` e valida o membro `document` com o contexto, com os caminhos do documento prefixados por `/document`. Só o C# roda estas fixtures: o pacote `animation/` não tem parser de importação, porque a Skill e o Studio importam pela API. |
 | `brand-guide/brand-guides.json` | Guia de marca (`clipforge.animation-brand-guide` v1) que casa com o manifesto de teste; os testes do Core o mutam para conferir token, valor, fonte e template. |
 | `tex/cases.json` | Gramática fechada de TeX (`props.tex.invalid`): as tabelas de comandos e os casos aceitos e recusados, com a posição do erro. O `tex.ts` e o `AnimationTex` em C# conferem as próprias tabelas contra ela; o teste em TypeScript ainda prova que o KaTeX desenha tudo o que a gramática aceita. |
+| `lottie/cases.json` | O que um asset Lottie pode ter (`docs/index.html#animacao-assets`): um Lottie de base, os casos que o alteram e textos crus, cada um com os pares (`code`, `path`) esperados. O `lottie.ts` e o `AnimationLottie` em C# precisam devolver o mesmo conjunto; o teste em TypeScript ainda confere as listas aceitas contra o código do `lottie-web`. |
 | `sonify/score.json` | Paridade do Sonify: uma composição mínima (a sequência da demo DataSound e duas cenas `data-sound.metric`) e os níveis por quadro esperados nas escalas `series` e `screen`. O `sonify.ts` e o `AnimationSonify` em C# precisam reproduzir os mesmos segmentos. |
 
 ## Como o harness roda uma fixture de documento
@@ -88,6 +89,7 @@ SHA-256 reais dos arquivos de fixture correspondentes.
   `ends_early`), `trilha-sem-licenca` (não aplicável) e `trilha-sem-duracao`
   (aplicável, sem duração medida).
 - Assets: `e1000000-…-01` imagem, `e1000000-…-02` vídeo, `e1000000-…-03` áudio.
+  No contexto de templates, também `e1000000-…-04` Lottie (só vale em documento v2).
 - Fontes: só o `Exo2-VF.ttf` do kit Pixel está no contexto. A marca
   `test-missing-font` aponta uma fonte que não está, para o caso
   `brand.font_missing`.

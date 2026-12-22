@@ -131,6 +131,8 @@ import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
 import { BrandGround } from '../elements/texture/brand-ground/BrandGround.tsx';
 import { signOffEntry } from '../elements/brand/sign-off/manifest.ts';
 import { SignOff } from '../elements/brand/sign-off/SignOff.tsx';
+import { lottieEntry } from '../elements/media/lottie/manifest.ts';
+import { LottieLayer } from '../elements/media/lottie/LottieLayer.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -215,6 +217,7 @@ export const components: ComponentRegistry = {
     [blockEntry, Block],
     [brandGroundEntry, BrandGround],
     [signOffEntry, SignOff],
+    [lottieEntry, LottieLayer],
     // scaffold:elements
   ]),
 };

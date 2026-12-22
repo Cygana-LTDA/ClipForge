@@ -254,7 +254,7 @@ function assets(issues, value) {
       if (ids.has(key)) issues.add(at + '.assetId', 'assetId repetido');
       ids.add(key);
     }
-    if (!['image', 'video', 'audio'].includes(asset.kind)) issues.add(at + '.kind', 'precisa ser "image", "video" ou "audio"; recebido ' + describe(asset.kind));
+    if (!['image', 'video', 'audio', 'lottie'].includes(asset.kind)) issues.add(at + '.kind', 'precisa ser "image", "video", "audio" ou "lottie"; recebido ' + describe(asset.kind));
     absolute(issues, asset.path, at + '.path');
     sha(issues, asset.sha256, at + '.sha256');
   });

@@ -1,0 +1,25 @@
+{
+  "document": "lottie-asset.json",
+  "context": "../../context/templates.context.json",
+  "note": "Asset do tipo lottie num documento v2.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 60,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000001",
+            "props": {
+              "asset": "e1000000-0000-4000-8000-000000000004"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

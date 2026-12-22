@@ -10,7 +10,7 @@ Prop do tipo `asset` é o **ID de um asset do projeto**, nunca um caminho ou URL
 Importe o arquivo antes (`POST /api/animation/projects/{id}/assets?fileName=…`
 com o arquivo cru no corpo; veja [`api.md`](api.md)) ou pelo campo do Studio, e
 use o `assetId` devolvido. A validação confere nos dois validadores (C# e TS)
-que o asset existe no projeto e que o tipo (`image`, `video` ou `audio`) é o
+que o asset existe no projeto e que o tipo (`image`, `video`, `audio` ou `lottie`) é o
 aceito pela prop (`props.asset.not_found`, `props.asset.kind_not_allowed`); para
 validar sem gravar com os assets, use `/validate?projectId=…`. O renderer recebe
 o arquivo e o SHA-256 em `assets[]` da entrada (só os assets usados) e só deixa
@@ -56,6 +56,7 @@ com `runtime.render_failed`, nunca desenha vazio.
 | `media.image` | `asset` (imagem), `x`, `y`, `width`, `height` (tela cheia por padrão), `fit` (`cover`/`contain`), `focusX`/`focusY` (%), `dim` (0–90, escurece), `background` (atrás de `contain`), `fadeFrames` | Imagem numa caixa recortada. |
 | `media.ken-burns` | as de `media.image` (sem `fadeFrames`) + `zoomFrom` (1), `zoomTo` (1,18), `fromX`/`fromY`/`toX`/`toY` (foco %, 50), `easing` (`linear`, `ease-in-out`, `ease-out`) | Zoom e pan do primeiro ao último quadro da camada, função pura do quadro. O foco é limitado para a caixa nunca mostrar o fundo. |
 | `media.video` | `asset` (vídeo), `startSeconds`, `loop` (`true`), caixa, `fit`, `focusX`/`focusY`, `dim`, `background` | Quadros extraídos pelo FFmpeg, em velocidade real, sem áudio. |
+| `media.lottie` | `asset` (Lottie), caixa, `fit` (`contain`), `speed`, `startSeconds`, `loop` (`false`) | Animação Lottie sem fundo: [`elements-lottie.md`](elements-lottie.md). |
 
 ## Texto e composição
 
@@ -78,8 +79,9 @@ desenhou diferente (±1 nível) conforme a ordem dos seeks.
 ## Imagens e vídeo de exemplo
 
 `animation/examples/assets/` traz imagens **PLACEHOLDER** (gradiente com padrão de
-teste e o texto PLACEHOLDER, geradas com o FFmpeg por `make-placeholders.mjs`) e
-`assets.json` com os IDs `f5a00000-…-0001` a `…-0004` usados pelos exemplos. Não
+teste e o texto PLACEHOLDER, geradas com o FFmpeg por `make-placeholders.mjs`),
+dois Lotties escritos à mão e
+`assets.json` com os IDs `f5a00000-…-0001` a `…-0006` usados pelos exemplos. Não
 é imagem licenciada. O vídeo placeholder não é versionado (`*.mp4` é ignorado):
 `node examples/assets/make-placeholders.mjs --video <pasta>` o gera.
 O B-roll real vem do acervo do projeto (assets importados com licença).

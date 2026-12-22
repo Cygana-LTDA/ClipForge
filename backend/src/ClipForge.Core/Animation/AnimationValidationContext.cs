@@ -55,7 +55,7 @@ public sealed record AnimationTranscriptRevision(Guid TranscriptRevisionId, Tran
 /// </remarks>
 public sealed record AnimationNarrationRevision(Guid NarrationRevisionId, Guid? TranscriptRevisionId, double DurationSeconds);
 
-/// <summary>An asset of the project store; <see cref="Kind"/> is <c>image</c>, <c>video</c> or <c>audio</c>.</summary>
+/// <summary>An asset of the project store; <see cref="Kind"/> is <c>image</c>, <c>video</c>, <c>audio</c> or <c>lottie</c>.</summary>
 public sealed record AnimationProjectAsset(Guid AssetId, string Kind);
 
 /// <summary>A font file found on disk; <see cref="File"/> uses the manifest's repository-relative path.</summary>

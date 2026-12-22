@@ -17,6 +17,7 @@
 //   text-formula-block examples/text-formula-block-demo.json  (terms in sequence, highlight, fractions, roots, sums; KaTeX fonts)
 //   gesture-<brand> examples/gesture-demo.json (three gray blocks in each kit: basic.block and the brand gestures)
 //   sign-off       examples/sign-off-demo.json (texture.brand-ground with lit cells, brand.sign-off)
+//   media-lottie   examples/media-lottie-demo.json  (Lottie in a box: hold, loop, speed, matte, mask, glyph text)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -96,6 +97,7 @@ const SUITES: Record<string, Suite> = {
   'text-formula-block': { frames: [0, 6, 13, 30, 58, 64, 99, 100, 112, 133, 150, 165, 199], hashes: 'text-formula-block.hashes.json', doc: 'text-formula-block-demo.json' },
   ...Object.fromEntries(brands.map((brand) => [`gesture-${brand.id}`, { frames: [0, 2, 5, 9, 14, 24, 60, 66, 71, 74], hashes: `gesture-${brand.id}.hashes.json`, doc: 'gesture-demo.json', brand: brand.id }])),
   'sign-off': { frames: [0, 10, 24, 29, 30, 36, 38, 40, 44, 60, 89], hashes: 'sign-off.hashes.json', doc: 'sign-off-demo.json' },
+  'media-lottie': { frames: [0, 6, 14, 19, 23, 27, 32, 50, 74, 75, 83, 90, 119, 120, 149, 150, 157, 165, 180, 209], hashes: 'media-lottie.hashes.json', doc: 'media-lottie-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
@@ -189,14 +191,16 @@ function goldenContext(manifest: AnimationManifest) {
  * placeholder video as frames pre-extracted with the renderer's own module (never a <video> in the page).
  */
 async function goldenAssets(work: string, documentText: string, composition: unknown) {
-  const assets: Record<string, { kind: string; url: string; frames?: { urlPattern: string; count: number; fps: number } }> = {};
+  const assets: Record<string, { kind: string; url: string; frames?: { urlPattern: string; count: number; fps: number }; data?: unknown }> = {};
   for (const asset of exampleAssets()) {
     if (!documentText.includes(asset.assetId)) continue;
     if (asset.kind === 'image') {
       assets[asset.assetId] = { kind: 'image', url: pathToFileURL(exampleImagePath(asset)).href };
       continue;
     }
+    if (asset.kind === 'lottie') {
       const path = exampleImagePath(asset);
+      assets[asset.assetId] = { kind: 'lottie', url: pathToFileURL(path).href, data: JSON.parse(readFileSync(path, 'utf8')) };
       continue;
     }
     const video = buildExampleVideo(join(work, 'video-src'));

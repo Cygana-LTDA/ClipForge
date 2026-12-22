@@ -10,8 +10,9 @@ namespace ClipForge.Api.Services.Animation;
 /// </summary>
 /// <param name="FileName">The name the file was imported with (display only; the stored file is <c>content.&lt;ext&gt;</c>).</param>
 /// <param name="Video">Width, height and duration read by ffprobe at import; only for <c>video</c>.</param>
+/// <param name="Lottie">Size, rate and length read from the file at import; only for <c>lottie</c>.</param>
 public sealed record AnimationAsset(Guid AssetId, Guid ProjectId, string Kind, string FileName, string Extension, string MediaType,
-    long Bytes, string Sha256, DateTimeOffset CreatedAt, AnimationAssetVideo? Video = null);
+    long Bytes, string Sha256, DateTimeOffset CreatedAt, AnimationAssetVideo? Video = null, AnimationLottieInfo? Lottie = null);
 
 public sealed record AnimationAssetVideo(int Width, int Height, double? DurationSeconds);
 
@@ -24,9 +25,11 @@ public sealed record AnimationAssetImport(AnimationAsset Asset, bool Created);
 /// <summary>
 /// An import the API refuses: <see cref="Code"/> is stable for agents and <see cref="Status"/> is the HTTP status
 /// (413 too large, 415 extension outside the whitelist, 422 content that is not what the extension says).
+/// <see cref="Issues"/> lists what a refused Lottie has, with pointers inside the file.
 /// </summary>
-public sealed class AnimationAssetRefusedException(string code, string message, int status) : Exception(message)
+public sealed class AnimationAssetRefusedException(string code, string message, int status, IReadOnlyList<AnimationIssue>? issues = null) : Exception(message)
 {
+    public IReadOnlyList<AnimationIssue>? Issues { get; } = issues;
     public string Code { get; } = code;
     public int Status { get; } = status;
 }
@@ -35,7 +38,7 @@ public sealed class AnimationAssetRefusedException(string code, string message, 
 /// The asset store of animation projects (docs/index.html, animation API: "Assets do projeto"). Imports are a raw
 /// request body with the file name in the query; the kind comes from a whitelist of extensions and the content is
 /// checked (image magic bytes; video and audio by ffprobe, whose output is untrusted and read only for the stream
-/// types and the frame size).
+/// types and the frame size; a Lottie by <see cref="AnimationLottie"/>, which refuses what the player would not draw).
 /// </summary>
 /// <remarks>
 /// <para>Layout under the animation root: <c>projects/{project:N}/assets/{asset:N}/asset.json</c> (metadata) and
@@ -52,6 +55,7 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
     /// <summary>2 GiB: a few minutes of 1080p B-roll; the Kestrel-wide upload limit is larger.</summary>
     public const long MaxAssetBytes = 2L * 1024 * 1024 * 1024;
     public const int MaxFileNameLength = 200;
+    private const int MaxReportedIssues = 50;
     private const string MetadataName = "asset.json";
     private const string IncomingName = ".incoming";
 
@@ -64,6 +68,7 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
             [".webm"] = ("video", "video/webm"), [".mkv"] = ("video", "video/x-matroska"),
             [".wav"] = ("audio", "audio/wav"), [".mp3"] = ("audio", "audio/mpeg"), [".m4a"] = ("audio", "audio/mp4"),
             [".flac"] = ("audio", "audio/flac"), [".ogg"] = ("audio", "audio/ogg"),
+            [".json"] = ("lottie", "application/json"),
         };
 
     public static IReadOnlyCollection<string> Extensions => Types.Keys.ToArray();
@@ -128,7 +133,9 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
         if (!Types.TryGetValue(extension, out var type))
             throw new AnimationAssetRefusedException("animation.asset_unsupported",
                 $"A extensão \"{extension}\" não é aceita. Aceitas: {string.Join(", ", Types.Keys)}.", StatusCodes.Status415UnsupportedMediaType);
-        if (contentLength > MaxAssetBytes) throw TooLarge();
+        // A Lottie is read whole into memory to be validated, so its limit is the validator's (plus a UTF-8 BOM).
+        var limit = type.Kind == "lottie" ? AnimationLottie.MaxBytes + 3 : MaxAssetBytes;
+        if (contentLength > limit) throw TooLarge(limit);
 
         var incoming = Path.Combine(AssetsRoot(project), IncomingName);
         Directory.CreateDirectory(incoming);
@@ -136,9 +143,11 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
         string? staging = null;
         try
         {
-            var (bytes, sha) = await CopyAsync(body, temporary, ct);
+            var (bytes, sha) = await CopyAsync(body, temporary, limit, ct);
             if (bytes == 0) throw new AnimationAssetRefusedException("animation.asset_invalid", "O arquivo está vazio.", StatusCodes.Status422UnprocessableEntity);
-            var video = await InspectAsync(temporary, type.Kind, ct);
+            var (video, lottie) = type.Kind == "lottie"
+                ? ((AnimationAssetVideo?)null, InspectLottie(await File.ReadAllBytesAsync(temporary, ct)))
+                : (await InspectAsync(temporary, type.Kind, ct), null);
 
             await _writes.WaitAsync(ct);
             try
@@ -147,7 +156,7 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
                 if ((await ListAsync(project, ct)).FirstOrDefault(asset => asset.Sha256 == sha) is { } existing)
                     return new(existing, false);
                 var asset = new AnimationAsset(Guid.NewGuid(), project, type.Kind, name, extension, type.MediaType, bytes, sha,
-                    DateTimeOffset.UtcNow, video);
+                    DateTimeOffset.UtcNow, video, lottie);
                 staging = Path.Combine(incoming, asset.AssetId.ToString("N"));
                 Directory.CreateDirectory(staging);
                 File.Move(temporary, Path.Combine(staging, "content" + extension));
@@ -167,11 +176,13 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
         }
     }
 
-    private static AnimationAssetRefusedException TooLarge() => new("animation.asset_too_large",
-        $"O arquivo passa de {MaxAssetBytes / (1024 * 1024 * 1024)} GiB.", StatusCodes.Status413PayloadTooLarge);
+    private static AnimationAssetRefusedException TooLarge(long limit) => new("animation.asset_too_large",
+        limit == MaxAssetBytes ? $"O arquivo passa de {MaxAssetBytes / (1024 * 1024 * 1024)} GiB."
+            : $"O Lottie passa de {AnimationLottie.MaxBytes / (1024 * 1024)} MiB: reduza as imagens embutidas.",
+        StatusCodes.Status413PayloadTooLarge);
 
     /// <summary>Streams the body to <paramref name="file"/>, hashing as it goes and stopping at the size limit.</summary>
-    private static async Task<(long Bytes, string Sha256)> CopyAsync(Stream body, string file, CancellationToken ct)
+    private static async Task<(long Bytes, string Sha256)> CopyAsync(Stream body, string file, long limit, CancellationToken ct)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[1 << 16];
@@ -179,10 +190,10 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
         await using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true))
         {
             int read;
-            while ((read = await ReadAsync(body, buffer, ct)) > 0)
+            while ((read = await ReadAsync(body, buffer, limit, ct)) > 0)
             {
                 total += read;
-                if (total > MaxAssetBytes) throw TooLarge();
+                if (total > limit) throw TooLarge(limit);
                 hash.AppendData(buffer, 0, read);
                 await output.WriteAsync(buffer.AsMemory(0, read), ct);
             }
@@ -191,10 +202,10 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
     }
 
     /// <summary>Kestrel enforces the endpoint's body limit by throwing on read; that is the same refusal as our own count.</summary>
-    private static async Task<int> ReadAsync(Stream body, byte[] buffer, CancellationToken ct)
+    private static async Task<int> ReadAsync(Stream body, byte[] buffer, long limit, CancellationToken ct)
     {
         try { return await body.ReadAsync(buffer, ct); }
-        catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge) { throw TooLarge(); }
+        catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge) { throw TooLarge(limit); }
     }
 
     /// <summary>
@@ -242,6 +253,20 @@ public sealed class AnimationAssetStore(AppPaths paths, AnimationTools tools, IE
             return new(Int(video, "width"), Int(video, "height"), duration);
         }
         catch (JsonException) { throw Invalid("A saída do ffprobe não é JSON."); }
+    }
+
+    /// <summary>
+    /// The renderer runs the TypeScript twin of this check again before drawing; refusing here tells the author what to
+    /// change in the export while the file is at hand.
+    /// </summary>
+    private static AnimationLottieInfo InspectLottie(byte[] bytes)
+    {
+        var result = AnimationLottie.Validate(bytes);
+        if (result.Info is { } info) return info;
+        var first = result.Issues[0];
+        var more = result.Issues.Count > 1 ? $" (e mais {result.Issues.Count - 1})" : "";
+        throw new AnimationAssetRefusedException("animation.asset_invalid", $"O Lottie não é aceito: \"{first.Path}\": {first.Message}{more}",
+            StatusCodes.Status422UnprocessableEntity, result.Issues.Take(MaxReportedIssues).ToArray());
     }
 
     private static AnimationAssetRefusedException Invalid(string message) =>

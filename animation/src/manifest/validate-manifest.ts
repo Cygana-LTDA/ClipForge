@@ -413,14 +413,14 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
     }
     case 'asset': {
       const kinds = node.map.get('kinds');
-      const accepted = ['image', 'video', 'audio'];
+      const accepted = ['image', 'video', 'audio', 'lottie'];
       if (
         kinds?.kind !== 'array' ||
         kinds.items.length < 1 ||
         kinds.items.some((k) => k.kind !== 'string' || !accepted.includes(k.value)) ||
         new Set(kinds.items.map((k) => (k.kind === 'string' ? k.value : ''))).size !== kinds.items.length
       ) {
-        invalid(`${path}/kinds`, 'kinds precisa ser subconjunto não vazio de image, video, audio.');
+        invalid(`${path}/kinds`, 'kinds precisa ser subconjunto não vazio de image, video, audio, lottie.');
       }
       break;
     }
@@ -462,7 +462,7 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
     defaultNode,
     toPlain(node) as ItemSchema,
     defaultPath,
-    { brandColors: null, assets: null, dataIds: null, colorMode: 'manifest-default' },
+    { documentVersion: null, brandColors: null, assets: null, dataIds: null, colorMode: 'manifest-default' },
     scratch,
   );
   if (defaultNode.kind === 'null' || scratch.errorCount > 0) {

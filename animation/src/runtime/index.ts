@@ -12,7 +12,7 @@ export { Composition, assertSupported, findActiveScene, visibleLayers } from './
 export type { CatalogComponent, ComponentRegistry, CompositionProps } from './composition.tsx';
 export { createSeekController } from './seek.ts';
 export type { SeekableAdapter, SeekController, SeekControllerOptions } from './seek.ts';
-export { createWaapiAdapter, LOCAL_FRAME_ATTRIBUTE } from './adapters.ts';
+export { createLottieAdapter, createWaapiAdapter, LOCAL_FRAME_ATTRIBUTE } from './adapters.ts';
 export { createRuntime, readBoot } from './lifecycle.ts';
 export type { RuntimeHost } from './lifecycle.ts';
 export { environmentFromBoot, installBrowserRuntime } from './browser.tsx';

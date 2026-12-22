@@ -17,7 +17,7 @@
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ResolvedComposition } from '../composition/types.ts';
-import { createWaapiAdapter } from './adapters.ts';
+import { createLottieAdapter, createWaapiAdapter } from './adapters.ts';
 import { assertSupported, Composition, type ComponentRegistry } from './composition.tsx';
 import { RuntimeErrorCode, runtimeError, type BootAsset, type BootFont, type ClipforgeBoot, type ClipforgeRuntime } from './contract.ts';
 import type { RenderEnvironment } from './environment.tsx';
@@ -88,7 +88,7 @@ export function installBrowserRuntime(win: Window, options: BrowserRuntimeOption
       if (typeof boot === 'string' || !colors) throw runtimeError(RuntimeErrorCode.bootMissing, 'boot inválido');
       render(boot.composition, environmentFromBoot(boot, colors), frame);
     },
-    adapters: typeof boot === 'string' ? [] : [createWaapiAdapter(doc, boot.composition.fps)],
+    adapters: typeof boot === 'string' ? [] : [createWaapiAdapter(doc, boot.composition.fps), createLottieAdapter()],
     async settle() {
       const fresh = Array.from(doc.images).filter((img) => !settledImages.has(img));
       await Promise.all(

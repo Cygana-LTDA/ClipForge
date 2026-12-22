@@ -1,12 +1,14 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Animation;
 
 /// <summary>What the Studio Player puts in <c>environment.assets</c>: the boot assets of the runtime contract, with API URLs.</summary>
-public sealed record AnimationPlayerAsset(string Kind, string Url, AnimationPlayerFrames? Frames);
+/// <param name="Data">The parsed animation, only for <c>lottie</c>: the runtime takes it from the boot, never from the URL.</param>
+public sealed record AnimationPlayerAsset(string Kind, string Url, AnimationPlayerFrames? Frames, JsonElement? Data = null);
 
 /// <summary><c>BootVideoFrames</c> for the Player: <see cref="UrlPattern"/> has one <c>%06d</c> token (the frame route).</summary>
 public sealed record AnimationPlayerFrames(string UrlPattern, int Count, int Fps);
@@ -82,8 +84,8 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
 
     /// <summary>
     /// The Player's boot assets for a validated composition of <paramref name="project"/>: every project asset the
-    /// composition references (lowercase id → kind, content URL) and, for the videos it shows, the frames, extracted on
-    /// demand. Throws <see cref="AnimationVideoFramesException"/> (limit, start after the end) and
+    /// composition references (lowercase id → kind, content URL), the parsed animation of a Lottie and, for the videos it
+    /// shows, the frames, extracted on demand. Throws <see cref="AnimationVideoFramesException"/> (limit, start after the end) and
     /// <see cref="ProcessFailedException"/> (FFmpeg failed).
     /// </summary>
     public async Task<(IReadOnlyDictionary<string, AnimationPlayerAsset> Assets, int ExtractedFrames)> PlayerAssetsAsync(Guid project,
@@ -108,9 +110,19 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
         {
             var asset = byId[id].Asset;
             result[id] = new(asset.Kind, $"{root}/{asset.AssetId}/content",
-                counts.TryGetValue(id, out var count) ? new($"{root}/{asset.AssetId}/frames/f-%06d.jpg", count, AnimationVideoFrames.Fps) : null);
+                counts.TryGetValue(id, out var count) ? new($"{root}/{asset.AssetId}/frames/f-%06d.jpg", count, AnimationVideoFrames.Fps) : null,
+                asset.Kind == "lottie" ? await ReadLottieAsync(byId[id], ct) : null);
         }
         return (result, extracted);
+    }
+
+    private async Task<JsonElement> ReadLottieAsync(AnimationAssetFile file, CancellationToken ct)
+    {
+        assets.Verify(file);
+        var bytes = await File.ReadAllBytesAsync(file.Path, ct);
+        // Validated at import; the hash above says it is still that file. A UTF-8 BOM is accepted there and skipped here.
+        using var json = JsonDocument.Parse(bytes.AsMemory(bytes.AsSpan().StartsWith("\uFEFF"u8) ? 3 : 0));
+        return json.RootElement.Clone();
     }
 
     /// <summary>Makes sure the cache holds every frame <paramref name="usages"/> (all of one asset) show; one asset at a time.</summary>

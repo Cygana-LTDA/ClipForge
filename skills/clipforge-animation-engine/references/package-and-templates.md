@@ -111,7 +111,7 @@ Contrato v1 (`docs/index.html#animacao-runtime`):
 window.__clipforgeBoot = {
   composition,                                      // composição resolvida (validador)
   fonts: [{ token: 'display', family: 'Exo 2', url: 'file:///…/Exo2-VF.ttf', weight: '100 900', style: 'normal' }],
-  assets: { '<assetId>': { kind: 'image', url: 'file:///…' } },
+  assets: { '<assetId>': { kind: 'image', url: 'file:///…' } },   // Lottie leva também `data`
 };
 // O bundle define, de forma síncrona:
 window.__clipforge = { contractVersion: 1, durationFrames, ready, seek(frame) };
@@ -138,7 +138,8 @@ window.__clipforge = { contractVersion: 1, durationFrames, ready, seek(frame) };
   pausa todas as animações de `document.getAnimations()` e põe `currentTime` no
   quadro local do wrapper que contém o alvo. Animação CSS por keyframes funciona
   assim; **transição CSS não** (depende do quadro anterior) e é bloqueada pelo
-  lint.
+  lint. O adaptador Lottie confirma o quadro de cada player montado e decodifica
+  as imagens embutidas ([`elements-lottie.md`](elements-lottie.md)).
 
 ### Como o renderer carrega o bundle
 

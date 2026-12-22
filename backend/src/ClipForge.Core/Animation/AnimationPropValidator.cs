@@ -25,6 +25,9 @@ internal sealed class AnimationPropEnvironment
     /// <summary>Series ids of <c>data[]</c>; null when <c>data</c> itself is malformed, which suppresses the lookup.</summary>
     public IReadOnlySet<string>? DataIds { get; init; }
 
+    /// <summary>Version of the document; null for a manifest default. Assets of kind <c>lottie</c> came with v2.</summary>
+    public int? DocumentVersion { get; init; }
+
     /// <summary>Every dataRef value seen, for the <c>data.unused</c> warning.</summary>
     public HashSet<string> ReferencedData { get; } = new(StringComparer.Ordinal);
 }
@@ -307,8 +310,7 @@ internal static class AnimationPropValidator
     /// Words the viewer reads for the first time, for <c>text.reading_speed</c> (user decision of 17/12/2026). A text
     /// value identical (ordinal string equality) to one already on screen in the previous scene does not count, and a
     /// value repeated inside the same props counts once. A persistent stage therefore does not warn: the node labels of
-    /// <c>flow.handoff</c> and the suppliers of <c>cast.counter</c> travel unchanged between scenes, and map country
-    /// codes repeat across keyframes, focus and scenes. Whole values are compared, not words, so a title that changes one
+    /// <c>flow.handoff</c> travel unchanged between scenes, and map country codes repeat across keyframes, focus and scenes. Whole values are compared, not words, so a title that changes one
     /// word counts in full. Only the warning changes; validity, the composition and the pixels do not. MIRRORS
     /// <c>countNewWords</c> in animation/src/validate/props.ts; the shared fixture
     /// <c>reading-speed-persistent-text</c> keeps both in step.
@@ -515,6 +517,13 @@ internal static class AnimationPropValidator
                 $"O asset \"{assetId}\" é do tipo \"{kind}\"; esta prop aceita {string.Join(", ", prop.Kinds!)}.",
                 expected: AnimationFieldReader.Strings(prop.Kinds!), actual: JsonValue.Create(kind),
                 hint: "Escolha um asset de um dos tipos aceitos.");
+        }
+        else if (kind == "lottie" && environment.DocumentVersion == AnimationComposition.FirstVersion)
+        {
+            sink.Error(AnimationIssueCodes.PropsAssetKindNotAllowed, path,
+                "Um asset do tipo lottie exige o documento na versão 2.",
+                actual: JsonValue.Create(kind),
+                hint: "Mude version para 2: os demais campos continuam iguais.");
         }
     }
 

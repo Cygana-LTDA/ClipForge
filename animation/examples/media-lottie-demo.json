@@ -1,0 +1,122 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f98b57cd-6400-4a4e-9a78-0c73b0800dff",
+      "name": "Toca uma vez e para no último quadro",
+      "kind": "layers",
+      "timing": { "durationFrames": 75 },
+      "layers": [
+        {
+          "id": "5e1e6a95-6adb-4af1-aad3-17bd97d58fee",
+          "element": { "id": "basic.solid", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": { "color": "bg" }
+        },
+        {
+          "id": "d12e72e7-9ccb-4a50-94c4-2c759d8839f1",
+          "element": { "id": "media.lottie", "version": 1 },
+          "startFrame": 6,
+          "endFrame": 75,
+          "z": 1,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000005", "x": 240, "y": 560, "width": 600, "height": 600 }
+        }
+      ]
+    },
+    {
+      "id": "f98b57cd-6400-4a4e-9a78-0c73b0800e00",
+      "name": "Repetição, velocidade, início e cover",
+      "kind": "layers",
+      "timing": { "durationFrames": 75 },
+      "layers": [
+        {
+          "id": "5e1e6a95-6adb-4af1-aad3-17bd97d58fef",
+          "element": { "id": "basic.solid", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": { "color": "bg" }
+        },
+        {
+          "id": "d12e72e7-9ccb-4a50-94c4-2c759d8839f2",
+          "element": { "id": "media.lottie", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000005",
+            "x": 140,
+            "y": 420,
+            "width": 360,
+            "height": 360,
+            "loop": true
+          }
+        },
+        {
+          "id": "d12e72e7-9ccb-4a50-94c4-2c759d8839f3",
+          "element": { "id": "media.lottie", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000005",
+            "x": 560,
+            "y": 420,
+            "width": 360,
+            "height": 360,
+            "speed": 0.5,
+            "startSeconds": 0.25
+          }
+        },
+        {
+          "id": "d12e72e7-9ccb-4a50-94c4-2c759d8839f4",
+          "element": { "id": "media.lottie", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000005",
+            "x": 140,
+            "y": 860,
+            "width": 780,
+            "height": 300,
+            "fit": "cover",
+            "speed": 2,
+            "loop": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f98b57cd-6400-4a4e-9a78-0c73b0800e01",
+      "name": "Imagem embutida, máscara, matte e texto em glifos",
+      "kind": "layers",
+      "timing": { "durationFrames": 60 },
+      "layers": [
+        {
+          "id": "5e1e6a95-6adb-4af1-aad3-17bd97d58ff0",
+          "element": { "id": "basic.solid", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": { "color": "bg" }
+        },
+        {
+          "id": "d12e72e7-9ccb-4a50-94c4-2c759d8839f5",
+          "element": { "id": "media.lottie", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000006", "x": 200, "y": 560, "width": 680, "height": 680 }
+        }
+      ]
+    }
+  ]
+}

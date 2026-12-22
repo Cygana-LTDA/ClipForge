@@ -72,6 +72,7 @@ import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
 import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
 import { signOffEntry } from '../elements/brand/sign-off/manifest.ts';
+import { lottieEntry } from '../elements/media/lottie/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -148,5 +149,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   blockEntry,
   brandGroundEntry,
   signOffEntry,
+  lottieEntry,
   // scaffold:elements
 ];

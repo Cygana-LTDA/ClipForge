@@ -148,7 +148,15 @@ export function buildBoot(input) {
   const assets = {};
   // `frames` (video assets only) is set by withVideoFrames (lib/video-frames.mjs) after validation; the runtime
   // shows those pre-extracted images instead of decoding the video (BootVideoFrames in src/runtime/contract.ts).
-  for (const asset of input.assets) assets[asset.assetId] = { kind: asset.kind, url: pathToFileURL(asset.path).href, ...(asset.frames ? { frames: asset.frames } : {}) };
+  // `data` (lottie assets only) is the parsed animation set by withLottieData (lib/lottie.mjs).
+  for (const asset of input.assets) {
+    assets[asset.assetId] = {
+      kind: asset.kind,
+      url: pathToFileURL(asset.path).href,
+      ...(asset.frames ? { frames: asset.frames } : {}),
+      ...(asset.data ? { data: asset.data } : {}),
+    };
+  }
   return {
     // Overlay only (absent otherwise, so the other profiles keep the same boot): the runtime clears the
     // page and the root backgrounds instead of painting the brand's bg (docs/index.html#animacao-overlay).

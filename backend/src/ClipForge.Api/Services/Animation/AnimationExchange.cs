@@ -307,16 +307,23 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
     private async Task<JsonArray> AssetsAsync(Guid projectId, CancellationToken ct)
     {
         if (assets is null) return [];
-        return new JsonArray((await assets.ListAsync(projectId, ct)).Select(asset => (JsonNode?)new JsonObject
+        return new JsonArray((await assets.ListAsync(projectId, ct)).Select(asset =>
         {
-            ["assetId"] = asset.AssetId.ToString("D"),
-            ["kind"] = asset.Kind,
-            ["fileName"] = asset.FileName,
-            ["mediaType"] = asset.MediaType,
-            ["video"] = asset.Video is { } video ? new JsonObject
+            var item = new JsonObject
             {
-                ["width"] = video.Width, ["height"] = video.Height, ["durationSeconds"] = video.DurationSeconds,
-            } : null,
+                ["assetId"] = asset.AssetId.ToString("D"),
+                ["kind"] = asset.Kind,
+                ["fileName"] = asset.FileName,
+                ["mediaType"] = asset.MediaType,
+                ["video"] = asset.Video is { } video ? new JsonObject
+                {
+                    ["width"] = video.Width, ["height"] = video.Height, ["durationSeconds"] = video.DurationSeconds,
+                } : null,
+            };
+            // Only on a Lottie, so a package without one keeps its bytes.
+            if (asset.Lottie is { } lottie)
+                item["lottie"] = new JsonObject { ["width"] = lottie.Width, ["height"] = lottie.Height, ["durationSeconds"] = lottie.Frames / lottie.FrameRate };
+            return (JsonNode?)item;
         }).ToArray());
     }
 

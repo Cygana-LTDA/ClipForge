@@ -127,7 +127,7 @@ public sealed record AnimationPropSchema(
     public static readonly IReadOnlyList<string> Types =
         [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, List, Object];
 
-    public static readonly IReadOnlyList<string> AssetKinds = ["image", "video", "audio"];
+    public static readonly IReadOnlyList<string> AssetKinds = ["image", "video", "audio", "lottie"];
 
     /// <summary>Text minimum length when the manifest omits <c>minChars</c>.</summary>
     public int EffectiveMinChars => MinChars ?? 1;

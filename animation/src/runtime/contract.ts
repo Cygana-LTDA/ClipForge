@@ -42,13 +42,18 @@ export interface BootVideoFrames {
 }
 
 export interface BootAsset {
-  kind: 'image' | 'video' | 'audio';
+  kind: 'image' | 'video' | 'audio' | 'lottie';
   url: string;
   /**
    * Only on `video` assets the composition shows, set by the host: the renderer extracts them itself; the Studio
    * Player gets them from the API (POST /api/animation/projects/{id}/player-assets).
    */
   frames?: BootVideoFrames;
+  /**
+   * Only on `lottie` assets, set by the host: the parsed animation, already accepted by validate/lottie.ts (the page
+   * cannot read files, so the URL alone would not do).
+   */
+  data?: unknown;
 }
 
 export interface ClipforgeBoot {

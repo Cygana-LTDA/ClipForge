@@ -150,7 +150,7 @@ errado (inclusive `null`) é `props.type`.
 | `boolean` | `true` ou `false` (a string `"true"` é erro). |
 | `enum` | Uma das strings de `values`, exatamente. |
 | `color` | `#RRGGBB` (seis dígitos) ou um token de cor da marca do documento, como `accent` ou `data.cyan`. O token passa intacto e o runtime o resolve. |
-| `asset` | UUID de um asset do projeto com um dos `kinds` aceitos (`image`, `video`, `audio`). |
+| `asset` | UUID de um asset do projeto com um dos `kinds` aceitos (`image`, `video`, `audio`, `lottie`). |
 | `dataRef` | `id` de uma série de `data[]`. |
 | `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
 | `object` | Objeto fechado, validado como as props de primeiro nível. |
@@ -307,7 +307,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.color.invalid` | Nem `#RRGGBB` nem token bem formado (`#FFF` é inválido). |
 | `props.color.unknown_token` | Token fora das cores da marca; `expected` lista os tokens. |
 | `props.asset.not_found` | Asset fora do projeto. Importe-o e use o UUID devolvido. |
-| `props.asset.kind_not_allowed` | Asset de tipo não aceito pela prop. |
+| `props.asset.kind_not_allowed` | Asset de tipo não aceito pela prop, ou asset `lottie` num documento v1 (use `version: 2`). |
 | `props.data_ref.not_found` | Série inexistente em `data[]`. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 

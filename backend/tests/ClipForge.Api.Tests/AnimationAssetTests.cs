@@ -61,6 +61,7 @@ public sealed class AnimationAssetTests
               "loop": { "type": "boolean", "required": false, "default": true } }
             """));
         manifest["elements"]!.AsArray().Add(Entry("media.image", """{ "asset": { "type": "asset", "required": true, "kinds": ["image"] } }"""));
+        manifest["elements"]!.AsArray().Add(Entry("media.lottie", """{ "asset": { "type": "asset", "required": true, "kinds": ["lottie"] } }"""));
         manifest["templates"]!.AsArray().Add(Entry("test.broll", """
             { "broll": { "type": "object", "required": false, "fields": {
                 "asset": { "type": "asset", "required": true, "kinds": ["image", "video"] },
@@ -181,6 +182,46 @@ public sealed class AnimationAssetTests
             ct.ThrowIfCancellationRequested();
             return 0;
         }
+    }
+
+    /// <summary>A Lottie written here: one solid that lasts 2 s at 30 fps.</summary>
+    private const string LottieText = """
+        {"v":"5.7.4","fr":30,"ip":0,"op":60,"w":100,"h":50,"layers":[{"ty":1,"ip":0,"op":60,"st":0,"ks":{},"sw":100,"sh":50,"sc":"#2f6fb5"}]}
+        """;
+
+    [Fact]
+    public async Task Lottie_is_validated_at_import_and_goes_to_the_player_as_data()
+    {
+        using var context = new AssetSandbox();
+        var project = await context.Store.CreateAsync("Lottie", default);
+        var lottie = await context.ImportAsync(project.Id, "visto.json", Encoding.UTF8.GetBytes("\uFEFF" + LottieText));
+        Assert.Equal(("lottie", "application/json", new AnimationLottieInfo(100, 50, 30, 60)), (lottie.Kind, lottie.MediaType, lottie.Lottie));
+        Assert.Equal(lottie, await context.Assets.RequireAsync(project.Id, lottie.AssetId, default));
+
+        var refused = await Assert.ThrowsAsync<AnimationAssetRefusedException>(() => context.Assets.ImportAsync(project.Id, "efeito.json",
+            new MemoryStream(Encoding.UTF8.GetBytes(LottieText.Replace("\"ks\":{}", "\"ks\":{\"o\":{\"a\":0,\"k\":100,\"x\":\"time\"}},\"ef\":[{\"ty\":29}]"))), null, default));
+        Assert.Equal(("animation.asset_invalid", 422), (refused.Code, refused.Status));
+        Assert.Equal(["lottie.expression /layers/0/ks/o/x", "lottie.feature_unsupported /layers/0/ef/0"], refused.Issues!.Select(issue => $"{issue.Code} {issue.Path}"));
+        foreach (var length in new long?[] { AnimationLottie.MaxBytes + 4, null })
+        {
+            var large = await Assert.ThrowsAsync<AnimationAssetRefusedException>(() => context.Assets.ImportAsync(project.Id, "grande.json",
+                new MemoryStream(new byte[AnimationLottie.MaxBytes + 4]), length, default));
+            Assert.Equal(("animation.asset_too_large", 413), (large.Code, large.Status));
+        }
+
+        Assert.Single(await context.Assets.ListAsync(project.Id, default));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Incoming(context.Assets, project.Id)));
+
+        // The kind came with document v2; the Player gets the animation itself, without the BOM of the file.
+        var document = Encoding.UTF8.GetString(LayersDocument(("media.lottie", lottie.AssetId, 30, 0)));
+        var (first, _) = await context.Store.ValidateAsync(Encoding.UTF8.GetBytes(document), project.Id, default);
+        Assert.Equal(AnimationIssueCodes.PropsAssetKindNotAllowed, Assert.Single(first.Issues).Code);
+        var (second, built) = await context.Store.ValidateAsync(Encoding.UTF8.GetBytes(document.Replace("\"version\": 1, \"width\"", "\"version\": 2, \"width\"")), project.Id, default);
+        Assert.True(second.Valid, string.Join("; ", second.Issues.Select(issue => issue.Code + " " + issue.Path)));
+        var cache = new AnimationVideoFrameCache(context.Assets, context.Sandbox.Tools, context.Sandbox.Processes);
+        var player = (await cache.PlayerAssetsAsync(project.Id, second.Composition!, built.ProjectAssets, default)).Assets[lottie.AssetId.ToString()];
+        Assert.Equal(("lottie", null), (player.Kind, player.Frames));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(LottieText), JsonNode.Parse(player.Data!.Value.GetRawText())));
     }
 
     [Fact]

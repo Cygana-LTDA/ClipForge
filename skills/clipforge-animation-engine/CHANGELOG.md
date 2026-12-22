@@ -1,5 +1,10 @@
 # Changelog
 
+- **0.8.0 (2026-12-21, Lottie).** Asset novo do tipo `lottie` e elemento `media.lottie` v1: uma animação Lottie do projeto numa caixa sem fundo, desenhada pelo `lottie-web` 5.13.0 (player SVG sem expressões, no bundle), com velocidade, início e repetição. Referência nova `elements-lottie.md`.
+  - Só em documento v2; num documento v1 o asset dá `props.asset.kind_not_allowed`.
+  - A importação aceita `.json` até 2 MiB e recusa expressão, efeito, imagem externa e fonte não embutida, com `issues` (código e caminho dentro do arquivo). O renderer confere de novo: `render.lottie_invalid` (saída 2) e `render.validator_unavailable` (saída 3).
+  - `POST …/player-assets` devolve `data` nos Lotties.
+
 - **0.7.0 (2026-12-21, movimento por marca).** Marcas novas `cygana`, `atomx`, `shiva-labs` e `irisac`, cada uma com guia. O kit passa a ter `gesture` e `look`, e os elementos novos se movem conforme a marca do documento (`references/elements-brand.md`).
   - Elementos novos `basic.block`, `texture.brand-ground` e `brand.sign-off`, todos v1.
   - `pixel.motion` muda para o gesto da Pixel. As entradas já publicadas que o liam usam os valores antigos, congelados em `MOTION_V1`: nenhum quadro publicado muda. Tokens novos `facet` e `problemInk` em `pixel` e `lotus`; os antigos ficam.

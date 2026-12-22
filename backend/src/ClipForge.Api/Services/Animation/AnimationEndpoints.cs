@@ -322,7 +322,7 @@ public static class AnimationEndpoints
 
     private static object AssetBody(AnimationAsset asset) => new
     {
-        asset.AssetId, asset.ProjectId, asset.Kind, asset.FileName, asset.MediaType, asset.Bytes, asset.Sha256, asset.CreatedAt, asset.Video,
+        asset.AssetId, asset.ProjectId, asset.Kind, asset.FileName, asset.MediaType, asset.Bytes, asset.Sha256, asset.CreatedAt, asset.Video, asset.Lottie,
         Url = $"/api/animation/projects/{asset.ProjectId}/assets/{asset.AssetId}/content",
     };
 
@@ -505,7 +505,9 @@ public static class AnimationEndpoints
         }
         catch (AnimationAssetRefusedException error)
         {
-            return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.Status);
+            return error.Issues is { } issues
+                ? Results.Json(new { code = error.Code, error = error.Message, issues }, statusCode: error.Status)
+                : Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.Status);
         }
         catch (AnimationVideoFramesException error)
         {

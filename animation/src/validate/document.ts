@@ -844,6 +844,7 @@ class DocumentValidator {
 
   private propContext(): PropContext {
     return {
+      documentVersion: this.version,
       brandColors: this.brandColors,
       assets: this.assets,
       dataIds: this.dataIds,

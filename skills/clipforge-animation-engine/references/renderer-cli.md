@@ -171,6 +171,8 @@ aleatoriedade sem semente, animação CSS livre) ou o ambiente mudou (compare
 | `render.browser_missing`, `render.browser_mismatch` | 3 | Rode `scripts/setup-animation.ps1`. O renderer só aceita a versão fixada. |
 | `render.bundle_mismatch` | 3 | O `runtime.js` ao lado de `runtime.entry` falta ou tem SHA-256 diferente de `runtime.bundleSha256` (`detail.reason`): o bundle mudou depois que a entrada foi gerada. Rode `npm ci && npm run build` em `animation/` e peça o render de novo; nunca edite o hash à mão. Conferido antes de abrir qualquer navegador. |
 | `render.gpu_unexpected` | 3 | O renderer WebGL não é a GPU esperada. Veja "GPU" abaixo. |
+| `render.lottie_invalid` | 2 | Lottie fora do que o player desenha; `detail.issues` traz `code` e `path` ([`elements-lottie.md`](elements-lottie.md)). |
+| `render.validator_unavailable` | 3 | Só com Lottie: o Node não carregou `animation/src/validate/lottie.ts` (22.18 ou mais novo). |
 | `render.lint_unavailable` | 3 | Só no `lint`: o Node não carregou `animation/src/lint/*.ts`. Use Node 22.18 ou mais novo (o renderer importa os analisadores em TypeScript). |
 | `render.ffmpeg_missing`, `render.encoder_unavailable` | 3 | Instale ou aponte um FFmpeg com `libx264`; `detail.attempts` mostra por que cada encoder falhou. |
 | `render.runtime_not_ready` | 1 | `ready` não resolveu em 30 s: fonte ou imagem que não carrega. Rode um `frame` de um quadro para isolar. |
