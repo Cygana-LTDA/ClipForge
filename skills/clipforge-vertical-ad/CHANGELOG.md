@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **1.8.0 — cenas: fluxo de ar, termômetro que desce e `slot` (2026-12-21).**
+  - `Scenes.airflow` (`template/scenes/airflow.js`): entradas e saída de ar de um aparelho, com uma entrada que tampa (`block`) e destampa (`clear`).
+  - `Scenes.thermometer`: marco `track: [[t, valor], ...]`, que sobe e desce; `rise` continua com a mesma curva.
+  - Opção `slot`: cenas do mesmo lugar terminam a saída quando a seguinte entra. Só vale quando declarada.
+  - Os 1.342 quadros dos exemplos `irisac-003` e `scenes-demo` têm o mesmo DOM de antes, e os 44 PNGs comparados são idênticos byte a byte.
+
 - **1.7.16 — olhar pela pose e pelos olhos, opcional (2026-12-21, fase F do plano de Produção, passo 2).** `gaze.py` e `gaze_worker.py`: MediaPipe Face Landmarker num venv próprio, chamado por subprocesso pelo `speakers.py --gaze`. Grava `words[].gazeAngle` e `gazeModel`; `gaze` só vira `camera` ou `away` depois de calibrado com marcas do usuário. A instalação é um comando explícito que avisa das métricas de uso que o MediaPipe envia ao Google e não baixa nada sem `--accept-metrics`. Sem ele, nada muda.
 
 - **1.7.15 — a suíte entra na fila da máquina (2026-12-21).** `job-resources.json` ganha os tipos `test-suite` (o `run_tests.py`) e `matte` (o recorte avulso), sem medição: valem a máquina inteira.

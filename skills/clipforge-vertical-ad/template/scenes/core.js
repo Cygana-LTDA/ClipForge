@@ -53,6 +53,7 @@
     el.innerHTML = html;
     el.style.opacity = 0; el.style.visibility = 'hidden';
     NS.root(root).appendChild(el);
+    if (o.slot) reserve(el, name, o);
     return el;
   };
 
@@ -61,17 +62,46 @@
   const num = x => typeof x === 'number' && isFinite(x);
   NS.num = num;
 
+  // Slots (opts.slot, opt-in): scenes that take turns in the same place. A scene leaves on its own
+  // `out` without knowing the next one, so at a cut the two overlapped for up to EXIT seconds; in a
+  // slot the exit ends when the next scene of that slot enters. The windows are read once, from
+  // opts.marks, when the scene is created: render(t) stays a pure function of t whatever frame a
+  // worker draws first, which marks seen only during render could not give.
+  const EXIT = .35, MIN_EXIT = .12, slots = {};
+  function reserve(el, name, o) {
+    const m = o.marks || {}, tin = num(m.in) ? m.in : -Infinity, tout = num(m.out) ? m.out : Infinity;
+    if (!num(m.in) && !num(m.out)) throw new Error(`Scenes.${name}: slot "${o.slot}" needs the in/out marks in opts.marks`);
+    const list = slots[o.slot] = slots[o.slot] || [];
+    if (list.some(w => w.tin === tin)) throw new Error(`Scenes.${name}: two scenes of slot "${o.slot}" enter at the same time`);
+    list.push({ el, tin, tout });
+  }
+  // {start, dur} of the exit, or null when the scene stays. Without a slot: the scene's own `out`.
+  // In a slot a scene with no `out` leaves for the next one, and an exit that would begin too late
+  // begins MIN_EXIT before the end instead of turning into a hard cut.
+  NS.leave = function (el, o, m, dur) {
+    const tout = num(m.out) ? m.out : null;
+    if (!o.slot) return tout === null ? null : { start: tout, dur };
+    const own = slots[o.slot].find(w => w.el === el);
+    if ((num(m.in) ? m.in : -Infinity) !== own.tin || (tout === null ? Infinity : tout) !== own.tout)
+      throw new Error(`Scenes: slot "${o.slot}" scenes take in/out from opts.marks, not from render(t, marks)`);
+    const next = Math.min(...slots[o.slot].filter(w => w.tin > own.tin).map(w => w.tin));
+    const end = Math.min(own.tout + dur, next);
+    if (end === Infinity) return null;
+    if (end === own.tout + dur) return { start: own.tout, dur };
+    const start = Math.max(own.tin, Math.min(Math.max(own.tout, end - dur), end - MIN_EXIT));
+    return { start, dur: end - start };
+  };
+
   // Placement shared by all card scenes. Returns false when the scene is hidden at t (callers skip
   // their inner updates; the next visible frame rewrites everything).
   //   opts: x, y, scale (column position), intro {x, y, scale, push} (optional big intro position),
-  //         exit 'left' | 'right' | 'fade' | 'none'.
+  //         exit 'left' | 'right' | 'fade' | 'none', slot (NS.leave above).
   //   marks: in (pop-in; absent = visible from frame 0, e.g. on the cover), dock (intro -> column),
   //          out (exit), alpha (opacity multiplier, e.g. dimming under the logo flash),
   //          shake (horizontal shake for .35 s, e.g. when something locks or fails).
   NS.place = function (t, el, o, m) {
-    const tin = num(m.in) ? m.in : null, tout = num(m.out) ? m.out : null;
-    const EXIT = .35;
-    if ((tin !== null && t < tin) || (tout !== null && t > tout + EXIT)) { S(el, 0); return false; }
+    const tin = num(m.in) ? m.in : null, lv = NS.leave(el, o, m, EXIT), tout = lv && lv.start;
+    if ((tin !== null && t < tin) || (lv && t > tout + lv.dur)) { S(el, 0); return false; }
     let x = o.x || 0, y = o.y || 0, s = o.scale || 1;
     if (o.intro) {
       const k = num(m.dock) ? eIO(P(t, m.dock, .45)) : 0;
@@ -86,7 +116,7 @@
       op = clamp(a * 3); y += (1 - eOut(a)) * 40; s *= lerp(.9, 1, eBack(a));
     }
     if (tout !== null) {
-      const ex = eIO(P(t, tout, EXIT));
+      const ex = eIO(P(t, tout, lv.dur));
       if (o.exit === 'left') x -= ex * (x + el.offsetWidth * s + 60);
       else if (o.exit === 'right') x += ex * (1080 - x + 60);
       if (o.exit !== 'none') op *= 1 - ex;
@@ -137,7 +167,7 @@
       el, render(t, marks) {
         const m = NS.marks(o, marks);
         if (!num(m.in)) { S(el, 0); return; }
-        const c = popWin(t, m.in, num(m.out) ? m.out : 1e9, .26, .2, 24);
+        const lv = NS.leave(el, o, m, .2), c = popWin(t, m.in, lv ? lv.start : 1e9, .26, lv ? lv.dur : .2, 24);
         S(el, c.o * (num(m.alpha) ? m.alpha : 1), 0, c.y, c.s);
       },
     };

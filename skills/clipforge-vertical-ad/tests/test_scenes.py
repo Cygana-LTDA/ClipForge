@@ -120,6 +120,9 @@ CASES = {
                    "approver": 1.2, "approve": 1.5, "decision": 1.6, "tags": [1.7, 1.8], "badge": 1.9}),
     "thermometer": ("thermometer", {"title": "QUENTE?", "from": 60, "to": 90, "sub": "na mesa", "noiseLabel": "Ruído", "footnote": "Simulação"},
                     {}, {"in": .3, "rise": [.5, 1.5], "noise": 1.0}),
+    "airflow": ("airflow", {"title": "Entrada de ar", "device": "laptop", "blocked": "left", "inLabel": "entra", "outLabel": "sai",
+                            "note": {"free": "livre", "blocked": "tampada"}, "footnote": "Simulação"},
+                {}, {"in": .3, "flow": .4, "block": .8, "clear": 3.0}),
     "explorer": ("explorer", {"title": "Arquivos", "toast": "Arquivo não encontrado", "footnote": "Simulação",
                               "files": [{"name": "a.xlsx", "meta": "ontem", "type": "xls"}, {"name": "b.docx", "meta": "hoje", "type": "doc", "lost": True}]},
                  {}, {"in": .3, "lost": 1.0, "toast": 1.3}),
@@ -175,6 +178,114 @@ def test_scene_renders_without_page_errors(name, tmp_path):
     assert (out / "o_0000.png").exists() and (out / "o_0060.png").exists()
     assert _alpha_max(out / "o_0000.png") == 0, "scene visible before its `in` mark"
     assert _alpha_max(out / "o_0060.png") > 0, "scene not visible after its `in` mark"
+
+
+# ------------------------------------------------------------------ marks, without a browser
+
+# core.js and thermometer.js over a DOM stub: S() records what each scene wrote for a frame.
+NODE_HARNESS = r"""
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const [tpl, spec] = [process.argv[2], JSON.parse(fs.readFileSync(0, 'utf8'))];
+const element = () => { const e = { style: {}, dataset: {}, className: '', innerHTML: '', offsetWidth: 460, classList: { add() {} },
+  appendChild() {}, insertBefore() {}, querySelectorAll: () => [], closest: () => null };
+  const parts = {}; e.querySelector = s => /noise/.test(s) ? null : (parts[s] = parts[s] || element()); return e; };
+const document = { getElementById: () => null, createElement: element, body: element(), querySelectorAll: () => [] };
+const ctx = vm.createContext({ document, TIMING: { takes: [], words: {} }, console });
+ctx.window = ctx;
+for (const f of ['engine.js', 'scenes/core.js', 'scenes/thermometer.js'])
+  vm.runInContext(fs.readFileSync(path.join(tpl, f), 'utf8'), ctx);
+let out;
+try {
+  const scenes = spec.scenes.map(s => ctx.Scenes[s.factory](null, s.data || {}, s.opts));
+  out = spec.times.map(t => scenes.map((s, i) => { s.render(t, spec.scenes[i].marks || {});
+    const v = s.el.querySelector('.scn-th-val');
+    return { opacity: +s.el.style.opacity, transform: s.el.style.transform, value: v.innerHTML, color: v.style.color,
+             bar: s.el.querySelector('.scn-th-bar').style.height }; }));
+} catch (e) { out = { error: e.message }; }
+console.log(JSON.stringify(out));
+"""
+needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")
+
+
+def _frames(scenes: list[dict], times: list[float]):
+    r = subprocess.run(["node", "-e", NODE_HARNESS, "x", str(TEMPLATE)], input=json.dumps({"scenes": scenes, "times": times}),
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def _card(slot=None, **marks):
+    return {"factory": "thermometer", "opts": {"x": 40, "y": 280, "marks": marks, **({"slot": slot} if slot else {})}}
+
+
+FPS_TIMES = [f / 30 for f in range(150)]
+
+
+@needs_node
+def test_without_slot_the_exit_still_overlaps_the_next_scene():
+    both = [f for f in _frames([_card(**{"in": 0, "out": 2}), _card(**{"in": 2.1})], FPS_TIMES) if all(s["opacity"] > .001 for s in f)]
+    assert both, "the historical overlap is what the approved videos show"
+
+
+@needs_node
+@pytest.mark.parametrize("first", [{"in": 0, "out": 2}, {"in": 0, "out": 1.75}, {"in": 0, "out": 2.4}, {"in": 0}, {"out": 2}])
+def test_slot_ends_the_exit_when_the_next_scene_enters(first):
+    frames = _frames([_card("col", **first), _card("col", **{"in": 2.1})], FPS_TIMES)
+    assert not [t for t, f in zip(FPS_TIMES, frames) if all(s["opacity"] > .001 for s in f)]
+    assert frames[45][0]["opacity"] == 1                                  # on screen before its exit (t = 1.5)
+    assert any(0 < f[0]["opacity"] < 1 for f in frames[50:63]), "the exit became a hard cut"
+    # pure function of t: any order gives the same frames (a hidden scene skips its inner elements)
+    shown = lambda fs: [[s if s["opacity"] else None for s in f] for f in fs]
+    assert shown(_frames([_card("col", **first), _card("col", **{"in": 2.1})], FPS_TIMES[::-1])[::-1]) == shown(frames)
+
+
+@needs_node
+def test_slot_changes_nothing_without_a_collision():
+    marks = [{"in": 0, "out": 1}, {"in": 2, "out": 4}]
+    assert _frames([_card("col", **m) for m in marks], FPS_TIMES) == _frames([_card(**m) for m in marks], FPS_TIMES)
+    overlap = [{"in": 0, "out": 2}, {"in": 2.1}]
+    assert _frames([_card(f"s{i}", **m) for i, m in enumerate(overlap)], FPS_TIMES) == _frames([_card(**m) for m in overlap], FPS_TIMES)
+
+
+@needs_node
+def test_slot_refuses_marks_it_cannot_know_before_the_first_frame():
+    assert "opts.marks" in _frames([{"factory": "thermometer", "opts": {"slot": "col"}, "marks": {"in": 1}}], [0])["error"]
+    late = {**_card("col", **{"in": 0, "out": 2}), "marks": {"out": 3}}
+    assert "opts.marks" in _frames([late], [0])["error"]
+    assert "same time" in _frames([_card("col", **{"in": 1}), _card("col", **{"in": 1})], [0])["error"]
+
+
+@needs_node
+def test_slot_also_holds_chips():
+    chips = [{"factory": "chip", "data": {"text": x}, "opts": {"slot": "chip", "marks": m}} for x, m in (("a", {"in": 0, "out": 2}), ("b", {"in": 2.1}))]
+    assert not [f for f in _frames(chips, FPS_TIMES) if all(s["opacity"] > .001 for s in f)]
+
+
+def _thermo(marks, times, **data):
+    scene = {"factory": "thermometer", "data": {"from": 60, "to": 90, "hot": .8, **data}, "opts": {}, "marks": marks}
+    return [f[0] for f in _frames([scene], times)]
+
+
+@needs_node
+def test_thermometer_track_goes_up_and_down_with_the_colour():
+    f = _thermo({"track": [[1, 60], [2, 90], [3, 90], [4, 70]]}, [0, 1.5, 2.5, 3.5, 5])
+    assert [x["value"] for x in f] == ["60 °C", "75 °C", "90 °C", "80 °C", "70 °C"]
+    assert [x["color"] == "var(--problem)" for x in f] == [False, False, True, False, False]
+    assert f[0]["bar"] == "40px" and f[2]["bar"] == "168px"
+
+
+@needs_node
+def test_thermometer_rise_keeps_its_curve():
+    f = _thermo({"rise": [.5, 1.5]}, [.5, 1, 1.8])
+    h = 1 - (1 - .5 / 1.3) ** 3
+    assert [x["value"] for x in f] == ["60 °C", f"{round(60 + 30 * h)} °C", "90 °C"]
+
+
+@needs_node
+@pytest.mark.parametrize("track", [[], [[1, 60], [1, 70]], [[2, 60], [1, 70]], [[1, "60"]]])
+def test_thermometer_refuses_a_bad_track(track):
+    scene = {"factory": "thermometer", "opts": {}, "marks": {"track": track}}
+    assert "increasing times" in _frames([scene], [0])["error"]
 
 
 def test_every_factory_has_a_render_case():

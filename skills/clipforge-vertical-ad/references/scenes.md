@@ -42,6 +42,7 @@ Todas as cenas de card aceitam estas `opts`:
 | `intro` | — | `{x, y, scale, push}`: posição grande na abertura (capa). Com o marco `dock`, o card encolhe até `x/y/scale`. `push` é o zoom lento até o `dock` (0,04 no IRISAC). |
 | `exit` | `'left'` | Saída no marco `out`: `'left'`, `'right'`, `'fade'` ou `'none'`. |
 | `marks` | — | Marcos padrão; os passados para `render` têm prioridade. |
+| `slot` | — | Nome do lugar que a cena divide com outras (veja «Cenas que se revezam»). |
 | `fitSafe` | `true` | Só vale com `"scenes": {"fitSafe": true}` no `edit.json`: `false` deixa este card onde o `timeline.js` pôs. |
 
 E estes marcos (segundos de saída; use `word('R1','x')`, `take('R2')`, `TIMING.endCard`):
@@ -55,6 +56,13 @@ E estes marcos (segundos de saída; use `word('R1','x')`, `take('R2')`, `TIMING.
 | `shake` | Tremida horizontal de 0,35 s. |
 
 Marcos ausentes deixam a parte correspondente parada ou escondida, sem erro.
+
+**Cenas que se revezam (`slot`).** Sem `slot`, cada cena sai no próprio `out` sem saber da seguinte, e num corte as duas aparecem juntas por até 0,35 s. Dê o mesmo `slot` às cenas que ocupam o mesmo lugar (`slot: 'coluna'`) e a saída da anterior termina quando a seguinte entra: ela encurta, começa antes se o `out` vier tarde (no mínimo 0,12 s de animação) e acontece mesmo sem `out`. Para sobrepor de propósito, use nomes diferentes ou nenhum. O `in` e o `out` dessas cenas vão em `opts.marks`, na criação, porque a cena anterior precisa conhecê-los em qualquer quadro; passá-los diferentes em `render` é erro. Vale também para o `chip`.
+
+```js
+const heat = Scenes.thermometer(null, CONTENT.heat, { slot: 'coluna', marks: { in: word('R2', 'esquenta'), out: take('R3') } });
+const air = Scenes.airflow(null, CONTENT.air, { slot: 'coluna', marks: { in: take('R3') + 0.1, out: take('D') } });
+```
 
 ## Tempo do bruto: `srcTime(t)`
 
@@ -131,7 +139,15 @@ O pedido comum segue direto pelo "sim". A exceção desce pelo "não" até o car
 O medidor enche enquanto o número sobe. Acima de `hot`, o número fica na cor do problema. Há uma linha opcional de ruído com barras animadas.
 
 - **Dados:** `title`, `from`, `to`, `unit` (padrão `' °C'`), `hot` (fração, padrão 0,8), `sub`, `noiseLabel`, `footnote`.
-- **Marcos:** `rise: [t0, t1]` (ou um número) e `noise`.
+- **Marcos:** `rise: [t0, t1]` (ou um número), que só sobe de `from` a `to`; ou `track: [[t, valor], ...]`, que passa por cada valor no seu tempo, para cima e para baixo, com suavização entre os pontos; e `noise`. Com `track`, `from` e `to` são os extremos do medidor, e a cor do problema vale em qualquer ponto acima de `hot`. Tempos fora de ordem são erro.
+- **Padrão:** `{x:44, y:290, width:500}`.
+
+### `Scenes.airflow`: entrada e saída de ar de um aparelho
+
+Esquema de lado: o ar entra por duas aberturas embaixo e sai pela lateral. No marco `block`, uma entrada tampa, as setas dela param, sai menos ar e o corpo esquenta até a cor do problema; no `clear`, tudo volta. Quando o plano pede o aparelho de verdade, use uma fonte `scene3d` ([edit-json-fontes.md](edit-json-fontes.md)).
+
+- **Dados:** `title`, `device` (`'laptop'`, padrão, ou `'box'`, para console, gabinete ou roteador), `blocked` (`'left'`, padrão, `'right'` ou `'both'`), `inLabel`, `outLabel`, `note {free, blocked}` (etiqueta do cabeçalho), `footnote`.
+- **Marcos:** `flow` (as setas começam; sem ele, desde a entrada), `block` e `clear`.
 - **Padrão:** `{x:44, y:290, width:500}`.
 
 ### `Scenes.explorer`: explorador de arquivos com arquivo que some (Pixel)
