@@ -148,6 +148,10 @@ public static class AnimationIssueCodes
     /// <summary>An intra-scene frame prop (AnimationSceneFrames) at or after the end of its scene: the thing never appears.</summary>
     public const string FrameBeyondScene = "template.frame_beyond_scene";
 
+    /// <summary>A transition on the first scene, which has no scene to come from.</summary>
+    public const string TransitionFirstScene = "transition.first_scene";
+    /// <summary>A transition as long as its scene (or longer): the scene would never be seen alone.</summary>
+    public const string TransitionTooLong = "transition.too_long";
     public const string TextReadingSpeed = "text.reading_speed";
 
     public const string ManifestContractUnsupported = "manifest.contract_unsupported";

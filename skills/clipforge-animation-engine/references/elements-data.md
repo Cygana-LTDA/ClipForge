@@ -166,7 +166,8 @@ mesmo ruído).
 
 ## Corte seco (`Cut`)
 
-`transition: { "kind": "cut" }` é o padrão e a única transição da v1: a cena
+`transition: { "kind": "cut" }` é o padrão (as outras transições estão em
+[`document-contract.md`](document-contract.md#transição-de-entrada)): a cena
 que sai é desmontada no primeiro quadro da seguinte. Dentro do
 `data-sound.sequence`, o corte entre métricas é a remontagem do componente da
 métrica (chave = índice); o teste "hard cut" confere que nada da métrica

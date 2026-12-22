@@ -201,7 +201,7 @@ internal sealed partial class AnimationDocumentValidation
                 scene.EndFrame!.Value,
                 scene.DurationFrames!.Value,
                 scene.Timing!,
-                new AnimationTransition(AnimationTransition.Cut),
+                scene.Transition,
                 isTemplate ? scene.TemplateReference : null,
                 isTemplate ? scene.Props : null,
                 isTemplate

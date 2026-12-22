@@ -1,5 +1,5 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
-import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { useFrameInfo, useSceneHeld } from '../../../runtime/frame-context.tsx';
 import type { TextMark } from '../../../runtime/text-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { activeChunk, captionChunks, chunkRules, type CaptionMode } from './chunks.ts';
@@ -18,6 +18,8 @@ const CAPTION_MARK: TextMark = { prop: '/mode', place: '/y', role: 'caption' };
  */
 export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; props: CaptionFieldProps; mark: TextMark }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
+  // The outgoing scene of a transition is stopped while the narration goes on: its words were already said.
+  const held = useSceneHeld();
   const words = useNarrationWords();
   const text = useColor(props.color);
   const keyword = useColor(props.keywordColor ?? KEYWORD_DEFAULT_COLOR[mode]);
@@ -26,6 +28,7 @@ export function ContainerCaption({ mode, props, mark }: { mode: CaptionMode; pro
   const family = useFontFamily('display');
   const windowStart = absoluteFrame - frame;
   const chunks = captionChunks(words, windowStart, windowStart + durationInFrames, chunkRules(mode, props.maxWords));
+  if (held) return null;
   return (
     <CaptionView
       chunk={activeChunk(chunks, absoluteFrame)}

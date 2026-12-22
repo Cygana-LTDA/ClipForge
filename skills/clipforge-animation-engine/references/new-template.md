@@ -144,6 +144,10 @@ avisa); as entradas animam o que já está legível.
   cena ou camada) com as primitivas de `src/time/`. Sem `useState`/`useRef`/
   efeito para animação, sem relógio, sem `Math.random` (use `random(seed)`), sem
   timer, sem rede, sem `transition:` CSS. `npm run lint:determinism` bloqueia.
+- Durante uma transição, a mesma cena-tipo pode estar montada duas vezes. `id`
+  de SVG (recorte, gradiente, máscara) sai de `useId()`, nunca fixo; e o que
+  acompanha a narração, como uma legenda, não desenha quando `useSceneHeld()` é
+  verdadeiro. `tests/transitions.test.ts` confere os dois nos exemplos.
 - Cores só por `useColor(token)` e fontes só por `useFontFamily('display' |
   'body' | 'hand' | 'mono')`; movimento da marca do documento em `useGesture()` (partes que entram e
   saem) ou `useBrandMotion()`, nunca de uma marca fixa. Sem fonte

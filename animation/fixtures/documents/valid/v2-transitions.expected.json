@@ -1,0 +1,82 @@
+{
+  "document": "v2-transitions.json",
+  "context": "../../context/default.context.json",
+  "note": "Os seis tipos de transição na entrada da cena, com os defaults aplicados na composição; os inícios das cenas são os mesmos do corte seco. A transição pode ir até um quadro antes do fim da cena.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 226,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 30,
+        "transition": {
+          "kind": "cut"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 30,
+        "endFrame": 60,
+        "transition": {
+          "kind": "fade",
+          "durationFrames": 4,
+          "curve": "ease-in-out"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 60,
+        "endFrame": 106,
+        "transition": {
+          "kind": "wipe",
+          "durationFrames": 45,
+          "curve": "linear",
+          "direction": "up"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000004",
+        "startFrame": 106,
+        "endFrame": 136,
+        "transition": {
+          "kind": "slide",
+          "durationFrames": 12,
+          "curve": "ease-in-out",
+          "direction": "left"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000005",
+        "startFrame": 136,
+        "endFrame": 166,
+        "transition": {
+          "kind": "push",
+          "durationFrames": 12,
+          "curve": "ease-out",
+          "direction": "right"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000006",
+        "startFrame": 166,
+        "endFrame": 196,
+        "transition": {
+          "kind": "zoom",
+          "durationFrames": 12,
+          "curve": "ease-in"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000007",
+        "startFrame": 196,
+        "endFrame": 226,
+        "transition": {
+          "kind": "cut"
+        }
+      }
+    ],
+    "version": 2
+  }
+}

@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
 ---
 
 # Motor de animação do ClipForge
@@ -22,7 +22,8 @@ Referências desta Skill:
   `clipforge.animation-import`) e o guia de marca e movimento do kit
   (`GET /brands/{marca}/guide`).
 - [`references/document-contract.md`](references/document-contract.md): como
-  escrever o documento e corrigir cada código de validação.
+  escrever o documento, a transição na entrada de cada cena e como corrigir
+  cada código de validação.
 - [`references/package-and-templates.md`](references/package-and-templates.md):
   o pacote `animation/`, os templates e elementos e como criar novos.
 - [`references/new-template.md`](references/new-template.md): criar um

@@ -33,11 +33,13 @@ public static partial class AnimationLint
         "lint.text.small",
         // Text inside a Lottie is glyph shapes: the layout pass cannot measure it (animation/src/lint/lottie-text.ts).
         "lint.lottie.text_unmeasured",
+        // What a scene transition hides (animation/src/lint/transition.ts), computed from the composition.
+        "lint.transition.event_covered", "lint.transition.reading_time",
     ];
 
     /// <summary>
     /// Sampled frames of the layout pass, ascending and unique: frame 0 (the hook rule needs it) and every
-    /// <see cref="SampleStride"/>-th frame, the last frame, the start, middle and last frame of each scene, and the
+    /// <see cref="SampleStride"/>-th frame, the last frame, the start, middle and last frame of each scene, the first after its transition, and the
     /// first and last frame of each layer (entrances and exits are where text moves the most).
     /// </summary>
     public static IReadOnlyList<int> SampleFrames(AnimationComposition composition)
@@ -52,6 +54,8 @@ public static partial class AnimationLint
             frames.Add(scene.StartFrame);
             frames.Add(scene.StartFrame + (scene.DurationFrames - 1) / 2);
             frames.Add(scene.EndFrame - 1);
+            // First frame of the scene alone: the renderer measures nothing while it enters.
+            if (scene.Transition.DurationFrames is { } entering) frames.Add(scene.StartFrame + entering);
             foreach (var layer in scene.Layers ?? [])
             {
                 frames.Add(scene.StartFrame + layer.StartFrame);
@@ -119,7 +123,8 @@ public static partial class AnimationLint
     public static string SeverityOf(string code) => code switch
     {
         "lint.safe_area.conservative" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
-            or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured" => AnimationIssue.WarningSeverity,
+            or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
+            or "lint.transition.event_covered" or "lint.transition.reading_time" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

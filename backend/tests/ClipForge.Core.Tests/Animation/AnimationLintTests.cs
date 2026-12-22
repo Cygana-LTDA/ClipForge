@@ -58,6 +58,17 @@ public sealed class AnimationLintTests
             frame => Assert.Contains(frame, frames));
     }
 
+    /// <summary>The renderer measures nothing while a scene enters: its first frame alone has to be in the sample.</summary>
+    [Fact]
+    public void Sample_frames_include_the_first_frame_after_each_transition()
+    {
+        var composition = Composition("v2-transitions.json");
+        var frames = AnimationLint.SampleFrames(composition);
+        var entering = composition.Scenes.Where(scene => scene.Transition.DurationFrames is not null).ToArray();
+        Assert.Equal(5, entering.Length);
+        Assert.All(entering, scene => Assert.Contains(scene.StartFrame + scene.Transition.DurationFrames!.Value, frames));
+    }
+
     [Fact]
     public void The_lint_output_path_is_written_before_the_frame_hashes_and_only_when_set()
     {

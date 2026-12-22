@@ -138,6 +138,20 @@ public sealed class AnimationVideoFramesTests
     private static string[] Sorted(IEnumerable<AnimationVideoUsage> usages) =>
         usages.Select(usage => $"{usage.AssetId}|{usage.Start:D8}|{usage.Length:D8}|{usage.Loop}").Order(StringComparer.Ordinal).ToArray();
 
+    /// <summary>An overlay that starts inside a transition also draws the scene before it, stopped: its alpha counts.</summary>
+    [Fact]
+    public void An_overlay_from_inside_a_transition_checks_the_alpha_of_the_held_scene()
+    {
+        var composition = AnimationDocumentValidator.Validate(File.ReadAllBytes(AnimationFixtures.FullPath("documents", "valid", "v2-transitions.json")),
+            AnimationFixtures.DefaultContext).Composition!;
+        var second = composition.Scenes[1];
+        string[] Refused(int start) => AnimationOverlay.Check(composition, AnimationFixtures.DefaultContext.Manifest, start, second.EndFrame)
+            .Select(issue => issue.Path).ToArray();
+
+        Assert.Equal(["/scenes/0/template", "/scenes/1/template"], Refused(second.StartFrame + second.Transition.DurationFrames!.Value - 1));
+        Assert.Equal(["/scenes/1/template"], Refused(second.StartFrame + second.Transition.DurationFrames!.Value));
+    }
+
     /// <summary>The minimal composition of a fixture (only what the rule reads) as the Core's resolved composition.</summary>
     internal static AnimationComposition Composition(JsonObject source)
     {
@@ -153,7 +167,10 @@ public sealed class AnimationVideoFramesTests
                     layer["startFrame"]!.GetValue<int>(), layer["endFrame"]!.GetValue<int>(), layerIndex, layer["props"]!.DeepClone().AsObject())).ToArray()
                 : null;
             return new AnimationCompositionScene($"s{index}", $"Cena {index}", kind, start, start + duration, duration,
-                new AnimationSceneTiming(duration, null, null), new AnimationTransition(AnimationTransition.Cut),
+                new AnimationSceneTiming(duration, null, null),
+                scene["transition"] is { } entry
+                    ? new AnimationTransition(entry["kind"]!.GetValue<string>(), entry["durationFrames"]!.GetValue<int>(), "linear")
+                    : new AnimationTransition(AnimationTransition.Cut),
                 kind == AnimationCompositionScene.TemplateKind ? new AnimationEntryReference("test.template", 1) : null,
                 kind == AnimationCompositionScene.TemplateKind ? scene["props"]!.DeepClone().AsObject() : null, layers);
         }).ToArray();

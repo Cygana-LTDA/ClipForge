@@ -1,0 +1,63 @@
+{
+  "document": "v2-transition-field-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "Erros de campo da transição: cut só aceita kind; direction só nos tipos que andam; duração obrigatória, inteira e de 4 a 45; o tipo de marca ainda não existe.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/1/transition/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/2/transition/direction"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/scenes/3/transition/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/4/transition/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/scenes/4/transition/direction"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/5/transition/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/scenes/5/transition/curve"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/scenes/6/transition/kind"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/scenes/7/transition/kind"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/7/transition/easing"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/scenes/8/transition"
+    }
+  ]
+}

@@ -426,6 +426,53 @@
       }
     },
     {
+      "name": "request-inside-a-transition-holds-the-previous-scene",
+      "note": "Scene 2 enters over its first 10 frames (50 to 59) while the video of scene 1 stays on its last frame (index 49). Frame 55 needs that index; frame 60, after the transition, does not add it again.",
+      "request": { "profile": "frame", "frames": [55, 60] },
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 50, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 50,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } }
+        ] },
+        { "kind": "layers", "startFrame": 50, "durationFrames": 40, "transition": { "kind": "fade", "durationFrames": 10 }, "layers": [] }
+      ] },
+      "expected": {
+        "windows": [[0, 1], [55, 56], [60, 61]],
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 1, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 49, "length": 1, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 1], [49, 50]] },
+        "plannedFrames": 2,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[0, 1], [49, 1]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 50 }
+      }
+    },
+    {
+      "name": "request-after-a-transition-does-not-hold",
+      "note": "The first frame of the scene alone does not draw the previous one.",
+      "request": { "profile": "overlay", "overlay": { "startFrame": 60, "endFrame": 90 } },
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 1000 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 50, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 10, "endFrame": 50,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } }
+        ] },
+        { "kind": "layers", "startFrame": 50, "durationFrames": 40, "transition": { "kind": "fade", "durationFrames": 10 }, "layers": [] }
+      ] },
+      "expected": {
+        "windows": [[0, 1], [60, 90]],
+        "usages": [],
+        "primaryRanges": {},
+        "plannedFrames": 0,
+        "extractions": {},
+        "count": {}
+      }
+    },
+    {
       "name": "whole-composition-profiles-have-no-windows",
       "note": "draft, delivery and lint draw every frame: no windows (null), the whole layer counts, frames in the request are ignored.",
       "request": { "profile": "lint", "frames": [5] },

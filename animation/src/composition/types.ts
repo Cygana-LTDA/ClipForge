@@ -24,9 +24,31 @@ export interface EntryRef {
 
 export type SceneTiming = { durationFrames: number } | { wordStart: number; wordEnd: number };
 
-export interface Transition {
-  kind: 'cut';
+export const TRANSITION_KINDS = ['cut', 'fade', 'wipe', 'slide', 'push', 'zoom'] as const;
+export type TransitionKind = (typeof TRANSITION_KINDS)[number];
+/** Kinds that move along an axis; the others refuse `direction`. */
+export const DIRECTED_TRANSITIONS: readonly TransitionKind[] = ['wipe', 'slide', 'push'];
+export const TRANSITION_CURVES = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
+export type TransitionCurve = (typeof TRANSITION_CURVES)[number];
+/** Where the movement goes: `left` brings the scene in from the right. */
+export const TRANSITION_DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
+export type TransitionDirection = (typeof TRANSITION_DIRECTIONS)[number];
+export const TRANSITION_FRAMES = { min: 4, max: 45 } as const;
+export const TRANSITION_DEFAULTS = { curve: 'ease-in-out', direction: 'left' } as const;
+
+/**
+ * Entrance of a scene, over its own first `durationFrames`, while the previous scene stays on its last frame. No scene
+ * start, word or audio moves because of it. Only `cut` exists in a v1 document.
+ */
+export interface AnimatedTransition {
+  kind: Exclude<TransitionKind, 'cut'>;
+  durationFrames: number;
+  curve: TransitionCurve;
+  /** Only on DIRECTED_TRANSITIONS. */
+  direction?: TransitionDirection;
 }
+
+export type Transition = { kind: 'cut' } | AnimatedTransition;
 
 export interface ResolvedLayer {
   id: string;

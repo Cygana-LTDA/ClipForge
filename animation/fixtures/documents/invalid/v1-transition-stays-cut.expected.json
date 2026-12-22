@@ -1,0 +1,13 @@
+{
+  "document": "v1-transition-stays-cut.json",
+  "context": "../../context/default.context.json",
+  "note": "A v1 continua só com corte: os campos da v2 são desconhecidos nela.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/1/transition/durationFrames"
+    }
+  ]
+}

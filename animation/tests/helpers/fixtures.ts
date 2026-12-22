@@ -29,7 +29,7 @@ export interface ExpectedFixture {
     version?: number;
     music?: unknown;
     sonify?: unknown;
-    scenes: { id: string; startFrame: number; endFrame: number; props?: unknown; layers?: { id: string; props: unknown }[] }[];
+    scenes: { id: string; startFrame: number; endFrame: number; transition?: unknown; props?: unknown; layers?: { id: string; props: unknown }[] }[];
   };
 }
 

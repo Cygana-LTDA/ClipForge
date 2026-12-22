@@ -38,6 +38,7 @@ internal sealed partial class AnimationDocumentValidation
         public JsonObject? Props { get; set; }
         public List<LayerState> Layers { get; } = [];
         public AnimationSceneTiming? Timing { get; set; }
+        public AnimationTransition Transition { get; set; } = new(AnimationTransition.Cut);
         public int? StartFrame { get; set; }
         public int? EndFrame { get; set; }
 
@@ -122,8 +123,9 @@ internal sealed partial class AnimationDocumentValidation
             ReadLayersScene(scene, state);
         }
 
-        ReadTransition(scene, path);
+        ReadTransition(scene, state);
         ReadTiming(scene, state);
+        CheckTransitionFits(state);
 
         if (state.DurationFrames is not { } duration)
         {
@@ -430,16 +432,26 @@ internal sealed partial class AnimationDocumentValidation
         return (new(id, version.Value), match);
     }
 
-    private void ReadTransition(JsonElement scene, string path)
+    /// <summary>
+    /// Leaves <see cref="SceneState.Transition"/> as <c>cut</c> when it is absent or has an error (the document is
+    /// refused anyway). Twin of <c>checkTransition</c> in animation/src/validate/document.ts.
+    /// </summary>
+    private void ReadTransition(JsonElement scene, SceneState state)
     {
         if (!scene.TryGetProperty("transition", out var transition))
         {
             return;
         }
 
-        var transitionPath = path + "/transition";
+        var transitionPath = state.Path + "/transition";
         if (!reader.RequireObject(transition, transitionPath, "transition"))
         {
+            return;
+        }
+
+        if (documentVersion >= 2)
+        {
+            ReadAnimatedTransition(transition, transitionPath, state);
             return;
         }
 
@@ -450,8 +462,55 @@ internal sealed partial class AnimationDocumentValidation
         {
             sink.Error(AnimationIssueCodes.SchemaEnum, transitionPath + "/kind", $"A transição \"{kindText}\" não existe na v1.",
                 expected: AnimationFieldReader.Strings([AnimationTransition.Cut]), actual: JsonValue.Create(kindText),
-                hint: "A v1 só tem corte seco: use { \"kind\": \"cut\" } ou omita transition.");
+                hint: "A v1 só tem corte seco: use { \"kind\": \"cut\" }, omita transition ou passe o documento para a v2.");
         }
+    }
+
+    private void ReadAnimatedTransition(JsonElement transition, string path, SceneState state)
+    {
+        var kind = reader.TryGetRequired(transition, "kind", path, out _) ? ReadOptionalEnum(transition, "kind", path, AnimationTransition.Kinds) : null;
+        var directed = kind is null || AnimationTransition.DirectedKinds.Contains(kind);
+        // Without a kind nobody knows which fields belong: only what no kind has is reported.
+        string[] allowed = kind == AnimationTransition.Cut ? ["kind"]
+            : directed ? ["kind", "durationFrames", "curve", "direction"]
+            : ["kind", "durationFrames", "curve"];
+        reader.CheckUnknown(transition, path, allowed);
+        if (kind is null or AnimationTransition.Cut)
+        {
+            return;
+        }
+
+        if (scenes.Count == 1)
+        {
+            sink.Error(AnimationIssueCodes.TransitionFirstScene, path + "/kind", "A primeira cena não tem cena anterior de onde vir.",
+                expected: JsonValue.Create(AnimationTransition.Cut), actual: JsonValue.Create(kind),
+                hint: "Tire transition da primeira cena; a entrada dela se anima com os próprios elementos.");
+        }
+
+        int? frames = reader.TryGetRequired(transition, "durationFrames", path, out var framesElement) &&
+            reader.TryInteger(framesElement, path + "/durationFrames", AnimationTransition.MinFrames, AnimationTransition.MaxFrames, out var value)
+                ? value
+                : null;
+        var curve = ReadOptionalEnum(transition, "curve", path, AnimationTransition.Curves) ?? AnimationTransition.DefaultCurve;
+        var direction = directed ? ReadOptionalEnum(transition, "direction", path, AnimationTransition.Directions) ?? AnimationTransition.DefaultDirection : null;
+        if (frames is { } durationFrames)
+        {
+            state.Transition = new AnimationTransition(kind, durationFrames, curve, direction);
+        }
+    }
+
+    /// <summary>At least one frame of the scene alone: it is also the frame the next transition holds.</summary>
+    private void CheckTransitionFits(SceneState state)
+    {
+        if (scenes.Count == 1 || state.Transition.DurationFrames is not { } entering || state.DurationFrames is not { } duration || entering < duration)
+        {
+            return;
+        }
+
+        sink.Error(AnimationIssueCodes.TransitionTooLong, state.Path + "/transition/durationFrames",
+            $"A transição tem {entering} quadros e a cena, {duration}: a cena nunca apareceria sozinha.",
+            expected: new JsonObject { ["max"] = duration - 1 }, actual: JsonValue.Create(entering),
+            hint: "Encurte a transição ou alongue a cena.");
     }
 
     private void ReadTiming(JsonElement scene, SceneState state)

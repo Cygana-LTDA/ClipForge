@@ -44,6 +44,11 @@ function child(schema: ItemSchema | PropSchema, segment: string): ItemSchema | P
  * pattern order and then in list order (the C# twin walks in the same order).
  */
 export function framesBeyondScene(entry: CatalogEntry, props: Record<string, unknown>, durationFrames: number): SceneFrameHit[] {
+  return sceneFrameValues(entry, props).filter((hit) => hit.value >= durationFrames);
+}
+
+/** Every valid scene-frame value of the props, in the same order. */
+export function sceneFrameValues(entry: CatalogEntry, props: Record<string, unknown>): SceneFrameHit[] {
   const patterns = SCENE_FRAME_PROPS[`${entry.id}@${entry.version}`];
   if (!patterns) return [];
   const hits: SceneFrameHit[] = [];
@@ -54,7 +59,7 @@ export function framesBeyondScene(entry: CatalogEntry, props: Record<string, unk
       if (depth === segments.length) {
         if (schema.type !== 'integer' || typeof value !== 'number' || !Number.isInteger(value)) return;
         if (value < schema.min || value > schema.max) return;
-        if (value >= durationFrames) hits.push({ pointer, value });
+        hits.push({ pointer, value });
         return;
       }
       const segment = segments[depth];

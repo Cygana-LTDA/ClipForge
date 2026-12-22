@@ -289,29 +289,34 @@ sobre duas imagens. O mesmo desenho existe no `xfade` do FFmpeg, que roda em CPU
 
 | Opção | Trade-off |
 |---|---|
-| 1. Compor no renderer: capturar o quadro de A e o de B nos quadros de sobreposição e misturar por **função de pixel em JavaScript** (portar de 5 a 8 transições simples: fade, wipe, slide, push, zoom) | Exato em qualquer máquina (aritmética de CPU), sem WebGL, sem GPU. Custa duas capturas por quadro durante a transição (10 a 15 quadros) e um mixer em `render/lib/`. É a recomendada. |
+| 1. Compor no renderer: capturar o quadro de A e o de B nos quadros de sobreposição e misturar por **função de pixel em JavaScript** (portar de 5 a 8 transições simples: fade, wipe, slide, push, zoom) | Exato em qualquer máquina (aritmética de CPU), sem WebGL, sem GPU. Custa duas capturas por quadro durante a transição (10 a 15 quadros) e um mixer em `render/lib/`. Era a recomendada; veja a solução escolhida. |
 | 2. Passar as duas capturas pelo `xfade` do FFmpeg | Sem código de mistura, mas as transições do `xfade` são menos do que as do `gl-transitions` e o filtro roda depois da codificação por faixa; o corte em chunks do renderer (GOP fechado) atrapalha. |
 | 3. WebGL no navegador, com o shader do `gl-transitions` e as capturas como textura | Máximo repertório; o resultado varia por GPU (compiladores reordenam operações; `invariant` ajuda só em parte) e a suíte dourada em SwiftShader não compara com a RX. Só com GPU e com um critério de aceite próprio. |
+| 4. Montar as duas cenas no DOM e misturar com CSS (opacidade, recorte, transformação) | Uma implementação só para o Player e o render, sem captura dupla nem plano de quadros novo. A garantia por máquina é a mesma dos outros quadros. É a escolhida. |
 
-**Solução escolhida.** Opção 1, em duas partes:
+**Solução escolhida.** Opção 4 (mudança de 21/12/2026; o plano original era a opção 1).
 
-1. Contrato: `transition: { kind, durationFrames }` com `kind` em `cut`, `fade`, `wipe-*`,
-   `slide-*`, `push-*`, `zoom`. A cena B começa `durationFrames` antes do fim da A
-   (sobreposição), e a duração total do documento já considera isso.
-2. Renderer: o plano de quadros ganha o conceito de quadro com dois pais; o mixer recebe as duas
-   capturas e devolve o quadro. O `lint` vê o par (o quadro misturado, não os dois).
+- **Por que mudou.** A opção 1 pede duas implementações: o Player do Studio desenha DOM e não
+  tem como capturar quadros, então a prévia precisaria de outro mixer, e a prévia e o render
+  consomem o mesmo documento por invariante do projeto. No DOM, os dois usam o mesmo
+  `<Composition>`, e a repetição por máquina é a que os quadros já têm.
+- **Contrato.** `transition: { kind, durationFrames, curve, direction }`, aditivo na v2, com
+  `kind` em `cut`, `fade`, `wipe`, `slide`, `push` e `zoom`.
+- **Tempo.** A cena B não começa antes: a transição ocupa os primeiros quadros dela, e a A fica
+  parada no último. Sobrepor as cenas mudaria a duração total e a narração, e o índice de palavra
+  é a autoridade.
+- A especificação está em `docs/index.html#animacao-transicoes`.
 
 Uma transição em WebGL (opção 3) só vale como extra, atrás de um perfil de GPU e de um teste de
 paridade próprio: a mesma revisão na RX duas vezes tem de repetir o hash, e a comparação com o
 software é só por PSNR.
 
 - Arquivos: `animation/src/composition/types.ts`, `validate/document.ts`, `runtime/composition.tsx`,
-  `render/lib/plan.mjs`, `render/lib/render.mjs`, novo `render/lib/transitions.mjs`, o Player do
-  Studio, o Core em C# (duração, validação), `#animacao-documento`, `#animacao-render-input`.
-- Testes: igualdade do quadro do meio da transição em dois renders; `progress` 0 igual ao último
-  quadro de A e `progress` 1 igual ao primeiro de B; o lint de flash com `fade` rápido;
-  paridade Player × render.
-- Contrato: **muda** (documento e entrada do renderer; ver «Decisões»).
+  `runtime/transitions.ts`, `lint/transition.ts`, `render/lib/video-frames.mjs`, o Core em C#
+  (validação, overlay, quadros de vídeo), `#animacao-documento`, `#animacao-transicoes`.
+- Testes: igualdade do quadro do meio da transição em dois renders; quadro antes e depois dela
+  iguais aos do corte seco; soma exata do `fade`, também com alfa.
+- Contrato: **muda** (só o documento; ver «Decisões»).
 - Dependências: nenhuma de pacote; as fases A a I não dependem desta.
 - Esforço: 3 a 4 dias, a maior das fases. Só vale se uma peça pedir transição que `ClipWipe` e
   `ZoomPulse` (fase E) não resolvem.
@@ -406,9 +411,8 @@ extrusão por camadas bastar, não há dependência nem risco de determinismo.
    tamanho na hora do pedido: `katex` e as fontes KaTeX (fase C) e `lottie-web` (fase I).
 2. Contrato de `LottieLayer` (I): asset `kind: 'lottie'` aditivo na v2 do documento (recomendado,
    com o validador de C# atualizado na mesma entrega) ou uma v3.
-3. Contrato de transição (J): `transition` com `kind` e `durationFrames` aditivo na v2
-   (recomendado) ou uma v3; e se a fase J vale a pena agora, já que a fase E resolve cortes
-   dentro da cena sem mudar o contrato.
+3. Contrato de transição (J): decidido, aditivo na v2; a fase J entrou na rodada de
+   21/12/2026.
 4. Camada dentro de camada (D): se o documento passa a aceitar camada aninhada (contrato) ou se a
    moldura aponta para uma camada por id (sem mudar o contrato, recomendado).
 5. Qual elemento de A a G vira o primeiro: a ordem de uso depende das histórias que vêm a

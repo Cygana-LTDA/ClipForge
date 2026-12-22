@@ -6,6 +6,7 @@ Conteúdo:
 - [Documento mínimo](#documento-mínimo)
 - [Campos](#campos)
 - [Tempo: quadros ou palavras](#tempo-quadros-ou-palavras)
+- [Transição de entrada](#transição-de-entrada)
 - [Props](#props)
 - [Séries de dados](#séries-de-dados)
 - [Como ler o resultado](#como-ler-o-resultado)
@@ -82,7 +83,7 @@ string contam **code points** Unicode (um emoji vale 1).
 | `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com 1080 × 1920 em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
 | `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
 | `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`. |
-| `transition` | Opcional. Na v1 só `{ "kind": "cut" }`, que também é o padrão. |
+| `transition` | Opcional; sem ela, corte seco. Na v1 só `{ "kind": "cut" }`; na v2, veja [Transição de entrada](#transição-de-entrada). |
 
 ### Camada
 
@@ -134,6 +135,30 @@ entre cenas narradas.
 Para escolher os índices, leia as palavras da revisão de transcrição (índice,
 texto, início e fim) e converta com as fórmulas acima. A composição resolvida
 devolve `words[]` com `startFrame` e `endFrame` de cada palavra.
+
+## Transição de entrada
+
+Só na v2, e nunca na primeira cena:
+
+```json
+"transition": { "kind": "push", "durationFrames": 12, "curve": "ease-out", "direction": "up" }
+```
+
+| Campo | Regra |
+|---|---|
+| `kind` | `cut` (só ele, sem mais campos), `fade`, `wipe` (descobre a cena nova), `slide` (cobre a anterior), `push` (empurra as duas) ou `zoom` (dissolve com a anterior crescendo). |
+| `durationFrames` | 4 a 45, obrigatório e menor que a cena. De 8 a 14 lê bem. |
+| `curve` | `linear`, `ease-in`, `ease-out` ou `ease-in-out` (padrão). |
+| `direction` | Só em `wipe`, `slide` e `push`: para onde o movimento vai, `left` (padrão), `right`, `up` ou `down`. |
+
+A transição usa os primeiros quadros da cena que entra, que já está correndo; a
+anterior fica parada no último quadro, sem legenda. Tempos, palavras e áudio são
+os do corte seco. Por isso, deixe o texto que importa e o evento marcado por
+palavra para depois dela: o lint avisa quando não ficam
+([`lint.md`](lint.md)). A última cena não tem saída.
+
+O corte seco é a regra. Use transição quando ela conta algo (mudou o lugar, o
+tempo ou o assunto), e não em toda troca.
 
 ## Props
 
@@ -234,7 +259,7 @@ passa a ser verificável:
 | `schema.string_length` | String fora do tamanho (em code points). Veja `expected`. |
 | `schema.range` | Número fora do intervalo (`durationFrames`, `z`, quadros, índices). |
 | `schema.format` | UUID, slug, URL, data ou SHA-256 mal formado, ou nome de cena só com espaços. |
-| `schema.enum` | Valor fora do conjunto (`kind`, `curve`, `transition.kind`). |
+| `schema.enum` | Valor fora do conjunto (`kind`, `curve`, `transition.kind`, `transition.curve`, `transition.direction`). |
 | `schema.array_length` | Lista fora dos limites: cenas (1–120), camadas (1–32), séries (até 32), pontos (2–2000), par `[x, y]`. |
 | `schema.duplicate` | ID de cena, camada ou série, ou nome de cena, repetido. O `path` é a segunda ocorrência. |
 | `number.not_finite` | Número que não cabe num double finito, como `1e400`. |
@@ -325,6 +350,8 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `audio.narration.transcript_incompatible` | Transcrição sem palavras com tempo. |
 | `audio.narration.words_after_end` | Alguma palavra termina depois do fim; `expected` é o total mínimo de quadros. |
 | `audio.narration.trailing_cut` (aviso) | Só o silêncio final do áudio passa do fim e será cortado. |
+| `transition.first_scene` | A primeira cena não tem de onde vir: tire `transition` dela. |
+| `transition.too_long` | A transição dura a cena inteira ou mais. Encurte-a ou alongue a cena: ela precisa de pelo menos um quadro sozinha. |
 | `text.reading_speed` (aviso) | Mais de 10 palavras por segundo de texto **novo** nos `text` e `richText` (com defaults, separados por espaço) de uma cena de template (`…/props`) ou de uma camada (`…/layers/j/props`). Um valor idêntico a um da cena anterior (suas props ou qualquer camada dela) não conta de novo, e um valor repetido nas mesmas props conta uma vez; compara o valor inteiro, sem distinguir nada (maiúsculas e espaços importam), e só a cena imediatamente anterior desconta. |
 
 As checagens da narração param na primeira falha, nesta ordem: `not_found`,

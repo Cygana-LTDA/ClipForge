@@ -1,0 +1,13 @@
+{
+  "document": "v2-transition-first-scene.json",
+  "context": "../../context/default.context.json",
+  "note": "A primeira cena não tem cena anterior: só cut (ou nada).",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "transition.first_scene",
+      "path": "/scenes/0/transition/kind"
+    }
+  ]
+}

@@ -1,0 +1,327 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "f5c00001-0000-4000-8000-000000000001",
+      "name": "Vídeo com legenda",
+      "kind": "template",
+      "template": {
+        "id": "keyword-pill.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 9
+      },
+      "props": {
+        "hook": {
+          "text": "E se o [[oceano]] tivesse som?"
+        },
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000004",
+          "dim": 55
+        },
+        "caption": {
+          "keywords": [
+            2
+          ]
+        }
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000002",
+      "name": "Fade: foto, mesma cena-tipo",
+      "kind": "template",
+      "template": {
+        "id": "keyword-pill.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 10,
+        "wordEnd": 16
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 10
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000003",
+          "dim": 30
+        },
+        "caption": {
+          "keywords": [
+            14
+          ]
+        }
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000003",
+      "name": "Push para cima",
+      "kind": "template",
+      "template": {
+        "id": "keyword-pill.scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 17,
+        "wordEnd": 18
+      },
+      "transition": {
+        "kind": "push",
+        "durationFrames": 10,
+        "direction": "up"
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000001",
+          "dim": 30
+        },
+        "caption": {
+          "keywords": [
+            18
+          ]
+        }
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000004",
+      "name": "Wipe: Lottie",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "transition": {
+        "kind": "wipe",
+        "durationFrames": 12,
+        "curve": "ease-out"
+      },
+      "layers": [
+        {
+          "id": "f5c00001-0000-4000-8000-000000000100",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f5c00001-0000-4000-8000-000000000101",
+          "element": {
+            "id": "media.lottie",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000005",
+            "x": 240,
+            "y": 560,
+            "width": 600,
+            "height": 600
+          }
+        }
+      ]
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000005",
+      "name": "Slide: mapa",
+      "kind": "template",
+      "template": {
+        "id": "maps.compare",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "transition": {
+        "kind": "slide",
+        "durationFrames": 14
+      },
+      "props": {
+        "comparisons": [
+          {
+            "a": "BR",
+            "b": "PT",
+            "aData": "area-br",
+            "bData": "area-pt",
+            "subtitle": "Brasil vs. Portugal",
+            "seed": "br-pt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000006",
+      "name": "Fade: o mesmo modelo de mapa dos dois lados",
+      "kind": "template",
+      "template": {
+        "id": "maps.compare",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 14,
+        "curve": "linear"
+      },
+      "props": {
+        "comparisons": [
+          {
+            "a": "BR",
+            "b": "DE",
+            "aData": "area-br",
+            "bData": "area-de",
+            "icon": "shape",
+            "subtitle": "Brasil vs. Alemanha",
+            "seed": "br-de"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f5c00001-0000-4000-8000-000000000007",
+      "name": "Zoom: fecho",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 45
+      },
+      "transition": {
+        "kind": "zoom",
+        "durationFrames": 14
+      },
+      "props": {
+        "title": "Fim da demonstração"
+      }
+    }
+  ],
+  "data": [
+    {
+      "id": "area-br",
+      "label": "Brasil — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          8515770
+        ],
+        [
+          2020,
+          8515770
+        ],
+        [
+          2021,
+          8515770
+        ],
+        [
+          2022,
+          8510420
+        ],
+        [
+          2023,
+          8510420
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    },
+    {
+      "id": "area-pt",
+      "label": "Portugal — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          92230
+        ],
+        [
+          2020,
+          92230
+        ],
+        [
+          2021,
+          92230
+        ],
+        [
+          2022,
+          92230
+        ],
+        [
+          2023,
+          92230
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    },
+    {
+      "id": "area-de",
+      "label": "Alemanha — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          357580
+        ],
+        [
+          2020,
+          357590
+        ],
+        [
+          2021,
+          357590
+        ],
+        [
+          2022,
+          357600
+        ],
+        [
+          2023,
+          357680
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    }
+  ]
+}

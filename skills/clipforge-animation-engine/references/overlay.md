@@ -66,7 +66,7 @@ overlay com o FFmpeg. Especificação normativa:
 | `overlay.range_invalid` | `""` | Trecho vazio, negativo ou além de `durationFrames`. |
 | `overlay.fps_mismatch` | `/fps` | A revisão precisa de `fps: 30`. |
 | `overlay.audio_not_allowed` | `/audio` | Tire narração, música e Sonify da revisão do overlay. |
-| `overlay.alpha_unsupported` | `/scenes/i/template` ou `/scenes/i/layers/j/element` | Troque a entrada por uma com `alpha: true`, ou tire do trecho a camada que desenha fundo (camadas fora do trecho não contam). |
+| `overlay.alpha_unsupported` | `/scenes/i/template` ou `/scenes/i/layers/j/element` | Troque a entrada por uma com `alpha: true`, ou tire do trecho a camada que desenha fundo (camadas fora do trecho não contam; se ele começa dentro de uma transição, conta o último quadro da cena anterior). |
 | `sequence.graphics.overlay_missing` | operação | Renderize o overlay de exatamente esse trecho (ou o MOV mudou depois de fixado). |
 | `sequence.graphics.position_invalid` | operação | O item precisa caber inteiro na sequência, também depois das outras operações do lote. |
 | `sequence.graphics.overlap` | operação | Dois gráficos não podem se sobrepor; até 20 por sequência (`sequence.graphics.limit`). |

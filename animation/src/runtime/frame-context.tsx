@@ -23,6 +23,7 @@ export interface FrameInfo {
 
 const FrameContext = createContext<FrameInfo | null>(null);
 const SceneContext = createContext<ResolvedScene | null>(null);
+const HeldContext = createContext(false);
 
 export interface FrameProviderProps {
   frame: number;
@@ -56,6 +57,16 @@ export function useScene(): ResolvedScene {
   const scene = useContext(SceneContext);
   if (!scene) throw new Error('useScene() fora de uma cena');
   return scene;
+}
+
+/** `held`: the outgoing scene of a transition, stopped on its last frame. */
+export function HeldProvider({ held, children }: { held: boolean; children?: ReactNode }) {
+  return <HeldContext.Provider value={held}>{children}</HeldContext.Provider>;
+}
+
+/** True in the outgoing scene of a transition. What follows the narration (a caption) must not be drawn there. */
+export function useSceneHeld(): boolean {
+  return useContext(HeldContext);
 }
 
 export interface SequenceProps {

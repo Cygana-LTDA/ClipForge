@@ -159,10 +159,23 @@ public sealed record AnimationCompositionScene(
     public const string LayersKind = "layers";
 }
 
-/// <summary>The scene entry transition; v1 only has <c>cut</c>, which is also the default.</summary>
-public sealed record AnimationTransition(string Kind)
+/// <summary>
+/// Entrance of a scene, over its own first <see cref="DurationFrames"/>, while the previous scene stays on its last
+/// frame: no scene start, word or audio moves because of it. <c>cut</c> is the default and the only one of v1; it has
+/// the other fields null. <see cref="Direction"/> only exists on the kinds of <see cref="DirectedKinds"/>.
+/// Twin of <c>Transition</c> in animation/src/composition/types.ts.
+/// </summary>
+public sealed record AnimationTransition(string Kind, int? DurationFrames = null, string? Curve = null, string? Direction = null)
 {
     public const string Cut = "cut";
+    public const int MinFrames = 4;
+    public const int MaxFrames = 45;
+    public const string DefaultCurve = "ease-in-out";
+    public const string DefaultDirection = "left";
+    public static readonly IReadOnlyList<string> Kinds = [Cut, "fade", "wipe", "slide", "push", "zoom"];
+    public static readonly IReadOnlyList<string> DirectedKinds = ["wipe", "slide", "push"];
+    public static readonly IReadOnlyList<string> Curves = ["linear", "ease-in", "ease-out", "ease-in-out"];
+    public static readonly IReadOnlyList<string> Directions = ["left", "right", "up", "down"];
 }
 
 /// <summary>A layer with frames relative to the scene start (end exclusive) and props with defaults.</summary>

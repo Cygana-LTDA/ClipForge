@@ -51,10 +51,13 @@ public static class AnimationOverlay
         }
 
         if (issues.Any(issue => issue.Code == RangeInvalid)) return issues;
+        // A range that starts inside a transition also draws the last frame of the scene before it.
+        var drawn = AnimationVideoFrames.WithHeldFrames(composition, [(startFrame, endFrame)]);
+        bool IsDrawn(int start, int end) => drawn.Any(window => start < window.End && end > window.Start);
         for (var index = 0; index < composition.Scenes.Count; index++)
         {
             var scene = composition.Scenes[index];
-            if (scene.EndFrame <= startFrame || scene.StartFrame >= endFrame) continue;
+            if (!IsDrawn(scene.StartFrame, scene.EndFrame)) continue;
             if (scene.Template is { } template)
             {
                 if (!SupportsAlpha(manifest.Templates, template))
@@ -67,7 +70,7 @@ public static class AnimationOverlay
             {
                 var layer = layers[layerIndex];
                 // Only layers drawn inside the range matter: a solid background before the overlay starts is harmless.
-                if (scene.StartFrame + layer.EndFrame <= startFrame || scene.StartFrame + layer.StartFrame >= endFrame) continue;
+                if (!IsDrawn(scene.StartFrame + layer.StartFrame, scene.StartFrame + layer.EndFrame)) continue;
                 if (!SupportsAlpha(manifest.Elements, layer.Element))
                     issues.Add(AlphaError($"/scenes/{index}/layers/{layerIndex}/element", "elemento", layer.Element));
             }

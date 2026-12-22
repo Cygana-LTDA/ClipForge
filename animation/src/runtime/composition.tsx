@@ -4,6 +4,8 @@
  * Rules (docs/index.html#animacao-runtime):
  * - only the active scene (startFrame <= frame < endFrame) is mounted, keyed by
  *   scene id so a scene change remounts from scratch (hard cut, no leaked DOM);
+ *   while it enters with a transition, the previous scene is mounted with it, on
+ *   its last frame (transitions.ts);
  * - a template receives frame - scene.startFrame;
  * - a layer receives the frame relative to its own start and is drawn only in
  *   layer.startFrame <= sceneFrame < layer.endFrame, in ascending z (ties keep
@@ -20,9 +22,10 @@ import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene, ResolvedScene, ResolvedTemplateScene } from '../composition/types.ts';
 import { DataSeriesProvider } from './data.tsx';
 import { EnvironmentProvider, SurfaceProvider, type RenderEnvironment } from './environment.tsx';
-import { FrameProvider, SceneProvider } from './frame-context.tsx';
+import { FrameProvider, HeldProvider, SceneProvider } from './frame-context.tsx';
 import type { SurfaceName } from '../brand/types.ts';
 import { HostingProvider, type HostsLayers } from './hosted-layers.tsx';
+import { isAnimated, supportsTransition, transitionSides } from './transitions.ts';
 import { NarrationWordsProvider } from './words.tsx';
 
 /** A template or element component: receives its resolved props (defaults applied). */
@@ -145,10 +148,10 @@ function LayerView({ layer, ...shared }: LayerViewProps) {
   const layerFrame = sceneFrame - layer.startFrame;
   let body: ReactNode = <Component props={layer.props} />;
   if (Component.hosts) {
-    const draw = (id: string) => {
+    const draw = (id: string, on?: SurfaceName) => {
       const inner = scene.layers.find((candidate) => candidate.id.toLowerCase() === id.toLowerCase());
       if (!inner) throw new Error(`runtime.render_failed: a camada ${layer.id} aponta para ${id}, que não está na cena`);
-      return inner.startFrame <= sceneFrame && sceneFrame < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} /> : null;
+      return inner.startFrame <= sceneFrame && sceneFrame < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} surface={on ?? surface} /> : null;
     };
     body = <HostingProvider draw={draw}>{body}</HostingProvider>;
   }
@@ -161,31 +164,59 @@ function LayerView({ layer, ...shared }: LayerViewProps) {
   );
 }
 
+interface SceneViewProps {
+  scene: ResolvedScene;
+  frame: number;
+  fps: number;
+  components: ComponentRegistry;
+}
+
+function SceneView({ scene, frame, fps, components }: SceneViewProps) {
+  return (
+    <SceneProvider scene={scene}>
+      {scene.kind === 'template' ? (
+        <TemplateScene scene={scene} frame={frame} fps={fps} components={components} />
+      ) : (
+        <LayersScene scene={scene} frame={frame} fps={fps} components={components} />
+      )}
+    </SceneProvider>
+  );
+}
+
 /**
- * Scene transitions. v1 only has `cut`: the outgoing scene is unmounted on the
- * first frame of the next one. New kinds (F2+) plug in here and must stay pure
- * functions of the frame.
+ * Scenes of a composition that has some transition. Every scene gets the same wrapper, keyed by its id, inside and
+ * outside the transitions: the outgoing scene stays mounted when the next one comes in (its images are not decoded
+ * again) and the incoming one stays when the transition ends. A composition with cuts only never comes through here,
+ * so its DOM is the one it had before transitions existed.
  */
-const transitions: Record<string, (incoming: ReactNode) => ReactNode> = {
-  cut: (incoming) => incoming,
-};
+function CrossingScenes({ composition, scene, frame, components }: { composition: ResolvedComposition; scene: ResolvedScene; frame: number; components: ComponentRegistry }) {
+  const { fps, width, height } = composition;
+  const sides = transitionSides(scene.transition, frame - scene.startFrame, width, height);
+  const previous = sides ? composition.scenes[composition.scenes.indexOf(scene) - 1] : undefined;
+  if (sides && !previous) throw new Error('runtime.composition_unsupported: a primeira cena não tem de onde vir');
+  const side = (which: ResolvedScene, at: number, held: boolean, style: CSSProperties | undefined) => (
+    <div key={which.id} style={{ ...FILL, ...style }}>
+      <HeldProvider held={held}>
+        <SceneView scene={which} frame={at} fps={fps} components={components} />
+      </HeldProvider>
+    </div>
+  );
+  return (
+    <div data-cf-transition={sides ? scene.transition.kind : undefined} style={{ ...FILL, ...sides?.stage }}>
+      {previous && side(previous, previous.endFrame - 1, true, sides?.outgoing)}
+      {side(scene, frame, false, sides?.incoming)}
+    </div>
+  );
+}
 
 export function Composition({ composition, frame, environment, components }: CompositionProps) {
   const scene = findActiveScene(composition, frame);
   let content: ReactNode = null;
   if (scene) {
-    const body =
-      scene.kind === 'template' ? (
-        <TemplateScene scene={scene} frame={frame} fps={composition.fps} components={components} />
-      ) : (
-        <LayersScene scene={scene} frame={frame} fps={composition.fps} components={components} />
-      );
-    const transition = transitions[scene.transition.kind];
-    if (!transition) throw new Error(`runtime.composition_unsupported: transição ${scene.transition.kind}`);
-    content = (
-      <SceneProvider key={scene.id} scene={scene}>
-        {transition(body)}
-      </SceneProvider>
+    content = composition.scenes.some((item) => isAnimated(item.transition)) ? (
+      <CrossingScenes composition={composition} scene={scene} frame={frame} components={components} />
+    ) : (
+      <SceneView key={scene.id} scene={scene} frame={frame} fps={composition.fps} components={components} />
     );
   }
   return (
@@ -220,7 +251,7 @@ export function assertSupported(composition: ResolvedComposition, components: Co
         }
       }
     }
-    if (!transitions[scene.transition.kind]) {
+    if (!supportsTransition(scene.transition.kind)) {
       throw new Error(`runtime.composition_unsupported: transição ${scene.transition.kind}`);
     }
   }

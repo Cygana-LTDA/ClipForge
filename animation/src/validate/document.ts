@@ -20,6 +20,7 @@ import {
   DOCUMENT_HEIGHT,
   DOCUMENT_VERSION,
   DOCUMENT_VERSIONS,
+  DIRECTED_TRANSITIONS,
   DOCUMENT_WIDTH,
   MUSIC_DEFAULTS,
   MUSIC_MAX_START_SECONDS,
@@ -29,6 +30,11 @@ import {
   SONIFY_MODES,
   SONIFY_SCALES,
   SONIFY_WAVEFORMS,
+  TRANSITION_CURVES,
+  TRANSITION_DEFAULTS,
+  TRANSITION_DIRECTIONS,
+  TRANSITION_FRAMES,
+  TRANSITION_KINDS,
   microsecondsToFrameCeil,
   microsecondsToFrameFloor,
   secondsToMicroseconds,
@@ -44,6 +50,7 @@ import {
   type ResolvedScene,
   type ResolvedWord,
   type SceneTiming,
+  type Transition,
 } from '../composition/types.ts';
 import { decodeUtf8, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from './json.ts';
 import {
@@ -168,7 +175,10 @@ interface SceneOutcome {
   id?: string;
   name?: string;
   timing?: SceneTiming;
+  transition: Transition;
 }
+
+const CUT: Transition = { kind: 'cut' };
 
 const ROOT_KEYS = ['contract', 'version', 'width', 'height', 'fps', 'brand', 'audio', 'data', 'scenes'] as const;
 const SCENE_KEYS = ['id', 'name', 'kind', 'template', 'timing', 'props', 'layers', 'transition'] as const;
@@ -633,7 +643,7 @@ class DocumentValidator {
       const path = `/scenes/${i}`;
       const scene = this.read.object(item, path);
       if (!scene) {
-        outcomes.push({ duration: null });
+        outcomes.push({ duration: null, transition: CUT });
         cursor = null;
         return;
       }
@@ -665,11 +675,19 @@ class DocumentValidator {
         if (scene.map.has('props')) this.kindMismatch(`${path}/props`, 'props', kind);
         this.read.required(scene, 'layers', path);
       }
-      this.checkTransition(scene, path);
+      const transition = this.checkTransition(scene, path, i);
 
       const timing = this.resolveTiming(scene, path, cursor, previousWordEnd);
       if (timing.wordEnd !== undefined) previousWordEnd = timing.wordEnd;
       const duration = timing.duration;
+      if (i > 0 && transition.kind !== 'cut' && duration !== null && transition.durationFrames >= duration) {
+        // One frame of the scene alone is the least: it is also the frame the next transition holds.
+        this.issues.error('transition.too_long', `${path}/transition/durationFrames`, `A transição tem ${transition.durationFrames} quadros e a cena, ${duration}: a cena nunca apareceria sozinha.`, {
+          expected: { max: duration - 1 },
+          actual: transition.durationFrames,
+          hint: 'Encurte a transição ou alongue a cena.',
+        });
+      }
 
       let body: SceneBody | undefined;
       if (kind === 'template' && scene.map.has('template')) {
@@ -677,7 +695,7 @@ class DocumentValidator {
       } else if (kind === 'layers' && scene.map.has('layers')) {
         body = this.checkLayersScene(scene, path, duration, layerIds);
       }
-      outcomes.push({ duration, body, id, name, timing: timing.written });
+      outcomes.push({ duration, body, id, name, timing: timing.written, transition });
       cursor = cursor !== null && duration !== null ? cursor + duration : null;
     });
     return outcomes;
@@ -689,11 +707,33 @@ class DocumentValidator {
     });
   }
 
-  private checkTransition(scene: JsonObjectNode, path: string): void {
-    const transition = this.read.object(scene.map.get('transition'), `${path}/transition`);
-    if (!transition) return;
-    this.read.closed(transition, `${path}/transition`, ['kind']);
-    this.read.enumeration(transition, 'kind', `${path}/transition`, ['cut'] as const, true);
+  /** The resolved transition; `cut` when absent or when it has an error (the document is refused anyway). */
+  private checkTransition(scene: JsonObjectNode, scenePath: string, index: number): Transition {
+    const path = `${scenePath}/transition`;
+    const node = this.read.object(scene.map.get('transition'), path);
+    if (!node) return CUT;
+    if (this.version < 2) {
+      this.read.closed(node, path, ['kind']);
+      this.read.enumeration(node, 'kind', path, ['cut'] as const, true);
+      return CUT;
+    }
+    const kind = this.read.enumeration(node, 'kind', path, TRANSITION_KINDS, true);
+    const directed = kind === undefined || DIRECTED_TRANSITIONS.includes(kind);
+    // Without a kind nobody knows which fields belong: only what no kind has is reported.
+    this.read.closed(node, path, kind === 'cut' ? ['kind'] : ['kind', 'durationFrames', 'curve', ...(directed ? ['direction'] : [])]);
+    if (kind === undefined || kind === 'cut') return CUT;
+    if (index === 0) {
+      this.issues.error('transition.first_scene', `${path}/kind`, 'A primeira cena não tem cena anterior de onde vir.', {
+        expected: 'cut',
+        actual: kind,
+        hint: 'Tire transition da primeira cena; a entrada dela se anima com os próprios elementos.',
+      });
+    }
+    const durationFrames = this.read.integer(node, 'durationFrames', path, { required: true, ...TRANSITION_FRAMES });
+    const curve = this.read.enumeration(node, 'curve', path, TRANSITION_CURVES) ?? TRANSITION_DEFAULTS.curve;
+    const direction = directed ? (this.read.enumeration(node, 'direction', path, TRANSITION_DIRECTIONS) ?? TRANSITION_DEFAULTS.direction) : undefined;
+    if (durationFrames === undefined) return CUT;
+    return { kind, durationFrames, curve, ...(direction ? { direction } : {}) };
   }
 
   /**
@@ -1174,8 +1214,7 @@ class DocumentValidator {
         endFrame: cursor,
         durationFrames: duration,
         timing: outcome.timing as SceneTiming,
-        // v1 only has cut, which is also the default when transition is absent.
-        transition: { kind: 'cut' as const },
+        transition: outcome.transition,
       };
       return base.kind === 'template'
         ? { ...head, kind: 'template' as const, template: base.template, props: base.props }

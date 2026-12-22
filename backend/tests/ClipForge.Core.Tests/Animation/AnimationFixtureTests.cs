@@ -176,6 +176,16 @@ public sealed class AnimationFixtureTests
             Assert.Equal(expected.GetProperty("id").GetString(), actual.GetProperty("id").GetString());
             Assert.Equal(expected.GetProperty("startFrame").GetInt32(), actual.GetProperty("startFrame").GetInt32());
             Assert.Equal(expected.GetProperty("endFrame").GetInt32(), actual.GetProperty("endFrame").GetInt32());
+            if (expected.TryGetProperty("transition", out var transition))
+            {
+                Assert.True(AnimationFixtures.JsonEquals(actual.GetProperty("transition"), transition, ordered: true, out var difference), difference);
+            }
+            else
+            {
+                // Byte for byte what it was before transitions existed: a saved document keeps resolving to the same composition.
+                Assert.Equal("""{"kind":"cut"}""", actual.GetProperty("transition").GetRawText());
+            }
+
             if (expected.TryGetProperty("props", out var props))
             {
                 Assert.True(AnimationFixtures.JsonEquals(actual.GetProperty("props"), props, ordered: false, out var difference), difference);

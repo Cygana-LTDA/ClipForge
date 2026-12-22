@@ -54,7 +54,8 @@ e atualize as fixtures e os dois validadores juntos.
    JSON; a ordem das chaves não importa. O documento armazenado continua como
    foi escrito: os defaults só aparecem na composição. Nas fixtures v2,
    `resolved` traz também `version`, `music` e `sonify` da composição; uma
-   composição v1 não pode ter essas chaves.
+   composição v1 não pode ter essas chaves. `scenes[].transition` aparece nas
+   fixtures de transição; sem ela, a cena resolvida tem `{"kind":"cut"}`.
 
 As fixtures de manifesto (`manifest/invalid/*.expected.json`) seguem as mesmas
 regras, com `manifest` no lugar de `document` e sem contexto. O manifesto de

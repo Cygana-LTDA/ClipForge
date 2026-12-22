@@ -138,7 +138,15 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["minDataPoints"] = AnimationDocumentValidator.MinDataPoints,
                 ["maxDataPoints"] = AnimationDocumentValidator.MaxDataPoints,
                 ["maxReadingWordsPerSecond"] = AnimationDocumentValidator.MaxReadingWordsPerSecond,
-                ["sceneTransitions"] = new JsonArray(AnimationTransition.Cut),
+                ["sceneTransitions"] = Names(AnimationTransition.Kinds),
+                ["sceneTransition"] = new JsonObject
+                {
+                    ["minFrames"] = AnimationTransition.MinFrames,
+                    ["maxFrames"] = AnimationTransition.MaxFrames,
+                    ["curves"] = Names(AnimationTransition.Curves),
+                    ["directions"] = Names(AnimationTransition.Directions),
+                    ["directedKinds"] = Names(AnimationTransition.DirectedKinds),
+                },
                 ["lintCodes"] = new JsonArray(AnimationLint.Codes.Select(code => (JsonNode?)code).ToArray()),
             },
             ["brand"] = new JsonObject
@@ -264,6 +272,8 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
     }
 
     /// <summary>Stored documents keep the bytes as received, so a leading UTF-8 BOM may be there.</summary>
+    private static JsonArray Names(IEnumerable<string> values) => new(values.Select(value => (JsonNode?)value).ToArray());
+
     private static JsonNode ParseJson(byte[] bytes)
     {
         ReadOnlySpan<byte> span = bytes;

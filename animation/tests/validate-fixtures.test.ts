@@ -51,6 +51,7 @@ describe('document fixtures', () => {
           assert.equal(scene.startFrame, expected.startFrame);
           assert.equal(scene.endFrame, expected.endFrame);
           assert.equal(scene.durationFrames, expected.endFrame - expected.startFrame);
+          assert.deepEqual(scene.transition, expected.transition ?? { kind: 'cut' });
           if (expected.props !== undefined) {
             assert.equal(scene.kind, 'template');
             if (scene.kind === 'template') assert.deepEqual(scene.props, expected.props);

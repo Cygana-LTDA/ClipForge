@@ -54,7 +54,8 @@ public sealed class AnimationVideoFramesException(string code, string message, s
 /// that already knows N, a range at or past N without any range crossing N is the same error (the renderer, which
 /// starts empty, would find nothing there).</para>
 /// <para>Windows (<see cref="ProfileWindows"/>): a profile that draws part of the composition (overlay, frame) counts only
-/// the usages visible in its frames plus frame 0, which the runtime mounts and settles in <c>ready</c> before any seek.</para>
+/// the usages visible in its frames plus frame 0, which the runtime mounts and settles in <c>ready</c> before any seek, and
+/// the last frame of a scene held by the transition of the next one (<see cref="WithHeldFrames"/>).</para>
 /// <para>Pure: the extraction is a callback (FFmpeg in the API, a simulation in the tests); nothing here touches the
 /// disk or a process.</para>
 /// </remarks>
@@ -95,6 +96,16 @@ public static class AnimationVideoFrames
         return windows is null ? null : Merge(windows.Prepend((MountFrame, MountFrame + 1)));
     }
 
+    /// <summary>
+    /// <paramref name="windows"/> plus the frames they draw without containing them: while a scene enters with a
+    /// transition, the previous one is on screen, stopped on its last frame. Sorted and merged.
+    /// </summary>
+    public static IReadOnlyList<(int Start, int End)> WithHeldFrames(AnimationComposition composition, IReadOnlyList<(int Start, int End)> windows) =>
+        Merge(windows.Concat(composition.Scenes
+            .Where(scene => scene.Transition.DurationFrames is { } entering &&
+                windows.Any(window => window.Start < scene.StartFrame + entering && window.End > scene.StartFrame))
+            .Select(scene => (scene.StartFrame - 1, scene.StartFrame))));
+
     /// <summary>round(startSeconds · 30), half away from zero (= JavaScript Math.round for values ≥ 0).</summary>
     public static int StartIndex(double startSeconds) =>
         (int)Math.Round(startSeconds * Fps, MidpointRounding.AwayFromZero);
@@ -102,12 +113,13 @@ public static class AnimationVideoFrames
     /// <summary>
     /// The video usages of a resolved composition. <paramref name="kinds"/> maps asset ids (any case) to their kind;
     /// <paramref name="windows"/>, when given, are absolute frame ranges [start, end) and only the visible part of each
-    /// usage counts (<see cref="ProfileWindows"/>). Asset ids come back lowercase, in document order.
+    /// usage counts (<see cref="ProfileWindows"/>), with <see cref="WithHeldFrames"/> added. Asset ids come back lowercase, in document order.
     /// </summary>
     public static IReadOnlyList<AnimationVideoUsage> Usages(AnimationComposition composition, IReadOnlyDictionary<string, string> kinds,
         IReadOnlyList<(int Start, int End)>? windows = null)
     {
         var lowerKinds = kinds.ToDictionary(pair => pair.Key.ToLowerInvariant(), pair => pair.Value);
+        if (windows is not null) windows = WithHeldFrames(composition, windows);
         var usages = new List<AnimationVideoUsage>();
         void Push(string assetId, JsonObject props, int firstFrame, int length)
         {

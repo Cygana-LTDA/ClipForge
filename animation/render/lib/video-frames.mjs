@@ -25,7 +25,8 @@
 //     cache that already knows N, a range at or past N without any range crossing N is the same error.
 //   - At most MAX_EXTRACTED_FRAMES frames are planned per render: 2 × the 5 400-frame document limit.
 //   - Windows (profileWindows): a profile that draws part of the composition (overlay, frame) counts only the usages
-//     visible in its frames plus frame 0, which the runtime mounts and settles in `ready` before any seek.
+//     visible in its frames plus frame 0, which the runtime mounts and settles in `ready` before any seek, and the
+//     last frame of a scene held by the transition of the next one (withHeldFrames).
 //
 // Everything is written inside `dir` (the caller passes workDir/.renderer/video-frames, which the API deletes with
 // workDir and Cleanup deletes on failure). FFmpeg output is untrusted: only the exit code, a bounded stderr tail
@@ -83,12 +84,24 @@ function usageOf(props, assetId) {
 }
 
 /**
+ * `windows` plus the frames they draw without containing them: while a scene enters with a transition, the previous
+ * one is on screen, stopped on its last frame. Twin of AnimationVideoFrames.WithHeldFrames.
+ */
+function withHeldFrames(composition, windows) {
+  const held = composition.scenes
+    .filter(({ startFrame, transition }) => windows.some(([from, to]) => from < startFrame + (transition?.durationFrames ?? 0) && to > startFrame))
+    .map(({ startFrame }) => [startFrame - 1, startFrame]);
+  return mergeIntervals([...windows, ...held]);
+}
+
+/**
  * The video usages of a resolved composition (see the header). `kinds` maps lowercase asset ids to their kind
  * (Map or plain object). `windows`, when given, is a list of absolute composition frame ranges [start, end): only
  * the part of each usage visible in them counts (the overlay range, the frames of a frame request).
  * Returns `{ assetId, start, length, loop }` with lowercase ids, in document order.
  */
 export function videoUsages(composition, kinds, windows = null) {
+  if (windows) windows = withHeldFrames(composition, windows);
   const usages = [];
   const push = (base, firstFrame, length) => {
     if (length <= 0) return;

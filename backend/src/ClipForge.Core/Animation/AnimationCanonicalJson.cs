@@ -260,7 +260,23 @@ public static class AnimationCanonicalJson
         }
 
         w.EndObject();
-        w.Name("transition").BeginObject().Name("kind").String(scene.Transition.Kind).EndObject();
+        w.Name("transition").BeginObject().Name("kind").String(scene.Transition.Kind);
+        if (scene.Transition.DurationFrames is { } entering)
+        {
+            w.Name("durationFrames").Int(entering);
+        }
+
+        if (scene.Transition.Curve is { } curve)
+        {
+            w.Name("curve").String(curve);
+        }
+
+        if (scene.Transition.Direction is { } direction)
+        {
+            w.Name("direction").String(direction);
+        }
+
+        w.EndObject();
 
         if (scene.Template is { } template)
         {

@@ -130,7 +130,8 @@ window.__clipforge = { contractVersion: 1, durationFrames, ready, seek(frame) };
   decodificação das `<img>` novas → leitura de layout. Só promises: rAF e timers
   não disparam com `beginFrame`.
 - Só a cena ativa fica montada (chave = id da cena, então a troca de cena
-  remonta tudo: corte seco). O template recebe `frame − scene.startFrame`; a
+  remonta tudo: corte seco). Enquanto uma cena entra com transição, a anterior
+  fica montada com ela, no último quadro (`src/runtime/transitions.ts`). O template recebe `frame − scene.startFrame`; a
   camada recebe o quadro relativo ao próprio início e só aparece em
   `startFrame ≤ quadro da cena < endFrame`, em ordem crescente de `z` (empate
   segue o array).

@@ -100,6 +100,9 @@ export const LintCodes = {
   hookEmptyFirstFrame: 'lint.hook.empty_first_frame',
   // Static check of the renderer (lint/lottie-text.ts): text the DOM measurement cannot see (warning).
   lottieTextUnmeasured: 'lint.lottie.text_unmeasured',
+  // What the entrance of a scene hides (lint/transition.ts), computed from the composition (warnings).
+  transitionEventCovered: 'lint.transition.event_covered',
+  transitionReadingTime: 'lint.transition.reading_time',
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',

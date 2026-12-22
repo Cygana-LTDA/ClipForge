@@ -3,6 +3,7 @@
 // renderer bundle).
 export * from './contract.ts';
 export { FrameProvider, SceneProvider, Sequence, useFrame, useFrameInfo, useScene } from './frame-context.tsx';
+export { transitionSides } from './transitions.ts';
 export type { FrameInfo, FrameProviderProps, SequenceProps } from './frame-context.tsx';
 export { EnvironmentProvider, useAssetUrl, useBrand, useBrandMotion, useColor, useEnvironment, useFontFamily, useSurface } from './environment.tsx';
 export type { RenderEnvironment } from './environment.tsx';

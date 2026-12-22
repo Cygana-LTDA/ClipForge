@@ -1,5 +1,5 @@
 import { useBrand, useColor, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
-import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { useFrameInfo, useSceneHeld } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
@@ -18,6 +18,7 @@ import type { CaptionPropsV2, CaptionTone } from './manifest.ts';
 export function BrandCaption({ props, words: maxWords, tone }: { props: CaptionPropsV2; words: number; tone?: CaptionTone }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   // As in ContainerCaption: nothing in the outgoing scene of a transition.
+  const held = useSceneHeld();
   const words = useNarrationWords();
   const { look } = useBrand();
   const face = useTitleFace();
@@ -27,7 +28,7 @@ export function BrandCaption({ props, words: maxWords, tone }: { props: CaptionP
   const start = absoluteFrame - frame;
   // The rules of punch are the plain ones: a merge never goes over the word limit.
   const chunk = activeChunk(captionChunks(words, start, start + durationInFrames, chunkRules('punch', props.maxWords ?? maxWords)), absoluteFrame);
-  if (!chunk) return <FullFrameGuard />;
+  if (held || !chunk) return <FullFrameGuard />;
   const pair = tone && surface.caption[tone];
   const texts = chunk.words.map((word) => displayWord(word.text, 'pill', props.textCase));
   const { size, lines } = brandCaptionLines(face, texts, props.size ?? BRAND_CAPTION.size, pair !== undefined);

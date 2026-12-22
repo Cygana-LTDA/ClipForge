@@ -4,6 +4,7 @@ export * from './types.ts';
 export * from './math.ts';
 export * from './motion.ts';
 export { lottieTextIssues, lottieTextLayers } from './lottie-text.ts';
+export { transitionIssues } from './transition.ts';
 export { LayoutLint, isEntranceOvershoot, placePath, propsPath, sortIssues, textContrast, textPath } from './analyze.ts';
 export { measurePage, setTextHidden } from './measure.ts';
 export type { PageMeasurement } from './measure.ts';

@@ -1,0 +1,13 @@
+{
+  "document": "v2-transition-too-long.json",
+  "context": "../../context/default.context.json",
+  "note": "A transição precisa ser mais curta que a cena em que ela entra.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "transition.too_long",
+      "path": "/scenes/1/transition/durationFrames"
+    }
+  ]
+}

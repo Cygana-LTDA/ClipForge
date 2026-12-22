@@ -41,13 +41,14 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, motion, templates, lottie] = await Promise.all([
+    const [analyze, motion, templates, lottie, transition] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
       import('../../src/lint/lottie-text.ts'),
+      import('../../src/lint/transition.ts'),
     ]);
-    return { ...analyze, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues };
+    return { ...analyze, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -153,7 +154,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   if (ctx.aborted) throw ctx.aborted;
 
   const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...analyzers.templateStaticIssues(composition),
-    ...analyzers.lottieTextIssues(composition, input.assets)]);
+    ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
   const document = {

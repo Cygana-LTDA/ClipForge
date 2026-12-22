@@ -1,0 +1,176 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "kind": "cut",
+        "durationFrames": 12
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Cena 3",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 12,
+        "direction": "left"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "name": "Cena 4",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "kind": "wipe"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "name": "Cena 5",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "kind": "slide",
+        "durationFrames": 3,
+        "direction": "diagonal"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "name": "Cena 6",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "kind": "zoom",
+        "durationFrames": 46,
+        "curve": "bounce"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000007",
+      "name": "Cena 7",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "kind": "brand",
+        "durationFrames": 12
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000008",
+      "name": "Cena 8",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": {
+        "durationFrames": 12,
+        "easing": "linear"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000009",
+      "name": "Cena 9",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "transition": "fade"
+    }
+  ]
+}

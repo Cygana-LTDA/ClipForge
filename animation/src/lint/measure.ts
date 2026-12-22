@@ -117,6 +117,9 @@ export function measurePage(doc: Document, composition: ResolvedComposition): Pa
   const win = doc.defaultView!;
   const root = doc.querySelector('[data-cf-root]');
   if (!root) return { texts: [], strokes: [] };
+  // During a transition two scenes are cut, moved or dissolved into each other: where their texts pass is not where
+  // they are read. The frames before and after measure both scenes, and lint/transition.ts judges what the passage hides.
+  if (root.querySelector('[data-cf-transition]')) return { texts: [], strokes: [] };
   const origin = root.getBoundingClientRect();
 
   // Text nodes grouped by the marked element that owns them (or by their parent when unmarked).
