@@ -9,7 +9,7 @@ Atualizado em 21/12/2026. O texto é para ler em voz alta; `[x]` já está grava
 | Sessão 1: silêncio da sala e âncora | Gravado |
 | Sessão 1: textos de referência, neutro e anúncio | Gravados. O neutro válido é a gravação 38 |
 | Sessão 1: estilo Neutro, 25 frases | Gravado. A frase 07 saiu cortada no fim: vale regravar quando voltar |
-| Sessão 1: estilo Anúncio, 25 frases | 8 de 25 (01 a 08, gravações 30 a 37), uma leitura cada |
+| Sessão 1: estilo Anúncio, 25 frases | 8 de 25 (01 a 08, gravações 30 a 37), uma leitura cada. Na 08, o «link» do fim saiu fraco: ouça e, se não der para entender, regrave |
 | Sessão 2: Animado e Sério | Falta |
 | Sessão 3: Pergunta e Ênfase | Falta |
 | Respirações | Falta |
