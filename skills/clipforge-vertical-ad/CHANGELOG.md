@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **1.11.0 — sombra de contato por pé e sombra da sala que segue os pés (21/12/2026).**
+  - `contact_shadow.py` (desenho v2): a sombra segue o contorno de cada sola, na altura de cada pé; o pé de trás deixa de ficar sem sombra. Só muda placa com `contactShadow` ligado.
+  - Com o campo ligado, a sombra que vem da sala também segue os pés (`scene3d/person/stance.py`), então ligar ou desligar refaz a sala.
+
 - **1.10.2 — textos dos kits (21/12/2026).** Contraste de `#EB7B88` sobre `#0A0A0A` corrigido para 7,3:1 (branco: 2,7:1) em AtomX e Shiva Labs. Manuais citados pelo nome do arquivo, sem caminho da máquina. Nenhuma cor mudou.
 
 - **1.10.1 — sobras da revisão (21/12/2026).**

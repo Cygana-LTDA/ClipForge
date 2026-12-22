@@ -25,7 +25,9 @@ BLENDER_VERSION = "5.2.6"
 # 0.4.0: the shadow-only person plane stays out of the Workbench (it drew as a grey panel),
 # and the parts of a glTF (`nodes`, `exclude`) are found by the node's exact name; the moving rigs
 # (push-in, orbit), the live screen (`props[].screen`) and the parametric props (balcao, bancada, caixa).
-BUILDER_VERSION = "0.4.0"
+# 0.4.1: with cast[].contactShadow, the shadow plane follows the soles (people[].material.follow); without
+# it the pixels are those of 0.4.0.
+BUILDER_VERSION = "0.4.1"
 
 # ---------------------------------------------------------------- frame
 

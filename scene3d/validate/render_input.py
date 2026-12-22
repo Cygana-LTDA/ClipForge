@@ -54,6 +54,9 @@ _SCREEN_MATERIAL = {"prop", "video", "start", "end", "frames", "size"}
 _PERSON = {"room", "slot", "mode", "material", "sequence"}
 _PERSON_MATERIAL = {"slot", "mode", "fgr", "pha", "base", "pad", "lead", "frames", "size", "shown", "x", "y",
                     "alpha", "plane"}
+# `follow` (optional): the depth of the soles at each frame, for the shadow plane of a layer with
+# contactShadow (scene3d/person/stance.py). Absent, the plane stands still on the mark, as always.
+_FOLLOW = {"eye", "rows", "scale"}
 _FILE = {"path", "sha256"}
 _PROFILE_BASE = {"id", "engine", "samples", "threads", "width", "height"}
 _TAKE = {"id", "startFrame", "frames"}
@@ -61,6 +64,21 @@ _ROOM = {"id", "take", "startFrame", "frames", "takeHash", "events"}
 _EVENT = {"do", "target", "frame", "frames"}
 _ASSET = {"id", "kind", "license", "files"}
 _ASSET_FILE = {"path", "role", "sha256", "bytes"}
+
+
+def _follow_problem(follow: dict, frames) -> str | None:
+    number = lambda v, low, high: isinstance(v, (int, float)) and not isinstance(v, bool) and low <= v <= high
+    eye, rows, scale = follow["eye"], follow["rows"], follow["scale"]
+    if not (isinstance(eye, list) and len(eye) == 3 and all(number(v, -1000, 1000) for v in eye)):
+        return "eye: a câmera, [x, y, z]"
+    if not (isinstance(rows, list) and len(rows) >= 2 and all(
+            isinstance(r, list) and len(r) == 2 and number(r[0], 0, 1) and number(r[1], 0.5, 2) for r in rows)):
+        return "rows: [[fração da altura, escala], ...], escala de 0,5 a 2"
+    if rows[0][0] != 0 or rows[-1][0] != 1 or any(a[0] >= b[0] for a, b in zip(rows, rows[1:])):
+        return "rows: frações crescentes, de 0 a 1"
+    if not (isinstance(scale, list) and len(scale) == frames and all(number(v, 0.5, 2) for v in scale)):
+        return "scale: um número de 0,5 a 2 por quadro do take"
+    return None
 
 
 def _is_int(v) -> bool:
@@ -423,7 +441,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
             if p.get("mode") not in R.CAST_MODES:
                 iss.error("value.invalid", pp + "/mode", f"modo: {', '.join(R.CAST_MODES)}")
             m = p.get("material")
-            if fields(m, _PERSON_MATERIAL, _PERSON_MATERIAL, pp + "/material"):
+            if fields(m, _PERSON_MATERIAL | {"follow"}, _PERSON_MATERIAL, pp + "/material"):
                 if m.get("slot") != p.get("slot") or m.get("mode") != p.get("mode"):
                     iss.error("value.invalid", pp + "/material", "slot e mode do material diferem da pessoa")
                 for k in ("fgr", "pha"):
@@ -436,6 +454,11 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                     iss.error("type.invalid", pp + "/material/plane", "quatro cantos [x, y, z]")
                 if not _is_int(m.get("frames")) or (p.get("room") in room_frames and m["frames"] != room_frames[p["room"]][1]):
                     iss.error("value.invalid", pp + "/material/frames", "os quadros do take da sala")
+                if "follow" in m and fields(m["follow"], _FOLLOW, _FOLLOW, pp + "/material/follow"):
+                    wrong = _follow_problem(m["follow"], m.get("frames")) or (
+                        "só no modo layer" if m.get("mode") != "layer" else None)
+                    if wrong:
+                        iss.error("value.invalid", pp + "/material/follow", wrong)
             file_ref(p.get("sequence"), pp + "/sequence")
 
     # screens: one entry per prop of a room with a live screen

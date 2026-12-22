@@ -14,7 +14,7 @@ from scene3d.checks import feet as feet_check
 from scene3d.checks import image as img_check
 from scene3d.checks import matte as matte_check
 from scene3d.checks import motion as motion_check
-from scene3d.person import adlink, composite, fit, media
+from scene3d.person import adlink, composite, fit, media, stance
 from scene3d.person.footage import cast_footage
 from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
@@ -137,8 +137,14 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
             entry["captionFace"] = cap_check.caption_face(alphas, band, 360 / 1080, body) if band else None
             entry["heads"] = {k: cap_check.head_neck(a, 360 / 1080, body) for k, a in alphas.items()}
             entry["contact"] = composite.contact_of(scene, cf)
-            entry["feetShadow"] = feet_check.feet_shadow(alphas, fit.planned(scene.data["camera"], cf), cf.height,
-                                                         entry["contact"], composite.visible_floor(f, 640))
+            followed, note = None, None
+            if entry["contact"] and scene.data["camera"]["rig"] == "static":
+                followed, note = stance.follow(f, scene.data["camera"], cf.mark)
+            entry["feetShadow"] = feet_check.feet_shadow(
+                alphas, fit.planned(scene.data["camera"], cf), cf.height, entry["contact"], composite.visible_floor(f, 640),
+                stance.start_rows(followed, scene.data["camera"], cf.mark) if followed else None)
+            if note:
+                entry["feetShadow"]["flags"].append(note)
             entry["matteEdge"] = matte_check.edge_report(f, full_body=fit.feet_expected(scene.data["camera"], cf))
         elif cf is not None:
             entry["personMissing"] = cf.reason

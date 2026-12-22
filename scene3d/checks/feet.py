@@ -1,10 +1,12 @@
 """«Pés × sombra»: does the shadow start where the soles are? (docs/index.html#cenario-3d-sombra-contato)
 
 The shadow Blender draws comes from an invisible plane standing on the floor mark, so on the image it
-starts at the row N0 projects for the mark. The soles are wherever the recording has them, frame by
+starts at the row N0 projects for the mark, or, with `cast[].contactShadow`, at the soles followed by
+scene3d/person/stance.py (`starts`). The soles are wherever the recording has them, frame by
 frame: above that row the person floats, below it they sink. The contact shadow (`cast[].contactShadow`)
-is drawn at the soles themselves and gives the touch, but the room's shadow still starts at the mark, with
-a straight edge: past a few centimetres the two read as separate, with or without it. Unlike lint/cutout.py, which takes the median of the take to place
+is drawn at the soles themselves and gives the touch. Where the room's shadow starts past a few
+centimetres of them (no contactShadow, a jump, or a stance the follower refused), its straight edge reads
+as a second, separate shadow. Unlike lint/cutout.py, which takes the median of the take to place
 the layer, this looks at every frame: a step or a jump in one stretch shows up here only.
 """
 from __future__ import annotations
@@ -31,10 +33,11 @@ def _runs(ks: list[int]) -> list[list[int]]:
 
 
 def feet_shadow(alphas: dict[int, np.ndarray], fig: dict | None, height: float | None, contact: dict | None,
-                floor: int | None = None) -> dict:
+                floor: int | None = None, starts=None) -> dict:
     """`alphas` {frame of the take: alpha (h, w) of the person on the output frame, any scale}; `fig` the
     figure projected on the mark (placement.figure; None with a moving camera); `contact` the settings of
-    the contact shadow or None; `floor` the first row below the recording, in the scale of the alphas.
+    the contact shadow or None; `floor` the first row below the recording, in the scale of the alphas; `starts` the output row of each frame
+    where the shadow starts when it follows the soles (stance.start_rows), None = the mark.
 
     {"frames", "contact", "gapPx" (median, soles - shadow start, output pixels, > 0 = soles below),
     "gapMetres", "worst": [frame, px, metres], "gapRuns": [[first, last]], "noFeetRuns": [[first, last]],
@@ -48,7 +51,7 @@ def feet_shadow(alphas: dict[int, np.ndarray], fig: dict | None, height: float |
         if feet is None:
             lost.append(k)
         elif fig is not None:
-            gaps[k] = feet.sole * R.FRAME["height"] / a.shape[0] - fig["feetV"]
+            gaps[k] = feet.sole * R.FRAME["height"] / a.shape[0] - (fig["feetV"] if starts is None else float(starts[k]))
     out = {"frames": len(alphas), "contact": contact is not None, "gapPx": None, "gapMetres": None, "worst": None,
            "gapRuns": [], "noFeetRuns": _runs(lost) if expected else [], "flags": []}
     if gaps and expected:
@@ -62,7 +65,8 @@ def feet_shadow(alphas: dict[int, np.ndarray], fig: dict | None, height: float |
         _, px, m = out["worst"]
         out["flags"].append(f"a sola fica até {abs(px):.0f} px ({abs(m):.2f} m)".replace(".", ",")
                             + f" {'acima' if px < 0 else 'abaixo'} de onde a sombra da sala começa, nos quadros "
-                            f"{text(out['gapRuns'])} do take: encaixe a camada (person fit)")
+                            f"{text(out['gapRuns'])} do take: "
+                            + ("encaixe a camada (person fit)" if starts is None else "confira se é salto ou passo; a sombra não acompanha"))
     if out["noFeetRuns"] and contact is not None:
         out["flags"].append(f"sem pés no recorte nos quadros {text(out['noFeetRuns'])} do take: a sombra de contato não sai neles")
     return out

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0 (2026-12-21)
+
+- Com `cast[].contactShadow`, a sombra da sala segue as solas medidas no recorte, com um valor suave por quadro,
+  em vez de ficar na marca (`docs/index.html#cenario-3d-sombra-contato`). A pessoa não se move. Sem sola
+  confiável, segura o último valor bom ou fica na marca, e avisa. Construtor 0.4.1; sem o campo, nada muda.
+- A checagem «pés × sombra» mede a partir de onde a sombra começa de verdade.
+
 ## 1.11.0 (2026-12-21)
 
 - A previsão de tempo do render usa o que a máquina já mediu para salas parecidas

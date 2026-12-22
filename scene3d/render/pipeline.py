@@ -160,6 +160,7 @@ def people_resolver(req: Request, log):
         for cf in footage.cast_footage(scene, req.matte):
             for note in cf.notes:
                 log(f"aviso pessoa {cf.slot} ({cf.take}): {note}")
+            known = len(cf.notes)
             refusal = cast_refusal(cf.mode, rig, cf.footage is not None)
             if refusal:
                 raise RenderError(refusal[0], f"sala {cf.room!r}, {cf.slot}: {refusal[1]}"
@@ -171,6 +172,8 @@ def people_resolver(req: Request, log):
                 log(f"pessoa {cf.slot} ({cf.take}): a sombra da camada só existe com a câmera parada")
                 continue
             m = footage.material(cf, scene.data["camera"])
+            for note in cf.notes[known:]:               # why the shadow could not follow her feet
+                log(f"aviso pessoa {cf.slot} ({cf.take}): {note}")
             manifest = sequence.prepare(m, cf.footage, cf.mode, log=log)
             entries.append({"room": cf.room, "slot": cf.slot, "mode": cf.mode, "material": m,
                             "sequence": {"path": str(manifest.resolve()), "sha256": sha256_file(manifest)}})

@@ -25,6 +25,9 @@ the input). A new image datablock per frame, assigned to the node, makes both en
 texture; the previous image is removed. The handler is dropped with the scene: run.py resets
 Blender to factory settings before each room, which clears non-persistent handlers.
 
+With `material.follow` (contactShadow on, scene3d/person/stance.py) the layer's plane is a sheet that moves to
+the depth of the soles of each frame; without it, the still quad of always.
+
 Without a `people[]` entry (no recording yet, or no matte ready), the layer mode builds nothing,
 as in F1, and says so in the facts; the card mode never gets here without footage (run.py and the
 render command refuse it first).
@@ -123,6 +126,41 @@ def _material(name: str, mode: str):
     return mat, tex
 
 
+def sheet_rows(corners_doc, follow: dict) -> list[tuple[float, list, list]]:
+    """[(t, left, right), ...] from the top row to the bottom one, relative to `eye` in document
+    coordinates: each row of the plane slid along the camera's rays (scene3d/person/stance.py), so it
+    still projects on the same row of the layer."""
+    tl, tr, br, bl = corners_doc
+    eye = follow["eye"]
+    out = []
+    for t, scale in follow["rows"]:
+        left, right = ([(a[i] + (b[i] - a[i]) * t - eye[i]) * scale for i in range(3)] for a, b in ((tl, bl), (tr, br)))
+        out.append((t, left, right))
+    return out
+
+
+def _sheet(ctx, name: str, corners_doc, material, follow: dict):
+    """The shadow plane that follows the soles: its origin is the camera, so scaling the object by
+    `follow["scale"][k]` moves it to the depth of frame k without changing what it covers."""
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    rows = [(t, bm.verts.new(plan.to_blender(a)), bm.verts.new(plan.to_blender(b)))
+            for t, a, b in sheet_rows(corners_doc, follow)]
+    for (t0, a0, b0), (t1, a1, b1) in zip(rows, rows[1:]):
+        face = bm.faces.new((a0, b0, b1, a1))
+        for loop, coords in zip(face.loops, ((0.0, 1 - t0), (1.0, 1 - t0), (1.0, 1 - t1), (0.0, 1 - t1))):
+            loop[uv].uv = coords
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = plan.to_blender(follow["eye"])
+    ctx.collection.objects.link(obj)
+    return obj
+
+
 def _plane(ctx, name: str, corners_doc, material):
     """Quad from the document corners [TL, TR, BR, BL] with the whole image mapped on it."""
     mesh = bpy.data.meshes.new(name)
@@ -142,13 +180,16 @@ def _plane(ctx, name: str, corners_doc, material):
 
 
 class _Loader:
-    def __init__(self, seq: Sequence, tex, colorspace: str, name: str):
+    def __init__(self, seq: Sequence, tex, colorspace: str, name: str, obj=None, scale: list | None = None):
         self.seq, self.tex, self.colorspace, self.name = seq, tex, colorspace, name
+        self.obj, self.scale = obj, scale
 
     def load(self, k: int) -> None:
         if self.seq.loaded == k:
             return
         path = self.seq.path(k)
+        if self.scale:
+            self.obj.scale = (self.scale[k],) * 3
         img = bpy.data.images.load(str(path), check_existing=False)
         img.name = f"{self.name}-{k:06d}"
         img.alpha_mode = "STRAIGHT"
@@ -180,7 +221,9 @@ def _build(ctx, person: dict, mode: str) -> None:
     seq = Sequence(entry)
     name = f"person-{person['slot']}"
     mat, tex = _material(name, mode)
-    obj = _plane(ctx, name, entry["material"]["plane"], mat)
+    follow = entry["material"].get("follow") if mode == "layer" else None
+    corners = entry["material"]["plane"]
+    obj = _sheet(ctx, name, corners, mat, follow) if follow else _plane(ctx, name, corners, mat)
     if mode == "layer":
         obj.visible_camera = False
         obj.visible_diffuse = False
@@ -195,11 +238,11 @@ def _build(ctx, person: dict, mode: str) -> None:
         obj.visible_transmission = False
         obj.visible_volume_scatter = False
         obj.visible_shadow = True
-    loader = _Loader(seq, tex, "sRGB" if mode == "card" else "Non-Color", name)
+    loader = _Loader(seq, tex, "sRGB" if mode == "card" else "Non-Color", name, obj, follow and follow["scale"])
     loader.load(0)
     bpy.app.handlers.frame_change_pre.append(loader.handler)
     facts.append({"slot": person["slot"], "mode": mode, "shadow": True, "sequence": str(seq.dir),
-                  "texture": list(seq.size), "frames": len(seq.frames)})
+                  "texture": list(seq.size), "frames": len(seq.frames), **({"follow": True} if follow else {})})
 
 
 def layer(ctx, person: dict) -> None:

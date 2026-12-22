@@ -1,5 +1,5 @@
 """The contact shadow in the Cenário 3D (docs/index.html#cenario-3d-sombra-contato): the document's switch
-means the same here and in the ad, it changes no take hash but drops an approval, the boards draw it
+means the same here and in the ad, it drops an approval, the boards draw it
 under the person, and «pés × sombra» sees the frames where the soles leave the row the shadow starts at."""
 import json
 import shutil
@@ -64,7 +64,8 @@ def test_the_document_and_the_ad_accept_the_same_values(tmp_path, context, value
 
 
 def test_the_switch_keeps_the_room_and_drops_the_approval(tmp_path, context):
-    """Blender's frames do not change (same take hash, same cache); what the user approved does."""
+    """Without a recording there is no shadow to move: Blender's frames do not change (same take hash, same
+    cache); what the user approved does. With one, test_stance.py: the shadow follows the soles."""
     seen = []
     for contact in (None, False, True, {"strength": 0.3}):
         path, _ = _document(tmp_path, contact)

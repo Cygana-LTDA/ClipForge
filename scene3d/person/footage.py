@@ -83,6 +83,7 @@ class CastFootage:
     footage: Footage | None = None
     reason: str | None = None              # why there is no footage
     notes: list[str] = field(default_factory=list)
+    contact: bool = False                  # cast[].contactShadow on: the shadow follows the soles (stance.py)
 
 
 def _lead_frames(ed, k) -> int:
@@ -178,7 +179,8 @@ def cast_footage(scene, overrides: dict | None = None) -> list[CastFootage]:
         found, notes, reason = cache.get(room.take, ([], [], "sala sem take"))
         for j, person in enumerate(cast):
             cf = CastFootage(room=room.id, slot=person["slot"], mode=person["mode"], take=room.take,
-                             mark=list(person["mark"]), height=person.get("height"), notes=list(notes))
+                             mark=list(person["mark"]), height=person.get("height"), notes=list(notes),
+                             contact=person["mode"] == "layer" and person.get("contactShadow") not in (None, False))
             if j < len(found):
                 cf.footage = found[j]
             else:
@@ -190,15 +192,23 @@ def cast_footage(scene, overrides: dict | None = None) -> list[CastFootage]:
 def material(cf: CastFootage, camera: dict) -> dict | None:
     """What of the person decides the room's pixels (enters the take hash, scene3d/validate/resolve.py):
     the matte files by SHA-256, the frame mapping, the alpha levels, the layer rectangle and the
-    plane built from it. None without footage (the room then renders without the person)."""
+    plane built from it. With contactShadow, `follow` moves that plane to the soles of each frame
+    (stance.py); the key is absent otherwise, so no other hash changes. None without footage (the room
+    then renders without the person)."""
     f = cf.footage
     if f is None:
         return None
     plane = placement.layer_plane(camera, cf.mark, f.shown, f.x, f.y)
+    follow = None
+    if cf.contact:
+        from . import stance                # it reads Footage from here
+        follow, note = stance.follow(f, camera, cf.mark)
+        if note and note not in cf.notes:
+            cf.notes.append(note)
     return {"slot": cf.slot, "mode": cf.mode, "fgr": file_sha256(f.fgr), "pha": file_sha256(f.pha),
             "base": f.base, "pad": f.pad, "lead": f.lead, "frames": f.frames, "size": list(f.size),
             "shown": list(f.shown), "x": f.x, "y": f.y, "alpha": list(f.alpha) if f.alpha else None,
-            "plane": plane}
+            "plane": plane, **({"follow": follow} if follow else {})}
 
 
 def materials_by_room(scene, overrides: dict | None = None) -> tuple[dict, list[CastFootage]]:

@@ -14,13 +14,15 @@ from dataclasses import dataclass
 
 import numpy as np
 
-VERSION = 1                       # part of the plate's cache key: bump when the drawing changes
+VERSION = 2                       # part of the plate's cache key: bump when the drawing changes
 SOLID = 0.5                       # alpha from which a pixel is body, not the soft edge of the matte
 SPECK = 0.002                     # share of the silhouette ignored at its top and bottom (matte noise)
-FEET_BAND = 0.045                 # of the height: how far above the sole line a foot can still stand
+FEET_BAND = 0.065                 # of the height: how far above the sole line the other foot can still stand
 MIN_FOOT = 0.012                  # of the height: a narrower run at the floor is noise, not a foot
 STRIP_BAND = 0.09                 # of the height: shoes and ankles, the part flattened into the strip
 FLATTEN = 0.22                    # height of the flattened strip
+SLANT = 0.03                      # of the height: how far up its own sole line a shoe still touches the floor
+CONTACT = 0.011                   # of the height: how far below the sole the contact line fades
 DEFAULTS = {"strength": 0.6, "direction": (0.0, 0.35)}
 
 
@@ -105,25 +107,56 @@ def _blur(a: np.ndarray, radius: float, axis: int) -> np.ndarray:
     return a
 
 
+def _sole_line(alpha: np.ndarray, foot: Foot, height: float) -> tuple[int, np.ndarray, np.ndarray]:
+    """(first column, lowest body row of each column of the foot, weight of each column). A shoe seen at an
+    angle touches the floor along a slanted line, so the shadow follows this line and not one row; a
+    column whose lowest row is far above the sole is the ankle or a raised heel, and weighs less."""
+    x0, x1 = int(foot.left), int(foot.right)
+    y0 = max(0, int(foot.sole) - max(2, round(height * FEET_BAND)))
+    part = alpha[y0:int(foot.sole), x0:x1] > SOLID
+    rows = part.shape[0]
+    lowest = np.where(part.any(axis=0), rows - np.argmax(part[::-1], axis=0), 0)
+    weight = np.exp(-(((rows - lowest) / max(1.0, height * SLANT)) ** 2)) * part.any(axis=0)
+    soft = max(1.0, height * 0.004)
+    line = _blur(lowest[None].astype(np.float32), soft, 1)[0] / np.maximum(_blur(np.ones((1, x1 - x0), np.float32), soft, 1)[0], 1e-6)
+    return x0, y0 + line, weight.astype(np.float32)
+
+
+def _under(alpha: np.ndarray, feet: Feet) -> np.ndarray:
+    """The dark line where each sole meets the floor, strongest at the sole and gone a few centimetres below."""
+    h, w = alpha.shape
+    out = np.zeros((h, w), np.float32)
+    reach = max(1.0, feet.height * CONTACT)
+    yy = np.arange(h, dtype=np.float32)[:, None] + 0.5
+    for foot in feet.feet:
+        x0, line, weight = _sole_line(alpha, foot, feet.height)
+        below = np.maximum(yy - line, 0) / reach
+        above = np.maximum(line - yy, 0) / (2 * reach)            # under the shoe: hidden by the person
+        patch = np.exp(-below ** 2 - above ** 2) * weight
+        np.maximum(out[:, x0:x0 + patch.shape[1]], patch, out=out[:, x0:x0 + patch.shape[1]])
+    return _blur(_blur(out, feet.height * 0.0025, 0), feet.height * 0.005, 1)
+
+
 def _strip(alpha: np.ndarray, feet: Feet, direction: tuple[float, float]) -> np.ndarray:
-    """Shoes and ankles flattened onto the floor at the sole line and smeared away from the light."""
+    """Each shoe and its ankle flattened onto the floor at that foot's own sole and smeared away from the light."""
     h, w = alpha.shape
     out = np.zeros((h, w), np.float32)
     band = max(2, round(feet.height * STRIP_BAND))
-    sole = int(feet.sole)
-    source = alpha[max(0, sole - band):sole]
-    thin = max(1, round(len(source) * FLATTEN))
-    flat = np.stack([part.mean(axis=0) for part in np.array_split(source, thin)])
     reach = feet.height * STRIP_BAND
     steps = max(1, int(np.ceil(reach * max(abs(direction[0]), abs(direction[1])))))
-    for s in range(steps + 1):
-        fade = 1.0 - s / (steps + 1)
-        dx, dy = round(direction[0] * reach * s / steps), round(direction[1] * reach * s / steps)
-        y0, x0 = sole - thin // 2 + dy, dx
-        ya, yb, xa, xb = max(0, y0), min(h, y0 + thin), max(0, x0), min(w, x0 + w)
-        if ya < yb and xa < xb:
-            piece = flat[ya - y0:yb - y0, xa - x0:xb - x0] * fade
-            np.maximum(out[ya:yb, xa:xb], piece, out=out[ya:yb, xa:xb])
+    for foot in feet.feet:
+        sole, left, right = int(foot.sole), int(foot.left), int(foot.right)
+        source = alpha[max(0, sole - band):sole, left:right]
+        thin = max(1, round(len(source) * FLATTEN))
+        flat = np.stack([part.mean(axis=0) for part in np.array_split(source, thin)])
+        for s in range(steps + 1):
+            fade = 1.0 - s / (steps + 1)
+            dx, dy = round(direction[0] * reach * s / steps), round(direction[1] * reach * s / steps)
+            y0, x0 = sole - thin // 2 + dy, left + dx
+            ya, yb, xa, xb = max(0, y0), min(h, y0 + thin), max(0, x0), min(w, x0 + right - left)
+            if ya < yb and xa < xb:
+                piece = flat[ya - y0:yb - y0, xa - x0:xb - x0] * fade
+                np.maximum(out[ya:yb, xa:xb], piece, out=out[ya:yb, xa:xb])
     soft = feet.height * 0.006
     return _blur(_blur(out, soft, 0), soft * 1.6, 1)
 
@@ -133,14 +166,6 @@ def shadow(alpha: np.ndarray, strength: float = DEFAULTS["strength"], direction:
     """Opacity (h, w) in 0..1 of the contact shadow of `alpha`; zeros without feet on the floor."""
     alpha = np.asarray(alpha, np.float32)
     feet = find_feet(alpha, floor)
-    out = np.zeros(alpha.shape, np.float32)
     if feet is None or strength <= 0:
-        return out
-    h, w = alpha.shape
-    yy, xx = np.arange(h, dtype=np.float32)[:, None], np.arange(w, dtype=np.float32)[None, :]
-    for foot in feet.feet:
-        wide = foot.right - foot.left
-        rx, ry = wide * 0.62, max(1.0, min(wide * 0.16, feet.height * 0.012))
-        d = ((xx + 0.5 - (foot.left + foot.right) / 2) / rx) ** 2 + ((yy + 0.5 - foot.sole) / ry) ** 2
-        np.maximum(out, np.exp(-d * 1.2), out=out)             # two close feet do not add up to a black hole
-    return np.clip((1 - (1 - out) * (1 - 0.6 * _strip(alpha, feet, direction))) * strength, 0, 1)
+        return np.zeros(alpha.shape, np.float32)
+    return np.clip((1 - (1 - _under(alpha, feet)) * (1 - 0.6 * _strip(alpha, feet, direction))) * strength, 0, 1)

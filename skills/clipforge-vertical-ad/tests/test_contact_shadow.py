@@ -44,6 +44,18 @@ def test_the_feet_are_found_apart_and_a_lifted_foot_casts_nothing():
     assert [(f.left, f.right) for f in walking.feet] == [(140, 170)]
 
 
+def test_each_foot_has_its_shadow_at_its_own_sole():
+    """The back foot stands higher on the image; a shoe at an angle touches along a slanted line."""
+    s = contact_shadow.shadow(person(lift=(0, 22)), strength=0.6)
+    assert s[600:603, 150:160].min() > 0.4 and s[578:581, 205:215].min() > 0.4
+    assert s[600:, 205:215].max() < 0.1                    # nothing left where the front foot's line passes
+    slanted = person()
+    for i, x in enumerate(range(140, 170)):
+        slanted[600 - i // 3:600, x] = 0                   # the sole rises 10 px from the toe to the heel
+    s = contact_shadow.shadow(slanted, strength=0.6)
+    assert s[600 - 6 + 1, 158] > 0.35 and s[600 - 8 + 1, 164] > 0.3
+
+
 def test_noise_of_the_matte_does_not_move_the_sole_line():
     a = person()
     a[625:628, 300:303] = 1                           # a speck of the matte below the person
