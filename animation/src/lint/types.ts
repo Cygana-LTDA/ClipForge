@@ -38,6 +38,22 @@ export interface TiltedText {
   strokeWidth: number;
 }
 
+/**
+ * A border of an element that is not upright, or an SVG stroke seen in perspective: `width` is only an estimate until
+ * the renderer reads the real corners of `element` (see withStrokeQuad).
+ */
+export interface TiltedStroke {
+  /** Index for `__clipforgeLint.tiltedElement(element)`: the bordered element, or the outer `<svg>` of the stroke. */
+  element: number;
+  /** Layout size of that element. */
+  boxWidth: number;
+  boxHeight: number;
+  /** Border: widest visible top/bottom and left/right side. */
+  sides?: { horizontal: number; vertical: number };
+  /** SVG stroke: its width and the middle of its shape, in pixels of the `<svg>` box. */
+  mark?: { width: number; x: number; y: number };
+}
+
 /** One text as rendered in a frame. */
 export interface MeasuredText {
   /** Index in composition.scenes. */
@@ -85,6 +101,7 @@ export interface MeasuredStroke {
   width: number;
   bounds: Rect;
   opacity: number;
+  tilted?: TiltedStroke;
 }
 
 export interface FrameMeasurement {

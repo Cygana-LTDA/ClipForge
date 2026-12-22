@@ -13,7 +13,7 @@
 import type { ResolvedComposition } from '../composition/types.ts';
 import { TEXT_MARK_ATTRIBUTES, TEXT_ROLES, type TextRole } from '../runtime/text-marks.ts';
 import { groupLines, intersect, layoutScale } from './math.ts';
-import type { MeasuredStroke, MeasuredText, Rect } from './types.ts';
+import type { MeasuredStroke, MeasuredText, Rect, TiltedStroke } from './types.ts';
 
 const HIDE_ATTRIBUTE = 'data-cf-lint-hide';
 const HIDE_STYLE_ID = 'cf-lint-hide-style';
@@ -144,9 +144,10 @@ function readRole(value: string | null): TextRole {
 
 /**
  * Measures every text and stroke of the frame currently drawn. `keepTilted` receives the text nodes of each text that is
- * not upright, by its index in `texts`: only the browser's protocol reports their real corners (render/lib/lint.mjs).
+ * not upright, by its index in `texts`, and `tiltedElements` the elements whose strokes are not: only the browser's
+ * protocol reports their real corners (render/lib/lint.mjs).
  */
-export function measurePage(doc: Document, composition: ResolvedComposition, keepTilted?: (index: number, nodes: Text[]) => void): PageMeasurement {
+export function measurePage(doc: Document, composition: ResolvedComposition, keepTilted?: (index: number, nodes: Text[]) => void, tiltedElements: Element[] = []): PageMeasurement {
   const win = doc.defaultView!;
   const root = doc.querySelector('[data-cf-root]');
   if (!root) return { texts: [], strokes: [] };
@@ -213,20 +214,48 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
     });
   }
   range.detach();
-  return { texts, strokes: measureStrokes(root, origin, composition, win) };
+  return { texts, strokes: measureStrokes(root, origin, composition, win, tiltedElements) };
 }
 
-function measureStrokes(root: Element, origin: DOMRect, composition: ResolvedComposition, win: Window): MeasuredStroke[] {
+/** True when the way to the root has a 3D transform: getScreenCTM drops its perspective. */
+function isProjected(element: Element, root: Element, win: Window): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (win.getComputedStyle(node).transform.startsWith('matrix3d(')) return true;
+    if (node === root) break;
+  }
+  return false;
+}
+
+/** The stroke in pixels of the box of its outer `<svg>`, where the corners of that box place it on the frame. */
+function markInSvg(graphic: SVGGraphicsElement, svg: SVGSVGElement, strokeWidth: number, fixedWidth: boolean): NonNullable<TiltedStroke['mark']> | null {
+  const [own, outer, viewBox] = [graphic.getScreenCTM(), svg.getScreenCTM(), svg.getCTM()];
+  if (!own || !outer || !viewBox || outer.a * outer.d === outer.b * outer.c) return null;
+  // Both screen matrices drop the same perspective, so their ratio is the drawing's own transform.
+  const matrix = viewBox.multiply(outer.inverse()).multiply(own);
+  const box = graphic.getBBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const scale = fixedWidth ? 1 : Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
+  return { width: strokeWidth * scale, x: matrix.a * x + matrix.c * y + matrix.e, y: matrix.b * x + matrix.d * y + matrix.f };
+}
+
+function measureStrokes(root: Element, origin: DOMRect, composition: ResolvedComposition, win: Window, tiltedElements: Element[]): MeasuredStroke[] {
   const strokes: MeasuredStroke[] = [];
   const ordinals = new Map<string, number>();
-  const add = (element: Element, kind: 'svg' | 'border', width: number, opacity: number) => {
+  const elementIndex = (element: Element) => {
+    const known = tiltedElements.indexOf(element);
+    return known === -1 ? tiltedElements.push(element) - 1 : known;
+  };
+  // Hundreds of strokes share one drawing: its ancestors are read once.
+  const projected = new Map<Element, boolean>();
+  const add = (element: Element, kind: 'svg' | 'border', width: number, opacity: number, tilted?: () => TiltedStroke | null) => {
     const place = placeOf(element, composition);
     if (!place) return;
     const tag = element.tagName.toLowerCase();
     const key = `${place.scene}|${place.layer}|${kind}|${tag}`;
     const ordinal = ordinals.get(key) ?? 0;
     ordinals.set(key, ordinal + 1);
-    strokes.push({ ...place, kind, tag, ordinal, width, bounds: relative(element.getBoundingClientRect(), origin), opacity });
+    const corners = tilted?.() ?? null;
+    strokes.push({ ...place, kind, tag, ordinal, width, bounds: relative(element.getBoundingClientRect(), origin), opacity, ...(corners ? { tilted: corners } : {}) });
   };
 
   for (const element of Array.from(root.querySelectorAll(SVG_GEOMETRY))) {
@@ -238,29 +267,44 @@ function measureStrokes(root: Element, origin: DOMRect, composition: ResolvedCom
     const graphic = element as SVGGraphicsElement;
     const matrix = graphic.getScreenCTM?.();
     // vector-effect: non-scaling-stroke keeps the width in screen pixels.
-    const scale = style.getPropertyValue('vector-effect') === 'non-scaling-stroke' || !matrix ? 1 : Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
+    const fixedWidth = style.getPropertyValue('vector-effect') === 'non-scaling-stroke';
+    const scale = fixedWidth || !matrix ? 1 : Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
     const width = px(style.strokeWidth) * scale;
     // A gradient or pattern stroke parses as opaque; only a solid paint can be transparent.
     const alpha = style.stroke.startsWith('url(') ? 1 : paint[3];
-    add(element, 'svg', width, effectiveOpacity(element, root, win) * strokeOpacity * alpha);
+    let svg = graphic.ownerSVGElement;
+    while (svg?.ownerSVGElement) svg = svg.ownerSVGElement;
+    if (svg && !projected.has(svg)) projected.set(svg, isProjected(svg, root, win));
+    add(element, 'svg', width, effectiveOpacity(element, root, win) * strokeOpacity * alpha, () => {
+      if (!svg || !projected.get(svg)) return null;
+      const mark = markInSvg(graphic, svg, px(style.strokeWidth), fixedWidth);
+      return mark && { element: elementIndex(svg), boxWidth: svg.clientWidth, boxHeight: svg.clientHeight, mark };
+    });
   }
 
   for (const element of Array.from(root.querySelectorAll('*'))) {
     if (element.namespaceURI === 'http://www.w3.org/2000/svg') continue;
     const style = win.getComputedStyle(element);
     if (style.visibility !== 'visible') continue;
-    let widest = 0;
+    const widest = { horizontal: 0, vertical: 0 };
     let alpha = 0;
     for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
       const width = px(style.getPropertyValue(`border-${side.toLowerCase()}-width`));
       const kind = style.getPropertyValue(`border-${side.toLowerCase()}-style`);
       const color = parseColor(style.getPropertyValue(`border-${side.toLowerCase()}-color`));
       if (width > 0 && kind !== 'none' && kind !== 'hidden' && color[3] > 0.05) {
-        widest = Math.max(widest, width);
+        const direction = side === 'Top' || side === 'Bottom' ? 'horizontal' : 'vertical';
+        widest[direction] = Math.max(widest[direction], width);
         alpha = Math.max(alpha, color[3]);
       }
     }
-    if (widest > 0) add(element, 'border', widest * drawnScale(element), effectiveOpacity(element, root, win) * alpha);
+    const width = Math.max(widest.horizontal, widest.vertical);
+    if (width === 0) continue;
+    add(element, 'border', width * drawnScale(element), effectiveOpacity(element, root, win) * alpha, () => {
+      if (!isTilted(element, root, win)) return null;
+      const { offsetWidth, offsetHeight } = element as HTMLElement;
+      return { element: elementIndex(element), boxWidth: offsetWidth, boxHeight: offsetHeight, sides: widest };
+    });
   }
   return strokes;
 }

@@ -21,6 +21,7 @@ import {
   quantile,
   relativeLuminance,
   withQuads,
+  withStrokeQuad,
   worstOverrun,
 } from '../src/lint/math.ts';
 import { ENTRANCE_WINDOW_FRAMES, LayoutLint, isEntranceOvershoot, sortIssues, textPath } from '../src/lint/analyze.ts';
@@ -306,6 +307,26 @@ describe('layout analyzer', () => {
     assert.deepEqual(lint([frame(0, [mirrored])], plate), []);
     // No answer from the browser: the upright measurement stands.
     assert.equal(withQuads(upright, [[]]), upright);
+  });
+
+  test('a tilted border is as thick as it is drawn across each side, and an SVG stroke as its projection says there', () => {
+    const base = { scene: 0, layer: null, tag: 'div', ordinal: 0, width: 99, bounds: box(0, 0, 200, 200), opacity: 1 };
+    const border = (horizontal: number, vertical: number): MeasuredStroke => ({ ...base, kind: 'border', tilted: { element: 0, boxWidth: 200, boxHeight: 100, sides: { horizontal, vertical } } });
+    const width = (stroke: MeasuredStroke, corners: number[]) => withStrokeQuad(stroke, corners).width;
+    // A plate of 200 x 100 lying down to half its height: top and bottom thin out, the sides do not.
+    const flat = [0, 0, 200, 0, 200, 50, 0, 50];
+    assert.equal(width(border(4, 0), flat), 2);
+    assert.equal(width(border(4, 4), flat), 4);
+    // Turned 90 degrees it keeps its borders, and an answer the browser did not give keeps the estimate.
+    assert.equal(width(border(4, 0), [100, 0, 100, 200, 0, 200, 0, 0]), 4);
+    assert.equal(width(border(4, 0), []), 99);
+    // The far edge of this plate is half as long as the near one: the same stroke is thinner there.
+    const receding = [50, 0, 150, 0, 200, 100, 0, 100];
+    const mark = (x: number, y: number): MeasuredStroke => ({ ...base, kind: 'svg', tilted: { element: 0, boxWidth: 200, boxHeight: 100, mark: { width: 4, x, y } } });
+    assert.ok(Math.abs(width(mark(20, 30), [0, 0, 400, 0, 400, 200, 0, 200]) - 8) < 1e-9);
+    // Far edge: 1/2 across and 1/2 along, mean 1/2. Near edge: 1 across and 2 along, mean √2.
+    assert.ok(Math.abs(width(mark(100, 0), receding) - 2) < 1e-9);
+    assert.ok(Math.abs(width(mark(100, 100), receding) - 4 * Math.SQRT2) < 1e-9);
   });
 
   test('thin strokes block; strokes are judged at their widest sample', () => {

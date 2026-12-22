@@ -34,7 +34,7 @@ regras estão em `docs/index.html#motor-animacao` (e nas `#animacao-*`); os valo
 | I | Lottie | `aef0954`, `0fecdf6` |
 | J | Transições entre cenas | `08b667a` |
 | K, L, M | `Globe`, `SeamlessLoop`, tipografia 3D | não feitas |
-| Lint e contrato | Texto inclinado; prop `layerRef`; hash dos quadros no exemplo | `3b113c9`, `86ae469`, `c2c695e` |
+| Lint e contrato | Texto inclinado; borda e traço inclinados; prop `layerRef` e círculo de camadas; hash dos quadros no exemplo | `3b113c9`, `86ae469`, `c2c695e` |
 
 ## Fases entregues: decisões, medidas e limites
 
@@ -119,9 +119,7 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 |---|---|---|---|---|
 | S7 | O lint confere só a régua orgânica: nada no documento diz que a peça é anúncio. | Campo opcional de destino no documento, com a régua de `zones.py`. | `composition/types.ts`, `validate/document.ts`, `lint/`, Core, fixtures, `#contratos` | nenhuma |
 | S8 | Superfície com nome errado só falha no render. | Conferir o nome contra o kit na validação, em TypeScript e C#. | `validate/props.ts`, `AnimationPropValidator.cs` | nenhuma |
-| S9 | Duas camadas que hospedam uma à outra só falham no render. | Achar o ciclo de `layerRef` na validação, nos dois lados. | os mesmos da S8 | junto da S8 |
 | S10 | Overlay com um quadro totalmente opaco é recusado (`render.overlay_not_rgba`): o Chromium grava PNG sem transparência. Uma transição entre duas cenas de tela cheia cai nisso. | Aceitar o PNG sem alfa como opaco e convertê-lo. | `animation/render/lib/render.mjs`, `png.mjs` | nenhuma |
-| S11 | Borda e traço de elemento inclinado ainda são medidos pela caixa reta. | Usar os quatro cantos, como já se faz no texto. | `animation/render/lib/lint.mjs`, `animation/src/lint/measure.ts` | nenhuma |
 | S12 | Os templates pintam o próprio fundo e não seguem a superfície da marca. | Versão nova do template quando uma peça de marca o usar. | `animation/src/templates/` | uma peça |
 | S13 | Branco fixo em `data.line-chart`, `MapCommon`, `ui.reaction-mascot` e na cena de número do `data-sound`. Os que escrevem `fg` sobre `accent` (fecho com CTA, selos e pílulas) também precisam ser conferidos em fundo claro. | Tinta da superfície, em versão nova do elemento. | `animation/src/elements/` | uma peça |
 | S14 | Amarelo `#FFD60A` com texto preto é o padrão de `ui.cta-end-card` e fixo em `curiosity.scene`: é a pílula vetada. | Cor da marca como padrão, na v2 dos dois. | `elements/ui/cta-end-card/`, `templates/curiosity/` | nenhuma |

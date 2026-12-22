@@ -31,6 +31,9 @@ internal sealed class AnimationPropEnvironment
     /// </summary>
     public IReadOnlySet<string>? SiblingLayerIds { get; set; } = new HashSet<string>();
 
+    /// <summary>The layers named by the props of the layer being read, for the hosting circles. Set with <see cref="SiblingLayerIds"/>.</summary>
+    public List<AnimationLayerRefUse>? LayerRefs { get; set; }
+
     /// <summary>Version of the document; null for a manifest default. Assets of kind <c>lottie</c> came with v2.</summary>
     public int? DocumentVersion { get; init; }
 
@@ -184,6 +187,10 @@ internal static class AnimationPropValidator
                         $"\"{layerId}\" não é o id de outra camada desta cena.",
                         actual: JsonValue.Create(layerId),
                         hint: "Aponte o id (UUID) de outra camada da mesma cena. Uma camada não hospeda a si mesma.");
+                }
+                else
+                {
+                    environment.LayerRefs?.Add(new(path, layerId.ToLowerInvariant()));
                 }
 
                 return JsonValue.Create(layerId);

@@ -65,6 +65,7 @@ import {
   type ValidationIssue,
 } from './issues.ts';
 import { countNewWords, resolveProps, validateProps, visibleTexts, type PropContext } from './props.ts';
+import { hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -882,22 +883,23 @@ class DocumentValidator {
     return entry;
   }
 
-  private propContext(siblingLayerIds: ReadonlySet<string> | null): PropContext {
+  private propContext(siblingLayerIds: ReadonlySet<string> | null, layerRefs?: LayerRefUse[]): PropContext {
     return {
       documentVersion: this.version,
       brandColors: this.brandColors,
       assets: this.assets,
       dataIds: this.dataIds,
       siblingLayerIds,
+      layerRefs,
       colorMode: 'document',
       usedDataIds: this.usedDataIds,
     };
   }
 
   /** Props of a template or element: the manifest schema, then the rules the schema cannot express. */
-  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, siblingLayerIds: ReadonlySet<string> | null = new Set()): void {
+  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
     if (propsNode === undefined) return;
-    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(siblingLayerIds), this.issues);
+    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(siblingLayerIds, layerRefs), this.issues);
     if (propsNode.kind !== 'object') return;
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
@@ -957,6 +959,7 @@ class DocumentValidator {
     if (!list) return undefined;
     this.read.arrayLength(list, layersPath, 1, MAX_LAYERS);
     const layers: ResolvedLayer[] = [];
+    const hosting: HostingLayer[] = [];
     const sceneIds = list.items.map((item) => {
       const id = item.kind === 'object' ? item.map.get('id') : undefined;
       return id?.kind === 'string' ? id.value.toLowerCase() : null;
@@ -996,7 +999,9 @@ class DocumentValidator {
       }
       if (!entry) return;
       const siblings = sceneIds.includes(null) ? null : new Set(sceneIds.filter((other): other is string => other !== sceneIds[j]));
-      this.checkEntryProps(entry, propsNode, layerPath, siblings);
+      const refs: LayerRefUse[] = [];
+      this.checkEntryProps(entry, propsNode, layerPath, siblings, refs);
+      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), startFrame: startFrame!, endFrame: endFrame!, refs });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,
@@ -1017,6 +1022,12 @@ class DocumentValidator {
         });
       }
     });
+    for (const ref of hostingCycles(hosting)) {
+      this.issues.error('props.layer_ref.cycle', ref.path, 'As camadas se hospedam em círculo enquanto estão na tela juntas: nenhuma apareceria no quadro.', {
+        actual: ref.target,
+        hint: 'Uma camada desenhada dentro de outra não pode hospedar quem a desenha. Aponte outra camada, ou separe os trechos no tempo.',
+      });
+    }
     return { kind: 'layers', layers };
   }
 

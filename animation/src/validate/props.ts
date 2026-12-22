@@ -10,6 +10,7 @@
 import type { ItemSchema, PropSchema } from '../manifest/types.ts';
 import { BASE_COLOR_TOKENS } from '../manifest/types.ts';
 import { childPointer, type JsonNode } from './json.ts';
+import type { LayerRefUse } from './layer-hosting.ts';
 import { reportNotFinite } from './reader.ts';
 import {
   HEX_COLOR_PATTERN,
@@ -44,6 +45,8 @@ export interface PropContext {
    * referenced because they belong to a project or document.
    */
   colorMode: 'document' | 'manifest-default';
+  /** Collector of the layers named by the props of one layer (for the hosting circles). */
+  layerRefs?: LayerRefUse[];
   /** Collector of referenced series ids (for data.unused). */
   usedDataIds?: Set<string>;
 }
@@ -253,6 +256,8 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
           actual: node.value,
           hint: 'Aponte o id (UUID) de outra camada da mesma cena. Uma camada não hospeda a si mesma.',
         });
+      } else {
+        ctx.layerRefs?.push({ path, target: node.value.toLowerCase() });
       }
       return;
     }

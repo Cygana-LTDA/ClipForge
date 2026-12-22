@@ -1,0 +1,23 @@
+{
+  "document": "layer-ref-cycle.json",
+  "context": "../../context/templates.context.json",
+  "note": "Duas camadas que se hospedam; três em círculo com um único quadro em comum; um círculo que a primeira hospedeira só alcança, sem fazer parte dele. O erro sai na primeira camada de cada círculo.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.layer_ref.cycle",
+      "path": "/scenes/0/layers/1/props/first"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.cycle",
+      "path": "/scenes/1/layers/1/props/first"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.cycle",
+      "path": "/scenes/2/layers/2/props/first"
+    }
+  ]
+}

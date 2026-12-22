@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.24.0 (2026-12-22, traço inclinado e camadas em círculo).** O lint mede a espessura de borda e de traço SVG de um elemento inclinado pelos cantos reais dele (`references/lint.md`): um traço que passava pode ser acusado, e o contrário. A validação recusa camadas que se hospedam em círculo enquanto estão na tela juntas (`props.layer_ref.cycle`); antes só o render falhava.
+
 - **0.23.0 (2026-12-22, cenas em perspectiva).** Base para montar cenas em perspectiva (câmera, mesa, sólidos, sombra, desenho e texto nas faces) e a primeira cena, `scene.support-desk`, a mesa do suporte da Pixel (`references/elements-perspective.md`). Exemplo: `animation/examples/support-desk-demo.json`, com transcrição própria em `animation/examples/transcripts/`.
 
 - **0.22.1 (2026-12-22, perspectiva na GPU).** Registrado que um elemento com `matrix3d` em perspectiva não repete os quadros bit a bit na GPU, e o que usar no lugar (`references/new-template.md`, seção 4).

@@ -4,7 +4,7 @@
  * imports this file in Node and the unit tests run it directly.
  */
 
-import type { MeasuredText, Quad, Rect } from './types.ts';
+import type { MeasuredStroke, MeasuredText, Point, Quad, Rect } from './types.ts';
 
 export const FRAME_WIDTH = 1080;
 export const FRAME_HEIGHT = 1920;
@@ -216,13 +216,58 @@ export function quadBounds(quad: Quad): Rect {
  * sides of the first line are against its height before the transforms (their mean, since perspective shortens one).
  */
 export function withQuads(text: MeasuredText, quads: readonly (readonly number[])[][]): MeasuredText {
-  const read = (n: readonly number[]): Quad => [{ x: n[0], y: n[1] }, { x: n[2], y: n[3] }, { x: n[4], y: n[5] }, { x: n[6], y: n[7] }];
-  const all = quads.map((node) => node.map(read).filter((quad) => !isEmptyRect(quadBounds(quad))));
+  const all = quads.map((node) => node.map(readQuad).filter((quad) => !isEmptyRect(quadBounds(quad))));
   const first = all.flat()[0];
   if (!text.tilted || !first || !all[0]?.length) return text;
   const side = (a: number, b: number) => Math.hypot(first[a].x - first[b].x, first[a].y - first[b].y);
   const scale = layoutScale((side(0, 3) + side(1, 2)) / 2, text.tilted.fontHeight);
   return { ...text, quads: all.flat(), fontSize: text.tilted.fontSize * scale, strokeWidth: text.tilted.strokeWidth * scale };
+}
+
+function readQuad(n: readonly number[]): Quad {
+  return [{ x: n[0], y: n[1] }, { x: n[2], y: n[3] }, { x: n[4], y: n[5] }, { x: n[6], y: n[7] }];
+}
+
+/**
+ * A tilted border or stroke with its drawn width, from the corners of its element (8 numbers, as the browser reports
+ * them). A border keeps its widest side, each one measured across itself: a plate squashed by the projection has thin
+ * top and bottom borders and full side ones. An SVG stroke has one width for every direction, so it takes the mean scale
+ * (square root of the area ratio) of the projection where the shape is, like the upright rule does with its matrix.
+ */
+export function withStrokeQuad(stroke: MeasuredStroke, corners: readonly number[]): MeasuredStroke {
+  const { tilted } = stroke;
+  if (!tilted || corners.length !== 8 || !(tilted.boxWidth > 0) || !(tilted.boxHeight > 0)) return stroke;
+  const quad = readQuad(corners);
+  const [a, b, c, d] = quad;
+  if (tilted.sides) {
+    const area = Math.abs((c.x - a.x) * (d.y - b.y) - (d.x - b.x) * (c.y - a.y)) / 2;
+    const length = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+    const across = (one: number, other: number, layout: number) => (one + other === 0 ? 0 : layoutScale(area / ((one + other) / 2), layout));
+    const horizontal = tilted.sides.horizontal * across(length(a, b), length(d, c), tilted.boxHeight);
+    const vertical = tilted.sides.vertical * across(length(a, d), length(b, c), tilted.boxWidth);
+    return { ...stroke, width: Math.max(horizontal, vertical) };
+  }
+  if (!tilted.mark) return stroke;
+  const scale = projectedScale(quad, tilted.mark.x / tilted.boxWidth, tilted.mark.y / tilted.boxHeight);
+  return scale === null ? stroke : { ...stroke, width: tilted.mark.width * (scale / Math.sqrt(tilted.boxWidth * tilted.boxHeight)) };
+}
+
+/**
+ * Square root of the area factor, at the point (u, v), of the projection that takes the unit square to `quad`; null when
+ * the corners do not define one. The projection is the usual homography, whose area factor is det / w³.
+ */
+function projectedScale([a, b, c, d]: Quad, u: number, v: number): number | null {
+  const [dx1, dy1, dx2, dy2] = [b.x - c.x, b.y - c.y, d.x - c.x, d.y - c.y];
+  const [sx, sy] = [a.x - b.x + c.x - d.x, a.y - b.y + c.y - d.y];
+  const base = dx1 * dy2 - dx2 * dy1;
+  if (base === 0) return null;
+  const g = (sx * dy2 - dx2 * sy) / base;
+  const h = (dx1 * sy - sx * dy1) / base;
+  const [m11, m12, m13] = [b.x - a.x + g * b.x, d.x - a.x + h * d.x, a.x];
+  const [m21, m22, m23] = [b.y - a.y + g * b.y, d.y - a.y + h * d.y, a.y];
+  const determinant = m11 * (m22 - m23 * h) - m12 * (m21 - m23 * g) + m13 * (m21 * h - m22 * g);
+  const w = g * u + h * v + 1;
+  return w > 0 ? Math.sqrt(Math.abs(determinant) / w ** 3) : null;
 }
 
 /** Pixels of `rect` outside `clip` (largest per-side amount); 0 when inside. */

@@ -271,16 +271,29 @@ internal sealed partial class AnimationDocumentValidation
                 : null)
             .ToList();
         var index = 0;
+        var hosting = new List<AnimationHostingLayer>();
         foreach (var layer in layers.EnumerateArray())
         {
             var own = sceneIds[index];
             environment.SiblingLayerIds = sceneIds.Contains(null) ? null : sceneIds.Where(id => id != own).Select(id => id!).ToHashSet();
             var layerState = new LayerState(AnimationJsonPointer.Append(layersPath, index++));
             state.Layers.Add(layerState);
+            var refs = environment.LayerRefs = [];
             ReadLayer(layer, layerState);
+            if (layerState is { Id: { } id, Element: not null, FramesValid: true })
+            {
+                hosting.Add(new(id.ToLowerInvariant(), layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs));
+            }
         }
 
         environment.SiblingLayerIds = new HashSet<string>();
+        environment.LayerRefs = null;
+        foreach (var reference in AnimationLayerHosting.Cycles(hosting))
+        {
+            sink.Error(AnimationIssueCodes.PropsLayerRefCycle, reference.Path,
+                "As camadas se hospedam em círculo enquanto estão na tela juntas: nenhuma apareceria no quadro.", actual: JsonValue.Create(reference.Target),
+                hint: "Uma camada desenhada dentro de outra não pode hospedar quem a desenha. Aponte outra camada, ou separe os trechos no tempo.");
+        }
     }
 
     private void KindMismatch(string path, string field, string kind) =>

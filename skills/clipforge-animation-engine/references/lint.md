@@ -94,8 +94,10 @@ lint.
 
 **Texto inclinado.** Texto girado, inclinado ou em perspectiva tem o contraste, o
 tamanho e o contorno medidos pelos quatro cantos reais da linha. A área segura
-e o corte usam a caixa reta em volta dele. Borda e traço de um elemento
-inclinado também saem da caixa reta: confira a espessura no quadro.
+e o corte usam a caixa reta em volta dele. A espessura de borda e de traço SVG
+também sai dos cantos reais. No traço em perspectiva é a escala média no meio da
+forma: com o plano muito deitado, confira no quadro os traços que correm de lado
+a lado, que ficam mais finos do que a média.
 
 Fora do lint de layout (são regras estáticas da validação): velocidade de
 leitura (`text.reading_speed`, que só conta texto novo: o que já estava, idêntico,

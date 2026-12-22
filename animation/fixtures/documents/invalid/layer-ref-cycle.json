@@ -1,0 +1,203 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000000",
+          "element": {
+            "id": "text.formula-block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "terms": [
+              {
+                "tex": "E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "first": "a1000000-0000-4000-8000-000000000002",
+            "second": "a1000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 2,
+          "props": {
+            "first": "a1000000-0000-4000-8000-000000000001",
+            "second": "a1000000-0000-4000-8000-000000000000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "a2000000-0000-4000-8000-000000000000",
+          "element": {
+            "id": "text.formula-block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "terms": [
+              {
+                "tex": "E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "first": "a2000000-0000-4000-8000-000000000002",
+            "second": "a2000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 30,
+          "endFrame": 120,
+          "z": 2,
+          "props": {
+            "first": "a2000000-0000-4000-8000-000000000003",
+            "second": "a2000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 59,
+          "endFrame": 120,
+          "z": 3,
+          "props": {
+            "first": "a2000000-0000-4000-8000-000000000000",
+            "second": "a2000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Cena 3",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "a3000000-0000-4000-8000-000000000000",
+          "element": {
+            "id": "text.formula-block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "terms": [
+              {
+                "tex": "E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a3000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "first": "a3000000-0000-4000-8000-000000000002",
+            "second": "a3000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "id": "a3000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 2,
+          "props": {
+            "first": "a3000000-0000-4000-8000-000000000003",
+            "second": "a3000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 3,
+          "props": {
+            "first": "a3000000-0000-4000-8000-000000000002",
+            "second": "a3000000-0000-4000-8000-000000000000"
+          }
+        }
+      ]
+    }
+  ]
+}

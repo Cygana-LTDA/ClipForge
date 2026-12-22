@@ -110,6 +110,7 @@ public static class AnimationIssueCodes
     public const string PropsAssetKindNotAllowed = "props.asset.kind_not_allowed";
     public const string PropsDataRefNotFound = "props.data_ref.not_found";
     public const string PropsLayerRefNotFound = "props.layer_ref.not_found";
+    public const string PropsLayerRefCycle = "props.layer_ref.cycle";
     public const string PropsListLength = "props.list.length";
 
     /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>

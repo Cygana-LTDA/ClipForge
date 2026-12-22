@@ -48,9 +48,22 @@ async function loadAnalyzers() {
       import('../../src/lint/lottie-text.ts'),
       import('../../src/lint/transition.ts'),
     ]);
-    return { ...analyze, withQuads: math.withQuads, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues };
+    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
+  }
+}
+
+// The corners of what `expression` returns, [] when the browser cannot answer.
+async function contentQuads(session, expression) {
+  const { result: remote } = await session.send('Runtime.evaluate', { expression });
+  if (!remote.objectId) return [];
+  try {
+    return (await session.send('DOM.getContentQuads', { objectId: remote.objectId })).quads;
+  } catch {
+    return [];
+  } finally {
+    await session.send('Runtime.releaseObject', { objectId: remote.objectId });
   }
 }
 
@@ -62,19 +75,21 @@ export async function withTiltedQuads(session, texts, { withQuads }) {
     if (!text.tilted) { result.push(text); continue; }
     const quads = [];
     for (let node = 0; node < text.tilted.nodes; node++) {
-      const { result: remote } = await session.send('Runtime.evaluate', { expression: `window.__clipforgeLint.tiltedNode(${index}, ${node})` });
-      if (!remote.objectId) { quads.push([]); continue; }
-      try {
-        quads.push((await session.send('DOM.getContentQuads', { objectId: remote.objectId })).quads);
-      } catch {
-        quads.push([]);
-      } finally {
-        await session.send('Runtime.releaseObject', { objectId: remote.objectId });
-      }
+      quads.push(await contentQuads(session, `window.__clipforgeLint.tiltedNode(${index}, ${node})`));
     }
     result.push(withQuads(text, quads));
   }
   return result;
+}
+
+// The same for borders and SVG strokes: one question per element, which many strokes of a drawing share.
+export async function withStrokeQuads(session, strokes, { withStrokeQuad }) {
+  const corners = new Map();
+  for (const { tilted } of strokes) {
+    if (!tilted || corners.has(tilted.element)) continue;
+    corners.set(tilted.element, (await contentQuads(session, `window.__clipforgeLint.tiltedElement(${tilted.element})`))[0] ?? []);
+  }
+  return strokes.map(stroke => (stroke.tilted ? withStrokeQuad(stroke, corners.get(stroke.tilted.element)) : stroke));
 }
 
 function decode(bytes, at) {
@@ -133,12 +148,13 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         await seekFrame(session, frame, { beginFrame, where: at });
         const measured = await evaluate(session, 'window.__clipforgeLint.measure()');
         const texts = await withTiltedQuads(session, measured.texts, analyzers);
+        const strokes = await withStrokeQuads(session, measured.strokes, analyzers);
         await evaluate(session, 'window.__clipforgeLint.setTextHidden(true)');
         const bytes = await captureFrame(session, { method: captureMethod, ...settings, where: at });
         await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
         assertPageHealthy(state, at);
         hashes.push({ frame, sha256: sha256(bytes) });
-        layout.add({ frame, texts, strokes: measured.strokes }, decode(bytes, at));
+        layout.add({ frame, texts, strokes }, decode(bytes, at));
         progress.add(1);
         activity[0] = now();
       }

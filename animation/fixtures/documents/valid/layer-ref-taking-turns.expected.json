@@ -1,0 +1,17 @@
+{
+  "document": "layer-ref-taking-turns.json",
+  "context": "../../context/templates.context.json",
+  "note": "Duas camadas que se apontam em trechos que não se encontram: cada uma só é hospedada enquanto a outra está na tela.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 120,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 120
+      }
+    ]
+  }
+}

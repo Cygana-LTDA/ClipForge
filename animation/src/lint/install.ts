@@ -5,6 +5,7 @@
  *
  *   measure()            texts and strokes of the frame drawn now (JSON)
  *   tiltedNode(i, n)     text node n of texts[i] of the last measure(), when that text is tilted
+ *   tiltedElement(i)     element i of the strokes of the last measure() that need their real corners
  *   setTextHidden(bool)  hide/restore every glyph for the background capture
  *
  * All are synchronous and wait on nothing: under beginFrame control no frame
@@ -20,6 +21,7 @@ export interface ClipforgeLintHooks {
   version: typeof LINT_HOOKS_VERSION;
   measure(): PageMeasurement;
   tiltedNode(index: number, node: number): Text | null;
+  tiltedElement(index: number): Element | null;
   setTextHidden(hidden: boolean): void;
 }
 
@@ -31,13 +33,16 @@ declare global {
 
 export function installLintHooks(win: Window, composition: ResolvedComposition | null): ClipforgeLintHooks {
   let tilted = new Map<number, Text[]>();
+  let elements: Element[] = [];
   const hooks: ClipforgeLintHooks = {
     version: LINT_HOOKS_VERSION,
     measure: () => {
       tilted = new Map();
-      return composition ? measurePage(win.document, composition, (index, nodes) => tilted.set(index, nodes)) : { texts: [], strokes: [] };
+      elements = [];
+      return composition ? measurePage(win.document, composition, (index, nodes) => tilted.set(index, nodes), elements) : { texts: [], strokes: [] };
     },
     tiltedNode: (index, node) => tilted.get(index)?.[node] ?? null,
+    tiltedElement: (index) => elements[index] ?? null,
     setTextHidden: (hidden) => setTextHidden(win.document, hidden),
   };
   win.__clipforgeLint = hooks;
