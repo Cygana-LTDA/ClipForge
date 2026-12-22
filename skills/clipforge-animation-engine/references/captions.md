@@ -54,6 +54,7 @@ em Reels, Meta Ads, TikTok e Shorts ao mesmo tempo. Os outros modos usam a régu
 As cores da pílula vêm da superfície da cena (`caption` em `animation/src/brand/`), então `color`,
 `keywordColor` e `keywords` não valem com `tone`. O lint mede o texto contra a pílula; que a pílula se
 separe do fundo é conferido nos kits por teste. Os modos da v1 desenham igual na v2.
+Troque de tom entre frases, na pausa: a camada que começa no meio de uma frase corta o bloco («chega até a» | «mesa»).
 
 A janela (`window`) tem sempre 660 × 208 px, centro em y 1144, e entra uma vez, com a primeira palavra: depois só as
 palavras mudam. Numa pausa ficam as últimas, para ela não aparecer vazia, e ela sai com a última. O texto

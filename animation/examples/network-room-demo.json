@@ -47,14 +47,14 @@
           "id": "a70f1000-0000-4000-8000-000000000005",
           "element": {"id": "text.caption", "version": 3},
           "startFrame": 0,
-          "endFrame": 176,
+          "endFrame": 200,
           "z": 3,
           "props": {"mode": "pill", "tone": "problem"}
         },
         {
           "id": "a70f1000-0000-4000-8000-000000000006",
           "element": {"id": "text.caption", "version": 3},
-          "startFrame": 176,
+          "startFrame": 200,
           "endFrame": 267,
           "z": 3,
           "props": {"mode": "pill", "tone": "solution"}
