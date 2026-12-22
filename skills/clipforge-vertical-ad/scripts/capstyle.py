@@ -320,16 +320,23 @@ def max_words(ed) -> int:
     return int((ed.data.get("captions") or {}).get("maxWords", 3))
 
 
+def group_limit(ed) -> int:
+    """The longest group the words stage makes by itself: captions.joinShort may add one connective."""
+    return max_words(ed) + (1 if (ed.data.get("captions") or {}).get("joinShort") is True else 0)
+
+
 def groups_over_max_words(ed, caps: list[dict]) -> list[dict]:
     """Caption groups with more words than captions.maxWords: [{take, words, text}]. The words
     stage applies maxWords only to takes without `|` marks; a marked group (and a take text with
     no `|`, which is one group per sentence) is kept whole, so approved renders never change.
     Cygana frente A (07/12): «que eu me sinto» went out with 4 words and nothing said so."""
-    limit, out = max_words(ed), []
+    marked, unmarked, out = max_words(ed), group_limit(ed), []
     for g in caps:
         n = len(g.get("w") or [])
-        if n > limit:
+        if n > marked:
             k = take_at(ed, g["w"][0][1])
+            if n <= unmarked and k is not None and not k.text:
+                continue                       # joinShort's extra word, only in a take the stage grouped
             out.append({"take": k.id if k is not None else None, "words": n, "text": " ".join(w[0] for w in g["w"])})
     return out
 

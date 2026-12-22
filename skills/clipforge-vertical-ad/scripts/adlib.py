@@ -552,6 +552,9 @@ def validate_optional_fields(d: dict) -> None:
     if isinstance(cap, dict) and "dropBackground" in cap and not isinstance(cap["dropBackground"], bool):
         # opt-in (2026-12-10): the words stage leaves background voice out of the caption (bgvoice.py)
         raise ValueError(f"edit.json captions.dropBackground must be true or false, got {cap['dropBackground']!r}")
+    if isinstance(cap, dict) and "joinShort" in cap and not isinstance(cap["joinShort"], bool):
+        # opt-in (2026-12-21): short connectives never close a group nor stay alone (capgroups.py)
+        raise ValueError(f"edit.json captions.joinShort must be true or false, got {cap['joinShort']!r}")
     if isinstance(cap, dict) and "style" in cap:
         # caption placement/style default of every take (2026-12-09, capstyle.py), v1 and v2
         capstyle.validate_style(cap["style"], "edit.json captions.style")

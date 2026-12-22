@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.9.0 — `captions.json` e palavra de ligação que não fica solta (2026-12-21).**
+  - A etapa `words` grava também `captions.json` (`clipforge.vertical-ad-captions` v1): os grupos de legenda com o trecho, o tempo, o índice de cada palavra e as palavras-chave, para pranchas e checagens não repetirem a regra. `scripts/capgroups.py` agrupa, valida e lê.
+  - `captions.joinShort` (opcional, desligado sem o campo): artigo, preposição ou conjunção de uma ou duas letras não fecha um grupo nem fica sozinho; vai para o vizinho, com teto de `maxWords` + 1. Ligue nos vídeos novos.
+  - Sem o campo, `captions.js`, `timing.js` e `words.json` dos dois exemplos saem byte a byte iguais.
+
 - **1.8.3 — take sem som com erro claro e palavras sintéticas fora da entrega (2026-12-21).**
   - `build.py`: trecho de fala com pico abaixo de −70 dB para a etapa `words` (antes do Whisper) ou `audio` com «o take R1 não tem som», a fonte e o que fazer. Vídeo sem som nenhum não quebra mais o `loudnorm`.
   - `words.json` com `synthetic: true` (palavras espaçadas pelo texto, sem fala, marcadas na entrada do cache pelo piloto do Cenário 3D): o build aceita o rascunho mudo, recusa o `compose` sem `--allow-synthetic-words` e recusa sempre a sala em N7. O `--plan` avisa antes.

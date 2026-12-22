@@ -5,7 +5,7 @@ and may override `frame` per take. Take times are always seconds of the take's o
 
 Stages (default: all, in order):
   words    transcribe each take without VAD, align it to the verified take text, correct the first
-           and last word with the audio energy, write words.json, timing.js and captions.js
+           and last word with the audio energy, write words.json, timing.js, captions.js and captions.json
            (captions.dropBackground: background voice, bgvoice.py, stays out of captions.js only)
   overlay  assemble the UI layer folder: the whole template/ folder + brand kit (brand.css, with the
            optional per-video `colors` overrides) + the video's timeline.js and optional scene.html /
@@ -81,6 +81,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import adlib
+import capgroups
 import media_cache
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
@@ -396,24 +397,13 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
     # caption groups: '|' breaks in the take text win; otherwise greedy <= maxWords, breaking at
     # punctuation. Groups never cross a sentence end or a take boundary.
     problem_until = adlib.resolve(ed, cap["problemUntil"]) if cap.get("problemUntil") else -1
+    join_short = cap.get("joinShort") is True
     groups = []
     for k in ed.takes:
-        cur = []
-        def flush():
-            if cur:
-                groups.append({"take": k.id, "words": list(cur)}); cur.clear()
         shown = caption_words(k.words) if drop_bg else k.words
-        for i, w in enumerate(shown):
-            if cur and w.get("group") is not None and w["group"] != cur[-1].get("group"):
-                flush()
-            cur.append(w)
-            if w.get("group") is None and (len(cur) >= max_words or re.search(r"[.!?,;:]$", w["text"])):
-                flush()
-            elif w.get("close"):
-                flush()            # captions.dropBackground: the removed word after it ended a sentence
-            elif w.get("group") is not None and re.search(r"[.!?]$", w["text"]) and i + 1 < len(shown) and shown[i + 1].get("group") == w["group"]:
-                flush()            # a sentence end inside a marked group still closes it
-        flush()
+        place = [i for i, w in enumerate(k.words) if not (drop_bg and w.get("background"))]     # index in the take
+        groups += [{"take": k.id, "words": [shown[i] for i in g], "index": [place[i] for i in g]}
+                   for g in capgroups.group_words(shown, max_words, join_short, d.get("language", "pt"))]
     caps = []
     for i, g in enumerate(groups):
         k = ed.take(g["take"])
@@ -441,6 +431,11 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
     (work / "words.json").write_text(json.dumps(words_doc, ensure_ascii=False, indent=1), encoding="utf-8")
     adlib.write_js(work / "timing.js", "TIMING", timing)
     adlib.write_js(work / "captions.js", "CAPS", caps)
+    hidden = {k.id for k in ed.takes if k.caption_hidden}
+    write_json(work / "captions.json", capgroups.document(ed.fps, ed.total_frames, max_words, join_short, [
+        {"take": g["take"], "start": round(g["words"][0]["start"], 3), "end": c["end"],
+         "words": [{"index": i, "text": w["text"], "start": round(w["start"], 3), "keyword": bool(w["kw"])} for i, w in zip(g["index"], g["words"])],
+         **({"hidden": True} if g["take"] in hidden else {})} for g, c in zip(groups, caps)], synthetic))
     adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
 
 

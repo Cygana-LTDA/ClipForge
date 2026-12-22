@@ -67,6 +67,7 @@ Caixa fora do quadro, largura ou altura zero, chaves fora de ordem ou repetidas,
 ## Arquivos gerados na pasta de trabalho
 
 - `words.json`, `timing.js` (`window.TIMING`: trechos, palavras e janelas de glitch) e `captions.js` (`window.CAPS`). `words.json` é `{trecho: [[palavra, início, fim], ...]}`; com `"synthetic": true`, as palavras foram espaçadas pelo texto, sem fala: serve só para rascunho. O `compose` recusa sem `--allow-synthetic-words`, e uma sala em N7 é recusada sempre.
+- `captions.json` (`clipforge.vertical-ad-captions` v1): os mesmos grupos do `captions.js` da etapa `words`, com `take`, `start`, `end` e, por palavra, `index` (lugar no trecho, o mesmo do `words.json`), `text`, `start` e `keyword`; `hidden` nos trechos com `caption.hide`. É só para leitura de pranchas e checagens (`capgroups.read`); com `captions.fitSafe`, o overlay ainda pode dividir um grupo.
 - `overlay/`: a pasta `template/` inteira (com subpastas), kit de marca, `brand.css`, `timeline.js` e, se houver, `scene.html`/`scene.css`.
 - `base.mp4`, `voice.wav`, `music.wav`, `sfx.wav` e `mix.wav`.
 - `ov/o_NNNN.png`: quadros da UI com alfa. Se a sequência misturar PNGs `rgb24` (quadros opacos) e `rgba`, o `compose` monta `ov_rgba/` só com RGBA e compõe a partir dela; `ov/` não é alterada.
