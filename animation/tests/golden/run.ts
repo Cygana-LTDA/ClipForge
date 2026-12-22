@@ -15,6 +15,8 @@
 //   character-person examples/character-person-demo.json (F6, character rig: four people, actions, walk-in)
 //   cast-counter   examples/cast-counter-demo.json   (F6, «Empurra-empurra» with characters: 3D shop, camera shots)
 //   text-formula-block examples/text-formula-block-demo.json  (terms in sequence, highlight, fractions, roots, sums; KaTeX fonts)
+//   gesture-<brand> examples/gesture-demo.json (three gray blocks in each kit: basic.block and the brand gestures)
+//   sign-off       examples/sign-off-demo.json (texture.brand-ground with lit cells, brand.sign-off)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -57,6 +59,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
+import { brands } from '../../src/brand/index.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
 import { buildExampleVideo, exampleAssetContext, exampleAssets, exampleImagePath } from '../helpers/example-assets.ts';
@@ -71,6 +74,8 @@ interface Suite {
    * revisions stays covered by its old hashes without a second copy of the example.
    */
   templateVersion?: number;
+  /** Renders the document in another kit: the gestures share one example and each brand has its hashes. */
+  brand?: string;
 }
 
 // Frames: hook (0), entrances, keyword moments and the first/last frame of each scene.
@@ -89,6 +94,8 @@ const SUITES: Record<string, Suite> = {
   'character-person': { frames: [0, 10, 30, 36, 45, 60, 70, 89], hashes: 'character-person.hashes.json', doc: 'character-person-demo.json' },
   'cast-counter': { frames: [0, 30, 60, 85, 86, 100, 122, 123, 140, 165, 166, 200, 248, 249, 250, 290, 330], hashes: 'cast-counter.hashes.json', doc: 'cast-counter-demo.json' },
   'text-formula-block': { frames: [0, 6, 13, 30, 58, 64, 99, 100, 112, 133, 150, 165, 199], hashes: 'text-formula-block.hashes.json', doc: 'text-formula-block-demo.json' },
+  ...Object.fromEntries(brands.map((brand) => [`gesture-${brand.id}`, { frames: [0, 2, 5, 9, 14, 24, 60, 66, 71, 74], hashes: `gesture-${brand.id}.hashes.json`, doc: 'gesture-demo.json', brand: brand.id }])),
+  'sign-off': { frames: [0, 10, 24, 29, 30, 36, 38, 40, 44, 60, 89], hashes: 'sign-off.hashes.json', doc: 'sign-off-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
@@ -168,13 +175,12 @@ async function main(): Promise<number> {
 function goldenContext(manifest: AnimationManifest) {
   const contextFile = join(packageRoot, 'fixtures', 'context', 'default.context.json');
   const raw = JSON.parse(readFileSync(contextFile, 'utf8')) as { transcriptFiles: string[]; narrations: unknown[] };
-  const pixel = manifest.brands.find((b) => b.id === 'pixel')!;
   return {
     manifest,
     transcripts: raw.transcriptFiles.map((f) => JSON.parse(readFileSync(join(dirname(contextFile), f), 'utf8'))),
     narrations: raw.narrations as never,
     assets: exampleAssetContext(),
-    fonts: pixel.fonts.map((f) => ({ file: f.file, sha256: f.sha256 })),
+    fonts: manifest.brands.flatMap((b) => b.fonts.map((f) => ({ file: f.file, sha256: f.sha256 }))),
   };
 }
 
@@ -190,6 +196,9 @@ async function goldenAssets(work: string, documentText: string, composition: unk
       assets[asset.assetId] = { kind: 'image', url: pathToFileURL(exampleImagePath(asset)).href };
       continue;
     }
+      const path = exampleImagePath(asset);
+      continue;
+    }
     const video = buildExampleVideo(join(work, 'video-src'));
     if (!video) throw new Error('O exemplo usa o vídeo placeholder e o FFmpeg não gerou o arquivo (FFmpeg no PATH?).');
     const { withVideoFrames } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'video-frames.mjs')).href);
@@ -203,7 +212,8 @@ async function goldenAssets(work: string, documentText: string, composition: unk
   return assets;
 }
 
-function suiteDocument(text: string, suite: Suite): string {
+function suiteDocument(source: string, suite: Suite): string {
+  const text = suite.brand === undefined ? source : JSON.stringify({ ...JSON.parse(source), brand: suite.brand });
   if (suite.templateVersion === undefined) return text;
   const doc = JSON.parse(text) as { scenes: { kind: string; template?: { version: number } }[] };
   for (const scene of doc.scenes) if (scene.kind === 'template' && scene.template) scene.template.version = suite.templateVersion;
@@ -230,12 +240,12 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const { chromiumArgs } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'flags.mjs')).href);
 
   const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
-  const pixel = manifest.brands.find((b) => b.id === 'pixel')!;
   const docPath = option('--doc');
   const docText = suiteDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), suite);
   const result = validateDocument(docText, goldenContext(manifest));
   if (!result.composition) throw new Error(`demo inválido: ${JSON.stringify(result.issues)}`);
-  const display = pixel.fonts.find((f) => f.token === 'display')!;
+  const composition = result.composition;
+  const brand = manifest.brands.find((b) => b.id === composition.brand)!;
 
   const outDir = option('--out');
   // Custom frames or document: review renders only, never compared or recorded.
@@ -259,7 +269,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     composition: result.composition,
     assets: await goldenAssets(work, docText, result.composition),
     // Every brand font (display, body, hand, mono...), so templates that use `useFontFamily('hand')` render.
-    fonts: pixel.fonts.map((f) => ({ token: f.token, family: f.family, url: pathToFileURL(join(repoRoot, f.file)).href, weight: `${f.weight.min} ${f.weight.max}`, style: f.style })),
+    fonts: brand.fonts.map((f) => ({ token: f.token, family: f.family, url: pathToFileURL(join(repoRoot, f.file)).href, weight: `${f.weight.min} ${f.weight.max}`, style: f.style })),
   };
   writeFileSync(join(work, 'page.js'), bundle.outputFiles[0].text);
   writeFileSync(

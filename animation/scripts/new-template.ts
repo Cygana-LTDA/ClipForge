@@ -287,11 +287,9 @@ export interface ${n.propsType} {
 }
 `;
   const logic = `/** Pure helpers of ${n.id} (no React): any frame is computed directly, in any seek order. */
-import { pixel } from '../../../brand/pixel.ts';
+import type { BrandMotion } from '../../../brand/types.ts';
 import { cubicBezier } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
-
-const ENTER_CURVE = cubicBezier(...pixel.motion.enterCurve);
 
 /** Font size by length, decided from the props alone (no text measurement before \`ready\`). */
 export function titleFontSize(title: string): number {
@@ -302,17 +300,17 @@ export function titleFontSize(title: string): number {
 }
 
 /** Vertical offset (px) of a block entering \`delay\` frames after the scene start; 0 once settled. */
-export function enterOffset(frame: number, delay = 0): number {
-  return interpolate(frame, [delay, delay + pixel.motion.enterFrames], [28, 0], { easing: ENTER_CURVE });
+export function enterOffset(motion: BrandMotion, frame: number, delay = 0): number {
+  return interpolate(frame, [delay, delay + motion.enterFrames], [28, 0], { easing: cubicBezier(...motion.enterCurve) });
 }
 
 /** Width (px) of the accent bar under the title. */
-export function barWidth(frame: number): number {
-  return interpolate(frame, [4, 4 + pixel.motion.enterFrames + 6], [0, 168], { easing: ENTER_CURVE });
+export function barWidth(motion: BrandMotion, frame: number): number {
+  return interpolate(frame, [4, 4 + motion.enterFrames + 6], [0, 168], { easing: cubicBezier(...motion.enterCurve) });
 }
 `;
   const component = `import type { CSSProperties } from 'react';
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useBrandMotion, useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { CONSERVATIVE_MARGINS } from '../../../lint/math.ts';
@@ -332,6 +330,7 @@ const SAFE = CONSERVATIVE_MARGINS;
  */
 export function ${n.component}({ props }: { props: ${n.propsType} }) {
   const frame = useFrame();
+  const motion = useBrandMotion();
   const background = useColor(props.background);
   const textColor = useColor(props.textColor);
   const accent = useColor('accent');
@@ -361,7 +360,7 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     letterSpacing: '-0.01em',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
-    transform: \`translateY(\${enterOffset(frame).toFixed(3)}px)\`,
+    transform: \`translateY(\${enterOffset(motion, frame).toFixed(3)}px)\`,
   };
   const subtitle: CSSProperties = {
     margin: 0,
@@ -370,13 +369,13 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     fontWeight: 500,
     fontSize: 48,
     lineHeight: 1.2,
-    transform: \`translateY(\${enterOffset(frame, 6).toFixed(3)}px)\`,
+    transform: \`translateY(\${enterOffset(motion, frame, 6).toFixed(3)}px)\`,
   };
   return (
     <div style={{ position: 'absolute', inset: 0, background }}>
       <div style={box}>
         <h1 {...textMark({ prop: '/title', maxLines: ${n.entryVar}.props.title.maxLines })} style={title}>{props.title}</h1>
-        <div style={{ width: Number(barWidth(frame).toFixed(3)), height: 10, borderRadius: 5, background: accent }} />
+        <div style={{ width: Number(barWidth(motion, frame).toFixed(3)), height: 10, borderRadius: 5, background: accent }} />
         {props.subtitle !== undefined && (
           <p {...textMark({ prop: '/subtitle', role: 'secondary', maxLines: ${n.entryVar}.props.subtitle.maxLines })} style={subtitle}>{props.subtitle}</p>
         )}
@@ -439,35 +438,25 @@ export interface ${n.propsType} {
 }
 `;
   const logic = `/** Pure helpers of ${n.id} (no React): any frame is computed directly, in any seek order. */
-import { pixel } from '../../../brand/pixel.ts';
-import { cubicBezier } from '../../../time/easing.ts';
-import { interpolate } from '../../../time/interpolate.ts';
 
-const ENTER_CURVE = cubicBezier(...pixel.motion.enterCurve);
-
-/** Vertical offset (px) of the entrance; 0 once settled. */
-export function enterOffset(frame: number): number {
-  return interpolate(frame, [0, pixel.motion.enterFrames], [28, 0], { easing: ENTER_CURVE });
-}
-
-/** Scale of the entrance, from 0.94 to 1. */
-export function enterScale(frame: number): number {
-  return interpolate(frame, [0, pixel.motion.enterFrames], [0.94, 1], { easing: ENTER_CURVE });
+/** Font size by length, decided from the props alone (no text measurement before \`ready\`). */
+export function labelFontSize(text: string): number {
+  return [...text].length <= 20 ? 60 : 52;
 }
 `;
   const component = `import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
-import { useFrame } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
-import { enterOffset, enterScale } from './logic.ts';
+import { useGesture } from '../../shared/gesture.tsx';
+import { labelFontSize } from './logic.ts';
 import { ${n.entryVar}, type ${n.propsType} } from './manifest.ts';
 
 /**
- * ${n.id} v1 — [scaffold] starting point: a pill with one line of text. The frame is relative to the layer start, so
- * the entrance plays when the layer begins. Nothing animates by opacity (translucent text can break the double-render
+ * ${n.id} v1 — [scaffold] starting point: a pill with one line of text that enters with the gesture of the document's
+ * brand (docs/index.html#animacao-catalogo) when the layer begins. Nothing animates by opacity (translucent text can break the double-render
  * determinism, references/new-template.md) and the text carries a \`textMark\` for the layout lint.
  */
 export function ${n.component}({ props }: { props: ${n.propsType} }) {
-  const frame = useFrame();
+  const part = useGesture();
   const background = useColor(props.background);
   const textColor = useColor(props.textColor);
   const family = useFontFamily('display');
@@ -480,12 +469,12 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
           color: textColor,
           fontFamily: family,
           fontWeight: 800,
-          fontSize: 52,
+          fontSize: labelFontSize(props.text),
           lineHeight: 1.1,
           whiteSpace: 'nowrap',
           padding: '20px 44px',
           borderRadius: 999,
-          transform: \`translateY(\${enterOffset(frame).toFixed(3)}px) scale(\${enterScale(frame).toFixed(5)})\`,
+          ...part(0, 1),
         }}
       >
         {props.text}
@@ -528,24 +517,23 @@ function testFile(kind: Kind, n: Names): string {
       ? `  test('the title font shrinks with the length and the entrance settles', () => {
     assert.ok(titleFontSize('curto') > titleFontSize('x'.repeat(30)));
     assert.ok(titleFontSize('x'.repeat(30)) > titleFontSize('x'.repeat(50)));
-    assert.ok(enterOffset(0) > 0);
-    assert.ok(Math.abs(enterOffset(60)) < 1e-9);
-    assert.ok(Math.abs(barWidth(0)) < 1e-9);
-    assert.ok(Math.abs(barWidth(60) - 168) < 1e-9);
+    for (const { motion } of brands) {
+      assert.ok(enterOffset(motion, 0) > 0);
+      assert.ok(Math.abs(enterOffset(motion, 60)) < 1e-9);
+      assert.ok(Math.abs(barWidth(motion, 0)) < 1e-9);
+      assert.ok(Math.abs(barWidth(motion, 60) - 168) < 1e-9);
+    }
   });`
-      : `  test('the entrance settles and holds', () => {
-    assert.ok(enterOffset(0) > 0);
-    assert.ok(Math.abs(enterOffset(60)) < 1e-9);
-    assert.ok(enterScale(0) < 1);
-    assert.ok(Math.abs(enterScale(60) - 1) < 1e-9);
+      : `  test('a longer label gets a smaller font', () => {
+    assert.ok(labelFontSize('curto') > labelFontSize('um rótulo bem mais longo que isso'));
   });`;
-  const logicImport = kind === 'template' ? 'barWidth, enterOffset, titleFontSize' : 'enterOffset, enterScale';
+  const logicImport = kind === 'template' ? 'barWidth, enterOffset, titleFontSize' : 'labelFontSize';
   return `// ${n.id}: catalog registration, pure logic, example validation and the purity of the static render.
 // Pixels belong to the golden suite \`${n.slug}\` (npm run test:golden -- --suite ${n.slug}), recorded on the GPU machine.
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateManifestText } from '../scripts/build-manifest.ts';
-import { ${listName} } from '../src/catalog/entries.ts';
+${kind === 'template' ? "import { brands } from '../src/brand/index.ts';\n" : ''}import { ${listName} } from '../src/catalog/entries.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
 import { ${n.entryVar} } from '../src/${kind === 'template' ? 'templates' : 'elements'}/${n.family}/${n.name}/manifest.ts';

@@ -69,6 +69,9 @@ import { handoffEntry } from '../templates/flow/handoff/manifest.ts';
 import { personEntry } from '../elements/character/person/manifest.ts';
 import { counterEntry } from '../templates/cast/counter/manifest.ts';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
+import { blockEntry } from '../elements/basic/block/manifest.ts';
+import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
+import { signOffEntry } from '../elements/brand/sign-off/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -142,5 +145,8 @@ export const elementEntries: readonly CatalogEntry[] = [
   menuCursorEntry,
   personEntry,
   formulaBlockEntry,
+  blockEntry,
+  brandGroundEntry,
+  signOffEntry,
   // scaffold:elements
 ];

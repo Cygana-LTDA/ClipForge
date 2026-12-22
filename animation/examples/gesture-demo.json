@@ -1,0 +1,50 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "ae84f01a-f9b3-4abe-b2df-7238e2b46ab3",
+      "name": "Três retângulos cinza",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "33cb9af4-dd03-4dc6-91b9-49fa153c3acb",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {"color": "#0A0A0A"}
+        },
+        {
+          "id": "e053ddd7-9368-4857-8f64-3f1a339e87f1",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {"x": 290, "y": 400, "width": 500, "height": 220, "color": "#8A8A8A", "radius": 20, "index": 0, "count": 3, "exit": true}
+        },
+        {
+          "id": "7628aea6-8e02-4417-88e7-9b05f904c5d1",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {"x": 290, "y": 680, "width": 500, "height": 220, "color": "#8A8A8A", "radius": 20, "index": 1, "count": 3, "exit": true}
+        },
+        {
+          "id": "8440c9f7-8800-4c18-b912-fd0e0d5a0521",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {"x": 290, "y": 960, "width": 500, "height": 220, "color": "#8A8A8A", "radius": 20, "index": 2, "count": 3, "exit": true}
+        }
+      ]
+    }
+  ]
+}

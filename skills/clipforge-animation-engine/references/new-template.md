@@ -145,7 +145,8 @@ avisa); as entradas animam o que já está legível.
   efeito para animação, sem relógio, sem `Math.random` (use `random(seed)`), sem
   timer, sem rede, sem `transition:` CSS. `npm run lint:determinism` bloqueia.
 - Cores só por `useColor(token)` e fontes só por `useFontFamily('display' |
-  'body' | 'hand' | 'mono')`; movimento padrão em `pixel.motion`. Sem fonte
+  'body' | 'hand' | 'mono')`; movimento da marca do documento em `useGesture()` (partes que entram e
+  saem) ou `useBrandMotion()`, nunca de uma marca fixa. Sem fonte
   fora da marca, sem web font. Qual token usar para quê está no guia do kit
   (`animation/src/brand/<kit>.guide.ts`): siga-o em vez de escolher cor pelo
   gosto.

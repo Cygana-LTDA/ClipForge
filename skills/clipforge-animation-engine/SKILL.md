@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Motor de animação do ClipForge
@@ -36,6 +36,10 @@ Referências desta Skill:
   esta Skill é a mecânica do motor.
 - [`references/renderer-cli.md`](references/renderer-cli.md): o renderer
   direto pela CLI, códigos de saída e diagnóstico de GPU e navegador.
+- [`references/elements-brand.md`](references/elements-brand.md): o gesto de
+  cada marca, o fundo `texture.brand-ground`, o fecho `brand.sign-off` e
+  `basic.block`; leia antes de animar para Lotus, Pixel, Cygana, AtomX, Shiva
+  Labs ou IRISAC.
 - [`references/elements-data.md`](references/elements-data.md): elementos de
   dados (gráfico de linha, contador, nota de fonte) e as séries `data[]`.
 - [`references/template-data-sound.md`](references/template-data-sound.md): os
@@ -116,8 +120,9 @@ A especificação normativa e as decisões de desenho ficam em
   (`POST $api/projects/{id}/package`) e devolve um `clipforge.animation-import`
   com o `basis` copiado sem alterar; confira com `…/imports/preview` e grave com
   `…/imports/apply`. Pacote velho dá 409: exporte outro.
-- Marcas do manifesto: `pixel` e `lotus` (Lotus Squad). O `lotus` reaproveita os
-  valores de token do Pixel e tem guia próprio
+- Marcas do manifesto: `pixel`, `lotus` (Lotus Squad), `cygana`, `atomx`,
+  `shiva-labs` e `irisac`, cada uma com guia (`GET $api/brands/<marca>/guide`). O
+  `lotus` reaproveita as cores e fontes do Pixel e tem guia próprio
   (`animation/src/brand/lotus.guide.ts`, `GET $api/brands/lotus/guide`): fonte
   Exo 2, vermelho sobre preto só em título grande, pílula de problema `gray600`,
   pílula de solução `accent`, nunca pílula laranja/âmbar com texto escuro e

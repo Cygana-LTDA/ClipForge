@@ -6,6 +6,8 @@
  */
 
 import { createContext, useContext, type ReactNode } from 'react';
+import { findBrand } from '../brand/index.ts';
+import type { Brand } from '../brand/types.ts';
 import type { BootAsset } from './contract.ts';
 
 export interface RenderEnvironment {
@@ -20,9 +22,34 @@ export interface RenderEnvironment {
 }
 
 const EnvironmentContext = createContext<RenderEnvironment | null>(null);
+const BrandContext = createContext<string | null>(null);
 
-export function EnvironmentProvider({ value, children }: { value: RenderEnvironment; children?: ReactNode }) {
-  return <EnvironmentContext.Provider value={value}>{children}</EnvironmentContext.Provider>;
+/**
+ * `brand` is the id in the document. <Composition> passes it, so every host (renderer, Studio
+ * Player, golden page) gets the brand's movement without carrying it in its environment.
+ */
+export function EnvironmentProvider({ value, brand, children }: { value: RenderEnvironment; brand?: string; children?: ReactNode }) {
+  return (
+    <EnvironmentContext.Provider value={value}>
+      <BrandContext.Provider value={brand ?? null}>{children}</BrandContext.Provider>
+    </EnvironmentContext.Provider>
+  );
+}
+
+/**
+ * The brand of the document as code: its motion, gesture and look, which are not in the manifest.
+ * Colors and fonts still come from `useColor` and `useFontFamily`.
+ */
+export function useBrand(): Brand {
+  const id = useContext(BrandContext);
+  const brand = id === null ? undefined : findBrand(id);
+  if (!brand) throw new Error(`runtime.composition_unsupported: marca "${id ?? ''}" não existe neste bundle`);
+  return brand;
+}
+
+/** Motion tokens of the document's brand. An entry published before 21/12/2026 uses MOTION_V1 instead (brand/motion-v1.ts). */
+export function useBrandMotion(): Brand['motion'] {
+  return useBrand().motion;
 }
 
 export function useEnvironment(): RenderEnvironment {

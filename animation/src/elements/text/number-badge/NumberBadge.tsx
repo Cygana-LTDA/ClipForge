@@ -1,4 +1,4 @@
-import { pixel } from '../../../brand/pixel.ts';
+import { MOTION_V1 } from '../../../brand/motion-v1.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { spring } from '../../../time/spring.ts';
@@ -6,7 +6,7 @@ import { textMark } from '../../../runtime/text-marks.ts';
 import { numberBadgeEntry, type NumberBadgeProps } from './manifest.ts';
 
 // Part of v1's visual behaviour: changing the spring changes existing frames.
-const POP_SPRING = pixel.motion.spring;
+const POP_SPRING = MOTION_V1.spring;
 
 /** Scale of the badge at a frame (pure; exported for tests). */
 export function badgeScale(frame: number, fps: number, pop: boolean): number {

@@ -125,6 +125,12 @@ import { counterEntry } from '../templates/cast/counter/manifest.ts';
 import { Counter } from '../templates/cast/counter/Counter.tsx';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { FormulaBlock } from '../elements/text/formula-block/FormulaBlock.tsx';
+import { blockEntry } from '../elements/basic/block/manifest.ts';
+import { Block } from '../elements/basic/block/Block.tsx';
+import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
+import { BrandGround } from '../elements/texture/brand-ground/BrandGround.tsx';
+import { signOffEntry } from '../elements/brand/sign-off/manifest.ts';
+import { SignOff } from '../elements/brand/sign-off/SignOff.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -206,6 +212,9 @@ export const components: ComponentRegistry = {
     [menuCursorEntry, MenuCursor],
     [personEntry, Person],
     [formulaBlockEntry, FormulaBlock],
+    [blockEntry, Block],
+    [brandGroundEntry, BrandGround],
+    [signOffEntry, SignOff],
     // scaffold:elements
   ]),
 };

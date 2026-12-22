@@ -4,7 +4,7 @@
 export * from './contract.ts';
 export { FrameProvider, SceneProvider, Sequence, useFrame, useFrameInfo, useScene } from './frame-context.tsx';
 export type { FrameInfo, FrameProviderProps, SequenceProps } from './frame-context.tsx';
-export { EnvironmentProvider, useAssetUrl, useColor, useEnvironment, useFontFamily } from './environment.tsx';
+export { EnvironmentProvider, useAssetUrl, useBrand, useBrandMotion, useColor, useEnvironment, useFontFamily } from './environment.tsx';
 export type { RenderEnvironment } from './environment.tsx';
 export { DataSeriesProvider, useDataSeries, useOptionalDataSeries } from './data.tsx';
 export { NarrationWordsProvider, useNarrationWords } from './words.tsx';

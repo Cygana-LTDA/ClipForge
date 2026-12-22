@@ -11,13 +11,13 @@ import { packageRoot } from './fixtures.ts';
 export function exampleContext(manifest: AnimationManifest): ValidationContext {
   const contextFile = join(packageRoot, 'fixtures', 'context', 'default.context.json');
   const raw = JSON.parse(readFileSync(contextFile, 'utf8')) as { transcriptFiles: string[]; narrations: unknown[] };
-  const pixel = manifest.brands.find((brand) => brand.id === 'pixel')!;
   return {
     manifest,
     transcripts: raw.transcriptFiles.map((file) => JSON.parse(readFileSync(join(dirname(contextFile), file), 'utf8'))),
     narrations: raw.narrations as never,
     assets: exampleAssetContext(),
-    fonts: pixel.fonts.map((font) => ({ file: font.file, sha256: font.sha256 })),
+    // An example may use any brand: every font of every kit, as the API finds them on disk.
+    fonts: manifest.brands.flatMap((brand) => brand.fonts.map((font) => ({ file: font.file, sha256: font.sha256 }))),
     tracks: [],
   };
 }

@@ -129,7 +129,7 @@ export function Composition({ composition, frame, environment, components }: Com
     );
   }
   return (
-    <EnvironmentProvider value={environment}>
+    <EnvironmentProvider value={environment} brand={composition.brand}>
       <div
         data-cf-root=""
         data-cf-frame={frame}

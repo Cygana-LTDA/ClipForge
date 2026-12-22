@@ -1,0 +1,74 @@
+# Marca em movimento: gesto, fundo e assinatura
+
+Cada marca tem um jeito de se mover. A identidade (de onde vêm os números, o que cada manual manda)
+está em [`docs/identidade-animacao-lotus.md`](../../../docs/identidade-animacao-lotus.md); aqui fica como
+usar no documento.
+
+## Gesto da marca
+
+O elemento novo lê a marca do documento (`"brand"`) e se move sozinho. **Nenhuma prop pede curva,
+percurso ou mola**: trocar a marca do documento troca o movimento da peça inteira.
+
+| Marca | Trajetória (`gesture.path`) | Ordem das partes |
+|---|---|---|
+| `lotus` | `radial`: de cada lado para o centro | de fora para dentro |
+| `pixel` | `cell`: uma célula de 72 px, reta | de leitura |
+| `cygana` | `mask`: a parte não anda, uma máscara redonda abre | do foco para fora |
+| `atomx` | `elbow`: por uma linha com cotovelo de 45° | de leitura |
+| `shiva-labs` | `drop`: curta, de cima para baixo | meio, esquerda, direita |
+| `irisac` | `arc`: em curva, de lados alternados | de leitura |
+
+- Uma parte aparece por corte no começo do movimento dela e já está inteira; nada entra por
+  transparência. Na saída, algumas marcas somem em fade.
+- Os números (tempo, curva, percurso, intervalo, saída) e a aparência (textura do fundo, canto e
+  superfície dos cards, forma da pílula, lugar do vermelho, peso do título) ficam em
+  `animation/src/brand/<marca>.ts`, em `motion`, `gesture` e `look`. Mudar ali muda todos os elementos.
+- Os elementos publicados antes do gesto (`basic.title-card`, `text.number-badge`,
+  `label.speed-badge`, `ui.cta-end-card`, `flow.handoff`) usam a constante congelada `MOTION_V1`.
+
+## `basic.block` v1
+
+Retângulo cheio com o gesto. É o bloco vermelho do passo atual da Pixel e o retângulo cinza do teste de
+aceite dos gestos.
+
+```json
+{ "element": { "id": "basic.block", "version": 1 },
+  "props": { "x": 290, "y": 400, "width": 500, "height": 220, "color": "accent", "index": 0, "count": 3 } }
+```
+
+`index` e `count` dizem qual parte do grupo este bloco é: a marca decide a ordem e o intervalo. `exit`
+faz o bloco sair com o gesto no fim da camada; sem ele, fica até o corte.
+
+## `texture.brand-ground` v1
+
+Fundo de cena da marca, no lugar do PNG de fundo. Pinta o quadro inteiro: ponha em `z: 0`.
+
+| Prop | Padrão | Uso |
+|---|---|---|
+| `pattern` | `brand` | `grid` (72 px), `paths` (trajetos com 45°), `curves` (curvas que se aproximam) ou `none` |
+| `glowCorner` | `brand` | canto do brilho; escolha o mais longe do texto. `none` apaga |
+| `glowRadius`, `glowAlpha`, `glowColor` | da marca | `glowAlpha` até 0,3 |
+| `drift` | 60 | quanto o brilho anda para o centro ao longo da camada, em px |
+| `cells` | — | células da grade que acendem (`column` 0 a 14, `row` 0 a 26, `at` em quadros) onde o próximo item entra |
+
+## `brand.sign-off` v1
+
+O fecho. O logotipo aprovado do kit entra por corte seco, inteiro, e fica parado; `slogan` entra 6
+quadros depois e `site` 10 quadros depois, com o gesto. Não há prop de cor, opacidade, giro ou efeito.
+
+```json
+{ "element": { "id": "brand.sign-off", "version": 1 },
+  "props": { "slogan": "Pequenos detalhes, grandes soluções", "site": "lotussquad.com/pixel" } }
+```
+
+- `logo: "symbol"` usa o símbolo isolado. O desenho vem de `animation/src/brand/logos.data.ts`, gerado
+  dos SVG do kit por `node scripts/build-brand-logos.ts`.
+- Marca sem logotipo em vetor no repositório (a `lotus`) falha com `runtime.render_failed`: o nome
+  escrito com a fonte não substitui o logotipo.
+- Dura de 45 a 75 quadros no orgânico. A peça pode terminar no auge, sem fecho.
+
+## Ver um gesto em vídeo
+
+`npm run render:example -- examples/gesture-demo.json --out <arquivo.mp4> --brand <marca>` (em
+`animation/`) renderiza os três retângulos cinza na marca pedida, pela fila da máquina, em rascunho.
+Qualquer exemplo serve no lugar de `gesture-demo.json`.

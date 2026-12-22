@@ -22,7 +22,8 @@
     "build:map-data": "node scripts/build-map-data.ts",
     "build:katex-css": "node scripts/build-katex-css.ts",
     "new": "node scripts/new-template.ts",
-    "lint:example": "node scripts/lint-example.ts"
+    "lint:example": "node scripts/lint-example.ts",
+    "render:example": "node scripts/render-example.ts"
   },
   "engines": {
     "node": ">=24"

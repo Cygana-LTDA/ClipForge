@@ -12,9 +12,9 @@ import { MATH_FONT_USES } from './math-fonts.ts';
 export const pixelGuide: BrandGuideSource = {
   brand: 'pixel',
   summary:
-    'Pixel é a marca do cliente, de tecnologia, com o slogan «Pequenos detalhes, grandes soluções». A base é escura: pelo manual, preto em cerca de 60% da tela, cinzas em 25% e o Vermelho Pixel em 15%. Tipografia Exo 2 (display e body), mais Caveat (hand) na Lousa dev e JetBrains Mono (mono) em terminal, código e chips. As animações são verticais, explicativas e com dado real, no nível das referências analisadas no plano do motor.',
+    'Pixel é a marca do cliente, de tecnologia, com o slogan «Pequenos detalhes, grandes soluções». A base é escura: pelo manual, preto em cerca de 60% da tela, cinzas em 25% e o Vermelho Pixel em 15%. Tipografia Exo 2 (display e body), mais Caveat (hand) na Lousa dev e JetBrains Mono (mono) em terminal, código e chips, só dentro de interface desenhada. O gesto da marca é encaixar: tudo mora na grade e se move uma célula, reto e sem passar do lugar. As animações são verticais, explicativas e com dado real, no nível das referências analisadas no plano do motor.',
   tone: [
-    'O manual da Pixel não define tom de voz. O tom vem das referências do motor: direto, explicativo e factual, com a informação na tela desde o primeiro quadro.',
+    'Pelo manual, a Pixel é clara, prestativa e organizada: mostra o próximo passo, com processo, prazo e registro. Das referências do motor vem o jeito direto e factual, com a informação na tela desde o primeiro quadro.',
     'Escreva o nome como Pixel no texto corrido (a Pixel, da Pixel); só o logotipo é PIXEL. Os planos mantêm o prefixo: Pixel Starter, Pixel Business, Pixel Enterprise, Pixel Partner e Pixel Black.',
     'Narração em pt-BR ou inglês; o texto na tela acompanha a fala pelos índices de palavras da transcrição, nunca por tempos escritos à mão.',
     'Qualidade acima de volume: cada peça é feita sob demanda para uma história real e precisa chegar perto das referências do catálogo; nada de visual genérico feito só para preencher.',
@@ -33,6 +33,7 @@ export const pixelGuide: BrandGuideSource = {
     'Não use problem como cor da marca nem no logotipo: é o azul funcional de «erro de sistema / tela azul» da fase de problema.',
     'Não troque as cores do logotipo (o manual proíbe) e não invente cores fora dos tokens quando um token cumpre o papel.',
     'Não encha a tela de destaques, emojis e pop em toda palavra (estilo Hormozi): as referências mostram sinais de cansaço desse formato.',
+    'Nada de diagonal, curva, rotação nem mola que passa do ponto: não são da Pixel.',
     'Não simule glitch nem efeitos de transição: não apareceram nas redes analisadas.',
     'Não invente dado, fonte, citação nem número arredondado sem dizer; dado não conferido leva PLACEHOLDER no rótulo e na fonte.',
     'Não escreva segundos nem timestamps: o tempo é durationFrames ou índices de palavras da transcrição.',
@@ -67,8 +68,10 @@ export const pixelGuide: BrandGuideSource = {
     { token: 'lightGray', use: 'Cinza Claro do manual: a cor do símbolo «P» da marca; traços e ícones claros secundários.' },
     {
       token: 'problem',
-      use: 'Azul funcional de «erro de sistema / tela azul», só na fase de problema de uma história; nunca é cor da marca nem do logotipo.',
+      use: 'Azul funcional de «erro de sistema / tela azul», só na fase de problema de uma história; nunca é cor da marca nem do logotipo. Mantido para as peças publicadas; peça nova usa accentHi com texto em problemInk.',
     },
+    { token: 'facet', use: 'Vermelho Faceta do manual: pílula e etiqueta com texto branco nas peças novas.' },
+    { token: 'problemInk', use: 'Preto: texto sobre accentHi.' },
     { token: 'data.cyan', use: 'Paleta de dados do DataSound (cor de dado, não da marca): uma cor por métrica, legível no preto. Tela clara num device-mock troca o texto para escuro.' },
     { token: 'data.pink', use: 'Paleta de dados do DataSound: uma cor por métrica, legível no preto.' },
     { token: 'data.purple', use: 'Paleta de dados do DataSound: uma cor por métrica, legível no preto.' },
@@ -90,11 +93,11 @@ export const pixelGuide: BrandGuideSource = {
     },
     {
       token: 'enterCurve',
-      use: 'Curva cubic-bezier das entradas: sai rápido e assenta devagar no fim. Não é prop do documento; os templates a aplicam.',
+      use: 'Curva cubic-bezier das entradas: anda uma célula e trava no lugar. Não é prop do documento; os elementos a aplicam (as entradas publicadas antes do gesto da marca têm a curva própria delas).',
     },
     {
       token: 'spring',
-      use: 'Mola determinística das entradas «pop» (text.number-badge e label.speed-badge com pop). Reserve o pop para o elemento que merece ênfase.',
+      use: 'Mola determinística sem passar do ponto, para o elemento que merece ênfase. Os selos publicados com pop mantêm a mola de origem.',
     },
   ],
   templates: [
@@ -115,6 +118,7 @@ export const pixelGuide: BrandGuideSource = {
   sources: [
     'skills/clipforge-vertical-ad/brands/pixel/brand.json',
     'animation/src/brand/pixel.ts',
+    'docs/identidade-animacao-lotus.md',
     'docs/index.html',
     'skills/clipforge-animation-engine/references/template-data-sound.md',
     'skills/clipforge-animation-engine/references/template-tech-stage.md',

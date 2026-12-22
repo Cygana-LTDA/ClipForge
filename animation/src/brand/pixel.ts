@@ -5,7 +5,8 @@ import type { Brand } from './types.ts';
  * Pixel brand, from the brand kit of the vertical-ad Skill
  * (skills/clipforge-vertical-ad/brands/pixel/brand.json). Colors are the
  * manual's swatches; accentDeep/accentLight are the kit's documented
- * derivations. Exo 2 is the manual's typeface (SIL OFL 1.1, OFL.txt next to
+ * derivations, kept as published (cast.counter and character.person read them);
+ * a new piece uses `facet` and `accentHi`, the manual's swatches. Exo 2 is the manual's typeface (SIL OFL 1.1, OFL.txt next to
  * the file); the variable file covers weights 100-900.
  */
 export const pixel: Brand = {
@@ -24,6 +25,9 @@ export const pixel: Brand = {
     lightGray: '#DDDDDD', // Cinza Claro
     // Functional "system error / blue screen" color of the kit, never a brand color.
     problem: '#0078D7',
+    // Manual swatches with the names every kit has (docs/identidade-animacao-lotus.md): new pieces use these.
+    facet: '#AC151F', // Vermelho Faceta
+    problemInk: '#0A0A0A', // Preto, text on accentHi
     // Saturated data palette of the DataSound template (docs/index.html#animacao-catalogo,
     // DataSound): one color per metric, all readable on black. Data colors are not
     // brand colors; they live here so documents can reference them as tokens.
@@ -85,9 +89,28 @@ export const pixel: Brand = {
     },
     ...MATH_FONTS,
   ],
+  // «Encaixar»: one cell of the 72 px grid at a time, straight, locked without overshoot.
   motion: {
-    enterFrames: 12,
-    enterCurve: [0.16, 1, 0.3, 1],
-    spring: { mass: 1, stiffness: 180, damping: 18 },
+    enterFrames: 9,
+    enterCurve: [0.2, 0, 0, 1],
+    spring: { mass: 1, stiffness: 210, damping: 29 },
+  },
+  gesture: {
+    path: 'cell',
+    staggerFrames: 3,
+    travelPx: 72,
+    order: 'reading',
+    settle: 'curve',
+    exitFrames: 6,
+    exitTravelPx: 72,
+    exitFade: false,
+    swap: { frames: 6, px: 72 },
+  },
+  look: {
+    title: { weight: 600, tracking: -0.01 },
+    card: { radius: 18, surface: 'graphite', borderColor: 'fg', borderAlpha: 0.1, borderWidth: 3 },
+    pill: { radius: 999, fill: 'facet', ink: 'fg' },
+    accent: { text: 'accentHi', fill: 'accent', line: 'accent' },
+    ground: { pattern: 'grid', lineAlpha: 0.03, glow: { corner: 'top-right', radius: 900, alpha: 0.22, color: 'accent' }, topLight: 0 },
   },
 };

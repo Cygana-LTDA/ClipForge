@@ -1,5 +1,10 @@
 # Changelog
 
+- **0.7.0 (2026-12-21, movimento por marca).** Marcas novas `cygana`, `atomx`, `shiva-labs` e `irisac`, cada uma com guia. O kit passa a ter `gesture` e `look`, e os elementos novos se movem conforme a marca do documento (`references/elements-brand.md`).
+  - Elementos novos `basic.block`, `texture.brand-ground` e `brand.sign-off`, todos v1.
+  - `pixel.motion` muda para o gesto da Pixel. As entradas já publicadas que o liam usam os valores antigos, congelados em `MOTION_V1`: nenhum quadro publicado muda. Tokens novos `facet` e `problemInk` em `pixel` e `lotus`; os antigos ficam.
+  - `npm run render:example` renderiza um exemplo em MP4 pela fila da máquina, com `--brand` para trocar o kit. O esqueleto de `npm run new` usa o movimento da marca.
+
 - **0.6.0 (2026-12-21, fórmulas).** Elemento novo `text.formula-block` v1: TeX desenhado pelo KaTeX 0.19.1 (no bundle, sem rede), dividido em `terms[]` que entram em sequência e podem ser destacados (`references/elements-formula.md`).
   - Os dois validadores recusam TeX fora de uma gramática fechada: código novo `props.tex.invalid`, com o caminho do termo. O contrato do documento e o do manifesto não mudam.
   - As marcas ganham nove fontes locais `math.*` no fim da lista; nenhum elemento existente as usa e os quadros dourados não mudam.

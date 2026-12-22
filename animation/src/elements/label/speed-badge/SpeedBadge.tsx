@@ -1,4 +1,4 @@
-import { pixel } from '../../../brand/pixel.ts';
+import { MOTION_V1 } from '../../../brand/motion-v1.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
@@ -22,7 +22,7 @@ export function SpeedBadge({ props }: { props: SpeedBadgeProps }) {
   const background = useColor(props.background);
   const textColor = useColor(props.textColor);
   const family = useFontFamily('display');
-  const scale = props.pop ? spring({ frame, fps, from: 0.6, to: 1, config: pixel.motion.spring }) : 1;
+  const scale = props.pop ? spring({ frame, fps, from: 0.6, to: 1, config: MOTION_V1.spring }) : 1;
   const size = props.size;
   return (
     <div

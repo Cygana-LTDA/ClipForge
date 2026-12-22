@@ -1,0 +1,74 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "c9d6332c-3c5e-47b0-b398-573e633c1462",
+      "name": "Células acesas",
+      "kind": "layers",
+      "timing": {"durationFrames": 30},
+      "layers": [
+        {
+          "id": "96d1b367-0498-4ad4-b88f-ea60475147d6",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": {"cells": [{"column": 1, "row": 10}, {"column": 2, "row": 10}, {"column": 1, "row": 12, "at": 10}, {"column": 2, "row": 12, "at": 10}]}
+        },
+        {
+          "id": "f074b1b4-e275-4f13-903b-38d1348a493e",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {"x": 72, "y": 576, "width": 144, "height": 72}
+        },
+        {
+          "id": "635ff76d-8bcb-4675-b954-7b677f01ec0b",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 10,
+          "endFrame": 30,
+          "z": 1,
+          "props": {"x": 72, "y": 720, "width": 144, "height": 72}
+        },
+        {
+          "id": "c797febb-9944-45f5-a364-17efd4fa2e6c",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 20,
+          "endFrame": 30,
+          "z": 1,
+          "props": {"x": 72, "y": 864, "width": 144, "height": 72}
+        }
+      ]
+    },
+    {
+      "id": "ae87d7e5-222e-4a64-94aa-c76ae972faad",
+      "name": "Fecho",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "e1f11255-4863-4118-b60c-4c6d2f9aa61a",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "ce8a78da-c611-44d8-afa9-c767042e970c",
+          "element": {"id": "brand.sign-off", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"slogan": "Pequenos detalhes, grandes soluções", "site": "lotussquad.com/pixel"}
+        }
+      ]
+    }
+  ]
+}

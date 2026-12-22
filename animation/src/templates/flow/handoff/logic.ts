@@ -13,7 +13,7 @@
  * stage. Opacity is used only on SVG strokes, as the diagram elements do.
  */
 
-import { pixel } from '../../../brand/pixel.ts';
+import { MOTION_V1 } from '../../../brand/motion-v1.ts';
 import { pencilShapes } from '../../../elements/diagram/pen-cursor/geometry.ts';
 import { arrowWings, dashPolyline, ellipsePoints, jitter, pointOnPolyline, polylineLength, quadraticPoints, roundedRectPoints, truncatePolyline, type Pt } from '../../../elements/diagram/path.ts';
 import type { TextMark } from '../../../runtime/text-marks.ts';
@@ -26,9 +26,9 @@ import type { HandoffPhase, HandoffProps, HandoffSlot } from './manifest.ts';
 // ---------------------------------------------------------------- geometry & time
 
 const FPS = 30;
-/** Brand motion (pixel.motion: the Lotus kit uses the same values, lotus.ts). The runtime has no brand-motion hook. */
-const ENTER = cubicBezier(...pixel.motion.enterCurve);
-const SPRING = pixel.motion.spring;
+/** Motion of v1, frozen: the brand of the document no longer changes it (brand/motion-v1.ts). */
+const ENTER = cubicBezier(...MOTION_V1.enterCurve);
+const SPRING = MOTION_V1.spring;
 
 /** 0..1 eased progress of `frame` over [start, start + frames]. */
 export function ease(frame: number, start: number, frames: number): number {

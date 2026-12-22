@@ -13,7 +13,7 @@ import { MATH_FONT_USES } from './math-fonts.ts';
 export const lotusGuide: BrandGuideSource = {
   brand: 'lotus',
   summary:
-    'Lotus Squad é a holding de tecnologia de Campo Largo (PR), assinatura «Tecnologia com propósito», que reúne quatro braços: Pixel (suporte e terceirização de T.I.), AtomX (rede e infraestrutura), Cygana (software, sites e automação) e Shiva Labs (reparo de hardware). A peça da Lotus é institucional: o ecossistema como um todo, os braços trabalhando juntos, um parceiro só. Base escura com grade sutil e brilho vermelho num canto; pelo manual, preto em cerca de 60% da tela, cinzas em 25% e vermelho em 15%. Exo 2 em tudo (títulos SemiBold, texto Regular).',
+    'Lotus Squad é a holding de tecnologia de Campo Largo (PR), assinatura «Tecnologia com propósito», que reúne quatro braços: Pixel (suporte e terceirização de T.I.), AtomX (rede e infraestrutura), Cygana (software, sites e automação) e Shiva Labs (reparo de hardware). A peça da Lotus é institucional: o ecossistema como um todo, os braços trabalhando juntos, um parceiro só. Base escura com grade sutil e brilho vermelho num canto; pelo manual, preto em cerca de 60% da tela, cinzas em 25% e vermelho em 15%. Exo 2 em tudo (títulos SemiBold, texto Regular). O gesto da marca é reunir: partes que chegam das bordas e formam um conjunto.',
   tone: [
     'Elegante, seguro e próximo: frases limpas, sem gíria, sem exagero e sem exclamação em série. A propriedade técnica é traduzida para a linguagem do negócio.',
     'Trata o cliente como parceiro: «a gente», «sua empresa», «vamos juntos». Fala assim: «Conte o que a sua empresa precisa. A gente indica o braço certo.» Não fala com superlativo em caixa alta, «chama no zap» nem promessa de resolver tudo.',
@@ -23,7 +23,7 @@ export const lotusGuide: BrandGuideSource = {
   ],
   do: [
     'Abra com conflito visível no quadro 0 (o problema já acontecendo, texto na tela) e corte seco entre cenas; o cartão de título sobre preto antes da fala é vetado.',
-    'Use o fundo da marca (preto com grade sutil e brilho vermelho suave num canto, fora do texto) como imagem de fundo do projeto; nunca fundo preto chapado nem brilho feito de círculos com anéis visíveis.',
+    'Use o fundo da marca (preto com grade sutil e brilho vermelho suave num canto, fora do texto) com texture.brand-ground; nunca fundo preto chapado nem brilho feito de círculos com anéis visíveis.',
     'Legenda de 1 a 3 palavras perto de y 1180 com a palavra-chave numa pílula: gray600 na fase do problema e accent na solução, sempre com texto branco.',
     'Destaque palavras-chave, números e links em accentHi; o sobretítulo é caixa alta espaçada em accentHi com um traço curto antes.',
     'Cards translúcidos sobre o preto (graphite e bordas claras discretas, cantos de 18 a 28 px) e botões em pílula, com a ação principal em accent.',
@@ -63,6 +63,8 @@ export const lotusGuide: BrandGuideSource = {
     { token: 'gray600', use: 'Cinza da fase do problema: pílula da legenda (texto branco, cerca de 9:1), linhas entre os nós antes da solução, estados inativos.' },
     { token: 'lightGray', use: 'Cinza claro: ícones de traço dos nós, linha consertada e bordas claras.' },
     { token: 'problem', use: 'Azul funcional herdado da Pixel; não é usado na Lotus (a fase do problema é gray600). Existe no kit só para templates que o leem por nome.' },
+    { token: 'facet', use: 'Vermelho Faceta do manual: pílula e etiqueta com texto branco nas peças novas.' },
+    { token: 'problemInk', use: 'Preto: texto sobre accentHi.' },
     { token: 'data.cyan', use: 'Paleta de dados (cor de dado, não da marca): só em template de dados com série com fonte.' },
     { token: 'data.pink', use: 'Paleta de dados: só em template de dados com série com fonte.' },
     { token: 'data.purple', use: 'Paleta de dados: só em template de dados com série com fonte.' },
@@ -78,7 +80,7 @@ export const lotusGuide: BrandGuideSource = {
     ...MATH_FONT_USES,
   ],
   motion: [
-    { token: 'enterFrames', use: 'Duração-padrão das entradas (mesmo valor da Pixel): entradas curtas, a leitura vem antes do efeito.' },
+    { token: 'enterFrames', use: 'Duração-padrão das entradas dos braços e das partes que se reúnem: a leitura vem antes do efeito.' },
     { token: 'enterCurve', use: 'Curva das entradas e deslizes do palco: sai rápido e assenta devagar; nada pisca nem treme.' },
     { token: 'spring', use: 'Mola do card do chamado chegando num nó, do carimbo «RESOLVIDO» e dos rótulos dos braços acendendo; reserve para esses momentos.' },
   ],
@@ -93,6 +95,7 @@ export const lotusGuide: BrandGuideSource = {
   ],
   sources: [
     'animation/src/brand/lotus.ts',
+    'docs/identidade-animacao-lotus.md',
     'animation/src/brand/pixel.ts',
     'skills/clipforge-vertical-ad/brands/pixel/brand.json',
     'docs/index.html',

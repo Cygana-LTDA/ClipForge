@@ -12,7 +12,7 @@
  */
 
 import type { CSSProperties } from 'react';
-import { pixel } from '../../../brand/pixel.ts';
+import { MOTION_V1 } from '../../../brand/motion-v1.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { cubicBezier } from '../../../time/easing.ts';
@@ -25,7 +25,7 @@ const SAFE = { top: 290, bottom: 680, left: 70, right: 200 } as const;
 
 // Motion constants are part of v1's visual behaviour: changing them changes
 // the frames of existing revisions, which needs a new template version.
-const MOTION = pixel.motion;
+const MOTION = MOTION_V1;
 const ENTER_CURVE = cubicBezier(...MOTION.enterCurve);
 
 /** Font size by length, decided from props only (no text measurement). */
