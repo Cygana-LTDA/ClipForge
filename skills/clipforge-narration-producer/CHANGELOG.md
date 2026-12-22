@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.3.0 (2026-12-21, base de referência da voz).** `references/voice-base.md`: roteiro de gravação gerado e conferido (`voicebase coverage` e `roteiro`). `actor.skillVersion=1.3.0`.
+
 - **1.2.1 (2026-12-18, reestruturação das Skills).** «Regras que não mudam» no `SKILL.md`: pesos fixados e conferidos, sem download em job, a referência de voz só em `voices/pt-BR/` e a transcrição como autoridade temporal. Essas regras saíram do `AGENTS.md`. `actor.skillVersion=1.2.1`.
 
 - **1.2.0 (2026-12-11, F4 "Tempo").** Transcrição automática e pt-BR de ponta a ponta.
