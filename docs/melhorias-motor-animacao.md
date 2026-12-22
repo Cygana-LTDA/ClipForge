@@ -137,6 +137,10 @@ no rascunho em GPU (três renders), contra 46 a 54 dos objetos chapados e 85 a 9
 | S25 | A suíte dourada roda por software, mas espera a trava da GPU. | Dispensar a trava, como o `lint:example`. | `animation/tests/golden/run.ts` | nenhuma |
 | S26 | O exemplo de Lottie não abre num projeto: é preciso importar os assets e trocar os ids à mão. | Comando que importa os assets do exemplo e salva a revisão com os ids certos. | `animation/scripts/` | nenhuma |
 | S27 | Não há folha de poses de um personagem do motor. | Comando que gera cena, expressões e silhueta. | `animation/scripts/` | S3 |
+| S28 | A legenda embutida nos templates ainda enche o bloco por contagem de palavras e pode terminar em artigo ou conjunção. | Versão nova de cada template com a separação da `text.caption` v3 (vista e aceita pelo usuário em 22/12). Os documentos existentes ficam na versão deles. | `animation/src/templates/` | nenhuma |
+| S29 | Com uma ou duas palavras por bloco, a `text.caption` v3 ainda separa verbo e complemento em inglês («night so you \| can sleep»). | Mais casos na tabela de palavras em inglês, com teste; a regra não usa gramática. | `animation/src/elements/` | nenhuma |
+| S30 | O teste de integração do renderer grava em `artifacts/animation-f1` do checkout principal, mesmo rodando de uma worktree. | Gravar na raiz da árvore em que o teste roda. | `animation/render/` | nenhuma |
+| S31 | Para testar só o que foi commitado numa worktree compartilhada é preciso montar uma cópia à mão. | `run_tests.py --commit <ref>`, que monta a cópia, roda e apaga. | `scripts/run_tests.py` | nenhuma |
 
 ### A conferir com trabalho real
 
