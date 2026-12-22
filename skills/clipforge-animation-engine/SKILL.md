@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.14.0"
+  version: "0.15.0"
 ---
 
 # Motor de animação do ClipForge
@@ -85,6 +85,8 @@ Referências desta Skill:
 - [`references/elements-kinetic-text.md`](references/elements-kinetic-text.md):
   palavra que troca, pilha de palavras, letras embaralhadas ou espalhadas e
   marca-texto, com a marca e a narração mandando no movimento.
+- [`references/elements-frames.md`](references/elements-frames.md): elementos que
+  desenham outra camada da cena: revelar por recorte e pulsar.
 - [`references/elements-lottie.md`](references/elements-lottie.md): animação
   Lottie do projeto (`media.lottie`), o que o arquivo pode ter e cada código
   `lottie.*`.

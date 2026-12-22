@@ -8,12 +8,13 @@
  * being hosted changes where it is painted, never when it plays.
  */
 import { createContext, useContext, type ReactNode } from 'react';
+import type { SurfaceName } from '../brand/types.ts';
 
 /** Static of a component that hosts layers: the ids its props name. Undefined ids (optional props) are skipped. */
 export type HostsLayers<P = any> = (props: P) => (string | undefined)[];
 
-/** Draws a layer of the scene by id; null when it is not on screen at this frame. */
-type DrawLayer = (id: string) => ReactNode;
+/** Draws a layer of the scene by id, on the surface of the scene or on the host's; null when it is not on screen at this frame. */
+type DrawLayer = (id: string, surface?: SurfaceName) => ReactNode;
 
 const HostingContext = createContext<DrawLayer | null>(null);
 
@@ -21,9 +22,12 @@ export function HostingProvider({ draw, children }: { draw: DrawLayer; children?
   return <HostingContext.Provider value={draw}>{children}</HostingContext.Provider>;
 }
 
-/** The layer with this id, painted here, in frame coordinates. An id that is not in the scene fails the frame. */
-export function HostedLayer({ id }: { id: string }) {
+/**
+ * The layer with this id, painted here, in frame coordinates. An id that is not in the scene fails the frame.
+ * `surface`: the host puts another ground under the layer (a panel), so its inks come from there.
+ */
+export function HostedLayer({ id, surface }: { id: string; surface?: SurfaceName }) {
   const draw = useContext(HostingContext);
   if (!draw) throw new Error('runtime.render_failed: elemento que hospeda camadas fora de uma cena de camadas');
-  return <>{draw(id)}</>;
+  return <>{draw(id, surface)}</>;
 }

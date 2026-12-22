@@ -141,6 +141,10 @@ import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest
 import { MarkerHighlight } from '../elements/text/marker-highlight/MarkerHighlight.tsx';
 import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
 import { SceneTitle } from '../elements/text/scene-title/SceneTitle.tsx';
+import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
+import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
+import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
+import { ZoomPulse } from '../elements/motion/zoom-pulse/ZoomPulse.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -232,6 +236,8 @@ export const components: ComponentRegistry = {
     [perLetterScatterEntry, PerLetterScatter],
     [markerHighlightEntry, MarkerHighlight],
     [sceneTitleEntry, SceneTitle],
+    [clipWipeEntry, ClipWipe],
+    [zoomPulseEntry, ZoomPulse],
     // scaffold:elements
   ]),
 };

@@ -1,0 +1,138 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "cygana",
+  "scenes": [
+    {
+      "id": "ada704ad-586a-46a7-9ace-a20b2992ebac",
+      "name": "Círculo",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "3fc6f7e4-43d2-470d-b964-00db50010b8d",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "ecf8bcc0-8ef6-4923-8666-b01633966ade",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 46,
+          "z": 1,
+          "props": {"words": ["Site", "antigo"]}
+        },
+        {
+          "id": "a30d7232-c595-476e-8ab3-08cce5e2074e",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 2,
+          "props": {"x": 0, "y": 0, "width": 1080, "height": 1920, "radius": 0, "color": "facet"}
+        },
+        {
+          "id": "04e4ac00-b7bd-424e-91bd-e28f21ddce33",
+          "element": {"id": "motion.clip-wipe", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 3,
+          "props": {"content": "a30d7232-c595-476e-8ab3-08cce5e2074e", "shape": "circle", "startAt": 30, "frames": 16, "x": 540, "y": 760}
+        },
+        {
+          "id": "a0d9f3dc-cca8-42e6-83d9-a2361566de30",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 46,
+          "endFrame": 75,
+          "z": 4,
+          "props": {"words": ["Site", "novo"]}
+        }
+      ]
+    },
+    {
+      "id": "7d883e28-c146-4727-9417-f189e3b3ca25",
+      "name": "Faixa a 45 graus",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "52142d5f-5b14-4606-a401-afe6e50695fc",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "52d85f10-756b-4b7b-a7ae-4c8eb03ace04",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 44,
+          "z": 1,
+          "props": {"words": ["Planta", "antiga"]}
+        },
+        {
+          "id": "163a1115-3439-4a47-a6de-e1cb4201f175",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 2,
+          "props": {"x": 0, "y": 0, "width": 1080, "height": 1920, "radius": 0, "color": "facet"}
+        },
+        {
+          "id": "638d1d64-d11c-4cf3-b95b-e38b1d37984c",
+          "element": {"id": "motion.clip-wipe", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 3,
+          "props": {"content": "163a1115-3439-4a47-a6de-e1cb4201f175", "shape": "band", "startAt": 24, "frames": 20}
+        },
+        {
+          "id": "3892dbb9-a314-42a2-8b03-615e435e132f",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 44,
+          "endFrame": 75,
+          "z": 4,
+          "props": {"words": ["Planta", "nova"]}
+        }
+      ]
+    },
+    {
+      "id": "f7f577ad-f0fe-489a-9d3d-4f53f8b48fc0",
+      "name": "Pulso",
+      "kind": "layers",
+      "timing": {"durationFrames": 75},
+      "layers": [
+        {
+          "id": "601c50f6-faa1-46cb-b793-73422b3aa4fb",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "e5a349b5-119b-47b7-b576-60cad546d672",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {"words": ["O defeito", "é aqui"], "emphasis": 1}
+        },
+        {
+          "id": "ddf7f569-cfa6-4d45-a2ce-8f4e2cf79455",
+          "element": {"id": "motion.zoom-pulse", "version": 1},
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 2,
+          "props": {"content": "e5a349b5-119b-47b7-b576-60cad546d672", "at": [24, 52], "x": 540, "y": 760}
+        }
+      ]
+    }
+  ]
+}

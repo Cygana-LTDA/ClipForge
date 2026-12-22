@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.15.0 (2026-12-21, revelação e pulso sobre outra camada).** Novos `motion.clip-wipe` e `motion.zoom-pulse`, que apontam outra camada da cena por id (`references/elements-frames.md`). Exemplo: `animation/examples/reveal-demo.json`.
+
 - **0.14.0 (2026-12-21, transições entre cenas).** Num documento v2, `transition` da cena aceita `fade`, `wipe`, `slide`, `push` e `zoom`, com `durationFrames`, `curve` e `direction` (`references/document-contract.md`, «Transição de entrada»). O corte seco continua o padrão, e a v1 não muda.
   - A transição ocupa o começo da cena que entra e a anterior fica parada: nenhum início de cena, palavra ou áudio muda.
   - Códigos novos: `transition.first_scene` e `transition.too_long` (erros da validação); `lint.transition.reading_time` e `lint.transition.event_covered` (avisos do lint, `references/lint.md`).

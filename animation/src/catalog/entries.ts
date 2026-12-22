@@ -77,6 +77,8 @@ import { charScrambleEntry } from '../elements/text/char-scramble/manifest.ts';
 import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manifest.ts';
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
 import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
+import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
+import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -160,5 +162,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   perLetterScatterEntry,
   markerHighlightEntry,
   sceneTitleEntry,
+  clipWipeEntry,
+  zoomPulseEntry,
   // scaffold:elements
 ];

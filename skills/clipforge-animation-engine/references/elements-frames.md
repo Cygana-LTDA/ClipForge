@@ -1,0 +1,38 @@
+# Elementos que desenham outra camada
+
+Revelar, dividir, emoldurar ou pulsar: o elemento não tem conteúdo próprio, ele **aponta outra camada da mesma
+cena pelo id**, e a camada passa a ser desenhada dentro dele. O contrato do documento não muda: as camadas
+continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
+
+| Elemento | Para quê | Exemplo |
+|---|---|---|
+| `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
+| `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
+
+Regras que valem para todos:
+
+- **O id é o `id` da camada**, no mesmo `scenes[].layers[]`. A validação não confere se ele existe: um id fora da
+  cena, ou uma camada que hospeda a si mesma, falha o quadro com `runtime.render_failed`.
+- A camada apontada guarda **o tempo dela** (`startFrame` e `endFrame`) e as coordenadas do quadro. Enquanto o
+  hospedeiro está na tela ela só aparece dentro dele, na altura (`z`) dele; fora desse trecho, volta a ser uma camada comum.
+- Uma camada por área. Para revelar um texto **com** fundo, aponte o fundo e ponha o texto numa camada comum que
+  começa quando a revelação termina.
+- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição.
+- Texto apontado continua no lint: ele é medido dentro do recorte.
+
+## `motion.clip-wipe` v1
+
+`content` é a camada revelada; o que está embaixo não muda. `shape: "circle"` abre do foco `x`, `y`;
+`shape: "band"` entra pelo canto de cima à esquerda. A borda é sempre nítida, com contorno de `edgeWidth` px na cor
+de linha da superfície (`edgeColor` troca). No quadro da palavra já aparece um pedaço.
+
+Cygana: círculo, 16 quadros, contorno de 5 px. AtomX: faixa, 20 quadros. Para trocar a cena inteira use a
+transição de entrada `wipe` ([`document-contract.md`](document-contract.md)); este elemento é para antes e depois
+**dentro** de uma cena.
+
+## `motion.zoom-pulse` v1
+
+A camada de `content` vai de 1 a `peak` (padrão 1,08) e volta a exatamente 1 em `frames` quadros (padrão 8), a
+partir do ponto `x`, `y`. Um pulso por item de `at` ou de `cueWords`, até seis; dois pulsos próximos recomeçam, não
+se somam. É o golpe da Shiva Labs no ponto do defeito: um por ideia, nunca de enfeite. Deixe folga até a borda da
+área segura: no auge o texto fica 8% maior.
