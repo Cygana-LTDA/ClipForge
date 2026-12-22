@@ -1,0 +1,57 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "cygana",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000012",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000012",
+      "transcriptContentHash": "1c5a22a72c12d4d5221d05f2059ada549ae4cc07b95aee775300ee27d3791168"
+    }
+  },
+  "scenes": [
+    {
+      "id": "4efc91a0-46b4-4baa-aba1-eb83cc9bf76e",
+      "name": "Estúdio de luz",
+      "kind": "layers",
+      "timing": {"durationFrames": 261},
+      "layers": [
+        {
+          "id": "20279eeb-0fbc-4fb5-9fd2-3cb08da3e24a",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 261,
+          "z": 0,
+          "props": {"surface": "dark", "pattern": "none"}
+        },
+        {
+          "id": "64cb5369-6c97-4df0-b9fb-9defe436ba52",
+          "element": {"id": "scene.light-studio", "version": 1},
+          "startFrame": 0,
+          "endFrame": 261,
+          "z": 1,
+          "props": {"readyAtWord": 9, "phoneAtWord": 11, "clickAtWord": 13, "noteAtWord": 19}
+        },
+        {
+          "id": "5ec5fcbe-001c-459c-b922-3e7de14ecd82",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 261,
+          "z": 2,
+          "props": {"text": "Tela pronta, [[sem adivinhação]]", "size": 94}
+        },
+        {
+          "id": "30db12c2-9548-4535-9dcb-5ac1973cb489",
+          "element": {"id": "text.caption", "version": 3},
+          "startFrame": 0,
+          "endFrame": 261,
+          "z": 3,
+          "props": {"mode": "pill", "tone": "solution"}
+        }
+      ]
+    }
+  ]
+}

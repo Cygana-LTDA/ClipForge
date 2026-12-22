@@ -27,6 +27,7 @@
 //   acronym        examples/acronym-demo.json (acronym that opens into its words)
 //   title-pop      examples/title-pop-demo.json (line that pops with the spring, in a balloon and bare)
 //   repair-bench   examples/repair-bench-demo.json (the repair bench in perspective, with a synthetic narration)
+//   light-studio   examples/light-studio-demo.json (the light studio in perspective, with a synthetic narration)
 //   particles      examples/particles-demo.json (dust from a point, cleared)
 //   support-desk   examples/support-desk-demo.json (the support desk in perspective, with a synthetic narration)
 //   network-room   examples/network-room-demo.json (the server room in perspective, with a synthetic narration)
@@ -123,6 +124,7 @@ const SUITES: Record<string, Suite> = {
   'acronym': { frames: [0, 29, 32, 38, 50, 52, 60, 80, 109], hashes: 'acronym.hashes.json', doc: 'acronym-demo.json' },
   'title-pop': { frames: [0, 4, 5, 8, 12, 30, 50, 52, 56, 80], hashes: 'title-pop.hashes.json', doc: 'title-pop-demo.json' },
   'repair-bench': { frames: [0, 4, 9, 25, 28, 61, 64, 68, 104, 108, 113, 118, 146, 157, 199, 215, 230, 246, 254], hashes: 'repair-bench.hashes.json', doc: 'repair-bench-demo.json' },
+  'light-studio': { frames: [0, 20, 60, 79, 83, 88, 100, 108, 111, 120, 146, 149, 155, 172, 206, 226, 230, 260], hashes: 'light-studio.hashes.json', doc: 'light-studio-demo.json' },
   'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
   'support-desk': { frames: [0, 6, 12, 58, 62, 107, 112, 124, 126, 147, 168, 169, 200, 261], hashes: 'support-desk.hashes.json', doc: 'support-desk-demo.json' },
   'network-room': { frames: [0, 8, 24, 45, 66, 72, 109, 120, 143, 160, 175, 176, 226, 231, 266], hashes: 'network-room.hashes.json', doc: 'network-room-demo.json' },

@@ -107,7 +107,7 @@ testes.
 | feita | Pixel | HD, plugue, notebook, teclado, mouse, caneca, bloco, caneta | nada | 194 de objetos, 134 de cena (medido) |
 | feita | Shiva Labs | cooler com pás que giram, bateria, memória, base do notebook aberta, chave de fenda no suporte, bandeja, manta, etiqueta, calor | nada; o furo com fundo, a sombra de um sólido sobre outro e o tracejado (`relief.ts`, `dashes.ts`) servem às outras | 143 na base, 375 de objetos, 217 de cena (medido) |
 | feita | AtomX | rack, patch panel, switch, organizador, plugue, tomada, etiqueta, bobina | nada; a parede, o cabo e o sólido em pé servem às outras | 474 na base, 209 de objetos, 257 de cena (medido) |
-| 3 | Cygana | janela e celular em dois estados (tracejado e pronto), folha de rascunho, recado, cursor | círculo de luz de borda dura no chão, que muda a cor do que está dentro; palco sem mesa | 90 na base, 160 de objetos, 150 de cena |
+| feita | Cygana | janela, celular e folha de rascunho em dois estados (tracejado e pronto), recado, cursor | nada; a luz de borda dura (`spotlight.ts`) serve às outras; o palco sem mesa é o `RoomStage` | 79 na base, 227 de objetos, 234 de cena (medido) |
 | 4 | IRISAC | balcão em curva, balão em pé, campainha, placa, senha, relógio | sólido em pé (contorno de frente, com espessura para trás) e contorno côncavo, para a curva do balcão | 130 na base, 180 de objetos, 160 de cena |
 | 5 | Lotus | mesa em losango, quatro abas que dobram, peça facetada, pasta do caso e um objeto de cada braço | face que gira numa dobradiça e mesa em losango; os objetos dos braços já existirão | 150 na base, 100 de objetos, 180 de cena |
 

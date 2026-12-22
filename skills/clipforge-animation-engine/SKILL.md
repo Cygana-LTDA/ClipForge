@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.29.0"
+  version: "0.30.0"
 ---
 
 # Motor de animação do ClipForge
@@ -92,8 +92,9 @@ Referências desta Skill:
 - [`references/elements-characters.md`](references/elements-characters.md): a turma
   de clientes (`character.client`), as falas e o crédito obrigatório do pinguim
 - [`references/elements-perspective.md`](references/elements-perspective.md): a mesa
-  da Pixel (`scene.support-desk`), a bancada da Shiva Labs (`scene.repair-bench`) e a
-  sala técnica da AtomX (`scene.network-room`) em perspectiva, e como montar a cena de outra marca
+  da Pixel (`scene.support-desk`), a bancada da Shiva Labs (`scene.repair-bench`), a
+  sala técnica da AtomX (`scene.network-room`) e o estúdio de luz da Cygana
+  (`scene.light-studio`) em perspectiva, e como montar a cena de outra marca
   com a mesma base (câmera, sólidos, sombra, texto numa face).
 - [`references/elements-lottie.md`](references/elements-lottie.md): animação
   Lottie do projeto (`media.lottie`), o que o arquivo pode ter e cada código

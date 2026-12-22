@@ -229,8 +229,8 @@ Cada marca tem um lugar, uma superfície que domina e objetos do seu ofício [D 
 `surface` de `texture.brand-ground` ([`docs/index.html#animacao-catalogo`](index.html#animacao-catalogo)). «Descanso» é a
 superfície que alterna com a principal, para o olho não cansar. Todos os ambientes são cenas **em perspectiva**: objetos
 sólidos sobre um plano, vistos por uma câmera que se move devagar. A perspectiva é [D 22/12: «Perspectiva»]; o ângulo e o
-movimento de cada câmera, na tabela, são [P]. A mesa da Pixel (`scene.support-desk`) e a bancada da Shiva Labs
-(`scene.repair-bench`) estão no motor; como montar as outras está em
+movimento de cada câmera, na tabela, são [P]. A mesa da Pixel (`scene.support-desk`), a bancada da Shiva Labs
+(`scene.repair-bench`), a sala da AtomX (`scene.network-room`) e o estúdio da Cygana (`scene.light-studio`) estão no motor; como montar as outras está em
 [`elements-perspective.md`](../skills/clipforge-animation-engine/references/elements-perspective.md).
 
 | Marca | Lugar | Superfície que domina | Descanso | Câmera | Palavra-chave |

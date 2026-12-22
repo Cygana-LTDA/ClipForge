@@ -63,6 +63,25 @@ tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a e
 - O sinal anda do quadro `signalAt` ao `doneAt`: dê de 25 a 50 quadros. A etiqueta começa a sair 10 quadros antes da palavra.
 - O cabo contorna a legenda pela direita (x acima de 780). Só ele é vermelho; o cabo curto do rack acende em branco.
 
+## `scene.light-studio` (Cygana)
+
+Palco escuro, sem mesa, com uma janela e um celular em pé e uma folha de rascunho no chão. No escuro tudo é tracejado; dentro
+do círculo de luz a tela já está pronta. O círculo passeia pela janela desde o quadro 0, abre, chega ao celular e ao chão, o
+cursor aperta o botão e o recado cola. Exemplo: `animation/examples/light-studio-demo.json`.
+
+| Prop | O que faz |
+|---|---|
+| `label` | Texto do recado, até 10 letras. |
+| `cameraFrom`, `cameraTo` | `wide`, `near`, `left` ou `right`; `left` → `near` é o padrão. |
+| `readyAt`, `phoneAt`, `clickAt`, `noteAt` | Quadro de cada passo, nesta ordem. |
+| `readyAtWord`, `phoneAtWord`, `clickAtWord`, `noteAtWord` | O mesmo passo, na palavra da narração. |
+
+- Ponha por baixo um `texture.brand-ground` com `surface: dark` e `pattern: none`.
+- A janela fica toda pronta até 12 quadros depois de `ready`, e o celular até 12 depois de `phone`.
+- Com 70 quadros ou mais entre `click` e `note`, o cursor procura o que falta na imagem antes do recado.
+- O lugar do personagem é `PERSON`, em `light-studio/logic.ts`: no chão, à direita da folha, com espaço para os braços
+  abertos. O chão ali só fica claro depois de `phone`. A v1 ainda não o recebe.
+
 ## Montar outra cena
 
 O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z para cima a partir do tampo.
@@ -96,6 +115,8 @@ Para uma sala vista de frente, com parede e objetos em pé, use o palco de sala,
 | `join` | Junta peças num corpo, pintadas na ordem da lista. A ordem entre corpos é calculada. |
 | `shadowMarks` | Sombra de corpos em qualquer plano, como desenho dele: a do cabo curto no rack, por exemplo. |
 | `cable`, `strip` (`cable.ts`) | Cabo grosso com cotovelos, aceso até um ponto do caminho. |
+| `pool` (`spotlight.ts`) | Contorno da luz de um refletor em qualquer plano, com borda dura. |
+| `inTwoStates` (`spotlight.ts`) | Face com dois desenhos: o do escuro e, recortado pela luz, o pronto. Só corta áreas: faça as linhas como áreas finas. |
 
 ### Personagem na cena
 

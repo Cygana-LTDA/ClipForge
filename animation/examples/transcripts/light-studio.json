@@ -1,0 +1,34 @@
+{
+  "narrationRevisionId": "c2000000-0000-4000-8000-000000000012",
+  "transcript": {
+    "transcriptRevisionId": "d2000000-0000-4000-8000-000000000012",
+    "schemaVersion": 1,
+    "language": "pt",
+    "durationSeconds": 8.7,
+    "contentHash": "1c5a22a72c12d4d5221d05f2059ada549ae4cc07b95aee775300ee27d3791168",
+    "isWordAnalysisCompatible": true,
+    "incompatibilityReason": null,
+    "words": [
+      {"index": 0, "startSeconds": 0.1, "endSeconds": 0.36, "text": "Você", "probability": 0.98},
+      {"index": 1, "startSeconds": 0.37, "endSeconds": 0.7, "text": "pediu", "probability": 0.98},
+      {"index": 2, "startSeconds": 0.71, "endSeconds": 0.86, "text": "uma", "probability": 0.98},
+      {"index": 3, "startSeconds": 0.87, "endSeconds": 1.25, "text": "tela.", "probability": 0.98},
+      {"index": 4, "startSeconds": 1.45, "endSeconds": 1.52, "text": "A", "probability": 0.98},
+      {"index": 5, "startSeconds": 1.53, "endSeconds": 1.78, "text": "gente", "probability": 0.98},
+      {"index": 6, "startSeconds": 1.79, "endSeconds": 2.2, "text": "desenha", "probability": 0.98},
+      {"index": 7, "startSeconds": 2.21, "endSeconds": 2.3, "text": "e", "probability": 0.98},
+      {"index": 8, "startSeconds": 2.31, "endSeconds": 2.7, "text": "mostra", "probability": 0.98},
+      {"index": 9, "startSeconds": 2.71, "endSeconds": 3.2, "text": "pronta.", "probability": 0.98},
+      {"index": 10, "startSeconds": 3.5, "endSeconds": 3.62, "text": "No", "probability": 0.98},
+      {"index": 11, "startSeconds": 3.63, "endSeconds": 4.1, "text": "celular", "probability": 0.98},
+      {"index": 12, "startSeconds": 4.11, "endSeconds": 4.55, "text": "também.", "probability": 0.98},
+      {"index": 13, "startSeconds": 4.95, "endSeconds": 5.4, "text": "Clicou?", "probability": 0.98},
+      {"index": 14, "startSeconds": 5.6, "endSeconds": 6.15, "text": "Funciona.", "probability": 0.98},
+      {"index": 15, "startSeconds": 6.5, "endSeconds": 6.85, "text": "Faltou", "probability": 0.98},
+      {"index": 16, "startSeconds": 6.86, "endSeconds": 7.2, "text": "algo?", "probability": 0.98},
+      {"index": 17, "startSeconds": 7.4, "endSeconds": 7.65, "text": "Deixa", "probability": 0.98},
+      {"index": 18, "startSeconds": 7.66, "endSeconds": 7.76, "text": "um", "probability": 0.98},
+      {"index": 19, "startSeconds": 7.77, "endSeconds": 8.3, "text": "recado.", "probability": 0.98}
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.30.0 (2026-12-22, estúdio de luz da Cygana).** `scene.light-studio`: janela, celular e folha tracejados no escuro e prontos dentro de um círculo de luz; o cursor aperta o botão e um recado cola (`references/elements-perspective.md`). A base ganha a luz de borda dura (`pool`, `inTwoStates`). Exemplo: `animation/examples/light-studio-demo.json`.
+
 - **0.29.0 (2026-12-22, sala técnica da AtomX).** `scene.network-room`: o cabo sobe do rack com cotovelos de 45°, encaixa na tomada e acende até o ponto. A base ganha o palco de sala, com parede, piso e sólidos em qualquer direção (`references/elements-perspective.md`). Exemplo: `animation/examples/network-room-demo.json`.
 
 - **0.28.0 (2026-12-22, bancada da Shiva Labs).** Nova cena em perspectiva, `scene.repair-bench`: o cooler de um notebook aberto sai, recebe o nome, volta, é parafusado, gira e solta o calor (`references/elements-perspective.md`). A base ganha o furo com fundo (`well`), a sombra de um sólido sobre outro (`withShadows`) e o tracejado (`dashed`). Exemplo: `animation/examples/repair-bench-demo.json`.
