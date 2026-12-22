@@ -28,8 +28,8 @@ export interface Look<K extends string = string> {
   fps?: number;
   /** Seconds behind of the pose given as `before`: what comes after the body, as fur and leads. */
   lag?: number;
-  /** Front hand (`mx`, `my`, angle `ma`): from where its arm starts and how far it goes, in the px of the poses. */
-  arm?: { x: number; y: number; length: number };
+  /** Front hand (`mx`, `my`, angle `ma`): from where its arm starts and how far it goes, in the px of the poses. `elbow`: the pose has one (`cx`, `cy`). */
+  arm?: { x: number; y: number; length: number; elbow?: boolean };
   /** Units of the drawing per px of the poses, when they are not the same. */
   cell?: number;
   /** Line only: on a ground that is not light it goes on a cutout of paper. */

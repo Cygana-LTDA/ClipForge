@@ -51,7 +51,7 @@ function head(c: Ctx, p: Pose<keyof (typeof poses)['talking']>) {
 export const penguin = look({
   poses,
   seconds: 0.5,
-  arm: { x: 176, y: 262, length: 112 },
+  arm: { x: 176, y: 262, length: 112, elbow: true },
   ease: ease.overshoot,
   draw(c, p) {
     const r = Math.sin(p.t * 2.4), q = p.inc + (p.state === 'talking' ? Math.sin(p.t * 6.2) * 0.012 : r * 0.006), s = 1 + r * 0.006;

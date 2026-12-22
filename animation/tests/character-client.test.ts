@@ -58,6 +58,9 @@ for (const who of CLIENTS) {
     const cell = look.cell ?? 1;
     const close = poseOf(look, moment(0, { reach: { x: (x + length / 2) * cell, y: y * cell, amount: 1 } }));
     assert.ok(Math.abs(close.mx - (x + length / 2)) < 1e-9 && Math.abs(close.my - y) < 1e-9);
+    const still = poseOf(look, moment(0));
+    const arm = ['mx', 'my', 'ma', 'reach', ...(look.arm!.elbow ? ['cx', 'cy'] : [])];
+    for (const key of Object.keys(still)) if (!arm.includes(key)) assert.equal(close[key], still[key], `a mão mexeu em ${key}`);
     const far = poseOf(look, moment(0, { reach: { x: (x + length * 9) * cell, y: y * cell, amount: 1 } }));
     assert.ok(Math.abs(far.mx - (x + length)) < 1e-9);
   });

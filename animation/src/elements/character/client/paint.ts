@@ -71,8 +71,8 @@ export function poseOf(look: Look<any>, { moods, frame, fps, mouth, beat, reach,
     numbers.mx = lerp(numbers.mx, x + dx * far, reach.amount);
     numbers.my = lerp(numbers.my, y + dy * far, reach.amount);
     if ('ma' in numbers) numbers.ma = lerp(numbers.ma, Math.atan2(dy, dx), reach.amount);
-    if ('cx' in numbers) {
-      // The elbow of a wing: on the line of the arm, a little below it.
+    if (look.arm.elbow) {
+      // On the line of the arm, a little below it.
       numbers.cx = lerp(numbers.cx, x + (dx * far) / 2, reach.amount);
       numbers.cy = lerp(numbers.cy, y + (dy * far) / 2 + 14, reach.amount);
     }
