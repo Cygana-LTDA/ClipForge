@@ -27,6 +27,7 @@ from __future__ import annotations
 import math
 
 from scene3d.lint.projection import Camera, camera_at, focal_px
+from scene3d.validate import moves
 from scene3d.validate import registry as R
 
 OUT_W, OUT_H = R.FRAME["width"], R.FRAME["height"]
@@ -41,11 +42,12 @@ def _basis(tilt_deg: float):
 
 
 def static_camera(camera: dict) -> Camera:
-    """The camera of a static rig (the only one with a person plane in F2: the card with a moving
-    camera is F4, and the layer has no parallax by definition)."""
-    if camera.get("rig") != "static":
-        raise ValueError(f"o plano da pessoa só existe com a câmera parada (rig {camera.get('rig')!r})")
-    return camera_at(camera, 0, 1)
+    """The document's camera, where the recording was placed: the static rig, or the start of the push-in,
+    whose person stays on this same plane of the room and is enlarged in the picture (moves.layer_zoom).
+    The other rigs have no still plane for her."""
+    if not moves.holds_layer(camera):
+        raise ValueError(f"o plano da pessoa só existe com a câmera parada ou no push-in (rig {camera.get('rig')!r})")
+    return camera_at({**camera, "rig": "static"}, 0, 1)
 
 
 def depth_of(cam: Camera, p) -> float:

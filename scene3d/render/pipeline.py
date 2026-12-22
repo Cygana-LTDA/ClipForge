@@ -45,6 +45,7 @@ from scene3d.builder.impl import CAST_MODES, DEFERRED
 from scene3d.library.catalog import Library, load_library
 from scene3d.library.credits import credit_entries, write_credits
 from scene3d.library.imagesize import image_info
+from scene3d.validate import moves
 from scene3d.validate import registry as R
 from scene3d.validate.issues import ValidationFailed, canonical_json, loads_strict, read_text
 from scene3d.validate.render_input import build_render_input, profile_block, validate_render_input
@@ -168,8 +169,8 @@ def people_resolver(req: Request, log):
             if cf.footage is None:
                 log(f"pessoa {cf.slot} ({cf.take}): sem recorte, a sala sai sem a sombra dela ({cf.reason})")
                 continue
-            if rig != "static":
-                log(f"pessoa {cf.slot} ({cf.take}): a sombra da camada só existe com a câmera parada")
+            if not moves.holds_layer(scene.data["camera"]):
+                log(f"pessoa {cf.slot} ({cf.take}): a sombra da camada só existe com a câmera parada ou no push-in")
                 continue
             m = footage.material(cf, scene.data["camera"])
             for note in cf.notes[known:]:               # why the shadow could not follow her feet

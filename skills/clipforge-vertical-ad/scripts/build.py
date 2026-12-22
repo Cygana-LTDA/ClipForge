@@ -91,6 +91,7 @@ import contact_shadow
 import media_cache
 import scene_light
 import scene_mask
+import scene_move
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
@@ -1457,8 +1458,10 @@ class LayerPlan:
     on a plate cache miss) and returns placeholder -> path."""
 
     def __init__(self, ed: adlib.Edit, k: adlib.Take, i: int, layer: dict, frames: int, lead: int, first_input: int,
-                 contact: dict | None = None, light: "scene_light.PersonLight | None" = None):
+                 contact: dict | None = None, light: "scene_light.PersonLight | None" = None,
+                 move: "scene_move.LayerMove | None" = None):
         self.i, self.layer, self.fps = i, layer, ed.fps
+        self.move = move                     # how she grows with the push-in of the room, or None
         self.contact = contact               # contact_shadow.settings of a person over a room, or None
         self.light = light                   # how lit the room leaves her, frame by frame, or None
         src = ed.sources[layer["source"]]
@@ -1507,6 +1510,11 @@ class LayerPlan:
                       "contact": f"<layer{i}.contact>", "light": f"<layer{i}.light>"}
 
     @property
+    def at(self) -> tuple[int, int]:
+        """Where [L<i>] goes on the frame: a layer that moves with the camera already fills it."""
+        return (0, 0) if self.move else (self.layer["x"], self.layer["y"])
+
+    @property
     def inputs(self) -> list[str]:
         if self.matte:
             return ["-i", self.token["fgr"], "-i", self.token["pha"], *(["-i", self.token["contact"]] if self.contact else []),
@@ -1539,7 +1547,8 @@ class LayerPlan:
             parts.append(f"{alpha}[la{i}]")
         else:
             parts += [mask, f"{alpha}[lp{i}]", f"[lp{i}][lm{i}]blend=all_mode=multiply:shortest=1[la{i}]"]
-        parts.append(f"[lf{i}][la{i}]alphamerge,format=yuva444p,{scale}[L{i}]")
+        move = (f",{scene_move.full_frame(self.shown, self.layer['x'], self.layer['y'])},{self.move.filter()}" if self.move else "")
+        parts.append(f"[lf{i}][la{i}]alphamerge,format=yuva444p,{scale}{move}[L{i}]")
         return ";".join(parts)
 
     def contact_chain(self) -> str:
@@ -1547,7 +1556,8 @@ class LayerPlan:
         i = self.i
         return (f"[{self.first_input + 2}:v]setpts=PTS-STARTPTS,format=gray,"
                 f"scale={adlib.OUTPUT_W}:{adlib.OUTPUT_H}:flags=bicubic,split[sa{i}][sb{i}];"
-                f"[sa{i}]lut=c0=0,format=yuv444p[sc{i}];[sc{i}][sb{i}]alphamerge,format=yuva444p[S{i}]")
+                f"[sa{i}]lut=c0=0,format=yuv444p[sc{i}];[sc{i}][sb{i}]alphamerge,format=yuva444p"
+                f"{',' + self.move.filter() if self.move else ''}[S{i}]")
 
     def contact_identity(self) -> list:
         """What decides the shadow's pixels: the matte, its place on the frame and the settings."""
@@ -1672,8 +1682,9 @@ def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[L
     plans, nxt = [], 1                    # input 0 is the take's image
     contact = take_contact_shadows(ed, k)
     lights = scene_light.take_lights(ed, k, frames, lead)
+    moves = scene_move.take_moves(ed, k, lead)
     for i, layer in enumerate(k.layers or []):
-        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt, contact[i], lights[i]))
+        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt, contact[i], lights[i], moves[i]))
         nxt += 2 + bool(contact[i]) + bool(lights[i]) if layer["matte"] else 1
     return plans
 
@@ -1691,7 +1702,7 @@ def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[Laye
         graph.append(p.chain())
         if p.contact:                     # on the floor of the room, under the person
             graph.append(f"{p.contact_chain()};[b{j}][S{p.i}]overlay=x=0:y=0:format=yuv444[bs{j}]")
-        graph.append(f"[b{'s' if p.contact else ''}{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[{'p' if j == person else 'b'}{j + 1}]")
+        graph.append(f"[b{'s' if p.contact else ''}{j}][L{p.i}]overlay=x={p.at[0]}:y={p.at[1]}:format=yuv444[{'p' if j == person else 'b'}{j + 1}]")
         if j == person:
             graph.append(scene_mask.merge_chain(f"p{j + 1}", "room", 1 + sum(p.inputs.count("-i") for p in plans), f"b{j + 1}"))
     tail = f"[b{len(plans)}]format=yuv420p,{','.join(post)}"
@@ -1899,6 +1910,7 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                      + ([{"light": light}] if any(light := [p and p.identity() for p in scene_light.take_lights(
                          ed, k, k.frames, 0)]) else [])
                      + ([{"front": front.identity()}] if (front := scene_mask.take_mask(ed, k)) else [])
+                     + ([{"move": move}] if any(move := [m and m.filter() for m in scene_move.take_moves(ed, k, 0)]) else [])
                      for k in ed.takes])
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
     return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))

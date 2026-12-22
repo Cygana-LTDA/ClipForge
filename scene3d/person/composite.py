@@ -52,8 +52,22 @@ def over(base: np.ndarray, rgb: np.ndarray, alpha: np.ndarray, x: int, y: int) -
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def output_alpha(f: Footage, ks: list[int], out_size: tuple[int, int]) -> dict[int, np.ndarray]:
-    """{k: alpha float (H, W)} of the person in an output frame of `out_size` (W, H)."""
+def enlarged(img: np.ndarray, zoom: float) -> np.ndarray:
+    """A frame-size (H, W[, C]) picture grown about its centre by `zoom` (>= 1), bilinear: the push-in's
+    person (footage.Footage.zoom; the ad's plate does it with scene_move.py)."""
+    out = img.astype(np.float32)
+    for axis in (0, 1):
+        n = out.shape[axis]
+        at = np.clip((np.arange(n) + 0.5 - n / 2) / zoom + n / 2 - 0.5, 0, n - 1)
+        lo = np.floor(at).astype(int)
+        t = (at - lo).astype(np.float32).reshape([-1 if a == axis else 1 for a in range(out.ndim)])
+        out = np.take(out, lo, axis) * (1 - t) + np.take(out, np.minimum(lo + 1, n - 1), axis) * t
+    return out
+
+
+def output_alpha(f: Footage, ks: list[int], out_size: tuple[int, int], still: bool = False) -> dict[int, np.ndarray]:
+    """{k: alpha float (H, W)} of the person in an output frame of `out_size` (W, H). `still`: as the
+    document's camera sees her, without the growth of a push-in."""
     W, H = out_size
     x, y, w, h = scaled_rect(f, W)
     idx = {k: f.index(k) for k in ks}
@@ -65,7 +79,7 @@ def output_alpha(f: Footage, ks: list[int], out_size: tuple[int, int]) -> dict[i
         x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
         if x0 < x1 and y0 < y1:
             full[y0:y1, x0:x1] = a[y0 - y:y1 - y, x0 - x:x1 - x]
-        out[k] = full
+        out[k] = full if still or not f.zoom else enlarged(full, f.zoom[k])
     return out
 
 
@@ -130,6 +144,19 @@ def lit(rgb: np.ndarray, gain) -> np.ndarray:
     return (rgb * (np.asarray(gain, np.float32) / 255.0) + 0.5).astype(np.uint8)
 
 
+def _moved(base: np.ndarray, rgb: np.ndarray, a: np.ndarray, x: int, y: int, contact: dict | None, zoom: float) -> np.ndarray:
+    """The layer and its contact shadow, both enlarged about the centre, over a frame of a push-in. No
+    furniture covers her there (validate/front.py asks for the static camera)."""
+    white = np.full_like(base, 255)
+    if contact:
+        base = (base * (enlarged(with_contact(white, a, x, y, contact), zoom) / 255.0) + 0.5).astype(np.uint8)
+    H, W = base.shape[:2]
+    alpha = enlarged(over(np.zeros_like(base), np.full((*a.shape, 3), 255, np.uint8), a, x, y), zoom)
+    # premultiplied, so what is outside the layer does not darken its edge
+    colour = enlarged(over(np.zeros_like(base), rgb, a, x, y), zoom)
+    return np.clip(base * (1 - alpha / 255.0) + colour + 0.5, 0, 255).astype(np.uint8)
+
+
 def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, contact: dict | None = None,
               mask: np.ndarray | None = None, gain=None) -> np.ndarray:
     """`contact`: contact_of() of the person, None = no contact shadow; `mask`: the furniture in front of her;
@@ -140,5 +167,7 @@ def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, 
     x, y, _, _ = scaled_rect(f, W)
     if contact and gain is not None:
         contact = {**contact, "strength": contact["strength"] * adlink.scene_light().luma(gain)}
+    if f.zoom:
+        return _moved(base, lit(rgb, gain), a, x, y, contact, f.zoom[k])
     out = over(with_contact(base, a, x, y, contact) if contact else base, lit(rgb, gain), a, x, y)
     return out if mask is None else behind(base, out, mask)

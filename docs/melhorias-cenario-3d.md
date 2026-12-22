@@ -115,8 +115,9 @@ comandos, na Skill `clipforge-scene3d`; as decisões do usuário, em `docs/pende
   em vez de um solver de restrições. O `rooms[].seed` fixa os sorteios; sem o campo, a chave é o id
   da sala e o hash não muda. `author kits` lista as salas com etiquetas.
 - **P.** Os movimentos são calculados por quadro em Python. A prova com pessoa e tela viva (N6, 96
-  quadros) abriu a órbita e deixou a aproximação fechada: a pessoa em camada não crescia com a sala,
-  que aumentou 16%, e o chão corria 107 px sob os pés. Na órbita, com o eixo na pessoa, os pés
+  quadros) abriu a órbita. A aproximação esperou o anúncio ampliar a pessoa com a câmera: sem isso a
+  sala crescia 16% atrás dela e o chão corria 107 px sob os pés. Aberta em 22/12, depois da prova com
+  boneco e com a gravação de teste: pés na marca e passo de até 0,1 px por quadro. Na órbita, com o eixo na pessoa, os pés
   ficaram parados (até 6 px). O N0 avisa quando o chão corre mais de 12 px (`cast.feet_slide`).
 - A tela viva entra no hash pelo SHA-256 do vídeo e pelo intervalo, não pelos PNGs, que mudam com a
   versão do FFmpeg. «Só dados fictícios» na tela é regra de quem escreve; nenhum programa confere.

@@ -20,6 +20,7 @@ from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
 from scene3d.render import masks, pipeline, relight
 from scene3d.render.tools import ffmpeg_path
+from scene3d.validate import moves
 from scene3d.validate import registry as R
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import load_edit, load_words
@@ -146,10 +147,13 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
             entry["heads"] = {k: cap_check.head_neck(a, 360 / 1080, body) for k, a in alphas.items()}
             entry["contact"] = composite.contact_of(scene, cf)
             followed, note = None, None
-            if entry["contact"] and not feet_hidden and scene.data["camera"]["rig"] == "static":
+            if entry["contact"] and not feet_hidden and moves.holds_layer(scene.data["camera"]):
                 followed, note = stance.follow(f, scene.data["camera"], cf.mark)
+            still = alphas                               # the mark and the soles are those of the document's camera
+            if f.zoom:
+                still = composite.output_alpha(f, list(range(room.frames)), (360, 640), still=True)
             entry["feetShadow"] = feet_check.feet_shadow(
-                alphas, None if feet_hidden else planned, cf.height, entry["contact"], composite.visible_floor(f, 640),
+                still, None if feet_hidden else planned, cf.height, entry["contact"], composite.visible_floor(f, 640),
                 stance.start_rows(followed, scene.data["camera"], cf.mark) if followed else None)
             if note:
                 entry["feetShadow"]["flags"].append(note)
@@ -347,6 +351,12 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
             colour = f"format=gbrp[n{i}];[n{i}][g{i}]blend=all_mode=multiply"
         graph.append(f"[{i}:v]{trim}{pad},scale={w}:{h},{colour},format=rgb24[c{i}];[{i + 1}:v]{trim}{pad},format=gray,{lv}"
                      f"scale={w}:{h}[a{i}];[c{i}][a{i}]alphamerge{delay}[p{i}]")
+        if f.zoom:                                       # the push-in enlarges her, as in the ad's plate
+            move = adlink.scene_move().LayerMove(scene.data["camera"], cf.mark, room.frames, k0)
+            graph[-1] = graph[-1].removesuffix(f"{delay}[p{i}]") + (
+                f",format=yuva444p,scale={f.shown[0]}:{f.shown[1]},{adlink.scene_move().full_frame(f.shown, f.x, f.y)},"
+                f"{move.filter()},scale={W}:{H}{delay}[p{i}]")
+            x = y = 0
         graph.append(f"{last}[p{i}]overlay=x={x}:y={y}:eof_action=pass[v{i}]")
         last = f"[v{i}]"
         i += 2 + (colour != "null")

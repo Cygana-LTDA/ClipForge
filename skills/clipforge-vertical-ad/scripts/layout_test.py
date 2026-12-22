@@ -100,7 +100,7 @@ def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path) -> None:
     for j, p in enumerate(plans):
         graph = graph.replace(f"[L{p.i}]overlay", f"[L{p.i}o]overlay", 1)
         graph += f";[L{p.i}]split[L{p.i}o][L{p.i}m]"
-        marks.append(f"[L{p.i}m]alphaextract[a{j}];[m{j}][a{j}]overlay=x={p.layer['x']}:y={p.layer['y']}[m{j + 1}]")
+        marks.append(f"[L{p.i}m]alphaextract[a{j}];[m{j}][a{j}]overlay=x={p.at[0]}:y={p.at[1]}[m{j + 1}]")
     graph += ";" + ";".join(marks)
     files = {scene_mask.TOKEN: str(front.file())} if front else {}
     for p in plans:

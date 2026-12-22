@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from scene3d.validate import moves
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import EditError, load_edit, load_words
 from scene3d.validate.issues import ValidationFailed, canonical_json, loads_strict, read_text
@@ -53,7 +54,7 @@ def current(document: Path, *, words: Path | None = None, edit: Path | None = No
     scene = res.resolved
     w = load_words(Path(words), scene.edit) if words is not None else None
     people: dict = {}
-    if scene.data["camera"]["rig"] == "static":
+    if moves.holds_layer(scene.data["camera"]):
         from scene3d.person.footage import materials_by_room
         people, _ = materials_by_room(scene, matte)
     from scene3d.render.screens import materials

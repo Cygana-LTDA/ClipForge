@@ -305,7 +305,7 @@ def _lint_dolly(scene: ResolvedScene, paths: dict, report: LintReport) -> None:
 
 def _lint_move(scene: ResolvedScene, report: LintReport) -> None:
     """Push-in and orbit (validate/moves.py): the dolly's speed limit on the back wall behind the caption,
-    and a person in layer mode, who stays still while the room moves."""
+    and a person in layer mode, who grows with the room in the push-in and stays still in the orbit."""
     camera = scene.data["camera"]
     for room in scene.rooms:
         speed = [moves.image_speed_px(camera, k, room.frames, float(room.data["size"][1])) for k in range(room.frames)]
@@ -316,11 +316,15 @@ def _lint_move(scene: ResolvedScene, report: LintReport) -> None:
         report.checks.append((f"sala {room.id}: velocidade da câmera", "aviso" if hits else "ok",
                               f"até {max(speed):.1f} px/quadro na parede do fundo (aviso acima de {R.DOLLY_SPEED_WARN_PX:g})"))
         for person in room.data.get("cast", []):
-            if person.get("mode") == "layer":
+            if person.get("mode") == "layer" and moves.holds_layer(camera):
+                grows = moves.layer_zoom(camera, person["mark"], room.frames)[-1]
+                report.checks.append((f"sala {room.id}, {person['slot']}: pessoa na aproximação", "ok",
+                                      f"a camada cresce com a sala, até {(grows - 1) * 100:.0f}%"))
+            elif person.get("mode") == "layer":
                 report.findings.append(Finding("cast.layer_on_move", room.id, room.take, person["slot"],
                                                room.start_frame, room.end_frame - 1))
                 slide = moves.feet_slide_px(camera, person["mark"], room.frames)
-                if camera["rig"] == "orbit" and slide > R.FEET_SLIDE_WARN_PX and moves.feet_seen(
+                if slide > R.FEET_SLIDE_WARN_PX and moves.feet_seen(
                         camera, person["mark"], room.frames):
                     report.findings.append(Finding("cast.feet_slide", room.id, room.take, person["slot"],
                                                    room.start_frame, room.end_frame - 1, int(math.ceil(slide)),

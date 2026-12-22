@@ -147,7 +147,11 @@ def provider(ed, k, work, frames, size) -> dict | None:
         for f, j in idx.items():
             if j not in got:
                 continue
-            a = place(shaped_alpha(got[j], plan.layer, edges), plan, X, Y)
+            at = X, Y
+            if plan.move:                    # the push-in of the room enlarged her about the centre of the frame
+                z = plan.move.zoom(rel[f] + lf)
+                at = (X - adlib.OUTPUT_W / 2) / z + adlib.OUTPUT_W / 2, (Y - adlib.OUTPUT_H / 2) / z + adlib.OUTPUT_H / 2
+            a = place(shaped_alpha(got[j], plan.layer, edges), plan, *at)
             if shown is not None:
                 a = a * shown
             out[f] = a if f not in out else np.maximum(out[f], a)

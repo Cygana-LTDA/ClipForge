@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.16.0 — a pessoa acompanha a aproximação da sala 3D (22/12/2026).** Com `rig: push-in` na cena, a etapa `base` amplia a camada da pessoa e a sombra de contato em volta do centro do quadro, na conta da câmera e em fração de pixel (`scene_move.py`). O `layout_test.py` e a conferência de legenda × rosto usam a mesma conta. Com outro rig, o filtro e as chaves de cache são os mesmos.
+
 - **1.15.1 — benchmark dentro do `--measure` (22/12/2026).** O `--measure` diz ao comando medido quem tem a trava de medição (`CLIPFORGE_HEAVY_MEASURE_HELD`); os benchmarks com trava própria rodam dentro dela em vez de esperar para sempre. `scheduler.py --help` descreve o argumento `command`. Os casos com FFmpeg de `test_contact_shadow.py` têm a marca `render`.
 
 - **1.15.0 — a pessoa acompanha a luz da sala 3D (22/12/2026).** Com `cast[].relight` na cena, a etapa `base` multiplica a camada da pessoa pelo ganho de luz de cada quadro que o render da sala mediu (`scene_light.py`), e a sombra de contato enfraquece junto. O `layout_test.py` passa a mostrar também o móvel da frente. Sem o campo, ou com a luz parada, o filtro e as chaves de cache são os mesmos.

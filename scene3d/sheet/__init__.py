@@ -28,6 +28,7 @@ from scene3d.lint.geometry import lint_scene
 from scene3d.person import placement
 from scene3d.lint import boxes
 from scene3d.validate.front import front_props, top_strip
+from scene3d.validate import moves
 from scene3d.validate import registry as R
 from scene3d.validate.issues import loads_strict, read_text
 
@@ -118,7 +119,7 @@ def build_sheet(scene, *, provisional: bool = False) -> dict:
             entry = {"take": room.take, "room": room.id, "slot": person["slot"], "mode": person["mode"],
                      "seconds": round(room.frames / scene.fps, 2), "frames": room.frames,
                      "line": _take_text(scene.edit.path, room.take) if room.take else ""}
-            if cam["rig"] == "static":
+            if moves.holds_layer(cam):       # the push-in starts at the document's camera
                 fig = placement.figure(cam, mark, height)
                 entry["camera"] = {
                     "height": float(cam["height"]), "floorDistance": round(placement.horizontal_distance(cam, mark), 2),

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from scene3d.person import fit
 from scene3d.person.footage import cast_footage
+from scene3d.validate import moves
 
 from .geometry import Finding, LintReport
 
@@ -18,7 +19,7 @@ MESSAGE = "os pés do recorte ficam longe da marca, e a sombra vai junto com ele
 
 def lint_cutouts(scene, report: LintReport, overrides: dict | None = None) -> None:
     """Appends one check per person in layer mode, and a finding when the feet are off the mark."""
-    if scene.data["camera"]["rig"] != "static":
+    if not moves.holds_layer(scene.data["camera"]):
         return                                            # no plane, no mark to stand on (person/placement.py)
     frames = {r.id: (r.start_frame, r.end_frame - 1) for r in scene.rooms}
     for cf in cast_footage(scene, overrides):

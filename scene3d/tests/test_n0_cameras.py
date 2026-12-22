@@ -21,10 +21,7 @@ ORBIT = {"rig": "orbit", "height": 1.35, "focal": 26, "distance": 1.1, "pivot": 
 
 
 @pytest.fixture
-def lint(context, monkeypatch):
-    for rig in moves.RIGS:                               # whether or not the registry opened them yet
-        monkeypatch.setitem(R.RIGS, rig, {**R.RIGS[rig], "available": True})
-
+def lint(context):
     def run(camera):
         doc = {**copy.deepcopy(load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")), "camera": camera}
         res = validate_document(doc, edit=context["edit"], library=context["library"])
@@ -39,13 +36,15 @@ def test_the_n0_projects_the_camera_of_the_move(camera):
     assert camera_at(camera, 0, 60) != camera_at(camera, 59, 60)
 
 
-@pytest.mark.parametrize("camera", [PUSH, ORBIT])
-def test_a_layer_person_on_a_move_is_a_warning(lint, camera):
+@pytest.mark.parametrize("camera, warned", [(PUSH, False), (ORBIT, True)])
+def test_a_layer_person_is_a_warning_only_where_she_does_not_go_with_the_room(lint, camera, warned):
     res, report = lint(camera)
     assert res.valid, [i.line() for i in res.issues]
     layers = {r.id for r in res.resolved.rooms for p in r.data.get("cast", []) if p["mode"] == "layer"}
-    assert layers and {f.room for f in report.findings if f.code == "cast.layer_on_move"} == layers
-    assert not any(f.code == "cast.layer_on_dolly" for f in report.findings)
+    assert layers and {f.room for f in report.findings if f.code == "cast.layer_on_move"} == (layers if warned else set())
+    grows = [c for c in report.checks if "pessoa na aproximação" in c[0]]
+    assert len(grows) == (0 if warned else len(layers)) and all(c[1] == "ok" for c in grows)
+    assert not any(f.code in ("cast.layer_on_dolly", "cast.feet_slide") for f in report.findings)
 
 
 def test_the_floor_running_under_the_feet_is_a_warning(lint):

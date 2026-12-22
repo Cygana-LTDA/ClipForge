@@ -98,6 +98,7 @@ def test_the_bottom_edge_matters_only_when_the_framing_shows_the_feet():
     assert not fit.feet_expected({**CAM, "rig": "dolly-lateral"}, cf)
 
 
+@pytest.mark.render                 # 10 s of FFmpeg
 @needs_ffmpeg
 def test_n0_warns_and_fit_writes_the_layer(tmp_path, capsys):
     doc, _ = make_piece(tmp_path / "peca")

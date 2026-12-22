@@ -89,6 +89,27 @@ def camera_of(camera: dict, k: int, frames: int) -> PannedCamera:
     return _at(camera, u * u * (3.0 - 2.0 * u))
 
 
+def holds_layer(camera: dict) -> bool:
+    """Whether a person in layer mode has one still place in the room during the whole take, so her plane
+    and her shadow exist (person/placement.py): the static camera and the push-in, whose picture of her
+    is the layer enlarged (layer_zoom). The orbit turns around her and the dolly leaves her behind."""
+    return camera.get("rig") in ("static", "push-in")
+
+
+def layer_gain(camera: dict, mark) -> float:
+    """Share of the distance to her plane that the whole push-in covers."""
+    doc = _at(camera, 0.0)
+    return params(camera)["travel"] / doc.project(tuple(mark), 1080, 1920)[2]
+
+
+def layer_zoom(camera: dict, mark, frames: int) -> list[float]:
+    """How much a person in layer mode grows about the centre of the frame, per room frame of a push-in:
+    1 at the document's camera, where her recording was placed. Exact, not an approximation: her plane is
+    parallel to the picture and the camera moves along the axis of the lens."""
+    start = _at(camera, 0.0).project(tuple(mark), 1080, 1920)[2]
+    return [start / camera_of(camera, k, frames).project(tuple(mark), 1080, 1920)[2] for k in range(frames)]
+
+
 def material(camera: dict) -> dict:
     """What of the move decides pixels beyond the document's own camera (resolve.take_hash_material):
     the defaults it resolved to and the curve, so a new default never reuses an old frame."""

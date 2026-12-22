@@ -55,6 +55,12 @@ def scene_light():
     return m
 
 
+def scene_move():
+    scripts_on_path()
+    import scene_move as m
+    return m
+
+
 def capface():
     scripts_on_path()
     import capface as m

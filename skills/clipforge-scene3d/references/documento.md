@@ -60,8 +60,10 @@ quando o `attach` ou o `layer` muda.
   o corte entre salas). `orbit` (órbita curta em volta de `pivot`) entra por
   `author set --global --path camera`, com o corte entre salas seco. Ponha o eixo
   na marca da pessoa (`pivot` = z da marca, `x` perto do x dela), senão o chão
-  corre sob os pés. `push-in` (aproximação lenta) está fechado e o validador o
-  recusa (`docs/index.html#cenario-3d-movimentos`).
+  corre sob os pés (`docs/index.html#cenario-3d-movimentos`). `push-in`
+  (aproximação lenta, `travel` em metros, padrão 0,35) entra do mesmo jeito: a
+  pessoa em camada cresce com a sala, e o N0 diz quanto. Não aceita móvel com
+  `front` (`docs/index.html#cenario-3d-aproximacao`).
 - Vídeo na tela do `carrinho-monitor`: `props[].screen` com `video`, `start`,
   `end` e `brightness`, **só com dados fictícios**
   (`docs/index.html#cenario-3d-tela`).

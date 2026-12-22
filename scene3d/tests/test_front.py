@@ -76,6 +76,8 @@ def test_refused_catalog_model_child_and_room(context):
     orbit = _doc(COUNTER)
     orbit["camera"].update(rig="orbit", pivot=-1.9)
     assert _errors(orbit, context) == [("prop.front_needs_static", "front")]
+    push = {**{k: v for k, v in orbit["camera"].items() if k not in ("pivot", "angle")}, "rig": "push-in", "travel": 0.3}
+    assert _errors({**orbit, "camera": push}, context) == [("prop.front_needs_static", "front")]
 
 
 def test_the_strip_of_the_top_is_a_warning(context):

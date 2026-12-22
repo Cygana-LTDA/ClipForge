@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0 (2026-12-22)
+
+- `push-in` aberto: a pessoa em camada, a sombra de contato e a sombra dela na sala acompanham a aproximação
+  (`docs/index.html#cenario-3d-aproximacao`). Não combina com móvel `front`. Cena com outro rig não muda.
+
 ## 1.16.1 (2026-12-22)
 
 - N0: aviso `cast.feet_slide` na órbita, quando os pés aparecem e o chão corre mais de 12 px sob eles.

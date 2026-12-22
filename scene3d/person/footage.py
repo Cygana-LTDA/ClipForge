@@ -26,8 +26,10 @@ room without the shadow (and says so); the card mode cannot render and the calle
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+from scene3d.validate import moves
 
 from . import adlink, placement
 
@@ -66,6 +68,8 @@ class Footage:
     alpha: tuple[int, int] | None
     origin: str                    # "folder", "cache" or "override"
     feather: dict | None = None    # px per edge of the matte frame (build.feather_edges); not in material()
+    zoom: list | None = None       # push-in: how much she grows per room frame (moves.layer_zoom); not in
+                                   # material(), whose plane is the one of the document's camera
 
     def index(self, k: int) -> int:
         """Matte frame shown at room frame k (0 = the first frame of the take)."""
@@ -183,6 +187,8 @@ def cast_footage(scene, overrides: dict | None = None) -> list[CastFootage]:
                              contact=person["mode"] == "layer" and person.get("contactShadow") not in (None, False))
             if j < len(found):
                 cf.footage = found[j]
+                if scene.data["camera"]["rig"] == "push-in" and cf.mode == "layer":
+                    cf.footage = replace(found[j], zoom=moves.layer_zoom(scene.data["camera"], cf.mark, room.frames))
             else:
                 cf.reason = reason or f"o take {room.take} tem {len(found)} camada(s) com matte para {len(cast)} pessoa(s)"
             out.append(cf)
@@ -216,7 +222,7 @@ def materials_by_room(scene, overrides: dict | None = None) -> tuple[dict, list[
     people = cast_footage(scene, overrides)
     by_room: dict = {}
     for cf in people:
-        m = material(cf, scene.data["camera"]) if cf.footage is not None and scene.data["camera"]["rig"] == "static" else None
+        m = material(cf, scene.data["camera"]) if cf.footage is not None and moves.holds_layer(scene.data["camera"]) else None
         if m is not None:
             by_room.setdefault(cf.room, []).append(m)
     return by_room, people
