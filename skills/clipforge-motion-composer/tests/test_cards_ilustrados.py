@@ -126,3 +126,12 @@ def test_card_html_usa_a_fonte_do_kit_e_o_card_do_manual():
 
 def test_conversa_usa_as_iniciais_do_contato():
     assert ">QC<" in il.conversa("Quem cuida do rack", "t", "m")
+
+
+def test_estrela_do_irisac_vem_do_logotipo(tmp_path, monkeypatch):
+    monkeypatch.setattr(il, "html_para_png", lambda html, png, w, h, escala, chrome: (png, w, h, escala))
+    png, w, h, escala = il.estrela_irisac(tmp_path)
+    assert (png.name, w, h, escala) == ("estrela-irisac.png", 40, 40, 4)
+    pagina = (tmp_path / "estrela-irisac.html").read_text(encoding="utf-8")
+    assert pagina.count('<path') == 1 and 'fill="url(#g)"' in pagina and "#DA4A61" in pagina and "#FF8FA3" in pagina
+    assert 'viewBox="193.25 245.25 33.0 33.0"' in pagina        # as quatro pontas, sem folga nem corte

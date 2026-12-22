@@ -221,6 +221,17 @@ def test_camadas_repassam_os_campos_novos_quando_pedidos():
     assert o[1]["letterSpacing"] == 6 and o[1]["text"] == "SOBRE" and "letterSpacing" not in o[0]
 
 
+def test_estrela_do_irisac_so_entra_quando_pedida(monkeypatch):
+    traco = mb.overline(F, 30, "sobre")
+    monkeypatch.setattr(mb, "TEMA", mb.TEMA_IRISAC)
+    assert mb.overline(F, 30, "sobre")[0]["kind"] == traco[0]["kind"] == "shape"      # script aprovado: mesmo traço
+    estrela, texto = mb.overline(F, 30, "sobre", estrela="asset")
+    assert (estrela["kind"], estrela["width"], estrela["height"]) == ("image", 40, 40)
+    assert estrela["name"] == "Sobretítulo: estrela" and texto["text"] == "SOBRE" and chaves([estrela, texto]) <= CAMPOS_MOTOR
+    centro = lambda c: c["keys"][0]["y"] + c["height"] / 2
+    assert centro(estrela) == centro(traco[0]) and texto["keys"] == traco[1]["keys"]
+
+
 def test_cores_validadas():
     assert mb.cor("#be1622") == "#be1622" and mb.cor("#BE1622", 1) == "#BE1622FF" and mb.cor("#BE1622", 0) == "#BE162200"
     for ruim in ("BE1622", "#BE16", "#GG1622", "#BE1622F"):

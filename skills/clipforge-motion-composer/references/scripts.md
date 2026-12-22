@@ -107,7 +107,7 @@ Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de t
 
 ## Componentes de marca
 
-- **`overline(f, d, valor)`** Desenha o sobretítulo do manual: traço curto de 40 × 4 px mais o texto em caixa alta de 32 px, na cor de destaque, parado desde o quadro 0.
+- **`overline(f, d, valor)`** Desenha o sobretítulo do manual: traço curto de 40 × 4 px mais o texto em caixa alta de 32 px, na cor de destaque, parado desde o quadro 0. No IRISAC, `estrela=<asset>` põe a estrela do logotipo (40 × 40 px, PNG de `ilustracao.estrela_irisac(pasta)`) no lugar do traço.
 - **`translation_card(f, d, linhas, keyword=None, start=SEC_AT)`** Desenha o card translúcido atrás da tradução: fundo branco a 3 %, borda a 10 % e cantos de 24 px, com o rótulo «Tradução:» e o texto. O card sobe no quadro 10, e o texto entra com o stagger. Com `start=0`, fica parado desde o quadro 0, como na virada, e `keyword` vira uma pílula com punch.
 - **Formas sólidas** Por padrão, o card usa duas formas sólidas, com cores misturadas sobre o fundo (`#232323` e `#111111` em `#0A0A0A`), que o motor atual desenha. `translucido=True` usa uma forma só, com `#RRGGBBAA` e `strokeColor`/`strokeWidth`, para quando o motor aceitar alfa e contorno.
 - **Campos novos do motor** `strokeColor` e `strokeWidth` em `shape` e `pill`, `letterSpacing` em `text`, `pill` e `overline`, e cor com alfa (`cor("#FFFFFF", 0.03)`) só entram no documento quando o chamador os passa.

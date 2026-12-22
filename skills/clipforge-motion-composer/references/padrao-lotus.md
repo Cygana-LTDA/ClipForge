@@ -16,7 +16,7 @@ Vale para todo carrossel novo da Lotus Squad e dos braços (Pixel, Cygana, AtomX
    Só o degradê de título fica de fora.
 
    **Exceção: IRISAC.** O manual dele não usa o vermelho, os cinzas nem a grade da Lotus. Use `TEMA_IRISAC` e troque:
-   - sobretítulo marcado pela estrela de quatro pontas do logotipo, sem o traço (o helper `overline` ainda desenha o traço: monte o sobretítulo com `text` e a estrela com `image`);
+   - sobretítulo marcado pela estrela de quatro pontas do logotipo, sem o traço: gere o PNG com `ilustracao.estrela_irisac(pasta)`, ponha-o em `midias` e passe o asset em `overline(..., estrela=a["estrela"])`. Sem `estrela`, o helper desenha o traço, também com `TEMA_IRISAC`;
    - títulos em Urbanist Bold 700, com a palavra-chave em `#F07A8D`;
    - pílula de ação em `#DA4A61`, com branco só em título ou botão; com texto menor, `#C63651`;
    - fundo com curvas finas que se cruzam no lugar da grade (o `create` já gera assim) e o brilho rosa longe do texto;

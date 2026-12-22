@@ -439,12 +439,17 @@ def background(a: dict, d: int) -> dict:
 
 # ---------------------------------------------------------------- componentes de marca
 def overline(f: dict, d: int, value: str, y: float | None = None, start: int = 0, fill: str | None = None,
-             letter_spacing: float | None = None, size: int = 32) -> list[dict]:
+             letter_spacing: float | None = None, size: int = 32, estrela: str | None = None) -> list[dict]:
     """Sobretítulo do manual: traço curto (40 × 4) + caixa alta em 32 px na cor de destaque, parado.
-    `letter_spacing` só vai para o motor que aceita `letterSpacing`."""
+    `letter_spacing` só vai para o motor que aceita `letterSpacing`. `estrela` (IRISAC): asset da estrela do
+    logotipo (`ilustracao.estrela_irisac`), que entra no lugar do traço, como manda o manual dele. É opção, e não
+    regra do tema, para o script de um carrossel já aprovado continuar dando o mesmo documento."""
     y = f["HEAD"] if y is None else y
     x, c = f["X"], fill or TEMA.destaque
-    return [shape("Sobretítulo: traço", start, d, x, y + round(size * 0.56), 40, 4, c, 2),
+    meio = y + round(size * 0.56) + 2
+    marca = (image("Sobretítulo: estrela", start, d, x, meio - 20, 40, 40, estrela) if estrela
+             else shape("Sobretítulo: traço", start, d, x, y + round(size * 0.56), 40, 4, c, 2))
+    return [marca,
             text(f"Sobretítulo: {value}", start, d, x + 56, y, f.get("TW", 840) - 56, size, value.upper(), fill=c,
                  letter_spacing=letter_spacing)]
 

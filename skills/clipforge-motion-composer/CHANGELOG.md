@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0 (2026-12-22)
+
+- `overline(..., estrela=asset)` marca o sobretítulo com a estrela do logotipo do IRISAC no lugar do traço, e `ilustracao.estrela_irisac(pasta)` gera o PNG dela a partir do logotipo do kit. É opção, e não regra do tema: sem ela, o documento sai igual ao de antes, também com `TEMA_IRISAC`, então o script de um carrossel aprovado não muda de resultado.
+
 ## 1.6.0 (2026-12-21)
 
 - Fundo do IRISAC com curvas finas que se cruzam no lugar da grade, em branco a 7 % (`fundo_marca.py --curvas`, ligado por `TEMA_IRISAC`). O fundo dos outros braços sai igual, byte a byte, e o PNG de um carrossel que já existe nunca é refeito.

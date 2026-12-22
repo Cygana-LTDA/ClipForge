@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -93,6 +94,25 @@ def gerar(ilus: dict[str, Callable[[], tuple[str, int, int]]], pasta: Path, kit:
         arq.write_text(card_html(svg, w, h, familia, arquivo), encoding="utf-8")
         saida.append(html_para_png(arq, pasta / f"{nome}.png", w, h, chrome=chrome))
     return saida
+
+
+def estrela_irisac(pasta: Path, chrome: str | None = None) -> Path:
+    """`estrela-irisac.png` (fundo transparente): a estrela de quatro pontas do logotipo do IRISAC, com o degradê
+    dele, para o sobretítulo (`motion_base.overline(..., estrela=...)`). O desenho sai do `logo-symbol.svg` do kit."""
+    logo = (BRANDS / "irisac" / "logo-symbol.svg").read_text(encoding="utf-8")
+    defs = re.search(r"<defs>.*?</defs>", logo, re.S)
+    caminho = re.search(r'<path fill="url\(#g\)" d="M([\d.]+) ([\d.]+)[^"]*"/>', logo)
+    if defs is None or caminho is None:
+        raise ValueError("logo-symbol.svg do IRISAC sem a estrela em degradê")
+    cx, topo, raio = float(caminho[1]), float(caminho[2]), 16.5          # a ponta de cima e o raio do vetor do manual
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    html = pasta / "estrela-irisac.html"
+    html.write_text(f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html, body {{ margin: 0; background: transparent; overflow: hidden; }} svg {{ display: block; }}
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"
+ viewBox="{cx - raio} {topo} {2 * raio} {2 * raio}">{defs[0]}{caminho[0]}</svg></body></html>""", encoding="utf-8")
+    return html_para_png(html, pasta / "estrela-irisac.png", 40, 40, escala=4, chrome=chrome)
 
 
 def prancha(pasta: Path, destino: Path, colunas: int = 2, fundo: str = "0x0A0A0A") -> Path:
