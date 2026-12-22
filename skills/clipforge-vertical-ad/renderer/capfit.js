@@ -5,7 +5,9 @@
 // usage: node capfit.js <overlay.html> --in groups.json --out boxes.json
 //   groups.json: {"items": [{"w": [[text, t], ...], "k": [i, ...], "c": "g"|"p", "end": t}, ...]}
 //                (the captions.js format, with the REAL word times of the video)
-//   boxes.json:  {"boxes": [[x0, y0, x1, y1] | null, ...]} in the same order
+//   boxes.json:  {"boxes": [[x0, y0, x1, y1] | null, ...], "lines": [[x0, x1] | null, ...]} in the same order;
+//                probe.js clips a box to the frame and drops the words outside it, so "lines" has the whole
+//                settled line, past the frame's sides too (build.cut_caption_lines)
 //
 // Each item is shown through the page's own engine (window.CAPS + window.render(t)), so the
 // font, the pill padding, the word margins, the centring on x 540 and the timeline's own changes
@@ -52,13 +54,13 @@ function sampleTimes(item) {
     await page.evaluate(() => document.fonts.ready);
     if (errors.length) { console.error('page errors:', errors); process.exit(2); }
     await page.evaluate(fs.readFileSync(path.join(__dirname, 'probe.js'), 'utf8'));
-    const boxes = [];
+    const boxes = [], lines = [];
     for (let j = 0; j < input.items.length; j++) {
       const item = input.items[j];
       // engine.js rebuilds the caption DOM only when the group index changes: alternate the index
       // with a placeholder group that is never on screen (it ends before it starts being shown).
       const caps = j % 2 ? [{ w: [['', -100]], k: [], c: 'p', end: -99 }, item] : [item];
-      const box = await page.evaluate((caps, times) => {
+      const got = await page.evaluate((caps, times) => {
         window.CAPS = caps;
         let b = null;
         for (const t of times) {
@@ -68,11 +70,12 @@ function sampleTimes(item) {
             b = b ? [Math.min(b[0], u[2]), Math.min(b[1], u[3]), Math.max(b[2], u[4]), Math.max(b[3], u[5])] : u.slice(2, 6);
           }
         }
-        return b;
+        const words = [...document.querySelectorAll('#capLine .w')].map(w => w.getBoundingClientRect());
+        return { box: b, line: words.length ? [Math.min(...words.map(r => r.left)), Math.max(...words.map(r => r.right))] : null };
       }, caps, sampleTimes(item));
-      boxes.push(box);
+      boxes.push(got.box); lines.push(got.line);
     }
-    fs.writeFileSync(arg('out'), JSON.stringify({ boxes }));
+    fs.writeFileSync(arg('out'), JSON.stringify({ boxes, lines }));
     console.log(JSON.stringify({ measured: boxes.length }));
   } finally {
     await browser.close();

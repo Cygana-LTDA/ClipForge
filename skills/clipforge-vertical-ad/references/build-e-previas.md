@@ -33,6 +33,8 @@ Etapas: `words`, `overlay`, `base`, `audio`, `frames` e `compose`. Para refazer 
 
 **Gravação segura.** Placas, blocos, `base.mp4`, `ov/`, `rects.json` e as saídas são gravados com nome temporário e só entram no lugar no fim. Blocos, base, quadros de interface e vídeos têm antes a contagem de quadros conferida. Um build interrompido mantém os arquivos da versão anterior. Uma placa mais curta que a tomada para o build antes de trocar a `base.mp4`.
 
+**Legenda maior que a tela.** No fim da etapa `words`, o build mede no navegador as legendas compridas, na página do próprio vídeo (posição e tamanho do `edit.json`, `scene.css`), e avisa a que sai da tela, com o trecho, o tempo, a largura e a quebra sugerida: `! legenda sai da tela: R1, 5.62 a 7.50 s, «…» tem 1125 px (a tela tem 1080) -> «…|…»`. Só avisa: não muda o `edit.json` nem reprova o build. Legenda curta não abre o navegador (o aviso custa de 2 a 3 s), e com `captions.fitSafe` a etapa `overlay` já quebra. As áreas cobertas de cada destino continuam com a prévia.
+
 **Prévia antes do render completo.** Depois de `--stages words,overlay` (e, se possível, `base`), confira ~12 quadros-chave em vez de renderizar os ~800 quadros:
 ```powershell
 & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/preview.py <edit.json> --work artifacts/vertical-ad/<slug> --sample 12

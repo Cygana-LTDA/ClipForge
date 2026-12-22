@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.12.0 — aviso de legenda maior que a tela já na etapa `words` (22/12/2026).** Mede no navegador só as legendas compridas e diz trecho, tempo, largura e quebra sugerida. Não muda o `edit.json` nem o render; com `captions.fitSafe` não mede.
+
 - **1.11.3 — ajuda completa nos scripts antigos (22/12/2026).** Todo argumento de 13 scripts ganhou `help=`; nenhum comportamento mudou.
 
 - **1.11.2 — a fila não trava sozinha (21/12/2026).**

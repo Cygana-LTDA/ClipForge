@@ -66,7 +66,9 @@ Reusable helpers for other scripts (music.py remixes audio without re-rendering 
 import argparse
 import bisect
 import contextlib
+import copy
 import hashlib
+import io
 import json
 import math
 import os
@@ -441,6 +443,55 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
          "words": [{"index": i, "text": w["text"], "start": round(w["start"], 3), "keyword": bool(w["kw"])} for i, w in zip(g["index"], g["words"])],
          **({"hidden": True} if g["take"] in hidden else {})} for g, c in zip(groups, caps)], synthetic))
     adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
+
+
+# Widest average glyph of a line, in ems: shorter lines cannot reach the frame's edges, so no browser is opened.
+WIDE_GLYPH, SCENE_CSS_SIZE = 0.75, 120           # scene.css may change the size: count its largest valid one
+
+
+def cut_caption_lines(ed: adlib.Edit, work: Path) -> list[str]:
+    """Warnings of the words stage: caption groups that leave the 1080 px frame, with the break to write.
+
+    Until 12/2026 only the preview measured captions, and a piece went on with a sentence of the take's `text`
+    cut on both sides. Measured like captions.fitSafe, in the overlay page itself, assembled in a scratch folder:
+    <work>/overlay stays as it is. The timeline often does not exist yet, or asks for words that are not there: the
+    page is then measured without the video's scene. Only warns, and never fails the stage."""
+    import capstyle
+    import safearea
+    captions = ed.data.get("captions") or {}
+    if captions.get("fitSafe") is True or not (work / "captions.js").is_file():
+        return []                                  # fitSafe: the overlay stage breaks them
+    sizes = [float((s or {}).get("size", 64)) for s in (captions.get("style"), *(k.caption for k in ed.takes))]
+    size = SCENE_CSS_SIZE if ed.data["overlay"].get("css") else max(sizes)
+    caps = safearea.read_caps(work / "captions.js")
+    if all(len(safearea.caption_text(g)) * size * WIDE_GLYPH < 1080 for g in capstyle.drop_hidden(ed, caps)):
+        return []
+    scratch = work / ".build-cache"
+    scratch.mkdir(exist_ok=True)
+    why = None
+    for scene in (True, False):
+        with tempfile.TemporaryDirectory(prefix="captions-", dir=scratch) as tmp:
+            dry, page = Path(tmp), copy.copy(ed)
+            for name in ("timing.js", "captions.js"):
+                shutil.copy2(work / name, dry / name)
+            if not scene:
+                (dry / "blank.js").write_text("setup({}, () => {});\n", encoding="utf-8")
+                page.data = {**ed.data, "overlay": {"timeline": str(dry / "blank.js")}}
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    stage_overlay(page, dry, fit_captions=False)
+                shown = safearea.read_caps(dry / "overlay" / "captions.js")
+                return safearea.cut_captions(ed, shown, dry / "overlay" / "overlay.html", dry)
+            except (OSError, RuntimeError, ValueError) as e:
+                why = e
+    return [f"! largura da legenda não medida: {why}"]
+
+
+def words_and_width(ed: adlib.Edit, work: Path, cache: Path, cache_only: bool) -> None:
+    """The words stage of a build, then the warnings of the captions that leave the frame."""
+    stage_words(ed, work, cache, cache_only)
+    for line in cut_caption_lines(ed, work):
+        adlib.log(line)
 
 
 def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int) -> set[int]:
@@ -3225,7 +3276,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                     continue
                 adlib.log(f"--- {st}{label}")
                 turns.begin(f"{st}{label}", render=False)
-                {"words": lambda: stage_words(ed, work, cache, cache_only), "overlay": lambda: stage_overlay(ed, work),
+                {"words": lambda: words_and_width(ed, work, cache, cache_only), "overlay": lambda: stage_overlay(ed, work),
                  "audio": lambda: audio_with_reuse(ed, work, cache)}[st]()
                 turns.end()
             if RENDER_STAGES.intersection(stages):
@@ -3247,7 +3298,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             receipt_before = file_stamp(work / ".build-cache" / f"{st}.json")
             started = time.perf_counter()
             if st == "words":
-                stage_words(ed, work, cache, cache_only)
+                words_and_width(ed, work, cache, cache_only)
             elif st == "overlay":
                 stage_overlay(ed, work)
             elif st == "base":

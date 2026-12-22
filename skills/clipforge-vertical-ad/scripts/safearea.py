@@ -200,8 +200,9 @@ def describe(caps: list[dict], plans: list[dict], timing: dict | None = None) ->
     return lines
 
 
-def capfit_measure(html: Path, scratch: Path, renderer: Path | None = None):
-    """measure(items) for plan_caption_fit, running renderer/capfit.js on the overlay page."""
+def capfit_measure(html: Path, scratch: Path, renderer: Path | None = None, what: str = "boxes"):
+    """measure(items) for plan_caption_fit, running renderer/capfit.js on the overlay page. `what`: "boxes"
+    (clipped to the frame) or "lines" ([x0, x1] of the whole line, past the frame too)."""
     renderer = renderer or renderer_dir()
 
     def measure(items: list[dict]) -> list:
@@ -216,8 +217,8 @@ def capfit_measure(html: Path, scratch: Path, renderer: Path | None = None):
             r = subprocess.run(["node", str(renderer / "capfit.js"), str(html), "--in", str(src), "--out", str(dst)],
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0 or not dst.exists():
-                raise RuntimeError(f"capfit.js failed ({r.returncode}): {r.stderr.strip()[-400:]}")
-            boxes = json.loads(dst.read_text(encoding="utf-8"))["boxes"]
+                raise RuntimeError(f"capfit.js failed ({r.returncode}): {r.stderr.strip()[:400]}")
+            boxes = json.loads(dst.read_text(encoding="utf-8"))[what]
         if len(boxes) != len(items):
             raise RuntimeError(f"capfit.js measured {len(boxes)} groups, expected {len(items)}")
         return boxes
@@ -242,6 +243,28 @@ def caption_advice(ed, work: Path, dests, violations: list[dict]) -> list[str]:
     lines = [f"legenda fora da área segura, quebra sugerida: {line}" for line in describe(caps, plans, timing)]
     if lines and (ed.data.get("captions") or {}).get("fitSafe") is not True:
         lines.append("para aplicar: quebre com | no text do trecho ou use \"captions\": {\"fitSafe\": true} no edit.json")
+    return lines
+
+
+def cut_captions(ed, caps: list[dict], html: Path, scratch: Path) -> list[str]:
+    """Warning lines of the words stage: groups whose line leaves the sides of the 1080 px frame, with the break
+    that fits the safe area."""
+    spans = capfit_measure(html, scratch, what="lines")(caps)
+    wide = [(g, s) for g, s in zip(caps, spans) if s and (s[0] < 0 or s[1] > zones.W)]
+    cut = [g for g, _ in wide]
+    if not cut:
+        return []
+    plans = {p["group"]: p for p in plan_caption_fit(cut, capfit_measure(html, scratch), zones.destinations_of(ed))}
+    timing = {"fps": ed.fps, "takes": [{"id": k.id, "out": k.out, "end": k.out_end} for k in ed.takes]}
+    lines = []
+    for i, (g, span) in enumerate(wide):
+        start = g["w"][0][1]
+        line = f"! legenda sai da tela: {take_of(timing, start) or '?'}, {start:.2f} a {g['end']:.2f} s, «{caption_text(g)}» tem {span[1] - span[0]:.0f} px (a tela tem {zones.W})"
+        parts = plans[i]["parts"] if i in plans else []
+        if len(parts) > 1:
+            line += " -> «" + "|".join(" ".join(w[0] for w in g["w"][a:b + 1]) for a, b in parts) + "»"
+        lines.append(line)
+    lines.append("para corrigir: quebre com | no text do trecho ou use \"captions\": {\"fitSafe\": true} no edit.json")
     return lines
 
 
