@@ -74,3 +74,16 @@ def test_context_manager_releases_on_failure(tmp_path):
             assert path.exists()
             raise RuntimeError("measurement failed")
     assert not path.exists()
+
+
+def test_the_lock_of_the_measurement_around_it_is_not_waited_for(tmp_path, monkeypatch):
+    path = tmp_path / "heavy-measure.lock"
+    measure_lock.try_acquire(path, "scheduler-measure", pid=333)
+    monkeypatch.delenv(measure_lock.HELD_ENV, raising=False)
+    with pytest.raises(TimeoutError):
+        measure_lock.acquire(path, "voice", timeout_seconds=0, sleep=lambda _: None)
+    monkeypatch.setenv(measure_lock.HELD_ENV, "333")
+    events = []
+    with measure_lock.MeasurementLock(path, log=events.append, timeout_seconds=0) as holder:
+        assert holder["pid"] == 333
+    assert [e["event"] for e in events] == ["covered", "release-skipped"] and path.exists()

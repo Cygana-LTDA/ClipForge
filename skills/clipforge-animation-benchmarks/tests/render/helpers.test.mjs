@@ -167,6 +167,27 @@ test('sampler lines aggregate per adapter inside the window only', () => {
   assert.equal(normalizeEngine('Compute 0'), 'compute0');
 });
 
+test('lock: the measurement around this process is not waited for', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'cf-lock-'));
+  const lock = path.join(dir, 'heavy-measure.lock');
+  const before = process.env.CLIPFORGE_HEAVY_MEASURE_HELD;
+  try {
+    const held = await tryAcquire(lock, 'scheduler-measure');
+    delete process.env.CLIPFORGE_HEAVY_MEASURE_HELD;
+    await assert.rejects(acquire(lock, 'render', { timeoutMs: 0 }), { code: 'LOCK_TIMEOUT' });
+    process.env.CLIPFORGE_HEAVY_MEASURE_HELD = String(held.record.pid);
+    const events = [];
+    await acquire(lock, 'render', { timeoutMs: 0, log: event => events.push(event.event) });
+    assert.deepEqual(events, ['covered']);
+    assert.equal(await release(lock, 'render'), false);
+    assert.equal((await readHolder(lock)).owner, 'scheduler-measure');
+  } finally {
+    if (before === undefined) delete process.env.CLIPFORGE_HEAVY_MEASURE_HELD;
+    else process.env.CLIPFORGE_HEAVY_MEASURE_HELD = before;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('lock: exclusive create, owner-only release, stale detection, waiting', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'cf-lock-'));
   const lock = path.join(dir, 'nested', 'heavy-measure.lock');

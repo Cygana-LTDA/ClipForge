@@ -62,13 +62,14 @@
 // released right after it closes.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir, platform, tmpdir } from 'node:os';
+import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
+import { acquireHeavyLock } from '../../scripts/lib/heavy-lock.ts';
 import { brands } from '../../src/brand/index.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
@@ -121,10 +122,10 @@ const SUITES: Record<string, Suite> = {
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
 const DECODE_ORDERS = ['raster-first', 'decode-first'] as const;
-const LOCK = join(homedir(), '.cache', 'clipforge', 'animation-f0', 'heavy-measure.lock');
 // Who holds the shared GPU lock (agents set it to their own name).
 const LOCK_OWNER = process.env.CLIPFORGE_LOCK_OWNER ?? 'golden';
-const STALE_MS = 3 * 60 * 60 * 1000;
+// Set while main() holds the lock, so the error handler at the end can let it go too.
+let releaseLock: () => void = () => {};
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
@@ -132,44 +133,6 @@ const option = (name: string) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function acquireLock(): Promise<void> {
-  let announced = false;
-  for (;;) {
-    try {
-      const fd = openSync(LOCK, 'wx');
-      writeSync(fd, JSON.stringify({ owner: LOCK_OWNER, pid: process.pid, startedAt: new Date().toISOString() }));
-      closeSync(fd);
-      return;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-    try {
-      const held = JSON.parse(readFileSync(LOCK, 'utf8')) as { owner?: string; startedAt?: string };
-      if (held.startedAt && Date.now() - Date.parse(held.startedAt) > STALE_MS) {
-        console.log(`lock velho de ${held.owner} (${held.startedAt}); removendo`);
-        unlinkSync(LOCK);
-        continue;
-      }
-      if (!announced) console.log(`aguardando o lock (${held.owner}, desde ${held.startedAt})…`);
-    } catch {
-      // Lock being written or removed right now: poll again.
-    }
-    announced = true;
-    await sleep(2000);
-  }
-}
-
-function releaseLock(): void {
-  try {
-    const held = JSON.parse(readFileSync(LOCK, 'utf8')) as { owner?: string; pid?: number };
-    if (held.owner === LOCK_OWNER && held.pid === process.pid) unlinkSync(LOCK);
-  } catch {
-    // Already gone.
-  }
-}
 
 function browserInfo(): { executablePath: string; version: string } | null {
   try {
@@ -291,7 +254,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const environment = { browser: browser.version, mode: 'software', platform: platform() };
   const hashes: Record<number, string[]> = {};
   const decodeOrderHashes: Record<number, Record<string, string>> = {};
-  await acquireLock();
+  releaseLock = await acquireHeavyLock(LOCK_OWNER);
   let instance: any;
   try {
     instance = await puppeteer.launch({

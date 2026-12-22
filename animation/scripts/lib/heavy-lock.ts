@@ -8,6 +8,8 @@ import { join } from 'node:path';
 export const HEAVY_LOCK_PATH = join(homedir(), '.cache', 'clipforge', 'animation-f0', 'heavy-measure.lock');
 /** A lock older than this belongs to a crashed holder (the protocol of the shared machine). */
 const STALE_MS = 3 * 60 * 60 * 1000;
+/** Set by `scheduler.py --measure` for the command it runs: the pid that holds the lock for it. */
+export const HELD_ENV = 'CLIPFORGE_HEAVY_MEASURE_HELD';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -17,12 +19,25 @@ function heldSince(held: { startedAt?: string; timestamp?: string }): number | n
   return Number.isNaN(time) ? null : time;
 }
 
-/** Waits for the lock (exclusive create, polling every 2 s) and returns the function that releases it. */
-export async function acquireHeavyLock(owner: string, log: (message: string) => void = console.log): Promise<() => void> {
+/** The measurement this process runs inside holds the lock: waiting for it would never end. */
+function heldByCaller(pid: number | undefined): boolean {
+  const value = process.env[HELD_ENV] ?? '';
+  return /^\d+$/.test(value) && pid === Number(value);
+}
+
+/**
+ * Waits for the lock (exclusive create, polling every 2 s) and returns the function that releases it. Inside
+ * `scheduler.py --measure` the lock of the measurement covers the caller, and releasing leaves it in place.
+ */
+export async function acquireHeavyLock(
+  owner: string,
+  log: (message: string) => void = console.log,
+  path: string = HEAVY_LOCK_PATH,
+): Promise<() => void> {
   let announced = false;
   for (;;) {
     try {
-      const fd = openSync(HEAVY_LOCK_PATH, 'wx');
+      const fd = openSync(path, 'wx');
       const now = new Date().toISOString();
       writeSync(fd, JSON.stringify({ owner, pid: process.pid, timestamp: now, startedAt: now }));
       closeSync(fd);
@@ -31,11 +46,12 @@ export async function acquireHeavyLock(owner: string, log: (message: string) => 
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
     try {
-      const held = JSON.parse(readFileSync(HEAVY_LOCK_PATH, 'utf8')) as { owner?: string; startedAt?: string; timestamp?: string };
+      const held = JSON.parse(readFileSync(path, 'utf8')) as { owner?: string; pid?: number; startedAt?: string; timestamp?: string };
+      if (heldByCaller(held.pid)) return () => {};
       const since = heldSince(held);
       if (since !== null && Date.now() - since > STALE_MS) {
         log(`lock velho de ${held.owner} (${new Date(since).toISOString()}); removendo`);
-        unlinkSync(HEAVY_LOCK_PATH);
+        unlinkSync(path);
         continue;
       }
       if (!announced) log(`aguardando o lock da GPU (${held.owner})…`);
@@ -47,9 +63,9 @@ export async function acquireHeavyLock(owner: string, log: (message: string) => 
   }
   return () => {
     try {
-      const held = JSON.parse(readFileSync(HEAVY_LOCK_PATH, 'utf8')) as { owner?: string; pid?: number };
+      const held = JSON.parse(readFileSync(path, 'utf8')) as { owner?: string; pid?: number };
       // Never remove a lock another process took after ours was declared stale.
-      if (held.owner === owner && held.pid === process.pid) unlinkSync(HEAVY_LOCK_PATH);
+      if (held.owner === owner && held.pid === process.pid) unlinkSync(path);
     } catch {
       // Already gone.
     }

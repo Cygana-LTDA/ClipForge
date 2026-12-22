@@ -2,7 +2,7 @@
 name: clipforge-animation-benchmarks
 description: Mede no desktop de render as escolhas do motor de animação (GPU do Chrome, captura, formato de quadro, workers, codificador AMF) e da voz. Use só para refazer as medições depois de trocar driver, Chrome, máquina ou modelo; não renderiza peças nem muda código de produto.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
 ---
 
 # Benchmarks do motor de animação (F0)
@@ -31,7 +31,7 @@ Requirements: Node 26, FFmpeg/ffprobe on `PATH` with `libx264`, `h264_amf`, `ssi
 
 ## Measurement lock
 
-Measured commands (`capture`, `workers`, `encode`, `stability`) take an exclusive lock shared with the voice benchmarks: `%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`, created atomically (`wx`) with `{owner: "render", pid, startedAt}`. While another owner holds it the script waits, checking every 30 s (set `CLIPFORGE_F0_LOCK_POLL_MS=500` when the voice runs are active: they re-take the lock between short chunks and a 30 s poll can wait forever); a lock older than 3 h is reported as stale and is never removed automatically (ask the user). The lock is released at the end, on failure and on Ctrl+C. `inventory`, `gpu`, `legibility` and dry-runs do not take it. Run long commands in the background.
+Measured commands (`capture`, `workers`, `encode`, `stability`) take an exclusive lock shared with the voice benchmarks: `%USERPROFILE%\.cache\clipforge\animation-f0\heavy-measure.lock`, created atomically (`wx`) with `{owner: "render", pid, startedAt}`. While another owner holds it the script waits, checking every 30 s (set `CLIPFORGE_F0_LOCK_POLL_MS=500` when the voice runs are active: they re-take the lock between short chunks and a 30 s poll can wait forever); a lock older than 3 h is reported as stale and is never removed automatically (ask the user). The lock is released at the end, on failure and on Ctrl+C. Under `scheduler.py --measure` the lock is already held for the command (`CLIPFORGE_HEAVY_MEASURE_HELD`): the script runs inside it and leaves it in place. `inventory`, `gpu`, `legibility` and dry-runs do not take it. Run long commands in the background.
 
 ## Commands
 

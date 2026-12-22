@@ -20,6 +20,8 @@ from typing import Callable
 DEFAULT_LOCK = Path.home() / ".cache" / "clipforge" / "animation-f0" / "heavy-measure.lock"
 STALE_SECONDS = 3 * 60 * 60
 OWNER = "voice"
+# Set by `scheduler.py --measure` for the command it runs: the pid that holds the lock for it.
+HELD_ENV = "CLIPFORGE_HEAVY_MEASURE_HELD"
 
 
 def _iso(epoch: float) -> str:
@@ -59,6 +61,12 @@ def is_stale(holder: dict | None, now: float | None = None, stale_seconds: float
     return (time.time() if now is None else now) - started > stale_seconds
 
 
+def held_by_caller(holder: dict | None) -> bool:
+    """The measurement this process runs inside holds the lock: waiting for it would never end."""
+    value = os.environ.get(HELD_ENV, "")
+    return bool(holder) and value.isdigit() and holder.get("pid") == int(value)
+
+
 def release(path: Path, owner: str = OWNER, pid: int | None = None) -> bool:
     holder = read_holder(path)
     if not holder or holder.get("owner") != owner or holder.get("pid") != (os.getpid() if pid is None else pid):
@@ -77,6 +85,9 @@ def acquire(path: Path = DEFAULT_LOCK, owner: str = OWNER, poll_seconds: float =
         acquired, holder = try_acquire(path, owner, now=now())
         if acquired:
             log({"event": "acquired", "holder": holder})
+            return holder
+        if held_by_caller(holder):              # release() leaves it: owner and pid are not ours
+            log({"event": "covered", "holder": holder})
             return holder
         if is_stale(holder, now()) and not reported_stale:
             reported_stale = True

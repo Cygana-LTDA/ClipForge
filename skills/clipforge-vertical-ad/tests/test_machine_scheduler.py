@@ -318,6 +318,24 @@ def _measure_env(dirs, monkeypatch) -> Path:
     return lock
 
 
+def test_a_benchmark_with_its_own_lock_runs_inside_measure(dirs, monkeypatch):
+    """--measure -- <benchmark> waited for ever: the benchmark waited for the lock its parent held."""
+    lock = _measure_env(dirs, monkeypatch)
+    voice = SCRIPTS.parents[1] / "clipforge-animation-benchmarks" / "scripts" / "voice"
+    child = ("import os, sys, pathlib; sys.path.insert(0, sys.argv[1]); import measure_lock\n"
+             "path = pathlib.Path(os.environ[sys.argv[2]])\n"
+             "with measure_lock.MeasurementLock(path, log=lambda event: None, timeout_seconds=20, "
+             "poll_seconds=0.1) as held:\n"
+             "    print('dentro', held['owner'])\n"
+             "print('trava', path.exists())\n")
+    done = subprocess.run([sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c",
+                           child, str(voice), scheduler.MEASURE_LOCK_ENV], capture_output=True, text=True,
+                          encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert "dentro scheduler-measure" in done.stdout and "trava True" in done.stdout    # its release left it
+    assert not lock.exists()
+
+
 def test_measure_holds_the_lock_waits_for_the_running_job_and_releases(dirs, monkeypatch, tmp_path):
     lock = _measure_env(dirs, monkeypatch)
     running = _job(dirs, "A", need=CPU, gate=True)
@@ -494,7 +512,7 @@ def test_measure_lets_the_lock_go_when_the_queue_does_not_get_quiet(dirs, monkey
         return len(seen) > 1
 
     monkeypatch.setattr(scheduler, "wait_quiet", quiet)
-    monkeypatch.setattr(scheduler, "_measure", lambda cmd, every, out: 0)
+    monkeypatch.setattr(scheduler, "_measure", lambda cmd, every, out, holder: 0)
     monkeypatch.setattr(scheduler.time, "sleep", lambda s: seen.append((scheduler.measure_lock_path().exists(), s)))
     assert scheduler.measure(["x"]) == 0
     assert seen == [(True, scheduler.MEASURE_QUIET_LIMIT_S), (False, scheduler.MEASURE_BACKOFF_S),

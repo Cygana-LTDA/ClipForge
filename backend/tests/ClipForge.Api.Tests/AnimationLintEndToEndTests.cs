@@ -86,42 +86,86 @@ public sealed class AnimationLintEndToEndTests(ITestOutputHelper output)
 /// <summary>
 /// The shared lock of heavy browser/GPU measurements on this machine
 /// (<c>~/.cache/clipforge/animation-f0/heavy-measure.lock</c>): exclusive create, 2 s polling, stale after 3 h.
+/// Under <c>scheduler.py --measure</c> the lock of the measurement covers the test, and is left in place.
 /// </summary>
 internal sealed class HeavyMeasureLock : IAsyncDisposable
 {
     private static readonly string File_ = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "clipforge",
         "animation-f0", "heavy-measure.lock");
     private const string Owner = "f2-lint";
+    public const string HeldVariable = "CLIPFORGE_HEAVY_MEASURE_HELD";
+    private readonly string? _file;                     // null: covered by the measurement around the test
 
-    public static async Task<HeavyMeasureLock> AcquireAsync()
+    private HeavyMeasureLock(string? file) => _file = file;
+
+    public static async Task<HeavyMeasureLock> AcquireAsync(string? path = null)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        var file = path ?? File_;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         while (true)
         {
             try
             {
-                await using var stream = new FileStream(File_, FileMode.CreateNew, FileAccess.Write);
+                await using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write);
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
                 {
                     owner = Owner, pid = Environment.ProcessId, timestamp = DateTimeOffset.UtcNow,
                 })));
-                return new HeavyMeasureLock();
+                return new HeavyMeasureLock(file);
             }
-            catch (IOException) when (File.Exists(File_))
+            catch (IOException) when (File.Exists(file))
             {
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(File_) > TimeSpan.FromHours(3)) File.Delete(File_);
+                if (HeldByCaller(file)) return new HeavyMeasureLock(null);
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromHours(3)) File.Delete(file);
                 else await Task.Delay(2000);
             }
         }
+    }
+
+    private static bool HeldByCaller(string file)
+    {
+        if (!int.TryParse(Environment.GetEnvironmentVariable(HeldVariable), out var held)) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(file));
+            return document.RootElement.TryGetProperty("pid", out var pid) && pid.TryGetInt32(out var value) && value == held;
+        }
+        catch (Exception error) when (error is IOException or JsonException) { return false; }
     }
 
     public ValueTask DisposeAsync()
     {
         try
         {
-            if (File.Exists(File_) && File.ReadAllText(File_).Contains($"\"owner\":\"{Owner}\"", StringComparison.Ordinal)) File.Delete(File_);
+            if (_file is not null && File.Exists(_file)
+                && File.ReadAllText(_file).Contains($"\"owner\":\"{Owner}\"", StringComparison.Ordinal)) File.Delete(_file);
         }
         catch (IOException) { }
         return ValueTask.CompletedTask;
+    }
+}
+
+public sealed class HeavyMeasureLockTests
+{
+    [Fact]
+    public async Task The_lock_of_the_measurement_around_the_test_is_not_waited_for_nor_removed()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "cf-heavy-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "heavy-measure.lock");
+        var before = Environment.GetEnvironmentVariable(HeavyMeasureLock.HeldVariable);
+        try
+        {
+            const string held = "{\"owner\":\"scheduler-measure\",\"pid\":333}";
+            await File.WriteAllTextAsync(file, held);
+            Environment.SetEnvironmentVariable(HeavyMeasureLock.HeldVariable, "333");
+            await using (await HeavyMeasureLock.AcquireAsync(file).WaitAsync(TimeSpan.FromSeconds(10))) { }
+            Assert.Equal(held, await File.ReadAllTextAsync(file));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(HeavyMeasureLock.HeldVariable, before);
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

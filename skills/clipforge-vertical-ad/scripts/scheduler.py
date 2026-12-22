@@ -140,6 +140,9 @@ RENDER_LOCK_ENV = "CLIPFORGE_RENDER_LOCK_DIR"
 USAGE_ENV = "CLIPFORGE_SCHEDULER_USAGE"
 HELD_ENV = "CLIPFORGE_SCHEDULER_HELD"
 MEASURE_LOCK_ENV = "CLIPFORGE_HEAVY_MEASURE_LOCK"
+# pid that holds the lock for the command of --measure: the benchmarks' own lock (measure_lock.py,
+# lock.mjs) runs inside it instead of waiting for it
+MEASURE_HELD_ENV = "CLIPFORGE_HEAVY_MEASURE_HELD"
 LABEL_ENV = "CLIPFORGE_JOB_LABEL"         # who owns a job (an agent's session, an acceptance round): display only
 MEASURE_LOCK_STALE_S = 3 * 60 * 60
 MEASURE_PID_SLACK_S = 60.0              # a lock older than its owner's process by more than this: pid reused
@@ -1663,13 +1666,13 @@ def measure(cmd: list[str], every: float = 0.5, out=None, poll: float = 2.0) -> 
             # a lock of whoever runs this process cannot be let go from here: wait with it
             ours = held.get("owner") == MEASURE_OWNER and held.get("pid") == os.getpid()
             if wait_quiet(poll, MEASURE_QUIET_LIMIT_S if ours else None):
-                return _measure(cmd, every, out)
+                return _measure(cmd, every, out, held.get("pid"))
         _say(f"[medição] a fila não ficou quieta em {MEASURE_QUIET_LIMIT_S / 60:.0f} min: solto a trava por "
              f"{MEASURE_BACKOFF_S:.0f} s (um trabalho em curso pode estar esperando por ela) e tento de novo")
         time.sleep(MEASURE_BACKOFF_S)
 
 
-def _measure(cmd: list[str], every: float, out) -> int:
+def _measure(cmd: list[str], every: float, out, holder: int | None) -> int:
     out = out or sys.stdout
     profile = load_profile()
     mon = UsageMonitor(profile.gpu_name_hint)
@@ -1677,7 +1680,7 @@ def _measure(cmd: list[str], every: float, out) -> int:
     time.sleep(every)                   # the CPU percent is a difference between two readings
     base = mon.sample()
     started = time.monotonic()
-    proc = subprocess.Popen(cmd)
+    proc = subprocess.Popen(cmd, env={**os.environ, MEASURE_HELD_ENV: str(holder)})
     ram = cpu_sum = 0.0
     cpu_peak = vram_peak = 0.0
     n = 0
@@ -1710,7 +1713,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gpu-only", action="store_true", help="with --check-history: only runs holding the GPU")
     ap.add_argument("--measure", action="store_true",
                     help="run the command after -- alone (heavy-measure.lock, quiet queue) and print its peaks")
-    ap.add_argument("command", nargs=argparse.REMAINDER)
+    ap.add_argument("command", nargs=argparse.REMAINDER, help="o comando que o --measure roda, depois de --")
     args = ap.parse_args(argv)
     if args.check_profile is not None:
         try:

@@ -9,6 +9,8 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const STALE_MS = 3 * 60 * 60 * 1000;
+// Set by `scheduler.py --measure` for the command it runs: the pid that holds the lock for it.
+export const HELD_ENV = 'CLIPFORGE_HEAVY_MEASURE_HELD';
 
 export async function tryAcquire(lockPath, owner, now = Date.now()) {
   await mkdir(path.dirname(lockPath), { recursive: true });
@@ -37,6 +39,11 @@ export function isStale(holder, now = Date.now(), staleMs = STALE_MS) {
   return Number.isFinite(started) && now - started > staleMs;
 }
 
+// The measurement this process runs inside holds the lock: waiting for it would never end.
+export function heldByCaller(holder, env = process.env) {
+  return Boolean(holder) && /^\d+$/.test(env[HELD_ENV] ?? '') && holder.pid === Number(env[HELD_ENV]);
+}
+
 // Releases only a lock this process owns, so a cleanup path can never delete
 // the other agent's lock.
 export async function release(lockPath, owner, pid = process.pid) {
@@ -58,6 +65,10 @@ export async function acquire(lockPath, owner, {
     const attempt = await tryAcquire(lockPath, owner, now());
     if (attempt.acquired) return attempt.record;
     const holder = attempt.holder;
+    if (heldByCaller(holder)) {                 // release() leaves it: owner and pid are not ours
+      log({ event: 'covered', holder });
+      return holder;
+    }
     if (holder && isStale(holder, now(), staleMs) && !reportedStale) {
       reportedStale = true;
       log({ event: 'stale', holder });
