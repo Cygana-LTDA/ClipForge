@@ -4,6 +4,8 @@ lock, without processes. The order and admission cases come from tests/fixtures/
 with the C# client of the API (ClipForge.Api.Tests.MachineSchedulerFixtureTests)."""
 import json
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -309,3 +311,22 @@ def test_acceptance_round_pairs_ignore_runs_outside_the_window():
     assert round_pairs(old + new, 100, 300) == []
     assert len(round_pairs(old + new, 0, 300)) == 1
     assert round_pairs(old + run("e", PREVIEW, 40, 120), 100, 300) == []      # started before the round
+
+
+@pytest.mark.parametrize("script, args", [("scheduler.py", ["--status"]), ("render_lock.py", ["--status"]),
+                                          ("whisper_lock.py", ["--status", "--lock-dir", "{tmp}"])])
+def test_status_is_utf8_whatever_the_pipe_says(tmp_path, script, args):
+    """A Windows pipe is cp1252: --status came out as mojibake in Git Bash and in the agents' logs."""
+    queue = tmp_path / "queue"
+    queue.mkdir()
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0", "CLIPFORGE_SCHEDULER_DIR": str(tmp_path),
+           "CLIPFORGE_RENDER_LOCK_DIR": str(tmp_path / "render"), "CLIPFORGE_SCHEDULER_USAGE": "off"}
+    ticket = jobqueue.enqueue(queue, "medição da prévia")
+    try:
+        out = subprocess.run([sys.executable, str(Path(scheduler.__file__).with_name(script)),
+                              *(a.format(tmp=tmp_path) for a in args)], capture_output=True, env=env, timeout=60)
+    finally:
+        jobqueue.release(queue, *ticket)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    text = out.stdout.decode("utf-8")               # raises on cp1252 bytes
+    assert ("medição" in text) and "�" not in text

@@ -1234,7 +1234,9 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
 # --------------------------------------------------------------------------- status
 
 def status(directory: Path | None = None, render_dir: Path | None = None, out=None, sample: bool = True) -> int:
-    out = out or sys.stdout
+    if out is None:                    # a command line (this one, or render_lock.py --status)
+        jq.utf8_stdio()
+        out = sys.stdout
     d, r = scheduler_dir(directory), render_lock_dir(render_dir)
 
     def say(msg):
@@ -1372,6 +1374,7 @@ def measure(cmd: list[str], every: float = 0.5, out=None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    jq.utf8_stdio()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--status", action="store_true", help="slots, measured use, queue and the reason of each wait")
     ap.add_argument("--json", action="store_true",

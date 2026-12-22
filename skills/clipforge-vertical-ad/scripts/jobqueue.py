@@ -519,7 +519,20 @@ IMPASSE_HINT = ("pare a árvore inteira e rode o comando de dentro sem o whisper
                 "script: o ingest.py entra na fila sozinho, e o whisper_lock.py passa a vaga ao comando filho")
 
 
+def utf8_stdio() -> None:
+    """A command line tool writes UTF-8 whatever the console or the pipe says: a Windows pipe is
+    cp1252, so Git Bash and the agents read «posição» as mojibake. Call it before the first print."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):  # a detached or closed stream keeps its encoding
+                pass
+
+
 def status(queue: Path, label: str | None = None) -> int:
+    utf8_stdio()
     tickets = [parse_ticket(p) for p in sorted(queue.glob("*.ticket"))] if queue.exists() else []
     if label:
         print(f"fila {label}: {queue}")

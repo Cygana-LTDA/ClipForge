@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.9 — worktrees, acentos e testes (2026-12-21).** `references/fila-da-maquina.md` ganha «Worktrees e ambiente» (Python e Node numa worktree, `scripts/run_tests.py`, UTF-8, máquina ocupada com a fila vazia, números datados). `scheduler.py --status`, `render_lock.py --status` e `whisper_lock.py --status` escrevem UTF-8 mesmo num pipe cp1252 do Windows.
+
 - **1.7.8 — recorte: lugar da máquina, modelo conferido e quadro repetido (2026-12-21, fase I do plano do Cenário 3D).**
   - O modelo RVM e o cache compartilhado saem da checkout: `%USERPROFILE%\.cache\clipforge\rvm\` e `...\vertical-ad\`. As pastas antigas só são lidas; `CLIPFORGE_RVM_MODEL`, `CLIPFORGE_VA_CACHE_DIR` e `--cache-dir` valem como antes.
   - `matte.py`: SHA-256 do modelo conferido a cada uso (`MODELS`; `--allow-unknown-model` só para teste), `--start` e `--end` opcionais, quadro repetido reaproveita a saída anterior (`matte-v2`), `--preview`, `--compare`, `--renew` e vaga do agendador no comando avulso. `matte.json` ganha `matteVersion`, `fpsConversion`, `duplicatedFrames` e `networkFrames`.

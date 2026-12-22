@@ -12,6 +12,8 @@ Conteúdo:
   - quem embrulhar no `whisper_lock.py`, cache compartilhado;
   - vagas da máquina, trabalhos curtos à frente, lugar do build longo, no máximo 3 vezes;
   - fila visível (log no PowerShell 5.1), `--status`, pasta da fila, processo que morre.
+- [Worktrees e ambiente](#worktrees-e-ambiente): Python, Node, testes, acentos, máquina ocupada
+  com a fila vazia e números datados.
 
 ## Lote: vídeos em paralelo, uma transcrição por vez
 
@@ -53,3 +55,27 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
 - **Fila do Whisper em `artifacts/vertical-ad/_whisper-lock/`.** Para trocar a pasta, use `--lock-dir` ou `CLIPFORGE_WHISPER_LOCK_DIR` (a de render: `CLIPFORGE_RENDER_LOCK_DIR`). A fila do Whisper segue a ordem de chegada e mostra posição e tempos como a de render.
 - **Processo que morre** solta a vez sozinho. Já matar só o wrapper deixa o Whisper filho rodando fora da fila: pare a árvore inteira.
 - **Transcrição que já começou fora da fila:** segure a vez por ela com `whisper_lock.py -- powershell -NoProfile -Command "Wait-Process -Id <pid>"`.
+
+## Worktrees e ambiente
+
+Vale para qualquer agente, em qualquer Skill.
+
+- **Python.** Uma worktree não tem `.venv`: use o da checkout principal
+  (`git rev-parse --git-common-dir` mostra o `.git` dela). O `scripts/run_tests.py` acha sozinho;
+  `CLIPFORGE_TEST_PYTHON` troca. Nunca instale pacote por causa da worktree.
+- **Node.** O build, a prévia, o `safearea.py` e a gravação da fonte `site` usam o `node_modules`
+  da checkout principal quando o `package-lock.json` é idêntico; senão, o erro diz o comando, que
+  baixa pacotes e só roda com o OK do usuário. Não crie junção de `node_modules`: uma limpeza
+  recursiva a segue até a checkout principal.
+- **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: um pedido por vez na máquina,
+  abaixo do normal e com teto de RAM (`--list`, `--status`). Pytest ou `dotnet test` chamados
+  direto ficam fora da fila.
+- **Acentos.** O `--status` do `scheduler.py`, do `render_lock.py` e do `whisper_lock.py` sai em
+  UTF-8. Para os outros scripts num pipe ou no Git Bash, defina `PYTHONUTF8=1`
+  (`export PYTHONUTF8=1` ou `$env:PYTHONUTF8 = '1'`).
+- **Fila vazia, máquina ocupada.** O agendador só vê os trabalhos dele: suíte chamada direto,
+  outro programa ou um agente fora da fila não aparecem. Antes de medir um tempo ou de estranhar
+  um render lento, veja o «uso medido» do `render_lock.py --status` e o `run_tests.py --status`,
+  e anote a carga junto do número.
+- **Números datados.** Todo número medido que entra numa Skill diz quando e onde
+  («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu.
