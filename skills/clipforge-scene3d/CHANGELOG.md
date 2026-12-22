@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0 (2026-12-22)
+
+- `cast[].relight: true` faz a pessoa em camada acompanhar os eventos de luz: escura e visível com pouca luz,
+  some no apagão (`docs/index.html#cenario-3d-luz-pessoa`). O `author new` já grava o campo; cena antiga não
+  muda de hash nem de pixel.
+
 ## 1.15.0 (2026-12-22)
 
 - `author kits` mostra a tabela das salas-base: para que cena serve, o que cabe e o que aparece ao fundo.

@@ -63,7 +63,11 @@ def main() -> int:
         (out / f"mask-{rid}.png").write_bytes(
             b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
             + part(b"IDAT", zlib.compress(rows, 1)) + part(b"IEND", b""))
-    (out / "result.json").write_text(json.dumps({"ok": True, "frames": frames, "rooms": [], "gpu": {}}),
+    # the light measure: dark from the 2nd second to the 3rd (FAKE_BUILDER_MODE=bad-probe: one frame short)
+    rooms = [{"room": r["id"], "probe": {"leon": {"light": {}, "gains": [
+        [40, 50, 60] if 30 <= k < 60 else [255] * 3 for k in range(r["frames"] - (mode == "bad-probe"))]}}}
+        for r in data["rooms"] if r["id"] in data.get("probes", [])]
+    (out / "result.json").write_text(json.dumps({"ok": True, "frames": frames, "rooms": rooms, "gpu": {}}),
                                      encoding="utf-8")
     return 0
 

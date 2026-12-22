@@ -155,7 +155,8 @@ def compose_document(edit_path: Path, out_path: Path, *, brand: str, look: str, 
             r["duration"] = s["duration"]
         r.update(base)
         if s.get("take") in cast:
-            r["cast"] = [{"slot": cast[s["take"]], "take": s["take"], "mode": "layer", "mark": mark}]
+            r["cast"] = [{"slot": cast[s["take"]], "take": s["take"], "mode": "layer", "mark": mark,
+                          "relight": True}]
         out_rooms.append(r)
     data = {"schema": SCHEMA, "version": VERSION, "brand": brand}
     if title:

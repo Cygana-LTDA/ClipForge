@@ -74,6 +74,9 @@ quando o `attach` ou o `layer` muda.
   O que tem `parent` no móvel cobre a pessoa junto; `front: false` num filho (um papel sob as mãos)
   o deixa atrás dela. Tampo de 0,40 a 0,60 m e câmera de 1,0 a 1,2 m deixam a faixa do tampo
   pequena (`docs/index.html#cenario-3d-frente`).
+- Pessoa que acompanha a luz da sala: o `new` já grava `relight: true` no `cast[]`. Num documento
+  antigo, `author set --room SALA --path cast/<lugar>/relight --value true` (a aprovação do take cai).
+  Regras em `docs/index.html#cenario-3d-luz-pessoa`.
 - Sem `--replace`, o `new` não substitui um documento que já existe; ajuste com
   os outros comandos.
 

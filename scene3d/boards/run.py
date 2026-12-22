@@ -18,7 +18,7 @@ from scene3d.person import adlink, composite, fit, media, stance
 from scene3d.person.footage import cast_footage
 from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
-from scene3d.render import masks, pipeline
+from scene3d.render import masks, pipeline, relight
 from scene3d.render.tools import ffmpeg_path
 from scene3d.validate import registry as R
 from scene3d.validate.document import validate_file
@@ -118,6 +118,7 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
     # the furniture in front of the person (props[].front): the levels from N3 on have its mask
     front = {rid: (masks.read(p, (W, spec["height"])), masks.read(p, (360, 640)))
              for rid, p in masks.of_manifest(manifest).items()}
+    lights = relight.of_manifest(manifest)
     people = {cf.room: cf for cf in cast_footage(scene, matte) if cf.mode == "layer"}
     unsafe = _unsafe(scene)
     by_room = {r.id: r for r in scene.rooms}
@@ -168,7 +169,8 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         img = base
         if cf is not None and cf.footage is not None:
             img = composite.composite(base, cf.footage, k, contact=take_checks[room.id]["contact"],
-                                      mask=front[room.id][0] if room.id in front else None)
+                                      mask=front[room.id][0] if room.id in front else None,
+                                      gain=_gain(lights, cf, k))
         composed[fr] = img
         media.write_png(tiles_dir / f"f{fr:06d}.png", img)
     # per-frame checks and the labelled tiles
@@ -247,6 +249,12 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
     return report
 
 
+def _gain(lights: dict, cf, k: int):
+    """The person's light in frame k of her room (cast[].relight), None when she does not follow it."""
+    gains = lights.get((cf.room, cf.slot))
+    return gains[k] if gains else None
+
+
 def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 48) -> Path:
     """The level's MP4 with the person over the room and nothing else (composite.py). The file name
     carries the label: this is not the ad's plate (no grade, vignette or punch-in), and a clean video
@@ -254,6 +262,7 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
     W, H = manifest["profile"]["width"], manifest["profile"]["height"]
     first, n = manifest["profile"]["range"][0], manifest["frames"]
     front = {rid: masks.read(p, (W, H)) for rid, p in masks.of_manifest(manifest).items()}
+    lights = relight.of_manifest(manifest)
     dest = dest.with_name(f"{dest.stem}-composicao-aproximada.mp4")
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f".{dest.stem}.part.mp4")
@@ -275,7 +284,8 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
                 ks = [f - room.start_frame for f in range(s, e)]
                 layer = composite.person_frames(cf.footage, ks, W) if cf is not None and cf.footage is not None else None
                 for k, img in zip(ks, base):
-                    enc.stdin.write((composite.composite(img, cf.footage, k, layer, contact, front.get(room.id))
+                    enc.stdin.write((composite.composite(img, cf.footage, k, layer, contact, front.get(room.id),
+                                                          _gain(lights, cf, k))
                                      if layer else img).tobytes())
         _, err = enc.communicate()
     except BaseException:
@@ -305,6 +315,8 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
     graph = []
     last = "[0:v]"
     front = masks.of_manifest(manifest)
+    lights = relight.of_manifest(manifest)
+    raws = []
     first = manifest["profile"]["range"][0]
     i = 1
     for room in scene.rooms:
@@ -324,11 +336,20 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
         trim = f"trim=start_frame={start}:end_frame={start + (b - a) - hold},setpts=PTS-STARTPTS"
         pad = f",tpad=start={hold}:start_mode=clone" if hold else ""
         delay = f",setpts=PTS+{(a - first)}/{scene.fps}/TB"
-        graph.append(f"[{i}:v]{trim}{pad},scale={w}:{h},format=rgb24[c{i}];[{i + 1}:v]{trim}{pad},format=gray,{lv}"
+        gains = [_gain(lights, cf, k) for k in range(k0, k0 + b - a)]
+        colour = "null"
+        if any(g and min(g) < 255 for g in gains):       # cast[].relight: one 2x2 frame of gains per frame
+            raws.append(dest.with_suffix(f".luz{i}.rgb"))
+            raws[-1].write_bytes(b"".join(bytes(g) * 4 for g in gains))
+            inputs += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-video_size", "2x2", "-framerate", str(scene.fps),
+                       "-i", str(raws[-1])]
+            graph.append(f"[{i + 2}:v]scale={w}:{h}:flags=neighbor,format=gbrp[g{i}]")
+            colour = f"format=gbrp[n{i}];[n{i}][g{i}]blend=all_mode=multiply"
+        graph.append(f"[{i}:v]{trim}{pad},scale={w}:{h},{colour},format=rgb24[c{i}];[{i + 1}:v]{trim}{pad},format=gray,{lv}"
                      f"scale={w}:{h}[a{i}];[c{i}][a{i}]alphamerge{delay}[p{i}]")
         graph.append(f"{last}[p{i}]overlay=x={x}:y={y}:eof_action=pass[v{i}]")
         last = f"[v{i}]"
-        i += 2
+        i += 2 + (colour != "null")
         if room.id in front:
             # the room itself, cut by the mask, over the person of this take
             inputs += ["-loop", "1", "-framerate", str(scene.fps), "-t", f"{manifest['frames'] / scene.fps:.6f}",
@@ -343,7 +364,8 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
     run = subprocess.run([ffmpeg_path(), "-hide_banner", "-nostdin", "-v", "error", "-y", *inputs, "-filter_complex",
                           ";".join(graph), "-map", "[out]", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
                           str(dest)], capture_output=True, timeout=1800)
-    tmp.unlink(missing_ok=True)
+    for f in (tmp, *raws):
+        f.unlink(missing_ok=True)
     if run.returncode != 0:
         raise RuntimeError(f"vídeo com guias: {run.stderr.decode('utf-8', 'replace')[-400:]}")
     return dest

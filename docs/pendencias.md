@@ -16,7 +16,7 @@ A solução de quase todos estes itens está pesquisada e planejada em fases no
 `docs/melhorias-cenario-3d.md` (pesquisa de 19/12 em `pesquisa-pendencias-cenario-3d.md` nas
 notas): itens 1 e 5 nas fases O e P; 3, 4 e 6 na M; 7 na I; 8 na J; 10 na K; 11, 14 e 16 na N;
 12 na L. O 17 (agendador) está na Fase K do `docs/melhorias-skills-contexto.md`; 2 é medição com
-trabalho real; 9 é a Fase G; 13 e 15 são trabalho manual, sem pesquisa.
+trabalho real; 13 e 15 são trabalho manual, sem pesquisa.
 
 1. **Cenários a partir de roteiros.** Kits novos de sala (escritório, reunião,
    recepção, copa, depósito, sala de estar ou home office, loja, corredor) e a Skill
@@ -70,11 +70,6 @@ trabalho real; 9 é a Fase G; 13 e 15 são trabalho manual, sem pesquisa.
    cabeça dá alarme falso com barba e braço levantado (`HEAD_MAX_SHARE` é relativo ao
    quadro); a checagem de borda ignora o `feather` da camada; o `--help` do `author` não
    descreve as opções.
-9. **Pessoa acompanha a luz da sala** (decidido pelo usuário em 18/12). A camada escurece
-   com os eventos de luz na proporção da luz que chega ao lugar dela: num apagão em lugar
-   fechado e sem nenhuma luz, ela some; num lugar pouco iluminado (tela acesa, LED, janela,
-   luz de fora), ela fica escura mas visível. Medir a luz no lugar da pessoa a partir da
-   própria sala (render sem a pessoa), não por um fator fixo por evento.
 10. **Sombra de contato automática** (decidido em 18/12: tem de valer para qualquer gravação
    sem ajuste manual). Desenhar a sombra sob os pés a partir do recorte, quadro a quadro, e
    corrigir o começo dela nas solas; a ficha de gravação continua pedindo os pés na linha da

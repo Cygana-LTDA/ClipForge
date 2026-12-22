@@ -49,6 +49,12 @@ def contact_shadow():
     return m
 
 
+def scene_light():
+    scripts_on_path()
+    import scene_light as m
+    return m
+
+
 def capface():
     scripts_on_path()
     import capface as m

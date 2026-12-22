@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adlib  # noqa: E402
 import build  # noqa: E402
 import capstyle  # noqa: E402
+import scene_mask  # noqa: E402
 
 LAYOUT_SCHEMA = "clipforge.vertical-ad-layout"
 COVER_WARN = 0.02           # fraction of the caption band under the layers that is reported
@@ -92,7 +93,8 @@ def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path) -> None:
         adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1080x1920", "-frames:v", "1",
                    "-pix_fmt", "gray", "-update", "1", str(mask)])
         return
-    graph = build.layered_graph(ed, k, tonemap, plans, "")
+    front = scene_mask.take_mask(ed, k)
+    graph = build.layered_graph(ed, k, tonemap, plans, "", front)
     # every layer also goes, as its alpha, onto a black frame at the same x, y
     marks = ["color=c=black:s=1080x1920,format=gray[m0]"]
     for j, p in enumerate(plans):
@@ -100,10 +102,11 @@ def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path) -> None:
         graph += f";[L{p.i}]split[L{p.i}o][L{p.i}m]"
         marks.append(f"[L{p.i}m]alphaextract[a{j}];[m{j}][a{j}]overlay=x={p.layer['x']}:y={p.layer['y']}[m{j + 1}]")
     graph += ";" + ";".join(marks)
-    files = {}
+    files = {scene_mask.TOKEN: str(front.file())} if front else {}
     for p in plans:
-        files.update(p.resolve())
-    args = ["-ss", f"{k.video_start:.4f}", "-i", src, *[a for p in plans for a in p.inputs]]
+        files.update(p.resolve(out.parent))
+    args = ["-ss", f"{k.video_start:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
+            *(front.inputs(ed.fps) if front else [])]
     adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], "-filter_complex", graph,
                "-map", "[v]", "-frames:v", "1", "-update", "1", str(out),
                "-map", f"[m{len(plans)}]", "-frames:v", "1", "-pix_fmt", "gray", "-update", "1", str(mask)])

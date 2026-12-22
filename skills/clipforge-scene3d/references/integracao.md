@@ -45,6 +45,9 @@ Antes da primeira etapa de render da execução (`base`, `frames` ou `compose`),
 Com um móvel na frente da pessoa (`props[].front`), o build lê a máscara que o mesmo render
 gravou e repõe a sala por cima da pessoa; o `edit.json` não muda. No perfil `N2` não há máscara.
 
+Com `cast[].relight`, o build escurece a pessoa pela medida que o mesmo render gravou no manifesto
+(`relight[]`), e a sombra de contato enfraquece junto; o `edit.json` não muda.
+
 `build.py --plan` mostra a sala como «confere no build». O `--range` do build
 também renderiza a sala antes da prévia. Um gancho (`hooks[]`) usa o mesmo
 vídeo da versão principal, que vai até o último quadro que qualquer versão

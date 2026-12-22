@@ -20,7 +20,7 @@ from scene3d.validate.resolve import take_hash
 def edit_take_hash(edit_path: Path, take_id: str | None, room: dict | None = None) -> str:
     """SHA-256 of the canonical JSON of the take object as written in the edit (null for a room
     without speech). Any change of the take in the edit (times, text, caption, layers) changes it.
-    `room` is the room of the document: without a contact shadow it changes nothing, and the approvals
+    `room` is the room of the document: without a contact shadow or `relight` it changes nothing, and the approvals
     given before the field existed keep holding."""
     obj = None
     if take_id is not None:
@@ -31,6 +31,10 @@ def edit_take_hash(edit_path: Path, take_id: str | None, room: dict | None = Non
     contact = [p.get("contactShadow", False) for p in (room or {}).get("cast", [])]
     if any(contact):
         obj = {"take": obj, "contactShadow": contact}
+    # the person darkens with the room (docs/index.html#cenario-3d-luz-pessoa): another picture, same room
+    relight = [p.get("relight", False) for p in (room or {}).get("cast", [])]
+    if any(relight):
+        obj = {"take": obj, "relight": relight}
     return hashlib.sha256(canonical_json(obj)).hexdigest()
 
 

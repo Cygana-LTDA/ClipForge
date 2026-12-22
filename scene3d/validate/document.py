@@ -42,7 +42,7 @@ _PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot
          "front"}
 _LIGHT = {"id", "preset", "at"}
 _EVENT = {"at", "do", "target", "duration"}
-_CAST = {"slot", "take", "mode", "mark", "height", "contactShadow"}
+_CAST = {"slot", "take", "mode", "mark", "height", "contactShadow", "relight"}
 
 ID_RE = re.compile(R.ID_PATTERN)
 SLOT_RE = re.compile(R.SLOT_PATTERN)
@@ -732,6 +732,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
             iss.error("room.position_out_of_bounds", cp + "/mark", f"{mark} fica fora da sala {size}")
         c.number(person, "height", cp, *R.PERSON_HEIGHT_RANGE_M)
         _check_contact(c, person, cp)
+        _check_relight(c, person, cp)
 
     if len(iss.errors) > n_before or frames is None:
         return None
@@ -760,6 +761,16 @@ def _check_contact(c: _Checker, person: dict, cp: str) -> None:
     if value not in (None, False) and person.get("mode") == "card":
         c.iss.error("cast.contact_needs_layer", cp + "/contactShadow",
                     "a sombra de contato é da pessoa em camada; no cartão a sombra já é da sala")
+
+
+def _check_relight(c: _Checker, person: dict, cp: str) -> None:
+    """`relight`: true or false. The room stays the same, so the field is not in the take hash; the approval
+    covers it (scene3d/approval/hashes.py)."""
+    if "relight" in person and not isinstance(person["relight"], bool):
+        c.iss.error("type.invalid", cp + "/relight", "precisa ser true ou false")
+    elif person.get("relight") and person.get("mode") == "card":
+        c.iss.error("cast.relight_needs_layer", cp + "/relight",
+                    "acompanhar a luz da sala é da pessoa em camada; tire relight ou use mode layer")
 
 
 def room_budget(library: Library, kit: str, assets: list[str], prop_assets: list[str],

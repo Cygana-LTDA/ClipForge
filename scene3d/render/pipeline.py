@@ -47,10 +47,10 @@ from scene3d.library.credits import credit_entries, write_credits
 from scene3d.library.imagesize import image_info
 from scene3d.validate import registry as R
 from scene3d.validate.issues import ValidationFailed, canonical_json, loads_strict, read_text
-from scene3d.validate.render_input import build_render_input, validate_render_input
+from scene3d.validate.render_input import build_render_input, profile_block, validate_render_input
 from scene3d.validate.resolve import frame_cache_key, profile_for_key
 
-from . import audio, encode, flashcheck, images, masks, queue, screens
+from . import audio, encode, flashcheck, images, masks, queue, relight, screens
 from . import sessions as sessions_mod
 from .blender import Blender, BlenderError
 from .timings import Timings
@@ -302,6 +302,7 @@ def render(req: Request, blender: Blender | None = None) -> dict:
     cache = cache_root() if req.cache else None
     t0 = time.monotonic()
     try:
+        lights = _relight(req, data, doc, out, run_dir, cache, blender, log, budgets)
         mask_files = _render_masks(data, doc, stem, out, run_dir, cache, blender, log, req, budgets)
         if spec["select"] == "frames":
             body = _render_frames(req, data, stem, out, run_dir, cache, blender, log, budgets)
@@ -321,6 +322,8 @@ def render(req: Request, blender: Blender | None = None) -> dict:
         manifest["cleanPlate"] = True        # additive: absent in every other render
     if mask_files:
         manifest["masks"] = mask_files       # additive: only a scene with props[].front has it
+    if lights:
+        manifest["relight"] = lights         # additive: only a scene with cast[].relight has it
     _note_credits(req, data, manifest, out / f"{stem}.creditos.txt", log)
     _write_json_atomic(out / f"{stem}.json", manifest)
     return manifest
@@ -377,6 +380,74 @@ def _forecast(times: Timings, sessions: list[dict], log) -> float:
     total = sum(times.session_seconds(s) for s in sessions)
     log(f"  previsão: {total:.0f} s de render ({times.source({room for s in sessions for room in s})})")
     return total
+
+
+def _relight(req: Request, data: dict, doc: Path, out: Path, run_dir: Path, cache: Path | None, blender, log,
+             budgets: dict) -> list[dict]:
+    """`relight[]` of the manifest: how lit each person with cast[].relight is in every frame of the rooms
+    this run shows (render/relight.py)."""
+    document = loads_strict(read_text(doc))
+    shown = masks.rendered_rooms(data)
+    rooms = {r["id"]: r for r in data["rooms"]}
+    wanted = [r for r in document["rooms"] if r["id"] in shown and relight.people(r)]
+    if req.clean_plate or not wanted:
+        return []
+    look, estimate = document["look"]["preset"], data["profile"]["id"] not in relight.MEASURED
+    found = {}                                               # room id: (source, key or None, {slot: gains})
+    for r in wanted:
+        known = relight.without_blender(r, rooms[r["id"]], data["seed"], look, estimate)
+        if known is not None:
+            found[r["id"]] = (known[0], None, {p["slot"]: known[1] for p in relight.people(r)})
+    measure = [r for r in wanted if r["id"] not in found]
+    if measure:
+        # the room without the recording: its shadow would darken the column, and its hash is not the
+        # recording's, so a new take of the same speech finds the measure in the cache
+        unit = build_render_input(doc, "N3", output_dir=out / ".partial", words_path=req.words,
+                                  frames=sorted(rooms[r["id"]]["startFrame"] for r in measure),
+                                  assets_root=req.assets_root, library=req.library, check_files=True, edit_path=req.edit,
+                                  screens=lambda scene: screens.input_entries(scene, doc, log))
+        keys = {r["id"]: relight.key(r["takeHash"]) for r in unit["rooms"]}
+        for r in measure:
+            slots = {p["slot"] for p in relight.people(r)}
+            entry = _read_measure(cache, keys[r["id"]]) if cache is not None else None
+            if entry is not None and slots <= set(entry):
+                found[r["id"]] = ("probe", keys[r["id"]], {s: relight.unpack(entry[s]["gains"]) for s in slots})
+        missing = [r for r in measure if r["id"] not in found]
+        if missing:
+            ids = [r["id"] for r in missing]
+            unit["profile"]["frames"] = sorted(rooms[i]["startFrame"] for i in ids)
+            unit["probes"] = ids
+            log(f"luz da sala na pessoa: {', '.join(ids)}")
+            cycles = profile_block("N4", frames=unit["profile"]["frames"][:1])      # the measure is made in Cycles
+            work = run_dir / "light-session"
+            with queue.short_turn(f"scene3d luz {doc.stem}", queue.kind_for(cycles), req.queue,
+                                  declare=_declare(cycles, budgets, ids, log)):
+                _, session = run_unit(unit, unit["profile"], blender, work, req.timeout, log)
+            made = {f.get("room"): f.get("probe") for f in session.get("rooms", []) if isinstance(f, dict)}
+            for r in missing:
+                probe = made.get(r["id"]) if isinstance(made.get(r["id"]), dict) else {}
+                try:
+                    gains = {p["slot"]: relight.check((probe.get(p["slot"]) or {}).get("gains"), rooms[r["id"]]["frames"])
+                             for p in relight.people(r)}
+                except relight.RelightError as e:
+                    raise RenderError(e.code, f"sala {r['id']!r}: {e}") from None
+                if cache is not None:
+                    (cache / "relight").mkdir(parents=True, exist_ok=True)
+                    _write_json_atomic(cache / "relight" / f"{keys[r['id']]}.json", {
+                        s: {"gains": relight.pack(g), "light": probe[s].get("light")} for s, g in gains.items()})
+                found[r["id"]] = ("probe", keys[r["id"]], gains)
+            shutil.rmtree(work, ignore_errors=True)
+    return [{"room": r["id"], "take": rooms[r["id"]]["take"], "slot": p["slot"], "startFrame": rooms[r["id"]]["startFrame"],
+             "source": found[r["id"]][0],
+             **({"key": found[r["id"]][1]} if found[r["id"]][1] else {}),
+             "gains": relight.pack(found[r["id"]][2][p["slot"]])} for r in wanted for p in relight.people(r)]
+
+
+def _read_measure(cache: Path, key: str) -> dict | None:
+    try:
+        return loads_strict(read_text(cache / "relight" / f"{key}.json"))
+    except Exception:                       # absent or unreadable: measured again
+        return None
 
 
 def _render_masks(data: dict, doc: Path, stem: str, out: Path, run_dir: Path, cache: Path | None, blender, log,

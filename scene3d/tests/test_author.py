@@ -67,6 +67,8 @@ def test_new_and_three_events_rebuild_the_pilot_scene(pilot_ws):
     got, want = _load(out), _load(PILOT / "scene.json")
     assert got["timing"]["edit"] == "../edit.json"
     got["timing"]["edit"], got["title"] = want["timing"]["edit"], want["title"]
+    # the pilot is older than `relight`, which only a new document gets
+    assert got["rooms"][0]["cast"][0].pop("relight") is True and "relight" not in want["rooms"][0]["cast"][0]
     assert got == want
     assert [p.name for p in revisions.revisions(out)] == [f"scene.r{n:03d}.json" for n in range(1, len(steps) + 1)]
 

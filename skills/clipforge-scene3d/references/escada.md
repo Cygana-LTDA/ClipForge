@@ -47,6 +47,8 @@ Em cada nível, antes de mostrar:
    - móvel na frente da pessoa (`props[].front`): `person.top_strip` (a faixa do tampo em que o
      quadril aparece) e `prop.front_hides_head`. A máscara só existe do N3 em diante: no N1 e no N2
      a pessoa ainda sai na frente do móvel. Na prancha do N3, olhe a borda da frente do tampo e as mãos;
+   - luz na pessoa (`cast[].relight`): no N1 e no N2 é estimativa; do N3 em diante, medida. Na prancha do
+     N3, olhe um quadro de cada evento de luz: ela tem de escurecer junto com a sala;
    - texto impresso dos modelos (`prop.text_legible`): gire o lado do texto ou afaste o objeto;
    - contraste da legenda, exposição, histograma, quadro preto, regra de flash
      e trecho parado;

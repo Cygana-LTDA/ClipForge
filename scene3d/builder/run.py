@@ -37,7 +37,7 @@ from scene3d.validate.resolve import take_hash
 from scene3d.validate.parametric import prop_size
 from scene3d.validate.screen import screens_of
 
-from . import assets, camera, engines, equipment, impl, kits, lights, looks, mask, pillar, plan, procedural
+from . import assets, camera, engines, equipment, impl, kits, lights, looks, mask, pillar, plan, probe, procedural
 from . import screen as live_screen
 
 GPU_NAME_ENV = "CLIPFORGE_SCENE3D_GPU_NAME"
@@ -427,6 +427,10 @@ def main(input_path: str) -> int:
             if room.id in data.get("masks", []):
                 facts["mask"] = {"file": plan.mask_name(room.id), **mask.render(
                     bpy.context.scene, rig.roots, front.front_props(room.data), out / plan.mask_name(room.id))}
+            if room.id in data.get("probes", []):
+                facts["probe"] = {p["slot"]: probe.measure(
+                    bpy.context.scene, rig, rooms_in[room.id], p["mark"], float(p.get("height", R.TYPICAL_PERSON_HEIGHT_M)),
+                    data["seed"], gpu_name, out) for p in room.data["cast"] if p.get("relight")}
             result["rooms"].append(facts)
         result["gpu"] = engines.gpu_platform()
         result["ok"] = True

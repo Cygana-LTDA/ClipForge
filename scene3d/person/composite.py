@@ -123,12 +123,22 @@ def behind(room: np.ndarray, composed: np.ndarray, mask: np.ndarray) -> np.ndarr
     return np.clip(composed * (1 - m) + room * m + 0.5, 0, 255).astype(np.uint8)
 
 
+def lit(rgb: np.ndarray, gain) -> np.ndarray:
+    """The layer under the light of its frame: `gain` is the RGB of render/relight.py, 0-255 (255: untouched)."""
+    if gain is None or min(gain) == 255:
+        return rgb
+    return (rgb * (np.asarray(gain, np.float32) / 255.0) + 0.5).astype(np.uint8)
+
+
 def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, contact: dict | None = None,
-              mask: np.ndarray | None = None) -> np.ndarray:
-    """`contact`: contact_of() of the person, None = no contact shadow; `mask`: the furniture in front of her."""
+              mask: np.ndarray | None = None, gain=None) -> np.ndarray:
+    """`contact`: contact_of() of the person, None = no contact shadow; `mask`: the furniture in front of her;
+    `gain`: how lit she is in this frame, which is also how much of the contact shadow is left."""
     W = base.shape[1]
     frames = frames if frames is not None else person_frames(f, [k], W)
     rgb, a = frames[k]
     x, y, _, _ = scaled_rect(f, W)
-    out = over(with_contact(base, a, x, y, contact) if contact else base, rgb, a, x, y)
+    if contact and gain is not None:
+        contact = {**contact, "strength": contact["strength"] * adlink.scene_light().luma(gain)}
+    out = over(with_contact(base, a, x, y, contact) if contact else base, lit(rgb, gain), a, x, y)
     return out if mask is None else behind(base, out, mask)

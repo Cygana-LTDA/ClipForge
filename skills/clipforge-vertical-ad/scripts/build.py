@@ -89,6 +89,7 @@ import adlib
 import capgroups
 import contact_shadow
 import media_cache
+import scene_light
 import scene_mask
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
@@ -1454,9 +1455,10 @@ class LayerPlan:
     on a plate cache miss) and returns placeholder -> path."""
 
     def __init__(self, ed: adlib.Edit, k: adlib.Take, i: int, layer: dict, frames: int, lead: int, first_input: int,
-                 contact: dict | None = None):
+                 contact: dict | None = None, light: "scene_light.PersonLight | None" = None):
         self.i, self.layer, self.fps = i, layer, ed.fps
         self.contact = contact               # contact_shadow.settings of a person over a room, or None
+        self.light = light                   # how lit the room leaves her, frame by frame, or None
         src = ed.sources[layer["source"]]
         if not src.path.is_file():
             raise FileNotFoundError(f"take {k.id}: layers[{i}].source {layer['source']}: {src.path} not found")
@@ -1500,12 +1502,13 @@ class LayerPlan:
             raise ValueError(f"take {k.id}: layers[{i}] em ({x}, {y}) com {self.shown[0]}x{self.shown[1]} px fica fora do quadro")
         self.first_input = first_input
         self.token = {"fgr": f"<layer{i}.fgr>", "pha": f"<layer{i}.pha>", "src": f"<layer{i}.source>",
-                      "contact": f"<layer{i}.contact>"}
+                      "contact": f"<layer{i}.contact>", "light": f"<layer{i}.light>"}
 
     @property
     def inputs(self) -> list[str]:
         if self.matte:
-            return ["-i", self.token["fgr"], "-i", self.token["pha"], *(["-i", self.token["contact"]] if self.contact else [])]
+            return ["-i", self.token["fgr"], "-i", self.token["pha"], *(["-i", self.token["contact"]] if self.contact else []),
+                    *(self.light.inputs(self.token["light"], self.fps) if self.light else [])]
         return ["-ss", f"{self.seek:.4f}", "-i", self.token["src"]]
 
     def chain(self) -> str:
@@ -1523,7 +1526,9 @@ class LayerPlan:
             return f"{mask};{src}[ls{i}];[ls{i}][lm{i}]alphamerge,{scale}[L{i}]"
         cut = (f"trim=start_frame={self.offset}:end_frame={self.offset + n}," if self.folder else f"trim=end_frame={n},")
         f_in, p_in = self.first_input, self.first_input + 1
-        parts = [f"[{f_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=yuv444p,scale={w}:{h}[lf{i}]"]
+        parts = [f"[{f_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=yuv444p,scale={w}:{h}[l{'n' if self.light else 'f'}{i}]"]
+        if self.light:
+            parts.append(scene_light.chain(f"ln{i}", p_in + (2 if self.contact else 1), (w, h), f"lf{i}"))
         alpha = f"[{p_in}:v]{cut}setpts=PTS-STARTPTS,{tail}format=gray,scale={w}:{h}"
         if self.layer["alpha"]:
             lo, hi = self.layer["alpha"]
@@ -1546,10 +1551,13 @@ class LayerPlan:
         """What decides the shadow's pixels: the matte, its place on the frame and the settings."""
         matte = self.matte_key()[1] if not self.folder else media_cache.source_id(self.folder["pha"])
         return ["contact", contact_shadow.VERSION, CONTACT_SHADOW_SCALE, matte, self.offset if self.folder else 0, self.frames,
-                self.pad, self.shown, self.layer["x"], self.layer["y"], self.layer["alpha"], self.fps, self.contact]
+                self.pad, self.shown, self.layer["x"], self.layer["y"], self.layer["alpha"], self.fps, self.contact,
+                *([self.light.identity()] if self.light else [])]
 
     def contact_video(self, pha: Path) -> Path:
         """The shadow of every plate frame of the layer (grey, lossless), in the shared cache."""
+        if self.light:
+            self.light.check()
         key = input_key("contact-shadow", tool_stamp("ffmpeg"), self.contact_identity())
         cached = media_cache.entry("shadows", media_cache.source_id(self.src), key, ".mkv")
         if media_cache.has_file(cached):
@@ -1581,7 +1589,10 @@ class LayerPlan:
                 full = np.zeros((h, w), np.float32)
                 if xa < xb and ya < yb:
                     full[ya:yb, xa:xb] = a[ya - y:yb - y, xa - x:xb - x] / 255.0
-                img = (contact_shadow.shadow(full, **self.contact, floor=yb) * 255 + 0.5).astype(np.uint8).tobytes()
+                dark = contact_shadow.shadow(full, **self.contact, floor=yb)
+                if self.light:                                # no light, no shadow
+                    dark = dark * scene_light.luma(self.light.gains[self.pad + n])
+                img = (dark * 255 + 0.5).astype(np.uint8).tobytes()
                 write.stdin.write(img * (1 + (self.pad if n == 0 else 0)))       # the first frame held, as in chain()
             write.stdin.close()
             if write.wait() != 0:
@@ -1614,7 +1625,9 @@ class LayerPlan:
         return mattelib.matte_key(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
                                   warmup=self.layer["warmup"])
 
-    def resolve(self) -> dict:
+    def resolve(self, folder: Path | None = None) -> dict:
+        """`folder`: where the gains of the room's light are written. Without it (before the room is
+        rendered, so nothing is measured yet) only what comes from the recording is made."""
         if not self.matte:
             return {self.token["src"]: str(self.src)}
         if self.folder:
@@ -1624,8 +1637,10 @@ class LayerPlan:
             r = mattelib.matte_frames(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
                                       warmup=self.layer["warmup"])
         files = {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
-        if self.contact:
+        if self.contact and (folder or not self.light):
             files[self.token["contact"]] = str(self.contact_video(Path(r["pha"])))
+        if self.light and folder:
+            files[self.token["light"]] = str(self.light.write(folder / f"luz_{self.light.take}_{self.i}.rgb"))
         return files
 
 
@@ -1654,9 +1669,10 @@ def take_contact_shadows(ed: adlib.Edit, k: adlib.Take) -> list[dict | None]:
 def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[LayerPlan]:
     plans, nxt = [], 1                    # input 0 is the take's image
     contact = take_contact_shadows(ed, k)
+    lights = scene_light.take_lights(ed, k, frames, lead)
     for i, layer in enumerate(k.layers or []):
-        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt, contact[i]))
-        nxt += (3 if contact[i] else 2) if layer["matte"] else 1
+        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt, contact[i], lights[i]))
+        nxt += 2 + bool(contact[i]) + bool(lights[i]) if layer["matte"] else 1
     return plans
 
 
@@ -1878,6 +1894,8 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                      + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
                      + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
                      + ([{"contact": [contact_shadow.VERSION, contacts]}] if any(contacts := take_contact_shadows(ed, k)) else [])
+                     + ([{"light": light}] if any(light := [p and p.identity() for p in scene_light.take_lights(
+                         ed, k, k.frames, 0)]) else [])
                      + ([{"front": front.identity()}] if (front := scene_mask.take_mask(ed, k)) else [])
                      for k in ed.takes])
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
@@ -2048,6 +2066,8 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             key_args += [LAYER_PLATE_VERSION, [p.identity(k) for p in plans]]
             if any(p.contact for p in plans):        # only when on: the keys of every other plate are unchanged
                 key_args += [[p.contact_identity() for p in plans if p.contact]]
+            if any(p.light for p in plans):
+                key_args += [[p.light.identity() for p in plans if p.light]]
             if front:
                 key_args += [front.identity()]
 
@@ -2058,7 +2078,7 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             elif plans:
                 files = {scene_mask.TOKEN: str(front.file())} if front else {}
                 for p in plans:
-                    files.update(p.resolve())
+                    files.update(p.resolve(work))
                 adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], str(dst)])
             else:
                 adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])

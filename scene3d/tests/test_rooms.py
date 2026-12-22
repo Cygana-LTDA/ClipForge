@@ -72,6 +72,8 @@ def test_a_base_room_writes_the_document_the_starter_wrote(tmp_path, name):
     want, options = WRITTEN_BY_THE_STARTERS[name]
     shutil.copyfile(FIX / "edit" / "edit.json", tmp_path / "edit.json")
     data = author.new_document(tmp_path / "edit.json", tmp_path / "scene.json", brand="pixel", **options)
+    people = [p for r in data["rooms"] for p in r.get("cast", [])]
+    assert people and all(p.pop("relight") is True for p in people), "a pessoa de uma cena nova acompanha a luz"
     assert hashlib.sha256(json.dumps(data, ensure_ascii=False).encode()).hexdigest() == want
 
 
