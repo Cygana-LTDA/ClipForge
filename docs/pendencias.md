@@ -264,6 +264,8 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 10. O comando de commit não separa linhas coladas de dois agentes. (SKI S16)
 11. O número da versão da Skill colide quando dois agentes gravam no mesmo dia. (SKI S18)
 12. O fim de linha muda conforme a ferramenta e suja as diferenças. (SKI S17)
+43. O comando de commit leva, sem avisar, o trecho de outro agente quando o arquivo entra inteiro. Aconteceu no commit da
+    Shiva Labs com o personagem principal, que levou três trechos do tatu. Ainda sem linha no plano.
 13. Tropeços que se repetem: pasta temporária comum, porta presa, comando parado à espera do teclado e pedido entre
     agentes que não chega. Falta um bloco padrão na instrução de cada agente. (SKI S20 e S21)
 
@@ -300,8 +302,9 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 
 31. Não há comando para ver os oito clientes numa mesma cena. Escolher quem cabe na sala da AtomX pediu uma imagem de
     cada um, feita à mão. Ainda sem linha no plano.
-32. O teste que confere a mão longe da legenda não confere o resto do corpo nem os objetos: uma legenda em cima do corpo
-    passou, e só o olho pegou. Ainda sem linha no plano.
+32. O teste da legenda confere a mão e o corpo só nos personagens principais; nos clientes, ainda só a mão. Em nenhum
+    dos dois ele confere os objetos: a mão levantada do IRISAC cobria um balão, e só o olho pegou. Ainda sem linha no
+    plano.
 33. A legenda não aceita um bloco mais curto: pedir duas palavras ainda junta três. Para partir uma frase, foi preciso
     abrir outra camada de legenda. Ainda sem linha no plano.
 34. Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra isso. O balcão do
@@ -310,6 +313,8 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
     plano.
 41. Mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam. Ainda sem linha
     no plano.
+42. Não há comando que diga em que quadro começa cada frase, estado e gesto de um personagem. Para escolher os quadros a
+    olhar, foi preciso um script à parte. Ainda sem linha no plano.
 
 ### Anúncio com personagem
 
@@ -317,7 +322,7 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
     pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
 36. A etiqueta «BACKUP» do HD da Pixel sai com 31 px no post e 29 px no anúncio. O recomendado é 32. (MOT S40)
 37. Recompilar o motor enquanto outro render espera na fila derruba esse render, porque a pasta compilada é a mesma para
-    todos. (MOT S39)
+    todos. O comando de recompilar também não olha a fila nem avisa. (MOT S39)
 39. O teste do rosto no anúncio não confere o lado direito: um rosto cortado ali passaria. (MOT S41)
 
 ### Voz
