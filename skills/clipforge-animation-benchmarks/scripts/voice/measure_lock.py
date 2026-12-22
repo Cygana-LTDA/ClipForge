@@ -4,7 +4,8 @@ Same contract as `scripts/render/lib/lock.mjs`: the lock is a file created
 with exclusive create (atomic on NTFS) holding JSON `{owner, pid, startedAt}`.
 A lock older than three hours is reported as stale but never deleted
 automatically: the other agent may still be inside a long measurement, so only
-a person breaks it. Release removes the file only when this owner and PID
+a person breaks it. The lock of a process that no longer exists (shutdown, kill) does not
+block and is removed. Release removes the file only when this owner and PID
 still hold it, so a cleanup path cannot delete the render agent's lock.
 """
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,8 +49,12 @@ def read_holder(path: Path) -> dict | None:
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
-        # A half-written or foreign lock still blocks and is reported as unreadable.
-        return {"owner": "unknown", "unreadable": True}
+        # A half-written or foreign lock still blocks; it is dated by the file, so it is reported as stale in time.
+        unknown = {"owner": "unknown", "unreadable": True}
+        try:
+            return {**unknown, "startedAt": _iso(path.stat().st_mtime)}
+        except OSError:
+            return unknown
 
 
 def is_stale(holder: dict | None, now: float | None = None, stale_seconds: float = STALE_SECONDS) -> bool:
@@ -65,6 +71,16 @@ def held_by_caller(holder: dict | None) -> bool:
     """The measurement this process runs inside holds the lock: waiting for it would never end."""
     value = os.environ.get(HELD_ENV, "")
     return bool(holder) and value.isdigit() and holder.get("pid") == int(value)
+
+
+def scheduler_rules():
+    """The machine scheduler, for its rule about a lock whose owner is gone (one implementation: it reads
+    the process times of Windows and reclaims one at a time)."""
+    scripts = str(Path(__file__).resolve().parents[3] / "clipforge-vertical-ad" / "scripts")
+    if scripts not in sys.path:
+        sys.path.append(scripts)          # last: nothing here is shadowed
+    import scheduler
+    return scheduler
 
 
 def release(path: Path, owner: str = OWNER, pid: int | None = None) -> bool:
@@ -89,6 +105,9 @@ def acquire(path: Path = DEFAULT_LOCK, owner: str = OWNER, poll_seconds: float =
         if held_by_caller(holder):              # release() leaves it: owner and pid are not ours
             log({"event": "covered", "holder": holder})
             return holder
+        if holder and scheduler_rules().reclaim_lock(path, holder):
+            log({"event": "reclaimed", "holder": holder})
+            continue
         if is_stale(holder, now()) and not reported_stale:
             reported_stale = True
             log({"event": "stale", "holder": holder})

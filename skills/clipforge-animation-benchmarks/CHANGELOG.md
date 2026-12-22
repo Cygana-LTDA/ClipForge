@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.1.4 (2026-12-22).** A lock left by a process that no longer exists (shutdown, kill) no longer blocks `lock.mjs` and `measure_lock.py`; an unreadable one is dated by its file.
+
 - **0.1.3 (2026-12-22).** `scheduler.py --measure -- <benchmark>` waited for ever: `lock.mjs` and `measure_lock.py` now run inside the lock their parent holds.
 
 - **0.1.2 (2026-12-21).** `references/voice-workflow.md`: onde medir uma referência nova do clone (`voicebase evaluate`, pela API) e como reusar o corpus pt-BR.

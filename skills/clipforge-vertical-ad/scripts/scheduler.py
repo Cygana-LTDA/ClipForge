@@ -638,11 +638,11 @@ def old_copy_blockers(render_queue: Path, my_name: str, label: str = "agendador"
     return out
 
 
-def _read_measure_lock() -> dict | None:
+def _read_measure_lock(path: Path | None = None) -> dict | None:
     """The content of heavy-measure.lock, None when absent; unreadable counts as an unknown holder, dated
     by the file so that one left half written by a shutdown goes stale like any other."""
     try:
-        text = measure_lock_path().read_text(encoding="utf-8")
+        text = (path or measure_lock_path()).read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
     except (OSError, UnicodeDecodeError):
@@ -1280,7 +1280,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             me = next((j for j in jobs if j.name == name), Job(me_t, info))
             raw = _read_measure_lock()
             if raw is not None and _holder_gone(raw):   # left by a killed process or a shutdown
-                _reclaim_measure_lock(measure_lock_path(), raw)
+                reclaim_lock(measure_lock_path(), raw)
             root = measuring_tree()
             if root is not None:            # measured: whoever waits outside the measurement cannot go first
                 parents = jq._parent_pids()
@@ -1556,11 +1556,11 @@ def status_data(directory: Path | None = None, render_dir: Path | None = None, s
 MEASURE_OWNER = "scheduler-measure"
 
 
-def _reclaim_measure_lock(path: Path, holder: dict) -> bool:
+def reclaim_lock(path: Path, holder: dict) -> bool:
     """Remove the lock of a holder that is gone. One reclaimer at a time (an OS lock beside it) and only
     while the file is still that holder's, so a lock someone just took is never removed."""
     with open(path.with_name(path.name + ".reclaim"), "a+b") as guard:      # closing releases it
-        if not jq._try_lock(guard) or _read_measure_lock() != holder or not _holder_gone(holder):
+        if not jq._try_lock(guard) or _read_measure_lock(path) != holder or not _holder_gone(holder):
             return False
         _try_delete(path, attempts=50)
         return True
@@ -1588,7 +1588,7 @@ def measurement_lock(poll: float = 5.0):
             if _own_holder(holder):
                 yield holder
                 return
-            if _holder_gone(holder) and _reclaim_measure_lock(path, holder):
+            if _holder_gone(holder) and reclaim_lock(path, holder):
                 _say(f"[medição] a trava era de um processo que não existe mais ({holder.get('owner', '?')}, "
                      f"pid {holder.get('pid')}): removida")
                 continue

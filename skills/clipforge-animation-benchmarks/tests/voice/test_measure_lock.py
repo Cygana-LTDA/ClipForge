@@ -1,4 +1,8 @@
 import json
+import os
+import subprocess
+import sys
+import time
 from datetime import datetime
 
 import pytest
@@ -34,18 +38,20 @@ def test_unreadable_lock_still_blocks(tmp_path):
     path = tmp_path / "heavy-measure.lock"
     path.write_text("{half", encoding="utf-8")
     acquired, holder = measure_lock.try_acquire(path)
-    assert not acquired and holder == {"owner": "unknown", "unreadable": True}
+    assert not acquired and (holder["owner"], holder["unreadable"]) == ("unknown", True)
     assert not measure_lock.is_stale(holder)
+    assert measure_lock.is_stale(holder, now=path.stat().st_mtime + 3 * 3600 + 1)      # dated by the file
 
 
 def test_acquire_waits_reports_stale_once_and_never_deletes(tmp_path):
     path = tmp_path / "heavy-measure.lock"
-    path.write_text('{"owner":"render","pid":1,"startedAt":"2000-01-01T00:00:00.000Z"}\n', encoding="utf-8")
-    events, clock = [], [1_000_000_000.0]
+    measure_lock.try_acquire(path, "render", pid=os.getpid())      # a living owner, however old the lock gets
+    events, clock = [], [time.time() + 4 * 3600]
+    start = clock[0]
 
     def sleep(seconds):
         clock[0] += seconds
-        if clock[0] > 1_000_000_000.0 + 60:
+        if clock[0] > start + 60:
             path.unlink()  # the other agent finishes
 
     holder = measure_lock.acquire(path, "voice", poll_seconds=30, sleep=sleep, log=events.append, now=lambda: clock[0])
@@ -56,7 +62,7 @@ def test_acquire_waits_reports_stale_once_and_never_deletes(tmp_path):
 
 def test_acquire_times_out(tmp_path):
     path = tmp_path / "heavy-measure.lock"
-    measure_lock.try_acquire(path, "render", pid=5)
+    measure_lock.try_acquire(path, "render", pid=os.getpid())
     clock = [0.0]
 
     def sleep(seconds):
@@ -78,12 +84,22 @@ def test_context_manager_releases_on_failure(tmp_path):
 
 def test_the_lock_of_the_measurement_around_it_is_not_waited_for(tmp_path, monkeypatch):
     path = tmp_path / "heavy-measure.lock"
-    measure_lock.try_acquire(path, "scheduler-measure", pid=333)
+    measure_lock.try_acquire(path, "scheduler-measure", pid=os.getpid())
     monkeypatch.delenv(measure_lock.HELD_ENV, raising=False)
     with pytest.raises(TimeoutError):
         measure_lock.acquire(path, "voice", timeout_seconds=0, sleep=lambda _: None)
-    monkeypatch.setenv(measure_lock.HELD_ENV, "333")
+    monkeypatch.setenv(measure_lock.HELD_ENV, str(os.getpid()))
     events = []
     with measure_lock.MeasurementLock(path, log=events.append, timeout_seconds=0) as holder:
-        assert holder["pid"] == 333
+        assert holder["pid"] == os.getpid()
     assert [e["event"] for e in events] == ["covered", "release-skipped"] and path.exists()
+
+
+def test_the_lock_of_an_owner_that_is_gone_does_not_block(tmp_path):
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    path = tmp_path / "heavy-measure.lock"
+    measure_lock.try_acquire(path, "render", pid=gone.pid)
+    events = []
+    holder = measure_lock.acquire(path, "voice", timeout_seconds=0, sleep=lambda _: None, log=events.append)
+    assert holder["owner"] == "voice" and [e["event"] for e in events] == ["reclaimed", "acquired"]

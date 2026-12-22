@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { COLOR_FILTER, TAG_FILTER, deliveryX264, draftAmf, draftX264, encodeCommand, matchedBitrate, metricCommand } from '../../scripts/render/lib/encoders.mjs';
 import { parseProbeFormat, parseProgressBlocks, parsePsnr, parseSsim, parseVmaf } from '../../scripts/render/lib/ffmpeg-parse.mjs';
@@ -167,6 +168,21 @@ test('sampler lines aggregate per adapter inside the window only', () => {
   assert.equal(normalizeEngine('Compute 0'), 'compute0');
 });
 
+test('lock: the lock of an owner that is gone does not block', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'cf-lock-'));
+  const lock = path.join(dir, 'heavy-measure.lock');
+  try {
+    const gone = spawnSync(process.execPath, ['-e', '']).pid;
+    await writeFile(lock, JSON.stringify({ owner: 'voice', pid: gone, startedAt: new Date().toISOString() }));
+    const events = [];
+    await acquire(lock, 'render', { timeoutMs: 0, log: event => events.push(event.event) });
+    assert.deepEqual(events, ['reclaimed']);
+    assert.equal((await readHolder(lock)).owner, 'render');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('lock: the measurement around this process is not waited for', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'cf-lock-'));
   const lock = path.join(dir, 'heavy-measure.lock');
@@ -222,7 +238,8 @@ test('lock: exclusive create, owner-only release, stale detection, waiting', asy
     // Timeout leaves the foreign lock in place.
     await writeFile(lock, 'not json');
     await assert.rejects(acquire(lock, 'render', { pollMs: 1, timeoutMs: 0, sleep: async () => {} }), error => error.code === 'LOCK_TIMEOUT');
-    assert.deepEqual(await readHolder(lock), { owner: 'unknown', unreadable: true });
+    const half = await readHolder(lock);
+    assert.deepEqual([half.owner, half.unreadable, isStale(half)], ['unknown', true, false]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

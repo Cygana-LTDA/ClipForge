@@ -4,8 +4,9 @@
 // two measurements can never both believe they own it. Content is JSON
 // {owner, pid, startedAt} for humans and for the stale check. A lock older than
 // `staleMs` is reported, never deleted automatically: the other half may still
-// be running a long measurement and only a person should break it.
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+// be running a long measurement and only a person should break it. The lock of a
+// process that no longer exists (shutdown, kill) does not block and is removed.
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const STALE_MS = 3 * 60 * 60 * 1000;
@@ -29,8 +30,9 @@ export async function readHolder(lockPath) {
     return JSON.parse(await readFile(lockPath, 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return null;
-    // A half-written or foreign lock still blocks; it is reported as unreadable.
-    return { owner: 'unknown', unreadable: true };
+    // A half-written or foreign lock still blocks; it is dated by the file, so it is reported as stale in time.
+    const file = await stat(lockPath).catch(() => null);
+    return { owner: 'unknown', unreadable: true, ...(file && { startedAt: file.mtime.toISOString() }) };
   }
 }
 
@@ -42,6 +44,41 @@ export function isStale(holder, now = Date.now(), staleMs = STALE_MS) {
 // The measurement this process runs inside holds the lock: waiting for it would never end.
 export function heldByCaller(holder, env = process.env) {
   return Boolean(holder) && /^\d+$/.test(env[HELD_ENV] ?? '') && holder.pid === Number(env[HELD_ENV]);
+}
+
+// The owner's process is gone. A pid the system gave to another process reads as alive (then the 3 h rule
+// applies). Signal 0 only asks; in doubt, alive.
+export function holderGone(holder) {
+  if (!Number.isInteger(holder?.pid) || holder.pid <= 0) return false;
+  try {
+    process.kill(holder.pid, 0);
+    return false;
+  } catch (error) {
+    return error.code === 'ESRCH';
+  }
+}
+
+// Removes the lock of a gone owner: one reclaimer at a time (a guard file) and only while the lock is still
+// that owner's, so a lock someone just took stays.
+export async function reclaim(lockPath, holder) {
+  if (!holderGone(holder)) return false;
+  const guard = lockPath + '.reclaim-js';
+  try {
+    await writeFile(guard, String(process.pid), { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const file = await stat(guard).catch(() => null);           // a reclaimer that died with the guard
+    if (file && Date.now() - file.mtimeMs > 60_000) await rm(guard, { force: true });
+    return false;
+  }
+  try {
+    const current = await readHolder(lockPath);
+    if (current?.pid !== holder.pid || current.startedAt !== holder.startedAt) return false;
+    await rm(lockPath, { force: true });
+    return true;
+  } finally {
+    await rm(guard, { force: true });
+  }
 }
 
 // Releases only a lock this process owns, so a cleanup path can never delete
@@ -68,6 +105,10 @@ export async function acquire(lockPath, owner, {
     if (heldByCaller(holder)) {                 // release() leaves it: owner and pid are not ours
       log({ event: 'covered', holder });
       return holder;
+    }
+    if (await reclaim(lockPath, holder)) {
+      log({ event: 'reclaimed', holder });
+      continue;
     }
     if (holder && isStale(holder, now(), staleMs) && !reportedStale) {
       reportedStale = true;

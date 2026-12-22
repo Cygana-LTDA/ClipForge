@@ -1,7 +1,7 @@
 // Cross-process lock of the shared machine's heavy renders (GPU, headless browser). The golden harness
 // (tests/golden/run.ts) keeps its own copy of this protocol: same file, same JSON, same staleness rule, so the two
 // serialize against each other and against the API and the other agents.
-import { closeSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -23,6 +23,42 @@ function heldSince(held: { startedAt?: string; timestamp?: string }): number | n
 function heldByCaller(pid: number | undefined): boolean {
   const value = process.env[HELD_ENV] ?? '';
   return /^\d+$/.test(value) && pid === Number(value);
+}
+
+/**
+ * Removes the lock of an owner whose process is gone (shutdown, kill): one reclaimer at a time (a guard file)
+ * and only while the lock is still that owner's. A pid the system gave to another process reads as alive, and
+ * the 3 h rule applies. Signal 0 only asks; in doubt, alive.
+ */
+export function reclaimIfGone(path: string, pid: unknown): boolean {
+  if (!Number.isInteger(pid) || (pid as number) <= 0) return false;
+  try {
+    process.kill(pid as number, 0);
+    return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return false;
+  }
+  const guard = `${path}.reclaim-js`;
+  try {
+    closeSync(openSync(guard, 'wx'));
+  } catch {
+    // another reclaimer; one that died with the guard is cleared for the next try
+    try {
+      if (Date.now() - statSync(guard).mtimeMs > 60_000) unlinkSync(guard);
+    } catch {
+      // already gone
+    }
+    return false;
+  }
+  try {
+    if ((JSON.parse(readFileSync(path, 'utf8')) as { pid?: number }).pid !== pid) return false;
+    unlinkSync(path);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    unlinkSync(guard);
+  }
 }
 
 /**
@@ -48,6 +84,7 @@ export async function acquireHeavyLock(
     try {
       const held = JSON.parse(readFileSync(path, 'utf8')) as { owner?: string; pid?: number; startedAt?: string; timestamp?: string };
       if (heldByCaller(held.pid)) return () => {};
+      if (reclaimIfGone(path, held.pid)) continue;
       const since = heldSince(held);
       if (since !== null && Date.now() - since > STALE_MS) {
         log(`lock velho de ${held.owner} (${new Date(since).toISOString()}); removendo`);
@@ -56,7 +93,12 @@ export async function acquireHeavyLock(
       }
       if (!announced) log(`aguardando o lock da GPU (${held.owner})…`);
     } catch {
-      // The holder is writing or removing it right now: poll again.
+      // The holder is writing or removing it right now; one left half written for 3 h is abandoned.
+      try {
+        if (Date.now() - statSync(path).mtimeMs > STALE_MS) unlinkSync(path);
+      } catch {
+        // already gone
+      }
     }
     announced = true;
     await sleep(2000);
