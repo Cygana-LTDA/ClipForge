@@ -3,12 +3,14 @@ skills/clipforge-narration-producer/references/voice-base.md."""
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 
-from . import coverage, prepare, script_gen
+from . import coverage, evaluate, prepare, script_gen
 from ._paths import VOICES
 
 
@@ -39,6 +41,35 @@ def _review(args) -> int:
     return 0
 
 
+def _evaluate(args) -> int:
+    script = args.script or args.base / "roteiro" / "roteiro.json"
+    sentences = evaluate.reserved_sentences(script)
+    item = evaluate.candidate(args.label, args.reference, args.text, args.base, [s["text"] for s in sentences],
+                              cfg=args.cfg, steps=args.steps, experimental=args.experimental)
+    if not args.apply:
+        print(f"Plano (nada foi gravado nem gerado): {len(sentences)} frases x {len(evaluate.TAKE_SEEDS)} sementes "
+              f"pela API {args.api}, produção {args.project}, candidata «{args.label}».\n\n"
+              f"A API precisa estar iniciada com:\n{evaluate.environment_for(item)}\n\nRepita com --apply.")
+        return 0
+    label = re.sub(r"[^A-Za-z0-9_-]+", "-", args.label).strip("-") or "candidata"
+    folder = args.resume or args.base / "avaliacao" / f"{dt.datetime.now():%Y%m%d-%H%M%S}-{label}"
+    if args.resume is None and folder.exists():
+        raise FileExistsError(f"A pasta já existe: {folder}")
+    equivalences = script_gen.load(args.equivalences) if args.equivalences else None
+    print(f"Execução em {folder} (retome com --resume)", file=sys.stderr)
+    report = evaluate.evaluate(evaluate.Api(args.api), args.project, item, sentences, folder,
+                               equivalences=equivalences, agent_run_id=args.agent_run_id,
+                               log=lambda line: print(line, file=sys.stderr, flush=True))
+    print(evaluate.compare([report]))
+    print(folder / "relatorio.json")
+    return 0
+
+
+def _compare(args) -> int:
+    print(evaluate.compare([evaluate.load_report(path) for path in args.reports]))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="voicebase", description="Base de referência da voz clonada.")
     commands = root.add_subparsers(dest="command", required=True)
@@ -62,6 +93,25 @@ def parser() -> argparse.ArgumentParser:
     reviewed.add_argument("--user-words", required=True, help="o que o usuário disse, literalmente")
     reviewed.add_argument("files", nargs="+", help="WAVs originais, relativos à base")
     reviewed.set_defaults(run=_review)
+    measure = commands.add_parser("evaluate", help="gera o conjunto de teste pela API e mede a candidata")
+    measure.add_argument("--reference", type=Path, required=True, help="WAV 24 kHz da candidata")
+    measure.add_argument("--text", type=Path, help="transcrição exata (padrão: o .txt ao lado)")
+    measure.add_argument("--label", required=True)
+    measure.add_argument("--project", required=True, help="produção com o roteiro de teste aprovado")
+    measure.add_argument("--api", default=evaluate.DEFAULT_API)
+    measure.add_argument("--base", type=Path, default=VOICES)
+    measure.add_argument("--script", type=Path, help="roteiro.json (padrão: <base>/roteiro/roteiro.json)")
+    measure.add_argument("--cfg", default="2.0", help="Narration:Gpu:VoxCpm:CfgValue da API, como escrito lá")
+    measure.add_argument("--steps", type=int, default=10)
+    measure.add_argument("--equivalences", type=Path, help='JSON {"grafia ouvida": "grafia esperada"}')
+    measure.add_argument("--experimental", action="store_true", help="aceita texto não revisado (teste de erro)")
+    measure.add_argument("--resume", type=Path, help="pasta de uma execução interrompida")
+    measure.add_argument("--agent-run-id")
+    measure.add_argument("--apply", action="store_true", help="grava perfis e jobs na API (usa a GPU)")
+    measure.set_defaults(run=_evaluate)
+    table = commands.add_parser("compare", help="tabela de relatórios comparáveis")
+    table.add_argument("reports", nargs="+", type=Path)
+    table.set_defaults(run=_compare)
     return root
 
 

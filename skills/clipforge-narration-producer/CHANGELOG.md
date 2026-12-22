@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.5.0 (2026-12-21, medição da referência).** `references/voice-base.md`: `voicebase evaluate` (gera pela API, mede WER, ritmo, inspiração e começos copiados) e `compare`. `actor.skillVersion=1.5.0`.
+
 - **1.4.0 (2026-12-21, preparo da base de voz).** `references/voice-base.md`: `voicebase prepare` (conferência dos originais e cópias em 24 kHz) e `review`, só com as palavras do usuário. `actor.skillVersion=1.4.0`.
 
 - **1.3.0 (2026-12-21, base de referência da voz).** `references/voice-base.md`: roteiro de gravação gerado e conferido (`voicebase coverage` e `roteiro`). `actor.skillVersion=1.3.0`.

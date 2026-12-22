@@ -7,6 +7,7 @@ Conteúdo:
 - [Run order](#run-order)
 - [Re-running only the clones with a better reference](#re-running-only-the-clones-with-a-better-reference)
 - [Listening panel](#listening-panel)
+- [Measuring a new clone reference in the product](#measuring-a-new-clone-reference-in-the-product)
 - [Tests](#tests)
 
 How to rerun the F0 voice measurements of `docs/index.html#animacao-voz`,
@@ -209,6 +210,17 @@ means, delta against the best Kokoro voice of the language and the full
 criterion (`humanOk` = delta ≥ 0.5, plus WER ≤ 3 % and warm RTF ≤ 1).
 Non-native listeners are excluded unless `--include-non-native` is given.
 Scorecards from another panel ID are rejected.
+
+## Measuring a new clone reference in the product
+
+This benchmark compares models outside the product. To compare references of the adopted clone, use
+`python -m worker.narration.voicebase evaluate` (Skill `clipforge-narration-producer`,
+`references/voice-base.md`): it generates through the narration API and the machine queue, so the
+normalization and post-processing are the production ones. Its default test set is the reserved
+sentences of the recording script. The 30 pt-BR sentences of `scripts/voice/corpus_sentences.json`
+can be a second set: write them as `{"sentences": [{"id", "style", "text", "test": true}]}`, approve a
+production script with exactly those paragraphs and pass the file as `--script`. Reports with
+different sentence sets are not compared in one table.
 
 ## Tests
 

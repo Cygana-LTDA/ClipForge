@@ -29,3 +29,25 @@ copie, mova, apague, faça commit ou push de nada de `voices/`.
 4. O texto fica «para-revisar» até o usuário conferir, palavra por palavra, contra o áudio. Só então
    `review --user-words "<o que ele disse, literalmente>" referencias/neutro-v1.wav ...`. Nunca rode
    `review` sem essa fala do usuário. Mudar o `.txt` ou regravar o áudio volta para «para-revisar».
+
+## Medição de uma candidata
+
+A candidata é uma cópia de `preparado/<variante>/referencias/` (ou `voices/pt-BR/clone-reference.24k.wav`,
+a voz de hoje: meça-a como `atual`, é a linha de base). Gera pela API e pela fila, nunca direto no motor.
+
+1. **Roteiro de teste, uma vez:** numa produção própria para a avaliação (pt-BR), importe
+   `roteiro/avaliacao-documento.json` como `document` de um `clipforge.script-import` v2. A aprovação é do
+   usuário.
+2. `evaluate --reference <wav> --label <nome> --project <id>` sem `--apply` mostra o plano e as
+   variáveis `Narration__Gpu__...` com que a API precisa ser iniciada para essa candidata.
+3. Com a API iniciada assim, repita com `--apply` (usa a GPU: 20 frases por 3 sementes). O comando
+   recusa começar se o hash da voz no catálogo não for o da candidata. Interrompeu: `--resume <pasta>`
+   reusa as chaves. Job que falhou: execução nova.
+4. Sai em `voices/pt-BR/avaliacao/<data>-<nome>/` (`relatorio.json`, `relatorio.md`, `audio/`).
+   `compare <relatorio.json>...` junta candidatas na mesma tabela.
+
+Variar um fator por vez para as hipóteses em aberto: fim com silêncio × corte seco
+(`--tail-mode`); inspiração no fim × sem (`--keep-final-breath`); texto exato × com uma palavra
+errada (cópia do par, `.txt` alterado, `--experimental`); referência de 15 s × 25 s; `--cfg 1.7` × `2.0`
+(a API também precisa de `Narration__Gpu__VoxCpm__CfgValue`). A similaridade de locutor fica
+«modelo não autorizado»: nenhum verificador é baixado sem o usuário pedir.

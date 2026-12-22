@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.1.2 (2026-12-21).** `references/voice-workflow.md`: onde medir uma referência nova do clone (`voicebase evaluate`, pela API) e como reusar o corpus pt-BR.
+
 - **0.1.1 (2026-12-18, reestruturação das Skills).** Só Markdown: `description` mais curta (527 → ~270 caracteres) e sem citar arquivos; o `SKILL.md` deixa de mandar reler o `AGENTS.md` (já carregado) e lista as seções do `docs/index.html` pela âncora completa.
   - Sumário («Conteúdo:») no topo das references com mais de 100 linhas.
 
