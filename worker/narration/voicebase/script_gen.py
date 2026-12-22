@@ -49,6 +49,28 @@ def recordings(script: dict) -> list[tuple[str, str]]:
     return [(path, reading_text(text).strip()) for path, text in files]
 
 
+def session_sequence(script: dict) -> list[tuple[str, str | None]]:
+    """(caminho, texto) na ordem em que o roteiro manda ler; texto None no ruído de sala e nas respirações."""
+    text = dict(recordings(script))
+    items: list[tuple[str, str | None]] = []
+    for number, styles in enumerate(SESSIONS, 1):
+        paths = [f"referencias/{style}-v1.wav" for style in styles]
+        for style in styles:
+            for item in (entry for entry in script["sentences"] if entry["style"] == style):
+                number_in_style = item["id"].rsplit("-", 1)[1]
+                if item.get("test"):
+                    paths.append(f"teste/{item['id']}.wav")
+                else:
+                    paths.append(f"amostras/{style}/{number_in_style}.wav")
+                    if item.get("strong"):
+                        paths.append(f"amostras/{style}/{number_in_style}-forte.wav")
+        if number == 2:
+            paths += [f"teste/{item['id']}-2.wav" for item in script["sentences"] if item.get("realPair")]
+        items.append((f"ruido-de-sala/sessao-{number}.wav", None))
+        items += [(path, text[path]) for path in [f"ancoras/sessao-{number}.wav", *paths]]
+    return items + [(f"respiracoes/{number:02d}.wav", None) for number in range(1, script.get("breaths", 0) + 1)]
+
+
 def evaluation_document(script: dict) -> dict:
     """O `document` de um clipforge.script-import v2 com as frases reservadas, um parágrafo cada.
 

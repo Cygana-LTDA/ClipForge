@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import blind, coverage, evaluate, prepare, script_gen
+from . import blind, coverage, evaluate, importer, prepare, script_gen
 from ._paths import VOICES
 
 
@@ -83,6 +83,14 @@ def _blind_join(args) -> int:
     return 0
 
 
+def _import(args) -> int:
+    report = importer.import_recordings(args.source, args.output, args.script or VOICES / "roteiro" / "roteiro.json",
+                                        files=args.files, current_reference=args.current_reference)
+    print(importer.markdown(report))
+    print(args.output / "relatorio-importacao.md")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="voicebase", description="Base de referência da voz clonada.")
     commands = root.add_subparsers(dest="command", required=True)
@@ -93,6 +101,14 @@ def parser() -> argparse.ArgumentParser:
     generate.add_argument("--source", type=Path, required=True)
     generate.add_argument("--output", type=Path, required=True)
     generate.set_defaults(run=_script)
+    bring = commands.add_parser("import", help="casa gravações comuns (m4a/wav) com o roteiro e ajusta o volume")
+    bring.add_argument("source", type=Path, help="pasta das gravações (só leitura)")
+    bring.add_argument("--output", type=Path, required=True, help="pasta com o desenho de voices/pt-BR")
+    bring.add_argument("--script", type=Path, help="roteiro.json (padrão: voices/pt-BR/roteiro/roteiro.json)")
+    bring.add_argument("--files", nargs="+", help="lista fixa de nomes (padrão: tudo o que há agora)")
+    bring.add_argument("--current-reference", type=Path, default=VOICES / "clone-reference.24k.wav",
+                       help="referência atual, para comparar o efeito do filtro de ruído")
+    bring.set_defaults(run=_import)
     copies = commands.add_parser("prepare", help="confere os originais e gera cópias em 24 kHz")
     copies.add_argument("--base", type=Path, default=VOICES)
     copies.add_argument("--tail-mode", choices=sorted(prepare.TAIL_DEFAULT_MS), default="silencio")

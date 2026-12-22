@@ -17,6 +17,26 @@ copie, mova, apague, faça commit ou push de nada de `voices/`.
 3. Quem grava é o usuário. Estrutura de pastas em `voices/README.md`. Não grave, gere nem substitua
    áudio em nome dele.
 
+## Gravações feitas com um gravador comum
+
+Quando o usuário grava tudo com o Gravador do Windows (`Gravando (n).m4a`), sem nomes do roteiro:
+
+```powershell
+& .venv\Scripts\python.exe -m worker.narration.voicebase import "<pasta das gravações>" `
+  --output artifacts\<tarefa>\voz-sessao1 --script <roteiro.json> --files "Gravando.m4a" "Gravando (2).m4a"
+```
+
+- A pasta de origem é só leitura. Passe `--files` com a lista fechada quando ele ainda estiver gravando;
+  o que chegar depois entra na rodada seguinte, com a mesma `--output` (o Whisper só roda nos novos).
+- Quem casa arquivo e frase é o Whisper (`small`, `pt`, uma carga, pela fila), com a ordem como desempate.
+- A saída tem o desenho de `voices/pt-BR` (`prepare --base <saída>` roda nela), com
+  `relatorio-importacao.md`: serve, serve com ressalva ou regravar, por arquivo. Cópia alterada por fora
+  não é sobrescrita.
+- Só peça regravação pelo que o relatório marca como «regravar» (som cortado na borda ou primeira
+  palavra perdida) ou pelas frases que faltam. Antes, olhe a borda na forma de onda. Diferença de
+  transcrição, volume, formato com perdas e filtro de ruído não pedem regravação.
+- A importação não revisa texto nem aprova voz: o `.txt` continua «para-revisar».
+
 ## Preparo
 
 1. `prepare` (base padrão `voices/pt-BR`) confere cada original e gera cópias novas em

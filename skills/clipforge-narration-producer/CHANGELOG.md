@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.0 (2026-12-21, importação de gravações comuns).** `references/voice-base.md`: `voicebase import` casa arquivos numerados com o roteiro pelo Whisper, aplica ganho linear e relata o que serve; só pede regravação pelo que o áudio prova. `actor.skillVersion=1.7.0`.
+
 - **1.6.0 (2026-12-21, audição às cegas).** `references/voice-base.md`: `voicebase blind make` e `join`, com a regra de escolha; recomendação, nunca aprovação. `actor.skillVersion=1.6.0`.
 
 - **1.5.0 (2026-12-21, medição da referência).** `references/voice-base.md`: `voicebase evaluate` (gera pela API, mede WER, ritmo, inspiração e começos copiados) e `compare`. `actor.skillVersion=1.5.0`.

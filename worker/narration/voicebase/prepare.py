@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -17,7 +16,7 @@ from typing import Callable
 
 import numpy as np
 
-from . import analysis, coverage, manifest, script_gen
+from . import analysis, coverage, importer, manifest, script_gen
 from ._paths import REPO, VOICES, audio_post
 
 SOURCE_RATE, SOURCE_BITS = 48_000, 24
@@ -42,14 +41,9 @@ def whisper_transcriber(path: Path) -> str:
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run([sys.executable, str(lock), "--", sys.executable, str(worker), "--audio", str(path),
                         "--output-dir", folder, "--model", "small", "--language", "pt"],
-                       check=True, capture_output=True, env=_offline_environment())
+                       check=True, capture_output=True, env=importer.queue_environment())
         document = json.loads((Path(folder) / "transcript.json").read_text(encoding="utf-8"))
     return " ".join(str(segment["text"]).strip() for segment in document["segments"]).strip()
-
-
-def _offline_environment() -> dict:
-    # O modelo vem do cache local; nada é baixado.
-    return {**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"}
 
 
 def originals(base: Path) -> list[tuple[str, str]]:
@@ -75,7 +69,8 @@ def room_noise_dbfs(base: Path) -> float | None:
     return round(min(levels), 1) if levels else None
 
 
-def inspect(recording: analysis.Recording, role: str, noise: float | None) -> tuple[dict, analysis.Speech | None]:
+def inspect(recording: analysis.Recording, role: str, noise: float | None,
+            peak_limit: float = PEAK_LIMIT_DBFS) -> tuple[dict, analysis.Speech | None]:
     issues: list[dict] = []
 
     def issue(level: str, code: str, message: str) -> None:
@@ -92,7 +87,7 @@ def inspect(recording: analysis.Recording, role: str, noise: float | None) -> tu
                 "issues": issues}
     if clipped:
         issue("erro", "clipping", f"{clipped} amostra(s) no topo: regrave com menos ganho")
-    elif peak > PEAK_LIMIT_DBFS:
+    elif peak > peak_limit:
         issue("aviso", "pico-alto", f"pico em {peak:.1f} dBFS (o roteiro pede até -6)")
     if role == "ruido":
         level = analysis.dbfs(float(np.sqrt(np.mean(samples.astype(np.float64) ** 2))))
@@ -203,7 +198,9 @@ def prepare(base: Path = VOICES, *, tail_mode: str = "silencio", tail_ms: int | 
         entry["role"] = role
         try:
             recording = analysis.read_recording(path)
-            measures, speech = inspect(recording, role, noise)
+            # O ganho da importação é linear e pode subir o pico acima do que se pede ao gravar.
+            limit = importer.PEAK_CEILING_DBFS + 0.1 if "import" in entry else PEAK_LIMIT_DBFS
+            measures, speech = inspect(recording, role, noise, limit)
         except ValueError as error:
             measures, speech = {"issues": [{"level": "erro", "code": "ilegivel", "message": str(error)}]}, None
         entry.update(measures)
