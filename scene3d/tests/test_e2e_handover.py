@@ -125,15 +125,39 @@ def _wait(pred, timeout, what):
     raise AssertionError(f"{what}: não aconteceu em {timeout:.0f} s")
 
 
-def _preview(doc: Path, out: Path, frame: int) -> subprocess.Popen:
-    """An N3 preview asked by the user from another process (python -m scene3d.render), without the
+# A command started by this process would run inside the turn of the long render, which this process holds
+# (scheduler._held_from_ancestor), and never queue. The user's preview comes from another terminal: here a
+# launcher starts the runner and exits, which cuts the chain of parents, and the runner leaves the exit code
+# in a file.
+RUNNER = ("import os, subprocess, sys; code = subprocess.call(sys.argv[2:]); "
+          "open(sys.argv[1] + '.tmp', 'w').write(str(code)); os.replace(sys.argv[1] + '.tmp', sys.argv[1])")
+LAUNCHER = "import subprocess, sys; print(subprocess.Popen(sys.argv[2:], stdout=open(sys.argv[1], 'w'), stderr=subprocess.STDOUT).pid)"
+
+
+class Preview:
+    """An N3 preview asked by the user from another terminal (python -m scene3d.render), without the
     cache, so it really renders and really queues."""
-    log = open(out / f"n3-{frame}.log", "w", encoding="utf-8")
-    return subprocess.Popen([sys.executable, "-m", "scene3d.render", "--document", str(doc), "--profile", "N3",
-                             "--frames", str(frame), "--out", str(out / f"n3-{frame}"), "--edit", str(EDIT),
-                             "--words", str(WORDS), "--no-cache"],
-                            cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT,
-                            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+    def __init__(self, doc: Path, out: Path, frame: int):
+        self.code = out / f"n3-{frame}.exit"
+        self.code.unlink(missing_ok=True)
+        command = [sys.executable, "-m", "scene3d.render", "--document", str(doc), "--profile", "N3", "--frames",
+                   str(frame), "--out", str(out / f"n3-{frame}"), "--edit", str(EDIT), "--words", str(WORDS), "--no-cache"]
+        done = subprocess.run([sys.executable, "-c", LAUNCHER, str(out / f"n3-{frame}.log"),
+                               sys.executable, "-c", RUNNER, str(self.code), *command],
+                              cwd=str(ROOT), stdout=subprocess.PIPE, text=True, check=True, timeout=60,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.pid = int(done.stdout)
+
+    def poll(self) -> int | None:
+        return int(self.code.read_text()) if self.code.is_file() else None
+
+    def wait(self, timeout: float) -> int:
+        _wait(lambda: self.poll() is not None, timeout, "a prévia terminar")
+        return self.poll()
+
+    def kill(self) -> None:
+        subprocess.run(["taskkill", "/PID", str(self.pid), "/T", "/F"], capture_output=True)
 
 
 def _long_render(doc: Path, out: Path, keep: Path) -> tuple[threading.Thread, dict]:
@@ -166,7 +190,7 @@ def _run_with_previews(doc: Path, out: Path, keep: Path, frames: list[int]) -> d
             assert "error" not in box, box.get("error")
             assert _boundaries(since) == k, f"o pedaço {k + 1} acabou antes de a prévia ser pedida"
             t_ask = time.monotonic()
-            procs.append(_preview(doc, out, frame))
+            procs.append(Preview(doc, out, frame))
             _wait(_waiting_preview, 120, f"prévia N3 do quadro {frame} entrar na fila")
             ask_s = time.monotonic() - t_ask
             # the preview must be queued while the same piece still renders, else the test proves nothing

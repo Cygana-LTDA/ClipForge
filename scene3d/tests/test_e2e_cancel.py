@@ -5,7 +5,8 @@ Blender 5.2.6 on the desktop's RX 9060 XT: CLIPFORGE_SCENE3D_E2E=1.
 draft of fixtures/e2e/deslize-tres-salas.json, one Blender session per take (SESSION_MIN_WORK_FACTOR 1,
 set in the child as in test_e2e_handover, so there are three pieces). It runs in its own process group,
 through the machine's REAL queue (the GPU is serialized with everything else on the desktop) and a private
-cache. Once the first take's chunk is in the cache and Blender is rendering the second take, the test sends
+cache. Under scripts/run_tests.py the suite already holds the whole machine and a render inside that turn
+asks for none, so the test uses its private queue there: the turn it checks is the render's own. Once the first take's chunk is in the cache and Blender is rendering the second take, the test sends
 CTRL_BREAK_EVENT to the group: what Ctrl+Break does in its console (a parent cannot send Ctrl+C to another
 group; render/__main__.py turns SIGBREAK into the same KeyboardInterrupt). Then:
 
@@ -33,7 +34,7 @@ import pytest
 
 from scene3d.render import images
 
-from .conftest import FIXTURES, ROOT, load_json, use_real_queue
+from .conftest import FIXTURES, INHERITED_QUEUE, ROOT, load_json, use_real_queue
 
 pytestmark = pytest.mark.skipif(os.environ.get("CLIPFORGE_SCENE3D_E2E") != "1" or os.name != "nt",
                                 reason="render real com o Blender: CLIPFORGE_SCENE3D_E2E=1, no desktop")
@@ -49,9 +50,11 @@ CHILD = ("import runpy, sys; from scene3d.validate import registry as R; R.SESSI
 
 @pytest.fixture()
 def real_queue(monkeypatch):
-    """The machine's real queue and measurement lock (conftest gives private ones); the cache stays private,
-    so the chunks the test counts are its own."""
-    use_real_queue(monkeypatch)
+    """The machine's real queue and measurement lock (conftest gives private ones), unless the command that
+    runs the suite holds the machine for it; the cache stays private, so the chunks the test counts are
+    its own."""
+    if INHERITED_QUEUE["CLIPFORGE_SCHEDULER_HELD"] is None:
+        use_real_queue(monkeypatch)
 
 
 def _out(tmp_path) -> Path:
