@@ -65,6 +65,36 @@ def test_head_neck_box_from_alpha():
     assert caption.head_neck_box(np.zeros((64, 36), np.float32)) is None
 
 
+def test_head_box_is_bounded_by_the_body_not_by_the_frame():
+    """A beard that hides the neck and an arm raised beside the head used to stretch the box to a
+    third of the frame: a false «caption over the head» (fase J)."""
+    a = _person(h=640, top=100)[:, :]
+    a[600:] = 0                                              # the feet are in the frame: 500 px tall
+    a[100:172, 160:200] = 1                                  # hair to shoulders without a narrowing
+    a[110:300, 260:290] = 1                                  # the forearm, up beside the head
+    a[180:210, 200:290] = 1
+    found = caption.head_neck(a, 1.0)
+    assert found.estimated and found.box[3] <= 100 + 500 * caption.SHOULDER_SHARE + 1
+    assert found.box[0] >= 155 and found.box[2] <= 205
+    assert not caption.head_neck(_person(), 1.0).estimated
+    # the measured body bounds the box also when the silhouette is cut by the frame
+    cut = np.ones((640, 360), np.float32) * 0
+    cut[100:, 150:210] = 1
+    assert caption.head_neck(cut, 1.0, body=600).box[3] == pytest.approx(100 + 600 * caption.SHOULDER_SHARE, abs=1)
+    hits = caption.caption_face({0: a}, (120, 150, 960, 170), 1.0)["hits"]
+    assert hits[0]["estimated"]
+
+
+def test_second_opinion_never_replaces_the_alpha():
+    alpha = _person()
+    skin = np.zeros((640, 360, 3), np.uint8)
+    assert caption.face_opinion(skin, alpha, (0, 0, 1080, 1920)) is None           # no face: says nothing
+    skin[100:152, 160:200] = (205, 150, 125)
+    near = caption.face_opinion(skin, alpha, (0, 300, 1080, 450))
+    far = caption.face_opinion(skin, alpha, (0, 1500, 1080, 1600))
+    assert near["over"] and not far["over"]
+
+
 def test_caption_face_by_alpha_every_frame():
     band = (120, 260, 960, 340)
     alphas = {k: _person(top=100 if k < 3 else 5) for k in range(5)}     # output scale 1

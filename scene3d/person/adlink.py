@@ -43,6 +43,12 @@ def media_cache():
     return m
 
 
+def capface():
+    scripts_on_path()
+    import capface as m
+    return m
+
+
 def zones():
     scripts_on_path()
     import zones as m

@@ -6,11 +6,14 @@ itself. Nothing is ever deleted from the file; status() just says which approval
 
 The delivery (N7) runs only when some piece approval (scope "piece", N6) matches every room of the
 scene as it is now. That approval is what the user gave after seeing the full draft assembled in
-the ad; a take approved alone at a preview level is not enough for the delivery.
+the ad; a take approved alone at a preview level is not enough for the delivery. Synthetic word times
+(validate/edit.py) are refused before any approval is read: nobody heard them.
 """
 from __future__ import annotations
 
 from pathlib import Path
+
+from scene3d.validate.edit import synthetic_words
 
 from .contract import ApprovalError, default_path, load_approval
 
@@ -38,6 +41,10 @@ def status(approval: dict, current: dict) -> dict:
 def delivery_refusal(document: Path, data: dict, approval_path: Path | None = None) -> tuple[str, str] | None:
     """(code, message) when the delivery must not run; None when an N6 piece approval matches."""
     from .hashes import from_render_input
+    words = (data.get("words") or {}).get("path")
+    if words and synthetic_words(Path(words)):
+        return ("words.synthetic", f"a entrega (N7) não aceita palavras sintéticas ({words}): os eventos de luz "
+                                   "precisam cair na fala ouvida. Use o words.json do build do anúncio")
     path = Path(approval_path) if approval_path else default_path(document)
     if not path.is_file():
         return ("approval.missing", f"a entrega (N7) só roda depois que o usuário aprova a peça inteira no N6; "

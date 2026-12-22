@@ -2,6 +2,7 @@
 the card test's document copy."""
 import json
 import shutil
+import subprocess
 
 import numpy as np
 import pytest
@@ -26,6 +27,47 @@ def test_guides_tint_the_unsafe_union_once():
     assert tuple(out[50, 150]) == tuple(out[60, 150])          # same tint over the overlap
     assert tuple(out[400, 100]) != (100, 100, 100)             # inside the caption band
     assert tuple(out[320, 100]) == (100, 100, 100)             # untouched
+
+
+def test_an_estimated_head_box_is_dashed():
+    img = np.full((640, 360, 3), 100, np.uint8)
+    kw = {"unsafe": [], "band": None, "head": (400, 500, 600, 800)}
+    solid, dashed = draw.guides(img, **kw), draw.guides(img, **kw, estimated=True)
+    count = [int((g == draw.HEAD).all(axis=2).sum()) for g in (solid, dashed)]
+    assert 0 < count[1] < count[0]
+
+
+@needs_ffmpeg
+def test_clean_video_has_the_person_over_every_frame(tmp_path):
+    """The clean MP4 of --video: same frames as the level, the person on top, no guides; the file name
+    says it is an approximation."""
+    from types import SimpleNamespace
+
+    from scene3d.boards.run import person_video
+    from scene3d.person.footage import Footage
+
+    def encode(path, frames, pix):
+        h, w = frames[0].shape[:2]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pix, "-s", f"{w}x{h}", "-r", "30",
+                        "-i", "-", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "gray" if pix == "gray" else "yuv444p",
+                        str(path)], input=b"".join(f.tobytes() for f in frames), check=True)
+        return path
+    n = 10
+    room = encode(tmp_path / "sala.mp4", [np.full((192, 108, 3), 60, np.uint8)] * n, "rgb24")
+    fgr = encode(tmp_path / "fgr.mp4", [np.full((192, 108, 3), 220, np.uint8)] * n, "rgb24")
+    alpha = np.zeros((192, 108), np.uint8)
+    alpha[60:160, 40:70] = 255
+    pha = encode(tmp_path / "pha.mp4", [alpha] * n, "gray")
+    f = Footage(take="R1", layer=0, fgr=fgr, pha=pha, base=0, pad=0, lead=0, frames=n, size=(1080, 1920),
+                shown=(1080, 1920), x=0, y=0, alpha=None, origin="folder")
+    scene = SimpleNamespace(fps=30, rooms=[SimpleNamespace(id="a", start_frame=0, end_frame=6),
+                                           SimpleNamespace(id="b", start_frame=6, end_frame=n)])
+    manifest = {"mp4": str(room), "frames": n, "profile": {"width": 108, "height": 192, "range": [0, n]}}
+    out = person_video(scene, manifest, {"a": SimpleNamespace(footage=f)}, tmp_path / "pessoa-N6.mp4", chunk=4)
+    assert out.name == "pessoa-N6-composicao-aproximada.mp4" and not list(tmp_path.glob(".*"))
+    got = media.decode_range(out, 0, n, (108, 192))
+    assert all(g[100, 55].mean() > 190 for g in got[:6]) and all(g[100, 55].mean() < 80 for g in got[6:])
+    assert got[0][20, 20].mean() < 80
 
 
 @needs_ffmpeg

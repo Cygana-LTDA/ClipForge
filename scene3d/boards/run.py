@@ -12,7 +12,7 @@ from scene3d.checks import caption as cap_check
 from scene3d.checks import image as img_check
 from scene3d.checks import matte as matte_check
 from scene3d.checks import motion as motion_check
-from scene3d.person import adlink, composite, media
+from scene3d.person import adlink, composite, fit, media
 from scene3d.person.footage import cast_footage
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
 from scene3d.render import pipeline
@@ -127,9 +127,10 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
             f = cf.footage
             alphas = composite.output_alpha(f, list(range(room.frames)), (360, 640))
             entry["person"] = {"fgr": str(f.fgr), "pha": str(f.pha), "origin": f.origin}
-            entry["captionFace"] = cap_check.caption_face(alphas, band, 360 / 1080) if band else None
-            entry["heads"] = {k: cap_check.head_neck_box(a, 360 / 1080) for k, a in alphas.items()}
-            entry["matteEdge"] = matte_check.edge_report(f)
+            body = fit.body_height(scene.data["camera"], cf)
+            entry["captionFace"] = cap_check.caption_face(alphas, band, 360 / 1080, body) if band else None
+            entry["heads"] = {k: cap_check.head_neck(a, 360 / 1080, body) for k, a in alphas.items()}
+            entry["matteEdge"] = matte_check.edge_report(f, full_body=fit.feet_expected(scene.data["camera"], cf))
         elif cf is not None:
             entry["personMissing"] = cf.reason
         take_checks[room.id] = entry
@@ -158,9 +159,13 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         head = tc.get("heads", {}).get(k)
         hit = next((h for h in (tc.get("captionFace") or {}).get("hits", []) if h["frame"] == k), None)
         if hit:
-            flags.append(f"legenda × cabeça/pescoço: {hit['px']} px")
+            small = composite.output_alpha(people[room.id].footage, [k], (360, 640))[k]
+            hit["detector"] = cap_check.face_opinion(draw.resize(composed[fr], 360, 640), small, tc["band"])
+            seen = hit["detector"]
+            flags.append(f"legenda × cabeça: {'~' if hit['estimated'] else ''}{hit['px']} px"
+                         + (", rosto confirma" if seen and seen["over"] else ", rosto livre" if seen else ""))
         tile = draw.guides(draw.resize(composed[fr], draw.TILE_W, draw.TILE_H), unsafe=unsafe, band=tc["band"],
-                           head=head)
+                           head=head.box if head else None, estimated=bool(head and head.estimated))
         name = f"{item['board']} #{item['number']}" if item.get("number") else item["board"]
         lines = [f"{name} · quadro {fr} · {item['time']:.2f} s".replace(".", ",", 1),
                  _fit(item["reason"], 50)]
@@ -190,7 +195,10 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         report["takes"][rid] = {
             "take": tc["take"], "person": tc["person"], "personMissing": tc.get("personMissing"),
             "captionBand": tc["band"], "captionContrast": cont,
-            "captionFace": {"frames": cf_["frames"], "runs": cf_["runs"]} if cf_ else None,
+            "captionFace": {"frames": cf_["frames"], "runs": cf_["runs"],
+                            "estimated": sum(h["estimated"] for h in cf_["hits"]),
+                            "detector": [{"frame": h["frame"], **(h["detector"] or {"over": None})}
+                                         for h in cf_["hits"] if "detector" in h]} if cf_ else None,
             "matteEdge": tc.get("matteEdge")}
     # video levels: flashes and static stretches over the whole MP4, and the MP4 with the guides
     if spec["select"] == "range":
@@ -201,12 +209,54 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
                             "static": motion_check.static_runs(grids, scene.fps, manifest["profile"]["range"][0])}
         if video:
             report["video"] = str(guides_video(scene, manifest, people, unsafe, out / "boards" / f"guias-{pid}.mp4"))
+            if any(cf.footage is not None for cf in people.values()):
+                report["cleanVideo"] = str(person_video(scene, manifest, people, out / "boards" / f"pessoa-{pid}.mp4"))
     if before:
         report["beforeAfter"] = before_after(Path(before), report, out / "boards" / "antes-depois")
     report["seconds"] = round(time.monotonic() - t0, 1)
     (out / f"boards-{pid}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n",
                                             encoding="utf-8")
     return report
+
+
+def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 48) -> Path:
+    """The level's MP4 with the person over the room and nothing else (composite.py). The file name
+    carries the label: this is not the ad's plate (no grade, vignette or punch-in), and a clean video
+    travels without its board."""
+    W, H = manifest["profile"]["width"], manifest["profile"]["height"]
+    first, n = manifest["profile"]["range"][0], manifest["frames"]
+    dest = dest.with_name(f"{dest.stem}-composicao-aproximada.mp4")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{dest.stem}.part.mp4")
+    enc = subprocess.Popen([ffmpeg_path(), "-hide_banner", "-nostats", "-v", "error", "-y", "-f", "rawvideo",
+                            "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(scene.fps), "-i", "-", "-i", manifest["mp4"],
+                            "-map", "0:v", "-map", "1:a?", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:v",
+                            "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy",
+                            "-metadata", "title=composição aproximada (sem a cor do anúncio)", str(tmp)],
+                           stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for room in scene.rooms:
+            a, b = max(first, room.start_frame), min(first + n, room.end_frame)
+            cf = people.get(room.id)
+            for s in range(a, b, chunk):
+                e = min(b, s + chunk)
+                base = media.decode_range(Path(manifest["mp4"]), s - first, e - s, (W, H))
+                ks = [f - room.start_frame for f in range(s, e)]
+                layer = composite.person_frames(cf.footage, ks, W) if cf is not None and cf.footage is not None else None
+                for k, img in zip(ks, base):
+                    enc.stdin.write((composite.composite(img, cf.footage, k, layer) if layer else img).tobytes())
+        _, err = enc.communicate()
+    except BaseException:
+        enc.kill()
+        enc.communicate()
+        tmp.unlink(missing_ok=True)
+        raise
+    if enc.returncode != 0:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"vídeo com a pessoa: {err.decode('utf-8', 'replace')[-400:]}")
+    tmp.replace(dest)
+    return dest
 
 
 def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) -> Path:

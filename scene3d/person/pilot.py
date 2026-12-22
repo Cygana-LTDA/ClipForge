@@ -4,9 +4,14 @@ boards, the N6 draft and the ad assembled over it (docs/index.html#cenario-3d-pi
 
     python -m scene3d.person.pilot --out PASTA [--audio VOZ.wav --transcript transcript.json]
                                    [--levels N1,N3,N4] [--no-n6] [--no-ad] [--prepare-only]
+    python -m scene3d.person.pilot --out PASTA --recording VIDEO [--matte PASTA] [--start S --end E]
+                                   [--edit EDIT.json] [--document SCENE.json] [--take R1]
+                                   [--words WORDS.json|synthetic] [--levels ...] [--no-n6] [--prepare-only]
 
-- The picture of the person is always the synthetic one (scene3d/person/synthetic.py) until a real
-  recording made with the sheet exists.
+- Without --recording the picture of the person is the synthetic one (scene3d/person/synthetic.py).
+- With --recording she is the one filmed (scene3d/person/recording.py): the edit (the pilot's copy in
+  PASTA, or the user's with --edit, kept as a revision) points at that file and shows the room, and the
+  ladder runs with her cut-out. The ad is not built; the command to build it is printed.
 - Without --audio the voice is synthetic too and the words are evenly spaced (the E2E test).
 - With --audio and --transcript (the narration draft of the pilot and its Whisper transcript from
   the production pipeline, `transcript.json` of `composer.py narrate`), the take carries that
@@ -21,7 +26,8 @@ the Skill's document lives in <PASTA>/cena/scene.json, and a second scene.json n
 rendered, only invited editing the wrong one (F5 pending item).
 
 Everything is written under PASTA (the workspace edit.json, scene.json, words.json, the recording,
-the renders and the ad); the versioned pilot keeps its fictitious edit. The audio is only read.
+the renders and the ad), except the user's edit.json with --edit; the versioned pilot keeps its
+fictitious edit. The audio and the recording are only read.
 """
 from __future__ import annotations
 
@@ -118,8 +124,8 @@ def ladder(info: dict, out: Path, levels=("N1", "N3", "N4"), n6: bool = True, ad
     before = None
     for lv in list(levels) + (["N6"] if n6 else []):
         t0 = time.monotonic()
-        rep = make_boards(Path(info["scene"]), lv, out / "pranchas", words=Path(info["words"]), before=before,
-                          video=(lv == "N6"), log=log)
+        rep = make_boards(Path(info["scene"]), lv, out / "pranchas", words=Path(info["words"]) if info["words"] else None,
+                          edit=Path(info["edit"]), before=before, video=(lv == "N6"), log=log)
         times[lv] = round(time.monotonic() - t0, 1)
         reports[lv] = rep
         before = out / "pranchas" / f"boards-{lv}.json"
@@ -146,17 +152,56 @@ def ladder(info: dict, out: Path, levels=("N1", "N3", "N4"), n6: bool = True, ad
     return result
 
 
+def _with_recording(a) -> int:
+    from scene3d.validate.edit import EditError
+    from scene3d.validate.issues import StrictJsonError, ValidationFailed
+
+    from . import recording
+    if a.audio or a.transcript:
+        print("erro: a gravação já tem a voz dela: --audio e --transcript são do boneco sintético", file=sys.stderr)
+        return 2
+    levels = [x for x in a.levels.split(",") if x]
+    try:
+        info = recording.prepare(a.out, a.recording, pilot=PILOT, take=a.take, matte=a.matte, start=a.start, end=a.end,
+                                 edit=a.edit, document=a.document, words=a.words)
+    except (EditError, StrictJsonError, ValidationFailed, ValueError, OSError, RuntimeError) as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 2
+    if a.prepare_only:
+        print(json.dumps(info, ensure_ascii=False, indent=1))
+    else:
+        print(json.dumps(ladder(info, a.out, levels, n6=not a.no_n6, ad=False), ensure_ascii=False, indent=1))
+    recording.next_steps(info, a.take)
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m scene3d.person.pilot", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--audio", type=Path)
-    ap.add_argument("--transcript", type=Path)
-    ap.add_argument("--levels", default="N1,N3,N4")
-    ap.add_argument("--no-n6", action="store_true")
-    ap.add_argument("--no-ad", action="store_true")
-    ap.add_argument("--prepare-only", action="store_true")
+    ap.add_argument("--out", type=Path, required=True, metavar="PASTA", help="espaço de trabalho, fora do Git")
+    ap.add_argument("--audio", type=Path, metavar="VOZ.wav", help="voz do boneco sintético (com --transcript)")
+    ap.add_argument("--transcript", type=Path, metavar="TRANSCRIPT.json", help="transcrição do --audio")
+    ap.add_argument("--recording", type=Path, metavar="VIDEO", help="gravação real, no lugar do boneco sintético")
+    ap.add_argument("--matte", type=Path, metavar="PASTA",
+                    help="recorte já pronto dessa gravação (matte.py --out); sem ele, vale o cache do anúncio")
+    ap.add_argument("--start", type=float, metavar="S", help="início do trecho na gravação")
+    ap.add_argument("--end", type=float, metavar="S", help="fim do trecho na gravação")
+    ap.add_argument("--edit", type=Path, metavar="EDIT.json", help="usa e altera este edit (o anterior vai para revisoes/)")
+    ap.add_argument("--document", type=Path, metavar="SCENE.json", help="usa esta cena, sem alterá-la, no lugar da do piloto")
+    ap.add_argument("--take", default=TAKE, metavar="TAKE", help=f"take da pessoa (padrão {TAKE})")
+    ap.add_argument("--words", metavar="WORDS.json|synthetic",
+                    help="tempos das palavras: o arquivo do build do anúncio, ou synthetic (espaçadas pelo texto)")
+    ap.add_argument("--levels", default="N1,N3,N4", metavar="N1,N3", help="níveis das pranchas (padrão N1,N3,N4)")
+    ap.add_argument("--no-n6", action="store_true", help="para antes do rascunho N6")
+    ap.add_argument("--no-ad", action="store_true", help="não monta o anúncio por cima da sala")
+    ap.add_argument("--prepare-only", action="store_true", help="só grava o espaço de trabalho")
     a = ap.parse_args(argv)
+    if a.recording:
+        return _with_recording(a)
+    extra = [f"--{n}" for n in ("matte", "start", "end", "edit", "document", "words") if getattr(a, n) is not None]
+    if extra:
+        print(f"erro: {', '.join(extra)} só com --recording", file=sys.stderr)
+        return 2
     if bool(a.audio) != bool(a.transcript):
         print("erro: --audio e --transcript andam juntos (a transcrição é a autoridade de tempo da voz)", file=sys.stderr)
         return 2

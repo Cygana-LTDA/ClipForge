@@ -10,7 +10,8 @@ Pranchas: renderiza o nível pelo comando de render (fila, cache, hashes), comp�
 pessoa em camada por cima (aproximado, sem a cor do anúncio), desenha as guias (áreas seguras,
 faixa da legenda, cabeça e pescoço pelo alfa) e roda as checagens do primeiro portão. Grava
 PASTA/boards/<take>-<nível>.png, PASTA/boards/peca-<nível>.png e PASTA/boards-<nível>.json; com
---video (N2, N5, N6), o MP4 com as guias; com --before, o antes e depois nos mesmos quadros.
+--video (N2, N5, N6), o MP4 com as guias e o limpo, com a pessoa sobre a sala
+(boards/pessoa-<nível>-composicao-aproximada.mp4); com --before, o antes e depois nos mesmos quadros.
 Veja docs/index.html#cenario-3d-pranchas.
 
 card: o teste descartável de cartão parado da F2, lado a lado com a camada, na mesma sala e com o
@@ -30,6 +31,7 @@ import json
 import sys
 from pathlib import Path
 
+from scene3d.person import MATTE_HELP
 from scene3d.validate.issues import ValidationFailed
 
 
@@ -81,19 +83,19 @@ def main(argv=None) -> int:
         argv = argv[1:]
     ap = argparse.ArgumentParser(prog="python -m scene3d.boards" + (" card" if card else ""), description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--document", type=Path, required=True)
-    ap.add_argument("--profile", required=True)
-    ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--words", type=Path)
-    ap.add_argument("--matte", action="append", metavar="TAKE=PASTA")
-    ap.add_argument("--no-cache", action="store_true")
-    ap.add_argument("--no-queue", action="store_true")
+    ap.add_argument("--document", type=Path, required=True, metavar="SCENE.json", help="documento de cena")
+    ap.add_argument("--profile", required=True, metavar="N3", help="nível da escada, N1 a N6")
+    ap.add_argument("--out", type=Path, required=True, metavar="PASTA", help="pasta das pranchas, fora do Git")
+    ap.add_argument("--words", type=Path, metavar="WORDS.json", help="tempos das palavras (eventos presos à palavra)")
+    ap.add_argument("--matte", action="append", metavar="TAKE=PASTA", help=MATTE_HELP)
+    ap.add_argument("--no-cache", action="store_true", help="renderiza de novo, sem usar o cache")
+    ap.add_argument("--no-queue", action="store_true", help="sem esperar a fila da máquina")
     if card:
-        ap.add_argument("--frames", type=_ints)
+        ap.add_argument("--frames", type=_ints, metavar="0,40,95", help="quadros a comparar")
     else:
-        ap.add_argument("--edit", type=Path)
-        ap.add_argument("--before", type=Path)
-        ap.add_argument("--video", action="store_true")
+        ap.add_argument("--edit", type=Path, metavar="EDIT.json", help="edit.json no lugar do timing.edit da cena")
+        ap.add_argument("--before", type=Path, metavar="BOARDS.json", help="boards-<nível>.json da rodada anterior")
+        ap.add_argument("--video", action="store_true", help="grava também os vídeos com guias e limpo (N2, N5, N6)")
     a = ap.parse_args(argv)
     from scene3d.person.footage import env_overrides
     from scene3d.render.pipeline import RenderError
@@ -135,6 +137,8 @@ def main(argv=None) -> int:
         print(f"flashes (máx. por segundo): {rep['motion']['flash']['worst']}; trechos parados: {len(rep['motion']['static'])}")
     if rep.get("video"):
         print(f"vídeo com guias: {rep['video']}")
+    if rep.get("cleanVideo"):
+        print(f"vídeo limpo com a pessoa (composição aproximada, sem a cor do anúncio): {rep['cleanVideo']}")
     print(f"{rep['seconds']} s")
     return 0
 

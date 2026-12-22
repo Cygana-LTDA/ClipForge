@@ -75,9 +75,10 @@ def rect(img: np.ndarray, box, color, scale: float, fill: float = 0.0, width: in
         img[sl] = c.astype(np.uint8)
 
 
-def guides(img: np.ndarray, *, unsafe: list, band, head=None) -> np.ndarray:
+def guides(img: np.ndarray, *, unsafe: list, band, head=None, estimated: bool = False) -> np.ndarray:
     """The unsafe area of the destinations (one red tint over the union of their rectangles, with
-    its outline), the caption band (cyan) and the head/neck box (magenta) on a tile."""
+    its outline), the caption band (cyan) and the head/neck box (magenta) on a tile. An `estimated`
+    head box is dashed: its lower edge is a proportion of the body, not a neck that was found."""
     out = img.copy()
     H, W = out.shape[:2]
     s = W / 1080.0
@@ -94,7 +95,12 @@ def guides(img: np.ndarray, *, unsafe: list, band, head=None) -> np.ndarray:
     if band is not None:
         rect(out, band, CAPTION, s, fill=0.12, width=2)
     if head is not None:
+        before = out.copy() if estimated else None
         rect(out, head, HEAD, s, width=2)
+        if estimated:
+            yy, xx = np.mgrid[0:H, 0:W]
+            gaps = (yy + xx) % 16 >= 9
+            out[gaps] = before[gaps]
     return out
 
 

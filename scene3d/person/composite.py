@@ -13,7 +13,7 @@ from . import media
 from .footage import Footage
 
 
-def _levels(a: np.ndarray, alpha) -> np.ndarray:
+def levels(a: np.ndarray, alpha) -> np.ndarray:
     out = a.astype(np.float32)
     if alpha:
         lo, hi = alpha
@@ -35,7 +35,7 @@ def person_frames(f: Footage, ks: list[int], out_w: int) -> dict[int, tuple[np.n
     idx = {k: f.index(k) for k in ks}
     rgb = media.decode_indices(f.fgr, list(idx.values()), (w, h), "rgb24")
     pha = media.decode_indices(f.pha, list(idx.values()), (w, h), "gray")
-    return {k: (rgb[i], _levels(pha[i], f.alpha)) for k, i in idx.items()}
+    return {k: (rgb[i], levels(pha[i], f.alpha)) for k, i in idx.items()}
 
 
 def over(base: np.ndarray, rgb: np.ndarray, alpha: np.ndarray, x: int, y: int) -> np.ndarray:
@@ -59,7 +59,7 @@ def output_alpha(f: Footage, ks: list[int], out_size: tuple[int, int]) -> dict[i
     pha = media.decode_indices(f.pha, list(idx.values()), (w, h), "gray")
     out = {}
     for k, i in idx.items():
-        a = _levels(pha[i], f.alpha)
+        a = levels(pha[i], f.alpha)
         full = np.zeros((H, W), np.float32)
         x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
         if x0 < x1 and y0 < y1:

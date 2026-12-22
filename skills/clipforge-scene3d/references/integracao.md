@@ -93,6 +93,17 @@ Ele monta na pasta o `edit.json` com o take medido pela transcrição (até a
 diante o fluxo é o mesmo: `author new`, pranchas, `attach` e build. O texto da
 narração é provisório até o usuário aprovar; não o copie para a documentação.
 
+Com um vídeo da pessoa, o mesmo comando a põe na sala, com o recorte que já existir:
+
+```powershell
+& $py -m scene3d.person.pilot --out <pasta> --recording video.mp4 --matte <recorte> --start 1 --end 8 --words synthetic
+& $py -m scene3d.person fit --document <pasta>/scene.json --take R1
+```
+
+Use `--edit` e `--document` para o anúncio e a cena do usuário (o edit anterior fica em
+`revisoes/`). `--words synthetic` serve só para ver a sala antes da voz: a aprovação e a entrega
+recusam esses tempos (`docs/index.html#cenario-3d-gravacao`).
+
 O que só a gravação real responde: a borda do recorte (cabelo, mãos, halo), a
 luz e a cor da pessoa casando com a sala, se ela «senta» na sala, e a legenda
 sobre o rosto em movimento.

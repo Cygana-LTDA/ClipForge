@@ -40,7 +40,7 @@ Em cada nível, antes de mostrar:
    - texto impresso dos modelos (`prop.text_legible`): gire o lado do texto ou afaste o objeto;
    - contraste da legenda, exposição, histograma, quadro preto, regra de flash
      e trecho parado;
-   - borda do recorte medida no `pha.mp4` em resolução cheia;
+   - borda do recorte em resolução cheia, e os pés na marca (`person.feet_off_mark`: rode `person fit`);
    - hash de quadro por perfil (determinismo).
 2. Abra cada prancha e olhe o que a checagem não vê: a pessoa «senta» na sala
    (escala, pé no chão, luz do mesmo lado)? Tem cara de maquete (sala limpa

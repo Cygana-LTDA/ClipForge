@@ -170,6 +170,18 @@ def load_edit(path: Path) -> EditInfo:
     return parse_edit(data, path)
 
 
+def synthetic_words(path: Path) -> bool:
+    """True for a words.json whose times were spaced from the text (`"synthetic": true`, written by
+    `python -m scene3d.person words` and by the pilot): good to see a room before the voice exists, never the
+    time authority. The approval and the delivery refuse it; the ad's build never writes the mark."""
+    try:
+        data = loads_strict(read_text(path))
+    except (OSError, StrictJsonError) as e:
+        raise EditError(f"words.json ilegível ({path}): {e}") from None
+    mark = data.get("synthetic", False) if isinstance(data, dict) else False
+    return mark is not False and not isinstance(mark, list)          # a list is a take called "synthetic"
+
+
 def load_words(path: Path, edit: EditInfo) -> dict[str, list[float]]:
     """words.json of the ad's build ({take: [[text, start, end], ...]} in OUTPUT seconds) ->
     {take: [start of each word in seconds from the take start]}. The word count must match the

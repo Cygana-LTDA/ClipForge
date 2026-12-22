@@ -1,8 +1,9 @@
-"""python -m scene3d.lint SCENE.json [--words WORK/words.json] [--library FILE] [--json]
+"""python -m scene3d.lint SCENE.json [--words WORK/words.json] [--matte R1=PASTA] [--library FILE] [--json]
 
 N0 da escada de prévias: valida o documento e projeta a câmera em todos os quadros. Imprime a
-lista de checagens (o que o usuário recebe no N0) e os quadros escolhidos para as pranchas.
-Avisos não mudam o código de saída: 0 documento válido; 1 inválido; 2 catálogo inválido.
+lista de checagens (o que o usuário recebe no N0) e os quadros escolhidos para as pranchas. Quando o
+recorte da pessoa já existe na máquina, mede também se os pés dela caem na marca do chão.
+Avisos não mudam o código de saída: 0 documento válido; 1 inválido; 2 catálogo ou --matte inválido.
 """
 from __future__ import annotations
 
@@ -13,11 +14,14 @@ from dataclasses import asdict
 from pathlib import Path
 
 from scene3d.library.catalog import LibraryError, load_library
+from scene3d.person import MATTE_HELP
+from scene3d.person.footage import env_overrides
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import EditError, load_words
 from scene3d.validate.resolve import ResolveError
 
+from .cutout import lint_cutouts
 from .geometry import lint_scene
 
 
@@ -27,8 +31,14 @@ def main(argv=None) -> int:
     ap.add_argument("scene", type=Path)
     ap.add_argument("--words", type=Path, help="words.json do build do anúncio (eventos presos à palavra)")
     ap.add_argument("--library", type=Path, help="library.json (padrão: o do repositório)")
+    ap.add_argument("--matte", action="append", metavar="TAKE=PASTA", help=MATTE_HELP)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    try:
+        matte = env_overrides(a.matte)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
     try:
         lib = load_library(a.library) if a.library else None
     except LibraryError as e:
@@ -46,6 +56,7 @@ def main(argv=None) -> int:
     except EditError as e:
         print(f"words.json: {e}", file=sys.stderr)
     report = lint_scene(scene, words)
+    lint_cutouts(scene, report, matte)
     try:
         rooms = board_rooms(scene, words)
         board = select_board_frames(rooms, scene.fps, hook_take_of(scene), scene.scene_start_frame)

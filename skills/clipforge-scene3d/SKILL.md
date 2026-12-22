@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -208,7 +208,8 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   (`docs/index.html#cenario-3d-pessoa`).
 - **Checagens.** Acham cabeça e pescoço no alfa da pessoa, nunca pela cor da pele (madeira
   e luz âmbar passam por pele no 3D), e medem a borda do recorte no `pha.mp4` em resolução
-  cheia (`docs/index.html#cenario-3d-pranchas`).
+  cheia (`docs/index.html#cenario-3d-pranchas`). Antes de haver sala, meça o recorte avulso com
+  `python -m scene3d.checks.matte PASTA` (`--full-body` se os pés devem aparecer).
 - **Testes E2E** (Blender e a GPU do desktop), quando o construtor, os perfis ou o comando
   de render mudam:
 

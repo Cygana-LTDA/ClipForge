@@ -102,6 +102,20 @@ def test_record_appends_and_never_invents(tmp_path, context, monkeypatch):
     assert len(contract.load_approval(contract.default_path(doc))["approvals"]) == 2
 
 
+def test_synthetic_words_approve_and_deliver_nothing(tmp_path, context, monkeypatch):
+    monkeypatch.setattr(hashes, "validate_file", _with_library(context))
+    doc = _pilot_copy(tmp_path)
+    spaced = tmp_path / "words.json"
+    spaced.write_text(json.dumps({"synthetic": True, **json.loads(Path(WORDS).read_text(encoding="utf-8"))}), encoding="utf-8")
+    with pytest.raises(ValueError, match="sintéticas"):
+        cli.record(doc, "N6", "frase de teste", piece=True, words=spaced)
+    assert not contract.default_path(doc).exists()
+    data = {**_input(doc, "a" * 64), "words": {"path": str(spaced)}}
+    assert gate.delivery_refusal(doc, data)[0] == "words.synthetic"
+    data["words"]["path"] = str(WORDS)
+    assert gate.delivery_refusal(doc, data)[0] == "approval.missing"
+
+
 def _with_library(context):
     from scene3d.validate import document
 

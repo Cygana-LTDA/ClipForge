@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (2026-12-21)
+
+- `scene3d.person fit`: mede o recorte e põe a pessoa na marca do chão, com a altura do `cast[]`; o N0
+  avisa quando os pés ficam longe dela (`person.feet_off_mark`, `docs/index.html#cenario-3d-encaixe`).
+- `scene3d.person.pilot --recording`: a gravação real na sala, sobre o piloto ou sobre o edit do usuário
+  (`docs/index.html#cenario-3d-gravacao`).
+- `--words synthetic` e `scene3d.person words`: tempos espaçados pelo texto, recusados pela aprovação e
+  pela entrega (`docs/index.html#cenario-3d-palavras-sinteticas`).
+- Legenda × cabeça limitada pela altura da pessoa: barba e braço levantado não dão mais alarme falso;
+  caixa estimada sai tracejada. O recorte cortado embaixo avisa quando os pés deveriam aparecer.
+- `--video` das pranchas grava também o vídeo limpo com a pessoa (composição aproximada).
+
 ## 1.3.0 (2026-12-21)
 
 - Texto impresso dos modelos por lado (`text.facing` no catálogo): girar o objeto passa a contar para

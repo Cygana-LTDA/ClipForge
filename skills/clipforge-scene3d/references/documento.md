@@ -156,6 +156,10 @@ take; com mais de uma, escolha com `--index`. O validador do anúncio confere an
 A sombra da pessoa na sala segue a camada, então a sala daquele take é refeita e a aprovação
 dela cai.
 
+Não calcule `scale`, `x` e `y` à mão: `python -m scene3d.person fit --document cena/scene.json --take R1`
+mede o recorte e põe os pés na marca, com a altura do `cast[]`. Rode quando o N0 avisar
+`person.feet_off_mark` (`docs/index.html#cenario-3d-encaixe`).
+
 ## Limites
 
 - **Licença.** Só assets do catálogo com licença aceita: CC0 (Poly Haven e

@@ -125,6 +125,19 @@ def word_times(tokens: list[str], seconds: float) -> list[tuple[float, float]]:
     return [(round(a + i * step, 3), round(a + i * step + step * 0.82, 3)) for i in range(n)]
 
 
+def words_json(edit) -> dict:
+    """The words.json of an edit (scene3d/validate/edit.py EditInfo) before any voice: each take's words
+    evenly spaced over it, in OUTPUT seconds, with `synthetic: true`. The mark is what keeps these
+    invented times out of an approval and of the delivery (edit.synthetic_words)."""
+    out: dict = {"synthetic": True}
+    for k in edit.takes:
+        if k.has_words:
+            t0 = k.start_frame / edit.fps
+            out[k.id] = [[w, round(t0 + a, 4), round(t0 + b, 4)]
+                         for w, (a, b) in zip(k.words, word_times(k.words, k.frames / edit.fps))]
+    return out
+
+
 def speech_audio(path: Path, seconds: float, bursts: list[tuple[float, float]]) -> Path:
     """Mono 48 kHz WAV: voiced bursts (harmonics of a ~125 Hz glottal tone with a moving formant)
     at the word times, quiet room noise between them."""

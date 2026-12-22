@@ -27,6 +27,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from scene3d.person import MATTE_HELP
+from scene3d.validate.edit import synthetic_words
 from scene3d.validate.issues import StrictJsonError, ValidationFailed, loads_strict, read_text
 
 from . import contract, gate, hashes
@@ -79,6 +81,9 @@ def record(document: Path, level: str, phrase: str, *, take: str | None = None, 
     scope does not take; the file is validated before it is written."""
     if not phrase or not phrase.strip():
         raise ValueError("a aprovação precisa da frase literal do usuário")
+    if words is not None and synthetic_words(words):
+        raise ValueError(f"{words}: palavras sintéticas (synthetic: true) servem para ver a sala antes da voz; a "
+                         "aprovação só vale com os tempos da fala ouvida (o words.json do build do anúncio)")
     cur = hashes.current(document, words=words, edit=edit, matte=matte)
     path = Path(approval) if approval else contract.default_path(document)
     data = contract.load_approval(path) if path.is_file() else contract.empty(document)
@@ -107,7 +112,7 @@ def main(argv=None) -> int:
         p.add_argument("--document", type=Path, required=True)
         p.add_argument("--words", type=Path)
         p.add_argument("--edit", type=Path)
-        p.add_argument("--matte", action="append", metavar="TAKE=PASTA")
+        p.add_argument("--matte", action="append", metavar="TAKE=PASTA", help=MATTE_HELP)
         p.add_argument("--approval", type=Path)
         if name == "record":
             p.add_argument("--level", required=True)
