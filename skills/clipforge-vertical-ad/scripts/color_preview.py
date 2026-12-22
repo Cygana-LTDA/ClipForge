@@ -149,8 +149,9 @@ def write_preview(ed: adlib.Edit, takes: list[adlib.Take], review: Path, refs: d
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("edit")
-    parser.add_argument("--work", required=True)
+    parser.add_argument("edit", help="edit.json of the video")
+    parser.add_argument("--work", required=True,
+                        help="work folder of the build; the sheet and its JSON go to its review folder")
     parser.add_argument("--take", action="append", help="take id (repeat to compare a subset)")
     parser.add_argument("--hook", help="compare a hook instead of the main version")
     parser.add_argument("--ref", action="append", metavar="TAKE:x,y,w,h",

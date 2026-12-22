@@ -936,11 +936,12 @@ FORMATS = {"md": {"md"}, "html": {"html"}, "png": {"png"}, "both": {"md", "html"
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("edit")
+    ap.add_argument("edit", help="edit.json of the video")
     ap.add_argument("--work", required=True, help="build folder (words.json; the output goes here by default)")
     ap.add_argument("--roles", help='who is in each source: "IMG_0205=Cliente,IMG_0208=T.I." (wins over the notes)')
     ap.add_argument("--notes", help="paper-notes.json (default: <edit>.paper-notes.json or paper-notes.json next to the edit)")
-    ap.add_argument("--format", choices=sorted(FORMATS), default="all")
+    ap.add_argument("--format", choices=sorted(FORMATS), default="all",
+                    help="files to write; both = md and html (default all)")
     ap.add_argument("--frames", type=int, choices=[0, 1, 3], default=3, help="thumbnails per take: entry, middle, last")
     ap.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1), help="parallel FFmpeg decodes")
     ap.add_argument("--out-dir", help="where to write paper-edit.md/.html/.png and paper-edit/ (default: --work)")

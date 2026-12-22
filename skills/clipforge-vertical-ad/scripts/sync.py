@@ -363,15 +363,17 @@ def markdown(doc: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("ref")
-    ap.add_argument("takes", nargs="+")
+    ap.add_argument("ref", help="gravação de referência (o tempo de todas é medido nela)")
+    ap.add_argument("takes", nargs="+", help="tomadas a sincronizar")
     ap.add_argument("--ref", dest="more_refs", action="append", default=[],
                     help="outra referência (repetível): cada pedaço vai para a que casar melhor")
     ap.add_argument("--out", help="JSON clipforge.vertical-ad-sync")
     ap.add_argument("--md", help="tabela em Markdown para o LEIA-ME")
     ap.add_argument("--cuts", choices=("auto", "none"), default="auto", help="auto: scdet na imagem das tomadas")
-    ap.add_argument("--cut-threshold", type=float, default=8.0)
-    ap.add_argument("--min-corr", type=float, default=MIN_CORR)
+    ap.add_argument("--cut-threshold", type=float, default=8.0,
+                    help="limiar do scdet para achar cortes na imagem (padrão 8; menor acha mais)")
+    ap.add_argument("--min-corr", type=float, default=MIN_CORR,
+                    help="correlação mínima; abaixo dela o pedaço sai marcado «conferir» (padrão 0.6)")
     a = ap.parse_args(argv)
     for p in (a.out, a.md):
         if p and Path(p).exists():

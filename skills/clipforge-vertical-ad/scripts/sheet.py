@@ -196,9 +196,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--range", dest="rng", help="a:b seconds of the raw (a: = to the end)")
     ap.add_argument("--grid", type=int, help="grid every N px of the 1080-wide plate")
     ap.add_argument("--width", type=int, default=270, help="thumbnail width (default 270)")
-    ap.add_argument("--cols", type=int, default=6)
-    ap.add_argument("--rows", type=int, default=5)
-    ap.add_argument("--work", default=str(build.REPO / "artifacts" / "vertical-ad" / "_sheets"))
+    ap.add_argument("--cols", type=int, default=6, help="frames per row (default 6)")
+    ap.add_argument("--rows", type=int, default=5, help="rows per page (default 5)")
+    ap.add_argument("--work", default=str(build.REPO / "artifacts" / "vertical-ad" / "_sheets"),
+                    help="the sheets go to WORK/sheets (default artifacts/vertical-ad/_sheets)")
     ap.add_argument("--brand", help="brand kit whose font labels the frames (default: a kit font of the Skill)")
     ap.add_argument("--font", help="font file for the labels (overrides --brand)")
     ap.add_argument("--tonemap", default="auto", help="auto (HDR sources), on or off, as in edit.json")

@@ -23,11 +23,7 @@ SCRIPTS = SKILLS / "clipforge-vertical-ad" / "scripts"
 
 # Arguments still without help= in the scripts older than the rule. Lower the number (or drop the
 # line at 0) when a script gains its help; never raise it and never add a script.
-HELP_DEBT = {
-    "bounds.py": 2, "color_preview.py": 2, "cover_frames.py": 6, "face.py": 3, "layout_test.py": 3,
-    "matte.py": 9, "migrate_edit.py": 2, "music.py": 4, "paperedit.py": 2, "plate.py": 7,
-    "scheduler.py": 1, "sheet.py": 3, "speakers.py": 4, "sync.py": 4, "takes.py": 5,
-}
+HELP_DEBT = {"scheduler.py": 1}
 
 # Options of other programs that a reference names on their own.
 FOREIGN_OPTIONS = {"--factory-startup"}                  # Blender

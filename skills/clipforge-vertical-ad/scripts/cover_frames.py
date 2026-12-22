@@ -50,12 +50,14 @@ def sheet_times(start: float, end: float, count: int) -> list[float]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("source")
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--from", dest="start", type=float, default=0.0)
-    ap.add_argument("--to", dest="end", type=float, default=None)
-    ap.add_argument("--count", type=int, default=24)
-    ap.add_argument("--pick", type=float, default=None)
+    ap.add_argument("source", help="raw video, base.mp4 or photo")
+    ap.add_argument("--out", required=True, help="folder for the sheet, the chosen frame or the converted photo")
+    ap.add_argument("--from", dest="start", type=float, default=0.0, help="first second of the sheet (default 0)")
+    ap.add_argument("--to", dest="end", type=float, default=None,
+                    help="last second of the sheet (default: end of the video)")
+    ap.add_argument("--count", type=int, default=24, help="frames in the sheet (default 24)")
+    ap.add_argument("--pick", type=float, default=None,
+                    help="write the full-size frame at this second instead of the sheet")
     args = ap.parse_args(argv)
     src, out = Path(args.source), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

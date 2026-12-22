@@ -186,14 +186,16 @@ def face_label(f: dict) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("source")
-    ap.add_argument("ranges", nargs="+")
-    ap.add_argument("--work", required=True)
+    ap.add_argument("source", help="raw video")
+    ap.add_argument("ranges", nargs="+",
+                    help="START:END in seconds of the raw, with about 0.5 s of slack around the speech")
+    ap.add_argument("--work", required=True, help="work folder: report and gaze strips; speakers.json is read from it")
     ap.add_argument("--threshold", type=float, default=None,
                     help="flag words below this dB (default: from speakers.json of the same source, else -27)")
     ap.add_argument("--margin", type=float, default=0.3, help="silence kept before/after the speech")
-    ap.add_argument("--hotwords", default="")
-    ap.add_argument("--language", default="pt")
+    ap.add_argument("--hotwords", default="",
+                    help="names and terms that help Whisper, separated by spaces (e.g. brand names)")
+    ap.add_argument("--language", default="pt", help="language of the speech for Whisper (default pt)")
     ap.add_argument("--face", default=None, help="x,y of the face in the decoded (rotated) raw frame")
     ap.add_argument("--edit", default=None, help="edit.json whose frame.face locates the face (per range: the take it overlaps)")
     ap.add_argument("--take", default=None, help="with --edit: use this take's frame for every range")

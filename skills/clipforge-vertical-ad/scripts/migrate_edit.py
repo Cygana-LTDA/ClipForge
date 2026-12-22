@@ -77,8 +77,8 @@ def migrate(d: dict, src_dir: Path, dst_dir: Path, source_width: int | None) -> 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("input")
-    ap.add_argument("output")
+    ap.add_argument("input", help="edit.json v1 to read")
+    ap.add_argument("output", help="new v2 file to write; an existing file is refused")
     ap.add_argument("--source-width", type=int, help="decoded width of the raw (rotation applied); default: ffprobe")
     args = ap.parse_args(argv)
     src, dst = Path(args.input).resolve(), Path(args.output).resolve()

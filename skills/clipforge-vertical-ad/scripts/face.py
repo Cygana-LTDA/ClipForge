@@ -943,9 +943,9 @@ def _rect(img, x0, y0, x1, y1, color, t: int = 2):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("source")
-    ap.add_argument("--start", type=float, default=None)
-    ap.add_argument("--end", type=float, default=None)
+    ap.add_argument("source", help="raw video")
+    ap.add_argument("--start", type=float, default=None, help="first second analysed (default: start of the video)")
+    ap.add_argument("--end", type=float, default=None, help="last second analysed (default: end of the video)")
     ap.add_argument("--face", default=None, help="x,y in the decoded (rotated) raw frame")
     ap.add_argument("--edit", default=None, help="edit.json whose frame.face is converted to the raw frame")
     ap.add_argument("--take", default=None, help="with --edit: use this take's frame (v2 frames can differ per take)")

@@ -182,11 +182,11 @@ def layout_test(edit: str | Path, take: str, times: list[float] | None = None, c
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("edit")
-    ap.add_argument("--take", required=True)
+    ap.add_argument("edit", help="edit.json do vídeo")
+    ap.add_argument("--take", required=True, help="id do trecho, por exemplo R3")
     ap.add_argument("--at", help="segundos desde o início do trecho, separados por vírgula (padrão: começo, meio, fim)")
     ap.add_argument("--caption", help="texto da legenda de teste (padrão: as 3 primeiras palavras do trecho)")
-    ap.add_argument("--out")
+    ap.add_argument("--out", help="pasta das imagens (padrão: layout/<trecho> ao lado do edit.json)")
     a = ap.parse_args(argv)
     times = [float(x) for x in a.at.split(",")] if a.at else None
     try:

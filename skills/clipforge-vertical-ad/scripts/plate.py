@@ -90,18 +90,18 @@ def plate_filter(n: int, scale: float, x: int, y: int, feather: int, alpha_lo: i
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--matte", required=True)
-    ap.add_argument("--site", required=True)
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--scale", type=float, default=0.52)
-    ap.add_argument("--x", type=int, default=-30)
-    ap.add_argument("--y", type=int, default=922)
+    ap.add_argument("--matte", required=True, help="matte folder: fgr.mp4, pha.mp4 and matte.json")
+    ap.add_argument("--site", required=True, help="1080x1920 video of the site, as long as the matte")
+    ap.add_argument("--out", required=True, help="plate to write (.mov)")
+    ap.add_argument("--scale", type=float, default=0.52, help="size of the presenter, 1 = full frame (default 0.52)")
+    ap.add_argument("--x", type=int, default=-30, help="left edge of the presenter in output px (default -30)")
+    ap.add_argument("--y", type=int, default=922, help="top edge of the presenter in output px (default 922)")
     ap.add_argument("--feather", type=int, default=220, help="px of the camera frame (before the scale)")
     ap.add_argument("--alpha-lo", type=int, default=120, help="alpha <= lo becomes 0")
     ap.add_argument("--alpha-hi", type=int, default=235, help="alpha >= hi becomes 255")
     ap.add_argument("--wait", type=float, default=0, metavar="S",
                     help="wait up to S seconds for the site and the matte to be ready")
-    ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--overwrite", action="store_true", help="replace an existing plate")
     a = ap.parse_args(argv)
 
     m, site, out = Path(a.matte), Path(a.site), Path(a.out)

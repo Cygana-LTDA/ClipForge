@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.11.3 — ajuda completa nos scripts antigos (22/12/2026).** Todo argumento de 13 scripts ganhou `help=`; nenhum comportamento mudou.
+
 - **1.11.2 — a fila não trava sozinha (21/12/2026).**
   - O comando do `--measure` não entra atrás de quem espera a trava de medição (máquina, Whisper, testes). A trava de um processo que morreu, inclusive no desligamento, é ignorada e removida; uma ilegível vale 3 h; o `--measure` solta a trava por 90 s quando a fila não fica quieta em 15 min.
   - A fila do Whisper é a do checkout principal também numa worktree.

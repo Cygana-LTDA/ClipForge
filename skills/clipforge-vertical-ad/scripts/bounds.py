@@ -323,8 +323,9 @@ def say(line: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("edit")
-    ap.add_argument("--work", required=True)
+    ap.add_argument("edit", help="edit.json of the video")
+    ap.add_argument("--work", required=True,
+                    help="work folder of the build (words.json, timing.js and the default report)")
     ap.add_argument("--takes", help="only these takes, e.g. R1,R3")
     ap.add_argument("--cut", action="append", default=[], help="cut point after a word: TAKE:word[#n] (repeatable)")
     ap.add_argument("--pad", type=float, default=1.0, help="seconds of source read on each side of the take")

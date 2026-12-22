@@ -557,8 +557,8 @@ def write_json_atomic(path: Path, obj) -> None:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("source")
-    ap.add_argument("--work", required=True)
+    ap.add_argument("source", help="raw video or audio")
+    ap.add_argument("--work", required=True, help="work folder: speakers.json and the gaze strips")
     ap.add_argument("--threshold", type=float, default=None,
                     help="force this dB threshold (split=true) instead of the automatic decision")
     ap.add_argument("--floor", type=float, default=DEFAULT_FLOOR,
@@ -578,8 +578,9 @@ def main():
     ap.add_argument("--no-cache", action="store_true", help="transcribe every region again (shared words cache)")
     ap.add_argument("--whole-pass", action="store_true",
                     help="one Whisper pass over the whole window (faster; merges repeated lines)")
-    ap.add_argument("--hotwords", default="")
-    ap.add_argument("--language", default="pt")
+    ap.add_argument("--hotwords", default="",
+                    help="names and terms that help Whisper, separated by spaces (e.g. brand names)")
+    ap.add_argument("--language", default="pt", help="language of the speech for Whisper (default pt)")
     ap.add_argument("--by", choices=["level", "pitch"], default="level",
                     help="split the voices by word level (default, lavalier vs dictation) or by pitch (two voices at a similar level)")
     ap.add_argument("--presenter", choices=["loud", "low", "high"], default="loud",
