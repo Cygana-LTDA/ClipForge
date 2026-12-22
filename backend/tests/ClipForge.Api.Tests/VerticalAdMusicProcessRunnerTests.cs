@@ -90,17 +90,8 @@ public sealed class VerticalAdMusicProcessRunnerTests
 
     private static string? FindPython()
     {
-        var configured = Environment.GetEnvironmentVariable("CLIPFORGE_TEST_PYTHON");
-        if (File.Exists(configured)) return configured;
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (!File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) continue;
-            var python = OperatingSystem.IsWindows()
-                ? Path.Combine(directory.FullName, ".venv", "Scripts", "python.exe")
-                : Path.Combine(directory.FullName, ".venv", "bin", "python");
-            return File.Exists(python) ? python : null;
-        }
-        return null;
+        var python = SchedulerRepository.Python;       // a git worktree has no .venv of its own
+        return File.Exists(python) ? python : null;
     }
 
     private sealed class TemporaryFolder : IDisposable
