@@ -135,12 +135,13 @@ public sealed class EditorActivityTests : IAsyncLifetime
     public async Task ClipOriginComesFromWhoSavedTheRevisionAcrossTheClipsOfTheProject()
     {
         await SeedAsync();
-        Guid first = Guid.NewGuid(), second = Guid.NewGuid(), foreign = Guid.NewGuid(), other = Guid.NewGuid();
+        Guid first = Guid.NewGuid(), second = Guid.NewGuid(), third = Guid.NewGuid(), foreign = Guid.NewGuid(), other = Guid.NewGuid();
         await using (var db = _factory.CreateDbContext())
         {
             db.Projects.Add(new() { Id = other, Name = "Outro", OriginalFileName = "b.mp4", SourcePath = "b.mp4", DurationSeconds = 10 });
-            foreach (var (id, project, number) in new[] { (first, _project, 1), (second, _project, 2), (foreign, other, 1) })
-                db.Clips.Add(new() { Id = id, ProjectId = project, SequenceNumber = number, Title = "Corte", StartSeconds = 0, EndSeconds = 1 });
+            foreach (var (id, project, number) in new[] { (first, _project, 1), (second, _project, 2), (third, _project, 3), (foreign, other, 1) })
+                db.Clips.Add(new() { Id = id, ProjectId = project, SequenceNumber = number, Title = "Corte", StartSeconds = 0, EndSeconds = 1,
+                    ProductionKey = id == second ? "lote-de-agente" : null });
             await db.SaveChangesAsync();
         }
         var edits = new ClipForge.Api.Services.EditRevisionService(_factory);
@@ -159,20 +160,27 @@ public sealed class EditorActivityTests : IAsyncLifetime
         var now = DateTimeOffset.UtcNow.AddMinutes(-1);
         await service.RecordAsync(Batch(new(0, now, "command", "clip-captions", agent), new(1, now, "command", "undo", agent),
             new(2, now, "command", "save-version", agent), new(3, now, "command", "clip-cut", person), new(4, now, "command", "clip-audio", old),
-            new(5, now, "command", "clip-layout")), default);
+            new(5, now, "command", "clip-layout"),
+            // Before the first save the cut itself is what was edited: made by an agent's batch, and by nobody on record.
+            new(6, now, "command", "clip-cut", second), new(7, now, "command", "clip-cut", third)), default);
         var report = await service.ReportAsync("clip", _project, null, default);
         // Rendering an agent's cut again unchanged is a command; editing it or leaving it for another version is an intervention.
-        Assert.Equal((6, 2, 2, 1), (report.Totals.Commands, report.Totals.Interventions, report.Totals.CommandsOnUnknownOrigin, report.Totals.Undos));
+        Assert.Equal((8, 3, 3, 1), (report.Totals.Commands, report.Totals.Interventions, report.Totals.CommandsOnUnknownOrigin, report.Totals.Undos));
         Assert.Equal(0, (await service.ReportAsync("sequence", _project, null, default)).Totals.Commands);
         // Both clips have a revision 1, so the text also carries the identifier.
         var text = EditorActivityService.ToText(report);
         Assert.Contains("editor de corte", text);
         Assert.Contains($"Revisão 1 [{agent.ToString()[..8]}] (origem: agente)", text);
         Assert.Contains($"Revisão 1 [{person.ToString()[..8]}] (origem: pessoa)", text);
+        Assert.Contains($"Corte original [{second.ToString()[..8]}] (origem: agente)", text);
+        Assert.Contains($"Corte original [{third.ToString()[..8]}] (origem: desconhecida)", text);
 
-        var refused = await Assert.ThrowsAsync<ClipForge.Api.Services.Production.ProductionRequestException>(() =>
-            service.RecordAsync(Batch(new EditorActivityEventInput(0, now, "command", "clip-cut", outside)), default));
-        Assert.Equal("activity_revision_not_found", refused.Code);
+        foreach (var stranger in new[] { outside, foreign })
+        {
+            var refused = await Assert.ThrowsAsync<ClipForge.Api.Services.Production.ProductionRequestException>(() =>
+                service.RecordAsync(Batch(new EditorActivityEventInput(0, now, "command", "clip-cut", stranger)), default));
+            Assert.Equal("activity_revision_not_found", refused.Code);
+        }
 
         EditorActivityEventsRequest Batch(params EditorActivityEventInput[] events) =>
             new("clipforge.editor-activity-events", 1, Guid.NewGuid(), "clip", _project, events);

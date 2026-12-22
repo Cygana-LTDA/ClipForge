@@ -129,6 +129,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
 
         // Each clip numbers its own revisions, so in a project with several clips the number alone names more than one.
         string Title(EditorActivityRevisionTotals row) => row.RevisionId is not Guid id ? "Sem revisão aberta"
+            : report.Surface == EditorActivity.Clip && row.Number == 0 ? $"Corte original [{id.ToString()[..8]}] (origem: {Origin(row.Origin)})"
             : $"Revisão {row.Number?.ToString(CultureInfo.InvariantCulture) ?? id.ToString()}{(report.Surface == EditorActivity.Clip ? $" [{id.ToString()[..8]}]" : "")} (origem: {Origin(row.Origin)})";
 
         static string Editor(string surface) => surface switch
@@ -160,7 +161,14 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
             if (!await db.Projects.AnyAsync(row => row.Id == projectId, ct)) throw NotFound();
             var rows = await db.EditRevisions.AsNoTracking().Where(row => row.Clip.ProjectId == projectId)
                 .Select(row => new { row.Id, row.RevisionNumber, row.Client }).ToListAsync(ct);
-            return rows.Select(row => new EditorActivityRevision(row.Id, row.RevisionNumber, Written(row.Client))).ToArray();
+            // A cut has no revision until its first save. As created it counts as revision 0, named by the id of the cut.
+            // A promoted candidate or a batch with a requestId is an agent's proposal, so the first edit over it is an
+            // intervention; an interval typed in the form and one posted by a script look the same, and stay unknown.
+            var originals = await db.Clips.AsNoTracking().Where(row => row.ProjectId == projectId)
+                .Select(row => new { row.Id, Agent = row.ProductionKey != null || db.ClipCandidates.Any(item => item.PromotedClipId == row.Id) })
+                .ToListAsync(ct);
+            return [.. originals.Select(row => new EditorActivityRevision(row.Id, 0, row.Agent ? EditorActivity.AgentOrigin : EditorActivity.UnknownOrigin)),
+                .. rows.Select(row => new EditorActivityRevision(row.Id, row.RevisionNumber, Written(row.Client)))];
         }
 
         if (!await db.ProductionProjects.AnyAsync(row => row.Id == projectId, ct)) throw NotFound();

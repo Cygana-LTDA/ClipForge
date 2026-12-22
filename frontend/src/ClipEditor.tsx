@@ -49,7 +49,9 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   const videoRef = useRef<HTMLVideoElement>(null)
   const studioRef = useRef<HTMLElement>(null)
   const record = useEditorActivity('clip', projectId)
-  useActivityArea(studioRef, 'clip', projectId, current?.id)
+  // A cut never saved has no revision yet: its own id stands for it (docs/index.html#atividade-editor).
+  const activityRevision = current && (current.id ?? clipId)
+  useActivityArea(studioRef, 'clip', projectId, activityRevision)
 
   const load = useCallback(async () => {
     const [active, revisions] = await Promise.all([
@@ -102,10 +104,10 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
         body: JSON.stringify({ expectedCurrentRevisionId: current.id || null, document })
       })
       // The commands belong to the revision they changed, not to the one they created.
-      for (const command of savedCommands(current.document, document)) record('command', command, current.id)
+      for (const command of savedCommands(current.document, document)) record('command', command, activityRevision)
       setCurrent(saved); setDocument(saved.document); await Promise.all([load(), onChanged()]); setNotice(`Revisão ${saved.revisionNumber} salva e enviada à fila de renderização.`)
     } catch (reason) {
-      if (isRefusal(reason)) record('refusal', 'save-version', current.id)
+      if (isRefusal(reason)) record('refusal', 'save-version', activityRevision)
       setError((reason as Error).message)
     }
     finally { setBusy(false) }
@@ -119,10 +121,10 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ revisionId: revision.id, expectedCurrentRevisionId: current?.id || null })
       })
-      record('command', command, current?.id)
+      record('command', command, activityRevision)
       setCurrent(selected); setDocument(selected.document); await Promise.all([load(), onChanged()])
     } catch (reason) {
-      if (isRefusal(reason)) record('refusal', command, current?.id)
+      if (isRefusal(reason)) record('refusal', command, activityRevision)
       setError((reason as Error).message)
     }
     finally { setBusy(false) }

@@ -1,3 +1,5 @@
+import { problemMessage } from './verticalAdProblem'
+import type { Problem } from './verticalAdProblem'
 import { ProductionApiError } from './productionApi'
 import { withStripAddresses } from './verticalAdSpeakers'
 
@@ -145,18 +147,6 @@ export function verticalAdVideoUrl(slug: string, job?: VerticalAdMusicJob) {
   return `${api}${workspace(slug)}/video${job ? `?output=${encodeURIComponent(job.id)}` : ''}`
 }
 export function verticalAdPreviewUrl(slug: string) { return `${api}${workspace(slug)}/preview` }
-
-type ProblemDetail = string | { message?: string; path?: string }
-type Problem = { code?: string; error?: string; title?: string; detail?: string; errors?: ProblemDetail[] | Record<string, ProblemDetail[] | ProblemDetail> }
-
-function problemMessage(status: number, problem: Problem) {
-  const main = problem.error ?? problem.detail ?? problem.title ?? `A API local retornou ${status}.`
-  // `errors` is either a list of contract errors ({ code, path, message }) or a field map (validation problem).
-  const entries = Array.isArray(problem.errors) ? problem.errors : Object.values(problem.errors ?? {}).flat()
-  const details = entries.map(entry => typeof entry === 'string' ? entry
-    : entry?.message ? `${entry.path ? `${entry.path}: ` : ''}${entry.message}` : '').filter(text => text && !main.includes(text))
-  return details.length ? `${main} ${details.slice(0, 5).join(' ')}${details.length > 5 ? ' …' : ''}` : main
-}
 
 async function request<T>(path: string, init?: RequestInit, milliseconds = 15_000): Promise<T> {
   const timeout = AbortSignal.timeout(milliseconds)

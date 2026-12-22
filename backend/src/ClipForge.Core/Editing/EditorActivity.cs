@@ -5,7 +5,8 @@ namespace ClipForge.Core.Editing;
 /// command it was and on which revision. It never carries what was typed, seen or changed.
 /// </summary>
 /// <param name="Kind"><see cref="EditorActivity.Interaction"/>, <see cref="EditorActivity.Command"/> or <see cref="EditorActivity.Refusal"/>.</param>
-/// <param name="RevisionId">Revision that was open at that moment; for a command, the one it was applied to.</param>
+/// <param name="RevisionId">Revision that was open at that moment; for a command, the one it was applied to.
+/// A cut never saved has none, and the clip editor sends the id of the cut in its place (revision 0).</param>
 public sealed record EditorActivityEvent(Guid SessionId, int Sequence, DateTimeOffset At, string Kind, string? Command, Guid? RevisionId);
 
 public sealed record EditorActivityRevision(Guid Id, int Number, string Origin);
