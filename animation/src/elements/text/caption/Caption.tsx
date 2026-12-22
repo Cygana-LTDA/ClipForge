@@ -59,7 +59,7 @@ export function CaptionV2({ props }: { props: CaptionPropsV2 }) {
   return <BrandOrPlain props={props} sense={false} />;
 }
 
-/** text.caption v3: v2 with blocks that close a thought (sense.ts). */
+/** text.caption v3, v2 with blocks that close a thought (sense.ts), and v4, with `align`. */
 export function CaptionV3({ props }: { props: CaptionPropsV2 }) {
   return <BrandOrPlain props={props} sense />;
 }

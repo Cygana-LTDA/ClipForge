@@ -29,7 +29,7 @@ import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
 import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2, captionEntryV3 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -76,7 +76,7 @@ import { kineticWordStackEntry } from '../elements/text/kinetic-word-stack/manif
 import { charScrambleEntry } from '../elements/text/char-scramble/manifest.ts';
 import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manifest.ts';
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
-import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
+import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title/manifest.ts';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
@@ -133,6 +133,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   captionEntry,
   captionEntryV2,
   captionEntryV3,
+  captionEntryV4,
   selectionBoxEntry,
   chipEntry,
   chipEntryV2,
@@ -180,6 +181,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   perLetterScatterEntry,
   markerHighlightEntry,
   sceneTitleEntry,
+  sceneTitleEntryV2,
   clipWipeEntry,
   zoomPulseEntry,
   windowFrameEntry,

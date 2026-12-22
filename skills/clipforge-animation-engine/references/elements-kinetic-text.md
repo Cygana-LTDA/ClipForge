@@ -15,7 +15,8 @@ destaque vêm da marca do documento ([`elements-brand.md`](elements-brand.md)). 
 `text.scene-title` v1 é o título parado da cena, legível no quadro 0, com **uma** palavra-chave entre
 `[[ ]]`. A forma dela vem da superfície: tecla (Pixel), corte inclinado (Shiva Labs), etiqueta de cabo
 (AtomX), pílula (IRISAC no rosa) ou só a cor. `keywordAt` ou `cueWord` faz a palavra entrar depois, com o
-gesto, dentro do lugar guardado. Exemplo: `animation/examples/scene-title-demo.json`.
+gesto, dentro do lugar guardado. Exemplo: `animation/examples/scene-title-demo.json`. A v2 tem `area`: com `ad`, a coluna vai
+de x 120 a 780, livre em anúncio (use `top` 288 ou maior); sem ela, o desenho é o da v1.
 
 `text.acronym-reveal` v1 abre uma sigla (AtomX, CFTV): ela está inteira no quadro 0, em `openAt` as letras descem para
 uma linha cada e um traço liga cada uma à palavra (`items`, com `letter` e `word`). `cueWords` diz quando cada palavra

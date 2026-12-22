@@ -9,7 +9,7 @@ import { deskCamera, deskSolids, BESIDE_PERSON, personReach, TABLE, VIEWS } from
 import { DESK_VIEWS } from '../src/elements/scene/support-desk/manifest.ts';
 import { pixel } from '../src/brand/pixel.ts';
 import { CLIENTS } from '../src/elements/character/client/manifest.ts';
-import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
+import { assertHandOffCaption, assertInAdArea, captioned, facesInAd } from './helpers/person-caption.ts';
 import { footprint, standing } from '../src/elements/scene/perspective/person.ts';
 
 const camera: Camera = { target: { x: 0, y: 0 }, screen: { x: 540, y: 960 }, distance: 1700, focal: 1700, pitch: 50, yaw: 20 };
@@ -135,6 +135,21 @@ test('desk with a person: the hand of every client stays off the caption beside 
   const example = captioned('support-desk-person-demo', 'support-desk');
   const { views: { left, right }, person } = BESIDE_PERSON[3];
   for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: deskCamera(left, right, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } }), who);
+});
+
+test('desk with a person, in an ad: title, caption, face and the label of the drive are where no app covers them', () => {
+  const example = captioned('support-desk-person-ad-demo', 'support-desk');
+  const { views: { left, screen }, person } = BESIDE_PERSON[3];
+  const at = (frame: number) => ({ camera: deskCamera(left, screen, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } });
+  const label = (frame: number) => {
+    const drive = deskSolids(pixel, frame, CUES, LABEL, accent, true).find(({ id }) => id === 'hd')!;
+    const { x, y, w, h } = DRIVE.label;
+    return [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([px, py]): [number, number, number] => { const p = place(drive, { x: px, y: py }); return [p.x, p.y, DRIVE.h]; });
+  };
+  for (const who of CLIENTS) assertHandOffCaption(example, at, who);
+  assertInAdArea(example, at, label);
+  // The others have the face too low for an ad (references/elements-perspective.md).
+  assert.deepEqual(facesInAd(example, at), ['gecko', 'pen-sketch', 'pixel-person', 'anteater']);
 });
 
 test('desk with a person: the hand never jumps and does one thing at a time', () => {

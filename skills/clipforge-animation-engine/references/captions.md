@@ -12,7 +12,8 @@ Conteúdo:
 
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
 narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
-(`text.caption`, numa cena `layers`; **peça nova usa a v3**) e embutido nos templates (o
+(`text.caption`, numa cena `layers`; **peça nova usa a v3**, ou a v4 quando a legenda se
+alinha ao título de um anúncio) e embutido nos templates (o
 `tech-stage.scene` usa o modo `progressive`). Código em
 `animation/src/elements/text/caption/`.
 
@@ -123,6 +124,11 @@ PNG do quadro.
    oração), eles se juntam mesmo passando do limite: senão o primeiro bloco
    não teria nenhum quadro na tela e as palavras dele sumiriam. Fixture
    compartilhada: `animation/fixtures/transcripts/narration-zero-length.*`.
+
+### Alinhada ao título (v4)
+
+A v4 é a v3 com `align`. Com `left`, em `phrase` e na pílula com fase, cada bloco começa na borda esquerda da faixa de
+660 px: x 120 sem `x`. É a legenda de anúncio das cenas com personagem (`elements-perspective.md`).
 
 ### Blocos que fecham um sentido (v3)
 

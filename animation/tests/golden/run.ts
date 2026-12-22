@@ -27,6 +27,7 @@
 //   acronym        examples/acronym-demo.json (acronym that opens into its words)
 //   title-pop      examples/title-pop-demo.json (line that pops with the spring, in a balloon and bare)
 //   repair-bench   examples/repair-bench-demo.json (the repair bench in perspective, with a synthetic narration)
+//   support-desk-person-ad examples/support-desk-person-ad-demo.json (the same desk in an ad: title and caption lined up in the free area)
 //   repair-bench-person examples/repair-bench-person-demo.json (a client on the bench: its place, shadow and hand)
 //   light-studio   examples/light-studio-demo.json (the light studio in perspective, with a synthetic narration)
 //   meeting-table  examples/meeting-table-demo.json (the meeting table in perspective, with a synthetic narration)
@@ -129,6 +130,7 @@ const SUITES: Record<string, Suite> = {
   'acronym': { frames: [0, 29, 32, 38, 50, 52, 60, 80, 109], hashes: 'acronym.hashes.json', doc: 'acronym-demo.json' },
   'title-pop': { frames: [0, 4, 5, 8, 12, 30, 50, 52, 56, 80], hashes: 'title-pop.hashes.json', doc: 'title-pop-demo.json' },
   'repair-bench': { frames: [0, 4, 9, 25, 28, 61, 64, 68, 104, 108, 113, 118, 146, 157, 199, 215, 230, 246, 254], hashes: 'repair-bench.hashes.json', doc: 'repair-bench-demo.json' },
+  'support-desk-person-ad': { frames: [0, 20, 112, 150, 205, 261], hashes: 'support-desk-person-ad.hashes.json', doc: 'support-desk-person-ad-demo.json' },
   'repair-bench-person': { frames: [0, 25, 34, 48, 62, 110, 159, 168, 180, 205, 240, 254], hashes: 'repair-bench-person.hashes.json', doc: 'repair-bench-person-demo.json' },
   'light-studio': { frames: [0, 20, 36, 48, 60, 70, 79, 83, 88, 100, 108, 111, 120, 146, 149, 155, 172, 206, 226, 230, 260], hashes: 'light-studio.hashes.json', doc: 'light-studio-demo.json' },
   'meeting-table': { frames: [0, 5, 9, 26, 34, 48, 58, 76, 82, 106, 118, 123, 150, 156, 160, 172, 204, 212, 221, 263], hashes: 'meeting-table.hashes.json', doc: 'meeting-table-demo.json' },

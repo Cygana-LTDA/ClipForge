@@ -306,6 +306,8 @@ tronco: a mão que importa fica acima de y 1110 ou abaixo de y 1250. O objeto na
 
 - **Personagem na cena:** é uma camada plana, sempre de frente para a câmera, com luz de borda, pés num ponto do chão e o
   tamanho que a perspectiva dá àquele ponto [P].
+- **Legenda no post:** ao lado da cintura, y 1400 e tamanho 46 [D].
+- **Legenda no anúncio:** logo abaixo do título, que cai para uns 74 [D]. Os dois alinhados em x 120, e o rosto acima de y 1248 [P].
 - **Pixel e Shiva Labs:** o personagem fica pequeno, em pé no tampo, e a câmera da mesa só gira menos [D].
 - **Lotus muda de câmera com personagem:** o losango fica em pé, atrás.
 - **Personagem principal:** cada marca tem o seu [D].

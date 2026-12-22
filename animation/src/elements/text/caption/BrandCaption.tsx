@@ -36,7 +36,7 @@ export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; ru
   return (
     <>
       {/* A new node on every frame: reused, the curve of the pill and of its ring kept the antialiasing of the frame drawn before (docs/index.html#animacao-pacote). */}
-      <div key={absoluteFrame} style={{ position: 'absolute', left: (props.x ?? BRAND_CAPTION.x) - width / 2, width, top: props.y ?? BRAND_CAPTION.y, display: 'flex', justifyContent: 'center', opacity, transform: `translateY(-50%) translateY(${dy.toFixed(3)}px)` }}>
+      <div key={absoluteFrame} style={{ position: 'absolute', left: (props.x ?? BRAND_CAPTION.x) - width / 2, width, top: props.y ?? BRAND_CAPTION.y, display: 'flex', justifyContent: props.align === 'left' ? 'flex-start' : 'center', opacity, transform: `translateY(-50%) translateY(${dy.toFixed(3)}px)` }}>
         <div
           style={{
             ...KERNING_OFF,
@@ -44,7 +44,7 @@ export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; ru
             fontSize: size,
             fontWeight: face.weight,
             lineHeight,
-            textAlign: 'center',
+            textAlign: props.align ?? 'center',
             whiteSpace: 'pre',
             color: pair ? pair.ink : textColor,
             // At most the radius of one line: two lines in a full pill would touch the curve.

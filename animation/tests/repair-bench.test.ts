@@ -12,7 +12,7 @@ import { BASE, COOLER, TAG } from '../src/elements/scene/objects/repair.ts';
 import { benchCamera, benchSolids, NOTEBOOK, PERSON, personReach, SEAT, TABLE, VIEWS, VIEWS_WITH_PERSON } from '../src/elements/scene/repair-bench/logic.ts';
 import { BENCH_VIEWS } from '../src/elements/scene/repair-bench/manifest.ts';
 import { CLIENTS } from '../src/elements/character/client/manifest.ts';
-import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
+import { assertHandOffCaption, assertInAdArea, captioned, facesInAd } from './helpers/person-caption.ts';
 
 const tones: Tones = { top: '#ffffff', light: '#dddddd', mid: '#888888', dark: '#222222' };
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} != ${b}`);
@@ -179,6 +179,21 @@ test('bench with a person: nothing on the bench is under the caption beside its 
 test('bench with a person: the hand of every client stays off the caption', () => {
   const example = captioned('repair-bench-person-demo', 'repair-bench');
   for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES), person: { ...person, reach: personReach(frame, CUES) } }), who);
+});
+
+test('bench with a person, in an ad: title, caption, face and cooler are where no app covers them', () => {
+  const example = captioned('repair-bench-person-ad-demo', 'repair-bench');
+  const at = (frame: number) => ({ camera: benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES), person: { ...person, reach: personReach(frame, CUES) } });
+  const { fan } = COOLER;
+  // The middle of the fan and of its front and left sides.
+  const cooler = (frame: number) => {
+    const solid = solidsAt(frame, at(frame).camera, CUES, true).find(({ id }) => id === 'cooler')!;
+    return [[0.5, 0.5], [0.5, 1], [0, 0.5]].map(([u, v]): V3 => { const p = place(solid, { x: fan.x + fan.w * u, y: fan.y + fan.w * v }); return [p.x, p.y, (solid.z ?? 0) + fan.h]; });
+  };
+  for (const who of CLIENTS) assertHandOffCaption(example, at, who);
+  assertInAdArea(example, at, cooler);
+  // Only the fuzzy one has the face too low for an ad (references/elements-perspective.md).
+  assert.deepEqual(facesInAd(example, at), CLIENTS.filter((who) => who !== 'fuzzy'));
 });
 
 test('bench with a person: the hand never jumps and does one thing at a time', () => {

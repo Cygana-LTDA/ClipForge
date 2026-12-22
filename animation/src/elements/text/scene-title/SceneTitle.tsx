@@ -5,7 +5,7 @@ import { useFrame } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues, useGesture } from '../../shared/gesture.tsx';
-import { COLUMN, lineLeft } from '../shared/column.ts';
+import { columnOf, lineLeft } from '../shared/column.ts';
 import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
 import { lineHeightOf, SHAPE_DROP, SHAPE_HEIGHT, SHAPE_PADDING, TITLE_LINES, titleLayout } from './logic.ts';
@@ -19,7 +19,7 @@ const OUTLINE: Record<Exclude<KeywordShape, 'color'>, CSSProperties> = {
   tag: { clipPath: 'polygon(0.42em 0, 100% 0, 100% 100%, 0.42em 100%, 0 50%)' },
 };
 
-/** text.scene-title v1. */
+/** text.scene-title v1 and v2: v1 has no `area`. */
 export function SceneTitle({ props }: { props: SceneTitleProps }) {
   const frame = useFrame();
   const { motion } = useBrand();
@@ -28,14 +28,14 @@ export function SceneTitle({ props }: { props: SceneTitleProps }) {
   const { ink, accent, ground, block, keyword: shape } = useSurface();
   const [enterAt] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.keywordAt);
   const part = useGesture();
-  const { size, lines } = titleLayout(face, props.text, COLUMN[props.align].width, props.size, shape);
+  const { size, lines } = titleLayout(face, props.text, columnOf(props.align, props.area).width, props.size, shape);
   const height = Math.round(size * lineHeightOf(shape));
   const shapeHeight = Math.round(size * SHAPE_HEIGHT);
   const shapeTop = (height - shapeHeight) / 2 + Math.round(size * SHAPE_DROP);
   // On screen from frame 0, the word is at rest: a hook does not start with its main word on the way.
   const moving = enterAt > 0 && frame < enterAt + motion.enterFrames;
   const entrance = enterAt > 0 ? part(0, 1, { start: enterAt }) : {};
-  const placed = lines.flatMap((line, l) => line.parts.map((item) => ({ ...item, left: lineLeft(props.align, line.width) + item.x, top: props.top + l * height })));
+  const placed = lines.flatMap((line, l) => line.parts.map((item) => ({ ...item, left: lineLeft(props.align, line.width, props.area) + item.x, top: props.top + l * height })));
   const mark = textMark({ prop: '/text', place: '/top', maxLines: TITLE_LINES });
   const type = { fontFamily, fontWeight: face.weight, fontSize: size, lineHeight: `${height}px`, whiteSpace: 'pre', ...KERNING_OFF } as const;
   return (

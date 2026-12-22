@@ -31,7 +31,7 @@ import { DataSoundMetric, DataSoundMetricV2 } from '../templates/data-sound/metr
 import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence, DataSoundSequenceV2 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2, captionEntryV3 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -139,7 +139,7 @@ import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manif
 import { PerLetterScatter } from '../elements/text/per-letter-scatter/PerLetterScatter.tsx';
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
 import { MarkerHighlight } from '../elements/text/marker-highlight/MarkerHighlight.tsx';
-import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
+import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title/manifest.ts';
 import { SceneTitle } from '../elements/text/scene-title/SceneTitle.tsx';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
@@ -224,6 +224,7 @@ export const components: ComponentRegistry = {
     [captionEntry, Caption],
     [captionEntryV2, CaptionV2],
     [captionEntryV3, CaptionV3],
+    [captionEntryV4, CaptionV3],
     [selectionBoxEntry, SelectionBox],
     [chipEntry, Chip],
     [chipEntryV2, ChipV2],
@@ -271,6 +272,7 @@ export const components: ComponentRegistry = {
     [perLetterScatterEntry, PerLetterScatter],
     [markerHighlightEntry, MarkerHighlight],
     [sceneTitleEntry, SceneTitle],
+    [sceneTitleEntryV2, SceneTitle],
     [clipWipeEntry, ClipWipe],
     [zoomPulseEntry, ZoomPulse],
     [windowFrameEntry, WindowFrame],

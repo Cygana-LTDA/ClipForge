@@ -1,0 +1,79 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000004",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000004",
+      "transcriptContentHash": "f486fe99a5981d0bf7371ce3740b93a702ecf4178c50d86db4f40f6c20a618f5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "fc58db81-6685-4186-b75a-40c3fbeccf64",
+      "name": "Mesa do suporte com personagem (anúncio)",
+      "kind": "layers",
+      "timing": {"durationFrames": 262},
+      "layers": [
+        {
+          "id": "12e1f214-dd7f-4e51-a872-f6d59b6f5437",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 0,
+          "props": {"surface": "accent", "pattern": "none"}
+        },
+        {
+          "id": "1f113e6e-fabf-4a9e-9c26-2c21325ae82e",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 1,
+          "props": {
+            "who": "gecko",
+            "graphite": true,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 12}, {"fromWord": 14, "toWord": 17}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 13, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "6dff2281-2f2f-4e97-a7db-2c529095c7ec",
+          "element": {"id": "scene.support-desk", "version": 3},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 2,
+          "props": {"person": "1f113e6e-fabf-4a9e-9c26-2c21325ae82e", "cameraTo": "screen", "plugAtWord": 5, "filesAtWord": 8, "testAtWord": 10, "doneAtWord": 13}
+        },
+        {
+          "id": "0b9b2d9c-b484-4b08-9194-32c0007ecc66",
+          "element": {"id": "text.scene-title", "version": 2},
+          "startFrame": 0,
+          "endFrame": 262,
+          "z": 3,
+          "props": {"text": "Você já testou seu [[backup?]]", "size": 74, "area": "ad", "top": 288}
+        },
+        {
+          "id": "808c5282-5283-4fb6-a68a-d9aa0c67cf6a",
+          "element": {"id": "text.caption", "version": 4},
+          "startFrame": 0,
+          "endFrame": 169,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "problem", "y": 564, "size": 48, "align": "left"}
+        },
+        {
+          "id": "5f1bf4fe-192a-4a1b-9080-b6c2432a820f",
+          "element": {"id": "text.caption", "version": 4},
+          "startFrame": 169,
+          "endFrame": 262,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "y": 564, "size": 48, "align": "left"}
+        }
+      ]
+    }
+  ]
+}

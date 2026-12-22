@@ -207,8 +207,20 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
 - Nada da cena passa por baixo da pílula: desça o objeto que estiver ali.
 - A mão fica a 36 px ou mais da pílula em todo quadro. Teste com `captioned` e `assertHandOffCaption`
   (`animation/tests/helpers/person-caption.ts`), como a mesa da Pixel faz com os oito clientes.
-- **Não serve para anúncio.** O que nenhum aplicativo cobre em anúncio vai de x 120 a 780 e de y 288 a 1248
-  (`AD_FREE_AREA`), e o lint não confere essa área.
+- **Não serve para anúncio**, que tem outro formato:
+
+**Legenda com personagem, em anúncio**
+
+O que nenhum aplicativo cobre em anúncio vai de x 120 a 780 e de y 288 a 1248 (`AD_FREE_AREA`). O lint não confere essa área.
+
+- Título `text.scene-title` v2 com `area: ad`, `top` 288 e `size` em torno de 74.
+- Legenda `text.caption` v4 logo abaixo dele, com `align: left`, sem `x`: as duas começam em x 120. Na mesa da Pixel, `y` 564 e
+  `size` 48; na bancada da Shiva Labs, título 64 e legenda em `y` 516 e `size` 44, acima da chave de fenda.
+- O rosto precisa acabar acima de y 1248. Na mesa da Pixel, use `cameraTo: screen` e a lagartixa, o rabisco, a `pixel-person`
+  ou o tamanduá; nos outros o rosto desce demais. Na bancada, só o `fuzzy` não cabe.
+- Pernas, mesa e parte do notebook ficam fora: nada que a peça precise dizer pode estar só ali.
+- Teste com `assertInAdArea` e `facesInAd` (`animation/tests/helpers/person-caption.ts`). Exemplos:
+  `animation/examples/support-desk-person-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.
 
 **Regras**
 

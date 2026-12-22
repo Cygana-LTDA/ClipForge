@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { ALIGN_VALUES, type ColumnAlign } from '../shared/column.ts';
+import { ALIGN_VALUES, AREA_VALUES, type ColumnAlign, type TextArea } from '../shared/column.ts';
 
 /**
  * `text.scene-title` v1: the title of a scene, readable from frame 0, and the word that matters in the
@@ -24,6 +24,17 @@ export const sceneTitleEntry = defineEntry({
   },
 });
 
+/** `text.scene-title` v2: v1 with the column of an ad (`area`). Without it, the same pixels as v1. */
+export const sceneTitleEntryV2 = defineEntry({
+  ...sceneTitleEntry,
+  version: 2,
+  description: 'Título de uma a três linhas, com a palavra-chave destacada do jeito da marca, na coluna de um post ou na de um anúncio.',
+  props: {
+    ...sceneTitleEntry.props,
+    area: { type: 'enum', required: false, default: 'post', values: [...AREA_VALUES], label: 'Destino', description: 'post: coluna de x 70 a 880. ad: coluna de x 120 a 780, que nenhum aplicativo cobre em anúncio; use top 288 ou maior.' },
+  },
+});
+
 export interface SceneTitleProps {
   text: string;
   keywordAt: number;
@@ -31,4 +42,6 @@ export interface SceneTitleProps {
   top: number;
   size: number;
   align: ColumnAlign;
+  /** From v2 on. */
+  area?: TextArea;
 }

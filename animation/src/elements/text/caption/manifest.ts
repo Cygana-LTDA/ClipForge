@@ -95,6 +95,8 @@ export const captionEntryV2 = defineEntry({
   },
 });
 
+export const CAPTION_ALIGNS = ['center', 'left'] as const;
+
 /** The first version whose blocks close a thought; the lint reads the same rule from the version. */
 export const CAPTION_SENSE_VERSION = 3;
 
@@ -112,10 +114,26 @@ export const captionEntryV3 = defineEntry({
   },
 });
 
+/**
+ * `text.caption` v4: v3 with the brand captions lined up with a title on the left (`align`). Without it, the same pixels
+ * as v3.
+ */
+export const captionEntryV4 = defineEntry({
+  ...captionEntryV3,
+  version: 4,
+  description: 'Legenda sincronizada às palavras da transcrição da narração: a v3, com a frase e a pílula com fase também alinhadas à esquerda da faixa.',
+  props: {
+    ...captionEntryV3.props,
+    align: { type: 'enum', required: false, default: 'center', values: [...CAPTION_ALIGNS], label: 'Alinhamento', description: 'Só em phrase e na pílula com fase. left: cada bloco começa na borda esquerda da faixa de 660 px (x 120, com x em 450), alinhado ao título de um anúncio.' },
+  },
+});
+
 export interface CaptionPropsV2 extends CaptionFieldProps {
   mode: (typeof CAPTION_MODES_V2)[number];
   tone?: CaptionTone;
   x?: number;
+  /** From v4 on. */
+  align?: (typeof CAPTION_ALIGNS)[number];
 }
 
 export interface CaptionFieldProps {
