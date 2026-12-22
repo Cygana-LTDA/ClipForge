@@ -57,7 +57,7 @@ export interface BrandGesture {
 export type GlowCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 /** Kinds of texture `texture.brand-ground` can draw; a new kind is one more entry in its `patterns.ts`. */
-export type GroundPattern = 'grid' | 'paths' | 'curves' | 'none';
+export type GroundPattern = 'grid' | 'paths' | 'curves' | 'desk' | 'bench' | 'none';
 
 /**
  * How a brand looks beyond its colors and fonts: texture, shape of the boxes and title treatment (the
@@ -84,6 +84,12 @@ export interface BrandLook {
  */
 export type SurfaceName = string;
 
+/**
+ * How the word that matters stands out in a title: by color, or inside a shape from the brand's craft
+ * (`key` of a keyboard, `cut` slanted, `tag` of a cable, `pill`), filled with the `block` pair.
+ */
+export type KeywordShape = 'color' | 'key' | 'cut' | 'tag' | 'pill';
+
 /** Filled caption: what is written, on what. `ring` separates it from a ground made of many colors. */
 export interface CaptionPair {
   fill: string;
@@ -107,13 +113,21 @@ export interface BrandSurface {
   outline: string;
   /** What is off or yet to come: rail, empty step. */
   track: string;
-  card: { fill: string; borderColor: string; borderAlpha: number };
+  /** Cards have inks of their own: a white card on a red ground is not written in the white of the ground. */
+  card: { fill: string; ink: string; inkSoft: string; accent: string; borderColor: string; borderAlpha: number };
+  /** Second tone of the ground, for a large still area: table top, wall, floor. */
+  plane: string;
+  /** Hard shadow of an object that rests on it. */
+  shadow: string;
+  keyword: KeywordShape;
   /** Full block, pill and marker band, and what is written on them. */
   block: { fill: string; ink: string };
   /** Caption pill by phase of the story (`tone` of text.caption v2). */
   caption: { problem: CaptionPair; solution: CaptionPair };
   /** Lines of the ground's pattern. */
   texture: { color: string; alpha: number };
+  /** Only when it is not the pattern of `look.ground`. */
+  pattern?: GroundPattern;
   glow: { color: string; alpha: number };
   /** White light from above, like a workbench lamp: opacity at the top, 0 for none. */
   topLight: number;

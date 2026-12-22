@@ -3,13 +3,13 @@
  * by its ground layer (`surface` of texture.brand-ground); without one it is `dark`, the ground every
  * piece had before surfaces existed.
  */
-import type { Brand, BrandSurface, CaptionPair, SurfaceName } from './types.ts';
+import type { Brand, BrandSurface, CaptionPair, KeywordShape, SurfaceName } from './types.ts';
 
 /**
- * The dark ground of the manuals. The kit only says how strong its texture and its glow are, and the fill
- * of the solution caption when white does not read on its accent.
+ * The dark ground of the manuals. The kit only says how strong its texture and its glow are, the fill of
+ * the solution caption when white does not read on its accent, and how its keyword stands out.
  */
-export function darkSurface(light: { texture: number; glow: number; topLight?: number; solution?: string }): BrandSurface {
+export function darkSurface(light: { texture: number; glow: number; topLight?: number; solution?: string; keyword?: KeywordShape }): BrandSurface {
   return {
     ground: 'bg',
     ink: 'fg',
@@ -17,7 +17,10 @@ export function darkSurface(light: { texture: number; glow: number; topLight?: n
     accent: 'accentHi',
     outline: 'accent',
     track: 'gray600',
-    card: { fill: 'graphite', borderColor: 'fg', borderAlpha: 0.1 },
+    card: { fill: 'graphite', ink: 'fg', inkSoft: 'lightGray', accent: 'accentHi', borderColor: 'fg', borderAlpha: 0.1 },
+    plane: 'graphite',
+    shadow: '#000000',
+    keyword: light.keyword ?? 'color',
     block: { fill: 'facet', ink: 'fg' },
     // Decision of 21/12/2026 (docs/identidade-animacao-lotus.md, "Texto cinético e legenda").
     caption: { problem: { fill: 'accentHi', ink: 'bg' }, solution: { fill: light.solution ?? 'accent', ink: 'fg' } },
@@ -25,6 +28,29 @@ export function darkSurface(light: { texture: number; glow: number; topLight?: n
     glow: { color: 'accent', alpha: light.glow },
     topLight: light.topLight ?? 0,
     logo: 'color',
+  };
+}
+
+/**
+ * A light ground (docs/identidade-animacao-lotus.md, "Ambientes"): black ink, white cards, no glow. What
+ * changes from one brand to another comes in `own`.
+ */
+export function lightSurface(own: Pick<BrandSurface, 'ground' | 'plane' | 'shadow'> & Partial<BrandSurface>): BrandSurface {
+  return {
+    ink: '#0A0A0A',
+    inkSoft: 'gray600',
+    accent: 'accent',
+    outline: 'accent',
+    track: 'muted',
+    card: { fill: '#FFFFFF', ink: '#0A0A0A', inkSoft: 'gray600', accent: 'accent', borderColor: '#0A0A0A', borderAlpha: 0.12 },
+    keyword: 'color',
+    block: { fill: '#0A0A0A', ink: '#FFFFFF' },
+    caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: 'accent', ink: '#FFFFFF' } },
+    texture: { color: '#0A0A0A', alpha: 0.05 },
+    glow: { color: '#FFFFFF', alpha: 0 },
+    topLight: 0,
+    logo: 'color',
+    ...own,
   };
 }
 
@@ -62,14 +88,16 @@ export function resolveSurface(brand: Brand, name: SurfaceName): ResolvedSurface
     accent: hex(surface.accent),
     outline: hex(surface.outline),
     track: hex(surface.track),
-    card: { ...surface.card, fill: hex(surface.card.fill), borderColor: hex(surface.card.borderColor) },
+    card: { ...surface.card, fill: hex(surface.card.fill), ink: hex(surface.card.ink), inkSoft: hex(surface.card.inkSoft), accent: hex(surface.card.accent), borderColor: hex(surface.card.borderColor) },
+    plane: hex(surface.plane),
+    shadow: hex(surface.shadow),
     block: { fill: hex(surface.block.fill), ink: hex(surface.block.ink) },
     caption: { problem: pair(surface.caption.problem), solution: pair(surface.caption.solution) },
     texture: { ...surface.texture, color: hex(surface.texture.color) },
     glow: { ...surface.glow, color: hex(surface.glow.color) },
   };
-  const { ground, ink, inkSoft, track, card, accent } = resolved;
-  const roles: Record<(typeof NEUTRALS)[number], string> = { bg: ground, fg: ink, lightGray: inkSoft, muted: inkSoft, gray600: track, graphite: card.fill, accentHi: accent };
+  const { ground, ink, inkSoft, track, plane, accent } = resolved;
+  const roles: Record<(typeof NEUTRALS)[number], string> = { bg: ground, fg: ink, lightGray: inkSoft, muted: inkSoft, gray600: track, graphite: plane, accentHi: accent };
   const tokens = Object.fromEntries(NEUTRALS.map((token) => [token, name === 'dark' ? hex(token) : roles[token]]));
   return { ...resolved, name, tokens };
 }

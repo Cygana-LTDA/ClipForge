@@ -55,6 +55,16 @@ export function textWidth(face: TypeFace, text: string, size: number): number {
   return graphemes(text).reduce((sum, char) => sum + advance(face, char), 0) * size;
 }
 
+/** Letters of a word and the middle of each one, px from the start of the word. */
+export function letters(face: TypeFace, text: string, size: number): { char: string; middle: number }[] {
+  let x = 0;
+  return graphemes(text).map((char) => {
+    const width = advance(face, char) * size;
+    x += width;
+    return { char, middle: x - width / 2 };
+  });
+}
+
 /** Largest size, up to `max`, at which the line fits `width`. */
 export function fitSize(face: TypeFace, text: string, width: number, max: number): number {
   const unit = textWidth(face, text, 1);

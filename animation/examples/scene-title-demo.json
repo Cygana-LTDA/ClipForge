@@ -1,0 +1,106 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "8045f9d5-97c4-4645-9fe6-7e22aebfcec7",
+      "name": "Na mesa vermelha",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "2614978b-8ccb-4dee-a098-785b65747d42",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {"surface": "accent"}
+        },
+        {
+          "id": "91f5b3ba-01ab-41fd-94d3-ea29d90639a4",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"text": "Você já testou seu [[backup?]]"}
+        }
+      ]
+    },
+    {
+      "id": "ec7cdcf7-fef7-4876-98ea-e1853c26af77",
+      "name": "No tapete preto",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "023caf3d-d023-472d-bf3d-4283a170c2a7",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {"surface": "mat"}
+        },
+        {
+          "id": "cfc91807-7894-41db-a3eb-a4eb7b129ec7",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"text": "Backup só vale quando [[abre]]", "keywordAt": 16}
+        }
+      ]
+    },
+    {
+      "id": "1da43429-0dd5-40ea-bb80-98e6517ac958",
+      "name": "Na prancheta",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "86716f54-6bf3-4d3e-a6e7-729a8f881d27",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {"surface": "light"}
+        },
+        {
+          "id": "36b310f4-69bd-46d6-a9fd-4d44d9f38ff9",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"text": "Pequenos detalhes, grandes [[soluções]]", "align": "center", "size": 96}
+        }
+      ]
+    },
+    {
+      "id": "9ffce568-6367-48b4-b758-fc7fbfd9b647",
+      "name": "No fundo do manual",
+      "kind": "layers",
+      "timing": {"durationFrames": 60},
+      "layers": [
+        {
+          "id": "50336cf6-baad-4787-8c0b-497a4050cdbc",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {"surface": "dark"}
+        },
+        {
+          "id": "f36f3065-7f8b-4f37-a5a2-0bb3f5003866",
+          "element": {"id": "text.scene-title", "version": 1},
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {"text": "Você já testou seu [[backup?]]", "top": 700}
+        }
+      ]
+    }
+  ]
+}

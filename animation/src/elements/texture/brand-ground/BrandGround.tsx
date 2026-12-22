@@ -34,7 +34,7 @@ export function BrandGround({ props }: { props: BrandGroundProps }) {
         />
       )}
       {surface.topLight > 0 && <div style={{ ...FULL, height: 760, background: `linear-gradient(180deg, #FFFFFF${alphaHex(surface.topLight)} 0%, #FFFFFF00 100%)` }} />}
-      {PATTERNS[props.pattern === 'brand' ? ground.pattern : props.pattern](surface.texture, progress)}
+      {PATTERNS[props.pattern === 'brand' ? (surface.pattern ?? ground.pattern) : props.pattern](surface, progress)}
       {(props.cells ?? []).map((cell, i) =>
         frame < cell.at ? null : (
           <div key={i} style={{ position: 'absolute', left: cell.column * CELL, top: cell.row * CELL, width: CELL, height: CELL, background: `${surface.ink}${alphaHex(LIT_CELL)}` }} />

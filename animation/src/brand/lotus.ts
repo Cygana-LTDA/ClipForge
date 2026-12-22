@@ -45,5 +45,9 @@ export const lotus: Brand = {
     pill: { radius: 999 },
     ground: { pattern: 'grid', glow: { corner: 'bottom-right', radius: 900 } },
   },
-  surfaces: { dark: darkSurface({ texture: 0.03, glow: 0.28 }) },
+  surfaces: {
+    dark: darkSurface({ texture: 0.03, glow: 0.28 }),
+    // The meeting table: black in the middle, one fold for each arm around it. The caption crosses several colors.
+    folds: { ...darkSurface({ texture: 0, glow: 0 }), caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF', ring: { color: '#FFFFFF', width: 4 } }, solution: { fill: '#0A0A0A', ink: '#FFFFFF', ring: { color: '#FFFFFF', width: 4 } } } },
+  },
 };

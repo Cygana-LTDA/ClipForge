@@ -5,7 +5,7 @@ import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { COLUMN, lineLeft } from '../shared/column.ts';
 import { useTitleFace } from '../shared/face.ts';
-import { fitLines, KERNING_OFF, placeWords } from '../shared/glyphs.ts';
+import { fitLines, KERNING_OFF, letters, placeWords } from '../shared/glyphs.ts';
 import { bandsOf, bandWidths, markedWords } from './logic.ts';
 import { markerHighlightEntry, type MarkerHighlightProps } from './manifest.ts';
 
@@ -34,7 +34,7 @@ export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
   const height = Math.round(size * LINE_HEIGHT);
   const top = props.y - (height * lines.length) / 2;
   const bleed = size * BLEED;
-  // A word takes the ink of the band when the band passes its middle: on a light surface the text ink does not read on it.
+  // Each letter takes the ink of the band when the band passes its middle: the text ink may be the color of the band.
   const covered = (line: number, x: number) => bands.some((band, i) => band.line === line && widths[i] > 0 && x >= band.x && x <= band.x + widths[i]);
   return (
     <>
@@ -58,7 +58,9 @@ export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
         {lines.map((line, l) => (
           <span key={l} style={{ position: 'absolute', left: lineLeft(props.align, line.width), top: top + l * height }}>
             {line.words.map((word, w) => (
-              <span key={w} style={covered(l, word.x + word.width / 2) ? { color: bandInk } : {}}>{`${word.text} `}</span>
+              <span key={w}>
+                {marked.has(word.index) ? letters(face, word.text, size).map(({ char, middle }, c) => <span key={c} style={covered(l, word.x + middle) ? { color: bandInk } : {}}>{char}</span>) : word.text}{' '}
+              </span>
             ))}
           </span>
         ))}

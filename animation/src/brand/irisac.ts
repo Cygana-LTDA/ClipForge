@@ -1,6 +1,6 @@
 import { MONO_FONT } from './lotus-family.ts';
 import { MATH_FONTS } from './math-fonts.ts';
-import { darkSurface } from './surfaces.ts';
+import { darkSurface, lightSurface } from './surfaces.ts';
 import type { Brand, BrandFont } from './types.ts';
 
 const urbanist = (token: 'display' | 'body'): BrandFont => ({
@@ -61,5 +61,35 @@ export const irisac: Brand = {
     pill: { radius: 999 },
     ground: { pattern: 'curves', glow: { corner: 'top-right', radius: 900 } },
   },
-  surfaces: { dark: darkSurface({ texture: 0.07, glow: 0.24, solution: 'accentDeep' }) },
+  surfaces: {
+    dark: darkSurface({ texture: 0.07, glow: 0.24, solution: 'accentDeep' }),
+    // The pink room. White on the pink has 4.09: only in large type, so its ink is black.
+    accent: {
+      ground: 'accent',
+      ink: 'bg',
+      inkSoft: 'bg',
+      accent: 'bg',
+      outline: 'bg',
+      track: '#A32E45',
+      card: { fill: '#FFFFFF', ink: '#0A0A0A', inkSoft: 'gray600', accent: 'accentDeep', borderColor: '#0A0A0A', borderAlpha: 0 },
+      plane: '#D4455C',
+      shadow: '#A32E45',
+      keyword: 'pill',
+      block: { fill: '#0A0A0A', ink: '#FFFFFF' },
+      caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: '#0A0A0A', ink: '#FFFFFF' } },
+      texture: { color: '#0A0A0A', alpha: 0.1 },
+      glow: { color: '#FFFFFF', alpha: 0 },
+      topLight: 0,
+      logo: 'color',
+    },
+    // The white room.
+    light: lightSurface({
+      ground: '#FFFFFF',
+      plane: '#F5F5F7',
+      shadow: 'lightGray',
+      accent: 'accentDeep',
+      card: { fill: '#FFFFFF', ink: '#0A0A0A', inkSoft: 'gray600', accent: 'accentDeep', borderColor: '#0A0A0A', borderAlpha: 0.12 },
+      caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: 'accentDeep', ink: '#FFFFFF' } },
+    }),
+  },
 };

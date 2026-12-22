@@ -30,11 +30,25 @@ percurso ou mola**: trocar a marca do documento troca o movimento da peça intei
 ## Superfícies
 
 Uma superfície é um fundo do kit com as cores que se leem nele: tinta, tinta secundária, destaque,
-contorno, trilho, card, bloco cheio, pílula da legenda por fase, linhas da textura, brilho e versão do logotipo. A cena tem uma: a
+contorno, trilho, card e as tintas dele, segundo tom (`plane`), sombra dura (`shadow`), bloco cheio, forma da
+palavra-chave (`keyword`), pílula da legenda por fase, textura, brilho e versão do logotipo. A cena tem uma: a
 da camada `texture.brand-ground` que está por cima (`surface`). Sem fundo da marca, vale `dark`.
 
-- `dark` existe em toda marca. `light` e `accent` só valem na marca cujo kit as traz; pedir a que falta
+- `dark` existe em toda marca; pedir uma que o kit não traz
   falha no quadro com `runtime.render_failed` e a lista das que existem.
+| Marca | Além de `dark` |
+|---|---|
+| `pixel` | `accent` (mesa vermelha), `mat` (tapete preto), `light` (prancheta branca) |
+| `cygana` | `light` (dentro da luz) |
+| `atomx` | `gray` (parede da sala técnica), `light` (planta) |
+| `shiva-labs` | `light` (bancada), `blanket` (manta preta) |
+| `irisac` | `accent` (sala rosa, tinta preta), `light` (sala branca) |
+| `lotus` | `folds` (mesa com as quatro abas; a pílula tem anel branco) |
+
+- Dentro de um card, use `card.ink`, `card.inkSoft` e `card.accent`: na mesa vermelha a tinta é branca e o
+  card também.
+- Par proibido não entra no kit: `animation/tests/surfaces.test.ts` mede cada tinta no fundo, no segundo
+  tom e no card. Vermelho direto no cinza da AtomX (1,43) só com contorno branco.
 - Os tokens `bg`, `fg`, `lightGray`, `muted`, `gray600`, `graphite` e `accentHi` seguem a superfície:
   `"color": "fg"` é branco no escuro e escuro no claro. `accent`, `facet`, `data.*` e `#RRGGBB` são a
   mesma cor em qualquer uma.
@@ -63,7 +77,7 @@ Fundo de cena da marca, no lugar do PNG de fundo. Pinta o quadro inteiro: ponha 
 | Prop | Padrão | Uso |
 |---|---|---|
 | `surface` | `dark` | superfície da cena inteira (acima) |
-| `pattern` | `brand` | `grid` (72 px), `paths` (trajetos com 45°), `curves` (curvas que se aproximam) ou `none` |
+| `pattern` | `brand` | `grid` (72 px), `paths` (trajetos com 45°), `curves` (curvas que se aproximam), `desk` (módulos de mesa), `bench` (bancada em diagonal) ou `none`; `brand` segue a superfície |
 | `glowCorner` | `brand` | canto do brilho; escolha o mais longe do texto. `none` apaga |
 | `glowRadius`, `glowAlpha`, `glowColor` | da marca | `glowAlpha` até 0,3 |
 | `drift` | 60 | quanto o brilho anda para o centro ao longo da camada, em px |

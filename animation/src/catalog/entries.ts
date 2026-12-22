@@ -76,6 +76,7 @@ import { kineticWordStackEntry } from '../elements/text/kinetic-word-stack/manif
 import { charScrambleEntry } from '../elements/text/char-scramble/manifest.ts';
 import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manifest.ts';
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
+import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -158,5 +159,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   charScrambleEntry,
   perLetterScatterEntry,
   markerHighlightEntry,
+  sceneTitleEntry,
   // scaffold:elements
 ];

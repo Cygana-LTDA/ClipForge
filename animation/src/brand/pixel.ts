@@ -1,5 +1,5 @@
 import { MATH_FONTS } from './math-fonts.ts';
-import { darkSurface } from './surfaces.ts';
+import { darkSurface, lightSurface } from './surfaces.ts';
 import type { Brand } from './types.ts';
 
 /**
@@ -113,5 +113,39 @@ export const pixel: Brand = {
     pill: { radius: 999 },
     ground: { pattern: 'grid', glow: { corner: 'top-right', radius: 900 } },
   },
-  surfaces: { dark: darkSurface({ texture: 0.03, glow: 0.22 }) },
+  surfaces: {
+    dark: darkSurface({ texture: 0.03, glow: 0.22, keyword: 'key' }),
+    // The support desk.
+    accent: {
+      ground: 'accent',
+      ink: 'fg',
+      inkSoft: 'fg',
+      accent: 'fg',
+      outline: 'fg',
+      track: '#8E0F18',
+      card: { fill: '#FFFFFF', ink: '#0A0A0A', inkSoft: 'gray600', accent: 'accent', borderColor: '#0A0A0A', borderAlpha: 0 },
+      plane: 'facet',
+      shadow: '#8E0F18',
+      keyword: 'key',
+      block: { fill: '#FFFFFF', ink: 'accent' },
+      caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: '#0A0A0A', ink: '#FFFFFF' } },
+      texture: { color: '#000000', alpha: 0.1 },
+      pattern: 'desk',
+      glow: { color: '#FFFFFF', alpha: 0 },
+      topLight: 0,
+      logo: 'color',
+    },
+    // The black mat over the desk.
+    mat: { ...darkSurface({ texture: 0, glow: 0, keyword: 'key' }), ground: '#141414', outline: 'accentHi', pattern: 'none' },
+    // The clipboard.
+    light: lightSurface({
+      ground: '#F1F1F1',
+      plane: '#DDDDDD',
+      shadow: '#C4C4C4',
+      keyword: 'key',
+      block: { fill: 'accent', ink: '#FFFFFF' },
+      caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: '#0A0A0A', ink: '#FFFFFF' } },
+      pattern: 'none',
+    }),
+  },
 };

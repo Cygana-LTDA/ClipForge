@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.13.0 (2026-12-21, superfícies das seis marcas e título de cena).** Os kits ganham as superfícies dos ambientes (mesa vermelha, tapete, prancheta, parede cinza, bancada clara, manta, sala rosa, abas da Lotus), com sombra dura, segundo tom, tintas próprias do card e forma da palavra-chave. `texture.brand-ground` desenha a mesa em módulos e a bancada em diagonal. Novo `text.scene-title`. No `text.marker-highlight`, cada letra troca de tinta quando a faixa passa por ela, para ler também em fundo claro. `dark` não muda de cor (`references/elements-brand.md`).
+
 - **0.12.0 (2026-12-21, legenda da marca na régua de anúncio).** A pílula por fase e a `phrase` da `text.caption` v2 nascem em x 120 a 780, centro em y 1180, a área livre ao mesmo tempo em Reels, Meta Ads, TikTok e Shorts. A prop `x` ajusta o centro. A v1 continua onde estava (`references/captions.md`).
 
 - **0.11.0 (2026-12-21, superfície com nome livre, legenda por fase e traço grosso).** O kit pode ter superfícies com qualquer nome, e cada uma traz a pílula da legenda no problema e na solução (`caption`).

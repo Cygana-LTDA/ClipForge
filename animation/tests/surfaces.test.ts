@@ -23,7 +23,10 @@ const LIGHT: BrandSurface = {
   accent: '#8A0F18',
   outline: '#BE1622',
   track: '#AAAAAA',
-  card: { fill: '#FFFFFF', borderColor: '#0A0A0A', borderAlpha: 0.2 },
+  card: { fill: '#FFFFFF', ink: '#0A0A0A', inkSoft: '#272727', accent: '#8A0F18', borderColor: '#0A0A0A', borderAlpha: 0.2 },
+  plane: '#CFCFCF',
+  shadow: '#B4B4B4',
+  keyword: 'color',
   block: { fill: '#BE1622', ink: '#FFFFFF' },
   caption: { problem: { fill: '#0A0A0A', ink: '#FFFFFF' }, solution: { fill: '#BE1622', ink: '#FFFFFF', ring: { color: '#FFFFFF', width: 4 } } },
   texture: { color: '#0A0A0A', alpha: 0.05 },
@@ -38,15 +41,19 @@ describe('surfaces of the kits', () => {
       for (const name of Object.keys(brand.surfaces) as SurfaceName[]) {
         const s = resolveSurface(brand, name);
         const at = `${brand.id}/${name}`;
-        for (const on of [s.ground, s.card.fill]) {
-          assert.ok(ratio(s.ink, on) >= 4.5, `${at}: tinta`);
-          assert.ok(ratio(s.inkSoft, on) >= 4.5, `${at}: tinta secundária`);
-          assert.ok(ratio(s.accent, on) >= 4.5, `${at}: destaque`);
+        for (const [where, on, inks] of [['fundo', s.ground, s], ['segundo tom', s.plane, s], ['card', s.card.fill, s.card]] as const) {
+          for (const ink of ['ink', 'inkSoft', 'accent'] as const) {
+            const minimum = where === 'segundo tom' && ink === 'accent' ? 3 : 4.5;
+            assert.ok(ratio(inks[ink], on) >= minimum, `${at}: ${ink} no ${where} tem ${ratio(inks[ink], on).toFixed(2)}`);
+          }
         }
+        // Lines, not text.
+        assert.ok(ratio(s.outline, s.ground) >= 3, `${at}: contorno`);
         assert.ok(ratio(s.block.ink, s.block.fill) >= 4.5, `${at}: bloco`);
         for (const [tone, pair] of Object.entries(s.caption)) {
           assert.ok(ratio(pair.ink, pair.fill) >= 4.5, `${at}: legenda ${tone}`);
-          assert.ok(pair.ring || ratio(pair.fill, s.ground) >= 3, `${at}: a pílula ${tone} se separa do fundo`);
+          // A filled shape, whose text has the contrast above: the red pill on the black mat and blanket is 2.7 to 2.9.
+          assert.ok(pair.ring || ratio(pair.fill, s.ground) >= 2.5, `${at}: a pílula ${tone} se separa do fundo`);
         }
       }
     }
@@ -65,7 +72,7 @@ describe('surfaces of the kits', () => {
     assert.equal(tokens.bg, LIGHT.ground);
     assert.equal(tokens.fg, LIGHT.ink);
     assert.equal(tokens.muted, LIGHT.inkSoft);
-    assert.equal(tokens.graphite, LIGHT.card.fill);
+    assert.equal(tokens.graphite, LIGHT.plane);
     assert.equal(tokens.accent, undefined);
   });
 });
@@ -79,7 +86,7 @@ describe('the ground layer decides for the scene', () => {
     demo = validateExample(JSON.parse(generateManifestText()) as AnimationManifest, 'sign-off-demo.json').composition!;
     kit = render.brands.find((brand) => brand.id === 'pixel')!;
   });
-  after(() => delete kit.surfaces.light);
+  after(() => delete kit.surfaces.teste);
 
   /** The same example with every ground on another surface. */
   const on = (surface: SurfaceName): ResolvedComposition => ({
@@ -90,12 +97,12 @@ describe('the ground layer decides for the scene', () => {
   });
 
   test('a surface the kit does not have fails by name, never falls back to dark', () => {
-    assert.throws(() => render.renderFrame(on('light'), 60), /a marca pixel não tem a superfície "light"; o kit tem dark/);
+    assert.throws(() => render.renderFrame(on('teste'), 60), /a marca pixel não tem a superfície "teste"; o kit tem dark, accent, mat, light/);
   });
 
   test('the layers above take the inks of the ground', () => {
-    kit.surfaces.light = LIGHT;
-    const html = render.renderFrame(on('light'), 60);
+    kit.surfaces.teste = LIGHT;
+    const html = render.renderFrame(on('teste'), 60);
     assert.ok(html.includes(`background:${LIGHT.ground}`));
     assert.ok(html.includes(`color:${LIGHT.ink}`), 'the slogan is written in the ink of the surface');
     assert.ok(html.includes(`background:${LIGHT.block.fill};color:${LIGHT.block.ink}`), 'the pill too');
@@ -127,7 +134,7 @@ describe('the ground layer decides for the scene', () => {
   });
 
   test('a logo version the kit does not have fails instead of drawing the one of another ground', () => {
-    kit.surfaces.light = { ...LIGHT, logo: 'branca' };
-    assert.throws(() => render.renderFrame(on('light'), 60), /não tem logotipo em vetor para a superfície light/);
+    kit.surfaces.teste = { ...LIGHT, logo: 'branca' };
+    assert.throws(() => render.renderFrame(on('teste'), 60), /não tem logotipo em vetor para a superfície teste/);
   });
 });

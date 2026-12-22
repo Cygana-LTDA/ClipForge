@@ -35,3 +35,11 @@ export function convergingCurves(progress: number): Pt[][] {
   }
   return curves;
 }
+
+/** Seams of the desk: tiles of three cells (216 px), the rows six cells apart. */
+export const DESK = { seam: 4, columns: [216, 432, 648, 864], rows: [96, 528, 960, 1392, 1824] } as const;
+
+/** Far edge of the bench, from left to right, and the two blades (a slant of 160 px in 1000). */
+export const BENCH_EDGE: readonly Pt[] = [{ x: -20, y: 1500 }, { x: 1100, y: 960 }];
+const blade = (x: number, width: number): Pt[] => [{ x: x + 160, y: 0 }, { x: x + width + 160, y: 0 }, { x: x + width, y: 1000 }, { x, y: 1000 }];
+export const BENCH_BLADES: readonly (readonly Pt[])[] = [blade(880, 70), blade(972, 18)];

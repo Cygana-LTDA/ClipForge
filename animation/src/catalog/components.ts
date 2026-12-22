@@ -139,6 +139,8 @@ import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manif
 import { PerLetterScatter } from '../elements/text/per-letter-scatter/PerLetterScatter.tsx';
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
 import { MarkerHighlight } from '../elements/text/marker-highlight/MarkerHighlight.tsx';
+import { sceneTitleEntry } from '../elements/text/scene-title/manifest.ts';
+import { SceneTitle } from '../elements/text/scene-title/SceneTitle.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -229,6 +231,7 @@ export const components: ComponentRegistry = {
     [charScrambleEntry, CharScramble],
     [perLetterScatterEntry, PerLetterScatter],
     [markerHighlightEntry, MarkerHighlight],
+    [sceneTitleEntry, SceneTitle],
     // scaffold:elements
   ]),
 };

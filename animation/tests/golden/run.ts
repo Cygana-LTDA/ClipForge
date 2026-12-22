@@ -18,6 +18,7 @@
 //   media-lottie   examples/media-lottie-demo.json  (Lottie in a box: hold, loop, speed, matte, mask, glyph text)
 //   kinetic-text   examples/kinetic-text-demo.json (word rotate, word stack, char scramble, letter scatter, marker highlight)
 //   caption-brand  examples/caption-brand-demo.json (text.caption v2: phase pills and phrase; diagram.line-draw v2 with outline)
+//   scene-title    examples/scene-title-demo.json (title on four surfaces of one brand)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -56,14 +57,15 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, platform, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
 import { brands } from '../../src/brand/index.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
-import { buildExampleVideo, exampleAssetContext, exampleAssets, exampleImagePath } from '../helpers/example-assets.ts';
+import { buildExampleVideo, exampleAssets, exampleImagePath } from '../helpers/example-assets.ts';
+import { exampleContext } from '../helpers/example-context.ts';
 import { packageRoot, repoRoot } from '../helpers/fixtures.ts';
 
 interface Suite {
@@ -98,6 +100,7 @@ const SUITES: Record<string, Suite> = {
   'media-lottie': { frames: [0, 6, 14, 19, 23, 27, 32, 50, 74, 75, 83, 90, 119, 120, 149, 150, 157, 165, 180, 209], hashes: 'media-lottie.hashes.json', doc: 'media-lottie-demo.json' },
   'kinetic-text': { frames: [0, 29, 30, 32, 35, 90, 94, 119, 120, 124, 132, 150, 176, 179, 180, 184, 190, 200, 254, 255, 262, 275, 314, 315, 328, 334, 345, 374], hashes: 'kinetic-text.hashes.json', doc: 'kinetic-text-demo.json' },
   'caption-brand': { frames: [0, 3, 20, 44, 45, 60, 80, 100, 101, 120, 150, 200, 249, 250, 258, 266, 274, 294], hashes: 'caption-brand.hashes.json', doc: 'caption-brand-demo.json' },
+  'scene-title': { frames: [0, 59, 60, 78, 100, 125, 190], hashes: 'scene-title.hashes.json', doc: 'scene-title-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
@@ -173,19 +176,6 @@ async function main(): Promise<number> {
   return code;
 }
 
-/** Validation context: the real manifest plus the shared test transcript (narrated F4 examples). */
-function goldenContext(manifest: AnimationManifest) {
-  const contextFile = join(packageRoot, 'fixtures', 'context', 'default.context.json');
-  const raw = JSON.parse(readFileSync(contextFile, 'utf8')) as { transcriptFiles: string[]; narrations: unknown[] };
-  return {
-    manifest,
-    transcripts: raw.transcriptFiles.map((f) => JSON.parse(readFileSync(join(dirname(contextFile), f), 'utf8'))),
-    narrations: raw.narrations as never,
-    assets: exampleAssetContext(),
-    fonts: manifest.brands.flatMap((b) => b.fonts.map((f) => ({ file: f.file, sha256: f.sha256 }))),
-  };
-}
-
 /**
  * Boot assets of the F5 examples: the committed placeholder images by file URL and, when the document uses it, the
  * placeholder video as frames pre-extracted with the renderer's own module (never a <video> in the page).
@@ -246,7 +236,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
   const docPath = option('--doc');
   const docText = suiteDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), suite);
-  const result = validateDocument(docText, goldenContext(manifest));
+  const result = validateDocument(docText, exampleContext(manifest));
   if (!result.composition) throw new Error(`demo inválido: ${JSON.stringify(result.issues)}`);
   const composition = result.composition;
   const brand = manifest.brands.find((b) => b.id === composition.brand)!;

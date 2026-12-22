@@ -12,6 +12,11 @@ destaque vêm da marca do documento ([`elements-brand.md`](elements-brand.md)). 
 | `text.per-letter-scatter` v1 | peças soltas que se montam («Você sabe o nome dessa peça?») | letras vêm de fora do lugar |
 | `text.marker-highlight` v1 | um trecho de uma frase já inteira na tela | uma faixa cheia cresce atrás do trecho |
 
+`text.scene-title` v1 é o título parado da cena, legível no quadro 0, com **uma** palavra-chave entre
+`[[ ]]`. A forma dela vem da superfície: tecla (Pixel), corte inclinado (Shiva Labs), etiqueta de cabo
+(AtomX), pílula (IRISAC no rosa) ou só a cor. `keywordAt` ou `cueWord` faz a palavra entrar depois, com o
+gesto, dentro do lugar guardado. Exemplo: `animation/examples/scene-title-demo.json`.
+
 Regras que valem para os cinco:
 
 - **O tamanho pedido é o máximo.** O elemento mede as letras numa tabela gerada da fonte do kit e
