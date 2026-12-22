@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.22.1 (2026-12-22, perspectiva na GPU).** Registrado que um elemento com `matrix3d` em perspectiva não repete os quadros bit a bit na GPU, e o que usar no lugar (`references/new-template.md`, seção 4).
+
 - **0.22.0 (2026-12-22, referência de camada).** Tipo de prop `layerRef`, usado por `motion.clip-wipe`, `motion.zoom-pulse`, `ui.window-frame` e `layout.split-screen`. Um id que não é de outra camada da cena vira erro da validação (`props.layer_ref.not_found`), em vez de falhar só no render, e o id deixa de contar palavras em `text.reading_speed`. O valor no documento não muda.
 
 - **0.21.0 (2026-12-22, lint de texto inclinado).** O lint mede contraste, tamanho e contorno de texto girado ou em perspectiva pelos cantos reais da linha, e não pela caixa reta em volta (`references/lint.md`). Um texto que passava pode agora ser acusado de pequeno: a caixa reta aumentava o tamanho dele.
