@@ -43,7 +43,7 @@
         },
         {
           "id": "4fca18c4-699c-4ed3-8d6e-2172faf1d8c9",
-          "element": {"id": "scene.support-desk", "version": 2},
+          "element": {"id": "scene.support-desk", "version": 3},
           "startFrame": 0,
           "endFrame": 262,
           "z": 2,
@@ -63,7 +63,7 @@
           "startFrame": 0,
           "endFrame": 169,
           "z": 4,
-          "props": {"mode": "pill", "tone": "problem", "x": 712, "y": 1262, "size": 48}
+          "props": {"mode": "pill", "tone": "problem", "x": 648, "y": 1400, "size": 46}
         },
         {
           "id": "d9c7901e-2291-4ca0-8aa2-2573fab2a72b",
@@ -71,7 +71,7 @@
           "startFrame": 169,
           "endFrame": 262,
           "z": 4,
-          "props": {"mode": "pill", "tone": "solution", "x": 745, "y": 1262, "size": 48}
+          "props": {"mode": "pill", "tone": "solution", "x": 720, "y": 1400, "size": 46}
         }
       ]
     }

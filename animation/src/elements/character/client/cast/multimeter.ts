@@ -70,6 +70,7 @@ export const multimeter = look({
     // Leads and probes.
     const mB: Pair = [p.mx - Math.cos(p.ma) * 20, p.my - Math.sin(p.ma) * 20], eB: Pair = [p.ex - Math.cos(p.ea) * 20, p.ey - Math.sin(p.ea) * 20];
     cord(c, jE, eB, '#2B2B2B', '#7A7A7A', 34, -vy * 0.35 + Math.sin(p.t * 3) * 2); probe(c, p.ex, p.ey, p.ea, '#2B2B2B', '#8A8A8A');
-    cord(c, jD, mB, C.red, '#F0A0A5', 26, -vy * 0.4 + Math.sin(p.t * 3 + 1) * 2); probe(c, p.mx, mB[1] + Math.sin(p.ma) * 20, p.ma, C.red, '#F0A0A5');
+    // Tighter when it goes to an object: it stays by the case, off the caption beside it.
+    cord(c, jD, mB, C.red, '#F0A0A5', lerp(26, 6, p.reach), -vy * 0.4 + Math.sin(p.t * 3 + 1) * 2); probe(c, p.mx, mB[1] + Math.sin(p.ma) * 20, p.ma, C.red, '#F0A0A5');
   },
 });

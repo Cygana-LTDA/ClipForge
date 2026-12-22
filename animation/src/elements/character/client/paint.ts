@@ -13,20 +13,28 @@ import type { Pt } from '../../diagram/path.ts';
 import type { ClientName } from './manifest.ts';
 import type { ClientMood, MoodChange } from './timeline.ts';
 
-/** `size`: how tall each one is beside the others; the person drawn with a pen is the tallest. */
-export const CAST: Record<ClientName, { look: Look<any>; size: number }> = {
-  gecko: { look: gecko, size: 0.86 },
-  'pen-sketch': { look: penSketch, size: 1 },
-  'pixel-person': { look: pixelPerson, size: 0.98 },
-  armadillo: { look: armadillo, size: 0.86 },
-  multimeter: { look: multimeter, size: 0.94 },
-  fuzzy: { look: fuzzy, size: 0.86 },
-  anteater: { look: anteater, size: 1 },
-  penguin: { look: penguin, size: 0.86 },
+/**
+ * `size`: how tall each one is beside the others; the person drawn with a pen is the tallest. `tall`: from the feet to the
+ * top of the head, units of its drawing, measured on its tallest state.
+ */
+export const CAST: Record<ClientName, { look: Look<any>; size: number; tall: number }> = {
+  gecko: { look: gecko, size: 0.86, tall: 330 },
+  'pen-sketch': { look: penSketch, size: 1, tall: 376 },
+  'pixel-person': { look: pixelPerson, size: 0.98, tall: 303 },
+  armadillo: { look: armadillo, size: 0.86, tall: 334 },
+  multimeter: { look: multimeter, size: 0.94, tall: 289 },
+  fuzzy: { look: fuzzy, size: 0.86, tall: 300 },
+  anteater: { look: anteater, size: 1, tall: 330 },
+  penguin: { look: penguin, size: 0.86, tall: 322 },
 };
 
 /** Units of the drawing: the floor, the middle of the body and the part of the stage a figure may use. */
 export const STAGE = { floor: 440, middle: 125, width: 300, height: 470, tallest: 430 } as const;
+/** px of the frame per unit of the drawing, for a place of this height and, if the scene asks, with this room up to the head. */
+export function scaleOf(who: ClientName, height: number, room = Number.POSITIVE_INFINITY): number {
+  const { size, tall } = CAST[who];
+  return Math.min((height / STAGE.tallest) * size, room / tall);
+}
 /** Room around the drawing for the rim and the cutout. */
 const MARGIN = 14;
 /** The rim is the figure once more behind itself, moved to the light (left and up, as in the scenes in perspective). */
@@ -105,6 +113,14 @@ export interface Place {
 
 /** A point of the frame in the units of the drawing. */
 export const inDrawing = ({ x, y, scale, left }: Place, point: Pt): Pt => ({ x: STAGE.middle + ((point.x - x) / scale) * (left ? -1 : 1), y: STAGE.floor + (point.y - y) / scale });
+
+/** Where the front hand of a figure is on the frame, to keep it off the caption. */
+export function handOnFrame(who: ClientName, moment: Moment, { x, y, scale, left }: Place): Pt {
+  const { look } = CAST[who];
+  const { mx, my } = poseOf(look, moment);
+  const cell = look.cell ?? 1;
+  return { x: x + (mx * cell - STAGE.middle) * scale * (left ? -1 : 1), y: y + (my * cell - STAGE.floor) * scale };
+}
 
 /** Where the canvas goes: whole pixels, so the page never resamples it. */
 export function frameOf({ x, y, scale, left }: Place) {

@@ -91,7 +91,7 @@ import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { repairBenchEntry } from '../elements/scene/repair-bench/manifest.ts';
 import { lightStudioEntry } from '../elements/scene/light-studio/manifest.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
-import { supportDeskEntry, supportDeskEntryV2 } from '../elements/scene/support-desk/manifest.ts';
+import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
 import { clientEntry } from '../elements/character/client/manifest.ts';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
 import { receptionCounterEntry } from '../elements/scene/reception-counter/manifest.ts';
@@ -195,6 +195,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   particlesEntry,
   supportDeskEntry,
   supportDeskEntryV2,
+  supportDeskEntryV3,
   clientEntry,
   networkRoomEntry,
   receptionCounterEntry,

@@ -20,6 +20,8 @@ export interface Person {
   z?: number;
   /** Height of the tallest character, px of the world; the others keep their size beside it. */
   height: number;
+  /** The most a figure may take from its feet to the top of its head, px of the world: a taller one gets smaller instead of covering what is above. */
+  room?: number;
   /** Point of the world the front hand goes to, and how much of the way it has gone (0 to 1). */
   reach?: { at: V3; amount: number };
 }
@@ -31,6 +33,12 @@ export interface Standing {
   /** Where one px of the frame goes in the shadow: to the right and up the figure, both from the feet. */
   shadow: { right: Pt; up: Pt };
 }
+
+/**
+ * Caption of a scene with a person, beside the waist (`text.caption`, props `y` and `size`). It is inside the area of an
+ * organic post, not inside AD_FREE_AREA, which ends at y 1248 (src/lint/math.ts).
+ */
+export const CAPTION_AT_WAIST = { y: 1400, size: 46 } as const;
 
 const RAD = Math.PI / 180;
 

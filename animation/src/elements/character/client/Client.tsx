@@ -5,7 +5,7 @@ import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { linesOf, type ClientProps } from './manifest.ts';
-import { CAST, frameOf, inDrawing, paint, paintShadow, shadowFrame, STAGE } from './paint.ts';
+import { frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame } from './paint.ts';
 import { StandingPlaceContext } from './place.ts';
 import { beatAt, moodTimeline, mouthAt } from './timeline.ts';
 
@@ -27,11 +27,10 @@ export function Client({ props }: { props: ClientProps }) {
   });
   const moods = moodTimeline([{ at: 0, mood: props.mood }, ...(props.moods ?? []).map(({ mood }, i) => ({ at: changes[i], mood }))], spoken);
 
-  const size = CAST[props.who].size;
   const place = {
     x: hosted?.feet.x ?? props.x,
     y: hosted?.feet.y ?? props.y,
-    scale: ((hosted?.height ?? props.height) / STAGE.tallest) * size,
+    scale: scaleOf(props.who, hosted?.height ?? props.height, hosted?.room),
     left: props.faces === 'left',
     ...(props.rim ? { rim: rimColor } : {}),
   };

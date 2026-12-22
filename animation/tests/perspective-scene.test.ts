@@ -5,9 +5,11 @@ import { between, eye, project, scaleAt, type Camera, type V3 } from '../src/ele
 import { roundedRect } from '../src/elements/scene/perspective/marks.ts';
 import { cylinder, drawingOrder, place, shadows, sides, slab, type Solid, type Tones } from '../src/elements/scene/perspective/solid.ts';
 import { DRIVE, LAPTOP } from '../src/elements/scene/objects/office.ts';
-import { deskCamera, deskSolids, PERSON, personReach, TABLE, VIEWS, VIEWS_WITH_PERSON } from '../src/elements/scene/support-desk/logic.ts';
+import { deskCamera, deskSolids, BESIDE_PERSON, personReach, TABLE, VIEWS } from '../src/elements/scene/support-desk/logic.ts';
 import { DESK_VIEWS } from '../src/elements/scene/support-desk/manifest.ts';
 import { pixel } from '../src/brand/pixel.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
+import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
 import { footprint, standing } from '../src/elements/scene/perspective/person.ts';
 
 const camera: Camera = { target: { x: 0, y: 0 }, screen: { x: 540, y: 960 }, distance: 1700, focal: 1700, pitch: 50, yaw: 20 };
@@ -119,16 +121,20 @@ test('desk: the label is readable and the drive and the screen are whole and ove
 });
 
 test('desk with a person: nothing goes through it in any view, and it stands below the drive and left of the caption', () => {
-  const person = { layer: 'p', ...PERSON };
-  for (const view of DESK_VIEWS) {
-    for (let frame = 0; frame < FRAMES; frame += 2) {
-      const at = VIEWS_WITH_PERSON[view];
-      drawingOrder([...deskSolids(pixel, frame, CUES, LABEL, '#BE1622', true), footprint(at, person)], at);
-    }
-    const { feet, scale } = standing(VIEWS_WITH_PERSON[view], person);
-    assert.ok(feet.x > 150 && feet.x < 330 && feet.y > 1480 && feet.y < 1840, `${view}: (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
-    assert.ok(feet.y - PERSON.height * scale > 560, `${view}: a cabeça entra no título`);
+  for (const { views, notes, person: place } of Object.values(BESIDE_PERSON)) for (const view of DESK_VIEWS) {
+    const at = views[view];
+    const person = { layer: 'p', ...place };
+    for (let frame = 0; frame < FRAMES; frame += 2) drawingOrder([...deskSolids(pixel, frame, CUES, LABEL, '#BE1622', true, notes), footprint(at, person)], at);
+    const { feet, scale } = standing(at, person);
+    assert.ok(feet.x > 150 && feet.x < 340 && feet.y > 1480 && feet.y < 1840, `${view}: (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
+    assert.ok(feet.y - person.height * scale > 560, `${view}: a cabeça entra no título`);
   }
+});
+
+test('desk with a person: the hand of every client stays off the caption beside its waist', () => {
+  const example = captioned('support-desk-person-demo', 'support-desk');
+  const { views: { left, right }, person } = BESIDE_PERSON[3];
+  for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: deskCamera(left, right, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } }), who);
 });
 
 test('desk with a person: the hand never jumps and does one thing at a time', () => {

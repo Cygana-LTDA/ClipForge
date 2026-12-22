@@ -25,6 +25,12 @@ export const VIEWS_WITH_PERSON: Record<(typeof DESK_VIEWS)[number], Camera> = {
   right: { ...SEEN_WITH_PERSON, distance: 1730, pitch: 45, yaw: -4 },
   screen: { ...SEEN_WITH_PERSON, distance: 1830, pitch: 49, yaw: -2 },
 };
+/** v3: the camera turns a little less, so the widest character is whole at the start and its hand is off the caption at the end. */
+export const VIEWS_V3: typeof VIEWS_WITH_PERSON = {
+  ...VIEWS_WITH_PERSON,
+  left: { ...VIEWS_WITH_PERSON.left, yaw: 4 },
+  right: { ...VIEWS_WITH_PERSON.right, distance: 1800, yaw: -3 },
+};
 /** Feet and height on the desk: below the drive, left of the caption. */
 export const PERSON = { x: -190, y: 915, height: 760 } as const;
 
@@ -45,6 +51,13 @@ export function personReach(move: Pick<BrandMove, 'motion'>, frame: number, cues
   const opens = Math.max(shows + HAND.go + 1, cues.done - 4);
   return { at: [LAPTOP_AT.x + 150, LAPTOP_AT.y, 150], amount: interpolate(frame, [shows, shows + HAND.go, opens, opens + HAND.back], [0, 1, 1, 0], smooth) };
 }
+
+/** By version of the scene: the cameras with a person, its place and the top of the notepad beside it. */
+export const BESIDE_PERSON = {
+  2: { views: VIEWS_WITH_PERSON, notes: 560, person: PERSON },
+  // The head of a tall character stays below the label of the drive.
+  3: { views: VIEWS_V3, notes: 670, person: { ...PERSON, x: -180, room: 530 } },
+} as const;
 
 export interface DeskCues {
   plug: number;
@@ -69,7 +82,7 @@ const eased = (move: Pick<BrandMove, 'motion'>, frame: number, at: number, frame
 /** The plug is in on its frame: it leaves before, as the hand of who does it. */
 const plugAway = (move: Pick<BrandMove, 'motion'>, frame: number, plugAt: number) => 1 - eased(move, frame, plugAt - CLICK, CLICK);
 
-export function deskSolids(move: Pick<BrandMove, 'motion'>, frame: number, cues: DeskCues, label: { text: string; size: number }, accent: string, person = false): Solid[] {
+export function deskSolids(move: Pick<BrandMove, 'motion'>, frame: number, cues: DeskCues, label: { text: string; size: number }, accent: string, person = false, notes: number = BESIDE_PERSON[3].notes): Solid[] {
   const done = frame >= cues.done;
   // It is already coming down on frame 0, so the scene starts with something happening.
   const down = interpolate(frame, [0, LANDS], [0, 1], { easing: (t) => t * t });
@@ -83,7 +96,7 @@ export function deskSolids(move: Pick<BrandMove, 'motion'>, frame: number, cues:
     drive({ ...at, z: 110 * (1 - down), turn: -8 * (1 - eased(move, frame, 3, LANDS - 3)) }, { ...label, prop: '/label' }, tested, done, accent),
     plug(port, away, 14),
     laptop(LAPTOP_AT, files === 0 ? { on: false } : { on: true, files, chosen: frame >= cues.test, opened: done }, accent),
-    ...(person ? [mug({ x: -340, y: 960, turn: 160 }), checklist({ x: 130, y: 560 }, checked, accent), pen({ x: 84, y: 590 })] : [
+    ...(person ? [mug({ x: -340, y: 960, turn: 160 }), checklist({ x: 130, y: notes }, checked, accent), pen({ x: 84, y: notes + 30 })] : [
     mug({ x: -430, y: -330 }),
     keyboard({ x: -344, y: 530 }, frame >= cues.test - 3 && frame < cues.test + 4),
     mouse({ x: 240, y: 550 }),

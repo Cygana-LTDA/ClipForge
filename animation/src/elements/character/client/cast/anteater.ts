@@ -65,6 +65,12 @@ function body(c: Ctx, p: P) {
     // Apron.
     const av = 'M-2 -72 L36 -76 L40 -40 L40 2 C30 16 6 18 -10 12 L-14 -30 Z'; fill(c, av, PA); c.save(); c.translate(3.5, 3); fill(c, av, p.graphite ? '#6A6A6A' : C.red); c.restore(); line(c, av, T, 2.6, 'butt'); line(c, 'M2 -34 L30 -36 L31 -12 L4 -10 Z', T, 2.6, 'butt');
   });
+  const front = () => {
+    const j = arm(c, om, p.mx, p.my, 1);
+    claw(c, j.fx, j.fy, p.ma, 3);
+  };
+  // The arm that goes to an object passes behind the head, not over the mouth.
+  if (p.reach > 0) front();
   const [nx, ny] = Q(10, -134), b = Math.sin(q * 3) * 0.02;
   within(c, nx, ny, p.hr + b, () => {
     within(c, -13, -28, p.face === 'listening' ? 0.35 : p.face === 'worried' ? -0.5 : 0, () => { block(c, 'M-10 6 L-20 -24 L-5 -29 L10 -4 Z'); cut(c, -1, -2, -1.95, 17, 2.6); });
@@ -77,6 +83,5 @@ function body(c: Ctx, p: P) {
     if (p.face === 'relieved') { cut(c, 110, 6, 2.75, 58, 3.2); cut(c, 58, 18, -2.0, 12, 2.6); } else if (p.face === 'worried') cut(c, 112, 8, 3.0, 34, 2.4); else if (p.face === 'talking') { const h = 2 + p.mouth * 17; const b = new Path2D(`M116 4 L70 9 L108 ${10 + h} C114 ${10 + h} 116 ${7 + h} 114 ${4 + h} Z`); line(c, b, PA, 4.4); fill(c, b, T); fill(c, `M108 7 L80 10 L106 ${7 + h * 0.75} Z`, C.red); } else cut(c, 113, 7, 2.95, 44, 2.8);
     cut(c, 108, -2, 0.7, 6, 1.6);
   });
-  const j = arm(c, om, p.mx, p.my, 1);
-  claw(c, j.fx, j.fy, p.ma, 3);
+  if (p.reach === 0) front();
 }

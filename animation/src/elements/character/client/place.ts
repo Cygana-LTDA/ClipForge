@@ -10,6 +10,8 @@ export interface StandingPlace {
   /** Feet on the frame, and the height there of the tallest character. */
   feet: Pt;
   height: number;
+  /** The most the figure may take from its feet to the top of its head, when what is above must stay in sight; a taller one gets smaller. */
+  room?: number;
   /** Point of the frame the front hand goes to, and how much of the way it has gone. */
   reach?: Pt & { amount: number };
   /** Where one px of the figure goes in the shadow, to the right and up, and its color. */

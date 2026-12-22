@@ -297,7 +297,7 @@ y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no
 | Marca | Centro (x) | Chão (y) | Na frente do corpo | Mão no objeto (x, y) | Área livre |
 |---|---|---|---|---|---|
 | Lotus | 620 | 1790 | Nada | Pasta do caso (372, 1010) | x 70 a 480, y 640 a 1100 |
-| Pixel | 610 | 1760 | Mesa, a partir de y 1400 | HD (440, 1062) | x 70 a 480, y 640 a 1100 |
+| Pixel | 220 a 330 | 1670 a 1770 | Nada; em pé na mesa, abaixo do HD | Cabo do HD e, depois, a tela | Legenda ao lado da cintura, y 1400 |
 | Cygana | 720 | 1716 | Nada | Borda do círculo (430, 1010) | x 70 a 560, y 600 a 1100 |
 | AtomX | 690 | 1790 | Nada | Plugue (372, 850) | x 70 a 420, y 690 a 1010 |
 | Shiva Labs | 600 | 1780 | Bancada, a partir de y 1400 | Cooler (372, 960) e chave (800, 930) | x 70 a 440, y 740 a 1000 |
@@ -305,8 +305,8 @@ y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no
 
 - **Personagem na cena:** é uma camada plana, sempre de frente para a câmera, com luz de borda, pés num ponto do chão e o
   tamanho que a perspectiva dá àquele ponto [P].
-- **Pixel e Lotus mudam de câmera com personagem:** a mesa da Pixel vira balcão, com a parede vermelha; na Lotus o losango
-  fica em pé, atrás.
+- **Pixel:** o personagem fica pequeno, em pé no tampo, e a câmera da mesa só gira menos [D].
+- **Lotus muda de câmera com personagem:** o losango fica em pé, atrás.
 - **Personagem principal:** cada marca tem o seu [D].
 - **Roupa:** nunca da cor da parede, senão a silhueta some. Um tom claro e um escuro acima da cintura, porque a mesa ou o
   balcão cobre as pernas [P].

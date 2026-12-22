@@ -23,9 +23,10 @@ HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquiv
   acharem as cores certas.
 - O chão da cena é a cor da superfície: `accent` é a mesa vermelha.
 - Título de até duas linhas no topo; a legenda passa entre o notebook e o teclado, sem texto por baixo.
-- Na v2, `person` recebe a camada de um personagem (`character.client`), que fica de pé na mesa, abaixo do HD. A mão leva o
-  cabo até o HD e depois mostra a tela, dos arquivos até abrir. O teclado e o mouse saem e a câmera gira menos. Exemplo:
-  `animation/examples/support-desk-person-demo.json`, com a legenda à direita do rosto (`x` 712, `y` 1262, `size` 48).
+- Na v3, `person` recebe a camada de um personagem (`character.client`), que fica de pé na mesa, abaixo do HD. A mão leva o
+  cabo até o HD e depois mostra a tela, dos arquivos até abrir. O teclado e o mouse saem, o bloco de notas desce para dar
+  lugar à legenda e a câmera gira menos. Exemplo: `animation/examples/support-desk-person-demo.json`. A v2 tem o bloco mais
+  alto e serve só a peças antigas.
 
 ## `scene.repair-bench` (Shiva Labs)
 
@@ -104,6 +105,26 @@ e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente
 - A primeira conversa chega à campainha em `gatherAt`; as outras, a cada 6 quadros. Dê uns 20 quadros até a senha.
 - Com `person`, a legenda fica na altura da cintura (`x` 680, `y` 1400, `size` 46) e o personagem pede `faces: left`.
 
+
+Mesa em losango vista do alto, fechada por quatro abas. Cada aba se abre na sua palavra, na cor do braço, e o objeto dele chega
+da borda: notebook (Pixel), switch com cabo (AtomX), telas (Cygana) e cooler que gira (Shiva Labs). Eles se juntam, a pasta do
+caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a folha mostra quatro itens marcados. Exemplo:
+
+| Prop | O que faz |
+|---|---|
+| `label`, `doneLabel` | Nome na pasta e o que entra no lugar dele quando o último item é marcado, até 14 letras cada. |
+| `cameraFrom`, `cameraTo` | `wide`, `left`, `right` ou `near`; `left` → `right` é o padrão. |
+| `openAt`, `openEvery` | Quadro em que a primeira aba está aberta e o intervalo até a seguinte. |
+| `openAtWords` | As quatro palavras em que as abas se abrem, na ordem Pixel, AtomX, Cygana e Shiva Labs. |
+| `gatherAt`, `caseAt`, `ownerAt`, `startAt`, `endAt` | Quadro de cada passo, nesta ordem. |
+| `gatherAtWord`, `caseAtWord`, `ownerAtWord`, `startAtWord`, `endAtWord` | O mesmo passo, na palavra da narração. |
+
+- Ponha por baixo um `texture.brand-ground` com `surface: folds` e `pattern: none`: a legenda cruza várias cores e ganha
+  contorno branco.
+- Dê 18 quadros ou mais entre uma aba e outra, e entre `case` e `owner`. Os quatro itens são marcados de `start` a `end`.
+- O IRISAC não tem aba: citado, entra pelo nome.
+  `beside` e a legenda à direita dele em y 1400. A v1 ainda não o recebe.
+
 ## Montar outra cena
 
 O mundo é uma mesa vista de cima, em px: X para a direita, Y para quem olha, Z para cima a partir do tampo.
@@ -155,6 +176,7 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
 | `layer` | Id da camada, de uma prop `layerRef`. O componente também a devolve em `hosts`. |
 | `x`, `y`, `z` | Ponto entre os pés, no mundo. `z` é o que está sob eles, de 0 (tampo) para cima. |
 | `height` | Altura do mais alto da turma, em px do mundo; os outros guardam a proporção. |
+| `room` | O máximo dos pés ao topo da cabeça, em px do mundo. O personagem mais alto que isso diminui, em vez de cobrir o objeto acima dele. |
 | `reach` | `{ at, amount }`: ponto do mundo aonde a mão da frente vai e quanto do caminho já andou (0 a 1). Longe demais, ela aponta. |
 
 - **Ordem:** ele conta como um prisma fino, virado para a câmera, com 0,56 da altura de largura. O que está mais perto passa na
@@ -162,6 +184,18 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
 - **Sombra:** a silhueta deitada no tampo, na luz da cena. Ela segue o braço e gira com a mesa.
 - **Câmera:** o que está perto anda mais na tela. Com personagem, gire até uns 6° para cada lado e aproxime dele o `target`.
 - Uma coisa por vez na mão: ela volta antes de ir ao próximo objeto.
+
+**Legenda com personagem, em post**
+
+- `text.caption` v3 ao lado da cintura: `y` 1400 e `size` 46 (`CAPTION_AT_WAIST`), com cada pílula entre x 70 e 880.
+- O `x` é o centro. Meça a pílula mais longa do trecho: ela começa a 24 px do corpo e termina em x 880. Frase curta pode ir
+  mais para a direita, longe da mão que gesticula.
+- Com personagem largo (o multímetro, por exemplo), use `size` 42 ou frases mais curtas.
+- Nada da cena passa por baixo da pílula: desça o objeto que estiver ali.
+- A mão fica a 36 px ou mais da pílula em todo quadro. Teste com `captioned` e `assertHandOffCaption`
+  (`animation/tests/helpers/person-caption.ts`), como a mesa da Pixel faz com os oito clientes.
+- **Não serve para anúncio.** O que nenhum aplicativo cobre em anúncio vai de x 120 a 780 e de y 288 a 1248
+  (`AD_FREE_AREA`), e o lint não confere essa área.
 
 **Regras**
 

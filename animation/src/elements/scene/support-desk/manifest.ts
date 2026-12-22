@@ -50,6 +50,12 @@ export const supportDeskEntryV2 = defineEntry({
   },
 });
 
+/**
+ * `scene.support-desk` v3: v2 with the notepad and the pen lower on the desk, so the caption of a scene with a person goes
+ * beside its waist (CAPTION_AT_WAIST) with nothing under it. Without a person it draws the same pixels as v1.
+ */
+export const supportDeskEntryV3 = defineEntry({ ...supportDeskEntryV2, version: 3 });
+
 export interface SupportDeskPropsV2 extends SupportDeskProps {
   person?: string;
 }

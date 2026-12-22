@@ -169,8 +169,8 @@ import { lightStudioEntry } from '../elements/scene/light-studio/manifest.ts';
 import { LightStudio } from '../elements/scene/light-studio/LightStudio.tsx';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
-import { supportDeskEntry, supportDeskEntryV2 } from '../elements/scene/support-desk/manifest.ts';
-import { SupportDesk } from '../elements/scene/support-desk/SupportDesk.tsx';
+import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
+import { SupportDesk, SupportDeskV3 } from '../elements/scene/support-desk/SupportDesk.tsx';
 import { clientEntry } from '../elements/character/client/manifest.ts';
 import { Client } from '../elements/character/client/Client.tsx';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
@@ -285,6 +285,7 @@ export const components: ComponentRegistry = {
     [particlesEntry, Particles],
     [supportDeskEntry, SupportDesk],
     [supportDeskEntryV2, SupportDesk],
+    [supportDeskEntryV3, SupportDeskV3],
     [clientEntry, Client],
     [networkRoomEntry, NetworkRoom],
     [receptionCounterEntry, ReceptionCounter],

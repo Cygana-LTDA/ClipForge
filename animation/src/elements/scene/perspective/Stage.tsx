@@ -109,7 +109,7 @@ export function PartView({ camera, item, face, fontFamily }: { camera: Camera; i
 function PersonLayer({ camera, person, pass, color }: { camera: Camera; person: Person; pass: StandingPlace['pass']; color: string }) {
   const { feet, scale, shadow } = standing(camera, person);
   return (
-    <StandingPlaceContext.Provider value={{ pass, feet, height: person.height * scale, shadow: { ...shadow, color }, ...(person.reach ? { reach: { ...project(camera, person.reach.at), amount: person.reach.amount } } : {}) }}>
+    <StandingPlaceContext.Provider value={{ pass, feet, height: person.height * scale, ...(person.room ? { room: person.room * scale } : {}), shadow: { ...shadow, color }, ...(person.reach ? { reach: { ...project(camera, person.reach.at), amount: person.reach.amount } } : {}) }}>
       <HostedLayer id={person.layer} />
     </StandingPlaceContext.Provider>
   );
