@@ -1,4 +1,4 @@
-import type { VerticalAdDetail, VerticalAdMusicJob, VerticalAdTake } from './verticalAdsApi'
+import type { Track, VerticalAdDetail, VerticalAdMusicJob, VerticalAdTake } from './verticalAdsApi'
 
 // Only type imports here: frontend/tests runs this file directly in Node, without the bundler.
 
@@ -14,6 +14,27 @@ export function suggestedAnchor(takes: VerticalAdTake[], dropAt: number | null |
   const fitting = takes.filter(take => take.out != null && take.out <= dropAt)
   if (!fitting.length) return ''
   return fitting.reduce((best, take) => (take.out ?? 0) > (best.out ?? 0) ? take : best).id
+}
+
+/** Who receives the drop when the request names no anchor: the order of `music.py`, checked again by the API. */
+export function defaultAnchor(ad: Pick<VerticalAdDetail, 'music' | 'takes'>, track: Track | undefined) {
+  if (ad.music?.dropOn) return { anchor: ad.music.dropOn, source: 'edit' }
+  if (track?.dropOn) return { anchor: track.dropOn, source: 'track' }
+  return { anchor: ad.takes.at(-1)?.id ?? '', source: 'last-take' }
+}
+
+const anchorSources: Record<string, string> = {
+  request: 'escolhida neste pedido', edit: 'definida no edit', track: 'a da própria faixa', 'last-take': 'início do último trecho',
+}
+export const anchorSourceLabel = (source: string | undefined) => anchorSources[source ?? ''] ?? ''
+
+/** What a queued job waits for. The remixes run one at a time, so a job may wait for an earlier one without reaching the machine's queue. */
+export function queueNote(job: VerticalAdMusicJob, jobs: VerticalAdMusicJob[]) {
+  if (job.status !== 'queued') return ''
+  if (job.waitReason) return job.waitReason
+  const ahead = jobs.some(other => other.id !== job.id && (other.status === 'running'
+    || (other.status === 'queued' && (other.createdAt ?? '') < (job.createdAt ?? ''))))
+  return ahead ? 'Esperando a trilha anterior terminar.' : ''
 }
 
 export function suggestedName(ad: VerticalAdDetail, jobs: VerticalAdMusicJob[]) {

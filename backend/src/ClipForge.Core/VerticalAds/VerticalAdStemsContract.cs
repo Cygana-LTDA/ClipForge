@@ -90,7 +90,8 @@ public sealed record TrackCatalogEntry(
     double? Duration,
     double? Bpm,
     double? DropAt,
-    DateTimeOffset? MeasuredAt)
+    DateTimeOffset? MeasuredAt,
+    string? DropOn = null)
 {
     /// <summary>A track without a licence note is listed but can never be mixed into a delivery.</summary>
     public bool HasLicense => LicenseNote is not null;
@@ -157,9 +158,11 @@ public static class TrackCatalogContract
                 var dropAt = reader.OptionalNumber(element, "dropAt", path + ".dropAt", 0, 86_400);
                 if (duration is not null && dropAt is not null && dropAt >= duration)
                     reader.Error("drop_after_end", path + ".dropAt", "dropAt deve ser menor que a duração da faixa.");
+                // Only the text is checked here: whether the anchor exists depends on the edit the track is applied to.
+                var dropOn = reader.OptionalString(element, "dropOn", path + ".dropOn", 200);
                 var measuredAt = reader.OptionalTimestamp(element, "measuredAt", path + ".measuredAt");
                 if (id is not null && file is not null)
-                    tracks.Add(new(id, file, title, author, sourceUrl, licenseNote, contentIdFree, duration, bpm, dropAt, measuredAt));
+                    tracks.Add(new(id, file, title, author, sourceUrl, licenseNote, contentIdFree, duration, bpm, dropAt, measuredAt, dropOn));
             }
         }
         if (reader.Errors.Count > 0) return new(null, reader.Errors);

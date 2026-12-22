@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.Scheduling;
 using ClipForge.Core.VerticalAds;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,8 @@ public sealed partial class VerticalAdMusicService(
     IConfiguration configuration,
     IOptions<VerticalAdOptions> options,
     TimeProvider clock,
-    ILogger<VerticalAdMusicService> logger)
+    ILogger<VerticalAdMusicService> logger,
+    MachineScheduler? machine = null)
 {
     private RepositoryPathGuard Guard => store.Guard;
 
@@ -36,7 +38,8 @@ public sealed partial class VerticalAdMusicService(
         var plan = await PrepareAsync(slug, input, ct);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await EnsureNoActiveJobForOutputAsync(db, plan.OutputRelativePath, ct);
-        return new(true, plan.Loaded.Workspace.Slug, plan.Track, plan.DropOn, plan.DropAt, plan.OutputName, plan.OutputRelativePath, plan.VideoSource);
+        return new(true, plan.Loaded.Workspace.Slug, plan.Track, input.DropOn, plan.DropAt, plan.OutputName, plan.OutputRelativePath, plan.VideoSource,
+            plan.DropOn.Text, plan.DropOn.Source);
     }
 
     /// <summary>
@@ -74,7 +77,7 @@ public sealed partial class VerticalAdMusicService(
             EditRelativePath = Guard.ToRelative(plan.Loaded.Workspace.EditPath),
             WorkRelativePath = Guard.ToRelative(plan.Loaded.Workspace.WorkFolder),
             TrackId = plan.Track.Id,
-            DropOn = plan.DropOn,
+            DropOn = input.DropOn,
             DropAt = plan.DropAt,
             OutputName = plan.OutputName,
             OutputRelativePath = plan.OutputRelativePath,
@@ -96,7 +99,11 @@ public sealed partial class VerticalAdMusicService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.Set<VerticalAdMusicWork>().AsNoTracking().Include(row => row.Job)
             .Where(row => row.Slug == workspace.Slug).ToListAsync(ct);
-        return rows.OrderByDescending(row => row.CreatedAt).Select(ToDto).ToArray();
+        var waiting = rows.Any(row => row.Job.Status == JobStatus.Queued) ? JobWaitReasons.Read(machine) : null;
+        return rows.OrderByDescending(row => row.CreatedAt).Select(row => ToDto(row) with
+        {
+            WaitReason = row.Job.Status == JobStatus.Queued ? waiting?.GetValueOrDefault(row.JobId) : null,
+        }).ToArray();
     }
 
     /// <summary>Absolute path of a registered music output of this workspace (completed job, verified file).</summary>
@@ -255,25 +262,16 @@ public sealed partial class VerticalAdMusicService(
             throw Conflict("track_file_missing", $"O arquivo \"{track.File}\" da faixa não está na pasta de trilhas.");
 
         var timeline = VerticalAdEditContract.ComputeTimeline(edit);
-        string? dropOn = null;
-        VerticalAdAnchor? dropAnchor;
-        if (input.DropOn is not null)
+        // The app has to check the anchor that music.py will apply, so an unspoken choice follows the script's order.
+        var chosen = input.DropOn is null
+            ? VerticalAdDropAnchor.Choose(null, edit.Music?.DropOn, trackDto.DropOn, edit.Takes[^1].Id)
+            : new VerticalAdDropAnchor(input.DropOn, VerticalAdDropAnchor.Request);
+        var dropAnchor = chosen.Source switch
         {
-            if (!VerticalAdAnchor.TryParse(input.DropOn, out dropAnchor, out var anchorError))
-                throw BadRequest("invalid_drop_on", anchorError!);
-            var problem = dropAnchor!.ValidateAgainst(edit.Takes.ToDictionary(take => take.Id, StringComparer.Ordinal));
-            if (problem is not null) throw BadRequest("invalid_drop_on", problem);
-            if (dropAnchor.Kind == VerticalAdAnchorKind.EndCard && dropAnchor.Offset > timeline.Total - timeline.EndCard
-                || dropAnchor.Kind == VerticalAdAnchorKind.Total && dropAnchor.Offset > 0)
-                throw BadRequest("invalid_drop_on", "A virada cairia depois do fim do vídeo.");
-            dropOn = input.DropOn;
-        }
-        else
-        {
-            // music.py's default: the edit's music.dropOn, else the start of the last take (the call to action).
-            dropAnchor = edit.Music?.DropOn
-                ?? new VerticalAdAnchor(VerticalAdAnchorKind.TakeStart, edit.Takes[^1].Id, 0, TakeId: edit.Takes[^1].Id);
-        }
+            VerticalAdDropAnchor.Edit => edit.Music!.DropOn!,
+            VerticalAdDropAnchor.LastTake => new VerticalAdAnchor(VerticalAdAnchorKind.TakeStart, chosen.Text, 0, TakeId: chosen.Text),
+            _ => FitAnchor(chosen, edit, timeline),
+        };
         if (input.DropAt is { } dropAt && (!double.IsFinite(dropAt) || dropAt < 0 || track.Duration is { } duration && dropAt >= duration))
             throw BadRequest("invalid_drop_at", "dropAt deve ser um segundo da faixa, maior ou igual a zero e antes do fim dela.");
         var nameError = VerticalAdNames.ValidateOutputName(input.OutputName);
@@ -290,7 +288,23 @@ public sealed partial class VerticalAdMusicService(
         var outputPath = Guard.Resolve(Path.Combine(Path.GetDirectoryName(delivered)!, input.OutputName!));
         if (SameFullPath(outputPath, delivered) || File.Exists(outputPath))
             throw Conflict("output_exists", $"\"{input.OutputName}\" já existe na pasta da entrega. Escolha outro número ou título.");
-        return new(loaded, trackDto, dropOn, input.DropAt, input.OutputName!, outputPath, Guard.ToRelative(outputPath), videoSource);
+        return new(loaded, trackDto, chosen, input.DropAt, input.OutputName!, outputPath, Guard.ToRelative(outputPath), videoSource);
+    }
+
+    /// <summary>
+    /// Checks an anchor that was not written for this edit: the caller's or the track's. music.py stops when the track's
+    /// anchor does not exist in the edit, so the app says it before the job instead of falling back to another place.
+    /// </summary>
+    private static VerticalAdAnchor FitAnchor(VerticalAdDropAnchor chosen, VerticalAdEdit edit, VerticalAdTimeline timeline)
+    {
+        var problem = VerticalAdAnchor.TryParse(chosen.Text, out var anchor, out var error)
+            ? anchor!.ValidateAgainst(edit.Takes.ToDictionary(take => take.Id, StringComparer.Ordinal)) : error;
+        if (problem is null && (anchor!.Kind == VerticalAdAnchorKind.EndCard && anchor.Offset > timeline.Total - timeline.EndCard
+            || anchor.Kind == VerticalAdAnchorKind.Total && anchor.Offset > 0))
+            problem = "A virada cairia depois do fim do vídeo.";
+        if (problem is null) return anchor!;
+        throw chosen.Source == VerticalAdDropAnchor.Request ? BadRequest("invalid_drop_on", problem)
+            : BadRequest("track_anchor_unresolved", $"A virada desta faixa foi feita para outro ponto de vídeo. {problem} Escolha a âncora da virada para este anúncio.");
     }
 
     /// <summary>
@@ -355,7 +369,8 @@ public sealed partial class VerticalAdMusicService(
             "--output=" + temporaryOutput,
             "--json",
         };
-        if (plan.DropOn is not null) arguments.Add("--drop-on=" + plan.DropOn);
+        // A default stays unspoken, so apply.json records who really chose the anchor (dropOnFrom).
+        if (plan.DropOn.Source == VerticalAdDropAnchor.Request) arguments.Add("--drop-on=" + plan.DropOn.Text);
         if (plan.DropAt is { } dropAt) arguments.Add("--drop-at=" + dropAt.ToString("R", CultureInfo.InvariantCulture));
         var timeout = TimeSpan.FromMinutes(Math.Clamp(options.Value.MusicTimeoutMinutes, 1, 240));
         return new(PythonExecutable(), arguments, Guard.Root, timeout);
@@ -502,7 +517,7 @@ public sealed partial class VerticalAdMusicService(
     private sealed record MusicPlan(
         VerticalAdLoadedEdit Loaded,
         VerticalAdTrackDto Track,
-        string? DropOn,
+        VerticalAdDropAnchor DropOn,
         double? DropAt,
         string OutputName,
         string OutputPath,

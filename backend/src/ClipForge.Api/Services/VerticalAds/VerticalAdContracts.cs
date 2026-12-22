@@ -178,13 +178,17 @@ public sealed record VerticalAdTrackDto(
     DateTimeOffset? MeasuredAt,
     bool FileExists,
     bool LicenseNoteExists,
-    bool Applicable);
+    bool Applicable,
+    string? DropOn);
 
 public sealed record VerticalAdTrackCatalogDto(string Schema, int Version, string Path, IReadOnlyList<VerticalAdTrackDto> Tracks);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VerticalAdMusicJobRequest(string? TrackId, string? DropOn = null, double? DropAt = null, string? OutputName = null);
 
+/// <param name="DropOn">The anchor of the request; null leaves the choice to the defaults of music.py.</param>
+/// <param name="AppliedDropOn">The anchor that will receive the drop, already checked against this edit.</param>
+/// <param name="AppliedDropOnSource">Who chose it (<see cref="ClipForge.Core.VerticalAds.VerticalAdDropAnchor"/>).</param>
 public sealed record VerticalAdMusicJobPreview(
     bool DryRun,
     string Slug,
@@ -193,7 +197,9 @@ public sealed record VerticalAdMusicJobPreview(
     double? DropAt,
     string OutputName,
     string OutputPath,
-    string VideoSource);
+    string VideoSource,
+    string AppliedDropOn,
+    string AppliedDropOnSource);
 
 public sealed record VerticalAdMusicOutputDto(
     string Path,
@@ -219,4 +225,8 @@ public sealed record VerticalAdMusicJobDto(
     VerticalAdMusicOutputDto? Output,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt)
+{
+    /// <summary>For a queued job that waits for the machine: why, in one sentence for the person. Only the list fills it.</summary>
+    public string? WaitReason { get; init; }
+}

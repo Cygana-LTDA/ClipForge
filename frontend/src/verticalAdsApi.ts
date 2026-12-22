@@ -99,6 +99,8 @@ export type Track = {
   /** A track without a licence note must never be applied (contract `clipforge.track-catalog` v1). */
   licenseNote: string | null; contentIdFree: boolean | null
   duration: number | null; bpm: number | null; dropAt: number | null; measuredAt: string | null
+  /** The anchor the track's drop was made for, from the catalog or the licence note. */
+  dropOn?: string | null
   /** Computed by the API: licence note on disk and audio file present (same rule as `music.py`). */
   applicable?: boolean; fileExists?: boolean; licenseNoteExists?: boolean
 }
@@ -108,6 +110,8 @@ export type MusicJobRequest = { trackId: string; dropOn?: string; dropAt?: numbe
 /** Dry-run answer. Only the request echo is guaranteed; the remaining fields are shown when present. */
 export type MusicJobPlan = Partial<MusicJobRequest> & {
   outputPath?: string; videoSource?: string; warnings?: string[]
+  /** The anchor `music.py` will use and who chose it. */
+  appliedDropOn?: string; appliedDropOnSource?: string
   [key: string]: unknown
 }
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
@@ -118,6 +122,8 @@ export type VerticalAdMusicOutput = {
 export type VerticalAdMusicJob = {
   id: string; status: JobStatus | string; progress: number; errorMessage: string | null
   createdAt?: string; completedAt?: string | null
+  /** Why a queued job has not started, in one sentence; null when it is not waiting for the machine. */
+  waitReason?: string | null
   trackId?: string | null; dropOn?: string | null; dropAt?: number | null
   outputName?: string | null; outputPath?: string | null; outputExists?: boolean
   /** Registered music output, once the job completed. */

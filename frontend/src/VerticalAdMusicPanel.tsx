@@ -8,7 +8,7 @@ import type {
   JobStatus, MusicJobPlan, MusicJobRequest, PendingMusicJob, Track, TrackCatalog, VerticalAdDetail, VerticalAdMusicJob,
   VerticalAdMusicJobs, VerticalAdTake,
 } from './verticalAdsApi'
-import { baseName, suggestedAnchor, suggestedName } from './verticalAdMusic'
+import { anchorSourceLabel, baseName, defaultAnchor, queueNote, suggestedAnchor, suggestedName } from './verticalAdMusic'
 
 const NAME_PATTERN = /^\d{3} - [^\\/:*?"<>|]*[^\\/:*?"<>|\s.]\.mp4$/i
 const NAME_LIMIT = 150
@@ -66,13 +66,13 @@ function TrackOption({ track, checked, disabled, onSelect }: { track: Track; che
 }
 
 function PlanSummary({ plan }: { plan: MusicJobPlan }) {
-  const known = new Set(['trackId', 'dropOn', 'dropAt', 'outputName', 'outputPath', 'warnings', 'videoSource', 'dryRun', 'slug', 'track'])
+  const known = new Set(['trackId', 'dropOn', 'dropAt', 'outputName', 'outputPath', 'warnings', 'videoSource', 'dryRun', 'slug', 'track', 'appliedDropOn', 'appliedDropOnSource'])
   const extra = Object.entries(plan).filter(([key, value]) => !known.has(key) && value != null && typeof value !== 'object')
   return <dl className="va-facts">
     {plan.outputPath && <div className="is-wide"><dt>Arquivo novo</dt><dd><code>{plan.outputPath}</code></dd></div>}
     {plan.videoSource && <div className="is-wide"><dt>Vídeo usado (sem reprocessar quadros)</dt>
       <dd>{plan.videoSource === 'stems' ? 'Stems do build (stems/video.mp4)' : plan.videoSource === 'delivered' ? 'MP4 entregue (remux do vídeo)' : <code>{plan.videoSource}</code>}</dd></div>}
-    {plan.dropOn && <div><dt>Âncora</dt><dd><code>{plan.dropOn}</code></dd></div>}
+    {plan.appliedDropOn && <div><dt>Âncora</dt><dd><code>{plan.appliedDropOn}</code> · {anchorSourceLabel(plan.appliedDropOnSource)}</dd></div>}
     {plan.dropAt != null && <div><dt>Virada na faixa</dt><dd>{seconds(plan.dropAt)}</dd></div>}
     {extra.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'number' ? value.toLocaleString('pt-BR') : String(value)}</dd></div>)}
   </dl>
@@ -141,11 +141,17 @@ export default function VerticalAdMusicPanel({ ad }: { ad: VerticalAdDetail }) {
   const name = outputName ?? suggestedName(ad, jobList)
   const locked = busy || !!pending
   const typedDropAt = Number(dropAt.trim().replace(',', '.'))
+  const fallback = defaultAnchor(ad, track)
   const effectiveDropAt = dropAt.trim() && Number.isFinite(typedDropAt) ? typedDropAt : track?.dropAt ?? null
 
+  /** A track made for a point of the video keeps it; any other gets the latest take start its drop still reaches. */
+  function suggestion(nextTrack: Track | undefined, nextDropAt: number | null | undefined) {
+    return nextTrack?.dropOn ? '' : suggestedAnchor(ad.takes, nextDropAt)
+  }
+
   /** Re-suggests the anchor for the drop in effect unless the user already chose one by hand. */
-  function autoAnchor(nextDropAt: number | null | undefined) {
-    if (!anchorManual) setAnchor(suggestedAnchor(ad.takes, nextDropAt))
+  function autoAnchor(nextTrack: Track | undefined, nextDropAt: number | null | undefined) {
+    if (!anchorManual) setAnchor(suggestion(nextTrack, nextDropAt))
   }
 
   /** The request exactly as it would be sent; the dry run is only valid for this same request. */
@@ -256,13 +262,13 @@ export default function VerticalAdMusicPanel({ ad }: { ad: VerticalAdDetail }) {
             <pre className="va-command">python skills/clipforge-vertical-ad/scripts/music.py scan</pre></div>}
           {catalog && tracks.length === 0 && <p className="production-empty">O catálogo não tem faixas.</p>}
           {tracks.length > 0 && <ul className="va-track-list">{tracks.map(entry => <TrackOption key={entry.id} track={entry} checked={entry.id === trackId}
-            disabled={locked} onSelect={() => { setTrackId(entry.id); autoAnchor(dropAt.trim() ? effectiveDropAt : entry.dropAt); setErrors(current => ({ ...current, track: undefined })) }} />)}</ul>}
+            disabled={locked} onSelect={() => { setTrackId(entry.id); autoAnchor(entry, dropAt.trim() ? effectiveDropAt : entry.dropAt); setErrors(current => ({ ...current, track: undefined })) }} />)}</ul>}
           {errors.track && <p role="alert" className="production-feedback is-error">{errors.track}</p>}
         </fieldset>
         <div className="va-music-fields">
           <label>Âncora da virada (dropOn)
             <select value={anchor} onChange={event => { setAnchor(event.target.value); setAnchorManual(true) }} aria-describedby="va-anchor-help va-anchor-rule">
-              <option value="">Sem âncora (início do último trecho)</option>
+              <option value="">Padrão: {fallback.anchor} ({anchorSourceLabel(fallback.source)})</option>
               {groups.map(group => <optgroup key={group.take} label={`Trecho ${group.take}`}>
                 {group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
               </optgroup>)}
@@ -278,7 +284,7 @@ export default function VerticalAdMusicPanel({ ad }: { ad: VerticalAdDetail }) {
             <input value={dropAt} inputMode="decimal" onChange={event => {
               setDropAt(event.target.value)
               const typed = Number(event.target.value.trim().replace(',', '.'))
-              autoAnchor(event.target.value.trim() && Number.isFinite(typed) ? typed : track?.dropAt)
+              autoAnchor(track, event.target.value.trim() && Number.isFinite(typed) ? typed : track?.dropAt)
             }}
               placeholder={track?.dropAt != null ? `catálogo: ${track.dropAt.toLocaleString('pt-BR')}` : 'padrão do catálogo'} aria-invalid={!!errors.dropAt} />
           </label>
@@ -291,8 +297,9 @@ export default function VerticalAdMusicPanel({ ad }: { ad: VerticalAdDetail }) {
           (tempo da âncora no vídeo − virada na faixa), então a âncora não pode estar depois de {effectiveDropAt != null ? seconds(effectiveDropAt) : 'a virada da faixa'} do vídeo.
           {!anchorManual && track && (anchor
             ? <> Âncora sugerida: <strong>{anchor}</strong>, o início de trecho mais tardio que respeita a regra.</>
+            : track.dropOn ? <> A faixa foi feita para virar em <strong>{track.dropOn}</strong>, e essa âncora será usada.</>
             : <> Nenhum início de trecho respeita a regra com essa virada; escolha uma palavra anterior ou informe outra virada.</>)}
-          {anchorManual && <> <button type="button" className="va-inline-button" onClick={() => { setAnchorManual(false); setAnchor(suggestedAnchor(ad.takes, effectiveDropAt)) }}>Usar sugestão</button></>}</p>
+          {anchorManual && <> <button type="button" className="va-inline-button" onClick={() => { setAnchorManual(false); setAnchor(suggestion(track, effectiveDropAt)) }}>Usar sugestão</button></>}</p>
         <p id="va-anchor-help" className="va-muted">A âncora usa a sintaxe do <code>edit.json</code>: <code>R1</code> é o início do trecho, <code>R1:palavra</code> o início da palavra, <code>#2</code> a segunda ocorrência e <code>+0.1</code>/<code>-0.3</code> deslocam.</p>
         <p id="va-name-help" className="va-muted">Formato <code>NNN - Título.mp4</code>, gravado na pasta da saída do edit. A API recusa um nome que já exista.
           {outputName !== null && <> <button type="button" className="va-inline-button" onClick={() => setOutputName(null)}>Usar sugestão</button></>}</p>
@@ -323,6 +330,7 @@ export default function VerticalAdMusicPanel({ ad }: { ad: VerticalAdDetail }) {
           <div className="production-media-heading"><strong>{job.outputName ?? (job.outputPath ? baseName(job.outputPath) : 'Versão com trilha')}</strong>
             <span className="va-status" data-status={job.status}>{status}</span></div>
           <p className="production-media-metadata">{trackTitle}{job.createdAt && ` · ${new Date(job.createdAt).toLocaleString('pt-BR')}`}</p>
+          {queueNote(job, jobList) && <p role="status">{queueNote(job, jobList)}</p>}
           {isActiveJob(job) && <div className="production-actions va-job-progress">
             <label className="production-media-progress">Progresso {job.progress}% <progress max={100} value={job.progress} /></label>
             <button type="button" className="production-button is-danger" disabled={busy} onClick={() => cancel(job)}>Cancelar job</button>

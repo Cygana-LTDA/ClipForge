@@ -231,7 +231,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             try
             {
                 resource = await _heavyWork.AcquireAsync(initialJob.Kind, waiting.Token,
-                    $"API ClipForge: {initialJob.Kind} (job {id})");
+                    JobWaitReasons.Describe(initialJob.Kind, id));
             }
             catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
             {

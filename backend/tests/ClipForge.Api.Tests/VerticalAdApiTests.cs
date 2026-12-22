@@ -450,6 +450,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-vertical-ad-");
     private readonly DirectoryInfo outside = Directory.CreateTempSubdirectory("clipforge-vertical-ad-outside-");
     private WebApplication? app;
+    private ClipForge.Api.Services.Scheduling.MachineScheduler? machine;
 
     public string Root => root.FullName;
     public string OutsideFolder => outside.FullName;
@@ -462,9 +463,10 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
     public JobQueue Queue => app!.Services.GetRequiredService<JobQueue>();
     private IDbContextFactory<AppDbContext> Factory => app!.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
 
-    public static async Task<VerticalAdSandbox> StartAsync(bool withCatalog = true)
+    /// <param name="machine">Without one, heavy jobs start as soon as the API's own queue lets them.</param>
+    public static async Task<VerticalAdSandbox> StartAsync(bool withCatalog = true, ClipForge.Api.Services.Scheduling.MachineScheduler? machine = null)
     {
-        var sandbox = new VerticalAdSandbox();
+        var sandbox = new VerticalAdSandbox { machine = machine };
         sandbox.Seed(withCatalog);
         await sandbox.StartAppAsync();
         return sandbox;
@@ -605,6 +607,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
         services.AddSingleton(TimeProvider.System);
         services.AddVerticalAds(builder.Configuration);
         services.AddSingleton<IVerticalAdMusicRunner>(Runner);
+        if (machine is not null) services.AddSingleton(machine);
         services.AddSingleton<JobQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<JobQueue>());
 

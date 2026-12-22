@@ -194,6 +194,8 @@ public sealed class VerticalAdQueryService(VerticalAdWorkspaceStore store, Verti
 /// <summary>Reads <c>clipforge.track-catalog</c> v1. The app never writes the catalog (music.py scan owns it).</summary>
 public sealed class VerticalAdTrackCatalogStore(RepositoryPathGuard guard, IOptions<VerticalAdOptions> options)
 {
+    private const int MaximumNoteCharacters = 64 * 1024;
+
     public string CatalogPath => guard.Resolve(options.Value.TrackCatalog);
 
     public string CatalogFolder => Path.GetDirectoryName(CatalogPath)!;
@@ -224,6 +226,20 @@ public sealed class VerticalAdTrackCatalogStore(RepositoryPathGuard guard, IOpti
         var fileExists = TrackFile(track) is not null;
         var noteExists = LicenseNoteFile(track) is not null;
         return new(track.Id, track.File, track.Title, track.Author, track.SourceUrl, track.LicenseNote, track.ContentIdFree, track.Duration,
-            track.Bpm, track.DropAt, track.MeasuredAt, fileExists, noteExists, track.HasLicense && fileExists && noteExists);
+            track.Bpm, track.DropAt, track.MeasuredAt, fileExists, noteExists, track.HasLicense && fileExists && noteExists, DropOn(track));
+    }
+
+    /// <summary>The anchor the track's drop was made for: the catalog's, else the licence note's (a catalog scanned before
+    /// the field existed), as music.py resolves it. An unreadable note counts as one without the line.</summary>
+    private string? DropOn(TrackCatalogEntry track)
+    {
+        if (track.DropOn is not null || LicenseNoteFile(track) is not { } note) return track.DropOn;
+        try
+        {
+            using var reader = new StreamReader(note);
+            var buffer = new char[MaximumNoteCharacters];
+            return VerticalAdDropAnchor.FromLicenseNote(new string(buffer, 0, reader.ReadBlock(buffer)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }
 }

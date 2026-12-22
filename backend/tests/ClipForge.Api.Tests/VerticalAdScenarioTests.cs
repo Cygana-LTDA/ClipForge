@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services;
+using ClipForge.Api.Services.Scheduling;
 
 namespace ClipForge.Api.Tests;
 
@@ -65,7 +67,23 @@ public sealed class VerticalAdScenarioTests
         // No music in the edit: the drop goes to the last take, which starts at 4.0 s of the output.
         await sandbox.AssertErrorAsync(await DryRunAsync(sandbox, 3.9), HttpStatusCode.BadRequest, "drop_before_anchor");
         using (var plan = await sandbox.ReadJsonAsync(await DryRunAsync(sandbox, 4.0), HttpStatusCode.OK))
+        {
             Assert.Equal(JsonValueKind.Null, plan.RootElement.GetProperty("dropOn").ValueKind);
+            AssertApplied(plan, "D", "last-take");
+        }
+
+        // The track was made for the word "mundo" (2.45 s): the note says so while the catalog is older than the field.
+        var tracks = Path.Combine(sandbox.Root, "Clips", "_trilhas");
+        File.AppendAllText(Path.Combine(tracks, "faixa-boa - licença.txt"), "Âncora da virada: R1:mundo\n");
+        await sandbox.AssertErrorAsync(await DryRunAsync(sandbox, 2.4), HttpStatusCode.BadRequest, "drop_before_anchor");
+        using (var plan = await sandbox.ReadJsonAsync(await DryRunAsync(sandbox, 2.5), HttpStatusCode.OK))
+            AssertApplied(plan, "R1:mundo", "track");
+        // An anchor of another ad stops music.py, so the app refuses it too instead of falling back to the last take.
+        var catalogPath = Path.Combine(tracks, "catalogo.json");
+        var catalog = JsonNode.Parse(await File.ReadAllTextAsync(catalogPath))!;
+        catalog["tracks"]![0]!["dropOn"] = "R9:outro";
+        await File.WriteAllTextAsync(catalogPath, catalog.ToJsonString());
+        await sandbox.AssertErrorAsync(await DryRunAsync(sandbox, 30), HttpStatusCode.BadRequest, "track_anchor_unresolved");
 
         // The edit names an anchor: the page shows it, and it replaces the last take ("mundo" starts at 2.45 s).
         var edit = JsonNode.Parse(VerticalAdSandbox.EditJson())!;
@@ -74,7 +92,54 @@ public sealed class VerticalAdScenarioTests
         using (var detail = await sandbox.GetJsonAsync("/api/vertical-ads/demo"))
             Assert.Equal("R1:mundo", detail.RootElement.GetProperty("music").GetProperty("dropOn").GetString());
         await sandbox.AssertErrorAsync(await DryRunAsync(sandbox, 2.4), HttpStatusCode.BadRequest, "drop_before_anchor");
-        using (await sandbox.ReadJsonAsync(await DryRunAsync(sandbox, 2.5), HttpStatusCode.OK)) { }
+        using (var plan = await sandbox.ReadJsonAsync(await DryRunAsync(sandbox, 2.5), HttpStatusCode.OK))
+            AssertApplied(plan, "R1:mundo", "edit");
+
+        static void AssertApplied(JsonDocument plan, string anchor, string source) => Assert.Equal((anchor, source),
+            (plan.RootElement.GetProperty("appliedDropOn").GetString(), plan.RootElement.GetProperty("appliedDropOnSource").GetString()));
+    }
+
+    [Fact]
+    public async Task A_job_waiting_for_the_machine_says_so_without_the_scheduler_terms()
+    {
+        using var folders = new SchedulerSandbox();
+        var machine = folders.Create(table: SchedulerSandbox.RealTable());
+        await using var sandbox = await VerticalAdSandbox.StartAsync(machine: machine);
+        sandbox.Runner.Behavior = async (invocation, output, ct) =>
+        {
+            var target = FakeMusicRunner.OutputOf(invocation);
+            await File.WriteAllBytesAsync(target, new byte[64], ct);
+            output(JsonSerializer.Serialize(new { output = target, lufs = -14.0, truePeak = -1.5 }));
+            return new(0, [], "");
+        };
+
+        Guid id;
+        using (await machine.AcquireAsync(new MachineRequest("api-ffmpeg-render", "script de outra frente"), default))
+        {
+            id = await CreateAsync(sandbox, "002 - Espera.mp4", "waiting");
+            await sandbox.WaitForAsync(async () => await ReasonAsync(sandbox, id) == "Esperando outro trabalho terminar no computador.");
+            Assert.Equal(JobStatus.Queued, await StatusAsync(sandbox, id));
+        }
+        await sandbox.WaitForJobAsync(id, JobStatus.Completed);
+        Assert.Null(await ReasonAsync(sandbox, id));
+    }
+
+    [Theory]
+    [InlineData("na fila atrás de 1 trabalho(s)", "Esperando a vez no computador: há 1 trabalho na frente.")]
+    [InlineData("na fila atrás de 3 trabalho(s)", "Esperando a vez no computador: há 3 trabalhos na frente.")]
+    [InlineData("medição pesada em curso (bench, desde 10:00): nenhum trabalho novo começa", "Esperando uma medição de desempenho terminar no computador.")]
+    [InlineData("RAM: 20,0 GB de 32,0 GB em uso, faltam 1,0 GB (limite 80%, este trabalho declara 2,0 GB)", "Esperando o computador ficar menos ocupado.")]
+    [InlineData("GPU ocupada por outro trabalho (uma vaga de GPU por máquina)", "Esperando outro trabalho terminar no computador.")]
+    [InlineData("um motivo que ainda não existe", "Esperando a vez no computador.")]
+    [InlineData(null, "Esperando a vez no computador.")]
+    public void Scheduler_reasons_become_plain_sentences(string? reason, string expected) =>
+        Assert.Equal(expected, JobWaitReasons.Friendly(reason));
+
+    private static async Task<string?> ReasonAsync(VerticalAdSandbox sandbox, Guid id)
+    {
+        using var list = await sandbox.GetJsonAsync(MusicRoute);
+        var rows = list.RootElement.ValueKind == JsonValueKind.Array ? list.RootElement : list.RootElement.GetProperty("jobs");
+        return rows.EnumerateArray().Single(row => row.GetProperty("jobId").GetGuid() == id).GetProperty("waitReason").GetString();
     }
 
     [Fact]

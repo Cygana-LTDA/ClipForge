@@ -1,0 +1,15 @@
+{
+  "about": "Which anchor receives the drop. Read by tests/test_music_anchor_cases.py (music.py) and by VerticalAdDropAnchorTests.cs (the app): both must choose the same. requested = --drop-on; edit = music.dropOn; catalog = dropOn of the track; note = text of the licence note.",
+  "takes": ["R1", "R5"],
+  "cases": [
+    {"name": "the request wins", "requested": "R1:oi", "edit": "R5:ja", "catalog": "R5:30", "note": null, "anchor": "R1:oi", "source": "request"},
+    {"name": "the edit comes before the track", "requested": null, "edit": "R5:ja", "catalog": "R5:30", "note": null, "anchor": "R5:ja", "source": "edit"},
+    {"name": "the catalog anchor comes before the last take", "requested": null, "edit": null, "catalog": "R1:oi", "note": null, "anchor": "R1:oi", "source": "track"},
+    {"name": "the catalog comes before the note", "requested": null, "edit": null, "catalog": "R1:oi", "note": "Âncora da virada: R5:30\n", "anchor": "R1:oi", "source": "track"},
+    {"name": "a catalog scanned before the field falls to the note", "requested": null, "edit": null, "catalog": null, "note": "Faixa: \"Teste\", de musicgen\nÂncora da virada: R5:30 (30,2 s)\nBPM: 120\n", "anchor": "R5:30", "source": "track"},
+    {"name": "the note line without accent, indented and in capitals", "requested": null, "edit": null, "catalog": null, "note": "Origem: gerada por código\n  ANCORA DA VIRADA : end-0.2\n", "anchor": "end-0.2", "source": "track"},
+    {"name": "the words in the middle of a line are not the field", "requested": null, "edit": null, "catalog": null, "note": "Ver a Âncora da virada: R1\n", "anchor": "R5", "source": "last-take"},
+    {"name": "nobody chose: start of the last take", "requested": null, "edit": null, "catalog": null, "note": "Licença de teste\n", "anchor": "R5", "source": "last-take"},
+    {"name": "a zero in the edit is no anchor", "requested": null, "edit": 0, "catalog": "R1:oi", "note": null, "anchor": "R1:oi", "source": "track"}
+  ]
+}
