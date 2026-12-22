@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.7.15 — a suíte entra na fila da máquina (2026-12-21).** `job-resources.json` ganha os tipos `test-suite` (o `run_tests.py`) e `matte` (o recorte avulso), sem medição: valem a máquina inteira.
+
 - **1.7.14 — quem achou o rosto (2026-12-21, fase F do plano de Produção, passo 1).** O resumo do `review.py` ganha a linha «rosto (legenda × rosto)» com o detector de cada trecho (Haar, `frame.face` + pele ou heurística) e os trechos sem rosto, que não foram conferidos; `captionFace.detector` no `review.json`; `sizeDetector` quando o detector só mediu o tamanho. `references/pre-requisitos.md` lista os limites do Haar e da heurística. Nenhuma detecção mudou.
 
 - **1.7.13 — quem fala e onde a fala começa (2026-12-21, fase E do plano de Produção).** Só vale para análises novas; `speakers.json` e peças prontas não mudam.

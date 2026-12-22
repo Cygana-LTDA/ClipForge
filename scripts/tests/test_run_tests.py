@@ -26,6 +26,13 @@ def _private_lock(tmp_path_factory, monkeypatch):
     monkeypatch.setenv(run_tests.LOCK_DIR_ENV, str(directory))
     monkeypatch.delenv(run_tests.HELD_ENV, raising=False)
     monkeypatch.delenv(run_tests.RAM_ENV, raising=False)
+    # the machine scheduler too: a private queue, no measurement, no real measure lock
+    machine = tmp_path_factory.mktemp("run-tests-machine")
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_DIR", str(machine / "scheduler"))
+    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(machine / "render-lock"))
+    monkeypatch.setenv("CLIPFORGE_HEAVY_MEASURE_LOCK", str(machine / "no-heavy-measure.lock"))
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", "off")
+    monkeypatch.delenv(run_tests.scheduler.HELD_ENV, raising=False)
     return directory
 
 
@@ -372,3 +379,20 @@ def test_the_quick_run_says_how_many_render_tests_it_left_out(tmp_path, monkeypa
     out = capfd.readouterr().out
     assert "1 passed, 1 deselected" in out and "1 teste(s) do pytest" in out
     assert "validação RÁPIDA" in out and "não rodaram: outra" in out
+
+
+def test_a_run_holds_the_machine_and_hands_its_ticket_to_the_tests(tmp_path, monkeypatch, capfd):
+    own_root(tmp_path)
+    case = script(tmp_path, "test_sample.py", """
+        import os, json
+        from pathlib import Path
+        def test_inside_the_machine_turn():
+            queue = Path(os.environ["CLIPFORGE_SCHEDULER_DIR"]) / "queue"
+            ticket = os.environ["CLIPFORGE_SCHEDULER_HELD"]
+            info = json.loads((queue / (ticket[:-len(".ticket")] + ".job.json")).read_text(encoding="utf-8"))
+            assert info["kind"] == "test-suite" and info["state"] == "running"
+    """)
+    monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    assert run_tests.main(["amostra"]) == 0, capfd.readouterr()
+    assert not list((Path(os.environ["CLIPFORGE_SCHEDULER_DIR"]) / "queue").glob("*.ticket"))

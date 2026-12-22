@@ -71,6 +71,8 @@ Vale para qualquer agente, em qualquer Skill.
   abaixo do normal e com teto de RAM (`--list`, `--status`). Ao terminar uma mudança,
   `--changed <caminhos seus>` roda as suítes do que você mexeu, sem os testes de render;
   `--full` é de quem coordena. Pytest ou `dotnet test` chamados direto ficam fora da fila.
+  Cada execução também toma a vaga `test-suite` do agendador (a máquina inteira, enquanto não
+  houver medição): o teste espera o render em curso e o próximo render espera o teste.
 - **Acentos.** O `--status` do `scheduler.py`, do `render_lock.py` e do `whisper_lock.py` sai em
   UTF-8. Para os outros scripts num pipe ou no Git Bash, defina `PYTHONUTF8=1`
   (`export PYTHONUTF8=1` ou `$env:PYTHONUTF8 = '1'`).

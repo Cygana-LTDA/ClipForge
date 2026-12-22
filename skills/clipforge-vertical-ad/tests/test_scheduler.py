@@ -128,13 +128,19 @@ def test_a_job_declares_its_own_peaks_over_the_row():
             scheduler.resolve_need("measured-gpu", two, table, declare=bad)
 
 
-def test_the_versioned_table_is_valid_and_every_row_has_a_measured_peak():
+def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     table = scheduler.load_table()
     two = scheduler.MachineProfile(cpu_slots=2)
     # Since 18/12/2026 no row waits for a measurement: a `todo` would put the row back to the whole machine
     # (rule 6, still covered by the `unmeasured` row of the profiles.json fixture).
     assert [kind for kind, row in table.items() if row.get("todo")] == []
-    assert [kind for kind, row in table.items() if row.get("ramMiB") is None or row.get("vramMiB") is None] == []
+    # Only these may wait for a measurement; without the RAM peak each one is the whole machine.
+    unmeasured = ["matte", "test-suite"]
+    assert sorted(kind for kind, row in table.items()
+                  if row.get("ramMiB") is None or row.get("vramMiB") is None) == unmeasured
+    for kind in unmeasured:
+        need = scheduler.resolve_need(kind, two, table)
+        assert need.whole and need.render and need.cpu_slots == 2, kind
     # Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026):
     # one CPU slot each, no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
     # whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).

@@ -14,6 +14,8 @@ usage (from anywhere; the standard library is enough, any Python can start it):
 What it guarantees (the agents used to make the computer unusable by testing together):
 - one run at a time on the machine: a FIFO queue with an OS lock, shared by every worktree; the lock
   of a runner that dies is released by the system. Focused runs go before whole-suite runs that wait;
+- a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
+  fight for RAM; the test queue comes first, the machine second;
 - priority below normal for the whole process tree;
 - the tree runs inside a Windows Job Object with a RAM ceiling (--ram-mib, $CLIPFORGE_TEST_RAM_MIB,
   default DEFAULT_RAM_MIB, 0 = no ceiling). The ceiling is committed memory of all processes: an
@@ -54,6 +56,9 @@ if str(SCHEDULER_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCHEDULER_SCRIPTS))
 
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
+import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
+
+MACHINE_KIND = "test-suite"         # job-resources.json row
 
 LOCK_DIR_ENV = "CLIPFORGE_TEST_LOCK_DIR"
 HELD_ENV = "CLIPFORGE_TEST_LOCK_HELD"
@@ -644,6 +649,15 @@ def lock_dir() -> Path:
 
 
 @contextmanager
+def machine_place(description: str):
+    """The machine scheduler's turn of the run (docs/index.html#fila-recursos). Always a long job: a
+    test never passes ahead of a preview the user is waiting for. The ticket goes to the children
+    (HELD_ENV), so a test that asks this same scheduler runs inside it instead of waiting for it."""
+    with scheduler.machine_turn(MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina") as turn:
+        yield turn.ticket
+
+
+@contextmanager
 def test_turn(description: str, focused: bool, directory: Path | None = None, poll: float = 2.0):
     """One test run at a time on the machine. A run started by a test of a run that holds the turn
     goes on inside it (it would wait for its own parent for ever)."""
@@ -746,7 +760,9 @@ def main(argv: list[str] | None = None) -> int:
                                              for s in steps))
         return 0
     if options.status:
-        return jq.status(lock_dir() / "queue", "suítes de teste")
+        code = jq.status(lock_dir() / "queue", "suítes de teste")
+        say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
+        return code
     try:
         if options.changed and options.full:
             raise UsageError("escolha --changed ou --full")
@@ -804,8 +820,9 @@ def main(argv: list[str] | None = None) -> int:
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
     failed, results, deselected = 0, {}, 0
     try:
-        with test_turn(description, focused=bool(args) or options.changed) as ticket:
-            env = {**child_env(python_for_env), HELD_ENV: ticket}
+        with test_turn(description, focused=bool(args) or options.changed) as ticket, \
+                machine_place(description) as place:
+            env = {**child_env(python_for_env), HELD_ENV: ticket, scheduler.HELD_ENV: place}
             with tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                 counter = Path(scratch) / "deselected"
                 if options.changed:

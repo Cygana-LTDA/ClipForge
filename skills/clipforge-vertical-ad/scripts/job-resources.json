@@ -120,6 +120,30 @@
         "secondsPerFrame": 6.1
       },
       "source": "skills/clipforge-scene3d/references/benchmarks.md (F0, 16/12/2026): pico no limite do orçamento por sala aprovado (64 equivalentes 2k e 4 M de triângulos), não o da sala de teste; o Blender usa ~1,2 núcleo de 12 threads no render; Cycles HIP 1080 com 64 amostras e OIDN a 6,1 s/quadro mais ~3,5 s fixos; sala de teste: 1,6 GiB de RAM e 3,2 GiB de VRAM, com HIP_VISIBLE_DEVICES=0"
+    },
+    "matte": {
+      "description": "Recorte da pessoa (matte.py, RVM na CPU) pedido pela linha de comando; dentro do build vale a vez do build",
+      "cpuSlots": "all",
+      "gpu": false,
+      "ramMiB": null,
+      "vramMiB": 0,
+      "cpuPercent": null,
+      "threads": null,
+      "render": true,
+      "estimate": null,
+      "source": "sem medição: sem o pico de RAM conta como máquina inteira. Medir com scheduler.py --measure -- python matte.py (bruto sintético, pasta --out nova) com a máquina parada"
+    },
+    "test-suite": {
+      "description": "Suítes e testes focados do scripts/run_tests.py (pytest, dotnet, node e npm, com o que os testes iniciam)",
+      "cpuSlots": "all",
+      "gpu": false,
+      "ramMiB": null,
+      "vramMiB": null,
+      "cpuPercent": null,
+      "threads": null,
+      "render": true,
+      "estimate": null,
+      "source": "sem medição (fase G de docs/melhorias-skills-contexto.md): sem pico conta como máquina inteira. Medir com scheduler.py --measure -- python scripts/run_tests.py --measure <suíte>, com a máquina parada"
     }
   }
 }

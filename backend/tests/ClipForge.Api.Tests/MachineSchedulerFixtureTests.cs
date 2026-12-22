@@ -159,17 +159,23 @@ public sealed class MachineSchedulerFixtureTests
     }
 
     [Fact]
-    public void The_versioned_table_is_valid_and_every_row_has_a_measured_peak()
+    public void The_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured()
     {
         var table = SchedulerSandbox.RealTable();
         var two = MachineProfile.SafeDefault with { CpuSlots = 2 };
-        // Since 18/12/2026 no row waits for a measurement: a `todo` would put the row back to the whole machine (rule 6,
-        // still covered by the `unmeasured` row of the profiles.json fixture).
+        // Since 18/12/2026 the rows of the API and of the render scripts are measured: a missing peak would put them
+        // back to the whole machine (rule 6). Only the rows declared below may wait for a measurement.
+        string[] unmeasured = ["matte", "test-suite"];
         using (var versioned = System.Text.Json.JsonDocument.Parse(File.ReadAllText(table.Source!)))
         {
             foreach (var row in versioned.RootElement.GetProperty("jobs").EnumerateObject())
             {
                 Assert.False(row.Value.TryGetProperty("todo", out _), row.Name);
+                if (unmeasured.Contains(row.Name))
+                {
+                    Assert.Equal(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("ramMiB").ValueKind);
+                    continue;
+                }
                 Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("ramMiB").ValueKind);
                 Assert.NotEqual(System.Text.Json.JsonValueKind.Null, row.Value.GetProperty("vramMiB").ValueKind);
             }
@@ -198,6 +204,9 @@ public sealed class MachineSchedulerFixtureTests
         Assert.True(voice is { CpuSlots: 1, Gpu: true, VramMiB: 9452, WholeMachine: false, Render: false });
         Assert.Equal(5, table.JobThreads("animation-render", two, 12));
         Assert.Equal(6, table.JobThreads("narration-kokoro", two, 12));
+        // Declared without a measured RAM peak: the whole machine until someone measures them.
+        foreach (var kind in unmeasured)
+            Assert.True(table.ResolveNeed(kind, two) is { CpuSlots: 2, Gpu: true, WholeMachine: true, Render: true }, kind);
         // The copy published next to the API is the versioned file (csproj Content link).
         var published = JobResourceTable.DefaultPath();
         Assert.Equal(Path.Combine(AppContext.BaseDirectory, "scheduling", "job-resources.json"), published);
