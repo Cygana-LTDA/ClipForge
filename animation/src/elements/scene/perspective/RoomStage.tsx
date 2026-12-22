@@ -67,13 +67,13 @@ const place = ({ layer, x, y, z = 0, height }: Person): Body =>
   join(`personagem ${layer}`, box(facing([x - 60, y - 12, z + height]), { x: 0, y: 0, w: 120, h: height }, 24, { front: NONE, up: NONE, left: NONE, right: NONE, down: NONE }));
 
 function GuestLayer({ camera, guest, pass }: { camera: Camera; guest: Guest; pass: StandingPlace['pass'] }) {
-  const { x, y, z = 0, height, light, reach } = guest;
+  const { x, y, z = 0, height, room, light, reach } = guest;
   const { feet, scale, shadow } = standing(camera, guest);
   // One px of height lies on the floor this far from the feet.
   const [a, b] = [-1, 1].map((side) => project(camera, [x + (side * light[0]) / -light[2], y + (side * light[1]) / -light[2], z]));
   const up = { x: (b.x - a.x) / 2 / scale, y: (b.y - a.y) / 2 / scale };
   return (
-    <StandingPlaceContext.Provider value={{ pass, feet, height: height * scale, shadow: { right: shadow.right, up, color: guest.shadow }, ...(reach ? { reach: { ...project(camera, reach.at), amount: reach.amount } } : {}) }}>
+    <StandingPlaceContext.Provider value={{ pass, feet, height: height * scale, ...(room ? { room: room * scale } : {}), shadow: { right: shadow.right, up, color: guest.shadow }, ...(reach ? { reach: { ...project(camera, reach.at), amount: reach.amount } } : {}) }}>
       <HostedLayer id={guest.layer} />
     </StandingPlaceContext.Provider>
   );

@@ -33,6 +33,7 @@
 //   particles      examples/particles-demo.json (dust from a point, cleared)
 //   support-desk   examples/support-desk-demo.json (the support desk in perspective, with a synthetic narration)
 //   network-room   examples/network-room-demo.json (the server room in perspective, with a synthetic narration)
+//   network-room-person examples/network-room-person-demo.json (a client in the server room: its place, shadow and hand)
 //   support-desk-person examples/support-desk-person-demo.json (a client on the support desk: its place, shadow and hand)
 //   clients        examples/clients-demo.json (the eight clients of character.client, one state per frame)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
@@ -134,6 +135,7 @@ const SUITES: Record<string, Suite> = {
   'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
   'support-desk': { frames: [0, 6, 12, 58, 62, 107, 112, 124, 126, 147, 168, 169, 200, 261], hashes: 'support-desk.hashes.json', doc: 'support-desk-demo.json' },
   'network-room': { frames: [0, 8, 24, 45, 66, 72, 109, 120, 143, 160, 175, 176, 226, 231, 266], hashes: 'network-room.hashes.json', doc: 'network-room-demo.json' },
+  'network-room-person': { frames: [0, 20, 45, 90, 125, 150, 171, 176, 195, 208, 240, 266], hashes: 'network-room-person.hashes.json', doc: 'network-room-person-demo.json' },
   'support-desk-person': { frames: [0, 25, 62, 85, 108, 112, 140, 166, 185, 215, 261], hashes: 'support-desk-person.hashes.json', doc: 'support-desk-person-demo.json' },
   'clients': { frames: [0, 40, 86, 118], hashes: 'clients.hashes.json', doc: 'clients-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },

@@ -53,7 +53,7 @@ chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadro
 
 Sala técnica vista de frente, um pouco de lado. O cabo já sobe da lateral do rack no quadro 0, dobra a 45° e encaixa na
 tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a etiqueta. Exemplo:
-`animation/examples/network-room-demo.json`.
+`animation/examples/network-room-demo.json`; com personagem, `animation/examples/network-room-person-demo.json`.
 
 | Prop | O que faz |
 |---|---|
@@ -64,6 +64,8 @@ tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a e
 | `person` | Camada `character.client` da mesma cena. Fica à direita, aponta a tomada quando o ponto liga e pede `faces: left`; a câmera gira menos. |
 
 - Ponha por baixo um `texture.brand-ground` com `surface: gray` e `pattern: none`.
+- Com `person`, não sobra lugar livre ao lado do corpo: a legenda cruza a cintura (`x` 684, `y` 1400, `size` 46). Use o
+  multímetro, com o rosto acima dela e as mãos dos lados; em quem tem braços na frente ela cai no peito ou na mão.
 - O sinal anda do quadro `signalAt` ao `doneAt`: dê de 25 a 50 quadros. A etiqueta começa a sair 10 quadros antes da palavra.
 - O cabo contorna a legenda pela direita (x acima de 780). Só ele é vermelho; o cabo curto do rack acende em branco.
 

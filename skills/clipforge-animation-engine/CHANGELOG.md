@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.34.2 (2026-12-22, personagem na sala da AtomX).** Exemplo de `scene.network-room` com o multímetro, que aponta a tomada quando o ponto liga. O personagem fica maior e, se for alto, encolhe para não cobrir o cabo: o palco de sala passa a respeitar `room` (`references/elements-perspective.md`). Sem personagem, nada muda. Exemplo: `animation/examples/network-room-person-demo.json`.
+
 - **0.34.1 (2026-12-22, personagem no balcão do IRISAC).** Exemplo de `scene.reception-counter` com a pessoa em cadeira de rodas atrás da parte baixa: ela reage a cada conversa e toca a campainha, com a legenda no tampo, longe da mão (`references/elements-perspective.md`). O lugar do personagem subiu 26 px para isso; sem personagem, nada muda. Exemplo: `animation/examples/reception-counter-person-demo.json`.
 
 - **0.34.0 (2026-12-22, personagem na bancada).** `scene.repair-bench` v2 recebe um personagem de pé na frente do notebook: a mão vai à etiqueta e aponta a bateria, com a legenda ao lado da cintura (`references/elements-perspective.md`). A v1 não mudou. Exemplo: `animation/examples/repair-bench-person-demo.json`.

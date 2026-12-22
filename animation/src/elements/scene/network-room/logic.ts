@@ -32,8 +32,8 @@ export const VIEWS: Record<(typeof ROOM_VIEWS)[number], Camera> = {
 /** With a person the camera stays farther and turns less: the nearer a point is, the more a turn moves it. */
 export const beside = (camera: Camera): Camera => ({ ...camera, distance: camera.distance * 0.35 + 1400, yaw: 12 + (camera.yaw - 12) * 0.3, pitch: 85 });
 
-/** Feet and height on the floor, right of the point: nothing in front, and the gray wall behind the head and the trunk. */
-export const PERSON = { x: 118, y: 352, z: -FLOOR, height: 1090 } as const;
+/** Feet and height on the floor, right of the point: nothing in front, and the head under the cable, which has to stay in sight. */
+export const PERSON = { x: 118, y: 330, z: -FLOOR, height: 1180, room: 800 } as const;
 /** A person has the lamp almost overhead, so the shadow ends before the wall. */
 export const PERSON_LIGHT: Light = [0.12, -0.3, -1];
 

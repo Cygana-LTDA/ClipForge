@@ -1,8 +1,9 @@
 # Personagens
 
 `character.client` é a turma de clientes: oito personagens, cada um com desenho, traço e ritmo próprios. A mistura de
-estilos é de propósito; não uniformize. Exemplos: `animation/examples/clients-demo.json` (os oito) e
-`animation/examples/support-desk-person-demo.json` (a lagartixa na mesa da Pixel).
+estilos é de propósito; não uniformize. Exemplos, em `animation/examples/`: `clients-demo.json` (os oito),
+`support-desk-person-demo.json` (a lagartixa na mesa da Pixel), `reception-counter-person-demo.json` (a pessoa em cadeira
+de rodas no balcão do IRISAC) e `network-room-person-demo.json` (o multímetro na sala da AtomX).
 
 | `who` | Quem é | Cuidado |
 |---|---|---|

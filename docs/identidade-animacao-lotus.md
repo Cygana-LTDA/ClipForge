@@ -292,8 +292,8 @@ Mínimo de 4,5 para texto e 3 para texto grande e desenho.
 
 ### Lugar do personagem [D]
 
-O topo da cabeça fica em y 600, com título de até duas linhas. A legenda cruza o tronco: a mão que importa fica acima de
-y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no celular.
+O topo da cabeça fica em y 600, com título de até duas linhas; na AtomX, abaixo do cabo (y 890). A legenda cruza o
+tronco: a mão que importa fica acima de y 1110 ou abaixo de y 1250. O objeto na mão é maior que o real, para se ler no celular.
 
 | Marca | Centro (x) | Chão (y) | Na frente do corpo | Mão no objeto (x, y) | Área livre |
 |---|---|---|---|---|---|

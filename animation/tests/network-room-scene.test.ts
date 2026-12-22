@@ -10,6 +10,7 @@ import { OUTLET, RACK_SIZE, TAG } from '../src/elements/scene/objects/network.ts
 import { beside, FLOOR, OUTLET_AT, PERSON, personReach, RACK_AT, roomBodies, roomPlaces, TAG_AT, VIEWS, WALL, WAY } from '../src/elements/scene/network-room/logic.ts';
 import { ROOM_VIEWS } from '../src/elements/scene/network-room/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
+import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
 
 const camera: Camera = { target: { x: 0, y: 0 }, screen: { x: 540, y: 900 }, distance: 2000, focal: 1900, pitch: 82, yaw: 15 };
 const material: Material = { front: '#808080', up: '#ffffff', left: '#dddddd', right: '#333333', down: '#000000' };
@@ -142,9 +143,10 @@ test('room: the place of the person is the one of the identity, with nothing on 
     const at = beside(VIEWS[name]);
     const feet: V3 = [PERSON.x, PERSON.y, PERSON.z];
     const p = project(at, feet);
-    const height = PERSON.height * scaleAt(at, feet);
+    const head = p.y - PERSON.room * scaleAt(at, feet);
     assert.ok(Math.abs(p.x - 690) <= 70 && Math.abs(p.y - 1790) <= 40, `${name}: pés em (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
-    assert.ok(Math.abs(p.y - height - 600) <= 50, `${name}: cabeça em ${(p.y - height).toFixed(0)}`);
+    const cable = project(at, [WAY[WAY.length - 1].x, 0, -WAY[WAY.length - 1].y]);
+    assert.ok(head >= cable.y + 60, `${name}: cabeça em ${head.toFixed(0)}, cabo em ${cable.y.toFixed(0)}`);
     for (let frame = 0; frame < FRAMES; frame += 20) {
       const person = join('pessoa', box(facing([PERSON.x - 60, PERSON.y - 12, PERSON.z + PERSON.height]), { x: 0, y: 0, w: 120, h: PERSON.height }, 24, material));
       for (const body of bodiesAt(frame)) assert.equal(bodyOrder([body, person], at)[1].id, 'pessoa', `${name}, quadro ${frame}: ${body.id} na frente`);
@@ -166,4 +168,9 @@ test('room: wall and floor meet, and cover the frame', () => {
       assert.ok(x < 0 ? p.x < 0 : p.x > 1080);
     }
   }
+});
+
+test('room: the hand of the person of the example stays off the caption, from the first camera to the last', () => {
+  const example = captioned('network-room-person-demo', 'network-room');
+  assertHandOffCaption(example, (frame) => ({ camera: slowCamera(beside(VIEWS.side), beside(VIEWS.outlet), frame, example.frames), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } }));
 });
