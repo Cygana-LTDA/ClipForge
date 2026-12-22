@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, templateStaticIssues, validateDocument,
+  RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
 } from '@clipforge/animation'
 import type { AnimationManifest, RenderEnvironment, ResolvedComposition, ValidationContext, ValidationIssue } from '@clipforge/animation'
 import AnimationPlayer, { ScaledStage } from './AnimationPlayer'
@@ -9,6 +9,7 @@ import type { Guides } from './AnimationPlayer'
 import { AnimationApiError, animationApi, errorText, isAbort } from './animationApi'
 import type { EnvironmentReport, ProjectDetail } from './animationApi'
 import type { ApplyResult } from './animationExchange'
+import { compositionIssues } from './compositionIssues'
 import { loadBrandFonts } from './brandFonts'
 import type { FontTokens } from './brandFonts'
 import Checkpoints from './Checkpoints'
@@ -20,6 +21,7 @@ import {
 } from './documentModel'
 import type { Obj } from './documentModel'
 import ParityCheck, { ParityOverlay } from './ParityCheck'
+import { awaitsAssets } from './playerAssets'
 import { usePlayerAssets, useProjectAssets } from './projectAssets'
 import type { ParityMode, ParityShot } from './ParityCheck'
 import type { FieldContext } from './PropsForm'
@@ -171,21 +173,22 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   const brandFonts = brand && fonts?.brand === brand.id && fonts.attempt === fontAttempt ? fonts : null
   // Boot assets of the Player (content URLs and, for videos, the frames the API extracted with the renderer's rule).
   const playerAssets = usePlayerAssets(projectId, deferredText, local?.valid ? local.composition ?? null : null, projectAssets.list)
+  const waitingAssets = useMemo(() => !!composition && !!projectAssets.list && awaitsAssets(composition, projectAssets.list, playerAssets.assets),
+    [composition, projectAssets.list, playerAssets.assets])
   const environmentForPlayer = useMemo<RenderEnvironment | null>(() =>
-    brand && brandFonts?.tokens ? { colors: brand.colors, fonts: brandFonts.tokens, assets: playerAssets.assets } : null, [brand, brandFonts, playerAssets.assets])
+    brand && brandFonts?.tokens && !waitingAssets ? { colors: brand.colors, fonts: brandFonts.tokens, assets: playerAssets.assets } : null, [brand, brandFonts, playerAssets.assets, waitingAssets])
 
   const doc = parsed.ok ? parsed.doc : null
   const scenes = doc ? asArr(doc.scenes) : []
   const selected = Math.min(sceneIndex, Math.max(0, scenes.length - 1))
 
+  const drawingIssues = useMemo(() => (fresh ? compositionIssues(fresh) : []), [fresh])
   const issues = useMemo(() => {
     const list: ValidationIssue[] = [...(local?.issues ?? [])]
     if (serverCheck && serverCheck.text === text) list.push(...serverCheck.issues)
-    // Static template checks (pencil over text in the dev board, F5): warnings computed from the composition the
-    // Player shows, before any render; the API's lint (renderer `lint` profile) reports the same issues.
-    if (fresh) list.push(...templateStaticIssues(fresh).map(({ severity, code, path, message, hint }) => ({ severity, code, path, message, hint })))
+    list.push(...drawingIssues)
     return list
-  }, [fresh, local, serverCheck, text])
+  }, [drawingIssues, local, serverCheck, text])
   const { list: assetList, error: assetError, importFile } = projectAssets
   const fieldContext = useMemo<FieldContext>(() => ({
     dataIds: doc ? dataIds(doc) : [],
@@ -394,7 +397,9 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     : !catalog ? <span role="status">Carregando o manifesto…</span>
       : !composition ? <span>O documento ainda não é válido: corrija os erros para ver a prévia.</span>
         : brandFonts?.error ? <span role="alert">{brandFonts.error} <button type="button" onClick={() => setFontAttempt(n => n + 1)}>Tentar de novo</button></span>
-          : <span role="status">Carregando as fontes da marca…</span>
+          : !brandFonts?.tokens ? <span role="status">Carregando as fontes da marca…</span>
+            : playerAssets.error ? <span>Os assets desta prévia não puderam ser preparados.</span>
+              : <span role="status">Preparando os assets da prévia…</span>
 
   const environmentProblems = environment?.components.filter(item => !item.ok) ?? []
 
@@ -572,7 +577,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         <ParityCheck projectId={projectId} revisionId={loaded?.revisionId ?? null} revisionNumber={loadedRevision?.number ?? null} frame={frame}
           blockedReason={parityBlocked} shot={shot} onShot={setShot} mode={parityMode} onMode={setParityMode} opacity={parityOpacity} onOpacity={setParityOpacity}
           onSeek={setFrame} />
-        <ValidationPanel localIssues={local?.issues ?? null} serverCheck={serverCheck} currentText={text} checking={checking} serverError={serverError}
+        <ValidationPanel localIssues={local?.issues ?? null} drawingIssues={drawingIssues} serverCheck={serverCheck} currentText={text} checking={checking} serverError={serverError}
           onServerCheck={() => void checkOnServer()} onFocus={focusIssue}
           needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => /^(audio\.narration\.|audio\.music\.|props\.asset\.)/.test(issue.code)))} />
         {loaded?.revisionId && loadedRevision && <RenderPanel projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} onFocus={focusIssue} />}

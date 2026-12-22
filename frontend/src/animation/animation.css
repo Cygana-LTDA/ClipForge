@@ -94,7 +94,7 @@
 .animation-json textarea { min-height: 520px; font-size: 12px; line-height: 18px; }
 
 /* Player stage: the composition is laid out in 1080 × 1920 units and scaled. */
-.animation-player { display: grid; gap: 8px; min-width: 0; }
+.animation-player { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .animation-preview-row { display: grid; gap: 10px; }
 .animation-preview-row.is-split { grid-template-columns: 1fr 1fr; align-items: start; }
 .animation-stage-box { position: relative; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: #000; border-radius: 6px; }

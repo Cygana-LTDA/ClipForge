@@ -45,6 +45,8 @@ export function IssueItems({ issues, onFocus }: { issues: (ValidationIssue & { f
 
 type Props = {
   localIssues: ValidationIssue[] | null
+  /** Static checks of the drawing (compositionIssues): shown with the warnings, never compared with the API's validator. */
+  drawingIssues: ValidationIssue[]
   serverCheck: ServerCheck | null
   currentText: string
   checking: boolean
@@ -55,9 +57,9 @@ type Props = {
   needsServer: boolean
 }
 
-export default function ValidationPanel({ localIssues, serverCheck, currentText, checking, serverError, onServerCheck, onFocus, needsServer }: Props) {
+export default function ValidationPanel({ localIssues, drawingIssues, serverCheck, currentText, checking, serverError, onServerCheck, onFocus, needsServer }: Props) {
   const errors = localIssues?.filter(issue => issue.severity === 'error') ?? []
-  const warnings = localIssues?.filter(issue => issue.severity === 'warning') ?? []
+  const warnings = [...(localIssues ?? []), ...drawingIssues].filter(issue => issue.severity === 'warning')
   const serverFresh = serverCheck && serverCheck.text === currentText
   // The TS and C# validators must give the same (severity, code, path) set for
   // the same document; a divergence is a validator bug worth reporting.

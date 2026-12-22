@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { describeAsset, refusalReasons, toBoot } from '../src/animation/playerAssets.ts'
+import { awaitsAssets, describeAsset, refusalReasons, toBoot } from '../src/animation/playerAssets.ts'
 
 const absolute = (path: string) => 'http://api.test' + path
 const animation = JSON.parse(readFileSync(new URL('../../animation/examples/assets/placeholder-check.json', import.meta.url), 'utf8'))
@@ -20,6 +20,19 @@ test('a Lottie reaches the Player with its parsed animation, and the other kinds
     photo: { kind: 'image', url: 'http://api.test/api/b/content' },
     clip: { kind: 'video', url: 'http://api.test/api/c/content', frames: { urlPattern: 'http://api.test/api/c/frames/f-%06d.jpg', count: 2, fps: 30 } },
   })
+})
+
+test('the Player waits for every project asset the composition uses, in any layer or template prop', () => {
+  const list = ['AAAA', 'bbbb', 'cccc'].map(assetId => ({ assetId })) as unknown as Parameters<typeof awaitsAssets>[1]
+  const composition = { scenes: [
+    { kind: 'template', props: { media: [{ asset: 'aaaa' }], text: 'cccc de texto' } },
+    { kind: 'layers', layers: [{ props: { asset: 'bbbb' } }] },
+  ] } as unknown as Parameters<typeof awaitsAssets>[0]
+  const boot = { kind: 'image' as const, url: '' }
+  assert.equal(awaitsAssets(composition, list, {}), true)
+  assert.equal(awaitsAssets(composition, list, { aaaa: boot }), true)
+  assert.equal(awaitsAssets(composition, list, { AAAA: boot, bbbb: boot }), false)
+  assert.equal(awaitsAssets({ scenes: [] } as unknown as Parameters<typeof awaitsAssets>[0], list, {}), false)
 })
 
 test('the picker shows size and duration of a Lottie and of a video', () => {

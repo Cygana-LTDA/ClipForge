@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { BootAsset, ResolvedComposition } from '@clipforge/animation'
 import { animationApi, apiUrl, errorText, isAbort } from './animationApi'
 import type { AnimationAsset } from './animationApi'
-import { toBoot } from './playerAssets'
+import { referencedAssets, toBoot } from './playerAssets'
 
 /**
  * The project's asset store (F5) as the Studio sees it: the list (null while loading), a visible error and the
@@ -29,19 +29,6 @@ export function useProjectAssets(projectId: string) {
   }, [projectId])
 
   return { list, error, importFile, retry: () => setAttempt(n => n + 1) }
-}
-
-/** Lowercase ids of the project's assets that appear as a string value anywhere in the composition's props. */
-function referencedAssets(composition: ResolvedComposition, list: AnimationAsset[]): string[] {
-  const known = new Set(list.map(asset => asset.assetId.toLowerCase()))
-  const found = new Set<string>()
-  const visit = (value: unknown) => {
-    if (typeof value === 'string') { if (known.has(value.toLowerCase())) found.add(value.toLowerCase()) }
-    else if (Array.isArray(value)) value.forEach(visit)
-    else if (value && typeof value === 'object') Object.values(value).forEach(visit)
-  }
-  for (const scene of composition.scenes) visit(scene.kind === 'template' ? scene.props : scene.layers.map(layer => layer.props))
-  return [...found].sort()
 }
 
 const DEBOUNCE_MS = 400
@@ -72,11 +59,10 @@ export function usePlayerAssets(projectId: string, text: string, composition: Re
   }, [projectId, key, attempt])
 
   return {
-    assets: key ? state.assets : EMPTY,
+    // Kept while the text is invalid too: the Player still shows the last valid version, which needs them.
+    assets: state.assets,
     loading: !!key && state.loading,
     error: key ? state.error : '',
     retry: () => setAttempt(n => n + 1),
   }
 }
-
-const EMPTY: Record<string, BootAsset> = {}

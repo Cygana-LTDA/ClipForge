@@ -1,4 +1,4 @@
-import type { BootAsset } from '@clipforge/animation'
+import type { BootAsset, ResolvedComposition } from '@clipforge/animation'
 import type { AnimationAsset, PlayerAssetsResponse } from './animationApi'
 
 // Only type imports here: frontend/tests runs this file directly in Node, without the bundler.
@@ -15,6 +15,25 @@ export function toBoot(response: PlayerAssetsResponse, absolute: (path: string) 
     assets[id] = boot
   }
   return assets
+}
+
+/** Lowercase ids of the project's assets that appear as a string value anywhere in the composition's props. */
+export function referencedAssets(composition: ResolvedComposition, list: AnimationAsset[]): string[] {
+  const known = new Set(list.map(asset => asset.assetId.toLowerCase()))
+  const found = new Set<string>()
+  const visit = (value: unknown) => {
+    if (typeof value === 'string') { if (known.has(value.toLowerCase())) found.add(value.toLowerCase()) }
+    else if (Array.isArray(value)) value.forEach(visit)
+    else if (value && typeof value === 'object') Object.values(value).forEach(visit)
+  }
+  for (const scene of composition.scenes) visit(scene.kind === 'template' ? scene.props : scene.layers.map(layer => layer.props))
+  return [...found].sort()
+}
+
+/** Whether the composition uses a project asset that did not arrive yet: drawing it now would only fail. */
+export function awaitsAssets(composition: ResolvedComposition, list: AnimationAsset[], assets: Record<string, BootAsset>): boolean {
+  const arrived = new Set(Object.keys(assets).map(id => id.toLowerCase()))
+  return referencedAssets(composition, list).some(id => !arrived.has(id))
 }
 
 const decimal = (value: number) => value.toFixed(1).replace('.', ',')

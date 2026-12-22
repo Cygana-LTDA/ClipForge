@@ -833,6 +833,8 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
         <li>o palco descarta as regras de estilo do app com <code>all: revert-layer</code>, que mantém os atributos de apresentação do SVG (<code>d</code>, <code>transform</code>, <code>fill</code>); por isso nenhum CSS do app usa camadas de cascata (<code>@layer</code>);</li>
         <li>importação de assets no próprio campo, Lottie (<code>.json</code>) inclusive: a animação chega ao Player em <code>data</code>, e um arquivo recusado mostra cada motivo com o caminho dentro dele;</li>
         <li>guias de área segura sobrepostas só na prévia;</li>
+        <li>o Player só desenha quando chegam todos os assets que a composição usa; com o texto inválido, a última versão válida continua com os assets dela;</li>
+        <li>avisos calculados da composição, antes de qualquer render (regras fixas de template e o que a transição da cena esconde), na lista de «Validação e lint» e fora da comparação entre o validador local e o da API;</li>
         <li>resultado do lint, pontos de aprovação (roteiro, voz, primeiro corte, final) e botões de rascunho e entrega;</li>
         <li>estados de carregamento, falha, progresso e cancelamento sempre visíveis.</li>
       </ul>
