@@ -1,7 +1,11 @@
 """Inspect candidate presenter takes before writing them into edit.json.
 
 For each START:END range (seconds in the raw file, give ~0.5 s of slack around the speech) it:
-- transcribes the isolated range without VAD (word timings are more precise than a whole-file pass);
+- transcribes the isolated range without VAD (word timings are more precise than a whole-file pass),
+  with LEAD_CONTEXT s of the real audio before it: Whisper glues the first word to the start of what
+  it hears, so the words of the context are dropped and the first one of the range starts at the
+  energy onset (range_words). Without this the first word was measured over silence and came out as
+  a false "possible off-camera voice";
 - measures each word's level and flags words below the presenter threshold (off-camera voice);
 - finds the real speech onset/offset from the energy envelope and suggests cut points with
   silence margins, warning when the margin would include another voice;
@@ -29,6 +33,8 @@ import face as facelib
 from speakers import DEFAULT_FLOOR, measure_levels, speaker_threshold
 
 MOTION_CONTEXT = 3.0
+LEAD_CONTEXT = 0.5          # seconds of real audio transcribed before the range (range_words)
+ONSET_THR = -38.0           # dB of the speech edges (adlib.speech_edges), as the suggested cut points
 
 LEGACY_THRESHOLD = -27.0
 # Pre-face-detection crop, kept only for when no face position is available at all.
@@ -141,6 +147,35 @@ def range_face(args, fc: dict, smap: dict | None, t0: float, t1: float, auto=Non
     return auto(args.source, max(0.0, t0 - 2.0), t1 + 2.0) or {"x": None, "y": None, "method": "none"}
 
 
+def range_words(a, sr: int, t0: float, t1: float, hotwords: str, language: str) -> tuple[list[dict], float | None, float | None]:
+    """(words, onset, offset) of a range, all in seconds of the raw file.
+
+    The first word of a clip is where Whisper's times are worst: it hears speech begin at the first
+    frame. So the clip starts LEAD_CONTEXT s earlier, on real audio, and the words whose middle falls
+    in that context are dropped (they belong to what comes before the range); then the first word that
+    is left starts at the energy onset when the onset falls inside it. ``startShiftMs`` says how far it
+    moved."""
+    lead = min(LEAD_CONTEXT, t0)
+    words = adlib.transcribe(a[int((t0 - lead) * sr):int(t1 * sr)], hotwords, language)
+    for w in words:
+        w["start"] += t0 - lead
+        w["end"] += t0 - lead
+    words = [w for w in words if (w["start"] + w["end"]) / 2 >= t0]
+    on, off = adlib.speech_edges(a[int(t0 * sr):int(t1 * sr)], sr, thr=ONSET_THR)
+    if on is None:
+        return words, None, None
+    on, off = on + t0, off + t0
+    if words:
+        first = words[0]
+        start = max(first["start"], t0)
+        if start < on < first["end"] - 0.02:
+            start = on
+        if start != first["start"]:
+            first["startShiftMs"] = int(round((start - first["start"]) * 1000))
+            first["start"] = start
+    return words, on, off
+
+
 def face_label(f: dict) -> str:
     """'face 540,700 auto/haar' for the log: where a strip is centred and who said so."""
     if f.get("x") is None:
@@ -182,17 +217,12 @@ def main():
     a, sr = adlib.read_wav(full)
     report = []
     for rng, (t0, t1) in zip(args.ranges, ranges):
-        clip = a[int(t0 * sr):int(t1 * sr)]
-        words = adlib.transcribe(clip, args.hotwords, args.language)
-        for w in words:
-            w["start"] += t0; w["end"] += t0
+        words, on, off = range_words(a, sr, t0, t1, args.hotwords, args.language)
         measure_levels(words, a, sr)
-        on, off = adlib.speech_edges(clip, sr, thr=-38.0)
         item = {"range": rng, "words": words, "threshold": threshold}
         if on is None:
-            item["warning"] = "no speech above -38 dB"
+            item["warning"] = f"no speech above {ONSET_THR:.0f} dB"
         else:
-            on += t0; off += t0
             # look for other speech just outside the presenter's phrase (dictation before/after)
             env = adlib.envelope(a, sr, 0.01)
             def loud(x0, x1):

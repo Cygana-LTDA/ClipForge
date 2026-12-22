@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -184,6 +185,79 @@ def test_edge_offscreen_finds_dictation_and_ignores_presenter_breath_and_noise()
     assert review.edge_offscreen(loud_next, 4, "end", -45, -29) is None
     quiet = np.full(12, -50.0)                                               # room noise only
     assert review.edge_offscreen(quiet, 6, "end", -45, -29) is None
+
+
+def _off(text, start, end, speaker="offscreen", db=-37.0):
+    return {"text": text, "start": start, "end": end, "db": db, "speaker": speaker}
+
+
+def test_edge_offscreen_words_looks_only_outside_the_cut():
+    words = [_off("dita", 4.0, 4.9), _off("fala", 5.1, 7.9, "presenter", -20.0), _off("repete", 8.2, 8.8)]
+    gap, w = review.edge_offscreen_words(words, 5.0, "start")
+    assert (gap, w["text"]) == (0.1, "dita")
+    gap, w = review.edge_offscreen_words(words, 8.0, "end")
+    assert (gap, w["text"]) == (0.2, "repete")
+    assert review.edge_offscreen_words(words, 7.9, "end") is None                # 0.30 s away
+    assert review.edge_offscreen_words(words, 8.5, "end")[0] == 0.0              # the cut runs through it
+    assert review.edge_voice(words, 5.0, "end") == "fala" and review.edge_voice(words, 8.0, "end") is None
+
+
+def _edge_case(tmp_path, monkeypatch, env, words, **smap):
+    """check_cut_edges of ONE take 3.0-6.0 s of a raw whose 50 ms envelope is `env` (from 0 s)."""
+    raw = tmp_path / "raw.MOV"
+    raw.write_bytes(b"raw")
+    work = tmp_path / "build"
+    (work / "review").mkdir(parents=True)
+    if words is not None:
+        doc = {"schema": "clipforge.speaker-map", "version": 1, "source": str(raw), "words": words, **smap}
+        (tmp_path / "speakers.json").write_text(json.dumps(doc), encoding="utf-8")
+    take = SimpleNamespace(id="R4", audio="voice", start=3.0, end=6.0, out=0.0, out_end=3.0)
+    ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", source=str(raw), data={})
+    monkeypatch.setattr(review, "take_source", lambda ed, take: raw)
+    monkeypatch.setattr(review.adlib, "extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr(review.adlib, "read_wav", lambda p: (None, 16000))
+    monkeypatch.setattr(review.adlib, "envelope", lambda a, sr, step: np.array(env, float))
+    items, report = [], {}
+    review.check_cut_edges(ed, work / "review", items, report)
+    return items, report
+
+
+def _env(after):
+    """9 s in 50 ms steps: room at -60, the presenter at -20 in 3.0-5.9 s, `after` dB in 6.1-6.6 s."""
+    env = np.full(180, -60.0)
+    env[60:118] = -20.0
+    env[122:132] = after
+    return env
+
+
+SAID = [{"text": "cama.", "start": 5.4, "end": 5.9, "db": -20.0, "speaker": "presenter"}]
+DICTATED = [{"text": "Agora", "start": 6.1, "end": 6.6, "db": -37.0, "speaker": "offscreen"}]
+
+
+def test_cut_edge_without_a_map_is_the_energy_alone(tmp_path, monkeypatch):
+    items, report = _edge_case(tmp_path, monkeypatch, _env(-37.0), None)
+    assert len(items) == 1 and "speakers.json" not in items[0]["note"]
+    assert report["cutEdgeEvidence"] == {"energy": 1, "speakers": 0, "both": 0, "maps": []}
+
+
+def test_cut_edge_agreement_and_disagreement_name_both_reasons(tmp_path, monkeypatch):
+    (tmp_path / "a").mkdir()
+    items, report = _edge_case(tmp_path / "a", monkeypatch, _env(-37.0), SAID + DICTATED)
+    assert report["cutEdgeEvidence"]["both"] == 1 and "«Agora»" in items[0]["note"] and "discordam" not in items[0]["note"]
+    # Shiva 001 R4 end: the energy alone cannot see a dictated word as loud as the presenter
+    (tmp_path / "b").mkdir()
+    items, report = _edge_case(tmp_path / "b", monkeypatch, _env(-20.0), SAID + DICTATED)
+    assert report["cutEdgeEvidence"]["speakers"] == 1
+    assert "discordam" in items[0]["note"] and "nenhuma voz abaixo" in items[0]["note"]
+    # and a breath the map does not know: still listened to, with what the map says
+    (tmp_path / "c").mkdir()
+    items, report = _edge_case(tmp_path / "c", monkeypatch, _env(-37.0), SAID)
+    assert report["cutEdgeEvidence"]["energy"] == 1 and "ninguém fala ali" in items[0]["note"]
+
+
+def test_cut_edge_ignores_a_map_of_another_window(tmp_path, monkeypatch):
+    items, report = _edge_case(tmp_path, monkeypatch, _env(-60.0), SAID + DICTATED, window={"start": 0.0, "end": 5.0})
+    assert items == [] and len(report["cutEdgeEvidence"]["maps"]) == 1
 
 
 def test_cover_motion_needs_change_on_both_sides():

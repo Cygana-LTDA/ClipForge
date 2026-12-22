@@ -6,6 +6,8 @@ Detalhe do passo 3 do [SKILL.md](../SKILL.md#fluxo): `takes.py`, limites pela en
 ```powershell
 & .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/takes.py "<bruto>" --work artifacts/vertical-ad/<slug> 59.5:64.5 82.3:86.2
 ```
+O `takes.py` transcreve cada trecho com 0,5 s do áudio real antes dele, descarta as palavras desse contexto e começa a primeira palavra onde a voz começa (`startShiftMs` diz quanto andou). Um trecho que corta uma palavra ao meio mostra a palavra se mais da metade estiver dentro.
+
 **Limites pela energia da voz.** Com o `edit.json` montado e as palavras em cache (etapa `words` ou `ingest.py`), `scripts/bounds.py <edit.json> --work <build>` sugere o `start`/`end` de cada trecho pela energia da voz em volta das palavras (as bordas do Whisper adiantam o início e esticam o fim), aponta pausas de 0,8 s ou mais onde o trecho pode virar dois e, onde a fala emenda sem pausa, o ponto de corte (vale de energia ou início da fricativa, 3–8 kHz). `--cut R2:imagens` pede o corte depois de uma palavra. Roda fora da fila do Whisper, grava `review/bounds.json` e não muda o edit: ouça e copie os números.
 
 **B-roll sem fala** (escorregar na parede, palmas, tela inserida) entra como trecho com `"audio": "ambient"` (som do bruto no nível original) ou `"mute"`, sem `text`: não passa pelo Whisper nem pela legenda e não é nivelado a −20 LUFS ([edit-json.md](edit-json.md)).

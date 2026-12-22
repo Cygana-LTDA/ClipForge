@@ -326,3 +326,144 @@ def test_transcribe_by_region_flushes_one_progress_line_per_region(monkeypatch):
     assert [ln.split()[1] for ln in lines] == ["1/3", "2/3", "3/3"]
     assert "100.85-102.15" in lines[0] and "1 palavra" in lines[0]      # raw-file times (window offset)
     assert "região 1/3" in seen_before_call[1] and "região 2/3" in seen_before_call[2]
+
+
+# ---------------------------------------------------------------- phrase limits by energy (2026-12-21)
+SR = 16000
+
+
+def _voice(spans, seconds, room=-62.0):
+    """Synthetic audio: a noise floor at `room` dB and noise bursts [(start, end, dB)] over it."""
+    import numpy as np
+    rng = np.random.default_rng(7)
+    a = rng.standard_normal(int(seconds * SR)).astype(np.float32) * 10 ** (room / 20)
+    for s, e, level in spans:
+        i, j = int(s * SR), int(e * SR)
+        a[i:j] = rng.standard_normal(j - i).astype(np.float32) * 10 ** (level / 20)
+    return a
+
+
+def _word(text, start, end, speaker="presenter"):
+    return {"text": text, "start": start, "end": end, "p": 0.9, "speaker": speaker}
+
+
+def test_refine_moves_the_dictation_start_to_the_energy():
+    # Shiva IMG_0038: Whisper starts the dictated line at 91.00 s, on the tail of the presenter's line;
+    # the energy says 91.45 s. The audio starts at 85 s (a window), so `offset` is covered too.
+    a = _voice([(3.0, 6.1, -20), (6.45, 8.0, -38)], 10)
+    line = [_word("na", 88.0, 90.0), _word("cama.", 90.0, 91.0)]
+    said = [_word("O", 91.0, 91.6, "offscreen"), _word("notebook", 91.6, 93.0, "offscreen")]
+    changed = speakers.refine_phrases(line + said, [line, said], a, SR, offset=85.0)
+    assert said[0]["start"] == pytest.approx(91.45, abs=0.03)
+    assert line[-1]["end"] == pytest.approx(91.1, abs=0.03)
+    assert said[0]["refined"] is True and said[0]["boundaryShiftMs"]["start"] == pytest.approx(450, abs=30)
+    assert {id(w) for w in changed} == {id(said[0]), id(line[-1])}
+    assert "refined" not in line[0] and "refined" not in said[1]       # inner limits are Whisper's
+
+
+def test_refine_leaves_good_limits_stop_consonants_and_flat_audio_alone():
+    ok = [_word("tudo", 1.0, 1.5), _word("bem", 1.5, 2.0)]
+    assert speakers.refine_phrases(ok, [ok], _voice([(1.0, 2.0, -20)], 3), SR) == []
+    # a 60 ms closure right after the start ("a-parelho") is not where the phrase begins
+    stop = [_word("aparelho", 1.0, 2.0)]
+    assert speakers.refine_phrases(stop, [stop], _voice([(1.0, 1.2, -20), (1.26, 2.0, -20)], 3), SR) == []
+    # the room is as loud as the voice: no evidence, Whisper's times stay
+    flat = [_word("oi", 1.0, 1.5)]
+    assert speakers.refine_phrases(flat, [flat], _voice([(1.2, 1.5, -40)], 3, room=-46.0), SR) == []
+
+
+def test_refine_never_squeezes_a_word_to_nothing():
+    # a shout just before Whisper's word: the energy would leave 40 ms of it
+    ph = [_word("quê?!", 1.42, 1.76)]
+    assert speakers.refine_phrases(ph, [ph], _voice([(1.0, 1.46, -10)], 3), SR) == []
+    assert (ph[0]["start"], ph[0]["end"]) == (1.42, 1.76)
+
+
+def test_refine_is_bounded_by_the_window_and_the_neighbour():
+    far = [_word("oi", 1.0, 2.5)]                             # the voice starts 1.2 s later: another problem
+    speakers.refine_phrases(far, [far], _voice([(2.2, 2.5, -20)], 4), SR)
+    assert far[0]["start"] == 1.0
+    one, two = [_word("sim", 1.0, 1.5)], [_word("não", 1.5, 2.0, "offscreen")]
+    speakers.refine_phrases(one + two, [one, two], _voice([(1.0, 2.0, -20)], 3), SR)     # glued, no pause
+    assert one[0]["end"] <= two[0]["start"]
+    assert (one[0]["start"], two[0]["end"]) == (1.0, 2.0)
+
+
+def test_group_phrases_carries_the_refined_limits():
+    words = [{**_word("a", 0.4, 0.6), "db": -20, "refined": True, "boundaryShiftMs": {"start": 400, "end": 0}},
+             {**_word("b", 0.6, 1.0), "db": -20}]
+    p, = speakers.group_phrases(words)
+    assert p["refined"] is True and p["boundaryShiftMs"] == {"start": 400, "end": 0}
+    assert "refined" not in speakers.group_phrases([{**_word("c", 0, 1), "db": -20}])[0]
+
+
+def test_backstage_chat_near_the_threshold_is_not_the_presenter():
+    # the chat sits around -33 dB with the cut at -31.5: its louder words crossed it one by one
+    chat = [("você", -34.0), ("quer", -30.4), ("que", -33.5), ("eu", -30.9), ("repita", -33.0), ("de", -34.2)]
+    words = [_w("padrão.", 0.0, 0.5, -20.0, "x")]
+    words += [_w(t, 1.0 + i * 0.3, 1.3 + i * 0.3, db, "x") for i, (t, db) in enumerate(chat)]
+    speakers.label_words(words, -31.5, True)
+    assert [w["speaker"] for w in words].count("presenter") == 3
+    speakers.smooth_islands(words, -31.5)
+    assert [w["speaker"] for w in words] == ["presenter"] + ["offscreen"] * 6
+    phrases = speakers.group_phrases(words)
+    assert [p["text"] for p in speakers.mark_near_threshold(phrases, -31.5)] == [phrases[1]["text"]]
+    assert phrases[1]["nearThreshold"] is True and "nearThreshold" not in phrases[0]
+
+
+def test_a_presenter_reply_inside_the_chat_stays_the_presenters():
+    words = [_w("repete?", 0.0, 0.4, -36.0, "offscreen"), _w("Sim.", 0.5, 0.8, -21.0, "presenter"),
+             _w("vai", 0.9, 1.2, -35.0, "offscreen")]
+    assert speakers.smooth_islands(words, -30.0) == []
+
+
+def test_region_cache_transcribes_a_region_once(tmp_path, monkeypatch):
+    import build
+    import numpy as np
+    assert speakers.WHISPER == build.WHISPER_TAG              # the same decoder settings as the takes' words
+    raw = tmp_path / "raw.MOV"
+    raw.write_bytes(b"not a video, only an identity")
+    calls = []
+    monkeypatch.setattr(speakers.adlib, "transcribe", lambda clip, hot, lang: calls.append(len(clip)) or [
+        {"text": "oi", "start": 0.1, "end": 0.3, "p": 0.9}])
+    a = np.zeros(SR * 4, np.float32)
+    regions = [{"start": 1.0, "end": 2.0}]
+
+    def run(hot=""):
+        return speakers.transcribe_by_region(a, SR, regions, hot, "pt", offset=10.0,
+                                             recognize=speakers.region_cache(str(raw), hot, "pt"))
+    first = run()
+    assert run() == first and len(calls) == 1
+    run("Pixel")                                              # other hotwords: another reading
+    assert len(calls) == 2
+
+
+# ---------------------------------------------------------------- takes.py: the first word of a range
+
+def test_range_words_uses_real_context_and_the_energy_onset(monkeypatch):
+    heard = []
+
+    def fake(clip, hotwords, language):
+        heard.append(len(clip) / SR)
+        return [{"text": "antes", "start": 0.0, "end": 0.4, "p": 0.9},        # 1.5-1.9 s: before the range
+                {"text": "Tudo", "start": 0.5, "end": 1.2, "p": 0.9},         # glued to the range start (2.0)
+                {"text": "bem", "start": 1.2, "end": 1.6, "p": 0.9}]
+    monkeypatch.setattr(takes.adlib, "transcribe", fake)
+    a = _voice([(1.2, 1.8, -20), (2.45, 3.1, -20)], 5)
+    words, on, off = takes.range_words(a, SR, 2.0, 4.0, "", "pt")
+    assert heard == [pytest.approx(2.5)]
+    assert [w["text"] for w in words] == ["Tudo", "bem"]
+    assert on == pytest.approx(2.45, abs=0.02) and off == pytest.approx(3.1, abs=0.02)
+    assert words[0]["start"] == pytest.approx(on) and words[0]["startShiftMs"] == pytest.approx(450, abs=20)
+    assert "startShiftMs" not in words[1]
+    takes.measure_levels(words, a, SR)
+    assert words[0]["db"] > -22                               # over silence it read about -24 and fell
+
+
+def test_range_words_at_the_start_of_the_file_and_in_silence(monkeypatch):
+    monkeypatch.setattr(takes.adlib, "transcribe", lambda clip, hot, lang: [{"text": "Oi", "start": 0.0, "end": 0.5, "p": 1.0}])
+    a = _voice([(0.0, 0.5, -20)], 2)
+    words, on, _ = takes.range_words(a, SR, 0.0, 1.0, "", "pt")
+    assert words[0]["start"] == 0.0 and on == pytest.approx(0.0, abs=0.02) and "startShiftMs" not in words[0]
+    words, on, off = takes.range_words(_voice([], 2), SR, 0.0, 1.0, "", "pt")
+    assert (on, off) == (None, None) and len(words) == 1

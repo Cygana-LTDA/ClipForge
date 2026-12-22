@@ -829,14 +829,18 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
     resamples the clip for Whisper."""
     settings = [WHISPER_TAG, clip.sr, adlib.SR, f"{silence:.3f}", tool_stamp("ffmpeg"), hot, lang]
     key = input_key("review-voice-v1", clip.digest, *settings)
-    path = media_cache.root() / "review" / key[:2] / f"{key}.json"
-    words = media_cache.read_words_entry(path)
+    rel = Path("review") / key[:2] / f"{key}.json"
+    path = media_cache.root() / rel
+    words = media_cache.read_words_entry(media_cache.lookup(rel))      # an old default folder is only read
     if valid_cached_words(words):
         return words
     near = None
     if clip.identity is not None:
-        near = media_cache.root() / "review" / "takes" / input_key("review-take-v1", clip.identity, *settings)[:32]
-        for entry in sorted(near.glob("*.json")) if near.is_dir() else ():
+        folder = Path("review") / "takes" / input_key("review-take-v1", clip.identity, *settings)[:32]
+        near = media_cache.root() / folder
+        heard = [p for r in (media_cache.root(), *media_cache.legacy_roots()) if (r / folder).is_dir()
+                 for p in sorted((r / folder).glob("*.json"))]
+        for entry in heard:
             try:
                 stored = np.fromfile(entry.with_suffix(".pcm"), dtype="<i2")
             except OSError:
@@ -897,9 +901,39 @@ def _dedupe_text(words: list[dict]) -> list[str]:
     return out
 
 
+def edge_offscreen_words(words: list[dict], cut: float, side: str, window: float = EDGE_WINDOW):
+    """(distance in s, word) of the off-camera word of a speakers.json nearest to the cut, on its outer
+    side and within `window`; a word the cut runs through is at distance 0. None without one."""
+    hits = []
+    for w in words:
+        if w["speaker"] != "offscreen":
+            continue
+        gap = cut - w["end"] if side == "start" else w["start"] - cut
+        outside = w["start"] < cut if side == "start" else w["end"] > cut
+        if outside and gap <= window:
+            hits.append((round(max(0.0, gap), 2), w))
+    return min(hits, key=lambda h: h[0]) if hits else None
+
+
+def edge_voice(words: list[dict], cut: float, side: str, window: float = EDGE_WINDOW) -> str | None:
+    """What the speakers.json has within `window` outside the cut: the presenter's word, or None."""
+    lo, hi = (cut - window, cut) if side == "start" else (cut, cut + window)
+    w = next((w for w in words if w["speaker"] == "presenter" and w["start"] < hi and w["end"] > lo), None)
+    return w["text"] if w else None
+
+
 def check_cut_edges(ed, rv: Path, items: list, report: dict):
-    """Dictation right next to a cut: the presenter's take may carry its first/last syllable."""
+    """Dictation right next to a cut: the presenter's take may carry its first/last syllable.
+
+    Two witnesses: the words a speakers.json of the same raw labels off-camera, and the raw's energy.
+    Without a map that covers the cut, the energy decides alone, as before. With one, an alert either
+    of them raises goes to the listening queue, and when they disagree the note says what each one
+    found: neither is good enough to silence the other (the map misses a voice near its threshold, the
+    energy takes a breath or the room for a voice)."""
+    import speakers                          # late: it loads the ingest helpers only this check needs
     found = []
+    maps: dict[Path, dict | None] = {}
+    evidence = {"energy": 0, "speakers": 0, "both": 0}
     for n_take, k in enumerate(ed.takes):
         if k.audio != "voice":
             continue  # no speech in a B-roll take, so no dictation can leak through its cuts
@@ -913,6 +947,9 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
         if not src.exists():
             report.setdefault("warnings", []).append(f"cut edges of {k.id} not checked: {src} missing")
             continue
+        if src not in maps:
+            maps[src] = speakers.find_map(src, [rv.parent, rv.parent.parent, ed.path.parent])
+        smap = maps[src]
         s0 = max(0.0, k.start - 3.0)
         a, sr = adlib.read_wav(adlib.extract_wav(str(src), rv / "edge16k.wav", s0, (k.end + 3.0) - s0))
         env = adlib.envelope(a, sr, EDGE_STEP)
@@ -932,16 +969,33 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
             if joined[side]:
                 continue
             hit = edge_offscreen(env, cut, side, floor, threshold)
-            if not hit:
+            t_cut = k.start if side == "start" else k.end
+            covered = smap is not None and smap["start"] <= t_cut <= smap["end"]
+            word = edge_offscreen_words(smap["words"], t_cut, side) if covered else None
+            if not hit and not word:
                 continue
-            gap, lvl = hit
+            by = "both" if hit and word else "energy" if hit else "speakers"
+            evidence[by] += 1
+            energy = f"energia: {hit[1]:.0f} dB a {hit[0]:.2f} s, limiar do apresentador {threshold:.0f} dB" if hit else \
+                "energia: nenhuma voz abaixo do apresentador ali"
+            if word:
+                said = f"speakers.json: «{word[1]['text']}» fora de câmera a {word[0]:.2f} s ({word[1]['db']:.0f} dB)"
+            elif covered:
+                near = edge_voice(smap["words"], t_cut, side)
+                said = f"speakers.json: «{near}» é do apresentador" if near else "speakers.json: ninguém fala ali"
+            else:
+                said = None
+            gap, lvl = (word[0], word[1]["db"]) if word else hit
             where = "antes do início" if side == "start" else "depois do fim"
             st, en = (k.out, min(k.out_end, k.out + 0.8)) if side == "start" else (max(k.out, k.out_end - 0.8), k.out_end)
             items.append({"kind": "cut-edge", "take": k.id, "start": round(st, 2), "end": round(en, 2),
                           "expected": None, "heard": f"fala abaixo do apresentador a {gap:.2f} s {where} do corte",
-                          "note": f"possível ditado perto do corte ({lvl:.0f} dB; limiar do apresentador {threshold:.0f} dB): ouça a borda"})
-            found.append(f"{k.id} {side} {gap:.2f}s {lvl:.0f}dB")
+                          "note": (f"possível ditado perto do corte ({lvl:.0f} dB; limiar do apresentador {threshold:.0f} dB): ouça a borda"
+                                   if said is None else
+                                   f"{'ditado' if by == 'both' else 'os dois sinais discordam'} perto do corte ({said}; {energy}): ouça a borda")})
+            found.append(f"{k.id} {side} {gap:.2f}s {lvl:.0f}dB" + ("" if said is None else f" ({by})"))
     report["cutEdges"] = found
+    report["cutEdgeEvidence"] = {**evidence, "maps": sorted({str(m["path"]) for m in maps.values() if m})}
     adlib.log("cut edges near off-camera speech: " + (", ".join(found) or "none"))
 
 

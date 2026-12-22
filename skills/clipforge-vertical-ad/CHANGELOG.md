@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **1.7.13 — quem fala e onde a fala começa (2026-12-21, fase E do plano de Produção).** Só vale para análises novas; `speakers.json` e peças prontas não mudam.
+  - `speakers.py`: limites de frase pela energia (`refined`, `boundaryShiftMs`; `--no-refine`), conversa de bastidor perto do limiar não vira apresentador (`relabelled: "island"` nos dois sentidos, `nearThreshold`), regiões transcritas no cache da máquina (`--no-cache`) e tempo por etapa (`timings`).
+  - `takes.py`: 0,5 s de áudio real antes do trecho e primeira palavra na borda da voz (`startShiftMs`); acaba o falso «voz fora de quadro» na primeira palavra.
+  - `review.py`: ditado perto do corte usa também as palavras do `speakers.json`; discordância entre ele e a energia vai para a escuta com os dois motivos (`cutEdgeEvidence`). Reconhecimentos guardados na pasta antiga do cache voltam a ser lidos.
+
 - **1.7.12 — áudio idêntico entre dois builds e medida do determinismo dos quadros (2026-12-21).**
   - `build.py`: as três entradas da mixagem são completadas e cortadas no fim exato da voz antes do `amix`, e o `mix.wav` sai sempre com esse tamanho; o `mux_delivery` corta ou completa o áudio na duração exata da imagem, sem `-shortest`. Com entradas do mesmo tamanho, o PCM é idêntico ao de antes. `tests/test_determinism.py` compara o PCM de dois builds nos três finais de trilha.
   - `scripts/frame_determinism.py` (com `renderer/determinism.cjs`) renderiza os mesmos quadros duas vezes em até três configurações de navegador e compara. O `frames.js` não mudou (`references/build-e-previas.md`, «Determinismo»).
