@@ -86,6 +86,9 @@ import { statCardEntry } from '../elements/data/stat-card/manifest.ts';
 import { progressRingEntry } from '../elements/data/progress-ring/manifest.ts';
 import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
 import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
+import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts';
+import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
+import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 // scaffold:imports
 
 export const templateEntries: readonly CatalogEntry[] = [
@@ -178,5 +181,8 @@ export const elementEntries: readonly CatalogEntry[] = [
   progressRingEntry,
   barRevealEntry,
   timelineScrollEntry,
+  acronymRevealEntry,
+  titlePopEntry,
+  particlesEntry,
   // scaffold:elements
 ];

@@ -1,0 +1,41 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "atomx",
+  "scenes": [
+    {
+      "id": "300b9355-d7f6-445e-9881-ed2333f459e2",
+      "name": "CFTV",
+      "kind": "layers",
+      "timing": {"durationFrames": 110},
+      "layers": [
+        {
+          "id": "13e352cb-5b51-4d67-bf61-2b2b0213983d",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "6fe68ed3-fda4-4dc4-8127-483bcd059106",
+          "element": {"id": "text.acronym-reveal", "version": 1},
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 1,
+          "props": {
+            "items": [
+              {"letter": "C", "word": "circuito"},
+              {"letter": "F", "word": "fechado de"},
+              {"letter": "T", "word": "tele"},
+              {"letter": "V", "word": "visão"}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

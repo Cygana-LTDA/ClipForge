@@ -1,0 +1,58 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "irisac",
+  "scenes": [
+    {
+      "id": "aaad0a76-9904-485d-b1c2-c695649c9cf6",
+      "name": "Primeiro oi",
+      "kind": "layers",
+      "timing": {"durationFrames": 50},
+      "layers": [
+        {
+          "id": "be3ce1c8-9171-4874-ac81-f088720923ea",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "e207cd9b-e093-4db8-99b4-0422e573f043",
+          "element": {"id": "text.title-pop", "version": 1},
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {"text": "Oi! Vocês entregam hoje?", "startAt": 4}
+        }
+      ]
+    },
+    {
+      "id": "f19a0444-efe3-427d-9a2a-52a256f7e832",
+      "name": "No rosa, solto",
+      "kind": "layers",
+      "timing": {"durationFrames": 45},
+      "layers": [
+        {
+          "id": "ff19874d-7572-447d-9be9-38a2b7084fb2",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {"surface": "accent"}
+        },
+        {
+          "id": "6c712452-9f45-4405-afae-8f9c7ea617a2",
+          "element": {"id": "text.title-pop", "version": 1},
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {"text": "Oi!", "shape": "none", "size": 180}
+        }
+      ]
+    }
+  ]
+}

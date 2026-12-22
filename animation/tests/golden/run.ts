@@ -24,6 +24,9 @@
 //   frames         examples/frames-demo.json (window, browser and split screen around other layers)
 //   metrics        examples/metrics-demo.json (counter, bars, cards, ring and timeline; illustrative series)
 //   caption-window examples/caption-window-demo.json (text.caption v2 in a window, on two surfaces)
+//   acronym        examples/acronym-demo.json (acronym that opens into its words)
+//   title-pop      examples/title-pop-demo.json (line that pops with the spring, in a balloon and bare)
+//   particles      examples/particles-demo.json (dust from a point, cleared)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -111,6 +114,9 @@ const SUITES: Record<string, Suite> = {
   'frames': { frames: [0, 4, 9, 40, 84, 89, 90, 120, 150, 165, 180, 200, 230, 239], hashes: 'frames.hashes.json', doc: 'frames-demo.json' },
   'metrics': { frames: [0, 8, 23, 24, 59, 60, 70, 90, 134, 135, 140, 150, 209, 210, 222, 230, 260, 300, 359, 360, 400, 404, 410, 460, 549], hashes: 'metrics.hashes.json', doc: 'metrics-demo.json' },
   'caption-window': { frames: [0, 3, 20, 44, 60, 100, 101, 120, 150, 200, 249], hashes: 'caption-window.hashes.json', doc: 'caption-window-demo.json' },
+  'acronym': { frames: [0, 29, 32, 38, 50, 52, 60, 80, 109], hashes: 'acronym.hashes.json', doc: 'acronym-demo.json' },
+  'title-pop': { frames: [0, 4, 5, 8, 12, 30, 50, 52, 56, 80], hashes: 'title-pop.hashes.json', doc: 'title-pop-demo.json' },
+  'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

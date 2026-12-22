@@ -11,6 +11,7 @@ Conteúdo:
 - [`text.number-badge`](#textnumber-badge)
 - [`label.source-footnote`](#labelsource-footnote)
 - [`texture.grain`](#texturegrain)
+- [`texture.particles`](#textureparticles)
 - [Corte seco (`Cut`)](#corte-seco-cut)
 - [Paleta de dados da marca `pixel`](#paleta-de-dados-da-marca-pixel)
 
@@ -163,6 +164,13 @@ Desenhado num layout effect, que roda dentro do commit síncrono do seek (não �
 estado de animação). Props: `seed` (1), `opacity` (0,06; até 0,5),
 `grainSize` em px (2 → canvas 540 × 960), `animated` (`true`; `false` repete o
 mesmo ruído).
+
+## `texture.particles`
+
+Até 60 pontos nítidos que saem de um círculo (`x`, `y`, `radius`), andam até `reach` px e encolhem até sumir. O ar já
+está cheio no quadro 0. Em `clearAt`, ou na palavra `cueWord`, nenhum ponto novo sai e os outros vão embora em 12
+quadros: é a poeira do cooler da Shiva Labs, que some com a higienização. Com `seed` igual, o quadro é igual. Ponha a
+camada atrás do texto. Exemplo: `animation/examples/particles-demo.json`.
 
 ## Corte seco (`Cut`)
 

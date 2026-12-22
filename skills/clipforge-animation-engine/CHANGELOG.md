@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.19.0 (2026-12-21, sigla, fala e partículas).** Novos `text.acronym-reveal`, `text.title-pop` (`references/elements-kinetic-text.md`) e `texture.particles` (`references/elements-data.md`). Exemplos: `acronym-demo.json`, `title-pop-demo.json` e `particles-demo.json`.
+
 - **0.18.0 (2026-12-21, legenda em janela).** `text.caption` v2 ganha o modo `window`: as palavras trocam dentro de uma janela de tamanho fixo, na régua de anúncio (`references/captions.md`). Os outros modos desenham igual. Exemplo: `animation/examples/caption-window-demo.json`.
 
 - **0.17.0 (2026-12-21, números, listas e etapas).** Novos `data.counter-metric`, `data.stat-card`, `data.bar-reveal`, `data.progress-ring` e `data.timeline-scroll` (`references/elements-metrics.md`). Exemplo: `animation/examples/metrics-demo.json`.

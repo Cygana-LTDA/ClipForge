@@ -17,6 +17,14 @@ destaque vêm da marca do documento ([`elements-brand.md`](elements-brand.md)). 
 (AtomX), pílula (IRISAC no rosa) ou só a cor. `keywordAt` ou `cueWord` faz a palavra entrar depois, com o
 gesto, dentro do lugar guardado. Exemplo: `animation/examples/scene-title-demo.json`.
 
+`text.acronym-reveal` v1 abre uma sigla (AtomX, CFTV): ela está inteira no quadro 0, em `openAt` as letras descem para
+uma linha cada e um traço liga cada uma à palavra (`items`, com `letter` e `word`). `cueWords` diz quando cada palavra
+entra. A ordem das palavras tem de se ler de cima para baixo. Exemplo: `animation/examples/acronym-demo.json`.
+
+`text.title-pop` v1 é uma fala curta que surge inteira, de `from` (0,9) ao tamanho dela com a mola da marca, num balão
+que cresce do rabicho (`tail`: lado de quem fala) ou solta (`shape: "none"`). É o primeiro «oi» da IRISAC; não serve
+de entrada para todo título. Exemplo: `animation/examples/title-pop-demo.json`.
+
 Regras que valem para os cinco:
 
 - **O tamanho pedido é o máximo.** O elemento mede as letras numa tabela gerada da fonte do kit e

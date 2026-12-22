@@ -1,0 +1,42 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "shiva-labs",
+  "scenes": [
+    {
+      "id": "d8187992-6960-4084-b9a5-c768fcf66060",
+      "name": "Higienização",
+      "kind": "layers",
+      "timing": {"durationFrames": 90},
+      "layers": [
+        {
+          "id": "cc944cd3-51b7-4942-af11-32e30540f913",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "c46bf153-44d1-4bee-8e00-b1ef04c1842c",
+          "element": {"id": "texture.particles", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {"clearAt": 55}
+        },
+        {
+          "id": "a8847fa4-952c-4d49-aa8a-aa55f48d0143",
+          "element": {"id": "text.kinetic-word-stack", "version": 1},
+          "startFrame": 55,
+          "endFrame": 90,
+          "z": 2,
+          "props": {"words": ["Limpeza", "por dentro"], "size": 130, "y": 900}
+        }
+      ]
+    }
+  ]
+}

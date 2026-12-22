@@ -159,6 +159,12 @@ import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
 import { BarReveal } from '../elements/data/bar-reveal/BarReveal.tsx';
 import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
 import { TimelineScroll } from '../elements/data/timeline-scroll/TimelineScroll.tsx';
+import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts';
+import { AcronymReveal } from '../elements/text/acronym-reveal/AcronymReveal.tsx';
+import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
+import { TitlePop } from '../elements/text/title-pop/TitlePop.tsx';
+import { particlesEntry } from '../elements/texture/particles/manifest.ts';
+import { Particles } from '../elements/texture/particles/Particles.tsx';
 // scaffold:imports
 
 function register(pairs: [CatalogEntry, CatalogComponent][]): Record<string, CatalogComponent> {
@@ -259,6 +265,9 @@ export const components: ComponentRegistry = {
     [progressRingEntry, ProgressRing],
     [barRevealEntry, BarReveal],
     [timelineScrollEntry, TimelineScroll],
+    [acronymRevealEntry, AcronymReveal],
+    [titlePopEntry, TitlePop],
+    [particlesEntry, Particles],
     // scaffold:elements
   ]),
 };
