@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **1.10.0 — sombra de contato da pessoa na sala 3D (2026-12-21).**
+  - `scripts/contact_shadow.py`: função pura (numpy) que tira do alfa a linha das solas, uma mancha curta sob cada pé e uma faixa achatada dos pés na direção pedida. Pé levantado, pés fora do quadro ou cortados pela gravação não têm sombra.
+  - A etapa `base` põe essa sombra entre a sala e a pessoa quando o documento de cena pede (`cast[].contactShadow`: `true` ou `{strength, direction}`). Sem o campo, a placa, a chave de cache e o recibo são os mesmos.
+
 - **1.9.2 — recorte da sala na fila da máquina e gravações do cache antigo reaproveitadas (2026-12-21).**
   - O recorte automático feito antes do render da sala (`matte: "auto"`) pede a própria vez ao agendador (tipo `matte`). Com o recorte em cache, ou dentro de uma vez que o processo já tem, não entra na fila: esperaria a si mesmo.
   - Vídeo de fonte `site` ou `scene3d` que só existe na pasta antiga do cache é ligado na pasta atual antes de gravar de novo; a antiga nunca é escrita. Com o cache padrão, o render da sala também lê os recortes da pasta antiga.

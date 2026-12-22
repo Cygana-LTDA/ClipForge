@@ -81,8 +81,11 @@ from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
+
 import adlib
 import capgroups
+import contact_shadow
 import media_cache
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
@@ -1340,6 +1343,7 @@ def redact_filter(k: adlib.Take, lead_frames: int, fps: int, fill: str = REDACT_
 # ------------------------------------------------------------------ takes[].layers
 
 LAYER_PLATE_VERSION = "layers-v1"
+CONTACT_SHADOW_SCALE = 3             # the soft shadow is computed at 1/3 of the output frame and scaled up
 
 
 def take_filter_parts(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> tuple[list[str], list[str]]:
@@ -1398,8 +1402,10 @@ class LayerPlan:
     key (content ids, never paths). resolve() produces the files (an automatic matte runs here, only
     on a plate cache miss) and returns placeholder -> path."""
 
-    def __init__(self, ed: adlib.Edit, k: adlib.Take, i: int, layer: dict, frames: int, lead: int, first_input: int):
+    def __init__(self, ed: adlib.Edit, k: adlib.Take, i: int, layer: dict, frames: int, lead: int, first_input: int,
+                 contact: dict | None = None):
         self.i, self.layer, self.fps = i, layer, ed.fps
+        self.contact = contact               # contact_shadow.settings of a person over a room, or None
         src = ed.sources[layer["source"]]
         if not src.path.is_file():
             raise FileNotFoundError(f"take {k.id}: layers[{i}].source {layer['source']}: {src.path} not found")
@@ -1442,12 +1448,13 @@ class LayerPlan:
         if x + self.shown[0] <= 0 or y + self.shown[1] <= 0:
             raise ValueError(f"take {k.id}: layers[{i}] em ({x}, {y}) com {self.shown[0]}x{self.shown[1]} px fica fora do quadro")
         self.first_input = first_input
-        self.token = {"fgr": f"<layer{i}.fgr>", "pha": f"<layer{i}.pha>", "src": f"<layer{i}.source>"}
+        self.token = {"fgr": f"<layer{i}.fgr>", "pha": f"<layer{i}.pha>", "src": f"<layer{i}.source>",
+                      "contact": f"<layer{i}.contact>"}
 
     @property
     def inputs(self) -> list[str]:
         if self.matte:
-            return ["-i", self.token["fgr"], "-i", self.token["pha"]]
+            return ["-i", self.token["fgr"], "-i", self.token["pha"], *(["-i", self.token["contact"]] if self.contact else [])]
         return ["-ss", f"{self.seek:.4f}", "-i", self.token["src"]]
 
     def chain(self) -> str:
@@ -1477,6 +1484,72 @@ class LayerPlan:
         parts.append(f"[lf{i}][la{i}]alphamerge,format=yuva444p,{scale}[L{i}]")
         return ";".join(parts)
 
+    def contact_chain(self) -> str:
+        """[S<i>]: the black layer of the contact shadow, in output coordinates and already padded."""
+        i = self.i
+        return (f"[{self.first_input + 2}:v]setpts=PTS-STARTPTS,format=gray,"
+                f"scale={adlib.OUTPUT_W}:{adlib.OUTPUT_H}:flags=bicubic,split[sa{i}][sb{i}];"
+                f"[sa{i}]lut=c0=0,format=yuv444p[sc{i}];[sc{i}][sb{i}]alphamerge,format=yuva444p[S{i}]")
+
+    def contact_identity(self) -> list:
+        """What decides the shadow's pixels: the matte, its place on the frame and the settings."""
+        matte = self.matte_key()[1] if not self.folder else media_cache.source_id(self.folder["pha"])
+        return ["contact", contact_shadow.VERSION, CONTACT_SHADOW_SCALE, matte, self.offset if self.folder else 0, self.frames,
+                self.pad, self.shown, self.layer["x"], self.layer["y"], self.layer["alpha"], self.fps, self.contact]
+
+    def contact_video(self, pha: Path) -> Path:
+        """The shadow of every plate frame of the layer (grey, lossless), in the shared cache."""
+        key = input_key("contact-shadow", tool_stamp("ffmpeg"), self.contact_identity())
+        cached = media_cache.entry("shadows", media_cache.source_id(self.src), key, ".mkv")
+        if media_cache.has_file(cached):
+            return cached
+        s = CONTACT_SHADOW_SCALE
+        w, h = adlib.OUTPUT_W // s, adlib.OUTPUT_H // s
+        lw, lh = max(1, round(self.shown[0] / s)), max(1, round(self.shown[1] / s))
+        x, y = round(self.layer["x"] / s), round(self.layer["y"] / s)
+        start = self.offset if self.folder else 0
+        xa, xb, ya, yb = max(0, x), min(w, x + lw), max(0, y), min(h, y + lh)
+        tmp = media_cache.temp_for(cached)
+        read = write = None
+        try:
+            read = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(pha), "-vf",
+                                     f"trim=start_frame={start}:end_frame={start + self.frames},setpts=PTS-STARTPTS,"
+                                     f"format=gray,scale={lw}:{lh}:flags=area", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                                    stdout=subprocess.PIPE)
+            write = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}",
+                                      "-r", str(self.fps), "-i", "-", "-c:v", "ffv1", "-pix_fmt", "gray", str(tmp)],
+                                     stdin=subprocess.PIPE)
+            for n in range(self.frames):
+                raw = read.stdout.read(lw * lh)
+                if len(raw) != lw * lh:
+                    raise RuntimeError(f"recorte {pha}: {n} quadros lidos, esperados {self.frames}")
+                a = np.frombuffer(raw, np.uint8).reshape(lh, lw).astype(np.float32)
+                if self.layer["alpha"]:
+                    lo, hi = self.layer["alpha"]
+                    a = np.clip((a - lo) * 255.0 / (hi - lo), 0, 255)
+                full = np.zeros((h, w), np.float32)
+                if xa < xb and ya < yb:
+                    full[ya:yb, xa:xb] = a[ya - y:yb - y, xa - x:xb - x] / 255.0
+                img = (contact_shadow.shadow(full, **self.contact, floor=yb) * 255 + 0.5).astype(np.uint8).tobytes()
+                write.stdin.write(img * (1 + (self.pad if n == 0 else 0)))       # the first frame held, as in chain()
+            write.stdin.close()
+            if write.wait() != 0:
+                raise RuntimeError("não consegui gravar a sombra de contato (ffmpeg)")
+            return media_cache.publish(tmp, cached)
+        finally:
+            for p in (read, write):
+                if p is not None:
+                    if p.poll() is None:
+                        p.kill()
+                    p.wait()
+                    for pipe in (p.stdin, p.stdout):
+                        if pipe is not None:
+                            try:
+                                pipe.close()
+                            except OSError:
+                                pass                      # FFmpeg already gone: its error is the one raised
+            tmp.unlink(missing_ok=True)
+
     def identity(self, k: adlib.Take) -> list:
         if not self.matte:
             return ["source", media_cache.source_id(self.src)]
@@ -1494,18 +1567,45 @@ class LayerPlan:
         if not self.matte:
             return {self.token["src"]: str(self.src)}
         if self.folder:
-            return {self.token["fgr"]: str(self.folder["fgr"]), self.token["pha"]: str(self.folder["pha"])}
-        import matte as mattelib
-        r = mattelib.matte_frames(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
-                                  warmup=self.layer["warmup"])
-        return {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
+            r = self.folder
+        else:
+            import matte as mattelib
+            r = mattelib.matte_frames(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
+                                      warmup=self.layer["warmup"])
+        files = {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
+        if self.contact:
+            files[self.token["contact"]] = str(self.contact_video(Path(r["pha"])))
+        return files
+
+
+def take_contact_shadows(ed: adlib.Edit, k: adlib.Take) -> list[dict | None]:
+    """contact_shadow.settings per takes[].layers entry. The switch is in the scene document of the room
+    the take shows (`cast[].contactShadow`, docs/index.html#cenario-3d-pessoa): the n-th person of the
+    take's room is its n-th layer with `matte`, as in scene3d/person/footage.py. Absent = no shadow, so
+    the plates of the pieces made before the field keep their pixels and cache keys."""
+    out: list[dict | None] = [None] * len(k.layers or [])
+    src = ed.sources.get(k.video_source)
+    if src is None or src.kind != "scene3d" or not any(layer["matte"] for layer in k.layers or []):
+        return out
+    document = src.scene3d["document"]
+    try:
+        rooms = json.loads(document.read_text(encoding="utf-8")).get("rooms") or []
+        cast = next((r.get("cast") or [] for r in rooms if r.get("take") == k.id), [])
+        people = [(p.get("mode", "layer"), p.get("contactShadow")) for p in cast]
+    except (OSError, ValueError, AttributeError, TypeError):
+        return out                                   # not a scene document: ensure_scene3d refuses it with the reason
+    for i, (mode, value) in zip([i for i, layer in enumerate(k.layers) if layer["matte"]], people):
+        if mode == "layer":
+            out[i] = contact_shadow.settings(value, f"{document.name}: contactShadow do take {k.id}")
+    return out
 
 
 def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[LayerPlan]:
     plans, nxt = [], 1                    # input 0 is the take's image
+    contact = take_contact_shadows(ed, k)
     for i, layer in enumerate(k.layers or []):
-        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt))
-        nxt += 2 if layer["matte"] else 1
+        plans.append(LayerPlan(ed, k, i, layer, frames, lead, nxt, contact[i]))
+        nxt += (3 if contact[i] else 2) if layer["matte"] else 1
     return plans
 
 
@@ -1516,7 +1616,9 @@ def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[Laye
     graph = [f"[0:v]{','.join(pre)}{',loop=loop=-1:size=1:start=0' if k.video_freeze else ''},setpts=PTS-STARTPTS[b0]"]
     for j, p in enumerate(plans):
         graph.append(p.chain())
-        graph.append(f"[b{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[b{j + 1}]")
+        if p.contact:                     # on the floor of the room, under the person
+            graph.append(f"{p.contact_chain()};[b{j}][S{p.i}]overlay=x=0:y=0:format=yuv444[bs{j}]")
+        graph.append(f"[b{'s' if p.contact else ''}{j}][L{p.i}]overlay=x={p.layer['x']}:y={p.layer['y']}:format=yuv444[b{j + 1}]")
     tail = f"[b{len(plans)}]format=yuv420p,{','.join(post)}"
     graph.append(f"{tail},{redact_vf}[v]" if redact_vf else f"{tail}[v]")
     return ";".join(graph)
@@ -1718,6 +1820,7 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                      # only when present, so the base key of edits without redact is unchanged
                      + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
                      + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
+                     + ([{"contact": [contact_shadow.VERSION, contacts]}] if any(contacts := take_contact_shadows(ed, k)) else [])
                      for k in ed.takes])
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
     return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
@@ -1883,6 +1986,8 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         if plans:
             # layer files enter the key by content (an automatic matte by its request), never by path
             key_args += [LAYER_PLATE_VERSION, [p.identity(k) for p in plans]]
+            if any(p.contact for p in plans):        # only when on: the keys of every other plate are unchanged
+                key_args += [[p.contact_identity() for p in plans if p.contact]]
 
         def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf, plans=plans):
             if ramp:
