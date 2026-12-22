@@ -3,6 +3,7 @@ ffprobe before promotion, cleanup of partial files, timeout, the queue and the c
 import copy
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ from scene3d.render.__main__ import compare_manifests
 from scene3d.render.blender import Blender
 from scene3d.validate import registry as R
 
-from .conftest import FIXTURES, load_json
+from .conftest import FIXTURES, QUEUE_ENV, load_json, use_real_queue
 
 FAKE = Path(__file__).with_name("fake_builder.py")
 PILOT = FIXTURES / "documents" / "valid" / "pilot-layer.json"
@@ -276,6 +277,16 @@ def test_scheduler_declaration_follows_the_room_budget():
     assert R.scheduler_declaration("eevee", [small, pilot]) == eevee[1]
     assert R.scheduler_declaration("cycles", [pilot]) is None
     assert R.scheduler_declaration("eevee", []) is None
+
+
+def test_an_e2e_goes_back_to_the_real_queue_with_the_turn_it_inherited(monkeypatch, tmp_path):
+    # private folders first: a turn of the real queue means nothing there
+    assert "CLIPFORGE_SCHEDULER_HELD" not in os.environ
+    assert os.environ["CLIPFORGE_SCHEDULER_DIR"] != str(tmp_path)
+    inherited = {**dict.fromkeys(QUEUE_ENV), "CLIPFORGE_SCHEDULER_DIR": str(tmp_path),
+                 "CLIPFORGE_SCHEDULER_HELD": "0001-1-x.ticket"}
+    use_real_queue(monkeypatch, inherited)
+    assert {name: os.environ.get(name) for name in QUEUE_ENV} == inherited
 
 
 def test_real_render_lock_interface_in_private_folders(tmp_path, assets, monkeypatch):

@@ -33,7 +33,7 @@ import pytest
 
 from scene3d.render import images
 
-from .conftest import FIXTURES, ROOT, load_json
+from .conftest import FIXTURES, ROOT, load_json, use_real_queue
 
 pytestmark = pytest.mark.skipif(os.environ.get("CLIPFORGE_SCENE3D_E2E") != "1" or os.name != "nt",
                                 reason="render real com o Blender: CLIPFORGE_SCENE3D_E2E=1, no desktop")
@@ -51,9 +51,7 @@ CHILD = ("import runpy, sys; from scene3d.validate import registry as R; R.SESSI
 def real_queue(monkeypatch):
     """The machine's real queue and measurement lock (conftest gives private ones); the cache stays private,
     so the chunks the test counts are its own."""
-    for name in ("CLIPFORGE_RENDER_LOCK_DIR", "CLIPFORGE_SCHEDULER_DIR", "CLIPFORGE_SCHEDULER_USAGE",
-                 "CLIPFORGE_HEAVY_MEASURE_LOCK"):
-        monkeypatch.delenv(name, raising=False)
+    use_real_queue(monkeypatch)
 
 
 def _out(tmp_path) -> Path:

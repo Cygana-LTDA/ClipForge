@@ -1,6 +1,7 @@
 """Shared setup of the scene3d tests: the repository root on sys.path (scene3d is a package at the
 root, run as `python -m pytest scene3d/tests` from there) and the fixture helpers."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -45,6 +46,24 @@ def _no_network(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
 
 
+# What this process inherited, before _private_render_state hides it: the machine's queue folders and the
+# turn of the command that runs the suite (scripts/run_tests.py holds every slot while pytest runs).
+QUEUE_ENV = ("CLIPFORGE_RENDER_LOCK_DIR", "CLIPFORGE_SCHEDULER_DIR", "CLIPFORGE_SCHEDULER_USAGE",
+             "CLIPFORGE_HEAVY_MEASURE_LOCK", "CLIPFORGE_SCHEDULER_HELD")
+INHERITED_QUEUE = {name: os.environ.get(name) for name in QUEUE_ENV}
+
+
+def use_real_queue(monkeypatch, inherited=INHERITED_QUEUE) -> None:
+    """Back to the machine's real queue, for an E2E whose render must take its turn there. The turn and
+    the folders come back together: without CLIPFORGE_SCHEDULER_HELD the render would wait in the real
+    queue for the slots its own test run holds, and neither would ever end."""
+    for name, value in inherited.items():
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+
+
 @pytest.fixture(autouse=True)
 def _private_render_state(tmp_path_factory, monkeypatch):
     """Every test gets its own render cache and its own machine queue (the render_lock.py and
@@ -57,4 +76,5 @@ def _private_render_state(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("CLIPFORGE_SCHEDULER_DIR", str(sched))
     monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", "off")
     monkeypatch.setenv("CLIPFORGE_HEAVY_MEASURE_LOCK", str(sched / "no-heavy-measure.lock"))
+    # the inherited turn belongs to the real folder and means nothing in the private one
     monkeypatch.delenv("CLIPFORGE_SCHEDULER_HELD", raising=False)
