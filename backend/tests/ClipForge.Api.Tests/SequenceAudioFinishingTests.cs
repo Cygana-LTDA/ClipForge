@@ -9,6 +9,7 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests
 {
     [Fact]
+    [Trait("Category", "Render")]
     public async Task AudioLevelMeasuresEncodedMp4AndKeepsZeroGainSamplesAndVideoPacketBytes()
     {
         const string tone = "0.16*sin(2*PI*430*t)+0.03*sin(2*PI*1160*t)";
@@ -74,6 +75,7 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
+    [Trait("Category", "Render")]
     public async Task PauseCutUsesPinnedWordsAndSharedAssemblyWhileKeepingAnExpressivePause()
     {
         const string voiced = @"between(n\,0\,23999)+between(n\,72000\,100799)+between(n\,129600\,158399)+gte(n\,163200)";

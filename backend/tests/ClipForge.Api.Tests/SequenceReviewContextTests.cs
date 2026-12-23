@@ -19,6 +19,7 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests(ITestOutputHelper output)
 {
     [Fact]
+    [Trait("Category", "Render")]
     public async Task CompactContextKeepsEvidenceAndRecoversConfirmedJobsThroughTheApi()
     {
         var (project, source, factory, paths, sequences) = await SetupAsync(false,

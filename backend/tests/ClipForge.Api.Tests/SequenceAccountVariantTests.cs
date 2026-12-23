@@ -9,6 +9,7 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests
 {
     [Fact]
+    [Trait("Category", "Render")]
     public async Task AccountVariantsPreserveApprovedStreamsAndReopenTwoEditorialDeliveries()
     {
         var (project, original, factory, paths, sequences) = await SetupAsync(false,

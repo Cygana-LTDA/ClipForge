@@ -10,6 +10,7 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests
 {
     [Fact]
+    [Trait("Category", "Render")]
     public async Task BrollOverlaysExactFramesPreservesPcmAndRestoresThePriorVerifiedRender()
     {
         var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=c=blue:s=96x160:r=30:d=1.2");

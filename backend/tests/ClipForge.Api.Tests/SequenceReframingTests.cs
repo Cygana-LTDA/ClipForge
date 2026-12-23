@@ -7,6 +7,7 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests
 {
     [Fact]
+    [Trait("Category", "Render")]
     public async Task ReframingKeepsTextAndClocksAndReusesOnlyVerifiedEvidence()
     {
         var (project, _, factory, paths, sequences) = await SetupAsync(variable: true,
@@ -99,6 +100,7 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
+    [Trait("Category", "Render")]
     public async Task ReframingSamplesTheFullThirtySecondWindow()
     {
         var (project, _, factory, paths, sequences) = await SetupAsync(variable: false,

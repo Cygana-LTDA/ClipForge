@@ -12,7 +12,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
-[Trait("Category", "Render")]     // real FFmpeg, minutes: out of the quick level (run_tests.py --changed)
+// The tests here start the real FFmpeg on tiny sources. Category=Render, which leaves a test out of the quick level
+// (run_tests.py --changed), goes on each one that takes 5 s or more, never on the class: the short ones stay in it.
 public sealed partial class SequenceReviewTests : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
@@ -46,6 +47,7 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [Trait("Category", "Render")]
     public async Task PerceptionLabelsScenesSilenceAndGapsAndKeepsReviewHistory(bool variable)
     {
         var video = "color=c=0x202020:s=96x160:r=30:d=3," +
@@ -151,6 +153,7 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [Trait("Category", "Render")]
     public async Task CompositeAndExportShareVideoBoundariesAndAudioClock(bool variable)
     {
         var (projectId, source, factory, paths, sequences) = await SetupAsync(variable);
@@ -238,6 +241,7 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
     [InlineData(false, "dissolve")]
     [InlineData(true, "slide-left")]
     [InlineData(false, "dip-white")]
+    [Trait("Category", "Render")]
     public async Task FinishingSharesFrameAndSampleRecipesAcrossTrimPreviewQcAndExport(bool variable, string transition)
     {
         var (projectId, _, factory, paths, sequences) = await SetupAsync(variable);

@@ -10,6 +10,7 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests
 {
     [Fact]
+    [Trait("Category", "Render")]
     public async Task ReadsActualDarkTextAndMovingTitleAndImprovesLabeledCuesWithoutMovingWordsOrAudio()
     {
         var (project, source, factory, paths, sequences) = await SetupAsync(false,
