@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FinishCapabilities } from './sequenceAssembly'
+import { formColors, medianColor, weakPairs, weakText } from './captionContrast'
+import { requestResponse } from './projectMedia'
 import { readHighlight } from './sequenceFinishForm'
 import { entranceScale, placeWords } from './sequenceWordBox'
 import type { WordHighlight } from './sequenceWordBox'
@@ -8,10 +10,12 @@ const sample = 'cada palavra falada acende na sua hora'
 const framesPerWord = 14
 
 /** Colour, size and box of the word being spoken, with the movement playing beside the fields. */
-export default function SequenceHighlightFields({ initial, capabilities, styled, cues }: {
+export default function SequenceHighlightFields({ initial, capabilities, styled, cues, background }: {
   initial?: WordHighlight; capabilities: FinishCapabilities['wordCaptions']; styled: boolean
   /** Texts of the captions this segment already has, for the preview. */
   cues: string[]
+  /** Address of the frames of this stretch without captions, side by side. */
+  background?: string
 }) {
   const [boxed, setBoxed] = useState(Boolean(initial?.box))
   const [hollow, setHollow] = useState(initial?.box?.border !== undefined)
@@ -44,16 +48,41 @@ export default function SequenceHighlightFields({ initial, capabilities, styled,
         onChange={event => setEnter(event.target.checked)} /> Palavra sozinha na tela entra menor</label>
       {enter && field('Tamanho ao entrar (%)', 'boxEnterScale', Math.round((from?.enterScale ?? .7) * 100), box.minEnterScale * 100, 100)}
     </>}
-    <HighlightPreview cues={cues} />
+    <HighlightPreview cues={cues} background={background} />
   </>
 }
 
+/** The frames behind the captions, or null while there is none to show. */
+function useBackground(address?: string) {
+  const [loaded, setLoaded] = useState<{ address: string; image: HTMLImageElement | null }>()
+  useEffect(() => {
+    if (!address) return
+    const request = new AbortController()
+    let url = ''
+    // Read as a file: pixels of an image from another origin could be drawn but not measured.
+    void (async () => {
+      try {
+        const answer = await requestResponse(address, { signal: request.signal })
+        url = URL.createObjectURL(await answer.blob())
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        if (!request.signal.aborted) setLoaded({ address, image })
+      } catch { if (!request.signal.aborted) setLoaded({ address, image: null }) }
+    })()
+    return () => { request.abort(); URL.revokeObjectURL(url) }
+  }, [address])
+  return !address ? null : loaded?.address === address ? loaded.image : undefined
+}
+
 /**
- * The movement over a flat colour, read from the form on every frame, so nothing has to be saved to try a value. The words and the
- * timing are only an illustration; the exact frames come from the review, which is the render itself.
+ * The movement over the frames of the stretch, read from the form on every frame, so nothing has to be saved to try a value. The
+ * words and the timing are only an illustration; the exact frames come from the review, which is the render itself.
  */
-function HighlightPreview({ cues }: { cues: string[] }) {
+function HighlightPreview({ cues, background }: { cues: string[]; background?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const picture = useBackground(background)
+  const [weak, setWeak] = useState<string[]>([])
   const texts = cues.length ? cues.slice(0, 6).join('\n') : sample
   const alone = cues.length > 0 && cues.every(cue => !cue.trim().includes(' '))
   useEffect(() => {
@@ -65,6 +94,37 @@ function HighlightPreview({ cues }: { cues: string[] }) {
     const words = blocks.flatMap((block, at) => block.map((_, index) => ({ at, index })))
     const began = performance.now()
     let request = 0
+    const { width, height } = context.canvas
+    // Each frame is a 9:16 picture; the strip shown is the height where the captions of the form are.
+    const shot = picture ? { width: picture.naturalHeight * 9 / 16, count: Math.max(1, Math.round(picture.naturalWidth / picture.naturalHeight * 16 / 9)) } : null
+    const probe = shot && document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    let judged = ''
+    const strip = (target: CanvasRenderingContext2D, index: number, middle: number) => {
+      if (!picture || !shot) return
+      const zoom = shot.width / width
+      const top = Math.min(1920 - height, Math.max(0, middle - height / 2)) * zoom
+      target.drawImage(picture, index * shot.width, top, shot.width, height * zoom, 0, 0, target.canvas.width, target.canvas.height)
+    }
+    const judge = (data: FormData, highlight: WordHighlight, middle: number, size: number) => {
+      const type = data.has('customCaptions') ? { color: String(data.get('captionColor')), box: data.has('captionBox'),
+        outline: Number(data.get('captionOutline')) + Number(data.get('captionShadow')) } : null
+      const asked = JSON.stringify([highlight, type, middle, size])
+      if (asked === judged) return
+      judged = asked
+      const colors = formColors(highlight, type)
+      const behind: string[] = []
+      if (probe && shot) {
+        [probe.canvas.width, probe.canvas.height] = [270, 75]
+        for (let index = 0; index < shot.count; index++) {
+          strip(probe, index, middle)
+          // The height of the words, in the middle 80% of the width.
+          const tall = Math.min(75, Math.max(4, Math.round(size * 1.2 / 4)))
+          behind.push(medianColor(probe.getImageData(27, Math.round((75 - tall) / 2), 216, tall).data))
+        }
+      }
+      const next = colors ? weakPairs(colors, behind).map(item => weakText(item, behind.length)) : []
+      setWeak(now => now.join() === next.join() ? now : next)
+    }
     // Someone who asked for less motion sees the settled word.
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const draw = (now: number) => {
@@ -78,11 +138,13 @@ function HighlightPreview({ cues }: { cues: string[] }) {
       // The first callback can carry the time of a frame that began before this effect ran.
       const clock = Math.floor(Math.max(0, now - began) * 30 / 1000)
       const { at, index } = words[Math.floor(clock / framesPerWord) % words.length]
-      const { width, height } = context.canvas
       const uneven = [highlight.scale, ...Object.values(highlight.box ?? {})].some(value => typeof value === 'number' && !Number.isFinite(value))
       if (uneven) return
       context.setTransform(1, 0, 0, 1, 0, 0)
       context.clearRect(0, 0, width, height)
+      const middle = (styled ? Number(data.get('captionY')) : 1500) - size * .6
+      judge(data, highlight, middle, size)
+      if (shot) strip(context, at % shot.count, middle)
       context.font = `${data.has('captionHeavy') ? 900 : styled && !data.has('captionBold') ? 400 : 700} ${size * .9}px Arial, sans-serif`
       context.textAlign = 'center'
       context.textBaseline = 'alphabetic'
@@ -120,9 +182,14 @@ function HighlightPreview({ cues }: { cues: string[] }) {
     }
     request = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(request)
-  }, [alone, cues.length, texts])
+  }, [alone, cues.length, picture, texts])
   return <figure className="word-box-preview">
     <canvas ref={canvas} width={1080} height={300} role="img" aria-label="Exemplo do movimento da palavra falada com estes valores" />
-    <figcaption>Exemplo com estes valores, com a fonte do navegador. Os quadros exatos saem na prévia da revisão.</figcaption>
+    <figcaption>{picture ? 'Exemplo sobre quadros deste trecho, na altura da legenda.' : picture === undefined ? 'Buscando quadros deste trecho…' :
+      'Exemplo sobre cinza: ainda não há quadro deste trecho para mostrar.'} A fonte é a do navegador. Os quadros exatos saem na prévia da revisão.</figcaption>
+    {weak.length > 0 && <ul className="word-box-weak" role="status" aria-label="Cores difíceis de ver">
+      {weak.map(text => <li key={text}>{text}</li>)}
+      <li>Você decide: o vídeo sai com as cores que escolher.</li>
+    </ul>}
   </figure>
 }

@@ -20,9 +20,11 @@ const names: Record<string, string> = {
 const unitNames: Record<string, string> = { factor: 'fator', deg: '°', offset: 'offset', balance: '−1 a +1' }
 const options = (values: string[]) => values.map(value => <option key={value} value={value}>{names[value] ?? value}</option>)
 
-export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length }: {
+export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length, path }: {
   operation: FinishOperation['op']; capabilities: FinishCapabilities; entry?: AssemblyEntry; document: SequenceDocument
   segment?: Segment; length: number
+  /** Address of the saved version. */
+  path: string
 }) {
   const [clear, setClear] = useState(false)
   const audioTracks = document.tracks.filter(track => track.kind === 'audio')
@@ -52,7 +54,8 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
         length={length} offset={entry?.videoFinish?.offset ?? 0} keyExtent={videoKeyExtent} />}
       {operation === 'finish-audio' && <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={length} />}
       {operation === 'mix-track' && <MixFields key={trackId} initial={mix} capabilities={capabilities} />}
-      {operation === 'finish-text' && <TextFields entry={entry} capabilities={capabilities} initialKeys={keys} length={length} />}
+      {operation === 'finish-text' && <TextFields entry={entry} capabilities={capabilities} initialKeys={keys} length={length}
+        background={segment && `${path}/segments/${segment.id}/caption-background`} />}
     </div>}
   </>
 }
@@ -133,8 +136,8 @@ function MixFields({ initial, capabilities }: { initial?: TrackMix; capabilities
   </>
 }
 
-function TextFields({ entry, capabilities, initialKeys, length }: {
-  entry?: AssemblyEntry; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number
+function TextFields({ entry, capabilities, initialKeys, length, background }: {
+  entry?: AssemblyEntry; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number; background?: string
 }) {
   const text = entry?.textFinish?.settings
   const [title, setTitle] = useState(text?.title ?? '')
@@ -156,7 +159,7 @@ function TextFields({ entry, capabilities, initialKeys, length }: {
       onChange={event => setHighlight(event.target.checked)} /> Destacar a palavra que está sendo falada</label>
     {highlight && <>
       {!entry?.input.captions.some(cue => cue.words) && <p>O destaque só aparece em legendas com o tempo de cada palavra. Use «Legendar por palavra» neste trecho.</p>}
-      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} styled={captions}
+      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} styled={captions} background={background}
         cues={entry?.input.captions.filter(cue => cue.words).map(cue => cue.text) ?? []} />
     </>}
   </>

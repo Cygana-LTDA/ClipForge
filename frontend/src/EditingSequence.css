@@ -72,6 +72,7 @@
 .word-box-preview { margin: 8px 0 0; }
 .word-box-preview canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #59616b; }
 .word-box-preview figcaption { font-size: 13px; margin-block-start: 4px; }
+.word-box-weak { margin: 8px 0 0; border-inline-start: 3px solid currentColor; padding: 2px 0 2px 12px; list-style: none; overflow-wrap: anywhere; }
 /* The gesture belongs to the picture: without touch-action, a finger would scroll the page instead of dragging. */
 .source-pieces { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
 .source-pieces p, .source-pieces ul { margin: 8px 0; overflow-wrap: anywhere; }

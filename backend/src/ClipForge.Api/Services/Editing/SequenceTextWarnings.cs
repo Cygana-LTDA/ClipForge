@@ -28,6 +28,9 @@ internal static class SequenceTextWarnings
                 warnings.Add(new("highlight-without-words",
                     "O destaque não aparece: as legendas deste trecho não têm o tempo de cada palavra. Gere a legenda por palavra (word-captions).",
                     "captions", SegmentId: id));
+            if (captioned.Contains(id) && SequenceCaptionContrast.Colors(text, plan.CaptionStyle(segment),
+                    entry!.Input.Captions.Any(cue => cue.Words is not null)) is { } colors && CaptionContrast.Inside(colors) is { } weak)
+                warnings.Add(new(SequenceCaptionContrast.Code, CaptionContrast.Message(weak), "captions", SegmentId: id));
             if (text?.Title is not null)
                 Font(plan.Fonts!.Resolve(text.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"]).Warning,
                     SequenceAssembler.TitleTrackId, $"{id:N}:title", id);

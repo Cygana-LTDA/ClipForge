@@ -46,6 +46,9 @@ public static class SequenceEndpoints
                 Guid? jobId, SequenceReviewService reviews, SequenceService sequences, CancellationToken ct) =>
                 RunAsync(() => reviews.ReadContextAsync(projectId, revisionId,
                     new(startFrame, endFrame, baseRevisionId, transcriptId, jobId), sequences, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background",
+            (Guid projectId, Guid revisionId, Guid segmentId, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+                Results.File(await reviews.CaptionBackgroundAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, ct), "image/jpeg")));
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
@@ -80,12 +83,12 @@ public static class SequenceEndpoints
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct,
                 EditorActivityService.ClientOf(request))))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
-        group.MapPost("/montage/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
-            RunAsync(() => service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct)))
+        group.MapPost("/montage/preview", (Guid projectId, JsonElement input, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct), ct)))
             .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
-        group.MapPost("/montage/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, CancellationToken ct) =>
-            RunAsync(() => service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: false, ct,
-                EditorActivityService.ClientOf(request))))
+        group.MapPost("/montage/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: false, ct,
+                EditorActivityService.ClientOf(request)), ct)))
             .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
             SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>

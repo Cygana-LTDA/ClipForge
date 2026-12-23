@@ -1,0 +1,78 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using ClipForge.Api.Services.Editing;
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Tests;
+
+public sealed partial class SequenceReviewTests
+{
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheMontageAndTheReviewSayWhichColourVanishesOverTheVideo()
+    {
+        // A white wall for one second and then a dark one: the same white box vanishes only over the first.
+        var (project, source, factory, paths, sequences) = await SetupAsync(false,
+            "color=white:s=108x192:r=30:d=2,drawbox=c=0x202020:t=fill:enable='gte(n,30)'", duration: 2);
+        var transcriptId = Guid.NewGuid();
+        var transcriptPath = Path.Combine(_root, "words.json");
+        await File.WriteAllTextAsync(transcriptPath, """
+            {"duration":2,"wordTimestamps":true,"segments":[{"start":0,"end":2,"text":"um dois tres quatro",
+            "words":[{"start":0.1,"end":0.4,"text":"um"},{"start":0.4,"end":0.8,"text":"dois"},{"start":1.1,"end":1.5,"text":"tres"},{"start":1.5,"end":1.9,"text":"quatro"}]}]}
+            """);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(transcriptPath)));
+        await using (var db = factory.CreateDbContext())
+        {
+            db.TranscriptRevisions.Add(new() { Id = transcriptId, ProjectId = project, IsCurrent = true, IsWordAnalysisCompatible = true,
+                SourceFingerprint = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(source))),
+                ContentHash = hash, JsonPath = transcriptPath, DurationSeconds = 2, WordCount = 4 });
+            await db.SaveChangesAsync();
+        }
+        var montage = SequenceMontageContract.Parse(JsonSerializer.SerializeToElement(new
+        {
+            contract = SequenceMontage.Contract, version = 1, requestId = Guid.NewGuid(), expectedCurrentRevisionId = (Guid?)null, name = "Clipe",
+            transcript = new { revisionId = transcriptId, contentHash = hash },
+            segments = new[] { new { startSeconds = 0, endSeconds = 1 }, new { startSeconds = 1, endSeconds = 2 } },
+            captions = new
+            {
+                maxWords = 2, style = new { size = 80, y = 1200, outline = 6 },
+                highlight = new { color = "#202020", scale = 1.1, box = new { color = "#FFFFFF", radius = 10, paddingX = 12, paddingY = 4, moveFrames = 4, overshoot = .1 } }
+            }
+        }));
+        var reviews = Service(factory, paths);
+        var plain = await sequences.MontageAsync(project, montage, false, default);
+        var result = await reviews.WithContrastAsync(plain, default);
+        Assert.Null(plain.Warnings);
+        Assert.Same(plain.Document, result.Document);
+        var warning = Assert.Single(result.Warnings!);
+        Assert.Equal((SequenceCaptionContrast.Code, (Guid?)result.Document.Segments[0].Id), (warning.Code, warning.SegmentId));
+        Assert.StartsWith("A caixa (#FFFFFF) quase some no fundo do vídeo", warning.Message);
+
+        var qc = await RunAsync(reviews, factory, project, plain.Revision!.Id, Request("qc"));
+        var report = SequenceReviewJson.Read<SequenceQcReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, plain.Revision.Id, qc, "qc.json")));
+        var finding = Assert.Single(report.Findings, item => item.Code == "caption_contrast");
+        Assert.Equal(("warning", warning.Message), (finding.Severity, finding.Evidence));
+        Assert.True(finding.End <= 30);
+
+        // What the screen draws its example on: the picture without the words.
+        var still = Path.Combine(_root, "fundo.jpg");
+        await File.WriteAllBytesAsync(still, await reviews.CaptionBackgroundAsync(plain.Document, plain.Document.Segments[0].Id, default));
+        Assert.All(await PixelBytesAsync(still, null, "27:48"), value => Assert.True(value > 240));
+
+        // A measure that cannot be made is said, and the clip that was saved is still the answer.
+        File.Delete(source);
+        var blind = await reviews.WithContrastAsync(plain, default);
+        Assert.Equal((plain.Revision, SequenceCaptionContrast.NotMeasured), (blind.Revision, Assert.Single(blind.Warnings!).Code));
+    }
+
+    [Fact]
+    public void OnlyChosenColoursAreMeasuredAndAClearedOneIsNot()
+    {
+        var delivered = new ClipForge.Api.Services.CaptionVisualStyle[] { ClipForge.Api.Services.CaptionStyles.Resolve(null, null) }[0];
+        var box = new CaptionWordBox("#FFFFFF", 0, 0, 0, 0, 0);
+        Assert.Null(SequenceCaptionContrast.Colors(new(), delivered, true));
+        Assert.Null(SequenceCaptionContrast.Colors(new(CaptionStyle: new(Box: true), Highlight: new("#FFFFFF", 1)), delivered, true));
+        Assert.Equal(new("#FFFFFF", null, null, false, 5), SequenceCaptionContrast.Colors(new(CaptionStyle: new(), Highlight: new("#000000", 1, box)), delivered, false));
+        Assert.Equal(new("#FFFFFF", "#000000", "#FFFFFF", false, 5), SequenceCaptionContrast.Colors(new(CaptionStyle: new(), Highlight: new("#000000", 1, box)), delivered, true));
+    }
+}

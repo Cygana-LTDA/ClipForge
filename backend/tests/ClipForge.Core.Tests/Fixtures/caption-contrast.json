@@ -1,0 +1,11 @@
+[
+  { "name": "texto preto em caixa clara", "colors": { "text": "#FFFFFF", "spoken": "#101010", "box": "#FFD400", "hollow": false, "outline": 6 }, "video": "#303840", "weak": [] },
+  { "name": "texto branco em caixa clara", "colors": { "text": "#FFFFFF", "spoken": "#FFFFFF", "box": "#FFD400", "hollow": false, "outline": 6 }, "video": "#303840", "weak": ["spoken-box"] },
+  { "name": "caixa branca em parede branca", "colors": { "text": "#FFFFFF", "spoken": "#101010", "box": "#FFFFFF", "hollow": false, "outline": 6 }, "video": "#ECEAE4", "weak": ["box-video"] },
+  { "name": "caixa escura em fundo escuro", "colors": { "text": "#FFFFFF", "spoken": "#FFFFFF", "box": "#14213D", "hollow": false, "outline": 6 }, "video": "#1C2230", "weak": ["box-video"] },
+  { "name": "vermelho sobre cinza de mesma luz se vê", "colors": { "text": "#FFFFFF", "spoken": "#FFFFFF", "box": "#D32F2F", "hollow": false, "outline": 6 }, "video": "#787878", "weak": [] },
+  { "name": "contorno azul em céu azul", "colors": { "text": "#FFFFFF", "spoken": "#FFFFFF", "box": "#4FA3E0", "hollow": true, "outline": 6 }, "video": "#5AA9E6", "weak": ["border-video"] },
+  { "name": "letra branca sem contorno em fundo claro", "colors": { "text": "#FFFFFF", "spoken": "#FFFFFF", "box": null, "hollow": false, "outline": 0 }, "video": "#F0F0F0", "weak": ["text-video", "spoken-video"] },
+  { "name": "o contorno separa a letra branca do fundo claro", "colors": { "text": "#FFFFFF", "spoken": "#FFFFFF", "box": null, "hollow": false, "outline": 4 }, "video": "#F0F0F0", "weak": [] },
+  { "name": "o contorno não salva letra escura em fundo escuro", "colors": { "text": "#FFFFFF", "spoken": "#1A1A2E", "box": null, "hollow": false, "outline": 4 }, "video": "#101418", "weak": ["spoken-video"] }
+]

@@ -19,7 +19,7 @@ internal static partial class SequenceQuality
     private static readonly SequenceQcLimits Limits = new(.98, .10, 0, 1d / SequenceRenderPlan.Fps, 20, 2, 15);
 
     internal static SequenceQcReport Inspect(SequenceRenderPlan plan, SequenceReviewSpec window, string diagnostics,
-        IReadOnlyList<SequenceQcStream> streams)
+        IReadOnlyList<SequenceQcStream> streams, IReadOnlyList<SequenceTextWarning>? contrast = null)
     {
         var findings = new List<SequenceQcFinding>();
         var duration = window.EndFrame - window.StartFrame;
@@ -115,15 +115,15 @@ internal static partial class SequenceQuality
                     $"Cues simultâneos. Confira a região da legenda com {collision.Id}.", "captions", cue.Id));
         }
 
-        foreach (var warning in SequenceTextWarnings.Find(plan.Document, plan.Edits))
+        foreach (var warning in SequenceTextWarnings.Find(plan.Document, plan.Edits).Concat(contrast ?? []))
         {
-            // A font belongs to a stretch, not to a frame: report the part of it that this window shows.
+            // A warning belongs to a stretch, not to a frame: report the part of it that this window shows.
             var items = plan.Document.Tracks.Where(track => track.Id == warning.TrackId).SelectMany(track => track.Items)
                 .Where(item => (warning.ItemId is null || item.Id == warning.ItemId) &&
                     (warning.SegmentId is null || item.SegmentId == warning.SegmentId) &&
                     item.Start < window.EndFrame && item.End > window.StartFrame).ToArray();
             if (items.Length != 0)
-                findings.Add(new(warning.Code == "font-missing" ? "font_missing" : "highlight_without_words", "warning", "frame",
+                findings.Add(new(warning.Code.Replace('-', '_'), "warning", "frame",
                     Math.Max(window.StartFrame, items.Min(item => item.Start)), Math.Min(window.EndFrame, items.Max(item => item.End)),
                     warning.Message, warning.TrackId, warning.ItemId));
         }

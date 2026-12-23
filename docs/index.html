@@ -604,6 +604,15 @@
         <li><strong>Nada encosta.</strong> Cada linha é posicionada uma vez e fica igual em todos os quadros. O vão entre as palavras reserva a caixa já assentada mais o espaço normal da fonte, e no pico sobram pelo menos 6 px. A distância entre linhas também conta com a caixa. A caixa no pico cabe nos 940 px da largura segura: para isso, uma palavra muito longa cresce menos.</li>
         <li><strong>Sem medida da fonte.</strong> Se a fonte não puder ser medida, a caixa não é desenhada e a palavra muda só de cor.</li>
       </ul>
+      <h5 id="legenda-contraste">Cores que somem</h5>
+      <p>Nenhuma cor é padrão da casa: a pessoa escolhe em cada vídeo, vendo o quadro. O ClipForge só avisa quando duas cores ficam difíceis de separar. Ele nunca bloqueia nem troca a cor.</p>
+      <ul>
+        <li><strong>Dentro da legenda.</strong> A palavra falada contra a caixa cheia, com contraste (razão da WCAG) abaixo de 3.</li>
+        <li><strong>Contra o vídeo.</strong> Letra, caixa ou contorno da caixa contra a cor típica da imagem atrás da legenda, com contraste abaixo de 1,6. A cor típica é a mediana de até 3 quadros por trecho e 24 por clipe, lidos da composição sem a legenda. A caixa e o contorno só recebem aviso se o tom também for parecido, porque um vermelho se vê sobre um cinza de mesma luz. Uma letra clara com pelo menos 2 px de contorno preto e sombra não recebe: o contorno já a separa do fundo.</li>
+        <li><strong>O que fica de fora.</strong> A legenda sem estilo nem destaque escolhido, e a que tem fundo na linha inteira.</li>
+        <li><strong>Onde aparece.</strong> Na tela, enquanto a pessoa escolhe, com o exemplo desenhado sobre quadros do trecho (cinza quando não há quadro). Em <code>warnings</code> de <code>/montage/preview</code> e <code>/montage/apply</code>, com o código <code>caption-contrast</code>. No relatório <code>qc</code>, como <code>caption_contrast</code>. Se a medida falhar ou não couber em todos os trechos, sai <code>contrast-not-measured</code>, e o clipe continua salvo.</li>
+      </ul>
+      <p>Os limites são os mesmos do anúncio vertical (<code>capcontrast.py</code>), e um teste confere. A tela e a API usam a mesma regra, com um fixture comum (<code>caption-contrast.json</code>).</p>
       <p>Sem <code>words</code> e sem <code>highlight</code>, os campos não são gravados e o ASS é o mesmo de antes. No corte simples, o cue editado aceita <code>wordTimes: true</code>, que o editor grava quando a pessoa muda o texto: o texto novo segue os tempos das palavras. Um cue editado sem o campo continua aceso por inteiro.</p>
       <h4 id="montagem-clipe">O clipe inteiro num pedido</h4>
       <p><code>clipforge.clip-montage</code> v1 descreve um clipe vertical completo em segundos: trechos, layout de cada um, legenda, títulos e volume. O servidor confere o documento, compila para as mesmas operações da montagem e grava uma única versão da sequência, ou nenhuma. Não há outro motor de imagem: o resultado é uma sequência comum, que continua editável na tela e por operações. <a href="#api-montagem-clipe">Rotas e campos</a>.</p>
@@ -1864,11 +1873,12 @@ window.__clipforge = {
         "camera": { "x": 0, "y": 0.43, "width": 0.2, "height": 0.22 }, "faceX": 0.1,
         "game": { "size": 0.8, "points": [ { "x": 0.6, "y": 0.5 } ] } } }
   ],
-  "captions": { "maxWords": 3, "style": { "size": 84, "y": 1300 }, "highlight": { "color": "#FFD400", "scale": 1.1 },
+  "captions": { "maxWords": 3, "style": { "size": 84, "y": 1300 }, "highlight": { "color": "#FF8A5C", "scale": 1.1 },
     "replace": [ { "word": 212, "text": "Speed" } ] },
   "titles": [ { "text": "ELE ACHOU", "startSeconds": 0, "endSeconds": 2.5, "style": { "size": 96, "y": 300 } } ],
   "volume": { "loudness": { "targetLufs": -14, "toleranceLufs": 1, "maxTruePeakDbtp": -1.5, "limiter": true } }
 }</code></pre></div>
+      <p><code>GET /api/projects/{id}/sequence/revisions/{revisionId}/segments/{segmentId}/caption-background</code> devolve um JPEG com até 3 quadros do trecho, lado a lado e sem a legenda. Use-o para <a href="#legenda-contraste">escolher as cores</a> sobre o próprio vídeo.</p>
       <div class="table-wrap"><table><thead><tr><th>Campo</th><th>Regra</th></tr></thead><tbody>
         <tr><td><code>source.sha256</code></td><td>Opcional. Recusa a montagem se o original do projeto for outro.</td></tr>
         <tr><td><code>transcript</code></td><td>Obrigatório quando há <code>captions</code> ou um trecho por <code>words</code>.</td></tr>
@@ -1963,7 +1973,7 @@ window.__clipforge = {
     "op": "finish-text", "segmentId": "6dcaf41c-a865-44d5-a3c6-eef4f9449915",
     "settings": {
       "captionStyle": { "font": "sans", "weight": "heavy", "size": 72 },
-      "highlight": { "color": "#FFD400", "scale": 1.12 }
+      "highlight": { "color": "#7CE7FF", "scale": 1.12 }
     }
   }
 ]</code></pre></div>

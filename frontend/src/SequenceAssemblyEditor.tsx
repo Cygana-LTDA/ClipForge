@@ -352,7 +352,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
           {cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
         </select></label>}
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
-          entry={entry} document={document} segment={selected} length={length} />}
+          entry={entry} document={document} segment={selected} length={length}
+          path={path.replace(/\/transcripts$/, '')} />}
         {op === 'put-title' && finishing && <SequenceTitleFields document={document} capabilities={finishing} />}
         {op === 'delete-title' && <label>Título para remover<select name="titleId" required>
           {titles.map(title => <option key={title.id} value={title.id}>{title.text} · quadros {title.startFrame}–{title.endFrame}</option>)}

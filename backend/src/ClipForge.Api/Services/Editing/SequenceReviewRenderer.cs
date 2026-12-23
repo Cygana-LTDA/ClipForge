@@ -63,7 +63,8 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
                 var streams = await ProbeAsync(work, name, ct);
                 ValidateMovie(spec, streams);
                 if (!qc) return (name, "video/mp4");
-                var report = SequenceQuality.Inspect(plan, spec, log.StandardError, streams);
+                var contrast = await MeasureContrastAsync(plan, sourcePath, work, spec.StartFrame, spec.EndFrame, ct);
+                var report = SequenceQuality.Inspect(plan, spec, log.StandardError, streams, contrast);
                 await File.WriteAllTextAsync(Path.Combine(work, "qc.json"), SequenceReviewJson.Write(report), ct);
                 return ("qc.json", "application/json");
         }

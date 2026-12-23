@@ -193,6 +193,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
+        // The report gained a measure and the recipe is shared with the export, whose bytes did not change.
+        if (spec.Mode == "qc") tools += "\n" + SequenceCaptionContrast.Recipe;
         SequenceReviewReceipt? perception = null;
         SequencePausePlan? pausePlan = null;
         SequenceRenderPlan? pauseProposed = null;
