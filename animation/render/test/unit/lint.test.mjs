@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
 import { motionInput, MOTION_DEVICE_SCALE, MOTION_HEIGHT, MOTION_WIDTH } from '../../lib/lint.mjs';
-import { decodePng } from '../../lib/png.mjs';
+import { decodePng, opaqueToRgba } from '../../lib/png.mjs';
 import { validateRenderInput } from '../../lib/validate.mjs';
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'render-input');
@@ -126,6 +126,33 @@ test('PNG: decodifica RGB e RGBA com os cinco filtros', () => {
     assert.deepEqual([decoded.width, decoded.height, decoded.channels], [width, height, channels]);
     assert.deepEqual(Array.from(decoded.data), Array.from(pixels));
   }
+});
+
+test('PNG: quadro opaco sem canal alpha vira RGBA com os mesmos pixels', () => {
+  const [width, height] = [7, 10];
+  const pixels = Uint8Array.from({ length: width * height * 3 }, (_, index) => (index * 37 + (index >> 3) * 11) & 0xff);
+  const rgb = encodePng(width, height, 3, pixels, [0, 1, 2, 3, 4]);
+  // Chromium writes the colour space before the pixels: it has to survive.
+  const srgb = Buffer.from([0, 0, 0, 1, 0x73, 0x52, 0x47, 0x42, 0, 0xae, 0xce, 0x1c, 0xe9]);
+  const converted = opaqueToRgba(Buffer.concat([rgb.subarray(0, 33), srgb, rgb.subarray(33)]));
+  const decoded = decodePng(converted);
+  assert.deepEqual([decoded.width, decoded.height, decoded.channels], [width, height, 4]);
+  assert.deepEqual(Array.from(decoded.data), Array.from({ length: width * height * 4 }, (_, i) => (i % 4 === 3 ? 255 : pixels[Math.floor(i / 4) * 3 + (i % 4)])));
+  const types = [];
+  for (let offset = 8; offset < converted.length;) {
+    const length = converted.readUInt32BE(offset);
+    types.push(converted.toString('latin1', offset + 4, offset + 8));
+    assert.equal(converted.readUInt32BE(offset + 8 + length), crc32(converted.subarray(offset + 4, offset + 8 + length)), 'CRC de ' + types.at(-1));
+    offset += 12 + length;
+  }
+  assert.deepEqual(types, ['IHDR', 'sRGB', 'IDAT', 'IEND']);
+});
+
+test('PNG: o que já tem alpha, ou uma cor transparente, não é convertido', () => {
+  assert.throws(() => opaqueToRgba(encodePng(2, 2, 4, new Uint8Array(16), [0])), /já tem canal alpha/);
+  const rgb = encodePng(2, 2, 3, new Uint8Array(12), [0]);
+  const trns = Buffer.from([0, 0, 0, 6, 0x74, 0x52, 0x4e, 0x53, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.throws(() => opaqueToRgba(Buffer.concat([rgb.subarray(0, 33), trns, rgb.subarray(33)])), /tRNS/);
 });
 
 test('PNG: assinatura, profundidade e filtro inválidos são recusados', () => {

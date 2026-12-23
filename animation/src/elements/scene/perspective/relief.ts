@@ -4,29 +4,12 @@
  */
 import type { Pt } from '../../diagram/path.ts';
 import { eye, type Camera, type V3 } from './camera.ts';
+import { clip } from './clip.ts';
 import type { Mark } from './marks.ts';
 import { hull, place, SHADOW, type At, type Part, type Solid } from './solid.ts';
 
 /** Shadow over a drawing: the drawing still shows through it. On the table, a shadow has the color of the surface. */
 const SHADE = '#00000066';
-
-const turnOf = (points: readonly Pt[]) => Math.sign(points.reduce((sum, p, i) => sum + p.x * points[(i + 1) % points.length].y - points[(i + 1) % points.length].x * p.y, 0));
-
-/** The part of a shape inside a convex window. */
-export function clip(shape: readonly Pt[], window: readonly Pt[]): Pt[] {
-  const way = turnOf(window);
-  return window.reduce<Pt[]>((left, p, i) => {
-    const q = window[(i + 1) % window.length];
-    const inside = (v: Pt) => way * ((q.x - p.x) * (v.y - p.y) - (q.y - p.y) * (v.x - p.x));
-    return left.flatMap((to, k) => {
-      const from = left[(k + left.length - 1) % left.length];
-      const [a, b] = [inside(from), inside(to)];
-      const cut = { x: from.x + ((to.x - from.x) * a) / (a - b), y: from.y + ((to.y - from.y) * a) / (a - b) };
-      if (a >= 0) return b >= 0 ? [to] : [cut];
-      return b >= 0 ? [cut, to] : [];
-    });
-  }, [...shape]);
-}
 
 /** The eye in the px of an object whose first part is centered at `middle`; the height is over the table. */
 export function eyeOver(camera: Camera, at: At, middle: Pt): V3 {
@@ -56,7 +39,7 @@ export function well(from: V3, hole: readonly Pt[], wall: string, levels: readon
       return marks.flatMap((mark): Mark[] => {
         if (mark.kind === 'line') return [{ ...mark, points: mark.points.map(up), width: mark.width * near }];
         if (mark.kind !== 'area') throw new Error(`runtime.render_failed: "${mark.kind}" não se desenha dentro de um furo`);
-        const points = clip(mark.points.map(up), hole);
+        const points = clip(mark.points.map(up), hole, 'crossing');
         return points.length > 2 ? [{ ...mark, points }] : [];
       });
     }),
@@ -105,7 +88,7 @@ export function withShadows(solids: readonly Solid[], on: readonly string[]): So
       const local = toFace(solid, part);
       const face = part.outline.map((p) => ({ x: p.x - part.box.x, y: p.y - part.box.y }));
       const shapes = falls
-        .map(({ part: { h }, low, outline }) => clip(hull([low - high, low - high + h].flatMap((up) => outline.map((p) => ({ x: p.x + SHADOW.x * up, y: p.y + SHADOW.y * up })))).map(local), face))
+        .map(({ part: { h }, low, outline }) => clip(hull([low - high, low - high + h].flatMap((up) => outline.map((p) => ({ x: p.x + SHADOW.x * up, y: p.y + SHADOW.y * up })))).map(local), face, 'crossing'))
         .filter((shape) => shape.length > 2);
       if (shapes.length === 0) return part;
       // One outline for all, from one shape to the next and back by the same line: where two shadows meet it is not darker.

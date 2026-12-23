@@ -6,7 +6,7 @@ import type { Pt } from '../../diagram/path.ts';
 import { on, type Plane } from './body.ts';
 import type { V3 } from './camera.ts';
 import type { Mark } from './marks.ts';
-import { clip } from './relief.ts';
+import { clip } from './clip.ts';
 import { hull } from './solid.ts';
 
 export interface Lamp {
@@ -68,12 +68,12 @@ export function within(window: readonly Pt[], marks: readonly Mark[]): Mark[] {
     if (mark.kind !== 'area') throw new Error(`runtime.render_failed: a luz não corta um desenho do tipo "${mark.kind}"`);
     const box = bounds(mark.points);
     if (box.right <= view.left || box.left >= view.right || box.bottom <= view.top || box.top >= view.bottom) return [];
-    const points = clip(mark.points, window);
+    const points = clip(mark.points, window, 'crossing');
     return points.length > 2 ? [{ ...mark, points }] : [];
   });
 }
 
 /** What a face shows: `dark` where there is no light, `ready` where it is. */
 export function inTwoStates(face: readonly Pt[], light: readonly Pt[], lit: boolean, dark: readonly Mark[], ready: readonly Mark[]): Mark[] {
-  return lit ? [...ready] : [...dark, ...within(clip(face, light), ready)];
+  return lit ? [...ready] : [...dark, ...within(clip(face, light, 'crossing'), ready)];
 }

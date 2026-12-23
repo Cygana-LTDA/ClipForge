@@ -1,6 +1,7 @@
 /** Objects of the reception of IRISAC as bodies (docs/identidade-animacao-lotus.md, "Ambientes"): all round, sizes in px of the world. */
 import type { Pt } from '../../diagram/path.ts';
-import { box, cut, disk, facing, join, lying, moved, on, prism, shadowMarks, swung, type Body, type Light, type Material, type Paint } from '../perspective/body.ts';
+import { cut } from '../perspective/clip.ts';
+import { box, disk, facing, join, lying, moved, on, prism, shadowMarks, swung, type Body, type Light, type Material, type Paint } from '../perspective/body.ts';
 import type { V3 } from '../perspective/camera.ts';
 import { disc, line, rect, roundedRect, times, type Mark } from '../perspective/marks.ts';
 import { bend, dome, leaned } from '../perspective/round.ts';

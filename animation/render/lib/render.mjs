@@ -15,6 +15,7 @@ import {
   audioTrack, concatArgs, concatList, muxArgs, overlayFrameName, overlayProbeMismatches, packOverlayArgs, parseProbe, probeArgs, probeMismatches, FPS,
 } from './ffmpeg.mjs';
 import { pngColor } from './image.mjs';
+import { opaqueToRgba } from './png.mjs';
 import { chromiumArgs } from './flags.mjs';
 import { checkGpu } from './gpu.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
@@ -345,11 +346,28 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
   return result;
 }
 
+// The bytes of an overlay frame, always 8-bit RGBA.
+function overlayFrame(captured, at) {
+  const color = pngColor(captured);
+  if (color?.bitDepth === 8 && color.colorType === 6) return captured;
+  let reason = color ? 'PNG tipo ' + color.colorType + ', ' + color.bitDepth + ' bits' : 'PNG ilegível';
+  if (color?.bitDepth === 8 && color.colorType === 2) {
+    try {
+      return opaqueToRgba(captured);
+    } catch (error) {
+      reason = error.message;
+    }
+  }
+  throw new RenderError('render.overlay_not_rgba', 'O quadro ' + at.frame + ' não virou RGBA de 8 bits (' + reason + ').', { ...at, detail: color });
+}
+
 // Overlay profile (render-input v3, F5): the frames [overlay.startFrame,
 // overlay.endFrame) of a transparent page, captured as 8-bit RGBA PNG by the
 // static range plan, written as chunks/frames/<index in range>.png and packed
-// into partialPath (a MOV) by stream copy. No encoder and no audio. The hashes
-// in frame-hashes.json are of the captured PNG bytes, keyed by animation frame.
+// into partialPath (a MOV) by stream copy. No encoder and no audio. A capture with
+// every pixel opaque comes from Chromium as RGB and gets its alpha channel back.
+// The hashes in frame-hashes.json are of the PNG bytes in the MOV, keyed by
+// animation frame.
 async function renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, rendererVersion, startedAt, now }) {
   const ffmpeg = input.ffmpeg.executablePath;
   const settings = captureSettings(input);
@@ -382,12 +400,9 @@ async function renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, fo
         if (ctx.aborted) return;
         const at = { chunk: chunk.index, frame };
         await seekFrame(session, frame, { beginFrame: started.method === 'beginFrame', where: at });
-        const bytes = await captureFrame(session, { method: started.method, ...settings, where: at });
+        const captured = await captureFrame(session, { method: started.method, ...settings, where: at });
         assertPageHealthy(state, at);
-        const color = pngColor(bytes);
-        if (!color || color.bitDepth !== 8 || color.colorType !== 6) {
-          throw new RenderError('render.overlay_not_rgba', 'O quadro ' + frame + ' saiu sem canal alpha (PNG ' + (color ? 'tipo ' + color.colorType + ', ' + color.bitDepth + ' bits' : 'ilegível') + '; esperado RGBA de 8 bits).', { ...at, detail: color });
-        }
+        const bytes = overlayFrame(captured, at);
         hashes[frame - startFrame] = sha256(bytes);
         const file = path.join(framesDir, overlayFrameName(frame - startFrame));
         try {

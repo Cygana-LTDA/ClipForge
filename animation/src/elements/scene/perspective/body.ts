@@ -5,6 +5,7 @@
  */
 import type { Pt } from '../../diagram/path.ts';
 import { eye, project, type Camera, type V3 } from './camera.ts';
+import { clip } from './clip.ts';
 import { circle, roundedRect, type Mark } from './marks.ts';
 import { hull, mix } from './solid.ts';
 
@@ -193,28 +194,10 @@ export function shadowMarks(plane: Plane, area: readonly Pt[], bodies: readonly 
         const q = minus(along(p, [light, out / -away]), plane.o);
         return { x: dot(q, plane.u), y: dot(q, plane.v) };
       });
-      const points = clip(hull(flat), clockwise(area));
+      const points = clip(hull(flat), area);
       return points.length < 3 ? [] : [{ kind: 'area', points, fill }];
     }),
   );
-}
-
-/** What of a shape is on the good side of a line: `side` is linear, and 0 or more there. */
-export function cut(points: readonly Pt[], side: (p: Pt) => number): Pt[] {
-  return points.flatMap((p, k) => {
-    const q = points[(k + 1) % points.length];
-    const [sp, sq] = [side(p), side(q)];
-    const cross = sp >= 0 !== sq >= 0 ? [{ x: p.x + ((q.x - p.x) * sp) / (sp - sq), y: p.y + ((q.y - p.y) * sp) / (sp - sq) }] : [];
-    return sp >= 0 ? [p, ...cross] : cross;
-  });
-}
-
-/** What of a shape is inside a convex one. */
-function clip(shape: readonly Pt[], inside: readonly Pt[]): Pt[] {
-  return inside.reduce<Pt[]>((points, a, i) => {
-    const b = inside[(i + 1) % inside.length];
-    return cut(points, (p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
-  }, [...shape]);
 }
 
 /** How far in front of the eye a point is, along the way the camera looks. */

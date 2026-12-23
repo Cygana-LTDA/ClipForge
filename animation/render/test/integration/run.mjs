@@ -362,7 +362,7 @@ test('perfil frame grava os PNGs pedidos', async () => {
 // Overlay (render-input v3, F5): a range across chunk borders, captured with alpha and packed as a PNG MOV.
 test('perfil overlay captura o trecho com alpha e monta o MOV de PNG RGBA', async () => {
   const [startFrame, endFrame, chunkFrames, workers] = [20, 95, 30, 2];
-  const { input, inputPath, workDir, caseDir } = await makeInput('overlay', { profile: 'delivery', durationFrames: 120 });
+  const { input, inputPath, workDir, caseDir } = await makeInput('overlay', { profile: 'delivery', durationFrames: 120, props: { stubOpaqueFrom: 60, stubOpaqueTo: 63 } });
   const chunks = [];
   for (let index = 0; startFrame + index * chunkFrames < endFrame; index++) {
     chunks.push({ index, startFrame: startFrame + index * chunkFrames, endFrame: Math.min(startFrame + (index + 1) * chunkFrames, endFrame), worker: index % workers });
@@ -400,6 +400,14 @@ test('perfil overlay captura o trecho com alpha e monta o MOV de PNG RGBA', asyn
   }
   assert.equal(rgba[3], 0, 'canto superior esquerdo transparente');
   assert.ok(transparent > 1_500_000 && opaque > 50_000, 'transparentes ' + transparent + ', opacos ' + opaque);
+  // Frames with every pixel opaque: Chromium drops their alpha channel, and the MOV still decodes them as RGBA.
+  // Decoding drops what comes before the seek, so it goes half a frame before frame 60.
+  const full = execFileSync(env.ffmpeg, ['-v', 'error', '-ss', String((60 - startFrame - 0.5) / 30), '-i', run.last.partialPath, '-frames:v', '3', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'],
+    { maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(full.length, 3 * 1080 * 1920 * 4);
+  for (let offset = 3; offset < full.length; offset += 4) if (full[offset] !== 255) assert.fail('quadro opaco com alpha ' + full[offset]);
+  // The background of frame 60 (hsl 240, 45%, 18%) survived the conversion.
+  assert.deepEqual([...full.subarray(0, 3)].map((value, c) => Math.abs(value - [25, 25, 67][c]) <= 1), [true, true, true], 'cor ' + [...full.subarray(0, 3)]);
   record('overlay', run, { transparent, opaque, frames: hashes.length });
 });
 

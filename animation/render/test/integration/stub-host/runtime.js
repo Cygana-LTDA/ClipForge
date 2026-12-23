@@ -6,6 +6,7 @@
 // them, this stub is never shipped):
 //   stubNetworkProbe: URL fetched during ready (tests render.request_blocked)
 //   stubSeekThrowsAt: frame whose seek rejects (tests render.runtime_error)
+//   stubOpaqueFrom, stubOpaqueTo: frames painted from edge to edge in the overlay profile
 // boot.background === 'transparent' (overlay profile) leaves html and body
 // unpainted, like the real runtime: only the boxes and the texts draw pixels.
 (() => {
@@ -53,7 +54,8 @@
 
   function draw(frame) {
     const hue = (frame * 4) % 360;
-    document.body.style.background = transparent ? 'transparent' : 'hsl(' + hue + ', 45%, 18%)';
+    const painted = !transparent || (frame >= props.stubOpaqueFrom && frame < props.stubOpaqueTo);
+    document.body.style.background = painted ? 'hsl(' + hue + ', 45%, 18%)' : 'transparent';
     boxes.forEach((box, index) => {
       const x = (frame * 11 + index * 83) % 920;
       const y = 120 + index * 140 + Math.round(40 * Math.sin((frame + index * 7) / 9));

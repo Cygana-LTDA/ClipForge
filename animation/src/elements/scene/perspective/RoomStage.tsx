@@ -10,7 +10,8 @@ import { StandingPlaceContext, type StandingPlace } from '../../character/client
 import type { Pt } from '../../diagram/path.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useTitleFace } from '../../text/shared/face.ts';
-import { ahead, bodyOrder, box, cut, facing, join, on, shadowMarks, swung, type Body, type Light, type Plane } from './body.ts';
+import { cut } from './clip.ts';
+import { ahead, bodyOrder, box, facing, join, on, shadowMarks, swung, type Body, type Light, type Plane } from './body.ts';
 import { eye, project, type Camera, type V3 } from './camera.ts';
 import type { Mark } from './marks.ts';
 import { standing, type Person } from './person.ts';

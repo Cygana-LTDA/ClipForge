@@ -2,8 +2,8 @@
 // to catch render.frame_size_mismatch before the bytes reach FFmpeg (a wrong
 // scale factor would otherwise produce a valid MP4 of the wrong size).
 
-// PNG IHDR bit depth and colour type (6 = RGBA). The overlay profile requires
-// 8-bit RGBA on every capture: a frame without alpha would cover the video.
+// PNG IHDR bit depth and colour type (6 = RGBA, 2 = RGB). The overlay profile
+// packs 8-bit RGBA only; a fully opaque capture comes as RGB and is converted.
 export function pngColor(buffer) {
   if (buffer.length < 26 || buffer.readUInt32BE(0) !== 0x89504e47 || buffer.toString('latin1', 12, 16) !== 'IHDR') return null;
   return { bitDepth: buffer[24], colorType: buffer[25] };

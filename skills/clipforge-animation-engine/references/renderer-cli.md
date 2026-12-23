@@ -97,7 +97,7 @@ perfil (com caminhos ilustrativos).
 | `delivery` | MP4 1080 × 1920, 30 fps constantes | `h264_amf` VBR de pico 14/16 Mbps, buffer 32M; sem AMF, `libx264 slow crf 18` | AAC-LC 320 kbps, 48 kHz estéreo |
 | `frame` | `frame-{n}.png` em `framesDir`, 1080 × 1920 | — | — |
 | `lint` | `lint.json` em `lintPath` (issues), capturas PNG 1080 × 1920 nas amostras e 270 × 480 em todos os quadros, descartadas | — | — |
-| `overlay` | MOV de PNG RGBA 8 bits, 1080 × 1920, 30 fps, fundo transparente, montado com `-c:v copy` na fase `pack` (erro `render.overlay_not_rgba` se a captura vier sem alpha) | sem reencode | — |
+| `overlay` | MOV de PNG RGBA 8 bits, 1080 × 1920, 30 fps, fundo transparente, montado com `-c:v copy` na fase `pack`. Um quadro em que nada ficou transparente sai do Chromium sem alpha: o renderer acrescenta o alpha cheio, com as mesmas cores (erro `render.overlay_not_rgba` se a captura não for PNG RGBA nem RGB de 8 bits) | sem reencode | — |
 
 Em todo vídeo: GOP de 30, cor convertida para BT.709 limitado com as quatro
 tags (`setparams` no filtro e `-color_*` na saída), `+faststart`, sem faixa de

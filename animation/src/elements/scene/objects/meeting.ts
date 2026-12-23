@@ -6,7 +6,7 @@ import type { V3 } from '../perspective/camera.ts';
 import { sized } from '../perspective/carry.ts';
 import { hinged, leaf, onPlane, stone } from '../perspective/hinge.ts';
 import { line, rect, times, type Mark } from '../perspective/marks.ts';
-import { clip } from '../perspective/relief.ts';
+import { clip } from '../perspective/clip.ts';
 import { mix } from '../perspective/solid.ts';
 import { cableLook, plug, port } from './network.ts';
 
@@ -81,7 +81,7 @@ export function tableLeaf(arm: Arm, degrees: number, accent: string, light: Ligh
   const color = arm.color ?? accent;
   const up = plane.n[2];
   const shaded = (fill: string, facing: number) => mix(fill, '#000000', 0.42 * (1 - Math.max(0, facing)));
-  const marks = surface(arm, color).map(([points, fill]) => area(clip(points.map((p) => onPlane(leafPlane(arm, 180), [p.x, p.y, 0])), TRIANGLE), shaded(fill, up))).filter((mark) => mark.kind === 'area' && mark.points.length > 2);
+  const marks = surface(arm, color).map(([points, fill]) => area(clip(points.map((p) => onPlane(leafPlane(arm, 180), [p.x, p.y, 0])), TRIANGLE, 'crossing'), shaded(fill, up))).filter((mark) => mark.kind === 'area' && mark.points.length > 2);
   const shadows = degrees >= 180 ? shadowMarks(plane, TRIANGLE, over, light, arm.shade) : [];
   const rim = (fill: string): Mark => ({ kind: 'line', points: pts([[14, 6], [HALF * Math.SQRT2 - 14, 6]]), color: fill, width: 5 });
   return join(`aba ${arm.id}`, leaf(plane, TRIANGLE, THICK.leaf, { inner: shaded(color, up), outer: shaded(arm.back, -up), sides: LEAF, marks: [...marks, ...shadows], back: [rim(mix(arm.back, WHITE, 0.3))] }, bounds(arm)));
