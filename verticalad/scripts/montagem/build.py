@@ -2256,29 +2256,38 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
 
 def voice_music_filter(mix: dict, inputs: tuple[str, str] = ("[0]", "[1]")) -> str:
     """The voice and ducked-music buses of mix_filter, labelled [v1] (voice, stereo) and [duck]
-    (music after the sidechain). review.py renders them apart to measure how far the music sits
-    under the voice; loudnorm's second pass is linear, so that gap is the one of the delivery."""
+    (music after the sidechain). They lose their last blocks when an input ends: bus_filter is the
+    one to render."""
     return (f"{inputs[0]}pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];{inputs[1]}volume={mix['musicDb']}dB[mus];"
             f"[mus][vsc]sidechaincompress=threshold={mix['duckThreshold']}:ratio={mix['duckRatio']}:attack=25:release=400:knee=6[duck]")
+
+
+def bus_filter(mix: dict, samples: int) -> str:
+    """The two buses with exactly `samples` samples each, always the same ones: [voiceBus] and
+    [musicBus]. The mix adds them up and review.py renders them apart to measure how far the music
+    sits under the voice; loudnorm's second pass is linear, so that gap is the one of the delivery.
+
+    When an input of sidechaincompress ends, the filter drops the blocks of the other input it still
+    holds, and how many they are depends on the order FFmpeg reads the inputs: the last 0.09 to
+    0.26 s of the mix came out silent in two builds of three (23/12/2026, 120 runs of the same
+    files). So the voice and the music go into it with endless silence after them, and each bus is
+    cut after it. The rate is pinned where the samples are counted: loudnorm, next in the graph of
+    the mix, asks for 192 kHz, and FFmpeg may move that conversion up to the buses, where the same
+    count is a quarter of the time."""
+    cut = f"aformat=sample_rates=48000,atrim=end_sample={samples}"
+    return ("[0]apad[voice];[1]apad[music];" + voice_music_filter(mix, ("[voice]", "[music]")) +
+            f";[v1]{cut}[voiceBus];[duck]{cut}[musicBus]")
 
 
 def mix_filter(mix: dict, samples: int | None = None) -> str:
     """Mix graph: voice (mono -> stereo) + music ducked by the voice + sfx. Inputs: 0 = voice,
     1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings).
 
-    `samples`: exactly that many samples come out, always the same ones. When an input of
-    sidechaincompress ends, the filter drops the blocks of the other input it still holds, and how
-    many they are depends on the order FFmpeg reads the inputs: the last 0.09 to 0.26 s of the mix
-    came out silent in two builds of three (23/12/2026, 120 runs of the same files). So the voice
-    and the music go into it with endless silence after them, and each bus is cut after it. The
-    rate is pinned where the samples are counted: loudnorm, next in the graph, asks for 192 kHz, and
-    FFmpeg may move that conversion up to the buses, where the same count is a quarter of the time."""
+    `samples`: exactly that many samples come out, always the same ones (bus_filter says why)."""
     if samples is None:
         return (voice_music_filter(mix) +
                 f";[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
-    cut = f"aformat=sample_rates=48000,atrim=end_sample={samples}"
-    return ("[0]apad[voice];[1]apad[music];" + voice_music_filter(mix, ("[voice]", "[music]")) +
-            f";[v1]{cut}[voiceBus];[duck]{cut}[musicBus];[2]{fixed_length(samples)},volume={mix['sfxDb']}dB[fx];"
+    return (bus_filter(mix, samples) + f";[2]{fixed_length(samples)},volume={mix['sfxDb']}dB[fx];"
             "[voiceBus][musicBus][fx]amix=inputs=3:normalize=0")
 
 

@@ -366,11 +366,12 @@ def voice_music_gap(voice_m: np.ndarray, music_m: np.ndarray, target: float = GA
 
 
 def render_buses(voice: Path, music: Path, filter_graph: str, out_dir: Path) -> tuple[Path, Path]:
-    """voice.wav + music.wav -> the voice bus and the ducked music bus of the mix (before loudnorm)."""
+    """voice.wav + music.wav -> the voice bus and the ducked music bus of the mix (before loudnorm).
+    `filter_graph` is build.bus_filter."""
     out_dir.mkdir(parents=True, exist_ok=True)
     vb, mb = out_dir / "bus_voice.wav", out_dir / "bus_music.wav"
     r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(voice), "-i", str(music), "-filter_complex", filter_graph,
-                        "-map", "[v1]", "-c:a", "pcm_s16le", str(vb), "-map", "[duck]", "-c:a", "pcm_s16le", str(mb)],
+                        "-map", "[voiceBus]", "-c:a", "pcm_s16le", str(vb), "-map", "[musicBus]", "-c:a", "pcm_s16le", str(mb)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"bus render failed: {r.stderr[-600:]}")

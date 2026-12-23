@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 (2026-12-23)
+
+- `scripts/trilha_clima.py` vira um atalho para `musicgen.py --mood-file`: mesma faixa, amostra por amostra, e o arquivo de clima aceita `family`. O reajuste (`--from-track`) de uma faixa de clima próprio, que o gerador passou a recusar por aqui, volta a funcionar.
+
 ## 1.9.0 (2026-12-23)
 
 - O que os scripts impunham vira opção, e o padrão continua o mesmo para os carrosséis que já existem: `Canal` (pasta, prefixo e tema de qualquer canal), `executar(destino=, fundos=)`, `Tema.rotulo`, `Tema.entrada`, `Tema.grade`, `Tema.alfa_brilho` e `documento(audio=)`.

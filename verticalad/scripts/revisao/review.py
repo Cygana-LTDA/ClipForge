@@ -74,7 +74,7 @@ from bgvoice import (BACKGROUND_DB, BACKGROUND_MIN_WORDS, BACKGROUND_SLACK, BACK
 import qc
 import safearea
 import zones
-from build import WHISPER_TAG, repo_path, load_timing, mix_settings, valid_cached_words, voice_music_filter
+from build import WHISPER_TAG, bus_filter, repo_path, load_timing, mix_settings, valid_cached_words, wav_samples
 from build import take_source as build_take_source
 from build_cache import input_key, tool_stamp
 
@@ -1228,7 +1228,7 @@ def check_audio_gap(ed, work: Path, rv: Path, report: dict):
     if not (voice.exists() and music.exists()):
         a["voiceMusic"] = {"music": None, "reason": f"voice.wav/{music.name} ausentes"}
         return
-    vb, mb = qc.render_buses(voice, music, voice_music_filter(mix), rv / "buses")
+    vb, mb = qc.render_buses(voice, music, bus_filter(mix, wav_samples(voice)), rv / "buses")
     target = float((ed.data.get("review") or {}).get("musicUnderVoiceDb", qc.GAP_MIN))
     gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb), target)
     gap["musicDb"] = mix["musicDb"]

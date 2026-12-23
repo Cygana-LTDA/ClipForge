@@ -165,10 +165,29 @@ def test_buses_and_momentary_loudness_measure_the_gap_linearly(tmp_path):
     gaps = []
     for db in (-5, -11):
         mix = build.mix_settings({"mix": {"musicDb": db}})
-        vb, mb = qc.render_buses(voice, music, build.voice_music_filter(mix), tmp_path / "b")
+        vb, mb = qc.render_buses(voice, music, build.bus_filter(mix, 4 * 48000), tmp_path / "b")
         g = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb))
         gaps.append(g["medianDb"])
     assert abs((gaps[1] - gaps[0]) - 6.0) < 0.3          # 6 dB less music -> 6 dB more gap
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("music_seconds", [2.0, 3.0, 4.0])
+def test_the_measured_buses_keep_the_end_of_the_voice(tmp_path, music_seconds):
+    """The compressor dropped the last blocks of a bus when an input ended, so a voice that speaks to the
+    last frame was measured without its end, and by a different amount in each review."""
+    voice, music = tmp_path / "voice.wav", tmp_path / "music.wav"
+    for out, seconds, channels in ((voice, 3.0, "1"), (music, music_seconds, "2")):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", channels,
+                        "-c:a", "pcm_s16le", str(out)], check=True)
+    samples = build.wav_samples(voice)
+    runs = []
+    for n in range(3):
+        buses = qc.render_buses(voice, music, build.bus_filter(build.MIX_DEFAULTS, samples), tmp_path / str(n))
+        assert [build.wav_samples(b) for b in buses] == [samples, samples]
+        runs.append([b.read_bytes() for b in buses])
+    assert runs[0] == runs[1] == runs[2]
+    assert len(qc.momentary(tmp_path / "0" / "bus_music.wav")) == len(qc.momentary(voice))
 
 
 def test_default_music_level_and_mix_graph():
