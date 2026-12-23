@@ -1,5 +1,6 @@
 import { BRAND_LOGOS } from '../../../brand/logos.data.ts';
 import { useBrand, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useGesture } from '../../shared/gesture.tsx';
@@ -25,6 +26,7 @@ export function SignOff({ props }: { props: SignOffProps }) {
   return (
     <>
       <svg
+        {...objectMark({ name: 'logotipo', key: true })}
         width={box.width}
         height={box.height}
         viewBox={logo.viewBox}

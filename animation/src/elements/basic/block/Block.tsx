@@ -1,4 +1,5 @@
 import { useBrand, useColor } from '../../../runtime/environment.tsx';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useGesture } from '../../shared/gesture.tsx';
 import type { BlockProps } from './manifest.ts';
@@ -11,6 +12,7 @@ export function Block({ props }: { props: BlockProps }) {
   return (
     <>
       <div
+        {...objectMark({ name: 'bloco' })}
         style={{
           position: 'absolute',
           left: props.x,

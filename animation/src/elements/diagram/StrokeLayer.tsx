@@ -1,4 +1,5 @@
 import { useFrameInfo } from '../../runtime/frame-context.tsx';
+import { objectMark } from '../../runtime/object-marks.ts';
 import { MIN_STROKE } from './draw.ts';
 
 export interface SvgPath {
@@ -10,6 +11,8 @@ export interface SvgPath {
   opacity?: number;
   /** Filled shape (no stroke) instead of a line. */
   fill?: boolean;
+  /** Something the caption may pass over, by name (`runtime/object-marks.ts`). */
+  object?: string;
 }
 
 /**
@@ -53,7 +56,7 @@ export function StrokeLayer({ paths }: { paths: readonly SvgPath[] }) {
     <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
       {visible.map((p, i) =>
         p.fill ? (
-          <path key={i} d={p.d} fill={p.color} stroke="none" opacity={p.opacity ?? 1} />
+          <path key={i} {...(p.object === undefined ? {} : objectMark({ name: p.object }))} d={p.d} fill={p.color} stroke="none" opacity={p.opacity ?? 1} />
         ) : (
           <path
             key={i}

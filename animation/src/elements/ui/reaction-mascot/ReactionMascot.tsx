@@ -1,5 +1,6 @@
 import { useColor, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import type { MascotCorner, MascotPoseChange, ReactionMascotProps } from './manifest.ts';
 import { MASCOT_ALERT_V1, MascotView } from './MascotView.tsx';
 import { activePose, bobOffset, isBlinking, mascotBox, posePop } from './pose.ts';
@@ -11,6 +12,7 @@ export function CornerMascot({ poses, corner, size, color, alert, thought, frame
   const scale = posePop(frame - since);
   return (
     <div
+      {...objectMark({ name: 'mascote', key: true })}
       style={{
         position: 'absolute',
         left: box.left,

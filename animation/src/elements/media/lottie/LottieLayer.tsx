@@ -29,7 +29,7 @@ export function LottieLayer({ props }: { props: LottieProps }) {
   // No dependency list on purpose: it also runs after the effect above rebuilt the player.
   useLayoutEffect(() => player.current?.seek(position));
   return (
-    <MediaBox rect={props} dim={0}>
+    <MediaBox name="animação" rect={props} dim={0}>
       <div ref={host} style={{ width: '100%', height: '100%' }} />
     </MediaBox>
   );

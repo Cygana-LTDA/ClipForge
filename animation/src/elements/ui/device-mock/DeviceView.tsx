@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { deviceGeometry, screenTextSize, type Rect } from './geometry.ts';
 import type { DeviceKind } from './manifest.ts';
@@ -36,7 +37,7 @@ function box(rect: Rect): CSSProperties {
 export function DeviceView({ kind, x, bottom, width, imageUrl, screenColor, screenText, frameColor, textColor, fontFamily, opacity, dy, mark, children }: DeviceViewProps) {
   const g = deviceGeometry(kind, width);
   return (
-    <div style={{ position: 'absolute', left: x - g.width / 2, top: bottom - g.height, width: g.width, height: g.height, opacity, transform: `translateY(${dy.toFixed(3)}px)` }}>
+    <div {...objectMark({ name: 'aparelho' })} style={{ position: 'absolute', left: x - g.width / 2, top: bottom - g.height, width: g.width, height: g.height, opacity, transform: `translateY(${dy.toFixed(3)}px)` }}>
       {g.base && <div style={{ ...box(g.base), background: frameColor }} />}
       <div style={{ ...box(g.body), background: frameColor }} />
       <div

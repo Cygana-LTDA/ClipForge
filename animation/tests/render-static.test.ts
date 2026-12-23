@@ -11,7 +11,10 @@ import type { ResolvedComposition } from '../src/composition/types.ts';
 import { elementEntries, templateEntries } from '../src/catalog/entries.ts';
 import type { ComponentRegistry } from '../src/runtime/composition.tsx';
 import { validateDocument } from '../src/validate/document.ts';
+import { generateManifestText } from '../scripts/build-manifest.ts';
+import type { AnimationManifest } from '../src/manifest/types.ts';
 import { importTsx } from './helpers/bundle.ts';
+import { validateExample } from './helpers/example-context.ts';
 import { fixturesRoot, loadContext } from './helpers/fixtures.ts';
 
 interface RenderModule {
@@ -128,5 +131,21 @@ describe('<Composition>', () => {
       /^Error: runtime\.composition_unsupported: template test\.from-words@1/,
     );
     assert.throws(() => mod.assertSupported(resolveFixture('title-card-minimal'), mod.components, undefined), /runtime\.composition_unsupported: marca/);
+  });
+});
+
+describe('object marks outside the scenes in perspective', () => {
+  const marksOf = (example: string, frame: number) => {
+    const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
+    const { composition } = validateExample(manifest, example);
+    assert.ok(composition, example);
+    return new Set([...mod.renderFrame(composition, frame).matchAll(/data-cf-object="([^"]+)"/g)].map(([, name]) => name));
+  };
+
+  test('the lint knows the mascot, the device, the logo and the blocks', () => {
+    const seen = new Set([0, 30, 80, 130, 180, 230].flatMap((frame) => [...marksOf('caption-modes-demo.json', frame)]));
+    for (const name of ['mascote', 'aparelho']) assert.ok(seen.has(name), name);
+    assert.ok(marksOf('sign-off-demo.json', 60).has('logotipo'));
+    assert.ok(marksOf('gesture-demo.json', 30).has('bloco'));
   });
 });

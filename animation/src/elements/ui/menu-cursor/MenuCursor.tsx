@@ -103,7 +103,7 @@ export function MenuView({ props, x, y, width, frame, textColor, clickedColor = 
             width: 4,
             opacity: click.ringOpacity,
           },
-          { d: toPathData([polygon]), color: cursorColor, width: 0, fill: true },
+          { d: toPathData([polygon]), color: cursorColor, width: 0, fill: true, object: 'cursor' },
           { d: toPathData([polygon]), color: cursorOutline, width: 3 },
         ]}
       />

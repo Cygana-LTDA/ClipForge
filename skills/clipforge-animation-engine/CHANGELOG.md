@@ -1,5 +1,8 @@
 # Changelog
 
+- **0.45.1 (2026-12-23, uma imagem por item).** Nenhum desenho muda.
+  - `npm run preview` desenha uma imagem de cada item do catálogo, para a biblioteca. Item novo precisa aparecer num exemplo; peça solta entra em `animation/examples/parts-demo.json` (`references/package-and-templates.md`).
+
 - **0.45.0 (2026-12-23, peças na tinta do fundo).** Versões novas de onze peças que desenhavam branco ou cinza fixo e sumiam em fundo claro ou na cor da marca. No escuro, os mesmos pixels (`references/elements-brand.md`).
   - `data-sound.metric` e `data-sound.sequence` v3 ganham `surface` (`references/template-data-sound.md`). O Sonify soa igual.
 

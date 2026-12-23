@@ -131,7 +131,8 @@ Cada elemento marca a caixa do texto com `textMark()`
 - `decorative`: texto como textura; sem contraste nem área conservadora.
 
 Objeto que a legenda não pode cobrir, ou que se move, leva `objectMark()` (`docs/index.html#animacao-lint`, «Marcas de
-objeto»). A marca não muda pixels.
+objeto»). A marca não muda pixels. Já têm marca as cenas em perspectiva, o mascote, o logotipo do fecho, o bloco, o
+aparelho, o cursor e imagem, vídeo ou Lottie numa caixa.
 
 Ao criar um elemento ou template novo, marque todo texto. Sem marca, as
 issues apontam só as props da cena, e o agente precisa adivinhar o campo.

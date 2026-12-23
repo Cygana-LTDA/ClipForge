@@ -15,7 +15,7 @@ export function ImageLayer({ props }: { props: ImageProps }) {
   const url = useAssetUrl(props.asset);
   const background = useColor(props.background);
   return (
-    <MediaBox rect={props} background={background} dim={props.dim} opacity={fadeOpacity(frame, props.fadeFrames)}>
+    <MediaBox name="imagem" rect={props} background={background} dim={props.dim} opacity={fadeOpacity(frame, props.fadeFrames)}>
       <Picture url={url} fit={props.fit} focusX={props.focusX} focusY={props.focusY} />
     </MediaBox>
   );

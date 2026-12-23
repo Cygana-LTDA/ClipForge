@@ -71,6 +71,11 @@ describe('media.lottie', () => {
     const composition = validateExample(manifest, 'media-lottie-demo.json').composition!;
     const assets = Object.fromEntries(files.map((file) => [file.assetId, { kind: 'lottie' as const, url: 'file:///x.json', data: JSON.parse(readFileSync(exampleImagePath(file), 'utf8')) as unknown }]));
     assert.match(render(composition, 20, assets), /left:240px;top:560px;width:600px;height:600px;overflow:hidden[^>]*><div style="width:100%;height:100%"><\/div>/);
+    // For the lint a picture in a box is an object; one that fills the frame is the ground.
+    assert.match(render(composition, 20, assets), /data-cf-object="animação"/);
+    const filled = structuredClone(composition);
+    for (const scene of filled.scenes) if (scene.kind === 'layers') for (const { element, props } of scene.layers) if (element.id === 'media.lottie') Object.assign(props, { x: 0, y: 0, width: 1080, height: 1920 });
+    assert.doesNotMatch(render(filled, 20, assets), /data-cf-object/);
     for (const asset of Object.values(assets)) delete (asset as { data?: unknown }).data;
     assert.throws(() => render(composition, 20, assets), /runtime\.render_failed: o Lottie f5a00000/);
   });

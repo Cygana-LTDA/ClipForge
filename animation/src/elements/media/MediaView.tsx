@@ -14,14 +14,18 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 import { useAsset } from '../../runtime/environment.tsx';
+import { objectMark } from '../../runtime/object-marks.ts';
 import { useFrameInfo } from '../../runtime/frame-context.tsx';
 import { kenBurnsState, kenBurnsTransform, pickVideoFrame, videoFrameUrl, type KenBurnsParams } from './motion.ts';
 import type { BrollFieldProps, MediaFit, MediaRectProps } from './shared.ts';
 
 export const FULL_RECT: MediaRectProps = { x: 0, y: 0, width: 1080, height: 1920 };
 
-/** A rectangle that clips its picture, with an optional black dim layer on top (0–90 percent). */
-export function MediaBox({ rect, background, dim, opacity = 1, children }: { rect: MediaRectProps; background?: string; dim: number; opacity?: number; children: ReactNode }) {
+/** A picture that fills the frame is the ground, not an object. */
+const fillsFrame = ({ x, y, width, height }: MediaRectProps) => x <= 0 && y <= 0 && x + width >= FULL_RECT.width && y + height >= FULL_RECT.height;
+
+/** A rectangle that clips its picture, with an optional black dim layer on top (0–90 percent). `name`: what it is, for the lint. */
+export function MediaBox({ rect, background, dim, opacity = 1, name, children }: { name?: string; rect: MediaRectProps; background?: string; dim: number; opacity?: number; children: ReactNode }) {
   const style: CSSProperties = {
     position: 'absolute',
     left: rect.x,
@@ -33,7 +37,7 @@ export function MediaBox({ rect, background, dim, opacity = 1, children }: { rec
     opacity,
   };
   return (
-    <div style={style}>
+    <div {...(name !== undefined && !fillsFrame(rect) ? objectMark({ name }) : {})} style={style}>
       {children}
       {dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000000', opacity: dim / 100 }} />}
     </div>
