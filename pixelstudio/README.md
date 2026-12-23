@@ -149,6 +149,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 - `Plano(quadros=[Plano(...),Plano(...)], divisao='v'|'h'|'diag', falas=[...])`: de 2 a 3 quadros; em cada um, `centro=` escolhe a coluna (ou a linha, em 'h') que aparece.
 - `moldura='lembranca'` ou `'cinema'`.
 - Fecho: `v.plano(cartao_final('pixel', linha='...', entra=('iris',.6)))`. Canal sem logotipo: `cartao_final('cafe', nome='Café da Praça', fundo='#EFE7CB', cor='#26232B')`; a cor da letra é escolhida pelo fundo se faltar. A linha fica pelo menos 0,5 s inteira na tela. Dentro da cena, a peça `placa_marca` (também aceita `nome=`).
+- Em arquivo à parte: `from acervo.efeitos import pisca` traz `entra=('pisca',.4)`, o olho de quem vê fechando de um plano para o outro, e `sobre=[pisca.palpebras(f)]`, as pálpebras em volta da imagem (`f(t)`: 0 = fechado, 1 = tela inteira).
 - Efeito, moldura ou transição seus: `efeitos.EFEITOS['nome']=f` no arquivo do vídeo. O cache percebe quando a função muda.
 
 ### Estado da cena: `estado={...}`
@@ -169,6 +170,15 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 
 `giro` até uns 25° para cada lado fica bom em todas. Contraplano (`giro=180, z=3.2`) funciona em lotus, pixel, atomx e shiva. `confere` avisa se a câmera sai do lugar.
 
+## Lugares em arquivo à parte
+
+Todos em `comandos/acervo.py listar --tipo lugar`. Estes dois trazem os enquadramentos aprovados em `CAMERAS` (nome: lugar, câmera, estado) e os pontos de gente e objeto em `LUGAR_DE`. Texto é parâmetro, e `extra=` recebe
+uma função que põe as peças da história.
+
+- **Sala da Cygana** (`acervo/lugares/estudio_cygana.py`): `cygana`, `cygana_noite`, `cygana_amanhecer` e `cygana_apagada`; consertada é o estado `conserto` de 0 a 1. Outro texto no painel: `@ambiente('minha')` sobre uma função que devolve
+  `estudio_cygana('noite', textos=[(0,'LINHA UM'),(1,'@')], texto='PÃO 2|50')`; `@` é a linha que o estado `painel=dict(texto=)` troca e a barra marca onde entra a vírgula.
+- **Praia** (`acervo/lugares/praia.py`): `praia` e `praia_tarde`; visor e placa do quiosque por `praia(hora, visor=, placa=)` ou pelo estado.
+
 ## Lugar novo
 
 `@ambiente('nome')` sobre uma função que monta uma `Sala` e a devolve; `from salas import *` traz tudo. Interior: `S.comodo(esq=,dir=,fundo=,teto=,mat=,mat_piso=,tex_piso=,vaos_fundo=...)`. Exterior: `exterior(S, rua=(z0,z1))` e `fachada(S,x,z,w,h,texto=,vaos=[...])` com `interior(...)` atrás dos vãos.
@@ -184,6 +194,11 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 Técnica: cabo, cabo_marca, rack, bobina, escada, caixa_ferramentas, multimetro, frasco, roteador, wifi_teto, cone, gabinete, hd.
 Escritório: mesa_escritorio, mesa_redonda, cadeira_giratoria, notebook, monitor, teclado, telefone_fixo, celular, papeis, folha, caixa_papelao, bebedouro, estante_caixas, gaveteiro, prateleira, banco, poltrona, sofa, lixeira, extintor, impressora, ar_condicionado, relogio, quadro, placa_marca, balcao, porta_parede, porta_vidro, janela, janela_redonda, vaso_redondo, planta_redonda.
 Luz: luminaria_tubo, lampada_pendente, luminaria_pe, anel_luz. Uma fila acende com nomes `luz0`, `luz1`... e `estado={'luz1':dict(luz=[(.5,0),(.55,1)])}`.
+Praia: quiosque, guarda_sol, espreguicadeira, coqueiro, moita, isopor, prancha, castelo, basculante, montanha_cocos.
+Placas e papéis, com o texto por parâmetro: placa_aviso, placa_zebrada, placa_tabuas, bilhete_preso, painel_linhas, varal_papeis, rascunho_parede.
+Consultório: carrinho_pecas, bandeja_metal, cartaz_raio_x.
+De volume, giram em qualquer ângulo (`volume.py`): boia_pato, coco, colirio, virgula, chiclete, botao_pedestal, chinelos, bolsa_praia, oculos_uma_lente; no ar, `solto('coco', pos=, tomba=)` e, para o que passa a 1 m da câmera, `solto_de_perto`.
+Na tela, por cima da cena (`na_tela.py`): suor, gota, respingo, avião com faixa e celular em chamada.
 Rua: exterior, fachada, interior, reflexos, toldo, poste, arvore, banco_praca, guarda_corpo, poca, van, caminhao, carro, palete, caixa_dagua, antena.
 
 ### Peça nova

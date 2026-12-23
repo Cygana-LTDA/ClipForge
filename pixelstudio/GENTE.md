@@ -1,6 +1,6 @@
 # gente.py: personagens de corpo inteiro
 
-Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado, mais a `cygana`, que é um olho com mãos e pés soltos. São 59 ações (e mais 5 em arquivos à parte), 4 vistas mais a de cima, 38 objetos e 18 personagens. Só numpy.
+Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado, mais a `cygana`, que é um olho com mãos e pés soltos. São 59 ações (e mais 22 em arquivos à parte), 4 vistas mais a de cima, 41 objetos e 20 personagens. Só numpy.
 
 ```python
 from gente import desenha, em, ACOES, PASSO, OBJETOS
@@ -131,6 +131,11 @@ O vídeo as importa: `from acervo.acoes import deitar, abracar`.
 | `abracar_objeto` | todas | aperta no peito o que está em `objeto`; `forca=0..1`. Objeto pequeno: junte `mostra=2` |
 | `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros. De lado, peito e rosto encostam, o braço de cá dobra na face da frente e, se alcançam (como em `abracar_em_volta`), os dedos do de lá aparecem na borda; `perto=` é a distância do meio da pessoa à face de cá (0,2): encoste a pessoa no móvel |
 | `abracar_em_volta` | `lado` | abraço fechado em poste, armário ou pilha de caixas: o braço de cá passa pela frente e os dedos da outra mão aparecem na borda de lá. `larg=` é a largura que a câmera vê, `perto=` a distância do meio da pessoa à face de cá (0,22) e `altura=`, em metros. Os dedos só aparecem se o braço chega lá: `perto + larg` até uns 0,68 m no adulto e 0,43 m na criança |
+| `ponta_dos_pes`, `dedo_congelado`, `apertar_botao`, `recolher_dedo`, `dedo_preso` | `lado` | em `botao.py`. O dedo e um botão; `alvo=(distância, altura)` em metros é o mesmo nas cinco, então o dedo não pula na troca |
+| `vestir_boia`, `andar_boia`, `parado_boia`, `abracar_pato` | todas | em `boia.py`. Já vestem a boia; nas ações seguintes ela fica com `boia=True`. `vestir_boia` com `vem_de=-.4` começa curvado, puxando a boia de quem está ao lado |
+| `sentado_coco`, `tomar_coco`, `estender_coco`, `telefone_coco`, `olhar_embaixo`, `procurar_canudo` | todas | em `coco.py`. `objeto=` troca o coco |
+| `baixar_oculos` | `frente` | em `oculos.py`. Desce os óculos escuros até a ponta do nariz; depois, `escuros=1.` |
+| `soterrado` | `frente` | em `soterrado.py`. Só a cabeça e um braço para fora; `no_monte(x, z)` devolve o `Ator` na altura do monte de cocos |
 
 `Ator(deita='dir')` vira qualquer desenho de pé um quarto de volta, com a cabeça para esse lado: quem dorme visto de cima, com `piscar=True`. `vista='cima'` serve a qualquer ação; com `rosto=1` a pessoa ergue a cabeça e o rosto aparece, com todas as expressões e a boca da fala.
 
@@ -201,8 +206,10 @@ O `gato` e a `cygana` registram o próprio desenho com `registra_proprio(id, cor
 - Fala: não tem boca. O arco e o corpo se mexem um pouco no tempo das palavras, o mesmo da legenda, e param quando ela ouve.
 - Partes soltas: `corpo=False`, `maos=False`, `pes=False`; `maos=[None,'aviso']` diz [esquerda, direita] pela pose; `maos=[dict(p=(-8,30,0),ang=30,pose='junta'),None]` diz também o lugar, em pixels a partir do chão. Poses em `cygana.POSES`.
 - Encaixes: `reflexo='botao'` dentro do anel (`('botao',0.)` = apagado), `acessorio='boia'` preso ao corpo, `objeto='caneca'` na mão. O vídeo registra os dele com `@cygana.reflexo(nome)`, `@cygana.acessorio(nome, onde=, raio=)` e `@cygana.na_mao(nome)`.
+- Já prontos em `from acervo.objetos import no_olho`: acessórios `pato`, `pato_dir`, `oculos` (lente translúcida), `virgula` (e `virgula_media`, `virgula_pequena`) e `bilhete`, `frasco` na mão e reflexos `botao_dedo` e `patinho`. Em lista, cada item de `acessorio`, `maos` e `pes` pode andar no tempo: `acessorio=['pato', dict(nome='oculos', dy=[(0,0.),(.6,14.)])]`.
 - Linha à mão, por cima da ação: `fecha` (0 a 1), `arco`, `furo`, `ponta`, `gira`, `pende`, `estica`, `pulo`, `treme`. `mesa=False` tira a mesa de `digitar`.
 - `Close('cygana', reflexo=, mao='aviso', acao=, pes=True)`: sem `mao` nem `acao`, só o corpo. O desenho é refeito no tamanho do close, sem ampliar pixel.
+- Ela pisca sozinha como as pessoas, e a piscada passa por cima de `fecha`: em cena de olhar, `piscar=False`. Com fala, `parado` vira `falar`, que move a mão direita: para ela ficar onde está, dê a mão inteira em `maos`.
 - `acabamento='luz'` (padrão provisório) ou `'linha'`, uma cor chapada.
 - Ela é vermelha e vazada: em parede cheia ou vermelha some. Prefira fundo liso atrás do anel.
 
@@ -264,12 +271,14 @@ As cores estão numa tabela só, `gente/gente_cores.py`, que o corpo e o close l
 | `florista` | `rosada` #40242E #824B46 #B0745F #D3A184 #E6C2A0 | `castanho` #221618 #43291F #6E4A30 | #3A2620 #553A2A | #4A5A3A | `creme` #4A3C40 #83706A #B9A48A #D8C7A2 #E8DDBC | calça/perna `slate` #0B0E14 #171C25 #26303B #374450 #505A5C; sapato `brown`; baixo `oliva` #16160F #2C2C1C #46452A #64623A #86824F; oculos #4A3024; flor #DE5262 | ~30 anos; cachos castanhos com flor rosa, óculos marrons; camisa creme de manga dobrada, avental verde-oliva; `roupa='paleto'` = paletó por cima |
 | `namorada` | `oriental` #3C2630 #7C5042 #B08058 #D6AC82 #E8C8A0 | `black` #0C0B11 #1C1A22 #34313A | #16141A #282428 | #2A1812 | `amareloclaro` #4E4038 #94804E #CDB86A #E6D68E #F2E8B4 | calça/perna `oriental` #3C2630 #7C5042 #B08058 #D6AC82 #E8C8A0; sapato `red`; batom #B03A3E; brinco #E8CD90 | ~30 anos; cabelo preto na altura do queixo, brinco dourado grande; vestido amarelo-claro |
 | `encanador` | `tan` #33202B #643B34 #90583F #B5805A #CC9C72 | `branco` #8A8480 #BDB7AC #E2DDCE | #B4AEA4 #DCD6C8 | #2A1812 | `claro` #34343E #5C5E68 #8A8D90 #B2B3AC #CFCBBB | calça/perna `macacao` #0A0E1C #141E38 #22305A #354A7C #55709A; sapato `brown`; baixo `macacao` #0A0E1C #141E38 #22305A #354A7C #55709A | ~62 anos, barrigudo; bigode branco enorme, boné e macacão azul-escuros, camiseta cinza-clara; `roupa='gravata'` = gravata-borboleta vermelha |
+| `apressado` | `rosada` #40242E #824B46 #B0745F #D3A184 #E6C2A0 | `mel` #1C0F0C #3A2015 #64381E #96592C #C48646 | por fazer | #4A3218 | `florida` #0C2A30 #155058 #237F82 #3FAAA2 #7CCFBE | calça/perna `caqui` #2C2220 #5A4634 #8E7250 #B89A6C #D8BE8E; sapato `sneak` | ~28 anos, magro; topete; camisa verde-mar de flores claras, aberta em V. Importe de `acervo.personagens.praia` |
+| `vendedor_coco` | `tan` #33202B #643B34 #90583F #B5805A #CC9C72 | `prata`, no close `grisalho_claro` #3A3640 #65606A #968F8E #C2BBB0 #E4DED0 | cavanhaque da cor do cabelo | #2A1812 | `sol` #4A2E14 #94661C #D09A2A #F0C444 #FAE284 | calça/perna `brim` #0E1420 #1A2536 #2A3A50 #3E526A #5E748A; sapato `brown`; baixo `lona_clara` #4A444E #8A8286 #C0B8AC #E4DCCA #F8F2E2; chapeu `palha` | ~55 anos, largo; chapéu de palha, camiseta amarela, avental claro. Importe de `acervo.personagens.praia` |
 
 E o `gato`: caramelo, gordinho; pelo `pelegato` #3A1C14 #7A4020 #B86E2E #DC9A4A #F0C27C, olhos #6FB24A, focinho #C87A6A.
 
 ## Arquivos
 
-Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_cima.py` (o corpo visto de cima), `gente_gato.py`, `gente_volume.py` (formas de volume com luz, para mão, pé e objeto da Cygana), `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
+Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_veste.py` (o que se veste por cima e o pano estampado), `gente_cima.py` (o corpo visto de cima), `gente_gato.py`, `gente_volume.py` (formas de volume com luz, para mão, pé e objeto da Cygana), `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
 
 `tests/test_desenho.py` guarda o hash de cada personagem em várias vistas. Ação nova: olhe a sequência inteira, não um desenho só; braço que cobre o rosto e mão que troca de lado só aparecem em movimento. Mostre-a num vídeo de teste e use `folha passo=1`.
 
@@ -280,4 +289,5 @@ Sempre num arquivo de `acervo/`, com a ficha ao lado; não é preciso editar nad
 - **Ação** (`acervo/acoes/`): função com `@acao(nome, duração, repete)`, devolvendo a pose (`chaves` interpola quadros-chave).
 - **Objeto na mão** (`acervo/objetos/na_mao_*.py`): função com `@mao(nome)` ou `@duas(nome)` e a pegada em `SEGURA`.
 - **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). Pele, cabelo, íris e batom do close são os do corpo, a não ser que `rosto` diga outros. O que só aquela cabeça tem (óculos na gradinha, sorriso de dentes, sardas, barba longa) vai em `medida=dict(traco=dict(...))`; as opções estão em `TRACO`, no `gente_cabeca.py`. `familia.py` é um bom exemplo.
+- **O que se veste por cima** (`gente/gente_veste.py`): `@veste('boia')` no corpo, com o que fica atrás e na frente dele, e `@no_close('escuros', lado=)` no rosto grande. O nome vira argumento de `Ator` e `Close` e vale para toda pessoa e ação: depois de `from acervo.objetos import vestir`, `Ator('florista', acao='andar', boia=True, escuros=.5)`. `estampa('florida', cores, ...)` é o pano com desenho.
 - **Quem não é gente** (`acervo/personagens/`): `registra_proprio(...)`, em «Personagem sem esqueleto de gente». `cygana.py` é o exemplo.

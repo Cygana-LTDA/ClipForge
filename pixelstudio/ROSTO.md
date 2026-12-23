@@ -46,6 +46,7 @@ b = R.busto('zelador', expressao='preocupado', piscar=R.pisca(t,'zelador'), t=t,
 ```python
 Close('zelador', expressao='preocupado', **R.gesto_close('negar', ini=.3))
 Close('estoquista_b', x=94, y=225, expressao='faroeste', perto=2.3, extras={'suor':[(0,0.),(1.5,1.)]})
+Close('florista', escuros=[(0,0.),(.6,1.)])      # óculos escuros que descem; antes, from acervo.objetos import vestir
 Close('florista', expressao=[(0,'feliz'),(.5,'surpreso')], extras={'paleto':1,'flor':[(0,0),(1.,14)]})
 Close('gato', y=205, expressao='surpreso')
 ```

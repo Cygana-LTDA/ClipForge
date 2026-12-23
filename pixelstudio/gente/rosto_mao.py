@@ -10,6 +10,7 @@ import rosto_braco as B
 from rosto_traco import Tela,hexs
 from gente_cores import PELE,PANO,RAMPA
 from gente_elenco import ELENCO,GENTE
+from gente_veste import ESTAMPA,no_rosto
 
 # dedos: (pontos da base à ponta, largura). A ordem é a de pintar: o último fica por cima.
 _IND,_MED,_ANU,_MIN=(-7.6,-21),(-2.4,-23),(2.8,-22.4),(7.6,-19.6)
@@ -140,6 +141,12 @@ def _luz(T,a,b,w,r,sombra,claro=4,raiz=None):
 @lru_cache(maxsize=64)
 def _roupa(quem,vista,traje): import rosto; return rosto.mangas(quem,vista,traje)
 def _veste(T,j,quem,vista,traje,lado,onde):
+    m=_manga(T,j,quem,vista,traje,lado,onde)
+    if onde=='braco':
+        p=str(_roupa(quem,vista,traje)['dir' if vista=='lado' else lado][0]).removesuffix('_m')
+        if p in ESTAMPA: no_rosto(T,m,p,T.tr([j['O'][:2]])[0]+(3,2),T.z)
+    return m
+def _manga(T,j,quem,vista,traje,lado,onde):
     """Pinta o braço (onde='braco') ou o antebraço ('antebraco') da junta j. Devolve a máscara. Os dois acabam no mesmo cotovelo redondo e ali não há risco entre eles: é um braço
     só, dobrado; o risco volta no lado de dentro da dobra, onde o pano se junta."""
     cor,longa,xadrez,barra=_roupa(quem,vista,traje)['dir' if vista=='lado' else lado]; M=j['medidas']; r=PANO[cor] if isinstance(cor,str) else cor; S=PELE[GENTE[quem]['pele']]; O,C,H=(np.asarray(j[k][:2],float) for k in 'OCH'); pa,pe=M['pano'],M['pele']

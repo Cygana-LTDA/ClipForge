@@ -88,7 +88,7 @@ def _acao(d,larg,alt):
     import gente; n=codigo(d); modulo(d); a=gente.ACOES[n]; t=(a.get('dur') or 1.)*(.45 if a.get('repete') else .8); r=gente.desenha('florista',(d.get('vistas') or ['frente'])[0],n,t); return _solto(r['img'],r['m'],larg,alt)
 def _na_mao(d,larg,alt):
     """Só o objeto, do tamanho da cela: a pessoa é desenhada para dar a pose, e o objeto vai para uma folha à parte."""
-    import gente; go=gente.go; T=[]; antes={n:getattr(go,n) for n in ('na_mao','nas_duas','escada_ombro')}
+    import gente; modulo(d); go=gente.go; T=[]; antes={n:getattr(go,n) for n in ('na_mao','nas_duas','escada_ombro')}
     def so(f):
         def g(t,*a,**k): T or T.append(type(t)(t.E)); f(T[0],*a,**k)
         return g

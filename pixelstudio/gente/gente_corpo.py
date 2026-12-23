@@ -7,6 +7,7 @@ import numpy as np
 from math import sin,cos,radians,degrees,hypot,acos,atan2,sqrt,pi
 from gente_tela import Tela,RAMPA,hexs,X0,Y0
 from gente_cabeca import desenha_cabeca,META
+from gente_veste import ESTAMPA,no_corpo
 CX,CHAO=44.5,128.
 TETA={'frente':20.,'lado':82.,'3q_costas':140.,'costas':180.}
 BRACO=(16.2,15.4); PERNA=(25.,24.2); PE=8.; TRONCO=35.; QUADRIL=57.
@@ -124,6 +125,7 @@ def braco(T,E,L,shade,parte='tudo'):
     if longa: # punho por cima do pulso
         n=np.linalg.norm(h2-c2)
         if n>3: d=(h2-c2)/n; T.tubo([h2-d*2.6,h2+d*.6],[(0,3.3*g*esc),(1,3.35*g*esc)],top,shade-.05,reto=(True,True),anc=an)
+    if c['top'] in ESTAMPA and top==c['top']+'_m': no_corpo(T,c['top'],top,o2+np.array([2 if L=='e' else 5,1]),E.esp,c['top'])
     return pt
 def _xadrez_tubo(T,J,g,c): pass
 def shade_x(E,p):
@@ -190,6 +192,7 @@ def desenha_tronco(T,E,vista,V,frente_aberta=True):
     def fio(pts,cor): T.risca(N(pts),cor,novo=False)
     d=dict(part=part,px=px,fio=fio,c=c,k=k,top=top,S=S,T=T,E=E,V=V)
     {'frente':tronco_frente,'lado':tronco_lado}.get(vista,tronco_costas)(vista=vista,**d)
+    if top in ESTAMPA: no_corpo(T,top,top,V(44.5,41),E.esp)
 CORPO=[(40,38.5),(48,38.5),(57,41),(60,48),(59,60),(57.5,74),(32,74),(31.5,60),(30,48),(33,41)]
 DOBRAS=[[(36,58),(41,62)],[(34,66),(40,69)],[(52,56),(56,60)],[(50,68),(56,66)],[(44,71),(50,72)]]
 def tronco_frente(part,px,fio,c,k,top,S,T,E,V,vista):

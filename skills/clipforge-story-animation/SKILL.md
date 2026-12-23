@@ -2,7 +2,7 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
 ---
 
 # Animação com história
@@ -79,7 +79,7 @@ O rascunho do vídeo sai das tabelas do roteiro; complete câmera e posições. 
 ### 5. Assets que faltam
 
 Faça os movimentos, lugares e objetos aprovados. O que mais de um vídeo vai usar entra **antes** dos vídeos, num arquivo por assunto em
-`pixelstudio/acervo/`, com a ficha ao lado; o que é de uma história só fica na pasta dela.
+`pixelstudio/acervo/`, com a ficha ao lado; o texto e a montagem de uma história só ficam na pasta dela.
 
 ### 6. Vídeo mudo
 
@@ -111,7 +111,7 @@ boca e legenda se ajustam a ela.
 
 ### 8. O que aprendemos
 
-Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, peças boas para o acervo, e a ficha do canal
+**Tudo o que o usuário aprovou (gente, lugar, objeto, movimento, efeito) entra no acervo antes de a história ser dada por terminada.** Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, e a ficha do canal
 ganha a história contada, o elenco novo e o que o usuário gostou ou recusou.
 
 ## Abra quando

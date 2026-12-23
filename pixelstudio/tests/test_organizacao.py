@@ -97,6 +97,22 @@ def test_cache_por_pasta(tmp_path):
     assert {f: r[f] for f in NAO_MUDA} == {f: [False, False] for f in NAO_MUDA}
 
 
+def test_chave_de_funcao_que_usa_modulo_e_numpy(tmp_path):
+    """`ob.flor()` e `np` na mesma função: a chave não percorre o numpy (que quebrava com AttributeError) e ainda vê a flor mudar, também por um módulo no meio."""
+    (tmp_path / "desenhos.py").write_text("import numpy as np\nTAM=3\ndef flor(): return np.zeros(TAM)\n", encoding="utf8")
+    (tmp_path / "ob.py").write_text("import numpy as np\nimport desenhos\ndef caule(): return np.ones(2)\n", encoding="utf8")
+    (tmp_path / "video.py").write_text(
+        "from estudio import *\nimport numpy as np, ob\ndef f(t): return np.zeros((4,4,3))+ob.caule().sum()+ob.desenhos.flor().sum(),np.ones((4,4),bool)\n"
+        "v=Video('cafe')\nv.plano('pixel',dur=.5,sobre=[Sobre(f)])\nv.plano(dur=.5)\n", encoding="utf8")
+    fala = "import sys; sys.path.insert(0,sys.argv[1]); import estudio,render_; print(*[k if isinstance(k,str) else k.hex() for k in render_.chaves(render_.carrega(sys.argv[2]))])"
+    chaves = []
+    for tam in ("3", "3", "4"):
+        (tmp_path / "desenhos.py").write_text(f"import numpy as np\nTAM={tam}\ndef flor(): return np.zeros(TAM)\n", encoding="utf8")
+        chaves.append(filho(fala, BASE, tmp_path / "video.py").split())
+    assert chaves[0] == chaves[1]
+    assert [a != b for a, b in zip(chaves[1], chaves[2])] == [True, False]
+
+
 # citações -------------------------------------------------------------------------------------------------------------------
 def test_comandos_citados_existem():
     """Todo caminho `pixelstudio/x.py` escrito no README, nos modelos, nos próprios comandos e na Skill."""

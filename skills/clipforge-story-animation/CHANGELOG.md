@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 — 23/12/2026
+
+- Tudo o que o usuário aprova entra no acervo antes de a história terminar, e não só o que parece reutilizável.
+
 ## 0.5.2 — 23/12/2026
 
 - A mão no close pede meio segundo de `sobe`: agora é o braço inteiro que gira.

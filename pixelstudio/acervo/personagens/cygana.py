@@ -242,10 +242,11 @@ def reflexo(nome):
 def na_mao(nome):
     """@na_mao(nome): forma de volume (gente_volume.py) no espaço da mão: punho na origem, dedos para +y, palma para +z, polegar em +x."""
     return lambda f:OBJETOS.setdefault(nome,f)
-def acessorio(nome,onde=(0.,0.,0.),raio=34.,gira=0.,tomba=0.):
+def acessorio(nome,onde=(0.,0.,0.),raio=34.,gira=0.,tomba=0.,armacao=None):
     """@acessorio(nome): forma de volume presa ao corpo. onde = distância do meio do símbolo; gira = quanto acompanha o pendor dele (0 a 1);
-    tomba = graus para quem olha ver por cima, quando a própria cena não é vista de cima."""
-    def d(f): ACESSORIOS[nome]=dict(f=f,onde=onde,raio=raio,gira=gira,tomba=tomba); return f
+    tomba = graus para quem olha ver por cima, quando a própria cena não é vista de cima.
+    armacao = o nome de outro acessório igual a este, só que sem a lente: a lente fica translúcida e a linha do símbolo aparece tingida por baixo dela."""
+    def d(f): ACESSORIOS[nome]=dict(f=f,onde=onde,raio=raio,gira=gira,tomba=tomba,armacao=armacao); return f
     return d
 @reflexo('botao')
 def _botao(im,m,cx,cy,r,forca=1.):
@@ -274,7 +275,13 @@ def mesa(P,cheio=False):
 # desenho de um estado --------------------------------------------------------------------------------------------------------
 NEUTRO=dict(fecha=0.,arco=1.,tilt=0.,olhar=(0.,0.),furo=1.,grosso=1.,ponta=0.,gira=0.,pende=0.,estica=1.,vista=0.,pulo=0.,x=0.,reflexo=None,corpo=True,maos=None,pes=None,objetos=(),acessorio=(),camera=0.)
 def _lista(x): return [] if x is None else [x] if isinstance(x,(str,dict)) else list(x)
-def traca(acab,estado=None,escala=1.,tam=(150,120),chao=14):
+def traca(acab,estado=None,*a,**k):
+    """O estado desenhado inteiro, como em _traca, com a lente de quem tem `armacao` translúcida: ela é o que muda entre o acessório inteiro e a armação vazia."""
+    d=_traca(acab,estado,*a,**k); L=_lista((estado or {}).get('acessorio')); n=lambda x:x['nome'] if isinstance(x,dict) else x; troca=lambda x:ACESSORIOS[n(x)].get('armacao')
+    if not any(map(troca,L)): return d
+    b=_traca(acab,{**estado,'acessorio':[x if not troca(x) else {**x,'nome':troca(x)} if isinstance(x,dict) else troca(x) for x in L]},*a,**k)
+    q=b['img']; verm=(q[...,0]>.45)&(q[...,1]<.40)&(q[...,2]<.42)&(q[...,0]-q[...,1]>.28); w=d['m']&b['m']&verm&(np.abs(d['img']-q).sum(-1)>.02); o=d['img'].copy(); o[w]=q[w]*.80+d['img'][w]*.20; return {**d,'img':o}
+def _traca(acab,estado=None,escala=1.,tam=(150,120),chao=14):
     """O estado (NEUTRO) desenhado inteiro -> dict(img, m, ancora, maos, caixa). acab: 1 ou 'linha', 2 ou 'luz'. fecha: o arco desce (1 = uma curva só, fechado); olhar: o anel anda (y positivo sobe);
     furo e grosso: o susto; ponta: a ponta solta do arco sobe ou cai; gira e pende: o pendor; vista: graus de volta (até uns 38, e 180 de costas); camera: graus de cima."""
     acab={'linha':1,'luz':2}.get(acab,acab)

@@ -377,6 +377,26 @@ def test_rosto_na_vista_de_cima_e_opcao_e_tem_expressao_e_boca():
 
 
 # prévia para o celular ------------------------------------------------------------------------------------------------------------
+def test_mp4_diz_as_tres_cores_sem_mudar_a_imagem(tmp_path, monkeypatch):
+    """Matriz, primárias e transferência: com uma só, o tocador adivinha as outras e a cor muda de um aparelho para outro."""
+    import subprocess
+
+    np.savez(tmp_path / "q.npz", i=np.random.default_rng(3).integers(0, 256, (320, 180, 3), np.uint8))
+    monkeypatch.setattr(render_, "desenhos", lambda v, ns, procs=2: {n: str(tmp_path / "q.npz") for n in ns})
+    f = tmp_path / "video.py"
+    f.write_text("from estudio import *\nv=Video('cafe',falas=[],nome='mini')\nv.plano('pixel',dur=1.)\n", "utf-8")
+    v = render_.carrega(str(f))
+    campos = "stream=color_space,color_primaries,color_transfer,color_range"
+    r = []
+    for nome, filtro in (("com", render_.CORES), ("sem", "null")):
+        monkeypatch.setattr(render_, "CORES", filtro)
+        s = render_.mp4(v, str(tmp_path / f"{nome}.mp4"), escala=3, t1=0.25, trancar=False)
+        cor = subprocess.run(["ffprobe", "-v", "error", "-show_entries", campos, "-of", "csv=p=0", s], capture_output=True, text=True).stdout.strip().strip(",")
+        r.append((cor, subprocess.run(["ffmpeg", "-v", "error", "-i", s, "-f", "md5", "-"], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout))
+    assert r[0][0] == "tv,bt709,bt709,bt709"
+    assert r[0][1] == r[1][1] != ""
+
+
 @pytest.mark.render
 def test_previa_pequena_com_som_numeros_e_teto(tmp_path):
     import json

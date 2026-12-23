@@ -210,9 +210,10 @@ def _piscada(quem,t,semente=0):
     return 0
 
 def _extra(a,t,p):
-    """Os argumentos a mais do Ator ou do Close no instante t; mandam nos que o estúdio calcula (piscar=True, por exemplo). Cada mão de uma lista também anda no tempo."""
-    k=valor(a.extra,t,p); L=k.get('mao')
-    if isinstance(L,list): k['mao']=[valor(q,t,p) for q in L]
+    """Os argumentos a mais do Ator ou do Close no instante t; mandam nos que o estúdio calcula (piscar=True, por exemplo). Cada mão, pé e acessório de uma lista também anda no tempo."""
+    k=valor(a.extra,t,p)
+    for n in ('mao','maos','pes','acessorio'):
+        if isinstance(k.get(n),list): k[n]=[valor(q,t,p) for q in k[n]]
     return k
 # resolução de um desenho: vira dados puros (é a chave do cache) ---------------------------------------------------------
 class Video:

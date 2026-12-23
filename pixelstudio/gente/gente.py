@@ -6,12 +6,13 @@
 import os,sys
 import numpy as np
 from collections import OrderedDict
-from gente_tela import Tela,RAMPA,hexs
+from gente_tela import Tela,RAMPA,hexs,Y0
 from gente_corpo import BASE,TETA,mao,dedos_na_borda,Esq,entre,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
 from gente_cabeca import desenha_cabeca
 from gente_elenco import ELENCO,PROPRIOS,registra_proprio
 from gente_poses import A as _A,NOMES,SEGURA,lerp,sua,respira,em_pe,segundo,_cruza,um,dois,_vivo
 import gente_objetos as go, gente_elenco, gente_poses
+from gente_veste import VESTE,canais,vestido,desenha_vestes
 from gente_gato import desenha_gato
 CASA=('lotus','pixel','atomx','shiva','irisac','lotus_b')
 QUEM=()      # todo mundo: as pessoas e quem tem desenho próprio (_atualiza)
@@ -56,7 +57,7 @@ def _pose(quem,c,acao,t,x):
         if acao not in _A: raise ValueError(f'ação desconhecida: {acao}. Existem: {", ".join(sorted(ACOES))}')
         v=_A[acao]; t=max(t,0.); P=v['f'](t if v['repete'] else min(t,v['dur']+max(0,t-v['dur'])),c,x)
     if x.get('objeto2'): P=segundo(P,x['objeto2'])
-    return {**BASE,**P}
+    return canais({**BASE,**P},x)
 def _original(T,quem,c,t,espelho,boca,olhar,piscar,expr):
     """Os polígonos do desenho aprovado, na mesma ordem. Só o que respira se move: ombros, braços e cabeça sobem 1 px."""
     s=-1 if espelho else 1; b=respira(t)>.5; b2=respira(t-.16)>.5; u=1/T.E
@@ -138,7 +139,7 @@ def conhecidos():
         _SABE[:]=len(_A),frozenset(w for f in fs if hasattr(f,'__code__') for w in _palavras(f.__code__))
     return _SABE[1]
 def _confere_extra(quem,x):
-    sabe=PROPRIOS.get(quem,{}).get('opcoes'); sabe=conhecidos() if sabe is None else {*sabe,'de','mix'}
+    sabe=PROPRIOS.get(quem,{}).get('opcoes'); sabe=conhecidos()|VESTE.keys() if sabe is None else {*sabe,'de','mix'}
     for k in x:
         if k not in sabe:
             import difflib; q=difflib.get_close_matches(k,sorted(sabe|{'vista','acao','expressao','olhar','objeto','escala','espelho','pos','visivel','sombra','fala','anda','deita','luz'}),1,.7)
@@ -174,7 +175,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
     if acao in SO_DE_LADO and vista not in('lado','3q_costas',DE_CIMA): raise ValueError(f"{acao} só existe em vista='lado' (de frente o corpo encobre a si mesmo)")
     c=_spec(quem,x); y=dict(x,vista=vista,objeto=None if objeto=='nenhum' else objeto)
     pose_px=dict(y,objeto=objeto); acima=np.array([0,-10.])
-    orig=vista=='frente' and acao=='parado' and quem in CASA and not objeto and not any(x.get(k_) for k_ in('de','girar','roupa','objeto2'))
+    orig=vista=='frente' and acao=='parado' and quem in CASA and not objeto and not any(x.get(k_) for k_ in('de','girar','roupa','objeto2')) and not vestido(x)
     if orig:
         info=_original(T,quem,c,t,espelho,boca,olhar,piscar,expr); 
         go.enfeites(T,info,quem,c,x,'frente',espelho)
@@ -219,6 +220,8 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
             if vista==DE_CIMA: return
             if fase=='cabeca': go.enfeites(T,i,quem,c,x,vista,espelho)
             if fase=='corpo' and P.get('cruzado') and vista=='frente' and c.get('alt',1.)>.9 and c.get('larg',1.)>=.95: bracos_cruzados(T,i['V'],{**c,'top':c.get('manga',c['top'])}); i['pula']={'e','d'}
+            desenha_vestes(T,i,fase,P)
+            if fase=='frente' and P.get('so_de_cima') is not None: T.m[max(0,int(round((i['cabeca'][1]+P['so_de_cima']-Y0)*T.E))):]=False      # soterrado, na água: some o que está abaixo desta altura, contada do pé da cabeça
         c['_mao']=na_mao
         if vista==DE_CIMA: from gente_cima import monta_cima; P['rosto_cima']=float(x.get('rosto') or 0.); monta_cima(T,quem,c,P,espelho,piscar,expr,gancho,boca)
         else: monta_pessoa(T,quem,c,P,vista,espelho,boca,olhar,piscar,expr,gancho)

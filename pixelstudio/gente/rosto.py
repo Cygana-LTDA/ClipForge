@@ -9,6 +9,7 @@ import numpy as np
 from rosto_fala import boca_da_fala,bocas_da_fala,gesto,pisca,GESTOS,gesto_close
 from rosto_traco import Tela,hexs,curva
 from rosto_gente import GENTE,PELE,PANO,CABELO
+from gente_veste import NO_CLOSE,_tem
 
 W,H=180,272; ANC=(90,140)            # tela do busto e base do pescoço
 K=3.7                                # um pixel do corpo inteiro vale K pixels aqui
@@ -245,7 +246,12 @@ class Cabeca:
             I,O=(x0-lado*7,y+E['si']),(x0+lado*8,y+E['so']+1.2); M=(x0+lado*1.5,y-1.6+(E['si']+E['so'])*.4)
             m=T.fita([I,M,O],[esp*1.05,esp*1.1,1.]); T.pinta(m,P[1]); k=m&~np.roll(m,1,0); T.pinta(k,P[2]) if lado*T.e<0 else None
     def cor_sob(s): return hexs(*s.g['sob_cor']) if 'sob_cor' in s.g else s.bar if s.g['cabelo']=='careca' else s.pal
-    def oculos(s):
+    def oculos(s): s.oculos_da_ficha(); s.vestes(0)
+    def vestes(s,lado):
+        """O que se veste por cima do rosto sem ser da ficha (gente_veste.py)."""
+        for n,f in NO_CLOSE.items():
+            if _tem(s.x.get(n)): f[lado](s,s.x[n])
+    def oculos_da_ficha(s):
         T,g=s.T,s.g; o=g.get('oculos')
         if not o: return
         s.cam(1.25); a=g.get('larg',0)
@@ -414,7 +420,7 @@ def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cab
     if proprio: return proprio(vista=vista,boca=boca,olhar=olhar,piscar=piscar,expressao=expressao,cabeca=cabeca,t=t,espelho=espelho,giro=giro,perto=perto,mao=mao,**_)
     r=(t%3.6)/3.6; resp=0 if r<.42 else 1 if r<.5 or r>.92 else 2
     cb=(int(round(cabeca[0])),int(round(cabeca[1]))); cl=cb if cabelo is None else (int(round(cabelo[0])),int(round(cabelo[1])))
-    x=dict(extras) if isinstance(extras,dict) else {k:True for k in ([extras] if isinstance(extras,str) else extras)}; x=tuple(sorted((k,round(v,2) if isinstance(v,float) else v) for k,v in x.items()))
+    x=dict(extras) if isinstance(extras,dict) else {k:True for k in ([extras] if isinstance(extras,str) else extras)}; x.update({n:_[n] for n in NO_CLOSE if n in _}); x=tuple(sorted((k,round(v,2) if isinstance(v,float) else v) for k,v in x.items()))
     if bigode not in (None,'caido'): raise ValueError(f"bigode={bigode!r}: use 'caido' ou None")
     if bigode: x=tuple(sorted({**dict(x),'bigode':bigode}.items()))
     ol=(round(float(olhar[0])*3)/3,round(float(olhar[1])*2)/2)

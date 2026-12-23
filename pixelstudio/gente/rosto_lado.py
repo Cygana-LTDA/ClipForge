@@ -88,7 +88,8 @@ class Perfil(Cabeca):
     def sobrancelhas(s):
         T,E,g=s.T,s.E,s.g; s.cam(1); esp=g.get('sob',3.2); P=s.cor_sob(); s.sobr_x=getattr(s,'sobr_x',(0,0)); y=-8.4+s.sobr_x[0]+g.get('sob_y',0)+E['sy']+min(0,E['d'])*.5
         m=T.fita([(-28,y+E['si']+.4),(-22,y-1.4+(E['si']+E['so'])*.4),(-14.6,y+E['so']+1.6)],[esp*.9,esp*1.05,1.]); T.pinta(m,P[1]); T.pinta(m&~np.roll(m,1,0),P[2]) if T.e>0 else None
-    def oculos(s):
+    def oculos(s): s.oculos_da_ficha(); s.vestes(1)
+    def oculos_da_ficha(s):
         T,g=s.T,s.g; o=g.get('oculos')
         if not o: return
         s.cam(1)

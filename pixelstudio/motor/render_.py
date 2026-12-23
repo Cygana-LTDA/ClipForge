@@ -73,6 +73,7 @@ def _de_fora(f):
 def _arquivo(x): return x.__code__.co_filename if isinstance(x,types.FunctionType) else getattr(x if isinstance(x,types.ModuleType) else sys.modules.get(getattr(x,'__module__','')),'__file__',None)
 def _desc(x,h,visto,fundo=0):
     if fundo>16: return
+    if isinstance(x,types.ModuleType): h.update(x.__name__.encode()+(open(_arquivo(x),'rb').read() if _de_fora(_arquivo(x)) else b'')); return      # nunca por dentro: um módulo guarda os outros que importou, e numpy nem se deixa percorrer
     if isinstance(x,np.ndarray): h.update(x.tobytes()); return
     if isinstance(x,(str,int,float,bool,type(None),bytes)): h.update(repr(x).encode()); return
     if id(x) in visto: h.update(b'@'); return
@@ -91,7 +92,12 @@ def _desc(x,h,visto,fundo=0):
         for n in sorted(nomes):
             g=x.__globals__.get(n)
             if not isinstance(g,types.ModuleType): n in x.__globals__ and _desc(g,h,visto,fundo+1)
-            elif _de_fora(_arquivo(g)): [_desc(getattr(g,k),h,visto,fundo+1) for k in sorted(nomes) if hasattr(g,k)]      # desenhos.flor(...) num arquivo do vídeo
+            else:      # desenhos.flor(...) num arquivo do vídeo; objetos.desenhos.flor(...), também
+                fila,vistos=[g],[]
+                while fila:
+                    g=fila.pop()
+                    if g in vistos or not _de_fora(_arquivo(g)): continue
+                    vistos.append(g); Q=[getattr(g,k) for k in sorted(nomes) if hasattr(g,k)]; fila+=[q for q in Q if isinstance(q,types.ModuleType)]; [_desc(q,h,visto,fundo+1) for q in Q if not isinstance(q,types.ModuleType)]
     elif isinstance(x,type):
         h.update(x.__qualname__.encode())
         if _de_fora(_arquivo(x)): [_desc(getattr(v,'__func__',v),h,visto,fundo+1) for k,v in vars(x).items() if not k.startswith('__') or k=='__init__']; [_desc(b,h,visto,fundo+1) for b in x.__bases__]
@@ -188,6 +194,8 @@ def _livre(a):
 def _carimba(i,texto):
     """O texto numa tarja no alto, à esquerda, por cima de uma cópia do desenho (uint8): é só da prévia."""
     import fonte; m=fonte.escreve(texto); i=i.copy(); h,w=m.shape; i[2:4+h,2:6+w]=(17,18,25); i[3:3+h,4:4+w][m]=(255,217,102); return i
+# o ffmpeg 9 grava só a matriz: os quadros crus chegam sem primárias nem transferência e valem mais que as opções da saída. O filtro escreve as três no fluxo pronto, sem recodificar
+CORES='h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1'
 def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True,numeros=False,som=None,mega=None):
     if escala not in (3,4,5,6): raise SystemExit('escala: de 3 a 6')
     if som and not os.path.isfile(som): raise SystemExit(f'som: não achei {som}')
@@ -195,7 +203,7 @@ def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True,numeros=False,s
     def vai():
         R=desenhos(v,list(range(a,b)),procs); N=int(round((b-a)/QPS*30)); tmp=saida+'.parcial.mp4'; taxa=int(max(float(mega)*8000/max(N/30,.1)*.92-(96 if som else 0),60)) if mega else 0
         # yuv444 perderia compatibilidade; em 6x cada pixel é um bloco par, então 4:2:0 não borra a cor
-        P=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-',*(['-ss',f'{a/QPS:.3f}','-i',som,'-map','0:v','-map','1:a','-c:a','aac','-b:a','96k','-af','apad','-t',f'{N/30:.3f}'] if som else []),'-vf',f'scale={W*escala}:{H*escala}:flags=neighbor:out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','14' if escala==6 else '20',*(['-maxrate',f'{taxa}k','-bufsize',f'{taxa*2}k'] if mega else []),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-threads','4','-movflags','+faststart',tmp],stdin=subprocess.PIPE,**BAIXA)
+        P=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-',*(['-ss',f'{a/QPS:.3f}','-i',som,'-map','0:v','-map','1:a','-c:a','aac','-b:a','96k','-af','apad','-t',f'{N/30:.3f}'] if som else []),'-vf',f'scale={W*escala}:{H*escala}:flags=neighbor:out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','14' if escala==6 else '20',*(['-maxrate',f'{taxa}k','-bufsize',f'{taxa*2}k'] if mega else []),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-bsf:v',CORES,'-threads','4','-movflags','+faststart',tmp],stdin=subprocess.PIPE,**BAIXA)
         ant=-1
         for f in range(N):
             n=min(b-1,a+f*QPS//30)

@@ -81,9 +81,11 @@ depois do começo.
 | `pixel`, `atomx`, `shiva`, `irisac` | Personagem principal da marca | Nos vídeos da marca; os outros só como equipe |
 | `cygana` | Personagem principal da Cygana: o olho do símbolo em linha, com mãos e pés soltos, sem braço nem perna | Nos vídeos da Cygana |
 | Salas `lotus`, `pixel`, `atomx`, `shiva`, `irisac` | Onde cada marca trabalha | Pelo menos uma cena por vídeo |
+| Sala `cygana` (`cygana_noite`, `cygana_amanhecer`, `cygana_apagada`) | O estúdio escuro da Cygana, com o painel de linhas | Nos vídeos da Cygana |
+| `apressado`, `vendedor_coco`, lugar `praia` | Elenco de apoio e lugar da primeira história da Cygana | Livres para qualquer marca |
 
 O olho da Cygana foi aprovado em 23/12/2026 («esta aprovado apenas o ultimo feito»): só a linha do símbolo oficial, sem íris, cílio nem pálpebra. Falta
-escolher entre a linha com luz (padrão provisório) e a chapada. A Cygana ainda não tem sala em pixel art. O elenco de apoio está no acervo e pode voltar.
+escolher entre a linha com luz (padrão provisório) e a chapada. A sala dela e as peças da primeira história foram aprovadas no mesmo dia («Aprovo, pode animar»). O elenco de apoio está no acervo e pode voltar.
 
 ## Limites
 
